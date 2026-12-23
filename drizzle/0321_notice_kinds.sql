@@ -96,13 +96,13 @@ BEGIN
   INSERT INTO public.event_notices (tenant_id, recipient_user_id, event_id, group_key)
     SELECT NEW.tenant_id, r.user_id, NEW.id, coalesce((to_jsonb(NEW) ->> 'series_root')::uuid, NEW.id) FROM public.event_rsvps r
       WHERE r.tenant_id = NEW.tenant_id AND r.event_id = NEW.id AND r.state IN ('going', 'maybe', 'waitlisted') AND r.user_id IS DISTINCT FROM actor
-    ON CONFLICT (tenant_id, recipient_user_id, group_key) WHERE read_at IS NULL DO NOTHING;
+    ON CONFLICT (tenant_id, recipient_user_id, group_key) WHERE read_at IS NULL DO UPDATE SET event_id = excluded.event_id, created_at = now();
   PERFORM set_config('app.event_notice', '', true);
   RETURN NULL;
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.event_change_notice() FROM PUBLIC, harvest_app;--> statement-breakpoint
 CREATE TRIGGER event_change_notice AFTER UPDATE OF starts_at, ends_at, time_zone, location ON public.events
-  FOR EACH ROW WHEN (NEW.status = 'published' AND (OLD.starts_at, OLD.ends_at, OLD.time_zone, OLD.location) IS DISTINCT FROM (NEW.starts_at, NEW.ends_at, NEW.time_zone, NEW.location))
+  FOR EACH ROW WHEN (NEW.status = 'published' AND NEW.ends_at > now() AND (OLD.starts_at, OLD.ends_at, OLD.time_zone, OLD.location) IS DISTINCT FROM (NEW.starts_at, NEW.ends_at, NEW.time_zone, NEW.location))
   EXECUTE FUNCTION public.event_change_notice();--> statement-breakpoint
 DO $$ DECLARE definition text; patched text; fn text; marker constant text := '''app.events_tenant''';
   live text := $l$(pg_catalog.current_setting('app.account_erase', true) <> '' AND EXISTS (SELECT 1 FROM public.account_erase_grants g

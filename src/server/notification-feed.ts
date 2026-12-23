@@ -2,7 +2,7 @@ import "server-only";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
-import { crmNotifications, users, volunteerRoles, volunteerSlots } from "../db/schema";
+import { crmNotifications, users, volunteerRoles, volunteerSlots, workspaceMembers } from "../db/schema";
 import { feedReadInput, newestFirst, type FeedItem } from "../lib/notification-feed";
 import { eventFeed, readEventNotices } from "./event-notices";
 import { listNotifications as listTaskNotices, markNotificationsRead as markTaskNotices } from "./crm-tasks";
@@ -28,11 +28,14 @@ function rosterNotices(db: Database, user: string, workspace: string) {
   return withTenant(db, user, workspace, "workspace:read", async (tx, tenantId) => {
     // Row security decides which shifts and teams this person may see; a notice about one they may not is left out by the join.
     const rows = await tx.select({ id: crmNotifications.id, kind: crmNotifications.kind, readAt: crmNotifications.readAt, createdAt: crmNotifications.createdAt,
-      shift: volunteerSlots.title, team: volunteerRoles.name, actor: sql<string | null>`coalesce(nullif(${users.name}, ''), ${users.email})` })
+      shift: volunteerSlots.title, team: volunteerRoles.name,
+      // Named only while they are a member here, as the task list does: a deleted account is never shown by its placeholder address.
+      actor: sql<string | null>`case when ${workspaceMembers.userId} is not null then coalesce(nullif(${users.name}, ''), ${users.email}) end` })
       .from(crmNotifications)
       .leftJoin(volunteerSlots, and(eq(volunteerSlots.tenantId, crmNotifications.tenantId), eq(volunteerSlots.id, crmNotifications.volunteerSlotId)))
       .leftJoin(volunteerRoles, and(eq(volunteerRoles.tenantId, crmNotifications.tenantId), eq(volunteerRoles.id, crmNotifications.volunteerRoleId)))
-      .leftJoin(users, eq(users.id, crmNotifications.actorUserId))
+      .leftJoin(workspaceMembers, and(eq(workspaceMembers.tenantId, crmNotifications.tenantId), eq(workspaceMembers.userId, crmNotifications.actorUserId)))
+      .leftJoin(users, eq(users.id, workspaceMembers.userId))
       .where(and(eq(crmNotifications.tenantId, tenantId), eq(crmNotifications.recipientUserId, user), inArray(crmNotifications.kind, [...rosterNoticeKinds])))
       .orderBy(desc(crmNotifications.createdAt), desc(crmNotifications.id)).limit(50);
     return rows.filter((row) => row.shift !== null || row.team !== null);
