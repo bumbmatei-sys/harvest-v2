@@ -236,7 +236,7 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
         {phone && from && <div className="flex min-h-14 shrink-0 items-center gap-2 border-b text-[15px]" data-testid="compose-from"><span className="shrink-0 text-muted-foreground after:content-[':']">{c("from")}</span><span className="min-w-0 truncate">{from}</span></div>}
         <div className={cn("flex shrink-0 items-center border-b focus-within:border-ring", phone ? "min-h-14 gap-2" : "min-h-[52px] gap-3")}><label htmlFor="mail-subject" className={cn("shrink-0 text-[15px] text-muted-foreground", phone ? "after:content-[':']" : "w-14")}>{c("subject")}</label>
           <Input id="mail-subject" type="text" maxLength={500} value={subject} onChange={(event) => edit(setSubject)(event.target.value)} className="h-11 min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent" /></div>
-        <div className={cn("py-2", phone && "flex flex-1 flex-col [&_.tiptap]:flex-1 [&>div:first-of-type]:flex [&>div:first-of-type]:flex-1 [&>div:first-of-type]:flex-col")}><RichTextEditor value={doc} label={c("body")} autoFocus={answering} onChange={edit(setDoc)} toolbarSlot={toolbar} tools={tools} leadingTools={phone ? clip : undefined} /></div>
+        <div className="py-2"><RichTextEditor value={doc} label={c("body")} autoFocus={answering} onChange={edit(setDoc)} toolbarSlot={toolbar} tools={tools} leadingTools={phone ? clip : undefined} /></div>
         {files.length > 0 && <ul className="flex flex-col gap-2 pb-3" aria-label={t("thread.attachments")}>{files.map((file, index) => <li key={`${file.name}-${index}`} className="flex items-center gap-3 rounded-[15px] bg-muted py-1 ps-3 pe-1" data-testid="compose-attachment">
           <FileKind name={file.name} mimeType={"mimeType" in file.value ? file.value.mimeType : ""} className="size-10 rounded-[9px]" />
           <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{file.name}</span>{file.size > 0 && <span className="block text-[13px] text-muted-foreground">{fileSize(file.size)}</span>}</span>
@@ -244,6 +244,8 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
         {seed.quote && <div className="border-s-[3px] ps-3 text-[14.5px] text-muted-foreground" data-testid="compose-quote">
           <Button type="button" variant="ghost" className="h-auto min-h-11 w-full justify-start gap-2 px-0 font-normal hover:bg-transparent" aria-expanded={quoted} onClick={() => setQuoted(!quoted)}><span className="truncate">{seed.quote.heading}</span><ChevronDown className={quoted ? "rotate-180" : undefined} aria-hidden="true" /></Button>
           <p className={quoted ? "whitespace-pre-wrap break-words" : "truncate"}>{seed.quote.text}</p></div>}
+        {/* Text, files and the quoted mail follow one another; the space left over still starts writing. */}
+        {phone && <div className="min-h-11 flex-1" aria-hidden="true" onClick={() => form.current?.querySelector<HTMLElement>('[role="textbox"][aria-multiline="true"]')?.focus()} />}
       </div>
     </div>
     <input ref={picker} type="file" multiple className="sr-only" tabIndex={-1} aria-hidden="true" data-testid="attach-input" onChange={(event) => { void attach(event.target.files); event.target.value = ""; }} />

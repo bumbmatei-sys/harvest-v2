@@ -473,6 +473,24 @@ test("office mail: reply all, forward, send and undo where the mailbox can send 
   await page.getByTestId("row").first().click();
   const composer = page.getByTestId("composer"), chips = composer.getByTestId("recipient");
 
+  // On a phone, Reply all stands in the quiet row when more than one person would get it. A forward's files follow the text, with no hole between.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByTestId("reply-row").getByTestId("reply-all")).toBeVisible();
+  await page.getByTestId("forward").click();
+  const toRow = () => composer.getByLabel("To", { exact: true }).locator("xpath=ancestor::div[contains(@class,'border-b')][1]");
+  await composer.getByLabel("To", { exact: true }).fill("lee@example.test,");
+  await expect(chips).toHaveCount(1);
+  await expect(composer.getByLabel("To", { exact: true })).toBeFocused();
+  expect((await toRow().boundingBox())!.height, "one recipient, one row").toBeLessThanOrEqual(57);
+  const text = (await composer.getByRole("textbox", { name: "Message" }).boundingBox())!, file = (await composer.getByTestId("compose-attachment").boundingBox())!;
+  expect(text.height).toBeGreaterThanOrEqual(120);
+  expect(file.y - (text.y + text.height)).toBeLessThanOrEqual(24);
+  await composer.getByTestId("composer-close").click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Discard" }).click().catch(() => undefined);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(mail);
+  await page.getByTestId("row").first().click();
+
   // Reply all leaves out the mailbox's own address.
   await page.getByTestId("reply-all").click();
   await expect.poll(() => chips.evaluateAll((all) => all.map((chip) => chip.getAttribute("data-address")))).toEqual(["pat@example.test", "sam@example.test", "kim@example.test"]);
@@ -837,4 +855,57 @@ test("office mail: the phone list's two-line rows, its floating buttons and the 
   await page.getByTestId("action-spam").click();
   await expect(page.getByText("Moved to spam")).toBeVisible();
   expect(asked.at(-1)).toMatchObject({ folderRef: "spam" });
+});
+
+test("office mail: pictures of the phone screens from a filled mailbox, light and dark, with a held row's drawer", async ({ page }) => {
+  test.setTimeout(900_000);
+  await mkdir(shots, { recursive: true });
+  await signIn(page);
+  const tenant = await ministry(page, "Grace Community Church"), mail = `/workspaces/${tenant}/mail`;
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(mail);
+  await connectGmail(page);
+  const session = await page.context().newCDPSession(page);
+  const phone = async (height = 844) => { await page.setViewportSize({ width: 390, height }); await session.send("Emulation.setDeviceMetricsOverride", { width: 390, height, deviceScaleFactor: 2, mobile: false }); };
+  const rows = page.getByTestId("row"), composer = page.getByTestId("composer");
+  for (const scheme of ["light", "dark"] as const) {
+    const shot = async (name: string) => { await page.waitForTimeout(600); await page.screenshot({ path: `${shots}/phone-${name}-390-${scheme}.png` }); };
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await phone();
+    await page.goto(mail);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
+    await expect(rows.first()).toBeVisible();
+    // No time starts with a zero.
+    for (const time of await page.getByTestId("list").locator("time").allTextContents()) expect(time).not.toMatch(/^0/);
+    await shot("inbox");
+    // The app's title is the folder and opens the folders, then Messages, then the mailbox.
+    if (await page.locator("[data-phone-header-row]").count()) {
+      await page.getByTestId("phone-folder-picker").click();
+      await expect(page.getByRole("dialog", { name: "Folders" }).getByTestId("account-chip")).toBeVisible();
+      await shot("folder-drawer");
+      await page.keyboard.press("Escape");
+    }
+    // A held row opens the message drawer without opening the conversation.
+    await rows.first().getByTestId("row-subject").dispatchEvent("pointerdown", { pointerType: "touch", bubbles: true, clientX: 200, clientY: 200 });
+    await expect(page.getByTestId("action-star")).toBeVisible();
+    await shot("held-row");
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("thread-pane")).toHaveCount(0);
+    await page.getByTestId("phone-search-open").click();
+    await expect(page.getByRole("searchbox", { name: "Search email" })).toBeFocused();
+    await shot("search");
+    await page.getByTestId("phone-search-back").click();
+    await rows.filter({ hasText: "Youth retreat" }).click();
+    await expect(page.getByTestId("thread")).toBeVisible();
+    await shot("conversation");
+    await page.getByTestId("message-actions").last().click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await shot("drawer");
+    await page.keyboard.press("Escape");
+    await page.getByTestId("reply-row").getByTestId("reply").click();
+    await composer.getByRole("textbox", { name: "Message" }).fill("Hi Ruth,\nThank you, this looks good. I will check the list tonight.");
+    await phone(500);
+    await shot("writing");
+    await page.goto(mail);
+  }
 });

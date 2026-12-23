@@ -20,6 +20,9 @@ import { PhoneMailList } from "@/components/office/mail/phone-mail-list";
 import { notify } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { publishDockAction } from "@/components/phone-nav/dock-action";
+import { publishTitleAction } from "@/components/phone-nav/title-action";
+import type { PhonePage } from "@/components/phone-nav/phone-header";
+import Link from "next/link";
 import { displayName, parseSender, shortDate } from "@/lib/office/mail-people";
 import { previewText } from "@/lib/office/mail-text";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -248,7 +251,7 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
   const actionsFor = (item: ThreadSummary) => ({ unread: Boolean(item.unread), starred: Boolean(item.starred), linked: Boolean(item.marker.contactId),
     onRead: () => void toggleRead(item), onStar: () => void toggleStar(item), onLink: (person: { id: string }) => linkPerson(item.ref, person.id),
     onUnlink: () => void linkPerson(item.ref, null).then((failure) => { if (failure) notify.error(failure); }), moves: moveTo, onMove: (folder: Folder) => void move(item.ref, folder) });
-  const [accountOpen, setAccountOpen] = useState(false);
+  const [pages, setPages] = useState<readonly PhonePage[]>([]);
 
   // On the phone's list the dock's round button writes a new message.
   const newMessage = useRef(() => {});
@@ -260,6 +263,14 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
     publishDockAction({ label: newLabel, run: () => newMessage.current() });
     return () => publishDockAction(null);
   }, [onList, newLabel]);
+
+  // On the phone's list the app's title is the folder, and opens the folders (with the app's other pages) as one drawer.
+  const listShown = mobile && !threadRef && !composer;
+  useEffect(() => {
+    if (!listShown) return;
+    publishTitleAction({ title: folderName, run: (other) => { setPages(other); setPaneOpen(true); } });
+    return () => publishTitleAction(null);
+  }, [listShown, folderName]);
 
   const selectedId = composer?.draftRef ?? threadRef;
   const refresh = () => { void loadFirst(); void loadFolders(); };
@@ -283,18 +294,16 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
     <div hidden={!!threadRef || !!composer}>
       {!threadRef && !composer && keptNotice}
       <PhoneMailList key={placeKey} self={self} unreadCount={unreadCount} inbox={inbox} onArchive={moveTo.includes("archive") && inbox ? (ref) => void move(ref, "archive") : undefined} onToggleRead={canMove ? (item) => void toggleRead(item) : undefined} mode={mode} threads={threads} drafts={draftList} search={search} folderName={folderName} onSearch={setSearch} onSelect={mode === "drafts" ? selectDraft : selectThread}
-        onLoadMore={() => void loadMore()} onRetry={() => { (mode === "drafts" ? setDraftList : setThreads)(emptyView() as never); void loadFirst(); }} onCompose={() => openComposer({})} onFolderPane={() => setPaneOpen(true)} tenantId={tenantId} accountName={folders.account?.name || self || t("title")} onAccount={() => setAccountOpen(true)} onStar={canMove ? (item) => void toggleStar(item) : undefined} actionsFor={actionsFor} filter={filter} onFilter={chooseFilter} />
+        onLoadMore={() => void loadMore()} onRetry={() => { (mode === "drafts" ? setDraftList : setThreads)(emptyView() as never); void loadFirst(); }} onCompose={() => openComposer({})} onFolderPane={() => setPaneOpen(true)} tenantId={tenantId} onStar={canMove ? (item) => void toggleStar(item) : undefined} actionsFor={actionsFor} filter={filter} onFilter={chooseFilter} />
     </div>
     <Sheet open={paneOpen} onOpenChange={setPaneOpen}>
       <SheetContent side="bottom" fit showCloseButton={false} className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-[26px] bg-background p-0 pt-2 pb-[env(safe-area-inset-bottom)]">
         <SheetHeader className="sr-only"><SheetTitle>{t("folders")}</SheetTitle><SheetDescription>{t("foldersDescription")}</SheetDescription></SheetHeader>
         {filterPane}
-      </SheetContent>
-    </Sheet>
-    <Sheet open={accountOpen} onOpenChange={setAccountOpen}>
-      <SheetContent side="bottom" fit showCloseButton={false} className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-[26px] bg-background p-0 pt-2 pb-[env(safe-area-inset-bottom)]">
-        <SheetHeader className="sr-only"><SheetTitle>{t("account.label")}</SheetTitle><SheetDescription>{t("account.more")}</SheetDescription></SheetHeader>
-        <MailFolders view={folders} place={place} onPlace={choosePlace} onRetry={() => { setFolders({ status: "loading", items: [] }); void loadFolders(); }} onRefresh={() => { refresh(); setAccountOpen(false); }} connection={connection} draftsAvailable={draftsAvailable} disconnect={disconnect} phone only="account" />
+        {/* The app's other pages (Messages), then the mailbox itself. */}
+        {pages.some((page) => !page.active) && <ul className="border-t px-3 py-2">{pages.filter((page) => !page.active).map((page) => { const Icon = page.icon; return <li key={page.id}>
+          <Button asChild variant="ghost" className="h-11 w-full justify-start gap-3 rounded-xl px-3 font-medium"><Link href={page.href} onClick={() => setPaneOpen(false)}>{Icon && <Icon aria-hidden="true" className="size-5 shrink-0" />}{page.id === "inbox" ? t("messages") : page.label}</Link></Button></li>; })}</ul>}
+        <div className="border-t"><MailFolders view={folders} place={place} onPlace={choosePlace} onRetry={() => { setFolders({ status: "loading", items: [] }); void loadFolders(); }} onRefresh={() => { refresh(); setPaneOpen(false); }} connection={connection} draftsAvailable={draftsAvailable} disconnect={disconnect} phone only="account" /></div>
       </SheetContent>
     </Sheet>
     {(composerPane || threadPane) && <section className="fixed inset-0 z-50 flex flex-col bg-background" aria-label={t("thread.label")} data-testid="thread-pane">{!composer && keptNotice}{composerPane || threadPane}</section>}

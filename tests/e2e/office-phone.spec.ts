@@ -4,7 +4,7 @@ import { expect as base, test, type Locator, type Page, type Route } from "./hel
 import { origin, signIn } from "./helpers/session";
 import { phoneListOrderProblems } from "./helpers/phone-list-order";
 import { settleForAxe } from "./helpers/settle";
-import { openDockApp, phoneTopRow, unifiedNavOn } from "./helpers/unified-nav";
+import { openDockApp, unifiedNavOn } from "./helpers/unified-nav";
 
 // Harvest Mobile M5a (4 Dec 2026): Office Mail and Calendar on phones, from the founder's harvest-mobile prototype (office.js mailbox(), thread(),
 // composer(), calendar(), eventDetail(), eventForm()) with already-approved kit-derived parts, plus the Phase 0 audit fixes in Office (Tasks search
@@ -139,10 +139,11 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   await expect(rows).toHaveCount(5);
   await expect(page.locator("[data-phone-dock]")).toBeVisible();
   // Email is Inbox's first section with the unified menu (the top row), the Office page pill before.
-  if (unifiedNavOn) await page.locator("[data-phone-identity]").click();
-  await expect((unifiedNavOn ? phoneTopRow(page) : page.getByRole("navigation", { name: "Pages" })).getByRole("link", { name: "Email" })).toHaveAttribute("aria-current", "page");
-  if (unifiedNavOn) await page.keyboard.press("Escape");
-  await expect(page.getByTestId("list-title")).toHaveText("Inbox");
+  if (!unifiedNavOn) await expect(page.getByRole("navigation", { name: "Pages" }).getByRole("link", { name: "Email" })).toHaveAttribute("aria-current", "page");
+  // With the app's header the folder is its title, and there is no second title line.
+  const folderTitle = unifiedNavOn ? page.locator("[data-phone-destination]") : page.getByTestId("list-title");
+  await expect(folderTitle).toHaveText("Inbox");
+  if (unifiedNavOn) await expect(page.getByTestId("list-title")).toHaveCount(0);
   await expect(page.getByTestId("day-heading").first()).toHaveText("Today");
   await expect(page.getByRole("heading", { level: 1, name: "Email" })).not.toBeInViewport();
   await expect(rows.first()).toContainText("Sunday gathering final details");
@@ -157,24 +158,21 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   const sheet = page.getByRole("dialog", { name: "Folders" });
   await expect(sheet.getByTestId("folder-inbox")).toHaveAttribute("aria-current", "true");
   await expect(sheet.getByTestId("folder-drafts")).toBeVisible();
+  // The same drawer lists the app's other page and, at its end, the mailbox with Refresh and Disconnect.
+  if (unifiedNavOn) await expect(sheet.getByRole("link", { name: "Messages" })).toBeVisible();
+  await expect(sheet.getByTestId("refresh")).toBeVisible();
+  await expect(sheet.getByTestId("account-more")).toBeVisible();
   await check(page, "mail-folders", sheet);
   await sheet.getByTestId("folder-archive").click();
-  await expect(page.getByTestId("list-title")).toHaveText("Archive");
-  await expect(page.getByTestId("list-title")).toBeInViewport();
+  await expect(folderTitle).toHaveText("Archive");
+  await expect(folderTitle).toBeInViewport();
   await expect(page.getByTestId("list-empty")).toBeVisible();
   await page.getByTestId("phone-folder-picker").click();
   await page.getByRole("dialog", { name: "Folders" }).getByTestId("folder-inbox").click();
   await expect(rows).toHaveCount(5);
 
-  // The mailbox, Refresh and Disconnect are behind the mailbox avatar.
-  await page.getByTestId("mailbox").click();
-  const account = page.getByRole("dialog", { name: "Connected mailbox" });
-  await expect(account.getByTestId("refresh")).toBeVisible();
-  await expect(account.getByTestId("account-more")).toBeVisible();
-  await page.keyboard.press("Escape");
-
   // Search opens full width from the round button at the bottom and goes to the mailbox; the count line follows the list.
-  expect(await phoneListOrderProblems(page, { chips: false })).toEqual([]);
+  expect(await phoneListOrderProblems(page, { lead: !unifiedNavOn, chips: false })).toEqual([]);
   await expect(page.locator("main [data-phone-count]")).toHaveText("· 5 conversations");
   await page.getByTestId("phone-search-open").click();
   const search = page.getByRole("searchbox", { name: "Search email" });

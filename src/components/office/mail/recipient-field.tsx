@@ -61,7 +61,7 @@ export function RecipientField({ tenantId, field, label, values, onChange, text,
           <Button type="button" variant="ghost" size="icon-responsive" className="-ms-2 shrink-0 rounded-full" aria-label={t("removeRecipient", { person: value })} onClick={() => onChange(values.filter((item) => item !== value))}><X aria-hidden="true" /></Button>
         </span>; })}
         <Input ref={inputRef} id={id} data-recipient-input={field} type="text" inputMode="email" autoComplete="off" value={text}
-          className={cn(values.length && !focused && !text ? "sr-only" : "h-11 min-w-32 flex-1", "rounded-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent")}
+          className={cn(!values.length || text ? "h-11 min-w-32 flex-1" : focused ? "h-11 w-0 min-w-px flex-1" : "sr-only", "rounded-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent")}
           onFocus={() => setFocused(true)}
           onBlur={() => { setFocused(false); if (text.trim()) commit(split(text)); }}
           onChange={(event) => { const value = event.target.value; if (/[,;]/.test(value)) commit(split(value)); else onText(value); }}

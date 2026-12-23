@@ -1,9 +1,8 @@
 /** Harvest-owned: no kit code of its own. It composes the shared PhoneListHead with the button-group15 PhoneRoundButton, the tables12 search InputGroup and the mail rows, arranged to the founder-approved email drawing (23 Dec 2026); notes in docs/ui-sources.md. */
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { flushSync } from "react-dom";
 import { useScrollChrome } from "@/components/phone-nav/scroll-chrome";
-import { MailAvatar } from "@/components/office/mail/mail-avatar";
 import { MailActions, type MailActionSet } from "@/components/office/mail/mail-actions";
 import { Archive, ArrowLeft, FileText, Inbox as InboxIcon, Mail, MailOpen, Menu, PenLine, RotateCw, Search, ShieldAlert, TriangleAlert, X } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -21,12 +20,14 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { type Draft, type ListFilter, type ThreadSummary } from "@/lib/office/mail";
 import { cn } from "@/lib/utils";
 
+const never = () => () => {};
+
 type Props = {
   mode: "threads" | "drafts"; threads: ListView<ThreadSummary>; drafts: ListView<Draft>; search: string; folderName: string; self?: string; unreadCount?: number; inbox: boolean;
   onSearch: (value: string) => void; onSelect: (ref: string) => void; onLoadMore: () => void; onRetry: () => void; onCompose: () => void; onFolderPane: () => void; filter: ListFilter; onFilter: (value: ListFilter) => void;
   /** Swipe actions, where the mailbox can do them. */
   onArchive?: (ref: string) => void; onToggleRead?: (item: ThreadSummary) => void;
-  tenantId: string; accountName: string; onAccount: () => void; onStar?: (item: ThreadSummary) => void;
+  tenantId: string; onStar?: (item: ThreadSummary) => void;
   /** The drawer of a held row. */
   actionsFor: (item: ThreadSummary) => MailActionSet;
 };
@@ -36,7 +37,7 @@ type Props = {
  * headings. Swipe a row left to archive it and right to mark it read or unread; both are also in the open conversation. The search works as on desktop
  * (sent to the mailbox's own search after a pause, never filtered locally).
  */
-export function PhoneMailList({ mode, threads, drafts, search, folderName, self, unreadCount, inbox, onSearch, onSelect, onLoadMore, onRetry, onCompose, onFolderPane, filter, onFilter, onArchive, onToggleRead, tenantId, accountName, onAccount, onStar, actionsFor }: Props) {
+export function PhoneMailList({ mode, threads, drafts, search, folderName, self, unreadCount, inbox, onSearch, onSelect, onLoadMore, onRetry, onCompose, onFolderPane, filter, onFilter, onArchive, onToggleRead, tenantId, onStar, actionsFor }: Props) {
   const t = useTranslations("OfficeMail");
   const view = mode === "drafts" ? drafts : threads, searching = search.trim().length > 0;
   const [draft, setDraft] = useState(search);
@@ -53,6 +54,8 @@ export function PhoneMailList({ mode, threads, drafts, search, folderName, self,
   const seek = () => { flushSync(() => setSeeking(true)); field.current?.focus(); };
   const leave = () => { setSeeking(false); clear(); };
   const unreadOn = filter === "unread";
+  // With the app's header above, the folder is its title; only a shell without it needs a title row here.
+  const headed = useSyncExternalStore(never, () => document.querySelector("[data-phone-header-row]") !== null, () => false);
   return <PhoneListHead className="flex w-full min-w-0 flex-col gap-2" aria-label={t("list.label")} role="region" data-testid="list-pane">
     {seeking && mode === "threads" ? <form id="phone-mail-search" role="search" {...phoneListSlot("lead")} className="col-span-2 flex items-center gap-1" onSubmit={(event) => { event.preventDefault(); submit(draft.trim()); field.current?.blur(); }}>
       <PhoneRoundButton label={t("search.back")} onClick={leave} data-testid="phone-search-back"><ArrowLeft aria-hidden="true" className="size-5" /></PhoneRoundButton>
@@ -62,14 +65,15 @@ export function PhoneMailList({ mode, threads, drafts, search, folderName, self,
         {(draft || searching) && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-sm" className="size-11" aria-label={t("search.clear")} onClick={() => { clear(); field.current?.focus(); }} data-testid="phone-search-clear"><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
       </InputGroup>
     </form> : <>
-      <div {...phoneListSlot("lead")} className="flex min-w-0 items-center gap-1">
-        <PhoneRoundButton label={t("folderPicker", { name: folderName })} aria-haspopup="dialog" onClick={onFolderPane} data-testid="phone-folder-picker"><Menu aria-hidden="true" className="size-5" /></PhoneRoundButton>
-        <h2 className="min-w-0 truncate text-lg font-semibold" data-testid="list-title">{folderName}</h2>
-      </div>
-      <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
-        <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" aria-label={t("account.label")} aria-haspopup="dialog" onClick={onAccount} data-testid="mailbox"><MailAvatar label={accountName} className="size-9 text-xs" /></Button>
-        <PhoneRoundButton label={t("compose.new")} onClick={onCompose} data-testid="compose-new" data-list-add=""><PenLine aria-hidden="true" className="size-5" /></PhoneRoundButton>
-      </div>
+      {headed ? <button type="button" className="hidden" onClick={onCompose} data-testid="compose-new">{t("compose.new")}</button> : <>
+        <div {...phoneListSlot("lead")} className="flex min-w-0 items-center gap-1">
+          <PhoneRoundButton label={t("folderPicker", { name: folderName })} aria-haspopup="dialog" onClick={onFolderPane} data-testid="phone-folder-picker"><Menu aria-hidden="true" className="size-5" /></PhoneRoundButton>
+          <h2 className="min-w-0 truncate text-lg font-semibold" data-testid="list-title">{folderName}</h2>
+        </div>
+        <div data-list-actions {...phoneListSlot("actions")} className="flex items-center">
+          <PhoneRoundButton label={t("compose.new")} onClick={onCompose} data-testid="compose-new"><PenLine aria-hidden="true" className="size-5" /></PhoneRoundButton>
+        </div>
+      </>}
       {mode === "threads" && <div {...phoneListSlot("chips")} className="min-w-0"><MailFilters filter={filter} onFilter={onFilter} ids={["all", "starred", "files"]} className="mx-0 px-0" /></div>}
     </>}
     <p data-phone-count {...phoneListSlot("count")} className="sr-only">
@@ -84,8 +88,8 @@ export function PhoneMailList({ mode, threads, drafts, search, folderName, self,
         : searching ? <EmptyState icon={Search} title={t("list.noMatch")} solid action={<Button type="button" variant="outline" size="responsive" onClick={clear}>{t("list.clear")}</Button>} />
           : <EmptyState icon={InboxIcon} title={t("list.empty")} solid />}</div>}
     {view.status === "ready" && (view.items.length > 0 || view.nextCursor) && <>
-      {view.partial && <Alert role="status" data-testid="partial-notice"><TriangleAlert aria-hidden="true" /><AlertDescription>{t("list.partial")}</AlertDescription></Alert>}
-      <div className="-mx-4 -mt-2 pb-16" data-testid="list">
+      {view.partial && <div className="pb-4"><Alert role="status" data-testid="partial-notice"><TriangleAlert aria-hidden="true" /><AlertDescription>{t("list.partial")}</AlertDescription></Alert></div>}
+      <div className={cn("-mx-4 -mt-2", !view.nextCursor && "pb-16")} data-testid="list">
         {mode === "threads" ? byDay(threads.items).map((group, index) => <section key={group.key}>
           <DayHeading day={group.day} date={group.date} first={index === 0} />
           <ul>{group.items.map((item) => <li key={item.ref}>
@@ -96,7 +100,7 @@ export function PhoneMailList({ mode, threads, drafts, search, folderName, self,
         </section>) : <ul>{drafts.items.map((item) => <li key={item.ref}><DraftRow item={item} onSelect={() => onSelect(item.ref)} /></li>)}</ul>}
       </div>
       {view.more === "error" && <Alert variant="destructive" role="alert"><AlertDescription>{t("list.moreFailed")}</AlertDescription></Alert>}
-      {view.nextCursor && <div className="text-center"><Button type="button" variant="outline" size="responsive" disabled={view.more === "loading"} onClick={onLoadMore} data-testid="load-more">{view.more === "loading" ? t("list.loadingMore") : t("list.loadMore")}</Button></div>}
+      {view.nextCursor && <div className="-mx-4 pb-16"><Button type="button" variant="ghost" size="responsive" className="h-12 w-full rounded-none text-muted-foreground" disabled={view.more === "loading"} onClick={onLoadMore} data-testid="load-more">{view.more === "loading" ? t("list.loadingMore") : t("list.loadMore")}</Button></div>}
     </>}
     {mode === "threads" && !seeking && <div className={cn("pointer-events-none fixed inset-x-4 bottom-[calc(88px+env(safe-area-inset-bottom))] z-20 flex items-center justify-between transition-[translate,opacity] duration-200 motion-reduce:transition-none", hidden && "translate-y-40 opacity-0")}
       data-scroll-chrome="own" data-density="comfortable" inert={hidden} data-testid="list-float">

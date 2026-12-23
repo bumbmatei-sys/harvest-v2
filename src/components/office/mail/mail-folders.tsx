@@ -56,7 +56,7 @@ export function MailFolders({ view, place, onPlace, onRetry, onRefresh, onCompos
       </PopoverContent>
     </Popover>
   </div>;
-  return <nav aria-label={t("folders")} className={cn("flex flex-col gap-3", phone ? "px-3 pt-4 pb-4" : "p-3")} data-testid="folder-pane">
+  return <nav aria-label={only === "account" ? t("account.label") : t("folders")} className={cn("flex flex-col gap-3", phone ? "px-3 pt-4 pb-4" : "p-3")} data-testid={only === "account" ? "mailbox-pane" : "folder-pane"}>
     {phone && only !== "folders" && account}
     {only !== "account" && <>
     {onCompose && <Button type="button" size="lg" className="h-11 w-full rounded-full" onClick={onCompose} data-testid="compose-new"><PenLine aria-hidden="true" />{t("compose.new")}</Button>}

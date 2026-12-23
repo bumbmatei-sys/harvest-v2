@@ -30,9 +30,9 @@ export function dayOf(date: Date, now = new Date()): Day {
 }
 
 /** A time today, otherwise the day and month; the year only when it is not this one. */
-type ShortDate = { hour?: "2-digit"; minute?: "2-digit"; day?: "numeric"; month?: "short"; year?: "numeric" };
+type ShortDate = { hour?: "numeric"; minute?: "2-digit"; day?: "numeric"; month?: "short"; year?: "numeric" };
 export function shortDate(date: Date, now = new Date()): ShortDate {
-  if (dayOf(date, now) === "today") return { hour: "2-digit", minute: "2-digit" };
+  if (dayOf(date, now) === "today") return { hour: "numeric", minute: "2-digit" };
   return { day: "numeric", month: "short", ...(date.getFullYear() !== now.getFullYear() && { year: "numeric" }) };
 }
 

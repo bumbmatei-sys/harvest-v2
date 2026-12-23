@@ -8418,6 +8418,7 @@
     "pageTitle": "Email",
     "promise": "Messages are read live and never stored in Harvest.",
     "sidebarLabel": "Email folders",
+    "messages": "Messages",
     "folders": "Folders",
     "foldersDescription": "Choose a folder.",
     "retry": "Try again",
