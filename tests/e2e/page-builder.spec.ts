@@ -44,6 +44,13 @@ test("a phone builds the page on one screen", async ({ page }) => {
   await expect(builder).toBeVisible();
   await expect(page.locator("[data-phone-dock]")).toBeHidden();
   await expect(page.locator("[data-builder-title]")).toBeVisible();
+  // The drawn buttons themselves, not their touch areas.
+  for (const button of ["[data-builder-publish]", "[data-builder-add]"]) {
+    const drawn = await page.locator(button).evaluate((element) => ({ height: element.getBoundingClientRect().height, size: parseFloat(getComputedStyle(element).fontSize), inset: getComputedStyle(element, "::before").content }));
+    expect(drawn.height, button).toBeGreaterThanOrEqual(44);
+    expect(drawn.size, button).toBeGreaterThanOrEqual(14);
+    expect(drawn.inset, button).toBe("none");
+  }
   await shot(page, "1-empty");
 
   const cover = builder.locator('[data-image-slot="cover"]'), photo = builder.locator('[data-image-slot="circle"]');
@@ -72,7 +79,9 @@ test("a phone builds the page on one screen", async ({ page }) => {
   const drawer = page.locator("[data-builder-drawer]");
   await drawer.getByLabel("Link (https)").fill("youtube.com/@openfields");
   await drawer.getByLabel("Link (https)").blur();
-  await expect(drawer.getByLabel("Label", { exact: true })).toHaveValue("YouTube");
+  // The site's name is only suggested, in grey.
+  await expect(drawer.getByLabel("Label", { exact: true })).toHaveValue("");
+  await expect(drawer.getByLabel("Label", { exact: true })).toHaveAttribute("placeholder", "YouTube");
   await shot(page, "5-block-drawer");
   await page.keyboard.press("Escape");
   await expect(builder.locator("[data-builder-block]")).toContainText(["YouTube"]);
@@ -133,7 +142,7 @@ test("one bad link does not stop the rest, survives a reload, and nothing typed 
   await drawer.getByRole("textbox", { name: "Text", exact: true }).fill("Saved beside a bad link.");
   await page.keyboard.press("Escape");
   await expect.poll(async () => (await stored()).map((block) => block.type)).toEqual(["text"]);
-  await expect(builder.getByRole("status").filter({ hasText: "Check marked items" })).toBeVisible();
+  await expect(builder.getByRole("status").filter({ hasText: "Needs a fix" })).toBeVisible();
   await page.reload();
   await expect(builder.locator("[data-builder-block]")).toHaveCount(2);
   await expect(builder.locator("[data-builder-block]").first()).toContainText("Needs attention");
@@ -334,5 +343,50 @@ test("text kept on the phone never replaces newer text by itself: the person is 
   await reopen();
   await expect(older).toHaveCount(0);
   await expect(builder.locator("[data-builder-block]")).toHaveCount(0);
+});
+
+test("the phone's Back closes what is open, then leaves", async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Back Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/home`);
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  const builder = page.locator("[data-builder-screen]"), preview = page.locator("[data-bio-preview-drawer]");
+  await page.locator("[data-bio-preview-open]").click();
+  await expect(preview).toBeVisible();
+  await page.goBack();
+  await expect(preview).toHaveCount(0);
+  await expect(builder).toBeVisible();
+  await builder.locator('[data-builder-section="design"]').click();
+  await expect(page.locator('[data-builder-panel="design"]')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator("[data-builder-panel]")).toHaveCount(0);
+  await expect(builder).toBeVisible();
+  // Closed on screen, its history entry goes with it: one Back leaves.
+  await page.locator("[data-builder-add]").click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-builder-add-drawer]")).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/home$`));
+});
+
+test("Escape pressed while the Settings pop-up closes does not leave focus behind the drawer", async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Focus Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  await page.locator('[data-builder-section="details"]').click();
+  await page.getByRole("link", { name: "Edit details" }).click();
+  await expect(page).toHaveURL(/settings=ministry/);
+  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  await expect(settings).toBeVisible();
+  await page.goBack();
+  await page.keyboard.press("Escape");
+  await expect(settings).toHaveCount(0);
+  const panel = page.locator('[data-builder-panel="details"]');
+  await expect(panel).toBeVisible();
+  await expect.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
 });
 
