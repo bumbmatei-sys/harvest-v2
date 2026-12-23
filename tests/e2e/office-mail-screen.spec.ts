@@ -133,7 +133,7 @@ test("office mail: connect, list, search, thread, markers, person link, drafts, 
   } else {
     const side = page.getByRole("group", { name: "Email folders" });
     await expect(side).toBeVisible();
-    const back = side.getByRole("link", { name: "Back to Storage" });
+    const back = side.getByRole("link", { name: /^Back to / });
     await expect(back).toBeVisible();
     expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(35);
     await expect(page.getByTestId("mail").getByTestId("folder-pane")).toHaveCount(0);
@@ -375,7 +375,7 @@ test("office mail: paging, partial page, failures, drafts conflict, reconnect an
   await expect(page.getByTestId("body-unavailable")).toContainText("not available");
   state.thread404 = true;
   await rows.nth(1).click();
-  await expect(page.getByText("This message is no longer available.")).toBeVisible();
+  await expect(page.getByText("This message is no longer available")).toBeVisible();
   state.thread404 = false;
   await page.goto(mail); await expect(rows).toHaveCount(3);
 

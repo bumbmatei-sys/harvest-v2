@@ -58,8 +58,9 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
     const target = opener.current?.isConnected && opener.current !== document.body ? opener.current : transactionsHeading.current ?? mainRef.current;
     target?.focus();
   };
-  // The + in the top row (and the create intent "expense") opens a small sheet: Record gift first, Record expense second. The shell's floating + is hidden here (moneyStyles).
-  useCreateIntent("expense", () => setSheet({ kind: "record" }), canExport);
+  // The + in the top row opens a small sheet: Record gift first, Record expense second. Create's "Expense" row asks for the expense form itself (the sheet, with
+  // its "new project" line, only where nothing can be recorded yet). The shell's floating + is hidden here (moneyStyles).
+  useCreateIntent("expense", () => setSheet(data.view.manage && data.transactions !== null && data.view.currency !== null ? { kind: "expense" } : { kind: "record" }), canExport);
   const { view, transactions } = data, currency = view.currency, manage = view.manage && transactions !== null;
   const project = projects.find((entry) => entry.id === projectId) ?? projects[0];
   const money = (cents: string) => wholeMoney(cents, currency, locale);
@@ -215,7 +216,7 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
       </Tabs>
     </main>
 
-    {sheet && <MoneySheet busy={saving} open onCloseAutoFocus={returnFocus} onOpenChange={(open) => { if (!open) setSheet(null); }} title={sheetTitle}>
+    {sheet && <MoneySheet busy={saving} open onCloseAutoFocus={returnFocus} onOpenChange={(open) => { if (!open) setSheet(null); }} title={sheetTitle} backLabel={sheet.kind === "detail" ? t("detail.back") : undefined}>
       {sheet.kind === "gift" && <MoneyForm mode="gift" currency={currency} projectName={project?.name ?? ""} raisedCents={raised ?? "0"} remainingCents={remaining} today={today} onSubmit={(value) => track(recordGift(value))} />}
       {sheet.kind === "expense" && <MoneyForm mode="expense" currency={currency} projectName={project?.name ?? ""} raisedCents={raised ?? "0"} remainingCents={remaining} today={today} expense={sheet.edit}
         onSubmit={(value) => track(recordExpense(value, sheet.edit))} />}

@@ -20,7 +20,7 @@ import { SendStep, type ListOption, type SenderOption, type When } from "@/compo
 import { ReviewStep, type Dispatch, type TestResult } from "@/components/newsletter/review-step";
 import { TemplatePicker } from "@/components/newsletter/template-picker";
 import { useCrmRequest } from "@/components/crm/request";
-import { emailDocumentSchema, isEmailDocument, type BrandKit, type EmailBlock, type EmailDocument } from "@/lib/email/blocks";
+import { emailDocumentSchema, isEmailDocument, withBrand, type BrandKit, type EmailBlock, type EmailDocument } from "@/lib/email/blocks";
 import { inboxCheck } from "@/lib/email/inbox-check";
 import { blankDocument, templateDocument, type TemplateId } from "@/lib/email/templates";
 import { commit, redo, startHistory, undo } from "@/lib/crm-forms";
@@ -39,14 +39,17 @@ export function CampaignEditor({ tenantId, ministryName, timeZone, campaign, bra
   suggestions: boolean; tenantId: string; ministryName: string; timeZone: string; campaign: CampaignData; brandKit: { kit: BrandKit; version: number }; lists: ListOption[]; groups: ListOption[]; senders: SenderOption[];
 }) {
   const t = useTranslations("NewsletterCampaigns"), e = useTranslations("NewsletterCampaigns.editor"), d = useTranslations("NewsletterCampaigns.defaults"), request = useCrmRequest();
-  const initial = useMemo<Draft>(() => ({
+  const initial = useMemo<Draft>(() => {
+    // A stored email can lack some or all of its brand details (an old send): the gaps take the plain defaults, never a crash.
+    const stored = isEmailDocument(campaign.content) ? withBrand(campaign.content as EmailDocument) : null;
+    return {
     name: campaign.name, subject: campaign.subject, preheader: campaign.preheader ?? "",
     // An email saved before the ministry set its mailing address starts with the one from Sender; autosave stores it.
-    doc: isEmailDocument(campaign.content) ? (campaign.content.brand.address.trim() || !brandKit.kit.address.trim() ? campaign.content as EmailDocument
-      : { ...(campaign.content as EmailDocument), brand: { ...(campaign.content as EmailDocument).brand, address: brandKit.kit.address } }) : blankDocument(brandKit.kit),
+    doc: stored ? (stored.brand.address.trim() || !brandKit.kit.address.trim() ? stored : { ...stored, brand: { ...stored.brand, address: brandKit.kit.address } }) : blankDocument(brandKit.kit),
     listIds: campaign.selection.listIds, segmentIds: campaign.selection.segmentIds, senderId: campaign.senderId, replyToId: campaign.replyToId,
+    };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), []);
+  }, []);
   const [history, setHistory] = useState(() => startHistory(initial));
   const [dispatch, setDispatch] = useState<Dispatch>({ state: campaign.state, version: campaign.version, scheduledAt: campaign.scheduledAt ?? null, timezone: campaign.timezone ?? null, frozenAt: campaign.frozenAt ?? null });
   // Only a draft (or a reviewed draft) can change; a scheduled, cancelled or sent email is frozen.
@@ -139,7 +142,8 @@ export function CampaignEditor({ tenantId, ministryName, timeZone, campaign, bra
       actions={<>
         <Button type="button" variant="ghost" size="icon" className="size-11" disabled={!history.past.length} aria-label={e("undo")} onClick={() => setHistory(undo)}><Undo2 aria-hidden="true" /></Button>
         <Button type="button" variant="ghost" size="icon" className="size-11" disabled={!history.future.length} aria-label={e("redo")} onClick={() => setHistory(redo)}><Redo2 aria-hidden="true" /></Button>
-        <Button type="button" variant="outline" className="min-h-11" onClick={() => void sendTest()}><Send aria-hidden="true" />{e("sendTest")}</Button>
+        {/* The Review step has its own test send, so the header does not offer a second one there. */}
+        {step !== "review" && <Button type="button" variant="outline" className="min-h-11" onClick={() => void sendTest()}><Send aria-hidden="true" />{e("sendTest")}</Button>}
       </>}
       steps={[{ id: "write", label: e("write") }, { id: "send", label: e("send") }, { id: "review", label: e("review") }]} current={step} onStep={setStep} stepsLabel={e("steps")}
       preview={preview} previewLabel={e("preview")} sidebar={sidebar}>

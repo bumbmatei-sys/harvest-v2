@@ -33,7 +33,7 @@ export function QuickNewTask({ tenantId, onClose }: { tenantId: string; onClose:
       title: value("title"), body: value("notes"), priority: value("priority") || "none", dueAt: date ? `${date}T${value("time") || "09:00"}` : null,
       assigneeUserId: value("owner") || null, projectId: value("project") || null } }), [], false);
   }
-  return <QuickSheet formId="task" title={t("taskTitle")} submitLabel={t("saveTask")} busyLabel={tasks("saving")} busy={state.busy} submitDisabled={me === null || state.blocked} error={state.error} onClose={onClose} onSubmit={submit}>
+  return <QuickSheet long formId="task" title={t("taskTitle")} submitLabel={t("createTask")} busyLabel={tasks("saving")} busy={state.busy} submitDisabled={me === null || state.blocked} error={state.error} onClose={onClose} onSubmit={submit}>
     <QuickField id="qn-task-title" label={t("title")}><Input id="qn-task-title" name="title" required maxLength={200} autoComplete="off" /></QuickField>
     <div className="grid grid-cols-2 gap-[10px]">
       <QuickField id="qn-task-date" label={t("due")}><Input id="qn-task-date" name="date" type="date" /></QuickField>

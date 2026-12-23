@@ -310,7 +310,7 @@ export const kitProvenance: readonly KitItemRecord[] = [
     localChanges: "Kit code (34 of 71 lines identical, 47%; kit file modal-dialogs/14, 103 lines): the dialog with a title and one line, the radio group of two choice cards (FieldLabel around a horizontal Field with a title, a dot badge and a description, the radio at the end) and the footer with an outline and a primary button. Changed: Which version to keep? with Keep mine and Keep the current one; each card shows that version's state (Checked in or Not checked in, StatusBadge) and its time; Later and Keep; 44px controls below 1024px; keyed by the conflict so each starts at Keep mine. No plans, prices or trial badges. Also used for the Limit reached dialog (plan-limit-dialog.tsx, approved again 17 Dec 2026, Plan and usage screens): the same dialog structure with the meter and its limit, See plans for owners, and no radio choice, trial or price." },
   // Courses and products: cover, attachments, resources (founder approved the kit list on 6 Dec 2026): registry files[].content read on 6 Dec; identical lines by
   // scripts/ui-identical.sh against the item's index.tsx.
-  { item: "empty-state11", tier: "premium", registryRetrieved: "2026-12-06", installed: "2026-12-06", approvedBy: "founder", approvedOn: "2026-12-06", files: ["src/components/catalog/resources-empty.tsx", "src/components/cards-empty-state.tsx"],
+  { item: "empty-state11", tier: "premium", registryRetrieved: "2026-12-06", installed: "2026-12-06", approvedBy: "founder", approvedOn: "2026-12-06", files: ["src/components/cards-empty-state.tsx"],
     localChanges: "Kit code (49 of 62 lines identical, 79%; kit file 75 lines): the faded grid background, the three tilted file cards with small type badges and the Empty title. Changed: PDF, TXT and IMG labels on the soft accent tokens instead of raw blue, red and green; framed by a bordered box inside the Resources card; one title from the catalogue (No files yet). Not used: the description naming a search term and the Clear filters button (there is nothing to clear). Event check-in offline screen (approved again 9 Dec 2026, chosen over empty-state18; registry files[].content read 9 Dec): the layout moved into the shared cards-empty-state.tsx (36 of 59 lines identical, 61%) with the kit's optional description and action restored; resources-empty.tsx is now a consumer (3 of 12, 25%) with the same output, and the check-in offline screen (events/check-in/offline-empty.tsx, 3 of 17, 17%) shows QR, Tap and Sync cards, You are offline and a Try again button." },
   // Ministry administration screens (founder approved the kit list on 5 Dec 2026): code taken from the registry (files[].content)
   // on 5 Dec. Identical lines by scripts/ui-identical.sh against the item's index.tsx. tables16 needs TanStack Table: only its layout is used, on DataTable.
@@ -792,6 +792,18 @@ export const iconProvenance = {
   approvedOn: "2026-12-22",
   packages: [{ name: "@hugeicons/core-free-icons", version: "4.5.1", license: "MIT" }, { name: "@hugeicons/react", version: "1.1.11", license: "MIT" }],
   attribution: 'Home icon: "home-smile-linear" from Solar by 480 Design, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), stroke adjusted.',
+} as const;
+
+/**
+ * The desktop frame (sidebar straight on the frame colour, the page as one rounded sheet). Layout reference only: Harvest-written CSS in globals.css
+ * (`data-app-frame`), no kit code copied, so no file carries a kit header for it.
+ */
+export const desktopFrameReference = {
+  item: "dashboard-page-layout1",
+  registry: "@shadcnuikit",
+  approvedBy: "founder",
+  approvedOn: "2026-12-22",
+  files: ["src/app/globals.css"],
 } as const;
 
 /** Personal tool screens matched to the founder's navigation reference (22 Dec 2026): existing shadcn primitives and shared pieces only, no new kit item. */

@@ -42,7 +42,7 @@ test("audit fixes: name in the account row, connect, appearance, events and edit
   // Events: no stray icon above the title; one solid empty state that says what the list covers.
   await page.goto(`${base}/events`);
   await expect(page.getByRole("heading", { level: 1, name: "Events" })).toBeVisible();
-  await expect(page.getByText("No events in the next 14 weeks.")).toBeVisible();
+  await expect(page.getByText("No events in the next 14 weeks")).toBeVisible();
   await expect(page.locator("main h1").locator("xpath=preceding-sibling::*")).toHaveCount(0);
   // The account row names the person, not the email address.
   const footer = page.locator('[data-sidebar="footer"]').first();

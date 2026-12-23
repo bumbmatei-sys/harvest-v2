@@ -12,8 +12,10 @@ async function expectActionSizes(page: Page, width: number) {
   expect(await actions.count()).toBeGreaterThan(0);
   for (const action of await actions.all()) {
     const box = await action.boundingBox();
-    expect(box?.width).toBe(expected);
-    expect(box?.height).toBe(expected);
+    // The collapsed sidebar is the labelled rail: its foot's buttons are the rail's 40px circles (founder, 22 Dec 2026).
+    const size = await action.evaluate((el) => Boolean(el.closest('[data-collapsible="icon"] [data-slot="sidebar-footer"]'))) ? 40 : expected;
+    expect(box?.width).toBe(size);
+    expect(box?.height).toBe(size);
   }
 }
 

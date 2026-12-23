@@ -22,9 +22,10 @@ export type TrendPoint = { day: string; values: Record<string, number | null>; n
  * above the chart already names the series. `period="month"`: each point is a month (`day` is its first day) and reads as one ("Jan", "January
  * 2026") in the axis, tooltip and table.
  */
-export function ReportTrendCard({ id, title, description, caption, dayHeader, points, series, noDataLabel, children, variant = "line", action, format: write, legend = true, period = "day" }: {
+export function ReportTrendCard({ id, title, description, caption, dayHeader, points, series, noDataLabel, children, variant = "line", action, format: write, legend = true, period = "day", curve = "monotone" }: {
   id: string; title: string; description?: string; caption: string; dayHeader: string; points: readonly TrendPoint[]; series: readonly TrendSeries[];
   noDataLabel?: string; children?: ReactNode; variant?: "line" | "area"; action?: ReactNode; format?: (value: number) => string; legend?: boolean; period?: "day" | "month";
+  /** `linear` for counts per day, so the line draws no hills between days. */ curve?: "monotone" | "linear";
 }) {
   const t = useTranslations("CrmReports"), format = useFormatter();
   const config = Object.fromEntries(series.map((item) => [item.key, { label: item.label, color: item.color }])) satisfies ChartConfig;
@@ -62,7 +63,7 @@ export function ReportTrendCard({ id, title, description, caption, dayHeader, po
               <YAxis {...yAxis} />
               {tooltip}
               {legend && <ChartLegend content={<ChartLegendContent />} />}
-              {series.map((item) => <Area key={item.key} dataKey={item.key} type="monotone" fill={`url(#${id}-fill-${item.key})`} stroke={`var(--color-${item.key})`} strokeWidth={1.5}
+              {series.map((item) => <Area key={item.key} dataKey={item.key} type={curve} fill={`url(#${id}-fill-${item.key})`} stroke={`var(--color-${item.key})`} strokeWidth={1.5}
                 dot={data.length <= 7} connectNulls={false} isAnimationActive={false} />)}
             </AreaChart> : <LineChart accessibilityLayer={false} data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
@@ -70,7 +71,7 @@ export function ReportTrendCard({ id, title, description, caption, dayHeader, po
               <YAxis {...yAxis} />
               {tooltip}
               {legend && <ChartLegend content={<ChartLegendContent />} />}
-              {series.map((item) => <Line key={item.key} dataKey={item.key} type="monotone" stroke={`var(--color-${item.key})`} strokeWidth={2} dot={data.length <= 7} connectNulls={false} isAnimationActive={false} />)}
+              {series.map((item) => <Line key={item.key} dataKey={item.key} type={curve} stroke={`var(--color-${item.key})`} strokeWidth={2} dot={data.length <= 7} connectNulls={false} isAnimationActive={false} />)}
             </LineChart>}
           </ChartContainer>
         </div>

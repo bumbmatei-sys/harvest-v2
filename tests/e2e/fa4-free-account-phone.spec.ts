@@ -222,10 +222,10 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await expect(fresh).toHaveURL(/\/account\/profile\?settings=/);
   await fresh.close();
 
-  // Desktop 1440: the profile has the signed-in rail with its account menu, title, email, Your data and Back to your account; purchases keep the cards.
+  // Desktop 1440: the profile sits in the personal frame (the rail, no brand header) with its title, email, Your data and Back to your account; purchases keep the cards.
   await member.setViewportSize({ width: 1440, height: 1000 });
   await member.goto("/account/profile");
-  await expect(member.locator("[data-free-rail-account]")).toBeVisible();
+  await expect(member.locator('[data-slot="sidebar"]').getByRole("link", { name: "Profile", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(member.getByRole("heading", { name: "Your personal profile", level: 1 })).toBeVisible();
   await expect(member.getByTestId("account-phone-header")).toBeHidden();
   await expect(member.getByRole("heading", { name: "Your data" })).toBeVisible();

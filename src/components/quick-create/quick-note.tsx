@@ -1,4 +1,5 @@
 "use client";
+import { navigationBlocked } from "@/hooks/use-unsaved-changes-guard";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -49,8 +50,8 @@ export function QuickNote({ tenantId, ministryName, canLinkPerson, onClose }: { 
     }
     const url = editorUrl(saved.doc.id);
     onClose();
-    if (openEditor) { router.push(url); return; }
-    notify.success(t("noteSaved"), { action: { label: t("open"), onClick: () => router.push(url) } }); router.refresh();
+    if (openEditor) { if (!navigationBlocked(url)) router.push(url); return; }
+    notify.success(t("noteSaved"), { action: { label: t("open"), onClick: () => { if (!navigationBlocked(url)) router.push(url); } } }); router.refresh();
   }
   function openInEditor(button: HTMLButtonElement) {
     const form = button.form;

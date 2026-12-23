@@ -7,6 +7,8 @@ import { getDb } from "@/db/client";
 import { getAccountProfile } from "@/server/account-profile";
 import { communitiesEnabled } from "@/server/communities-mode";
 import { joinedCommunities } from "@/server/community-joining";
+import { servingShifts } from "@/server/serving-shifts";
+import { homeChurch } from "@/server/home-church";
 import { personalNoticeSummary } from "@/server/personal-notices";
 import { nextPersonalEvent, personalEventList } from "@/server/personal-events";
 import { listPersonalPins } from "@/server/personal-pins";
@@ -29,14 +31,14 @@ import { getPersonalHome } from "@/server/personal-home";
 import { HomeLine, HomeTile } from "@/components/home/home-group";
 import { avatarTone } from "@/lib/avatar-tone";
 import { HomeLearningCard } from "@/components/home/home-learning-card";
-import { HomeChurchLink } from "@/components/home/home-church-link";
-import { churchDirectoryListingEnabled } from "@/server/church-directory";
-import { homeChurch } from "@/server/home-church";
+import { PublicFrame } from "@/components/connect/public-frame";
+import { PersonalAccount } from "@/components/account/personal-account";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { PersonalSignOut } from "@/components/connect/personal-sign-out";
 import { BlockHeading } from "@/components/home/block-heading";
 import { CommunityRows } from "@/components/home/community-rows";
 import { HomeDashboard, type HomeBlock } from "@/components/home/home-dashboard";
+import { DesktopHomeHeader } from "@/components/home/desktop-home-header";
 import { HomeEmptyCard } from "@/components/home/home-focus";
 import { VerseOfTheDayCard } from "@/components/home/verse-of-the-day-card";
 import { verseOfTheDay } from "@/server/verse-of-the-day";
@@ -53,6 +55,7 @@ import { unifiedNavEnabled } from "@/server/unified-nav";
 import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
 import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
+import { HarvestLogo } from "@/components/brand/harvest-logo";
 export const dynamic="force-dynamic";
 export const metadata={robots:{index:false,follow:false},referrer:"no-referrer"};
 
@@ -70,22 +73,50 @@ export default async function Welcome({searchParams}:{searchParams:Promise<{from
  const t=await getTranslations("Invitations"),setup=await getTranslations("AccountProfile"),start=await getTranslations("FreeApp");
  // A person who owns no ministry can start one here (one owned ministry per account, 17 Dec 2026); the free account menu offers it too on phones.
  const {owns}=await landingFor(db,session.user.id,undefined);
+ // Home offers serving only where the Serving page itself is open.
+ const serving=communitiesEnabled()&&freeCatalogEnabled()?await nextServing(session.user.id):null;
  // Phone (Harvest Mobile free app, default since 4 Dec 2026): the free app's top bar and dock on its Home tab, as on Discover and Coming soon.
  // FA-3: the + on Home offers what this person can create today (a post in a joined community that lets them post).
  const phone:FreePhoneProps|null=communitiesEnabled()?{unified:unifiedNavEnabled(),apps:personalAppGates(),tab:"home",page:"dashboard",signedIn:true,name:session.user.name,returnTo:"/account/welcome",create:await freeCreateOptions(db,session.user.id)}:null;
- const frame=phone?{phoneHeader:<FreePhoneHeader {...phone}/>,headerClassName:freePhoneHeaderClass(phone.unified),mainClassName:`pt-4 pb-10 lg:py-16 ${phoneDockPadding}`,after:<FreePhoneDock {...phone}/>}:{};
- // The signed-in member shell, so desktop has the rail and its account menu here too.
- const shell={signedIn:true,tab:"home" as const,brand:t("personalBrand"),...frame};
+ const frame=phone?{header:<><p className="hidden items-center gap-2 text-base font-semibold lg:flex"><HarvestLogo className="size-6 text-foreground" />{t("personalBrand")}</p><FreePhoneHeader {...phone}/></>,
+  headerClassName:freePhoneHeaderClass(phone.unified),mainClassName:`pt-4 pb-10 lg:py-16 ${phoneDockPadding}`,after:<FreePhoneDock {...phone}/>}:{};
  const welcome=<div className="space-y-6"><h1 className="text-3xl font-semibold">{t("welcomeTitle")}</h1><p className="max-w-prose">{t("welcomeBody")}</p>
- <div className="flex flex-wrap gap-3"><Button asChild className="min-h-11"><Link href="/resources/start" prefetch={false}>{t("resources")}</Link></Button><Button asChild variant="outline" className="min-h-11"><Link href="/account/profile">{t("profile")}</Link></Button>{communitiesEnabled()&&<><Button asChild variant="outline" className="min-h-11"><Link href="/discover" prefetch={false}>{t("discover")}</Link></Button><Button asChild variant="outline" className="min-h-11"><Link href="/account/communities" prefetch={false}>{t("myCommunities")}</Link></Button></>}{profile.onboarding==="skipped"&&<Button asChild variant="outline" className="min-h-11"><Link href={setupHref}>{setup("finishSetup")}</Link></Button>}{source!=="/resources/start"&&<Button asChild variant="outline" className="min-h-11"><Link href={source} prefetch={false}>{t("return")}</Link></Button>}{!owns&&<Button asChild variant="outline" className="min-h-11"><Link href="/workspaces/new" prefetch={false}>{start("startMinistry")}</Link></Button>}<Button asChild variant="outline" className="min-h-11"><Link href="/connect/rights" prefetch={false}>{t("responseRights")}</Link></Button></div><PersonalSignOut/></div>;
- if(!phone)return <DiscoverFrame {...shell}>{welcome}</DiscoverFrame>;
- return <DiscoverFrame {...shell}><div className="max-lg:hidden">{welcome}</div><div className="lg:hidden">{await personalHome({userId:session.user.id,name:profile.name,title:t("welcomeTitle"),
-  extras:<div className="flex flex-col gap-2">{profile.onboarding==="skipped"&&<Button asChild variant="outline" className="min-h-11 w-full"><Link href={setupHref}>{setup("finishSetup")}</Link></Button>}{source!=="/resources/start"&&<Button asChild variant="outline" className="min-h-11 w-full"><Link href={source} prefetch={false}>{t("return")}</Link></Button>}</div>,
-  hasExtras:profile.onboarding==="skipped"||source!=="/resources/start",phone})}</div></DiscoverFrame>;
+ <div className="flex flex-wrap gap-3"><Button asChild className="min-h-11"><Link href="/resources/start" prefetch={false}>{t("resources")}</Link></Button><Button asChild variant="outline" className="min-h-11"><Link href="/account/profile">{t("profile")}</Link></Button>{communitiesEnabled()&&<><Button asChild variant="outline" className="min-h-11"><Link href="/discover" prefetch={false}>{t("discover")}</Link></Button><Button asChild variant="outline" className="min-h-11"><Link href="/account/communities" prefetch={false}>{t("myCommunities")}</Link></Button></>}{personalAppGates().churches&&<Button asChild variant="outline" className="min-h-11"><Link href="/account/churches" prefetch={false}>{(await getTranslations("PersonalHome.body"))("findChurch")}</Link></Button>}{serving&&<Button asChild variant="outline" className="min-h-11"><Link href="/account/serving" prefetch={false} data-welcome-serving="">{(await getTranslations("PersonalHome.body"))("yourServingNext",{line:serving.line})}</Link></Button>}{profile.onboarding==="skipped"&&<Button asChild variant="outline" className="min-h-11"><Link href={setupHref}>{setup("finishSetup")}</Link></Button>}{source!=="/resources/start"&&<Button asChild variant="outline" className="min-h-11"><Link href={source} prefetch={false}>{t("return")}</Link></Button>}{!owns&&<Button asChild variant="ghost" className="min-h-11"><Link href="/workspaces/new" prefetch={false}>{start("startMinistry")}</Link></Button>}<Button asChild variant="outline" className="min-h-11"><Link href="/connect/rights" prefetch={false}>{t("responseRights")}</Link></Button></div><PersonalSignOut/></div>;
+ if(!phone)return <PersonalAccount><PublicFrame personal notice={false} {...frame}>{welcome}</PublicFrame></PersonalAccount>;
+ const extras=<div className="flex flex-col gap-2">{profile.onboarding==="skipped"&&<Button asChild variant="outline" className="min-h-11 w-full lg:w-fit"><Link href={setupHref}>{setup("finishSetup")}</Link></Button>}{source!=="/resources/start"&&<Button asChild variant="outline" className="min-h-11 w-full lg:w-fit"><Link href={source} prefetch={false}>{t("return")}</Link></Button>}</div>;
+ const hasExtras=profile.onboarding==="skipped"||source!=="/resources/start";
+ // The unified app: one Home for both widths, inside the member shell on desktop (founder, 22 Dec 2026: the desktop follows the phone).
+ if(phone.unified){
+  // What applies to this person only, as one row at the top on desktop (the phone keeps them in its account menu and at the end of Home).
+  const applies=hasExtras||!owns?<>{profile.onboarding==="skipped"&&<Button asChild variant="outline" className="min-h-11"><Link href={setupHref}>{setup("finishSetup")}</Link></Button>}{source!=="/resources/start"&&<Button asChild variant="outline" className="min-h-11"><Link href={source} prefetch={false}>{t("return")}</Link></Button>}{!owns&&<Button asChild variant="ghost" className="min-h-11"><Link href="/workspaces/new" prefetch={false}>{start("startMinistry")}</Link></Button>}</>:null;
+  return <DiscoverFrame signedIn tab="home" serves={Promise.resolve(serving!==null)} brand={t("personalBrand")} phoneHeader={<FreePhoneHeader {...phone}/>} headerClassName={freePhoneHeaderClass(phone.unified)}
+   mainClassName={`pt-4 pb-10 lg:py-8 ${phoneDockPadding}`} after={<FreePhoneDock {...phone}/>}>
+   {await personalHome({userId:session.user.id,name:profile.name,title:t("welcomeTitle"),extras,hasExtras,phone,serving,desktop:{applies}})}
+  </DiscoverFrame>;
+ }
+ return <PersonalAccount><PublicFrame personal notice={false} {...frame}><div className="max-lg:hidden">{welcome}</div><div className="lg:hidden">{await personalHome({userId:session.user.id,name:profile.name,title:t("welcomeTitle"),extras,hasExtras,phone,serving})}</div></PublicFrame></PersonalAccount>;
+}
+
+/** The home church row: its name and logo, or null ("Find a church"), also when the read fails. It opens the church's own page, else the churches screen. */
+async function myChurch(db:ReturnType<typeof getDb>,userId:string){
+ const church=await homeChurch(db,userId).catch(()=>null);
+ return church&&{name:church.name,href:`/account/churches/${church.id}`,logoUrl:church.logo};
+}
+
+/**
+ * The person's next shift in one line, for Home's way to /account/serving; null when they have none, so nobody else sees serving on Home. A failed
+ * read leaves the row out. Pending invitations join this once their read exists (Builder 12, `servingMine`).
+ */
+async function nextServing(userId:string){
+ const shift=(await servingShifts(userId)).find((item)=>item.status!=="recent");
+ if(!shift)return null;
+ const t=await getTranslations("PersonalHome.body"),format=await getFormatter(),timeZone=shift.timeZone;
+ if(shift.status==="ongoing")return{line:t("servingNow",{team:shift.roleName})};
+ return{line:t("servingLine",{team:shift.roleName,day:format.dateTime(shift.startsAt,{weekday:"short",day:"numeric",month:"short",timeZone}),time:format.dateTime(shift.startsAt,{hour:"numeric",minute:"2-digit",timeZone})})};
 }
 
 /** The phone Home's blocks. A section always shows, empty or not (founder rule, 4 Dec 2026); a module that is switched off leaves its block out. */
-async function personalHome({userId,name,title,extras,hasExtras,phone}:{userId:string;name:string;title:string;extras:React.ReactNode;hasExtras:boolean;phone:FreePhoneProps}){
+async function personalHome({userId,name,title,extras,hasExtras,phone,serving,desktop}:{/** Set for the unified Home, which is drawn at both widths: what desktop adds above it. */ desktop?:{applies:React.ReactNode};userId:string;name:string;title:string;extras:React.ReactNode;hasExtras:boolean;phone:FreePhoneProps;serving:{line:string}|null}){
  const db=getDb(),t=await getTranslations("PersonalHome"),now=serverNow();
  const catalog=freeCatalogEnabled();
  const [joined,courses]=await Promise.all([joinedCommunities(db,userId),catalog?listMyLearning(db,userId):null]);
@@ -134,29 +165,39 @@ async function personalHome({userId,name,title,extras,hasExtras,phone}:{userId:s
   const discovered=discoverGateOpen()?await searchDiscover(db,new URLSearchParams({saved:"1"}),discoverRouteDeps(),userId).then((page)=>page.items).catch(()=>[]):[];
   const pinHref={note:"/account/notes",prayer:"/account/prayer",reminder:"/account/calendar"} as const;
   const saved=[...pins.map((pin)=>({key:`pin-${pin.id}`,href:pin.itemType==="note"?pinHref.note:personalItemHref(pin.itemType as "prayer"|"reminder",pin.itemId,pin.dueOn),title:pin.title||b("untitled"),subtitle:b(`savedPin.${pin.itemType as keyof typeof pinHref}`)})),
-    ...discovered.map((item)=>({key:`${item.type}-${item.id}`,href:publicHref(item),title:item.name,subtitle:kinds(item.type)}))].slice(0,2);
-  const events=next===undefined?undefined:(await personalEventList(db,userId,"upcoming",now).catch(()=>[])??[]).slice(0,2),format=await getFormatter();
+    ...discovered.map((item)=>({key:`${item.type}-${item.id}`,href:publicHref(item),title:item.name,subtitle:kinds(item.type)}))].slice(0,3);
+  const events=next===undefined?undefined:(await personalEventList(db,userId,"upcoming",now).catch(()=>[])??[]).slice(0,3),format=await getFormatter();
   const initials=(name:string)=>name.split(/\s+/).filter(Boolean).map((part)=>part[0]).join("").slice(0,2).toLocaleUpperCase();
+  // Desktop cards hold up to three rows and then lead to the whole list; the phone Home keeps its own counts.
+  const seeAll=(href:string)=><Link href={href} prefetch={false} data-home-see-all="" className="text-muted-foreground hover:text-foreground hidden min-h-11 items-center justify-end text-xs outline-none focus-visible:underline lg:flex">{t("seeAll")}</Link>;
   const groups:PersonalGroup[]=[];
-  if(courses)groups.push({id:"continueLearning",title:b("continueLearning"),node:path?<HomeLearningCard course={path}/>:<HomeEmptyCard id="learning" text={courses.length?t("allDone"):t("noCourses")}/>});
-  groups.push({id:"myCommunities",title:b("myCommunities"),node:joined.length?<ul>{joined.slice(0,5).map((community,index)=><li key={community.slug}><HomeLine href={`/communities/${community.slug}/forum`} title={community.name}
+  if(courses)groups.push({id:"continueLearning",title:b("continueLearning"),node:path?<>{courses.filter((course)=>course.lessons>0&&course.completed<course.lessons).slice(0,3).map((course,index)=><div key={course.slug} className={index?"max-lg:hidden":undefined}><HomeLearningCard course={course}/></div>)}{seeAll("/account/learning")}</>:<HomeEmptyCard id="learning" text={courses.length?t("allDone"):t("noCourses")} link={{href:"/discover?type=course",label:t("discoverCourses")}}/>});
+  groups.push({id:"myCommunities",title:b("myCommunities"),node:joined.length?<><ul>{joined.slice(0,5).map((community,index)=><li key={community.slug} className={index>2?"lg:hidden":undefined}><HomeLine href={`/communities/${community.slug}/forum`} title={community.name}
    left={<span aria-hidden="true" className="text-[var(--hv-avatar-fg)] flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold" style={{background:`var(--hv-avatar-${avatarTone(community.slug)})`}}>{initials(community.name)}</span>}
    // A count of 1 to 4 stays hidden.
    subtitle={community.memberCount>=5?b("members",{count:community.memberCount}):undefined}
-   end={unread[index]?<span className="bg-primary/15 text-primary rounded-[7px] px-2 py-1 text-xs font-medium">{b("newCount",{count:unread[index]})}</span>:undefined}/></li>)}</ul>:<HomeEmptyCard id="communities" text={t("noCommunities")}/>});
-  if(events!==undefined)groups.push({id:"upcomingEvents",title:b("upcomingEvents"),node:events.length?<ul>{events.map(({slug,event})=><li key={event.id} data-home-event=""><HomeLine href={`/communities/${encodeURIComponent(slug)}/events/${event.id}`} title={event.title}
-   left={<HomeTile app="events"/>} subtitle={b("eventLine",{day:format.dateTime(new Date(event.startsAt),{weekday:"short",day:"numeric",month:"short",timeZone:event.timeZone}),time:format.dateTime(new Date(event.startsAt),{hour:"numeric",minute:"2-digit",timeZone:event.timeZone})})}/></li>)}</ul>:<HomeEmptyCard id="events" text={t("noEvents")}/>});
-  groups.push({id:"recentlySaved",title:b("recentlySaved"),node:saved.length?<ul>{saved.map((row)=><li key={row.key}><HomeLine href={row.href} title={row.title} subtitle={row.subtitle} left={<Bookmark aria-hidden="true" className="text-muted-foreground size-5 shrink-0"/>}/></li>)}</ul>:<HomeEmptyCard id="saved" text={b("noSaved")}/>});
+   end={unread[index]?<span className="bg-primary/15 text-primary rounded-[7px] px-2 py-1 text-xs font-medium">{b("newCount",{count:unread[index]})}</span>:undefined}/></li>)}</ul>{seeAll("/account/communities")}</>:<HomeEmptyCard id="communities" text={t("noCommunities")} link={{href:"/discover?type=community",label:t("findCommunity")}}/>});
+  if(events!==undefined)groups.push({id:"upcomingEvents",title:b("upcomingEvents"),node:events.length?<><ul>{events.map(({slug,event},index)=><li key={event.id} data-home-event="" className={index>1?"max-lg:hidden":undefined}><HomeLine href={`/communities/${encodeURIComponent(slug)}/events/${event.id}`} title={event.title}
+   left={<HomeTile app="events"/>} subtitle={b("eventLine",{day:format.dateTime(new Date(event.startsAt),{weekday:"short",day:"numeric",month:"short",timeZone:event.timeZone}),time:format.dateTime(new Date(event.startsAt),{hour:"numeric",minute:"2-digit",timeZone:event.timeZone})})}/></li>)}</ul>{seeAll("/account/events")}</>:<HomeEmptyCard id="events" text={t("noEvents")} link={{href:"/account/events",label:t("discoverEvents")}}/>});
+  groups.push({id:"recentlySaved",title:b("recentlySaved"),node:saved.length?<><ul>{saved.map((row,index)=><li key={row.key} className={index>1?"max-lg:hidden":undefined}><HomeLine href={row.href} title={row.title} subtitle={row.subtitle} left={<Bookmark aria-hidden="true" className="text-muted-foreground size-5 shrink-0"/>}/></li>)}</ul>{seeAll("/account/saved")}</>:<HomeEmptyCard id="saved" text={b("noSaved")} link={bibleScreensEnabled()?{href:"/bible",label:t("openBible")}:undefined}/>});
   // The same apps, ids, labels and routes as the phone grid: the compact navigation model for the free app plus its two screens outside it (R1's phone-apps).
   const shell=await getTranslations("ComponentsAppShell"),prefs=await getPersonalHome(db,userId).catch(()=>({favorites:null,collapsedGroups:[]}));
   const {nav,search}=resolveFreePhoneNavigation({tab:phone.tab,page:phone.page,signedIn:phone.signedIn,discover:phone.discover,create:phone.create,unified:phone.unified});
   const model=resolveCompactPhone({mode:"personal",nav,search});
   const dock=personalApps(model,"/account/welcome",phone.apps),apps=[...dock.fixed,...dock.apps].filter((app)=>app.pinnable&&app.href).map((app)=>({id:app.id,label:shell(`phoneApps.${app.label}`),href:app.href!}));
   const favorites=(prefs.favorites??[...defaultPersonalFavorites]).filter((id)=>apps.some((app)=>app.id===id));
-  const kept=blocks.filter((block)=>block.id==="extras");
-  kept.unshift({id:"home-body",on:"phone",node:<PersonalHomeBody owner={userId} verse={verse} groups={groups} favorites={favorites} collapsed={prefs.collapsedGroups} apps={apps}/>});
-  if(churchDirectoryListingEnabled())kept.unshift({id:"church",on:"phone",node:<HomeChurchLink church={await homeChurch(db,userId).catch(()=>null)}/>});
-  return <div data-personal-home="" data-unified-phone=""><HomeDashboard title={title} blocks={kept}/></div>;
+  const body=<PersonalHomeBody owner={userId} verse={verse} groups={groups} favorites={favorites} collapsed={prefs.collapsedGroups} apps={apps} church={phone.apps?.churches?await myChurch(db,userId):undefined} serving={serving}/>;
+  if(!desktop)return <div data-personal-home="" data-unified-phone=""><HomeDashboard title={title} blocks={[{id:"home-body",on:"phone",node:body},...blocks.filter((block)=>block.id==="extras")]}/></div>;
+  // The greeting comes first in the page, so keyboard and screen reader order match what is seen.
+  const hello=await getTranslations("PersonalHome");
+  return <div data-personal-home="" data-unified-phone="" className="mx-auto flex w-full max-w-[1200px] flex-col gap-4">
+   <h1 className="sr-only">{title}</h1>
+   <DesktopHomeHeader title={first?hello("greeting",{name:first}):hello("greetingNoName")} description={hello("greetingLine")}
+    bellLabel={notices.unread?hello("bellUnread",{count:notices.unread}):hello("bell")} unread={notices.unread}/>
+   <section data-home-block="home-body" className="min-w-0">{body}</section>
+   {hasExtras&&<section data-home-block="extras" className="lg:hidden">{extras}</section>}
+   {desktop.applies&&<div data-home-applies="" className="hidden flex-wrap gap-2 lg:flex">{desktop.applies}</div>}
+  </div>;
  }
  return <div data-personal-home="" data-unified-phone={unifiedNavEnabled()?"":undefined}><HomeDashboard title={title} blocks={blocks}/></div>;
 }

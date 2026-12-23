@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { Ban, Copy, Ellipsis, Users } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
@@ -44,7 +44,7 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
   tenantId: string; eventId: string; initial: EventItem | null; initialFields: EventFields; listHref: string; rosterHref: string | null; now: number;
   /** Duplicate only: the join link carried over from the original, named above the form so it is noticed (it sits on a later step). */ copiedJoinLink?: string;
 }) {
-  const t = useTranslations("Events"), request = useCrmRequest(), router = useRouter(), hosted = useEditorHosted();
+  const t = useTranslations("Events"), format = useFormatter(), request = useCrmRequest(), router = useRouter(), hosted = useEditorHosted();
   const [data, setData] = useState<EventItem | null>(initial), [saved, setSaved] = useState(initialFields), [fields, setFields] = useState(initialFields);
   const [step, setStep] = useState<EventStep>("details"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [stale, setStale] = useState(false);
   const [touched, setTouched] = useState(false), [confirmCancel, setConfirmCancel] = useState(false), [coverBusy, setCoverBusy] = useState(false);
@@ -89,8 +89,11 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
     setConfirmCancel(false); setBusy(false);
   }
 
-  const done = { details: !!fields.title.trim(), schedule: !problems.includes("start") && !problems.includes("end") && !problems.includes("order"), access: !problems.includes("capacity") && !problems.includes("join") };
-  const steps = eventSteps.map((id) => ({ id, label: t(`steps.${id}`), done: done[id], attention: touched && (id === "details" ? problems.includes("title") : id === "schedule" ? !done.schedule : !done.access) }));
+  const valid = { details: !!fields.title.trim(), schedule: !problems.includes("start") && !problems.includes("end") && !problems.includes("order"), access: !problems.includes("capacity") && !problems.includes("join") };
+  // A new event starts with filled-in times and an empty access step, so those are ticked only once something on them was changed (or it is saved).
+  const changed = (...keys: (keyof EventFields)[]) => !!data || keys.some((key) => fields[key] !== initialFields[key]);
+  const done = { details: valid.details, schedule: valid.schedule && changed("startsAt", "endsAt", "timeZone"), access: valid.access && changed("joinUrl", "capacity", "reminder") };
+  const steps = eventSteps.map((id) => ({ id, label: t(`steps.${id}`), done: done[id], attention: touched && (id === "details" ? problems.includes("title") : id === "schedule" ? !valid.schedule : !valid.access) }));
   // On a phone the summary above the form carries the status (with the date tile), so the header badge is desktop only.
   const status = <span className="max-lg:hidden">{data ? <StatusBadge tone={data.status === "published" ? "success" : data.status === "cancelled" ? "danger" : "pending"} label={t(`phases.${data.status === "published" ? "upcoming" : data.status}`)} dot /> : <StatusBadge tone="pending" label={t("phases.draft")} dot />}</span>;
   const title = data?.title || t("newEvent");
@@ -114,12 +117,15 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
   const breadcrumb = <Breadcrumb className="max-lg:hidden"><BreadcrumbList><BreadcrumbItem><BreadcrumbLink asChild><Link href={listHref}>{t("title")}</Link></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>{title}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>;
   const sidebar = { typeLabel: t("typeLabel"), status: { kind: data?.status === "published" ? "live" as const : "draft" as const, label: t(`phases.${data?.status === "published" ? "upcoming" : data?.status ?? "draft"}`) },
     back: { href: listHref, label: t("title") }, dirty };
+  const starts = fromLocalInput(fields.startsAt, fields.timeZone), ends = fromLocalInput(fields.endsAt, fields.timeZone);
+  const clock = { timeZone: fields.timeZone, weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" } as const;
+  const when = !starts ? "" : ends && !problems.includes("order") ? format.dateTimeRange(new Date(starts), new Date(ends), clock) : format.dateTime(new Date(starts), clock);
   const preview = <Card className={cover.url && data?.coverFileId ? "gap-0 overflow-hidden py-0" : undefined}>
     {/* eslint-disable-next-line @next/next/no-img-element -- a short-lived signed address from the server; not optimisable */}
     {cover.url && data?.coverFileId && <img src={cover.url} alt="" className="aspect-video w-full object-cover" data-testid="cover-preview" onError={cover.failed} />}
     <CardContent className={cover.url && data?.coverFileId ? "space-y-2 py-6" : "space-y-2 pt-6"}>
     <p className="text-base font-semibold break-words">{fields.title.trim() || t("untitled")}</p>
-    <p className="text-sm text-muted-foreground">{t("previewTime", { start: fields.startsAt.replace("T", " "), end: fields.endsAt.replace("T", " "), zone: fields.timeZone })}</p>
+    {when && <p className="text-sm text-muted-foreground" data-event-preview-time="" suppressHydrationWarning>{t("previewTime", { range: when, zone: fields.timeZone })}</p>}
     {fields.capacity.trim() && !problems.includes("capacity") && <p className="text-sm text-muted-foreground">{t("seatsTotal", { count: Number(fields.capacity) })}</p>}
     {data && <EventBadges event={data} now={now} manage />}
     <Button className="min-h-11 w-full" disabled>{t("going")}</Button>
@@ -138,12 +144,13 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
     {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
     <WizardLayout steps={steps} current={step} onStepChange={(id) => setStep(id as EventStep)} stepsLabel={t("stepsLabel")} stepper={false} focusOnStepChange={hosted}>
       {step === "details" && <FormSection title={<span className="sr-only">{t("steps.details")}</span>}>
-        <EventCoverPicker endpoint={endpoint} saved={!!data} coverFileId={data?.coverFileId ?? null} version={data?.version ?? 0} url={cover.url} onUrlFailed={cover.failed}
-          onChange={coverChanged} onBusyChange={setCoverBusy} disabled={cancelled} />
         <Field data-invalid={invalid("title")}><FieldLabel htmlFor="event-title">{t("fieldTitle")}</FieldLabel>
           <Input id="event-title" className="min-h-11" value={fields.title} maxLength={120} required disabled={cancelled} aria-invalid={invalid("title")} onChange={(e) => set("title", e.target.value)} />{message("title", "titleRequired")}</Field>
         <Field><FieldLabel htmlFor="event-description">{t("fieldDescription")}</FieldLabel>
           <Textarea id="event-description" rows={5} value={fields.description} maxLength={4000} disabled={cancelled} onChange={(e) => set("description", e.target.value)} /></Field>
+        {/* After the words: a new event has nothing to hang a cover on until it is saved, so the first thing on the screen is never a locked box. */}
+        <EventCoverPicker endpoint={endpoint} saved={!!data} coverFileId={data?.coverFileId ?? null} version={data?.version ?? 0} url={cover.url} onUrlFailed={cover.failed}
+          onChange={coverChanged} onBusyChange={setCoverBusy} disabled={cancelled} />
         {data && <LinkedRecords tenantId={tenantId} record={{ kind: "event", id: data.id }} />}
       </FormSection>}
       {step === "schedule" && <FormSection title={<span className="sr-only">{t("steps.schedule")}</span>}>

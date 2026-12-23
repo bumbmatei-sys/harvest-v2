@@ -81,8 +81,7 @@ test("page editor: ministry details, and the Save bar above the phone dock", asy
   // U05-03/04: the suggested sections add About and Service times, filled from the public facts.
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(bar).toHaveCount(0);
-  await page.locator('[data-slot="editor-step-bar"]').getByRole("button").first().click();
-  await page.getByRole("button", { name: /Links and blocks/ }).last().click();
+  await page.locator("[data-editor-phone-steps]").getByRole("button", { name: /Links and blocks/ }).click();
   await page.getByRole("button", { name: "Add suggested sections" }).click();
   await expect(page.locator('[data-bio-row][data-block-type="about"]')).toBeVisible();
   await expect(page.locator('[data-bio-row][data-block-type="services"]')).toBeVisible();
@@ -105,8 +104,7 @@ test("page editor: ministry details, and the Save bar above the phone dock", asy
   await expect(page.locator("[data-bio-from-profile]")).toContainText("From your ministry profile");
   await page.locator("[data-bio-from-profile]").scrollIntoViewIfNeeded();
   await shots(page, "page-profile", 390);
-  await page.locator('[data-slot="editor-step-bar"]').getByRole("button").first().click();
-  await page.getByRole("button", { name: /Publish/ }).last().click();
+  await page.locator("[data-editor-phone-steps]").getByRole("button", { name: /Publish/ }).click();
   const unlisted = page.getByLabel("Unlisted: only people with the link");
   await unlisted.click();
   await expect(unlisted).toBeChecked();

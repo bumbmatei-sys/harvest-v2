@@ -91,7 +91,8 @@ function SheetContent({
   const bottom = side === "bottom"
   const [asking, setAsking] = React.useState(false)
   const closer = React.useRef<HTMLButtonElement>(null)
-  const node = React.useRef<HTMLDivElement | null>(null), back = React.useRef<HTMLElement | null>(null)
+  const node = React.useRef<HTMLDivElement | null>(null), back = React.useRef<HTMLElement | null>(null), sized = React.useRef<ResizeObserver | null>(null)
+  const keepHeight = bottom && !fit
   const { ref: swipeRef, changed, swipe } = useSheetSwipe(bottom, () => {
     if (mayLeave()) swipe.current?.slideOut(() => closer.current?.click())
     else swipe.current?.back()
@@ -110,9 +111,20 @@ function SheetContent({
   const content = React.useCallback((element: HTMLDivElement | null) => {
     node.current = element
     swipeRef(element)
+    sized.current?.disconnect()
+    // Once open it only grows (never past the room a keyboard leaves, see --sheet-room): an error, a longer text or a shorter list never makes it jump down under the person's finger.
+    if (element && keepHeight && window.matchMedia("(max-width: 1023.98px)").matches) {
+      let tallest = 0
+      sized.current = new ResizeObserver(() => {
+        if (element.offsetHeight <= tallest) return
+        tallest = element.offsetHeight
+        element.style.minHeight = `min(${tallest}px, 80dvh, var(--sheet-room, 100dvh))`
+      })
+      sized.current.observe(element)
+    }
     if (typeof ref === "function") ref(element)
     else if (ref) ref.current = element
-  }, [swipeRef, ref])
+  }, [swipeRef, ref, keepHeight])
   return (
     <SheetPortal>
       <SheetOverlay className={overlayClassName} />
@@ -122,7 +134,9 @@ function SheetContent({
           "fixed z-50 flex flex-col gap-4 bg-popover shadow-lg transition ease-in-out data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=open]:animate-in data-[state=open]:duration-500",
           sheetSideClasses[side],
           // Phones and tablets only: a bottom sheet on a desktop keeps its own size.
-          bottom && (fit ? "max-lg:max-h-[80dvh]" : "max-lg:h-[80dvh] max-lg:max-h-[80dvh]"),
+          // Founder, 23 Dec 2026: as tall as the content, up to 80%. What is searched, picked from or filtered can grow and stays at 80%.
+          bottom && "max-lg:max-h-[80dvh]",
+          bottom && !fit && "max-lg:data-[sheet-tall]:h-[80dvh] max-lg:has-[:is(input[type=search],[role=listbox],[data-slot=command],[data-sheet-tall])]:h-[80dvh]",
           bottom && "overscroll-contain",
           className
         )}

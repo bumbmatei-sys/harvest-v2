@@ -1,3 +1,4 @@
+import { StoreTabs } from "@/components/store/store-tabs";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { BookOpen, Compass, Link2, MailPlus, MessagesSquare, Package, ShoppingBag } from "lucide-react";
@@ -51,8 +52,9 @@ export default async function StoreDashboardPage({ params }: { params: Promise<{
   // The public store page answers only once something on it is public.
   if (pageDone || published > 0) tools.push({ id: "viewStore", label: t("tool.viewStore"), icon: Compass, href: `/creators/${encodeURIComponent(tenantId)}`, tone: (tools.length % 4) as StoreTool["tone"], external: true });
 
-  return <div className="min-w-0 space-y-6" data-store-dashboard="">
-    <h1 className="sr-only">{t("title")}</h1>
+  return <div className="flex min-w-0 flex-col gap-6" data-store-dashboard="">
+    <StoreTabs tenantId={tenantId} path="/store" />
+    <h1 className="sr-only text-page-title font-semibold tracking-tight lg:not-sr-only">{t("title")}</h1>
     {published === 0 && <EmptyState icon={ShoppingBag} solid title={t("startTitle")} description={t("startLine")} headingLevel={2} className="shadow-soft rounded-2xl" />}
     <StartSteps tenantId={tenantId} role={role} audience={workspace.audience} published={published} profile={profile} />
     {tools.length > 0 && <StoreTools title={t("tools")} tools={tools} />}

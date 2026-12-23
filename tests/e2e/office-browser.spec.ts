@@ -193,7 +193,8 @@ test("office browser: tabs, address bar, local page, blocked card, history, book
   await count.click();
   await expect(switcher.getByTestId("browser-switcher-tab")).toHaveCount(2);
   const box = await switcher.boundingBox();
-  expect(box && Math.round(box.width) === 390 && Math.round(box.height) === 844).toBe(true);
+  // The shared drawer: the full width, four fifths of the screen.
+  expect(box && Math.round(box.width) === 390 && Math.abs(box.height - 844 * 0.8) < 2).toBe(true);
   await audit(page, "switcher", async () => {
     await count.click(); await switcher.getByTestId("browser-switcher-new").click(); await count.click();
     await expect(switcher.getByTestId("browser-switcher-tab")).toHaveCount(2);

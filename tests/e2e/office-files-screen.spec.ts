@@ -111,7 +111,7 @@ test("files: Harvest alone, connect a drive, filter and marks, private connectio
 
   await page.goto(files);
   await expect(page.getByRole("heading", { name: "Storage", exact: true })).toBeVisible();
-  await expect(page.getByText("No files yet.")).toBeVisible();
+  await expect(page.getByText("No files yet")).toBeVisible();
   // Harvest alone: no source chips, no marks, no folder cards for an empty library.
   await expect(page.getByTestId("source-filter")).toHaveCount(0);
   await expect(marks(page)).toHaveCount(0);
@@ -306,7 +306,7 @@ test("files: three sources, filter combinations, separate same-named folders, na
   await page.getByTestId("files-search").fill("welcome");
   await expect(table.getByRole("img", { name: "File welcome.txt, Harvest" })).toBeVisible();
   await page.getByTestId("files-search").fill("zzz-none");
-  await expect(page.getByText("Nothing matches your search.")).toBeVisible();
+  await expect(page.getByText("Nothing matches your search")).toBeVisible();
   await page.getByTestId("files-search").fill("");
   await expect(page.getByTestId("files-explorer")).toHaveCount(0);
 
@@ -493,7 +493,7 @@ test("files: accessibility, no horizontal overflow and screenshots at 1280, 768 
   await signIn(page);
   const tenant = await ministry(page, "Grace Community Church"), files = `/workspaces/${tenant}/files`;
   await page.goto(files);
-  await audit(page, "empty", async () => { await expect(page.getByText("No files yet.")).toBeVisible(); });
+  await audit(page, "empty", async () => { await expect(page.getByText("No files yet")).toBeVisible(); });
   await upload(page, "welcome.txt", "text/plain", Buffer.from("Welcome to the ministry files\n"));
   await upload(page, "logo.png", "image/png", png);
   await audit(page, "harvest-only", async () => {
