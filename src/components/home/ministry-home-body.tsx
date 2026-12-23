@@ -29,10 +29,9 @@ const quickTone: Record<QuickCard["id"], PhoneTone> = { tasks: "violet", followU
  * Active projects, Recent and Pinned groups and a Customize Home sheet. Every tap opens the real screen. A group a member cannot read is not passed in
  * (null) and is left out; one with nothing in it shows a short line. The favorites and which groups are folded are saved per person and ministry.
  */
-export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavorites, collapsed: initialCollapsed, work, projects, recent, pinned, draft, attention }: {
+export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavorites, collapsed: initialCollapsed, work, projects, recent, pinned, attention }: {
   tenantId: string; quick: QuickCard[]; apps: HomeApp[]; favorites: MinistryAppId[]; collapsed: HomeGroupId[];
   work: WorkRow[] | null; projects: ProjectRow[] | null; recent: LinkRow[] | null; pinned: LinkRow[] | null;
-  /** The draft first-run onboarding just saved, a row under the quick cards (server-rendered). */ draft?: React.ReactNode;
   /** One line that needs the reader (the church listing), under the quick cards. */ attention?: { title: string; subtitle: string; href: string };
 }) {
   const t = useTranslations("MinistryHome.body"), router = useRouter();
@@ -61,7 +60,6 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
     <div data-ministry-home-body className="flex flex-col gap-1.5">
       <PhoneQuickCards data-home-quick="" className="mb-3" hero attribute="data-home-quick-card"
         cards={quick.map((card) => ({ id: card.id, label: t(`quick.${card.id}`), sub: card.sub, count: card.count, href: card.href, icon: quickIcons[card.id], tone: quickTone[card.id] }))} />
-      {draft}
       {attention && <div data-home-attention="" className="mb-2"><HomeLine href={attention.href} title={attention.title} subtitle={attention.subtitle} /></div>}
       {notSaved && <p role="alert" className="text-destructive text-sm">{t("couldNotSavePrefs")}</p>}
 

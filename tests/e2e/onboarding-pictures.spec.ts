@@ -48,6 +48,14 @@ test("the onboarding pictures", async ({ page }) => {
   for (const [index, name] of ["welcome-me-light", "welcome-ministry-light", "welcome-me-dark", "welcome-ministry-dark"].entries())
     await save(await art.nth(index).screenshot(), name, 700);
 
+  // The computer's Welcome has its own, larger drawings.
+  await page.setViewportSize({ width: 1500, height: 960 });
+  for (const mode of ["light", "dark"] as const) {
+    await page.goto(`file://${process.cwd()}/docs/design/reference/onboarding-new/desktop-welcome-${mode}.html`);
+    for (const [index, name] of ["me", "ministry"].entries()) await save(await page.locator('div[style*="height:440px"]').nth(index).screenshot(), `welcome-wide-${name}-${mode}`, 1064);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+
   const email = await signIn(page);
   const { tenantId, admin } = await seedDemo(email);
   const database = new Client({ connectionString: admin });

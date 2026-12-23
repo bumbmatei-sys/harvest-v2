@@ -1,10 +1,8 @@
 import { getDb } from "@/db/client";
 import { getAccountProfile } from "@/server/account-profile";
-import { enabledNavFeatures } from "@/server/nav-features";
 import { optionalSession } from "@/server/page-session";
 import { redirectToLanding } from "@/server/landing";
 import { listWorkspaces } from "@/server/workspaces";
-import { firstStepPaths } from "@/lib/first-run-paths";
 import { FirstRun } from "@/components/onboarding/first-run";
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" as const };
@@ -16,9 +14,8 @@ export const metadata = { robots: { index: false, follow: false }, referrer: "no
  */
 export default async function Welcome() {
   const session = await optionalSession();
-  const firstSteps = firstStepPaths(enabledNavFeatures());
-  if (!session) return <FirstRun start="welcome" firstSteps={firstSteps} />;
+  if (!session) return <FirstRun start="welcome" />;
   const db = getDb(), [profile, ministries] = await Promise.all([getAccountProfile(db, session.user.id), listWorkspaces(db, session.user.id)]);
   if (profile.onboarding !== "pending" || ministries.length > 0) { await redirectToLanding(); return null; }
-  return <FirstRun start="profile" email={profile.email} name={profile.name} firstSteps={firstSteps} />;
+  return <FirstRun start="profile" email={profile.email} name={profile.name} />;
 }

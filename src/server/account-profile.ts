@@ -15,7 +15,8 @@ export type AccountProfile = { email: string; name: string; locale: string | nul
 const bounded = (max: number) => z.string().trim().min(1).max(max);
 export const accountProfileInput = z.object({
   name: bounded(100),
-  locale: z.enum(preferredLanguages).nullable(),
+  /** Left out keeps the stored language. */
+  locale: z.enum(preferredLanguages).nullable().optional(),
   cityRegion: bounded(200).nullable(),
   bio: bounded(500).nullish(),
   country: bounded(100).nullish(),
