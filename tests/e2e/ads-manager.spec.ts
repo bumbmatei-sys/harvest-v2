@@ -148,8 +148,10 @@ test("ads manager on a phone: campaign cards instead of a table, 44px targets", 
   await ready(page);
   // Harvest Mobile M7b: the prototype's campaign cards (AdsPhoneCards) replace the table on a phone.
   await expect(page.locator("[data-ads-phone-cards]")).toBeVisible();
-  const small = await page.locator("[data-ads-phone-cards] [role=switch], [data-ads-phone-cards] [data-ads-open]").evaluateAll((els) => els.filter((el) => { const r = (el.closest("label") ?? el).getBoundingClientRect(); return r.height < 43.5 || r.width < 43.5; }).length);
-  expect(small).toBe(0);
+  // Polled: on a cold start the cards appear before their controls have their size. Small targets that stay small still fail.
+  const targets = page.locator("[data-ads-phone-cards] [role=switch], [data-ads-phone-cards] [data-ads-open]");
+  await expect.poll(() => targets.evaluateAll((els) => els.filter((el) => { const r = (el.closest("label") ?? el).getBoundingClientRect(); return r.height < 43.5 || r.width < 43.5; }).length)).toBe(0);
+  expect(await targets.count()).toBeGreaterThan(0);
   // The date range button keeps clear of the ad account picker (it used to lie on top of it).
   for (const width of [390, 320]) {
     await page.setViewportSize({ width, height: 800 });
