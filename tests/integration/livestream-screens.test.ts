@@ -2,7 +2,7 @@ vi.mock("server-only", () => ({}));
 
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
-import { listLiveEvents, saveLiveEvent } from "../../src/server/community-live";
+import { listLiveEvents, liveTimeZone, saveLiveEvent } from "../../src/server/community-live";
 import { listMinistryLive } from "../../src/server/community-live-ministry";
 import { createCommunity } from "../../src/server/communities";
 import { eventFeed, readEventNotices } from "../../src/server/event-notices";
@@ -57,4 +57,10 @@ it("ends a stream past its limit when the ministry's Livestream page is read", a
   expect(page.communities.map((item) => item.slug)).toEqual([slug]);
   expect(page.events.find((item) => item.id === made.id)?.state).toBe("ended");
   expect((await listLiveEvents(f.db, people.member, slug, made.id))[0].state).toBe("ended");
+});
+
+it("shows the ministry's time zone to whoever may see the livestreams, and UTC to anyone else", async () => {
+  await f.admin.query("update workspaces set time_zone='Europe/Bucharest' where tenant_id=$1", [people.tenant]);
+  expect(await liveTimeZone(f.db, people.member, slug)).toBe("Europe/Bucharest");
+  expect(await liveTimeZone(f.db, people.outsider, slug)).toBe("UTC");
 });

@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { liveCommentsModes, liveStates, parseLiveVideoUrl } from "../lib/community-live";
+import { timeZoneOrDefault } from "../lib/time-zone";
 import { message } from "../i18n/messages";
 import { communitySlug } from "./communities";
 import { communityRoute } from "./community-route";
@@ -72,6 +73,11 @@ export function listLiveEvents(db: Database, userId: string, slug: string, event
     if (id && !rows.length) throw new AccessError(404,message("Errors.communityNotFound"));
     return rows;
   });
+}
+/** The ministry's time zone for the community's livestream screens (UTC when the person may not see them). */
+export function liveTimeZone(db: Database, userId: string, slug: string) {
+  enabled(); const parsed = communitySlug.parse(slug);
+  return withUser(db, userId, async (tx) => timeZoneOrDefault((await tx.execute<{ zone: string | null }>(sql`select public.community_live_zone(${parsed}) as zone`)).rows[0].zone));
 }
 /** A short-lived address for a livestream's cover, for whoever may see that stream; null when it has none. */
 export function liveCoverFile(db: Database, userId: string, slug: string, eventId: string) {

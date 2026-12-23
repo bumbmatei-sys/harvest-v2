@@ -3114,13 +3114,16 @@ const glisseCss = [
   `@supports (color:oklch(from currentColor l c h)){:root,[data-theme]{--lg-on:oklch(from var(--primary) min(l,0.62) c h);--lg-knob:oklch(from var(--primary) 1 0 h)}}`,
 ].join("\n");
 
+/** Livestream: the one clear red for "live" and for ending it, the same in every palette and both modes (white text on it reads at 4.7:1). */
+const liveCss = `:root{--live-red:#e11d48;--live-red-fg:#ffffff}`;
+
 export const themeStyles = BRAND_THEMES.flatMap((brand) => COLOR_MODES.map((mode) => {
   const fallback = brand === DEFAULT_BRAND_THEME && mode === "light" ? ":root," : "";
   // `.theme-preview[data-preview-brand]` draws a palette in the page's mode; adding `data-preview-mode` fixes the mode (the Appearance miniatures).
   const selectors = fallback + ` :root[data-brand-theme="${brand}"][data-theme="${mode}"], [data-theme="${mode}"] .theme-preview[data-preview-brand="${brand}"]:not([data-preview-mode]), .theme-preview.theme-preview[data-preview-brand="${brand}"][data-preview-mode="${mode}"]`;
   const tokens = Object.entries(themeRegistry[brand][mode]).map(([name, value]) => `${name}:${value}`).join(";");
   return `${selectors}{color-scheme:${mode};${tokens}}`;
-})).concat(phoneChromeCss, onboardingChromeCss, settingsChromeCss, communityPhoneStyles, glisseCss).join("\n");
+})).concat(phoneChromeCss, onboardingChromeCss, settingsChromeCss, communityPhoneStyles, glisseCss, liveCss).join("\n");
 
 /** HC-03 printable QR exports: the quiet zone is always white; the standard ink is black. */
 export const qrExportColors = { background: "#ffffff", standardInk: "#000000" } as const;

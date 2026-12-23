@@ -16202,7 +16202,8 @@
       "approveNamed": "Approve the comment from {name}",
       "hideNamed": "Hide the comment from {name}",
       "deleteNamed": "Delete the comment from {name}",
-      "keepNamed": "Keep the comment from {name}"
+      "keepNamed": "Keep the comment from {name}",
+      "liveNow": "Live now"
     },
     "editor": {
       "notesPicker": {
@@ -18585,6 +18586,14 @@
     "needTitle": "Add a title.",
     "needVideo": "Use a supported video or live stream link.",
     "needStart": "Choose when it starts.",
-    "needGive": "The give link must start with https://."
+    "needGive": "The give link must start with https://.",
+    "back": "Back",
+    "preview": "Preview",
+    "previewPrayer": "Prayer",
+    "previewNotes": "Notes",
+    "previewGive": "Give",
+    "previewComment": "Add a comment",
+    "previewNoComments": "Comments are off",
+    "pastEmpty": "Past livestreams show here"
   }
 }

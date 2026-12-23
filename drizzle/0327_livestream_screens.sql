@@ -12,6 +12,25 @@ LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,pg_temp AS $$
  'cover_file_id',(p).cover_file_id,'prayers_enabled',(p).prayers_enabled,'reminder_minutes',(p).reminder_minutes,
  'started_at',(p).started_at,'ended_at',(p).ended_at,'version',(p).version,'created_at',(p).created_at,'updated_at',(p).updated_at)
 $$;--> statement-breakpoint
+-- The ministry's time zone, in which every livestream time is shown, for anyone who may see or manage the community's livestreams.
+CREATE FUNCTION public.community_live_zone(p_slug text) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE c record; zone text;
+BEGIN
+  IF nullif(current_setting('app.user_id', true), '') IS NULL THEN RETURN NULL; END IF;
+  PERFORM set_config('app.community_resolve_slug', coalesce(p_slug, ''), true);
+  SELECT tenant_id, id, status INTO c FROM public.communities WHERE slug = p_slug;
+  IF NOT FOUND THEN PERFORM public.community_definer_reset(); RETURN NULL; END IF;
+  PERFORM set_config('app.community_definer_tenant', c.tenant_id::text, true);
+  IF public.community_live_can_manage(c.tenant_id, c.id) OR (c.status = 'published' AND public.community_can_read(c.tenant_id, c.id)) THEN
+    SELECT w.time_zone INTO zone FROM public.workspaces w WHERE w.tenant_id = c.tenant_id;
+  END IF;
+  PERFORM public.community_definer_reset(); RETURN zone;
+EXCEPTION WHEN OTHERS THEN
+  PERFORM public.community_definer_reset(); RAISE;
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.community_live_zone(text) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.community_live_zone(text) TO harvest_app;--> statement-breakpoint
 -- The three screen settings, by whoever manages the community's livestreams. The cover must be a ready upload of the same community.
 CREATE FUNCTION public.community_live_options(p_slug text, p_event uuid, p_cover uuid, p_prayers boolean, p_reminder integer) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$

@@ -10,6 +10,7 @@ import UserAvatar from "@/components/user-avatar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { MessageScrollerItem } from "@/components/ui/message-scroller";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useCrmRequest } from "@/components/crm/request";
 import { usePolling } from "@/hooks/use-polling";
 import type { LiveState } from "@/lib/community-live";
@@ -92,7 +93,7 @@ export function LiveComments({ slug, eventId, state, commentsMode, onState }: {
     const name = item.authorName?.trim() || t("member");
     return <MessageScrollerItem key={item.id} messageId={item.id}>
       <article className="flex w-full min-w-0 items-start gap-2.5" data-live-comment={item.state}>
-        <span className="flex size-9 shrink-0 items-center justify-center"><UserAvatar name={name} /></span>
+        <span className="flex size-9 shrink-0 items-center justify-center"><UserAvatar colored name={name} /></span>
         <div className="min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span className="truncate">{name}</span>{item.state === "held" && <Badge variant="outline">{t("held")}</Badge>}</p>
           <p className="text-[15px] break-words whitespace-pre-wrap">{item.body}</p>
@@ -102,13 +103,17 @@ export function LiveComments({ slug, eventId, state, commentsMode, onState }: {
     </MessageScrollerItem>;
   };
 
-  return <section aria-labelledby={`live-comments-${eventId}`} className="flex h-[26rem] min-h-0 min-w-0 flex-1 flex-col lg:h-[calc(100dvh-18rem)] lg:min-h-[24rem]" data-live-comments="">
+  return <section aria-labelledby={`live-comments-${eventId}`} /* The round field of the drawing: the composer's own phone colours are read from these, on a page outside the community phone theme. */
+    className="flex h-[26rem] [--cp-card:var(--card)] [--cp-composer-line:var(--border)] [--cp-ink:var(--foreground)] [--cp-shadow-composer:0_2px_10px_rgb(0_0_0/0.07)] [&_[data-cp-composer]]:px-0 [&_[data-cp-pill]]:rounded-full [&_[data-cp-pill]]:border! [&_[data-cp-pill]]:border-border! [&_[data-cp-pill]]:bg-card! [&_[data-cp-pill]]:shadow-soft! min-h-0 min-w-0 flex-1 flex-col lg:h-[calc(100dvh-18rem)] lg:min-h-[24rem]" data-live-comments="">
     <h2 id={`live-comments-${eventId}`} className="sr-only">{t("title")}</h2>
     {pinned && <div className="flex shrink-0 items-start gap-2 border-b px-3 py-2 text-sm" role="region" aria-label={t("pinned")} data-live-pinned="">
       <Pin className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><p className="min-w-0 break-words"><span className="font-medium">{t("by", { name: pinned.authorName || t("member") })} </span>{pinned.body}</p>
     </div>}
     <MessageList label={t("title")} className="min-h-0 flex-1" onLatest={<LiveMessageNotice latest={latest} enabled={eventState === "live"} />}>
-      {!loaded ? <p className="text-sm text-muted-foreground" role="status">{t("loading")}</p>
+      {!loaded ? <div className="flex flex-col gap-3" data-live-comments-loading="">
+        <p className="sr-only" role="status">{t("loading")}</p>
+        {[0, 1, 2].map((row) => <div key={row} aria-hidden="true" className="flex items-center gap-2.5"><Skeleton className="size-9 rounded-full" /><div className="flex-1 space-y-1.5"><Skeleton className="h-3 w-20" /><Skeleton className="h-4 w-3/4" /></div></div>)}
+      </div>
         : !shown.length && <p className="text-sm text-muted-foreground">{t("empty")}</p>}
       {shown.map(row)}
     </MessageList>

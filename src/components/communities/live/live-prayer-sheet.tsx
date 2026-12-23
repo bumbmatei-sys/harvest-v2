@@ -40,18 +40,18 @@ export function LivePrayerSheet({ slug, eventId, className }: { slug: string; ev
       <Switch id={`prayer-${id}`} checked={on} onCheckedChange={change} />
     </Label>;
   return <PhoneSheet open={open} onOpenChange={(next) => { setOpen(next); if (next) { setBody(""); setWall(false); setNamed(false); setError(""); setSent(false); } }}>
-    <PhoneSheetTrigger asChild><Button variant="outline" className={cn("min-h-11 rounded-full shadow-soft", className)}><Heart aria-hidden="true" className="text-[var(--hv-tile-violet,currentColor)]" />{t("open")}</Button></PhoneSheetTrigger>
-    <PhoneSheetContent title={t("title")} closeLabel={common("phoneBack")} className="overflow-y-auto" data-live-prayer-sheet="">
-      {sent ? <div className="flex flex-col gap-4"><p role="status" className="text-sm">{t("sent")}</p><Button className={builderMainButton} onClick={() => setOpen(false)}>{t("close")}</Button></div>
-        : <form className={cn("flex flex-col gap-4", builderFields)} onSubmit={(event) => { event.preventDefault(); if (ready && !busy) void submit(); }}>
+    <PhoneSheetTrigger asChild><Button variant="ghost" data-round="" className={cn("min-h-11 rounded-full shadow-soft", className)}><Heart aria-hidden="true" className="text-[var(--hv-tile-violet,currentColor)]" />{t("open")}</Button></PhoneSheetTrigger>
+    <PhoneSheetContent fit title={t("title")} closeLabel={common("phoneBack")} className="overflow-y-auto" data-live-prayer-sheet="">
+      {sent ? <div className="flex flex-col gap-4"><p role="status" className="text-sm">{t("sent")}</p><Button data-round="" className={builderMainButton} onClick={() => setOpen(false)}>{t("close")}</Button></div>
+        : <form className={cn("flex flex-col gap-4 pt-1", builderFields)} onSubmit={(event) => { event.preventDefault(); if (ready && !busy) void submit(); }}>
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-          <Textarea rows={5} value={body} maxLength={1000} required aria-label={t("request")} placeholder={t("request")} onChange={(event) => setBody(event.target.value)} />
+          <Textarea rows={3} className="min-h-24 shrink-0 resize-none" value={body} maxLength={1000} required aria-label={t("request")} placeholder={t("request")} onChange={(event) => setBody(event.target.value)} />
           <div className="overflow-hidden rounded-2xl border bg-card">
             {toggle("wall", UsersRound, "violet", t("wall"), t("wallHint"), wall, setWall)}
             {toggle("name", Eye, "blue", t("showName"), t("showNameHint"), named, setNamed)}
           </div>
           <p className="px-1 text-xs text-muted-foreground" data-live-prayer-notice="">{t("notice")}</p>
-          <Button type="submit" className={builderMainButton} disabled={!ready || busy}>{t(busy ? "sending" : "send")}</Button>
+          <Button type="submit" data-round="" className={builderMainButton} disabled={!ready || busy}>{t(busy ? "sending" : "send")}</Button>
         </form>}
     </PhoneSheetContent>
   </PhoneSheet>;

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { Ellipsis, ExternalLink, FileText, Gift, RadioTower } from "lucide-react";
 
 import { BuilderHeader } from "@/components/builder/builder-phone";
@@ -16,6 +16,7 @@ import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useLiveTime } from "@/components/livestream/live-time";
 import { liveEmbedUrl, type LiveState } from "@/lib/community-live";
 import type { StatusTone } from "@/lib/status-tone";
 
@@ -25,7 +26,7 @@ export type LiveStreamEvent = { id: string; title: string; videoId: string; stat
 export type LiveNotes = { title: string; pages: { id: number; title: string }[]; current: { id: number; title: string; html: string } | null };
 
 export const liveTone: Record<LiveState, StatusTone> = { draft: "pending", scheduled: "info", live: "danger", ended: "neutral", replay: "success", cancelled: "neutral" };
-const pill = "min-h-11 flex-1 rounded-full shadow-soft";
+const pill = "h-11 min-h-11 flex-1 rounded-full border-0 bg-card font-semibold shadow-soft";
 
 /** Sermon notes: the docs read-only page view (shared docs page) with its page links. */
 function NotesView({ notes, pageHref }: { notes: LiveNotes; pageHref: string }) {
@@ -51,7 +52,7 @@ export function LiveStream({ slug, community, event, others, notes, pageHref, co
   /** Prayer collection is allowed here and switched on for this stream. */ prayer: boolean;
   /** The control room address for hosts, when it is on. */ controlRoom: string | null; backHref: string;
 }) {
-  const t = useTranslations("CommunityLive"), give = useTranslations("WaysToGive.public"), common = useTranslations("ComponentsAppShell"), format = useFormatter(), router = useRouter();
+  const t = useTranslations("CommunityLive"), give = useTranslations("WaysToGive.public"), common = useTranslations("ComponentsAppShell"), time = useLiveTime(), router = useRouter();
   const [state, setState] = useState<LiveState>(event.state);
   const [tab, setTab] = useState<"comments" | "wall">("comments");
   const [sheet, setSheet] = useState<"notes" | "more" | null>(null);
@@ -65,7 +66,7 @@ export function LiveStream({ slug, community, event, others, notes, pageHref, co
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", beat); };
   }, [slug, event.id, state]);
 
-  const when = format.dateTime(new Date(event.startedAt ?? event.scheduledStart), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  const when = time.when(event.startedAt ?? event.scheduledStart);
   // The member wall read is only open while the stream is live.
   const wall = prayer && state === "live";
   const shown = wall ? tab : "comments";
@@ -90,13 +91,13 @@ export function LiveStream({ slug, community, event, others, notes, pageHref, co
           {state === "cancelled" ? <EmptyState icon={RadioTower} title={t("cancelled")} />
             : <div className="relative">
               <LessonVideoPlayer key={event.id} video={{ provider: "youtube", id: event.videoId }} embedSrc={liveEmbedUrl(event.videoId)} title={event.title} poster={event.cover ?? undefined} />
-              {state === "live" && <span className="pointer-events-none absolute start-2.5 top-2.5 rounded-lg bg-destructive px-2 py-0.5 text-xs font-bold text-destructive-foreground">{t("states.live").toUpperCase()}</span>}
+              {state === "live" && <span className="pointer-events-none absolute start-2.5 top-2.5 rounded-lg bg-[var(--live-red)] px-2 py-0.5 text-xs font-bold text-[var(--live-red-fg)]">{t("states.live").toUpperCase()}</span>}
             </div>}
           {state !== "live" && state !== "cancelled" && <p className="text-sm text-muted-foreground lg:hidden">{[t(`states.${state}`), when].join(" · ")}</p>}
           {(wall || notes || (state === "live" && event.donationLink)) && <div className="flex gap-2.5">
             {prayer && state === "live" && <LivePrayerSheet slug={slug} eventId={event.id} className={pill} />}
-            {notes && <Button type="button" variant="outline" className={pill} onClick={() => setSheet("notes")} data-live-notes-open=""><FileText aria-hidden="true" />{t("notesShort")}</Button>}
-            {state === "live" && event.donationLink && <Button asChild variant="outline" className={pill} data-live-give="">
+            {notes && <Button type="button" variant="ghost" data-round="" className={pill} onClick={() => setSheet("notes")} data-live-notes-open=""><FileText aria-hidden="true" />{t("notesShort")}</Button>}
+            {state === "live" && event.donationLink && <Button asChild variant="ghost" data-round="" className={pill} data-live-give="">
               <a href={event.donationLink} target="_blank" rel="noopener noreferrer"><Gift aria-hidden="true" />{give("give")}<ExternalLink aria-hidden="true" className="size-3" /><span className="sr-only">{give("newTab")}</span></a>
             </Button>}
           </div>}

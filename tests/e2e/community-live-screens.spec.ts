@@ -38,6 +38,7 @@ async function shoot(page: Page, name: string, prepare?: () => Promise<void>, to
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     await page.reload(); await page.waitForTimeout(500);
+    await expect(page.locator("[data-live-comments-loading]")).toHaveCount(0);
     await prepare?.();
     await settleForAxe(page);
     expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations, `${name} ${label} ${scheme}`).toEqual([]);
@@ -90,7 +91,7 @@ test("Livestream: set up, watch, comment, pray, run the control room and end", a
     // The ministry's page: nothing yet, then + opens the set-up of the only community.
     await page.goto(`/workspaces/${tenant}/livestream`);
     await expect(page.getByText("No livestreams yet")).toBeVisible();
-    await page.locator("[data-live-new]").click();
+    await page.locator("[data-live-new]").locator("visible=true").click();
     await expect(page).toHaveURL(new RegExp(`/livestream/new\\?community=${slug}$`));
     const drawer = page.locator("[data-live-panel]");
     const done = () => drawer.getByRole("button", { name: "Done", exact: true }).click();
@@ -113,8 +114,6 @@ test("Livestream: set up, watch, comment, pray, run the control room and end", a
     await done();
     await expect(page.getByRole("switch", { name: "Prayer requests" })).toBeChecked();
     await expect(page.locator('[data-live-row="reminder"]')).toContainText("15 minutes before");
-    await page.locator('input[type="file"]').setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: png() });
-    await expect(page.locator("[data-live-cover] img")).toBeVisible();
     await page.locator("[data-live-save]").click();
     await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/livestream$`));
     await expect(page.locator("[data-live-coming]")).toContainText("Sunday worship");
@@ -124,6 +123,13 @@ test("Livestream: set up, watch, comment, pray, run the control room and end", a
     await page.goto(`/workspaces/${tenant}/livestream/${event.id}?community=${slug}`);
     await expect(page.locator('[data-live-row="video"]')).toContainText("youtu.be/aBcDeFgHiJ1");
     await shoot(page, "set-up");
+    // A cover of its own: uploaded, saved with the stream and served to who may see it.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.locator('input[type="file"]').setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: png() });
+    await expect(page.locator("[data-live-cover] img").first()).toBeVisible();
+    await page.locator("[data-live-save]").click();
+    await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/livestream$`));
+    expect((await page.request.get(`/api/communities/${slug}/live/${event.id}/cover`, { maxRedirects: 0 })).status()).toBe(302);
 
     // The reminder is in the member's own list, once.
     const reminders = async () => ((await (await member.page.request.get("/api/account/notifications")).json()) as { events: { kind: string; subject: string }[] }).events.filter((item) => item.kind === "live_reminder");
@@ -213,7 +219,7 @@ test("Livestream: with no community yet, + makes one that stays a draft and open
   await signIn(page, `live-new-${randomUUID()}@example.invalid`);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "New Church", audience: "church" } })).json()).tenantId as string;
   await page.goto(`/workspaces/${tenant}/livestream`);
-  await page.locator("[data-live-new]").click();
+  await page.locator("[data-live-new]").locator("visible=true").click();
   await page.getByLabel("Community name").fill("New Church family");
   await page.getByRole("button", { name: "Create community", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/communities/[0-9a-f-]+/edit\\?step=publish$`));
