@@ -299,10 +299,13 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
           <div className="flex min-w-0 items-center justify-between gap-2">
             <span className="min-w-0 truncate text-sm text-muted-foreground" dir="ltr">{bioPath(fields.handle)}</span>{status}
           </div>
-          {published && <BioShare title={t("share")} handle={data.handle} preview={false} shareUrl={`${origin}${bioPath(data.handle)}`} />}
-          <div className="grid grid-cols-2 gap-2">
-            <Button type="button" className="min-h-11" onClick={() => setEditing(true)} data-bio-edit><Pencil aria-hidden="true" />{t("phone.edit")}</Button>
-            <Button type="button" variant="outline" className="min-h-11" onClick={() => setPreviewOpen(true)} data-bio-preview-open><Eye aria-hidden="true" />{t("preview")}</Button>
+          {/* A phone button draws 6px inside its 44px: 6px between these two rows looks like the 18px of the card's other gaps. */}
+          <div className="flex flex-col gap-1.5">
+            {published && <BioShare title={t("share")} handle={data.handle} preview={false} shareUrl={`${origin}${bioPath(data.handle)}`} />}
+            <div className="grid grid-cols-2 gap-2">
+              <Button type="button" className="min-h-11" onClick={() => setEditing(true)} data-bio-edit><Pencil aria-hidden="true" />{t("phone.edit")}</Button>
+              <Button type="button" variant="outline" className="min-h-11" onClick={() => setPreviewOpen(true)} data-bio-preview-open><Eye aria-hidden="true" />{t("preview")}</Button>
+            </div>
           </div>
         </div>
       </section>

@@ -288,6 +288,12 @@ test("editor, public page, click counts, Message me and messages", async ({ page
   const desktop = page.viewportSize()!;
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(editor);
+  // Share to Edit looks as far apart as the card's other rows: a phone button draws 6px inside its 44px, so 6px of layout reads as 18px.
+  await expect(page.locator("[data-bio-summary] [data-bio-share]")).toBeVisible();
+  const share = (await page.locator("[data-bio-summary] [data-bio-share]").boundingBox())!;
+  const edit = (await page.locator("[data-bio-summary] [data-bio-edit]").boundingBox())!;
+  expect(Math.round(edit.y - (share.y + share.height))).toBe(6);
+  await page.screenshot({ caret: "initial", path: "audit-shots/page-published-390.png" });
   await page.locator("[data-bio-summary] [data-bio-share]").click();
   await expect(page.locator('[data-slot="phone-sheet"][data-bio-share-dialog]')).toBeVisible();
   await expect.poll(() => page.locator("[data-bio-share-qr]").evaluate((image) => (image as HTMLImageElement).naturalWidth), { timeout: 60_000 }).toBeGreaterThan(0);

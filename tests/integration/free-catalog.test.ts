@@ -86,6 +86,15 @@ it("keeps draft metadata from members and viewers in lists, direct lookups and S
       id: item.id, title: privateDraft.title, summary: privateDraft.summary, slug: privateDraft.slug,
     }));
   }
+  // Narrowed to one kind, the page holds only that kind.
+  for (const kind of ["course", "download"]) {
+    const narrowed = await listCatalog(f.db, owner, tenant, null, kind);
+    expect(narrowed.every((entry) => entry.kind === kind)).toBe(true);
+  }
+  const kind = (await listCatalog(f.db, owner, tenant, null)).find((entry) => entry.id === item.id)!.kind;
+  expect((await listCatalog(f.db, owner, tenant, null, kind)).map((entry) => entry.id)).toContain(item.id);
+  const edited = (await listCatalog(f.db, owner, tenant, null, null, "recent")).map((entry) => entry.updatedAt.getTime());
+  expect(edited).toEqual([...edited].sort((a, b) => b - a));
   for (const user of [viewer, member]) {
     const items = await listCatalog(f.db, user, tenant, null);
     expect(items.some(entry => entry.id === item.id)).toBe(false);

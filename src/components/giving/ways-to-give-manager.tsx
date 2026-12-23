@@ -119,7 +119,7 @@ export function WaysToGiveManager({ tenantId, ministryName, initial, standing }:
       <div {...phoneListSlot("chips")} className={firstPaint}><ChipRow label={t("showFilter")} labelHidden className="mx-0 px-0" chips={unified ? [
         { id: "all", label: t("chips.all"), active: show === "all" && !recent, onSelect: () => { setShow("all"); setRecent(false); } },
         { id: "recent", label: t("chipRecent"), active: recent, onSelect: () => setRecent(true) },
-        ...(show === "all" ? [] : [{ id: show, label: t(`chips.${show}`), active: true, onSelect: () => setShow("all") }]),
+        ...(show === "all" ? [] : [{ id: show, label: t(`chips.${show}`), active: true, removable: true, onSelect: () => setShow("all") }]),
       ] : (["all", "shown", "hidden"] as const).map((value) => ({ id: value, label: t(`chips.${value}`), active: show === value, onSelect: () => setShow(value) }))} /></div>
       <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: methods.length, live: liveCount })}</span></p>
       {full && <p data-giving-limit className="text-muted-foreground text-xs">{t("limit", { max: givingLimits.methods })}</p>}

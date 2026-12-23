@@ -2,7 +2,7 @@
 import { Fragment } from "react";
 import { ExternalLink } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/status-badge";
 import { SidebarGroup, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
 import { editorStepViews, type EditorContext } from "@/lib/editor-context";
 import { menuButton } from "@/components/shell-styles";
@@ -24,7 +24,7 @@ export function EditingSidebar({ context, id }: { context: EditorContext; id: st
       <p className="truncate text-sm font-semibold text-sidebar-accent-foreground" title={context.title} data-editor-title>{context.title}</p>
       <div className="flex flex-wrap items-center gap-2">
         {context.typeLabel && <span className="text-xs text-sidebar-foreground/85">{context.typeLabel}</span>}
-        <Badge variant={context.status.kind === "live" ? "default" : "secondary"} data-editor-status={context.status.kind}>{context.status.label}</Badge>
+        <span data-editor-status={context.status.kind}><StatusBadge tone={context.status.kind === "live" ? "success" : "pending"} label={context.status.label} dot /></span>
       </div>
       {context.dirty && <p className="text-xs text-sidebar-foreground/85">{t("unsaved")}</p>}
     </div>
