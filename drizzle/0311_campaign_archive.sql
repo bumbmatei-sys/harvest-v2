@@ -5,10 +5,10 @@ GRANT UPDATE (archived_at) ON public.campaigns TO harvest_app;
 CREATE POLICY campaigns_set_archived ON public.campaigns FOR UPDATE TO harvest_app
   USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
     AND EXISTS (SELECT 1 FROM public.workspace_members m WHERE m.tenant_id = campaigns.tenant_id
-      AND m.user_id = nullif(current_setting('app.user_id', true), '') AND m.role_id IN ('owner', 'admin')))
+      AND m.user_id = nullif(current_setting('app.user_id', true), '') AND public.access_role(m.tenant_id, m.user_id, 'campaigns', m.role_id) IN ('owner', 'admin')))
   WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND status IN ('draft', 'active')
     AND EXISTS (SELECT 1 FROM public.workspace_members m WHERE m.tenant_id = campaigns.tenant_id
-      AND m.user_id = nullif(current_setting('app.user_id', true), '') AND m.role_id IN ('owner', 'admin')));
+      AND m.user_id = nullif(current_setting('app.user_id', true), '') AND public.access_role(m.tenant_id, m.user_id, 'campaigns', m.role_id) IN ('owner', 'admin')));
 --> statement-breakpoint
 -- Policies are OR'd, so the freeze on an archived project's status is a trigger.
 CREATE FUNCTION public.campaigns_guard_archived_status() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$

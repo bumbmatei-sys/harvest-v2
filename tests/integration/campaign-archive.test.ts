@@ -1,3 +1,4 @@
+import { changeMemberAccess } from "../../src/server/access";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
@@ -125,5 +126,17 @@ describe("archive and restore a project", () => {
     } finally {
       await setCampaignArchived(fixture.db, "owner-a", tenantA, campaignA, { archived: false });
     }
+  });
+
+  it("lets a collaborator who manages Projects archive and restore, as they may activate one, and nobody with view only", async () => {
+    await fixture.db.insert(users).values(["helper-a", "watcher-a"].map((id) => ({ id, name: id, email: `${id}@example.invalid` })));
+    for (const user of ["helper-a", "watcher-a"]) await putMember(fixture.db, "owner-a", tenantA, `${user}@example.invalid`, "viewer");
+    await changeMemberAccess(fixture.db, "owner-a", tenantA, { userId: "helper-a", role: "collaborator", grants: { campaigns: "manage" } });
+    await changeMemberAccess(fixture.db, "owner-a", tenantA, { userId: "watcher-a", role: "collaborator", grants: { campaigns: "view" } });
+    await expect(setCampaignArchived(fixture.db, "watcher-a", tenantA, campaignA, { archived: true })).rejects.toMatchObject({ status: 403 });
+    await setCampaignArchived(fixture.db, "helper-a", tenantA, campaignA, { archived: true });
+    expect((await row(campaignA)).archived_at).not.toBeNull();
+    await setCampaignArchived(fixture.db, "helper-a", tenantA, campaignA, { archived: false });
+    expect((await row(campaignA)).archived_at).toBeNull();
   });
 });
