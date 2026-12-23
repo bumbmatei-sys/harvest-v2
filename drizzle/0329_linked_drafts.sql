@@ -5,11 +5,10 @@ CREATE TABLE "linked_drafts" (
 	"source_id" uuid NOT NULL,
 	"source_version" integer,
 	"source_hash" text NOT NULL,
-	"source_text" jsonb NOT NULL,
+	"lines" jsonb NOT NULL,
 	"kept_hash" text,
-	"undo" jsonb,
 	"target_kind" text NOT NULL,
-	"target_id" uuid NOT NULL,
+	"target_id" uuid,
 	"target_part" uuid,
 	"request_id" uuid NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -30,6 +29,7 @@ REVOKE ALL ON public.linked_drafts FROM PUBLIC, harvest_app;--> statement-breakp
 CREATE POLICY linked_drafts_tenant ON public.linked_drafts TO harvest_app
   USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
   WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
-GRANT SELECT, INSERT ON public.linked_drafts TO harvest_app;--> statement-breakpoint
--- What a draft was made of never moves; only the words it was last compared with and the one step of Undo.
-GRANT UPDATE (source_version, source_hash, source_text, kept_hash, undo) ON public.linked_drafts TO harvest_app;
+GRANT SELECT, INSERT, DELETE ON public.linked_drafts TO harvest_app;--> statement-breakpoint
+-- The row is claimed before the draft is made, then gets the draft's id. Only an unfinished claim can be removed; no source words are stored.
+CREATE POLICY linked_drafts_claim_only ON public.linked_drafts AS RESTRICTIVE FOR DELETE TO harvest_app USING (target_id IS NULL);--> statement-breakpoint
+GRANT UPDATE (target_id, target_part, source_version, source_hash, lines, kept_hash) ON public.linked_drafts TO harvest_app;

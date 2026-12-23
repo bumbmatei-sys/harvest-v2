@@ -8,15 +8,15 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useRequest } from "@/hooks/use-request";
-import type { SourceChange } from "@/lib/linked-drafts";
+import type { ChangePart } from "@/lib/linked-drafts";
 
-type View = { seen: string; editable: boolean; changes: (Pick<SourceChange, "part" | "old" | "now"> & { edited: boolean })[] };
+type View = { seen: string; editable: boolean; placeHidden: boolean; changes: { part: ChangePart; old: string | null; now: string | null; edited: boolean }[] };
 
 export function SourceChanged({ tenantId, linkId, onClose }: { tenantId: string; linkId: string; /** `wrote` when the draft's words were changed, here or back again. */ onClose: (result: { wrote: boolean }) => void }) {
   const t = useTranslations("LinkedDrafts"), request = useRequest();
   const phone = useMediaQuery("(max-width: 1023.98px)");
   const [open, setOpen] = useState(false), [view, setView] = useState<View | null>(null), [busy, setBusy] = useState(false);
-  const [done, setDone] = useState<"use" | "keep" | null>(null), [error, setError] = useState(""), [wrote, setWrote] = useState(false);
+  const [done, setDone] = useState<"use" | "keep" | null>(null), [undo, setUndo] = useState<unknown>(null), [error, setError] = useState(""), [wrote, setWrote] = useState(false);
   const endpoint = `/api/workspaces/${tenantId}/linked-drafts`;
   async function show() {
     setOpen(true); setView(null); setDone(null); setError(""); setWrote(false);
@@ -25,11 +25,11 @@ export function SourceChanged({ tenantId, linkId, onClose }: { tenantId: string;
   }
   async function act(action: "use" | "keep" | "undo") {
     setBusy(true); setError("");
-    const result = await request<{ done: string }>(endpoint, { method: "PATCH", body: { action, linkId, ...(action === "undo" ? {} : { seen: view?.seen }) } });
+    const result = await request<{ undo?: unknown }>(endpoint, { method: "PATCH", body: { action, linkId, ...(action === "undo" ? { undo } : { seen: view?.seen }) } });
     setBusy(false);
     if (!result.ok) { setError(result.status === 409 ? t("moved") : result.error); return; }
     if (action === "use") setWrote(true);
-    if (action === "undo") { if (done === "use") setWrote(true); setDone(null); } else setDone(action);
+    if (action === "undo") { if (done === "use") setWrote(true); setDone(null); } else { setUndo(result.data.undo); setDone(action); }
   }
   function close(next: boolean) {
     if (next) return;
@@ -50,6 +50,7 @@ export function SourceChanged({ tenantId, linkId, onClose }: { tenantId: string;
         {change.old !== null && <del className="text-muted-foreground">{change.old}</del>}
         {change.now !== null && <ins className="no-underline">{change.now}</ins>}
       </li>)}</ul>
+      {view.placeHidden && view.changes.some((change) => change.part === "place") && <p className="text-sm text-muted-foreground" data-place-hidden="">{t("placeHidden")}</p>}
       <div className="grid gap-2">
         {usable && <Button type="button" className="min-h-11 w-full" disabled={busy} onClick={() => void act("use")}>{t("use")}</Button>}
         <Button type="button" variant="outline" className="min-h-11 w-full" disabled={busy} onClick={() => void act("keep")}>{t("keep")}</Button>

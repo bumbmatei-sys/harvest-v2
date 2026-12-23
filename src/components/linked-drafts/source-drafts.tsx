@@ -1,6 +1,6 @@
 /** Drafts made from a record (U07). Harvest composition of the shared Card, Item rows, DropdownMenu, PhoneDrawer (Dialog from 1024px) and NativeSelect. */
 "use client";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -19,14 +19,14 @@ import { useRequest } from "@/hooks/use-request";
 import type { DraftSource, DraftTarget, MadeDraft } from "@/lib/linked-drafts";
 import { notify } from "@/lib/toast";
 
-type Data = { drafts: MadeDraft[]; targets: DraftTarget[]; courses: { id: string; title: string }[] };
+type Data = { placeHidden: boolean; drafts: MadeDraft[]; targets: DraftTarget[]; courses: { id: string; title: string }[] };
 const icons = { social: Share2, newsletter: Mail, lesson: BookOpen } as const;
 
 /** Make a social, newsletter or lesson draft from this record, and see which drafts came from it. Nothing is sent or published. */
 export function SourceDrafts({ tenantId, source, sourceId, card = false }: { tenantId: string; source: DraftSource; sourceId: string; /** On a page of cards; inside an editor's card it is a flat section. */ card?: boolean }) {
   const t = useTranslations("LinkedDrafts"), locale = useLocale(), request = useRequest(), router = useRouter(), courseField = useId();
   const phone = useMediaQuery("(max-width: 1023.98px)");
-  const [data, setData] = useState<Data | null>(null), [round, setRound] = useState(0), [busy, setBusy] = useState(false), [lesson, setLesson] = useState(false), [course, setCourse] = useState("");
+  const [data, setData] = useState<Data | null>(null), ids = useRef<Record<string, string>>({}), [round, setRound] = useState(0), [busy, setBusy] = useState(false), [lesson, setLesson] = useState(false), [course, setCourse] = useState("");
   const endpoint = `/api/workspaces/${tenantId}/linked-drafts`;
   useEffect(() => {
     let live = true;
@@ -37,9 +37,12 @@ export function SourceDrafts({ tenantId, source, sourceId, card = false }: { ten
   if (!data) return null;
   async function make(target: DraftTarget) {
     setBusy(true);
-    const result = await request<{ href: string }>(endpoint, { method: "POST", body: { source, sourceId, target, requestId: crypto.randomUUID(), ...(target === "lesson" && course ? { courseId: course } : {}) } });
+    // A second tap asks for the same draft again, not for another one.
+    const key = `${target}:${target === "lesson" ? course : ""}`, requestId = ids.current[key] ??= crypto.randomUUID();
+    const result = await request<{ href: string }>(endpoint, { method: "POST", body: { source, sourceId, target, requestId, ...(target === "lesson" && course ? { courseId: course } : {}) } });
     setBusy(false);
     if (!result.ok) { notify.error(result.error); return; }
+    delete ids.current[key];
     setLesson(false);
     router.push(result.data.href);
   }
@@ -68,6 +71,7 @@ export function SourceDrafts({ tenantId, source, sourceId, card = false }: { ten
         <DialogContent aria-describedby={undefined} className="max-w-sm"><DialogHeader><DialogTitle>{t("targets.lesson")}</DialogTitle></DialogHeader>{pick}</DialogContent>
       </Dialog>}
     </Head>
+    {data.placeHidden && <Body><p className="text-sm text-muted-foreground" data-place-hidden="">{t("placeHidden")}</p></Body>}
     {data.drafts.length > 0 && <Body><ul className="divide-y">{data.drafts.map((draft) => { const Icon = icons[draft.target]; return <li key={draft.id} data-draft-row={draft.target}>
       <Item size="sm" className="min-h-14 flex-nowrap rounded-none border-0 px-0">
         <Link href={draft.href} prefetch={false} className="flex min-h-11 min-w-0 flex-1 items-center gap-3">

@@ -18509,6 +18509,7 @@
     "kept": "Draft kept",
     "edited": "Your edit stays",
     "moved": "It changed meanwhile. Open it again.",
+    "placeHidden": "The place is not shown publicly, so it isn't in the draft",
     "parts": {
       "title": "Title",
       "time": "Time",

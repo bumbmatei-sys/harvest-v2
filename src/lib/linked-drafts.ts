@@ -30,66 +30,76 @@ export function asParagraphs(source: SourceText, maxBytes: number) {
 }
 
 export const changeParts = ["title", "time", "place", "text"] as const;
-/** One difference between what the draft was made from and what the source says now; `after` is the new line before it. */
-export type SourceChange = { part: (typeof changeParts)[number]; old: string | null; now: string | null; after: string | null };
+export type ChangePart = (typeof changeParts)[number];
+/**
+ * What the link remembers of one line of the source: its part and a fingerprint, never its words. `also` holds the fingerprints of the other forms the
+ * line took in the draft (cut to fit a title or the end of a post).
+ */
+export type Line = { part: ChangePart; hash: string; also?: string[] };
+export type NowLine = { part: ChangePart; text: string; hash: string };
+/** One difference: the fingerprints of what the draft was made from, and what the source says now; `after` is the new line before it. */
+export type SourceChange = { part: ChangePart; old: string[] | null; now: string | null; after: string | null };
+const forms = (line: Line) => [line.hash, ...(line.also ?? [])];
 
-/** The paragraphs that were replaced, added or removed, pairing a removed one with the added one in its place. */
-function textChanges(old: string[], now: string[], first: string): SourceChange[] {
-  const common = Array.from({ length: old.length + 1 }, () => new Array<number>(now.length + 1).fill(0));
-  for (let i = old.length - 1; i >= 0; i--) for (let j = now.length - 1; j >= 0; j--)
-    common[i][j] = old[i] === now[j] ? common[i + 1][j + 1] + 1 : Math.max(common[i + 1][j], common[i][j + 1]);
+/** Lines replaced, added or removed. Title, time and place are compared by part; text pairs a removed line with the added one in its place. */
+export function sourceChanges(old: Line[], now: NowLine[]): SourceChange[] {
   const out: SourceChange[] = [];
-  let removed: string[] = [], added: { line: string; after: string }[] = [], i = 0, j = 0;
+  const before = (index: number) => (index > 0 ? now[index - 1].text : null);
+  for (const part of ["title", "time", "place"] as const) {
+    const was = old.find((line) => line.part === part), at = now.findIndex((line) => line.part === part);
+    if (was?.hash !== now[at]?.hash) out.push({ part, old: was ? forms(was) : null, now: now[at]?.text ?? null, after: before(at) });
+  }
+  const a = old.filter((line) => line.part === "text"), b = now.map((line, index) => ({ ...line, index })).filter((line) => line.part === "text");
+  const common = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--)
+    common[i][j] = a[i].hash === b[j].hash ? common[i + 1][j + 1] + 1 : Math.max(common[i + 1][j], common[i][j + 1]);
+  let removed: Line[] = [], added: typeof b = [], i = 0, j = 0;
   const flush = () => {
     for (let k = 0; k < Math.max(removed.length, added.length); k++)
-      out.push({ part: "text", old: removed[k] ?? null, now: added[k]?.line ?? null, after: added[k]?.after ?? null });
+      out.push({ part: "text", old: removed[k] ? forms(removed[k]) : null, now: added[k]?.text ?? null, after: added[k] ? before(added[k].index) : null });
     removed = []; added = [];
   };
-  while (i < old.length || j < now.length) {
-    if (i < old.length && j < now.length && old[i] === now[j]) { flush(); i++; j++; }
-    else if (j >= now.length || (i < old.length && common[i + 1][j] >= common[i][j + 1])) removed.push(old[i++]);
-    else { added.push({ line: now[j], after: j ? now[j - 1] : first }); j++; }
+  while (i < a.length || j < b.length) {
+    if (i < a.length && j < b.length && a[i].hash === b[j].hash) { flush(); i++; j++; }
+    else if (j >= b.length || (i < a.length && common[i + 1][j] >= common[i][j + 1])) removed.push(a[i++]);
+    else added.push(b[j++]);
   }
   flush();
   return out;
 }
-export function sourceChanges(old: SourceText, now: SourceText): SourceChange[] {
-  const out: SourceChange[] = [];
-  let after = now.title;
-  if (old.title !== now.title) out.push({ part: "title", old: old.title, now: now.title, after: null });
-  for (const part of ["time", "place"] as const) {
-    if (old[part] !== now[part]) out.push({ part, old: old[part], now: now[part], after });
-    after = now[part] ?? after;
-  }
-  return [...out, ...textChanges(old.text, now.text, after)];
-}
 
-/** Whether a line of the draft is still the source's words, which may have been cut to fit. */
-export const sameWords = (line: string, source: string) => line === source || (line.endsWith("…") && source.startsWith(line.slice(0, -1).trimEnd()));
+/** Whether a line of the draft is the new line it should follow, which may have been cut to fit. */
+const sameWords = (line: string, source: string) => line === source || (line.endsWith("…") && source.startsWith(line.slice(0, -1).trimEnd()));
 
 /**
- * Puts the new words where the draft still has the old ones. A line the person changed is never touched: its change is reported in `kept`.
- * `textOf` answers null for a block that is not plain words. New lines go after the line they follow in the source, else at the end.
+ * Puts the new words where the draft still has the old ones (`isOld`). A line the person changed is never touched: its change is reported in `kept`,
+ * and `found` holds the draft's own line that was still the old one. `textOf` answers null for a block that is not plain words.
+ * New lines go after the line they follow in the source, else at the end.
  */
-export function applyChanges<Block>(input: Block[], changes: SourceChange[], shape: { textOf: (block: Block) => string | null; make: (text: string, like?: Block) => Block; gap?: Block }) {
-  const blocks = [...input], kept: boolean[] = [];
-  const find = (words: string) => blocks.findIndex((block) => { const line = shape.textOf(block); return line !== null && sameWords(line, words); });
+export function applyChanges<Block>(input: Block[], changes: SourceChange[], shape: { textOf: (block: Block) => string | null; make: (text: string, like?: Block) => Block;
+  isOld: (line: string, old: string[]) => boolean; gap?: Block }) {
+  const blocks = [...input], kept: boolean[] = [], found: (string | null)[] = [];
+  const find = (match: (line: string) => boolean) => blocks.findIndex((block) => { const line = shape.textOf(block); return line !== null && match(line); });
   for (const change of changes) {
-    if (change.old !== null) {
-      const at = find(change.old);
+    const old = change.old;
+    if (old !== null) {
+      const at = find((line) => shape.isOld(line, old));
       kept.push(at < 0);
+      found.push(at < 0 ? null : shape.textOf(blocks[at]));
       if (at < 0) continue;
       if (change.now !== null) blocks[at] = shape.make(change.now, blocks[at]);
-      else blocks.splice(shape.gap !== undefined && at > 0 && shape.textOf(blocks[at - 1]) === "" ? at - 1 : at, shape.gap !== undefined && at > 0 && shape.textOf(blocks[at - 1]) === "" ? 2 : 1);
+      else {
+        // A removed line takes the blank line before it along.
+        const blank = shape.gap !== undefined && at > 0 && shape.textOf(blocks[at - 1]) === "";
+        blocks.splice(blank ? at - 1 : at, blank ? 2 : 1);
+      }
     } else {
       kept.push(false);
-      const anchor = change.after === null ? -1 : find(change.after);
-      blocks.splice(anchor < 0 ? blocks.length : anchor + 1, 0, ...(shape.gap !== undefined ? [shape.gap] : []), shape.make(change.now!));
+      found.push(null);
+      if (change.now === null) continue;
+      const after = change.after, anchor = after === null ? -1 : find((line) => sameWords(line, after));
+      blocks.splice(anchor < 0 ? blocks.length : anchor + 1, 0, ...(shape.gap !== undefined ? [shape.gap] : []), shape.make(change.now));
     }
   }
-  return { blocks, kept };
+  return { blocks, kept, found };
 }
-
-/** What "Undo" puts back: the link's own memory, and the draft as it was with the version it must still have. */
-export type DraftUndo = { sourceHash: string; sourceText: SourceText; sourceVersion: number | null; keptHash: string | null;
-  draft?: { version: number; before: unknown } };

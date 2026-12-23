@@ -12,4 +12,6 @@ export const GET = communityRoute<Params>(({ db, user, params, request }) => {
   return "target" in query ? draftOrigins(db, user, params.tenantId, query) : draftsFrom(db, user, params.tenantId, query);
 }, { write: false });
 export const POST = communityRoute<Params>(({ db, user, params, body }) => createLinkedDraft(db, user, params.tenantId, body), { write: true, maxJsonBytes: 1024 });
-export const PATCH = communityRoute<Params>(({ db, user, params, body }) => changeLinkedDraft(db, user, params.tenantId, body), { write: true, maxJsonBytes: 1024 });
+export const PATCH = communityRoute<Params>(({ db, user, params, body }) => changeLinkedDraft(db, user, params.tenantId, body),
+  // Undo sends the previous draft back, so this takes as much as a course editor's save.
+  { write: true, maxJsonBytes: 2_000_000 });

@@ -40297,8 +40297,8 @@
           "primaryKey": false,
           "notNull": true
         },
-        "source_text": {
-          "name": "source_text",
+        "lines": {
+          "name": "lines",
           "type": "jsonb",
           "primaryKey": false,
           "notNull": true
@@ -40306,12 +40306,6 @@
         "kept_hash": {
           "name": "kept_hash",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "undo": {
-          "name": "undo",
-          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },
@@ -40325,7 +40319,7 @@
           "name": "target_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "target_part": {
           "name": "target_part",

@@ -4,6 +4,7 @@ import { createCampaign } from "../../src/server/campaigns";
 import { createDoc } from "../../src/server/docs";
 import { createBlogPost, getBlogPost, saveBlogPost } from "../../src/server/blog";
 import { saveEvent } from "../../src/server/events";
+import { setEventPublicPage } from "../../src/server/public-events";
 import { createCatalogItem, getCatalogDraft } from "../../src/server/free-catalog";
 import { createLinkedDraft, draftOrigins, draftsFrom } from "../../src/server/linked-drafts";
 import { changeLinkedDraft, sourceChange } from "../../src/server/linked-draft-changes";
@@ -88,6 +89,7 @@ describe("a draft made from a record", () => {
     const event = randomUUID();
     await saveEvent(db(), people.owner, people.tenant, event, { version: 0, title: "Youth night", description: "Bring a friend.", timeZone: "Europe/Bucharest",
       startsAt: "2027-03-06T18:00:00+02:00", endsAt: "2027-03-06T20:00:00+02:00", capacity: null, joinUrl: null, location: "The hall" });
+    await setEventPublicPage(db(), people.owner, people.tenant, event, { listed: true, online: false, showLocation: true });
     const made = await make("social", { source: "event", sourceId: event });
     const post = (await fixture.admin.query("select document from social_drafts where id=$1", [idIn(made.href)])).rows[0];
     expect(post.document.content).toBe("Youth night\n\nSaturday, March 6, 2027 at 6:00 PM\n\nThe hall\n\nBring a friend.");
@@ -126,14 +128,21 @@ describe("when the source changes", () => {
   async function start(target: "social" | "newsletter" | "lesson") {
     const event = randomUUID();
     await saveEvent(db(), people.owner, people.tenant, event, { version: 0, ...first });
+    await setEventPublicPage(db(), people.owner, people.tenant, event, { listed: true, online: false, showLocation: true });
     await make(target, { source: "event", sourceId: event });
     const list = async () => (await draftsFrom(db(), people.owner, people.tenant, { source: "event", sourceId: event })).drafts[0];
     const linked = await list();
     const change = (over: Partial<typeof first>, version = 1) => saveEvent(db(), people.owner, people.tenant, event, { version, ...first, ...over });
     const show = () => sourceChange(db(), people.owner, people.tenant, { linkId: linked.id });
-    const act = async (action: "use" | "keep" | "undo", seen?: string) => changeLinkedDraft(db(), people.owner, people.tenant,
-      { action, linkId: linked.id, ...(action === "undo" ? {} : { seen: seen ?? (await show()).seen }) });
-    return { event, id: idIn(linked.href), href: linked.href, change, show, act, list };
+    let undo: unknown;
+    const act = async (action: "use" | "keep" | "undo", seen?: string) => {
+      const done = await changeLinkedDraft(db(), people.owner, people.tenant,
+        { action, linkId: linked.id, ...(action === "undo" ? { undo } : { seen: seen ?? (await show()).seen }) });
+      undo = done.undo;
+      return done;
+    };
+    const listed = (showLocation: boolean) => setEventPublicPage(db(), people.owner, people.tenant, event, { listed: true, online: false, showLocation });
+    return { event, id: idIn(linked.href), href: linked.href, change, show, act, list, listed };
   }
   const document = async (id: string) => (await fixture.admin.query("select document from social_drafts where id=$1", [id])).rows[0].document.content as string;
   const rewrite = (id: string, edit: (text: string) => string) => fixture.admin.query(
@@ -147,7 +156,7 @@ describe("when the source changes", () => {
     expect((await run.show()).changes.map((row) => [row.part, row.old, row.now, row.edited])).toEqual([
       ["title", "Prayer night", "Evening of prayer", false],
       ["place", "The hall", "The chapel", false],
-      ["text", "Come early.", "Doors open early.", true],
+      ["text", null, "Doors open early.", true],
     ]);
   });
 
@@ -221,5 +230,56 @@ describe("when the source changes", () => {
     expect("lessons" in course && JSON.stringify(course.lessons[0].body)).toContain("The chapel");
     await lesson.act("undo");
     expect(await getCatalogDraft(db(), people.owner, people.tenant, lesson.id)).toMatchObject({ title: "Prayer night" });
+  });
+
+  it("keeps only ids and fingerprints, never the source's words or an earlier draft", async () => {
+    const run = await start("social");
+    await run.change({ location: "The chapel" });
+    await run.act("use");
+    const rows = (await fixture.admin.query("select * from linked_drafts where tenant_id=$1", [people.tenant])).rows;
+    expect(JSON.stringify(rows)).not.toMatch(/Prayer night|Bring a friend|The hall|The chapel|Hope for the week/);
+  });
+
+  it("takes the place out when it is no longer shown publicly", async () => {
+    const run = await start("social");
+    await run.listed(false);
+    expect((await run.list()).changed).toBe(true);
+    const view = await run.show();
+    expect(view.placeHidden).toBe(true);
+    expect(view.changes.map((row) => [row.part, row.old, row.now])).toEqual([["place", "The hall", null]]);
+    await run.act("use");
+    expect(await document(run.id)).not.toContain("The hall");
+  });
+});
+
+describe("what goes into a draft", () => {
+  it("leaves out a place that is not shown publicly, and says so", async () => {
+    for (const page of [null, { listed: true, showLocation: false }, { listed: false, showLocation: true }]) {
+      const event = randomUUID();
+      await saveEvent(db(), people.owner, people.tenant, event, { version: 0, title: "Home group", description: "", location: "7 Private Road",
+        timeZone: "UTC", startsAt: "2027-03-06T18:00:00Z", endsAt: "2027-03-06T20:00:00Z", capacity: null, joinUrl: null });
+      if (page) await setEventPublicPage(db(), people.owner, people.tenant, event, { online: false, ...page });
+      const made = await make("social", { source: "event", sourceId: event });
+      const post = (await fixture.admin.query("select document from social_drafts where id=$1", [idIn(made.href)])).rows[0];
+      expect(post.document.content).not.toContain("7 Private Road");
+      expect((await draftsFrom(db(), people.owner, people.tenant, { source: "event", sourceId: event })).placeHidden).toBe(true);
+    }
+  });
+
+  it("makes one draft when the same request arrives twice at once", async () => {
+    const count = async () => (await fixture.admin.query("select count(*)::int as n from social_drafts where tenant_id=$1", [people.tenant])).rows[0].n as number;
+    const before = await count(), requestId = randomUUID();
+    const [one, two] = await Promise.all([make("social", { requestId }), make("social", { requestId })]);
+    expect(one).toEqual(two);
+    expect(await count()).toBe(before + 1);
+  });
+
+  it("keeps a mentioned name as plain words", async () => {
+    const mention = { type: "doc" as const, content: [{ type: "paragraph", content: [{ type: "text", text: "Thank you " },
+      { type: "mention", attrs: { kind: "person", id: "p1", label: "Ana Pop" } }, { type: "text", text: " for serving." }] }] };
+    const post = await createBlogPost(db(), people.owner, people.tenant, { title: "Thanks", body: mention });
+    const made = await make("social", { sourceId: post.id });
+    const draft = (await fixture.admin.query("select document from social_drafts where id=$1", [idIn(made.href)])).rows[0];
+    expect(draft.document.content).toBe("Thanks\n\nThank you Ana Pop for serving.");
   });
 });
