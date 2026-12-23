@@ -189,6 +189,10 @@ test("catalog pages, creator page and the access screen", async ({ page, browser
   // The author page: the creator page's screen for the owner's public courses and products; each card opens its landing page; anything else is 404.
   expect((await page.request.put("/api/account/profile", { headers: { origin }, data: { name: "Pastor Ruth Example", locale: null, cityRegion: null } })).ok()).toBe(true);
   const authorId = (await (await page.request.get("/api/auth/get-session")).json()).user.id as string, authorPage = `/creators/${tenant}/authors/${authorId}`;
+  // A name is shown only by the person's own yes: without one the address answers like an unknown author.
+  expect((await visitor.goto(authorPage))?.status()).toBe(404);
+  await send("put", `${api}/catalog/${withCover.id}/author`, { own: { shown: true, line: "" } });
+  for (const item of [withCover, plain, download]) await send("put", `${api}/catalog/${item.id}/author`, { authorUserId: authorId });
   expect((await visitor.goto(authorPage))?.status()).toBe(200);
   await hydrated(visitor);
   await expect(visitor.getByRole("heading", { name: "Pastor Ruth Example", level: 1 })).toBeVisible();
