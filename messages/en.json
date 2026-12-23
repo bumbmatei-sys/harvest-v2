@@ -1761,14 +1761,11 @@
     "noTags": "No tags",
     "savedLists": "Saved lists",
     "kindOfPerson": "Kind of person",
-    "selectPeople": "Select",
     "selectPerson": "Select {name}",
     "selectAllPeople": "Select everyone on this page",
-    "selectedCount": "{count} selected",
     "setKind": "Set kind",
     "addKind": "Add {kind}",
     "removeKind": "Remove {kind}",
-    "endSelection": "Stop selecting",
     "kindsUpdated": "{count, plural, one {# person updated} other {# people updated}}",
     "kindChips": {
       "member": "Members",
@@ -1780,6 +1777,12 @@
       "visitor": "Visitor",
       "donor": "Donor"
     }
+  },
+  "ListSelection": {
+    "select": "Select",
+    "selectedCount": "{count} selected",
+    "end": "Stop selecting",
+    "undo": "Undo"
   },
   "Deals": {
     "crm": "CRM",

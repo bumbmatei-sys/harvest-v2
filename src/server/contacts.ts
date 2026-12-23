@@ -297,7 +297,7 @@ async function recordKinds(tx: Transaction, tenantId: string, userId: string, co
   if (added.length || removed.length) await recordActivity(tx, { tenantId, actorId: userId, action: "contact.kinds_update", targetId: contactId, metadata: { added: added.join(","), removed: removed.join(",") } });
 }
 
-/** Adds or removes kinds for people chosen in the list. People who are gone are skipped; `changed` counts those that differ now. */
+/** Adds or removes kinds for people chosen in the list. Only this ministry's live people are touched; `ids` are those that differ now (for Undo). */
 export function setContactKinds(db: Database, userId: string, workspace: string, data: unknown) {
   const parsed = bulkKindsInput.safeParse(data);
   if (!parsed.success) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
@@ -306,15 +306,15 @@ export function setContactKinds(db: Database, userId: string, workspace: string,
     // Locked in id order, so two bulk changes of the same people cannot deadlock.
     const rows = await tx.select({ id: contacts.id, kinds: contacts.kinds }).from(contacts)
       .where(and(eq(contacts.tenantId, tenantId), inArray(contacts.id, ids), isNull(contacts.erasedAt))).orderBy(asc(contacts.id)).for("update");
-    let changed = 0;
+    const changed: string[] = [];
     for (const row of rows) {
       const next = contactKinds.filter((kind) => (row.kinds.includes(kind) || add.includes(kind)) && !remove.includes(kind));
       if (next.join() === row.kinds.join()) continue;
       await tx.update(contacts).set({ kinds: next, updatedAt: new Date(), version: sql`${contacts.version} + 1` }).where(and(eq(contacts.tenantId, tenantId), eq(contacts.id, row.id)));
       await recordKinds(tx, tenantId, userId, row.id, row.kinds, next);
-      changed += 1;
+      changed.push(row.id);
     }
-    return { changed };
+    return { changed: changed.length, ids: changed };
   });
 }
 

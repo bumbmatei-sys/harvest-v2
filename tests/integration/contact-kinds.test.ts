@@ -47,13 +47,13 @@ describe("kind of person", () => {
   it("changes many at once for people who may edit, and nobody else", async () => {
     const one = await person("Bulk One"), two = await person("Bulk Two", { kinds: ["visitor"] });
     const ids = [one.id, two.id, randomUUID()];
-    expect(await setContactKinds(f.db, member, tenant, { ids, add: ["visitor"] })).toEqual({ changed: 1 });
-    expect(await setContactKinds(f.db, member, tenant, { ids, add: ["donor"], remove: ["visitor"] })).toEqual({ changed: 2 });
+    expect(await setContactKinds(f.db, member, tenant, { ids, add: ["visitor"] })).toEqual({ changed: 1, ids: [one.id] });
+    expect(await setContactKinds(f.db, member, tenant, { ids, add: ["donor"], remove: ["visitor"] })).toMatchObject({ changed: 2 });
     expect([await kindsOf(one.id), await kindsOf(two.id)]).toEqual([["donor"], ["donor"]]);
     await expect(setContactKinds(f.db, viewer, tenant, { ids, add: ["member"] })).rejects.toMatchObject({ status: 403 });
     await expect(setContactKinds(f.db, stranger, tenant, { ids, add: ["member"] })).rejects.toMatchObject({ status: 403 });
     // Another ministry's ids change nothing there.
-    expect(await setContactKinds(f.db, stranger, otherTenant, { ids, add: ["member"] })).toEqual({ changed: 0 });
+    expect(await setContactKinds(f.db, stranger, otherTenant, { ids, add: ["member"] })).toEqual({ changed: 0, ids: [] });
     for (const bad of [{ ids, add: [] }, { ids, add: ["member"], remove: ["member"] }, { ids: [], add: ["member"] }]) {
       expect(() => setContactKinds(f.db, owner, tenant, bad)).toThrow();
     }
@@ -96,6 +96,7 @@ describe("kind of person", () => {
 
   it("keeps both people's kinds on a merge and clears them on erasure", async () => {
     const kept = await person("Merge Kept", { kinds: ["visitor"] }), source = await person("Merge Source", { kinds: ["donor", "member"] });
+    const lines = () => f.admin.query("select count(*)::int as named from audit_logs where action = 'contact.kinds_update' and target_id = any($1::text[])", [[kept.id, source.id]]);
     await mergeContacts(f.db, owner, tenant, kept.id, { sourceId: source.id, targetVersion: kept.version, sourceVersion: source.version });
     expect(await kindsOf(kept.id)).toEqual(["member", "visitor", "donor"]);
     await eraseContact(f.db, owner, tenant, kept.id);
@@ -103,5 +104,7 @@ describe("kind of person", () => {
     await f.admin.query("RESET ROLE");
     const { rows } = await f.admin.query("select count(*)::int as labelled from contacts where (id = any($1::uuid[]) or erased_at is not null) and kinds <> '{}'", [[kept.id, source.id]]);
     expect(rows).toEqual([{ labelled: 0 }]);
+    // The history lines go with the erased person, like the rest of their history.
+    expect((await lines()).rows).toEqual([{ named: 0 }]);
   });
 });

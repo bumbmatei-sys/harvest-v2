@@ -23,7 +23,7 @@ import { RowSummary, type RowSummaryData } from "./list-row-summary";
 import { SidePaneButton } from "@/components/side-pane/side-pane-context";
 import { useCrmRequest } from "./request";
 import { PersonStar } from "./person-star";
-import { useSelection } from "./selection";
+import { useListSelection } from "@/components/list-selection";
 import { Checkbox } from "@/components/ui/checkbox";
 
 export type EditSpec = { kind: "text" | "email" | "tel" | "number" | "date" | "boolean" | "select"; value: string; options?: { value: string; label: string }[]; target: "builtin" | "custom"; field: string; maxLength?: number };
@@ -63,7 +63,7 @@ export function RecordGrid({ tenantId, objectType, columns, rows, density, label
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [versions, setVersions] = useState<Record<string, number>>({});
   const [hiddenCount, setHiddenCount] = useState(0);
   const committing = useRef(false);
-  const selection = useSelection();
+  const selection = useListSelection();
   const ids = rows.map((row) => row.id), chosen = selection ? ids.filter((id) => selection.selected.has(id)).length : 0;
 
   useEffect(() => {

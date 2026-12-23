@@ -42,6 +42,17 @@ test("staff say what kind of person someone is, one at a time or many at once", 
   await page.screenshot({ path: `${dir}/kind-bulk-1440.png` });
   await page.getByRole("menuitem", { name: "Add Member" }).click();
   await expect(page.getByText("2 selected")).toBeHidden();
+  // Undo puts back exactly what the change added.
+  const undone = page.waitForResponse((response) => response.url().endsWith("/contacts/kinds"));
+  await page.getByRole("button", { name: "Undo" }).click();
+  expect((await undone).ok()).toBe(true);
+  await page.reload();
+  await expect(table).not.toContainText("Member");
+  await table.getByRole("checkbox", { name: "Select Ana Dumitru" }).click();
+  await table.getByRole("checkbox", { name: "Select Caleb Vasile" }).click();
+  await page.getByRole("button", { name: "Set kind" }).click();
+  await page.getByRole("menuitem", { name: "Add Member" }).click();
+  await expect(page.getByText("2 selected")).toBeHidden();
   await page.reload();
 
   // The chip filters the list through the shared filter.

@@ -1,5 +1,7 @@
+-- A constant default rewrites no rows. The check is added NOT VALID so no scan runs under the table lock: every write is checked, and
+-- existing rows hold the default.
 ALTER TABLE "contacts" ADD COLUMN "kinds" text[] DEFAULT ARRAY[]::text[] NOT NULL;--> statement-breakpoint
-ALTER TABLE "contacts" ADD CONSTRAINT "contact_kinds" CHECK ("contacts"."kinds" <@ ARRAY['member', 'visitor', 'donor']::text[] and cardinality("contacts"."kinds") <= 3);
+ALTER TABLE "contacts" ADD CONSTRAINT "contact_kinds" CHECK ("contacts"."kinds" <@ ARRAY['member', 'visitor', 'donor']::text[] and cardinality("contacts"."kinds") <= 3) NOT VALID;
 --> statement-breakpoint
 -- Erasing a person clears the label with the rest of their record.
 CREATE FUNCTION public.contact_kinds_before_erase() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
