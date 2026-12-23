@@ -132,7 +132,7 @@ export default async function MinistryHomePage({ params, searchParams }: { param
   const eventRows: HomeListRow[] = (dash?.upcomingEvents ?? []).map((event) => ({ id: event.id, title: event.title, badge: d("event"),
     tone: dayKey(event.startsAt, event.timeZone) === dayKey(nowIso, event.timeZone) ? "today" : "later",
     when: `${format.dateTime(new Date(event.startsAt), { weekday: "short", month: "short", day: "numeric", timeZone: event.timeZone })}, ${clock(new Date(event.startsAt), event.timeZone)}`,
-    href: `${root}/events/${event.id}` }));
+    href: `${root}/events/${event.id}`, date: { month: format.dateTime(new Date(event.startsAt), { month: "short", timeZone: event.timeZone }), day: format.dateTime(new Date(event.startsAt), { day: "numeric", timeZone: event.timeZone }) } }));
   const people: TrendPoint[] = (home.contactsTrend ?? []).map((point) => ({ day: point.week, values: { people: point.value }, noData: point.value === null }));
   const activity: TrendPoint[] = (dash?.community?.posts ?? []).map((point, index) => ({ day: point.date,
     values: { posts: point.value, members: dash?.community?.newMembers[index]?.value ?? null } }));
@@ -182,9 +182,11 @@ export default async function MinistryHomePage({ params, searchParams }: { param
   // Needs attention has its heading outside its card on phones; beside a chart it stands in one card with the title inside, level with the others.
   // The count sits by the title and "See all" at the end, in the words and size the other cards use; rows keep the card's 24px sides.
   const headedCard = "lg:overflow-hidden lg:rounded-xl lg:border lg:bg-card lg:shadow-soft lg:[&>[data-slot=card]]:rounded-none lg:[&>[data-slot=card]]:border-0 lg:[&>[data-slot=card]]:bg-transparent lg:[&>[data-slot=card]]:shadow-none lg:[&>div:first-child]:mb-2 lg:[&>div:first-child]:justify-start lg:[&>div:first-child]:px-6 lg:[&>div:first-child]:pt-5 lg:[&_h2]:text-base lg:[&_h2]:font-semibold lg:[&_h2]:text-foreground lg:[&_[data-home-badge]]:order-1 lg:[&>div:first-child>a]:order-2 lg:[&>div:first-child>a]:ms-auto lg:[&>div:first-child>a]:me-0 lg:[&_[data-notification-rows]>li>*]:px-6 lg:[&>[data-slot=card]>div:last-child]:px-2";
+  // A list beside a chart ends at its own content.
+  const shortCard = "lg:self-start";
   const blocks: HomeBlock[] = [];
   // An empty section shows on phones only; the desktop dashboard keeps its own blocks and empty states.
-  if (home.communities !== undefined) blocks.push({ id: "communities", on: communities ? "both" : "phone", labelledBy: "home-communities", node: <>
+  if (home.communities !== undefined) blocks.push({ id: "communities", on: communities ? "both" : "phone", className: paired ? `${headedCard} lg:[&>:last-child]:px-6 lg:[&>:last-child]:pb-5` : undefined, labelledBy: "home-communities", node: <>
     <BlockHeading id="home-communities" title={t("yourCommunities")} href={`${root}/communities`} seeAll={t("seeAll")} />
     {communities ? <CommunityShortcuts tenantId={tenantId} communities={communities} /> : <HomeEmptyCard id="communities" text={t("noCommunities")} />}
   </> });
@@ -200,7 +202,7 @@ export default async function MinistryHomePage({ params, searchParams }: { param
     <BlockHeading id="home-figures" title={t("analytics")} seeAll={t("seeAll")} />
     <HomeFigures figures={figures} />
   </> });
-  if (home.notifications) blocks.push({ id: "notifications", on: attention ? "both" : "phone", span: paired && home.giving === undefined ? 3 : 1, order: paired ? "lg:order-6" : undefined, className: paired ? headedCard : undefined, labelledBy: "home-notifications", node: <>
+  if (home.notifications) blocks.push({ id: "notifications", on: attention ? "both" : "phone", span: paired && home.giving === undefined ? 3 : 1, order: paired ? "lg:order-6" : undefined, className: paired ? `${headedCard} ${shortCard}` : undefined, labelledBy: "home-notifications", node: <>
     <BlockHeading id="home-notifications" title={unified ? t("notifications") : t("notificationsEarlier")} href={`${root}/crm/tasks?assignee=me&status=all`} hideLinkOnPhone={unified} seeAll={t("seeAll")} badge={unified ? notices?.unread : undefined} />
     {notices || home.listing ? <HomeNotifications key={(notices?.items ?? []).map((item) => `${item.id}${item.unread}`).join()} tenantId={tenantId} initial={notices ?? { items: [], unread: 0 }} listing={home.listing} sheets={unified} /> : <HomeEmptyCard id="notifications" text={t("noNotifications")} />}
   </> });
@@ -233,7 +235,7 @@ export default async function MinistryHomePage({ params, searchParams }: { param
   if (dash?.tasks && !paired) blocks.push({ id: "tasks", on: "desktop", span: 1, labelledBy: "home-tasks", node: <HomeListCard id="tasks" title={d("yourTasks")} rows={taskRows}
     empty={d("noTasks")} emptyIcon={ListChecks} seeAll={{ href: `${root}/crm/tasks?assignee=me`, label: t("seeAll") }} /> });
   if (home.giving !== undefined) blocks.push({ id: "giving", on: "desktop", span: paired && !attention ? 3 : 2, label: t("giving"), node: <HomeGivingCard giving={giving} title={t("giving")} /> });
-  if (dash?.upcomingEvents) blocks.push({ id: "events", on: "desktop", span: paired && home.contacts === undefined ? 3 : 1, order: paired ? "lg:order-4" : undefined, labelledBy: "home-events", node: <HomeListCard id="events" title={d("upcomingEvents")} rows={eventRows}
+  if (dash?.upcomingEvents) blocks.push({ id: "events", on: "desktop", span: paired && home.contacts === undefined ? 3 : 1, order: paired ? "lg:order-4" : undefined, className: paired ? shortCard : undefined, labelledBy: "home-events", node: <HomeListCard id="events" title={d("upcomingEvents")} rows={eventRows}
     empty={d("noEvents")} emptyIcon={CalendarDays} seeAll={{ href: `${root}/events`, label: t("seeAll") }} /> });
   if (dash?.community) blocks.push({ id: "community", on: "desktop", span: paired ? 3 : 2, label: d("communityTitle"), node: <HomeTrendCard id="home-community" title={d("communityTitle")}
     caption={d("communityCaption")} points={activity} empty={drawsNothing(activity, ["posts", "members"]) ? d("noCommunityActivity") : undefined}

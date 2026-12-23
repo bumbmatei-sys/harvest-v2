@@ -26,7 +26,8 @@ export type LinkRow = { id: string; title: string; subtitle: string; href: strin
 // From 1024px (founder, 22 Dec 2026: desktop gets everything the phone has) the same sections stand in two columns as cards, above the dashboard's
 // charts: counts and Favorites across, then the other groups two by two in the person's order; one left alone goes across (`wideGroups`).
 const columns = "lg:grid lg:grid-cols-2 lg:gap-4 lg:[&>*]:col-span-2";
-const card = "lg:mx-0 lg:rounded-[17px] lg:border lg:bg-card lg:px-4 lg:shadow-soft";
+// Its heading reads like every other card's on desktop.
+const card = "lg:mx-0 lg:rounded-[17px] lg:border lg:bg-card lg:px-4 lg:shadow-soft lg:[&_h2_button]:text-base lg:[&_h2_button]:font-semibold lg:[&_h2_button]:text-foreground";
 
 /** The groups that take both columns: Favorites, and any other group with no neighbour to share its row. */
 export function wideGroups(shown: readonly HomeGroupId[]): ReadonlySet<HomeGroupId> {
@@ -93,10 +94,14 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
   }
   const shown = favorites.flatMap((id) => apps.filter((app) => app.id === id));
   const empty = (text: string) => <p className="text-muted-foreground flex min-h-12 items-center text-sm">{text}</p>;
-  const group = (id: HomeGroupId) => ({ id, title: t(id), open: open(id), onOpenChange: (on: boolean) => toggle(id, on), className: cn(card, !wide.has(id) && "lg:!col-span-1") });
+  const group = (id: HomeGroupId) => ({ id, title: t(id), open: open(id), onOpenChange: (on: boolean) => toggle(id, on),
+    className: cn(card, !wide.has(id) && "lg:!col-span-1", (quiet as readonly HomeGroupId[]).includes(id) && "lg:hidden") });
   // A group the member cannot read is not offered at all.
   const readable: Record<HomeGroupId, boolean> = { favorites: true, myWork: work !== null, activeProjects: projects !== null, recent: recent !== null, pinned: pinned !== null };
-  const shownGroups = order.filter((id) => readable[id] && !hidden.includes(id)), wide = wideGroups(shownGroups);
+  const shownGroups = order.filter((id) => readable[id] && !hidden.includes(id));
+  // With nothing opened and nothing pinned, desktop leaves both out rather than showing two empty cards.
+  const quiet = !recent?.length && !pinned?.length ? (["recent", "pinned"] as const) : [];
+  const wide = wideGroups(shownGroups.filter((id) => !(quiet as readonly HomeGroupId[]).includes(id)));
   const groups: Record<HomeGroupId, React.ReactNode> = {
     favorites: <HomeGroup {...group("favorites")} action={{ label: t("customizeHome"), onClick: () => setCustomizing(true) }}>
       {shown.length > 0 ? <ul className="flex gap-1 overflow-x-auto pb-1 lg:flex-wrap">
@@ -153,7 +158,7 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
               <Button type="button" variant="ghost" size="icon" className="size-11" disabled={index === order.length - 1} aria-label={edit("moveDown", { name: t(id) })} onClick={() => move(index, 1)}><ArrowDown aria-hidden="true" /></Button>
               <Switch checked={!hidden.includes(id)} onCheckedChange={(on) => show(id, on)} aria-label={t("showSection", { name: t(id) })} />
             </li>; })}</ul>
-          <p className="text-muted-foreground mb-1 text-sm">{t("chooseFavorites")}</p>
+          <h3 className="text-muted-foreground mb-1 text-sm">{t("favorites")}</h3>
           <ul>{apps.map((app) => {
             const chosen = favorites.includes(app.id as MinistryAppId), full = !chosen && favorites.length >= maxFavorites;
             return <li key={app.id}><button type="button" role="checkbox" aria-checked={chosen} disabled={full} onClick={() => toggleApp(app.id)} data-home-customize-app={app.id}
