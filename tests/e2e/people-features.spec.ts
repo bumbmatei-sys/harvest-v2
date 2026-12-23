@@ -49,7 +49,7 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     await page.goto(`/workspaces/${tenant}/crm/reports${width < 1024 ? "?report=overview" : ""}`);
     const report = width < 1024 ? page.getByTestId("reports-page").filter({ visible: true }) : page.getByRole("main");
     await expect(report.getByText("Tasks completed").first()).toBeVisible();
-    for (const text of ["Deals created", "Pipeline conversion", "Contacts with a deal", "Deals by outcome", "Ministry totals"]) await expect(report.getByText(text, { exact: true })).toHaveCount(0);
+    for (const text of ["Journey cards added", "Completed journeys", "People with a journey card", "Journey cards by outcome", "Ministry totals"]) await expect(report.getByText(text, { exact: true })).toHaveCount(0);
     await page.screenshot({ path: `${dir}/people-features-reports-${width}.png` });
     await page.goto(`/workspaces/${tenant}/crm/imports`);
     await expect(page.getByRole("main").getByRole("heading", { name: /^Imports/ })).toBeVisible();

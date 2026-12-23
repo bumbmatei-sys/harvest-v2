@@ -57,11 +57,11 @@ test("list: folders, create, rename, move (menu and drag), delete rules, search 
     const sidebar = page.locator('[data-sidebar="sidebar"]').first();
     if (unifiedNavOn) {
       // Unified menu: Docs is a tab of Manage's Files section, after Storage; Browser has its own desktop sidebar row.
-      expect(await tabNames(page)).toEqual(["Storage", "Docs"]);
+      expect(await tabNames(page)).toEqual(["Files", "Docs"]);
       await expect(await tabItem(page, "Docs")).toHaveAttribute("aria-current", "page");
     } else {
     const office = await sidebar.getByRole("link").evaluateAll((links) => links.map((l) => l.textContent?.trim()));
-    expect(office.slice(office.indexOf("Email"), office.indexOf("Email") + 6)).toEqual(["Email", "Calendar", "Browser", "Tasks", "Docs", "Storage"]);
+    expect(office.slice(office.indexOf("Email"), office.indexOf("Email") + 6)).toEqual(["Email", "Calendar", "Browser", "Tasks", "Docs", "Files"]);
     await expect(sidebar.getByRole("link", { name: "Docs", exact: true })).toHaveAttribute("data-active", "true");
     }
   }

@@ -118,7 +118,7 @@
     "body": "It may have moved, or you may not have access."
   },
   "AppWorkspacesFilesPage": {
-    "pageTitle": "Storage"
+    "pageTitle": "Files"
   },
   "ComponentsAccessState": {
     "contactNotFound": "Person not found",
@@ -157,7 +157,7 @@
       "guest": "Guest"
     },
     "contacts": "Contacts",
-    "files": "Storage",
+    "files": "Files",
     "appearance": "Appearance",
     "workspaces": "Ministries",
     "couldNotSignOutTryAgain": "Could not sign out. Try again.",
@@ -643,8 +643,8 @@
       "list": "List view",
       "grid": "Grid view"
     },
-    "title": "Storage",
-    "pageTitle": "Storage",
+    "title": "Files",
+    "pageTitle": "Files",
     "folders": "Folders",
     "sourceFilter": "Show files from",
     "allSources": "All",
@@ -2195,30 +2195,30 @@
     },
     "hidden": "Fewer than 5",
     "cards": {
-      "dealsCreated": "Deals created",
-      "dealsCreatedHelp": "Created in this period",
-      "conversion": "Pipeline conversion",
-      "conversionHelp": "Won of deals created",
-      "conversionOf": "{won} of {created} won",
+      "dealsCreated": "Journey cards added",
+      "dealsCreatedHelp": "Added in this period",
+      "conversion": "Completed journeys",
+      "conversionHelp": "Of the journey cards added",
+      "conversionOf": "{won} of {created} completed",
       "tasksCompleted": "Tasks completed",
       "tasksCompletedHelp": "Completions in this period",
       "overdue": "Overdue tasks",
       "overdueHelp": "Right now",
       "overdueOf": "of {open} open",
-      "contactsAdded": "Contacts added",
+      "contactsAdded": "New people",
       "contactsAddedHelp": "First seen in this period",
-      "contactsWithDeal": "Contacts with a deal",
-      "contactsWithDealHelp": "Open or won deal",
+      "contactsWithDeal": "People with a journey card",
+      "contactsWithDealHelp": "Open or completed journey card",
       "withDealOf": "of {count} added"
     },
     "deals": {
-      "title": "Deals by outcome",
-      "description": "Deals created in this period, by where they are now",
-      "won": "Won",
+      "title": "Journey cards by outcome",
+      "description": "Journey cards added in this period, by where they are now",
+      "won": "Completed",
       "open": "Open",
-      "lost": "Lost",
+      "lost": "Stopped",
       "outcome": "Outcome",
-      "count": "Deals"
+      "count": "Journey cards"
     },
     "tasks": {
       "title": "Open tasks now",
@@ -2229,11 +2229,11 @@
       "count": "Tasks"
     },
     "sources": {
-      "title": "Contacts by first source",
-      "description": "Each contact is credited to its first source",
+      "title": "People by first source",
+      "description": "Each person is credited to their first source",
       "source": "Source",
       "added": "Added",
-      "withDeal": "With a deal",
+      "withDeal": "With a journey card",
       "manual": "Added by hand",
       "csv_import": "CSV import",
       "connect": "Connect",
@@ -2243,7 +2243,7 @@
     },
     "empty": {
       "title": "Nothing to report in this period",
-      "description": "Figures appear here as {pipelines, select, off {tasks and contacts} other {deals, tasks and contacts}} are added."
+      "description": "Figures appear here as {pipelines, select, off {tasks and people} other {journey cards, tasks and people}} are added."
     },
     "error": {
       "message": "The report could not be loaded.",
@@ -2252,14 +2252,14 @@
     "footer": {
       "small": "Counts below 5 are hidden to protect people; some other figures may be hidden with them.",
       "cases": "Task figures cover CRM tasks, not Connect follow-up cases.",
-      "sources": "Contacts whose source evidence expired before sources were kept may read Unknown.",
+      "sources": "People whose source evidence expired before sources were kept may read Unknown.",
       "line": "{start} to {end} · Times are in {zone} · Updated {time}"
     },
     "chart": {
-      "deals": "Bar chart of deals by outcome",
+      "deals": "Bar chart of journey cards by outcome",
       "tasks": "Bar chart of open tasks",
-      "sources": "Bar chart of contacts by first source",
-      "stages": "Table of deal moves between neighbouring stages"
+      "sources": "Bar chart of people by first source",
+      "stages": "Table of journey card moves between neighbouring stages"
     },
     "stages": {
       "title": "Stage to stage",
@@ -2283,7 +2283,8 @@
       "timeZone": "Time zone",
       "medianDays": "Median days in stage"
     },
-    "clearSearch": "Clear search"
+    "clearSearch": "Clear search",
+    "about": "About these figures"
   },
   "Timeline": {
     "timeline": "Timeline",
@@ -5128,8 +5129,8 @@
     "moreEvents": "+{count} more",
     "selectDay": "Select a day",
     "emptyDay": "No events on this day.",
-    "emptyUpcoming": "No upcoming events.",
-    "emptyManage": "No events in the next 14 weeks.",
+    "emptyUpcoming": "No upcoming events",
+    "emptyManage": "No upcoming events",
     "emptyListHint": "Use Month to see events further ahead.",
     "newEvent": "New event",
     "untitled": "Untitled event",
@@ -9155,7 +9156,7 @@
     "exportPage": "Export page",
     "exportPdf": "PDF",
     "exportTitle": "Export",
-    "fromStorage": "From Harvest Storage",
+    "fromStorage": "From Harvest Files",
     "historyEmpty": "No earlier versions yet",
     "historyHint": "Versions are kept as the page changes.",
     "import": "Import",
@@ -18317,7 +18318,7 @@
     "loading": "Loading…",
     "noImages": "No uploaded images yet.",
     "noFiles": "No uploaded files yet.",
-    "openStorage": "Open Harvest Storage"
+    "openStorage": "Open Harvest Files"
   },
   "PublishPages": {
     "title": "Pages",

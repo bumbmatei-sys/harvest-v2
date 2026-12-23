@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChartColumn, RotateCw, Search } from "lucide-react";
+import { ChartColumn, Info, RotateCw, Search } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ListSearch } from "@/components/list-search";
 import { EmptyState } from "@/components/empty-state";
 import { ReportBarsCard } from "@/components/charts/lazy-charts";
@@ -112,6 +113,8 @@ export function ReportsView({ tenantId, initial, links = { giving: null, project
     <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 max-lg:sr-only">
       <div className="min-w-0">
         <h1 className="flex flex-wrap items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("title")}
+          <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className="-ms-1 size-11 text-muted-foreground" aria-label={t("about")}><Info aria-hidden="true" /></Button></PopoverTrigger>
+            <PopoverContent align="start" className="w-80 text-sm font-normal tracking-normal text-muted-foreground" data-testid="report-about">{t("footer.small")} {t("footer.cases")}{contacts && ` ${t("footer.sources")}`}</PopoverContent></Popover>
           {report.scope !== "ministry" && <Badge variant="secondary" className="rounded-md" data-testid="report-scope">{t("scopeOwn")}</Badge>}</h1>
       </div>
       <div className="flex flex-wrap items-center gap-3 max-lg:hidden">
@@ -141,7 +144,6 @@ export function ReportsView({ tenantId, initial, links = { giving: null, project
     </div>
     <footer className="flex flex-col gap-1 text-xs text-muted-foreground" data-testid="report-footer">
       <p>{t("footer.line", { start: dateTime(report.window.start, { dateStyle: "medium" }), end: dateTime(report.window.end, { dateStyle: "medium" }), time: dateTime(report.generatedAt, { timeStyle: "short" }), zone: report.timeZone })}</p>
-      <p>{t("footer.small")} {t("footer.cases")}{contacts && ` ${t("footer.sources")}`}</p>
     </footer>
   </div>
   </>;

@@ -35,7 +35,7 @@ test("workspace upload → progress → verified file → private download; publ
   await startMinistry(page, "Harvest files workspace");
   const tenantId = page.url().match(/workspaces\/([^/]+)/)![1];
   await page.goto(`/workspaces/${tenantId}/files`);
-  await expect(page.getByRole("heading", { name: "Storage", exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("heading", { name: "Files", exact: true })).toBeVisible({ timeout: 30_000 });
   const base = `/api/workspaces/${tenantId}/files`;
   await expect(page.getByText("No files yet.", { exact: false })).toBeVisible();
   await capture("01-empty");
