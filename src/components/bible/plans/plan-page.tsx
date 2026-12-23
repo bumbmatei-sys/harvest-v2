@@ -18,6 +18,8 @@ import { useSharePlan } from "./share-plan";
 
 export type PlanPagePlan = { title: string; description: string; ministry: string; days: number; cover: string | null; handle: string | null; logo: boolean; readers: number | null };
 
+/** The first words of a long description, cut between words. */
+const clip = (text: string) => { const head = text.slice(0, 120); return head.slice(0, Math.max(head.lastIndexOf(" "), 80)).replace(/[\s,.;:]+$/, ""); };
 const cell = "flex min-h-16 flex-1 flex-col items-center justify-center gap-1 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset";
 
 export function PlanPage({ planId, plan, signedIn, following, saved: initial, related }: { planId: string; plan: PlanPagePlan | null; signedIn: boolean; following: boolean; saved: boolean; related: PlanCard[] }) {
@@ -56,9 +58,12 @@ export function PlanPage({ planId, plan, signedIn, following, saved: initial, re
             {saved.has(planId) ? <BookmarkCheck aria-hidden="true" className="size-5 text-primary" /> : <Bookmark aria-hidden="true" className="size-5" />}{t(saved.has(planId) ? "savedState" : "save")}</button>
           <Link href={`${planHref(planId)}/read?day=1&sample=1`} prefetch={false} className={cell}><BookOpenText aria-hidden="true" className="size-5" />{t("sample")}</Link>
         </div>
+        {bar && <Button asChild className="min-h-12 w-full rounded-full text-base max-lg:hidden" data-plan-start-desktop=""><Link href={bar.href} prefetch={false}>{bar.label}</Link></Button>}
         {plan.description && <div>
-          <p className={cn("text-[15px] leading-relaxed whitespace-pre-line", !open && long && "line-clamp-3")}>{plan.description}</p>
-          {long && <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="min-h-11 text-sm font-semibold text-muted-foreground outline-none focus-visible:underline">{t(open ? "less" : "more")}</button>}
+          <p className="text-[15px] leading-relaxed whitespace-pre-line">{long && !open ? `${clip(plan.description)}… ` : `${plan.description} `}
+            {/* The word runs on in the line; its tap area reaches 44px without pushing the lines apart. */}
+            {long && <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="relative font-semibold text-muted-foreground outline-none after:absolute after:-inset-x-3 after:-inset-y-3 focus-visible:underline">{t(open ? "less" : "more")}</button>}
+          </p>
         </div>}
         {plan.readers !== null && <p className="text-sm text-muted-foreground" data-plan-readers="">{t("readers", { count: plan.readers })}</p>}
         {related.length > 0 && <section className="space-y-1">
@@ -69,8 +74,8 @@ export function PlanPage({ planId, plan, signedIn, following, saved: initial, re
     </div>}
     {plan && bar && <>
       {/* Room for the fixed button, so the last row can scroll above it. */}
-      <div aria-hidden="true" className="h-32" />
-      <div className="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-background via-background via-60% to-transparent px-4 pt-12 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:left-[var(--sidebar-width,0px)]">
+      <div aria-hidden="true" className="h-32 lg:hidden" />
+      <div className="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-background via-background via-60% to-transparent px-4 pt-12 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:hidden">
         <Button asChild className="mx-auto flex min-h-12 w-full max-w-md rounded-full text-base"><Link href={bar.href} prefetch={false}>{bar.label}</Link></Button>
       </div>
     </>}
@@ -79,8 +84,8 @@ export function PlanPage({ planId, plan, signedIn, following, saved: initial, re
 
 function Ministry({ plan }: { plan: PlanPagePlan }) {
   const t = useTranslations("ReadingPlans");
-  const face = <><Avatar className="size-6">{plan.handle && plan.logo && <AvatarImage src={`/@${encodeURIComponent(plan.handle)}/photo`} alt="" />}
-    <AvatarFallback className="text-xs">{plan.ministry.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar><span className="min-w-0 truncate">{plan.ministry}</span></>;
+  const face = <><Avatar className="size-6 border">{plan.handle && plan.logo && <AvatarImage src={`/@${encodeURIComponent(plan.handle)}/photo`} alt="" />}
+    <AvatarFallback className="bg-card text-xs">{plan.ministry.slice(0, 1).toUpperCase()}</AvatarFallback></Avatar><span className="min-w-0 truncate">{plan.ministry}</span></>;
   const look = "inline-flex min-h-11 max-w-full items-center gap-2 text-sm text-muted-foreground";
   // The ministry's page opens only when it has one.
   return plan.handle ? <Link href={`/@${encodeURIComponent(plan.handle)}`} prefetch={false} aria-label={t("ministryPage", { ministry: plan.ministry })} className={cn(look, "underline-offset-4 outline-none hover:underline focus-visible:underline")}>{face}</Link>

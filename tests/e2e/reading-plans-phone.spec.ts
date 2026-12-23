@@ -89,6 +89,15 @@ test("reading plans: find, save, start, read a day, settings and stop", async ({
   await expect(page.getByText("On track")).toBeVisible();
   await audit(page, "plan-overview");
   await wide(page, "plan-overview");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole("button", { name: "Plan options" }).click();
+  const menu = page.getByRole("dialog", { name: "Plan options" });
+  await expect(menu).toBeVisible();
+  const box_ = (await menu.boundingBox())!;
+  expect(box_.width).toBeLessThan(600);
+  expect(box_.y + box_.height).toBeLessThan(880);
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 390, height: 844 });
 
   // Reading: the devotional to its end, on through both passages to Day complete, and back again, with real touch swipes.
   await page.getByRole("link", { name: "Start reading" }).click();
@@ -115,6 +124,22 @@ test("reading plans: find, save, start, read a day, settings and stop", async ({
   await swipeTo(page, cdp, 500, "Psalm 100");
   await swipeTo(page, cdp, 500, "Devotional");
   await expect(count).toHaveText("1 of 3");
+
+  // Continuous scrolling off: no snapping, one part at a time with Previous and Next.
+  await page.getByRole("button", { name: "Plan options" }).click();
+  await page.getByRole("button", { name: "Text settings" }).click();
+  await page.getByRole("switch", { name: "Continuous scrolling" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-plan-part]")).toHaveCount(1);
+  await page.getByRole("button", { name: "Next part" }).click();
+  await expect(heading).toHaveText("Psalm 117:1–2");
+  await page.getByRole("button", { name: "Previous part" }).click();
+  await expect(heading).toHaveText("Devotional");
+  await page.getByRole("button", { name: "Plan options" }).click();
+  await page.getByRole("button", { name: "Text settings" }).click();
+  await page.getByRole("switch", { name: "Continuous scrolling" }).click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-plan-part]")).toHaveCount(4);
 
   // Without swiping: the dots and the keyboard.
   await page.getByRole("button", { name: "Go to part 2" }).press("Enter");

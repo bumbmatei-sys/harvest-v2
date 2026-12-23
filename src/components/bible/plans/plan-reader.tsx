@@ -172,12 +172,12 @@ export function PlanReader({ plan, sample, startPart, signedIn }: { plan: Reader
     </header>
     <p className="sr-only" role="status">{t("partStatus", { part: at + 1, total: pages })}</p>
     <div ref={scroller} tabIndex={0} onScroll={measure} data-plan-scroller="" aria-label={t("parts")}
-      className={cn("relative min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset", paged && "snap-y snap-proximity")}>
+      className={cn("relative min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none", paged && "snap-y snap-proximity")}>
       {paged ? Array.from({ length: pages }, (_, index) => section(index)) : section(at)}
     </div>
     {pages > 1 && <Dots pages={pages} at={at} within={within} label={t("parts")} name={(index) => t("goToPart", { part: index + 1 })} onGo={go} />}
     {paged && at < pages - 1 && <Button type="button" variant="outline" onClick={() => go(at + 1)}
-      className="sr-only focus:not-sr-only focus:absolute focus:right-4 focus:bottom-[calc(1rem+env(safe-area-inset-bottom))] focus:h-11 focus:rounded-full focus:px-5 lg:not-sr-only lg:absolute lg:right-6 lg:bottom-6 lg:h-11 lg:rounded-full lg:bg-transparent lg:px-5">{t("nextPart")}</Button>}
+      className="sr-only focus:not-sr-only focus:absolute focus:right-4 focus:bottom-[calc(1rem+env(safe-area-inset-bottom))] focus:h-11 focus:rounded-full focus:px-5 lg:not-sr-only lg:absolute lg:right-[max(1.5rem,calc(50%-18rem))] lg:bottom-6 lg:h-11 lg:rounded-full lg:bg-transparent lg:px-5">{t("nextPart")}</Button>}
     {settings && <ReaderSettingsSheet open={settingsOpen} onOpenChange={setSettingsOpen} settings={settings}
       onChange={(change) => { setSettings({ ...settings, ...change }); void client.personal.saveSettings(change).catch(() => undefined); }} />}
   </div>;
@@ -185,7 +185,7 @@ export function PlanReader({ plan, sample, startPart, signedIn }: { plan: Reader
 
 /** One dot per part at the right edge; the open one is a longer pill with a mark that moves as the part is read. One 44px-wide touch area. */
 function Dots({ pages, at, within, label, name, onGo }: { pages: number; at: number; within: number; label: string; name: (index: number) => string; onGo: (index: number) => void }) {
-  return <nav aria-label={label} className="pointer-events-none absolute top-1/2 right-0 w-11 -translate-y-1/2" data-plan-dots="">
+  return <nav aria-label={label} className="pointer-events-none absolute top-1/2 right-0 w-11 -translate-y-1/2 lg:right-[max(0px,calc(50%-21rem))]" data-plan-dots="">
     <button type="button" aria-label={name(Math.min(pages - 1, at + 1))} className="pointer-events-auto flex min-h-24 w-11 flex-col items-center justify-center gap-1.5 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       onClick={(event) => {
         const box = event.currentTarget.getBoundingClientRect();

@@ -67,8 +67,9 @@ function Featured({ plans, saved, onSave }: { plans: FoundPlan[]; saved: Set<str
     return () => { api.off("select", select); api.off("reInit", select); };
   }, [api]);
   return <section aria-label={t("featured")} data-plan-featured="">
-    <Carousel setApi={setApi} opts={{ align: "center", loop: plans.length > 2 }} className="-mx-4 lg:mx-0">
-      <CarouselContent className="ml-0">{plans.map((plan) => <CarouselItem key={plan.id} className="basis-[86%] pr-1.5 pl-1.5 lg:basis-1/2 xl:basis-[45%]">
+    <Carousel setApi={setApi} opts={{ align: "start", containScroll: "trimSnaps" }} className="-mx-4 lg:mx-0">
+      {/* The first card starts at the page's own edge, the next one peeks in. */}
+      <CarouselContent className="ml-0 px-4 lg:px-0">{plans.map((plan) => <CarouselItem key={plan.id} className="basis-[90%] pr-3 pl-0 lg:basis-1/2 xl:basis-[45%]">
         <div className="relative">
           <AspectRatio ratio={16 / 9} className="overflow-hidden rounded-2xl shadow-soft"><PlanCover id={plan.id} title={plan.title} cover={plan.cover} /></AspectRatio>
           <div className="mt-1 flex items-center gap-1">
