@@ -69,7 +69,7 @@ for (const width of [390, 1440]) {
     await page.goto(`/workspaces/${tenant}/events`);
     // The plain list has one row for the series, with how many dates are to come.
     await expect(main.getByText("Sunday gathering").filter({ visible: true })).toHaveCount(1);
-    await expect(main.getByText(/Weekly/).filter({ visible: true }).first()).toContainText("5 dates");
+    await expect(width === 390 ? main.locator("[data-events-phone-rows]") : main.locator("[data-series-summary]")).toContainText(/Weekly.*5 dates/);
     await shots(page, "u07-repeat-list", width);
   });
 }
