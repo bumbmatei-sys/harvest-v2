@@ -4,7 +4,7 @@
 -- tenant_id is the ministry for its own kinds and NULL for the person's own (their events).
 CREATE FUNCTION public.notification_kind_locked(p_kind text) RETURNS boolean
 LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
-  SELECT p_kind IN ('volunteer_assigned','volunteer_changed','volunteer_swap_requested','ownership_transfer','social_approved','social_rejected','referral_accepted','referral_declined')
+  SELECT p_kind IN ('volunteer_assigned','volunteer_changed','volunteer_swap_requested','ownership_transfer','social_approved','social_rejected','referral_accepted','referral_declined','community_warning','community_appeal_decision')
 $$;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.notification_kind_locked(text) TO PUBLIC;--> statement-breakpoint
 CREATE TABLE "notification_mutes" (
@@ -65,7 +65,7 @@ BEGIN
   -- A switched-off area never silences what is always told.
   definition := pg_catalog.pg_get_functiondef('public.notification_area_gate()'::regprocedure);
   patched := pg_catalog.replace(definition, 'IF category IS NOT NULL AND',
-    'IF category IS NOT NULL AND NOT public.notification_kind_locked(CASE TG_ARGV[1] WHEN ''social'' THEN ''social_'' ELSE '''' END || coalesce(to_jsonb(NEW)->>''kind'','''')) AND');
+    'IF category IS NOT NULL AND NOT public.notification_kind_locked(CASE TG_ARGV[1] WHEN ''social'' THEN ''social_'' WHEN ''communities'' THEN ''community_'' ELSE '''' END || coalesce(to_jsonb(NEW)->>''kind'','''')) AND');
   IF definition = patched THEN RAISE EXCEPTION 'missing area gate anchor'; END IF;
   EXECUTE patched;
   definition := pg_catalog.pg_get_functiondef('public.account_export()'::regprocedure);

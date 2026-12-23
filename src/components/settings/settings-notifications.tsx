@@ -13,7 +13,7 @@ const areaIcons: Record<NotificationArea, typeof BellRing> = { communities: Mess
 
 /**
  * The Notifications group (Harvest Mobile M21; Eden 38: one card of switch rows): `lead` rows first (the task reminders), then one switch per area
- * (Communities, Office, Social, Task assignments, Volunteers, Ministry admin) on the area preferences route. Turning an area off also stops that
+ * (Communities, Office, Social, Task assignments, Volunteers) on the area preferences route. Turning an area off also stops that
  * area's email.
  */
 export function NotificationList({ tenantId, areas, lead = [], leadError = "", label, note, plain = false, extra = [] }: { /** Rows after the switches (the ones coming soon). */ extra?: SettingsListRow[]; tenantId: string; areas: readonly NotificationArea[]; lead?: SettingsListRow[]; leadError?: string; /** Rows without icon tiles (the Settings screen). */ plain?: boolean; /** The group heading (the Settings screen names the ministry); the phone list says Notifications. */ label?: string; /** A quiet line under the card. */ note?: string }) {

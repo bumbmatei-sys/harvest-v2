@@ -15261,6 +15261,7 @@
         "referrals": "Church referrals",
         "giving": "Giving",
         "events": "Events",
+        "communities": "Communities",
         "ownership": "Ministry ownership"
       },
       "kinds": {
@@ -15283,6 +15284,7 @@
         "referral_withdrawn": "Referral withdrawn",
         "referral_decision": "Your referral answered",
         "ownership_transfer": "Ownership transfer",
+        "community_decisions": "Warnings and decisions about you",
         "event_changed": "Time or place changed",
         "live_reminder": "Livestream starting soon"
       }

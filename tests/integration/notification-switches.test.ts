@@ -51,20 +51,30 @@ it("the screen's list of what is always told is the database's, and none of it h
 });
 
 it("a switched-off area still tells what must always be told", async () => {
-  await updateNotificationAreaPreferences(f.db, people.member, people.tenant, { volunteers: false, ministryAdministration: false, social: false, taskAssignments: false });
+  await updateNotificationAreaPreferences(f.db, people.member, people.tenant, { volunteers: false, ministryAdministration: false, social: false, taskAssignments: false, communities: false });
   // The area gate itself, asked for each kind without the other notice guards: every row but the locked ones is dropped.
-  await f.admin.query("create table gate_probe (tenant_id uuid, recipient_user_id text, kind text)");
-  const kept = async (area: "crm" | "social", kind: string) => {
+  await f.admin.query("create table gate_probe (tenant_id uuid, recipient_user_id text, recipient_id text, kind text)");
+  const kept = async (area: "crm" | "social" | "communities", kind: string) => {
     await f.admin.query("drop trigger if exists gate on gate_probe");
-    await f.admin.query(`create trigger gate before insert on gate_probe for each row execute function public.notification_area_gate('recipient_user_id','${area}')`);
-    return (await f.admin.query("insert into gate_probe values($1,$2,$3) returning kind", [people.tenant, people.member, kind])).rowCount === 1;
+    await f.admin.query(`create trigger gate before insert on gate_probe for each row execute function public.notification_area_gate('${area === "communities" ? "recipient_id" : "recipient_user_id"}','${area}')`);
+    return (await f.admin.query("insert into gate_probe values($1,$2,$2,$3) returning kind", [people.tenant, people.member, kind])).rowCount === 1;
   };
   for (const kind of ["volunteer_assigned", "volunteer_changed", "volunteer_swap_requested", "ownership_transfer"]) expect(await kept("crm", kind), kind).toBe(true);
   for (const kind of ["approved", "rejected"]) expect(await kept("social", kind), kind).toBe(true);
   for (const kind of ["task_assigned", "volunteer_reminder", "serving_accepted"]) expect(await kept("crm", kind), kind).toBe(false);
   expect(await kept("social", "requested")).toBe(false);
+  for (const kind of ["warning", "appeal_decision"]) expect(await kept("communities", kind), kind).toBe(true);
+  for (const kind of ["reply", "like"]) expect(await kept("communities", kind), kind).toBe(false);
   await f.admin.query("drop table gate_probe");
   expect((await noticeSwitches(f.db, people.member, people.tenant)).off).toEqual(expect.arrayContaining(["task_assigned", "volunteer_reminder", "social_requested"]));
-  await updateNotificationAreaPreferences(f.db, people.member, people.tenant, { volunteers: true, ministryAdministration: true, social: true, taskAssignments: true });
+  await updateNotificationAreaPreferences(f.db, people.member, people.tenant, { volunteers: true, ministryAdministration: true, social: true, taskAssignments: true, communities: true });
   expect((await noticeSwitches(f.db, people.member, people.tenant)).off).toEqual([]);
+});
+
+it("shows a collaborator the switches of the areas they were given, not a viewer's", async () => {
+  await f.admin.query("update workspace_members set role_id='collaborator' where tenant_id=$1 and user_id=$2", [people.tenant, people.viewer]);
+  await f.admin.query("insert into workspace_member_access(tenant_id,user_id,area,level,granted_by) values($1,$2,'volunteers','manage',$3)", [people.tenant, people.viewer, people.owner]);
+  const { groups } = await noticeSwitches(f.db, people.viewer, people.tenant);
+  expect(groups.find((group) => group.id === "volunteers")?.rows.map((row) => row.kind)).toEqual(expect.arrayContaining(["serving_accepted", "serving_declined", "serving_unavailable"]));
+  expect(groups.map((group) => group.id)).not.toContain("documents");
 });

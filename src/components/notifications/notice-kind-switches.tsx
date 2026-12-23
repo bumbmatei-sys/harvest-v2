@@ -2,7 +2,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { AtSign, Building2, CalendarDays, Gift, HandHeart, ListChecks, Send, Waypoints, type LucideIcon } from "lucide-react";
+import { AtSign, Building2, CalendarDays, Gift, HandHeart, ListChecks, MessagesSquare, Send, Waypoints, type LucideIcon } from "lucide-react";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { SettingsList, type SettingsListRow } from "@/components/settings/settings-list";
 import { useRequest } from "@/hooks/use-request";
@@ -10,7 +10,7 @@ import { useTaskNotifications, type TaskReminderKey } from "@/hooks/use-task-not
 import { notificationAreasChanged } from "@/hooks/use-notification-areas";
 import type { NoticeKindGroup } from "@/lib/notice-kinds";
 
-const icons: Record<NoticeKindGroup["id"], LucideIcon> = { tasks: ListChecks, volunteers: HandHeart, documents: AtSign, social: Send, referrals: Waypoints, giving: Gift, events: CalendarDays, ownership: Building2 };
+const icons: Record<NoticeKindGroup["id"], LucideIcon> = { tasks: ListChecks, volunteers: HandHeart, documents: AtSign, social: Send, referrals: Waypoints, giving: Gift, events: CalendarDays, communities: MessagesSquare, ownership: Building2 };
 type Answer = { groups: NoticeKindGroup[]; muted: string[]; off: string[] };
 
 function useReminderRows(tenantId: string, /** Called once a change is saved: it hides or shows rows already listed. */ onSaved?: () => void) {

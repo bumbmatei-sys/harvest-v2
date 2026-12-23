@@ -14,7 +14,7 @@ export const noticeSwitchInput = z.strictObject({ kind: z.enum(mutableNoticeKind
 /** The kinds this person may be told about here (by their role and the modules that are on), the ones they switched off, and those a switched-off area silences. */
 export async function noticeSwitches(db: Database, userId: string, tenant: string | null): Promise<{ groups: NoticeKindGroup[]; muted: string[]; off: string[] }> {
   const tenantId = tenant === null ? null : z.uuid().parse(tenant);
-  const role = tenantId === null ? null : await withTenant(db, userId, tenantId, "workspace:read", async (_tx, _id, held) => held);
+  const role = tenantId === null ? null : await withTenant(db, userId, tenantId, "workspace:read", async (_tx, _id, _held, access) => access);
   const rows = await withUser(db, userId, (tx) => tx.select({ kind: notificationMutes.kind }).from(notificationMutes)
     .where(and(eq(notificationMutes.userId, userId), tenantId === null ? isNull(notificationMutes.tenantId) : or(eq(notificationMutes.tenantId, tenantId), isNull(notificationMutes.tenantId)))));
   const areas = tenantId === null ? {} : (await getNotificationAreaPreferences(db, userId, tenantId)).preferences;

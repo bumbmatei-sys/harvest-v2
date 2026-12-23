@@ -8,7 +8,7 @@ export const mutableNoticeKinds = ["task_assigned", "giving_reminder", "voluntee
   "doc_mention", "doc_reply", "doc_assigned", "doc_shared", "social_requested", "referral_sent", "referral_withdrawn", "event_changed", "live_reminder"] as const;
 export type MutableNoticeKind = typeof mutableNoticeKinds[number];
 /** Always told, whatever any switch says: the same list as `notification_kind_locked` (0335). */
-export const lockedNoticeKinds = ["volunteer_assigned", "volunteer_changed", "volunteer_swap_requested", "ownership_transfer", "social_approved", "social_rejected", "referral_accepted", "referral_declined"] as const;
+export const lockedNoticeKinds = ["volunteer_assigned", "volunteer_changed", "volunteer_swap_requested", "ownership_transfer", "social_approved", "social_rejected", "referral_accepted", "referral_declined", "community_warning", "community_appeal_decision"] as const;
 /** The kinds with a switch that an older switch for a whole area (0207) also turns off. */
 export const areaNoticeKinds: Partial<Record<string, readonly MutableNoticeKind[]>> = {
   taskAssignments: ["task_assigned"], volunteers: ["volunteer_reminder", "serving_accepted", "serving_declined", "serving_unavailable"],
@@ -19,7 +19,7 @@ export const personalNoticeKinds = ["event_changed", "live_reminder"] as const s
 export const isPersonalNoticeKind = (kind: string) => (personalNoticeKinds as readonly string[]).includes(kind);
 
 export type NoticeKindRow = { /** A kind with a switch, or a label key for what is always on. */ kind: string; locked?: boolean };
-export type NoticeKindGroup = { id: "tasks" | "volunteers" | "documents" | "social" | "referrals" | "giving" | "events" | "ownership"; rows: NoticeKindRow[] };
+export type NoticeKindGroup = { id: "tasks" | "volunteers" | "documents" | "social" | "referrals" | "giving" | "events" | "communities" | "ownership"; rows: NoticeKindRow[] };
 const switched = (...kinds: MutableNoticeKind[]): NoticeKindRow[] => kinds.map((kind) => ({ kind }));
 const locked = (...kinds: string[]): NoticeKindRow[] => kinds.map((kind) => ({ kind, locked: true }));
 
@@ -35,6 +35,8 @@ export function noticeKindGroups(role: string | null, features: readonly string[
     has("followup:work") && features.includes("churchReferrals") && { id: "referrals", rows: [...switched("referral_sent", "referral_withdrawn"), ...locked("referral_decision")] },
     has("giving:record") && features.includes("fundraising") && { id: "giving", rows: switched("giving_reminder") },
     events.length > 0 && { id: "events", rows: events },
+    // Community notices reach members with or without a ministry role.
+    features.includes("communities") && { id: "communities", rows: locked("community_decisions") },
     has("settings:write") && { id: "ownership", rows: locked("ownership_transfer") },
   ];
   return all.filter((group): group is NoticeKindGroup => group !== false);
