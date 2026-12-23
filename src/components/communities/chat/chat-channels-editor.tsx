@@ -1,11 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowDown, ArrowUp, Hash, Plus } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
+import { ChannelRow, NewChannelRow, channelCard } from "@/components/communities/channel-row";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import type { ChatChannelSetting } from "@/lib/chat-view";
@@ -61,33 +62,31 @@ export function ChatChannelsEditor({ slug, initial, members }: {
     finally { setBusy(false); }
   }
 
-  return <div className="space-y-3">
-    <label className="flex min-h-11 items-center justify-between gap-3 text-sm">{t("enableChat")}
-      <Switch checked={settings.enabled} disabled={busy} onCheckedChange={value => void toggle(value)} /></label>
+  const open = (channel: ChatChannelSetting) => { setError(""); setSheet(channel); };
+  return <div className="space-y-2">
     {!sheet && error && <Alert role="alert" variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-    {settings.enabled && <>
-      <ul className="divide-y">
-        {channels.map(channel => {
-          const index = active.findIndex(item => item.id === channel.id);
-          return <li key={channel.id} className="flex min-w-0 flex-wrap items-center gap-1 py-1">
-            <Button variant="ghost" className="min-h-11 min-w-0 flex-1 justify-start" onClick={() => { setError(""); setSheet(channel); }}>
-              {channel.emoji ? <span aria-hidden="true">{channel.emoji}</span> : <Hash aria-hidden="true" />}
-              <span className="truncate">{channel.name}</span>
-            </Button>
-            {channel.archived ? <Badge variant="outline">{t("archived")}</Badge> : <>
-              <Button variant="ghost" size="icon" className="size-11" aria-label={t("moveUp", { name: channel.name })}
-                disabled={busy || index < 1} onClick={() => void reorder(channel.id, -1)}><ArrowUp aria-hidden="true" /></Button>
-              <Button variant="ghost" size="icon" className="size-11" aria-label={t("moveDown", { name: channel.name })}
-                disabled={busy || index === active.length - 1} onClick={() => void reorder(channel.id, 1)}><ArrowDown aria-hidden="true" /></Button>
-            </>}
-          </li>;
-        })}
-      </ul>
-      <Button variant="outline" className="min-h-11" disabled={busy || active.length >= 30}
-        onClick={() => { setError(""); setSheet(newChannel(Math.max(0, ...active.map(channel => channel.position)) + 1)); }}>
-        <Plus aria-hidden="true" />{t("newChannel")}
-      </Button>
-    </>}
+    <div className={channelCard}>
+      <label className="flex min-h-14 items-center justify-between gap-3 border-b border-[var(--hv-row-line)] text-[15px] last:border-b-0">{t("enableChat")}
+        <Switch checked={settings.enabled} disabled={busy} onCheckedChange={value => void toggle(value)} /></label>
+      {settings.enabled && <>
+        <ul>
+          {channels.map(channel => {
+            const index = active.findIndex(item => item.id === channel.id);
+            return <ChannelRow key={channel.id} emoji={channel.emoji} sub={channel.archived ? t("archived") : undefined}
+              name={<button type="button" className="block min-h-11 w-full truncate text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={() => open(channel)}>{channel.name}</button>}
+              menu={!channel.archived && <DropdownMenu modal={false}>
+                <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-11 rounded-full" disabled={busy} aria-label={t("actionsFor", { name: channel.name })}><MoreHorizontal /></Button></DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem className="min-h-11" onSelect={() => open(channel)}>{t("rename")}</DropdownMenuItem>
+                  <DropdownMenuItem className="min-h-11" disabled={index < 1} onSelect={() => void reorder(channel.id, -1)}>{t("moveUp", { name: channel.name })}</DropdownMenuItem>
+                  <DropdownMenuItem className="min-h-11" disabled={index === active.length - 1} onSelect={() => void reorder(channel.id, 1)}>{t("moveDown", { name: channel.name })}</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>} />;
+          })}
+        </ul>
+        <NewChannelRow label={t("newChat")} disabled={busy || active.length >= 30} onClick={() => open(newChannel(Math.max(0, ...active.map(channel => channel.position)) + 1))} />
+      </>}
+    </div>
     {sheet && <ChannelSheet key={sheet.id || "new"} base={base} channel={sheet} members={members} open onOpenChange={open => { if (!open) setSheet(undefined); }}
       onSaved={entry => {
         setSettings(value => ({ ...value, channels: [...value.channels.filter(channel => channel.id !== entry.id), entry].sort((a, b) => a.position - b.position || a.id.localeCompare(b.id)) }));

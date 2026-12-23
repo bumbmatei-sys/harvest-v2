@@ -72,7 +72,10 @@ test("desktop 1280: live draft preview, typing, tabs, view as, device, Open in b
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   const preview = column(page);
   await expect(preview).toBeVisible();
-  await expect(page.locator("[data-editor-preview-label]")).toHaveText("Preview (draft)");
+  // All the controls stand in one row, with no line of its own above them.
+  const controls = [preview.getByRole("tablist"), preview.getByRole("radiogroup", { name: "View as" }), preview.getByRole("radiogroup", { name: "Device" }), preview.getByRole("button", { name: "Edit this" })];
+  const middles = await Promise.all(controls.map(async (control) => { const box = (await control.boundingBox())!; return Math.round(box.y + box.height / 2); }));
+  expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(4);
   await expect(page.locator("[data-community-preview]")).toHaveCount(1);
   // Real page views from the draft: name, tagline, description, rules (open), the join card with an inert button.
   const shown = frame(page);
@@ -81,12 +84,14 @@ test("desktop 1280: live draft preview, typing, tabs, view as, device, Open in b
   await expect(shown.getByText("Weekly study and prayer")).toBeVisible();
   await expect(shown.getByText("We read together every Tuesday.")).toBeVisible();
   await expect(shown.getByText("Be kind")).toBeVisible();
-  await expect(shown.getByText("By Grace Church")).toBeVisible();
+  await expect(shown.getByText("Grace Church", { exact: true })).toBeVisible();
   await expect(shown.getByRole("heading")).toHaveCount(0);
   // The preview's controls are not tab stops and do nothing.
   expect(await shown.evaluate((node) => [...node.querySelectorAll("a, button, input, summary, [tabindex]")].filter((n) => n.getAttribute("tabindex") !== "-1").length)).toBe(0);
-  // No Open in browser until the community is published.
-  await expect(preview.getByRole("link", { name: "Open page" })).toHaveCount(0);
+  // No Open page until the community is published.
+  await page.getByRole("button", { name: "More actions" }).click();
+  await expect(page.getByRole("menuitem", { name: "Open page" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
   // Typing shows in the preview without saving.
   await page.locator("#community-name").fill("Grace Evening Study");
@@ -135,18 +140,21 @@ test("desktop 1280: live draft preview, typing, tabs, view as, device, Open in b
   await expect(page).toHaveURL(new RegExp(`${url}(\\?step=[a-z]+)?$`));
   expect(requests).toEqual([]);
 
-  // Publish: the preview gets Open in browser, and the public page shows the same text.
+  // Publish: the menu gets Open page, and the public page shows the same text.
   await page.getByRole("button", { name: "Publish", exact: true }).click();
-  const open = preview.getByRole("link", { name: "Open page" });
+  await expect(page.getByText("Published.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "More actions" }).click();
+  const open = page.getByRole("menuitem", { name: "Open page" });
   await expect(open).toHaveAttribute("href", `/communities/${slug}`);
   await expect(open).toHaveAttribute("target", "_blank");
+  await page.keyboard.press("Escape");
   const visitor = await browser.newContext({ baseURL: origin, viewport: { width: 1280, height: 900 } });
   try {
     const pub = await visitor.newPage();
     await pub.goto(`/communities/${slug}`);
     await expect(pub.getByRole("heading", { name: "Grace Evening Study", level: 1 })).toBeVisible();
-    for (const text of ["Tuesday nights", "We read together every Tuesday.", "By Grace Church"]) await expect(pub.getByText(text)).toBeVisible();
-    for (const text of ["Tuesday nights", "We read together every Tuesday.", "By Grace Church", "Be kind"]) await expect(shown.getByText(text)).toBeVisible();
+    for (const text of ["Tuesday nights", "We read together every Tuesday.", "Grace Church"]) await expect(pub.getByText(text, { exact: true }).first()).toBeVisible();
+    for (const text of ["Tuesday nights", "We read together every Tuesday.", "Grace Church", "Be kind"]) await expect(shown.getByText(text, { exact: true })).toBeVisible();
     await expect(pub.getByText("No spam")).toBeHidden();
     await expect(shown.getByText("No spam")).toBeVisible();
   } finally { await visitor.close(); }
@@ -173,7 +181,7 @@ test("click-to-field and Edit this: scroll to and focus the control, switching s
   await expect(page.locator("[data-preview-field='rules'][data-preview-active]")).toHaveCount(1);
   await closePart(page);
   // The join card goes to how people join.
-  await shown.getByText("By Grace Church").click();
+  await shown.getByText("Anyone can join", { exact: true }).click();
   await expect(page.locator("#community-allowOpen")).toBeFocused();
   await closePart(page);
   // Keyboard alternative: Edit this lists the fields; choosing one goes to its step and focuses it.
@@ -409,7 +417,9 @@ test("address: fixed /communities/ prefix, slug follows the title until edited b
   await expect(address).toHaveValue("prayer-group");
   // The public page and Open page keep using /communities/:slug.
   await closePart(page);
-  await expect(page.getByRole("link", { name: "Open page" }).first()).toHaveAttribute("href", "/communities/prayer-group");
+  await page.getByRole("button", { name: "More actions" }).click();
+  await expect(page.getByRole("menuitem", { name: "Open page" })).toHaveAttribute("href", "/communities/prayer-group");
+  await page.keyboard.press("Escape");
   const visitor = await browser.newContext({ baseURL: origin });
   try { const pub = await visitor.newPage(); expect((await pub.goto("/communities/prayer-group"))?.status()).toBe(200); } finally { await visitor.close(); }
   // 0128: the lock is permanent. Unpublished, the community keeps its address, read-only with one line saying why, and the API still refuses a change.

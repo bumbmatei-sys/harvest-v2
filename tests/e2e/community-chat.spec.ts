@@ -41,7 +41,7 @@ test("chat channels, live messages, moderation, and responsive evidence", async 
   const api = `/api/communities/${slug}/chat`;
   await owner.goto(edit);
   await openPart(owner, "channels");
-  await owner.getByRole("button", { name: "New channel", exact: true }).click();
+  await owner.getByRole("button", { name: "New chat", exact: true }).click();
   const create = owner.getByRole("dialog", { name: "New channel" });
   await create.getByLabel("Channel name").fill("Announcements");
   await create.getByLabel("Who can post").selectOption("hosts");

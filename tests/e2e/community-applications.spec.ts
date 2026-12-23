@@ -117,7 +117,7 @@ test("rules and questions, open join with answers, applications reviewed by the 
     const someone = await person(browser);
     someone.page.on("pageerror", (error) => errors.push(error.message));
     await someone.page.goto(`/communities/${slug}`);
-    await someone.page.getByRole("button", { name: "Apply", exact: true }).click();
+    await someone.page.getByRole("button", { name: "Ask to join", exact: true }).click();
     const dialog = someone.page.getByRole("dialog", { name: "Join Prayer Circle" });
     await dialog.getByLabel(/Your city/).fill(city);
     await dialog.getByLabel("No", { exact: true }).click();

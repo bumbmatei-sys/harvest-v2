@@ -23,6 +23,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { MemberList } from "@/components/communities/member-list";
 import { CommunityLivePreview } from "@/components/communities/community-preview";
+import { CalmCover } from "@/components/cards/calm-cover";
 import { BannedWordsEditor } from "@/components/communities/banned-words-editor";
 import { ChatChannelsEditor, type ChatSettings } from "@/components/communities/chat/chat-channels-editor";
 import { ForumCategoriesEditor, type ForumCategory } from "@/components/communities/forum-categories-editor";
@@ -80,7 +81,7 @@ function Row({ part, icon, tone, title, sub, onOpen }: { part: CommunityPart; ic
 const card = "rounded-[20px] bg-card px-3 shadow-soft";
 /** One choice of a list, as drawn: the name, and its mark at the end. */
 const choice = "flex min-h-14 items-center gap-3 border-b border-[var(--hv-row-line)] font-normal last:border-b-0";
-const heading = "px-1 text-[13px] font-semibold text-muted-foreground";
+const heading = "px-3 text-[13px] font-semibold text-muted-foreground";
 
 export type CommunityMember = { userId: string; name: string; role: string; status: string; /** M20: a moderator who answers support conversations. */ canManageSupport?: boolean };
 type Fields = Pick<EditableCommunity, "name" | "slug" | "tagline" | "visibility" | "allowOpen" | "allowApply" | "allowInvite" | "allowEntitlement" | "description" | "rulesList" | "joinQuestions" | "discoverOptIn" | "holdFirstPosts" | "bannedWords" | "welcomeMessage" | "introCategoryId" | "forumPosting">;
@@ -259,10 +260,11 @@ export function CommunityEditor({ initial, members, invites, applications, categ
     {missing.map((item) => <li key={item.key} className="flex min-h-12 items-center gap-3 text-sm"><CircleAlert aria-hidden="true" className="size-4 shrink-0 text-destructive" />{t(`checks.${item.key}`)}</li>)}</ul>;
 
   const identity = <div className="overflow-hidden rounded-[20px] bg-card shadow-soft" data-community-identity="">
-    <div className="relative h-36 bg-[linear-gradient(180deg,var(--ob-art-1-a),var(--ob-art-1-b)_58%,var(--ob-art-1-c))]">
+    <div className="relative h-36">
+      {!cover.url && <CalmCover seed={data.slug} />}
       {/* eslint-disable-next-line @next/next/no-img-element -- a signed address on Harvest's own file route */}
       {cover.url && <img src={cover.url} alt="" onError={cover.failed} className="absolute inset-0 size-full object-cover" />}
-      <Button type="button" variant="secondary" className="absolute end-3 bottom-3 min-h-11 rounded-xl" onClick={() => setOpen("pictures")} data-change-pictures=""><Camera aria-hidden="true" />{t("one.change")}</Button>
+      <Button type="button" variant="secondary" className="absolute end-3 bottom-3 min-h-11 rounded-full" onClick={() => setOpen("pictures")} data-change-pictures=""><Camera aria-hidden="true" />{t(data.coverFileId ? "one.change" : "one.addCover")}</Button>
     </div>
     <div className="px-4 pb-4">
       <button type="button" aria-label={t("one.changePicture")} onClick={() => setOpen("pictures")} className="relative -mt-9 grid size-20 place-items-center overflow-visible rounded-[22px] border-4 border-card bg-primary text-2xl font-semibold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
@@ -280,7 +282,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
 
   const drawer = open && open !== "pictures" && open !== "preview" ? open : null;
   const preview = (surface: "column" | "sheet") => <CommunityLivePreview surface={surface} draft={fields} host={host} tab={previewTab} onTab={setPreviewTab} viewer={viewer} onViewer={setViewer}
-    picture={data.pictureFileId ? picture.url ?? null : null} highlight={highlight} openPage={openPage} onEdit={(field) => goToField(field as CommunityField)} />;
+    picture={data.pictureFileId ? picture.url ?? null : null} cover={data.coverFileId ? cover.url ?? null : null} highlight={highlight} onEdit={(field) => goToField(field as CommunityField)} />;
 
   return <div className="space-y-3 max-lg:pb-28" data-community-editor="" data-density="comfortable" {...(phone ? { "data-builder-screen": "" } : {})}>
     {phone ? <BuilderHeader title={t("typeLabel")} savedNote="" status={stateLine} backHref={listHref} menu={menu} />
@@ -295,19 +297,19 @@ export function CommunityEditor({ initial, members, invites, applications, categ
     {!writable && <Alert><AlertDescription>{t("readOnly")}</AlertDescription></Alert>}
     {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{conflict && <Button variant="outline" className="min-h-11" onClick={() => { if (dirty) setDestination(location.href); else location.reload(); }}>{t("reload")}</Button>}</AlertDescription></Alert>}
     {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
-    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,520px)_minmax(0,1fr)]">
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,460px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,520px)_minmax(0,1fr)]">
       <div className="space-y-3">
         {identity}
         <div className={card}>{(["join", "before", "channels", "about"] as const).map(row)}</div>
         <div className={card}>{(["members", "live", "products", "welcome", "safety"] as const).filter((part) => partIds.includes(part)).map(row)}</div>
         {stillNeeded}
       </div>
-      {wide && <aside aria-label={t("preview")} className="sticky top-4 min-w-0 rounded-[20px] bg-muted/50 p-3" data-community-preview="">{preview("column")}</aside>}
+      {wide && <aside aria-label={t("preview")} className="sticky top-4 min-w-0 rounded-[20px] bg-muted/50 px-2 py-3" data-community-preview="">{preview("column")}</aside>}
     </div>
     {phone && publishButton && <div className="fixed inset-x-0 bottom-0 z-20 bg-[linear-gradient(transparent,var(--background)_34%)] px-4 pt-4 pb-[calc(16px+env(safe-area-inset-bottom))]">{publishButton}</div>}
 
     <PhoneSheet open={drawer !== null} onOpenChange={(next_) => { if (!next_) close(); }}>
-      {drawer && <PhoneSheetContent title={titles[drawer]} closeLabel={app("back")} className="overflow-y-auto lg:!max-w-xl" data-editor-drawer={drawer}>
+      {drawer && <PhoneSheetContent fit dirty={false} title={titles[drawer]} closeLabel={app("back")} className="overflow-y-auto lg:!max-w-xl" data-editor-drawer={drawer}>
         <div className={cn("space-y-4", builderFields)} data-density="comfortable">
           {drawer === "about" && <>
             <Field><FieldLabel htmlFor="community-description">{t("description")}</FieldLabel><Textarea id="community-description" rows={5} value={fields.description ?? ""} maxLength={2000} disabled={!writable} onChange={(e) => set("description", e.target.value)} /></Field>
@@ -318,31 +320,32 @@ export function CommunityEditor({ initial, members, invites, applications, categ
               {addressLocked && <FieldDescription id="community-address-locked">{t("addressLocked")}</FieldDescription>}</Field>
           </>}
           {drawer === "join" && <>
-            <fieldset><legend className={heading}>{t("admission")}</legend>
+            <fieldset><legend className={cn(heading, "mb-1")}>{t("admission")}</legend><div className={card}>
               {admissionKeys.filter((key) => key !== "allowEntitlement" || data.allowEntitlement).map((key) => <Label key={key} htmlFor={`community-${key}`} className={choice}><Named title={t(`admissions.${key}`)} sub={t(`one.wayHints.${key}`)} />
                 <Checkbox id={`community-${key}`} checked={fields[key]} disabled={!writable} onCheckedChange={(checked) => set(key, checked === true)} /></Label>)}
-            </fieldset>
-            <div><p className={heading}>{t("visibility")}</p>
-              <RadioGroup value={fields.visibility} onValueChange={(value) => set("visibility", value as Fields["visibility"])} disabled={!writable} className="gap-0" aria-label={t("visibility")}>
+            </div></fieldset>
+            <div><p className={cn(heading, "mb-1")}>{t("visibility")}</p>
+              {/* "Everyone" is the choice to appear in Discover; the platform still approves it there. */}
+              <RadioGroup value={fields.visibility} onValueChange={(value) => { set("visibility", value as Fields["visibility"]); setFields((previous) => ({ ...previous, discoverOptIn: value === "listed" })); }} disabled={!writable} className={cn(card, "gap-0")} aria-label={t("visibility")}>
                 {(["listed", "unlisted", "hidden"] as const).map((value) => <Label key={value} htmlFor={`community-visibility-${value}`} className={choice}><Named title={t(`visibilities.${value}`)} sub={t(`one.findHints.${value}`)} /><RadioGroupItem id={`community-visibility-${value}`} value={value} /></Label>)}
               </RadioGroup></div>
             {published && <MemberInviteSetting slug={data.slug} initial={!!data.memberInvitesEnabled} disabled={!writable || !data.allowInvite} />}
-            {discoverTenant
-              ? <ListInDiscover tenantId={discoverTenant} type="community" id={data.id} initial={discoverListing} canEdit={writable} community={{ optIn: fields.discoverOptIn, eligible: fields.visibility === "listed", onOptInChange: (value) => set("discoverOptIn", value) }} />
-              : <Label htmlFor="community-discover" className={choice}><span className="flex-1">{t("showInDiscover")}</span>
-                <Checkbox id="community-discover" checked={fields.discoverOptIn && fields.visibility === "listed"} disabled={!writable || fields.visibility !== "listed"} onCheckedChange={(checked) => set("discoverOptIn", checked === true)} /></Label>}
+            {fields.visibility === "listed" && discoverTenant && <ListInDiscover compact tenantId={discoverTenant} type="community" id={data.id} initial={discoverListing} canEdit={writable}
+              community={{ optIn: fields.discoverOptIn, eligible: published && data.visibility === "listed", onOptInChange: (value) => set("discoverOptIn", value) }} />}
+            {fields.visibility === "listed" && !discoverTenant && !fields.discoverOptIn && <div className={card}><Label htmlFor="community-discover" className={choice}><span className="flex-1">{t("showInDiscover")}</span>
+              <Checkbox id="community-discover" checked={false} disabled={!writable} onCheckedChange={(checked) => set("discoverOptIn", checked === true)} /></Label></div>}
           </>}
           {drawer === "before" && <>
-            <div className="space-y-3"><Label htmlFor="community-rules-on" className={choice}><span className="flex-1">{t("rulesSwitch")}</span><Switch id="community-rules-on" checked={rulesOn} disabled={!writable}
+            <div className="space-y-3"><Label htmlFor="community-rules-on" className={cn(choice, card)}><span className="flex-1">{t("rulesSwitch")}</span><Switch id="community-rules-on" checked={rulesOn} disabled={!writable}
               onCheckedChange={(on) => { setRulesOn(on); set("rulesList", on ? (fields.rulesList.length ? fields.rulesList : [""]) : []); }} /></Label>
               {rulesOn && <RulesListEditor rules={fields.rulesList} onChange={(next_) => set("rulesList", next_)} disabled={!writable} />}</div>
-            <div className="space-y-3"><Label htmlFor="community-questions-on" className={choice}><span className="flex-1">{t("questionsSwitch")}</span><Switch id="community-questions-on" checked={questionsOn} disabled={!writable}
+            <div className="space-y-3"><Label htmlFor="community-questions-on" className={cn(choice, card)}><span className="flex-1">{t("questionsSwitch")}</span><Switch id="community-questions-on" checked={questionsOn} disabled={!writable}
               onCheckedChange={(on) => { setQuestionsOn(on); if (!on) set("joinQuestions", []); }} /></Label>
               {questionsOn && <QuestionListEditor questions={fields.joinQuestions} onChange={(next_) => set("joinQuestions", next_)} disabled={!writable} />}</div>
           </>}
           {drawer === "channels" && <>
-            <fieldset><legend className={heading}>{t("forumPosting")}</legend>
-              <RadioGroup value={fields.forumPosting ?? "everyone"} onValueChange={(value) => set("forumPosting", value as NonNullable<Fields["forumPosting"]>)} disabled={!writable} className="gap-0" aria-label={t("forumPosting")}>
+            <fieldset><legend className={cn(heading, "mb-1")}>{t("forumPosting")}</legend>
+              <RadioGroup value={fields.forumPosting ?? "everyone"} onValueChange={(value) => set("forumPosting", value as NonNullable<Fields["forumPosting"]>)} disabled={!writable} className={cn(card, "gap-0")} aria-label={t("forumPosting")}>
                 {(["everyone", "hosts"] as const).map((value) => <Label key={value} htmlFor={`community-forum-posting-${value}`} className={choice}><span className="flex-1">{t(`forumPostingValues.${value}`)}</span><RadioGroupItem id={`community-forum-posting-${value}`} value={value} /></Label>)}
               </RadioGroup></fieldset>
             <ForumCategoriesEditor endpoint={endpoint} initial={categories} writable={writable} title={t("forumCategories")} />
@@ -368,7 +371,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
               </Select></Field>
           </>}
           {drawer === "safety" && <>
-            <Label htmlFor="community-hold-first" className={choice}><span className="flex-1">{t("holdFirstPosts")}</span>
+            <Label htmlFor="community-hold-first" className={cn(choice, card)}><span className="flex-1">{t("holdFirstPosts")}</span>
               <Switch id="community-hold-first" checked={fields.holdFirstPosts} disabled={!writable} onCheckedChange={(on) => set("holdFirstPosts", on)} /></Label>
             <BannedWordsEditor words={fields.bannedWords} onChange={(next_) => set("bannedWords", next_)} disabled={!writable} />
           </>}
@@ -377,7 +380,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
       </PhoneSheetContent>}
     </PhoneSheet>
     <PhoneSheet open={open === "pictures"} onOpenChange={(next_) => { if (!next_) setOpen(null); }}>
-      <PhoneSheetContent title={t("one.pictures")} closeLabel={app("back")} className="overflow-y-auto" data-editor-drawer="pictures">
+      <PhoneSheetContent fit dirty={false} title={t("one.pictures")} closeLabel={app("back")} className="overflow-y-auto" data-editor-drawer="pictures">
         <div className="space-y-4" data-density="comfortable">
           <EventCoverPicker variant="square" namespace="CommunityEditor.picture" endpoint={`${endpoint}/picture`} saved coverFileId={data.pictureFileId ?? null} version={data.version}
             url={picture.url} onUrlFailed={picture.failed} onChange={pictureChanged} onBusyChange={setPictureBusy} disabled={!writable || busy} />

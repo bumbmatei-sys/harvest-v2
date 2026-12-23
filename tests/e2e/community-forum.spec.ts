@@ -85,17 +85,18 @@ test("forum: categories, a full post, likes and replies, edits, pinning and remo
   await openPart(page, "channels");
   const categories = page.getByRole("list", { name: "Forum categories" });
   await expect(categories.getByRole("listitem")).toHaveCount(1);
+  await page.getByRole("button", { name: "New channel", exact: true }).click();
   await page.getByLabel("New category name", { exact: true }).fill("Announcements");
   await page.getByRole("button", { name: "Add category", exact: true }).click();
   await expect(categories.getByRole("listitem")).toHaveCount(2);
-  // Community screens (27 Nov): each category row has a menu (Edit, Move up, Move down, Delete); Edit opens the emoji and name fields.
+  // Community screens (27 Nov): each category row has a menu (Rename, Hosts only, Move up, Move down, Delete); Rename opens the emoji and name fields.
   await page.getByRole("button", { name: "Actions for Announcements", exact: true }).click();
-  await page.getByRole("menuitem", { name: "Edit", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Rename", exact: true }).click();
   await page.getByLabel("Emoji for Announcements", { exact: true }).fill("📣");
   await page.locator("form button[type=submit]").getByText("Done", { exact: true }).click();
   await expect(categories.getByRole("listitem").nth(1)).toContainText("📣");
-  await categories.getByRole("listitem").nth(1).getByRole("switch").click();
-  await expect(categories.getByRole("listitem").nth(1).getByRole("switch")).toBeChecked();
+  await page.getByRole("button", { name: "Actions for Announcements", exact: true }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Hosts only" }).click();
   await expect(categories.getByRole("listitem").nth(1).getByText("Hosts only", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Actions for Announcements", exact: true }).click();
   await page.getByRole("menuitem", { name: "Move Announcements up", exact: true }).click();

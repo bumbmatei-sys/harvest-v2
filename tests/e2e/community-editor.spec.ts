@@ -159,7 +159,7 @@ test("pictures: the one-screen editor and its drawers on a phone and a computer,
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   const id = (await (await page.request.post(`/api/workspaces/${tenant}/communities`, { headers: { origin }, data: { name: "Prayer for the city", slug: `prayer-city-${Date.now()}` } })).json()).id as string;
-  for (const [width, height] of [[390, 844], [1440, 900]] as const) {
+  for (const [width, height] of [[390, 844], [1280, 900], [1440, 900]] as const) {
     await page.setViewportSize({ width, height });
     await page.goto(`/workspaces/${tenant}/communities/${id}/edit`);
     await expect(page.locator("[data-community-editor]")).toBeVisible({ timeout: 120_000 });

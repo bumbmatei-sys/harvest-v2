@@ -18,13 +18,15 @@ function Inert({ className, variant, size, children }: { className?: string; var
 }
 
 /** The community as the preview shows it: the same views as the public page and the member welcome, fed the draft. */
-function CommunityPreviewContent({ data, tab, viewer, wide, picture }: { data: CommunityPreviewData; tab: CommunityPreviewTab; viewer: PreviewViewer; wide: boolean; picture: string | null }) {
-  const t = useTranslations("CommunityEditor"), page = useTranslations("CommunityPage"), joinT = useTranslations("JoinDialog");
+function CommunityPreviewContent({ data, tab, viewer, framed, picture, cover }: { data: CommunityPreviewData; tab: CommunityPreviewTab; viewer: PreviewViewer; framed: boolean; picture: string | null; cover: string | null }) {
+  const t = useTranslations("CommunityEditor"), joinT = useTranslations("JoinDialog");
   const name = data.name || t("previewUntitled");
   if (tab === "page") {
     const join = viewer === "member" ? <Inert className="w-full">{t("previewOpenCommunity")}</Inert>
-      : data.canJoin ? <Inert className="w-full">{t(data.apply ? "previewApply" : "previewJoinButton")}</Inert> : <p className="text-sm text-muted-foreground">{page("closed")}</p>;
-    return <CommunityPageView preview layout={wide ? "wide" : "narrow"} data={{ ...data, name, picture }} join={join} />;
+      : <Inert className="w-full">{t(data.apply ? "previewApply" : data.canJoin ? "previewJoinButton" : "previewByInvitation")}</Inert>;
+    // Only members get the uploaded cover: a visitor sees the calm landscape, as on the public page.
+    return <CommunityPageView preview framed={framed} className="mx-auto" data={{ ...data, name, picture, coverUrl: viewer === "member" ? cover : null,
+      joining: data.apply ? "apply" : data.canJoin ? "open" : "invite" }} join={join} />;
   }
   if (viewer === "member") return <WelcomeCardView preview message={data.welcomeMessage} dismiss={null}>
     <>
@@ -46,11 +48,11 @@ function CommunityPreviewContent({ data, tab, viewer, wide, picture }: { data: C
  * Live preview for the community editor (shell slice 3b): the real public page views fed the editor's draft (no save needed, no fetch, no
  * send). The draft is debounced so typing does not redraw the frame on every key. State that must survive the sheet closing lives with the editor.
  */
-export function CommunityLivePreview({ surface, draft, host, tab, onTab, viewer, onViewer, onEdit, highlight, openPage, picture = null }: {
+export function CommunityLivePreview({ surface, draft, host, tab, onTab, viewer, onViewer, onEdit, highlight, picture = null, cover = null }: {
   surface: PreviewSurface; draft: CommunityDraft; host: string; tab: CommunityPreviewTab; onTab: (tab: CommunityPreviewTab) => void;
-  viewer: PreviewViewer; onViewer: (viewer: PreviewViewer) => void; onEdit: (field: string) => void; highlight: string | null; openPage?: { href: string; label: string };
+  viewer: PreviewViewer; onViewer: (viewer: PreviewViewer) => void; onEdit: (field: string) => void; highlight: string | null;
   /** The saved picture's preview address (the editor's signed URL), or null for the initials. */
-  picture?: string | null;
+  picture?: string | null; cover?: string | null;
 }) {
   const t = useTranslations("CommunityEditor");
   const settled = useDebouncedValue(draft, 150);
@@ -58,7 +60,7 @@ export function CommunityLivePreview({ surface, draft, host, tab, onTab, viewer,
   const fields = communityPreviewFields(tab, viewer).map((id) => ({ id, label: t(`previewFields.${id}`) }));
   return <EditorPreviewPanel surface={surface} frameLabel={t("previewFrame", { tab: t(tab === "page" ? "previewPage" : "previewWelcome"), viewer: t(viewer === "member" ? "previewMember" : "previewVisitor") })}
     tabs={[{ id: "page", label: t("previewPage") }, { id: "welcome", label: t("previewWelcome") }]} tab={tab} onTab={(id) => onTab(id as CommunityPreviewTab)}
-    viewer={viewer} onViewer={onViewer} fields={fields} onEdit={(field) => { if (isCommunityField(field)) onEdit(field); }} highlight={highlight} openPage={openPage}>
-    {(frame) => <CommunityPreviewContent data={data} tab={tab} viewer={viewer} wide={frame.device === "desktop"} picture={picture} />}
+    viewer={viewer} onViewer={onViewer} fields={fields} onEdit={(field) => { if (isCommunityField(field)) onEdit(field); }} highlight={highlight}>
+    {(frame) => <CommunityPreviewContent data={data} tab={tab} viewer={viewer} framed={!frame.bare} picture={picture} cover={cover} />}
   </EditorPreviewPanel>;
 }
