@@ -11163,6 +11163,8 @@
     "triggerGone": "Removed item",
     "people": "{running} running, {completed} done, {stopped} stopped",
     "create": {
+      "newForm": "New sign-up form",
+      "newList": "New list",
       "title": "New automation",
       "name": "Name",
       "nameDefault": "Welcome series",
