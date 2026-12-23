@@ -260,9 +260,10 @@ export function redo<T>(history: History<T>): History<T> {
 
 /** Starter forms. Question labels and option lists come from the catalogue (`CrmForms.templates.<id>`). */
 export type TemplateQuestion = { key: string; type: BlockType; mapTo?: CrmField; required?: boolean; options?: boolean };
-export const templateIds = ["prayer", "event", "volunteer", "feedback", "visitor"] as const;
+export const templateIds = ["prayer", "event", "volunteer", "feedback", "visitor", "contact"] as const;
 export type TemplateId = (typeof templateIds)[number];
 export const templates: Record<TemplateId, TemplateQuestion[]> = {
+  contact: [{ key: "name", type: "short", mapTo: "name", required: true }, { key: "email", type: "email", mapTo: "email", required: true }, { key: "message", type: "long", mapTo: "notes", required: true }],
   prayer: [{ key: "name", type: "short", mapTo: "name", required: true }, { key: "email", type: "email", mapTo: "email", required: true }, { key: "phone", type: "phone", mapTo: "phone" },
     { key: "request", type: "long", mapTo: "notes", required: true }, { key: "share", type: "choice", options: true }],
   event: [{ key: "name", type: "short", mapTo: "name", required: true }, { key: "email", type: "email", mapTo: "email", required: true }, { key: "phone", type: "phone", mapTo: "phone" },

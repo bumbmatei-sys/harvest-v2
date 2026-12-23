@@ -147,3 +147,45 @@ test("one bad link does not stop the rest, survives a reload, and nothing typed 
   await expect.poll(async () => (await stored()).find((block) => block.type === "text")?.body).toBe("First words, and more typed while saving.");
   await expect(body).toHaveValue("First words, and more typed while saving.");
 });
+
+test("from an empty ministry a form is added without leaving the builder, published with the page and open to visitors", async ({ page, browser }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Form Church", audience: "church" } })).json()).tenantId as string;
+  await page.context().setExtraHTTPHeaders({});
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  const builder = page.locator("[data-builder-screen]");
+  await builder.locator('[data-image-slot="circle"] input[type="file"]').setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: await picture(page, 600, 600) });
+  await page.getByRole("button", { name: "Use picture" }).click();
+  await expect(builder.locator('[data-image-slot="circle"]')).toHaveAttribute("data-filled", "true", { timeout: 90_000 });
+
+  await page.locator("[data-builder-add]").click();
+  const tile = page.locator('[data-builder-tile="form"]');
+  await expect(tile).toBeEnabled();
+  await tile.click();
+  // There is no form yet, so it opens straight into making one, filled in.
+  await expect(page.locator('[data-form-chooser="new"]')).toContainText("Name, Email, Message");
+  await shot(page, "8-new-form");
+  // Nothing in the drawer runs off the side.
+  expect(await page.locator("[data-builder-choose]").evaluate((drawer) => [...drawer.querySelectorAll("label")].every((label) => label.getBoundingClientRect().right <= innerWidth - 8))).toBe(true);
+  await page.getByRole("button", { name: "Add to page" }).click();
+  await expect(builder.locator("[data-builder-block]")).toContainText(["Not published yet"]);
+  await expect(builder.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();
+
+  await page.locator("[data-builder-publish]").click();
+  await expect(page.locator("[data-builder-also]")).toHaveText("Also publishes: Contact");
+  await shot(page, "9-publish-with-form");
+  await page.locator("[data-builder-confirm]").click();
+  const endpoint = `/api/workspaces/${tenant}/link-in-bio`;
+  await expect.poll(async () => (await (await page.request.get(endpoint)).json()).status).toBe("published");
+  const handle = (await (await page.request.get(endpoint)).json()).handle as string;
+  const visitor = await browser.newContext(), open = await visitor.newPage();
+  await open.goto(`/@${handle}`);
+  const link = open.locator('[data-bio-block] a[href^="/f/contact-"]');
+  await expect(link).toContainText("Contact");
+  // The hosted forms server has the form. It has no visitor screen of its own yet (the address answers with the form's data), so that is what is checked.
+  const served = await visitor.request.get((await link.getAttribute("href"))!);
+  expect(served.status()).toBe(200);
+  expect((await served.json()).title).toBe("Contact");
+  await visitor.close();
+});

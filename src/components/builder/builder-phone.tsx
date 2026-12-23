@@ -19,7 +19,8 @@ import { cn } from "@/lib/utils";
 
 export type BuilderRow = { id: string; label: string; summary: string; hidden: boolean; problem: boolean; icon: LucideIcon; tone: PhoneTone };
 /** `group` is the heading the tile sits under, already translated. `add` adds the thing and returns its row id. */
-export type BuilderAddOption = { key: string; group: string; name: string; icon: LucideIcon; tone: PhoneTone; /** Why it cannot be added now. */ disabled?: string; add: () => string };
+export type BuilderAddOption = { key: string; group: string; name: string; icon: LucideIcon; tone: PhoneTone; /** Why it cannot be added now. */ disabled?: string; add: () => string;
+  /** When set, tapping opens a drawer with this instead: pick one that exists or make one. `done` closes it and shows the new row. */ choose?: (done: (id: string) => void) => ReactNode };
 export type BuilderSection = { id: string; title: string; meta?: string; icon: LucideIcon; tone: PhoneTone; body: ReactNode };
 /** One thing that stops publishing, and where tapping it goes: a row's drawer, a section's drawer, the Add drawer, or (none) back to the page. */
 export type BuilderProblem = { key: string; text: string; row?: string; section?: string; add?: boolean };
@@ -56,7 +57,7 @@ export function BuilderPhone({ title, status, savedNote, backHref, menu, onPrevi
 }) {
   const t = useTranslations("Builder"), app = useTranslations("ComponentsAppShell");
   const [editing, setEditing] = useState<string | null>(null), [menuFor, setMenuFor] = useState<string | null>(null), [adding, setAdding] = useState(false);
-  const [section, setSection] = useState<string | null>(null), [query, setQuery] = useState("");
+  const [section, setSection] = useState<string | null>(null), [query, setQuery] = useState(""), [choosing, setChoosing] = useState<string | null>(null);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const items = rows.items, current = items.find((row) => row.id === editing), chosen = items.find((row) => row.id === menuFor), panel = sections.find((item) => item.id === section);
   const position = items.findIndex((row) => row.id === menuFor);
@@ -75,22 +76,32 @@ export function BuilderPhone({ title, status, savedNote, backHref, menu, onPrevi
     if (!over || active.id === over.id) return;
     move(String(active.id), items.findIndex((row) => row.id === over.id) - items.findIndex((row) => row.id === active.id));
   }
+  const chooser = add.options.find((option) => option.key === choosing);
   function addOne(option: BuilderAddOption) {
-    const id = option.add();
-    setAdding(false); setQuery(""); setEditing(id);
+    setAdding(false); setQuery("");
+    if (option.choose) { setChoosing(option.key); return; }
+    setEditing(option.add());
+  }
+  /** A row that was picked or made in its own drawer is shown, not opened. */
+  function chosenRow(id: string) {
+    setChoosing(null);
+    highlight(id);
+  }
+  function highlight(id: string) {
+    setTimeout(() => {
+      const row = document.querySelector<HTMLElement>(`[data-builder-block="${id}"]`);
+      if (!row) return;
+      row.scrollIntoView({ block: "nearest" });
+      row.setAttribute("data-new", "");
+      setTimeout(() => row.removeAttribute("data-new"), 1500);
+    }, 100);
   }
   /** After its drawer closes a row is scrolled to and shown for a moment. */
   function close() {
     const id = editing;
     setEditing(null);
     if (id) rows.onClosed(id);
-    requestAnimationFrame(() => {
-      const row = document.querySelector<HTMLElement>(`[data-builder-block="${id}"]`);
-      if (!row) return;
-      row.scrollIntoView({ block: "nearest" });
-      row.setAttribute("data-new", "");
-      setTimeout(() => row.removeAttribute("data-new"), 1500);
-    });
+    if (id) highlight(id);
   }
   function go(problem: BuilderProblem) {
     publish.onOpenChange(false);
@@ -185,6 +196,10 @@ export function BuilderPhone({ title, status, savedNote, backHref, menu, onPrevi
         </section>)}
         {found.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground">{t("noMatch")}</p>}
       </PhoneSheetContent>
+    </PhoneSheet>
+
+    <PhoneSheet open={Boolean(chooser)} onOpenChange={(open) => { if (!open) setChoosing(null); }}>
+      {chooser?.choose && <PhoneSheetContent title={chooser.name} closeLabel={app("phoneBack")} className="overflow-y-auto" data-builder-choose={chooser.key}>{chooser.choose(chosenRow)}</PhoneSheetContent>}
     </PhoneSheet>
 
     <PhoneSheet open={Boolean(panel)} onOpenChange={(open) => { if (!open) setSection(null); }}>

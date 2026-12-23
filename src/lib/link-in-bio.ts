@@ -119,7 +119,8 @@ export const bioBlockSchema = z.discriminatedUnion("type", [
   // PDFs and ebooks: download products shown as file rows; the files stay behind the product's own page and its sign-in.
   z.object({ type: z.literal("files"), id: blockId, hidden: z.boolean(), tab, title: plain(bioLimits.messageTitle).transform((value) => value.trim()), itemIds: uuidList(bioLimits.fileItems) }).strict(),
   // A hosted form of the ministry (a prayer request, for example), opened at its own address. The button text is the owner's.
-  z.object({ type: z.literal("form"), id: blockId, hidden: z.boolean(), tab, title: trimmed(bioLimits.messageTitle), slug: signupSlug }).strict(),
+  // `formId` is set for a form added from the builder, which may still be a draft: publishing the page publishes it.
+  z.object({ type: z.literal("form"), id: blockId, hidden: z.boolean(), tab, title: trimmed(bioLimits.messageTitle), slug: signupSlug, formId: z.uuid().optional() }).strict(),
   // A video link, stored as provider and id only (the course lessons' parser); played behind a click-to-load facade.
   z.object({ type: z.literal("video"), id: blockId, hidden: z.boolean(), tab, title: plain(bioLimits.videoTitle).transform((value) => value.trim()), provider: z.enum(videoProviders), videoId: z.string().max(80) }).strict(),
   z.object({ type: z.literal("contact"), id: blockId, hidden: z.boolean(), tab, email: optionalEmail, phone, whatsapp: phone }).strict(),
