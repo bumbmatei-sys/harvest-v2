@@ -89,7 +89,7 @@ test("HC-06C+D: Connect claim, source rules, channel consent filters and a clear
   await expect(panel.getByText("Advanced filters")).toHaveCount(0);
   await panel.getByRole("option", { name: /^Source rule\s*Rule$/ }).click();
   await panel.getByRole("checkbox", { name: "Connect", exact: true }).click();
-  await expect(panel.getByRole("group", { name: "Campaigns" })).toBeVisible();
+  await expect(panel.getByRole("group", { name: "Projects" })).toBeVisible();
   await panel.getByRole("checkbox", { name: "Autumn welcome", exact: true }).click();
   await shoot(page, "source-rule-editor");
   await panel.getByRole("button", { name: "Add rule", exact: true }).click();

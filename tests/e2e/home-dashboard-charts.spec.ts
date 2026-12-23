@@ -91,7 +91,7 @@ test("desktop Home dashboard and campaign charts: real figures, empty states, pe
   await expect(main.locator('[data-home-kpi="giving"]')).toContainText("€500");
   await expect(main.locator('[data-home-kpi="tasks"]')).toContainText("3");
   await expect(main.locator('[data-home-kpi="tasks"]')).toContainText("1 overdue");
-  await expect(main.locator('[data-home-list="tasks"] li')).toHaveText([/Call the new family.*Overdue/, /Synthetic outreach task 11.*Campaign task.*Due today/, /Plan the welcome lunch.*Due/]);
+  await expect(main.locator('[data-home-list="tasks"] li')).toHaveText([/Call the new family.*Overdue/, /Synthetic outreach task 11.*Project task.*Due today/, /Plan the welcome lunch.*Due/]);
   await expect(main.locator('[data-home-list="tasks"] li').nth(1).getByRole("link")).toHaveAttribute("href", `${root}/campaigns/${campaign.id}`);
   const giving = main.locator("[data-home-giving-stats]");
   await expect(giving).toContainText("€500");
@@ -131,7 +131,7 @@ test("desktop Home dashboard and campaign charts: real figures, empty states, pe
   await expect(budget.getByRole("img", { name: "25% of the planned budget spent" })).toBeVisible();
   await expect(budget).toContainText("Remaining$3,750.00");
   const department = charts.locator('[data-campaign-department="general"]');
-  await expect(department).toContainText("Whole campaign");
+  await expect(department).toContainText("Whole project");
   await expect(department.getByRole("img", { name: "5 done, 6 open" })).toBeVisible();
   await check(page, "campaign-1440");
   await page.setViewportSize(phone);

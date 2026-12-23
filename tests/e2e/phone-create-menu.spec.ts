@@ -126,7 +126,7 @@ test("phone create menu: every kind from any tab, search, create intent and role
   await viewer.page.goto(`${root}/home`);
   await expect(viewer.page.getByRole("navigation", { name: "Main menu" })).toBeVisible();
   await expect(viewer.page.getByRole("button", { name: "Create" })).toHaveCount(0);
-  await expect(viewer.page.getByRole("link", { name: "Campaign" })).toHaveCount(0);
+  await expect(viewer.page.getByRole("link", { name: "Project" })).toHaveCount(0);
   await expect(viewer.page.getByRole("link", { name: "Digital product" })).toHaveCount(0);
   await viewer.context.close();
   expect(errors).toEqual([]);

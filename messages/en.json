@@ -180,7 +180,7 @@
     "tasks": "Tasks",
     "reports": "Reports",
     "imports": "Imports",
-    "campaigns": "Campaigns",
+    "campaigns": "Projects",
     "ministrySettings": "Ministry settings",
     "communities": "Communities",
     "followUp": "Follow-up",
@@ -269,7 +269,7 @@
     "createDocument": "Document",
     "createUpload": "Upload file",
     "createEvent": "Event",
-    "createCampaign": "Campaign",
+    "createCampaign": "Project",
     "createPerson": "Person",
     "createOrganization": "Organization",
     "createPipeline": "Pipeline",
@@ -1219,7 +1219,7 @@
     "newsletterImageUnavailable": "An image in this email is not available. Choose it again.",
     "newsletterImageSuggestionUnavailable": "A thumbnail suggestion is not available.",
     "waysToGiveLimit": "This ministry already has the most ways to give allowed.",
-    "campaignNotFound": "Campaign not found",
+    "campaignNotFound": "Project not found",
     "dataExportLimited": "You can download your data 3 times an hour. Try again later.",
     "deleteAccountConfirm": "Type DELETE to confirm.",
     "deleteAccountSoleOwner": "You are the only owner of a ministry. Offer ownership to a ministry admin and wait for them to accept before deleting your account.",
@@ -1704,7 +1704,7 @@
       "none": "No decision"
     },
     "sourceLockedNotice": "This view uses source filters, which only owners and admins can use, so no people are shown.",
-    "sourceInvalidNotice": "A source filter in this view refers to a campaign, link or form that is no longer available, so no people are shown.",
+    "sourceInvalidNotice": "A source filter in this view refers to a project, link or form that is no longer available, so no people are shown.",
     "sourceFilters": {
       "group": "Source",
       "rule": "Source rule",
@@ -1717,7 +1717,7 @@
       "first": "First source",
       "latest": "Latest source",
       "kinds": "Source type",
-      "campaigns": "Campaigns",
+      "campaigns": "Projects",
       "links": "Links",
       "forms": "Forms",
       "route": "Entry route",
@@ -2721,11 +2721,11 @@
         }
       }
     },
-    "linkNotFound": "That link wasn't found in this campaign.",
+    "linkNotFound": "That link wasn't found in this project.",
     "formVersionNotFound": "Choose a published form version from this ministry.",
     "outcomeStale": "This link changed while you were looking at it. Reload and try again.",
     "outcomeArchived": "This link is archived. Archived links can't be changed or downloaded.",
-    "outcomeCampaignArchived": "This campaign is archived, so its links can't be published.",
+    "outcomeCampaignArchived": "This project is archived, so its links can't be published.",
     "outcomeFormNotPublished": "The attached form version isn't published, so this link can't be published.",
     "outcomeExpiryInPast": "Choose an expiry time in the future.",
     "outcomeInvalidTransition": "That change isn't available for this link right now.",
@@ -2880,10 +2880,10 @@
   "ConnectLinks": {
     "pageTitle": "QR codes and short links",
     "title": "QR codes and short links",
-    "description": "Each link opens this campaign's free welcome page and starter resources. Scanning collects nothing about the visitor.",
+    "description": "Each link opens this project's free welcome page and starter resources. Scanning collects nothing about the visitor.",
     "openLinks": "QR codes and short links",
     "openLinksDescription": "Create, preview, download and publish the codes people scan at your event.",
-    "backToCampaign": "Back to campaign",
+    "backToCampaign": "Back to project",
     "responsesNotice": "Response forms aren't available yet. Published links show the welcome page and free resources only.",
     "create": "New link",
     "createTitle": "New QR link",
@@ -2917,7 +2917,7 @@
     },
     "statusHelp": {
       "draft": "Not public yet. Scanning shows the general resources page.",
-      "published": "Public. Scanning opens this campaign's welcome page.",
+      "published": "Public. Scanning opens this project's welcome page.",
       "disabled": "Paused. Scanning shows the general resources page.",
       "archived": "Retired for good. Its codes never work again.",
       "expired": "Past its expiry time. Scanning shows the general resources page."
@@ -2952,7 +2952,7 @@
     "archive": "Archive",
     "publishTitle": "Before you publish",
     "publishDescription": "Publishing makes this link public. Anyone who scans the code or types the short URL will see the welcome page.",
-    "checkCampaign": "The campaign is not archived",
+    "checkCampaign": "The project is not archived",
     "checkForm": "The attached form version is published",
     "checkNoForm": "No form attached: the page shows the welcome and resources",
     "checkTitle": "A public title is set",
@@ -2982,7 +2982,7 @@
     "reasons": {
       "stale": "This link changed while you were looking at it. Reload and try again.",
       "link_archived": "This link is archived and can't be changed.",
-      "campaign_archived": "This campaign is archived, so its links can't be published.",
+      "campaign_archived": "This project is archived, so its links can't be published.",
       "form_not_published": "The attached form version isn't published.",
       "expiry_in_past": "Choose an expiry time in the future.",
       "invalid_transition": "That change isn't available for this link right now."
@@ -3153,7 +3153,7 @@
     "invalid": "Check your page details before saving. Each website link needs a title, an address starting with https://, and a free or paid choice. Community links must be free.",
     "conflict": "Someone changed this page or its QR code. Reload the latest version before saving or publishing.",
     "reload": "Reload latest version",
-    "readOnly": "This link or campaign is archived. Editing and publishing are unavailable.",
+    "readOnly": "This link or project is archived. Editing and publishing are unavailable.",
     "ownerOnly": "Only an owner or admin can publish.",
     "saveFirst": "Save your draft before publishing.",
     "offersNotice": "Harvest resources are free and need no account. Organizer suggestions below are optional external offers; some may be paid.",
@@ -5064,8 +5064,8 @@
       "consent_not_in_effect": "Follow-up consent isn't in effect for this person.",
       "assignee_not_eligible": "Choose an owner, admin or member of this ministry."
     },
-    "campaignFilter": "Showing one campaign",
-    "allCampaigns": "All campaigns"
+    "campaignFilter": "Showing one project",
+    "allCampaigns": "All projects"
   },
   "CommunityScreens": {
     "basicsTitle": "Community details",
@@ -7259,7 +7259,7 @@
     "areas": {
       "crm": "People and CRM",
       "giving": "Giving",
-      "campaigns": "Campaigns",
+      "campaigns": "Projects",
       "communities": "Communities",
       "catalog": "Courses and products",
       "social": "Social",
@@ -7330,20 +7330,20 @@
       "outgoing": "Sent requests"
     },
     "roles": {
-      "incoming": "Wants to see your active outreach campaign count",
+      "incoming": "Wants to see your active project count",
       "outgoing": "Waiting for their owner",
-      "parent": "Shares its outreach campaign count with you",
-      "child": "Sees your outreach campaign count"
+      "parent": "Shares its project count with you",
+      "child": "Sees your project count"
     },
     "outreach": {
-      "description": "Active outreach campaigns",
-      "active": "{count, plural, one {campaign} other {campaigns}}",
+      "description": "Active projects",
+      "active": "{count, plural, one {project} other {projects}}",
       "failed": "Not available right now"
     },
     "confirm": {
       "keep": "Keep",
       "acceptTitle": "Link with {name}?",
-      "acceptBody": "{name} will see how many active outreach campaigns your ministry has. No contacts or other details are shared.",
+      "acceptBody": "{name} will see how many active projects your ministry has. No contacts or other details are shared.",
       "declineTitle": "Decline this request?",
       "declineBody": "{name} won't be linked. They can ask again later.",
       "decline": "Decline",
@@ -7351,7 +7351,7 @@
       "cancelBody": "Your request to {name} will be withdrawn.",
       "cancel": "Cancel request",
       "unlinkTitle": "Unlink {name}?",
-      "unlinkBody": "The outreach campaign count stops being shared straight away.",
+      "unlinkBody": "The project count stops being shared straight away.",
       "unlink": "Unlink"
     },
     "done": {
@@ -7362,7 +7362,7 @@
     },
     "link": {
       "title": "Link a church",
-      "description": "Their owner sees your ministry's public name and decides. Once linked, you see their active outreach campaign count.",
+      "description": "Their owner sees your ministry's public name and decides. Once linked, you see their active project count.",
       "search": "Search churches",
       "noMatch": "No church matches.",
       "unavailable": "The church directory isn't open yet.",
@@ -7945,7 +7945,7 @@
         "button": "Button label",
         "resubmit": "Show resubmit button",
         "spam": "Spam check",
-        "hiddenCampaign": "Attach campaign",
+        "hiddenCampaign": "Attach project",
         "hiddenSource": "Attach QR source"
       },
       "layout": {
@@ -9921,22 +9921,22 @@
     "utc": "UTC"
   },
   "CampaignWizard": {
-    "pageTitle": "Campaign setup · Harvest",
-    "newTitle": "New campaign",
-    "newPageTitle": "New campaign · Harvest",
-    "draftsTitle": "Campaign drafts",
-    "draftsPageTitle": "Campaign drafts · Harvest",
+    "pageTitle": "Project setup · Harvest",
+    "newTitle": "New project",
+    "newPageTitle": "New project · Harvest",
+    "draftsTitle": "Project drafts",
+    "draftsPageTitle": "Project drafts · Harvest",
     "draftsAll": "Every draft in this ministry",
     "draftsEmpty": "No drafts",
-    "draftsEmptyDescription": "Start a campaign and it is saved here as you go.",
+    "draftsEmptyDescription": "Start a project and it is saved here as you go.",
     "newCampaign": "New project",
     "drafts": "Drafts",
     "continue": "Continue",
     "view": "View",
     "discard": "Discard",
     "cover": {
-      "label": "Campaign Cover Image or Logo (optional)",
-      "alt": "Campaign cover",
+      "label": "Project Cover Image or Logo (optional)",
+      "alt": "Project cover",
       "drop": "Drop an image here",
       "limits": "JPG, PNG or WebP, up to {mb} MB",
       "select": "Select image",
@@ -9946,7 +9946,7 @@
       "saved": "Cover updated.",
       "removed": "Cover removed.",
       "removeTitle": "Remove the cover?",
-      "removeBody": "The campaign will have no cover image or logo.",
+      "removeBody": "The project will have no cover image or logo.",
       "keep": "Keep cover",
       "progressLabel": "Upload progress",
       "cancel": "Cancel",
@@ -9974,19 +9974,19 @@
     },
     "discardNamed": "Discard: {name}",
     "discardTitle": "Discard this draft?",
-    "discardBody": "The draft is closed and no campaign is created. This cannot be undone.",
+    "discardBody": "The draft is closed and no project is created. This cannot be undone.",
     "discardConfirm": "Discard draft",
     "discardCancel": "Keep draft",
     "discarded": "Draft discarded.",
-    "untitled": "Untitled campaign",
+    "untitled": "Untitled project",
     "startedBy": "Started by {name}",
     "you": "You",
     "aMember": "A ministry member",
     "updated": "Updated {when}",
     "stepProgress": "Step {step} of {total}",
     "draftBack": "All drafts",
-    "stepsLabel": "Campaign setup",
-    "typeLabel": "Campaign setup",
+    "stepsLabel": "Project setup",
+    "typeLabel": "Project setup",
     "status": {
       "draft": "Draft"
     },
@@ -10003,33 +10003,33 @@
     "conflictBody": "Reload to see the latest version. Your last unsaved edits on this screen are not applied.",
     "reload": "Reload",
     "closed": {
-      "finished": "This draft is already a campaign.",
+      "finished": "This draft is already a project.",
       "discarded": "This draft was discarded."
     },
-    "openCampaign": "Open campaign",
+    "openCampaign": "Open project",
     "leaveTitle": "This draft could not be saved",
     "leaveBody": "Some changes on this screen are not saved yet. Leave anyway?",
     "leaveStay": "Stay",
     "leaveGo": "Leave",
     "comingSoon": "Soon",
     "steps": {
-      "type": "Campaign Type",
+      "type": "Project Type",
       "basics": "Basic Information",
       "place": "Location & Dates",
       "leaders": "Teams & Leadership",
-      "tools": "Campaign Features",
+      "tools": "Project Features",
       "budget": "Budget & Fundraising",
       "connect": "Registration & Follow-Up",
       "review": "Review & Create"
     },
     "questions": {
-      "type": "What type of campaign are you organizing?",
-      "basics": "Tell us about your campaign.",
-      "place": "Where and when will your campaign take place?",
-      "leaders": "Who will organize this campaign?",
+      "type": "What type of project are you organizing?",
+      "basics": "Tell us about your project.",
+      "place": "Where and when will your project take place?",
+      "leaders": "Who will organize this project?",
       "tools": "Which tools would you like to enable?",
-      "review": "Check everything, then create the campaign.",
-      "connect": "How would you like participants to connect with your campaign?",
+      "review": "Check everything, then create the project.",
+      "connect": "How would you like participants to connect with your project?",
       "budget": "What is the budget, and will you raise funds?"
     },
     "types": {
@@ -10056,12 +10056,12 @@
     },
     "changeType": "Changing the type loads that type’s template again.",
     "basics": {
-      "name": "Campaign Name",
-      "description": "Campaign Description (optional)",
-      "mission": "Campaign Goal or Mission (optional)"
+      "name": "Project Name",
+      "description": "Project Description (optional)",
+      "mission": "Project Goal or Mission (optional)"
     },
     "place": {
-      "structure": "Campaign Structure",
+      "structure": "Project Structure",
       "structures": {
         "single": "Single location",
         "multi": "Multiple locations",
@@ -10069,8 +10069,8 @@
       },
       "country": "Country",
       "cityRegion": "City / Region",
-      "startDate": "Campaign Start Date",
-      "endDate": "Campaign End Date",
+      "startDate": "Project Start Date",
+      "endDate": "Project End Date",
       "timeZone": "Time Zone",
       "timeZonePlaceholder": "Choose a time zone",
       "useMine": "Use my time zone"
@@ -10081,34 +10081,34 @@
       "INVALID_DATE_RANGE": "End date is before the start date"
     },
     "issues": {
-      "TYPE_REQUIRED": "Choose a campaign type.",
-      "NAME_REQUIRED": "Enter a campaign name.",
+      "TYPE_REQUIRED": "Choose a project type.",
+      "NAME_REQUIRED": "Enter a project name.",
       "STRUCTURE_REQUIRED": "Choose single location, multiple locations or online / hybrid.",
       "DATES_REQUIRED": "Set the start and end dates.",
       "TIME_ZONE_REQUIRED": "Choose a time zone.",
       "COUNTRY_REQUIRED": "Enter a country.",
-      "FUNDRAISING_MODULE_OFF": "Turn on Fundraising & Donations in Campaign Features to use fundraising.",
-      "QR_MODULE_OFF": "Turn on QR Code Response Forms in Campaign Features to use the response QR.",
-      "REGISTRATION_MODULE_OFF": "Turn on Registration Forms in Campaign Features to use registration."
+      "FUNDRAISING_MODULE_OFF": "Turn on Fundraising & Donations in Project Features to use fundraising.",
+      "QR_MODULE_OFF": "Turn on QR Code Response Forms in Project Features to use the response QR.",
+      "REGISTRATION_MODULE_OFF": "Turn on Registration Forms in Project Features to use registration."
     },
     "activate": {
       "button": "Activate",
-      "title": "Activate this campaign?",
-      "body": "This marks the campaign active. Nothing is published or sent.",
+      "title": "Activate this project?",
+      "body": "This marks the project active. Nothing is published or sent.",
       "confirm": "Activate",
       "working": "Activating…",
       "back": "Return to draft",
       "backTitle": "Return to draft?",
-      "backBody": "The campaign goes back to draft. Nothing is published or sent.",
+      "backBody": "The project goes back to draft. Nothing is published or sent.",
       "backConfirm": "Return to draft",
       "cancel": "Cancel",
       "notReady": "Add the place, dates and time zone before activating.",
-      "ok": "Campaign is now active.",
-      "backOk": "Campaign is back in draft.",
+      "ok": "Project is now active.",
+      "backOk": "Project is back in draft.",
       "nothingPublished": "Nothing is published yet."
     },
     "departments": {
-      "campaign_leadership": "Campaign Leadership",
+      "campaign_leadership": "Project Leadership",
       "church_mobilization": "Church Mobilization",
       "evangelistic_outreach": "Evangelistic Outreach",
       "prayer_intercession": "Prayer & Intercession",
@@ -10136,14 +10136,14 @@
       "registration_forms": "Registration Forms",
       "qr_response_forms": "QR Code Response Forms",
       "discipleship_follow_up": "Discipleship & Follow-Up",
-      "campaign_calendar": "Campaign Calendar",
+      "campaign_calendar": "Project Calendar",
       "documents_files": "Documents & File Management",
       "communications": "Communications",
-      "campaign_analytics": "Campaign Analytics",
-      "ai_copilot": "AI Campaign Copilot"
+      "campaign_analytics": "Project Analytics",
+      "ai_copilot": "AI Project Copilot"
     },
     "teams": {
-      "owner": "Campaign Owner",
+      "owner": "Project Owner",
       "you": "You",
       "departments": "Departments",
       "include": "Include {name}",
@@ -10177,7 +10177,7 @@
       "needTarget": "Choose a member or enter an email address.",
       "invalidEmail": "Enter a valid email address.",
       "exists": "This person is already invited to or placed in that department.",
-      "invalidTarget": "This person cannot be invited here. Choose a member who can edit campaigns, or use an email address."
+      "invalidTarget": "This person cannot be invited here. Choose a member who can edit projects, or use an email address."
     },
     "tools": {
       "recommended": "Recommended",
@@ -10191,7 +10191,7 @@
       "blockedTitle": "Finish is blocked until these are fixed",
       "notSet": "Not set",
       "dates": "Dates",
-      "owner": "Campaign Owner",
+      "owner": "Project Owner",
       "leaders": "Leader: {names}",
       "noLeader": "No leader yet",
       "teamCount": "{count, plural, one {# team member} other {# team members}}",
@@ -10199,15 +10199,15 @@
       "noDepartments": "No departments included.",
       "noTools": "No tools enabled.",
       "notAvailable": "Not available yet.",
-      "nothingPublished": "Creating the campaign publishes nothing and sends nothing.",
-      "finish": "Finish — Create Campaign",
+      "nothingPublished": "Creating the project publishes nothing and sends nothing.",
+      "finish": "Finish — Create Project",
       "finishing": "Creating…",
-      "created": "Campaign created.",
-      "failed": "The campaign could not be created. Nothing was published.",
+      "created": "Project created.",
+      "failed": "The project could not be created. Nothing was published.",
       "noConnect": "Nothing turned on: no registration, response form or follow-up.",
       "currency": "Currency",
       "estimated": "Estimated budget",
-      "fundraising": "Campaign fundraising",
+      "fundraising": "Project fundraising",
       "goal": "Fundraising goal",
       "online": "Online donations",
       "yes": "Yes",
@@ -10215,7 +10215,7 @@
     },
     "checklist": {
       "title": "Setup checklist",
-      "description": "Important tasks still to do for this campaign.",
+      "description": "Important tasks still to do for this project.",
       "progress": "{done} of {total} done",
       "automatic": "Done automatically",
       "markDone": "Mark {item} as done",
@@ -10237,7 +10237,7 @@
       "groupLabel": "How participants connect",
       "toggle": "Enable {name}",
       "options": {
-        "registration": "Public Campaign Registration",
+        "registration": "Public Project Registration",
         "qrResponse": "Evangelistic Response Form",
         "accountInvites": "Free Harvest Account Invitations",
         "communityDiscovery": "Community Discovery",
@@ -10248,24 +10248,24 @@
         "NEEDS_REGISTRATION_OR_RESPONSE": "Turn on registration or the response form first.",
         "NEEDS_ACCOUNT_INVITES": "Turn on account invitations first."
       },
-      "needsRegistrationTool": "Needs Registration Forms in Campaign Features.",
-      "needsQrTool": "Needs QR Code Response Forms in Campaign Features.",
-      "toolsMissing": "Some of these need a tool that is off in Campaign Features.",
-      "goToTools": "Go to Campaign Features",
+      "needsRegistrationTool": "Needs Registration Forms in Project Features.",
+      "needsQrTool": "Needs QR Code Response Forms in Project Features.",
+      "toolsMissing": "Some of these need a tool that is off in Project Features.",
+      "goToTools": "Go to Project Features",
       "nothingPublished": "Nothing is published or sent yet."
     },
     "budget": {
       "currency": "Preferred Currency",
       "estimated": "Estimated Total Budget",
-      "fundraising": "Enable Campaign Fundraising",
+      "fundraising": "Enable Project Fundraising",
       "goal": "Fundraising Goal (optional)",
       "online": "Allow Online Donations",
       "yes": "Yes",
       "no": "No",
-      "needsFundraising": "Turn on campaign fundraising first.",
+      "needsFundraising": "Turn on project fundraising first.",
       "amountProblem": "Enter a plain number with up to {digits, plural, =0 {no decimals} one {# decimal} other {# decimals}}.",
-      "toolMissing": "Fundraising needs Fundraising & Donations turned on in Campaign Features.",
-      "goToTools": "Go to Campaign Features",
+      "toolMissing": "Fundraising needs Fundraising & Donations turned on in Project Features.",
+      "goToTools": "Go to Project Features",
       "nothingCollected": "Nothing is collected and no payment provider is contacted."
     }
   },
@@ -12529,13 +12529,13 @@
     }
   },
   "CampaignInvitation": {
-    "pageTitle": "Campaign invitation",
-    "title": "You are invited to help organize a campaign",
-    "body": "Accept to join the campaign team.",
+    "pageTitle": "Project invitation",
+    "title": "You are invited to help organize a project",
+    "body": "Accept to join the project team.",
     "accept": "Accept invitation",
     "accepting": "Accepting",
     "accepted": "Invitation accepted.",
-    "joined": "You now have access to this campaign only.",
+    "joined": "You now have access to this project only.",
     "expired": "This invitation has expired. Ask for a new one.",
     "closed": "This invitation is no longer open.",
     "notFound": "This invitation is not for this account or was not found.",
@@ -12544,7 +12544,7 @@
     "retry": "Try again",
     "signedInAs": "Signed in as {email}",
     "placed": "You are the {role} of {department}.",
-    "open": "Open the campaign draft"
+    "open": "Open the project draft"
   },
   "MinistryInvitation": {
     "metaTitle": "Ministry invitation",
@@ -12584,7 +12584,7 @@
     "open": "Open boards",
     "openDescription": "Department task boards and milestones.",
     "backToCampaign": "Back to project",
-    "general": "Whole campaign",
+    "general": "Whole project",
     "board": "Board",
     "boardOption": "{name} ({count})",
     "boardRegion": "{name} board",
@@ -13075,7 +13075,7 @@
     "title": "Fundraising campaigns",
     "metaTitle": "Fundraising",
     "notFound": "Fundraising campaign not found",
-    "campaignNotFound": "Campaign not found",
+    "campaignNotFound": "Project not found",
     "contactNotFound": "Contact not found",
     "pledgeNotFound": "Pledge not found",
     "goalRequired": "Enter a goal and currency.",
@@ -13117,11 +13117,11 @@
     "fields": {
       "title": "Name",
       "summary": "Summary",
-      "campaign": "Outreach campaign",
+      "campaign": "Project",
       "noCampaign": "None",
       "goal": "Goal",
       "currency": "Currency",
-      "goalFromBudget": "Leave the goal empty to use the campaign's budget settings.",
+      "goalFromBudget": "Leave the goal empty to use the project's budget settings.",
       "amount": "Amount",
       "giftDate": "Gift date",
       "pledge": "Pledge",
@@ -13225,7 +13225,7 @@
       "other": "Other"
     },
     "back": "Fundraising campaigns",
-    "linkedCampaign": "Outreach campaign: {name}",
+    "linkedCampaign": "Project: {name}",
     "campaignCard": {
       "title": "Fundraising",
       "setUp": "Set up fundraising",
@@ -13848,7 +13848,7 @@
       "amount": "Amount",
       "actions": "Actions"
     },
-    "campaign": "Campaign",
+    "campaign": "Project",
     "none": "None",
     "voided": "Voided",
     "details": "Details",
@@ -13895,7 +13895,7 @@
     "period": "Period",
     "periodRange": "{from} to {to}",
     "allCategories": "All categories",
-    "allCampaigns": "All campaigns",
+    "allCampaigns": "All projects",
     "activeFilters": "Active filters",
     "removeFilter": "Remove filter {name}",
     "empty": "No entries yet",
@@ -14842,7 +14842,7 @@
     "recentKind": {
       "doc": "Document",
       "contact": "Person",
-      "campaign": "Campaign",
+      "campaign": "Project",
       "community": "Community",
       "article": "Article",
       "form": "Form",
@@ -14892,7 +14892,7 @@
       "event": "Event",
       "taskKinds": {
         "crm": "Task",
-        "campaign": "Campaign task"
+        "campaign": "Project task"
       },
       "noDueDate": "No due date",
       "dueToday": "Due today",
@@ -15808,7 +15808,7 @@
     "columns": {
       "name": "Name",
       "status": "Status",
-      "campaign": "Campaign",
+      "campaign": "Project",
       "address": "Address",
       "created": "Created",
       "form": "Form",
@@ -15817,9 +15817,9 @@
     },
     "untitled": "Untitled link",
     "linkCaption": "{address} · {campaign}",
-    "campaign": "Campaign",
-    "chooseCampaign": "Choose a campaign",
-    "noCampaigns": "Create a campaign first",
+    "campaign": "Project",
+    "chooseCampaign": "Choose a project",
+    "noCampaigns": "Create a project first",
     "detailTitle": "Connection link",
     "details": "Details",
     "linkSettings": "Link settings",
@@ -15829,7 +15829,7 @@
     "expires": "Expires",
     "never": "Never",
     "landingPage": "Landing page",
-    "openCampaign": "Open campaign",
+    "openCampaign": "Open project",
     "responsesPageTitle": "Responses",
     "responsesTitle": "Responses",
     "responsesLabel": "Responses",

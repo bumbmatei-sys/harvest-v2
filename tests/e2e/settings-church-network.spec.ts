@@ -122,15 +122,15 @@ test("church network: request, refusal without a public name, accept, outreach c
     // ---- B (1440): the incoming request with A's public name; Accept asks first --------------------------------------------------------------------
     await openNetwork(bPage, baseB);
     const incoming = panel(bPage).locator('[data-church-links="church-requests-in"] [data-church-link="Grace Fellowship"]');
-    await expect(incoming).toContainText("Wants to see your active outreach campaign count");
+    await expect(incoming).toContainText("Wants to see your active project count");
     await audit(bPage, "network-1440-incoming", false);
     await incoming.getByRole("button", { name: "Accept the request from Grace Fellowship" }).click();
     const confirm = bPage.getByRole("alertdialog");
-    await expect(confirm).toContainText("Grace Fellowship will see how many active outreach campaigns your ministry has.");
+    await expect(confirm).toContainText("Grace Fellowship will see how many active projects your ministry has.");
     await audit(bPage, "network-1440-accept-confirm", false, "[role=alertdialog]");
     await confirm.getByRole("button", { name: "Accept", exact: true }).click();
     await toast(bPage, "Linked with Grace Fellowship");
-    await expect(panel(bPage).locator('[data-church-links="church-linked"] [data-church-link="Grace Fellowship"]')).toContainText("Sees your outreach campaign count");
+    await expect(panel(bPage).locator('[data-church-links="church-linked"] [data-church-link="Grace Fellowship"]')).toContainText("Sees your project count");
     // The child reads no count of the parent.
     await expect(panel(bPage).locator("[data-church-outreach]")).toHaveCount(0);
 
@@ -138,8 +138,8 @@ test("church network: request, refusal without a public name, accept, outreach c
     await openNetwork(page, baseA);
     const card = panel(page).locator(`[data-church-outreach="${hope}"]`);
     await expect(card.locator("[data-outreach-count]")).toHaveAttribute("data-outreach-count", "1");
-    await expect(card).toContainText("1 campaign");
-    await expect(panel(page).locator(`[data-church-links="church-linked"] [data-church-link="${hope}"]`)).toContainText("Shares its outreach campaign count with you");
+    await expect(card).toContainText("1 project");
+    await expect(panel(page).locator(`[data-church-links="church-linked"] [data-church-link="${hope}"]`)).toContainText("Shares its project count with you");
     await audit(page, "network-1440-linked", false);
 
     // ---- Phone (390): the same section full screen, the Link a church dialog full screen; A unlinks with a confirm --------------------------------
@@ -156,7 +156,7 @@ test("church network: request, refusal without a public name, accept, outreach c
     await page.keyboard.press("Escape");
     await expect(dialog).toHaveCount(0);
     await panel(page).getByRole("button", { name: `Unlink ${hope}` }).click();
-    await expect(page.getByRole("alertdialog")).toContainText("The outreach campaign count stops being shared straight away.");
+    await expect(page.getByRole("alertdialog")).toContainText("The project count stops being shared straight away.");
     await audit(page, "network-390-unlink-confirm", true, "[role=alertdialog]");
     await page.getByRole("alertdialog").getByRole("button", { name: "Unlink", exact: true }).click();
     await toast(page, `Unlinked ${hope}`);

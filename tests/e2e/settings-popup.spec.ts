@@ -97,7 +97,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
     await expect(nav.getByRole("button", { name: "Giving", exact: true })).toBeVisible();
     for (const row of ["Ways to give", "Fundraising"]) await expect(nav.getByRole("link", { name: row, exact: true })).toBeVisible();
     for (const hidden of ["CRM fields", "Pipeline settings", "Appearance", "Ministry settings", "Social accounts"]) await expect(nav.getByRole("link", { name: hidden, exact: true })).toHaveCount(0);
-    for (const shown of ["Storage", "People", "Organizations", "Pipelines", "Tasks", "Imports", "Follow-up", "Campaigns"]) await expect(nav.getByRole("link", { name: shown, exact: true })).toBeVisible();
+    for (const shown of ["Storage", "People", "Organizations", "Pipelines", "Tasks", "Imports", "Follow-up", "Projects"]) await expect(nav.getByRole("link", { name: shown, exact: true })).toBeVisible();
   }
   for (const path of ["/crm/settings/fields", "/crm/settings/pipelines", "/appearance", "/settings", "/social/accounts", "/files", "/campaigns", "/connect/follow-up"]) {
     const response = await page.goto(`${base}${path}`);
