@@ -223,33 +223,39 @@ export function OfficeBrowser({ tenantId, appOrigin, initialBookmarks, noticeDis
 }
 
 /**
- * Full screen for the open site. Entering adds a history step, so the phone's Back button leaves full screen before it closes anything else; where the
- * phone can hide its system bars it does (an iPhone cannot: the site fills the app's window). `shows` going false (blocked, closed) leaves it.
+ * Full screen for the open site. Entering adds one history step, so the phone's Back button leaves full screen before it closes anything else. Leaving
+ * any other way (the button, the system's own exit, a blocked site) only switches it off: the site's own links add steps to the same history, so going
+ * back would move the site instead. The step left behind is passed over once, when a later Back reaches it. Where the phone can hide its system bars
+ * it does (an iPhone cannot: the site fills the app's window).
  */
 function useFullScreen(shows: boolean) {
   const [on, setOn] = React.useState(false);
-  const leave = React.useCallback(() => { if (window.history.state?.browserFull) window.history.back(); else setOn(false); }, []);
+  if (on && !shows) setOn(false);
+  const step = React.useRef(false), showing = React.useRef(false);
+  React.useEffect(() => { showing.current = on && shows; }, [on, shows]);
+  React.useEffect(() => {
+    const back = () => {
+      if (!step.current || window.history.state?.browserFull) return;
+      step.current = false;
+      if (showing.current) setOn(false); else window.history.back();
+    };
+    // Leaving the system's full screen (Android's Back does this first) leaves ours too.
+    const system = () => { if (!document.fullscreenElement) setOn(false); };
+    window.addEventListener("popstate", back);
+    document.addEventListener("fullscreenchange", system);
+    return () => { window.removeEventListener("popstate", back); document.removeEventListener("fullscreenchange", system); };
+  }, []);
+  React.useEffect(() => {
+    if (!on) return;
+    return () => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); };
+  }, [on]);
   const enter = () => {
-    window.history.pushState({ ...window.history.state, browserFull: true }, "");
+    if (!window.history.state?.browserFull) window.history.pushState({ ...window.history.state, browserFull: true }, "");
+    step.current = true;
     setOn(true);
     void document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).catch(() => undefined);
   };
-  React.useEffect(() => {
-    if (!on) return;
-    const back = () => setOn(false);
-    // Leaving the system's full screen (Android's Back does this first) leaves ours too.
-    const system = () => { if (!document.fullscreenElement) leave(); };
-    window.addEventListener("popstate", back);
-    document.addEventListener("fullscreenchange", system);
-    return () => {
-      window.removeEventListener("popstate", back);
-      document.removeEventListener("fullscreenchange", system);
-      if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
-    };
-  }, [on, leave]);
-  // Blocked or closed: take the step back; the listener above switches it off.
-  React.useEffect(() => { if (on && !shows) window.history.back(); }, [on, shows]);
-  return { on: on && shows, enter, leave };
+  return { on: on && shows, enter, leave: () => setOn(false) };
 }
 
 /** The tab switcher opens at the open tab. */

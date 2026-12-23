@@ -52,3 +52,47 @@ test("phone browser: full screen in, out by button, out by Back, the same frame"
   await page.goBack();
   await left();
 });
+
+test("phone browser: links followed in full screen, one exit leaves, same page, tabs kept, no dead Back", async ({ page }) => {
+  test.setTimeout(300_000);
+  // A synthetic site with links; its requests are answered here, nothing leaves the machine.
+  await page.context().route("https://links.example.invalid/**", (route) => {
+    const name = new URL(route.request().url()).pathname.slice(1) || "one";
+    const next = name === "one" ? "two" : "three";
+    return route.fulfill({ contentType: "text/html", body: `<!doctype html><html lang="en"><title>${name}</title><body><h1>Page ${name}</h1><a href="/${next}" style="display:block;padding:40px">Next</a></body></html>` });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, `links-${randomUUID()}@example.invalid`);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/crm/people`);
+  await page.goto(`/workspaces/${tenant}/browser`);
+  await page.getByTestId("browser-more").click();
+  await page.getByRole("menuitem", { name: "New tab", exact: true }).click();
+  const field = page.getByTestId("browser-address-input").filter({ visible: true });
+  await field.fill("https://links.example.invalid/one");
+  await field.press("Enter");
+  const frame = page.getByTestId("browser-frame"), site = page.frameLocator("[data-testid=browser-frame]"), content = page.locator('[data-testid="browser-content"][data-state="active"]');
+  await expect(frame).toHaveAttribute("data-state", "loaded");
+  await page.getByTestId("browser-more").click();
+  await page.getByTestId("browser-more-fullscreen").click();
+  await expect(content).toHaveAttribute("data-full", "");
+  for (const name of ["two", "three"]) {
+    await site.getByRole("link", { name: "Next" }).click();
+    await expect(site.getByRole("heading", { name: `Page ${name}` })).toBeVisible();
+  }
+  await page.getByTestId("browser-exit-fullscreen").click();
+  await expect(content).not.toHaveAttribute("data-full", "");
+  await expect(site.getByRole("heading", { name: "Page three" })).toBeVisible();
+  await expect(page.getByTestId("browser-tab-count")).toHaveAccessibleName(/2/);
+  // Back walks the site's own pages, then leaves the Browser: the step full screen left behind costs no press of its own.
+  // The press itself: a step inside the site loads nothing at the top, which `goBack` would wait for.
+  const back = () => page.evaluate(() => window.history.back());
+  for (const name of ["two", "one"]) {
+    await back();
+    await expect(site.getByRole("heading", { name: `Page ${name}` })).toBeVisible();
+    await expect(page.getByTestId("browser-tab-count")).toHaveAccessibleName(/2/);
+  }
+  await back();
+  await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/crm/people`));
+});
+
