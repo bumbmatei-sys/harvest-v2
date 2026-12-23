@@ -24,7 +24,7 @@ import { displayName, parseSender, shortDate } from "@/lib/office/mail-people";
 import { previewText } from "@/lib/office/mail-text";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { contextExit } from "@/lib/navigation";
-import { forwardSubject, OfficeApiError, replyRecipients, replySubject, senderAddress, undoMilliseconds, type ComposeMode, type Sent, type ThreadDetail, type Message, type Draft, type Flags, type Folder, type ListFilter, type MailApi, type Marker, type OfficeConnection, type ThreadSummary } from "@/lib/office/mail";
+import { forwardSubject, OfficeApiError, replyRecipients, replySubject, undoMilliseconds, type ComposeMode, type Sent, type ThreadDetail, type Message, type Draft, type Flags, type Folder, type ListFilter, type MailApi, type Marker, type OfficeConnection, type ThreadSummary } from "@/lib/office/mail";
 
 const dedupe = <T extends { ref: string }>(current: T[], more: T[]) => { const seen = new Set(current.map((item) => item.ref)); return [...current, ...more.filter((item) => !seen.has(item.ref))]; };
 
@@ -184,7 +184,7 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
     if (sent.pending) { clearTimeout(delivery.current); delivery.current = setTimeout(reread, undoMilliseconds + 500); }
   };
   const answer = (thread: ThreadDetail, message: Message, mode: ComposeMode) => {
-    const known = thread.messages.flatMap((item) => [{ address: senderAddress(item.from), name: item.fromName }, ...[...item.to, ...(item.cc ?? [])].map((value) => ({ address: senderAddress(value) }))])
+    const known = thread.messages.flatMap((item) => [parseSender(item.from, item.fromName), ...[...item.to, ...(item.cc ?? [])].map((value) => parseSender(value))])
       .filter((person) => person.address && person.address.toLowerCase() !== thread.self?.toLowerCase());
     const sender = parseSender(message.from, message.fromName), date = message.date ? new Date(message.date) : null;
     const quote = { heading: [displayName(sender), date && format.dateTime(date, shortDate(date))].filter(Boolean).join(", "), text: previewText(message.body, message.html) };

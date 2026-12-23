@@ -645,3 +645,76 @@ test("office mail: a failed save never traps the writer, and archive and trash a
   await expect(page.getByTestId("trash")).toBeVisible();
   await expect(page.getByTestId("archive")).toHaveCount(0);
 });
+
+test("office mail: a long name stays whole on one To row, also in a conversation you started (stubbed mailbox)", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const tenant = await ministry(page, "Hope Outreach"), mail = `/workspaces/${tenant}/mail`;
+  const messages = [
+    { ref: "m1", subject: "Choir", body: "Are you coming?", from: "me@example.test", to: ["maria.constantinescu@example.test"] },
+    { ref: "m2", subject: "Choir", body: "Yes.", from: "maria.constantinescu@example.test", fromName: "Maria Constantinescu", to: ["me@example.test"] },
+  ];
+  await stubOffice(page, {
+    get overview() { return overview(conn()); },
+    handle: (action, input) => {
+      switch (action) {
+        case "folders": return { state: "available", data: { items: [{ ref: "inbox", name: "Inbox" }] } };
+        case "threads": return { state: "available", data: { items: [summary(1)], nextCursor: null } };
+        case "thread": return { state: "available", data: { ref: input.threadRef, self: "me@example.test", subject: "Choir", messages, marker: marker(String(input.threadRef)) } };
+        case "drafts": return { state: "available", data: { items: [] } };
+        default: return 404;
+      }
+    },
+  });
+  const composer = page.getByTestId("composer"), name = composer.getByTestId("recipient").locator("span.truncate");
+  const row = () => composer.getByTestId("recipient").locator("xpath=ancestor::div[contains(@class,'border-b')][1]");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(mail);
+  await page.getByTestId("row").first().click();
+  // Who it went to stands directly under the name.
+  const card = page.getByTestId("message").last();
+  const gap = (await card.getByTestId("message-details").locator("span").boundingBox())!.y - (await card.getByTestId("message-from").boundingBox())!.y;
+  expect(gap).toBeGreaterThanOrEqual(18);
+  expect(gap).toBeLessThanOrEqual(25);
+  await page.getByTestId("reply").click();
+  for (const [width, height] of [[390, 844], [320, 700], [1280, 900]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(name).toHaveText("Maria Constantinescu");
+    expect((await row().boundingBox())!.height, `one row at ${width}`).toBeLessThanOrEqual(54);
+    if (width !== 320) expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth), `whole at ${width}`).toBe(true);
+  }
+  // The typing box is still there for the next address.
+  await composer.getByLabel("To", { exact: true }).fill("lee@example.test,");
+  await expect(composer.getByTestId("recipient")).toHaveCount(2);
+});
+
+test("office mail: one recipient is one row on a phone, with Cc, Bcc beside the chip (stubbed mailbox)", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const tenant = await ministry(page, "Hope Outreach"), mail = `/workspaces/${tenant}/mail`;
+  await stubOffice(page, {
+    get overview() { return overview(conn()); },
+    handle: (action, input) => {
+      switch (action) {
+        case "folders": return { state: "available", data: { items: [{ ref: "inbox", name: "Inbox" }] } };
+        case "threads": return { state: "available", data: { items: [summary(1)], nextCursor: null } };
+        case "thread": return { state: "available", data: { ref: input.threadRef, self: "me@example.test", subject: "Short", messages: [{ ref: "m1", subject: "Short", body: "Hi", from: "lee@example.test", to: ["me@example.test"] }], marker: marker(String(input.threadRef)) } };
+        case "drafts": return { state: "available", data: { items: [] } };
+        default: return 404;
+      }
+    },
+  });
+  const composer = page.getByTestId("composer"), chip = composer.getByTestId("recipient"), copies = composer.getByTestId("show-copies");
+  for (const [width, height] of [[360, 800], [390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto(mail);
+    await page.getByTestId("row").first().click();
+    await page.getByTestId("reply").click();
+    await expect(chip).toHaveCount(1);
+    const row = (await chip.locator("xpath=ancestor::div[contains(@class,'border-b')][1]").boundingBox())!;
+    expect(row.height, `row at ${width}`).toBeLessThanOrEqual(53);
+    const box = (await chip.boundingBox())!, toggle = (await copies.boundingBox())!;
+    expect(Math.abs(box.y + box.height / 2 - (toggle.y + toggle.height / 2)), `same line at ${width}`).toBeLessThanOrEqual(6);
+    if (width === 390) expect(await chip.locator("span.truncate").evaluate((el) => el.scrollWidth <= el.clientWidth), "the address is whole").toBe(true);
+  }
+});

@@ -45,21 +45,21 @@ export function RecipientField({ tenantId, field, label, values, onChange, text,
     onChange(next); onText("");
   };
   const lower = text.trim().toLowerCase();
-  const suggestions = !lower ? [] : [...known.filter((person) => `${person.name ?? ""} ${person.address}`.toLowerCase().includes(lower)), ...(found.query === query ? found.people : [])]
+  const suggestions = !lower ? [] : [...[...known].sort((a, b) => Number(!!b.name) - Number(!!a.name)).filter((person) => `${person.name ?? ""} ${person.address}`.toLowerCase().includes(lower)), ...(found.query === query ? found.people : [])]
     .filter((person, index, all) => all.findIndex((other) => other.address.toLowerCase() === person.address.toLowerCase()) === index && !values.some((value) => value.toLowerCase() === person.address.toLowerCase()))
     .slice(0, 6);
 
   return <div className="border-b focus-within:border-ring">
     <div className="flex min-h-12 items-center gap-2">
-      <label htmlFor={id} className="w-14 shrink-0 self-start pt-3.5 text-sm text-muted-foreground">{label}</label>
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 py-1">
-        {values.map((value) => { const name = known.find((person) => person.address.toLowerCase() === value.toLowerCase())?.name ?? names[value]; return <span key={value} title={value}
-          className={cn("inline-flex max-w-full items-center gap-1.5 rounded-full bg-muted ps-1 text-[14.5px] font-medium", !validEmail(value) && "border border-destructive text-destructive")} data-testid="recipient" data-address={value}>
+      <label htmlFor={id} className="w-9 shrink-0 self-start pt-3.5 text-sm text-muted-foreground">{label}</label>
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 py-1" onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.querySelector("input")?.focus(); }}>
+        {values.map((value) => { const name = known.find((person) => person.name && person.address.toLowerCase() === value.toLowerCase())?.name ?? names[value]; return <span key={value} title={value}
+          className={cn("inline-flex max-w-full items-center gap-1 rounded-full bg-muted ps-1 text-sm font-medium", !validEmail(value) && "border border-destructive text-destructive")} data-testid="recipient" data-address={value}>
           <MailAvatar label={name || value} className="size-[26px] text-xs" /><span className="truncate">{name || value}</span>
-          <Button type="button" variant="ghost" size="icon-responsive" className="rounded-full" aria-label={t("removeRecipient", { person: value })} onClick={() => onChange(values.filter((item) => item !== value))}><X aria-hidden="true" /></Button>
+          <Button type="button" variant="ghost" size="icon-responsive" className="-ms-2 shrink-0 rounded-full" aria-label={t("removeRecipient", { person: value })} onClick={() => onChange(values.filter((item) => item !== value))}><X aria-hidden="true" /></Button>
         </span>; })}
         <Input ref={inputRef} id={id} data-recipient-input={field} type="text" inputMode="email" autoComplete="off" value={text}
-          className={cn("h-11 flex-1", values.length ? "min-w-4" : "min-w-32", "rounded-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent")}
+          className={cn(values.length && !focused && !text ? "sr-only" : "h-11 min-w-32 flex-1", "rounded-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent")}
           onFocus={() => setFocused(true)}
           onBlur={() => { setFocused(false); if (text.trim()) commit(split(text)); }}
           onChange={(event) => { const value = event.target.value; if (/[,;]/.test(value)) commit(split(value)); else onText(value); }}

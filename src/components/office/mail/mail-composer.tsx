@@ -193,7 +193,7 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
   if (loading === "failed") return <div className="flex flex-1 flex-col">{top}<div className="p-4"><Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-2">{c("loadFailed")}<Button type="button" variant="outline" size="responsive" onClick={onClose}>{c("close")}</Button></AlertDescription></Alert></div></div>;
 
   const known = seed.known ?? [];
-  const toggle = !copies && <Button type="button" variant="ghost" size="responsive" className="shrink-0 px-1 text-muted-foreground" onClick={() => setCopies(true)} data-testid="show-copies">{c("showCcBcc")}</Button>;
+  const toggle = !copies && <Button type="button" variant="ghost" size="responsive" className="h-auto min-h-11 min-w-11 shrink-0 px-1 text-[13px] text-muted-foreground has-[>svg]:px-1" onClick={() => setCopies(true)} data-testid="show-copies">{c("showCcBcc")}</Button>;
   const type = (key: keyof typeof typing) => (value: string) => edit(setTyping)({ ...typing, [key]: value });
   const tool = "size-11";
   // Files go straight to the mailbox with the message, so they can only be added where it can send.
