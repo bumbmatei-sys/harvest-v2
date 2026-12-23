@@ -1,4 +1,5 @@
 "use client";
+import { QuickField, quickFormClass } from "@/components/quick-create/quick-form";
 import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { Bell, CalendarDays, Check, ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
@@ -18,7 +19,6 @@ import { SheetPanel, ToolGroup, ToolRow, ToolRows, ToolScreen, sheetPrimary, she
 import { phoneAppPresentation } from "@/lib/phone-apps";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -171,13 +171,13 @@ export function PersonalCalendar({ openReminder, startDay, clocks = "en-US" }: {
 
     <ResponsivePanel name="data-calendar-form" title={t(editing ? "editReminder" : "newEventTitle")} busy={busy} open={adding || !!editing} onOpenChange={(next) => { if (!next && !busy) { setAdding(false); setEditing(null); setError(""); } }}>
       {(adding || editing) &&
-        <form className="flex flex-col gap-4 pt-3 pb-2 [&_input]:h-11" onSubmit={(event) => { event.preventDefault(); void create(new FormData(event.currentTarget)); }}>
-          <Field className="gap-1.5"><FieldLabel htmlFor="cal-title">{t(editing ? "reminder" : "eventName")}</FieldLabel><Input id="cal-title" name="title" required maxLength={200} autoComplete="off" defaultValue={editing?.title ?? ""} /></Field>
+        <form className={quickFormClass} onSubmit={(event) => { event.preventDefault(); void create(new FormData(event.currentTarget)); }}>
+          <QuickField id="cal-title" label={t(editing ? "reminder" : "eventName")}><Input id="cal-title" name="title" required maxLength={200} autoComplete="off" defaultValue={editing?.title ?? ""} /></QuickField>
           <div className="grid grid-cols-2 gap-3">
-            <Field className="gap-1.5"><FieldLabel htmlFor="cal-date">{t("date")}</FieldLabel><Input id="cal-date" name="date" type="date" required defaultValue={editing?.day ?? day} /></Field>
-            <Field className="gap-1.5"><FieldLabel htmlFor="cal-time">{t("timeOptional")}</FieldLabel><Input id="cal-time" name="time" type="time" defaultValue={editing?.time ?? ""} /></Field>
+            <QuickField id="cal-date" label={t("date")}><Input id="cal-date" name="date" type="date" required defaultValue={editing?.day ?? day} /></QuickField>
+            <QuickField id="cal-time" label={t("timeOptional")}><Input id="cal-time" name="time" type="time" defaultValue={editing?.time ?? ""} /></QuickField>
           </div>
-          {!editing && <Field className="gap-1.5"><FieldLabel htmlFor="cal-place">{t("locationOptional")}</FieldLabel><Input id="cal-place" name="location" maxLength={200} autoComplete="off" /></Field>}
+          {!editing && <QuickField id="cal-place" label={t("locationOptional")}><Input id="cal-place" name="location" maxLength={200} autoComplete="off" /></QuickField>}
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
           <p className="text-muted-foreground text-xs">{t("private")}</p>
           <Button type="submit" disabled={busy} className={sheetPrimary}>{busy ? t("saving") : t(editing ? "saveChanges" : "addToCalendar")}</Button>

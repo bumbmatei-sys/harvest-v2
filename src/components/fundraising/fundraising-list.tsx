@@ -234,6 +234,11 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
     onSelect: () => setStatusFilter(value === "all" ? [] : [value]),
   }));
 
+  // Founder's two empty forms: the first time shows the drawing and the button; nothing found shows the icon tile.
+  const phoneEmpty = hasFilters
+    ? <EmptyState icon={Search} title={t("noMatches")} size="compact" action={<Button variant="outline" className="min-h-11" onClick={() => { setQuery(""); setStatusFilter([]); }}>{t("resetFilters")}</Button>} />
+    : <EmptyState illustration="emptyGiving" title={t("empty")} action={create ?? undefined} />;
+
   return (
     <PhoneListHead className="min-w-0" data-fundraising-list="">
     {/* Phone: the search with the round add button, the status pills and the count (placed by PhoneListHead), then the cards. */}
@@ -280,18 +285,11 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
             ))}
           </ItemGroup>
         ) : (
-          <EmptyState
-            icon={hasFilters ? Search : HandCoins}
-            title={hasFilters ? t("noMatches") : t("empty")}
-            size="compact"
-            action={hasFilters ? <Button variant="outline" size="sm" className="min-h-11" onClick={() => { setQuery(""); setStatusFilter([]); }}>{t("resetFilters")}</Button> : undefined}
-          />
+          phoneEmpty
         )
       ) : rows.length ? <ul className="flex flex-col gap-3" aria-label={t("listLabel")}>
         {rows.map((row) => <li key={row.id}><FundraiserCard row={row} href={`${root}/${row.id}`} label={label(row.status)} /></li>)}
-      </ul> : phoneList && <Empty className="border"><EmptyHeader><EmptyMedia variant="icon">{hasFilters ? <Search /> : <HandCoins />}</EmptyMedia>
-        <EmptyTitle>{hasFilters ? t("noMatches") : t("empty")}</EmptyTitle></EmptyHeader>
-        {hasFilters && <EmptyContent><Button variant="outline" size="sm" className="min-h-11" onClick={() => { setQuery(""); setStatusFilter([]); }}>{t("resetFilters")}</Button></EmptyContent>}</Empty>}
+      </ul> : phoneList && phoneEmpty}
     </div>
     <Card className="w-full phone-list:hidden lg:gap-4 lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:py-0 lg:shadow-none lg:ring-0" data-fundraising-desktop="">
       <CardHeader className="max-sm:flex max-sm:flex-col lg:px-0">
