@@ -23,6 +23,7 @@ import { ListSelectionProvider, SelectionBar, SelectRow } from "@/components/lis
 import { SetKind } from "./set-kind";
 import { ListViewOptions, PhoneFilterRow, PhoneViewRows, type ViewSummary } from "./view-menu";
 import type { PeopleTag } from "@/lib/people-chips";
+import type { ContactKind } from "@/lib/contact-kinds";
 
 /** False when a page passes only permission-filtered-out actions (a fragment of `false`), so the phone overflow button is not shown empty. */
 function hasContent(node: React.ReactNode): boolean {
@@ -31,7 +32,7 @@ function hasContent(node: React.ReactNode): boolean {
 }
 
 /** The shared People / Companies / Audience list (founder, 17 Dec 2026, "People screen layout"): one card with the header row, a toolbar (saved lists as tabs, search, filter, columns, sort), the table or the empty state inside the frame, and the page controls and privacy line in the footer. Below lg the phone list order applies (PhoneListHead). */
-export async function ListPage({ tenantId, objectType, title, total, page, create, actions, emptyImport, viewOnly, notice, state, viewId, query, parts, related, views, current, modified, writable, rows, copy, sourceAccess = false, basePath, lens, toolbarExtra, peopleTags, followUps }: {
+export async function ListPage({ tenantId, objectType, title, total, page, create, actions, emptyImport, viewOnly, notice, state, viewId, query, parts, related, views, current, modified, writable, rows, copy, sourceAccess = false, basePath, lens, toolbarExtra, peopleTags, peopleKinds, followUps }: {
   tenantId: string; objectType: ObjectType; title: string; total: number; page: number; create: React.ReactNode;
   /** Extra header actions (CRM-06 import and export), already permission-filtered by the page. */
   actions?: React.ReactNode;
@@ -42,7 +43,7 @@ export async function ListPage({ tenantId, objectType, title, total, page, creat
   /** A lens over the same list (the newsletter Audience): its own route, label, header strip and a toolbar slot inside the list state. */
   basePath?: string; lens?: React.ReactNode; toolbarExtra?: React.ReactNode;
   /** The People list (founder, 4 Dec 2026): the phone chips show All, these tags and Starred; the saved views move into the More menu. */
-  peopleTags?: readonly PeopleTag[]; /** R4: add the Follow-ups chip (members who work follow-ups). */ followUps?: boolean;
+  peopleTags?: readonly PeopleTag[]; peopleKinds?: readonly ContactKind[]; /** R4: add the Follow-ups chip (members who work follow-ups). */ followUps?: boolean;
   viewOnly: string | null; notice: ViewNotice; state: ViewState; viewId: string | null; query: string;
   parts: { fields: FieldMeta[]; sorts: { value: string; label: string }[]; available: { key: string; label: string }[]; visible: string[]; gridColumns: GridColumn[] };
   related: Record<string, string>; views: ViewSummary[]; current: ViewSummary; modified: boolean; writable: boolean; rows: GridRow[];
@@ -91,10 +92,10 @@ export async function ListPage({ tenantId, objectType, title, total, page, creat
       <CardContent {...phoneListFlat} className="flex flex-col gap-0 px-0">
         <div {...phoneListFlat} className="lg:px-4 lg:pb-3">
           <ListToolbar tenantId={tenantId} objectType={objectType} fields={parts.fields} sorts={parts.sorts} columns={parts.available} visibleColumns={parts.visible} related={related}
-            views={views} currentView={current} modified={modified} writable={writable} searchLabel={copy.searchLabel} searchPlaceholder={copy.searchPlaceholder} phoneSearchPlaceholder={t("phoneSearchPlaceholder", { type: objectType === "company" ? "organization" : "person" })} sourceAccess={sourceAccess} leading={toolbarExtra} peopleTags={peopleTags} followUps={followUps}
+            views={views} currentView={current} modified={modified} writable={writable} searchLabel={copy.searchLabel} searchPlaceholder={copy.searchPlaceholder} phoneSearchPlaceholder={t("phoneSearchPlaceholder", { type: objectType === "company" ? "organization" : "person" })} sourceAccess={sourceAccess} leading={toolbarExtra} peopleTags={peopleTags} peopleKinds={peopleKinds} followUps={followUps}
             phoneCount={<span data-phone-count className="ms-1 whitespace-nowrap text-xs text-muted-foreground lg:hidden [[data-unified-phone]_&]:sr-only">{countLabel}</span>} />
         </div>
-        {selectable && <SelectionBar><SetKind tenantId={tenantId} /></SelectionBar>}
+        {selectable && <SelectionBar><SetKind tenantId={tenantId} people={rows.map((row) => ({ id: row.id, kinds: row.kinds ?? [] }))} /></SelectionBar>}
         <ListResults>
           {rows.length ? <RecordGrid tenantId={tenantId} objectType={objectType} columns={parts.gridColumns} rows={rows} density={state.density} label={title} nameLabel={t("name")} writable={writable} />
             : <div data-crm-empty=""><EmptyState solid className="min-h-[280px] lg:rounded-none lg:border-0 lg:border-t" illustration={filtered ? "emptySearch" : objectType === "person" ? "emptyPeople" : "emptyList"} headingLevel={2} title={filtered ? copy.noMatch : page > 1 ? copy.pageEmpty : copy.emptyTitle}

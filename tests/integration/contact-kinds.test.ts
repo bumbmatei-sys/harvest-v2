@@ -80,17 +80,21 @@ describe("kind of person", () => {
     const labelled = await person("Labelled Before", { email: "labelled@example.invalid", kinds: ["visitor"] });
     const bare = await person("Bare Before", { email: "bare@example.invalid" });
     const csv = ["Name,Email,Kind of person", "Imported New,new@example.invalid,\"Member, Donor\"", "Labelled Before,labelled@example.invalid,Member",
-      "Bare Before,bare@example.invalid,visitor", "Wrong Word,wrong@example.invalid,Elder"].join("\n");
+      "Bare Before,bare@example.invalid,visitor",
+      // Odd white space around the words (a non-breaking space, a tab, a line break), as spreadsheets produce it.
+      "Odd Spaces,odd@example.invalid,\"Member,\u00a0Donor,\tvisitor\n\"", "Wrong Word,wrong@example.invalid,Elder"].join("\n");
     let current = await createImport(f.db, owner, tenant, { entity: "person", clientKey: randomUUID(), fileName: "kinds.csv", csv });
     current = await updateImport(f.db, owner, tenant, current.id, { onMatch: "fill", version: current.version });
     await previewImport(f.db, owner, tenant, current.id, { version: current.version });
     const result = await commitImport(f.db, owner, tenant, current.id);
-    expect(result.stats).toMatchObject({ created: 1, updated: 1, skipped: 1, failed: 1 });
+    expect(result.stats).toMatchObject({ created: 2, updated: 1, skipped: 1, failed: 1 });
+    const odd = (await listContacts(f.db, owner, tenant, { q: "odd@example.invalid" })).rows[0];
+    expect(odd.kinds).toEqual(["member", "visitor", "donor"]);
     const added = (await listContacts(f.db, owner, tenant, { q: "new@example.invalid" })).rows[0];
     expect(added.kinds).toEqual(["member", "donor"]);
     expect(await history(added.id)).toMatchObject([{ added: ["member", "donor"] }]);
     expect([await kindsOf(labelled.id), await kindsOf(bare.id)]).toEqual([["visitor"], ["visitor"]]);
-    expect(await rollbackImport(f.db, owner, tenant, current.id)).toMatchObject({ result: { removed: 1, reverted: 1 } });
+    expect(await rollbackImport(f.db, owner, tenant, current.id)).toMatchObject({ result: { removed: 2, reverted: 1 } });
     expect([await kindsOf(labelled.id), await kindsOf(bare.id)]).toEqual([["visitor"], []]);
   });
 

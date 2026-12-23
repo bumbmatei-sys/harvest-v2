@@ -24,12 +24,12 @@ function onlyFilter(state: Pick<ViewState, "filters" | "sources">) {
 }
 
 /** `labels.kinds` present adds Members, Visitors and Donors (the kinds staff set by hand). `labels.followUps` present adds the Follow-ups chip after the tags (the page passes it only to members who work follow-ups). */
-export function peopleChips(tags: readonly PeopleTag[], state: Pick<ViewState, "filters" | "sources">, labels: { all: string; starred: string; followUps?: string; kinds?: Record<ContactKind, string> }): PeopleChip[] {
+export function peopleChips(tags: readonly PeopleTag[], state: Pick<ViewState, "filters" | "sources">, labels: { all: string; starred: string; followUps?: string; kinds?: Partial<Record<ContactKind, string>> }): PeopleChip[] {
   const only = onlyFilter(state);
   const chip = (id: string, kind: PeopleChip["kind"], label: string, filter: Filter | null): PeopleChip =>
     ({ id, kind, label, filter, active: filter === null ? state.filters.length === 0 && state.sources.length === 0 : !!only && same(only, filter) });
   return [chip("all", "all", labels.all, null), ...tags.map((tag) => chip(`tag:${tag.field}:${tag.value}`, "tag", tag.label, tagFilter(tag))),
-    ...(labels.kinds ? contactKinds.map((kind) => chip(`kind:${kind}`, "personKind", labels.kinds![kind], kindFilter(kind))) : []),
+    ...contactKinds.flatMap((kind) => (labels.kinds?.[kind] ? [chip(`kind:${kind}`, "personKind", labels.kinds[kind], kindFilter(kind))] : [])),
     ...(labels.followUps ? [chip("followUp", "followUp", labels.followUps, followUpFilter)] : []), chip("starred", "starred", labels.starred, starredFilter)];
 }
 

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { Ellipsis, Merge } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ShellHeaderPortal } from "@/components/shell-header-slot";
+import { PhoneHeaderActions } from "@/components/phone-nav/header-actions";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -51,10 +52,10 @@ export function MergeDialog({ tenantId, contactId, contactName, preset = null, c
   }
   const counts = preview ? (["links", "consents", "tasks", "notes", "deals", "values", "activities"] as const).filter((key) => preview[key] > 0) : [];
   return <Dialog open={open} onOpenChange={change}>
-    {headerMenu && <ShellHeaderPortal><div className="ms-auto flex lg:hidden">
+    {headerMenu && <ShellHeaderPortal><PhoneHeaderActions className="ms-auto lg:hidden">
       <DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" aria-label={shell("phoneMoreActions")} data-record-more=""><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52"><DropdownMenuItem className="min-h-11" onSelect={() => change(true)}><Merge aria-hidden="true" />{t("merge")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
-    </div></ShellHeaderPortal>}
+    </PhoneHeaderActions></ShellHeaderPortal>}
     <DialogTrigger asChild>{compact
       ? <Button type="button" size="sm" variant="outline" className="min-h-11" aria-label={t("mergeNamed", { name: preset?.name ?? "" })}><Merge aria-hidden="true" />{t("suggestion")}</Button>
       : <Button className={headerMenu ? "min-h-11 max-lg:hidden" : "min-h-11"} type="button" variant="outline"><Merge aria-hidden="true" />{t("merge")}</Button>}</DialogTrigger>

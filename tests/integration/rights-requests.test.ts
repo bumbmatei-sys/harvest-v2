@@ -280,7 +280,7 @@ describe("restriction (Art. 18)", () => {
 
 describe("staff-assisted access export for one person", () => {
   it("exports only through a verified, open access or portability request and audits counts only", async () => {
-    const subject = await person("Export subject", "subject@example.invalid");
+    const subject = await createContact(f.db, p.owner, p.tenant, { name: "Export subject", email: "subject@example.invalid", kinds: ["donor", "member"] });
     const bystander = await person("Bystander", "bystander@example.invalid");
     await grant(subject.id, "marketing");
     await grant(bystander.id, "marketing");
@@ -316,7 +316,7 @@ describe("staff-assisted access export for one person", () => {
     expect(opened.at(-1)).toEqual({ actor_id: p.admin, target_id: null, metadata: { purpose: "subject-access", count: "1" } });
     expect((await f.admin.query("select count(*)::int as n from contact_identifiers where tenant_id=$1 and contact_id=$2 and value_envelope::text like '%subject@example.invalid%'", [p.tenant, subject.id])).rows[0].n).toBe(0);
     expect(data).toMatchObject({ format: "harvest-contact-data", version: 1, request: { id: request.id, type: "access" },
-      person: { name: "Export subject", restrictedAt: null }, identifiers: [{ kind: "email", value: "subject@example.invalid" }],
+      person: { name: "Export subject", kinds: ["member", "donor"], restrictedAt: null }, identifiers: [{ kind: "email", value: "subject@example.invalid" }],
       consents: [{ purpose: "marketing", channel: "email", status: "granted", source: "Synthetic signup", evidence: "Synthetic evidence" }],
       crmNotes: [{ body: "Synthetic note about the subject" }], tasks: [{ title: "Call back" }], deals: [{ name: "Synthetic pledge" }],
       sources: { first: { kind: "manual" } }, followUpCases: [], newsletterSubscriptions: [],

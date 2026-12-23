@@ -4,14 +4,14 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useListSelection } from "@/components/list-selection";
 import { contactKinds, type ContactKind } from "@/lib/contact-kinds";
 import { notify } from "@/lib/toast";
 import { useCrmRequest } from "./request";
 
 /** The People list's bulk action: add or remove one kind for the chosen people, with Undo for exactly the people it changed. */
-export function SetKind({ tenantId }: { tenantId: string }) {
+export function SetKind({ tenantId, people }: { tenantId: string; /** The page's people and what each has now. */ people: readonly { id: string; kinds: readonly ContactKind[] }[] }) {
   const t = useTranslations("Crm"), selectionT = useTranslations("ListSelection"), selection = useListSelection(), router = useRouter(), crmRequest = useCrmRequest();
   const [busy, setBusy] = useState(false);
   if (!selection) return null;
@@ -31,12 +31,16 @@ export function SetKind({ tenantId }: { tenantId: string }) {
     selection!.clear();
     router.refresh();
   }
+  const chosen = people.filter((person) => selection.selected.has(person.id));
+  // Checked when everyone chosen has the kind, mixed when only some do. A tap gives it to all, or takes it from all once all have it.
+  const state = (kind: ContactKind) => {
+    const having = chosen.filter((person) => person.kinds.includes(kind)).length;
+    return having === 0 ? false : having === chosen.length ? true : "indeterminate" as const;
+  };
   return <DropdownMenu>
     <DropdownMenuTrigger asChild><Button type="button" variant="outline" size="responsive" disabled={busy || selection.selected.size === 0}><Tag aria-hidden="true" />{t("setKind")}</Button></DropdownMenuTrigger>
-    <DropdownMenuContent align="end" className="w-52">
-      {contactKinds.map((kind) => <DropdownMenuItem key={`add-${kind}`} className="max-lg:min-h-11" onSelect={() => void apply([kind], [])}>{t("addKind", { kind: t(`kinds.${kind}`) })}</DropdownMenuItem>)}
-      <DropdownMenuSeparator />
-      {contactKinds.map((kind) => <DropdownMenuItem key={`remove-${kind}`} className="max-lg:min-h-11" onSelect={() => void apply([], [kind])}>{t("removeKind", { kind: t(`kinds.${kind}`) })}</DropdownMenuItem>)}
+    <DropdownMenuContent align="end" className="w-52" sheetTitle={t("setKind")}>
+      {contactKinds.map((kind) => <DropdownMenuCheckboxItem key={kind} className="max-lg:min-h-11" checked={state(kind)} onCheckedChange={() => void (state(kind) === true ? apply([], [kind]) : apply([kind], []))}>{t(`kinds.${kind}`)}</DropdownMenuCheckboxItem>)}
     </DropdownMenuContent>
   </DropdownMenu>;
 }

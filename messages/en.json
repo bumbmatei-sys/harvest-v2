@@ -1521,9 +1521,9 @@
       "madePrimaryForPerson": "made this the primary organization for <target></target>",
       "updatedRoleForPerson": "updated the role of <target></target>",
       "mergedPerson": "merged another record into this person",
-      "kindsAdded": "Marked as {kinds}",
-      "kindsRemoved": "Removed {kinds}",
-      "kindsChanged": "Marked as {added} and removed {removed}"
+      "kindsAdded": "marked as {kinds}",
+      "kindsRemoved": "removed {kinds}",
+      "kindsChanged": "marked as {added} and removed {removed}"
     },
     "loadingPeople": "Loading people",
     "loadingCompanies": "Loading organizations",
@@ -1765,8 +1765,6 @@
     "selectPerson": "Select {name}",
     "selectAllPeople": "Select everyone on this page",
     "setKind": "Set kind",
-    "addKind": "Add {kind}",
-    "removeKind": "Remove {kind}",
     "kindsUpdated": "{count, plural, one {# person updated} other {# people updated}}",
     "kindChips": {
       "member": "Members",

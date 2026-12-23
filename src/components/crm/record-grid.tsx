@@ -24,6 +24,7 @@ import { SidePaneButton } from "@/components/side-pane/side-pane-context";
 import { useCrmRequest } from "./request";
 import { PersonStar } from "./person-star";
 import { useListSelection } from "@/components/list-selection";
+import type { ContactKind } from "@/lib/contact-kinds";
 import { Checkbox } from "@/components/ui/checkbox";
 
 export type EditSpec = { kind: "text" | "email" | "tel" | "number" | "date" | "boolean" | "select"; value: string; options?: { value: string; label: string }[]; target: "builtin" | "custom"; field: string; maxLength?: number };
@@ -33,7 +34,8 @@ export type GridCell = { text: string; muted?: boolean; href?: string; external?
 export type GridRow = { id: string; version: number; name: string; href: string; secondary: string; cells: Record<string, GridCell>;
   /** Phone card details (status and contact links) shown under the name while the grid is narrow. */ summary?: RowSummaryData;
   /** The phone list row's caption under the name (prototype: "role · organization"); falls back to `secondary`. */ caption?: string;
-  /** People only (0194): the viewer's own star; when set, the phone row shows the star toggle in place of the chevron (founder decision, 21 Dec 2026). */ starred?: boolean };
+  /** People only (0194): the viewer's own star; when set, the phone row shows the star toggle in place of the chevron (founder decision, 21 Dec 2026). */ starred?: boolean;
+  /** People only: the kinds the person has, for the bulk "Set kind" marks. */ kinds?: ContactKind[] };
 export type GridColumn = { key: string; label: string; width: number; numeric?: boolean };
 
 const CELL_PADDING = 16;
@@ -153,11 +155,11 @@ export function RecordGrid({ tenantId, objectType, columns, rows, density, label
       {selection?.selecting ? <label className="flex min-h-16 min-w-0 flex-1 cursor-pointer items-center gap-3 py-2.5 [[data-unified-phone]_&]:min-h-14 [[data-unified-phone]_&]:py-2">
         <Checkbox checked={selection.selected.has(row.id)} onCheckedChange={(on) => selection.toggle(row.id, on === true)} aria-label={t("selectPerson", { name: row.name })} className="size-6" />
         <Avatar className="size-9 border bg-card" aria-hidden="true" data-avatar-tone={avatarTone(row.id)}><AvatarFallback className="bg-transparent text-xs text-foreground">{initials(row.name)}</AvatarFallback></Avatar>
-        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{row.name}</span><span className="block truncate text-xs text-muted-foreground">{row.caption ?? row.secondary}</span></span>
+        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{row.name}</span>{(row.caption ?? row.secondary) && <span className="block truncate text-xs text-muted-foreground">{row.caption ?? row.secondary}</span>}</span>
       </label> : <><Link href={row.href} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 py-2.5 outline-none [[data-unified-phone]_&]:min-h-14 [[data-unified-phone]_&]:py-2 focus-visible:ring-2 focus-visible:ring-ring">
         {objectType === "company" ? <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full border bg-card text-muted-foreground"><Building2 className="size-[18px]" /></span>
           : <Avatar className="size-9 border bg-card" aria-hidden="true" data-avatar-tone={avatarTone(row.id)}><AvatarFallback className="bg-transparent text-xs text-foreground">{initials(row.name)}</AvatarFallback></Avatar>}
-        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{row.name}</span><span className="block truncate text-xs text-muted-foreground">{row.caption ?? row.secondary}</span></span>
+        <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{row.name}</span>{(row.caption ?? row.secondary) && <span className="block truncate text-xs text-muted-foreground">{row.caption ?? row.secondary}</span>}</span>
         {row.starred === undefined && <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />}
       </Link>
       {row.starred !== undefined && <PersonStar tenantId={tenantId} contactId={row.id} name={row.name} starred={row.starred} />}</>}</li>)}

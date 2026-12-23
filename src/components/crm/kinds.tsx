@@ -1,6 +1,7 @@
 "use client";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
+import { Check } from "lucide-react";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { contactKinds, type ContactKind } from "@/lib/contact-kinds";
 import { useRecord } from "./record-context";
@@ -8,9 +9,9 @@ import { useRecord } from "./record-context";
 /** The "Kind of person" choice: any of member, visitor, donor, as shadcn ToggleGroup chips. A label set by hand; nothing sets it automatically. */
 export function KindsField({ value, onChange, disabled }: { value: readonly ContactKind[]; onChange: (next: ContactKind[]) => void; disabled?: boolean }) {
   const t = useTranslations("Crm");
-  return <ToggleGroup type="multiple" variant="filled" size="sm" aria-label={t("kindOfPerson")} disabled={disabled} value={[...value]}
+  return <ToggleGroup type="multiple" size="sm" aria-label={t("kindOfPerson")} disabled={disabled} value={[...value]}
     onValueChange={(next) => onChange(contactKinds.filter((kind) => next.includes(kind)))} className="-my-1">
-    {contactKinds.map((kind) => <ToggleGroupItem key={kind} value={kind}>{t(`kinds.${kind}`)}</ToggleGroupItem>)}
+    {contactKinds.map((kind) => <ToggleGroupItem key={kind} value={kind}>{value.includes(kind) && <Check aria-hidden="true" />}<span>{t(`kinds.${kind}`)}</span></ToggleGroupItem>)}
   </ToggleGroup>;
 }
 

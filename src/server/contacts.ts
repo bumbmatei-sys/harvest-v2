@@ -62,7 +62,7 @@ export function listContacts(db: Database, userId: string, workspace: string, pa
     if (state.sources.length) {
       const locked = !sourceAccess ? "source_access" as const : await resolveSourceReferences(tx, tenantId, state.sources).then((names) => { sourceNames = names; return null; },
         (error: unknown) => { if (isSourceLock(error)) return "invalid_source" as const; throw error; });
-      if (locked) return { rows: [] as ListRow[], tags: [] as PersonTag[], total: 0, page, state, definitions: definitions.filter((field) => !field.archivedAt), related: {} as Record<string, string>, locked };
+      if (locked) return { rows: [] as ListRow[], tags: [] as PersonTag[], kindsPresent: [] as ContactKind[], total: 0, page, state, definitions: definitions.filter((field) => !field.archivedAt), related: {} as Record<string, string>, locked };
     }
     const marketing = marketingEmailState(tenantId);
     const { where: baseWhere, order } = await peopleQuery(tx, tenantId, state, definitions, sourceAccess);
@@ -86,8 +86,11 @@ export function listContacts(db: Database, userId: string, workspace: string, pa
     const stars = await starredAmong(tx, tenantId, userId, ids);
     const tags = await topPersonTags(tx, tenantId, active);
     const filterNames = await relatedFilterNames(tx, tenantId, "person", state.filters, definitions);
+    // A People chip for a kind shows only when somebody has that kind (the filter itself always offers all three).
+    const held = await tx.execute(sql`select distinct unnest(${contacts.kinds}) as kind from ${contacts} where ${contacts.tenantId} = ${tenantId} and ${contacts.erasedAt} is null`);
+    const kindsPresent = contactKinds.filter((kind) => held.rows.some((row) => row.kind === kind));
     const listRows: ListRow[] = rows.map(({ ...row }) => ({ ...(extraKeys.length ? { extra: Object.fromEntries(extraKeys.map((key) => [key, (row as Record<string, unknown>)[key]])) } : {}), ...row, identifiers: identifiers.filter((item) => item.contactId === row.id), companies: links.filter((link) => link.contactId === row.id), custom: values.get(row.id) ?? {}, starred: stars.has(row.id), ...(sourceAccess ? { sourceKinds: sourceKinds.filter(event => event.contactId === row.id).map(event => event.kind) } : {}) }));
-    return { rows: listRows, tags, total, page, state, definitions: active, related: Object.fromEntries([...related, ...filterNames, ...sourceNames]) as Record<string, string>, locked: null as "source_access" | "invalid_source" | null };
+    return { rows: listRows, tags, kindsPresent, total, page, state, definitions: active, related: Object.fromEntries([...related, ...filterNames, ...sourceNames]) as Record<string, string>, locked: null as "source_access" | "invalid_source" | null };
   });
 }
 
