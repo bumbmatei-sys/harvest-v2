@@ -10,6 +10,7 @@ import { staffVerifyChurch } from "../../src/server/platform/church-directory";
 import { withUser } from "../../src/server/tenancy";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
+import { churchInquiryCount } from "../../src/server/inquiries";
 
 const staff = "iq-staff", pastor = "iq-pastor", member = "iq-member", other = "iq-other", asker = "iq-asker", listed = "iq-listed", quiet = "iq-quiet";
 const today = new Date().toISOString().slice(0, 10);
@@ -127,6 +128,19 @@ it("does not treat a collaborator's grants as an owner or admin, and keeps an in
   const written = JSON.stringify(await run(pastor, sql`select public.account_export() as v`));
   expect(written).toContain("Please preach");
   expect(written).not.toContain("Gladly");
+});
+
+it("answers the menu with the open number alone, to the same owner or admin only", async () => {
+  const counted = "iq-counted";
+  await f.db.insert(users).values({ id: counted, name: counted, email: `${counted}@example.invalid` });
+  const before = (await churchInquiryCount(f.db, pastor, church)).open;
+  expect(await contact(counted, church, true)).toBe("sent");
+  const answer = await churchInquiryCount(f.db, pastor, church);
+  expect(answer).toEqual({ open: before + 1 });
+  expect(JSON.stringify(answer)).not.toMatch(/iq-|example\.invalid|May I visit/);
+  await expect(churchInquiryCount(f.db, member, church)).rejects.toThrow();
+  await expect(churchInquiryCount(f.db, other, church)).rejects.toThrow();
+  await run(counted, sql`select public.account_delete('DELETE') as v`);
 });
 
 it("gives the app role no direct way to the tables", async () => {

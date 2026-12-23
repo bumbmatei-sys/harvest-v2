@@ -19,8 +19,8 @@ export function useRequestCount(tenantId: string | undefined, ask: boolean, path
   useEffect(() => {
     if (!tenantId || !ask) return;
     let stale = false;
-    void fetch(`/api/workspaces/${tenantId}/inquiries`, { cache: "no-store" }).then(async (response) => {
-      const open = response.ok ? (await response.json() as { items: { status: string }[] }).items.filter((item) => item.status === "sent").length : null;
+    void fetch(`/api/workspaces/${tenantId}/inquiries?count=1`, { cache: "no-store" }).then(async (response) => {
+      const open = response.ok ? (await response.json() as { open: number }).open : null;
       if (!stale) setFound(open === null ? null : { tenantId, open });
     }).catch(() => {});
     return () => { stale = true; };

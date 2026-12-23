@@ -17662,7 +17662,7 @@
     "remove": "Remove listing",
     "due": "Confirm the details are still correct. Without that the listing is hidden on {date}.",
     "publishFirst": "Publish your page first",
-    "changePending": "Listed. Your change is being checked",
+    "changePending": "Your change is being checked",
     "questions": "Questions? {email}"
   },
   "ChurchStaff": {

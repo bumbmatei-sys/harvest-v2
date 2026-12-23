@@ -38,7 +38,7 @@ export function ChurchListingCard({ tenantId, initial, owner, help }: { tenantId
   }
   const date = (value: string) => format.dateTime(new Date(value), { dateStyle: "medium" });
 
-  return <Card className="py-5 lg:py-6" data-church-listing={state}><CardContent className="px-4 lg:px-6">
+  return <Card className="py-5 lg:py-6" data-church-listing={state} data-density="comfortable"><CardContent className="px-4 lg:px-6">
     <FormSection title={t("title")} actions={state === "off" && owner ? undefined : <Badge variant={state === "listed" ? "default" : "outline"}>{t(`states.${state}`)}</Badge>}>
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
       {listing.reason && (state === "rejected" || state === "suspended") && <p className="text-sm break-words" data-church-listing-reason="">{listing.reason}</p>}

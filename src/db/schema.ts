@@ -5574,7 +5574,7 @@ export const churchDirectoryEntries = pgTable("church_directory_entries", {
   submittedAt: timestamp("submitted_at", { withTimezone: true }),
   rejectedReason: text("rejected_reason"),
   suspendedAt: timestamp("suspended_at", { withTimezone: true }),
-  // The public name and addresses staff approved (a hash): a later change queues the listing again.
+  // The public name and addresses as staff last approved them: a later change queues the listing again, shown to staff old against new.
   verifiedFacts: jsonb("verified_facts"),
 }, t => [check("church_listing_claim", sql`${t.claimMethod} in ('website','contact','manual') and char_length(${t.claimEvidence}) <= 200 and char_length(${t.rejectedReason}) <= 500`)]);
 

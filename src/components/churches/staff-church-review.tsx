@@ -35,7 +35,7 @@ export function StaffChurchReview() {
   }
 
   return <div className="space-y-4">
-    <ChipRow label={t("title")} labelHidden className="mx-0 px-0" chips={states.map((value) => ({ id: value, label: t(`states.${value}`), active: state === value, onSelect: () => { setItems(null); setError(""); setState(value); } }))} />
+    <ChipRow label={t("title")} labelHidden className="mx-0 px-0" chips={states.map((value) => ({ id: value, label: t(`states.${value}`), active: state === value, onSelect: () => { if (value === state) return; setItems(null); setError(""); setState(value); } }))} />
     <div className="space-y-4">
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
         {items?.length === 0 && <p className="text-sm text-muted-foreground">{t("empty")}</p>}
@@ -44,7 +44,7 @@ export function StaffChurchReview() {
             {item.changed && <Badge data-staff-church-changed="">{t("changed")}</Badge>}
         {item.expired && <Badge variant="outline">{t("expired")}</Badge>}
             {item.suspended && <Badge variant="destructive">{t("states.suspended")}</Badge>}</div>
-          <ul className="space-y-1 text-sm">{item.locations.map((place) => <li key={place.name} className="break-words">{[place.name, place.address1, place.address2, place.city, place.region, place.postalCode, place.country].filter(Boolean).join(", ")}</li>)}</ul>
+          {!(item.approved && item.current) && <ul className="space-y-1 text-sm">{item.locations.map((place) => <li key={place.name} className="break-words">{[place.name, place.address1, place.address2, place.city, place.region, place.postalCode, place.country].filter(Boolean).join(", ")}</li>)}</ul>}
           {item.approved && item.current && <dl className="grid gap-2 border-y py-3 text-sm" data-staff-church-change="">
             {([["approved", item.approved], ["now", item.current]] as const).map(([label, facts]) => <div key={label} data-staff-church-facts={label}>
               <dt className="text-muted-foreground">{t(label)}</dt><dd className="break-words">{facts.name}</dd>{facts.addresses.map((line) => <dd key={line} className="break-words">{line}</dd>)}</div>)}

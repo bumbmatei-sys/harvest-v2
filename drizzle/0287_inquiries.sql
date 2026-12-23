@@ -253,6 +253,18 @@ BEGIN
   RETURN result;
 END $$;
 --> statement-breakpoint
+-- The menu's number: the open requests only, for the same owner or admin. No name, address or words leave the database.
+CREATE FUNCTION public.inquiry_church_open_count(p_tenant uuid) RETURNS integer
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE result integer;
+BEGIN
+  IF public.inquiry_church_actor(p_tenant) IS NOT NULL THEN
+    SELECT count(*)::integer INTO result FROM public.inquiries WHERE church_id = p_tenant AND status = 'sent';
+  END IF;
+  PERFORM public.inquiry_close();
+  RETURN result;
+END $$;
+--> statement-breakpoint
 CREATE FUNCTION public.inquiry_church_answer(p_tenant uuid, p_id uuid, p_status text, p_reply text) RETURNS boolean
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE changed integer := 0;
@@ -392,11 +404,11 @@ BEGIN
 END $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION public.inquiry_export(), public.inquiry_invite(uuid, uuid, jsonb), public.inquiry_invitations(uuid), public.inquiry_withdraw(uuid, uuid),
-  public.inquiry_church_send(uuid, text, text, boolean, date), public.inquiry_church_list(uuid), public.inquiry_church_answer(uuid, uuid, text, text),
+  public.inquiry_church_send(uuid, text, text, boolean, date), public.inquiry_church_list(uuid), public.inquiry_church_open_count(uuid), public.inquiry_church_answer(uuid, uuid, text, text),
   public.inquiry_church_block(uuid, uuid), public.inquiry_mine(), public.inquiry_mine_act(uuid, text, text, text), public.inquiry_mine_withdraw(uuid),
   public.platform_inquiry_reports(timestamptz, uuid), public.platform_inquiry_resolve(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.inquiry_invite(uuid, uuid, jsonb), public.inquiry_invitations(uuid), public.inquiry_withdraw(uuid, uuid),
-  public.inquiry_church_send(uuid, text, text, boolean, date), public.inquiry_church_list(uuid), public.inquiry_church_answer(uuid, uuid, text, text),
+  public.inquiry_church_send(uuid, text, text, boolean, date), public.inquiry_church_list(uuid), public.inquiry_church_open_count(uuid), public.inquiry_church_answer(uuid, uuid, text, text),
   public.inquiry_church_block(uuid, uuid), public.inquiry_mine(), public.inquiry_mine_act(uuid, text, text, text), public.inquiry_mine_withdraw(uuid),
   public.platform_inquiry_reports(timestamptz, uuid), public.platform_inquiry_resolve(uuid) TO harvest_app;
 --> statement-breakpoint

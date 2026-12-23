@@ -59,6 +59,14 @@ export async function churchInquiries(db: Database, userId: string, tenantId: st
   return { items };
 }
 
+/** The menu's number of open requests: the same owner or admin check as the list, and nothing but the number. */
+export async function churchInquiryCount(db: Database, userId: string, tenantId: string) {
+  open(churchDirectoryListingEnabled());
+  const count = await ministry(db, userId, tenantId, (tx, tenant) => value<number | null>(tx, sql`select public.inquiry_church_open_count(${tenant}::uuid) as v`));
+  if (count === null) throw missing();
+  return { open: count };
+}
+
 export async function actOnChurchInquiry(db: Database, userId: string, tenantId: string, inquiryId: string, body: unknown) {
   open(churchDirectoryListingEnabled());
   const id = uuid(inquiryId), { action, reply } = churchInquiryAction.parse(body);

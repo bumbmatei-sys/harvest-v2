@@ -100,6 +100,10 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(dialog).toHaveCount(0);
 
       await staff.getByRole("button", { name: "Reported", exact: true }).click();
+      // A second tap on the chosen chip keeps the list.
+      await expect(staff.locator("[data-staff-church]").first()).toBeVisible();
+      await staff.getByRole("button", { name: "Reported", exact: true }).click();
+      await expect(staff.locator("[data-staff-church]").first()).toBeVisible();
       await expect(row).toContainText("The hall has closed.");
       await row.getByRole("button", { name: "Suspend" }).click();
       await staff.getByRole("dialog").getByRole("textbox").fill("The church has closed.");
