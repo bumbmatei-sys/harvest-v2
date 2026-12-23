@@ -465,6 +465,7 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 [data-bio-page] [data-slot="tabs-trigger-pill"] { border: 0; }
 [data-bio-page] [data-slot="tabs-trigger"][data-state="active"] [data-slot="tabs-trigger-pill"] { background: var(--card); box-shadow: var(--shadow-soft); }
 [data-bio-page] [data-slot="tabs-list"] [data-glass-selection] { background: var(--card) !important; box-shadow: var(--shadow-soft); border-radius: 9999px; }
+:is([data-theme="dark"], .dark) [data-bio-page] :is([data-slot="tabs-list"] [data-glass-selection], [data-slot="tabs-trigger"][data-state="active"] [data-slot="tabs-trigger-pill"]) { background: color-mix(in srgb, var(--foreground) 18%, var(--card)) !important; }
 [data-bio-page] [data-swipe-tabs] { margin-inline: -16px; }
 [data-bio-page] [data-swipe-tab] { padding: 2px 16px 14px; }
 
