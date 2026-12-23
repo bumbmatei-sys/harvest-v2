@@ -7,6 +7,7 @@ import { ChevronRight, Ellipsis, Plus } from "lucide-react";
 import { NextStepForm } from "@/components/next-step/next-step";
 import type { NextStepAction } from "@/lib/next-step";
 import { openProjectTab } from "@/components/campaigns/project-tabs";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { ShellHeaderPortal } from "@/components/shell-header-slot";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -34,7 +35,7 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
     setError(result.status === 409 && result.details?.issues ? a("notReady") : result.error);
   }
   return <>
-    <ShellHeaderPortal><Button type="button" variant="ghost" size="icon" className="ms-auto size-11 rounded-full lg:size-9" aria-label={t("options")} data-project-options="" onClick={() => { setStep("menu"); setError(""); setOpen(true); }}><Ellipsis aria-hidden="true" /></Button></ShellHeaderPortal>
+    <ShellHeaderPortal><PhoneRoundButton label={t("options")} className="ms-auto" data-project-options="" onClick={() => { setStep("menu"); setError(""); setOpen(true); }}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></ShellHeaderPortal>
     <Sheet open={open} onOpenChange={setOpen}>
       <PhoneSheetContent title={step === "menu" ? t("options") : t("statusSheet")} closeLabel={shell("phoneBack")} className="overflow-y-auto" data-project-sheet="">
         {step === "menu" && next.length > 0 && <section aria-label={n("button")} className="px-2 pb-2 lg:hidden">

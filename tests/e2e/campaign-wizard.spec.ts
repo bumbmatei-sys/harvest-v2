@@ -573,7 +573,7 @@ test("review and finish: a summary, blocked reasons with links, one campaign how
     await expect(page.getByRole("alert").filter({ hasText: "Finish is blocked" })).toContainText("Enter a campaign name.");
     await shoot(page, "step-8-review-blocked");
     await expectAccessible(page);
-    await page.getByRole("button", { name: "Finish — Create Campaign" }).click();
+    await page.getByRole("button", { name: "Create project" }).click();
     expect((await (await page.request.get(`${api}/${bare.id}`)).json()).status).toBe("draft");
     await page.getByRole("alert").filter({ hasText: "Finish is blocked" }).getByRole("button", { name: "Go to Basic Information" }).click();
     await expect(heading(page, "Basic Information")).toBeVisible();
@@ -609,7 +609,7 @@ test("review and finish: a summary, blocked reasons with links, one campaign how
     await hydrated(page);
     await page.getByRole("group", { name: /^Editing/ }).getByRole("button", { name: /Review & Create/ }).click();
     await expect(heading(page, "Review & Create")).toBeVisible();
-    const finishButton = page.getByRole("button", { name: "Finish — Create Campaign" });
+    const finishButton = page.getByRole("button", { name: "Create project" });
     await finishButton.dblclick();
     await page.waitForURL(new RegExp(`${root}/[0-9a-f-]{36}$`));
     const campaignId = page.url().split("/").pop() as string;
@@ -730,7 +730,7 @@ test("step 7: six options, all off, dependent ones blocked with a reason, tool h
   await page.getByRole("group", { name: /^Editing/ }).getByRole("button", { name: /Review & Create/ }).click();
   await expect(page.getByRole("heading", { name: "Registration & Follow-Up", level: 3 })).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "Evangelistic Response Form" })).toBeVisible();
-  await page.getByRole("button", { name: "Finish — Create Campaign" }).click();
+  await page.getByRole("button", { name: "Create project" }).click();
   await page.waitForURL(new RegExp(`${root}/[0-9a-f-]{36}$`));
   const campaignId = page.url().split("/").pop() as string;
   await expect(page.getByRole("heading", { name: "Registration & follow-up", level: 3 })).toBeVisible();
@@ -831,7 +831,7 @@ test("step 6: exactly five fields, fundraising gates the goal and online donatio
   await expect(page.getByText("€12,000.50")).toBeVisible();
   await expect(page.getByText("€50,000.00")).toBeVisible();
   await shoot(page, "step-6-review");
-  await page.getByRole("button", { name: "Finish — Create Campaign" }).click();
+  await page.getByRole("button", { name: "Create project" }).click();
   await page.waitForURL(new RegExp(`${root}/[0-9a-f-]{36}$`));
   await expect(page.getByRole("heading", { name: "Budget & fundraising", level: 3 })).toBeVisible();
   await expect(page.getByText("€12,000.50")).toBeVisible();

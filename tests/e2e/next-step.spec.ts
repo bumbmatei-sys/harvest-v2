@@ -76,7 +76,15 @@ test("the next step from a person, an event, a project, a form and a gift", asyn
   await page.getByRole("menuitem", { name: "Invite to serve" }).click();
   await expect(sheet.getByLabel("Email")).toHaveValue("");
   await sheet.getByLabel("Email").fill("synthetic-helper@example.invalid");
-  await pictures(page, "next-step-person-invite", [390, 1440]);
+  await pictures(page, "next-step-person-invite", [1440]);
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator("[data-record-more]").click();
+  await page.getByRole("menuitem", { name: "Invite to serve" }).click();
+  await expect(page.locator('[data-slot="phone-sheet"]')).toBeVisible();
+  await expect(sheet.getByLabel("Team")).toBeVisible();
+  await sheet.getByLabel("Email").fill("synthetic-helper@example.invalid");
+  await shoot(page, "next-step-person-invite", 390);
   await sheet.getByRole("button", { name: "Invite", exact: true }).click();
   await expect(sheet.locator("[data-invite-shared]")).toBeVisible();
   await sheet.getByRole("button", { name: "Done" }).click();
@@ -177,8 +185,15 @@ test("the next step from a person, an event, a project, a form and a gift", asyn
   await page.getByRole("menuitem", { name: "Say thank you" }).click();
   await expect(sheet.getByRole("textbox", { name: "What to discuss" })).toHaveValue("Thank you for the gift");
   await expect(sheet).toContainText("Synthetic Donor");
-  await pictures(page, "next-step-gift-thanks", [390, 1440]);
+  await pictures(page, "next-step-gift-thanks", [1440]);
   await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Say thank you" }).click();
+  await expect(page.locator('[data-slot="phone-sheet"]')).toBeVisible();
+  await shoot(page, "next-step-gift-thanks", 390);
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1440, height: 900 });
   // Nothing on the receipt runs past the phone's edge.
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.locator("[data-receipt-pdf]")).toBeVisible();
@@ -224,7 +239,7 @@ test("the next step from a person, an event, a project, a form and a gift", asyn
   }
   await page.goto(`${root}/campaigns/drafts/${made}`);
   await page.getByRole("button", { name: /Review/ }).first().click();
-  await page.getByRole("button", { name: /^Finish/ }).click();
+  await page.getByRole("button", { name: "Create project" }).click();
   await expect(page).toHaveURL(new RegExp(`people/${person}`));
   await expect(sheet.getByLabel("Project").locator("option:checked")).toHaveText("Person's new project");
   await sheet.getByLabel("Email").fill("synthetic-helper@example.invalid");

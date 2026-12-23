@@ -16,8 +16,9 @@ import { useFormLayout } from "@/hooks/use-form-layout";
  * error above it. Every quick-create form is this shell over its own fields and its own existing service call; nothing else is drawn here.
  * On desktop it is never a bottom sheet (founder, 22 Dec 2026): the shared dialog, or the right side sheet for the longer forms, with the same fields and validation.
  */
-export function QuickSheet({ long = false, context, secondary, title, submitLabel, busyLabel, busy, error, onClose, onSubmit, children, formId, submitDisabled }: {
+export function QuickSheet({ long = false, fit = false, context, secondary, title, submitLabel, busyLabel, busy, error, onClose, onSubmit, children, formId, submitDisabled }: {
   /** A longer form: on desktop it opens at the right side instead of in the dialog. */ long?: boolean;
+  /** On a phone the drawer is as tall as the form, up to 80% of the screen. */ fit?: boolean;
   /** The muted line under the title ("Grace Church · Team note"). */ context?: string; /** A second, quieter button under the main one. */ secondary?: React.ReactNode;
   /** Keeps the button off while the form still lacks something it needs (a Reminder waits for the signed-in person, so it is never saved unassigned). */ submitDisabled?: boolean;
   title: string; submitLabel: string; busyLabel: string; busy: boolean; error: string; onClose: () => void; onSubmit: (form: FormData) => void; children: React.ReactNode; formId: string;
@@ -46,7 +47,7 @@ export function QuickSheet({ long = false, context, secondary, title, submitLabe
     </DialogContent>
   </Dialog>;
   return <PhoneSheet open onOpenChange={change}>
-    <PhoneSheetContent title={title} closeLabel={t("phoneBack")} busy={busy} className="max-h-[92dvh]" data-quick-create={formId}>
+    <PhoneSheetContent fit={fit} title={title} closeLabel={t("phoneBack")} busy={busy} className={fit ? "max-h-[80dvh] overflow-y-auto" : "max-h-[92dvh]"} data-quick-create={formId}>
       {body}
     </PhoneSheetContent>
   </PhoneSheet>;

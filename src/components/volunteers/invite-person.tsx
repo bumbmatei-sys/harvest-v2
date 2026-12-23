@@ -50,7 +50,7 @@ export function InvitePerson({ tenantId, contactId, person, email, link, pickPro
     setSent(true);
   }
 
-  return <QuickSheet formId="serve" title={actions(pickProject ? "addToProject" : "inviteToServe")} context={person} busy={busy} busyLabel={t("open")} error={error} onClose={onClose}
+  return <QuickSheet fit formId="serve" title={actions(pickProject ? "addToProject" : "inviteToServe")} context={person} busy={busy} busyLabel={t("open")} error={error} onClose={onClose}
     submitLabel={sent ? t("done") : t(SERVING_INVITATION_LIVE_DELIVERY ? "send" : "open")} submitDisabled={!sent && (starting || (first ? !teamName.trim() : !chosenTeam))} onSubmit={() => void send()}>
     {sent ? <div className="space-y-3" data-invite-shared="">
       <p className="text-sm">{t("invited")}</p>
