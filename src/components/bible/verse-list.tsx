@@ -4,6 +4,7 @@ import Link from "next/link";
 import { CalendarDays, Search } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { AppTile } from "@/components/phone-nav/app-dock";
 import { Badge } from "@/components/ui/badge";
 import {
   Empty,
@@ -17,11 +18,14 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group";
 import type { BibleSnippet } from "@/lib/bible/types";
+import type { PhoneTone } from "@/lib/phone-apps";
+import type { LucideIcon } from "lucide-react";
 
 export type VerseListItem = {
   id: string; href: string; title: string; icon?: React.ReactNode;
   /** The verse text or the reflection, two lines at most. */ text?: string; snippet?: BibleSnippet;
   date?: string; badges?: readonly string[];
+  /** The personal tools' coloured tile in place of the plain icon, with an optional colour dot (a highlight's). */ tile?: { icon: LucideIcon; tone: PhoneTone; dot?: string };
 };
 
 /** The text with the matched words marked. */
@@ -69,11 +73,12 @@ export function VerseListEmpty({ title, description }: { title: string; descript
  * Verse rows (list-block28's divided rows: a title, then a muted line with a calendar date and outline badges), each row a link to the verse in the
  * reader with the whole row as the tap target. Used by Saved verses and the Bible search.
  */
-export function VerseList({ label, items }: { label: string; items: readonly VerseListItem[] }) {
-  return <ul aria-label={label} className="divide-y overflow-hidden rounded-xl border bg-card shadow-soft" data-verse-list="">
+export function VerseList({ label, items, flat = false }: { label: string; items: readonly VerseListItem[]; /** Phones: rows on the page, separated by hairlines, as the personal tools draw them. */ flat?: boolean }) {
+  return <ul aria-label={label} className={cn("divide-y overflow-hidden rounded-xl border bg-card shadow-soft", flat && "max-lg:divide-[var(--hv-row-line,var(--border))] max-lg:rounded-none max-lg:border-0 max-lg:bg-transparent max-lg:shadow-none")} data-verse-list="">
     {items.map((item) => (
-      <li key={item.id} className="relative flex items-start gap-3 px-4 py-3 hover:bg-accent/40" data-verse-row="">
-        {item.icon && <span aria-hidden="true" className="mt-0.5 shrink-0 text-muted-foreground [&_svg]:size-[18px]">{item.icon}</span>}
+      <li key={item.id} className={cn("relative flex items-start gap-3 px-4 py-3 hover:bg-accent/40", flat && "max-lg:px-0")} data-verse-row="">
+        {item.icon && !item.tile && <span aria-hidden="true" className="mt-0.5 shrink-0 text-muted-foreground [&_svg]:size-[18px]">{item.icon}</span>}
+        {item.tile && <span aria-hidden="true" className="relative shrink-0"><AppTile app={item.tile} />{item.tile.dot && <span className={cn("absolute -end-0.5 -bottom-0.5 size-2.5 rounded-full border border-background", item.tile.dot)} />}</span>}
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <Link href={item.href} prefetch={false}
             className={cn(

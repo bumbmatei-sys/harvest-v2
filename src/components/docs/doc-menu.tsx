@@ -52,7 +52,7 @@ export function DocMenu({ tenantId, docId, pageId, canEdit, canManage, favorite,
   const attachSub = canEdit && <Sub icon={Paperclip} label={t("attachFile")}>{item("attachUpload", Paperclip, t("uploadFile"))}{item("attachStorage", Paperclip, t("fromStorage"))}</Sub>;
   const templates = canEdit && <div className="my-1 space-y-0 border-t pt-1">{item("applyTemplate", Wand2, t("applyTemplate"))}{item("saveTemplate", Save, t("saveAsTemplate"))}</div>;
   const tabs = <Tabs value={scope} onValueChange={setScope}>
-    <TabsList className={cn("grid w-full grid-cols-2", drawer && "h-auto [&_[role=tab]]:min-h-11")}><TabsTrigger value="doc">{t("entireDoc")}</TabsTrigger><TabsTrigger value="page">{t("thisPage")}</TabsTrigger></TabsList>
+    <TabsList className={cn("grid w-full grid-cols-2", drawer && "mx-4 h-auto w-[calc(100%-2rem)] [&_[role=tab]]:min-h-11")}><TabsTrigger value="doc">{t("entireDoc")}</TabsTrigger><TabsTrigger value="page">{t("thisPage")}</TabsTrigger></TabsList>
     <TabsContent value="doc" className="mt-2 flex flex-col">
       {shareExport("doc")}
       {canEdit && item("renameDoc", Pencil, t("rename"))}
@@ -84,7 +84,7 @@ export function DocMenu({ tenantId, docId, pageId, canEdit, canManage, favorite,
   const levels = { drawer, open: setLevel };
   if (drawer) return <Level.Provider value={levels}>
     <PhoneRoundButton label={t("docMenuLabel")} aria-haspopup="dialog" onClick={() => setOpen(true)} data-docs-menu-trigger=""><MoreHorizontal aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>
-    <PhoneDrawer open={open} onOpenChange={(o) => (o ? setOpen(true) : close())} title={level ? level.label : t("settings")} onBack={level ? () => setLevel(null) : undefined} expandable={!level} data-docs-menu="">
+    <PhoneDrawer fit open={open} onOpenChange={(o) => (o ? setOpen(true) : close())} title={level ? level.label : t("settings")} onBack={level ? () => setLevel(null) : undefined} expandable={!level} data-docs-menu="">
       <div className="p-3 pt-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">{level ? <div className="flex flex-col" data-docs-submenu>{level.content}</div> : tabs}</div>
     </PhoneDrawer>
   </Level.Provider>;

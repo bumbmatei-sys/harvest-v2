@@ -1,3 +1,4 @@
+import { addressLine } from "./directions";
 import { z } from "zod";
 import type { GivingPublicMethod } from "./ways-to-give";
 import { validVideo, videoProviders, type LessonVideo } from "./lesson-video";
@@ -129,9 +130,14 @@ export const bioBlockSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("testimonials"), id: blockId, hidden: z.boolean(), tab, items: z.array(z.object({ id: blockId, quote: trimmed(bioLimits.quote), name: trimmed(bioLimits.personName),
     role: plain(bioLimits.personName).transform((value) => value.trim()) }).strict()).min(1).max(bioLimits.testimonials).refine((list) => new Set(list.map((x) => x.id)).size === list.length) }).strict(),
   ...bioPr3BlockSchemas,
+  // U05-04: facts kept once in Settings, shown where the owner adds them. Only what is public there ever appears.
+  z.object({ type: z.literal("about"), id: blockId, hidden: z.boolean(), tab, title: plain(bioLimits.messageTitle).transform((value) => value.trim()) }).strict(),
+  z.object({ type: z.literal("services"), id: blockId, hidden: z.boolean(), tab, title: plain(bioLimits.messageTitle).transform((value) => value.trim()) }).strict(),
+  z.object({ type: z.literal("locations"), id: blockId, hidden: z.boolean(), tab, title: plain(bioLimits.messageTitle).transform((value) => value.trim()) }).strict(),
+  z.object({ type: z.literal("contacts"), id: blockId, hidden: z.boolean(), tab, title: plain(bioLimits.messageTitle).transform((value) => value.trim()) }).strict(),
 ]);
 /** Block types a visitor's click is counted for (the database's bio_record_click_scoped holds the same list). */
-export const bioClickTypes = ["link", "event", "community", "catalog", "files", "form", "video", "contact", "location", "live"] as const;
+export const bioClickTypes = ["link", "event", "community", "catalog", "files", "form", "video", "contact", "location", "live", "locations", "contacts"] as const;
 export type BioBlock = z.infer<typeof bioBlockSchema>;
 export type BioBlockType = BioBlock["type"];
 
@@ -253,7 +259,48 @@ export type BioViewBlock =
   | { type: "testimonials"; id: string; items: { id: string; quote: string; name: string; role: string }[] }
   | { type: "gallery"; id: string; title: string; fileIds: string[] }
   | { type: "share"; id: string; title: string }
-  | { type: "countdown"; id: string; title: string; at: string; url: string };
+  | { type: "countdown"; id: string; title: string; at: string; url: string }
+  | { type: "about"; id: string; title: string; text: string; denomination: string }
+  | { type: "services"; id: string; title: string; groups: { place: string; times: string[] }[] }
+  | { type: "locations"; id: string; title: string; places: BioPlace[] }
+  | { type: "contacts"; id: string; title: string; email: string; phone: string; website: string; socials: { network: BioNetwork; url: string }[] };
+/** A public address as the Locations block shows it. `times` are the older free lines, kept only while the place has no structured services. */
+export type BioPlace = { name: string; address: string; times: string[]; services: { day: number; time: string; name: string }[] };
+/** The ministry's public facts, as the blocks filled from Settings read them. Whoever builds this passes public facts only. */
+export type BioFacts = { description?: unknown; denomination?: unknown; serviceTimes?: unknown; locations?: unknown; email?: unknown; phone?: unknown; website?: unknown; socials?: { network: BioNetwork; url: string }[] };
+/** The block types that hold nothing of their own but a heading. */
+export const factBlockTypes = ["about", "services", "locations", "contacts"] as const;
+export type BioFactBlock = { type: typeof factBlockTypes[number]; id: string; title: string };
+export const isFactBlock = <B extends { type: string }>(block: B): block is B & BioFactBlock => (factBlockTypes as readonly string[]).includes(block.type);
+const lines = (value: unknown) => Array.isArray(value) ? value.filter((line): line is string => typeof line === "string" && line.trim() !== "") : [];
+const word = (value: unknown) => typeof value === "string" ? value.trim() : "";
+/** A stored place, whether it arrives with the database's column names or the editor's. The public profile withholds map pins (0274), so no block carries one. */
+function place(raw: unknown): BioPlace {
+  const row = (raw ?? {}) as Record<string, unknown>;
+  const services = (Array.isArray(row.services) ? row.services : []) as BioPlace["services"];
+  return { name: word(row.name), address: addressLine({ address1: word(row.address1), address2: word(row.address2), city: word(row.city), region: word(row.region), postalCode: word(row.postalCode ?? row.postal_code), country: word(row.country) }),
+    times: services.length ? [] : lines(row.serviceTimes ?? row.service_times), services };
+}
+/** A block filled from the facts; nothing when there is nothing public to say. */
+export function factBlock(block: BioFactBlock, facts: BioFacts | null | undefined): BioViewBlock[] {
+  const head = { id: block.id, title: block.title };
+  if (block.type === "about") {
+    const text = typeof facts?.description === "string" ? facts.description : "", denomination = typeof facts?.denomination === "string" ? facts.denomination : "";
+    return text || denomination ? [{ type: "about", ...head, text, denomination }] : [];
+  }
+  if (block.type === "contacts") {
+    const email = word(facts?.email), phone = word(facts?.phone), website = safeHttpsUrl(word(facts?.website)) ?? "", socials = facts?.socials ?? [];
+    return email || phone || website || socials.length ? [{ type: "contacts", ...head, email, phone, website, socials }] : [];
+  }
+  const raw = (Array.isArray(facts?.locations) ? facts.locations : []) as Record<string, unknown>[];
+  if (block.type === "locations") {
+    const places = raw.map(place).filter((item) => item.address !== "");
+    return places.length ? [{ type: "locations", ...head, places }] : [];
+  }
+  const groups = [{ place: "", times: lines(facts?.serviceTimes) }, ...raw.map((item) => ({ place: word(item.name), times: lines(item.serviceTimes ?? item.service_times) }))]
+    .filter((group) => group.times.length > 0);
+  return groups.length ? [{ type: "services", ...head, groups }] : [];
+}
 /** A product or course as the public page shows it: only fields its own public page shows. */
 export type BioCatalogCard = { id: string; kind: "course" | "download"; slug: string; title: string; summary: string };
 

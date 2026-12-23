@@ -28,7 +28,7 @@ const icons = { event: CalendarDays, task: ListChecks, post: Send } as const;
 const tints = { event: "bg-[color-mix(in_srgb,var(--hv-tile-gold)_20%,var(--card))]", task: "bg-[color-mix(in_srgb,var(--hv-tile-violet)_20%,var(--card))]", post: "bg-[color-mix(in_srgb,var(--hv-tile-fuchsia)_20%,var(--card))]" } as const;
 const marks = { event: "text-[var(--hv-tile-gold)]", task: "text-[var(--hv-tile-violet)]", post: "text-[var(--hv-tile-fuchsia)]" } as const;
 // The chosen filter or view, clear in both themes; hover stays the toggle's own muted fill.
-const choice = "px-3 data-[state=on]:bg-primary data-[state=on]:text-primary-foreground";
+const choice = "px-3";
 
 export function MinistryCalendar({ tenantId, entries, truncated, timeZone, view, day, from, to, posts, addEventHref }: {
   tenantId: string; entries: readonly CalendarEntry[]; /** The server read hit a limit. */ truncated: boolean; timeZone: string; view: "month" | "week"; /** The chosen day, YYYY-MM-DD. */ day: string; from: string; to: string;

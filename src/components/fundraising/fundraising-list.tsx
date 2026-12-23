@@ -249,7 +249,7 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
         { id: "all", label: t("chipAll"), active: !statusFilter.length && !recent, onSelect: () => { setStatusFilter([]); setRecent(false); } },
         { id: "recent", label: t("chipRecent"), active: recent, onSelect: () => setRecent(true) },
         // The statuses picked from •••, so they are visible; tapping one clears it.
-        ...statusFilter.map((status) => ({ id: status, label: label(status), active: true, onSelect: () => toggleStatus(status) })),
+        ...statusFilter.map((status) => ({ id: status, label: label(status), active: true, removable: true, onSelect: () => toggleStatus(status) })),
       ] : phoneChips} /></div>
       <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: rows.length })}</span></p>
     </div>

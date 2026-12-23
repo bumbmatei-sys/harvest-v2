@@ -43,6 +43,7 @@ test("Calendar: a free day, then add, finish and delete private reminders; Day a
   const form = page.locator("[data-calendar-form]");
   await form.getByLabel("Event name").fill("Call Paul Grant");
   await form.getByLabel("Time").fill("09:30");
+  await form.getByLabel("Location (optional)").fill("  Main hall  ");
   await audit(page, "calendar-form", "[data-calendar-form]");
   await form.getByRole("button", { name: "Add to calendar" }).click();
   await expect(form).toBeHidden();
@@ -50,6 +51,8 @@ test("Calendar: a free day, then add, finish and delete private reminders; Day a
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("Call Paul Grant");
   await expect(rows.first()).toContainText("9:30 AM");
+  // The place is trimmed, shown on the row and in the item's sheet.
+  await expect(rows.first()).toContainText("9:30 AM · Main hall");
   await expect(page.locator(`[data-day="${today}"]`)).toBeVisible();
   await audit(page, "calendar-day");
 
@@ -120,4 +123,19 @@ test("Calendar: a free day, then add, finish and delete private reminders; Day a
   expect(((await api.json()) as { reminders: { title: string }[] }).reminders.map((row) => row.title)).toEqual(["Call Paul Grant"]);
   // Another range and a malformed one: the route answers, and refuses a bad range.
   expect((await page.request.get("/api/account/calendar?from=2026-01-01&to=2026-12-31")).status()).toBe(400);
+
+  // Desktop: a reminder and its edit form open as dialogs, not as the phone's drawer; the edit form's field is "Reminder".
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole("button", { name: "New event" }).filter({ visible: true }).first().click();
+  await form.getByLabel("Event name").fill("Desktop reminder");
+  await form.getByRole("button", { name: "Add to calendar" }).click();
+  await expect(form).toBeHidden();
+  await rows.filter({ hasText: "Desktop reminder" }).click();
+  const dialog = page.locator("[data-calendar-detail]");
+  await expect(dialog).toBeVisible();
+  await expect(page.locator('[data-slot="phone-sheet"]')).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Edit reminder" }).click();
+  await expect(form.getByLabel("Reminder", { exact: true })).toHaveValue("Desktop reminder");
+  await expect(page.locator('[data-slot="phone-sheet"]')).toHaveCount(0);
+  await audit(page, "calendar-edit-1440", "[data-calendar-form]");
 });

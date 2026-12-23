@@ -76,7 +76,7 @@ test("church network: request, refusal without a public name, accept, outreach c
     const hope = `Hope Chapel ${b.slice(0, 6)}`;
     // B: a published public name, listed in the directory and verified (staff verification is an ops step; done here on the privileged connection).
     await publish(bPage, b, hope, "Lincoln");
-    expect((await bPage.request.put(`/api/workspaces/${b}/church-directory`, { headers, data: { optedIn: true } })).ok()).toBe(true);
+    expect((await bPage.request.put(`/api/workspaces/${b}/church-directory`, { headers, data: { optedIn: true, publicVenues: true } })).ok()).toBe(true);
     await admin.q("update church_directory_entries set verified_at = now() where tenant_id = $1", [b]);
     // One active local outreach campaign in B, plus a draft that does not count.
     const [{ id: bOwner }] = await admin.q<{ id: string }>("select user_id as id from workspace_members where tenant_id = $1 and role_id = 'owner'", [b]);
@@ -86,7 +86,7 @@ test("church network: request, refusal without a public name, accept, outreach c
 
     // ---- A (1440): empty state; Link a church finds B; the request is refused while A has no published public name ------------------------------
     await openNetwork(page, baseA);
-    await expect(settings(page).getByRole("button", { name: "Connections", exact: true }).first()).toHaveAttribute("aria-current", "page");
+    await expect(settings(page).getByRole("button", { name: "Church network", exact: true }).first()).toHaveAttribute("aria-current", "page");
     await expect(panel(page).getByText("No linked churches")).toBeVisible();
     await audit(page, "network-1440-empty", false);
     await panel(page).locator("[data-link-church-open]").click();
@@ -99,7 +99,7 @@ test("church network: request, refusal without a public name, accept, outreach c
     await row.click();
     await dialog.getByRole("button", { name: "Send request" }).click();
     await expect(dialog.locator("[data-link-error]")).toContainText("Publish your ministry profile with a public name first.");
-    await expect(dialog.getByRole("link", { name: "Open the ministry page" })).toHaveAttribute("href", `${baseA}/church-profile`);
+    await expect(dialog.getByRole("link", { name: "Open the church profile" })).toHaveAttribute("href", "?settings=ministry/church");
     expect(((await (await page.request.get(`/api/workspaces/${a}/church-network`)).json()) as { links: unknown[] }).links).toEqual([]);
     await audit(page, "network-1440-needs-name", false, "[data-link-church-dialog]");
 

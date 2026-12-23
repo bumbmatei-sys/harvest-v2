@@ -32,7 +32,7 @@ export function CommentsPanel({ tenantId, docId, pageId, userId, canComment, can
   const when = (iso: string) => format.dateTime(new Date(iso), { dateStyle: "medium", timeStyle: "short" });
   const mention = (p: Person) => { setText((v) => `${v}${v && !v.endsWith(" ") ? " " : ""}@${p.name} `); setMentions((m) => [...new Set([...m, p.userId])]); setPickerOpen(false); };
   const empty = tab === "open" ? t("commentsEmptyOpen") : tab === "assigned" ? t("commentsEmptyAssigned") : t("commentsEmptyResolved");
-  const composer = (parentId?: string) => <div className="space-y-2">
+  const composer = (parentId?: string) => <div className="space-y-2" data-discard-guard="">
     {!parentId && quote && <p className="flex items-start gap-2 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground"><span className="min-w-0 flex-1 break-words">{t("commentingOn", { text: quote })}</span><button type="button" className="shrink-0" aria-label={t("clearSelection")} onClick={() => setQuote("")}><X className="size-3" aria-hidden="true" /></button></p>}
     <Textarea value={text} onChange={(e) => setText(e.target.value)} placeholder={parentId ? t("replyPlaceholder") : t("commentPlaceholder")} aria-label={parentId ? t("replyPlaceholder") : t("commentPlaceholder")} maxLength={2000} rows={parentId ? 2 : 3} className="min-h-16"
       onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); void send(parentId); } }} />
@@ -44,7 +44,7 @@ export function CommentsPanel({ tenantId, docId, pageId, userId, canComment, can
     </div></div>;
   return <PanelShell name="comments" title={t("comments")} onClose={onClose} actions={<NotificationsBell tenantId={tenantId} />}
     footer={canComment ? <div onFocusCapture={() => { if (!quote) setQuote(getSelection().slice(0, 300)); }}>{composer()}</div> : <p className="text-sm text-muted-foreground">{t("commentsReadOnly")}</p>}>
-    <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="px-4 pt-3"><TabsList variant="line" className="w-full justify-start"><TabsTrigger value="open" aria-controls={undefined}>{t("tabOpen")}</TabsTrigger><TabsTrigger value="assigned" aria-controls={undefined}>{t("tabAssigned")}</TabsTrigger><TabsTrigger value="resolved" aria-controls={undefined}>{t("tabResolved")}</TabsTrigger></TabsList></Tabs>
+    <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="px-4 pt-3"><TabsList className="w-full justify-start"><TabsTrigger value="open" aria-controls={undefined}>{t("tabOpen")}</TabsTrigger><TabsTrigger value="assigned" aria-controls={undefined}>{t("tabAssigned")}</TabsTrigger><TabsTrigger value="resolved" aria-controls={undefined}>{t("tabResolved")}</TabsTrigger></TabsList></Tabs>
     {error && <div className="px-4 pt-3"><Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert></div>}
     {shown.length === 0 ? <div className="flex flex-col items-center gap-2 px-6 py-16 text-center"><MessageSquare className="size-10 text-muted-foreground" aria-hidden="true" /><p className="font-medium">{empty}</p>{tab === "open" && <p className="text-sm text-muted-foreground">{t("commentsEmptyHint")}</p>}</div>
       : <ul className="space-y-3 p-4" data-comment-threads>{shown.map((th) => <li key={th.id} className="rounded-lg border p-3" data-thread={th.id}>

@@ -88,7 +88,7 @@ export default async function CampaignsPage({ params, searchParams }: {
         <SidePaneButton target={{ view: "campaign", id: campaign.id }} name={campaign.name} /></div>)}
     </ItemGroup> : <Empty className="border border-solid bg-card py-16">
       <EmptyHeader><EmptyMedia><AccentIcon icon={Flag} accent="primary" size="lg" /></EmptyMedia>
-        <EmptyTitle><h2>{t(result.total ? "emptyPage" : archived ? "emptyArchived" : "emptyTitle")}</h2></EmptyTitle>{!archived && <EmptyDescription>{t("emptyDescription")}</EmptyDescription>}
+        <EmptyTitle><h2>{t(result.total ? "emptyPage" : archived ? "emptyArchived" : completed ? "emptyCompleted" : "emptyTitle")}</h2></EmptyTitle>{!archived && !completed && <EmptyDescription>{t("emptyDescription")}</EmptyDescription>}
       </EmptyHeader>
     </Empty>}
     </div>

@@ -130,7 +130,8 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
       await expect(page.locator("[data-project-sheet]")).toContainText("Assigned tasks");
       await page.keyboard.press("Escape");
       await page.getByRole("button", { name: "Project options" }).click();
-      await page.getByRole("button", { name: "View team" }).click();
+      // A menu from 1024px, a sheet below it.
+      await page.getByRole("menuitem", { name: "View team" }).or(page.getByRole("button", { name: "View team" })).click();
       await expect(tabs.getByRole("tab", { name: "Team", exact: true })).toHaveAttribute("aria-selected", "true");
       await expect(page.locator("[data-project-sheet]")).toHaveCount(0);
       // Arrow keys move between tabs (the shared Tabs), and the open tab follows the address after mount.

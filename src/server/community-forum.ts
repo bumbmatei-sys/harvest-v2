@@ -176,6 +176,16 @@ export async function getPost(db: Database, userId: string, slug: string, postId
   });
 }
 
+/** One post's title and first words for someone who may read it now, under the same rules as `getPost`; null for anyone else. */
+export async function readablePost(tx: Transaction, userId: string, slug: string, postId: string): Promise<{ title: string; excerpt: string; communityName: string } | null> {
+  const ctx = await context(tx, userId, slug);
+  if (!ctx) return null;
+  const [post] = await tx.select({ title: communityPosts.title, bodyText: communityPosts.bodyText }).from(communityPosts)
+    .where(and(eq(communityPosts.communityId, ctx.id), eq(communityPosts.id, postId), isNull(communityPosts.removedAt),
+      ctx.canModerate ? undefined : or(isNull(communityPosts.heldAt), eq(communityPosts.authorId, userId))));
+  return post ? { title: post.title, excerpt: post.bodyText.replace(/\s+/g, " ").slice(0, 220), communityName: ctx.name } : null;
+}
+
 type Outcome = { outcome: string; id: string | null };
 const refusal = (outcome: string) => outcome === "forbidden" ? new AccessError(403, message("Errors.forumActionNotAllowed"))
   : outcome === "muted" ? new AccessError(403, message("Errors.forumMuted"))

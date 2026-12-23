@@ -16,7 +16,7 @@ import { landingFor } from "@/server/landing";
 import { listMyLearning } from "@/server/free-catalog";
 import { pageSession } from "@/server/page-session";
 import { safeSourcePath } from "@/server/connect-invitations";
-import { personalHomeRows } from "@/lib/personal-home";
+import { personalHomeRows, personalItemHref } from "@/lib/personal-home";
 import { unreadCount } from "@/server/community-notifications";
 import { discoverGateOpen, discoverRouteDeps } from "@/server/discover/gate";
 import { searchDiscover } from "@/server/discover/public";
@@ -29,6 +29,9 @@ import { getPersonalHome } from "@/server/personal-home";
 import { HomeLine, HomeTile } from "@/components/home/home-group";
 import { avatarTone } from "@/lib/avatar-tone";
 import { HomeLearningCard } from "@/components/home/home-learning-card";
+import { HomeChurchLink } from "@/components/home/home-church-link";
+import { churchDirectoryListingEnabled } from "@/server/church-directory";
+import { homeChurch } from "@/server/home-church";
 import { PublicFrame } from "@/components/connect/public-frame";
 import { PersonalSignOut } from "@/components/connect/personal-sign-out";
 import { BlockHeading } from "@/components/home/block-heading";
@@ -130,7 +133,7 @@ async function personalHome({userId,name,title,extras,hasExtras,phone}:{userId:s
   const pins=catalog?await listPersonalPins(db,userId).catch(()=>[]):[];
   const discovered=discoverGateOpen()?await searchDiscover(db,new URLSearchParams({saved:"1"}),discoverRouteDeps(),userId).then((page)=>page.items).catch(()=>[]):[];
   const pinHref={note:"/account/notes",prayer:"/account/prayer",reminder:"/account/calendar"} as const;
-  const saved=[...pins.map((pin)=>({key:`pin-${pin.id}`,href:pinHref[pin.itemType as keyof typeof pinHref],title:pin.title||b("untitled"),subtitle:b(`savedPin.${pin.itemType as keyof typeof pinHref}`)})),
+  const saved=[...pins.map((pin)=>({key:`pin-${pin.id}`,href:pin.itemType==="note"?pinHref.note:personalItemHref(pin.itemType as "prayer"|"reminder",pin.itemId,pin.dueOn),title:pin.title||b("untitled"),subtitle:b(`savedPin.${pin.itemType as keyof typeof pinHref}`)})),
     ...discovered.map((item)=>({key:`${item.type}-${item.id}`,href:publicHref(item),title:item.name,subtitle:kinds(item.type)}))].slice(0,2);
   const events=next===undefined?undefined:(await personalEventList(db,userId,"upcoming",now).catch(()=>[])??[]).slice(0,2),format=await getFormatter();
   const initials=(name:string)=>name.split(/\s+/).filter(Boolean).map((part)=>part[0]).join("").slice(0,2).toLocaleUpperCase();
@@ -152,6 +155,7 @@ async function personalHome({userId,name,title,extras,hasExtras,phone}:{userId:s
   const favorites=(prefs.favorites??[...defaultPersonalFavorites]).filter((id)=>apps.some((app)=>app.id===id));
   const kept=blocks.filter((block)=>block.id==="extras");
   kept.unshift({id:"home-body",on:"phone",node:<PersonalHomeBody owner={userId} verse={verse} groups={groups} favorites={favorites} collapsed={prefs.collapsedGroups} apps={apps}/>});
+  if(churchDirectoryListingEnabled())kept.unshift({id:"church",on:"phone",node:<HomeChurchLink church={await homeChurch(db,userId).catch(()=>null)}/>});
   return <div data-personal-home="" data-unified-phone=""><HomeDashboard title={title} blocks={kept}/></div>;
  }
  return <div data-personal-home="" data-unified-phone={unifiedNavEnabled()?"":undefined}><HomeDashboard title={title} blocks={blocks}/></div>;

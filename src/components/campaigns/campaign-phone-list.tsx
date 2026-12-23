@@ -63,6 +63,6 @@ export function CampaignPhoneList({ rows, root, total, completed = false, archiv
           </Link>
         </li>;
       })}
-    </ul> : <EmptyState icon={Flag} solid title={needle ? t("noMatch") : rows.length ? t("noneInView") : t("phoneEmptyTitle")} />}
+    </ul> : <EmptyState icon={Flag} solid title={needle ? t("noMatch") : rows.length ? t("noneInView") : completed ? t("emptyCompleted") : archived ? t("emptyArchived") : t("phoneEmptyTitle")} />}
   </div>;
 }

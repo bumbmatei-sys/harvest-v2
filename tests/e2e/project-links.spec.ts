@@ -47,7 +47,7 @@ test("link records to a project and a project to a person, then remove and undo"
   await pictures(page, "project-empty");
   await page.setViewportSize({ width: 390, height: 844 });
   for (const [kind, label] of [["Person", "Synthetic speaker"], ["Document", "Run sheet"]] as const) {
-    await section.getByRole("button", { name: "Add", exact: true }).click();
+    await section.getByRole("button", { name: "Add link", exact: true }).click();
     await page.getByRole("dialog").getByLabel("What to link").selectOption({ label: kind });
     await page.getByRole("option", { name: label }).click();
     await expect(section.getByRole("link", { name: label })).toBeVisible();
@@ -60,7 +60,7 @@ test("link records to a project and a project to a person, then remove and undo"
   await pictures(page, "project");
   for (const [width, height] of [[390, 844], [1280, 900]] as const) {
     await page.setViewportSize({ width, height });
-    await section.getByRole("button", { name: "Add", exact: true }).click();
+    await section.getByRole("button", { name: "Add link", exact: true }).click();
     await expect(page.getByRole("dialog").getByRole("combobox").first()).toBeVisible();
     await settleForAxe(page);
     expect((await new AxeBuilder({ page }).include("[data-linked-add]").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations, `add ${width}`).toEqual([]);
@@ -80,7 +80,7 @@ test("link records to a project and a project to a person, then remove and undo"
   await section.getByRole("button", { name: "Actions for Winter outreach" }).click();
   await page.getByRole("menuitem", { name: "Remove" }).click();
   await expect(section).toContainText("Nothing linked yet");
-  await section.getByRole("button", { name: "Add", exact: true }).click();
+  await section.getByRole("button", { name: "Add link", exact: true }).click();
   await page.getByRole("option", { name: "Winter outreach" }).click();
   await expect(section.getByRole("link", { name: "Winter outreach" })).toBeVisible();
   await pictures(page, "person");
@@ -88,7 +88,7 @@ test("link records to a project and a project to a person, then remove and undo"
   // The same link from the event: add the project there, then read it from the document's menu.
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${root}/events/${event}`);
-  await section.getByRole("button", { name: "Add", exact: true }).click();
+  await section.getByRole("button", { name: "Add link", exact: true }).click();
   await page.getByRole("option", { name: "Winter outreach" }).click();
   await expect(section.getByRole("link", { name: "Winter outreach" })).toBeVisible();
   await page.keyboard.press("Escape");

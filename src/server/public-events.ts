@@ -39,11 +39,27 @@ export async function setEventPublicPage(db: Database, user: string, tenantId: s
   return result.data;
 }
 
+type Listed = Omit<PublicEvent, "id"> & { listedAt?: string };
+// `listedAt` is for a follower's activity feed only; the public page does not carry it.
+// A visitor is told how many are going only from five: a smaller number can point at who. The exact count stays with the ministry.
+const publicEvent = (listed: Listed): PublicEvent => {
+  const event = { ...listed };
+  delete event.listedAt;
+  return { ...event, id: event.slug, going: event.going !== null && event.going >= 5 ? event.going : null };
+};
+
 /** The upcoming public events of a published page (empty when the page, the module or the events are not there). */
 export async function publicMinistryEvents(db: Database, handle: string, env: Record<string, string | undefined> = process.env): Promise<PublicEvent[]> {
   if (!eventsEnabled(env) || handleProblem(handle) !== null) return [];
   const { rows: [row] } = await db.execute<{ events: Omit<PublicEvent, "id">[] | null }>(sql`select public.ministry_public_events(${handle}) as events`);
-  return (row?.events ?? []).map((event) => ({ ...event, id: event.slug }));
+  return (row?.events ?? []).map(publicEvent);
+}
+
+/** The upcoming listed events of a page with the day each was first listed, for a follower's activity feed. */
+export async function listedPublicEvents(db: Database, handle: string, env: Record<string, string | undefined> = process.env): Promise<{ slug: string; title: string; listedAt: string }[]> {
+  if (!eventsEnabled(env) || handleProblem(handle) !== null) return [];
+  const { rows: [row] } = await db.execute<{ events: { slug: string; title: string; listedAt: string }[] | null }>(sql`select public.ministry_public_events(${handle}) as events`);
+  return (row?.events ?? []).map(({ slug, title, listedAt }) => ({ slug, title, listedAt }));
 }
 
 /** One public event by slug, also after it ended; null when it is not listed. */
@@ -51,7 +67,7 @@ export async function publicMinistryEvent(db: Database, handle: string, slug: st
   if (!eventsEnabled(env) || handleProblem(handle) !== null || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length > 80) return null;
   const { rows: [row] } = await db.execute<{ events: Omit<PublicEvent, "id">[] | null }>(sql`select public.ministry_public_events(${handle}, ${slug}) as events`);
   const event = row?.events?.[0];
-  return event ? { ...event, id: event.slug } : null;
+  return event ? publicEvent(event) : null;
 }
 
 const rsvpInput = z.object({ state: z.enum(["going", "not_going"]) }).strict();

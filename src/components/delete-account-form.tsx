@@ -68,7 +68,7 @@ export function DeleteAccountForm({ fresh, blockers }: { fresh: boolean; blocker
       </div>
       {blockers.length > 0 ? <>
         <Alert variant="destructive" role="alert"><AlertTitle>{t("soleOwnerTitle")}</AlertTitle>
-          <AlertDescription><p>{t("soleOwnerBody")}</p><ul className="mt-2 list-disc pl-5">{blockers.map((ministry) => <li key={ministry.id}>{ministry.name}{" "}<Link href={`/workspaces/${ministry.id}/crm/people?settings=members/ownership`} prefetch={false} className="font-medium underline underline-offset-2">{t("soleOwnerTransfer")}</Link></li>)}</ul></AlertDescription></Alert>
+          <AlertDescription><p>{t("soleOwnerBody")}</p><ul className="mt-2 list-disc pl-5">{blockers.map((ministry) => <li key={ministry.id}>{ministry.name}{" "}<Link href={`/workspaces/${ministry.id}/crm/people?settings=members/ownership`} prefetch={false} className="inline-flex min-h-11 items-center font-medium underline underline-offset-2">{t("soleOwnerTransfer")}</Link></li>)}</ul></AlertDescription></Alert>
         <AlertDialogFooter>{cancel}</AlertDialogFooter>
       </> : done ? <div className="space-y-4"><p role="status" className="font-medium">{t("deleted")}</p>
         <AlertDialogFooter><Button asChild className="min-h-11"><Link href="/" prefetch={false}>{t("home")}</Link></Button></AlertDialogFooter></div>

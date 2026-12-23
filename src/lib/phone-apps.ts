@@ -1,6 +1,6 @@
 import {
   BibleIcon, CalendarIcon, ChurchesIcon, CommunitiesIcon, ConnectIcon, CoursesIcon, DiscoverIcon, DocsIcon, EventsIcon, ExpenseIcon, FilesIcon, FinanceIcon, FollowUpIcon, FormsIcon,
-  GivingIcon, GridIcon, HomeIcon, InboxMark, InviteIcon, LearningIcon, LibraryIcon, NewsletterIcon, NotesIcon, OrganizationIcon, PeopleIcon, PersonAddIcon, PipelineIcon, PrayerIcon, ProjectsIcon, QrIcon, ReminderIcon,
+  GivingIcon, GridIcon, HomeIcon, InboxMark, InviteIcon, LearningIcon, LibraryIcon, NewsletterIcon, NotesIcon, OrganizationIcon, PeopleIcon, PersonAddIcon, PipelineIcon, PrayerIcon, ProjectsIcon, QrIcon, ReadingPlansIcon, ReminderIcon,
   ReportsIcon, SavedIcon, ServingIcon, SettingsIcon, SocialIcon, StoreIcon, TaskAddIcon, TasksIcon, WebsiteIcon, type AppIcon,
 } from "./phone-icons";
 import type { CompactGroup } from "./compact-phone-navigation";
@@ -40,11 +40,11 @@ const presentation: Record<string, { icon: AppIcon; tone: PhoneTone }> = {
   projects: { icon: ProjectsIcon, tone: "gold" }, tasks: { icon: TasksIcon, tone: "violet" }, calendar: { icon: CalendarIcon, tone: "orange" },
   finance: { icon: FinanceIcon, tone: "green" }, giving: { icon: GivingIcon, tone: "rose" }, social: { icon: SocialIcon, tone: "fuchsia" },
   newsletter: { icon: NewsletterIcon, tone: "sky" }, forms: { icon: FormsIcon, tone: "indigo" }, communities: { icon: CommunitiesIcon, tone: "lime" },
-  courses: { icon: CoursesIcon, tone: "sky" }, store: { icon: StoreIcon, tone: "orange" }, events: { icon: EventsIcon, tone: "gold" },
+  courses: { icon: CoursesIcon, tone: "sky" }, readingPlans: { icon: ReadingPlansIcon, tone: "gold" }, store: { icon: StoreIcon, tone: "orange" }, events: { icon: EventsIcon, tone: "gold" },
   docs: { icon: DocsIcon, tone: "blue" }, files: { icon: FilesIcon, tone: "slate" }, website: { icon: WebsiteIcon, tone: "teal" }, reports: { icon: ReportsIcon, tone: "violet" },
   discover: { icon: DiscoverIcon, tone: "blue" }, connect: { icon: ConnectIcon, tone: "teal" }, bible: { icon: BibleIcon, tone: "gold" },
   library: { icon: LibraryIcon, tone: "indigo" }, learning: { icon: LearningIcon, tone: "sky" }, notes: { icon: NotesIcon, tone: "lime" },
-  more: { icon: GridIcon, tone: "slate" },
+  more: { icon: GridIcon, tone: "slate" }, page: { icon: WebsiteIcon, tone: "indigo" },
 };
 const personalExtraPresentation: Record<string, { icon: AppIcon; tone: PhoneTone }> = {
   saved: { icon: SavedIcon, tone: "violet" }, serving: { icon: ServingIcon, tone: "rose" }, prayer: { icon: PrayerIcon, tone: "fuchsia" }, churches: { icon: ChurchesIcon, tone: "teal" },
@@ -79,7 +79,7 @@ export function personalExtraApps(pathname: string, gates: PersonalAppGates = cl
     gates.saved && extra("saved", "/account/saved", under(pathname, "/account/saved", "/account/bible/saved"), true),
     gates.tools && extra("serving", "/account/serving", under(pathname, "/account/serving"), true),
     gates.tools && extra("prayer", "/account/prayer", under(pathname, "/account/prayer"), true),
-    gates.churches && extra("churches", "/account/churches", under(pathname, "/account/churches"), true),
+    gates.churches && extra("churches", "/account/churches", under(pathname, "/account/churches") || under(pathname, "/account/ministers"), true),
     gates.tools && extra("calendar", "/account/calendar", under(pathname, "/account/calendar"), true),
     extra("settings", "/account/preferences", under(pathname, "/account/preferences", "/account/profile"), true),
   ].filter((app): app is PhoneApp => app !== false);
