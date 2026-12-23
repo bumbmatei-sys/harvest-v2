@@ -7251,7 +7251,7 @@
       "cancel": "Cancel",
       "loadFailed": "Could not load your profile.",
       "retry": "Try again",
-      "noCommunities": "Join a community to add your profile there."
+      "noCommunities": "Join a community to add your profile there"
     },
     "account": {
       "loadFailed": "Could not load your account.",
@@ -10307,7 +10307,7 @@
       "confirm": "Archive"
     },
     "share": {
-      "notPublished": "Publish the form to get its link, embed code and QR code.",
+      "notPublished": "Publish the form to get its link, embed code and QR code",
       "pending": "Published version differs from the draft. Publish changes to update the public page.",
       "link": "Public link",
       "copyLink": "Copy public link",
@@ -13376,7 +13376,7 @@
     "save": "Save",
     "saving": "Saving…",
     "preview": "What visitors see",
-    "previewEmpty": "Nothing is shown yet.",
+    "previewEmpty": "Nothing is shown yet",
     "searchKinds": "Search types",
     "noKinds": "No matching type.",
     "kinds": {

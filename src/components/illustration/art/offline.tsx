@@ -1,11 +1,31 @@
-import { gold } from "./shared";
+import { Shadow } from "./shared";
 
-/** Signal arcs crossed out by a line; the signal's dot is gold. */
-export function Offline() {
+/** Offline: a little piece of the app (the approved reference, shape for shape). */
+export function Offline({ id }: { id: string }) {
   return <>
-    <path d="M32.4 61.9 A36 36 0 0 1 87.6 61.9 M41.6 69.6 A24 24 0 0 1 78.4 69.6 M50.8 77.3 A12 12 0 0 1 69.2 77.3" />
-    <circle cx="60" cy="87" r="4.5" style={gold} />
-    <path d="M36 36 L84 84" style={{ stroke: "var(--illustration-backdrop)", strokeWidth: 7 }} />
-    <path d="M36 36 L84 84" />
+    <defs>
+      <Shadow id={`${id}-s`} />
+    </defs>
+    <rect x="10" y="18" width="140" height="116" rx="28" fill="var(--pic-0284c7)" style={{ opacity: "var(--pic-tile)" }} />
+    <g filter={`url(#${id}-s)`}>
+      <rect x="24" y="38" width="112" height="34" rx="10" fill="var(--pic-card)" />
+    </g>
+    <circle cx="41" cy="55" r="9" fill="var(--pic-94a3b8)" />
+    <clipPath id={`${id}-a410550`}>
+      <circle cx="41" cy="55" r="9" />
+    </clipPath>
+    <g clipPath={`url(#${id}-a410550)`}>
+      <circle cx="41" cy="53.38" r="3.24" fill="var(--pic-fff)" />
+      <ellipse cx="41" cy="62.65" rx="6.12" ry="4.95" fill="var(--pic-fff)" />
+    </g>
+    <rect x="56" y="49" width="44" height="4" rx="2.0" fill="var(--pic-muted)" />
+    <rect x="56" y="58" width="30" height="4" rx="2.0" fill="var(--pic-line)" />
+    <rect x="34" y="78" width="92" height="20" rx="8" fill="var(--pic-card)" opacity="0.7" />
+    <g filter={`url(#${id}-s)`}>
+      <rect x="42" y="92" width="76" height="26" rx="13" fill="var(--pic-334155)" />
+    </g>
+    <path d="M53 104 Q59 98 65 104 M56.500 108 Q59 105.500 61.500 108" stroke="var(--pic-fff)" strokeWidth="2.2" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M53 98.500 L65 111.500" stroke="var(--pic-ef4444)" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    <rect x="73" y="103" width="34" height="4" rx="2.0" fill="var(--pic-fff)" />
   </>;
 }

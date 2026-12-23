@@ -402,11 +402,6 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   body:has([data-print-document]) [data-print-document] { position: absolute; inset: 0 auto auto 0; width: 100%; max-width: none; }
 }
 
-/* The founder's People empty state (18 Dec 2026): its two buttons are 40px tall with 15px text on the unified phone. */
-@media (max-width: 1023.98px) {
-  [data-unified-phone] [data-crm-empty] :is(a, button)[data-slot="button"] { min-height: 40px; font-size: 15px; }
-}
-
 /* Volunteers' four view pills fill the row (the count sits in the header block, not over them). */
 [data-unified-phone] [data-volunteers-tabs] { padding-right: 0 !important; }
 

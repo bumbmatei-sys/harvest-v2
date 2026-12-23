@@ -174,7 +174,7 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled, initial
     </div>;
   });
 
-  const noneYet = <EmptyState illustration="emptyFiles" title={h("noFilesYet")} description={canUpload ? t("uploadYourFirstFile") : h("filesUploadedByWorkspaceMembersWillAppearHere")}
+  const noneYet = <EmptyState illustration="emptyFiles" className="border-0" title={h("noFilesYet")} description={canUpload ? t("uploadYourFirstFile") : h("filesUploadedByWorkspaceMembersWillAppearHere")}
     action={canUpload ? <Button type="button" className="min-h-11 lg:hidden" onClick={() => setUploadOpen(true)}><Upload aria-hidden="true" />{t("upload.open")}</Button> : undefined} />;
   const tableProps = { marked, busyId, onOpenFolder: openFolder, onHarvestAction: (entry: FileEntry, action: "download" | "confirm") => void harvestAction(entry, action), onPreview: (entry: FileEntry) => void preview(entry) };
 

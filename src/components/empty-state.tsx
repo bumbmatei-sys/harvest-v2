@@ -37,6 +37,6 @@ export function EmptyState({ icon: Icon, illustration, title, description, actio
       <EmptyTitle className={compact ? "text-sm font-semibold" : "text-base font-semibold"} {...(headingLevel ? { role: "heading", "aria-level": headingLevel } : {})}>{title}</EmptyTitle>
       {description && <EmptyDescription>{description}</EmptyDescription>}
     </EmptyHeader>
-    {(action || secondary) && <EmptyContent className="flex-row flex-wrap justify-center gap-2">{action}{secondary}</EmptyContent>}
+    {(action || secondary) && <EmptyContent data-density="comfortable" className="flex-row flex-wrap justify-center gap-2 [&_[data-button]]:text-sm max-lg:[&_[data-button]]:h-11">{action}{secondary}</EmptyContent>}
   </Empty>;
 }
