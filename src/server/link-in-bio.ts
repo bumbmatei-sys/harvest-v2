@@ -13,7 +13,7 @@ import { bioDefinitionSchema, bioHandleSchema, bioLimits, bioNetworks, safeHttps
 import type { GivingPublicMethod } from "../lib/ways-to-give";
 import { bioMessagesKey, linkInBioEnabled } from "./link-in-bio-mode";
 import { AccessError } from "./permissions";
-import { withTenant } from "./tenancy";
+import { withTenant, withUser } from "./tenancy";
 import { bioGivingMethods, managerGivingPreview } from "./ways-to-give";
 import { suppressSmall } from "../lib/connect-retention";
 import { bioViewVisitor } from "./link-in-bio-visitor";
@@ -244,6 +244,15 @@ export async function checkBioHandle(db: Database, user: string, workspace: stri
     const { rows: [row] } = await tx.execute<{ taken: boolean }>(sql`select public.bio_handle_taken(${handle}, ${tenantId}::uuid) as taken`);
     return row.taken ? { available: false, problem: "taken" as const } : { available: true, problem: null };
   });
+}
+
+/** The address check before a ministry exists. `open` is false where the ministry page is switched off, and then no address is asked for. */
+export async function checkNewMinistryHandle(db: Database, user: string, raw: string): Promise<{ open: boolean; available: boolean }> {
+  if (!linkInBioEnabled()) return { open: false, available: false };
+  const handle = raw.trim().toLowerCase();
+  if (handleProblem(handle)) return { open: true, available: false };
+  const { rows: [row] } = await withUser(db, user, (tx) => tx.execute<{ taken: boolean }>(sql`select public.bio_handle_taken(${handle}, null) as taken`));
+  return { open: true, available: !row.taken };
 }
 
 const transitionInput = z.object({ action: z.enum(["publish", "unpublish"]), version: z.number().int().min(1).max(2147483646) }).strict();
