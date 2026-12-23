@@ -62,3 +62,20 @@ test("a new gift or expense never shows a currency before the ministry's own is 
   await page.waitForTimeout(1500);
   await expect(form.getByLabel("Currency")).toHaveValue("GBP");
 });
+
+test("desktop: nothing is shown twice on Home, and an empty Recurring gifts is just the drawing", async ({ page }) => {
+  test.setTimeout(400_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(page);
+  expect((await page.request.put("/api/account/profile", { headers: { origin }, data: { name: "Synthetic Walker", locale: null, cityRegion: null } })).ok()).toBe(true);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Twice Church", audience: "church" } })).json()).tenantId as string;
+  const me = ((await (await page.request.get(`/api/workspaces/${tenant}/crm/tasks?assignee=any`)).json()) as { members: { id: string }[] }).members[0]!.id;
+  expect((await page.request.post(`/api/workspaces/${tenant}/crm/tasks`, { headers: { origin }, data: { title: "Call the synthetic family", assigneeUserId: me, dueAt: new Date(Date.now() - 26 * 3_600_000).toISOString() } })).status()).toBe(201);
+  await page.goto(`/workspaces/${tenant}/home`);
+  await expect(page.locator("main").getByText("Call the synthetic family").filter({ visible: true })).toHaveCount(1);
+  await page.goto(`/workspaces/${tenant}/giving/recurring`);
+  const main = page.locator("main");
+  await expect(main.getByRole("heading", { name: "Recurring gifts", level: 1 })).toBeVisible();
+  await expect(main.locator("[data-recurring-summary]")).toHaveCount(0);
+  await expect(main.getByRole("searchbox")).toHaveCount(0);
+});

@@ -97,7 +97,12 @@ export default async function MinistryHomePage({ params, searchParams }: { param
     : row.overdue ? `${format.dateTime(new Date(row.at), { month: "short", day: "numeric", timeZone: home.timeZone })}, ${clock(new Date(row.at), home.timeZone)}` : clock(new Date(row.at), home.timeZone);
   const focus: FocusRow[] = (home.focus ?? []).map((row) => ({ context: row.context, at: row.at, allDay: row.allDay, id: row.id, kind: row.kind, title: row.title, overdue: row.overdue, href: row.href,
     time: row.kind === "event" && row.at ? when(row) : undefined, meta: row.overdue ? t("focusOverdue", { when: when(row) }) : row.kind === "event" ? t("focusEvent", { when: when(row) }) : row.allDay ? t("focusToday") : t("focusDue", { when: when(row) }) }));
-  const notices = home.notifications && home.notifications.items.length > 0 ? home.notifications : null;
+  // Nothing twice (founder): a task already listed in My work, open on this Home, is not repeated under Needs attention.
+  const inMyWork = new Set(unified && body && !layout.hiddenGroups.includes("myWork") && !layout.collapsedGroups.includes("myWork")
+    ? (home.focus ?? []).filter((row) => row.kind === "task").map((row) => row.id) : []);
+  const noticeItems = home.notifications?.items.filter((item) => !item.taskId || !inMyWork.has(item.taskId)) ?? [];
+  const repeated = (home.notifications?.items.filter((item) => item.unread).length ?? 0) - noticeItems.filter((item) => item.unread).length;
+  const notices = home.notifications && noticeItems.length > 0 ? { items: noticeItems, unread: Math.max(0, home.notifications.unread - repeated) } : null;
   const communities = home.communities?.length ? home.communities : null;
   // Only a member who may read none of the sections gets the page-wide empty state; otherwise each section shows, empty or not.
   const empty = home.communities === undefined && figures.length === 0 && !home.notifications && home.focus === undefined && recent.length === 0;
