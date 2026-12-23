@@ -328,7 +328,11 @@
       "organization": "Organization",
       "task": "Task",
       "doc": "Doc",
-      "file": "File"
+      "file": "File",
+      "project": "Project",
+      "event": "Event",
+      "deal": "Deal",
+      "form": "Form"
     },
     "phoneMenu": "Main menu",
     "phoneSections": "Sections",

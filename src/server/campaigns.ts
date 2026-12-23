@@ -62,6 +62,16 @@ export function pickCampaigns(db: Database, userId: string, workspace: string, s
   });
 }
 
+/** Projects whose name matches, ongoing and completed, newest first: the global search. */
+export function searchCampaignsByName(db: Database, userId: string, workspace: string, search: string, limit: number) {
+  const q = z.string().trim().min(1).max(100).parse(search);
+  return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:read", async (tx, tenantId) => ({
+    rows: await tx.select({ id: campaigns.id, name: campaigns.name }).from(campaigns)
+      .where(and(eq(campaigns.tenantId, tenantId), ilike(campaigns.name, `%${q.replace(/[\\%_]/g, "\\$&")}%`)))
+      .orderBy(desc(campaigns.createdAt), desc(campaigns.id)).limit(limit),
+  }));
+}
+
 export function listCampaigns(db: Database, userId: string, workspace: string, pageInput: unknown = 1, { completed = false, ongoing = false, planning = false }: { completed?: boolean; ongoing?: boolean; planning?: boolean } = {}) {
   const page = campaignPage.parse(pageInput);
   return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:read", async (tx, tenantId) => {

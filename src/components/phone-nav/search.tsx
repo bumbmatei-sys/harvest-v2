@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronRight, Search } from "lucide-react";
-import { OrganizationIcon, type AppIcon } from "@/lib/phone-icons";
+import { OrganizationIcon, PipelineIcon, type AppIcon } from "@/lib/phone-icons";
 import { cn } from "@/lib/utils";
 import { filterPhoneSearch, type PhoneTab } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
@@ -24,7 +24,7 @@ import type { PhoneSearchHit, PhoneSearchKind } from "@/server/phone-search";
  * The phone header's search button and its bottom sheet (founder's prototype "Search Harvest"): every page this viewer can open from the phone
  * menu, grouped by section, filtered by tab, section and page name. Only pages the navigation registry already shows this viewer are listed.
  */
-const recordIcon: Record<PhoneSearchKind, AppIcon> = { person: phoneAppPresentation("people").icon, organization: OrganizationIcon, task: phoneAppPresentation("tasks").icon, doc: phoneAppPresentation("docs").icon, file: phoneAppPresentation("files").icon };
+const recordIcon: Record<PhoneSearchKind, AppIcon> = { person: phoneAppPresentation("people").icon, organization: OrganizationIcon, task: phoneAppPresentation("tasks").icon, doc: phoneAppPresentation("docs").icon, file: phoneAppPresentation("files").icon, project: phoneAppPresentation("projects").icon, event: phoneAppPresentation("events").icon, deal: PipelineIcon, form: phoneAppPresentation("forms").icon };
 /** Not listed in the personal Search (founder, 22 Dec 2026): churches and serving are reached from Home and the home church. */
 const notPersonalSearch = new Set(["churches", "serving"]);
 /** No row is highlighted until there is hover or keyboard focus (cmdk selects the first row by itself; its highlight shows only after a key press). */
@@ -90,7 +90,7 @@ export function SearchResults({ results: { wanted, records, apps, pages }, done 
 
 /**
  * The phone's global search (navigation reference "Search"): a full-height sheet. Without a query it suggests the open screen's apps first; with one it lists apps whose
- * names match and, for a ministry, the records this person can already read (people, organizations, tasks, docs, files; `/api/workspaces/:id/search`, each source with its
+ * names match and, for a ministry, the records this person can already read (people, organizations, tasks, projects, events, deals, forms, docs, files; `/api/workspaces/:id/search`, each source with its
  * own permission check). Modules without a query are reachable as apps only.
  */
 function PhoneSearchSheet({ tabs, tenantId, className, apps: appList }: { tabs: PhoneTab[]; tenantId?: string; className: string; apps: readonly PhoneApp[] }) {
