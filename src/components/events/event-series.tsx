@@ -11,7 +11,7 @@ import { Item, ItemActions, ItemContent, ItemTitle } from "@/components/ui/item"
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { PhoneDrawer } from "@/components/phone-drawer";
 import { StatusBadge } from "@/components/status-badge";
 import { phaseTone } from "@/components/events/event-card";
 import { useCrmRequest } from "@/components/crm/request";
@@ -52,10 +52,10 @@ export function SeriesScopeSheet({ open, title, confirm, destructive = false, on
   onClose: () => void; onPreview: (scope: SeriesScope) => Promise<SeriesImpact | null>; onConfirm: (scope: SeriesScope) => void;
 }) {
   const phone = useIsMobile();
-  const body = <ScopeChoice key={String(open)} confirm={confirm} destructive={destructive} one={one} onPreview={onPreview} onConfirm={onConfirm} />;
+  const body = <ScopeChoice key={`${open}:${one}`} confirm={confirm} destructive={destructive} one={one} onPreview={onPreview} onConfirm={onConfirm} />;
   const close = (next: boolean) => { if (!next) onClose(); };
-  if (phone) return <Sheet open={open} onOpenChange={close}><SheetContent fit side="bottom" className="rounded-t-[25px]" aria-describedby={undefined} data-series-scope="">
-    <SheetHeader><SheetTitle>{title}</SheetTitle></SheetHeader><div className="px-4 pb-4">{body}</div></SheetContent></Sheet>;
+  if (phone) return <PhoneDrawer fit open={open} onOpenChange={close} title={title} data-series-scope="">
+    <div className="px-4 pt-1 pb-[max(1rem,env(safe-area-inset-bottom))]">{body}</div></PhoneDrawer>;
   return <Dialog open={open} onOpenChange={close}><DialogContent aria-describedby={undefined} data-series-scope="" className="sm:max-w-sm">
     <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>{body}</DialogContent></Dialog>;
 }
@@ -67,15 +67,19 @@ function ScopeChoice({ confirm, destructive, one, onPreview, onConfirm }: { conf
   const [impact, setImpact] = useState<SeriesImpact | null>(null), [busy, setBusy] = useState(false);
   const choices = [...(one ? [{ value: "one", label: t("thisDate") }] : []), { value: "following", label: t("following") }, { value: "all", label: t("all") }] as const;
   async function go() {
-    if (scope === "one" || impact) { onConfirm(scope); return; }
+    // Saving one date needs no question; cancelling it says first who answered.
+    if (impact || (scope === "one" && !destructive)) { onConfirm(scope); return; }
     setBusy(true);
     const found = await onPreview(scope);
     setBusy(false);
     if (!found) return;
-    if (found.cancels.length || found.keeps || found.answered || found.serving || found.moves.length) setImpact(found);
+    const matters = scope === "one" ? found.answered || found.serving : found.cancels.length || found.keeps || found.answered || found.serving || found.moves.length;
+    if (matters) setImpact(found);
     else onConfirm(scope);
   }
-  const lines = impact ? [
+  const lines = impact ? scope === "one" ? [
+    impact.people ? t("impactPeople", { count: impact.people }) : "", impact.serving ? t("impactServing", { count: impact.serving }) : "",
+  ].filter(Boolean) : [
     impact.changes.length ? t("impactChanges", { count: impact.changes.length }) : "", impact.cancels.length ? t("impactCancels", { count: impact.cancels.length }) : "",
     impact.keeps ? t("impactKeeps", { count: impact.keeps }) : "", impact.answered ? t("impactAnswered", { count: impact.answered }) : "",
     impact.serving ? t("impactServing", { count: impact.serving }) : "",
@@ -96,7 +100,7 @@ function ScopeChoice({ confirm, destructive, one, onPreview, onConfirm }: { conf
 /** The dates of this event's series that have not ended, each opening its own editor. `revision` changes when a save may have changed them. */
 export function SeriesDates({ endpoint, eventId, listHref, revision }: { endpoint: string; eventId: string; listHref: string; revision: number }) {
   const t = useTranslations("Events"), locale = useLocale(), request = useCrmRequest();
-  const [info, setInfo] = useState<SeriesInfo | null>(null);
+  const [info, setInfo] = useState<SeriesInfo | null>(null), [all, setAll] = useState(false);
   useEffect(() => {
     let live = true;
     // Opening a series makes the dates that have come due, then lists them.
@@ -106,9 +110,11 @@ export function SeriesDates({ endpoint, eventId, listHref, revision }: { endpoin
     return () => { live = false; };
   }, [endpoint, revision, request]);
   if (!info) return null;
+  // The next few, and the one open now; the rest on request.
+  const shown = all ? info.dates : info.dates.filter((date, index) => index < 4 || date.id === eventId);
   return <section aria-labelledby="series-dates" className="grid gap-2" data-series-dates="">
     <h2 id="series-dates" className="text-sm font-medium">{t("repeat.dates")}</h2>
-    <ul className="divide-y">{info.dates.map((date) => {
+    <ul className="divide-y">{shown.map((date) => {
       return <li key={date.id}><Item size="sm" asChild className="min-h-11 rounded-none border-0 px-0 aria-[current=page]:font-semibold">
         <Link href={`${listHref}/${date.id}`} prefetch={false} aria-current={date.id === eventId ? "page" : undefined}>
           <ItemContent><ItemTitle className={date.status === "cancelled" ? "line-through" : undefined}>
@@ -120,5 +126,6 @@ export function SeriesDates({ endpoint, eventId, listHref, revision }: { endpoin
           </ItemActions>
         </Link></Item></li>;
     })}</ul>
+    {shown.length < info.dates.length && <Button type="button" variant="outline" className="min-h-11" onClick={() => setAll(true)}>{t("repeat.showAll")}</Button>}
   </section>;
 }
