@@ -90,11 +90,12 @@ export function TeamsView({ context, query, onClearSearch, onCreate }: { context
 
     <Sheet open={role !== null} onOpenChange={(next) => { if (!next) setOpen(null); }}>
       <SheetContent side="right" showCloseButton={!phone} onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }} className="w-full gap-0 overflow-y-auto outline-none sm:max-w-md max-lg:pt-0" data-team-sheet="">
-        {phone && <PhoneDetailHeader title="" backLabel={t("back")} onBack={() => setOpen(null)} action={menu} />}
+        {/* One curved band with the team's name in the middle, as on the other full-screen details. */}
+        {phone && <div className="phone-header-curve phone-header-pin mb-5"><PhoneDetailHeader title={role?.name ?? ""} backLabel={t("back")} onBack={() => setOpen(null)} action={menu} /></div>}
         {role && <>
           <SheetHeader className="gap-2 max-lg:pt-1">
             <div className="flex items-start justify-between gap-2">
-              <SheetTitle className="text-lg">{role.name}</SheetTitle>
+              <SheetTitle className="text-lg max-lg:sr-only">{role.name}</SheetTitle>
               {!phone && menu && <div className="me-8">{menu}</div>}
             </div>
             <div className="flex flex-wrap gap-1.5">
