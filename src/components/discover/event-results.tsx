@@ -3,7 +3,12 @@
 import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
+import { ChevronRight } from "lucide-react";
 import { EventCard } from "@/components/events/event-card";
+import { AppTile } from "@/components/phone-nav/app-dock";
+import { PhoneItemList, type PhoneItem } from "@/components/phone-nav/phone-item-list";
+import { formatTime } from "@/lib/event-view";
+import { phoneAppPresentation } from "@/lib/phone-apps";
 import { discoverEventTime, type DiscoverEvent } from "@/lib/discover-events";
 import type { EventItem } from "@/lib/event-view";
 
@@ -23,6 +28,23 @@ export function DiscoverEventCards({ events, now, clocks }: { events: readonly D
       time={discoverEventTime(event, locale, clocks ?? locale, zone)}
       line={[event.host, event.online ? t("online") : event.place].filter(Boolean).join(" · ")} />
   </li>)}</ul>;
+}
+
+/** Rows without lines, 60px apart, starting at the heading's edge: the same as the other groups of the phone's Discover. */
+export const discoverRows = "divide-y-0 [&_[data-slot=item-title]_a]:leading-6 [&_[data-slot=item]]:min-h-[60px] [&_[data-slot=item]]:px-0! [&_[data-slot=item]]:py-1.5 [&_[data-slot=item-media]]:size-8";
+
+/** A phone's events: the orange calendar tile, the title, "Sunday · 11:00" (the date from a week out) and the church, as far as the row has room. */
+export function DiscoverEventRows({ events, now, clocks }: { events: readonly DiscoverEvent[]; now: number; clocks?: string }) {
+  const t = useTranslations("DiscoverScreens"), locale = useLocale();
+  const when = (event: DiscoverEvent) => {
+    const zone = { timeZone: event.timeZone }, day = (value: number | string) => new Intl.DateTimeFormat("en-CA", { ...zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(value));
+    const ahead = (Date.parse(day(event.startsAt)) - Date.parse(day(now))) / 86_400_000;
+    const date = new Intl.DateTimeFormat(locale, ahead >= 0 && ahead <= 6 ? { ...zone, weekday: "long" } : { ...zone, day: "numeric", month: "short" }).format(new Date(event.startsAt));
+    return t("phone.when", { day: date, time: formatTime(event.startsAt, event.timeZone, clocks ?? locale) });
+  };
+  return <div data-discover-events=""><PhoneItemList flat label={t("events.shelf")} className={discoverRows} items={events.map((event): PhoneItem => ({ id: event.id, bareIcon: true,
+    icon: <AppTile app={phoneAppPresentation("events")} />, title: event.title, meta: `${when(event)} · ${event.host}`, href: discoverEventHref(event),
+    actions: <ChevronRight aria-hidden="true" className="text-muted-foreground size-4 rtl:rotate-180" />, data: { "data-discover-row": "events" } }))} /></div>;
 }
 
 /** The "All" view's short row of upcoming events. */

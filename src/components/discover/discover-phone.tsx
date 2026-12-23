@@ -20,7 +20,7 @@ import type { DiscoverType } from "@/lib/discover-taxonomy";
 import { phoneAppPresentation } from "@/lib/phone-apps";
 import { ChipRow, type Chip } from "./discover-chips";
 import { DiscoverEventList, discoverEventsLink } from "./discover-events";
-import { DiscoverEventCards } from "./event-results";
+import { DiscoverEventRows, discoverRows } from "./event-results";
 import type { DiscoverEvent } from "@/lib/discover-events";
 import type { EventSearch } from "@/server/discover/events";
 import type { DiscoverPage } from "./discover-browser";
@@ -30,13 +30,8 @@ import { FilterPopover } from "./filter-popover";
 const listingApp: Record<DiscoverType, string> = { community: "communities", course: "learning", product: "resources" };
 const onAll = 2;
 const eventsHref = "/discover?type=event";
-/**
- * The group and chip order (founder, 22 Dec 2026): Courses, Communities, Coaching, Products, Events. Coaching has no listing type yet, so it has no
- * chip or group; it takes its place here, after Communities, once there are real coaching listings.
- */
-const order = ["course", "community", "product", "events"] as const;
-/** Rows without lines inside a group, 60px apart (the title keeps a 44px tap band), starting at the heading's edge. */
-const rows = "divide-y-0 [&_[data-slot=item-title]_a]:leading-6 [&_[data-slot=item]]:min-h-[60px] [&_[data-slot=item]]:px-0! [&_[data-slot=item]]:py-1.5 [&_[data-slot=item-media]]:size-8";
+/** One chip and group order everywhere: Communities, Courses, Products, Events. Coaching has no listing type yet; with real listings it goes after Courses. */
+const order = ["community", "course", "product", "events"] as const;
 /** A bookmark is a 44px target around an 18px mark: pull it out so the mark ends where the other rows' arrows end. */
 const saveEdge = "[&_[data-slot=item-actions]]:-me-[13px]";
 const viewAll = "my-2 h-12 w-full rounded-[13px] border border-border bg-muted text-sm font-semibold";
@@ -78,7 +73,7 @@ export function DiscoverPhone({ filters, pages, events, eventSearch, eventsOffer
     if (id === "events") {
       if (!events?.items.length) return null;
       return <HomeGroup key={id} id={`discover-${id}`} title={t("events.shelf")} open={!folded.has(id)} onOpenChange={(open) => fold(id, open)}>
-        <DiscoverEventCards events={events.items.slice(0, onAll)} now={now} clocks={clocks} />
+        <DiscoverEventRows events={events.items.slice(0, onAll)} now={now} clocks={clocks} />
         {events.items.length > onAll && <Button asChild variant="secondary" className={viewAll}><Link href={filters.q ? discoverEventsLink({ q: filters.q, when: "upcoming" }) : eventsHref} prefetch={false}>{t("phone.viewAll.events")}</Link></Button>}
       </HomeGroup>;
     }
@@ -103,7 +98,7 @@ export function DiscoverPhone({ filters, pages, events, eventSearch, eventsOffer
       {!eventsView && <div {...phoneListSlot("actions")} className="flex"><PhoneMoreSheet title={t("phone.options")} actions={actions} /></div>}
       <div {...phoneListSlot("chips")} className="mb-0! min-w-0"><ChipRow label={t("typesLabel")} labelHidden chips={chips} className="mx-0 px-0" /></div>
     </PhoneListHead>
-    {eventSearch && events && <DiscoverEventList search={eventSearch} results={events} now={now} clocks={clocks} />}
+    {eventSearch && events && <DiscoverEventList search={eventSearch} results={events} now={now} clocks={clocks} rows />}
     {!eventsView && summary.length > 0 && <div className="flex min-h-11 items-center justify-between gap-3 text-xs text-muted-foreground" data-discover-summary="">
       <p className="min-w-0 truncate" aria-label={t("activeFilters")}>{summary.join(" · ")}</p>
       <Button type="button" variant="link" className="h-11 min-w-11 px-1 text-xs" onClick={() => go(clearFilters(filters))}>{t("phone.clear")}</Button>
@@ -138,7 +133,7 @@ function ListingGroup({ type, page, filters, limit, control, open, onOpenChange,
   }
   return <HomeGroup id={`discover-${type}`} title={title} open={open} onOpenChange={onOpenChange} action={undefined}>
     {list.length === 0 ? <EmptyState icon={Compass} size="compact" title={t("phone.nothingHere")} />
-      : <PhoneItemList flat label={title} className={`${rows} ${saveEdge}`} items={list.map((item): PhoneItem => ({ id: saveKey(item), bareIcon: true,
+      : <PhoneItemList flat label={title} className={`${discoverRows} ${saveEdge}`} items={list.map((item): PhoneItem => ({ id: saveKey(item), bareIcon: true,
         // A listing with its own picture shows it in the tile's place.
         icon: item.coverUrl
           // eslint-disable-next-line @next/next/no-img-element -- a same-origin file route: no remote image and no optimizer

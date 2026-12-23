@@ -2,40 +2,40 @@
 "use client";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { BookOpen, CalendarCheck, CalendarDays, LayoutGrid, Package, Search, UsersRound } from "lucide-react";
+import { BookOpen, CalendarCheck, CalendarDays, LayoutGrid, Package, Search, TriangleAlert, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ChipRow } from "@/components/discover/discover-chips";
-import { DiscoverEventCards } from "@/components/discover/event-results";
+import { DiscoverEventCards, DiscoverEventRows } from "@/components/discover/event-results";
 import { EmptyState } from "@/components/empty-state";
 import { PillRow } from "@/components/phone-nav/page-pills";
-import { eventWindows, type DiscoverEvent } from "@/lib/discover-events";
+import { eventWindows, type DiscoverEventPage } from "@/lib/discover-events";
 import type { EventSearch } from "@/server/discover/events";
 
-export const discoverEventsLink = (search: { q?: string; when: string; after?: string }) => {
+export const discoverEventsLink = (search: { q?: string; when: string; after?: string | readonly string[] }) => {
   const params = new URLSearchParams({ type: "event" });
   if (search.q) params.set("q", search.q);
   if (search.when !== "upcoming") params.set("when", search.when);
-  if (search.after) params.set("after", search.after);
+  if (search.after) params.set("after", typeof search.after === "string" ? search.after : search.after.join("_"));
   return `/discover?${params}`;
 };
 
-type Results = { items: DiscoverEvent[]; next: string | null };
-
-/** The three date chips, the cards and the next page: the same on a phone and on a wide screen. */
-export function DiscoverEventList({ search, results, now, clocks }: { search: EventSearch; results: Results; now: number; clocks?: string }) {
-  const e = useTranslations("DiscoverScreens.events");
-  return <div className="space-y-4">
-    <ChipRow label={e("when")} labelHidden className="compact-chips mx-0 px-0" chips={eventWindows.map((id) => ({ id, label: e(id), active: search.when === id, href: discoverEventsLink({ q: search.q, when: id }) }))} />
-    {results.items.length === 0
-      ? <EmptyState icon={CalendarDays} title={search.q || search.when !== "upcoming" ? e("noMatch") : e("empty")} />
-      : <DiscoverEventCards events={results.items} now={now} clocks={clocks} />}
+/** The three date chips, the events and the next page: plain rows on a phone (as the rest of its Discover), cards on a wide screen. */
+export function DiscoverEventList({ search, results, now, clocks, rows = false }: { search: EventSearch; results: DiscoverEventPage; now: number; clocks?: string; rows?: boolean }) {
+  const t = useTranslations("DiscoverScreens"), e = useTranslations("DiscoverScreens.events");
+  return <div className="space-y-3">
+    {/* Wrapped: the chip row's own negative margins (its 44px tap room) would otherwise take the gap under it. */}
+    <div><ChipRow label={e("when")} labelHidden className="compact-chips mx-0 px-0" chips={eventWindows.map((id) => ({ id, label: e(id), active: search.when === id, href: discoverEventsLink({ q: search.q, when: id }) }))} /></div>
+    {results.failed
+      ? <EmptyState icon={TriangleAlert} title={t("failedTitle")} description={t("failedBody")} action={<Button asChild size="responsive"><a href={discoverEventsLink(search)}>{t("retry")}</a></Button>} />
+      : results.items.length === 0 ? <EmptyState icon={CalendarDays} title={search.q || search.when !== "upcoming" ? e("noMatch") : e("empty")} />
+      : rows ? <DiscoverEventRows events={results.items} now={now} clocks={clocks} /> : <DiscoverEventCards events={results.items} now={now} clocks={clocks} />}
     {results.next && <Button asChild variant="outline" size="responsive" className="w-full rounded-full lg:w-auto"><Link href={discoverEventsLink({ q: search.q, when: search.when, after: results.next })} prefetch={false}>{e("more")}</Link></Button>}
   </div>;
 }
 
 /** Discover's Events view on a wide screen: the same search box as the rest of Discover, the type pills and the list. The address is the state, so it works without scripts. */
-export function DiscoverEvents({ search, results, now, clocks }: { search: EventSearch; results: Results; now: number; clocks?: string }) {
+export function DiscoverEvents({ search, results, now, clocks }: { search: EventSearch; results: DiscoverEventPage; now: number; clocks?: string }) {
   const t = useTranslations("DiscoverScreens"), e = useTranslations("DiscoverScreens.events");
   const types = [["all", "/discover", LayoutGrid], ["community", "/discover?type=community", UsersRound], ["course", "/discover?type=course", BookOpen], ["product", "/discover?type=product", Package],
     ["event", "/discover?type=event", CalendarCheck]] as const;

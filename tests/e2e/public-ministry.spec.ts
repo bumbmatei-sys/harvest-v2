@@ -222,7 +222,9 @@ test("public ministry page", async ({ page, browser }) => {
   await expect(me.getByRole("button", { name: "Mark all read" })).toHaveCount(0);
   await expect(rows.first()).not.toContainText("New");
   await me.goto("/account/churches");
-  await me.getByRole("button", { name: "Following", exact: true }).click();
+  // A tap before the screen's scripts have loaded does nothing (a dev server compiles the page on this visit).
+  const following = me.getByRole("button", { name: "Following", exact: true });
+  await expect(async () => { await following.click(); await expect(following).toHaveAttribute("aria-pressed", "true", { timeout: 1_000 }); }).toPass();
   const row = me.getByTestId("ministry-row");
   await expect(row).toContainText("Open Fields Ministry");
   await accountAudit(me, "churches-following");

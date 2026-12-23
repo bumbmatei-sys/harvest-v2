@@ -2,6 +2,8 @@ import { formatDay, formatTime } from "./event-view";
 
 /** One listed public event, as Discover may show it: what the public page already shows, nothing about people. */
 export type DiscoverEvent = { id: string; title: string; startsAt: string; endsAt: string; timeZone: string; online: boolean; place: string | null; host: string; handle: string; slug: string };
+/** One page of the search; `failed` when it could not be read. */
+export type DiscoverEventPage = { items: DiscoverEvent[]; next: string | null; failed?: true };
 export const eventWindows = ["upcoming", "week", "month"] as const;
 export type EventWindow = (typeof eventWindows)[number];
 

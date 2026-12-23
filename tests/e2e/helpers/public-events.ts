@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, type Page } from "@playwright/test";
+import { emptyBioDefinition } from "../../../src/lib/link-in-bio";
 import { discoverAdmin } from "./discover";
 import { origin } from "./session";
 
@@ -9,7 +10,7 @@ const headers = { origin };
 /** Makes a ministry's public page published (written directly: the editor has its own specs), so its listed events are public. */
 export async function publishHost(admin: Admin, page: Page, tenant: string, handle: string, name: string) {
   expect((await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).ok()).toBe(true);
-  await admin.q("update bio_pages set handle = $2, status = 'published', published = $3 where tenant_id = $1", [tenant, handle, JSON.stringify({ name })]);
+  await admin.q("update bio_pages set handle = $2, status = 'published', published = $3 where tenant_id = $1", [tenant, handle, JSON.stringify(emptyBioDefinition(name))]);
 }
 
 /** One published event with a listed public page; answers its event id and public slug. */

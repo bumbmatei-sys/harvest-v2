@@ -58,3 +58,11 @@ it("passes the words, window and page on, and says where the next page starts", 
   await expect(titles({ after: first.next! }, 2)).resolves.toEqual(["Choir far off"]);
   expect(parseEventSearch({ when: "ever", after: "nonsense" })).toEqual({ q: undefined, when: "upcoming", after: undefined });
 });
+
+it("drops a zero character, and says a search failed instead of answering none", async () => {
+  expect(parseEventSearch({ q: "pic\0nic" }).q).toBe("picnic");
+  await fixture.admin.query("revoke execute on function public.public_event_search(text, timestamptz, timestamptz, timestamptz, uuid, integer) from harvest_app");
+  const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+  await expect(searchPublicEvents(db(), parseEventSearch({}))).resolves.toEqual({ items: [], next: null, failed: true });
+  expect(quiet).toHaveBeenCalled();
+});

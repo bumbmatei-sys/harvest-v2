@@ -47,7 +47,7 @@ test("Discover shows upcoming public events: shelf on All, the Events view, date
     await page.goto("/discover");
     // On a phone, "All" shows two under the shared section header; a wide screen's shelf shows six.
     const group = page.locator('[data-home-group="discover-events"]');
-    await expect(group.locator("[data-discover-events] li")).toHaveCount(2);
+    await expect(group.locator('[data-discover-row="events"]')).toHaveCount(2);
     await expect(page.getByText("Nothing listed yet").filter({ visible: true })).toHaveCount(0);
     await audit(page, "all");
     await page.setViewportSize({ width: 1440, height: 900 });
@@ -55,11 +55,14 @@ test("Discover shows upcoming public events: shelf on All, the Events view, date
     await page.setViewportSize({ width: 390, height: 844 });
     await group.getByRole("link", { name: "View all events" }).click();
     await expect(page).toHaveURL(/type=event/);
-    const view = page.locator("[data-discover-phone]"), cards = view.locator("[data-discover-events] li");
+    const view = page.locator("[data-discover-phone]"), cards = view.locator('[data-discover-row="events"]');
     await expect(cards).toHaveCount(8);
-    await expect(cards.filter({ hasText: "Online prayer night" })).toContainText("Grace Community Church · Online");
-    await expect(cards.filter({ hasText: "Church picnic" })).toContainText("10:00 AM – 12:00 PM");
-    await expect(cards.filter({ hasText: "Church picnic" })).not.toContainText("UTC");
+    await expect(cards.filter({ hasText: "Online prayer night" })).toContainText("Grace Community Church");
+    await expect(cards.filter({ hasText: "Church picnic" })).toContainText("· 10:00 AM · Grace Community Church");
+    // The first row sits 12 to 16px under the date chips.
+    const gap = async () => Math.round((await cards.first().boundingBox())!.y - (await view.getByRole("link", { name: "This week" }).boundingBox())!.y - (await view.getByRole("link", { name: "This week" }).boundingBox())!.height);
+    expect(await gap()).toBeGreaterThanOrEqual(12);
+    expect(await gap()).toBeLessThanOrEqual(16);
     await expect(cards.filter({ hasText: "Church picnic" }).getByRole("link")).toHaveAttribute("href", `/l/${handle}/events/${slugs[0]}`);
     await audit(page, "events");
     await view.getByRole("link", { name: "This week" }).click();
@@ -72,6 +75,25 @@ test("Discover shows upcoming public events: shelf on All, the Events view, date
     await view.getByRole("searchbox", { name: "Search events" }).fill("nothing like this");
     await view.getByRole("searchbox", { name: "Search events" }).press("Enter");
     await expect(view.getByText("No events match")).toBeVisible();
+    // A row opens the event's own public page.
+    await page.goto("/discover?type=event&q=Church%20picnic");
+    await cards.getByRole("link").first().click();
+    await expect(page.getByRole("heading", { name: "Church picnic", level: 1 })).toBeVisible();
+    // A zero character in the address is dropped, not a failed page.
+    expect((await page.request.get("/discover?type=event&q=a%00b")).status()).toBe(200);
+    expect((await page.request.get("/discover?q=a%00b")).status()).toBe(200);
+    // A search that cannot be read says so on Events, and leaves the shelf off All.
+    await admin.q("revoke execute on function public.public_event_search(text, timestamptz, timestamptz, timestamptz, uuid, integer) from harvest_app");
+    try {
+      await page.goto("/discover?type=event");
+      await expect(view.getByText("Search is unavailable")).toBeVisible();
+      await expect(view.getByRole("link", { name: "Try again" })).toBeVisible();
+      await expect(view.getByText("No events match")).toHaveCount(0);
+      expect((await page.goto("/discover"))!.status()).toBe(200);
+      await expect(page.locator('[data-home-group="discover-events"]')).toHaveCount(0);
+    } finally {
+      await admin.q("grant execute on function public.public_event_search(text, timestamptz, timestamptz, timestamptz, uuid, integer) to harvest_app");
+    }
   } finally {
     await admin.end();
   }

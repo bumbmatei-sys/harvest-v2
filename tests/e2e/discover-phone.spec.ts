@@ -99,11 +99,11 @@ test("Discover on a phone: every section with real rows, chips, ••• and se
     await page.goto("/discover");
     const discover = page.locator("[data-discover-phone]:visible"), chips = discover.getByRole("navigation", { name: "Type" });
     await expect(page.locator("[data-phone-header-row] [data-phone-destination]")).toHaveText("Discover");
-    await expect(chips.getByRole("link")).toHaveText(["All", "Courses", "Communities", "Products", "Events"]);
-    const eventCards = discover.locator("[data-discover-events] li").filter({ hasText: "Sunday gathering" });
+    await expect(chips.getByRole("link")).toHaveText(["All", "Communities", "Courses", "Products", "Events"]);
+    const eventCards = discover.locator('[data-discover-row="events"]').filter({ hasText: "Sunday gathering" });
     for (const id of ["course", "community"]) await expect(discover.locator(`[data-discover-row="${id}"]`).first()).toBeVisible();
     // Events of every ministry share the two places on All, so this one is found by searching for it below.
-    const anyEvent = discover.locator("[data-discover-events] li").first();
+    const anyEvent = discover.locator('[data-discover-row="events"]').first();
     await expect(anyEvent).toBeVisible();
     // No church, serving or minister is part of Discover, and none of it is sent to the phone (the second church has no listings of its own).
     const sent = await (await page.request.get("/discover")).text();
@@ -131,7 +131,7 @@ test("Discover on a phone: every section with real rows, chips, ••• and se
     await discover.getByRole("searchbox", { name: "Search events" }).fill(suffix);
     await discover.getByRole("searchbox", { name: "Search events" }).press("Enter");
     await expect(eventCards).toBeVisible();
-    await expect(discover.locator("[data-discover-row]")).toHaveCount(0);
+    await expect(discover.locator('[data-discover-row]:not([data-discover-row="events"])')).toHaveCount(0);
     await chips.getByRole("link", { name: "Courses" }).click();
     await expect(page).toHaveURL(/type=course/);
     await expect(discover.locator('[data-discover-row="course"]')).toHaveCount(3);
@@ -201,7 +201,7 @@ test("Discover on a phone: every section with real rows, chips, ••• and se
     const anon = await context.newPage();
     await anon.goto("/discover");
     const open = anon.locator("[data-discover-phone]:visible");
-    await expect(open.getByRole("navigation", { name: "Type" }).getByRole("link")).toHaveText(["All", "Courses", "Communities", "Products", "Events"]);
+    await expect(open.getByRole("navigation", { name: "Type" }).getByRole("link")).toHaveText(["All", "Communities", "Courses", "Products", "Events"]);
     await audit(anon, "discover-visitor");
   } finally { await context.close(); await admin.end(); }
 });

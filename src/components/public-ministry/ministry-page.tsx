@@ -18,8 +18,8 @@ const tabs = ["overview", "about", "events"] as const;
 type Tab = typeof tabs[number];
 
 /** The page frame shared by the ministry page and the give flow: header with back/leaf, share and Give, then the content, then the floating pill. */
-export function PublicFrame({ title, back, share, shareUrl, children, pill, giveHref, handle }: {
-  title: string; back?: string | (() => void); share: string; shareUrl: string; children: React.ReactNode; pill: React.ReactNode; giveHref?: string | null; handle: string;
+export function PublicFrame({ title, back, share, shareUrl, children, pill, giveHref, handle, centered = false }: {
+  /** The title sits in the middle on a phone (a detail screen, between Back and Share). */ centered?: boolean; title: string; back?: string | (() => void); share: string; shareUrl: string; children: React.ReactNode; pill: React.ReactNode; giveHref?: string | null; handle: string;
 }) {
   const t = useTranslations("PublicMinistry");
   const [open, setOpen] = useState(false);
@@ -30,7 +30,7 @@ export function PublicFrame({ title, back, share, shareUrl, children, pill, give
           ? <a href={back} aria-label={t("back")} className="flex size-11 items-center justify-center rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><ChevronRight className="size-5 rotate-180" aria-hidden="true" /></a>
           : <button type="button" onClick={back} aria-label={t("back")} className="flex size-11 items-center justify-center rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><ChevronRight className="size-5 rotate-180" aria-hidden="true" /></button>
           : <Sprout className="size-5" aria-hidden="true" />}
-        <strong className="min-w-0 flex-1 text-lg tracking-[-.7px]">{title}</strong>
+        <strong className={cn("min-w-0 flex-1 text-lg tracking-[-.7px]", centered && "max-sm:text-center")}>{title}</strong>
         <button type="button" aria-label={share} onClick={() => setOpen(true)} className="flex size-11 items-center justify-center rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><Share2 className="size-[21px]" aria-hidden="true" /></button>
         {giveHref && !back && <a href={giveHref} className="inline-flex min-h-11 items-center rounded-xl bg-primary px-5 font-semibold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{t("give")}</a>}
       </header>
