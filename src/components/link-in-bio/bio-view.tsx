@@ -129,7 +129,7 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
         </div>
         <Body {...(preview ? {} : { id: "main-content" })} className="mt-4 min-w-0 space-y-4 @3xl:mt-6">
           {tabbed
-            ? <SwipeTabs value={active} onValueChange={setTab} label={t("tabs")} swipe={!preview} listClassName="h-13 w-full rounded-full p-1 [&>*]:h-11 [&>*]:flex-1 [&>*]:rounded-full" tabs={view.tabs.map((x) => ({ id: x.id, label: tabName(x), content: <div data-bio-tab={x.id} className="px-0.5 py-1">{panel(x.blocks)}</div> }))} />
+            ? <SwipeTabs value={active} onValueChange={setTab} label={t("tabs")} swipe={!preview} tabs={view.tabs.map((x) => ({ id: x.id, label: tabName(x), content: <div data-bio-tab={x.id}>{panel(x.blocks)}</div> }))} />
             : view.tabs.map((x) => <div key={x.id} data-bio-tab={x.id}>{panel(x.blocks)}</div>)}
         </Body>
       </div>
