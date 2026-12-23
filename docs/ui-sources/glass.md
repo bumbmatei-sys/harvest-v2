@@ -6,3 +6,4 @@ Library: `glisse` 1.0.2 (MIT, already pinned), only through `src/components/ui/g
 - `glass-rim.tsx`: the material over the dock and the round +.
 - Ordinary buttons: a CSS light glass look (lit top edge; a soft frost on outline and secondary). Ghost and link buttons and list rows stay plain.
 - Not used: Glisse `TabBar` and `SegmentedControl`. Their items cannot carry our links with prefetch rules, sideways scrolling, per-item menus or the dock's app grid.
+- iPhone and other non-Chromium browsers: the library chooses by user agent and draws frost with a lit rim, no refraction. Checked by forcing an iPhone user agent in Chromium (`tests/e2e/glass-safari.spec.ts`): the selection glides, contrast holds, no SVG filter or canvas in the glass. **A check on a real iPhone is still open** (no WebKit browser in the build environment).
