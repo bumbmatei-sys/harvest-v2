@@ -26,11 +26,18 @@ async function staff<T>(db: Database, user: string, run: (tx: Parameters<Paramet
   try { return await withUser(db, user, run); } catch (error) { if (isNotStaff(error)) throw notFound(); throw error; }
 }
 
+type ChurchFacts = { name: string | null; addresses: string[] };
 export type StaffChurchListing = {
   ministryId: string; name: string; verifiedAt: string | null;
-  locations: Array<{ name: string; city: string; region: string | null; country: string }>;
+  expired: boolean; changed: boolean; suspended: boolean; reason: string | null;
+  method: "website" | "contact" | "manual" | null; evidence: string | null; publicVenues: boolean;
+  locations: Array<{ name: string; address1: string | null; address2: string | null; city: string; region: string | null; postalCode: string | null; country: string }>;
+  /** For a changed listing: what staff approved last and what the church shows now. Public facts only. */
+  approved: ChurchFacts | null; current: ChurchFacts | null;
+  reports: Array<{ kind: string; detail: string; createdAt: string }>;
+  duplicates: Array<{ ministryId: string; name: string }>;
 };
-const states = z.enum(["pending", "verified"]);
+const states = z.enum(["pending", "verified", "reported", "suspended"]);
 
 export async function staffChurchDirectoryQueue(db: Database, user: string, rawState: string | null | undefined, limit = 50) {
   const state = states.safeParse(rawState ?? "pending");
@@ -50,6 +57,22 @@ export async function staffVerifyChurch(db: Database, user: string, tenant: stri
   )).rows[0].r);
   if (!done) throw notFound();
   return { verified: body.data.verified };
+}
+
+const decision = z.union([
+  z.strictObject({ action: z.enum(["reject", "suspend"]), reason: z.string().trim().min(1).max(500) }),
+  z.strictObject({ action: z.literal("dismiss") }),
+]);
+
+export async function staffDecideChurch(db: Database, user: string, tenant: string, raw: unknown) {
+  const body = decision.safeParse(raw), id = z.uuid().safeParse(tenant);
+  if (!body.success || !id.success) throw invalid();
+  const reason = "reason" in body.data ? body.data.reason : null;
+  const done = await staff(db, user, async tx => (await tx.execute<{ r: boolean }>(
+    sql`select public.platform_church_listing_decide(${id.data}::uuid, ${body.data.action}, ${reason}) as r`,
+  )).rows[0].r);
+  if (!done) throw notFound();
+  return { action: body.data.action };
 }
 
 const headers = { "Cache-Control": "private, no-store" };
