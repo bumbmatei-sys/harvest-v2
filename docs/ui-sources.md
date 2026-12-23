@@ -2003,6 +2003,14 @@ No new kit item. `PersonalRowList` now draws through the personal tool-screen pa
 Review changes (22 Dec): the founder mockup landscape moved from the onboarding scenes to `src/components/brand/landscape.tsx` (also used by the Continue lesson card); `ToolGroup` now wraps the Home's `HomeGroup`; the Answered tag is `StatusBadge`; Plan a visit is its own sheet (shadcn `Field`, `Input`, `Button`).
 
 No new kit item. `/account/churches/[tenantId]` follows the founder's profile brief (cover, round logo, name, denomination; Directions first, then the home church choice) and composes `BioCover` and `NetworkMark` from link in bio (the calm cover when a church has none, and the network icons), `ui/avatar`, `ui/button`, `ui/item` rows, `ui/dropdown-menu` for the ••• menu, the shared `PhoneSheet` (map choice on iPhone) and `ConfirmDialog`.
+
+Kit item `map-view1` (premium, `@shadcnuikit`, preview https://shadcnuikit.com/blocks/application-ui/map-view#map-view-1): its `components/ui/map.tsx` became `src/components/ui/map.tsx`, trimmed; no block code, sample data or basemap URL is used. Approved by the founder, 22 Dec 2026 (together with `map-view7` for the church map's layout). `src/components/map/pin-picker.tsx` composes that map with the existing `ui/dialog` (full screen on a phone through `phoneFormDialog`), the Settings screen parts (`st-header` back button and title, `FieldCard`/`CardField`, `st-button`) and `ui/spinner`; the Settings row uses the shared `SettingsList`. `src/components/ui/map.css` colours the attribution from theme tokens.
+
+Map data: no outside map service or key (founder, 22 Dec 2026, replacing the first world outline: "you have to use a real map"). OpenStreetMap vector tiles in one PMTiles file on our own address (`docs/plans/street-map-tiles.md`), layer definitions from `@protomaps/basemaps` recoloured from theme tokens (`src/components/ui/map.css`, `src/lib/map-style.ts`), our own font files, no sprite, shops or clutter. The libraries (`maplibre-gl`, `pmtiles`) load only when a map opens. Local changes to the kit's `map.tsx` also include: the `pmtiles://` reader and the credit folding into its (i) button after five seconds.
+
+### U06 minister profile (22 Dec 2026)
+
+No new kit item. `/account/minister` follows the personal profile page (`PublicFrame`, `AccountPhoneHeader`). `src/components/ministers/minister-profile-form.tsx` composes `ui/card`, `radio-group`, `switch`, `checkbox`, `field`, `input`, `textarea`, `native-select`, `toggle-group` (filled), `dialog` (full screen on a phone), `alert`, `button` and the shared `ConfirmDialog`. `minister-card.tsx` (the preview, later the directory detail) composes `ui/avatar` and `ui/badge`.
 ## Phone shell and list pattern match (22 Dec 2026)
 
 No new kit or registry code. Existing shadcn-derived pieces were restyled to the founder's navigation reference. The one new drawing is the dock's Home mark: `createLucideIcon` with the two paths of the mockup's own `home` icon (`src/lib/phone-apps.ts`).
@@ -2101,6 +2109,9 @@ No new kit item. `/account/churches/[tenantId]` follows the founder's profile br
 
 No new kit item. `/account/churches` keeps the Personal Churches screen and adds the `map-view1` map (layout as approved with `map-view7`: list beside the map). The list reuses `ToolRows` (a row now takes the church's own picture through `ui/avatar`), `ChipRow`, `InputGroup`, `EmptyState` and the shared `PhoneSheet` as the phone drawer. Follow and Plan a visit moved from the old detail sheet to the church page's ••• menu (`visit-sheet.tsx` is the same visit form).
 
+
+No new kit item. Below 768px the organization's People list is the shared `PhoneItemList` (list-block13 derived) with a shadcn `Avatar`; the table is unchanged above. The list's title now truncates in its own span, because the stretched link is a flex box under the phone rules.
+
 ### Area 4: Follow-up and Imports headers on phones (22 Dec 2026)
 
 No new kit item. Both list headers use the shared `PhoneMoreSheet`; on Follow-up it makes "Open cases" reachable with the unified menu, where the round button is hidden.
@@ -2108,3 +2119,4 @@ No new kit item. Both list headers use the shared `PhoneMoreSheet`; on Follow-up
 ## Retiring the Ministry page editor (U05, 23 December 2026)
 
 No new kit code. `src/components/settings/publish-row.tsx` composes the shared Settings switch row and `ConfirmDialog` so every kind of ministry publishes its profile from Settings.
+

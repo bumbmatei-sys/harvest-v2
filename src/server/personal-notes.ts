@@ -5,8 +5,8 @@ import type { Database } from "../db/client";
 import { noteFolders as folders, personalNotes as notes } from "../db/schema";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
-import { requireAccount } from "./account-lock";
 import { noteSnippet } from "../lib/note-markdown";
+import { requireAccount } from "./account-lock";
 import { withUser } from "./tenancy";
 
 const id = z.string().uuid();

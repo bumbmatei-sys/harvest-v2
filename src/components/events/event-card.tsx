@@ -23,7 +23,7 @@ export function EventBadges({ event, now, manage = false }: { event: EventItem; 
 
 /** An event in a list: date tile, title, time in the event's own zone and badges. The whole card is one link of at least 44px; without `href` (the viewer has
  * no event screen to open, e.g. a campaign showing an event) it is the same card, not a link. */
-export function EventCard({ event, href, now, manage = false, className, tile = "muted" }: { event: EventItem; href?: string; now: number; manage?: boolean; className?: string;
+export function EventCard({ event, href, now, manage = false, className, tile = "muted", clocks }: { /** The person's clock convention (`clockLocale`). */ clocks?: string; event: EventItem; href?: string; now: number; manage?: boolean; className?: string;
   /** `calendar` (the free app Home's Coming up, FA-8; founder, 12 Dec 2026): a calendar tile with the month on a red band over the day number. */ tile?: "muted" | "calendar" }) {
   const locale = useLocale();
   const [weekday, ...rest] = formatDay(event.startsAt, event.timeZone, locale).replace(",", "").split(" ");
@@ -40,7 +40,7 @@ export function EventCard({ event, href, now, manage = false, className, tile = 
       </span>}
     <span className="min-w-0 flex-1 space-y-1.5">
       <span className={cn("block truncate text-base font-semibold", cancelled && "line-through")}>{event.title}</span>
-      <span className="block text-sm text-muted-foreground">{formatTimeRange(event, locale)}</span>
+      <span className="block text-sm text-muted-foreground">{formatTimeRange(event, locale, clocks)}</span>
       <EventBadges event={event} now={now} manage={manage} />
     </span>
   </>;

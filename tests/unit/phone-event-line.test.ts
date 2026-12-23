@@ -3,7 +3,7 @@ import { toPhoneEvents } from "@/lib/phone-events";
 import type { EventItem } from "@/lib/event-view";
 
 const line = (startsAt: string, now: string, timeZone = "Europe/Bucharest") => toPhoneEvents([{ id: "e", title: "Gathering", description: "", status: "published", timeZone,
-  startsAt, endsAt: startsAt, capacity: null, available: null, rsvp: null, rsvpVersion: 0, canClaimSeat: false } as unknown as EventItem], Date.parse(now), "en-GB")[0].when;
+  startsAt, endsAt: startsAt, capacity: null, available: null, rsvp: null, rsvpVersion: 0, canClaimSeat: false } as unknown as EventItem], Date.parse(now), "en-GB", "en-GB")[0].when;
 
 describe("the event's list line", () => {
   // Sunday 27 December 2026, 18:00 in Bucharest.
@@ -17,7 +17,7 @@ describe("the event's list line", () => {
   });
   it("counts days where the event happens, and leaves past events dated", () => {
     // 23:30 in London on Saturday is already Sunday in Bucharest.
-    expect(line("2027-01-03T09:00:00Z", "2026-12-27T23:30:00Z", "Europe/London")).toBe("3 January 2027 · 09:00");
+    expect(line("2027-01-03T09:00:00Z", "2026-12-27T23:30:00Z", "Europe/London")).toBe("3 January 2027 · 9:00");
     expect(line("2026-12-20T09:00:00Z", sunday)).toBe("20 December · 11:00");
   });
 });
