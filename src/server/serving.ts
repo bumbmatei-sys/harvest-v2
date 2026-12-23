@@ -2,8 +2,9 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 import { appendFile } from "node:fs/promises";
 import { and, asc, desc, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
 import { z } from "zod";
+import type { ServingTeam } from "../lib/serving-teams";
 import type { Database, Transaction } from "../db/client";
-import { users, volunteerInvitations, volunteerRoles, volunteerSlots, workspaceMembers } from "../db/schema";
+import { users, volunteerInvitations, volunteerRoles, volunteerSlots, workspaceMembers, campaigns } from "../db/schema";
 import { message } from "../i18n/messages";
 import { runtimeEnv } from "../lib/env";
 import { SERVING_INVITATION_LIVE_DELIVERY } from "../lib/serving-delivery";
@@ -160,6 +161,16 @@ export function listServingInvitations(db: Database, actor: string, workspace: s
       ...(row.status === "pending" ? { state: "pending" as const, ...(row.invitedMemberId ? { name: name ?? "" } : { email: row.email }),
           expiresAt: row.expiresAt.toISOString(), canResend: row.sendCount < SENDS }
         : row.status === "accepted" ? { state: "accepted" as const, name: name ?? "" } : { state: "notAccepted" as const }) }));
+  });
+}
+
+/** The teams a leader can invite someone to, with a project's team named by its project. One whose project they may not read is left out. */
+export function listServingTeams(db: Database, actor: string, workspace: string): Promise<ServingTeam[]> {
+  return leading(db, actor, workspace, async (tx, tenantId) => {
+    const rows = await tx.select({ roleId: volunteerRoles.id, name: volunteerRoles.name, projectId: volunteerRoles.campaignId, project: campaigns.name, gone: campaigns.archivedAt })
+      .from(volunteerRoles).leftJoin(campaigns, and(eq(campaigns.tenantId, volunteerRoles.tenantId), eq(campaigns.id, volunteerRoles.campaignId)))
+      .where(and(eq(volunteerRoles.tenantId, tenantId), eq(volunteerRoles.archived, false))).orderBy(asc(campaigns.name), asc(volunteerRoles.name));
+    return rows.filter((row) => !row.projectId || (row.project !== null && !row.gone)).map(({ roleId, name, projectId, project }) => ({ roleId, name, projectId, project }));
   });
 }
 

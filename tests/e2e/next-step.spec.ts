@@ -56,6 +56,29 @@ test("the next step from a person, an event, a project, a form and a gift", asyn
   await page.keyboard.press("Escape");
   await expect(page).toHaveURL(new RegExp(`${person}$`));
 
+  // Serving: People has no email for them, so the form asks; a project is chosen first, with "New project" on top.
+  await post(`${api}/volunteers`, { action: "role", name: "Welcome team" });
+  await page.reload();
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Add to a project" }).click();
+  await expect(sheet.getByLabel("Project").locator("option").first()).toHaveText("New project");
+  await page.keyboard.press("Escape");
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Invite to serve" }).click();
+  await expect(sheet.getByLabel("Email")).toHaveValue("");
+  await sheet.getByLabel("Email").fill("synthetic-helper@example.invalid");
+  await pictures(page, "next-step-person-invite", [390, 1440]);
+  await sheet.getByRole("button", { name: "Invite", exact: true }).click();
+  await expect(sheet.locator("[data-invite-shared]")).toBeVisible();
+  await sheet.getByRole("button", { name: "Done" }).click();
+  await expect(sheet).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator("[data-record-more]").click();
+  await expect(page.getByRole("menuitem", { name: "Invite to serve" })).toBeVisible();
+  await page.screenshot({ path: `${shots}/next-step-person-menu-390.png`, animations: "disabled" });
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1440, height: 900 });
+
   // Event: a task to prepare is already worded; Volunteers has a way back.
   await page.goto(`${root}/events/${event}`);
   await menu.click();
@@ -86,13 +109,31 @@ test("the next step from a person, an event, a project, a form and a gift", asyn
   await report.getByRole("button", { name: "Start the report" }).click();
   await report.getByLabel("What happened").fill("We met on the quay and many stayed to talk.");
   await pictures(page, "project-report-draft", [390, 1440]);
+  // A slow save: what is typed meanwhile stays, and leaving with it unsaved asks first.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/report", async (route) => { if (route.request().method() === "POST") await held; await route.continue(); });
+  const words = report.getByLabel("What happened");
+  await report.getByRole("button", { name: "Save draft" }).click();
+  await words.pressSequentially(" More came later.");
+  release();
+  await expect(report.getByRole("button", { name: "Save draft" })).toBeEnabled();
+  await expect(words).toHaveValue("We met on the quay and many stayed to talk. More came later.");
+  await page.unroute("**/report");
+  await page.getByRole("link", { name: "Home" }).filter({ visible: true }).first().click();
+  const leaving = page.getByRole("alertdialog");
+  await expect(leaving).toContainText("Leave without saving?");
+  await leaving.getByRole("button", { name: "Stay" }).click();
+  await words.fill("We met on the quay and many stayed to talk.");
   await report.getByRole("button", { name: "Send to review" }).click();
   await expect(report.getByRole("button", { name: "Finish report" })).toBeVisible();
   await pictures(page, "project-report-review", [390, 1440]);
   await report.getByRole("button", { name: "Finish report" }).click();
   await expect(report.locator('[data-report-finished="1"]')).toContainText("We met on the quay");
   await pictures(page, "project-report-finished", [390, 1440]);
-  await expect(report.getByRole("button", { name: "Reopen" })).toBeVisible();
+  await report.getByRole("button", { name: "Reopen" }).click();
+  await expect(report.locator('[data-report-open="review"]')).toBeVisible();
+  await pictures(page, "project-report-reopened", [390, 1440]);
 
   // Template preview: the wizard's last step lists what the project type starts with, each one unticked or kept.
   const draft = (await post(`${api}/campaigns/drafts`, { type: "conference" }, { "Idempotency-Key": randomUUID() })).id;

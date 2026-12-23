@@ -18530,12 +18530,20 @@
       "addEvent": "Add event",
       "addFundraiser": "Add fundraiser",
       "assignVolunteers": "Assign volunteers",
-      "openDonor": "Open donor"
+      "openDonor": "Open donor",
+      "inviteToServe": "Invite to serve",
+      "addToProject": "Add to a project"
     },
     "what": {
       "prepare": "Prepare {name}",
       "followUp": "Follow up {name}",
       "thankYou": "Thank you for the gift"
+    },
+    "serve": {
+      "team": "Team",
+      "project": "Project",
+      "newProject": "New project",
+      "noTeams": "Add a team first"
     }
   },
   "CampaignStarters": {

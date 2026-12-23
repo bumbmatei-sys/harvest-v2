@@ -39,6 +39,8 @@ import { StaleNotice } from "@/components/crm/stale-notice";
 import { initials } from "@/components/crm/format";
 import { MergeDialog } from "@/components/crm/merge-dialog";
 import { NextStep } from "@/components/next-step/next-step";
+import type { NextStepAction } from "@/lib/next-step";
+import { servingPageLink } from "@/lib/site-address";
 import { returnPath } from "@/lib/next-step";
 import { PersonPhoneActions } from "@/components/crm/person-phone-actions";
 import { PossibleDuplicates } from "@/components/crm/possible-duplicates";
@@ -84,6 +86,17 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
   // Phone (Harvest Mobile M4, prototype contactDetail): a centred profile, the Email, Call and Note buttons, then Overview, Activity and Consent
   // history as pill tabs over the same regions. Desktop keeps the side-by-side regions.
   const tabs = [{ id: "overview", label: t("overviewTab") }, { id: "activity", label: t("activityTab") }, { id: "consent", label: old("consentHistory") }, ...(giving ? [{ id: "giving", label: givingT("donor.tab") }] : [])];
+  const person = { id: contact.id, label: contact.name };
+  const steps: NextStepAction[] = [
+            ...can(workspace.role, "tasks:write") ? [{ label: "followUp" as const, kind: "followUp" as const, person }] : [],
+            ...fundraisingEnabled() && can(workspace.role, "giving:record") ? [{ label: "recordGift" as const, kind: "gift" as const, person }] : [],
+  ];
+  // Serving: the person joins a team (or a project's team) only when they accept the invitation.
+  const invite = { kind: "serve" as const, person: contact.name, email: value("email") ?? "", link: servingPageLink() };
+  const teamSteps: NextStepAction[] = can(workspace.role, "volunteers:manage") ? [
+    { ...invite, label: "inviteToServe", pickProject: false },
+    ...can(workspace.role, "campaigns:write") ? [{ ...invite, label: "addToProject" as const, pickProject: true }] : [],
+  ] : [];
   return <RecordProvider endpoint={`/api/workspaces/${tenantId}/contacts/${contactId}`} version={contact.version} writable={writable}>
     <RecordPhoneTabs heading={t("person")}>
       <RecordHeader back={<RecordBackLink href={back} label={from ? (await getTranslations("NextStep"))("back") : t("allPeople")} />}>
@@ -100,13 +113,10 @@ export default async function PersonPage({ params, searchParams }: { params: Pro
         </div>
         {/* Below lg both live elsewhere (the list star, the header •••), so the wrapper takes no space there. */}
         <div className="flex items-center gap-1 max-lg:hidden">
-          <NextStep tenantId={tenantId} actions={[
-            ...can(workspace.role, "tasks:write") ? [{ label: "followUp" as const, kind: "followUp" as const, person: { id: contact.id, label: contact.name } }] : [],
-            ...fundraisingEnabled() && can(workspace.role, "giving:record") ? [{ label: "recordGift" as const, kind: "gift" as const, person: { id: contact.id, label: contact.name } }] : [],
-          ]} />
+          <NextStep tenantId={tenantId} actions={[...steps, ...teamSteps]} phone={can(workspace.role, "contacts:merge") ? undefined : teamSteps.length ? { actions: teamSteps } : undefined} />
           {/* The viewer's own star, as on the People list (wide screens; the phone stars from the list). */}
           <PersonStar tenantId={tenantId} contactId={contact.id} name={contact.name} starred={starred} className="max-lg:hidden" />
-          {can(workspace.role, "contacts:merge") && <MergeDialog tenantId={tenantId} contactId={contact.id} contactName={contact.name} headerMenu />}
+          {can(workspace.role, "contacts:merge") && <MergeDialog tenantId={tenantId} contactId={contact.id} contactName={contact.name} headerMenu next={teamSteps} />}
         </div>
       </RecordHeader>
       <PhoneContactActions email={value("email")} phone={value("phone")} note={can(workspace.role, "notes:write")} />

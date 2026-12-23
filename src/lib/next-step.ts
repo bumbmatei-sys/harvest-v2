@@ -1,10 +1,11 @@
 /** What can follow from a record. `label` is a key under `NextStep.actions`; the rest is the context the opened form starts with. */
-export type NextStepLabel = "followUp" | "recordGift" | "thankYou" | "prepare" | "followUpTask" | "addEvent" | "addFundraiser" | "assignVolunteers" | "openDonor";
+export type NextStepLabel = "followUp" | "recordGift" | "thankYou" | "prepare" | "followUpTask" | "addEvent" | "addFundraiser" | "assignVolunteers" | "inviteToServe" | "addToProject" | "openDonor";
 export type NextStepAction = { label: NextStepLabel } & (
   | { kind: "followUp"; person: { id: string; label: string }; what?: string; how?: "call" | "message" | "meet" }
   | { kind: "reminder"; what?: string }
   | { kind: "gift"; person: { id: string; label: string } }
   | { kind: "event"; project?: { id: string; name: string } }
+  | { kind: "serve"; person: string; email: string; link: string; pickProject: boolean }
   | { kind: "fundraiser"; project?: { id: string; name: string } }
   | { kind: "volunteers" | "person"; href: string }
 );

@@ -11,7 +11,7 @@ import { changeCampaignTeam, listCampaignTeam } from "../../src/server/campaign-
 import { createCampaign } from "../../src/server/campaigns";
 import { createContact, eraseContact } from "../../src/server/contacts";
 import { exportMyData } from "../../src/server/your-data";
-import { changeOwnServing, changeServingInvitation, inviteToServe, listServingInvitations, respondToServing, servingMine, type ServingMail } from "../../src/server/serving";
+import { changeOwnServing, changeServingInvitation, inviteToServe, listServingInvitations, listServingTeams, respondToServing, servingMine, type ServingMail } from "../../src/server/serving";
 import { withUser } from "../../src/server/tenancy";
 import { changeVolunteerRoster, getVolunteerRoster } from "../../src/server/volunteer-roster";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
@@ -370,6 +370,10 @@ it("gives an accepted invitation the role on a project's team, and names the pro
   const role = (await f.admin.query("select id from volunteer_roles where campaign_id=$1", [project])).rows[0].id;
   const { id } = await inviteToServe(f.db, owner, tenant, { roleId: role, email: person.email }, sender);
   expect((await servingMine(f.db, person.id)).invitations).toEqual([expect.objectContaining({ id, team: "Synthetic outreach · Volunteers" })]);
+  expect(await listServingTeams(f.db, owner, tenant)).toEqual(expect.arrayContaining([
+    { roleId: team, name: "Welcome team", projectId: null, project: null }, { roleId: role, name: "Volunteers", projectId: project, project: "Synthetic outreach" },
+  ]));
+  await expect(listServingTeams(f.db, member, tenant)).rejects.toMatchObject(missing);
   await accept(person.id, id);
   expect((await servingMine(f.db, person.id)).ministries[0].teams).toEqual([{ roleId: role, name: "Synthetic outreach · Volunteers" }]);
   const roster = await listCampaignTeam(f.db, owner, tenant, project);

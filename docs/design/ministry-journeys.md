@@ -8,7 +8,7 @@ Notices are written by the notifications work, not here.
 | Step | Staff screen | Person's screen | Other side sees | Back goes | Screen | Empty, declined, cancelled |
 |---|---|---|---|---|---|---|
 | Start from a template | Project wizard, Review: tick the starting tasks | none | none | previous wizard step | existing, changed | more tasks than the plan has room for: the rest unticked |
-| Add the next thing | "Next step" on a person, event, project, form, case, gift | none | the event or fundraiser once published | the record it was opened from | existing forms | the form keeps what was typed until saved or closed |
+| Add the next thing | "Next step" on a person (follow-up, gift, invite to serve, add to a project), event, project, form, case, gift | none | the event or fundraiser once published | the record it was opened from | existing forms | the form keeps what was typed until saved or closed |
 | Report | Project, Report tab | none | none | the project | new tab | no gifts: no money line; no Giving access: "Gifts are included in the report" |
 
 ## B. Serve on a project team
@@ -34,6 +34,16 @@ Notices are written by the notifications work, not here.
 | Offer | follow-up case, "Next step": Invite (share the community or course link) | none until the person opens it | nothing is created | the case | existing link, new menu entry | no permission to contact: no entry |
 | Say yes | none | the community or course page: Join or Enroll | a member or student, only after the person's own yes | the page's own Back | existing | no answer: nothing happens; the follow-up stays its own permission |
 
-## E. Repeating events, linked drafts, automatic steps
+## E. Repeating events, linked drafts, automatic steps (Builder 13)
 
-Builder 13 adds these.
+The new screens ("Which dates?", the Drafts card, Automatic steps with history) were approved by the founder on 23 December 2026, as was the Project Report tab.
+
+| Step | Staff screen | Person's screen | Screen |
+|---|---|---|---|
+| Repeat an event | event editor, Schedule: repeats, until, list of dates | none | existing, changed |
+| Change one or all | "Which dates?" drawer | none | new |
+| See the series | Events list: one row per series | their events | existing, changed for staff |
+| Answer | counts per date in the editor | public event page: other dates, answer all | existing, changed |
+| Make linked drafts | "Drafts" card on an event, article, document or project | none | new |
+| Notice a changed source | "Source changed" line in the social, newsletter and course editors | none | new |
+| Automatic steps | Settings, Automatic steps, with history | none | new |

@@ -1,6 +1,8 @@
 "use client";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { useTranslations } from "next-intl";
+import { NextStepForm, NextStepItems } from "@/components/next-step/next-step";
+import type { NextStepAction } from "@/lib/next-step";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Ellipsis, Merge } from "lucide-react";
@@ -22,12 +24,14 @@ type Preview = {
  * Explicit merge (owners and admins): pick the duplicate, read exactly what moves to this person,
  * then confirm. Nothing merges from a suggestion alone, and the merged person is erased.
  */
-export function MergeDialog({ tenantId, contactId, contactName, preset = null, compact = false, headerMenu = false }: {
+export function MergeDialog({ tenantId, contactId, contactName, preset = null, compact = false, headerMenu = false, next }: {
   tenantId: string; contactId: string; contactName: string; preset?: { id: string; name: string } | null; compact?: boolean; /** The record's own action: a button on wide screens, the header's ••• below that. */ headerMenu?: boolean;
+  /** "Next step" entries, first in that menu. */ next?: NextStepAction[];
 }) {
   const t = useTranslations("Merge"), shell = useTranslations("ComponentsAppShell");
   const router = useRouter();
   const crmRequest = useCrmRequest();
+  const [stepping, setStepping] = useState<NextStepAction | null>(null);
   const [open, setOpen] = useState(false), [preview, setPreview] = useState<Preview | null>(null), [loading, setLoading] = useState(false);
   const [error, setError] = useState(""), [busy, setBusy] = useState(false);
   const endpoint = `/api/workspaces/${tenantId}/contacts/${contactId}/merge`;
@@ -54,8 +58,9 @@ export function MergeDialog({ tenantId, contactId, contactName, preset = null, c
   return <Dialog open={open} onOpenChange={change}>
     {headerMenu && <ShellHeaderPortal><div className="ms-auto flex lg:hidden">
       <DropdownMenu modal={false}><DropdownMenuTrigger asChild><PhoneRoundButton label={shell("phoneMoreActions")} data-record-more=""><Ellipsis aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-52"><DropdownMenuItem className="min-h-11" onSelect={() => change(true)}><Merge aria-hidden="true" />{t("merge")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
+        <DropdownMenuContent align="end" className="w-52">{next && <NextStepItems actions={next} onPick={setStepping} />}<DropdownMenuItem className="min-h-11" onSelect={() => change(true)}><Merge aria-hidden="true" />{t("merge")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
     </div></ShellHeaderPortal>}
+    {stepping && <NextStepForm tenantId={tenantId} action={stepping} onClose={() => setStepping(null)} />}
     <DialogTrigger asChild>{compact
       ? <Button type="button" size="sm" variant="outline" className="min-h-11" aria-label={t("mergeNamed", { name: preset?.name ?? "" })}><Merge aria-hidden="true" />{t("suggestion")}</Button>
       : <Button className={headerMenu ? "min-h-11 max-lg:hidden" : "min-h-11"} type="button" variant="outline"><Merge aria-hidden="true" />{t("merge")}</Button>}</DialogTrigger>

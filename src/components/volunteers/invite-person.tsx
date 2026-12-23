@@ -1,0 +1,70 @@
+/** Harvest-owned composition, no kit code of its own: the shared quick sheet, Field, Input and NativeSelect around the existing serving invitation. */
+"use client";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { CopyButton } from "@/components/copy-button";
+import { QuickField, QuickSheet } from "@/components/quick-create/quick-form";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { useRequest } from "@/hooks/use-request";
+import { SERVING_INVITATION_LIVE_DELIVERY } from "@/lib/serving-delivery";
+import type { ServingTeam } from "@/lib/serving-teams";
+
+const NEW = "new";
+
+/**
+ * A person's "Invite to serve" and "Add to a project": choose the team (for a project, the project first) and send the usual serving invitation with
+ * their email filled in, or asked for when People has none. They join the team only when they accept.
+ */
+export function InvitePerson({ tenantId, person, email, link, pickProject, onClose }: {
+  tenantId: string; person: string; email: string; /** Where the invited person finds it. */ link: string; pickProject: boolean; onClose: () => void;
+}) {
+  const t = useTranslations("Volunteers.invite"), n = useTranslations("NextStep.serve"), actions = useTranslations("NextStep.actions"), request = useRequest();
+  const [teams, setTeams] = useState<ServingTeam[] | null>(null), [project, setProject] = useState(""), [team, setTeam] = useState("");
+  const [address, setAddress] = useState(email), [busy, setBusy] = useState(false), [error, setError] = useState(""), [sent, setSent] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void request<ServingTeam[]>(`/api/workspaces/${tenantId}/volunteers/invitations`, { method: "GET" }).then((result) => {
+      if (!live) return;
+      if (result.ok) setTeams(result.data); else { setTeams([]); setError(result.error); }
+    });
+    return () => { live = false; };
+  }, [request, tenantId]);
+  const projects = [...new Map((teams ?? []).flatMap((row) => row.projectId ? [[row.projectId, row.project!] as const] : [])).entries()];
+  const chosenProject = project || (projects[0]?.[0] ?? NEW);
+  const offered = (teams ?? []).filter((row) => !pickProject || row.projectId === chosenProject);
+  const chosenTeam = offered.some((row) => row.roleId === team) ? team : offered[0]?.roleId ?? "";
+  const starting = pickProject && chosenProject === NEW;
+
+  async function send() {
+    if (sent) return onClose();
+    if (!/^\S+@\S+\.\S+$/.test(address.trim())) return setError(t("badEmail"));
+    setBusy(true); setError("");
+    const result = await request(`/api/workspaces/${tenantId}/volunteers/invitations`, { method: "POST", body: { roleId: chosenTeam, email: address.trim(), slotIds: [] } });
+    setBusy(false);
+    if (!result.ok) return setError(result.error);
+    setSent(true);
+  }
+
+  return <QuickSheet formId="serve" title={actions(pickProject ? "addToProject" : "inviteToServe")} context={person} busy={busy} busyLabel={t("open")} error={error} onClose={onClose}
+    submitLabel={sent ? t("done") : t(SERVING_INVITATION_LIVE_DELIVERY ? "send" : "open")} submitDisabled={!sent && (starting || !chosenTeam)} onSubmit={() => void send()}>
+    {sent ? <div className="space-y-3" data-invite-shared="">
+      <p className="text-sm">{t("invited")}</p>
+      {!SERVING_INVITATION_LIVE_DELIVERY && <><p className="text-sm text-muted-foreground">{t("shareNote")}</p>
+        <div className="flex items-center gap-2"><Input readOnly aria-label={t("link")} value={link} onFocus={(event) => event.currentTarget.select()} /><CopyButton value={link} label={t("copyLink")} /></div></>}
+    </div> : <>
+      {pickProject && teams && <QuickField id="serve-project" label={n("project")}><NativeSelect id="serve-project" className="w-full" value={chosenProject} onChange={(event) => setProject(event.target.value)}>
+        <NativeSelectOption value={NEW}>{n("newProject")}</NativeSelectOption>{projects.map(([id, name]) => <NativeSelectOption key={id} value={id}>{name}</NativeSelectOption>)}
+      </NativeSelect></QuickField>}
+      {starting ? <Button asChild variant="outline" className="min-h-11"><Link href={`/workspaces/${tenantId}/campaigns/new`} prefetch={false}>{n("newProject")}</Link></Button> : <>
+        {offered.length > 0 && <QuickField id="serve-team" label={n("team")}><NativeSelect id="serve-team" className="w-full" value={chosenTeam} onChange={(event) => setTeam(event.target.value)}>
+          {offered.map((row) => <NativeSelectOption key={row.roleId} value={row.roleId}>{!pickProject && row.project ? `${row.project} · ${row.name}` : row.name}</NativeSelectOption>)}
+        </NativeSelect></QuickField>}
+        {teams && !offered.length && <Button asChild variant="outline" className="min-h-11"><Link href={`/workspaces/${tenantId}/volunteers?tab=teams`} prefetch={false}>{n("noTeams")}</Link></Button>}
+        <QuickField id="serve-email" label={t("email")}><Input id="serve-email" name="email" type="email" inputMode="email" autoComplete="off" maxLength={254} required value={address} onChange={(event) => setAddress(event.target.value)} /></QuickField>
+      </>}
+    </>}
+  </QuickSheet>;
+}
