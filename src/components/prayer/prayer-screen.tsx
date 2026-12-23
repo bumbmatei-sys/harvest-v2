@@ -2,7 +2,8 @@
 import { QuickField, quickFormClass } from "@/components/quick-create/quick-form";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Check, ChevronRight, HeartHandshake, Plus, Search } from "lucide-react";
+import { Check, ChevronRight, Plus, Search } from "lucide-react";
+import { PrayerIcon } from "@/lib/phone-icons";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/status-badge";
@@ -91,7 +92,7 @@ export function PrayerScreen({ initial, open }: { initial: Row[]; /** A prayer t
       </section>
       <ChipRow label={t("chipsLabel")} labelHidden chips={chips} className="mx-0 px-0" />
       <ToolGroup title={t("listTitle")} add={{ label: t("newPrayer"), onClick: openNew }}>
-        {shown.length === 0 ? <EmptyState icon={HeartHandshake} size="compact" title={t(rows.length ? "emptyFiltered" : "empty")} description={rows.length ? undefined : t("emptyDescription")} />
+        {shown.length === 0 ? <EmptyState icon={PrayerIcon} size="compact" title={t(rows.length ? "emptyFiltered" : "empty")} description={rows.length ? undefined : t("emptyDescription")} />
           : <ToolRows label={t("listTitle")}>{shown.map((row) => <ToolRow key={row.id} app={tile} title={row.title} subtitle={row.body || t("noDetails")}
             onOpen={() => { setError(""); setOpenId(row.id); }} data={{ "data-testid": "prayer-row", "data-answered": !!row.answeredAt }}
             end={row.answeredAt ? <StatusBadge tone="success" label={t("answered")} />

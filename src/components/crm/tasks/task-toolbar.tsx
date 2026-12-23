@@ -71,11 +71,14 @@ export function TaskToolbar({ query, members, currentUserId, counts }: { query: 
       {members.filter((member) => member.id !== currentUserId).map((member) => <NativeSelectOption key={member.id} value={member.id}>{member.name}</NativeSelectOption>)}
     </NativeSelect>;
   const reset = () => { setText(""); navigate({ assignee: "me", status: "open", due: "", related: "", q: "" }); };
+  const quickCards = counts ? ([["today", ListChecks, "violet", { status: "open", due: "today" }], ["overdue", Bell, "rose", { status: "open", due: "overdue" }], ["upcoming", Calendar, "orange", { status: "open", due: "upcoming" }], ["done", Check, "green", { status: "done", due: "" }]] as const)
+        .map(([id, icon, tone, next]) => ({ id, label: t(`phoneChip.${id}`), count: counts[id], icon, tone, href: `${pathname}?${taskQueryParams({ ...query, page: 1, ...next }).toString()}` })) : [];
   return <div {...phoneListFlat} className="flex flex-wrap items-center gap-2" aria-busy={pending} data-density="compact">
+    {/* Desktop: the same four counts as the phone; a click sets that filter. */}
+    {counts && <PhoneQuickCards className="w-full max-lg:hidden [&_a]:shadow-soft" columns={4} large attribute="data-task-desktop-card" cards={quickCards} />}
     <div {...phoneListSlot("chips")} className="hidden min-w-0 basis-full items-center gap-2 phone-list:flex [[data-unified-phone]_&]:flex-col [[data-unified-phone]_&]:items-stretch [[data-unified-phone]_&]:gap-3">
     {counts && <PhoneQuickCards className="hidden w-full [[data-unified-phone]_&]:grid" columns={2} large hero data-phone-quick="" attribute="data-task-quick-card"
-      cards={([["today", ListChecks, "violet", { status: "open", due: "today" }], ["overdue", Bell, "rose", { status: "open", due: "overdue" }], ["upcoming", Calendar, "orange", { status: "open", due: "upcoming" }], ["done", Check, "green", { status: "done", due: "" }]] as const)
-        .map(([id, icon, tone, next]) => ({ id, label: t(`phoneChip.${id}`), count: counts[id], icon, tone, href: `${pathname}?${taskQueryParams({ ...query, page: 1, ...next }).toString()}` }))} />}
+      cards={quickCards} />}
     <ChipRow label={t("phoneChips")} labelHidden className="mx-0 min-w-0 flex-1 px-0" chips={([
       ["all", { status: "open", due: "" }], ["today", { status: "open", due: "today" }], ["overdue", { status: "open", due: "overdue" }], ["upcoming", { status: "open", due: "upcoming" }], ["done", { status: "done", due: "" }],
     ] as const).map(([id, next]) => ({ id, label: t(`phoneChip.${id}`), active: chip === id, onSelect: () => navigate(next) }))} />

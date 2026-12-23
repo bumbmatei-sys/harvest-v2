@@ -2157,3 +2157,10 @@ No new kit code. `src/components/link-in-bio/blocks/bio-places.tsx` draws both b
 - **Gate before public launch:** these credits must be visible on the app's "About Harvest" screen.
 
 **Project list on wide screens (U03, 23 Dec 2026).** No new kit item: `campaign-phone-list.tsx` (the `list-block22` card) now also serves wide screens, with the same search and status chips, the existing shared `ToggleGroup` to pick rows or cards, and the rows the desktop list had (shared `Item`), now with the progress bar.
+
+## Library and Prayer icons (founder, 23 December 2026)
+
+Library is Hugeicons `LibraryBigIcon` (was `Books01Icon`), Prayer is Hugeicons `HeartHandshakeIcon` (was `HandPrayerIcon`), both from the package
+already used by `src/lib/phone-icons.tsx`; colours are unchanged. So no two tools share an icon, the registry's lucide icons for Serving is now
+`HandHeart` and for Follow-up `Clock`, matching `ServingIcon` and `FollowUpIcon`.
+

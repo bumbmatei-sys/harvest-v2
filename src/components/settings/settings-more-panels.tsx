@@ -1,7 +1,7 @@
 /** Reuse only: the shared SettingsList rows (list-block2 and list-block3, approved 2026-12-05), the shared ConfirmDialog behind Sign out everywhere and the existing screens each row opens. Settings layout restructure (founder reference docs/design/settings/settings-reference.html, 18 Dec 2026); no kit code of its own. Notes: docs/ui-sources.md. */
 "use client";
 import { useTranslations } from "next-intl";
-import { Ban, BellRing, Bookmark, Clock, Flag, Globe, HeartHandshake, History, Link2, MessageCircle, PenLine, RotateCcw, Send, Smartphone, Building2, CircleHelp, Database, Download, KeyRound, LogOut, Mail, Receipt, ShieldCheck, Trash2, Upload, User } from "lucide-react";
+import { Ban, BellRing, Bookmark, Clock, Flag, Globe, HandHeart, History, Link2, MessageCircle, PenLine, RotateCcw, Send, Smartphone, Building2, CircleHelp, Database, Download, KeyRound, LogOut, Mail, Receipt, ShieldCheck, Trash2, Upload, User } from "lucide-react";
 import { useDownloadMyData } from "@/components/download-my-data";
 import { NotificationSwitches } from "@/components/settings/settings-notifications";
 import { SettingsList, type SettingsListGroup, type SettingsListRow } from "@/components/settings/settings-list";
@@ -39,7 +39,7 @@ export function PrivacyPanel({ shell, onOpen }: { shell: SettingsShell; onOpen: 
   const t = useTranslations("SettingsDialog.panels"), list = useTranslations("SettingsDialog.screens"), soon = useSoonRows();
   const permissions: SettingsListRow[] = [
     ...(shell.settings.rights ? [{ id: "rights", kind: "link" as const, icon: ShieldCheck, label: t("responsePreferences"), href: "/connect/rights" }] : soon(ShieldCheck, ["responsePreferences"])),
-    ...soon(HeartHandshake, ["servingDirectory"]), ...soon(Ban, ["blocked"]), ...soon(Link2, ["connectedApps"]),
+    ...soon(HandHeart, ["servingDirectory"]), ...soon(Ban, ["blocked"]), ...soon(Link2, ["connectedApps"]),
   ];
   return <div className="max-w-xl">
     <SettingsList groups={[
