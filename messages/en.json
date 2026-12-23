@@ -1336,7 +1336,8 @@
     "navigation": "Calendar navigation",
     "week": "Week {number}",
     "weekHeader": "Week number",
-    "dayState": "{date}{today, select, true {, today} other {}}{selected, select, true {, selected} other {}}"
+    "dayState": "{date}{today, select, true {, today} other {}}{selected, select, true {, selected} other {}}",
+    "pickDate": "Pick a date"
   },
   "Email": {
     "signInSubject": "Your Harvest sign-in code",
@@ -3014,13 +3015,23 @@
     "previewGuest": "Preview as a guest",
     "colours": "Colours",
     "colourStandard": "Black on white",
-    "colourBrand": "Ministry colours",
+    "colourBrand": "Ministry colors",
     "printPdf": "For printing (PDF, A4)",
     "imagePng": "Image (PNG)",
     "designSvg": "For designers (SVG)",
     "copyShare": "Copy link",
     "joins": "Joins from this page",
-    "formValue": "{name} (version {version})"
+    "formValue": "{name} (version {version})",
+    "shareFilePdf": "Print (PDF)",
+    "shareFileImage": "Image",
+    "shareFileDesign": "For designers",
+    "color": "Color",
+    "colorBlack": "Black",
+    "expiresLabel": "Expires",
+    "expiresNever": "Never",
+    "expiresOn": "On a date",
+    "expiresDay": "Last day",
+    "detailsSection": "Details"
   },
   "Intake": {
     "unavailable": "This response form is unavailable. Free resources are still available.",
@@ -16284,7 +16295,6 @@
       "actions": "Actions"
     },
     "untitled": "Untitled link",
-    "linkCaption": "{address} · {campaign}",
     "campaign": "Campaign",
     "chooseCampaign": "Choose a campaign",
     "noCampaigns": "Create a campaign first",
