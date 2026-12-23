@@ -83,6 +83,16 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await expect(map.locator("[data-map-loaded]")).toBeVisible();
     await expect(map.getByRole("button", { name: `Open ${names.grace}` })).toBeVisible();
     await expect(map.getByRole("button", { name: `Open ${names.hope}` })).toBeVisible();
+    // A light page has a light map from the first visit: the map's colours must not be read before its stylesheet is there.
+    await expect.poll(async () => {
+      const shot = `data:image/png;base64,${(await map.screenshot()).toString("base64")}`;
+      return page.evaluate(async (source) => {
+        const image = new Image(); image.src = source; await image.decode();
+        const canvas = document.createElement("canvas"); canvas.width = canvas.height = 1;
+        const context = canvas.getContext("2d")!; context.drawImage(image, 0, 0, 1, 1);
+        const [red, green, blue] = context.getImageData(0, 0, 1, 1).data; return (red! + green! + blue!) / 3;
+      }, shot);
+    }, { message: "the map's average brightness on a light page" }).toBeGreaterThan(160);
     // The map opens around the churches there are: the two pins are apart, not on top of each other.
     await expect.poll(async () => {
       const [a, b] = await Promise.all([names.grace, names.hope].map((name) => map.getByRole("button", { name: `Open ${name}` }).boundingBox()));
