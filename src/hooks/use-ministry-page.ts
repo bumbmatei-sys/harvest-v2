@@ -36,7 +36,7 @@ export function useMinistryPage(tenantId: string, owner: boolean, canonicalName:
     const read = readRef.current;
     if (!read || pageIssues(draft, versionRef.current).length) return true; // an incomplete value waits for the person; nothing is sent
     const unchanged = owner ? undefined : toDraft(read);
-    const result = await request<{ published: boolean; version: number }>(endpoint, { method: "PUT", body: saveBody(draft, versionRef.current, unchanged) });
+    const result = await request<{ published: boolean; version: number }>(endpoint, { method: "PUT", body: saveBody(draft, versionRef.current, unchanged), keepalive: true });
     if (!result.ok) {
       if (result.status === 409) setState((current) => current.status === "ready" ? { ...current, conflict: true } : current);
       return false;

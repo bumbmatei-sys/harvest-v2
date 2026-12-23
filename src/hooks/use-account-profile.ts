@@ -30,7 +30,7 @@ export function useAccountProfile() {
     return () => controller.abort();
   }, [attempt]);
   const auto = useSettingsAutosave<Editable>(async (body) => {
-    const response = await fetch("/api/account/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const response = await fetch("/api/account/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true });
     if (response.status === 401) { router.replace("/sign-in?personal=1"); return true; }
     if (response.ok) router.refresh();
     return response.ok;
