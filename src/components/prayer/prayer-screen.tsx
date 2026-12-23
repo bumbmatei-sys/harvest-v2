@@ -15,11 +15,12 @@ import { ChipRow } from "@/components/discover/discover-chips";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
-import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
+import { ResponsivePanel } from "@/components/responsive-panel";
 import { useApplicationSettings } from "@/components/personal/application-settings";
 import { PinButton } from "@/components/personal/pin-button";
 import { SheetPanel, ToolGroup, ToolRow, ToolRows, ToolScreen, sheetPrimary, sheetSecondary } from "@/components/personal/tool-screen";
 import { phoneAppPresentation } from "@/lib/phone-apps";
+import { forgetOpenItem, stillAsked } from "@/lib/personal-calendar";
 import { request } from "@/hooks/use-request";
 import type { Prayer } from "@/server/personal-prayers";
 
@@ -31,12 +32,15 @@ const today = () => { const now = new Date(), pad = (n: number) => String(n).pad
  * Prayer (navigation reference, Personal → Prayer): a private list with today's progress, a Pray next shortcut, All, Active and Answered chips, and a sheet to read, mark
  * and edit one prayer. Only the signed-in person can read or write their prayers (`/api/account/prayers`, row-level security by user).
  */
-export function PrayerScreen({ initial }: { initial: Row[] }) {
-  const t = useTranslations("MyPrayers"), shell = useTranslations("ComponentsAppShell"), settings = useApplicationSettings("prayer");
+export function PrayerScreen({ initial, open }: { initial: Row[]; /** A prayer to show at once (a link from Home, Saved or Activity). */ open?: string }) {
+  const t = useTranslations("MyPrayers"), settings = useApplicationSettings("prayer");
   const [rows, setRows] = useState(initial), [filter, setFilter] = useState<Filter>("all"), [query, setQuery] = useState("");
-  const [openId, setOpenId] = useState<string | null>(null), [form, setForm] = useState<"new" | string | null>(null), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(open ?? null), [form, setForm] = useState<"new" | string | null>(null), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   // The person's own calendar day, known only in the browser: until then no prayer counts as prayed.
   const [day, setDay] = useState<string | null>(null);
+  useEffect(() => { if (openId === null) forgetOpenItem(); }, [openId]);
+  // Back to an address that no longer asks for the prayer (it was closed): do not reopen it. Read after the router has updated the address.
+  useEffect(() => { const check = () => { if (open && !stillAsked(open)) setOpenId(null); }; check(); }, [open]);
   useEffect(() => { const update = () => setDay(today()); update(); const timer = setInterval(update, 60_000); return () => clearInterval(timer); }, []);
   const active = useMemo(() => rows.filter((row) => !row.answeredAt), [rows]);
   const prayed = (row: Row) => day !== null && row.lastPrayedOn === day;
@@ -95,8 +99,8 @@ export function PrayerScreen({ initial }: { initial: Row[] }) {
       </ToolGroup>
     </ToolScreen>
 
-    <PhoneSheet open={!!current && !form} onOpenChange={(open) => { if (!open) { setOpenId(null); setError(""); } }}>
-      {current && <PhoneSheetContent title={t("title")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-prayer-detail>
+    <ResponsivePanel name="data-prayer-detail" title={t("title")} open={!!current && !form} onOpenChange={(open) => { if (!open) { setOpenId(null); setError(""); } }}>
+      {current &&
         <div className="flex flex-col gap-3 pb-2">
           <SheetPanel>
             <h2 className="text-[17px] font-semibold break-words">{current.title}</h2>
@@ -112,20 +116,18 @@ export function PrayerScreen({ initial }: { initial: Row[] }) {
           <ConfirmDialog trigger={<Button type="button" variant="ghost" className="text-destructive h-12 w-full rounded-[13px] text-sm font-semibold">{t("deletePrayer")}</Button>}
             title={t("deleteTitle")} description={t("deleteDescription")} confirmLabel={t("deletePrayer")} cancelLabel={t("cancel")}
             onConfirm={async () => { const saved = await write({ action: "delete", id: current.id, version: current.version }); if (!saved) return error || t("deleteFailed"); setRows((list) => list.filter((row) => row.id !== current.id)); setOpenId(null); }} />
-        </div>
-      </PhoneSheetContent>}
-    </PhoneSheet>
+        </div>}
+    </ResponsivePanel>
 
-    <PhoneSheet open={form !== null} onOpenChange={(open) => { if (!open && !busy) { setForm(null); setError(""); } }}>
-      {form !== null && <PhoneSheetContent title={t(editing ? "editPrayer" : "newPrayerTitle")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-prayer-form>
+    <ResponsivePanel name="data-prayer-form" title={t(editing ? "editPrayer" : "newPrayerTitle")} open={form !== null} onOpenChange={(open) => { if (!open && !busy) { setForm(null); setError(""); } }}>
+      {form !== null &&
         <form className="flex flex-col gap-4 pt-3 pb-2 [&_input]:h-11" onSubmit={(event) => { event.preventDefault(); void save(new FormData(event.currentTarget)); }}>
           <Field className="gap-1.5"><FieldLabel htmlFor="pr-title">{t("prayerFor")}</FieldLabel><Input id="pr-title" name="title" required maxLength={200} autoComplete="off" defaultValue={editing?.title ?? ""} /></Field>
           <Field className="gap-1.5"><FieldLabel htmlFor="pr-body">{t("details")}<span className="text-muted-foreground ms-1 text-xs font-normal">{t("optional")}</span></FieldLabel><Textarea id="pr-body" name="body" maxLength={5000} className="min-h-28" defaultValue={editing?.body ?? ""} /></Field>
           <p className="text-muted-foreground text-xs">{t("onlyYou")}</p>
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
           <Button type="submit" disabled={busy} className={sheetPrimary}>{busy ? t("saving") : t("savePrayer")}</Button>
-        </form>
-      </PhoneSheetContent>}
-    </PhoneSheet>
+        </form>}
+    </ResponsivePanel>
   </div>;
 }

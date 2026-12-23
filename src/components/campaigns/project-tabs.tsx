@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { startTransition, useOptimistic } from "react";
 import { useSearchParams } from "next/navigation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -17,14 +17,15 @@ export function openProjectTab(id: string, first = "overview") {
  * rendered (all kept mounted, so a tab keeps its state while another is open). These are tabs inside one record, not navigation rows. The open tab is kept in `?tab=` and follows it when the address changes after mount.
  */
 export function ProjectTabs({ label, tabs, panels }: { label: string; tabs: ProjectTab[]; panels: Record<string, React.ReactNode> }) {
-  // `?tab=` names the open tab. The tab is also held locally so a tap answers at once; when the address changes (back or forward, a shared link, another
-  // `?tab=` navigation) the tab follows it, in the order the changes arrive.
-  const param = useSearchParams().get("tab"), fromAddress = (value: string | null) => tabs.some((entry) => entry.id === value) ? value! : tabs[0]!.id;
-  const [tab, setTab] = useState(fromAddress(param)), [seen, setSeen] = useState(param);
-  if (param !== seen) { setSeen(param); setTab(fromAddress(param)); }
+  // `?tab=` names the open tab, so it can never differ from the address. A tap answers at once with an optimistic value that React drops when the
+  // address change has been applied, also when the address has meanwhile gone back to what it was (a tap, then a quick Back).
+  const [shown, setShown] = useOptimistic(useSearchParams().get("tab"));
+  const tab = tabs.some((entry) => entry.id === shown) ? shown! : tabs[0]!.id;
   function select(id: string) {
-    setTab(id);
-    openProjectTab(id, tabs[0]!.id);
+    startTransition(() => {
+      setShown(id);
+      openProjectTab(id, tabs[0]!.id);
+    });
   }
   return <Tabs value={tab} onValueChange={select} className="gap-4" data-project-tab={tab}>
     <div className="sticky top-0 z-10 -mx-4 bg-background px-4 py-1 lg:mx-0 lg:px-0" data-project-tabs-bar=""><TabsList aria-label={label} className="w-full">{tabs.map((entry) => <TabsTrigger key={entry.id} value={entry.id} className="flex-1">{entry.label}</TabsTrigger>)}</TabsList></div>

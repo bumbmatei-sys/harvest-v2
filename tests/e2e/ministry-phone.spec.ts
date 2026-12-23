@@ -189,15 +189,9 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
       await audit(phone, `volunteers-${width}-requests`, true);
     }
 
-    // Ministry page: the preview opens in the full-screen phone drawer with a back arrow.
+    // The old Ministry page address opens "Your page" (the earlier editor's phone preview is in ministry-page.spec.ts, where that editor still is).
     await phone.goto(`${root}/church-profile`);
-    await phone.locator("[data-ministry-phone-actions]").getByRole("button", { name: "Preview" }).click();
-    const preview = phone.locator("[data-ministry-preview]");
-    await expect(preview).toBeVisible();
-    expect((await preview.boundingBox())!.width).toBeGreaterThanOrEqual(phone.viewportSize()!.width - 1);
-    await audit(phone, "ministry-390-preview", true);
-    await preview.getByRole("button", { name: "Back" }).click();
-    await expect(preview).toHaveCount(0);
+    await expect(phone).toHaveURL(`${root}/link-in-bio`);
     await phone.context().close();
 
     // Desktop (1440) keeps its screens: the event view switcher and New event, the campaign list with Drafts and New campaign, no phone lists.

@@ -1,13 +1,15 @@
+import { expect } from "vitest";
 import { randomUUID } from "node:crypto";
 import type { PgTable } from "drizzle-orm/pg-core";
 import {
   auditLogs, bioFiles, blogExternalDeliveries, blogExternalDestinations, blogExternalJobs, socialConnections, bioPages, churchNetworkLinks, communityPointsHiddenMembers, communityProductLinks, communityTakedownAppeals, discoverControls,
-  discoverListings, officeBookmarks, workspaceInvitations,
+  discoverListings, officeBookmarks, workspaceInvitations, ministerProfiles, ministerShortlists, inquiries, inquiryBlocks,
 } from "@/db/schema";
 import type { Permission } from "@/lib/permissions";
 import { managers, permit, writers, type MatrixCase, type MatrixFixture } from "./cases";
 import type { Actor } from "./fixture";
 import { coverIntent, eventStorage } from "./event-storage";
+import { seedMinister } from "./ministers";
 import { getBioPage } from "@/server/link-in-bio";
 import { confirmBioPhotoUpload, createBioPhotoUpload, setBioPhoto, type BioImageKind } from "@/server/link-in-bio-photo";
 import { createCatalogItem, setCatalogState, setCommunityProductLink } from "@/server/free-catalog";
@@ -119,6 +121,31 @@ const upload = (kind: BioImageKind) => async ({ db, people }: MatrixFixture, _: 
 const version = { fileId: null, version: 1 };
 
 export const workspaceRecordCases: MatrixCase<Records>[] = [
+  // The ministers directory, as a ministry reads it (U06). Which profiles each ministry sees is in minister-directory.test.ts.
+  { path: "/api/workspaces/[tenantId]/ministers", method: "GET", ...p("contacts:read", 403),
+    verify: (text) => expect(JSON.parse(text)).toHaveProperty("items") },
+  { path: "/api/workspaces/[tenantId]/ministers/[ministerId]", method: "GET", ...p("contacts:read", 403),
+    prepare: async (fixture) => ({ params: await seedMinister(fixture) }),
+    verify: (text) => expect(JSON.parse(text)).toMatchObject({ displayName: "Synthetic listed minister" }) },
+  { path: "/api/workspaces/[tenantId]/ministers/[ministerId]/photo", method: "GET", ...p("contacts:read", 403),
+    prepare: async (fixture) => ({ params: await seedMinister(fixture) }),
+    verify: (text) => expect(text).toBe("synthetic") },
+  { path: "/api/workspaces/[tenantId]/ministers/[ministerId]/report", method: "POST", ...p("contacts:read", 403), tables: [ministerProfiles],
+    prepare: async (fixture) => ({ params: await seedMinister(fixture), body: { reason: "other" } }),
+    verify: (text) => expect(JSON.parse(text)).toEqual({ reported: true }) },
+  { path: "/api/workspaces/[tenantId]/ministers/[ministerId]/shortlist", method: "PUT", ...p("contacts:write", 403), tables: [ministerShortlists],
+    prepare: async (fixture) => ({ params: await seedMinister(fixture), body: { shortlisted: true } }),
+    verify: (text) => expect(JSON.parse(text)).toEqual({ shortlisted: true }) },
+  // Invitations and contact requests (0287): the matrix ministry is not a verified church, so an allowed role is told there is nothing.
+  { path: "/api/workspaces/[tenantId]/ministers/[ministerId]/invitation", method: "GET", ...p("contacts:read", 403), status: 404,
+    prepare: async (fixture) => ({ params: await seedMinister(fixture) }) },
+  { path: "/api/workspaces/[tenantId]/ministers/[ministerId]/invitation", method: "POST", ...p("contacts:read", 403), status: 404, tables: [inquiries],
+    prepare: async (fixture) => ({ params: await seedMinister(fixture), body: { message: "Come and serve" } }) },
+  { path: "/api/workspaces/[tenantId]/ministers/[ministerId]/invitation", method: "DELETE", ...p("contacts:read", 403), status: 404, tables: [inquiries],
+    prepare: async (fixture) => ({ params: await seedMinister(fixture) }) },
+  { path: "/api/workspaces/[tenantId]/inquiries", method: "GET", ...p("contacts:read", 403), status: 404 },
+  { path: "/api/workspaces/[tenantId]/inquiries/[inquiryId]", method: "POST", ...p("contacts:read", 403), status: 404, tables: [inquiries, inquiryBlocks],
+    prepare: () => ({ params: { inquiryId: "00000000-0000-4000-8000-000000000001" }, body: { action: "accept" } }) },
   // Account
   row("/api/account/delete", "POST", { allSignedIn: true }, 400, { confirm: "wrong" }),
   off("/api/account/donation-receipts", "GET"),
@@ -149,7 +176,9 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
   row("/campaigns/drafts/[draftId]/cover", "PUT", p("campaigns:write", 403), 404, version),
   row("/campaigns/drafts/[draftId]/cover/uploads", "POST", p("campaigns:write", 403), 404, cover),
   // Church directory and network
+  row("/church-directory", "GET", { staff: ["owner", "admin"], denied: 404 }, 200),
   row("/church-directory", "PUT", { staff: ["owner"], denied: 404 }, 200, { optedIn: false }),
+  row("/church-directory", "POST", { staff: ["owner"], denied: 404 }, 200),
   row("/church-network", "GET", { staff: ["owner"], denied: 404 }, 200),
   { ...row("/church-network", "POST", { staff: ["owner"], denied: 404 }, 200, undefined, [churchNetworkLinks]),
     prepare: async ({ admin, people }: MatrixFixture, records: Records) => {
@@ -243,6 +272,7 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
   { ...row("/profile/images/[field]", "GET", { staff: writers, denied: 404 }, 302), prepare: () => ({ params: { field: "logo" } }) } as MatrixCase<Records>,
   { ...row("/link-in-bio/publication", "POST", p("bio:manage", 403), 200, undefined, [bioPages]),
     prepare: async (fixture: MatrixFixture) => ({ body: { action: "unpublish", version: await bioVersion(fixture) } }) } as MatrixCase<Records>,
+  row("/link-in-bio/visibility", "PUT", p("bio:manage", 403), 200, { visibility: "unlisted" }, [bioPages]),
   // Newsletter
   row("/newsletter/images", "POST", p("newsletter:campaigns", 404), 200, { name: "matrix.png", mime: "image/png", size: 12, checksum: "a".repeat(64) }),
   row("/newsletter/images/suggest", "POST", p("newsletter:campaigns", 404), 400, { videoUrl: "https://video.example.invalid/x" }),

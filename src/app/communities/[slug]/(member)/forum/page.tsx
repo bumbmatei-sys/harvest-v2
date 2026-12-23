@@ -9,6 +9,7 @@ import { myWarnings } from "@/server/community-moderation";
 import { WarningAlerts } from "@/components/communities/warning-alerts";
 import { WelcomeCard } from "@/components/communities/welcome-card";
 import { pageSession } from "@/server/page-session";
+import { savedPostIds } from "@/server/saved-posts";
 import { serverNow } from "@/server/event-page";
 import { communitiesEnabled } from "@/server/communities-mode";
 import { orPublicPage } from "@/server/community-member-page";
@@ -35,6 +36,7 @@ export default async function ForumPage({ params, searchParams }: Props) {
   const { context, posts, hasMore } = await listPosts(getDb(), session.user.id, slug, { category, sort, page }).catch(orPublicPage(slug));
   const t = await getTranslations("CommunityForum"), format = await getFormatter(), base = `/communities/${context.slug}/forum`;
   const warnings = await myWarnings(getDb(), session.user.id, slug);
+  const saved = new Set(await savedPostIds(getDb(), session.user.id));
   // C15a: "Introduce yourself" opens the composer on the introductions category.
   const composeIn = context.canCreatePost ? context.categories.find((c) => c.id === query.new && (context.canModerate || !c.hostsOnly))?.id : undefined;
   const href = (next: { category?: string; sort?: string; page?: number }) => { const q = new URLSearchParams(); const c = "category" in next ? next.category : category, s = next.sort ?? sort;
@@ -46,7 +48,7 @@ export default async function ForumPage({ params, searchParams }: Props) {
   const people = canPost ? (await memberDirectory(getDb(), session.user.id, slug)).members.filter((m) => m.userId !== session.user.id).map((m) => ({ id: m.userId, name: m.name })) : [];
   const chips = [{ id: undefined, name: t("allPosts"), emoji: null, hostsOnly: false }, ...context.categories];
   const tp = await getTranslations("CommunityPhone.forum"), now = serverNow();
-  const menuFor = (post: (typeof posts)[number]) => <PostMenu slug={context.slug} copyHref={communityPostLink(context.slug, post.id)} post={{ id: post.id, title: post.title, pinned: post.pinned, held: post.held, harvestHidden: post.harvestHidden }} isAuthor={post.authorId === session.user.id} canModerate={context.canModerate} />;
+  const menuFor = (post: (typeof posts)[number]) => <PostMenu slug={context.slug} copyHref={communityPostLink(context.slug, post.id)} post={{ id: post.id, title: post.title, pinned: post.pinned, held: post.held, harvestHidden: post.harvestHidden }} isAuthor={post.authorId === session.user.id} canModerate={context.canModerate} saved={saved.has(post.id)} />;
   // Phones (founder mockup): title with the Write button, category chips, post cards, Newer and Older. Writing keeps the existing composer window.
   const phone = <div className="cp cp-main lg:hidden" data-forum-phone="">
     <div className="cp-between"><div><h1 className="cp-h1">{tp("title")}</h1><p className="cp-sub">{tp("subtitle")}</p></div>
@@ -88,7 +90,7 @@ export default async function ForumPage({ params, searchParams }: Props) {
       {posts.length === 0 ? <EmptyState illustration="emptyCommunity" title={t("empty")} />
         : <ul className="space-y-4">{posts.map((post, index) => <li key={post.id}>
           {post.pinned && index === 0 && <p className="mb-2 text-sm text-muted-foreground lg:hidden" data-forum-pinned="">{t("pinned")}</p>}<PostCard slug={context.slug} post={post} category={categoryName(post.categoryId)}
-          menu={<PostMenu slug={context.slug} copyHref={communityPostLink(context.slug, post.id)} post={{ id: post.id, title: post.title, pinned: post.pinned, held: post.held, harvestHidden: post.harvestHidden }} isAuthor={post.authorId === session.user.id} canModerate={context.canModerate} />} /></li>)}</ul>}
+          menu={<PostMenu slug={context.slug} copyHref={communityPostLink(context.slug, post.id)} post={{ id: post.id, title: post.title, pinned: post.pinned, held: post.held, harvestHidden: post.harvestHidden }} isAuthor={post.authorId === session.user.id} canModerate={context.canModerate} saved={saved.has(post.id)} />} /></li>)}</ul>}
       {(page > 1 || hasMore) && <div className="pt-2"><ForumPager label={t("pages")} newer={{ label: t("newer"), href: page > 1 ? href({ page: page - 1 }) : null }}
         older={{ label: t("older"), href: hasMore ? href({ page: page + 1 }) : null }} /></div>}
     </section>

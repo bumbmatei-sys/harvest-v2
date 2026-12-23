@@ -101,9 +101,9 @@ test("coming back to a scrolled chapter, or opening a verse, shows the bar until
   await drag(cdp, 200);
   await expect(html).not.toHaveAttribute("data-chrome-hidden");
   await still(page);
-  await page.waitForFunction(() => Object.keys(document.querySelector('a[href="/coming-soon/bible"]') ?? {}).some((key) => key.startsWith("__reactProps")));
-  await page.locator('a[href="/coming-soon/bible"]').filter({ visible: true }).first().click();
-  await expect(page).toHaveURL(/coming-soon/);
+  await page.waitForFunction(() => Object.keys(document.querySelector('a[href="/bible/plans"]') ?? {}).some((key) => key.startsWith("__reactProps")));
+  await page.locator('a[href="/bible/plans"]').filter({ visible: true }).first().click();
+  await expect(page).toHaveURL(/bible\/plans/);
   await still(page);
   await page.goBack();
   await expect(page.locator('[data-reader-text] [data-verse="1"]').first()).toBeAttached();

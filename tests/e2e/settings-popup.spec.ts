@@ -4,7 +4,7 @@ import { expect as check, test, type Browser, type Locator, type Page } from "./
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
-import { openSection, pageMenuTrigger, tabItem, tabNames, unifiedNavOn } from "./helpers/unified-nav";
+import { openSection, tabItem, unifiedNavOn } from "./helpers/unified-nav";
 
 // Settings pop-up (profile menu) and the regrouped sidebar. Screenshots are written only when HARVEST_SHOTS_DIR is set.
 test.use({ actionTimeout: 20_000, reducedMotion: "reduce" });
@@ -24,8 +24,8 @@ async function sectionReady(page: Page, name: string) {
   await expect(panel.getByRole("heading", { name, level: 2, exact: true })).toBeVisible();
   const control: Record<string, Locator> = {
     Profile: panel.getByLabel("Display name"), Account: panel.getByRole("button", { name: /^Email address/ }),
-    "Ministry profile": panel.getByLabel("Ministry name"), Connections: panel.getByText("Social media", { exact: true }),
-    "Applications": panel.getByRole("button", { name: /^People/ }), Appearance: panel.getByRole("radiogroup", { name: "Themes" }),
+    "Ministry details": panel.getByLabel("Ministry name"), Connections: panel.getByText("Social media", { exact: true }),
+    "Module setup": panel.getByRole("button", { name: /^People/ }), Appearance: panel.getByRole("radiogroup", { name: "Themes" }),
   };
   await expect(control[name]).toBeVisible();
   await expect(panel.locator('[data-slot="skeleton"], [aria-busy="true"]')).toHaveCount(0);
@@ -62,10 +62,8 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   const patched = await (await page.request.patch(`${endpoint}/${community.id}`, { headers, data: { version: community.version, visibility: "listed", allowOpen: true } })).json();
   expect((await page.request.post(`${endpoint}/${community.id}/publish`, { headers, data: { version: patched.version, published: true } })).ok()).toBe(true);
   await page.goto(`/communities/${slug}`);
-  await page.getByRole("button", { name: "Join", exact: true }).click();
-  const join = page.getByRole("dialog", { name: /^Join / });
-  await join.getByLabel("I confirm I am 18 or older").click();
-  await join.getByRole("button", { name: "Join", exact: true }).click();
+  // Whoever created the community is already in it: the public page offers the way in, not Join (joining has its own spec).
+  await page.getByRole("link", { name: "Open", exact: true }).click();
   await expect(page.getByRole("link", { name: "Members", exact: true })).toBeVisible();
 
   // ---- Sidebar regroup: no Settings group, no settings rows, every built route still reachable ----------------------------------------------
@@ -109,14 +107,15 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   // ---- Open from the profile menu; sections for an owner; the Profile form saves through the member-profile route ----------------------------
   await page.goto(`${base}/crm/people`); await ready(page);
   await openFromMenu(page);
+  await expect(page).toHaveURL(/[?&]settings=ministry/);
+  await expect(dialog(page).getByRole("tab", { name: "Ministry" })).toHaveAttribute("aria-selected", "true");
+  // The side list is the phone list's own rows: the ministry's first, the person's under Personal.
+  expect(await sections(page).getByRole("button").allInnerTexts()).toEqual(["Ministry details", "Church profile", "Public identity", "Branding", "Locations", "Members and access", "Invitations", "Ownership", "General preferences", "Module setup", "Connections", "Financial preferences", "Payment connections", "Church network", "Referrals", "Plan and usage", "Billing", "Data management", "Activity and audit history", "Danger zone"]);
+  await sectionReady(page, "Ministry details");
+  await dialog(page).getByRole("tab", { name: "Personal" }).click();
   await expect(page).toHaveURL(/[?&]settings=profile/);
-  await expect(dialog(page).getByText("You", { exact: true })).toBeVisible();
-  await expect(sections(page).getByText("Ministry", { exact: true })).toBeVisible();
-  // Church network and Referrals are screens inside Connections (the church network is for owners only).
-  expect(await sections(page).getByRole("button").allInnerTexts()).toEqual(["Profile", "Account", "Appearance", "Notifications", "Calendar sync", "My ministries", "Privacy and permissions", "Security and devices", "Ministry profile", "Plan and usage", "Members and access", "Connections", "Applications", "Data and security", "Help and support"]);
-  await expect(page.getByRole("button", { name: /^Billing/ })).toHaveCount(0);
   await sectionReady(page, "Profile");
-  await dialog(page).getByRole("button", { name: /^Community profiles/ }).click();
+  await dialog(page).locator("[data-settings-content]").getByRole("button", { name: /^Community profiles/ }).click();
   await expect(dialog(page).getByLabel("Display name")).toBeVisible();
   await dialog(page).getByLabel("Display name").fill("Pastor Dan");
   await dialog(page).getByLabel("Bio").fill("Leads the Thursday Bible study.");
@@ -124,29 +123,31 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await dialog(page).getByLabel("Link 1 label").fill("Church site");
   await dialog(page).getByLabel("Link 1 address").fill("https://example.org");
   await dialog(page).getByRole("radio", { name: /^Private/ }).check();
-  await dialog(page).getByRole("button", { name: "Save profile", exact: true }).click();
-  await expect(page.getByText("Profile saved.")).toBeVisible();
-  expect(await (await page.request.get(`/api/communities/${slug}/profile`)).json()).toMatchObject({ displayName: "Pastor Dan", visibility: "private", links: [{ label: "Church site", url: "https://example.org" }] });
+  // It saves by itself: what the server holds is the proof.
+  const stored = async () => (await page.request.get(`/api/communities/${slug}/profile`)).json();
+  await expect.poll(stored).toMatchObject({ displayName: "Pastor Dan", bio: "Leads the Thursday Bible study.", visibility: "private", links: [{ label: "Church site", url: "https://example.org" }] });
   await dialog(page).getByLabel("Link 1 address").fill("http://insecure.example");
-  await dialog(page).getByRole("button", { name: "Save profile", exact: true }).click();
   await expect(dialog(page).getByRole("alert")).toContainText("https://");
-  // The invalid draft is still unsaved: the pop-up would ask before switching sections, so drop it here (the guard has its own spec).
-  await page.locator('[data-slot="sticky-save-bar"]').getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(dialog(page).getByText("Not saved yet")).toBeVisible();
+  expect((await stored()).links).toEqual([{ label: "Church site", url: "https://example.org" }]);
+  // With the address put right nothing is unsaved, so the pop-up does not ask before another section opens (the guard has its own spec).
+  await dialog(page).getByLabel("Link 1 address").fill("https://example.org");
+  await expect(dialog(page).getByText("Not saved yet")).toHaveCount(0);
 
   // ---- Keyboard: arrows, Home and End move between sections and open them; Escape closes and returns focus ------------------------------------
   await section(page, "Profile").focus();
   await page.keyboard.press("ArrowDown");
   await expect(section(page, "Account")).toBeFocused(); await expect(section(page, "Account")).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("ArrowDown");
-  await expect(section(page, "Appearance")).toHaveAttribute("aria-current", "page");
+  await expect(section(page, "Community profiles")).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("ArrowDown");
-  await expect(section(page, "Notifications")).toHaveAttribute("aria-current", "page");
+  await expect(section(page, "Appearance")).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("End");
-  await expect(section(page, "Help and support")).toBeFocused(); await expect(page).toHaveURL(/[?&]settings=help/);
+  await expect(section(page, "About Harvest")).toBeFocused(); await expect(page).toHaveURL(/[?&]settings=help(%2F|\/)soon(%2F|\/)about/);
   await page.keyboard.press("ArrowDown");
   await expect(section(page, "Profile")).toBeFocused();
   await page.keyboard.press("ArrowUp");
-  await expect(section(page, "Help and support")).toBeFocused();
+  await expect(section(page, "About Harvest")).toBeFocused();
   await page.keyboard.press("Home");
   await expect(section(page, "Profile")).toHaveAttribute("aria-current", "page"); await expect(page).toHaveURL(/[?&]settings=profile/);
   // Focus is trapped: Tab never leaves the dialog.
@@ -164,9 +165,9 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await expect(dialog(page).getByText("Social media", { exact: true })).toBeVisible();
   await expect(dialog(page).getByRole("button", { name: /^Instagram/ })).toContainText("Connect");
   await expect(dialog(page).getByRole("button", { name: "Add test account", exact: true })).toHaveCount(0);
-  await section(page, "Applications").click(); await sectionReady(page, "Applications");
+  await section(page, "Module setup").click(); await sectionReady(page, "Module setup");
   await dialog(page).getByRole("button", { name: /^People/ }).click();
-  await dialog(page).getByRole("link", { name: "Pipeline settings", exact: true }).click();
+  await dialog(page).getByRole("link", { name: "Pipelines", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${base}/crm/settings/pipelines$`));
   await expect(dialog(page)).toHaveCount(0);
   await page.goto(`${base}/crm/people?settings=nonsense`); await ready(page);
@@ -195,15 +196,12 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
     await expect(await tabItem(page, "Audience")).toBeVisible();
     await openSection(page, "Connections");
     await expect(await tabItem(page, "Sign-up forms")).toBeVisible();
-    // Pages opens the Ministry page first, with its title dropdown; Link in bio (owners and admins) is an editor that takes the sidebar over with its own steps; the header title dropdown stays.
+    // Pages opens the list of pages; "Your page" is an editor that takes the sidebar over with its own steps.
     await openSection(page, "Pages");
-    await expect(page).toHaveURL(`${base}/church-profile`);
-    await expect(pageMenuTrigger(page)).toBeVisible();
-    await (await tabItem(page, "Link in bio")).click(); // not openTab: the editor takes the page over, so the title is asserted after
+    await expect(page).toHaveURL(`${base}/pages`);
+    await page.locator('[data-publish-page="yourPage"]').click();
     await expect(page).toHaveURL(`${base}/link-in-bio`);
-    await expect(page.getByRole("group", { name: "Editing Link in bio" })).toBeVisible();
-    await expect(pageMenuTrigger(page)).toHaveText("Link in bio"); // the editor keeps the header, so Pages stays reachable from its title dropdown
-    expect(await tabNames(page)).toEqual(["Ministry page", "Link in bio"]);
+    await expect(page.getByRole("group", { name: "Editing Your page" })).toBeVisible();
     await page.goto(`${base}/social/planner`); await ready(page);
   } else {
     await page.getByRole("tab", { name: "Public", exact: true }).click();
@@ -221,13 +219,14 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
     await expect(nav.getByRole("link", { name: "Sender", exact: true })).toBeVisible();
   }
 
+  const PERSONAL = ["Profile", "Account", "Community profiles", "Appearance", "Notifications", "Language and region", "Calendar sync", "Privacy and permissions", "Security and devices", "Personal data", "My ministries", "Connected applications", "Help and support", "Terms and privacy", "About Harvest", "Sign out"];
   // ---- Roles: a member and a viewer see no Ministry group --------------------------------------------------------------------------------------------
   for (const role of ["admin", "member", "viewer"]) {
     const other = await member(browser, tenant, page, role);
     await other.page.goto(`${base}/crm/people?settings=connections`); await ready(other.page);
     await expect(dialog(other.page)).toBeVisible();
     const names = await sections(other.page).getByRole("button").allInnerTexts();
-    expect(names, role).toEqual(role === "admin" ? ["Profile", "Account", "Appearance", "Notifications", "Calendar sync", "My ministries", "Privacy and permissions", "Security and devices", "Ministry profile", "Members and access", "Connections", "Applications", "Data and security", "Help and support"] : ["Profile", "Account", "Appearance", "Notifications", "Calendar sync", "My ministries", "Privacy and permissions", "Security and devices", "Saved items", "Help and support"]);
+    expect(names, role).toEqual(role === "admin" ? ["Ministry details", "Church profile", "Public identity", "Branding", "Locations", "Members and access", "Invitations", "Ownership", "General preferences", "Module setup", "Connections", "Financial preferences", "Payment connections", "Referrals", "Data management", "Activity and audit history"] : PERSONAL);
     // The non-production test credential travels only to staff: a member's page payload never carries it.
     expect((await other.page.content()).includes("harvest-test-credential"), `${role} payload carries the test credential`).toBe(role === "admin");
     if (role !== "admin") await expect(section(other.page, "Profile"), `${role} deep link falls back`).toHaveAttribute("aria-current", "page");
@@ -236,7 +235,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
 
   // ---- Axe, no horizontal scroll and screenshots: every section, light and dark, desktop and phone ------------------------------------------------
   const session = await page.context().newCDPSession(page);
-  const all: [string, string][] = [["profile", "Profile"], ["account", "Account"], ["appearance", "Appearance"], ["ministry", "Ministry profile"], ["connections", "Connections"], ["modules", "Applications"]];
+  const all: [string, string][] = [["profile", "Profile"], ["account", "Account"], ["appearance", "Appearance"], ["ministry", "Ministry details"], ["connections", "Connections"], ["modules", "Module setup"]];
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     for (const [kind, width, height] of [["desktop", 1280, 900], ["phone", 360, 800]] as const) {
@@ -284,7 +283,7 @@ test("Settings pop-up: Escape then an immediate reopen on a slow renderer opens 
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   await page.goto(`/workspaces/${tenant}/crm/people?settings=modules`); await ready(page);
-  await expect(section(page, "Applications")).toHaveAttribute("aria-current", "page");
+  await expect(section(page, "Module setup")).toHaveAttribute("aria-current", "page");
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 8 });
   try {
@@ -294,21 +293,21 @@ test("Settings pop-up: Escape then an immediate reopen on a slow renderer opens 
       await page.getByRole("button", { name: "Account menu", exact: true }).click();
       await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
       await expect(dialog(page), `menu round ${round}`).toBeVisible();
-      await expect(section(page, "Profile")).toHaveAttribute("aria-current", "page");
-      await expect(page).toHaveURL(/[?&]settings=profile/);
-      await section(page, "Applications").click();
+      await expect(section(page, "Ministry details")).toHaveAttribute("aria-current", "page");
+      await expect(page).toHaveURL(/[?&]settings=ministry/);
+      await section(page, "Module setup").click();
       await expect(page).toHaveURL(/[?&]settings=modules/);
       // The tightest case: the opener's URL write lands in the same task as the close, before the router has rendered either.
       await page.evaluate(() => {
         document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
         const url = new URL(window.location.href);
-        url.searchParams.set("settings", "profile");
+        url.searchParams.set("settings", "connections");
         window.history.replaceState(null, "", url);
       });
       await expect(dialog(page), `same-task round ${round}`).toBeVisible();
-      await expect(section(page, "Profile")).toHaveAttribute("aria-current", "page");
-      await expect(page).toHaveURL(/[?&]settings=profile/);
-      await section(page, "Applications").click();
+      await expect(section(page, "Connections")).toHaveAttribute("aria-current", "page");
+      await expect(page).toHaveURL(/[?&]settings=connections/);
+      await section(page, "Module setup").click();
       await expect(page).toHaveURL(/[?&]settings=modules/);
     }
   } finally { await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 }); }
