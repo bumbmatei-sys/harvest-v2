@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { ChevronRight, Flag, Search } from "lucide-react";
 
 
+import { Badge } from "@/components/ui/badge";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { phoneAppPresentation } from "@/lib/phone-apps";
 import { Progress } from "@/components/ui/progress";
@@ -29,19 +30,20 @@ type ChipId = (typeof chips)[number];
  * Campaigns on a phone (Harvest Mobile M6): the phone list header's search, chips All / Active / Completed (navigation reference) and the count (placed by PhoneListHead), then one
  * card per campaign with its name, goal, status, the checklist bar ("64% complete") when the list sends progress, and its end date. Desktop never shows it.
  */
-export function CampaignPhoneList({ rows, root, total, completed = false, planning = false }: { rows: CampaignPhoneRow[]; root: string; total: number; /** The Completed view (archived or ended campaigns), a page of its own: `?status=completed`. */ completed?: boolean; /** The Planning view from the ••• sheet (`?status=planning`), a page of its own too. */ planning?: boolean }) {
-  const t = useTranslations("Campaigns");
+export function CampaignPhoneList({ rows, root, total, completed = false, archived = false, planning = false }: { rows: CampaignPhoneRow[]; root: string; total: number; /** The Completed view (ended projects), a page of its own: `?status=completed`. */ completed?: boolean; /** The Archived view, `?status=archived`. */ archived?: boolean; /** The Planning view from the ••• sheet (`?status=planning`), a page of its own too. */ planning?: boolean }) {
+  const t = useTranslations("Campaigns"), project = useTranslations("CampaignProject");
   const [query, setQuery] = useState(""), [view, setView] = useState<ChipId>("all");
   const needle = query.trim().toLowerCase();
-  const visible = useMemo(() => rows.filter((row) => (completed || view === "all" || row.status === view) && (!needle || row.name.toLowerCase().includes(needle))), [rows, view, needle, completed]);
+  const visible = useMemo(() => rows.filter((row) => (completed || archived || view === "all" || row.status === view) && (!needle || row.name.toLowerCase().includes(needle))), [rows, view, needle, completed, archived]);
 
   return <div {...phoneListFlat} className="hidden space-y-3 phone-list:block" data-density="compact" data-campaigns-phone="">
     <div {...phoneListSlot("lead")} className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
       <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("searchProjects")} placeholder={t("searchProjects")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
     <div {...phoneListSlot("chips")}><ChipRow label={t("statusTabs")} labelHidden className="mx-0 px-0"
-      chips={[...chips.map((key) => ({ id: key, label: key === "all" ? t("all") : t(`statuses.${key}`), active: !completed && !planning && view === key, ...(completed || planning ? { href: root } : { onSelect: () => setView(key) }) })),
-        { id: "completed", label: t("statuses.completed"), active: completed, href: `${root}?status=completed` }]} /></div>
-    <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("count", { count: (completed || view === "all") && !needle ? total : visible.length })}</span></p>
+      chips={[...chips.map((key) => ({ id: key, label: key === "all" ? t("all") : t(`statuses.${key}`), active: !completed && !archived && !planning && view === key, ...(completed || archived || planning ? { href: root } : { onSelect: () => setView(key) }) })),
+        { id: "completed", label: t("statuses.completed"), active: completed, href: `${root}?status=completed` },
+        { id: "archived", label: project("archived"), active: archived, href: `${root}?status=archived` }]} /></div>
+    <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("count", { count: (completed || archived || view === "all") && !needle ? total : visible.length })}</span></p>
     {visible.length ? <ul className="grid gap-4" aria-label={t("title")}>
       {visible.map((campaign) => {
         const percent = campaign.progress && campaign.progress.total > 0 ? Math.round((campaign.progress.done / campaign.progress.total) * 100) : null;
@@ -51,6 +53,7 @@ export function CampaignPhoneList({ rows, root, total, completed = false, planni
               <AppTile app={phoneAppPresentation("projects")} className="size-8 rounded-[9px] [&>svg]:size-[18px]" />
               <span className="min-w-0 flex-1"><span className="block break-words text-sm font-[550]">{campaign.name}</span>
                 <span className="text-muted-foreground block text-[13px]">{t("listRowTasks", { type: t(`types.${campaign.type}`), count: campaign.tasks })}</span></span>
+              {archived && <Badge variant="secondary">{project("archived")}</Badge>}
               <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
             </span>
             {percent !== null && <span className="mt-3 flex flex-col gap-1.5">
@@ -60,6 +63,6 @@ export function CampaignPhoneList({ rows, root, total, completed = false, planni
           </Link>
         </li>;
       })}
-    </ul> : <EmptyState icon={Flag} solid title={needle ? t("noMatch") : rows.length ? t("noneInView") : t("phoneEmptyTitle")} />}
+    </ul> : <EmptyState icon={Flag} solid title={needle ? t("noMatch") : rows.length ? t("noneInView") : completed ? t("emptyCompleted") : archived ? t("emptyArchived") : t("phoneEmptyTitle")} />}
   </div>;
 }

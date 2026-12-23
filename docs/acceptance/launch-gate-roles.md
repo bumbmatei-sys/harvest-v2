@@ -351,6 +351,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/blog/posts/[postId]/state` | POST | POST |
 | `/api/workspaces/[tenantId]/campaigns` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]` | GET | GET |
+| `/api/workspaces/[tenantId]/campaigns/[campaignId]/archive` | POST | POST |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/boards` | GET | GET |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/boards/milestones` | POST | POST |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/boards/milestones/[milestoneId]` | PATCH, DELETE | PATCH, DELETE |

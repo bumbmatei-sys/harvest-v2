@@ -111,7 +111,7 @@ test("desktop: CRM people and campaigns open in the docked side pane; reload kee
   await expect(pane(page).locator("[data-side-pane-full-page]")).toHaveCount(0);
   for (const value of ["person.1", `contact.${maria}`, `campaign.${campaign}.x`]) {
     await page.goto(`${root}/campaigns?pane=${value}`);
-    await expect(page.getByRole("heading", { name: "Campaigns", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Projects", level: 1 })).toBeVisible();
     await expect(pane(page)).toHaveCount(0);
   }
 

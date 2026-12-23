@@ -19,6 +19,7 @@ import { SidePaneButton } from "@/components/side-pane/side-pane-context";
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { ChipRow } from "@/components/discover/discover-chips";
 import { CampaignPhoneList } from "@/components/campaigns/campaign-phone-list";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
@@ -31,14 +32,14 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function CampaignsPage({ params, searchParams }: {
   params: Promise<{ tenantId: string }>; searchParams: Promise<{ page?: string; status?: string }>;
 }) {
-  const t = await getTranslations("Campaigns"), wizard = await getTranslations("CampaignWizard"), session = await pageSession(), { tenantId } = await params;
+  const t = await getTranslations("Campaigns"), project = await getTranslations("CampaignProject"), wizard = await getTranslations("CampaignWizard"), session = await pageSession(), { tenantId } = await params;
   if (!uuidInput.safeParse(tenantId).success) notFound();
-  const query = await searchParams, completed = query.status === "completed", planning = query.status === "planning";
+  const query = await searchParams, completed = query.status === "completed", planning = query.status === "planning", archived = query.status === "archived";
   const page = campaignPage.safeParse(query.page);
-  const read = (options: { completed?: boolean; ongoing?: boolean; planning?: boolean }) => listCampaigns(getDb(), session.user.id, tenantId, page.success ? page.data : 1, options)
+  const read = (options: { completed?: boolean; ongoing?: boolean; planning?: boolean; archived?: boolean }) => listCampaigns(getDb(), session.user.id, tenantId, page.success ? page.data : 1, options)
     .catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   // The phone All leaves ended campaigns out (they are under Completed); desktop, with no Completed view, still lists them.
-  const [result, phone] = await Promise.all([read({ completed }), completed ? null : read({ ongoing: true, planning })]);
+  const [result, phone] = await Promise.all([read({ completed, archived }), completed || archived ? null : read({ ongoing: true, planning })]);
   const shown = phone ?? result;
   if (!result || !shown) notFound();
   const workspace = await getWorkspace(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
@@ -70,26 +71,28 @@ export default async function CampaignsPage({ params, searchParams }: {
         {canStart && <PhoneRoundButton asChild label={wizard("newCampaign")} data-list-add className="lg:hidden"><Link href={`${root}/new`}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton>}
       </div>
     </div>
-    <CampaignPhoneList rows={phoneRows} root={root} total={shown.total} completed={completed} planning={planning} />
+    <CampaignPhoneList rows={phoneRows} root={root} total={shown.total} completed={completed} archived={archived} planning={planning} />
     <div className="space-y-4 phone-list:hidden">
+    {/* Where an archived project is found again from 1024px; a phone has it under Completed. */}
+    <ChipRow label={t("statusTabs")} labelHidden className="mx-0 px-0 max-lg:hidden" chips={[{ id: "all", label: t("all"), active: !archived, href: root }, { id: "archived", label: project("archived"), active: archived, href: `${root}?status=archived` }]} />
     {result.campaigns.length ? <ItemGroup aria-label={t("title")} className="gap-2">
       {result.campaigns.map((campaign) => <div key={campaign.id} role="listitem" className="flex items-center gap-1"><Item variant="outline" asChild>
         <Link href={`${root}/${campaign.id}`} className="min-w-0 flex-1 bg-card">
           <ItemMedia className="max-sm:hidden"><CampaignCoverPlaceholder type={campaign.type} className="aspect-[4/3] w-20 rounded-md" /></ItemMedia>
           <ItemContent className="min-w-0"><ItemTitle className="max-w-full break-words">{campaign.name}</ItemTitle>
             <ItemDescription>{t(`types.${campaign.type}`)}</ItemDescription></ItemContent>
-          <Badge variant="secondary">{t(`statuses.${campaign.status}`)}</Badge><ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <Badge variant="secondary">{archived ? project("archived") : t(`statuses.${campaign.status}`)}</Badge><ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </Link>
       </Item>
         {/* Phase 0 S5: the campaign summary in the shared side pane, beside the list. */}
         <SidePaneButton target={{ view: "campaign", id: campaign.id }} name={campaign.name} /></div>)}
     </ItemGroup> : <Empty className="border border-solid bg-card py-16">
       <EmptyHeader><EmptyMedia><AccentIcon icon={Flag} accent="primary" size="lg" /></EmptyMedia>
-        <EmptyTitle><h2>{t(result.total ? "emptyPage" : "emptyTitle")}</h2></EmptyTitle><EmptyDescription>{t("emptyDescription")}</EmptyDescription>
+        <EmptyTitle><h2>{t(result.total ? "emptyPage" : archived ? "emptyArchived" : completed ? "emptyCompleted" : "emptyTitle")}</h2></EmptyTitle>{!archived && !completed && <EmptyDescription>{t("emptyDescription")}</EmptyDescription>}
       </EmptyHeader>
     </Empty>}
     </div>
-    {phone ? <><div className="phone-list:hidden">{pager(result)}</div><div className="hidden phone-list:block">{pager(shown, planning ? "&status=planning" : "")}</div></> : pager(result, "&status=completed")}
+    {phone ? <><div className="phone-list:hidden">{pager(result)}</div><div className="hidden phone-list:block">{pager(shown, planning ? "&status=planning" : "")}</div></> : pager(result, archived ? "&status=archived" : "&status=completed")}
     <p className="flex items-center gap-1.5 text-xs text-muted-foreground [[data-unified-phone]_&]:max-lg:hidden"><LockKeyhole className="size-3.5" aria-hidden="true" />{t("private")}</p>
   </PhoneListHead>;
 }

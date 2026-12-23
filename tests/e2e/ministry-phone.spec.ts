@@ -142,7 +142,7 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
       await phone.goto(`${root}/campaigns`);
       await expect(phone.locator('[data-campaign-card="Autumn Welcome"]')).toBeVisible();
       expect(await phoneListOrderProblems(phone), `campaigns ${width} header order`).toEqual([]);
-      await expect(phone.locator("[data-phone-count]")).toHaveText("2 campaigns");
+      await expect(phone.locator("[data-phone-count]")).toHaveText("2 projects");
       for (const name of ["Autumn Welcome", "City outreach"]) await expect(phone.locator(`[data-campaign-card="${name}"]`)).toContainText(/ · /);
       await audit(phone, `campaigns-${width}`, true);
     }
