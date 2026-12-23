@@ -221,8 +221,8 @@ test("public ministry page", async ({ page, browser }) => {
   await me.getByRole("button", { name: "Mark all read" }).click();
   await expect(me.getByRole("button", { name: "Mark all read" })).toHaveCount(0);
   await expect(rows.first()).not.toContainText("New");
-  // The Following chip's own address (the chips themselves are covered in r5-churches and personal-fixes).
-  await me.goto("/account/churches?show=following");
+  await me.goto("/account/churches");
+  await me.getByRole("link", { name: "Following", exact: true }).click();
   const row = me.getByTestId("ministry-row");
   await expect(row).toContainText("Open Fields Ministry");
   await accountAudit(me, "churches-following");

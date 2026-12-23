@@ -71,7 +71,8 @@ test("Profile opens a ministry, and an RSVP is quiet until answered", async ({ p
 
 test("the Churches chips work before the page's scripts run", async ({ browser }) => {
   test.setTimeout(240_000);
-  const context = await browser.newContext({ baseURL: origin, javaScriptEnabled: false, viewport: { width: 390, height: 844 } }), page = await context.newPage();
+  // Wide screens show the chips beside the map at once; a phone keeps them in the map's list.
+  const context = await browser.newContext({ baseURL: origin, javaScriptEnabled: false, viewport: { width: 1440, height: 900 } }), page = await context.newPage();
   try {
     await signIn(page);
     await page.goto("/account/churches");
@@ -91,4 +92,19 @@ test("a long address on Profile wraps so its domain stays readable", async ({ pa
   const email = page.locator("[data-account-profile-card] p").last();
   await expect(email).toContainText("@example.invalid");
   expect(await email.evaluate((node) => node.scrollWidth <= node.clientWidth && node.getBoundingClientRect().right <= window.innerWidth)).toBe(true);
+});
+
+test("Churches keeps the map's place while the page loads", async ({ page, browser }) => {
+  test.setTimeout(240_000);
+  await signIn(page);
+  // A map file that answers slowly enough never to fail here: only the frame is measured.
+  await page.route("**/*.pmtiles", () => undefined);
+  const bare = await browser.newContext({ baseURL: origin, javaScriptEnabled: false, storageState: await page.context().storageState(), viewport: { width: 390, height: 844 } });
+  try {
+    const early = await bare.newPage();
+    const frame = async (on: typeof page) => { await on.goto("/account/churches"); const box = await on.locator("[data-church-map-all]").boundingBox(); return box && [Math.round(box.y), Math.round(box.height)]; };
+    const before = await frame(early);
+    expect(before).not.toBeNull();
+    await expect.poll(async () => frame(page)).toEqual(before);
+  } finally { await bare.close(); }
 });

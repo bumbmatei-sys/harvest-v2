@@ -15,12 +15,13 @@ import { ResponsivePanel } from "@/components/responsive-panel";
 import { request } from "@/hooks/use-request";
 import type { FollowedMinistry } from "@/server/follows";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
 import { ChipRow, chipClass } from "@/components/discover/discover-chips";
 import { useMyRequests } from "@/components/inquiries/my-requests";
 import { RequestCard } from "@/components/inquiries/request-card";
 import { EmptyState } from "@/components/empty-state";
-import { useMapStyle } from "@/components/map/use-map-style";
+import { streetsConfigured, useMapStyle } from "@/components/map/use-map-style";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -127,7 +128,8 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
   const good = useRef<{ next: Narrowed; within: number | null; matched: Found | null; area: Found | null }>({ next: {}, within: null, matched: null, area: null });
   const [placed, setPlaced] = useState<{ name: string; points: Spot[] } | null>(null);
   const style = useMapStyle();
-  const map = !!style && hasStreets(style) && !failed;
+  // The map's frame is drawn from the server on: a list that turned into a map once the scripts loaded moved the chips under a tap.
+  const map = streetsConfigured && !failed && (!style || hasStreets(style));
 
   const wanted = text.trim().toLocaleLowerCase();
   // Typing waits a moment; then the map moves to what was found. Searching an area takes that back, so the map stays where it was put.
@@ -312,7 +314,7 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
           {further}
         </div>
         {map && <div className={cn("relative min-h-80 overflow-hidden rounded-2xl border lg:h-[calc(100dvh-7.625rem)]", switcher ? "h-[calc(100dvh-18.5rem)]" : "h-[calc(100dvh-15rem)]")} data-church-map-all="">
-          <ChurchesMap style={style} position={position} only={wanted || filter === "following" || radius !== null ? new Set(shown.map((church) => church.ministryId)) : null} onOpen={open} onLook={setLooked} found={found} narrowed={narrowed} radiusKm={radius} onError={() => setFailed(true)} />
+          {!style ? <Skeleton className="absolute inset-0" /> : <ChurchesMap style={style} position={position} only={wanted || filter === "following" || radius !== null ? new Set(shown.map((church) => church.ministryId)) : null} onOpen={open} onLook={setLooked} found={found} narrowed={narrowed} radiusKm={radius} onError={() => setFailed(true)} />}
           <div className="absolute inset-x-3 top-3 z-10 flex justify-between gap-2 lg:hidden">
             <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full", onMap)} aria-label={onList ? t("openListFiltered", { count: onList }) : undefined} onClick={() => setListOpen(true)}><List aria-hidden="true" />{t("openList")}
               {onList > 0 && <Badge aria-hidden="true" data-church-filter-count="" className="min-w-5 justify-center rounded-full px-1.5">{onList}</Badge>}</Button>
