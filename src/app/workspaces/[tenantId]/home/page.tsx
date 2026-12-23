@@ -164,9 +164,8 @@ export default async function MinistryHomePage({ params, searchParams }: { param
       // The reference's end column: the time of day, or "Overdue" in red.
       end: row.overdue ? b("workOverdue") : row.at && !row.allDay ? clock(new Date(row.at), home.timeZone) : b("workToday"),
       overdue: row.overdue, href: row.href }));
-    const projects = body.projects?.map((project) => { const total = project.open + project.done;
-      return { id: project.id, name: project.name, percent: total === 0 ? 0 : Math.round((project.done / total) * 100), href: `${root}/crm/tasks?project=${project.id}&assignee=all`,
-        subtitle: total === 0 ? b("noProjectTasks") : b("projectTaskCount", { count: total }) }; }) ?? null;
+    const projects = body.projects?.map((project) => ({ id: project.id, name: project.name, percent: project.total === 0 ? 0 : Math.round((project.done / project.total) * 100), href: `${root}/campaigns/${project.id}`,
+      subtitle: project.tasks === 0 ? b("noProjectTasks") : b("projectTaskCount", { count: project.tasks }) })) ?? null;
     homeBody = <MinistryHomeBody attention={home.listing && { title: t(home.listing.hidden ? "listing.hidden" : "listing.due"), subtitle: t("listing.type"), href: churchListingHref(root) }} tenantId={tenantId} quick={quickCards} apps={apps} favorites={favorites} collapsed={layout.collapsedGroups} order={homeGroupOrder(layout.groupOrder)} hidden={layout.hiddenGroups}
       defaults={defaultFavorites(workspace.audience).filter((id) => apps.some((app) => app.id === id))} work={work}
       projects={projects} recent={home.focus === undefined && recent.length === 0 ? null : recent.map((row) => ({ id: row.key, title: row.title, subtitle: row.meta, href: row.href }))}
