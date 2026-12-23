@@ -50,3 +50,10 @@ export async function readBoundedBytes(request: Request, maxBytes: number): Prom
     reader.releaseLock();
   }
 }
+
+/**
+ * The body of a signed-in person's own write: 64 KB unless the route says otherwise, refused with 413 while it is still arriving, so nobody can make
+ * the server hold a huge body before the input check sees it.
+ */
+export const readPersonalJson = (request: Request, maxBytes = 64 * 1024) =>
+  readBoundedJson(request, maxBytes, () => new AccessError(413, message("Errors.checkTheSuppliedDetails")));
