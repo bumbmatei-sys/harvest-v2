@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createBackLayers, type HistoryLike } from "../../src/lib/back-layers";
+import { createBackLayers, keepMarks, type HistoryLike } from "../../src/lib/back-layers";
 
 // A small model of the browser's history: entries with a state and an address; back() reports the entry it lands on.
 function browser() {
@@ -71,5 +71,19 @@ describe("back layers", () => {
     expect(api.url()).toBe("/record");
     api.userBack();
     expect(api.url()).toBe("/list");
+  });
+});
+
+describe("the router rewriting an entry", () => {
+  it("keeps the marks at the same address, not at another one", () => {
+    let state: unknown = { harvestLayer: "a", harvestSettings: ["home"], other: 1 };
+    const history = { get state() { return state; }, replaceState(data: unknown, _unused: string, _url?: string | URL | null) { state = data; } };
+    keepMarks(history, () => "https://harvest.test/w/home");
+    history.replaceState({ router: true }, "", "/w/home");
+    expect(state).toEqual({ router: true, harvestLayer: "a", harvestSettings: ["home"] });
+    history.replaceState({ harvestLayer: "b" }, "");
+    expect(state).toEqual({ harvestLayer: "b", harvestSettings: ["home"] });
+    history.replaceState({ router: true }, "", "/w/tasks");
+    expect(state).toEqual({ router: true });
   });
 });

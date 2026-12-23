@@ -195,3 +195,22 @@ test("after a reload on a closed sheet's entry, the first Back still leaves", as
   await page.goBack();
   await expect(page).toHaveURL(/\/campaigns$/);
 });
+
+test("saves made while a form is open leave no dead Back presses", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const root = await ministry(page, "save-back");
+  await page.goto(`${root}/crm/people`);
+  await page.goto(`${root}/crm/tasks`);
+  for (const title of ["First synthetic task", "Second synthetic task", "Third synthetic task"]) {
+    await page.getByRole("button", { name: "New task", exact: true }).first().click();
+    const dialog = page.getByRole("dialog").filter({ has: page.locator("#task-title") });
+    await dialog.getByLabel("Title", { exact: true }).fill(title);
+    await dialog.getByRole("button", { name: /^(Create|Add|Save)/ }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByText(title).first()).toBeVisible();
+    await page.waitForLoadState("networkidle");
+  }
+  await page.goBack();
+  await expect(page).toHaveURL(/\/crm\/people$/);
+});

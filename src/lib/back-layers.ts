@@ -10,6 +10,24 @@ export type HistoryLike = { readonly state: unknown; pushState(data: unknown, un
 const KEY = "harvestLayer";
 const idOf = (state: unknown) => (state && typeof state === "object" ? (state as Record<string, unknown>)[KEY] as string | undefined : undefined);
 
+type Replaceable = { readonly state: unknown; replaceState(data: unknown, unused: string, url?: string | URL | null): void };
+const marked = new WeakSet<object>();
+/**
+ * The router rewrites the current entry's state (after a refresh, so after most saves) and would drop our marks, leaving an entry nothing knows about and
+ * one more dead Back press per save. A rewrite at the same address keeps every `harvest…` mark it does not set itself.
+ */
+export function keepMarks(history: Replaceable, url: () => string) {
+  if (marked.has(history)) return;
+  marked.add(history);
+  const replace = history.replaceState.bind(history);
+  history.replaceState = (data, unused, to) => {
+    const before = history.state as Record<string, unknown> | null;
+    const here = url(), same = to === undefined || to === null || new URL(to, here).href === here;
+    const kept = same && before && typeof before === "object" ? Object.entries(before).filter(([key]) => key.startsWith("harvest") && !(data && typeof data === "object" && key in data)) : [];
+    replace(kept.length ? { ...(data as object | null), ...Object.fromEntries(kept) } : data, unused, to);
+  };
+}
+
 export function createBackLayers(history: HistoryLike, url: () => string) {
   const layers: Layer[] = [];
   let here: Entry = { layer: idOf(history.state), url: url() }, serial = 0;

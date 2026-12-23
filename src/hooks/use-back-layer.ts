@@ -1,9 +1,12 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { backLayers } from "@/lib/back-layers";
+import { backLayers, keepMarks } from "@/lib/back-layers";
 
 // Loaded again on an entry a closed layer left behind (a reload): the listener has to exist before the first Back.
-if (typeof window !== "undefined" && window.history.state?.harvestLayer) backLayers();
+if (typeof window !== "undefined") {
+  keepMarks(window.history, () => window.location.href);
+  if (window.history.state?.harvestLayer) backLayers();
+}
 
 /**
  * The open state of a sheet, dialog or menu, joined to the back button. Works controlled or not. `backCloses={false}` is for a surface that
