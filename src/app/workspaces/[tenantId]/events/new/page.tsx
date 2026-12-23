@@ -7,7 +7,7 @@ import { eventJoinLink, getEvent } from "@/server/events";
 import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
 import { AccessState } from "@/components/access-state";
-import { EventForm } from "@/components/events/event-form";
+import { EventBuilder } from "@/components/events/event-builder";
 import { duplicateFields, emptyFields } from "@/lib/event-form";
 import type { EventItem } from "@/lib/event-view";
 
@@ -28,5 +28,7 @@ export default async function NewEventPage({ params, searchParams }: { params: P
     fields = duplicateFields(source, link?.url ?? "", new Date(now));
     copiedJoinLink = link?.url;
   }
-  return <EventForm tenantId={tenantId} eventId={randomUUID()} initial={null} initialFields={fields} listHref={`/workspaces/${tenantId}/events`} rosterHref={null} now={now} copiedJoinLink={copiedJoinLink} />;
+  const list = `/workspaces/${tenantId}/events`, id = randomUUID();
+  return <EventBuilder tenantId={tenantId} ministry={{ name: workspace.name, logoUrl: null }} eventId={id} initial={null} initialFields={fields} initialPage={null}
+    listHref={list} rosterHref={null} teamHref={`${list}/${id}`} copiedJoinLink={copiedJoinLink} />;
 }
