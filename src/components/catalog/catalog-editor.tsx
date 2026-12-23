@@ -343,6 +343,9 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     </>;
   }
 
+  // The preview names whoever the public page would: the chosen author while they may be shown, else the ministry. No name while that is unknown.
+  const previewBy = author.data ? author.data.authors.find((row) => row.userId === author.data!.chosen)?.name ?? host : writable && initial ? null : host;
+
   if (builder && item) return <>
     {removeDialog}
     <CatalogBuilderPhone kind={kind} tenantId={tenantId} askRemove={guarded ? askRemove : undefined} restoreLesson={restoreLesson}
@@ -373,14 +376,14 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
       onSave={() => void run("save")} onPublish={() => void run("published")} onUnpublish={() => void run("draft")} onArchive={() => setArchiving(true)}
       access={accessPanel} sales={salesPanel} discover={<ListInDiscover key={`${state}:${item.visibility}`} tenantId={tenantId} type={kind === "course" ? "course" : "product"} id={item.id} canEdit={editable} />}
       library={<CatalogFilePicker tenantId={tenantId} value={form.fileIds} onChange={(next) => set("fileIds", next)} files={files} onFiles={setFiles} disabled={!editable} />}
-      preview={<CatalogPreview kind={kind} title={form.title} summary={form.summary} slug={form.slug} host={host} coverSrc={item.coverFileId && writable ? editorCoverSrc(tenantId, item.id, item.coverFileId) : null} />} />
+      preview={<CatalogPreview kind={kind} title={form.title} summary={form.summary} slug={form.slug} by={previewBy} coverSrc={item.coverFileId && writable ? editorCoverSrc(tenantId, item.id, item.coverFileId) : null} />} />
     <ConfirmDialog tone="destructive" open={archiving} onOpenChange={setArchiving} title={t("archiveTitle")} description={t("archiveBody")} cancelLabel={t("cancel")} confirmLabel={t("archive")}
       onConfirm={async () => { await run("archived"); setArchiving(false); }} />
     <ConfirmDialog keepFirst tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
   </>;
 
   return <EditorShell breadcrumb={breadcrumb} title={title} status={status} actions={actions} steps={steps} current={step} onStep={(id) => setStep(id as EditorStepId)}
-    stepsLabel={t("stepsLabel")} previewLabel={t("preview")} sidebar={sidebar} phoneSteps={phoneSteps} preview={<CatalogPreview kind={kind} title={form.title} summary={form.summary} slug={form.slug} host={host}
+    stepsLabel={t("stepsLabel")} previewLabel={t("preview")} sidebar={sidebar} phoneSteps={phoneSteps} preview={<CatalogPreview kind={kind} title={form.title} summary={form.summary} slug={form.slug} by={previewBy}
       coverSrc={item?.coverFileId && writable ? editorCoverSrc(tenantId, item.id, item.coverFileId) : null} />}>
     {phoneMenu}
     {alerts}
