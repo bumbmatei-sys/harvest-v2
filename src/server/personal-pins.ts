@@ -17,9 +17,9 @@ export function listPersonalPins(db: Database, userId: string) {
   return withUser(db, userId, (tx) => tx.select({
     id: pins.id, itemType: pins.itemType, itemId: pins.itemId, createdAt: pins.createdAt,
     title: sql<string>`coalesce(${personalNotes.title}, ${personalPrayers.title}, ${personalReminders.title}, '')`,
-    text: sql<string>`coalesce(left(${personalNotes.body}, 600), left(${personalPrayers.body}, 600), '')`,
     /** A reminder's day, so a link to it can open that day. */
     dueOn: personalReminders.dueOn,
+    text: sql<string>`coalesce(left(${personalNotes.body}, 600), left(${personalPrayers.body}, 600), '')`,
   }).from(pins)
     .leftJoin(personalNotes, and(eq(personalNotes.userId, userId), eq(personalNotes.id, pins.noteId)))
     .leftJoin(personalPrayers, and(eq(personalPrayers.userId, userId), eq(personalPrayers.id, pins.prayerId)))

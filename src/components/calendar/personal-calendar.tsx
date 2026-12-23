@@ -5,6 +5,7 @@ import { Bell, CalendarDays, Check, ChevronLeft, ChevronRight, Plus, Search } fr
 import { cn } from "@/lib/utils";
 import { addDays, dayOf, forgetOpenItem, isDay, reminderSavedEvent, stillAsked, localDay, localTime, sortItems, weekOf, windowAround, withinWindow, type CalendarItem } from "@/lib/personal-calendar";
 import { request } from "@/hooks/use-request";
+import { useIsMobile } from "@/hooks/use-mobile";
 import type { PersonalCalendar as Loaded } from "@/server/personal-calendar";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -34,6 +35,7 @@ export function PersonalCalendar({ openReminder, startDay, clocks = "en-US" }: {
   const [today, setToday] = useState<string | null>(null), [day, setDay] = useState<string | null>(startDay && isDay(startDay) ? startDay : null), [view, setView] = useState<View>("day");
   const [loaded, setLoaded] = useState<{ range: { from: string; to: string }; data: Loaded; stale: boolean } | "error" | null>(null);
   const [query, setQuery] = useState("");
+  const Month = useIsMobile() ? "h1" : "h2";
   const [openKey, setOpenKey] = useState<string | null>(openReminder ? `reminder:${openReminder}` : null);
   // The reminder being edited, as it was when Edit was tapped: the form and the save use only this, so a failed read or a newer version never turns it into a new one.
   const [editing, setEditing] = useState<{ id: string; version: number; title: string; day: string; time: string | null } | null>(null), [adding, setAdding] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false);
@@ -112,12 +114,14 @@ export function PersonalCalendar({ openReminder, startDay, clocks = "en-US" }: {
   return <div>
     <ToolScreen search={{ value: query, onChange: setQuery, label: t("search"), placeholder: t("searchPlaceholder") }} more={[settings]} moreTitle={t("title")} add={{ label: t("newEvent"), onClick: openNew }}>
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-[17px] font-semibold lg:text-page-title lg:tracking-tight" data-calendar-month>{fmt(day, { month: "long", year: "numeric" })}</h1>
+        <Month className="text-[17px] font-semibold" data-calendar-month>{fmt(day, { month: "long", year: "numeric" })}</Month>
         <div className="flex items-center gap-1.5">
           <Button type="button" variant="ghost" className={round} aria-label={t("previous")} onClick={() => move(-7)}><ChevronLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Button>
-          <Button type="button" variant="outline" className="relative h-[34px] rounded-full bg-transparent px-3.5 text-xs shadow-none after:absolute after:inset-x-0 after:-inset-y-[5px] lg:h-11" onClick={() => move(0)}>{t("today")}</Button>
+          <Button type="button" variant="outline" className="relative h-[34px] rounded-full bg-transparent px-3.5 text-xs shadow-none after:absolute after:inset-x-0 after:-inset-y-[5px] lg:h-9" onClick={() => move(0)}>{t("today")}</Button>
           <Button type="button" variant="ghost" className={round} aria-label={t("next")} onClick={() => move(7)}><ChevronRight aria-hidden="true" className="size-5 rtl:rotate-180" /></Button>
-          <PhoneRoundButton label={t("newEvent")} className="max-lg:hidden" onClick={openNew}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
+          <PhoneRoundButton label={t("newEvent")} className="max-lg:hidden lg:before:inset-1" onClick={openNew}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
+          {/* Desktop: Day and Week sit in the month's row. */}
+          <ChipRow label={t("viewLabel")} labelHidden chips={chips} className="mx-0 ms-3 flex-nowrap px-0 max-lg:hidden" />
         </div>
       </div>
       {/* Desktop: the search the phone header offers. */}
@@ -137,7 +141,7 @@ export function PersonalCalendar({ openReminder, startDay, clocks = "en-US" }: {
           </button>;
         })}
       </div>
-      <ChipRow label={t("viewLabel")} labelHidden chips={chips} className="mx-0 px-0" />
+      <ChipRow label={t("viewLabel")} labelHidden chips={chips} className="mx-0 px-0 lg:hidden" />
       {/* Desktop keeps its own day heading; phones use the group's. */}
       <h2 className="text-muted-foreground text-sm font-medium max-lg:hidden">{wanted || view === "week" ? groupTitle : fmt(day, { weekday: "long", month: "long", day: "numeric" })}</h2>
       <ToolGroup title={groupTitle} add={{ label: t("newEvent"), onClick: openNew }}>
@@ -159,7 +163,7 @@ export function PersonalCalendar({ openReminder, startDay, clocks = "en-US" }: {
             onClick={async () => { if (await write({ action: "done", id: open.id, version: open.version, done: !open.done })) setOpenKey(null); }}>{open.done ? t("markNotDone") : t("markDone")}</Button>
           <Button type="button" variant="secondary" disabled={busy} className={sheetSecondary} onClick={() => { setError(""); setEditing({ id: open.id!, version: open.version!, title: open.title, day: open.day, time: open.time }); }}>{t("editReminder")}</Button>
           {open.id && <PinButton key={open.id} itemType="reminder" itemId={open.id} />}
-          <ConfirmDialog trigger={<Button type="button" variant="secondary" className={sheetSecondary}>{t("remove")}</Button>}
+          <ConfirmDialog trigger={<Button type="button" variant="ghost" className="text-destructive h-12 w-full rounded-[13px] text-sm font-semibold">{t("remove")}</Button>}
             title={t("removeTitle")} description={t("removeDescription")} confirmLabel={t("remove")} cancelLabel={t("cancel")}
             onConfirm={async () => { if (!(await write({ action: "delete", id: open.id, version: open.version }))) return error || t("deleteFailed"); setOpenKey(null); }} />
         </div>}

@@ -84,7 +84,7 @@ export function EventCoverPicker({ endpoint, saved, coverFileId, version, url, o
         onDragOver={(event) => event.preventDefault()}
         onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
         onDrop={(event) => { event.preventDefault(); setDragging(false); void start(event.dataTransfer.files?.[0]); }}
-        className={cn("relative flex flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed border-input transition-colors", square ? "aspect-square size-24 shrink-0" : "aspect-video w-full p-4", invalid && "border-destructive",
+        className={cn("relative flex flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed border-input transition-colors", square ? "aspect-square size-24 shrink-0" : has ? "aspect-video w-full p-4" : "aspect-video w-full max-w-sm p-4", invalid && "border-destructive",
           "has-[input:focus-visible]:border-ring has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50 data-[dragging=true]:bg-accent/50", locked && "opacity-80")}>
         <input ref={input} id={inputId} type="file" accept={coverAccept} className="sr-only" disabled={locked} data-testid="cover-input"
           onChange={(event) => { const picked = event.target.files?.[0]; event.target.value = ""; void start(picked); }} />

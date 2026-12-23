@@ -6,7 +6,12 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 // A new page or route fails here until it is gated or listed.
 vi.mock("server-only", () => ({}));
 vi.mock("@/server/page-session", () => ({ pageSession: async () => ({ user: { id: "person", name: "Person", email: "person@example.test" }, session: { id: "s", createdAt: new Date() } }) }));
-vi.mock("@/db/client", () => ({ getDb: () => { throw new Error("REACHED_THE_DATABASE"); } }));
+const reads = vi.hoisted(() => ({ db: vi.fn((): unknown => { throw new Error("REACHED_THE_DATABASE"); }), activity: vi.fn(async () => []) }));
+vi.mock("@/db/client", () => ({ getDb: reads.db }));
+vi.mock("@/server/personal-activity", () => ({ listPersonalActivity: reads.activity }));
+vi.mock("@/server/free-create", () => ({ freeCreateOptions: async () => undefined }));
+// What followed ministries and communities posted is not one of the closed tools.
+vi.mock("@/server/followed-feed", () => ({ followedActivity: async () => ({ items: [] }) }));
 vi.mock("@/server/http", async (original) => ({ ...(await original<typeof import("@/server/http")>()), verifiedUser: async () => "person", verifyOrigin: () => {} }));
 vi.mock("next-intl/server", () => ({ getTranslations: async () => (key: string) => key, getLocale: async () => "en", getFormatter: async () => ({}) }));
 
@@ -60,5 +65,13 @@ describe("account pages and APIs in production with nothing switched on", () => 
     const handlers = methods.filter((method) => method in module_);
     expect(handlers.length).toBeGreaterThan(0);
     for (const method of handlers) expect(await notFound(() => module_[method](new Request("https://example.test/api?from=2026-01-01&to=2026-01-02", { method, ...(method === "GET" ? {} : { body: "{}" }) }), params)), method).toBe("404");
+  }, 60_000);
+  // Activity stays open, but what it would list of Notes, Prayer and Calendar is not even read while those are closed.
+  it("Activity reads no notes, prayers or reminders while they are closed", async () => {
+    const page = (await import(join(root, "src/app/account/activity/page.tsx"))) as { default: (...args: unknown[]) => Promise<unknown> };
+    reads.db.mockReturnValueOnce({});
+    vi.stubEnv("NODE_ENV", "production");
+    expect(await notFound(() => page.default(params))).toBe("rendered");
+    expect(reads.activity).not.toHaveBeenCalled();
   }, 60_000);
 });
