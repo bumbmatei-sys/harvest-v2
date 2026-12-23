@@ -112,7 +112,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await expect(page).toHaveURL(/[?&]settings=ministry/);
   await expect(dialog(page).getByRole("tab", { name: "Ministry" })).toHaveAttribute("aria-selected", "true");
   // The side list is the phone list's own rows: the ministry's first, the person's under Personal.
-  expect(await sections(page).getByRole("button").allInnerTexts()).toEqual(["Ministry details", "Church profile", "Public identity", "Branding", "Locations", "Members and access", "Invitations", "Ownership", "General preferences", "Module setup", "Connections", "Financial preferences", "Payment connections", "Church network", "Referrals", "Plan and usage", "Billing", "Data management", "Activity and audit history", "Danger zone"]);
+  expect(await sections(page).getByRole("button").allInnerTexts()).toEqual(["Ministry details", "Church profile", "Public identity", "Branding", "Locations", "Members and access", "Invitations", "Ownership", "General preferences", "Module setup", "Connections", "Financial preferences", "Payment connections", "Church network", "Referrals", "Plan and usage", "Billing", "Data management", "Activity and audit history", "Danger zone", "Appearance"]);
   await sectionReady(page, "Ministry details");
   await dialog(page).getByRole("tab", { name: "Personal" }).click();
   await expect(page).toHaveURL(/[?&]settings=profile/);
