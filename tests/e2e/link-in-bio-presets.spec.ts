@@ -1,0 +1,72 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect as check, test } from "./helpers/test";
+import { origin, signIn } from "./helpers/session";
+import { settleForAxe } from "./helpers/settle";
+
+// Suggested sections per kind of ministry and the short text block, on a phone. Synthetic data only.
+test.use({ actionTimeout: 30_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
+const expect = check.configure({ timeout: 30_000 });
+
+test("a missionary's suggested sections add no place, and a short text is kept", async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Field Work", audience: "evangelist_missionary" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  const builder = page.locator("[data-builder-screen]"), drawer = page.locator("[data-builder-drawer]");
+  // Each suggested section is a faint row with its own Add; no place is suggested for a missionary.
+  const suggested = builder.locator("[data-builder-suggested] button");
+  await expect(suggested).toHaveCount(5);
+  for (let added = 0; added < 5; added += 1) { await suggested.first().click(); await expect(drawer).toBeVisible(); await page.keyboard.press("Escape"); await expect(drawer).toHaveCount(0); }
+  await expect(builder.locator("[data-builder-block]")).toHaveCount(5);
+  await page.locator("[data-builder-add]").click();
+  await page.locator('[data-builder-tile="text"]').click();
+  await drawer.getByLabel("Heading").fill("Where we serve");
+  await drawer.getByRole("textbox", { name: "Text", exact: true }).fill("Villages in the north.\nVisitors are welcome.");
+  await settleForAxe(page);
+  expect((await new AxeBuilder({ page }).include("[data-builder-drawer]").disableRules(["target-size"]).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
+  await page.keyboard.press("Escape");
+
+  const endpoint = `/api/workspaces/${tenant}/link-in-bio`;
+  await expect.poll(async () => ((await (await page.request.get(endpoint)).json()).draft.blocks as { type: string }[]).map((block) => block.type))
+    .toEqual(["about", "message", "giving", "contacts", "share", "text"]);
+});
+
+test("a pasted address gets https://, a name and an icon by itself", async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Paste Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  await page.locator("[data-builder-add]").click();
+  await page.locator('[data-builder-tile="link"]').click();
+  const row = page.locator("[data-builder-drawer]"), url = row.getByLabel("Link (https)");
+  await url.fill("instagram.com/openfields");
+  await url.blur();
+  await expect(url).toHaveValue("https://instagram.com/openfields");
+  await expect(row.getByLabel("Label", { exact: true })).toHaveValue("Instagram");
+});
+
+test("a label the person has tapped is never filled, and every link field adds https://", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 320, height: 720 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Tap Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  // At 320 without a cover, "Add cover" is clear of the photo circle.
+  const cover = (await page.locator('[data-image-slot="cover"]').boundingBox())!, photo = (await page.locator('[data-image-slot="circle"]').boundingBox())!;
+  expect(photo.y).toBeGreaterThanOrEqual(cover.y + cover.height);
+  await page.locator("[data-builder-add]").click();
+  await page.locator('[data-builder-tile="link"]').click();
+  const drawer = page.locator("[data-builder-drawer]"), label = drawer.getByLabel("Label", { exact: true }), url = drawer.getByLabel("Link (https)");
+  await url.fill("example.org");
+  await label.click();
+  await expect(url).toHaveValue("https://example.org/");
+  await expect(label).toHaveValue("");
+  await page.keyboard.press("Escape");
+  await page.locator("[data-builder-add]").click();
+  await page.locator('[data-builder-tile="event"]').click();
+  const address = drawer.locator('input[type="url"]');
+  await address.fill("example.org/supper");
+  await address.blur();
+  await expect(address).toHaveValue("https://example.org/supper");
+});
+

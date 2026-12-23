@@ -35,62 +35,70 @@ test("page editor: ministry details, and the Save bar above the phone dock", asy
 
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
   await expect(page.locator('[data-slot="sidebar-wrapper"]')).toHaveAttribute("data-hydrated", "true");
-  await page.getByRole("button", { name: "Ministry details" }).first().click();
+  const builder = page.locator("[data-builder-screen]"), panel = (id: string) => page.locator(`[data-builder-panel="${id}"]`);
+  const openSection = async (id: string) => { await builder.locator(`[data-builder-section="${id}"]`).click(); await expect(panel(id)).toBeVisible(); };
+  const close = async () => { await page.keyboard.press("Escape"); await expect(page.locator("[data-builder-panel]")).toHaveCount(0); };
+  await openSection("details");
   await expect(page.locator('[data-detail="denomination"]')).toContainText("Baptist");
   await expect(page.locator('[data-detail="email"]')).toContainText("Hidden");
   await expect(page.locator('[data-detail="phone"]')).toContainText("Not added");
   await shots(page, "page-details", 390);
-  // Edit opens the one form in Settings; closing it comes back to the same step.
+  // Edit opens the one form in Settings; closing it comes back to the page.
   await page.getByRole("link", { name: "Edit details" }).click();
   await expect(page).toHaveURL(/settings=ministry/);
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(page.getByRole("dialog").first()).toBeVisible();
   await page.goBack();
+  await expect(builder).toBeVisible();
+  if (!await panel("details").count()) await openSection("details");
   await expect(page.locator('[data-detail="denomination"]')).toBeVisible();
+  await close();
 
-  // With unsaved page edits, Edit details opens without a warning, and the edit and the step are still there after.
-  await page.getByRole("button", { name: "Back" }).last().click();
+  // With a page edit that is not stored yet, Edit details opens without a warning, and the edit is still there after.
+  await openSection("profile");
   await page.getByLabel("Short bio (one line)").fill("Unsaved line");
-  await page.getByRole("button", { name: "Next" }).last().click();
+  await close();
+  await openSection("details");
   await page.getByRole("link", { name: "Edit details" }).click();
   await expect(page).toHaveURL(/settings=ministry/);
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await page.goBack();
-  await expect(page.locator('[data-detail="denomination"]')).toBeVisible();
-  await page.getByRole("button", { name: "Back" }).last().click();
+  await expect(builder).toBeVisible();
+  if (await panel("details").count()) await close();
+  await openSection("profile");
   await expect(page.getByLabel("Short bio (one line)")).toHaveValue("Unsaved line");
   await page.getByLabel("Short bio (one line)").fill("");
-  await page.getByRole("button", { name: "Next" }).last().click();
+  await close();
+  await openSection("details");
 
+  // A wider screen has the step editor; its Ministry details step shows the same facts.
+  await close();
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole("button", { name: /^Ministry details/ }).first().click();
   await expect(page.locator('[data-detail="denomination"]')).toBeVisible();
   await shots(page, "page-details", 1440);
   await page.setViewportSize({ width: 390, height: 844 });
-  // The open step is in the address; start again from the page's summary.
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
-  await expect(page.locator('[data-slot="sidebar-wrapper"]')).toHaveAttribute("data-hydrated", "true");
-  await page.locator("[data-bio-edit]").click();
+  await expect(builder).toBeVisible();
+  await openSection("profile");
   await page.getByLabel("Short bio (one line)").fill("A changed line");
-  const bar = page.locator('[data-slot="sticky-save-bar"]'), dock = page.locator("[data-phone-dock]");
-  await expect(bar).toBeVisible();
-  if (await dock.count()) {
-    const save = (await bar.boundingBox())!, tabs = (await dock.boundingBox())!;
-    expect(save.y + save.height).toBeLessThanOrEqual(tabs.y + 1);
-  }
+  await close();
+  // The builder saves by itself and has its own docked Publish: no save bar, and no bottom bar over it.
+  const stored = async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).json()).draft as { bio: string; blocks: { type: string }[] };
+  await expect.poll(async () => (await stored()).bio).toBe("A changed line");
+  await expect(page.locator('[data-slot="sticky-save-bar"]')).toHaveCount(0);
+  await expect(page.locator("[data-phone-dock]")).toBeHidden();
+  const publish = (await page.locator("[data-builder-publish]").boundingBox())!;
+  expect(publish.y + publish.height).toBeLessThanOrEqual(844);
   await page.screenshot({ caret: "initial", path: "audit-shots/page-save-bar-390.png" });
 
   // U05-03/04: the suggested sections add About and Service times, filled from the public facts.
-  await page.getByRole("button", { name: "Save draft" }).click();
-  await expect(bar).toHaveCount(0);
-  await page.locator('[data-slot="editor-step-bar"]').getByRole("button").first().click();
-  await page.getByRole("button", { name: /Links and blocks/ }).last().click();
-  await page.getByRole("button", { name: "Add suggested sections" }).click();
-  await expect(page.locator('[data-bio-row][data-block-type="about"]')).toBeVisible();
-  await expect(page.locator('[data-bio-row][data-block-type="services"]')).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add suggested sections" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Save draft" }).click();
-  await expect(bar).toHaveCount(0);
-  // Centred, so no field sits half under the sticky step header while axe measures it.
-  await page.locator("#tab-home").evaluate((element) => element.scrollIntoView({ block: "center" }));
+  for (const name of ["Add About", "Add Service times"]) {
+    await builder.getByRole("button", { name }).click();
+    await page.keyboard.press("Escape");
+  }
+  await expect(builder.locator("[data-builder-block]")).toHaveCount(2);
+  await expect(builder.getByRole("button", { name: "Add About" })).toHaveCount(0);
+  await expect.poll(async () => (await stored()).blocks.map((block) => block.type)).toEqual(["about", "services"]);
   await shots(page, "page-blocks", 390);
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.locator("[data-bio-preview] [data-bio-services]")).toContainText("Sundays 10:00");
@@ -98,17 +106,18 @@ test("page editor: ministry details, and the Save bar above the phone dock", asy
   await expect(page.locator("[data-bio-preview]")).not.toContainText("office@example.org");
   await shots(page, "page-blocks", 1440);
 
-  // U05-01 and U05-07: the header follows Settings, and Public or Unlisted is chosen in the Publish step and kept at once.
+  // U05-01 and U05-07: the header follows Settings, and Public or Unlisted is chosen in the Publish drawer and kept at once.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
-  await page.locator("[data-bio-edit]").click();
-  await expect(page.locator("[data-bio-from-profile]")).toContainText("From your ministry profile");
-  await page.locator("[data-bio-from-profile]").scrollIntoViewIfNeeded();
+  await openSection("profile");
+  await expect(page.locator("[data-bio-from-profile]").first()).toContainText("From your ministry profile");
+  await page.locator("[data-bio-from-profile]").first().scrollIntoViewIfNeeded();
   await shots(page, "page-profile", 390);
-  await page.locator('[data-slot="editor-step-bar"]').getByRole("button").first().click();
-  await page.getByRole("button", { name: /Publish/ }).last().click();
+  await close();
+  await page.locator("[data-builder-publish]").click();
   const unlisted = page.getByLabel("Unlisted: only people with the link");
-  await unlisted.click();
+  // The whole row is the choice.
+  await page.getByText("Unlisted: only people with the link").click();
   await expect(unlisted).toBeChecked();
   await shots(page, "page-publish", 390);
 });

@@ -471,16 +471,17 @@ test("church profile: a picture is added from storage, shown as a thumbnail and 
 
   // Your page follows that cover; after a real upload of its own, "Use ministry profile" goes back to following.
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
-  await page.locator("[data-bio-edit]").click();
-  const followed = page.locator("[data-bio-from-profile]").filter({ has: page.locator("img:not(.rounded-full)") });
-  await expect(followed).toHaveCount(1);
-  await followed.getByRole("button", { name: "Use another" }).click();
-  await page.locator('[data-testid="cover-input"]').first().setInputFiles({ name: "own.png", mimeType: "image/png", buffer: png });
-  const back = page.locator("[data-bio-use-profile]").first();
-  await expect.poll(async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).json()).coverFileId as string | null, { timeout: 60_000 }).not.toBeNull();
-  await back.click();
-  await expect(followed).toHaveCount(1);
-  await expect.poll(async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).json()).coverFileId as string | null).toBeNull();
+  const slot = page.locator('[data-builder-screen] [data-image-slot="cover"]');
+  await expect(slot.locator("img")).toBeVisible();
+  const own = async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).json()).coverFileId as string | null;
+  expect(await own()).toBeNull();
+  await slot.locator('input[type="file"]').setInputFiles({ name: "own.png", mimeType: "image/png", buffer: png });
+  await page.getByRole("button", { name: "Use picture" }).click();
+  await expect.poll(own, { timeout: 60_000 }).not.toBeNull();
+  await slot.locator("[data-image-change]").click();
+  await page.getByRole("button", { name: "Use ministry profile" }).click();
+  await expect.poll(own).toBeNull();
+  await expect(slot.locator("img")).toBeVisible();
 });
 
 test("Your page: the followed name and short bio keep a readable width on a desktop", async ({ page }) => {
@@ -551,4 +552,20 @@ test("desktop: a side-list link goes straight there when nothing is unsaved", as
   await open(page, tenant, "account");
   await dialog(page).getByRole("link", { name: "Delete account" }).click();
   await expect(page).toHaveURL(/\/account\/delete/);
+});
+
+test("church profile: a picture is uploaded from the phone and chosen at once", async ({ page }) => {
+  test.setTimeout(120_000);
+  const tenant = await ministry(page);
+  // A signed upload from the browser must not carry the sign-in helper's forwarded-for header (CORS preflight).
+  await page.context().setExtraHTTPHeaders({});
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, tenant, "ministry/church");
+  const card = content(page).locator('[data-church-picture="cover"]');
+  await card.getByRole("button").first().click();
+  const picker = page.getByRole("dialog", { name: /cover/i });
+  await picker.locator('input[type="file"]').setInputFiles({ name: "hall.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64") });
+  await expect(picker).toHaveCount(0, { timeout: 60_000 });
+  await expect(card.locator("img")).toBeVisible();
+  await expect.poll(async () => Boolean((await profile(page, tenant)).settings?.cover?.value)).toBe(true);
 });
