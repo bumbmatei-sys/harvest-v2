@@ -20,7 +20,7 @@ export function PlanMenu({ planId, title, onTextSettings, settings = true }: { p
     router.refresh();
   }
   return <>
-    <PhoneHeaderActions className="justify-self-end"><PhoneMoreSheet title={t("options")} label={t("options")} className="flex lg:flex" actions={[
+    <PhoneHeaderActions className="justify-self-end"><PhoneMoreSheet title={t("options")} label={t("options")} className="flex size-11 rounded-full! border border-border bg-card lg:flex" actions={[
       ...(onTextSettings ? [{ id: "text", label: t("textSettings"), icon: Type, onSelect: onTextSettings }] : []),
       { id: "share", label: t("share"), icon: Share, onSelect: () => void share(planId, title) },
       ...(settings ? [{ id: "settings", label: t("planSettings"), icon: Settings2, onSelect: () => router.push(`${planHref(planId)}/settings`) }] : []),
