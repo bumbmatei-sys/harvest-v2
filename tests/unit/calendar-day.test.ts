@@ -14,7 +14,7 @@ import { RotaView } from "../../src/components/volunteers/rota";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, refresh() {} }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
 
 /** As the app draws it: the formatter is set to UTC (src/i18n/request.ts). */
-const draw = (node: ReactNode) => renderToStaticMarkup(createElement(NextIntlClientProvider, { locale: "en", messages, formats, timeZone: "UTC" } as ComponentProps<typeof NextIntlClientProvider>, node));
+const draw = (node: ReactNode) => renderToStaticMarkup(createElement(NextIntlClientProvider, { locale: "en", messages, formats, timeZone: "UTC" } as unknown as ComponentProps<typeof NextIntlClientProvider>, node));
 
 describe("a plain day", () => {
   it("prints and keys as the same day", () => {
