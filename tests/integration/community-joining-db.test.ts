@@ -5,7 +5,10 @@ import { users } from "../../src/db/schema";
 import { withTenant, withUser } from "../../src/server/tenancy";
 import { createWorkspace } from "../../src/server/workspaces";
 import { createCommunity } from "../../src/server/communities";
+import { hostedCommunity } from "../../src/server/community-joining";
 import { emailHash, emailHint, hashSecret, newInviteToken } from "../../src/lib/community-listing";
+
+vi.mock("server-only", () => ({}));
 
 let f: Awaited<ReturnType<typeof testDatabase>>, a: string, b: string, open: string, hidden: string;
 const people = ["j-owner", "j-b-owner", "j-joiner", "j-invited", "j-other", "j-banned"];
@@ -138,3 +141,12 @@ it("answers a fake invitation identically for a missing and a hidden community, 
   expect((await f.admin.query("select count(*)::int as n from entitlements where user_id = 'j-twice'")).rows[0].n).toBe(1);
 });
 
+
+it("lets a ministry's admins set up a community they did not create, and drops the creator who lost the role", async () => {
+  await f.admin.query("insert into workspace_members (tenant_id, user_id, role_id) values ($1, 'j-other', 'admin')", [a]);
+  expect(await hostedCommunity(f.db, "j-other", "open-study")).toMatchObject({ tenantId: a, slug: "open-study" });
+  expect(await hostedCommunity(f.db, "j-joiner", "open-study")).toBeUndefined();
+  await f.admin.query("update workspace_members set role_id = 'member' where tenant_id = $1 and user_id = 'j-other'", [a]);
+  expect(await hostedCommunity(f.db, "j-other", "open-study")).toBeUndefined();
+  await f.admin.query("delete from workspace_members where tenant_id = $1 and user_id = 'j-other'", [a]);
+});

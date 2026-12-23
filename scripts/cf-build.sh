@@ -10,6 +10,8 @@ mkdir -p node_modules/@opennextjs
 ln -sfn ../../cloudflare/tooling/node_modules/@opennextjs/cloudflare node_modules/@opennextjs/cloudflare
 cp cloudflare/open-next.config.ts.in open-next.config.ts
 # The Wrangler config lives under cloudflare/ and is generated after the build, so skip the root-config check.
-HARVEST_WORKER_BUILD=1 NEXT_TELEMETRY_DISABLED=1 cloudflare/tooling/node_modules/.bin/opennextjs-cloudflare build --skipWranglerConfigCheck
+HARVEST_WORKER_BUILD=1 NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS="${NODE_OPTIONS:-} --max-old-space-size=8192" cloudflare/tooling/node_modules/.bin/opennextjs-cloudflare build --skipWranglerConfigCheck
 node scripts/cf-patch-opennext.mjs
+node scripts/cf-share-manifests.mjs
+node scripts/cf-share-route-handlers.mjs
 node scripts/cf-split-server.mjs

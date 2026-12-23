@@ -25,7 +25,7 @@ export function RecordPhoneTabs({ heading, children, initial = "overview" }: { h
 export function RecordPhoneTabBar({ label, tabs }: { label: string; tabs: RecordTab[] }) {
   const context = useContext(RecordTabContext);
   if (!context) return null;
-  return <ChipRow label={label} labelHidden className="hidden phone-page:flex" chips={tabs.map((tab) => ({ id: tab.id, label: tab.label, active: context.tab === tab.id, onSelect: () => context.setTab(tab.id) }))} />;
+  return <ChipRow label={label} labelHidden className="hidden phone-page:mb-2! phone-page:flex" chips={tabs.map((tab) => ({ id: tab.id, label: tab.label, active: context.tab === tab.id, onSelect: () => context.setTab(tab.id) }))} />;
 }
 
 /**

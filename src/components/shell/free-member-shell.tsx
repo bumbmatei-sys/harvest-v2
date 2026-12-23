@@ -18,6 +18,6 @@ export function FreeMemberShell({ tab, children }: { tab: FreeRailId; children: 
   return <SidebarProvider open persist={false} className="min-h-dvh max-lg:[&_[data-slot=sidebar]]:hidden" style={{ "--sidebar-width": "calc(var(--spacing) * 20)" } as React.CSSProperties}>
     <IconRailSidebar variant="inset" items={rail(false)} endItems={rail(true)} isActive={(item) => item.id === tab} label={label} home={{ href: "/account/welcome", label: t("home") }}
       labels={{ navigation: t("navigation"), endNavigation: t("account"), comingSoon: t("comingSoon"), soon: (name) => t("soon", { name }), many: "99+", badge: () => "" }} />
-    <SidebarInset className="min-w-0 overflow-hidden">{children}</SidebarInset>
+    <SidebarInset className="min-w-0 max-lg:overflow-x-clip lg:overflow-hidden">{children}</SidebarInset>
   </SidebarProvider>;
 }

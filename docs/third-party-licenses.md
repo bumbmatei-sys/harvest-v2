@@ -4,6 +4,13 @@ Generated from package-lock.json on 2026-11-04; `cmdk` added 2026-11-05 for the 
 
 The shadcn MIT notice is preserved in [licenses/shadcn-ui-MIT.txt](licenses/shadcn-ui-MIT.txt). Geist fonts use the SIL Open Font License (OFL-1.1); its notice is preserved in [licenses/Geist-OFL.txt](licenses/Geist-OFL.txt). Packages retain their upstream notices in npm distributions. PostgreSQL binaries used by embedded-postgres retain the PostgreSQL license in their distribution.
 
+## Icons
+
+- Home icon: "home-smile-linear" from Solar by 480 Design, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), stroke adjusted. Source: https://icon-sets.iconify.design/solar/ (drawn in `src/lib/phone-icons.tsx`).
+- Hugeicons free, stroke rounded: `@hugeicons/core-free-icons` 4.5.1 and `@hugeicons/react` 1.1.11, MIT, Copyright (c) 2025 Hugeicons. No Hugeicons Pro package is used.
+
+## Packages
+
 | Package | Version | License |
 | --- | --- | --- |
 | `@alloc/quick-lru` | 5.3.0 | MIT |
@@ -161,6 +168,8 @@ The shadcn MIT notice is preserved in [licenses/shadcn-ui-MIT.txt](licenses/shad
 | `@floating-ui/react-dom` | 2.1.9 | MIT |
 | `@floating-ui/utils` | 0.2.12 | MIT |
 | `@fontsource/inter` | 5.3.0 | OFL-1.1 |
+| `@hugeicons/core-free-icons` | 4.5.1 | MIT |
+| `@hugeicons/react` | 1.1.11 | MIT |
 | `@humanfs/core` | 0.19.2 | Apache-2.0 |
 | `@humanfs/node` | 0.16.8 | Apache-2.0 |
 | `@humanfs/types` | 0.15.0 | Apache-2.0 |
@@ -866,3 +875,21 @@ Development dependency only, for `npm run perf:bundles` (never in the app or the
 | `totalist` | 3.0.1 | MIT |
 | `webpack-bundle-analyzer` | 4.10.1 | MIT |
 | `ws` | 7.5.15 | MIT |
+
+## Maps (U06, 22 Dec 2026)
+
+| Package | Version | License |
+| --- | --- | --- |
+| `maplibre-gl` | 5.24.2 | BSD-3-Clause |
+| `pmtiles` | 4.5.0 | BSD-3-Clause |
+| `fflate` | 0.8.4 | MIT |
+| `@protomaps/basemaps` (layer definitions) | 5.7.2 | BSD-3-Clause |
+
+### Map data and fonts
+
+- **OpenStreetMap data** (ODbL 1.0), as the Protomaps basemap build. Test extract `tests/fixtures/map/city.pmtiles`: central Valletta (bbox 14.47,35.875,14.54,35.915, zoom 0 to 14), cut with `pmtiles extract` from `https://build.protomaps.com/20261221.pmtiles` on 22 Dec 2026. It is used by tests and local development only and is not served by the app.
+- **Other data in the build:** its metadata says it is derived from OpenStreetMap and Natural Earth (public domain). It also holds a `landcover` layer from satellite land-cover data with its own credit; Harvest does not draw that layer. Check the Protomaps documentation before publishing the production file.
+- **Credit:** the map shows "© OpenStreetMap contributors", linking to https://www.openstreetmap.org/copyright, in its corner; it folds into an (i) button after five seconds or on the first drag. No logo and no library badge.
+- **The rule followed:** the OSMF Attribution Guidelines (adopted 25 June 2021) allow an interactive map's credit to collapse on map interaction or after five seconds if it stays findable, for example behind an (i) button. The guideline page could not be opened from the build session (network), so this is from a web search summary of it: read https://osmfoundation.org/wiki/Licence/Attribution_Guidelines before launch.
+- **Fonts:** Noto Sans Regular and Medium glyph ranges (Latin, Greek, Cyrillic) in `public/map/fonts`, from `protomaps/basemaps-assets`, SIL Open Font License 1.1. Other scripts have no glyphs yet.
+- **Town list** (`src/server/map-cities.json`, server only): names and positions of capitals and towns of 15,000 people or more from **GeoNames** (https://www.geonames.org, CC BY 4.0), built with `scripts/map/cities.mjs` from the `all-the-cities` 3.1.0 package. About 690 KB (300 KB compressed). Attribution: "Town list from GeoNames, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)". **Gate before public launch:** this credit must be visible on the app's "About Harvest" screen, with the other credits.

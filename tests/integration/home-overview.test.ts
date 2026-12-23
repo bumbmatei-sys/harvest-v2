@@ -4,6 +4,9 @@ vi.mock("server-only", () => ({}));
 import { testDatabase } from "../database";
 import { communities, crmTasks, users } from "../../src/db/schema";
 import { changeMemberAccess } from "../../src/server/access";
+import { createCampaign } from "../../src/server/campaigns";
+import { createCampaignTask } from "../../src/server/campaign-boards";
+import { saveEvent, transitionEvent } from "../../src/server/events";
 import { ministryHomeOverview } from "../../src/server/home-overview";
 import { withTenant } from "../../src/server/tenancy";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
@@ -16,7 +19,7 @@ const now = new Date();
 beforeAll(async () => {
   f = await testDatabase({ migrationOwner: true });
   vi.stubEnv("DATABASE_URL", f.appURL);
-  await f.db.insert(users).values([owner, viewer, crmGuest, other].map((id) => ({ id, name: id, email: `${id}@example.invalid` })));
+  await f.db.insert(users).values([owner, viewer, crmGuest, other, "home-many", "home-zone"].map((id) => ({ id, name: id, email: `${id}@example.invalid` })));
   tenant = (await createWorkspace(f.db, owner, "Home ministry")).tenantId;
   otherTenant = (await createWorkspace(f.db, other, "Other home ministry")).tenantId;
   await putMember(f.db, owner, tenant, `${viewer}@example.invalid`, "viewer");
@@ -54,6 +57,12 @@ beforeAll(async () => {
     client.release();
   }
 }, 120_000);
+async function gathering(id: string, user: string, title: string, starts: number, publish: boolean) {
+  const event = randomUUID();
+  await saveEvent(f.db, user, id, event, { version: 0, title, description: "", timeZone: "UTC", capacity: null, reminderMinutes: null, joinUrl: null,
+    startsAt: new Date(starts).toISOString(), endsAt: new Date(starts + 3_600_000).toISOString() });
+  if (publish) await transitionEvent(f.db, user, id, event, { action: "publish", version: 1 });
+}
 afterAll(async () => { vi.unstubAllEnvs(); await f?.close(); });
 
 it("refuses a member of another ministry", async () => {
@@ -72,6 +81,35 @@ it("gives the owner every block from this ministry only", async () => {
   expect(home.notifications?.items.map((row) => row.taskTitle)).toEqual(expect.arrayContaining(["Due a moment ago"]));
   expect(home.notifications?.unread).toBeGreaterThan(0);
   expect(home.notifications?.items.every((row) => row.unread)).toBe(true);
+});
+
+it("adds the later dated tasks for the phone Calendar, still only the member's own and only what they may read", async () => {
+  const mine = await ministryHomeOverview(f.db, owner, tenant, now, { schedule: true });
+  expect(mine.focus?.map((row) => [row.title, row.overdue])).toEqual([["Overdue task", true], ["Due a moment ago", true], ["Later task", false]]);
+  const theirs = await ministryHomeOverview(f.db, viewer, tenant, now, { schedule: true });
+  expect(theirs.focus?.map((row) => row.title)).toEqual(["Viewer's own task"]);
+});
+
+it("gives the phone Calendar every coming published event, not the chart's five, and no drafts", async () => {
+  vi.stubEnv("HARVEST_EVENTS", "1");
+  const id = (await createWorkspace(f.db, "home-many", "Many events")).tenantId;
+  for (let n = 1; n <= 7; n++) await gathering(id, "home-many", `Coming ${n}`, now.getTime() + n * 86_400_000, n < 7);
+  const mine = await ministryHomeOverview(f.db, "home-many", id, now, { schedule: true });
+  expect(mine.focus?.map((row) => row.title)).toEqual(["Coming 1", "Coming 2", "Coming 3", "Coming 4", "Coming 5", "Coming 6"]);
+});
+
+it("orders the phone Calendar by the day in the ministry's zone: tonight's call comes before tomorrow's campaign task", async () => {
+  vi.stubEnv("HARVEST_EVENTS", "1");
+  const id = (await createWorkspace(f.db, "home-zone", "New York ministry")).tenantId;
+  await f.admin.query("update workspaces set time_zone='America/New_York' where tenant_id=$1", [id]);
+  // Noon in New York two days out; 8 PM that evening is already the next day in UTC.
+  const day = new Date(now.getTime() + 2 * 86_400_000).toISOString().slice(0, 10), next = new Date(Date.parse(`${day}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
+  const noon = new Date(`${day}T17:00:00Z`);
+  await gathering(id, "home-zone", "Tonight's call", Date.parse(`${next}T01:00:00Z`), true);
+  const campaign = (await createCampaign(f.db, "home-zone", id, { name: "Outreach", type: "conference" }, randomUUID())).id;
+  await createCampaignTask(f.db, "home-zone", id, campaign, { board: "general", title: "Campaign task tomorrow", status: "todo", assigneeId: "home-zone", dueDate: next });
+  const mine = await ministryHomeOverview(f.db, "home-zone", id, noon, { schedule: true });
+  expect(mine.focus?.map((row) => row.title)).toEqual(["Tonight's call", "Campaign task tomorrow"]);
 });
 
 it("shows a viewer no Contacts figure and no giving, only their own tasks", async () => {

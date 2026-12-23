@@ -1,3 +1,4 @@
+import { amountIn } from "../amount-pattern";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
@@ -178,7 +179,8 @@ describe("budget lines and expenses", () => {
     const audits = await f.admin.query("select action, metadata from audit_logs where tenant_id = $1 and action like 'campaign.%' and (action like 'campaign.expense.%' or action like 'campaign.budget_line.%') order by created_at", [tenantA]);
     expect(new Set(audits.rows.map((row) => row.action))).toEqual(new Set(["campaign.budget_line.create", "campaign.budget_line.update", "campaign.budget_line.delete", "campaign.expense.create", "campaign.expense.update", "campaign.expense.delete"]));
     const text = JSON.stringify(audits.rows);
-    for (const secret of ["Hall", "INV-7", "Deposit", "Water", "120000", "300000", "100050"]) expect(text).not.toContain(secret);
+    for (const secret of ["Hall", "INV-7", "Deposit", "Water"]) expect(text).not.toContain(secret);
+    expect(text).not.toMatch(amountIn("120000|300000|100050"));
     expect(audits.rows.find((row) => row.action === "campaign.expense.update")?.metadata).toMatchObject({ fields: "amountCents,description,payee" });
   });
 });

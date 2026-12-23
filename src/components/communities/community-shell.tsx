@@ -42,7 +42,7 @@ export type CommunityEmbed = { base: string };
  * `chatView` makes the chat full screen on phones, like a messaging app: no header and no bottom bar (the chat supplies its own back control), except while the
  * page marks `data-community-chrome` (the channel list, Eden 30): then the community header and the dock show, and an open conversation is full screen again.
  */
-export function CommunityShell({ phone = null, canManage = false, slug, name, chat = false, events = false, shelf = false, points = false, live = false, chatView = false, initialChatUnread = 0, moderation = null, notifications, embed, link, canLeave = false, invite = false, children }: { /** M20: members can copy their own invite link (the owners turned member links on). */ invite?: boolean; slug: string; name: string; /** Phones: Leave community in the community menu (active members other than the owner). */ canLeave?: boolean; /** Phones (founder mockup): the member bundle the header, bar, sheets and Overview read; without it phones keep the earlier header and dock. */ phone?: CommunityPhone | null; /** Hosts: Manage products in the phone menu. */ canManage?: boolean; /** M20: the community page address the community menu copies; leave it out while the community is not published. */ link?: string; chat?: boolean; events?: boolean; /** Community Live: a stream is scheduled, live or recent (behind the Live gate). */ live?: boolean; /** C13/C16: the Classroom and Products tabs (free catalogue gate). */ shelf?: boolean; /** C19: the Points tab (members while points are on; hosts always, so they can turn them on). */ points?: boolean; chatView?: boolean; initialChatUnread?: number; moderation?: number | null; notifications?: { unread: number; prefs: NotificationPrefs };
+export function CommunityShell({ notes = false, phone = null, canManage = false, canSetUp = false, slug, name, chat = false, events = false, shelf = false, points = false, live = false, chatView = false, initialChatUnread = 0, moderation = null, notifications, embed, link, canLeave = false, invite = false, account, children }: { /** The signed-in person and the menu style, for the account button. */ account: { name: string; unified: boolean }; /** The Notes screen is open here (the account menu). */ notes?: boolean; /** M20: members can copy their own invite link (the owners turned member links on). */ invite?: boolean; slug: string; name: string; /** Phones: Leave community in the community menu (active members other than the owner). */ canLeave?: boolean; /** Phones (founder mockup): the member bundle the header, bar, sheets and Overview read; without it phones keep the earlier header and dock. */ phone?: CommunityPhone | null; /** Hosts: Manage products in the phone menu. */ canManage?: boolean; /** Phones: "Manage community" in the menu, for who may set it up in its ministry. */ canSetUp?: boolean; /** M20: the community page address the community menu copies; leave it out while the community is not published. */ link?: string; chat?: boolean; events?: boolean; /** Community Live: a stream is scheduled, live or recent (behind the Live gate). */ live?: boolean; /** C13/C16: the Classroom and Products tabs (free catalogue gate). */ shelf?: boolean; /** C19: the Points tab (members while points are on; hosts always, so they can turn them on). */ points?: boolean; chatView?: boolean; initialChatUnread?: number; moderation?: number | null; notifications?: { unread: number; prefs: NotificationPrefs };
   /** Desktop inside the ministry app: no rail, header or phone bar of its own; the community's name, its sections as pills and the screen, in the ministry shell. */
   embed?: CommunityEmbed; children: React.ReactNode }) {
   const t = useTranslations("CommunityShell"), pathname = usePathname(), own = `/communities/${slug}`, base = embed?.base ?? own;
@@ -105,7 +105,7 @@ export function CommunityShell({ phone = null, canManage = false, slug, name, ch
   }
 
   // Phones (founder mockup): the header, tabs, bar and sheets of docs/design/communities-phone; the rest of this file is the desktop shell and the fallback without the member bundle.
-  const config: PhoneConfig | null = phone ? { ...phone, slug, name, base, chat, events, link, invite, canLeave, canManage, back: { href: back.href, label: backLabel }, chatBadge: badge, messagesBadge: dmBadge, notifications } : null;
+  const config: PhoneConfig | null = phone ? { ...phone, slug, name, base, chat, events, link, invite, canLeave, canManage, canSetUp, back: { href: back.href, label: backLabel }, chatBadge: badge, messagesBadge: dmBadge, notifications } : null;
   const sectionId = pathname.split("/")[3] ?? null;
   return (
     <CommunityPhoneProvider config={config}>
@@ -125,7 +125,7 @@ export function CommunityShell({ phone = null, canManage = false, slug, name, ch
       {/* The chat sizes itself to the screen under the header, so it keeps the plain rail without the inset margins. */}
       <IconRailSidebar variant={chatView ? "sidebar" : "inset"} items={items} isActive={isActive} label={label} home={{ href: back.href, label: backLabel }}
         labels={{ navigation: t("navigation"), comingSoon: t("comingSoon"), soon: (name) => t("soon", { name }), many: t("manyItems"), badge: (item) => item.badge ? t(item.id === "chat" ? "unread" : "toReview", { count: item.badge }) : "" }} />
-      <SidebarInset data-community-inset="" className="min-w-0 overflow-hidden pb-[calc(5rem+env(safe-area-inset-bottom))] max-lg:has-[[data-surface=sunken]]:bg-muted lg:pb-0">
+      <SidebarInset data-community-inset="" className="min-w-0 max-lg:overflow-x-clip lg:overflow-hidden pb-[calc(5rem+env(safe-area-inset-bottom))] max-lg:has-[[data-surface=sunken]]:bg-muted lg:pb-0">
         {config && <PhoneHeader section={sectionId} />}
         <SiteHeader data-community-header="" className={config ? "max-lg:hidden" : undefined} title={name} subtitle={section ? label(section) : undefined}
           phone={<>
@@ -134,7 +134,7 @@ export function CommunityShell({ phone = null, canManage = false, slug, name, ch
           </>}
           actions={<>
             {notifications && <NotificationBell slug={slug} unread={notifications.unread} prefs={notifications.prefs} />}
-            <div className="lg:hidden"><FreeAccountMenu signedIn returnTo={pathname} /></div>
+            <div className="lg:hidden"><FreeAccountMenu signedIn returnTo={pathname} name={account.name} initial={account.unified} notes={notes} /></div>
           </>} />
         <div className="flex flex-1 flex-col">
           <div className="@container/main flex flex-1 flex-col gap-2">

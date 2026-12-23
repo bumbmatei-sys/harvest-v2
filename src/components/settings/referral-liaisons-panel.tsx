@@ -8,24 +8,33 @@ import { Check } from "lucide-react";
 import { useRequest } from "@/hooks/use-request";
 import { liaisonCandidates } from "@/lib/church-referral-ui";
 import { sortMembers, type MemberAccess } from "@/lib/member-access-ui";
-import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Spinner } from "@/components/ui/spinner";
+import { SavedStatus } from "@/components/settings/saved-status";
+import { useSettingsAutosave } from "@/hooks/use-settings-autosave";
 
 type Loaded = { members: MemberAccess[]; liaisons: string[] };
 
 /**
  * Settings > Referrals (owners and admins, as the liaison route): choose the staff who receive referrals from linked churches. Only people the server
- * accepts are offered (owners, admins, members, and collaborators with Connect manage access); Save replaces the list and the database checks every
+ * accepts are offered (owners, admins, members, and collaborators with Connect manage access); each tick saves the whole list and the database checks every
  * person again. A ministry with no liaison cannot receive referrals.
  */
 export function ReferralLiaisonsPanel({ tenantId }: { tenantId: string }) {
   const t = useTranslations("ChurchReferrals.liaisons"), request = useRequest();
   const [data, setData] = React.useState<Loaded | "error" | null>(null), [attempt, setAttempt] = React.useState(0);
-  const [chosen, setChosen] = React.useState<Set<string>>(new Set()), [busy, setBusy] = React.useState(false), [error, setError] = React.useState<string | null>(null);
+  const [chosen, setChosen] = React.useState<Set<string>>(new Set()), [error, setError] = React.useState<string | null>(null);
+  // Saves by itself on every tick; a refused list goes back to what the server holds.
+  const autosave = useSettingsAutosave<string[]>(async (userIds) => {
+    setError(null);
+    const result = await request<{ liaisons: { userId: string }[] }>(`/api/workspaces/${tenantId}/church-referrals/liaisons`, { method: "PUT", body: { userIds } });
+    if (!result.ok) { setError(result.error); setData((current) => { if (current && current !== "error") setChosen(new Set(current.liaisons)); return current; }); return false; }
+    const ids = result.data.liaisons.map((item) => item.userId);
+    setData((current) => current && current !== "error" ? { ...current, liaisons: ids } : current);
+    return true;
+  }, { delay: 0 });
   React.useEffect(() => {
     const controller = new AbortController();
     void (async () => {
@@ -44,19 +53,13 @@ export function ReferralLiaisonsPanel({ tenantId }: { tenantId: string }) {
   if (data === null) return <div className="max-w-xl space-y-3" aria-busy="true" data-testid="referral-liaisons-loading"><Skeleton className="h-11 w-full" /><Skeleton className="h-40 w-full" /></div>;
   if (data === "error") return <Alert variant="destructive" role="alert" className="max-w-xl"><AlertDescription>{t("loadFailed")} <Button type="button" variant="link" onClick={() => { setData(null); setAttempt((value) => value + 1); }}>{t("retry")}</Button></AlertDescription></Alert>;
 
-  const saved = new Set(data.liaisons);
-  const changed = chosen.size !== saved.size || [...chosen].some((id) => !saved.has(id));
-  async function save() {
-    setBusy(true); setError(null);
-    const userIds = candidates.filter((member) => chosen.has(member.userId)).map((member) => member.userId);
-    const result = await request<{ liaisons: { userId: string }[] }>(`/api/workspaces/${tenantId}/church-referrals/liaisons`, { method: "PUT", body: { userIds } });
-    setBusy(false);
-    if (!result.ok) { setError(result.error); return; }
-    const ids = result.data.liaisons.map((item) => item.userId);
-    setData((current) => current && current !== "error" ? { ...current, liaisons: ids } : current); setChosen(new Set(ids));
-    notify.success(t("saved"), { id: "referral-liaisons" });
+  function toggle(userId: string) {
+    const next = new Set(chosen);
+    if (next.has(userId)) next.delete(userId); else next.add(userId);
+    setChosen(next);
+    autosave.schedule(candidates.filter((member) => next.has(member.userId)).map((member) => member.userId));
   }
-  const names = candidates.filter((member) => chosen.has(member.userId)).map((member) => member.name ?? member.email);
+  const names = candidates.filter((member) => chosen.has(member.userId)).map((member) => member.name || member.email);
 
   return <div data-referral-liaisons-panel="">
     <p className="st-intro">{t("intro")}</p>
@@ -65,9 +68,8 @@ export function ReferralLiaisonsPanel({ tenantId }: { tenantId: string }) {
       <div className="st-card">
         {candidates.length === 0 && <div className="st-empty"><h3>{t("noMatch")}</h3></div>}
         {candidates.map((member) => {
-          const on = chosen.has(member.userId), name = member.name ?? member.email;
-          return <button key={member.userId} type="button" className="st-item" aria-pressed={on} disabled={busy} data-liaison-candidate={member.email}
-            onClick={() => setChosen((current) => { const next = new Set(current); if (on) next.delete(member.userId); else next.add(member.userId); return next; })}>
+          const on = chosen.has(member.userId), name = member.name || member.email;
+          return <button key={member.userId} type="button" className="st-item" aria-pressed={on} data-liaison-candidate={member.email} onClick={() => toggle(member.userId)}>
             <span className="st-tile"><span aria-hidden="true">{name.trim().charAt(0).toUpperCase()}</span></span>
             <span className="st-grow"><span className="st-title">{name}</span><span className="st-detail">{member.email}</span></span>
             <Check aria-hidden="true" className={cn("size-[18px] shrink-0 text-[var(--st-accent)]", !on && "invisible")} />
@@ -78,6 +80,6 @@ export function ReferralLiaisonsPanel({ tenantId }: { tenantId: string }) {
     </section>
     {error && <Alert variant="destructive" role="alert" data-liaison-error=""><AlertDescription>{error}</AlertDescription></Alert>}
     <p className="st-note" data-liaison-summary="">{names.length ? t("summary", { count: names.length, names: names.join(", ") }) : t("none")}</p>
-    <div className="st-stack"><Button type="button" className="min-h-12 w-full rounded-xl" disabled={!changed || busy} onClick={() => void save()} data-liaisons-save="">{busy && <Spinner />}{t("save")}</Button></div>
+    <SavedStatus state={autosave.state} />
   </div>;
 }

@@ -1,7 +1,9 @@
 /** Harvest-owned composition, no kit code of its own: the header, DataTable columns and phone rows follow the ledger screen (tables16 layout and list-block7 rows, approved 2026-12-05), the detail is the shared LedgerEntrySheet (list-block4 rows) and the forms are form-layout8's dialogs (approved 2026-11-27). Notes: docs/ui-sources.md. */
 "use client";
 import { usePhoneList } from "@/hooks/use-phone-list";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useUnifiedPhone } from "@/hooks/use-unified-phone";
+import { ChipRow } from "@/components/discover/discover-chips";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
@@ -44,9 +46,10 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
   const format = useFormatter(), locale = useLocale(), request = useRequest(), router = useRouter();
   const ledger = `/api/workspaces/${tenantId}/giving/ledger`, giving = `/api/workspaces/${tenantId}/giving`;
   const [page, setPage] = useState(initial), [state, setState] = useState<"ready" | "loading" | "error">("ready"), [more, setMore] = useState(false);
+  const [recent, setRecent] = useState(false), unified = useUnifiedPhone();
   const [query, setQuery] = useState(""), [open, setOpen] = useState<LedgerEntry | null>(null);
   const [creating, setCreating] = useState(false), [correcting, setCorrecting] = useState<LedgerEntry | null>(null), [refunding, setRefunding] = useState<LedgerEntry | null>(null);
-  const seq = useRef(0);
+  const seq = useRef(0), search = useRef("");
   useCreateIntent("gift", () => setCreating(true));
 
   const campaignNames = useMemo(() => new Map(campaigns.map((campaign) => [campaign.id, campaign.name])), [campaigns]);
@@ -69,7 +72,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
   const load = useCallback(async (offset = 0) => {
     const mine = ++seq.current;
     if (offset) setMore(true); else setState("loading");
-    const result = await request<LedgerPage>(`${ledger}${ledgerQuery({ type: "income" }, { offset })}`, { method: "GET" });
+    const result = await request<LedgerPage>(`${ledger}${ledgerQuery({ type: "income" }, { offset }, search.current)}`, { method: "GET" });
     if (mine !== seq.current) return;
     setMore(false);
     if (!result.ok) { setState("error"); return; }
@@ -78,13 +81,15 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
   }, [ledger, request]);
   const reload = () => { setOpen(null); void load(); router.refresh(); };
 
-  const shown = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return page.entries;
-    return page.entries.filter((entry) => [title(entry), destination(entry), entry.currency, centsLabel(entry)].some((text) => text.toLowerCase().includes(needle)));
-  }, [page.entries, query, title, destination]);
-  const count = query.trim() ? shown.length : page.count;
-
+  // Search runs on the server over every gift, a moment after typing stops.
+  const needle = query.trim();
+  useEffect(() => {
+    if (needle === search.current) return;
+    const timer = window.setTimeout(() => { search.current = needle; void load(); }, 300);
+    return () => window.clearTimeout(timer);
+  }, [needle, load]);
+  const shown = useMemo(() => unified && recent ? [...page.entries].sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "")) : page.entries, [page.entries, unified, recent]);
+  const count = page.count;
   const stateBadge = (entry: LedgerEntry) => {
     if (entry.kind !== "gift") return { tone: "neutral" as const, label: l("kinds.reversal") };
     return states.get(entry.id) === "reversed" ? { tone: "warning" as const, label: t("states.reversed") } : { tone: "success" as const, label: t("states.recorded") };
@@ -153,14 +158,14 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
     : <EmptyState illustration="emptyGiving" title={t("empty")} size="compact" action={addButton} />;
   const failed = <Alert variant="destructive" role="alert"><TriangleAlert aria-hidden="true" /><AlertDescription className="flex flex-wrap items-center gap-2">{t("loadFailed")}
     <Button type="button" variant="outline" size="sm" onClick={() => void load()}>{t("retry")}</Button></AlertDescription></Alert>;
-  const loadMore = page.entries.length < page.count && !query.trim()
+  const loadMore = page.entries.length < page.count
     ? <div className="flex justify-center"><Button type="button" variant="outline" className="min-h-11" disabled={more} onClick={() => void load(page.entries.length)}>{more && <Spinner decorative size="sm" />}{t("loadMore")}</Button></div> : null;
 
   return <PhoneListHead className="min-w-0 space-y-4" data-gifts-screen="">
     <div {...phoneListFlat} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 max-lg:flex-nowrap lg:items-end">
       <div {...phoneListFlat} className="min-w-0"><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground max-lg:hidden"><HandCoins className="size-3.5" aria-hidden="true" />{g("giving")}</div>
         <h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("title")}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(page.count, "integer")}</Badge></h1>
-        <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden">{t("phoneCount", { count })}</p></div>
+        <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count })}</span></p></div>
       <div data-density="compact" data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1 lg:gap-2">
         <div className="hidden lg:contents">{addButton}</div>
         <PhoneMoreSheet title={t("title")} />
@@ -170,7 +175,11 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
 
     <div {...phoneListFlat} className="hidden space-y-3 phone-list:block" data-density="compact">
       <div {...phoneListSlot("lead")} className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-        <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
+        <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("phoneSearch")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
+      {unified && <div {...phoneListSlot("chips")}><ChipRow label={t("showList")} labelHidden className="mx-0 px-0" chips={[
+        { id: "all", label: t("chipAll"), active: !recent, onSelect: () => setRecent(false) },
+        { id: "recent", label: t("chipRecent"), active: recent, onSelect: () => setRecent(true) },
+      ]} /></div>}
     </div>
 
     <div className="hidden phone-list:block" data-gifts-phone="">
@@ -202,4 +211,3 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
   </PhoneListHead>;
 }
 
-const centsLabel = (entry: LedgerEntry) => (Number(BigInt(entry.amountCents)) / 100).toFixed(2);

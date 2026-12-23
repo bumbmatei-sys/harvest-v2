@@ -73,7 +73,14 @@ test("giving on phones: Fundraising cards and detail, Ways to give and Recurring
   await expect(card).toContainText("Winter warmth");
   await expect(card).toContainText("€3,200.00");
   if (!unifiedNavOn) await expect(card.getByRole("progressbar")).toBeVisible();
-  await main.getByRole("button", { name: "Draft", exact: true }).click();
+  // The unified phone keeps the status filters in •••; the earlier menu has them as chips.
+  const pick = async (name: string) => {
+    if (!unifiedNavOn) { await main.getByRole("button", { name, exact: true }).click(); return; }
+    await main.locator("[data-phone-more]").click();
+    await page.getByRole("dialog").getByRole("button", { name, exact: true }).click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+  };
+  await pick("Draft");
   await expect(main.locator("[data-phone-count]")).toHaveText("2 fundraisers");
   await main.getByRole("searchbox", { name: "Search" }).fill("team");
   await expect(main.locator(`[${itemAttr}]`)).toHaveCount(1);
@@ -106,7 +113,7 @@ test("giving on phones: Fundraising cards and detail, Ways to give and Recurring
   await main.getByRole("searchbox", { name: "Search ways to give" }).fill("bank");
   await expect(main.locator("[data-giving-row]")).toHaveCount(1);
   await main.getByRole("searchbox", { name: "Search ways to give" }).fill("");
-  await main.getByRole("button", { name: "Hidden", exact: true }).click();
+  await pick("Hidden");
   await expect(main.getByText("No ways to give match")).toBeVisible();
   await main.getByRole("button", { name: "All", exact: true }).click();
   await audit(page, "ways-to-give", [390, 360]);
@@ -115,7 +122,9 @@ test("giving on phones: Fundraising cards and detail, Ways to give and Recurring
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${root}/giving/recurring`);
   await expect(main.locator("[data-phone-count]")).toHaveText("1 recurring giver");
-  expect(await phoneListOrderProblems(page)).toEqual([]);
+  // With the unified menu a lone "All" chip is not drawn (review of #716): the row appears only once a status is picked from •••. The earlier menu keeps its chips.
+  if (unifiedNavOn) await expect(main.locator('[data-phone-slot="chips"]')).toHaveCount(0);
+  expect(await phoneListOrderProblems(page, { chips: !unifiedNavOn })).toEqual([]);
   await expect(main.locator("[data-recurring-summary]")).toBeHidden();
   await audit(page, "recurring", [390, 360]);
 
@@ -151,7 +160,9 @@ test("phone list header on Communities, Docs, Files and Auto-DM; desktop unchang
   await page.goto(`${root}/communities`);
   await expect(main.locator("[data-phone-count]")).toHaveText("1 community");
   expect(await phoneListOrderProblems(page)).toEqual([]);
-  await expect(main.getByRole("link", { name: "Created" })).toHaveAttribute("aria-current", "page");
+  // With the unified menu the chips are All and Recent and the two views sit behind •••; the earlier menu has the views as pills.
+  if (unifiedNavOn) await expect(main.getByRole("navigation", { name: "Show" }).getByRole("button")).toHaveText(["All", "Recent"]);
+  else await expect(main.getByRole("link", { name: "Created" })).toHaveAttribute("aria-current", "page");
   await tapAdd(page, main);
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
@@ -160,9 +171,11 @@ test("phone list header on Communities, Docs, Files and Auto-DM; desktop unchang
   await main.getByRole("searchbox", { name: "Search communities" }).fill("");
   await audit(page, "communities", [390, 360]);
   await page.setViewportSize({ width: 390, height: 844 });
-  await main.getByRole("link", { name: "Joined" }).click();
+  if (unifiedNavOn) { await main.locator("[data-phone-more]").click(); await page.getByRole("dialog").getByRole("link", { name: "Joined" }).click(); }
+  else await main.getByRole("link", { name: "Joined" }).click();
   await expect(page).toHaveURL(/view=joined/);
-  await expect(main.getByRole("link", { name: "Joined" })).toHaveAttribute("aria-current", "page");
+  if (unifiedNavOn) await expect(main.getByTestId("tool-filter")).toHaveText("Joined");
+  else await expect(main.getByRole("link", { name: "Joined" })).toHaveAttribute("aria-current", "page");
   expect(await phoneListOrderProblems(page)).toEqual([]);
   await audit(page, "communities-joined", [390]);
 
@@ -175,10 +188,12 @@ test("phone list header on Communities, Docs, Files and Auto-DM; desktop unchang
   await expect(page.getByRole(unifiedNavOn ? "button" : "menuitem", { name: "New folder" })).toBeVisible();
   await expect((unifiedNavOn ? page.getByRole("button", { name: "Last updated" }) : page.getByRole("menuitemradio", { name: "Last updated" }).or(page.getByRole("menuitemradio").first()))).toBeVisible();
   await page.keyboard.press("Escape");
-  await main.getByRole("button", { name: "Trash", exact: true }).click();
+  if (unifiedNavOn) { await main.locator("[data-phone-more]:visible").click(); await page.getByRole("dialog").getByRole("button", { name: "Filter: Trash" }).click(); }
+  else await main.getByRole("button", { name: "Trash", exact: true }).click();
   await expect(page).toHaveURL(/status=trash/);
   await expect(main.locator("[data-phone-count]")).toHaveText("0 docs");
-  await main.getByRole("button", { name: "All", exact: true }).click();
+  if (unifiedNavOn) await main.getByTestId("tool-filter").click();
+  else await main.getByRole("button", { name: "All", exact: true }).click();
   await expect(main.locator("[data-phone-count]")).toHaveText("1 doc");
   await audit(page, "docs", [390, 360]);
 
@@ -187,7 +202,7 @@ test("phone list header on Communities, Docs, Files and Auto-DM; desktop unchang
   await page.goto(`${root}/files`);
   await expect(main.locator("[data-phone-count]")).toHaveText("0 files");
   expect(await phoneListOrderProblems(page)).toEqual([]);
-  await expect(main.getByRole("button", { name: "Recent files", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(main.getByRole("button", { name: unifiedNavOn ? "All" : "Recent files", exact: true })).toHaveAttribute("aria-pressed", "true");
   if (unifiedNavOn) await main.getByTestId("upload-open-phone").evaluate((button) => (button as HTMLElement).click()); else await main.getByTestId("upload-open-phone").click(); // unified: the header add is hidden, the blue button runs it
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");

@@ -24,7 +24,7 @@ async function source(tenant=a,campaign=ca,user="hc05-owner",overrides={}) {
 function body(manifest:{stamp:string;capability:string},extra={}) {return {submissionId:randomUUID(),receiptToken:receiptHash(manifest.capability),stamp:manifest.stamp,capability:manifest.capability,purposes:["outreach_follow_up","newsletter"],preferredName:"Synthetic Guest",email:"guest@example.test",phone:"",website:"",...extra};}
 async function pending(token:string){return (await f.admin.query(`select r.* from campaign_responses r join connect_intake_receipts x on x.tenant_id=r.tenant_id and x.response_id=r.id where x.receipt_hash=encode(sha256(convert_to($1,'UTF8')),'hex')`,[token])).rows[0];}
 beforeAll(async()=>{
- f=await testDatabase();vi.stubEnv("HARVEST_CONNECT_INTAKE","synthetic");vi.stubEnv("HARVEST_CONNECT_TEST_KEY","c".repeat(64));vi.stubEnv("DATABASE_URL",f.appURL);
+ f=await testDatabase({ migrationOwner: false });vi.stubEnv("HARVEST_CONNECT_INTAKE","synthetic");vi.stubEnv("HARVEST_CONNECT_TEST_KEY","c".repeat(64));vi.stubEnv("DATABASE_URL",f.appURL);
  await f.db.insert(users).values(["hc05-owner","hc05-member","hc05-other"].map(id=>({id,name:id,email:`${id}@example.test`})));
  a=(await createWorkspace(f.db,"hc05-owner","Intake A")).tenantId;b=(await createWorkspace(f.db,"hc05-other","Intake B")).tenantId;
  await putMember(f.db,"hc05-owner",a,"hc05-member@example.test","member");

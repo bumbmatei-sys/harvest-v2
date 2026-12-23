@@ -7,10 +7,10 @@ import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 
 // First-run onboarding (founder's mockup docs/design/reference/onboarding/onboarding-reference.html, 19 Dec 2026): Personal, Ministry, sign-in, and "existing people never see it".
-// Synthetic data only (Paul Grant, Grace Church). Screens are screenshotted at 390 for the side-by-side with the mockup (ONBOARDING_SHOTS, default docs/screenshots/onboarding).
+// Synthetic data only (Paul Grant, Grace Church). Screens are screenshotted at 390 for the side-by-side with the mockup (ONBOARDING_SHOTS, default audit-shots/onboarding).
 const expect = base.configure({ timeout: 20_000 });
 test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
-const shots = process.env.ONBOARDING_SHOTS ?? "docs/screenshots/onboarding";
+const shots = process.env.ONBOARDING_SHOTS ?? "audit-shots/onboarding";
 const axeTags = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
 const mockup = `file://${process.cwd()}/docs/design/reference/onboarding/onboarding-reference.html`;
 
@@ -62,6 +62,14 @@ async function verifyEmail(page: Page, email: string, name: string) {
   await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
   await expect(page.getByRole("button", { name: /Resend code in \d+s/ })).toBeDisabled();
   await shot(page, `${name}-verify-empty`);
+  // A narrow phone: the code boxes stay a full tap target.
+  await page.setViewportSize({ width: 360, height: 800 });
+  expect((await page.locator(".ob-codebox").first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  // The narrowest phone: the six boxes stay inside their row.
+  await page.setViewportSize({ width: 320, height: 700 });
+  const row = (await page.locator(".ob-codewrap").boundingBox())!, last = (await page.locator(".ob-codebox").last().boundingBox())!;
+  expect(last.x + last.width).toBeLessThanOrEqual(row.x + row.width + 0.5);
+  await page.setViewportSize({ width: 390, height: 844 });
   const input = page.getByLabel("Six-digit verification code");
   await input.fill("000000");
   await expect(page.getByText("Incorrect code. Please try again.")).toBeVisible();
@@ -95,6 +103,8 @@ test("Personal path: welcome, tour, email and code, verified, profile, goal, the
     }
   }
   await expect(page.getByRole("button", { name: "Skip" })).toHaveCount(0);
+  // The mockup's 23px arrow: the shared button would otherwise shrink it to 16px.
+  expect((await page.getByRole("button", { name: "Go back" }).locator("svg").boundingBox())!.width).toBeGreaterThanOrEqual(22);
   await page.getByRole("button", { name: "Go back" }).click();
   await expect(page.getByRole("heading", { name: "Keep learning" })).toBeVisible();
   await page.getByRole("button", { name: "Next" }).click();
@@ -187,6 +197,9 @@ test("Ministry path: tour, profile, type, name, goal, plan, then the ministry's 
   for (const label of ["Church", "Evangelist", "Missionary", "Ministry / nonprofit", "Christian creator", "Other"]) await expect(page.getByRole("button", { name: label, exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
   await shot(page, "09-type-empty");
+  // The mockup's icon sizes survive the shared Button, and the base text is its 16px.
+  expect((await page.locator(".ob-option .ob-tile svg").first().boundingBox())!.width).toBe(18);
+  expect(await page.locator(".ob").evaluate((node) => getComputedStyle(node).fontSize)).toBe("16px");
   await page.getByRole("button", { name: "Church", exact: true }).click();
   await shot(page, "09-type-selected");
   await page.getByRole("button", { name: "Continue" }).click();
@@ -218,8 +231,8 @@ test("Ministry path: tour, profile, type, name, goal, plan, then the ministry's 
   await page.getByRole("button", { name: "Continue for free" }).click();
   // The ministry exists (type church, the chosen time zone) and the goal opens its draft screen: a name, then the real item as a draft.
   await expect(page.getByRole("heading", { name: "Add a contact" })).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText("Your workspace is ready. Let’s take your first step.")).toBeVisible();
-  await expect(page.getByText("Free workspace", { exact: true })).toBeVisible();
+  await expect(page.getByText("Your ministry is ready. Let’s take your first step.")).toBeVisible();
+  await expect(page.getByText("Free ministry plan", { exact: true })).toBeVisible();
   await expect(page.getByText("Available project tools")).toHaveCount(0); // only project goals have the tools
   await expect(page.getByRole("button", { name: "Save draft" })).toBeDisabled();
   await noScaffolding(page);

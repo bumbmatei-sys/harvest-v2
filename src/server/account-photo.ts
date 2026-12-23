@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import type { Database } from "../db/client";
 import { users } from "../db/schema";
+import { lockAccount } from "./account-lock";
 import { parseProfileWebp } from "../lib/webp";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
@@ -21,6 +22,7 @@ export async function setAccountPhoto(db: Database, userId: string, input: Uint8
   const bytes = Buffer.from(input);
   const hash = createHash("sha256").update(bytes).digest("hex");
   await withUser(db, userId, async (tx) => {
+    await lockAccount(tx, userId);
     // Two statements, not an upsert: ON CONFLICT DO UPDATE would need to read the bytes back, which the app role may not.
     const updated = await tx.execute(sql`update user_profiles set photo = ${bytes}, photo_mime = 'image/webp', photo_hash = ${hash}, updated_at = now() where user_id = ${userId}`);
     if (!updated.rowCount) await tx.execute(sql`insert into user_profiles (user_id, photo, photo_mime, photo_hash) values (${userId}, ${bytes}, 'image/webp', ${hash}) on conflict (user_id) do nothing`);
@@ -31,6 +33,7 @@ export async function setAccountPhoto(db: Database, userId: string, input: Uint8
 
 export async function removeAccountPhoto(db: Database, userId: string) {
   await withUser(db, userId, async (tx) => {
+    await lockAccount(tx, userId);
     await tx.execute(sql`update user_profiles set photo = null, photo_mime = null, photo_hash = null, updated_at = now() where user_id = ${userId}`);
     await tx.update(users).set({ image: null, updatedAt: new Date() }).where(eq(users.id, userId));
   });

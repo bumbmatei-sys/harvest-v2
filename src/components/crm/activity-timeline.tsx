@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Archive, Building2, CheckCircle2, CircleDot, ClipboardList, Handshake, History, Kanban, Link2, Link2Off, ListChecks, Merge, MessageCircle, Pencil, PencilLine, RotateCcw, ShieldCheck, Sparkles, StickyNote, UserRoundCheck } from "lucide-react";
-import { CRM_TIME_ZONE } from "@/lib/crm-deals";
+import { useMinistryTimeZone } from "@/components/crm/ministry-time-zone";
 import type { TimelineAssociation, TimelineEvent, TimelineItem, TimelineNote } from "@/server/activity";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -47,7 +47,7 @@ export function ActivityTimeline({ items: first, nextCursor: firstCursor, endpoi
   const t = useTranslations("Crm");
   const tl = useTranslations("Timeline");
   const labels = useTranslations("ConsentLabels");
-  const format = useFormatter();
+  const format = useFormatter(), timeZone = useMinistryTimeZone();
   const crmRequest = useCrmRequest();
   const [older, setOlder] = useState<TimelineItem[]>([]), [cursor, setCursor] = useState(firstCursor), [loading, setLoading] = useState(false), [error, setError] = useState("");
   const [seen, setSeen] = useState(first);
@@ -97,7 +97,7 @@ export function ActivityTimeline({ items: first, nextCursor: firstCursor, endpoi
     }
   }
   const actorName = (actor: TimelineItem["actor"]) => (actor.id === currentUserId ? t("you") : actor.isMember ? (actor.name ?? t("aWorkspaceMember")) : t("aFormerMember"));
-  const day = (date: Date) => format.dateTime(date, { dateStyle: "full", timeZone: CRM_TIME_ZONE });
+  const day = (date: Date) => format.dateTime(date, { dateStyle: "full", timeZone });
   return <div className="space-y-4">
     <ol className="relative space-y-0" aria-label={tl("timeline")}>
       {items.map((item, index) => {
@@ -113,7 +113,7 @@ export function ActivityTimeline({ items: first, nextCursor: firstCursor, endpoi
               ? <NoteEntry note={item} actor={actorName(item.actor)} editable={canWriteNotes && (item.actor.id === currentUserId || canModerate)} tenantId={tenantId} />
               : <div className="flex min-w-0 flex-1 items-start justify-between gap-3 pt-1 text-sm">
                 <p className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]"><span className="font-medium text-foreground">{actorName(item.actor)}</span> {sentence(item)}</p>
-                <time className="shrink-0 pt-0.5 text-xs text-muted-foreground" dateTime={item.createdAt.toISOString()}>{format.dateTime(item.createdAt, { timeStyle: "short", timeZone: CRM_TIME_ZONE })}</time>
+                <time className="shrink-0 pt-0.5 text-xs text-muted-foreground" dateTime={item.createdAt.toISOString()}>{format.dateTime(item.createdAt, { timeStyle: "short", timeZone })}</time>
               </div>}
           </div>
         </li>;
@@ -128,7 +128,7 @@ const sourceIcons: Record<string, typeof History> = { zernio: MessageCircle, for
 /** CRM-07: a Zernio, form or touchpoint event linked to this record, shown only while it is stored. */
 function AssociationEntry({ item, actor, tenantId, subject }: { item: TimelineAssociation; actor: string; tenantId: string; subject: "person" | "company" | "deal" }) {
   const tl = useTranslations("Timeline");
-  const format = useFormatter();
+  const format = useFormatter(), timeZone = useMinistryTimeZone();
   const known = <T extends string>(list: readonly T[], value: string, fallback: T) => (list.includes(value as T) ? value as T : fallback);
   const source = known(["zernio", "form", "touchpoint"] as const, item.source, "touchpoint");
   const activity = known(["message", "comment", "mention", "form_submission", "signup", "call", "meeting", "visit", "other"] as const, item.activity, "other");
@@ -138,7 +138,7 @@ function AssociationEntry({ item, actor, tenantId, subject }: { item: TimelineAs
       {subject !== "person" && item.person && <> {tl.rich("associationFor", { person: () => <Link href={`/workspaces/${tenantId}/crm/people/${item.person!.id}`} className="font-medium text-foreground underline-offset-4 hover:underline">{item.person!.name}</Link> })}</>}</p>
     <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
       <StatusBadge tone="info" label={tl(`associationPurposes.${purpose}`)} />
-      {item.occurredAt && <time dateTime={item.occurredAt.toISOString()}>{tl("associationOccurred", { date: format.dateTime(item.occurredAt, { dateStyle: "medium", timeStyle: "short", timeZone: CRM_TIME_ZONE }) })}</time>}
+      {item.occurredAt && <time dateTime={item.occurredAt.toISOString()}>{tl("associationOccurred", { date: format.dateTime(item.occurredAt, { dateStyle: "medium", timeStyle: "short", timeZone }) })}</time>}
     </p>
     {item.removed ? <p className="mt-2 text-xs text-muted-foreground">{tl("associationRemoved")}</p>
       : item.redacted ? <p className="mt-2 text-xs text-muted-foreground">{tl("associationRedacted")}</p>
@@ -148,7 +148,7 @@ function AssociationEntry({ item, actor, tenantId, subject }: { item: TimelineAs
 
 function NoteEntry({ note, actor, editable, tenantId }: { note: TimelineNote; actor: string; editable: boolean; tenantId: string }) {
   const tl = useTranslations("Timeline");
-  const format = useFormatter();
+  const format = useFormatter(), timeZone = useMinistryTimeZone();
   const router = useRouter();
   const crmRequest = useCrmRequest();
   const [editing, setEditing] = useState(false), [draft, setDraft] = useState(note.body), [sending, setSending] = useState(false), [error, setError] = useState("");
@@ -167,7 +167,7 @@ function NoteEntry({ note, actor, editable, tenantId }: { note: TimelineNote; ac
   return <div className="min-w-0 flex-1 pt-1 text-sm">
     <div className="flex items-start justify-between gap-3">
       <p className="min-w-0 text-muted-foreground"><span className="font-medium text-foreground">{actor}</span> {tl("addedANote")}</p>
-      <p className="shrink-0 pt-0.5 text-xs text-muted-foreground"><time dateTime={note.createdAt.toISOString()}>{format.dateTime(note.createdAt, { timeStyle: "short", timeZone: CRM_TIME_ZONE })}</time>{note.editedAt && <span> {tl("edited")}</span>}</p>
+      <p className="shrink-0 pt-0.5 text-xs text-muted-foreground"><time dateTime={note.createdAt.toISOString()}>{format.dateTime(note.createdAt, { timeStyle: "short", timeZone })}</time>{note.editedAt && <span> {tl("edited")}</span>}</p>
     </div>
     {editing ? <form className="mt-2 space-y-2" onSubmit={(event) => { event.preventDefault(); void send({ body: draft }); }}>
       <Label htmlFor={id} className="sr-only">{tl("editNote")}</Label>

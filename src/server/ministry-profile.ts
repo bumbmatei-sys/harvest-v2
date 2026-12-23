@@ -17,11 +17,11 @@ type Image = { key: string; name: string; mime: ImageMime };
 type ImageField = z.infer<typeof profileImageField>;
 type Location = Omit<typeof ministryLocations.$inferSelect, "tenantId" | "createdAt">;
 type Profile = { fields: Record<string, unknown>; locations: Location[] };
-type PublicLocation = Omit<Location, "visibility">;
+type PublicLocation = Omit<Location, "visibility" | "latitude" | "longitude" | "pinCheck">;
 type PublicProjection = {
   fields: Record<string, unknown>;
   locations: Array<{ id: string; name: string; address1: string; address2: string | null; city: string; region: string | null;
-    postal_code: string | null; country: string; service_times: string[]; is_primary: boolean }>;
+    postal_code: string | null; country: string; service_times: string[]; services: { day: number; time: string; name: string }[]; is_primary: boolean }>;
 };
 const missing = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));
 const conflict = () => new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"));
@@ -93,18 +93,44 @@ export function readMinistryDetails(db: Database, user: string, tenant: string) 
     // The JSONB mapper can parse numeric phone strings a second time. Keep the driver's decoded value.
     const rows = await tx.select({ field: ministryProfileFields.field, visibility: ministryProfileFields.visibility,
       value: sql<unknown>`${ministryProfileFields.value}` }).from(ministryProfileFields).where(eq(ministryProfileFields.tenantId, id));
+    // Which of the facts returned here are not on the public page, so the page editor can say so.
+    const hidden: string[] = [], publicContacts: { email?: unknown; phone?: unknown } = {};
     for (const { field, value, visibility } of rows) {
       if (role !== "owner" && visibility !== "public") continue;
+      // Anyone but the owner may not edit the contacts, but the public ones are on the page, so the preview shows them.
+      if (role !== "owner" && (field === "email" || field === "phone")) publicContacts[field] = value;
+      if (visibility !== "public" && field !== "email" && field !== "phone") hidden.push(field);
       if (field === "email" || field === "phone") {
         if (role === "owner") details[field] = { value, showOnPublicPage: visibility === "public" };
       } else if (field === "tradition") details.denomination = denominations.find(item => item === value) ?? "Other";
       else if (["description", "website", "serviceTimes"].includes(field)) details[field] = value;
     }
-    details.locations = (await profileLocations(tx, id)).filter(row => role === "owner" || row.visibility === "public")
-      .map(({ id, name, address1, address2, city, region, postalCode, country, serviceTimes, primary }) =>
-        ({ id, name, address1, address2, city, region, postalCode, country, serviceTimes, primary }));
-    return { version: profile?.version ?? 0, published: profile?.published ?? false, details, canEditContacts: role === "owner" };
+    const places = (await profileLocations(tx, id)).filter(row => role === "owner" || row.visibility === "public");
+    hidden.push(...places.filter(row => row.visibility !== "public").map(row => `location:${row.id}`));
+    details.locations = places
+      .map(({ id, name, address1, address2, city, region, postalCode, country, serviceTimes, services, primary, latitude, longitude }) =>
+        ({ id, name, address1, address2, city, region, postalCode, country, serviceTimes, services, primary, latitude, longitude }));
+    return { version: profile?.version ?? 0, published: profile?.published ?? false, details, hidden, publicContacts, canEditContacts: role === "owner" };
   });
+}
+
+const publicContact = (contact: unknown) => { const item = contact as { value?: string; showOnPublicPage?: boolean } | undefined; return item?.showOnPublicPage ? item.value : undefined; };
+/** What the editor's preview may show: the public facts, except that a published page whose ministry profile is unpublished shows none. */
+export function previewFacts(read: { details: Record<string, unknown>; hidden: string[]; published: boolean; publicContacts?: { email?: unknown; phone?: unknown } }, pageStatus: "draft" | "published") {
+  return pageStatus === "published" && !read.published ? null : publicFacts(read);
+}
+/** The part of a details read that is on the public page. */
+export function publicFacts({ details, hidden, publicContacts }: { details: Record<string, unknown>; hidden: string[]; publicContacts?: { email?: unknown; phone?: unknown } }) {
+  const shown = (field: string, value: unknown) => hidden.includes(field) ? undefined : value;
+  const places = (details.locations ?? []) as { id: string; name: string; serviceTimes: string[] }[];
+  return { description: shown("description", details.description), denomination: shown("tradition", details.denomination), serviceTimes: shown("serviceTimes", details.serviceTimes),
+    locations: places.filter((place) => !hidden.includes(`location:${place.id}`)).map((place) => {
+      const shownPlace: Record<string, unknown> = { ...place };
+      // The public page carries no id and no map pin, so the preview has none either.
+      for (const key of ["id", "latitude", "longitude"]) delete shownPlace[key];
+      return shownPlace;
+    }),
+    website: shown("website", details.website), email: publicContact(details.email) ?? publicContacts?.email, phone: publicContact(details.phone) ?? publicContacts?.phone };
 }
 
 /** Only the ministry's logo address (for the phone header's mark), read as this member; null when there is none or they may not read the profile. */
@@ -126,9 +152,9 @@ export function readMinistryProfile(db: Database, user: string, tenant: string) 
     const rawLocations = await tx.select().from(ministryLocations).where(eq(ministryLocations.tenantId, id))
       .orderBy(desc(ministryLocations.primary), asc(ministryLocations.name), asc(ministryLocations.id));
     const fields = Object.fromEntries(rows.map(({ field, value }) => [field, value]));
-    const locations = rawLocations.map(({ id, name, address1, address2, city, region, postalCode, country, serviceTimes, primary, visibility }) => ({
-      id, name, address1, address2, city, region, postalCode, country, serviceTimes, primary,
-      ...(staff(role) ? { visibility } : {}),
+    const locations = rawLocations.map(({ id, name, address1, address2, city, region, postalCode, country, serviceTimes, services, primary, visibility, latitude, longitude, pinCheck }) => ({
+      id, name, address1, address2, city, region, postalCode, country, serviceTimes, services, primary,
+      ...(staff(role) ? { visibility, latitude, longitude, pinCheck } : {}),
     }));
     const result = presented(id, { fields, locations }, false);
     if (!staff(role)) return result;
@@ -142,7 +168,7 @@ function profileLocations(tx: Transaction, id: string) {
 }
 
 function locationChanges(before: Awaited<ReturnType<typeof profileLocations>>, after: Awaited<ReturnType<typeof profileLocations>>) {
-  const editable = new Set<string>(["name", "address1", "address2", "city", "region", "postalCode", "country", "serviceTimes", "primary", "visibility"]);
+  const editable = new Set<string>(["name", "address1", "address2", "city", "region", "postalCode", "country", "serviceTimes", "services", "primary", "visibility", "latitude", "longitude", "pinCheck"]);
   const changes: { id: string; action: "add" | "edit" | "remove"; fields?: string[] }[] = [];
   const byId = new Map(before.map(row => [row.id, row]));
   for (const row of after) {
@@ -203,9 +229,16 @@ export function saveMinistryProfile(db: Database, user: string, tenant: string, 
       const removedIds = existing.filter(row => !submittedIds.has(row.id)).map(row => row.id);
       if (removedIds.length) await tx.delete(ministryLocations).where(and(scope, inArray(ministryLocations.id, removedIds)));
 
+      for (const row of input.locations) delete row.pinCheck;
+      // A pin says where people should go, so only the owner places, moves or confirms one (the database holds the same rule).
+      if (role !== "owner") for (const row of input.locations) {
+        const previous = row.id ? byId.get(row.id) : undefined;
+        if (row.confirmPin || (row.latitude != null && (row.latitude !== previous?.latitude || row.longitude !== previous?.longitude))) throw missing();
+      }
+
       // The unique primary index is immediate. Demote the old primary before any promotion or insert.
       const ordered = [...input.locations].sort((a, b) => Number(a.primary) - Number(b.primary));
-      for (const { id: locationId, ...values } of ordered) {
+      for (const { id: locationId, confirmPin, ...values } of ordered) {
         if (!locationId) {
           await tx.insert(ministryLocations).values({ ...values, tenantId: id });
           continue;
@@ -215,6 +248,8 @@ export function saveMinistryProfile(db: Database, user: string, tenant: string, 
         if (fields.some(field => !isDeepStrictEqual(values[field], previous[field]))) {
           await tx.update(ministryLocations).set(values).where(and(scope, eq(ministryLocations.id, locationId)));
         }
+        // After the address is written, so the database has already marked the pin for checking.
+        if (confirmPin) await tx.update(ministryLocations).set({ pinCheck: false }).where(and(scope, eq(ministryLocations.id, locationId), eq(ministryLocations.pinCheck, true)));
       }
     }
     const published = input.published ?? current.published;

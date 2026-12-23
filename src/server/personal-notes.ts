@@ -6,6 +6,7 @@ import { noteFolders as folders, personalNotes as notes } from "../db/schema";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
 import { noteSnippet } from "../lib/note-markdown";
+import { requireAccount } from "./account-lock";
 import { withUser } from "./tenancy";
 
 const id = z.string().uuid();
@@ -33,6 +34,7 @@ const columns = { id: notes.id, title: notes.title, body: notes.body, updatedAt:
 export function writeNote(db: Database, userId: string, raw: unknown) {
   const input = command.parse(raw);
   return withUser(db, userId, async tx => {
+    await requireAccount(tx, userId);
     const folder = (key: string) => and(eq(folders.userId, userId), eq(folders.id, key));
     const returning = { id: folders.id, name: folders.name };
     if (input.action === "folder") {

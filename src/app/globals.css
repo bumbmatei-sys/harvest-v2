@@ -146,14 +146,19 @@
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] { grid-template-columns: minmax(0, 1fr) auto; column-gap: 7px; row-gap: 0; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] { margin-bottom: 0; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] { grid-column: 1; grid-row: 1; order: -6; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not(:has([data-phone-slot="actions"])) [data-phone-slot="lead"] { grid-column: 1 / -1; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] { grid-column: 2; grid-row: 1; order: -5; justify-self: end; margin: 0 -5px 0 -4px; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-list-add] { display: none; }
   /* The phone has one + (the dock's Create sheet, founder 20 Dec 2026): the list header's own add stays hidden on every list, empty or not; the page's create dialog opens from the sheet. */
+  /* A header with buttons and no search (Follow-up): the pinned band's curve takes taps, so the chips start below it and keep their 44px tap area. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not([data-one-pipeline]):not(:has([data-phone-slot="lead"])):has([data-phone-slot="actions"]) [data-phone-slot="chips"] { margin-top: 12px; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips-end"] { grid-column: 1; grid-row: 1; order: -4; justify-self: end; align-self: center; z-index: 2; margin-right: 5px; min-width: 0; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] :is([data-slot="input-group"], [data-slot="input"][type="search"]) { padding-right: 46px; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips"] { grid-column: 1 / -1; grid-row: 2; order: -3; margin: 14px 0 18px; padding-right: 76px; }
   /* A screen whose chips slot opens with count cards (Tasks) keeps them full width: the right padding only reserves room for a count overlay. */
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips"]:has([data-phone-quick]) { padding-right: 0; margin-top: 14px; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips"]:has([data-phone-quick]) { padding-right: 0; margin-top: 0; margin-bottom: 0; }
+  /* Finance: the chips close the slot, so they keep the same 16px above the Transactions line as under the band. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips"]:has([data-ledger-balance]) { margin-bottom: 16px; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="count"] { grid-column: 1 / -1; grid-row: 2; order: -3; justify-self: end; align-self: center; z-index: 2; pointer-events: none; margin: 14px 0 18px; padding-left: 28px; background: linear-gradient(to right, transparent, var(--background) 28px); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="count"] [data-phone-count] { margin: 0; font-size: 12px; color: var(--hv-count); }
   /* The search is the reference's 45px field: radius 13, 1px border, white fill, 19px icon, 15px input. */
@@ -176,33 +181,100 @@
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-slot="avatar-fallback"] { color: var(--hv-avatar-fg, var(--hv-initial)); font-size: 12px; font-weight: 600; }
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] li a span.truncate:first-child { font-size: 14px; font-weight: 500; }
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] li a span.truncate + span.truncate { margin-top: 2px; font-size: 12px; color: var(--hv-chip); }
-  /* R4 header band (founder review, 20 Dec 2026): the title row and the search form one band with a line under it; the chips and the list sit below on the page background. */
+  /* Every phone header ends in a curve, like the Claude app (founder, 22 Dec 2026): the header is its own area in the theme's header colour, with no line under it,
+     and the content under it reads as a surface with a 20px top radius. The header draws the two inverse corners below itself, so content slides under them.
+     One rule for every phone header: a header opts in with `phone-header-curve` and positions itself (relative, sticky or fixed). */
+  @media (width < 1024px) {
+    :root[data-phone-curve] .phone-header-curve { background: var(--phone-header-bg, var(--hv-header)) !important; border-bottom-width: 0 !important; }
+    :root[data-phone-curve] .phone-header-curve::after { content: ""; position: absolute; top: 100%; inset-inline: 0; height: 20px; pointer-events: none;
+      background: radial-gradient(circle at 100% 100%, transparent 19.5px, var(--phone-header-bg, var(--hv-header)) 20px) left top / 20px 20px no-repeat,
+        radial-gradient(circle at 0 100%, transparent 19.5px, var(--phone-header-bg, var(--hv-header)) 20px) right top / 20px 20px no-repeat; }
+    /* Headers that stay while their page scrolls. Nothing here applies with the earlier menus: the root carries `data-phone-curve` only with the unified menu. */
+    :root[data-phone-curve] .phone-header-pin { position: sticky; top: 0; z-index: 20; }
+    :root[data-phone-curve] [data-book-picker] > .phone-header-curve { margin-bottom: 12px; }
+    :root[data-phone-curve] [data-reader-spacer] { height: 84px; }
+    /* Header buttons (founder, 22 Dec 2026, as in the Claude app): filled, no border, one shade off the header. Together they are one group of segments 2px apart with
+       fully round outer ends and 8px inner corners; alone, a circle. Each is 44px. */
+    :root[data-phone-curve] .phone-header-curve { --hv-segment: color-mix(in srgb, var(--foreground) 9%, var(--phone-header-bg, var(--hv-header))); }
+    :root[data-phone-curve]:not([data-theme="dark"]) .phone-header-curve { --hv-segment: var(--reading-surface, var(--card)); }
+    /* A reading theme's surface is close to its own header, so its segments are a shade of its text colour instead. */
+    :root[data-phone-curve][data-reading-theme]:not([data-reading-theme="app"]) [data-reader-top].phone-header-curve { --hv-segment: color-mix(in srgb, var(--reading-fg) 11%, var(--phone-header-bg)); }
+    :root[data-phone-curve] .phone-header-curve [data-round]::before { inset: 0 !important; border: 0 !important; border-radius: 9999px !important; background: var(--hv-segment) !important; box-shadow: none !important; }
+    :root[data-phone-curve] .phone-header-curve .phone-actions { flex-shrink: 0; gap: 2px; --hv-seg: 44px; }
+    /* The outer ends take half the height, not 9999px: radii that add up to more than a side make the browser shrink every corner, which flattened the 8px inner ones. */
+    :root[data-phone-curve] .phone-header-curve .phone-actions > * { position: relative; display: flex; align-items: center; justify-content: center; min-width: var(--hv-seg); height: var(--hv-seg); margin: 0 !important; border: 0 !important; border-radius: 8px !important; background: var(--hv-segment) !important; }
+    :root[data-phone-curve] .phone-header-curve .phone-actions > *::before { display: none; }
+    :root[data-phone-curve] .phone-header-curve .phone-actions > :first-child { border-start-start-radius: calc(var(--hv-seg) / 2) !important; border-end-start-radius: calc(var(--hv-seg) / 2) !important; }
+    :root[data-phone-curve] .phone-header-curve .phone-actions > :last-child { border-start-end-radius: calc(var(--hv-seg) / 2) !important; border-end-end-radius: calc(var(--hv-seg) / 2) !important; }
+    /* A header that ends at its title row keeps the same room above the curve as one that ends in a search; a list screen's search supplies it itself. */
+    :root[data-phone-curve] .phone-header-curve:has([data-phone-header-row]):not(:has([data-phone-search-row])):not(:has(~ main [data-phone-list-head] [data-phone-slot="lead"], ~ main [data-phone-list-head] > [data-phone-slot="actions"], ~ main [data-phone-list-head] > [data-phone-flat] > [data-phone-slot="actions"], ~ main [data-phone-list-head] > [data-phone-flat] > [data-phone-flat] > [data-phone-slot="actions"])) { padding-bottom: 12px !important; }
+    /* A personal list without the band (Churches, Saved, Prayer: the frame is not a list shell) keeps the same 12px under its buttons. */
+    :root[data-phone-curve] .phone-header-curve:has([data-free-phone-header]):not(:has([data-phone-search-row])):not(:has(~ main [data-phone-shell="list"] [data-phone-list-head])) { padding-bottom: 12px !important; }
+    /* A list's search belongs to the header: the title row then has no curve of its own and the search band follows it with no gap, one piece with one curve (founder, 22 Dec 2026). */
+    /* Only where the band is drawn: the ministry shell marks itself, the free app's list marks its own wrapper. */
+    [data-phone-shell="list"][data-unified-phone] > .phone-header-curve:has(~ main [data-phone-list-head] [data-phone-slot="lead"], ~ main [data-phone-list-head] > [data-phone-slot="actions"], ~ main [data-phone-list-head] > [data-phone-flat] > [data-phone-slot="actions"], ~ main [data-phone-list-head] > [data-phone-flat] > [data-phone-flat] > [data-phone-slot="actions"])::after,
+    :root[data-phone-curve] .phone-header-curve:has(~ * [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"], ~ * [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] > [data-phone-slot="actions"], ~ * [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] > [data-phone-flat] > [data-phone-slot="actions"], ~ * [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] > [data-phone-flat] > [data-phone-flat] > [data-phone-slot="actions"])::after { content: none; }
+    /* On the free app's pages the header is pinned over a scrolling document: the band pins right under it, and main keeps only the band's own 16px above the search. */
+    div:has(> header.phone-header-curve [data-free-phone-header]) > main:has([data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"], [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] > [data-phone-slot="actions"], [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] > [data-phone-flat] > [data-phone-slot="actions"], [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] > [data-phone-flat] > [data-phone-flat] > [data-phone-slot="actions"]) { padding-top: 16px !important; --phone-list-top: calc(env(safe-area-inset-top) + 57px); }
+    /* A tool screen's own space under the band (pt-7) would be 44px; the ministry lists keep 16px. */
+    [data-phone-shell="list"][data-unified-phone] [data-phone-list-head]:has([data-phone-slot="lead"]) > .max-lg\:pt-7 { padding-top: 0; }
+    /* Under a pinned header or list search, keyboard focus still scrolls into view. */
+    :root[data-phone-curve]:has(.phone-header-curve):not(:has([data-bible-reader])) { scroll-padding-top: 80px; }
+    :root[data-phone-curve]:has(header.phone-header-curve ~ main [data-phone-list-head]) { scroll-padding-top: 160px; }
+    [data-unified-phone] > main:has([data-phone-list-head]) { scroll-padding-top: 104px; }
+  }
+  /* On a list screen the search stays in the header area: the band behind it carries the same curve (cut out of its last 20px by the mask, where only the opacity of a colour counts) and stays while the list scrolls under it. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] { position: relative; }
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]::before { content: ""; grid-column: 1 / -1; grid-row: 1; align-self: stretch; margin: -12px -16px; background: var(--hv-header); border-bottom: 1px solid var(--hv-line); z-index: 0; pointer-events: none; }
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="lead"], [data-phone-slot="actions"]) { position: relative; z-index: 1; }
-  [data-phone-shell="list"][data-unified-phone] [data-shell-header] { border-bottom-width: 0 !important; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:has([data-phone-slot="lead"], > [data-phone-slot="actions"], > [data-phone-flat] > [data-phone-slot="actions"], > [data-phone-flat] > [data-phone-flat] > [data-phone-slot="actions"])::before { content: ""; grid-column: 1 / -1; grid-row: 1; align-self: stretch; margin: -16px -16px -4px; background: var(--hv-header); position: sticky; top: var(--phone-list-top, 0px); z-index: 5; pointer-events: auto;
+    mask: linear-gradient(var(--foreground) 0 0) top / 100% calc(100% - 20px) no-repeat, radial-gradient(circle at 100% 100%, transparent 19.5px, var(--foreground) 20px) left bottom / 20px 20px no-repeat,
+      radial-gradient(circle at 0 100%, transparent 19.5px, var(--foreground) 20px) right bottom / 20px 20px no-repeat;
+      /* A mask does not stop taps: clip the same invisible last 20px away, so it never takes the top of the chips' tap area below. */
+      clip-path: polygon(0 0, 100% 0, 100% 100%, calc(100% - 20px) calc(100% - 20px), 20px calc(100% - 20px), 0 100%); }
+  /* A header with neither keeps the empty first grid row the band holds, so its chips stay at the top and its content follows them. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]::before { content: ""; grid-column: 1 / -1; grid-row: 1; margin: -16px -16px 16px; pointer-events: none; }
+  /* What the list shows stays inside the header's box, so the pinned search lasts to the last row. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] > [data-phone-body] { padding-top: 16px; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="lead"], [data-phone-slot="actions"]) { margin-bottom: 32px; }
+  /* One pipeline has no title to show: its stage chips and filter sit on the header row beside the ••• (founder, U03-03). */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head][data-one-pipeline]:not(:has([data-phone-slot="lead"])) [data-phone-slot="chips"] { grid-column: 1; grid-row: 1; margin: 0 0 32px; padding-right: 0; position: relative; z-index: 1; align-self: center; min-width: 0; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips-end"] { align-self: start; min-height: 45px; align-items: center; }
+  /* A search with no ••• beside it runs to the right gutter; actions nested in a screen's own row (Calendar's title row) are not beside it. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not(:has(> [data-phone-slot="actions"], > [data-phone-flat] > [data-phone-slot="actions"], > [data-phone-flat] > [data-phone-flat] > [data-phone-slot="actions"])) [data-phone-slot="lead"] { grid-column: 1 / -1; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="lead"], [data-phone-slot="actions"], [data-phone-slot="chips-end"]) { position: sticky; top: calc(var(--phone-list-top, 0px) + 16px); z-index: 6; }
+  :root:not([data-theme="dark"]) :is(.phone-header-curve, [data-unified-phone] [data-phone-list-head]) { --hv-search-fill: var(--card); }
   /* The search: a filled field with no border and a 20px icon. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"]:has(:is([data-slot="input-group"], [data-slot="input"][type="search"]))::before { border-color: transparent; box-shadow: none; background: var(--hv-search-fill, var(--muted)); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] svg { width: 20px; height: 20px; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-more][data-phone-more] { width: 45px; height: 45px; min-width: 45px; border-radius: 13px; background: var(--secondary); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-more]::before { display: none; }
   /* The ••• is a visible square now, so its right side lines up with the 16px gutter (no negative margin for a plain icon). */
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] { margin: 0; }
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips"] { margin-top: 26px; padding-right: 0; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] { margin: 0 0 32px; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] > :not([data-phone-flat]) > [data-phone-slot="actions"] { margin-bottom: 0; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips"] { margin-top: -3px; padding-right: 0; }
   /* The count is for screen readers only on this phone, so it reserves no room beside the chips and draws no fade. */
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="count"] { padding: 0; background: none; margin: 0; }
-  /* The chips: outlined pills, the open one filled. */
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip] { border-color: color-mix(in srgb, var(--foreground) 24%, transparent) !important; }
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-chip][aria-current="page"], [data-chip][aria-pressed="true"], [data-chip][data-active="true"]) { border-color: transparent; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="count"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; padding: 0; background: none; margin: 0; }
   /* The chips: 31px, radius 20, 13px; the open one on a grey fill, the others with no border or fill. */
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip]::before { display: none; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip]::before, .compact-chips.compact-chips.compact-chips [data-chip]::before { display: none; }
   /* The chip row scrolls sideways (so it clips vertically): its padding holds the 44px tap area of the 31px chips. */
   [data-unified-phone] nav:has(> [data-chip]) { padding-block: 7px; margin-block: -7px; }
-  [data-unified-phone] [data-chip] { position: relative; }
-  [data-unified-phone] [data-chip]::after { content: ""; position: absolute; inset: -7px 0; }
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip] { height: 31px; border-radius: 20px; padding: 0 14px; font-size: 13px; font-weight: 500; border-color: transparent; background: transparent; color: var(--hv-chip); box-shadow: none; }
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][aria-current="page"], [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][aria-pressed="true"], [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][data-active="true"] { background: var(--hv-chip-active); color: var(--foreground); font-weight: 600; }
+  nav.compact-chips { padding-block: 7px; }
+  [data-unified-phone] [data-chip], .compact-chips [data-chip] { position: relative; }
+  /* -8px: the extension is measured inside the 1px border, so 31px + 14px would leave a 43px target. */
+  [data-unified-phone] [data-chip]::after, .compact-chips [data-chip]::after { content: ""; position: absolute; inset: -8px 0; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip], .compact-chips.compact-chips.compact-chips [data-chip] { height: 31px; border-radius: 30px; padding: 0 12px; font-size: 12px; font-weight: 500; border: 1px solid var(--hv-chip-line); background: transparent; color: var(--hv-chip); box-shadow: none; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][aria-current="page"], [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][aria-pressed="true"], [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][data-active="true"], .compact-chips.compact-chips.compact-chips [data-chip][aria-current="page"], .compact-chips.compact-chips.compact-chips [data-chip][aria-pressed="true"], .compact-chips.compact-chips.compact-chips [data-chip][data-active="true"] { background: var(--hv-chip-active); color: var(--foreground); }
+  [data-unified-phone] nav:has(> [data-chip]), nav.compact-chips { column-gap: 7px; }
+  /* One clear button in a list search: the field's own, not the browser's too. */
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] input[type="search"]::-webkit-search-cancel-button { appearance: none; }
 }
+/* The joined header buttons are a phone piece: where the reader's toolbar also shows on desktop, its buttons stay separate as before. */
+@media (width >= 1024px) {
+  [data-reader-toolbar] .phone-actions > * { border-radius: 9999px; }
+  [data-reader-toolbar] .phone-actions > [data-slot="button"]:last-child { border-inline-start-width: 1px; }
+}
+/* With the earlier menus the reader's buttons stay separate on phones too. */
+:root:not([data-phone-curve]) [data-reader-toolbar] .phone-actions > * { border-radius: 9999px; }
+:root:not([data-phone-curve]) [data-reader-toolbar] .phone-actions > [data-slot="button"]:last-child { border-inline-start-width: 1px; }
 /* Record pages on a phone (Harvest Mobile M4, prototype contactDetail/companyDetail): one full-screen view with pill tabs (RecordPhoneTabs sets
    data-record-tab). Overview shows the profile and context regions, the other tabs the history region; desktop always shows every region. The cards
    become plain sections (the prototype's label-left, value-right rows under a section title), so a record reads as one page, not a stack of boxes. */
@@ -243,14 +315,14 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 [data-slot="dialog-content"], [data-slot="select-content"], [data-slot="dropdown-menu-content"], [data-slot="alert-dialog-content"] { box-shadow: var(--shadow-popover); }
 /* The open chip of a ChipRow inside the compact region draws its soft grey fill and hairline border on the ::before like every compact button. */
 :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-variant="secondary"]::before { background: color-mix(in srgb, var(--foreground) 10%, transparent); border-color: var(--border); }
-/* Phone chips follow the prototype's .hx-segment (founder, 3 Dec 2026): a 32px pill (7px 11px, 12px text, radius 20px) on the control surface with a
-   1px control border; the open chip on the control selection fill with the control ring as border and a 1px inset ring. The ::before is the visible
-   pill and the button stays a 44px tap target, like every compact button. */
+:where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-variant="outline"]::before { background: transparent; border-color: var(--border); }
+/* Phone chips keep the prototype's .hx-segment size (founder, 3 Dec 2026): a 32px pill (7px 11px, 12px text, radius 20px) in a 44px tap target. Since
+   22 Dec 2026 they share the one chip look (chip-look.ts): see-through with a hairline border, a grey fill on the chosen one, no darker edge. */
 @media (max-width: 1023.98px) {
   :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip] { padding-inline: 11px; color: var(--control-fg); }
-  :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip]::before { background: var(--control-surface); border-color: var(--control-border); border-radius: 20px; }
-  :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip][data-variant="secondary"]::before { background: var(--control-selected); border-color: var(--control-ring); box-shadow: inset 0 0 0 1px var(--control-ring); }
-  :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip]:hover::before { background: var(--control-selected); }
+  :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip]::before { background: transparent; border-color: var(--border); border-radius: 20px; }
+  :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip][data-variant="secondary"]::before { background: color-mix(in srgb, var(--foreground) 10%, transparent); border-color: var(--border); box-shadow: none; }
+  :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip]:hover::before { background: color-mix(in srgb, var(--foreground) 6%, transparent); }
 }
 [data-slot="sidebar-menu-button"][data-active="true"] { background: var(--sidebar-accent); }
 [data-slot="button"] { transition-duration: 150ms; transition-timing-function: cubic-bezier(.4,0,.2,1); }
@@ -265,9 +337,11 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
    slides the tab bar out and moves the whole dock down by the tab bar's height plus the dock gap (--phone-tabs-space), so the pill row and the +
    land where the tab bar was, above the bottom safe area; scrolling up reverses it as one movement. A page's own bottom control marked
    data-scroll-chrome="bottom" moves with the pill row; data-scroll-chrome="top" controls slide up and fade out. The content keeps the shown dock's
-   bottom space: the tab bar always shows at the very end of the page, so the last row clears it there, and nothing jumps while scrolling.
+   bottom space at the end of the page, so the last row is clear whether the bar is shown or hidden, and nothing jumps while scrolling.
    Transform and opacity only, 200ms (--chrome-duration, 0 with reduced motion). */
 :root { --phone-tabs-space: 3.25rem; }
+/* The app dock is taller (15px inset and a 60px bar): a page's bottom control sits 8px above it, and moves down by as much while it is away. */
+:root:has([data-app-dock]) { --phone-tabs-space: 71px; }
 /* The community shell's floating bar (CommunityDock): 44px tall 12px above the bottom, so its own bottom buttons (16px to 32px above it) move down
    by the bar and its inset (3.5rem) and keep the same space from the screen edge that they had from the bar. */
 [data-community-dock] { --scroll-chrome-shift: 3.5rem; }
@@ -319,8 +393,17 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   [data-sheet-menu]:not([data-account-menu]) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]):focus { background: var(--hv-menu-chosen); }
   [data-sheet-menu]:not([data-account-menu]) :is([role="menuitemradio"], [role="menuitemcheckbox"]) > span:first-child { position: static; order: 2; margin-left: auto; width: 21px; height: 21px; }
   [data-sheet-menu]:not([data-account-menu]) :is([role="menuitemradio"], [role="menuitemcheckbox"]) > span:first-child svg { width: 21px; height: 21px; color: var(--hv-blue); }
+  /* A group's name lines up with the rows under it, which have no side padding. */
+  [data-sheet-menu]:not([data-account-menu]) [data-slot="dropdown-menu-label"] { padding-inline: 0; }
   [data-sheet-menu] [role="separator"] { margin: 6px 0; background: var(--hv-line); }
   [data-sheet-menu][data-account-menu] [data-account-identity] { display: none; }
   [data-sheet-menu][data-account-menu] { padding-inline: 0; }
   [data-sheet-menu][data-account-menu] > [data-sheet-title] { padding-inline: 20px; }
 }
+
+/* Page editor, Ministry details on phones: the step box already names the step, so the card's own heading stays for screen readers only. */
+@media (max-width: 1023.98px) {
+  [data-slot="card"]:has([data-ministry-details]) > [data-slot="card-header"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+/* A 44px touch height around the 26px switch (the library rounds to 43). */
+.lg-switch::before { top: -10px; bottom: -10px; }

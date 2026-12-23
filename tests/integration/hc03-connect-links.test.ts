@@ -51,7 +51,7 @@ async function sideEffectCounts() {
 
 beforeAll(async () => {
   process.env.BETTER_AUTH_URL ??= "https://harvest.example.test";
-  fixture = await testDatabase();
+  fixture = await testDatabase({ migrationOwner: false });
   await fixture.db.insert(users).values(["owner-a", "admin-a", "member-a", "viewer-a", "owner-b", "admin-b", "outsider"].map((id) => ({ id, name: id, email: `${id}@example.test` })));
   tenantA = (await createWorkspace(fixture.db, "owner-a", "Links A")).tenantId;
   tenantB = (await createWorkspace(fixture.db, "owner-b", "Links B")).tenantId;

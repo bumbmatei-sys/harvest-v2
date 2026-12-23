@@ -1,4 +1,5 @@
 "use client";
+import { useOrganizationsOn, usePipelinesOn } from "@/components/crm/people-features";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -11,10 +12,11 @@ import { taskQueryParams, taskSorts, type TaskQuery } from "@/lib/crm-tasks";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Bell, Calendar, Check, ListChecks } from "lucide-react";
+import { ArrowDownUp, Bell, Calendar, Check, ListChecks } from "lucide-react";
 import { PhoneQuickCards } from "@/components/phone-nav/phone-quick-cards";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
+import { usePhoneList } from "@/hooks/use-phone-list";
 
 /** Moves the list to another URL state (page 1); shared by the toolbar and the phone ••• sheet. */
 function useTaskNavigate(query: TaskQuery) {
@@ -27,12 +29,19 @@ function useTaskNavigate(query: TaskQuery) {
   return { navigate, pending };
 }
 
-/** The phone ••• sheet (reference): the add first, then the assignee choice and reset. Drawn only with the unified menu. */
+/** The phone's sort choices; desktop offers every direction in its own select. */
+const phoneSorts = [["due", "asc"], ["priority", "desc"], ["created", "desc"], ["title", "asc"]] as const;
+
+/** The phone ••• sheet (reference): the add first, then the sort rows, the assignee choice and reset. Drawn only with the unified menu. */
 export function TaskMoreSheet({ query, members, currentUserId, title }: { query: TaskQuery; members: { id: string; name: string }[]; currentUserId: string; title: string }) {
   const t = useTranslations("Tasks");
   const { navigate } = useTaskNavigate(query);
   const filtered = query.assignee !== "me" || query.status !== "open" || !!query.due || !!query.related || !!query.q;
-  return <PhoneMoreSheet title={title}>
+  const sorts = phoneSorts.map(([key, direction]) => {
+    const sort = direction === "desc" ? `-${key}` : key;
+    return { id: `sort-${key}`, label: t(`sorts.${key}.${direction}`), icon: ArrowDownUp, checked: query.sort === sort, onSelect: () => navigate({ sort }) };
+  });
+  return <PhoneMoreSheet title={title} actions={sorts}>
     <div className="flex flex-col gap-3 py-3">
       <NativeSelect aria-label={t("filterAssignee")} value={query.assignee === currentUserId ? "me" : query.assignee} onChange={(event) => navigate({ assignee: event.target.value })} className="h-11 w-full">
         <NativeSelectOption value="me">{t("assignedToMe")}</NativeSelectOption><NativeSelectOption value="any">{t("anyone")}</NativeSelectOption><NativeSelectOption value="none">{t("unassigned")}</NativeSelectOption>
@@ -48,6 +57,8 @@ export function TaskToolbar({ query, members, currentUserId, counts }: { query: 
   const t = useTranslations("Tasks");
   const { navigate, pending } = useTaskNavigate(query);
   const pathname = usePathname();
+  const phoneList = usePhoneList();
+  const organizations = useOrganizationsOn(), pipelines = usePipelinesOn();
   const [text, setText] = useState(query.q), [seen, setSeen] = useState(query.q);
   if (query.q !== seen) { setSeen(query.q); setText(query.q); }
   const filtered = query.assignee !== "me" || query.status !== "open" || !!query.due || !!query.related || !!query.q;
@@ -62,7 +73,7 @@ export function TaskToolbar({ query, members, currentUserId, counts }: { query: 
   const reset = () => { setText(""); navigate({ assignee: "me", status: "open", due: "", related: "", q: "" }); };
   return <div {...phoneListFlat} className="flex flex-wrap items-center gap-2" aria-busy={pending} data-density="compact">
     <div {...phoneListSlot("chips")} className="hidden min-w-0 basis-full items-center gap-2 phone-list:flex [[data-unified-phone]_&]:flex-col [[data-unified-phone]_&]:items-stretch [[data-unified-phone]_&]:gap-3">
-    {counts && <PhoneQuickCards className="hidden w-full [[data-unified-phone]_&]:grid" columns={2} data-phone-quick="" attribute="data-task-quick-card"
+    {counts && <PhoneQuickCards className="hidden w-full [[data-unified-phone]_&]:grid" columns={2} large hero data-phone-quick="" attribute="data-task-quick-card"
       cards={([["today", ListChecks, "violet", { status: "open", due: "today" }], ["overdue", Bell, "rose", { status: "open", due: "overdue" }], ["upcoming", Calendar, "orange", { status: "open", due: "upcoming" }], ["done", Check, "green", { status: "done", due: "" }]] as const)
         .map(([id, icon, tone, next]) => ({ id, label: t(`phoneChip.${id}`), count: counts[id], icon, tone, href: `${pathname}?${taskQueryParams({ ...query, page: 1, ...next }).toString()}` }))} />}
     <ChipRow label={t("phoneChips")} labelHidden className="mx-0 min-w-0 flex-1 px-0" chips={([
@@ -83,7 +94,7 @@ export function TaskToolbar({ query, members, currentUserId, counts }: { query: 
     <form role="search" {...phoneListSlot("lead")} className="min-w-0 flex-1 basis-52 phone-list:basis-full" onSubmit={(event) => { event.preventDefault(); navigate({ q: text.trim() }); }}>
       <InputGroup className="h-9 border-transparent bg-muted phone-list:h-auto phone-list:rounded-[12px] phone-list:border-border phone-list:bg-card">
         <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-        <InputGroupInput type="search" aria-label={t("searchTasks")} placeholder={t("searchTasksPlaceholder")} value={text} maxLength={100} onChange={(event) => setText(event.target.value)} className="phone-list:h-11" />
+        <InputGroupInput type="search" aria-label={t("searchTasks")} placeholder={phoneList ? t("searchTasksPhone") : t("searchTasksPlaceholder")} value={text} maxLength={100} onChange={(event) => setText(event.target.value)} className="phone-list:h-11" />
         {text && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" className="phone-list:size-11" aria-label={t("clearSearch")} onClick={() => { setText(""); navigate({ q: "" }); }}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
       </InputGroup>
     </form>
@@ -98,7 +109,8 @@ export function TaskToolbar({ query, members, currentUserId, counts }: { query: 
     </NativeSelect>
     <NativeSelect aria-label={t("filterRelated")} value={query.related} onChange={(event) => navigate({ related: event.target.value as TaskQuery["related"] })} className="h-9 w-40">
       <NativeSelectOption value="">{t("relatedFilters.any")}</NativeSelectOption><NativeSelectOption value="person">{t("relatedFilters.person")}</NativeSelectOption>
-      <NativeSelectOption value="company">{t("relatedFilters.company")}</NativeSelectOption><NativeSelectOption value="deal">{t("relatedFilters.deal")}</NativeSelectOption><NativeSelectOption value="none">{t("relatedFilters.none")}</NativeSelectOption>
+      {/* A switched-off feature is not offered; a list already filtered by it keeps the choice, so the box says what is shown. */}
+      {(organizations || query.related === "company") && <NativeSelectOption value="company">{t("relatedFilters.company")}</NativeSelectOption>}{(pipelines || query.related === "deal") && <NativeSelectOption value="deal">{t("relatedFilters.deal")}</NativeSelectOption>}<NativeSelectOption value="none">{t("relatedFilters.none")}</NativeSelectOption>
     </NativeSelect>
     <NativeSelect aria-label={t("sortTasks")} value={`${sortKey}:${descending ? "desc" : "asc"}`} onChange={(event) => { const [key, direction] = event.target.value.split(":"); navigate({ sort: direction === "desc" ? `-${key}` : key }); }} className="h-9 w-48">
       {taskSorts.flatMap((key) => (["asc", "desc"] as const).map((direction) => <NativeSelectOption key={`${key}:${direction}`} value={`${key}:${direction}`}>{t(`sorts.${key}.${direction}`)}</NativeSelectOption>))}

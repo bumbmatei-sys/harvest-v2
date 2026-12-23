@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
@@ -7,11 +8,23 @@ import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 
-// R5-6 Churches (navigation reference, Personal → Churches): the verified directory as a list with All and Following chips, a search, a detail sheet and Follow / Unfollow.
+// R5-6 and U06 Churches: the street map with every listed church and the list (the drawer on a phone) with All and Following chips and a search; a row opens the
+// church's page, which follows, unfollows and plans a visit from its ••• menu.
 // Synthetic data only; staff verification is an ops step done on the privileged connection. Screenshots go to R5_SHOTS (default audit-shots/), never committed.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
 const dir = process.env.R5_SHOTS ?? "audit-shots", headers = { origin };
+
+// The street map's one file, answered by byte range from the small test extract.
+const extract = readFileSync("tests/fixtures/map/city.pmtiles");
+async function serveTiles(page: Page) {
+  await page.route("**/map-dev/city.pmtiles", (route) => {
+    const [, start, end] = /bytes=(\d+)-(\d+)/.exec(route.request().headers()["range"] ?? "") ?? [];
+    if (!start) return route.fulfill({ status: 416 });
+    const last = Math.min(Number(end), extract.length - 1);
+    return route.fulfill({ status: 206, body: extract.subarray(Number(start), last + 1), contentType: "application/octet-stream", headers: { "content-range": `bytes ${start}-${last}/${extract.length}`, "accept-ranges": "bytes" } });
+  });
+}
 
 async function audit(page: Page, name: string, scope = "main") {
   for (const mode of ["light", "dark"] as const) {
@@ -19,7 +32,7 @@ async function audit(page: Page, name: string, scope = "main") {
     await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
     await settleForAxe(page);
     expect.soft(await smallTouchTargets(page, { scope, heightOnly: true }), `${name} ${mode} targets under 44px`).toEqual([]);
-    const result = await new AxeBuilder({ page }).include(scope).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+    const result = await new AxeBuilder({ page }).include(scope).exclude(".maplibregl-canvas").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect.soft(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${name} ${mode} axe`).toEqual([]);
     await page.screenshot({ path: `${dir}/${name}-390-${mode}.png` });
   }
@@ -27,71 +40,137 @@ async function audit(page: Page, name: string, scope = "main") {
   await page.evaluate(() => { const root = document.documentElement; root.dataset.theme = "light"; root.classList.remove("dark"); });
 }
 
-test("Churches: list the verified directory, follow and unfollow, search", async ({ page, browser }) => {
+test("Churches: the map and list, follow and unfollow from the church page, search, distance, plan a visit", async ({ page, browser }) => {
   test.setTimeout(300_000);
   await mkdir(dir, { recursive: true });
   const admin = await discoverAdmin();
   const suffix = randomUUID().slice(0, 6);
-  const names = { grace: `Grace Church ${suffix}`, hope: `Hope Fellowship ${suffix}` };
+  const names = { grace: `Harbour Church ${suffix}`, hope: `Hilltop Fellowship ${suffix}` };
+  const ids: Record<string, string> = {};
   try {
-    for (const [name, city, times] of [[names.grace, "Orlando", ["Sunday 10:00"]], [names.hope, "Winter Park", ["Sunday 11:00"]]] as const) {
+    for (const [name, city, times, latitude, longitude] of [[names.grace, "Orlando", ["Sunday 10:00"], 35.9601, 14.3601], [names.hope, "Winter Park", ["Sunday 11:00"], 35.943, 14.328]] as const) {
       // One ministry per person: each church has its own signed-in owner.
       const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
       const owner = await context.newPage();
       await signIn(owner, `r5c-${randomUUID()}@example.invalid`);
       expect((await owner.request.put("/api/account/profile", { headers, data: { name: "Ruth Lane", locale: null, cityRegion: null } })).ok()).toBe(true);
       const tenant = (await (await owner.request.post("/api/workspaces", { headers, data: { name, audience: "church" } })).json()).tenantId as string;
-      const profile = await owner.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version: 0, published: true, fields: { name: { value: name, visibility: "public" } },
-        locations: [{ name: "Main", address1: "1 Example Road", city, region: "Florida", country: "GB", serviceTimes: [...times], primary: true, visibility: "public" }] } });
+      const profile = await owner.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version: 0, published: true, fields: { name: { value: name, visibility: "public" }, tradition: { value: "Baptist", visibility: "public" } },
+        locations: [{ name: "Main", address1: "1 Example Road", city, region: "Florida", country: "GB", serviceTimes: [...times], primary: true, visibility: "public", latitude, longitude }] } });
       expect(profile.ok(), await profile.text()).toBe(true);
-      expect((await owner.request.put(`/api/workspaces/${tenant}/church-directory`, { headers, data: { optedIn: true } })).ok()).toBe(true);
+      expect((await owner.request.put(`/api/workspaces/${tenant}/church-directory`, { headers, data: { optedIn: true, publicVenues: true } })).ok()).toBe(true);
       await admin.q("update church_directory_entries set verified_at = now() where tenant_id = $1", [tenant]);
+      ids[name] = tenant;
       await context.close();
     }
 
     await page.setViewportSize({ width: 390, height: 844 });
+    await serveTiles(page);
+    // One church has a picture, so the list shows what a row is made of.
+    await page.route(`**/api/public/ministries/${ids[names.grace]}/profile/images/logo`, (route) => route.fulfill({ contentType: "image/svg+xml", body: readFileSync("tests/fixtures/church/logo.svg", "utf8") }));
+    const sent: string[] = [];
+    page.on("request", (request) => { if (request.url().includes("/api/public/churches/")) sent.push(request.postData() ?? ""); });
     await signIn(page, `r5c-${randomUUID()}@example.invalid`);
+    await page.addInitScript(() => {
+      const state = window as unknown as { asked: number };
+      state.asked = 0;
+      navigator.geolocation.getCurrentPosition = (ok) => { state.asked += 1; ok({ coords: { latitude: 35.96012345, longitude: 14.36098765 } } as GeolocationPosition); };
+    });
     await page.goto("/account/churches");
-    const rows = page.getByTestId("church-row");
     await expect(page.getByRole("heading", { name: "Churches", level: 1 })).toBeVisible();
-    await expect(rows.filter({ hasText: names.grace })).toContainText("Orlando, Florida · Sunday 10:00");
-    await expect(rows.filter({ hasText: names.hope })).toBeVisible();
-    const chips = page.getByRole("navigation", { name: "Church filters" });
+    // The map first, with a pin for each church; the list is the drawer.
+    const map = page.locator("[data-church-map-all]");
+    await expect(map.locator("[data-map-loaded]")).toBeVisible();
+    await expect(map.getByRole("button", { name: `Open ${names.grace}` })).toBeVisible();
+    await expect(map.getByRole("button", { name: `Open ${names.hope}` })).toBeVisible();
+    // The map opens around the churches there are: the two pins are apart, not on top of each other.
+    await expect.poll(async () => {
+      const [a, b] = await Promise.all([names.grace, names.hope].map((name) => map.getByRole("button", { name: `Open ${name}` }).boundingBox()));
+      return Math.abs(a!.x - b!.x) + Math.abs(a!.y - b!.y);
+    }).toBeGreaterThan(50);
+    await audit(page, "churches-map");
+    const drawer = page.locator("[data-church-drawer]"), rows = drawer.getByTestId("church-row");
+    await map.getByRole("button", { name: "List" }).click();
+    // A row: the picture, name and denomination only; no distance before the person shares where they are.
+    await expect(rows.filter({ hasText: names.grace })).toHaveText(`${names.grace}Baptist`);
+    await expect(drawer.locator("[data-church-distance]")).toHaveCount(0);
+    expect(await page.evaluate(() => (window as unknown as { asked: number }).asked)).toBe(0);
+    const chips = drawer.getByRole("navigation", { name: "Church filters" });
     await chips.getByRole("button", { name: "Following" }).click();
-    await expect(page.getByText("You are not following any church")).toBeVisible();
+    await expect(drawer.getByText("You are not following any church")).toBeVisible();
     await chips.getByRole("button", { name: "All" }).click();
-    await audit(page, "churches-list");
-
-    // Detail sheet, then follow.
-    await rows.filter({ hasText: names.hope }).click();
-    const detail = page.locator("[data-church-detail]");
-    await expect(detail.getByRole("heading", { name: names.hope })).toBeVisible();
-    await expect(detail).toContainText("Sunday 11:00");
-    await audit(page, "churches-detail", "[data-church-detail]");
-    await detail.getByRole("button", { name: "Follow church" }).click();
-    await expect(detail.getByRole("button", { name: "Unfollow" })).toBeVisible();
+    await drawer.getByRole("button", { name: "Use my location" }).click();
+    // This spec's churches and position are its own (other specs list theirs elsewhere in the same database).
+    await expect(rows.first()).toContainText(names.grace);
+    await expect(rows.first().locator("[data-church-distance]")).toHaveText(/km|mi/);
+    // The position leaves the device only to about 100 m: no number asked about has more than three decimals.
+    const bodies = sent.filter((body) => body.includes('"point"'));
+    expect(bodies.length).toBeGreaterThan(0);
+    for (const body of bodies) expect(body).toContain('"point":{"latitude":35.96,"longitude":14.361}');
+    await audit(page, "churches-drawer", "[data-church-drawer]");
     await page.keyboard.press("Escape");
-    await expect(rows.filter({ hasText: names.hope }).getByRole("img", { name: "Following" })).toBeVisible();
+
+    // On a short screen the list is longer than the drawer: the chips keep their height and can be tapped at once.
+    await page.setViewportSize({ width: 390, height: 360 });
+    await map.getByRole("button", { name: "List" }).click();
+    for (const name of ["All", "Following"]) expect((await chips.getByRole("button", { name }).boundingBox())!.height, name).toBeGreaterThanOrEqual(44);
+    await chips.getByRole("button", { name: "Following" }).click({ timeout: 5_000 });
+    await chips.getByRole("button", { name: "All" }).click({ timeout: 5_000 });
+    await page.keyboard.press("Escape");
+    await page.setViewportSize({ width: 390, height: 844 });
+    // A search that matches nothing says so on the map, where the list is closed.
+    await page.getByRole("searchbox", { name: "Search churches" }).fill(`nothing ${suffix}`);
+    await expect(map.locator("[data-church-none]")).toHaveText("No churches found");
+    await expect(map.locator("[data-church-pin]")).toHaveCount(0);
+    await page.getByRole("searchbox", { name: "Search churches" }).fill("");
+    await expect(map.locator("[data-church-none]")).toHaveCount(0);
+
+    // ••• has the tool's place in Settings.
+    await page.locator("main [data-phone-more]:visible").click();
+    await page.getByRole("dialog").getByRole("link", { name: "Application settings" }).click();
+    await expect(page).toHaveURL(/\/account\/preferences\/apps\/churches$/);
+    await expect(page.getByRole("heading", { name: "Coming soon" })).toBeVisible();
+    await audit(page, "churches-settings");
+    // Only the personal tools have a place here.
+    expect((await page.request.get("/account/preferences/apps/nope")).status()).toBe(404);
+
+    // A row opens the church's page; following is in its ••• menu.
+    await page.goto("/account/churches");
+    await map.getByRole("button", { name: "List" }).click();
+    await rows.filter({ hasText: names.hope }).click();
+    await expect(page).toHaveURL(new RegExp(`/account/churches/${ids[names.hope]}$`));
+    const church = page.locator("[data-church-page]"), more = church.getByRole("button", { name: "More" });
+    await expect(church.getByRole("heading", { name: names.hope })).toBeVisible();
+    await expect(church).toContainText("Sunday 11:00");
+    await more.click();
+    await page.getByRole("menuitem", { name: "Follow church" }).click();
+    const followed = async () => ((await (await page.request.get("/api/account/churches")).json()).items as { ministryId: string; following: boolean }[]).filter((item) => item.following).map((item) => item.ministryId);
+    await expect.poll(followed).toEqual([ids[names.hope]]);
+    await page.goto("/account/churches");
+    await map.getByRole("button", { name: "List" }).click();
     await chips.getByRole("button", { name: "Following" }).click();
     await expect(rows).toHaveCount(1);
-    await audit(page, "churches-following");
-    await page.reload();
-    await chips.getByRole("button", { name: "Following" }).click();
-    await expect(rows.filter({ hasText: names.hope })).toBeVisible();
+    await expect(rows).toContainText(names.hope);
 
-    // Search narrows by name or city; Unfollow empties the Following list.
+    // Search narrows by name or city, in the list and on the map.
     await chips.getByRole("button", { name: "All" }).click();
-    await page.getByRole("searchbox", { name: "Search churches" }).fill("orlando");
+    await drawer.getByRole("searchbox", { name: "Search churches" }).fill("orlando");
     await expect(rows.filter({ hasText: names.grace })).toBeVisible();
     await expect(rows.filter({ hasText: names.hope })).toHaveCount(0);
-    await page.getByRole("searchbox", { name: "Search churches" }).fill("");
-    await chips.getByRole("button", { name: "Following" }).click();
-    await rows.filter({ hasText: names.hope }).click();
-    await page.locator("[data-church-detail]").getByRole("button", { name: "Unfollow" }).click();
-    await expect(page.locator("[data-church-detail]").getByRole("button", { name: "Follow church" })).toBeVisible();
+    // A town finds the church on the map too, not only in the list.
+    await page.keyboard.press("Escape");
+    await expect(map.getByRole("button", { name: `Open ${names.grace}` })).toBeVisible();
+    await expect(map.getByRole("button", { name: `Open ${names.hope}` })).toHaveCount(0);
+
+    // Unfollow from the church page empties the Following list.
+    await page.goto(`/account/churches/${ids[names.hope]}`);
+    await more.click();
+    await page.getByRole("menuitem", { name: "Unfollow" }).click();
+    await expect.poll(followed).toEqual([]);
 
     // Plan a visit opens its own sheet, filled in with the church, the person's next Sunday and the Sunday service time.
-    await page.locator("[data-church-detail]").getByRole("button", { name: "Plan a visit" }).click();
+    await more.click();
+    await page.getByRole("menuitem", { name: "Add to my calendar" }).click();
     const visit = page.locator("[data-church-visit]");
     const [today, sunday] = await page.evaluate(() => {
       const now = new Date(), iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -108,7 +187,49 @@ test("Churches: list the verified directory, follow and unfollow, search", async
     await expect(page.getByText("Added to your calendar")).toBeVisible();
     const calendar = await (await page.request.get(`/api/account/calendar?from=${sunday}&to=${sunday}`)).json() as { reminders: { title: string; dueOn: string; dueTime: string | null }[] };
     expect(calendar.reminders.map(({ title, dueOn, dueTime }) => ({ title, dueOn, time: dueTime?.slice(0, 5) }))).toEqual([{ title: names.hope, dueOn: sunday, time: "10:00" }]);
-    await page.keyboard.press("Escape");
-    await expect(page.getByText("You are not following any church")).toBeVisible();
+
+    // The wide screen: the list beside the map, no drawer.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/account/churches");
+    await expect(map.locator("[data-map-loaded]")).toBeVisible();
+    await expect(page.locator("[data-church-list]").getByTestId("church-row").filter({ hasText: names.grace })).toBeVisible();
+    await expect(map.getByRole("button", { name: "List" })).toBeHidden();
+    await expect(map.getByRole("button", { name: `Open ${names.grace}` })).toBeVisible();
+    for (const mode of ["light", "dark"] as const) {
+      await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+      await settleForAxe(page);
+      expect.soft((await new AxeBuilder({ page }).include("main").exclude(".maplibregl-canvas").analyze()).violations, `churches 1440 ${mode}`).toEqual([]);
+      await page.screenshot({ path: `${dir}/churches-map-1440-${mode}.png` });
+    }
+    // The map reaches the foot of the window, and the list shows how far each church is once asked.
+    const box = (await map.boundingBox())!;
+    expect(900 - (box.y + box.height)).toBeGreaterThanOrEqual(0);
+    expect(900 - (box.y + box.height)).toBeLessThanOrEqual(40);
+    await page.locator("[data-church-list]").getByRole("button", { name: "Use my location" }).click();
+    for (const name of [names.grace, names.hope]) await expect(page.locator("[data-church-list]").getByTestId("church-row").filter({ hasText: name }).locator("[data-church-distance]")).toHaveCount(1);
+    for (const mode of ["light", "dark"] as const) {
+      await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+      await page.waitForTimeout(800);
+      await page.screenshot({ path: `${dir}/churches-distance-1440-${mode}.png` });
+    }
+    // Narrowed to this run's church: another church can stand on the very same spot.
+    await page.locator("[data-church-list]").getByRole("searchbox").fill(names.grace);
+    await expect(map.locator("[data-church-pin]")).toHaveCount(1);
+    await map.getByRole("button", { name: `Open ${names.grace}` }).click();
+    await expect(page).toHaveURL(new RegExp(`/account/churches/${ids[names.grace]}$`));
   } finally { await admin.end(); }
+});
+
+test("a street map file that cannot be read leaves the list and a page that goes quiet", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, `r5c-${randomUUID()}@example.invalid`);
+  let open = 0;
+  page.on("request", (request) => { if (request.url().endsWith(".pmtiles")) open += 1; });
+  page.on("requestfinished", (request) => { if (request.url().endsWith(".pmtiles")) open -= 1; });
+  page.on("requestfailed", (request) => { if (request.url().endsWith(".pmtiles")) open -= 1; });
+  await page.goto("/account/churches");
+  await page.waitForLoadState("networkidle", { timeout: 30_000 });
+  await expect(page.locator("[data-church-list]")).toBeVisible();
+  await expect(page.locator("[data-church-map-all]")).toHaveCount(0);
+  expect(open).toBe(0);
 });

@@ -11,10 +11,13 @@ import { ReportBarsCard } from "@/components/charts/lazy-charts";
 import { ReportPeriodTabs } from "@/components/crm/reports/report-period-tabs";
 import { ReportExportButton } from "@/components/crm/reports/report-export-button";
 import { ReportPhoneBar, type ReportExport } from "@/components/crm/reports/report-phone-bar";
-import { ReportsPhoneUnified } from "@/components/crm/reports/reports-phone-unified";
+import { ReportsPhoneUnified, type ReportLinks } from "@/components/crm/reports/reports-phone-unified";
 import { ReportStagesCard } from "@/components/crm/reports/report-stages-card";
 import { ReportStatCards, type ReportStat } from "@/components/crm/reports/report-stat-cards";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
+import { useHydrated } from "@/hooks/use-hydrated";
+import { usePipelinesOn } from "@/components/crm/people-features";
+import { Skeleton } from "@/components/ui/skeleton";
 import { reportSources, type ReportPeriod } from "@/lib/crm-reports";
 import type { CrmReport } from "@/server/crm-reports";
 
@@ -24,9 +27,12 @@ type State = { report: CrmReport; loading: boolean; failed: boolean };
  * CRM reports: read-only aggregates. Every figure comes from the reports route; a figure the server withheld (fewer than 5) arrives as null and is
  * shown as "Fewer than 5", never as zero. The period changes with one request; nothing else is sent.
  */
-export function ReportsView({ tenantId, initial }: { tenantId: string; initial: CrmReport }) {
+export function ReportsView({ tenantId, initial, links = { giving: null, projects: null } }: { tenantId: string; initial: CrmReport; links?: ReportLinks }) {
   const t = useTranslations("CrmReports"), format = useFormatter();
   const unifiedPhone = useUnifiedPhone();
+  // With Pipelines off the report says nothing about journey cards.
+  const pipelines = usePipelinesOn();
+  const hydrated = useHydrated();
   const [period, setPeriod] = useState<ReportPeriod>(initial.period), [state, setState] = useState<State>({ report: initial, loading: false, failed: false });
   // The last (period, attempt) fetched; the server already rendered the first one. Keyed rather than a "first run" flag, so a repeated mount effect
   // (React StrictMode in development) does not refetch and dim a page that is already showing the right report.
@@ -47,16 +53,16 @@ export function ReportsView({ tenantId, initial }: { tenantId: string; initial: 
   // Ready only when the shown report is the selected period and no load is running: right after a period change the old report is still on screen
   // until the fetch starts, and it must not count as ready then.
   const ready = !state.loading && (state.report.period === period || state.failed);
-  const { report } = state, { deals, tasks, contacts, stages } = report, canExport = report.scope === "ministry";
+  const { report } = state, { deals, tasks, contacts } = report, stages = pipelines ? report.stages : undefined, canExport = report.scope === "ministry";
   // Phones: the card buttons are hidden and every export sits in the top row's More menu.
   const exportAction = (table: "deals" | "tasks" | "sources" | "stages", label: string) => canExport ? <span className="max-lg:hidden"><ReportExportButton tenantId={tenantId} table={table} period={period} label={label} /></span> : undefined;
-  const phoneExports: ReportExport[] = !canExport ? [] : [{ table: "deals", label: t("deals.title") }, { table: "tasks", label: t("tasks.title") },
+  const phoneExports: ReportExport[] = !canExport ? [] : [...(pipelines ? [{ table: "deals", label: t("deals.title") } as const] : []), { table: "tasks", label: t("tasks.title") },
     ...(contacts ? [{ table: "sources", label: t("sources.title") } as const] : []), ...(stages ? [{ table: "stages", label: t("stages.title") } as const] : [])];
   const choosePeriod = (next: ReportPeriod) => { setState((previous) => ({ ...previous, failed: false })); setPeriod(next); };
   const num = (value: number | null) => value === null ? null : format.number(value);
   const dateTime = (value: string, options: { dateStyle?: "medium"; timeStyle?: "short" }) => format.dateTime(new Date(value), { timeZone: report.timeZone, ...options });
   const conversion = deals.created === 0 ? "–" : deals.conversionPercent === null ? null : `${format.number(deals.conversionPercent, { maximumFractionDigits: 1 })}%`;
-  const stats: ReportStat[] = [
+  const allStats: ReportStat[] = [
     { id: "deals", name: t("cards.dealsCreated"), description: t("cards.dealsCreatedHelp"), value: num(deals.created), color: "bg-chart-1" },
     { id: "conversion", name: t("cards.conversion"), description: t("cards.conversionHelp"), value: conversion, color: "bg-chart-2", ratio: deals.conversionPercent === null ? 0 : deals.conversionPercent / 100,
       target: deals.won !== null && deals.created !== null ? t("cards.conversionOf", { won: format.number(deals.won), created: format.number(deals.created) }) : undefined },
@@ -69,7 +75,8 @@ export function ReportsView({ tenantId, initial }: { tenantId: string; initial: 
         target: contacts.added !== null ? t("cards.withDealOf", { count: format.number(contacts.added) }) : undefined },
     ] satisfies ReportStat[] : []),
   ];
-  const quiet = deals.created === 0 && tasks.completed === 0 && tasks.open === 0 && (!contacts || contacts.added === 0);
+  const stats = pipelines ? allStats : allStats.filter((stat) => !["deals", "conversion", "withDeal"].includes(stat.id));
+  const quiet = (!pipelines || deals.created === 0) && tasks.completed === 0 && tasks.open === 0 && (!contacts || contacts.added === 0);
   const sources = contacts ? reportSources.map((source) => contacts.sources.find((row) => row.source === source)!) : [];
 
   if (unifiedPhone) {
@@ -84,35 +91,41 @@ export function ReportsView({ tenantId, initial }: { tenantId: string; initial: 
         sources={sources}
         quiet={quiet}
         exports={phoneExports}
+        links={links}
         onPeriod={choosePeriod}
         onRetry={() => setAttempt((count) => count + 1)}
       />
     );
   }
 
-  return <div className="flex flex-col gap-6" data-testid="reports-page" data-period={report.period} data-scope={report.scope} data-ready={ready ? "true" : undefined} aria-busy={!ready || undefined}>
+  // The first HTML cannot know the screen size: on the unified phone it shows a placeholder, never the wider report the list replaces.
+  return <>
+  {!hydrated && <div className="hidden space-y-3 [[data-unified-phone]_&]:max-lg:block" aria-hidden="true" data-reports-loading=""><Skeleton className="h-11 w-full" /><Skeleton className="h-24 w-full" /></div>}
+  <div className="flex flex-col gap-6 [[data-unified-phone]_&]:max-lg:hidden" data-testid="reports-page" data-period={report.period} data-scope={report.scope} data-ready={ready ? "true" : undefined} aria-busy={!ready || undefined}>
     <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 max-lg:sr-only">
       <div className="min-w-0">
-        <div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground"><ChartColumn className="size-3.5" aria-hidden="true" />{t("crm")}</div>
         <h1 className="flex flex-wrap items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("title")}
-          <Badge variant="secondary" className="rounded-md" data-testid="report-scope">{t(report.scope === "ministry" ? "scopeMinistry" : "scopeOwn")}</Badge></h1>
+          {report.scope !== "ministry" && <Badge variant="secondary" className="rounded-md" data-testid="report-scope">{t("scopeOwn")}</Badge>}</h1>
       </div>
       <div className="max-lg:hidden"><ReportPeriodTabs value={period} onValueChange={choosePeriod} /></div>
     </header>
     <ReportPhoneBar tenantId={tenantId} period={period} onPeriod={choosePeriod} exports={phoneExports}
-      scope={<Badge variant="secondary" className="rounded-md" data-testid="report-scope-phone">{t(report.scope === "ministry" ? "scopeMinistry" : "scopeOwn")}</Badge>} />
+      scope={report.scope !== "ministry" ? <Badge variant="secondary" className="rounded-md" data-testid="report-scope-phone">{t("scopeOwn")}</Badge> : null} />
     {state.failed && <Alert variant="destructive" data-testid="reports-error"><AlertDescription className="flex flex-wrap items-center gap-3">{t("error.message")}
       <Button type="button" variant="outline" size="responsive" onClick={() => setAttempt((count) => count + 1)}><RotateCw aria-hidden="true" />{t("error.retry")}</Button></AlertDescription></Alert>}
     <div className={ready ? "flex flex-col gap-6" : "flex flex-col gap-6 opacity-60 transition-opacity"}>
       <ReportStatCards stats={stats} columns={contacts ? 3 : 4} />
-      {quiet ? <EmptyState icon={ChartColumn} title={t("empty.title")} description={t("empty.description")} solid headingLevel={2} /> : <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 lg:gap-6">
-        <ReportBarsCard helper id="deals" title={t("deals.title")} description={t("deals.description")} caption={t("chart.deals")} keyHeader={t("deals.outcome")}
-          rows={(["won", "open", "lost"] as const).map((key) => ({ key, label: t(`deals.${key}`), values: { count: deals[key] } }))} series={[{ key: "count", label: t("deals.count"), color: "var(--chart-1)" }]} action={exportAction("deals", t("deals.title"))} />
-        <ReportBarsCard helper id="tasks" title={t("tasks.title")} description={t("tasks.description")} caption={t("chart.tasks")} keyHeader={t("tasks.status")}
-          rows={[{ key: "overdue", label: t("tasks.overdue"), values: { count: tasks.overdue } }, { key: "onTime", label: t("tasks.onTime"), values: { count: tasks.onTime } }]} series={[{ key: "count", label: t("tasks.count"), color: "var(--chart-4)" }]} action={exportAction("tasks", t("tasks.title"))} />
+      {quiet ? <EmptyState icon={ChartColumn} title={t("empty.title")} description={t("empty.description", { pipelines: pipelines ? "on" : "off" })} solid headingLevel={2} /> : <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 lg:gap-6">
+        {pipelines && <ReportBarsCard helper id="deals" title={t("deals.title")} description={t("deals.description")} caption={t("chart.deals")} keyHeader={t("deals.outcome")}
+          rows={(["won", "open", "lost"] as const).map((key) => ({ key, label: t(`deals.${key}`), values: { count: deals[key] } }))} series={[{ key: "count", label: t("deals.count"), color: "var(--chart-1)" }]} action={exportAction("deals", t("deals.title"))} />}
+        {/* Without Pipelines there is no card beside it, so it takes the whole row. */}
+        <div className={pipelines ? "contents" : "xl:col-span-2"}>
+          <ReportBarsCard helper id="tasks" title={t("tasks.title")} description={t("tasks.description")} caption={t("chart.tasks")} keyHeader={t("tasks.status")}
+            rows={[{ key: "overdue", label: t("tasks.overdue"), values: { count: tasks.overdue } }, { key: "onTime", label: t("tasks.onTime"), values: { count: tasks.onTime } }]} series={[{ key: "count", label: t("tasks.count"), color: "var(--chart-4)" }]} action={exportAction("tasks", t("tasks.title"))} />
+        </div>
         {contacts && <div className="xl:col-span-2"><ReportBarsCard helper id="sources" title={t("sources.title")} description={t("sources.description")} caption={t("chart.sources")} keyHeader={t("sources.source")}
-          rows={sources.map((row) => ({ key: row.source, label: t(`sources.${row.source}`), values: { added: row.added, withDeal: row.withDeal } }))}
-          series={[{ key: "added", label: t("sources.added"), color: "var(--chart-1)" }, { key: "withDeal", label: t("sources.withDeal"), color: "var(--chart-2)" }]} action={exportAction("sources", t("sources.title"))} /></div>}
+          rows={sources.map((row) => ({ key: row.source, label: t(`sources.${row.source}`), values: { added: row.added, ...(pipelines ? { withDeal: row.withDeal } : {}) } }))}
+          series={[{ key: "added", label: t("sources.added"), color: "var(--chart-1)" }, ...(pipelines ? [{ key: "withDeal", label: t("sources.withDeal"), color: "var(--chart-2)" }] : [])]} action={exportAction("sources", t("sources.title"))} /></div>}
         {stages && <div className="xl:col-span-2"><ReportStagesCard pairs={stages.pairs} trackedFrom={stages.trackedFrom} timeZone={report.timeZone} action={exportAction("stages", t("stages.title"))} /></div>}
       </div>}
     </div>
@@ -120,5 +133,6 @@ export function ReportsView({ tenantId, initial }: { tenantId: string; initial: 
       <p>{t("footer.line", { start: dateTime(report.window.start, { dateStyle: "medium" }), end: dateTime(report.window.end, { dateStyle: "medium" }), time: dateTime(report.generatedAt, { timeStyle: "short" }), zone: report.timeZone })}</p>
       <p>{t("footer.small")} {t("footer.cases")}{contacts && ` ${t("footer.sources")}`}</p>
     </footer>
-  </div>;
+  </div>
+  </>;
 }

@@ -8,7 +8,8 @@ import { AccessError } from "../../src/server/permissions";
 // Changing the sign-in address: a code to the new address, typed back with the address, fresh sign-in, one send a minute, five tries.
 let f: Awaited<ReturnType<typeof testDatabase>>;
 const sent: { email: string; code: string }[] = [];
-const deps: EmailChangeDeps = { hash: (email, code) => createHash("sha256").update(`${email}|${code}`).digest("hex"), send: async (email, code) => { sent.push({ email, code }); } };
+const told: string[] = [];
+const deps: EmailChangeDeps = { hash: (email, code) => createHash("sha256").update(`${email}|${code}`).digest("hex"), send: async (email, code) => { sent.push({ email, code }); }, notify: async (email) => { told.push(email); } };
 const now = new Date("2026-12-19T12:00:00Z"), recent = new Date("2026-12-19T11:55:00Z");
 const status = async (p: Promise<unknown>) => { const e = await p.then(() => null, (x) => x); expect(e).toBeInstanceOf(AccessError); return (e as AccessError).status; };
 const at = (minutes: number) => new Date(now.getTime() + minutes * 60_000);
@@ -38,7 +39,9 @@ it("a wrong code or address fails and counts; the right pair moves the account, 
   const code = sent[0].code, wrong = code === "000000" ? "111111" : "000000";
   expect(await status(confirmEmailChange(f.db, "em-a", recent, "s-1", { email: "new-a@example.invalid", code: wrong }, deps, at(3)))).toBe(400);
   expect(await status(confirmEmailChange(f.db, "em-a", recent, "s-1", { email: "other@example.invalid", code }, deps, at(3)))).toBe(400);
-  await confirmEmailChange(f.db, "em-a", recent, "s-1", { email: "new-a@example.invalid", code }, deps, at(3));
+  expect(told, "nothing is told before the change").toEqual([]);
+  expect(await confirmEmailChange(f.db, "em-a", recent, "s-1", { email: "new-a@example.invalid", code }, deps, at(3))).toEqual({ email: "new-a@example.invalid" });
+  expect(told, "the address the account had is told, once").toEqual(["em-a@example.invalid"]);
   const user = (await f.admin.query("select email, email_verified from users where id='em-a'")).rows[0];
   expect(user).toEqual({ email: "new-a@example.invalid", email_verified: true });
   expect((await f.admin.query("select id from sessions where user_id='em-a'")).rows).toEqual([{ id: "s-1" }]);
@@ -64,4 +67,15 @@ it("caps requests per person (5 a day) and per target address (3 a day)", async 
   expect(await status(requestEmailChange(f.db, "em-d", fresh, { email: "shared@example.invalid" }, deps, minute(4)))).toBe(429);
   for (let i = 0; i < 2; i++) await requestEmailChange(f.db, "em-c", fresh, { email: `other-${i}@example.invalid` }, deps, minute(5 + i));
   expect(await status(requestEmailChange(f.db, "em-c", fresh, { email: "another@example.invalid" }, deps, minute(8)))).toBe(429);
+});
+
+it("answers before any mail goes, the same for a free and a taken address, and a failed message changes nothing", async () => {
+  await f.db.insert(users).values(["em-e", "em-f"].map((id) => ({ id, name: id, email: `${id}@example.invalid`, emailVerified: true })));
+  const day = new Date("2026-12-21T12:00:00Z"), fresh = new Date("2026-12-21T11:55:00Z"), tasks: (() => Promise<void>)[] = [];
+  const failing: EmailChangeDeps = { ...deps, send: async () => { throw new Error("EMAIL_DELIVERY_FAILED"); }, later: (task) => { tasks.push(task); } };
+  const free = await requestEmailChange(f.db, "em-e", fresh, { email: "free@example.invalid" }, failing, day);
+  const taken = await requestEmailChange(f.db, "em-e", fresh, { email: "em-f@example.invalid" }, failing, new Date(day.getTime() + 61_000));
+  expect(free).toEqual(taken);
+  expect(tasks, "both leave one task for after the answer").toHaveLength(2);
+  await Promise.all(tasks.map((task) => task()));
 });

@@ -2,15 +2,15 @@ import { message } from "../i18n/messages";
 import { checkCapacity, isSeatRole } from "./plans";
 import { randomUUID } from "node:crypto";
 import { cache } from "react";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, ministryProfileFields, users, workspaceMembers, workspaces } from "../db/schema";
+import { auditLogs, crmTasks, ministryProfileFields, users, workspaceMembers, workspaces } from "../db/schema";
 import { withTenant, withUser } from "./tenancy";
 import { AccessError, type Role } from "./permissions";
 import { z } from "zod";
 import { BRAND_THEMES } from "../lib/theme-registry";
 import { audiences, type Audience } from "../lib/audience";
-import { isValidTimeZone, timeZoneOrDefault } from "../lib/time-zone";
+import { isValidTimeZone, timeZoneOrDefault, zonedEndOfDay, zonedIsoDate } from "../lib/time-zone";
 
 /**
  * The ministry row and the person's role token. Within one page render (root layout, ministry layout and page) React's request cache shares
@@ -57,14 +57,42 @@ export async function updateWorkspaceName(db: Database, userId: string, workspac
   });
 }
 
+/**
+ * Campaign board and milestone dates are whole days, stored as their last minute in the ministry's zone. When the zone changes they keep their day:
+ * each moves to the end of that day in the new zone. Timed tasks keep their instant.
+ */
+async function moveWholeDayDates(tx: Transaction, tenantId: string, from: string, to: string) {
+  if (from === to) return;
+  const rows = await tx.select({ id: crmTasks.id, dueAt: crmTasks.dueAt }).from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), isNotNull(crmTasks.campaignId), isNotNull(crmTasks.dueAt)));
+  for (const { id, dueAt } of rows) {
+    const day = zonedIsoDate(dueAt!, from);
+    if (zonedEndOfDay(day, from).getTime() !== dueAt!.getTime()) continue;
+    await tx.update(crmTasks).set({ dueAt: zonedEndOfDay(day, to) }).where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, id)));
+  }
+}
+
 /** Owners and admins set the ministry's time zone (an IANA name): CRM report periods and labels follow it. */
 export async function updateWorkspaceTimeZone(db: Database, userId: string, workspace: string, data: unknown) {
   const { timeZone } = z.object({ timeZone: z.string().refine(isValidTimeZone, message("Errors.checkTheSuppliedDetails")) }).strict().parse(data);
   return withTenant(db, userId, z.uuid().parse(workspace), "settings:write", async (tx, tenantId) => {
     const [previous] = await tx.select({ timeZone: workspaces.timeZone }).from(workspaces).where(eq(workspaces.tenantId, tenantId)).for("update");
     const [row] = await tx.update(workspaces).set({ timeZone }).where(eq(workspaces.tenantId, tenantId)).returning();
+    await moveWholeDayDates(tx, tenantId, timeZoneOrDefault(previous?.timeZone), timeZone);
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "workspace.time_zone_update", targetId: tenantId, metadata: { timeZone, ...(previous ? { previousTimeZone: previous.timeZone } : {}) } });
     return row;
+  });
+}
+
+/** Owners and admins show or hide Organizations and Pipelines. Only menus change: records and their links stay as they are. */
+export async function updateWorkspacePeopleFeatures(db: Database, userId: string, workspace: string, data: unknown) {
+  const change = z.object({ organizations: z.boolean().optional(), pipelines: z.boolean().optional() }).strict()
+    .refine((value) => value.organizations !== undefined || value.pipelines !== undefined, message("Errors.checkTheSuppliedDetails")).parse(data);
+  // Owners and admins only: `members:write` is never granted to a collaborator, unlike `settings:write`.
+  return withTenant(db, userId, z.uuid().parse(workspace), "members:write", async (tx, tenantId) => {
+    const [row] = await tx.update(workspaces).set({ ...(change.organizations === undefined ? {} : { peopleOrganizations: change.organizations }), ...(change.pipelines === undefined ? {} : { peoplePipelines: change.pipelines }) })
+      .where(eq(workspaces.tenantId, tenantId)).returning();
+    await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "workspace.people_features_update", targetId: tenantId, metadata: Object.fromEntries(Object.entries(change).filter(([, on]) => on !== undefined).map(([name, on]) => [name, on ? "on" : "off"])) });
+    return { organizations: row.peopleOrganizations, pipelines: row.peoplePipelines };
   });
 }
 
@@ -89,7 +117,10 @@ export async function createWorkspace(db: Database, userId: string, name: string
     await refuseSecondOwnedMinistry(tx, userId, message("Errors.oneOwnedMinistryPerAccount"));
     const tenantId = randomUUID();
     await tx.execute(sql`select set_config('app.tenant_id', ${tenantId}, true)`);
-    const [workspace] = await tx.insert(workspaces).values({ tenantId, name, audience: chosen, timeZone: timeZoneOrDefault(timeZone), createdBy: userId }).returning();
+    const [workspace] = await tx.insert(workspaces).values({ tenantId, name, audience: chosen, timeZone: timeZoneOrDefault(timeZone), createdBy: userId,
+      // Organizations starts off; Pipelines starts off for churches only (a ministry without a type has it on). Staging and test ministries
+      // start with every People feature on (HARVEST_PEOPLE_FEATURES, refused in the production config).
+      peopleOrganizations: process.env.HARVEST_PEOPLE_FEATURES === "all", peoplePipelines: process.env.HARVEST_PEOPLE_FEATURES === "all" || chosen !== "church" }).returning();
     await tx.execute(sql`insert into workspace_members (tenant_id, user_id, role_id) values (${tenantId}::uuid, ${userId}, 'owner')`);
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "workspace.create", targetId: tenantId });
     return workspace;

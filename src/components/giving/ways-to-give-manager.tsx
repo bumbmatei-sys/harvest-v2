@@ -1,6 +1,9 @@
 /** Derived from Shadcn UI Kit item list-block29 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (Giving screens). Kit code; local changes: docs/ui-sources.md. */
 "use client";
 
+import { cn } from "@/lib/utils";
+import { useUnifiedPhone } from "@/hooks/use-unified-phone";
+import { useFirstPaint } from "@/hooks/use-first-paint";
 import { useMemo, useState } from "react";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { useTranslations } from "next-intl";
@@ -67,12 +70,13 @@ export function WaysToGiveManager({ tenantId, ministryName, initial, standing }:
   const enabled = useMemo(() => methods.filter((m) => m.enabled), [methods]);
   const liveCount = enabled.length;
   const full = methods.length >= givingLimits.methods;
-  const [query, setQuery] = useState(""), [show, setShow] = useState<"all" | "shown" | "hidden">("all");
+  const [query, setQuery] = useState(""), [show, setShow] = useState<"all" | "shown" | "hidden">("all"), [recent, setRecent] = useState(false), unified = useUnifiedPhone(), firstPaint = useFirstPaint();
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return methods.filter((m) => (show === "all" || m.enabled === (show === "shown"))
+    const listed = methods.filter((m) => (show === "all" || m.enabled === (show === "shown"))
       && (!needle || [m.label, t(`kinds.${m.kind}`), summary(m)].some((text) => text.toLowerCase().includes(needle))));
-  }, [methods, query, show, t]);
+    return unified && recent ? listed.sort((x, y) => y.updatedAt.localeCompare(x.updatedAt)) : listed;
+  }, [methods, query, show, t, unified, recent]);
 
   async function toggle(method: GivingMethod, value: boolean) {
     setError(""); setBusy(true);
@@ -110,19 +114,23 @@ export function WaysToGiveManager({ tenantId, ministryName, initial, standing }:
           <InputGroupInput type="search" className="min-h-11" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("search")} aria-label={t("search")} /></InputGroup>
       </div>
       <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
-        <PhoneMoreSheet title={t("title")} />
+        <PhoneMoreSheet title={t("title")} actions={(["shown", "hidden"] as const).map((value) => ({ id: value, label: t(`chips.${value}`), checked: show === value, onSelect: () => setShow(show === value ? "all" : value) }))} />
         <PhoneRoundButton label={t("add")} data-list-add disabled={full} onClick={() => setEditing("new")}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></div>
-      <div {...phoneListSlot("chips")}><ChipRow label={t("showFilter")} labelHidden className="mx-0 px-0" chips={(["all", "shown", "hidden"] as const).map((value) => ({
-        id: value, label: t(`chips.${value}`), active: show === value, onSelect: () => setShow(value) }))} /></div>
-      <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{t("phoneCount", { count: methods.length, live: liveCount })}{full && <> {t("limit", { max: givingLimits.methods })}</>}</p>
+      <div {...phoneListSlot("chips")} className={firstPaint}><ChipRow label={t("showFilter")} labelHidden className="mx-0 px-0" chips={unified ? [
+        { id: "all", label: t("chips.all"), active: show === "all" && !recent, onSelect: () => { setShow("all"); setRecent(false); } },
+        { id: "recent", label: t("chipRecent"), active: recent, onSelect: () => setRecent(true) },
+        ...(show === "all" ? [] : [{ id: show, label: t(`chips.${show}`), active: true, removable: true, onSelect: () => setShow("all") }]),
+      ] : (["all", "shown", "hidden"] as const).map((value) => ({ id: value, label: t(`chips.${value}`), active: show === value, onSelect: () => setShow(value) }))} /></div>
+      <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: methods.length, live: liveCount })}</span></p>
+      {full && <p data-giving-limit className="text-muted-foreground text-xs">{t("limit", { max: givingLimits.methods })}</p>}
     </div>
     {standing.hidden && <Alert variant="destructive" data-giving-hidden><ShieldAlert aria-hidden="true" /><AlertTitle>{t("hiddenByStaff")}</AlertTitle>
       <AlertDescription>{standing.reason ? t("hiddenReason", { reason: standing.reason }) : t("hiddenNoReason")}</AlertDescription></Alert>}
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
-    <Card className="w-full phone-list:gap-0 phone-list:py-0">
-      <CardHeader className="phone-list:p-0">
-        <CardTitle><h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1></CardTitle>
+    <div className={cn("grid gap-6", methods.length > 0 && "lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]")}>
+    <Card className="w-full self-start phone-list:gap-0 phone-list:py-0 lg:gap-4 lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:py-0 lg:shadow-none lg:ring-0">
+      <CardHeader className="phone-list:p-0 lg:px-0">
+        <CardTitle><h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1></CardTitle>
         <CardDescription className="text-xs phone-list:hidden">
           {methods.length ? t("liveCount", { live: liveCount, total: methods.length }) : t("description")}
           {full && <> {t("limit", { max: givingLimits.methods })}</>}
@@ -131,11 +139,11 @@ export function WaysToGiveManager({ tenantId, ministryName, initial, standing }:
           {add}
         </CardAction>
       </CardHeader>
-      <CardContent>
+      <CardContent className="lg:px-0">
         {methods.length > 0 && shown.length === 0 ? <div className="py-4"><EmptyState icon={Search} title={t("noMatches")} size="compact" headingLevel={2}
           action={<Button variant="outline" className="min-h-11 lg:min-h-9" onClick={() => { setQuery(""); setShow("all"); }}>{t("resetFilters")}</Button>} /></div>
         : methods.length === 0 ? <EmptyState illustration="emptyGiving" title={t("emptyTitle")} description={t("emptyDescription")} size="compact" headingLevel={2} /> : (
-        <ItemGroup className="gap-0 has-data-[size=sm]:gap-0" aria-label={t("title")} data-giving-list>
+        <ItemGroup className="gap-0 has-data-[size=sm]:gap-0 lg:rounded-xl lg:border lg:bg-card lg:px-3" aria-label={t("title")} data-giving-list>
           {shown.map((method) => {
             const index = methods.indexOf(method);
             return (

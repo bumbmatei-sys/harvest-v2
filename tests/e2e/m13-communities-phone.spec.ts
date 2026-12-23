@@ -13,7 +13,8 @@ import { smallTouchTargets } from "./helpers/touch-targets";
 // Synthetic people only (@example.invalid). Screenshots go to M13_SHOTS; never committed.
 const expect = base.configure({ timeout: 30_000 });
 /** The visible height of a compact control: its 44px box less the 6px insets of the ::before that draws its pill. */
-const pill = (locator: Locator) => locator.evaluate((el) => { const before = getComputedStyle(el, "::before"); return el.getBoundingClientRect().height - parseFloat(before.top) - parseFloat(before.bottom); });
+const pill = (locator: Locator) => locator.evaluate((el) => { const before = getComputedStyle(el, "::before"); // A chip with no drawn ::before (the unified list chips) is its own box.
+  return el.getBoundingClientRect().height - (before.display === "none" ? 0 : parseFloat(before.top) + parseFloat(before.bottom)); });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
 const dir = process.env.M13_SHOTS ?? "test-results/m13-shots";
 const mail = () => `m13-${randomUUID()}@example.invalid`;
@@ -130,7 +131,8 @@ test("M13 on phones: my communities with chat and private messages; desktop unch
       const card = phone.locator("[data-joined-cards] a");
       await expect(card).toHaveCount(1);
       await expect(card).toContainText("Bible Study");
-      await expect(card).toContainText("3 members");
+      // Fewer than 5 members: the count stays hidden.
+      await expect(card).not.toContainText("3 members");
       await expect(phone.getByText("No invitations.")).toBeHidden();
       expect(await pill(phone.getByRole("navigation", { name: "Show" }).getByRole("link").first())).toBeLessThanOrEqual(34);
       await audit(phone, `communities-${width}`);

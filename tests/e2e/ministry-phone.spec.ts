@@ -72,8 +72,12 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
     await admin.query("update events set starts_at = now() - interval '9 days', ends_at = now() - interval '9 days' + interval '2 hours' where id = $1", [pastId]);
     const phone = await phoneOf(browser, page);
     await phone.goto(`${root}/events`);
-    await expect(phone.locator("[data-events-phone-empty]")).toContainText("No events coming up");
-    await expect(phone.locator("[data-events-phone-empty]")).toContainText("Harvest supper");
+    // The unified phone's All shows the past event as a row; the earlier menu shows Upcoming, empty, with the past under it.
+    if (unifiedNavOn) await expect(phone.locator('[data-events-phone-rows] [data-event-row="Harvest supper"]')).toBeVisible();
+    else {
+      await expect(phone.locator("[data-events-phone-empty]")).toContainText("No events coming up");
+      await expect(phone.locator("[data-events-phone-empty]")).toContainText("Harvest supper");
+    }
     await audit(phone, "events-390-empty", true);
 
     await event("Sunday gathering", now + 3 * day, true);
@@ -83,18 +87,24 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
       await phone.goto(`${root}/events`);
       await expect(phone.locator("main").getByText("Sunday gathering")).toBeVisible();
       expect(await phoneListOrderProblems(phone), `events ${width} header order`).toEqual([]);
-      await expect(phone.locator("[data-phone-count]")).toHaveText("2 events");
+      await expect(phone.locator("[data-phone-count]")).toHaveText(unifiedNavOn ? "3 events" : "2 events");
       await expect(phone.getByRole("navigation", { name: "Event view" })).toBeHidden();
       await audit(phone, `events-${width}-list`, true);
     }
     await phone.getByRole("searchbox", { name: "Search events" }).fill("youth");
     await expect(phone.locator("[data-phone-count]")).toHaveText("1 event");
     await phone.getByRole("searchbox", { name: "Search events" }).fill("");
-    await phone.getByRole("navigation", { name: "Show events" }).getByRole("link", { name: "Drafts" }).click();
+    // The unified phone keeps All / Recent as chips and the filters in •••.
+    const pick = async (name: string) => {
+      if (!unifiedNavOn) { await phone.getByRole("navigation", { name: "Show events" }).getByRole("link", { name }).click(); return; }
+      await phone.locator("[data-phone-more]:visible").click(); await phone.getByRole("dialog").getByRole("link", { name }).click();
+      await expect(phone.getByRole("dialog")).toBeHidden();
+    };
+    await pick("Drafts");
     await expect(phone).toHaveURL(/filter=drafts/);
     await expect(phone.locator("main").getByText("Youth night")).toBeVisible();
     await expect(phone.locator("main").getByText("Sunday gathering")).toHaveCount(0);
-    await phone.getByRole("navigation", { name: "Show events" }).getByRole("link", { name: "Past" }).click();
+    await pick("Past");
     await expect(phone).toHaveURL(/filter=past/);
     await expect(phone.locator("main").getByText("Harvest supper")).toBeVisible();
     await expect(phone.locator("[data-phone-count]")).toHaveText("1 event");
@@ -107,6 +117,8 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
 
     // Event detail: the top bar's More (Attendees, Cancel event), the Eden 22 date tile and title, Publish at the bottom; no breadcrumb.
     await phone.goto(`${root}/events?filter=drafts`);
+    // The unified phone swaps in its rows once hydrated; a click before that would land on the list being replaced.
+    if (unifiedNavOn) await expect(phone.locator("[data-events-phone-rows]")).toBeVisible();
     await phone.locator("main").getByRole("link", { name: /Youth night/ }).click();
     await expect(phone).toHaveURL(/\/events\/[0-9a-f-]{36}$/);
     await expect(phone.locator("[data-event-phone-publish]")).toBeVisible();
@@ -134,9 +146,9 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
       for (const name of ["Autumn Welcome", "City outreach"]) await expect(phone.locator(`[data-campaign-card="${name}"]`)).toContainText(/ · /);
       await audit(phone, `campaigns-${width}`, true);
     }
-    await phone.getByRole("searchbox", { name: "Search campaigns" }).fill("city");
+    await phone.getByRole("searchbox", { name: "Search projects…" }).fill("city");
     await expect(phone.locator("[data-campaign-card]")).toHaveCount(1);
-    await phone.getByRole("searchbox", { name: "Search campaigns" }).fill("");
+    await phone.getByRole("searchbox", { name: "Search projects…" }).fill("");
     await phone.getByRole("navigation", { name: "Show campaigns" }).getByRole("button", { name: "Active" }).click();
     await expect(phone.locator("[data-campaign-card]")).toHaveCount(0);
     await phone.getByRole("navigation", { name: "Show campaigns" }).getByRole("button", { name: "All" }).click();
@@ -175,15 +187,9 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
       await audit(phone, `volunteers-${width}-requests`, true);
     }
 
-    // Ministry page: the preview opens in the full-screen phone drawer with a back arrow.
+    // The old Ministry page address opens "Your page" (the earlier editor's phone preview is in ministry-page.spec.ts, where that editor still is).
     await phone.goto(`${root}/church-profile`);
-    await phone.locator("[data-ministry-phone-actions]").getByRole("button", { name: "Preview" }).click();
-    const preview = phone.locator("[data-ministry-preview]");
-    await expect(preview).toBeVisible();
-    expect((await preview.boundingBox())!.width).toBeGreaterThanOrEqual(phone.viewportSize()!.width - 1);
-    await audit(phone, "ministry-390-preview", true);
-    await preview.getByRole("button", { name: "Back" }).click();
-    await expect(preview).toHaveCount(0);
+    await expect(phone).toHaveURL(`${root}/link-in-bio`);
     await phone.context().close();
 
     // Desktop (1440) keeps its screens: the event view switcher and New event, the campaign list with Drafts and New campaign, no phone lists.

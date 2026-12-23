@@ -88,7 +88,22 @@ test("Giving tool lists on unified phone: Fundraising and Recurring flat rows, c
   await expect(main.locator("[data-phone-count]")).toHaveText("2 fundraisers");
   await expect(fundList.locator(`[data-fundraising-row="${fundEur.id}"]`)).toContainText("Winter warmth");
   await expect(fundList.locator(`[data-fundraising-row="${fundUsd.id}"]`)).toContainText("Community pantry");
+  // The goal stays on the row, with what has been raised.
+  await expect(fundList.locator(`[data-fundraising-row="${fundEur.id}"]`)).toContainText("€0.00 of €5,000.00");
+  await expect(fundList.locator(`[data-fundraising-row="${fundUsd.id}"]`)).toContainText("$0.00 of $3,000.00");
   await audit(page, "giving-fundraising");
+
+  // All / Recent chips; the status filters sit in •••, and a picked one shows as a chip that clears it.
+  const fundChips = main.getByRole("navigation", { name: "Filter by status" });
+  await expect(fundChips.getByRole("button")).toHaveText(["All", "Recent"]);
+  await fundChips.getByRole("button", { name: "Recent" }).click();
+  await expect(fundList.getByRole("listitem").first()).toContainText("Community pantry");
+  await fundChips.getByRole("button", { name: "All" }).click();
+  await main.locator("[data-phone-more]").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Closed" }).click();
+  await expect(fundList).toBeHidden();
+  await fundChips.getByRole("button", { name: "Closed" }).click();
+  await expect(fundList.getByRole("listitem")).toHaveCount(2);
 
   // Search and status chip filtering.
   await main.getByRole("searchbox").fill("Winter");
@@ -109,10 +124,24 @@ test("Giving tool lists on unified phone: Fundraising and Recurring flat rows, c
   await expect(main.locator("[data-recurring-expected]")).toBeVisible();
   await audit(page, "giving-recurring");
 
-  // Status chips filter recurring rows.
+  // The status filters sit in •••; All clears the picked one.
   const chips = main.getByRole("navigation", { name: "Status" });
-  await chips.getByRole("button", { name: "Ended" }).click();
+  // Only one choice until a filter is picked, so no chip row.
+  await expect(chips).toHaveCount(0);
+  await main.locator("[data-phone-more]").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Ended" }).click();
   await expect(recList).toBeHidden();
   await chips.getByRole("button", { name: "All" }).click();
   await expect(recList.getByRole("listitem")).toHaveCount(2);
+
+  // The first HTML on a phone (scripts off, so nothing hydrates): the chips and rows the unified phone draws differently are not shown in their old form.
+  const still = await page.context().browser()!.newContext({ viewport: { width: 390, height: 844 }, javaScriptEnabled: false, storageState: await page.context().storageState() });
+  const first = await still.newPage();
+  for (const [path, slot] of [["giving/fundraising", "[data-fundraising-phone]"], ["giving/recurring", "[data-recurring-expected]"]] as const) {
+    await first.goto(`${new URL(page.url()).origin}${root}/${path}`);
+    await expect(first.locator("main")).toBeVisible();
+    await expect(first.locator(slot).first()).toBeHidden();
+    await expect(first.locator('main [data-phone-list-head] [data-phone-slot="chips"]')).toBeHidden();
+  }
+  await still.close();
 });

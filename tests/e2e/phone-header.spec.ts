@@ -58,7 +58,7 @@ test("phone header: Home identity, search and customize; a tool's title and page
   const switcher = page.locator("[data-phone-switcher]");
   await expect(switcher.getByRole("heading", { name: "Switch account" })).toBeVisible();
   await dimmed(page);
-  await expect(switcher.getByRole("link", { name: /Personal app/ })).toHaveAttribute("href", "/account/welcome");
+  await expect(switcher.getByRole("link", { name: /Personal · Free/ })).toHaveAttribute("href", "/account/welcome");
   await expect(switcher.getByRole("link", { name: /Grace Community Church/ })).toHaveAttribute("aria-current", "true");
   await expect(switcher.getByRole("link", { name: /Start|Create/ })).toHaveCount(0);
   await expect(switcher.getByText("One account · Two experiences")).toBeVisible();
@@ -150,15 +150,18 @@ test("personal phone header: Personal ▾ on Home, a tool's title and page picke
   await page.locator("[data-phone-customize]").click();
   await expect(page.getByRole("dialog", { name: "Customize Home" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(page.locator("[data-phone-tabs] [data-phone-tab='discover'] svg")).toHaveClass(/lucide-search/);
-  await expect(page.locator("[data-phone-tabs] [data-phone-tab='connect'] svg")).toHaveClass(/lucide-message-square/);
+  // Each tab is named, draws a visible icon, and the two drawings differ; which drawing each is, the unit test on the app map holds.
+  const tabs = page.locator("[data-phone-tabs]"), discover = tabs.getByRole("link", { name: "Discover" }).locator("svg"), connect = tabs.getByRole("link", { name: "Connect" }).locator("svg");
+  await expect(discover).toBeVisible();
+  await expect(connect).toBeVisible();
+  expect(await discover.innerHTML()).not.toBe(await connect.innerHTML());
   await expect(page.locator("[data-phone-search-row] [data-phone-search]")).toBeVisible();
   await expect(page.locator("[data-phone-page-sheet]")).toHaveCount(0);
   expect(await small(page, "[data-free-phone-header]")).toEqual([]);
   await checks(page, "personal-header-home");
   await row.locator("[data-phone-identity]").click();
   const switcher = page.locator("[data-phone-switcher]");
-  await expect(switcher.getByRole("link", { name: /Personal app/ })).toHaveAttribute("aria-current", "true");
+  await expect(switcher.getByRole("link", { name: /Personal · Free/ })).toHaveAttribute("aria-current", "true");
   // A user with no ministry is offered "Start a ministry", and its Plus is white on the navy tile in both themes (the tile's own foreground token).
   const start = switcher.getByRole("link", { name: /Start a ministry/ });
   await expect(start).toBeVisible();

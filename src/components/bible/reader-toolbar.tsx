@@ -6,6 +6,7 @@ import { Ellipsis, Globe, Search, Type } from "lucide-react";
 import { resolveFreePhoneNavigation } from "@/lib/navigation";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { Button } from "@/components/ui/button";
+import { PhoneHeaderActions } from "@/components/phone-nav/header-actions";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 
@@ -43,7 +44,7 @@ export function ReaderToolbar({ version, searchHref, versionsHref, signedIn, onS
   const t = useTranslations("Bible");
   return <div className="flex items-center gap-1 pt-2 pb-3 max-[389px]:gap-0.5 max-[339px]:gap-0 lg:pt-0" data-reader-toolbar="">
     <ReaderPills signedIn={signedIn} />
-    <div className="ms-auto flex shrink-0 items-center">
+    <PhoneHeaderActions className="ms-auto lg:gap-0">
       <PhoneRoundButton asChild label={t("search")} className={onPage}><Link href={searchHref} prefetch={false} data-reader-search=""><Search aria-hidden="true" className="size-[18px]" /></Link></PhoneRoundButton>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild><PhoneRoundButton label={t("more")} className={onPage} data-reader-more=""><Ellipsis aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></DropdownMenuTrigger>
@@ -54,6 +55,6 @@ export function ReaderToolbar({ version, searchHref, versionsHref, signedIn, onS
       <Button asChild variant="ghost" className={cn("ms-1 h-11 gap-1 rounded-full border px-2.5 font-semibold shadow-none max-[389px]:ms-0.5 max-[389px]:px-3 max-[339px]:ms-0 max-[339px]:px-2.5", "border-[var(--reading-border,var(--border))] bg-[var(--reading-surface,var(--card))] text-[var(--reading-fg,var(--foreground))] hover:bg-[var(--reading-border,var(--accent))] hover:text-[var(--reading-fg,var(--foreground))]")}>
         <Link href={versionsHref} prefetch={false} aria-label={t("versionPill", { version })} data-reader-version=""><Globe aria-hidden="true" className="size-4 max-[389px]:hidden" />{version}</Link>
       </Button>
-    </div>
+    </PhoneHeaderActions>
   </div>;
 }

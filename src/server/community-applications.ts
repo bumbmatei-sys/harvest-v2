@@ -5,6 +5,7 @@ import type { Database } from "../db/client";
 import { auditLogs, communities, communityApplications, communityMemberships, entitlements, users } from "../db/schema";
 import { message } from "../i18n/messages";
 import { notifyApplicant } from "./community-notifications";
+import { changedOnConflict, lockPerson } from "./communities";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 
@@ -42,8 +43,13 @@ export function listApplications(db: Database, userId: string, workspace: string
 export async function decideApplication(db: Database, userId: string, workspace: string, communityId: string, applicationId: string, raw: unknown) {
   const input = decision.parse(raw), id = z.uuid().parse(communityId), appId = z.uuid().parse(applicationId);
   return withTenant(db, userId, z.uuid().parse(workspace), "communities:manage", async (tx, tenantId) => {
-    const [application] = await tx.select().from(communityApplications)
-      .where(and(eq(communityApplications.tenantId, tenantId), eq(communityApplications.communityId, id), eq(communityApplications.id, appId))).for("update");
+    const found = and(eq(communityApplications.tenantId, tenantId), eq(communityApplications.communityId, id), eq(communityApplications.id, appId));
+    // The applicant is read without a lock so that their account row is taken before the application (0272). Every decision writes a row
+    // that points at that account, so all of them need the order, not only an approval.
+    const [applicant] = await tx.select({ userId: communityApplications.userId }).from(communityApplications).where(found);
+    if (!applicant) throw new AccessError(404, message("Errors.applicationNotFound"));
+    const present = await lockPerson(tx, id, applicant.userId);
+    const [application] = await tx.select().from(communityApplications).where(found).for("update");
     if (!application) throw new AccessError(404, message("Errors.applicationNotFound"));
     const now = new Date(), key = eq(communityApplications.id, appId);
     if (input.action === "note") {
@@ -64,6 +70,7 @@ export async function decideApplication(db: Database, userId: string, workspace:
       await notifyApplicant(tx, tenantId, id, application.userId, userId, appId, "declined");
       return { status: "declined" as const };
     }
+    if (!present) throw new AccessError(409, message("Errors.applicationChanged"));
     const where = and(eq(communityMemberships.tenantId, tenantId), eq(communityMemberships.communityId, id), eq(communityMemberships.userId, application.userId));
     const [membership] = await tx.select().from(communityMemberships).where(where).for("update");
     if (membership?.status === "banned") throw new AccessError(409, message("Errors.communityMemberBanned"));
@@ -78,5 +85,5 @@ export async function decideApplication(db: Database, userId: string, workspace:
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "community.application_approve", targetId: id, metadata: { applicationId: appId } });
     await notifyApplicant(tx, tenantId, id, application.userId, userId, appId, "approved");
     return { status: "approved" as const };
-  });
+  }, { changesOwnership: true }).catch(changedOnConflict);
 }

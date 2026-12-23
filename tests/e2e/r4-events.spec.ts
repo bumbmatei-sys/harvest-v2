@@ -62,10 +62,13 @@ test("Events on unified phone: rows with tile, search, chips, views behind â€¢â€
   const pastId = await createEvent("Harvest supper", now + 2 * day, true);
   await createEvent("Sunday gathering", now + 3 * day, true);
   await createEvent("Youth night", now + 5 * day, false);
+  const oldId = await createEvent("Easter picnic", now + 4 * day, true);
   const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
   await admin.connect();
   try {
     await admin.query("update events set starts_at = now() - interval '9 days', ends_at = now() - interval '9 days' + interval '2 hours' where id = $1", [pastId]);
+    // Older than the latest 99 days, with an empty window between: only "Load older" reaches it.
+    await admin.query("update events set starts_at = now() - interval '250 days', ends_at = now() - interval '250 days' + interval '2 hours' where id = $1", [oldId]);
   } finally {
     await admin.end();
   }
@@ -73,14 +76,15 @@ test("Events on unified phone: rows with tile, search, chips, views behind â€¢â€
   await page.goto(`/workspaces/${tenant}/events`);
   const main = page.locator("main");
   const rows = main.locator("[data-events-phone-rows] [data-event-row]");
-  await expect(rows).toHaveCount(2);
+  // All: what is coming, then drafts, then the past.
+  await expect(rows).toHaveText([/Sunday gathering/, /Youth night/, /Harvest supper/]);
   await expect(main.locator('[data-event-row="Sunday gathering"]')).toBeVisible();
   await expect(main.locator('[data-event-row="Youth night"]')).toContainText("Draft");
-  await expect(main.locator("[data-phone-count]")).toHaveText("2 events");
+  await expect(main.locator("[data-phone-count]")).toHaveText("3 events");
   await expect(main.getByRole("navigation", { name: "Event view" })).toBeHidden();
 
   const chips = main.getByRole("navigation", { name: "Show events" });
-  await expect(chips.getByRole("link")).toHaveText(["Upcoming", "Drafts", "Past"]);
+  await expect(chips.getByRole("button")).toHaveText(["All", "Recent"]);
   await audit(page, "events");
 
   await main.getByRole("searchbox", { name: "Search events" }).fill("youth");
@@ -88,12 +92,17 @@ test("Events on unified phone: rows with tile, search, chips, views behind â€¢â€
   await expect(main.locator("[data-phone-count]")).toHaveText("1 event");
   await main.getByRole("searchbox", { name: "Search events" }).fill("");
 
-  await chips.getByRole("link", { name: "Drafts" }).click();
+  // Upcoming / Drafts / Past are filters in â€¢â€¢â€¢; the picked one shows as a chip and All clears it.
+  const pick = async (name: string) => { await main.locator("[data-phone-more]").click(); await page.getByRole("dialog").getByRole("link", { name }).click(); await expect(page.getByRole("dialog")).toBeHidden(); };
+  await pick("Upcoming");
+  await expect(rows).toHaveCount(2);
+  await pick("Drafts");
   await expect(page).toHaveURL(/filter=drafts/);
   await expect(rows).toHaveCount(1);
   await expect(main.locator('[data-event-row="Youth night"]')).toBeVisible();
 
-  await chips.getByRole("link", { name: "Past" }).click();
+  await expect(chips.getByRole("button", { name: "Drafts" })).toHaveAttribute("aria-pressed", "true");
+  await pick("Past");
   await expect(page).toHaveURL(/filter=past/);
   await expect(rows).toHaveCount(1);
   await expect(main.locator('[data-event-row="Harvest supper"]')).toBeVisible();
@@ -105,9 +114,35 @@ test("Events on unified phone: rows with tile, search, chips, views behind â€¢â€
   await expect(sheet.getByRole("link", { name: "Month" })).toBeVisible();
   await page.keyboard.press("Escape");
 
+  // Older past events are loaded on request, and the button goes once there is nothing further.
+  await main.locator("[data-events-older]").click();
+  await expect(page).toHaveURL(/older=2/);
+  await expect(rows).toHaveText([/Harvest supper/, /Easter picnic/]);
+  await expect(main.locator("[data-events-older]")).toHaveCount(0);
+
   // Row links to existing event detail screen.
   await main.locator('[data-event-row="Harvest supper"]').getByRole("link").click();
   await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/events/${pastId}$`));
+
+  // Duplicate opens a new event with the same details and a new date; the copied join link is named above the form.
+  const link = "https://example.test/synthetic-room";
+  const current = await (await page.request.get(`/api/workspaces/${tenant}/events/${pastId}`)).json() as { version: number; title: string; startsAt: string; endsAt: string; capacity: number | null };
+  expect((await page.request.put(`/api/workspaces/${tenant}/events/${pastId}`, { headers: { origin }, data: { version: current.version, title: current.title, description: "", timeZone: "UTC", capacity: current.capacity, reminderMinutes: null, joinUrl: link, startsAt: current.startsAt, endsAt: current.endsAt } })).ok()).toBe(true);
+  await page.getByRole("button", { name: "Event actions" }).click();
+  await page.getByRole("menuitem", { name: "Duplicate" }).click();
+  await expect(page).toHaveURL(new RegExp(`/events/new\\?from=${pastId}$`));
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Harvest supper");
+  await expect(page.locator("[data-event-copied-link]")).toContainText(link);
+  // Saving it makes a draft of its own with nobody on the list.
+  const saved = page.waitForResponse((response) => response.request().method() === "PUT" && /\/events\/[0-9a-f-]{36}$/.test(response.url()));
+  await page.getByRole("textbox", { name: "Title" }).fill("Harvest supper again"); // the save bar appears once something is changed
+  await page.getByRole("button", { name: /^Save( draft)?$/ }).click();
+  const made = (await (await saved).json()) as { outcome: string; event: { id: string; status: string; goingCount?: number } };
+  expect(made.outcome).toBe("ok");
+  expect(made.event.id).not.toBe(pastId);
+  expect(made.event.status).toBe("draft");
+  const roster = await page.request.get(`/api/workspaces/${tenant}/events/${made.event.id}/roster`);
+  expect(await roster.json()).toEqual([]);
 
   // Desktop stays unchanged.
   await page.setViewportSize({ width: 1440, height: 900 });

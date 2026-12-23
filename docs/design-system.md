@@ -477,3 +477,7 @@ Build the reusable system first, validate it with real modules, and then scale i
 ## Phone system font app-wide (founder, 18 Dec 2026)
 
 On phones the whole app uses the system font stack (`-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif`, `--font-ui` in every palette of `src/lib/theme-registry.ts`) instead of Geist, to match the founder mockups. The Bible reader keeps its own reading fonts (`--font-geist-serif`, Literata from `src/lib/bible/fonts.ts`).
+
+## Phone header actions (founder decision, 22 Dec 2026)
+
+Two or more action buttons standing together in a phone header are one joined group (`PhoneHeaderActions`, on shadcn `ButtonGroup`): filled segments 2px apart, fully round outer ends, 8px inner corners, no border, one shade off the header. A single button, the back arrow included, is a circle in the same fill. Each segment is at least 44px. A search field with its ••• is a field, not a group. Desktop is unchanged.

@@ -1,24 +1,22 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
-import { CalendarDays, CalendarPlus, CalendarSync, ChevronRight, Flag, ListChecks, Search, X } from "lucide-react";
+import { CalendarDays, CalendarPlus, CalendarSync, ChevronRight, ListChecks, ListPlus, Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
-import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
+import { ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { EmptyState } from "@/components/empty-state";
-import { StatusBadge } from "@/components/status-badge";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { AppTile } from "@/components/phone-nav/app-dock";
-import { PhoneRoundButton } from "@/components/phone-nav/create-button";
-import { PhoneListHead, phoneListSlot } from "@/components/phone-nav/phone-list-head";
+import { PhoneListHead, phoneListBody, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
+import { recordChevron, recordDetail, recordList, recordRow, recordTile, recordTitle } from "@/components/phone-nav/record-row";
+import { phoneAppPresentation } from "@/lib/phone-apps";
 import { completeTask, type FocusRow, type HomeSheetConfig } from "./home-focus";
 import { HomeRowSheet, type RowAction } from "./home-row-sheet";
 
-const chips = ["all", "events", "tasks"] as const;
-type ChipId = (typeof chips)[number];
-const icons = { task: ListChecks, campaignTask: Flag, event: CalendarDays } as const;
+const kinds = ["events", "tasks"] as const;
+type Kind = (typeof kinds)[number];
 
 function focusActions(row: FocusRow, sheet: HomeSheetConfig): RowAction[] {
   const open: RowAction = { id: "open", label: sheet.open, href: row.href };
@@ -27,20 +25,23 @@ function focusActions(row: FocusRow, sheet: HomeSheetConfig): RowAction[] {
 }
 
 /**
- * The Ministry Calendar on the unified phone (R4 tool pattern: title · search · chips · flat list · •••): the day as a heading with Add event and •••,
- * search and All / Events / Tasks chips, then the day's events and due tasks as flat ItemGroup/Item rows opening the existing row sheet. The Office calendar
- * is mounted once: inline from 1024px, and on a phone behind "Connect calendar" in the ••• sheet.
+ * The Ministry Calendar on the unified phone (the reference's tool screen: search and ••• · chips · flat list): search, All / Recent chips, then what is
+ * coming as record rows opening the existing row sheet. Events or Tasks only, Add event, Add task and "Connect calendar" are rows of •••. The Office calendar is mounted once: inline from
+ * 1024px, and on a phone behind "Connect calendar" in the ••• sheet.
  */
-export function HomeCalendarPhone({ date, rows, sheet, addEventHref, calendar }: { date: string; rows: readonly FocusRow[]; sheet: HomeSheetConfig; addEventHref: string | null; calendar: React.ReactNode }) {
+export function HomeCalendarPhone({ rows, sheet, addEventHref, addTaskHref, calendar }: { rows: readonly FocusRow[]; sheet: HomeSheetConfig; addEventHref: string | null; addTaskHref: string | null; calendar: React.ReactNode }) {
   const t = useTranslations("MinistryHome.calendarTab"), shell = useTranslations("ComponentsAppShell");
   const [open, setOpen] = useState(false), panel = useRef<HTMLDivElement>(null);
-  const [query, setQuery] = useState(""), [view, setView] = useState<ChipId>("all");
+  const [query, setQuery] = useState(""), [view, setView] = useState<Kind | null>(null), [recent, setRecent] = useState(false);
   const needle = query.trim().toLowerCase();
-  const visible = useMemo(() => rows.filter((row) => {
-    if (view === "events" && row.kind !== "event") return false;
-    if (view === "tasks" && row.kind === "event") return false;
-    return !needle || row.title.toLowerCase().includes(needle);
-  }), [rows, view, needle]);
+  const visible = useMemo(() => {
+    const listed = rows.filter((row) => {
+      if (view === "events" && row.kind !== "event") return false;
+      if (view === "tasks" && row.kind === "event") return false;
+      return !needle || row.title.toLowerCase().includes(needle);
+    });
+    return recent ? listed.sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "")) : listed;
+  }, [rows, view, needle, recent]);
 
   useEffect(() => {
     if (!open) return;
@@ -55,56 +56,52 @@ export function HomeCalendarPhone({ date, rows, sheet, addEventHref, calendar }:
   }, [open]);
 
   return <>
-    <div data-home-calendar-phone className="flex flex-col space-y-3 lg:hidden">
+    <div data-home-calendar-phone className="flex flex-col lg:hidden">
       <PhoneListHead className="space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
-          <p role="heading" aria-level={1} {...phoneListSlot("title")} className="min-w-0 flex-1 text-[23px] leading-[1.3] font-bold tracking-[-0.85px]">{date}</p>
-          <div {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1.5">
-            {addEventHref && <PhoneRoundButton label={t("addEventLabel")} asChild><Link href={addEventHref} prefetch={false}><CalendarPlus aria-hidden="true" className="size-[18px]" /></Link></PhoneRoundButton>}
-            <PhoneMoreSheet className="-my-2" title={t("title")} actions={[
-              { id: "connect", label: t("connect"), icon: CalendarSync, onSelect: () => setOpen(true) },
-            ]} />
-          </div>
-        </div>
+        <h1 className="sr-only">{t("title")}</h1>
         <div {...phoneListSlot("lead")} className="relative">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" />
+          <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("searchPlaceholder")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" />
+        </div>
+        <div {...phoneListSlot("actions")} className="flex items-center gap-1.5">
+            <PhoneMoreSheet title={t("title")} actions={[
+              ...kinds.map((kind) => ({ id: kind, label: t(kind), icon: kind === "events" ? CalendarDays : ListChecks, checked: view === kind, onSelect: () => setView(view === kind ? null : kind) })),
+              { id: "add", label: t("addEventLabel"), icon: CalendarPlus, href: addEventHref ?? undefined, hidden: !addEventHref },
+              { id: "add-task", label: t("addTaskLabel"), icon: ListPlus, href: addTaskHref ?? undefined, hidden: !addTaskHref },
+              { id: "connect", label: t("connect"), icon: CalendarSync, onSelect: () => setOpen(true) },
+            ]} />
         </div>
         <div {...phoneListSlot("chips")}>
           <ChipRow label={t("filterLabel")} labelHidden className="mx-0 px-0"
-            chips={chips.map((key) => ({ id: key, label: t(key), active: view === key, onSelect: () => setView(key) }))} />
+            chips={[
+              { id: "all", label: t("all"), active: view === null && !recent, onSelect: () => { setView(null); setRecent(false); } },
+              { id: "recent", label: t("recent"), active: recent, onSelect: () => setRecent(true) },
+              // The kind picked from •••, so it is visible; tapping it clears it.
+              ...(view ? [{ id: view, label: t(view), active: true, removable: true, onSelect: () => setView(null) }] : []),
+            ]} />
         </div>
         <p data-phone-count {...phoneListSlot("count")} className="sr-only">{t("count", { count: visible.length })}</p>
-      </PhoneListHead>
-
+      <div {...phoneListBody}>
       {visible.length > 0 ? (
-        <ItemGroup data-calendar-list="" className="overflow-hidden rounded-2xl border bg-card divide-y divide-border/70">
-          {visible.map((row) => {
-            const Icon = icons[row.kind];
-            const tone = row.kind === "event" ? "blue" : row.kind === "campaignTask" ? "orange" : "teal";
-            const badgeTone = row.overdue ? "danger" : row.kind === "event" ? "info" : "neutral";
-            const badgeLabel = row.overdue ? t("overdue") : row.kind === "event" ? (row.time ?? sheet.event) : sheet.today;
-            return (
-              <Item key={`${row.kind}-${row.id}`} role="listitem" size="sm" className="min-h-14 w-full flex-nowrap rounded-none border-0 p-0">
-                <HomeRowSheet title={row.title} href={row.href} detail={row.meta} actions={focusActions(row, sheet)} data-home-sheet-row={row.kind}
-                  className="min-h-14 w-full gap-3 px-3 py-2.5 text-left hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 outline-none transition-colors">
-                  <ItemMedia><AppTile app={{ icon: Icon, tone }} className="size-9 rounded-[10px]" /></ItemMedia>
-                  <ItemContent className="min-w-0 gap-0.5">
-                    <ItemTitle className="w-full min-w-0 text-sm font-semibold"><span className="truncate">{row.title}</span></ItemTitle>
-                    <ItemDescription className="truncate text-xs">{row.meta}</ItemDescription>
-                  </ItemContent>
-                  <ItemActions className="shrink-0 gap-1.5">
-                    <StatusBadge tone={badgeTone} label={badgeLabel} dot={row.overdue} />
-                    <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-                  </ItemActions>
-                </HomeRowSheet>
-              </Item>
-            );
-          })}
-        </ItemGroup>
+        <ul data-calendar-list="" className={recordList}>
+          {visible.map((row) => (
+            <li key={`${row.kind}-${row.id}`}>
+              <HomeRowSheet title={row.title} href={row.href} detail={row.meta} actions={focusActions(row, sheet)} data-home-sheet-row={row.kind} className={cn(recordRow, "flex items-center transition-colors")}>
+                <ItemMedia><AppTile app={phoneAppPresentation("calendar")} className={recordTile} /></ItemMedia>
+                <ItemContent className="min-w-0 flex-1 gap-0.5">
+                  <ItemTitle className={recordTitle}>{row.title}</ItemTitle>
+                  <ItemDescription className={cn(recordDetail, row.overdue && "text-destructive")}>{row.meta}</ItemDescription>
+                </ItemContent>
+                <ItemActions className="shrink-0"><ChevronRight aria-hidden="true" className={recordChevron} /></ItemActions>
+              </HomeRowSheet>
+            </li>
+          ))}
+        </ul>
       ) : (
         <EmptyState icon={CalendarDays} solid title={needle ? t("noMatch") : rows.length ? t("noneInView") : t("empty")} />
       )}
+      </div>
+      </PhoneListHead>
     </div>
     {open && <div aria-hidden="true" className="fixed inset-0 z-50 bg-[var(--hv-shade)] lg:hidden" onClick={() => setOpen(false)} />}
     <div ref={panel} tabIndex={open ? -1 : undefined} role={open ? "dialog" : undefined} aria-modal={open ? true : undefined} aria-label={open ? t("connect") : undefined}

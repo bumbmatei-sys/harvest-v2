@@ -1,3 +1,4 @@
+import { clockLocale } from "@/server/clock-locale";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
@@ -32,7 +33,8 @@ export default async function EventsPage({ params, searchParams }: Props) {
   const t = await getTranslations("Events"), base = `/communities/${ctx.slug}/events`;
   // Phones (founder mockup): "Gather together" with Upcoming and Going; the calendar and past lists keep their existing phone layout.
   const cp = view === "list" && filter === "upcoming" && (events.length > 0 || past.length === 0), locale = await getLocale();
-  const phoneEvents = toPhoneEvents(events, now, locale);
+  const clocks = await clockLocale(session.user.id);
+  const phoneEvents = toPhoneEvents(events, now, locale, clocks);
   return <>{cp && <div className="cp cp-main lg:hidden" data-community-events=""><EventsScreen tenantId={ctx.tenantId} slug={ctx.slug} events={phoneEvents} /></div>}
   <section data-phone-shell="list" className={`min-w-0 p-4 lg:p-6${cp ? " max-lg:hidden" : ""}`} aria-labelledby="events-title">
     <PhoneListHead className="min-w-0 space-y-4">
@@ -41,7 +43,7 @@ export default async function EventsPage({ params, searchParams }: Props) {
         {/* M20, desktop: the same calendar sync screen the phone Upcoming menu opens. */}
         <Button asChild variant="outline" className="min-h-11 max-lg:hidden"><Link href={`/account/preferences/calendar?from=${encodeURIComponent(ctx.slug)}`} prefetch={false} data-events-sync-desktop=""><CalendarSync aria-hidden="true" />{t("calendarSync")}</Link></Button>
       </div>
-      <EventsBoard events={events} view={view} month={monthKey(month)} date={dateKey(date)} base={base} detail={base} now={now}
+      <EventsBoard events={events} view={view} month={monthKey(month)} date={dateKey(date)} base={base} detail={base} now={now} clocks={clocks}
         phone={{ filter, past, menu: <span /> }} />
     </PhoneListHead>
   </section></>;

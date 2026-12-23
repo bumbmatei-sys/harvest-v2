@@ -31,6 +31,16 @@ async function audit(page: Page, name: string) {
 async function tall(locator: ReturnType<Page["locator"]>, min = 44) {
   for (const item of await locator.all()) { const box = await item.boundingBox(); if (box) expect(box.height, await item.innerText().catch(() => "")).toBeGreaterThanOrEqual(min - 0.5); }
 }
+// The unified phone draws a chip 31px high with an invisible extension to 44px, so its tap area is proved by hit testing: a touch 21px above and
+// below the chip's middle must land on the chip itself.
+async function tappable(locator: ReturnType<Page["locator"]>) {
+  for (const item of await locator.all()) {
+    await item.scrollIntoViewIfNeeded();
+    const hits = await item.evaluate((node) => { const box = node.getBoundingClientRect(), x = box.left + Math.min(box.width / 2, 12), y = box.top + box.height / 2;
+      return [-21.5, 21.5].map((offset) => node.contains(document.elementFromPoint(x, y + offset))); });
+    expect(hits, await item.innerText()).toEqual([true, true]);
+  }
+}
 const userId = async (page: Page) => ((await (await page.request.get("/api/auth/get-session")).json()).user.id as string);
 const caseLinks = (page: Page) => page.getByRole("link", { name: /^Case [0-9A-F]{8}$/ });
 const nav = (page: Page) => page.getByRole("navigation", { name: "Ministry navigation" });
@@ -190,7 +200,7 @@ test("follow-up queue and case: owner, assigned member, other member and viewer 
       await expect(caseLinks(page)).toHaveCount(5);
       if (width < 768) { await expect(page.locator('[data-slot="data-table-card"]')).toHaveCount(5); await tall(caseLinks(page)); await tall(page.getByRole("link", { name: "Open contact" })); }
       else if (width >= 1280) await expect(page.getByRole("table", { name: "Follow-up cases" })).toBeVisible();
-      if (width < 1024) { await tall(page.getByRole("button", { name: "Open cases" })); await tall(page.getByRole("navigation", { name: "Filter by state" }).getByRole("link")); }
+      if (width < 1024) { await tall(page.getByRole("button", { name: "Open cases" })); await tappable(page.getByRole("navigation", { name: "Filter by state" }).getByRole("link")); }
       await audit(page, `queue ${label}`); await shot(page, "queue");
       await page.goto(`${queue}/${c2.id}`);
       await expect(page.getByRole("heading", { level: 1, name: `Case ${reference(c2.id)}` })).toBeVisible();

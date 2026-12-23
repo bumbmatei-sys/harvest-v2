@@ -66,6 +66,8 @@ Where live work is kept off by a constant, so that no variable can open it, the 
 | `EMAIL_LIVE_STAGING=1` with `EMAIL_STAGING_ALLOWLIST` | – | a second, separate transport to listed addresses (*founder to confirm* unset) | off (refused: staging only) | the staging email transport (`staging-email-transport.ts`) | founder approval |
 | `EMAIL_PROVIDER` | mock in browser tests | `resend` into the test mailbox by default | `resend` until set to `cloudflare` | who sends sign-in codes | founder, at cut-over |
 
+**Blocking before automatic DMs are ever switched on:** a STOP reply is not stored; only the one matching job is skipped. See [the activation register](../decisions/hc-02-activation-gates.md#activation-prerequisites-outside-the-five-decisions).
+
 ## Background jobs and clean-ups (all off; nothing is scheduled)
 
 | Switch | Runs when | Waits for |

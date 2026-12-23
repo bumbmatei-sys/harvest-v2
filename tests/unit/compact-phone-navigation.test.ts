@@ -30,7 +30,10 @@ describe("Compact phone projection", () => {
       const model = resolveCompactPhone({ mode: "personal", ...result });
       const actual = groups(model).flatMap(group => group.pages);
       expect(actual.map(item => item.href).sort()).toEqual(items(result.search).map(item => item.href).sort());
-      expect(actual.some(item => item.id === "plans")).toBe(false);
+      // Plans is a built page now (reading plans), with its own address.
+      // It shows whenever the Bible tab's pages do.
+      expect(actual.filter(item => item.id === "plans").map(item => item.href)).toEqual(items(result.search).filter(item => item.id === "plans").map(() => "/bible/plans"));
+      expect(items(result.search).some(item => item.id === "plans")).toBe(true);
       // Connect (the person's chats) is a screen outside the free navigation: phone-apps' personalApps adds it to the dock while its gate is open.
       expect(model.fixed.map(group => group.id)).toEqual(["home", "discover"]);
       expect(model.tools.some(group => group.id === "more")).toBe(false);
@@ -83,10 +86,11 @@ it("limits Personal creation to eligible community composers and preserves encod
     const model = resolveCompactPhone({ mode: "personal", ...result });
     expect(model.active).toBe("communities");
     expect(model.create.flatMap(group => group.items.map(item => item.href))).toEqual(
-      signedIn ? ["/communities/test%20team/forum?new=a%26b"] : [],
+      signedIn ? ["/account/notes", "/account/prayer", "/account/calendar", "/communities/test%20team/forum?new=a%26b"] : [],
     );
     const home = resolveFreePhoneNavigation({ tab: "home", signedIn, create });
-    expect(resolveCompactPhone({ mode: "personal", ...home }).create).toEqual([]);
+    // Elsewhere too (navigation reference, 19 Dec 2026): the person can always add a reminder or a prayer.
+    expect(resolveCompactPhone({ mode: "personal", ...home }).create.length > 0).toBe(signedIn);
   }
 });
 

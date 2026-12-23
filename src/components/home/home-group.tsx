@@ -14,15 +14,15 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 export function HomeGroup({ id, title, open, onOpenChange, action, children }: { id: string; title: string; open: boolean; onOpenChange: (open: boolean) => void;
   action?: { label: string; href?: string; onClick?: () => void }; children: React.ReactNode }) {
   const headId = `home-group-${id}`;
-  const button = "text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 flex size-11 items-center justify-center rounded-xl outline-none focus-visible:ring-[3px]";
+  const button = "-me-[13px] text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 flex size-11 items-center justify-center rounded-xl outline-none focus-visible:ring-[3px]";
   return (
     <Collapsible open={open} onOpenChange={onOpenChange} asChild>
-      <section data-home-group={id} aria-labelledby={headId} className="border-t border-[var(--hv-row-line)] py-1.5">
+      <section data-home-group={id} aria-labelledby={headId} className="-mx-4 border-t border-[var(--hv-row-line)] px-[15px] py-1.5">
         <div className="flex min-h-11 items-center gap-1.5">
           <h2 id={headId} className="flex min-w-0 flex-1">
             <CollapsibleTrigger className="text-muted-foreground flex min-h-11 flex-1 items-center gap-1.5 text-start text-[13px] font-[550] outline-none focus-visible:underline">
               {title}
-              {open ? <ChevronDown aria-hidden="true" className="size-4" /> : <ChevronRight aria-hidden="true" className="size-4 rtl:rotate-180" />}
+              {open ? <ChevronDown aria-hidden="true" className="size-3.5" /> : <ChevronRight aria-hidden="true" className="size-3.5 rtl:rotate-180" />}
             </CollapsibleTrigger>
           </h2>
           {action && (action.href ? <Link href={action.href} aria-label={action.label} className={button}><Plus aria-hidden="true" className="size-[18px]" /></Link>

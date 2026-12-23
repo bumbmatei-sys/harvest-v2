@@ -17,3 +17,4 @@ test-results/
 /cloudflare/.wrangler/
 /cloudflare/worker/server.mjs
 audit-shots/
+/public/map-dev/

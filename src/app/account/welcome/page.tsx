@@ -1,19 +1,22 @@
 import Link from "next/link";
+import { clockLocale } from "@/server/clock-locale";
+import { Bookmark } from "lucide-react";
 import { redirect } from "next/navigation";
-import { getTranslations } from "next-intl/server";
+import { getFormatter, getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
 import { getAccountProfile } from "@/server/account-profile";
 import { communitiesEnabled } from "@/server/communities-mode";
 import { joinedCommunities } from "@/server/community-joining";
 import { personalNoticeSummary } from "@/server/personal-notices";
-import { nextPersonalEvent } from "@/server/personal-events";
+import { nextPersonalEvent, personalEventList } from "@/server/personal-events";
+import { listPersonalPins } from "@/server/personal-pins";
 import { serverNow } from "@/server/event-page";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { landingFor } from "@/server/landing";
 import { listMyLearning } from "@/server/free-catalog";
 import { pageSession } from "@/server/page-session";
 import { safeSourcePath } from "@/server/connect-invitations";
-import { personalHomeRows } from "@/lib/personal-home";
+import { personalHomeRows, personalItemHref } from "@/lib/personal-home";
 import { unreadCount } from "@/server/community-notifications";
 import { discoverGateOpen, discoverRouteDeps } from "@/server/discover/gate";
 import { searchDiscover } from "@/server/discover/public";
@@ -23,8 +26,12 @@ import { resolveFreePhoneNavigation } from "@/lib/navigation";
 import { resolveCompactPhone } from "@/lib/compact-phone-navigation";
 import { defaultPersonalFavorites, personalApps } from "@/lib/phone-apps";
 import { getPersonalHome } from "@/server/personal-home";
-import { HomeLine } from "@/components/home/home-group";
+import { HomeLine, HomeTile } from "@/components/home/home-group";
+import { avatarTone } from "@/lib/avatar-tone";
 import { HomeLearningCard } from "@/components/home/home-learning-card";
+import { HomeChurchLink } from "@/components/home/home-church-link";
+import { churchDirectoryListingEnabled } from "@/server/church-directory";
+import { homeChurch } from "@/server/home-church";
 import { PublicFrame } from "@/components/connect/public-frame";
 import { PersonalSignOut } from "@/components/connect/personal-sign-out";
 import { BlockHeading } from "@/components/home/block-heading";
@@ -32,7 +39,7 @@ import { CommunityRows } from "@/components/home/community-rows";
 import { HomeDashboard, type HomeBlock } from "@/components/home/home-dashboard";
 import { HomeEmptyCard } from "@/components/home/home-focus";
 import { VerseOfTheDayCard } from "@/components/home/verse-of-the-day-card";
-import { verseOfTheDay } from "@/lib/bible/verse-of-the-day";
+import { verseOfTheDay } from "@/server/verse-of-the-day";
 import { bibleScreensEnabled } from "@/server/bible-mode";
 import { ContinueLearningCard } from "@/components/home/continue-learning-card";
 import { HomeGreeting } from "@/components/home/home-greeting";
@@ -99,7 +106,7 @@ async function personalHome({userId,name,title,extras,hasExtras,phone}:{userId:s
    {path?<ContinueLearningCard course={path}/>:<HomeEmptyCard id="learning" text={courses.length?t("allDone"):t("noCourses")}/>}
   </>});
  }
- const verse=bibleScreensEnabled()?verseOfTheDay(now):null;
+ const verse=bibleScreensEnabled()?await verseOfTheDay(getDb(),now):null;
  if(verse)blocks.push({id:"verse",on:"phone",labelledBy:"home-verse",node:<>
   <BlockHeading id="home-verse" title={t("forYourDay")} seeAll={t("seeAll")}/>
   <VerseOfTheDayCard verse={verse}/>
@@ -108,10 +115,10 @@ async function personalHome({userId,name,title,extras,hasExtras,phone}:{userId:s
   <BlockHeading id="home-notifications" title={t("notifications")} href="/account/notifications" seeAll={t("seeAll")}/>
   {notices.items.length?<PersonalNotifications items={notices.items}/>:<HomeEmptyCard id="notifications" text={t("noNotifications")}/>}
  </>});
- blocks.push({id:"quick",on:"phone",labelledBy:"home-quick",node:<><BlockHeading id="home-quick" title={t("yourSpace")} seeAll={t("seeAll")}/><PersonalQuickActions labelledBy="home-quick"/></>});
+ blocks.push({id:"quick",on:"phone",labelledBy:"home-quick",node:<><BlockHeading id="home-quick" title={t("yourSpace")} seeAll={t("seeAll")}/><PersonalQuickActions labelledBy="home-quick" tools={freeCatalogEnabled()}/></>});
  if(next!==undefined)blocks.push({id:"events",on:"phone",labelledBy:"home-events",node:<>
   <BlockHeading id="home-events" title={t("comingUp")} seeAll={t("seeAll")}/>
-  {next?<div data-home-event=""><EventCard event={next.event} now={now} href={`/communities/${encodeURIComponent(next.slug)}/events/${next.event.id}`} className="rounded-2xl shadow-soft" tile="calendar"/></div>
+  {next?<div data-home-event=""><EventCard event={next.event} clocks={await clockLocale(userId)} now={now} href={`/communities/${encodeURIComponent(next.slug)}/events/${next.event.id}`} className="rounded-2xl shadow-soft" tile="calendar"/></div>
    :<HomeEmptyCard id="events" text={t("noEvents")}/>}
  </>});
  if(hasExtras)blocks.push({id:"extras",on:"phone",node:extras});
@@ -121,15 +128,25 @@ async function personalHome({userId,name,title,extras,hasExtras,phone}:{userId:s
   const b=await getTranslations("PersonalHome.body"),kinds=await getTranslations("PersonalHome.body.savedKind");
   const path=courses?.find((course)=>course.lessons>0&&course.completed<course.lessons);
   const unread=await Promise.all(joined.slice(0,5).map((community)=>unreadCount(db,userId,community.slug).catch(()=>0)));
-  const saved=discoverGateOpen()?await searchDiscover(db,new URLSearchParams({saved:"1"}),discoverRouteDeps(),userId).then((page)=>page.items.slice(0,3)).catch(()=>[]):null;
+  // Recently saved: the person's pins (newest first), then their Discover saves, two rows as in the reference.
+  // Pins open Notes, Prayer and Calendar, so none are listed where those are closed.
+  const pins=catalog?await listPersonalPins(db,userId).catch(()=>[]):[];
+  const discovered=discoverGateOpen()?await searchDiscover(db,new URLSearchParams({saved:"1"}),discoverRouteDeps(),userId).then((page)=>page.items).catch(()=>[]):[];
+  const pinHref={note:"/account/notes",prayer:"/account/prayer",reminder:"/account/calendar"} as const;
+  const saved=[...pins.map((pin)=>({key:`pin-${pin.id}`,href:pin.itemType==="note"?pinHref.note:personalItemHref(pin.itemType as "prayer"|"reminder",pin.itemId,pin.dueOn),title:pin.title||b("untitled"),subtitle:b(`savedPin.${pin.itemType as keyof typeof pinHref}`)})),
+    ...discovered.map((item)=>({key:`${item.type}-${item.id}`,href:publicHref(item),title:item.name,subtitle:kinds(item.type)}))].slice(0,2);
+  const events=next===undefined?undefined:(await personalEventList(db,userId,"upcoming",now).catch(()=>[])??[]).slice(0,2),format=await getFormatter();
   const initials=(name:string)=>name.split(/\s+/).filter(Boolean).map((part)=>part[0]).join("").slice(0,2).toLocaleUpperCase();
   const groups:PersonalGroup[]=[];
   if(courses)groups.push({id:"continueLearning",title:b("continueLearning"),node:path?<HomeLearningCard course={path}/>:<HomeEmptyCard id="learning" text={courses.length?t("allDone"):t("noCourses")}/>});
   groups.push({id:"myCommunities",title:b("myCommunities"),node:joined.length?<ul>{joined.slice(0,5).map((community,index)=><li key={community.slug}><HomeLine href={`/communities/${community.slug}/forum`} title={community.name}
-   left={<span aria-hidden="true" className="bg-muted text-muted-foreground flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold">{initials(community.name)}</span>}
+   left={<span aria-hidden="true" className="text-[var(--hv-avatar-fg)] flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold" style={{background:`var(--hv-avatar-${avatarTone(community.slug)})`}}>{initials(community.name)}</span>}
+   // A count of 1 to 4 stays hidden.
+   subtitle={community.memberCount>=5?b("members",{count:community.memberCount}):undefined}
    end={unread[index]?<span className="bg-primary/15 text-primary rounded-[7px] px-2 py-1 text-xs font-medium">{b("newCount",{count:unread[index]})}</span>:undefined}/></li>)}</ul>:<HomeEmptyCard id="communities" text={t("noCommunities")}/>});
-  if(next!==undefined)groups.push({id:"upcomingEvents",title:b("upcomingEvents"),node:next?<div data-home-event=""><EventCard event={next.event} now={now} href={`/communities/${encodeURIComponent(next.slug)}/events/${next.event.id}`} className="rounded-2xl shadow-soft" tile="calendar"/></div>:<HomeEmptyCard id="events" text={t("noEvents")}/>});
-  if(saved)groups.push({id:"recentlySaved",title:b("recentlySaved"),node:saved.length?<ul>{saved.map((item)=><li key={`${item.type}-${item.id}`}><HomeLine href={publicHref(item)} title={item.name} subtitle={kinds(item.type)}/></li>)}</ul>:<HomeEmptyCard id="saved" text={b("noSaved")}/>});
+  if(events!==undefined)groups.push({id:"upcomingEvents",title:b("upcomingEvents"),node:events.length?<ul>{events.map(({slug,event})=><li key={event.id} data-home-event=""><HomeLine href={`/communities/${encodeURIComponent(slug)}/events/${event.id}`} title={event.title}
+   left={<HomeTile app="events"/>} subtitle={b("eventLine",{day:format.dateTime(new Date(event.startsAt),{weekday:"short",day:"numeric",month:"short",timeZone:event.timeZone}),time:format.dateTime(new Date(event.startsAt),{hour:"numeric",minute:"2-digit",timeZone:event.timeZone})})}/></li>)}</ul>:<HomeEmptyCard id="events" text={t("noEvents")}/>});
+  groups.push({id:"recentlySaved",title:b("recentlySaved"),node:saved.length?<ul>{saved.map((row)=><li key={row.key}><HomeLine href={row.href} title={row.title} subtitle={row.subtitle} left={<Bookmark aria-hidden="true" className="text-muted-foreground size-5 shrink-0"/>}/></li>)}</ul>:<HomeEmptyCard id="saved" text={b("noSaved")}/>});
   // The same apps, ids, labels and routes as the phone grid: the compact navigation model for the free app plus its two screens outside it (R1's phone-apps).
   const shell=await getTranslations("ComponentsAppShell"),prefs=await getPersonalHome(db,userId).catch(()=>({favorites:null,collapsedGroups:[]}));
   const {nav,search}=resolveFreePhoneNavigation({tab:phone.tab,page:phone.page,signedIn:phone.signedIn,discover:phone.discover,create:phone.create,unified:phone.unified});
@@ -138,6 +155,7 @@ async function personalHome({userId,name,title,extras,hasExtras,phone}:{userId:s
   const favorites=(prefs.favorites??[...defaultPersonalFavorites]).filter((id)=>apps.some((app)=>app.id===id));
   const kept=blocks.filter((block)=>block.id==="extras");
   kept.unshift({id:"home-body",on:"phone",node:<PersonalHomeBody owner={userId} verse={verse} groups={groups} favorites={favorites} collapsed={prefs.collapsedGroups} apps={apps}/>});
+  if(churchDirectoryListingEnabled())kept.unshift({id:"church",on:"phone",node:<HomeChurchLink church={await homeChurch(db,userId).catch(()=>null)}/>});
   return <div data-personal-home="" data-unified-phone=""><HomeDashboard title={title} blocks={kept}/></div>;
  }
  return <div data-personal-home="" data-unified-phone={unifiedNavEnabled()?"":undefined}><HomeDashboard title={title} blocks={blocks}/></div>;

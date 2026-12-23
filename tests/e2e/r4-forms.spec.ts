@@ -1,3 +1,4 @@
+import { expectToolScreen } from "./helpers/tool-rows";
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Page } from "./helpers/test";
@@ -63,14 +64,32 @@ test("Forms on unified phones: flat rows, search, chips, Sort behind •••",
   await expect(rows.first()).toContainText(/\d+ fields? · \d+ responses?/);
 
   const chips = main.getByRole("navigation", { name: "Show" });
-  await expect(chips.getByRole("button")).toHaveText(["All", "Published", "Draft"]);
+  await expect(chips.getByRole("button")).toHaveText(["All", "Recent", "Favorites"]);
 
   await audit(page, "forms");
+  await expectToolScreen(page, "Forms");
 
-  await chips.getByRole("button", { name: "Published" }).click();
+  // The state filter sits behind •••, shows as a chip while it is on, and that chip clears it.
+  const filterBy = async (name: string) => { await main.locator("[data-phone-more]").click(); await page.getByRole("dialog").getByRole("button", { name: `Filter: ${name}` }).click(); };
+  await filterBy("Published");
   await expect(rows).toHaveCount(0);
-  await chips.getByRole("button", { name: "Draft" }).click();
+  await chips.getByTestId("tool-filter").click();
+  await filterBy("Draft");
   await expect(rows).toHaveCount(2);
+  await chips.getByTestId("tool-filter").click();
+
+  // The star stays reachable: a long press (or this keyboard button) opens the row's actions, and Favorites shows what is starred.
+  await chips.getByRole("button", { name: "Favorites" }).click();
+  await expect(rows).toHaveCount(0);
+  await chips.getByRole("button", { name: "All" }).click();
+  const title = (await rows.first().getByRole("link").locator("[data-slot=item-title]").innerText()).trim();
+  await rows.first().locator("[data-row-options]").press("Enter");
+  await page.getByRole("dialog").getByRole("button", { name: `Add ${title} to favorites` }).click();
+  await chips.getByRole("button", { name: "Favorites" }).click();
+  await expect(rows).toHaveCount(1);
+  await rows.first().dispatchEvent("contextmenu");
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Duplicate" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await chips.getByRole("button", { name: "All" }).click();
   await expect(rows).toHaveCount(2);
 
@@ -82,4 +101,16 @@ test("Forms on unified phones: flat rows, search, chips, Sort behind •••",
   await main.locator("[data-phone-more]").click();
   await expect(page.getByRole("dialog").getByRole("button", { name: "Name (A to Z)" })).toBeVisible();
   await page.keyboard.press("Escape");
+
+  // Desktop offers the same All, Published and Draft, as the table's tabs.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const tabs = main.getByRole("tab"), table = main.getByRole("table", { name: "Forms" });
+  await expect(tabs).toHaveText(["All", "Published", "Draft"]);
+  await tabs.filter({ hasText: "Published" }).click();
+  await expect(table).toHaveCount(0);
+  await tabs.filter({ hasText: "Draft" }).click();
+  await expect(table.getByRole("row")).toHaveCount(3);
+  const found = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
+  expect(found.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
+  await page.screenshot({ path: `${dir}/forms-1440-light.png` });
 });

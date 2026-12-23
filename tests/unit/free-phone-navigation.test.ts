@@ -15,12 +15,12 @@ describe("free app phone menu (M2)", () => {
     expect(freeTabs[1].sections[0].pages.map((page) => label(page.label))).toEqual(["All", "Communities", "Courses", "Products"]);
   });
 
-  it("opens Discover with its type pills, keeping the open search in each link, and no + button", () => {
+  it("opens Discover with its type pills, keeping the open search in each link", () => {
     const { nav } = resolveFreePhoneNavigation({ tab: "discover", signedIn: true, discover: { hrefs, active: "course" } });
     expect(nav.tab?.id).toBe("discover");
     expect(nav.tabs.map((tab) => [tab.id, tab.active])).toEqual([["home", false], ["discover", true], ["library", false], ["bible", false], ["events", false]]);
     expect(nav.section?.items.map((item) => [item.id, item.href, item.active])).toEqual([["all", hrefs.all, false], ["community", hrefs.community, false], ["course", hrefs.course, true], ["product", hrefs.product, false]]);
-    expect(nav.create).toEqual([]);
+    expect(nav.create.map((group) => group.id)).toEqual(["personal"]);
     expect(nav.dock).toBe(true);
   });
 
@@ -32,13 +32,14 @@ describe("free app phone menu (M2)", () => {
   it("opens Library on My learning, Bible on the reader, Events on its own screen, and leaves unbuilt pages out of search", () => {
     const { nav, search } = resolveFreePhoneNavigation({ tab: "bible", signedIn: true });
     expect(nav.tabs.slice(2).map((tab) => tab.href)).toEqual(["/account/learning", "/bible", "/account/events"]);
-    expect(nav.section?.items.map((item) => [item.id, item.href, item.active])).toEqual([["read", "/bible", true], ["plans", "/coming-soon/bible", false], ["bookmarks", "/account/bible/saved", false]]);
+    expect(nav.section?.items.map((item) => [item.id, item.href, item.active])).toEqual([["read", "/bible", true], ["plans", "/bible/plans", false], ["bookmarks", "/account/bible/saved", false]]);
     expect(search.map((tab) => tab.id)).toEqual(["home", "discover", "library", "bible", "events"]);
-    expect(search[3].sections.flatMap((section) => section.items.map((item) => item.id))).toEqual(["read", "bookmarks"]);
+    expect(search[3].sections.flatMap((section) => section.items.map((item) => item.id))).toEqual(["read", "plans", "bookmarks"]);
     expect(search[2].sections.flatMap((section) => section.items.map((item) => item.href))).toEqual(["/account/learning", "/account/notes", "/account/resources"]);
     expect(search.flatMap((tab) => tab.sections.flatMap((section) => section.items.map((item) => item.href)))).not.toContain("/coming-soon/bible");
+    expect(search[3].sections.flatMap((section) => section.items.map((item) => item.href))).toContain("/bible/plans");
     // A visitor reads without signing in; Saved verses signs in first.
-    expect(resolveFreePhoneNavigation({ tab: "bible", signedIn: false }).nav.section?.items.map((item) => item.href)).toEqual(["/bible", "/coming-soon/bible", "/sign-in?next=%2Faccount%2Fbible%2Fsaved"]);
+    expect(resolveFreePhoneNavigation({ tab: "bible", signedIn: false }).nav.section?.items.map((item) => item.href)).toEqual(["/bible", "/bible/plans", "/sign-in?next=%2Faccount%2Fbible%2Fsaved"]);
     expect(search[0].sections.flatMap((section) => section.items.map((item) => item.id))).toEqual(["dashboard", "activity", "yours", "discoverCommunities"]);
   });
 });
@@ -92,13 +93,22 @@ describe("free app phone menu (FA-1, FA-3)", () => {
     expect(filterPhoneCreate([group], "community post", label)[0].items).toHaveLength(2);
     expect(freeCreateGroups({ communities: [] })).toEqual([]);
   });
-  it("shows the + only on Home > Communities, where a post in a joined community is a real create action (founder rule, 18 Dec 2026)", () => {
-    expect(dock("home", "yours").create).toBe(true);
-    for (const [tab, page] of [["home", "dashboard"], ["home", "activity"], ["library", "notes"], ["library", "learning"], ["bible", undefined], ["events", undefined], ["discover", undefined], ["home", "purchases"]] as const)
-      expect(dock(tab, page).create, `${tab} ${page}`).toBe(false);
+  it("shows the + on every signed-in screen, never to a visitor (navigation reference, 19 Dec 2026)", () => {
+    for (const [tab, page] of [["home", "yours"], ["home", "dashboard"], ["home", "activity"], ["library", "notes"], ["bible", undefined], ["events", undefined], ["discover", undefined]] as const)
+      expect(dock(tab, page).create, `${tab} ${page}`).toBe(true);
     expect(dock("home", "yours", false).create).toBe(false);
-    // Without the page's create options (a course, a product page) there is nothing to show.
-    expect(phoneDockRow(resolveFreePhoneNavigation({ tab: "home", page: "yours", signedIn: true }).nav).create).toBe(false);
-    expect(phoneDockRow(resolveFreePhoneNavigation({ tab: "home", page: "yours", signedIn: true, create: { communities: [] } }).nav).create).toBe(false);
+  });
+  it("offers the person's own rows: Note, Prayer and Reminder always, New message only with a community to message in", () => {
+    const rows = (options?: Parameters<typeof resolveFreePhoneNavigation>[0]["create"]) => resolveFreePhoneNavigation({ tab: "home", signedIn: true, create: options }).nav.create.flatMap((group) => group.items);
+    expect(rows().map((item) => [item.id, item.quick?.kind])).toEqual([["personalNote", "myNote"], ["prayer", "prayer"], ["personalReminder", "myReminder"]]);
+    expect(rows({ communities: [], message: [{ slug: "grace-youth", name: "Grace Youth" }] }).map((item) => item.id)).toEqual(["personalNote", "newMessage", "prayer", "personalReminder"]);
+    for (const item of rows()) expect(label(item.label), item.id).toBeTruthy();
+    // The earlier menu (flag off) has no + on Discover or Library > Resources, even with something to create.
+    const off = (tab: "discover" | "library", page?: string) => resolveFreePhoneNavigation({ tab, page, signedIn: true, unified: false, create,
+      ...(tab === "discover" ? { discover: { hrefs, active: "course" as const } } : {}) }).nav.create;
+    expect(off("discover")).toEqual([]);
+    expect(off("library", "resources")).toEqual([]);
+    // It keeps its community posts elsewhere.
+    expect(resolveFreePhoneNavigation({ tab: "home", page: "dashboard", signedIn: true, unified: false, create }).nav.create.map((group) => group.id)).toEqual(["communityPost"]);
   });
 });

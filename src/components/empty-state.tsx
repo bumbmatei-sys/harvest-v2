@@ -20,15 +20,15 @@ export function EmptyState({ icon: Icon, illustration, title, description, actio
   size?: "compact" | "standard";
   /** Exposes the title as a heading of this level; leave unset when a heading would break the page outline. */
   headingLevel?: 2 | 3 | 4;
-  /** Solid card surface instead of the default dashed outline. */
+  /** Solid card surface instead of the default dashed outline, from 1024px; a phone draws no box around an empty page. */
   solid?: boolean;
   className?: string;
 }) {
   const compact = size === "compact";
-  return <Empty data-size={size} className={cn("border", solid ? "border-solid bg-card" : "border-dashed", compact ? "gap-4 p-5 md:p-5" : "min-h-[240px] p-6 md:p-12", className)}>
+  return <Empty data-size={size} className={cn("border max-lg:border-0", solid ? "border-solid bg-card max-lg:bg-transparent" : "border-dashed", compact ? "gap-4 p-5 md:p-5" : "min-h-[240px] p-6 md:p-12", className)}>
     <EmptyHeader>
       {illustration ? <EmptyMedia><Illustration name={illustration} size={compact ? "sm" : "md"} /></EmptyMedia>
-        : Icon && <EmptyMedia variant="icon"><Icon aria-hidden="true" /></EmptyMedia>}
+        : Icon && <EmptyMedia variant="icon" className={compact ? undefined : "max-lg:size-14 max-lg:rounded-[17px] max-lg:bg-[var(--hv-tile-blue)] max-lg:text-[var(--hv-tile-fg)] max-lg:[&_svg]:size-7"}><Icon aria-hidden="true" /></EmptyMedia>}
       <EmptyTitle className={compact ? "text-sm font-semibold" : "text-base font-semibold"} {...(headingLevel ? { role: "heading", "aria-level": headingLevel } : {})}>{title}</EmptyTitle>
       {description && <EmptyDescription>{description}</EmptyDescription>}
     </EmptyHeader>

@@ -15,7 +15,7 @@ export type SettingsGroupId = "you" | "ministry" | "activity" | "support";
 export type SettingsContext = "ministry" | "personal";
 export type SettingsSection = { id: SettingsSectionId; group: SettingsGroupId; icon: LucideIcon; /** Absent: shown in both views. */ context?: SettingsContext };
 /** What the server tells the shell about the settings screens that exist: communities the person can edit a profile in, and the non-production test credential. */
-export type ShellSettings = { communities?: readonly { slug: string; name: string }[]; /** Community events exist, so the Calendar page works. */ calendar?: boolean; /** Response preferences exist (synthetic intake on). */ rights?: boolean; /** The viewer's own id, for the link to their profile page; present with `communities`. */ userId?: string; socialTestCredential?: string };
+export type ShellSettings = { communities?: readonly { slug: string; name: string }[]; /** Community events exist, so the Calendar page works. */ calendar?: boolean; /** Response preferences exist (synthetic intake on). */ rights?: boolean; /** The viewer's own id, for the link to their profile page; present with `communities`. */ userId?: string; /** The viewer's own id, shown read only on the Account screen. */ accountId?: string; socialTestCredential?: string };
 
 const all: readonly (SettingsSection & { visible: (viewer: SettingsViewer) => boolean })[] = [
   { id: "profile", group: "you", icon: UserRound, visible: () => true },
@@ -76,16 +76,25 @@ export const settingsParam = "settings";
 export const settingsScreens = {
   profile: ["communities"],
   account: ["email", "language", "purchases"],
-  ministry: ["public", "branding", "locations", "general"],
-  help: ["faq", "start"],
+  ministry: ["public", "branding", "locations", "general", "social", "church"],
+  help: ["faq", "start", "soon"],
   privacy: ["data"],
-  modules: ["crm", "social", "newsletter", "giving"],
+  modules: ["crm", "projects", "finance", "giving", "events", "communities", "courses", "store", "social", "publishing", "newsletter", "connect", "chat", "volunteers", "files", "website"],
   members: ["member", "invitations", "ownership"],
   ministries: ["membership"],
   connections: ["social", "network", "referrals"],
+  data: ["danger"],
 } as const satisfies Partial<Record<SettingsSectionId, readonly string[]>>;
 export type SettingsScreenKey = { [S in keyof typeof settingsScreens]: `${S}/${typeof settingsScreens[S][number]}` }[keyof typeof settingsScreens];
 export const screensOf = (section: SettingsSectionId): readonly string[] => (settingsScreens as Partial<Record<SettingsSectionId, readonly string[]>>)[section] ?? [];
+/** Whether this viewer may open a screen: the Danger zone is the owner's, and each part of Connections follows its own rule (the same as the rows). */
+export function screenAllowed(key: string, role: string | undefined, features: readonly NavFeature[], audience?: string | null) {
+  if (key === "ministry/church") return audience === "church";
+  if (key === "data/danger") return role === "owner";
+  const [section, screen] = key.split("/");
+  if (section !== "connections" || !screen) return true;
+  return connectionParts(role, features)[screen as "social" | "network" | "referrals"];
+}
 /**
  * `account/email` into its section and screen; a value without a known screen has none. A screen can open one item (`ministry/locations/<id>` is that location's
  * details): the rest of the value is the `detail`. The section is not checked here (see openSection).

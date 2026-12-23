@@ -44,7 +44,7 @@ export function ChallengeDetail({ base, challenge, now, target, shell = false }:
   const done = c("progress", { progress: format.number(count), target: format.number(challenge.target) }), percent = challengePercent(challenge);
   // In the community shell the phone detail is full screen: the shell hides its header and bottom bar while this section is marked.
   return <section className="min-w-0" data-testid="challenge-detail" data-phone-fullscreen={shell ? undefined : ""}>
-    {!shell && <div className="lg:hidden"><PhoneDetailHeader title={t("title")} backLabel={t("back")} onBack={() => router.push(list)} /></div>}
+    {!shell && <div className="phone-header-curve phone-header-pin lg:hidden"><PhoneDetailHeader title={t("title")} backLabel={t("back")} onBack={() => router.push(list)} /></div>}
     <div className={shell ? "space-y-4 lg:space-y-6" : "space-y-4 p-4 lg:space-y-6 lg:p-6"}>
       <div className="hidden flex-wrap items-center justify-between gap-2 lg:flex">
         {shell && <h1 data-phone-untitled className="text-page-title font-semibold tracking-tight break-words">{challenge.title}</h1>}

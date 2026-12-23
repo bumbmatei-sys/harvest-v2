@@ -9,35 +9,36 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { PhoneListHead, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneMoreSheet, type PhoneAction } from "@/components/phone-nav/phone-more-sheet";
-import type { PhoneTone } from "@/lib/phone-apps";
+import type { PhoneApp } from "@/lib/phone-apps";
 import { cn } from "@/lib/utils";
-import type { LucideIcon } from "lucide-react";
 
 /**
  * The top of a personal tool screen on phones, as the navigation reference draws it: the header band with the search and, when the screen has
  * real actions, the ••• sheet. It is the shared phone list header, so the rest of the screen (chips, cards, groups) follows as its children.
  */
-export function ToolScreen({ search, more, moreTitle, add, children, ...props }: {
+export function ToolScreen({ search, more, moreTitle, add, trailing, children, ...props }: {
   search?: { value: string; onChange: (value: string) => void; label: string; placeholder: string };
   more?: readonly PhoneAction[]; moreTitle: string;
+  /** One button of the screen's own beside the search, instead of the ••• sheet (Ministers' filters). */ trailing?: React.ReactNode;
   /** The screen's own add, hidden on phones and run from the ••• sheet. */ add?: { label: string; onClick: () => void };
   children: ReactNode;
 } & Omit<React.ComponentProps<"div">, "children">) {
   const actions = (more ?? []).filter((action) => !action.hidden);
   return <div data-phone-shell="list" data-unified-phone="" {...props}>
     <PhoneListHead className="flex min-w-0 flex-col gap-4">
-      {search && <div role="search" className="min-w-0 lg:hidden" {...phoneListSlot("lead")}>
+      {/* With nothing beside it the search takes the whole row. */}
+      {search && <div role="search" className={cn("min-w-0 lg:hidden", actions.length === 0 && !add && "col-span-full!")} {...phoneListSlot("lead")}>
         <InputGroup className="h-11 w-full">
           <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
           <InputGroupInput type="search" className="h-11" aria-label={search.label} placeholder={search.placeholder} value={search.value} maxLength={120} onChange={(event) => search.onChange(event.target.value)} />
         </InputGroup>
       </div>}
+      {trailing && <div className="flex justify-end lg:hidden" {...phoneListSlot("actions")}>{trailing}</div>}
       {(actions.length > 0 || add) && <div className="flex justify-end lg:hidden" {...phoneListSlot("actions")}>
         {add && <Button type="button" data-list-add="" aria-label={add.label} onClick={add.onClick} className="hidden"><Plus aria-hidden="true" /></Button>}
         <PhoneMoreSheet title={moreTitle} actions={actions} />
       </div>}
-      {/* The phone grid drops children's margins, so the space under the header band is this box's padding. */}
-      <div className="flex min-w-0 flex-col gap-4 max-lg:pt-7">{children}</div>
+      <div className="flex min-w-0 flex-col gap-4">{children}</div>
     </PhoneListHead>
   </div>;
 }
@@ -45,7 +46,7 @@ export function ToolScreen({ search, more, moreTitle, add, children, ...props }:
 /** A tool screen's foldable block: the Home's group with a full-width rule. Phones only draw its heading and +; desktop shows the content alone. */
 export function ToolGroup({ title, add, children }: { title: string; add?: { label: string; onClick: () => void }; children: ReactNode }) {
   const [open, setOpen] = useState(true), id = useId();
-  return <div className="-mx-4 [&>section]:px-4 lg:mx-0 lg:[&>section]:border-0 lg:[&>section]:p-0 lg:[&>section>div:first-child]:hidden" data-tool-group="">
+  return <div className="lg:[&>section]:mx-0 lg:[&>section]:border-0 lg:[&>section]:p-0 lg:[&>section>div:first-child]:hidden" data-tool-group="">
     <HomeGroup id={id} title={title} open={open} onOpenChange={setOpen} action={add}>{children}</HomeGroup>
   </div>;
 }
@@ -57,12 +58,12 @@ export function ToolRows({ label, children }: { label: string; children: ReactNo
   return <ul aria-label={label} className="flex min-w-0 flex-col divide-y divide-[var(--hv-row-line,var(--border))]">{children}</ul>;
 }
 
-export function ToolRow({ app, title, titleClassName, subtitle, end, href, onOpen, data, compact = false }: {
-  app: { icon: LucideIcon; tone: PhoneTone }; title: string; titleClassName?: string; subtitle: string; /** Default: a chevron. */ end?: ReactNode;
+export function ToolRow({ app, picture, title, titleClassName, subtitle, end, href, onOpen, data, compact = false }: {
+  app: Pick<PhoneApp, "icon" | "tone">; /** The thing's own picture, instead of the app tile. */ picture?: ReactNode; title: string; titleClassName?: string; subtitle: string; /** Default: a chevron. */ end?: ReactNode;
   href?: string; onOpen?: () => void; /** The reference's small list line: a 24px tile in a 56px row. */ compact?: boolean; /** Test hooks and state the screen keeps on the row. */ data?: Record<string, string | boolean>;
 }) {
   const body = <>
-    <AppTile app={app} className={compact ? "size-6 rounded-[7px] [&_svg]:size-3.5" : "size-8 rounded-[9px]"} />
+    {picture ?? <AppTile app={app} className={compact ? "size-6 rounded-[7px] [&_svg]:size-3.5" : "size-8 rounded-[9px]"} />}
     <span className="min-w-0 flex-1">
       <span className={cn("block truncate text-sm font-[550] leading-[1.4]", titleClassName)}>{title}</span>
       <span className="mt-1 block truncate text-xs text-muted-foreground">{subtitle}</span>

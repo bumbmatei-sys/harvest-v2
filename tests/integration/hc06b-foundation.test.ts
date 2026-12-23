@@ -19,7 +19,7 @@ import { receiptHash } from "../../src/server/connect-intake-crypto";
 import { identifierRows } from "./crm-identifier-helpers";
 let f: Awaited<ReturnType<typeof testDatabase>>, tenant: string, response: string, token: string;
 beforeAll(async () => {
-  f = await testDatabase();
+  f = await testDatabase({ migrationOwner: false });
   vi.stubEnv("DATABASE_URL", f.appURL);
   vi.stubEnv("NODE_ENV", "test"); vi.stubEnv("HARVEST_CONNECT_INTAKE", "synthetic"); vi.stubEnv("HARVEST_CONNECT_TEST_KEY", "a".repeat(64));
   await f.db.insert(users).values({ id: "hc06b-owner", name: "Owner", email: "hc06b@example.test", emailVerified: true });

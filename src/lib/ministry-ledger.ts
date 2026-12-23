@@ -16,6 +16,8 @@ export type LedgerEntry = {
   note: string | null;
   version: number | null;
   voidedAt: string | null;
+  /** When it was added to the ledger (the phone's Recent order). */
+  createdAt?: string;
 };
 export type LedgerTotal = { currency: string; incomeCents: string; expenseCents: string; netCents: string };
 const cents = z.string().regex(/^-?\d{1,19}$/);
@@ -37,6 +39,9 @@ export type LedgerFilters = { type?: LedgerType; from?: string; to?: string; cat
 
 export const LEDGER_PAGE_SIZE = 50;
 
+/** A negative amount with the minus sign (−$800.00) rather than a hyphen, as the phone shows it. */
+export const withMinus = (formatted: string) => formatted.replace(/^-/, "\u2212");
+
 /** Money as it moves: gifts and reversals keep their own sign, expenses go out. */
 export function signedCents(entry: Pick<LedgerEntry, "type" | "amountCents">): string {
   const value = BigInt(entry.amountCents);
@@ -44,9 +49,10 @@ export function signedCents(entry: Pick<LedgerEntry, "type" | "amountCents">): s
 }
 
 /** The query string for the list and the export (only the set filters; paging only for the list). */
-export function ledgerQuery(filters: LedgerFilters, paging?: { offset: number; limit?: number }): string {
+export function ledgerQuery(filters: LedgerFilters, paging?: { offset: number; limit?: number }, q?: string): string {
   const params = new URLSearchParams();
   for (const key of ["type", "from", "to", "category", "campaignId"] as const) { const value = filters[key]; if (value) params.set(key, value); }
+  if (q?.trim()) params.set("q", q.trim().slice(0, 100));
   if (paging) { params.set("offset", String(paging.offset)); params.set("limit", String(paging.limit ?? LEDGER_PAGE_SIZE)); }
   const text = params.toString();
   return text ? `?${text}` : "";

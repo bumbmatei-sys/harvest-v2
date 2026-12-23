@@ -1,9 +1,10 @@
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../../db/client";
-import { auditLogs, socialConnections, socialInboxHours, socialInboxItemLabels, socialInboxItems, socialInboxLabels, socialInboxNotes,
+import { auditLogs, campaigns, socialConnections, socialInboxHours, socialInboxItemLabels, socialInboxItems, socialInboxLabels, socialInboxNotes,
   socialInboxReads, socialInboxSavedReplies, workspaceMembers } from "../../db/schema";
-import { taskInput } from "../../lib/crm-tasks";
+import { taskInputIn } from "../../lib/crm-tasks";
+import { ministryTimeZone } from "../ministry-time-zone";
 import { loadLiveContact } from "../contacts";
 import { createTaskInTenant } from "../crm-tasks";
 import { AccessError, requirePermission } from "../permissions";
@@ -19,7 +20,8 @@ const bulkAction = z.discriminatedUnion("action", [
   z.object({ action: z.literal("star"), value: z.boolean() }).strict(),
 ]);
 const itemAction = z.union([bulkAction, z.object({ action: z.literal("snooze"), until: z.iso.datetime({ offset: true }).nullable() }).strict(),
-  z.object({ action: z.literal("linkContact"), contactId: z.uuid().nullable() }).strict()]);
+  z.object({ action: z.literal("linkContact"), contactId: z.uuid().nullable() }).strict(),
+  z.object({ action: z.literal("linkProject"), campaignId: z.uuid().nullable() }).strict()]);
 type ItemAction = z.infer<typeof itemAction>;
 const itemVersion = z.object({ id: z.uuid(), version: versionInput }).strict();
 
@@ -65,6 +67,16 @@ async function changeItem(tx: Transaction, tenant: string, user: string, role: s
       requirePermission(role, "contacts:read");
       if (action.contactId) await loadLiveContact(tx, tenant, action.contactId, "share");
       values.contactId = action.contactId;
+      break;
+    case "linkProject":
+      requirePermission(role, "campaigns:read");
+      if (action.campaignId) {
+        // A project of this ministry that is not archived.
+        const [project] = await tx.select({ id: campaigns.id }).from(campaigns)
+          .where(and(eq(campaigns.tenantId, tenant), eq(campaigns.id, action.campaignId), isNull(campaigns.archivedAt)));
+        if (!project) throw unavailable();
+      }
+      values.campaignId = action.campaignId;
       break;
     case "label": {
       const [label] = await tx.select({ id: socialInboxLabels.id }).from(socialInboxLabels).where(and(
@@ -242,10 +254,12 @@ export function saveInboxHours(db: Database, user: string, workspace: string, co
 }
 
 export function createInboxFollowUp(db: Database, user: string, workspace: string, id: string, body: unknown, deps = defaultSocialDeps()) {
-  const input = z.object({ version: versionInput, task: taskInput.omit({ contactId: true, companyId: true, opportunityId: true }) }).strict().parse(body);
+  const schema = (timeZone: string) => z.object({ version: versionInput, task: taskInputIn(timeZone).omit({ contactId: true, companyId: true, opportunityId: true }) }).strict();
+  schema("UTC").parse(body);
   return withInbox(db, user, workspace, deps, async (tx, tenant, _role, access) => {
     // The role token, not the inbox's effective role: a collaborator with Social at manage writes tasks only with the Tasks grant.
     requirePermission(access, "tasks:write");
+    const input = schema(await ministryTimeZone(tx, tenant)).parse(body);
     const item = await checkVersion(tx, tenant, id, input.version);
     // The task is authored explicitly. No participant identity or live message content enters CRM.
     const result = await createTaskInTenant(tx, user, tenant, { ...input.task, contactId: item.contactId }, access);

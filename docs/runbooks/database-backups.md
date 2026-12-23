@@ -12,8 +12,14 @@ Founder approval for this drill: 11 Dec 2026. Production data was never changed.
 ## Before launch (decision needed)
 
 - **Retention window.** 6 hours is short for real data. Raise it to at least 7 days on a paid Neon plan before real data goes in. That is the founder's choice, because it costs money.
-- **Restore point before migrations.** Before applying the migrations to production, create a named branch `pre-launch-YYYYMMDD` from `prod`. It stays until the launch is accepted. This is the rollback point already planned in the go-live checklist.
+- **Restore point before migrations.** Before applying the migrations to production, create a named branch `pre-launch-YYYYMMDD` from `prod`. It stays until the launch is accepted, and at most 30 days. This is the rollback point already planned in the go-live checklist.
 - **Off-provider copy (recommended).** Neon branches live in the same account. A nightly logical dump (`pg_dump`) to separate storage, such as Cloudflare R2 in the EU, covers loss of the account itself. This is not built yet.
+
+## Thirty days at most (founder, 22 Dec 2026)
+
+Every backup copy is deleted within 30 days, counted from **the moment its data shows**, not from when the copy was made (a branch made today from a point 7 days back has 23 days left): restore-point branches, `pre-launch-YYYYMMDD`, `prod-before-restore-YYYYMMDD-HHMM`, temporary restore branches and any nightly dump. The deletion record that removes erased people again after a restore ([policy pack §4a](../decisions/hc-02-policy-pack.md)) can only expire if no older copy survives it.
+
+This replaces "stays until the launch is accepted" for `pre-launch-…`: accept the launch within 30 days or take a new restore point. **Nothing enforces this yet.** The founder, or whoever runs a restore, deletes the branches by hand and notes it in the drill log.
 
 ## Who restores
 
@@ -42,6 +48,7 @@ The founder, or an engineer the founder names. Use a Neon API key scoped to the 
   - `select count(*), max(created_at) from drizzle.__drizzle_migrations;` should list the same migrations.
   - Row counts for `workspaces`, `users`, `contacts` and `communities` should equal the source, or be lower by the changes made after the restore time.
 - Sign in once on the restored copy before switching traffic to it.
+- **Before anything sends again:** re-import the mail provider's bounce and complaint list into the restored copy. If you cannot get that list, **sending stays off** (newsletters, community email, automatic messages) and you tell the founder.
 
 ## Drill log
 

@@ -25,7 +25,7 @@ export function MinistrySettingsForm({ tenantId, current, timeZone: currentZone 
     if (audience === saved && zone === savedZone) return true;
     setBusy(true); setError("");
     try {
-      const send = (path: string, body: object) => fetch(`/api/workspaces/${tenantId}/${path}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const send = (path: string, body: object) => fetch(`/api/workspaces/${tenantId}/${path}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true });
       if (audience && audience !== saved) {
         const response = await send("audience", { audience });
         if (response.status === 401) { router.replace("/sign-in"); return false; }

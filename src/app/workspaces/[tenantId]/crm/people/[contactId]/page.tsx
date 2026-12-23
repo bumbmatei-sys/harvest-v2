@@ -17,6 +17,9 @@ import { fundraisingEnabled } from "@/server/fundraising";
 import { donorGivingHistory } from "@/server/giving-history";
 import { givingNames } from "@/server/giving-page-data";
 import { DonorGivingCard } from "@/components/giving/donor-giving-card";
+import { PersonStar } from "@/components/crm/person-star";
+import { starredAmong } from "@/server/crm-stars";
+import { withTenant } from "@/server/tenancy";
 import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
 import type { ConsentLabel } from "@/lib/consent-labels";
@@ -73,6 +76,7 @@ export default async function PersonPage({ params }: { params: Promise<{ tenantI
   const givingT = await getTranslations("ManualGiving");
   const value = (kind: "email" | "phone" | "social") => contact.identifiers.find((item) => item.kind === kind)?.value ?? "";
   const primary = contact.companies.find((item) => item.isPrimary);
+  const starred = await withTenant(getDb(), session.user.id, tenantId, "contacts:read", async (tx, tenant) => (await starredAmong(tx, tenant, session.user.id, [contact.id])).has(contact.id));
   noteRecentOpen(session.user.id, tenantId, "contact", contactId);
   // Phone (Harvest Mobile M4, prototype contactDetail): a centred profile, the Email, Call and Note buttons, then Overview, Activity and Consent
   // history as pill tabs over the same regions. Desktop keeps the side-by-side regions.
@@ -85,13 +89,18 @@ export default async function PersonPage({ params }: { params: Promise<{ tenantI
           <div className="min-w-0 flex-1 phone-page:w-full">
             <RecordTitle field="name" value={contact.name} label={t("fields.name")} maxLength={100} phoneProfile />
             <p data-phone-keep className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground phone-page:justify-center">
-              {primary && <Link href={`/workspaces/${tenantId}/crm/companies/${primary.companyId}`} className="flex items-center gap-1.5 hover:underline"><Building2 className="size-3.5" aria-hidden="true" />{primary.title ? t("roleAt", { role: primary.title, company: primary.name }) : primary.name}</Link>}
+              {primary && <Link href={`/workspaces/${tenantId}/crm/companies/${primary.companyId}`} className="flex items-center gap-1.5 hover:underline"><Building2 className="size-3.5 shrink-0" aria-hidden="true" />{primary.title ? t("roleAt", { role: primary.title, company: primary.name }) : primary.name}</Link>}
               <span className="flex items-center gap-1.5"><CalendarDays className="size-3.5" aria-hidden="true" />{t("addedOn", { date: format.dateTime(contact.createdAt, "date") })}</span>
             </p>
             <ContactActions email={value("email")} phone={value("phone")} />
           </div>
         </div>
-        {can(workspace.role, "contacts:merge") && <div data-record-overview className="phone-page:w-full phone-page:[&>*]:w-full"><MergeDialog tenantId={tenantId} contactId={contact.id} contactName={contact.name} /></div>}
+        {/* Below lg both live elsewhere (the list star, the header •••), so the wrapper takes no space there. */}
+        <div className="flex items-center gap-1 max-lg:hidden">
+          {/* The viewer's own star, as on the People list (wide screens; the phone stars from the list). */}
+          <PersonStar tenantId={tenantId} contactId={contact.id} name={contact.name} starred={starred} className="max-lg:hidden" />
+          {can(workspace.role, "contacts:merge") && <MergeDialog tenantId={tenantId} contactId={contact.id} contactName={contact.name} headerMenu />}
+        </div>
       </RecordHeader>
       <PhoneContactActions email={value("email")} phone={value("phone")} note={can(workspace.role, "notes:write")} />
       <PersonPhoneActions tenantId={tenantId} person={{ id: contact.id, label: contact.name }} followUp={can(workspace.role, "tasks:write")} gift={fundraisingEnabled() && can(workspace.role, "giving:record")} />
@@ -112,11 +121,12 @@ export default async function PersonPage({ params }: { params: Promise<{ tenantI
           </CardContent></Card>}
           {(custom.definitions.length > 0 || can(workspace.role, "crm:fields_write")) && <Card className="gap-3"><CardHeader><CardTitle className="flex items-center gap-2 text-sm"><SlidersHorizontal className="size-4 text-muted-foreground" aria-hidden="true" />{t("customFields")}</CardTitle></CardHeader>
             <CardContent><CustomFields fields={custom.definitions} values={custom.values} related={custom.related} tenantId={tenantId} manageHref={can(workspace.role, "crm:fields_write") ? `/workspaces/${tenantId}/crm/settings/fields?object=person` : null} /></CardContent></Card>}
-          <Card className="gap-3"><CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Building2 className="size-4 text-muted-foreground" aria-hidden="true" />{t("companies")}</CardTitle></CardHeader>
-            <CardContent><CompanyLinks tenantId={tenantId} contactId={contactId} links={contact.companies} writable={writable} /></CardContent></Card>
+          {/* With a People feature off its card shows only when this person already has something in it. */}
+          {(workspace.peopleOrganizations || contact.companies.length > 0) && <Card className="gap-3"><CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Building2 className="size-4 text-muted-foreground" aria-hidden="true" />{t("companies")}</CardTitle></CardHeader>
+            <CardContent><CompanyLinks tenantId={tenantId} contactId={contactId} links={contact.companies} writable={writable && workspace.peopleOrganizations} /></CardContent></Card>}
           <RelatedTasks tenantId={tenantId} userId={session.user.id} role={workspace.role} type="person" record={{ id: contact.id, name: contact.name }} />
-          {related && <RelatedDeals tenantId={tenantId} deals={related.deals} today={related.today}
-            action={can(workspace.role, "opportunities:write") ? <DealForm tenantId={tenantId} members={related.members} person={{ id: contact.id, label: contact.name }} variant="outline" /> : undefined} />}
+          {related && (workspace.peoplePipelines || related.deals.length > 0) && <RelatedDeals tenantId={tenantId} deals={related.deals} today={related.today}
+            action={workspace.peoplePipelines && can(workspace.role, "opportunities:write") ? <DealForm tenantId={tenantId} members={related.members} person={{ id: contact.id, label: contact.name }} variant="outline" /> : undefined} />}
         </>}
         context={<>
           <Card className="gap-3"><CardHeader><CardTitle className="flex items-center gap-2 text-sm"><StickyNote className="size-4 text-muted-foreground" aria-hidden="true" />{t("fields.notes")}</CardTitle></CardHeader>

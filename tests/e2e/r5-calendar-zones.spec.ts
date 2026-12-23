@@ -58,7 +58,7 @@ test("Calendar keeps late-evening events, reminders and today on the person's ow
   await expect(member.locator(`[data-day="${day}"]`)).toHaveAttribute("aria-pressed", "true");
   const rows = member.getByTestId("calendar-row");
   await expect(rows).toHaveCount(2);
-  await expect(rows.filter({ hasText: "Late prayer watch" })).toContainText("23:30");
-  await expect(rows.filter({ hasText: "Close the day" })).toContainText("23:45");
+  await expect(rows.filter({ hasText: "Late prayer watch" })).toContainText("11:30 PM");
+  await expect(rows.filter({ hasText: "Close the day" })).toContainText("11:45 PM");
   await context.close();
 });

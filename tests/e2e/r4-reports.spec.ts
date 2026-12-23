@@ -23,11 +23,11 @@ async function scheme(page: Page, mode: "light" | "dark") {
   await settleForAxe(page);
 }
 
-async function audit(page: Page, name: string) {
+async function audit(page: Page, name: string, scope = "[data-shell-content]") {
   for (const mode of ["light", "dark"] as const) {
     await scheme(page, mode);
     expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} ${mode} sideways scroll`).toBe(true);
-    expect.soft(await smallTouchTargets(page, { scope: "[data-shell-content]", heightOnly: true }), `${name} ${mode} targets under 44px`).toEqual([]);
+    expect.soft(await smallTouchTargets(page, { scope, heightOnly: true }), `${name} ${mode} targets under 44px`).toEqual([]);
     const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect.soft(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${name} ${mode} axe`).toEqual([]);
     await page.screenshot({ path: `${dir}/${name}-390-${mode}.png` });
@@ -35,7 +35,7 @@ async function audit(page: Page, name: string) {
   await scheme(page, "light");
 }
 
-test("Reports on unified phone: flat summary and breakdown rows, search, period chips, CSV exports behind •••", async ({ page }) => {
+test("Reports on unified phone: list of reports, the overview with summary and breakdown rows, period chips, CSV exports in More", async ({ page }) => {
   test.setTimeout(300_000);
   await mkdir(dir, { recursive: true });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -63,11 +63,25 @@ test("Reports on unified phone: flat summary and breakdown rows, search, period 
 
   await page.goto(`/workspaces/${tenant}/crm/reports`);
   const main = page.locator("main");
-  const root = main.locator("[data-reports-unified]");
+  // First level: the list of reports, searchable; each row opens its report.
+  const list = main.locator("[data-reports-list] [data-report-row]");
+  await expect(list).toHaveText([/Ministry overview.*People and activity/, /Giving report.*Income and expenses/, /Project progress.*Active projects/]);
+  await audit(page, "reports-list");
+  const search = main.getByRole("searchbox", { name: "Search reports", exact: true });
+  await search.fill("giving");
+  await expect(list).toHaveCount(1);
+  await search.fill("zzzz-no-match");
+  await expect(main.getByText("No matching reports")).toBeVisible();
+  await search.fill("");
+  await expect(main.locator('[data-report-row="giving"] a')).toHaveAttribute("href", `/workspaces/${tenant}/giving/ledger?view=all`);
+  await expect(main.locator('[data-report-row="projects"] a')).toHaveAttribute("href", `/workspaces/${tenant}/campaigns`);
+
+  await main.locator('[data-report-row="overview"] button').click();
+  const root = page.locator("[data-reports-unified]");
   await expect(root).toBeVisible();
   await expect(root).toHaveAttribute("data-ready", "true");
   await expect(root).toHaveAttribute("data-period", "last30");
-  await expect(root.getByTestId("report-scope-phone")).toHaveText("Ministry totals");
+  await expect(root.getByTestId("report-scope-phone")).toHaveCount(0);
 
   // Summary and Breakdowns lists use data-phone-rows with direct <li> children.
   await expect(root.locator('[data-testid="report-stats"][data-phone-rows] > li')).toHaveCount(6);
@@ -76,7 +90,7 @@ test("Reports on unified phone: flat summary and breakdown rows, search, period 
   // Period chips switch reporting period.
   const chips = root.getByRole("navigation", { name: "Reporting period" });
   await expect(chips.getByRole("button")).toHaveText(["7 days", "30 days", "90 days", "This month", "Last month"]);
-  await audit(page, "reports-unified");
+  await audit(page, "reports-unified", "[data-report-detail]");
 
   await chips.getByRole("button", { name: "Last month" }).click();
   await expect(root).toHaveAttribute("data-period", "lastMonth");
@@ -91,29 +105,34 @@ test("Reports on unified phone: flat summary and breakdown rows, search, period 
   await expect(root).toHaveAttribute("data-period", "last30");
   await expect(root).toHaveAttribute("data-ready", "true");
 
-  // Search filters summary and breakdown rows.
-  const search = root.getByRole("searchbox", { name: "Search reports" });
-  await search.fill("Deals");
-  await expect(root.locator("[data-report-breakdown]")).toHaveCount(1);
-  await expect(root.locator('[data-report-breakdown="deals"]')).toBeVisible();
-  await search.fill("zzzz-no-match");
-  await expect(root.getByText("No matching reports")).toBeVisible();
-  await search.fill("");
   await expect(root.locator("[data-report-breakdown]")).toHaveCount(4);
 
   // Expanding a breakdown shows the existing report table card inline.
   await root.getByRole("button", { name: "Show details for Deals by outcome" }).click();
   await expect(root.getByTestId("report-card-deals")).toBeVisible();
-  await audit(page, "reports-unified-expanded");
+  await audit(page, "reports-unified-expanded", "[data-report-detail]");
   await root.getByRole("button", { name: "Hide details for Deals by outcome" }).click();
   await expect(root.getByTestId("report-card-deals")).toHaveCount(0);
 
-  // Owner CSV exports sit inside the ••• sheet.
-  await main.locator("[data-phone-more]").click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByTestId("phone-report-export-deals")).toBeVisible();
-  await expect(dialog.getByTestId("phone-report-export-tasks")).toBeVisible();
-  await expect(dialog.getByTestId("phone-report-export-sources")).toBeVisible();
-  await expect(dialog.getByTestId("phone-report-export-stages")).toBeVisible();
+  // Owner CSV exports sit in the detail's More menu.
+  await page.locator("[data-report-detail]").getByRole("button", { name: "More actions" }).click();
+  const menu = page.getByRole("menu");
+  for (const table of ["deals", "tasks", "sources", "stages"]) await expect(menu.getByTestId(`phone-report-export-${table}`)).toBeVisible();
   await page.keyboard.press("Escape");
+
+  // The open report is in the address: a reload keeps it and the browser's Back closes it.
+  await expect(page).toHaveURL(/report=overview/);
+  await page.reload();
+  await expect(root).toBeVisible();
+  await page.getByTestId("phone-detail-back").click();
+  await expect(page).not.toHaveURL(/report=overview/);
+  await main.locator('[data-report-row="overview"] button').click();
+  await page.goBack();
+  await expect(root).toHaveCount(0);
+  await expect(list).toHaveCount(3);
+  await main.locator('[data-report-row="overview"] button').click();
+
+  // Back returns to the list.
+  await page.getByTestId("phone-detail-back").click();
+  await expect(list).toHaveCount(3);
 });

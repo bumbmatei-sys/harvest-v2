@@ -52,7 +52,7 @@ function Shell({ screen, data, retry, children }: { screen: string; data: Data; 
   return <div className="max-w-xl" data-settings-screen={screen}>{children(data)}</div>;
 }
 
-const initialOf = (member: Pick<MemberAccess, "name" | "email">) => (member.name ?? member.email).trim().charAt(0).toUpperCase();
+const initialOf = (member: Pick<MemberAccess, "name" | "email">) => (member.name?.trim() || member.email).trim().charAt(0).toUpperCase();
 /** The profile avatar's warm gradient with the person's initial (the reference's avatar), at the list (34px) or identity card (49px) size. */
 function MemberAvatar({ member, size }: { member: Pick<MemberAccess, "name" | "email">; size: 34 | 49 }) {
   return <Avatar aria-hidden="true" className={cn("shrink-0 bg-[image:var(--hv-avatar-grad)] font-semibold text-[var(--hv-avatar-fg)]", size === 49 ? "size-[49px] text-base" : "size-[34px] text-xs")}>
@@ -83,12 +83,12 @@ function TeamScreen({ ministry, loaded, reload, onOpen }: { ministry: MembersShe
   const members = useMemo(() => sortMembers(loaded.members), [loaded.members]), shown = filterMembers(members, "", filter);
   const open = openInvitations(loaded.invitations, new Date()).length;
   return <div data-members-panel="">
-    <div><ChipRow label={m("roleFilter")} labelHidden className="mx-0 px-0" chips={roleFilters.map((value) => ({ id: value, label: value === "all" ? m("allRoles") : roleLabel(m, value), active: filter === value, onSelect: () => setFilter(value) }))} /></div>
+    <div className="mb-4"><ChipRow label={m("roleFilter")} labelHidden className="mx-0 px-0" chips={roleFilters.map((value) => ({ id: value, label: value === "all" ? m("allRoles") : roleLabel(m, value), active: filter === value, onSelect: () => setFilter(value) }))} /></div>
     {shown.length > 0 ? <SettingsList groups={[{ id: "team", label: t("team", { count: shown.length }), rows: shown.map((member) => ({
-      id: member.userId, kind: "open" as const, icon: UserRound, leading: <MemberAvatar member={member} size={34} />, label: member.name ?? member.email, detail: member.email, valueNode: <RoleBadge role={member.role} label={roleLabel(m, member.role)} />, onSelect: () => onOpen(`members/member/${member.userId}`) })) }]} />
+      id: member.userId, kind: "open" as const, icon: UserRound, leading: <MemberAvatar member={member} size={34} />, label: member.name || member.email, detail: member.email, valueNode: <RoleBadge role={member.role} label={roleLabel(m, member.role)} />, onSelect: () => onOpen(`members/member/${member.userId}`) })) }]} />
       : <div className="st-card st-group"><div className="st-empty"><span className="st-tile"><UsersRound aria-hidden="true" className="size-[22px]" /></span><h3>{m("noMatch")}</h3></div></div>}
     <div className="st-stack">
-      <Button type="button" className="min-h-12 w-full rounded-xl" onClick={() => setInviting(true)} data-invite-open=""><Plus aria-hidden="true" />{t("invite")}</Button>
+      <Button type="button" className="min-h-12 w-full rounded-xl bg-[var(--st-text)] text-[var(--st-bg)] hover:bg-[var(--st-text)]/90" onClick={() => setInviting(true)} data-invite-open=""><Plus aria-hidden="true" />{t("invite")}</Button>
       <Button type="button" variant="outline" className="min-h-12 w-full rounded-xl" onClick={() => onOpen("members/invitations")}>{t("manageInvitations")}{open > 0 && <span className="text-muted-foreground">{open}</span>}</Button>
     </div>
     <SettingsList groups={[{ id: "manage", rows: [
@@ -107,7 +107,7 @@ function MemberScreen({ ministry, loaded, userId, reload, onOpen }: { ministry: 
   const mine = member.email.toLowerCase() === ministry.email.toLowerCase(), locked = member.role === "owner";
   // Only an owner, or an admin with the right to manage admins, changes another admin; for anyone else the screen is read-only (the database refuses it too).
   const viewer = loaded.members.find((entry) => entry.email.toLowerCase() === ministry.email.toLowerCase()), adminLocked = member.role === "admin" && !mine && !owner && viewer?.canManageAdmins !== true;
-  const name = member.name ?? member.email, options = (assignableRoles as readonly string[]).includes(member.role) ? [...assignableRoles] : [member.role, ...assignableRoles];
+  const name = member.name || member.email, options = (assignableRoles as readonly string[]).includes(member.role) ? [...assignableRoles] : [member.role, ...assignableRoles];
   async function save() {
     if (!member) return;
     setBusy(true); setError("");
@@ -128,7 +128,7 @@ function MemberScreen({ ministry, loaded, userId, reload, onOpen }: { ministry: 
             {options.map((value) => <NativeSelectOption key={value} value={value} disabled={value === "guest"}>{roleLabel(m, value)}</NativeSelectOption>)}</NativeSelect>}</CardField>
         </FieldCard>}
       <PhoneSheet open={picking} onOpenChange={setPicking}>
-        <PhoneSheetContent title={t("chooseRole")} closeLabel={m("cancel")}>
+        <PhoneSheetContent fit title={t("chooseRole")} closeLabel={m("cancel")}>
           {options.filter((value) => value !== "guest").map((value) => <PhoneSheetClose key={value} asChild>
             <button type="button" className={phoneSheetOption} aria-pressed={role === value} onClick={() => setRole(value)}><UserRound aria-hidden="true" />{roleLabel(m, value)}<PhoneSheetCheck show={role === value} /></button></PhoneSheetClose>)}
         </PhoneSheetContent>
@@ -181,7 +181,7 @@ function InvitationsScreen({ ministry, loaded, reload }: { ministry: MembersShel
   return <div>
     {open.length > 0 ? <SettingsList groups={[{ id: "pending", label: t("pendingInvitations"), rows: open.map((invitation) => ({ id: invitation.id, kind: "open" as const, icon: Mail, label: invitation.email, detail: date(invitation), value: roleLabel(m, invitation.role), onSelect: () => { setError(""); setSelected(invitation); } })) }]} />
       : <div className="st-card st-group"><div className="st-empty"><span className="st-tile"><Mail aria-hidden="true" className="size-[22px]" /></span><h3>{t("noInvitations")}</h3><p>{t("noInvitationsBody")}</p></div></div>}
-    <div className="st-stack"><Button type="button" className="min-h-12 w-full rounded-xl" onClick={() => setInviting(true)}><Plus aria-hidden="true" />{t("invite")}</Button></div>
+    <div className="st-stack"><Button type="button" className="min-h-12 w-full rounded-xl bg-[var(--st-text)] text-[var(--st-bg)] hover:bg-[var(--st-text)]/90" onClick={() => setInviting(true)}><Plus aria-hidden="true" />{t("invite")}</Button></div>
     <InviteDialog tenantId={ministry.tenantId} open={inviting} owner={ministry.role === "owner"} onOpenChange={setInviting} onInvited={reload} />
     <Dialog open={selected !== null && !revoking} onOpenChange={(next) => { if (!next) setSelected(null); }}>
       <DialogContent className="sm:max-w-sm" data-invitation-dialog="">
@@ -209,7 +209,7 @@ function OwnershipScreen({ ministry, loaded, reload }: { ministry: MembersShell;
   const [target, setTarget] = useState<MemberAccess | null>(null), [cancelling, setCancelling] = useState(false), [error, setError] = useState("");
   const me = loaded.members.find((entry) => entry.email.toLowerCase() === ministry.email.toLowerCase()) ?? null;
   const ownerMember = loaded.members.find((entry) => entry.role === "owner") ?? null, offer = loaded.offer?.outcome === "pending" ? loaded.offer : null;
-  const nameOf = (id?: string) => { const found = loaded.members.find((entry) => entry.userId === id); return found ? (found.name ?? found.email) : ""; };
+  const nameOf = (id?: string) => { const found = loaded.members.find((entry) => entry.userId === id); return found ? (found.name || found.email) : ""; };
   const incoming = offer !== null && me !== null && offer.toUserId === me.userId, isOwner = ministry.role === "owner";
   const eligible = loaded.members.filter((entry) => entry.role === "admin");
   async function act(body: object, done: string, after?: () => void) {
@@ -221,7 +221,7 @@ function OwnershipScreen({ ministry, loaded, reload }: { ministry: MembersShell;
   return <div>
     {error && <p className="st-note" role="alert">{error}</p>}
     <SettingsList groups={[{ id: "current", label: t("currentOwner"), rows: [
-      { id: "owner", kind: "value", icon: KeyRound, label: t("ownerLabel"), value: ownerMember ? (ownerMember.name ?? ownerMember.email) : undefined },
+      { id: "owner", kind: "value", icon: KeyRound, label: t("ownerLabel"), value: ownerMember ? (ownerMember.name || ownerMember.email) : undefined },
       { id: "ministry", kind: "value", icon: Church, label: t("ministryLabel"), value: ministry.ministryName },
     ] }]} />
     <p className="st-intro">{t("ownershipIntro")}</p>
@@ -238,10 +238,10 @@ function OwnershipScreen({ ministry, loaded, reload }: { ministry: MembersShell;
       </div>}
     </>}
     {!offer && isOwner && (eligible.length > 0
-      ? <SettingsList groups={[{ id: "transfer", label: t("transferGroup"), rows: eligible.map((entry) => ({ id: entry.userId, kind: "open" as const, icon: UserRound, label: entry.name ?? entry.email, value: roleLabel(m, entry.role), onSelect: () => setTarget(entry) })) }]} />
+      ? <SettingsList groups={[{ id: "transfer", label: t("transferGroup"), rows: eligible.map((entry) => ({ id: entry.userId, kind: "open" as const, icon: UserRound, label: entry.name || entry.email, value: roleLabel(m, entry.role), onSelect: () => setTarget(entry) })) }]} />
       : <p className="st-note">{t("noEligible")}</p>)}
     <p className="st-note">{t("ownershipNote")}</p>
-    <ConfirmDialog tone="neutral" open={target !== null} onOpenChange={(next) => { if (!next) setTarget(null); }} title={t("transferTitle")} description={target ? t("transferBody", { name: target.name ?? target.email }) : ""} cancelLabel={m("cancel")} confirmLabel={t("transferConfirm")}
+    <ConfirmDialog tone="neutral" open={target !== null} onOpenChange={(next) => { if (!next) setTarget(null); }} title={t("transferTitle")} description={target ? t("transferBody", { name: target.name || target.email }) : ""} cancelLabel={m("cancel")} confirmLabel={t("transferConfirm")}
       onConfirm={async () => { if (!target) return; const id = target.userId; setTarget(null); return act({ action: "offer", recipientUserId: id }, t("sent")); }} />
     <ConfirmDialog tone="destructive" open={cancelling} onOpenChange={setCancelling} title={t("cancelTitle")} description={t("cancelBody")} cancelLabel={m("cancel")} confirmLabel={t("cancelTransfer")}
       onConfirm={async () => { if (!offer?.id) return; return act({ action: "cancel", offerId: offer.id }, t("cancelled")); }} />

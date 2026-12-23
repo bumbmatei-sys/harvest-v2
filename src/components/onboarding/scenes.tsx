@@ -3,11 +3,14 @@
  * The first-run illustrations, ported from the founder's mockup (docs/design/reference/onboarding/onboarding-reference.html): the welcome cards' hero art and the tour's scenes.
  * Everything visible is a message (Onboarding.scene), every colour a --ob-* token, every icon a Lucide icon at the mockup's stroke.
  */
-import { type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Landscape } from "@/components/brand/landscape";
 import { useTranslations } from "next-intl";
 import { Bookmark, BookOpen, CalendarDays, Check, Church, Clock, Folder, Globe, Heart, LayoutGrid, Mail, MessageSquare, Mic, Pencil, Search, UsersRound, UserRound, Video, DollarSign, Lock, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { formatReference } from "@/lib/bible/reference";
+import { createServerBibleClient } from "@/lib/bible/server-client";
+import type { BibleVerse } from "@/lib/bible/types";
 
 export const icons = { user: UserRound, people: UsersRound, church: Church, book: BookOpen, heart: Heart, globe: Globe, mic: Mic, video: Video, grid: LayoutGrid, calendar: CalendarDays, lock: Lock, mail: Mail,
   search: Search, message: MessageSquare, folder: Folder, money: DollarSign, pen: Pencil, clock: Clock, check: Check, bookmark: Bookmark } as const satisfies Record<string, LucideIcon>;
@@ -42,12 +45,28 @@ export function Artwork({ work }: { work: boolean }) {
       <div className="ob-float ob-two"><small>{t("myCommunities")}</small><h3>{t("youngAdults")}</h3><Faces /></div></div>;
 }
 
+/** Matthew 5:14 and 16 read from the imported King James text; while it loads, or where no text is imported, the card shows its title only. */
+function BibleVerses() {
+  const t = useTranslations("Onboarding.scene");
+  const [verses, setVerses] = useState<readonly BibleVerse[]>([]);
+  useEffect(() => {
+    let live = true;
+    void createServerBibleClient({ storage: null }).getVerses("KJV", { book: "MAT", chapter: 5, verse: 14, endVerse: 16 })
+      .then((found) => { if (live) setVerses(found); }).catch(() => {});
+    return () => { live = false; };
+  }, []);
+  const words = (number: number) => verses.find((verse) => verse.number === number)?.segments.map((segment) => segment.text).join("");
+  const first = words(14), third = words(16), clause = third?.slice(0, third.indexOf(",") + 1 || undefined).replace(/,$/, "");
+  return <Float><div className="ob-between"><b>{formatReference({ book: "MAT", chapter: 5 })}</b><Ic name="book" size={18} /></div>
+    {first && <div className="ob-quote"><small>{14}</small> {first}</div>}
+    {clause && <><div className="ob-quote"><small>{16}</small> <span className="ob-mark">{clause}</span>{t("ellipsis")}</div><small>{t("kjv")}</small></>}</Float>;
+}
+
 export type SceneId = "bible" | "church" | "community" | "course" | "serve" | "workspace" | "people" | "projects" | "giving" | "inbox";
 export function Scene({ id }: { id: SceneId }) {
   const t = useTranslations("Onboarding.scene");
   const body: Record<SceneId, ReactNode> = {
-    bible: <><Float><div className="ob-between"><b>{t("matthew5")}</b><Ic name="book" size={18} /></div><div className="ob-quote"><small>{t("v14")}</small> {t("verse14")}</div>
-      <div className="ob-quote"><small>{t("v16")}</small> <span className="ob-mark">{t("verse16Mark")}</span>{t("ellipsis")}</div><small>{t("kjv")}</small></Float>
+    bible: <><BibleVerses />
       <div><span className="ob-tag">{t("highlight")}</span> <span className="ob-tag">{t("addNote")}</span> <span className="ob-tag">{t("save")}</span></div><Pill>{t("savedToLibrary")}</Pill></>,
     church: <><div className="ob-pill" style={{ width: "93%", justifyContent: "flex-start" }}><Ic name="search" size={17} /> {t("orlando")}</div>
       <Float><Cover title={t("graceChurch")} kind={1} sub={t("sunday10")} /><div className="ob-between"><div><h3>{t("graceChurch")}</h3><small>{t("downtown")}</small></div><span className="ob-badge">{t("viewChurch")}</span></div></Float>

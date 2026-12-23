@@ -11,7 +11,7 @@ describe("personal app Home preferences (0263)", () => {
     expect(sql).toContain(`ARRAY[${personalGroupIds.map((id) => `'${id}'`).join(",")}]::text[]`);
   });
   it("only extras with a real route can be pinned, and the tools without a screen are disabled, never invented", () => {
-    const open = { connect: true, churches: true, saved: true, communities: true };
+    const open = { connect: true, churches: true, saved: true, communities: true, tools: true };
     for (const app of personalExtraApps("/", open)) {
       expect(personalAppIds).toContain(app.id as never);
       if (app.href === null) expect(app.pinnable).toBe(false);

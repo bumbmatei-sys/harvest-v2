@@ -88,6 +88,8 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   // The demo ministry (forty synthetic people, tags, organizations, stars, gifts, communities, tasks and events).
   const demo = await seedDemo(email);
   expect(demo.people).toBe(40);
+  // The seed runs outside the test server, so its church starts with the People features off, as a new one does: switch both on.
+  expect((await page.request.patch(`/api/workspaces/${demo.tenantId}/people-features`, { headers: { origin }, data: { organizations: true, pipelines: true } })).ok()).toBe(true);
   const root = `/workspaces/${demo.tenantId}`;
 
   // People (founder rule, 5 Dec 2026): the search with More and add on its row, the chips, then the count line (no visible title); "role ·
@@ -171,7 +173,9 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
     expect(response.status(), `create ${title}`).toBeLessThan(300);
   }
   await page.goto(`${root}/products`);
-  await expect(main.locator("[data-phone-count]")).toBeVisible();
+  // The unified menu keeps the count line for screen readers only, as the navigation reference draws none.
+  if (unifiedNavOn) await expect(main.locator("[data-phone-count]")).toHaveText("2 products");
+  else await expect(main.locator("[data-phone-count]")).toBeVisible();
   await expect(main.getByRole("navigation", { name: "Type" })).toBeVisible();
   await audit(page, "products");
 

@@ -11,14 +11,22 @@ import { EditorToolbar } from "@/components/docs/editor/toolbar";
 export function KeyboardBar({ editor, onPlus, onPicture }: { editor: Editor; onPlus: () => void; onPicture?: () => void }) {
   const [focused, setFocused] = useState(editor.isFocused), [offset, setOffset] = useState(0), bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const focus = () => setFocused(true);
+    // The row appears only once a press on the text is over. Drawn while the finger (or button) is still down, it can sit under it: the release then lands on
+    // the row, the editor never takes the tapped position and what is typed next goes where the cursor was before (the start of the note).
+    let pressed = false;
+    const down = () => { pressed = true; };
+    const up = () => { if (!pressed) return; pressed = false; setTimeout(() => { if (!editor.isDestroyed && editor.isFocused) setFocused(true); }, 0); };
+    const text = editor.view.dom;
+    text.addEventListener("pointerdown", down);
+    window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
+    const focus = () => { if (!pressed) setFocused(true); };
     const blur = () => setTimeout(() => {
       const active = document.activeElement;
       if (active && (bar.current?.contains(active) || active.closest('[role="menu"], [data-docs-link]'))) return;
       setFocused(editor.isFocused);
     }, 0);
     editor.on("focus", focus); editor.on("blur", blur);
-    return () => { editor.off("focus", focus); editor.off("blur", blur); };
+    return () => { editor.off("focus", focus); editor.off("blur", blur); text.removeEventListener("pointerdown", down); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up); };
   }, [editor]);
   useEffect(() => {
     const view = window.visualViewport;
@@ -45,7 +53,10 @@ export function KeyboardBar({ editor, onPlus, onPicture }: { editor: Editor; onP
     follow();
     editor.on("selectionUpdate", follow); editor.on("update", follow);
     window.addEventListener("resize", follow);
-    return () => { cancelAnimationFrame(frame); editor.off("selectionUpdate", follow); editor.off("update", follow); window.removeEventListener("resize", follow); scroller.style.paddingBottom = ""; };
+    // Also when the text or the space around it changes size after the keystroke (a late layout, a new line wrap).
+    const sizes = new ResizeObserver(follow);
+    sizes.observe(scroller); sizes.observe(editor.view.dom);
+    return () => { sizes.disconnect(); cancelAnimationFrame(frame); editor.off("selectionUpdate", follow); editor.off("update", follow); window.removeEventListener("resize", follow); scroller.style.paddingBottom = ""; };
   }, [editor, focused, offset]);
   if (!focused) return null;
   return <div ref={bar} data-docs-keyboard-bar className="fixed inset-x-0 z-40 border-t bg-card pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] shadow-[0_-2px_8px_color-mix(in_srgb,var(--shadow-color,black)_8%,transparent)] lg:hidden"

@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
+import { laterToday } from "./demo-event-times";
 import { eq } from "drizzle-orm";
 import type { Database } from "../src/db/request";
 import { users, workspaceMembers } from "../src/db/schema";
+import type { Audience } from "../src/lib/audience";
 import { createWorkspace, listWorkspaces, putMember } from "../src/server/workspaces";
 import { createContact, recordConsent } from "../src/server/contacts";
 import { createCompany } from "../src/server/companies";
@@ -106,11 +108,12 @@ export type DemoAdmin = { query(text: string, values?: unknown[]): Promise<unkno
  * ministry with the demo name, so a second run adds nothing. `admin`, when given (a privileged connection to the same local test database), only
  * back-dates the demo people's added dates.
  */
-export async function seedDemoMinistry(db: Database, ownerId: string, options: { now?: Date; admin?: DemoAdmin; slugSuffix?: string } = {}): Promise<DemoSummary> {
+export async function seedDemoMinistry(db: Database, ownerId: string, options: { now?: Date; admin?: DemoAdmin; slugSuffix?: string; ministry?: { name: string; audience: Audience } } = {}): Promise<DemoSummary> {
   const now = options.now ?? new Date();
-  const existing = (await listWorkspaces(db, ownerId)).filter((row) => row.name === DEMO_MINISTRY && row.createdBy === ownerId);
+  const ministry = options.ministry ?? { name: DEMO_MINISTRY, audience: "church" as const };
+  const existing = (await listWorkspaces(db, ownerId)).filter((row) => row.name === ministry.name && row.createdBy === ownerId);
   if (existing.length) throw new Error("DEMO_SEED_ALREADY_SEEDED");
-  const tenant = (await createWorkspace(db, ownerId, DEMO_MINISTRY, "church", "UTC")).tenantId;
+  const tenant = (await createWorkspace(db, ownerId, ministry.name, ministry.audience, "UTC")).tenantId;
 
   // A second staff member, so assigned tasks raise real notifications for the owner.
   await db.insert(users).values({ ...demoAdmin, emailVerified: true }).onConflictDoNothing({ target: users.id });
@@ -184,7 +187,7 @@ export async function seedDemoMinistry(db: Database, ownerId: string, options: {
 
   // Events: one later today (Today's focus) and two in the coming weeks, published.
   let events = 0;
-  for (const [index, event] of [{ title: "Evening prayer", startsAt: at(now, 0, 23, 30), endsAt: at(now, 0, 23, 59) },
+  for (const [index, event] of [{ title: "Evening prayer", ...laterToday(now) },
     { title: "Sunday gathering", startsAt: at(now, 3, 17), endsAt: at(now, 3, 19) }, { title: "Christmas concert", startsAt: at(now, 18, 18), endsAt: at(now, 18, 20) }].entries()) {
     const id = demoUuid(`event-${tenant}-${index}`);
     const saved = await saveEvent(db, ownerId, tenant, id, { version: 0, title: event.title, description: "Demo event for screenshots.", timeZone: "UTC", startsAt: event.startsAt, endsAt: event.endsAt, capacity: 120, location: "Main hall (demo)" });

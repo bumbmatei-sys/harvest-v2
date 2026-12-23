@@ -17,16 +17,17 @@ import { forgetCommunityReturns } from "@/components/communities/community-retur
  * The free (personal) app's phone menu (Harvest Mobile M2): the M1 pieces configured with the free menu definition (`freeTabs`), not copies.
  * Header: profile button, the open tab's section pill (tabs7, PhoneSectionPills) and the app search (sheet6, PhoneSearch). Dock: the open tab's page
  * pills (scroll-shadow11) above the bottom tabs (the app dock). Phones only; desktop keeps the page's own header.
- * `create` (FA-3) is what this person can create, read by the page; the + (sheet6, PhoneCreateMenu) shows on the main screens that pass it
- * (`freeCreateEligible`) and only when there is something to create.
+ * `create` (FA-3) is what this person can create in their communities, read by the page. With the unified menu the + (PhoneCreateMenu) is on every signed-in
+ * screen and `create` adds the community rows; the earlier menu shows it only where `freeCreateEligible` allows and there is something to create.
  */
 export type FreePhoneProps = { /** The unified menu (default); false is the earlier menu (HARVEST_UNIFIED_NAV=disabled), read by the page on the server. */ unified?: boolean;
   /** Which gated personal screens open here (`personalAppGates`, read by the page on the server); a closed or missing gate hides its tile. */ apps?: PersonalAppGates; tab: FreeTabId; page?: string; signedIn: boolean; name?: string; returnTo: string;
   discover?: { hrefs: Record<FreeDiscoverPage, string>; active: FreeDiscoverPage }; create?: FreeCreateOptions;
-  /** The header title when the screen's grid tile can be hidden (a closed gate) while the screen itself still opens. */ title?: string };
+  /** The header title of a screen outside the free navigation (Serving), which no page of the menu names. */ title?: string };
 
-function useFreeNavigation({ tab, page, signedIn, discover, create, unified = true }: FreePhoneProps) {
-  return useMemo(() => resolveFreePhoneNavigation({ tab, page, signedIn, discover, create, unified }), [tab, page, signedIn, discover, create, unified]);
+function useFreeNavigation({ tab, page, signedIn, discover, create, unified = true, apps }: FreePhoneProps) {
+  const tools = apps?.tools === true;
+  return useMemo(() => resolveFreePhoneNavigation({ tab, page, signedIn, discover, create, unified, tools }), [tab, page, signedIn, discover, create, unified, tools]);
 }
 /**
  * The free app's one-row header (founder's People reference, 18 Dec 2026): the profile button, the open tab as the title and search, then the open tab's pages as
@@ -35,18 +36,19 @@ function useFreeNavigation({ tab, page, signedIn, discover, create, unified = tr
 export function FreePhoneHeader(props: FreePhoneProps) {
   const { nav, search } = useFreeNavigation(props), t = useTranslations("ComponentsAppShell");
   if (props.unified === false) return <div data-free-phone-header="" className="flex w-full items-center gap-[9px] lg:hidden">
-    <div className="flex shrink-0"><FreeAccountMenu signedIn={props.signedIn} name={props.name} returnTo={props.returnTo} initial={false} /></div>
+    <div className="flex shrink-0"><FreeAccountMenu signedIn={props.signedIn} name={props.name} returnTo={props.returnTo} initial={false} notes={props.apps?.tools === true} /></div>
     {nav.tab && <PhoneSectionPills tab={nav.tab} />}
     <PhoneSearch tabs={search} />
   </div>;
   const model = resolveCompactPhone({ mode: "personal", nav, search });
   const active = model.active ?? null, group = [...model.fixed, ...model.tools].find((item) => item.id === active);
-  // The open app's own label (My communities, not the ministry grid's Communities).
-  // A tool outside the compact menu model (Prayer, Churches, Calendar) is named by the grid tile whose screen is open.
-  const drawn = personalApps(model, props.returnTo, props.apps), all = [...drawn.fixed, ...drawn.apps], label = (all.find((app) => app.id === active) ?? all.find((app) => app.active))?.label ?? active;
+  // The open app's own label.
+  const drawn = personalApps(model, props.returnTo, props.apps);
+  // A screen outside the menu's own pages (Churches, Prayer, Calendar, Connect) is named by the app it belongs to, so the header is never just the arrow.
+  const label = [...drawn.fixed, ...drawn.apps].find((app) => app.id === active)?.label ?? active ?? [...drawn.fixed, ...drawn.apps].find((app) => app.active)?.label;
   const pages = group?.pages ?? [];
   return <div data-free-phone-header="" data-unified-phone="" className="flex w-full flex-wrap items-center gap-x-[10px] lg:hidden">
-    <PersonalHeaderRow home={active === "home"} title={props.title ?? (label ? t(`phoneApps.${label}` as never) : "")} pages={pages.map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: t(page.label) }))} name={props.name} signedIn={props.signedIn} returnTo={props.returnTo} />
+    <PersonalHeaderRow notes={props.apps?.tools === true} home={active === "home"} title={props.title ?? (label ? t(`phoneApps.${label}` as never) : "")} pages={pages.map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: t(page.label) }))} name={props.name} signedIn={props.signedIn} returnTo={props.returnTo} />
     {active === "home" && <PhoneHomeSearchRow customizeHref={personalHomePath} tabs={search as PhoneTab[]} apps={homeSearchApps(model, props.apps)} />}
   </div>;
 }

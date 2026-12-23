@@ -17,9 +17,9 @@ describe("CRM-04 shared model", () => {
     expect(isStale("open", null, "2026-01-02")).toBe(false);
     expect(isStale("won", "2026-01-01", "2026-01-02")).toBe(false);
   });
-  it("computes today in Europe/Berlin, not UTC", () => {
-    expect(crmToday(new Date("2026-03-31T22:30:00Z"))).toBe("2026-04-01");
-    expect(crmToday(new Date("2026-12-31T22:59:00Z"))).toBe("2026-12-31");
+  it("computes today in the ministry's zone, not UTC", () => {
+    expect(crmToday("Europe/Berlin", new Date("2026-03-31T22:30:00Z"))).toBe("2026-04-01");
+    expect(crmToday("Europe/Berlin", new Date("2026-12-31T22:59:00Z"))).toBe("2026-12-31");
   });
   it("validates deals: a relation, decimal amounts, one currency, and a reason only as text", () => {
     expect(dealInput.safeParse({ name: "x" }).success).toBe(false);

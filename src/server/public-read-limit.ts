@@ -21,6 +21,8 @@ export const publicReadLimits = {
   discover: 60,
   bible: 120,
   "church-directory": 60,
+  // The church map's marks have their own budget, so panning the map never uses up the list's.
+  "church-map": 120,
   "community-page": 60,
   "community-beacon": 60,
   // Link in bio share dialog: the page's QR code (SVG to show, PNG to save).

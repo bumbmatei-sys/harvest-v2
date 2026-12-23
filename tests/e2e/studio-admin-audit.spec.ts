@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises";
 import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { unifiedNavOn } from "./helpers/unified-nav";
 
 // Studio Admin audit small fixes (1 Dec 2026): the account row shows the person's name, the menu ends above a divider, connect, appearance,
 // events and the editors fit a phone. Screenshots at 390 and 1440 wide, light and dark, go to audit-shots/ (CI uploads them as an artifact).
@@ -59,6 +60,13 @@ test("audit fixes: name in the account row, connect, appearance, events and edit
   // Calendar and Email connect: full width, logo buttons, the privacy notice still on screen.
   for (const [path, testId, provider] of [["calendar", "calendar-connect", "Connect Google Calendar"], ["mail", "mail-connect", "Connect Gmail"]] as const) {
     await page.goto(`${base}/${path}`);
+    // Wide screens show the ministry's own calendar until someone connects; the connect step is one quiet action in its ••• menu.
+    if (path === "calendar" && unifiedNavOn) {
+      const own = page.locator("[data-ministry-calendar]");
+      await expect(own).toBeVisible();
+      await own.getByRole("button", { name: "More" }).click();
+      await page.getByRole("menuitem", { name: "Connect your calendar" }).click();
+    }
     const card = page.getByTestId(testId);
     await expect(card.getByRole("button", { name: provider })).toBeVisible();
     await expect(page.getByTestId("connect-notice")).toContainText("Only you can access this connection in Harvest");

@@ -2640,53 +2640,67 @@ export function isBrandTheme(value: unknown): value is BrandTheme {
  * The phone chrome of the founder's People reference (docs/design/mobile-unified-workspace/people-reference.html, 18 Dec 2026): its light values exactly, and a dark
  * mirror on the theme's own tokens. They are shared by every brand theme and added after the theme blocks (themeStyles).
  */
+/**
+ * The accent of the dock, its +, the grid's selected tile and the Create sheet, derived from the theme's `--primary`: one formula for every theme, Original
+ * included, so no fixed blue or purple is left in them (founder, 22 Dec 2026). The active tab's background is `--hv-dock-active` alone, so it can be swapped.
+ */
+const dockAccent = {
+  "--hv-dock-active": "linear-gradient(115deg, color-mix(in srgb, var(--primary) 34%, var(--card)), color-mix(in srgb, var(--primary) 24%, var(--card)) 55%, color-mix(in srgb, var(--primary) 20%, var(--card)))",
+  "--hv-dock-active-fg": "color-mix(in srgb, var(--primary) 18%, var(--foreground))", "--hv-dock-glow": "inset 0 0 12px color-mix(in srgb, var(--primary) 18%, transparent)",
+  "--hv-dock-icon-glow": "drop-shadow(0 0 6px color-mix(in srgb, var(--primary) 45%, transparent))", "--hv-accent-text": "color-mix(in srgb, var(--primary) 55%, var(--foreground))",
+  "--hv-dot": "color-mix(in srgb, var(--primary) 80%, var(--foreground))", "--hv-blue": "var(--primary)", "--hv-fab-shadow": "0 5px 16px color-mix(in srgb, var(--primary) 35%, transparent)",
+} as const;
 export const phoneChrome = {
   light: {
-    "--hv-header": "#ffffff", "--hv-line": "#e6e8ea", "--hv-avatar": "#f0f1f2", "--hv-icon-hover": "#f0f1f3", "--hv-tab": "#6b7076", "--hv-tab-active": "#191b1e", "--hv-underline": "#202225",
+    ...dockAccent,
+    "--hv-header": "color-mix(in srgb, var(--foreground) 6%, var(--background))", "--hv-line": "#e6e8ea", "--hv-avatar": "#f0f1f2", "--hv-icon-hover": "#f0f1f3", "--hv-tab": "#6b7076", "--hv-tab-active": "#191b1e", "--hv-underline": "#202225",
     "--hv-nav": "#fffffffa", "--hv-nav-line": "#e0e3e5", "--hv-nav-icon": "#565c61", "--hv-nav-active-bg": "#e3e6e7", "--hv-nav-active": "#181b1e", "--hv-menu": "#ffffff",
-    "--hv-menu-line": "#e6e8eb", "--hv-menu-chosen": "#f1f4f7", "--hv-menu-icon": "#666c73", "--hv-blue": "#1672eb", "--hv-link": "#1165d8", "--hv-search-line": "#e1e4e6", "--hv-search": "#ffffff",
+    "--hv-menu-line": "#e6e8eb", "--hv-menu-chosen": "#f1f4f7", "--hv-menu-icon": "#666c73", "--hv-link": "#1165d8", "--hv-search-line": "#e1e4e6", "--hv-search": "#ffffff",
     "--hv-search-ph": "#868b91", "--hv-search-focus": "#9bbce9", "--hv-search-ring": "#1874ed0d", "--hv-search-shadow": "0 1px 2px #00000003", "--hv-filter-on": "#e8f1ff",
-    "--hv-chip": "#62676e", "--hv-chip-active": "#e5e8ea", "--hv-count": "#656a71", "--hv-row-line": "#f0f1f2", "--hv-initial-bg": "#e9f1ff", "--hv-initial": "#3c659e",
-    "--hv-avatar-grad": "linear-gradient(140deg, #8a5f50, #5c4650)", "--hv-avatar-fg": "#ffffff", "--hv-logo-fg": "#ffffff", "--hv-online": "#2fa56d", "--hv-logo-grad": "linear-gradient(145deg, #3a4260, #232b40)", "--hv-logo-line": "#4a5270", "--hv-shade": "#0009", "--hv-handle": "#d9dcdf", "--hv-sheet": "#ffffff", "--hv-field": "#f0f1f3", "--hv-sheet-line": "#e6e8eb", "--hv-close": "#f0f1f3", "--hv-avatar-1": "linear-gradient(145deg, #906e59, #593d43)", "--hv-avatar-2": "linear-gradient(145deg, #5a7895, #32445e)", "--hv-avatar-3": "linear-gradient(145deg, #7c6d9a, #443951)", "--hv-avatar-4": "linear-gradient(145deg, #4e7e70, #2e554a)", "--hv-fab-shadow": "0 5px 16px #1672eb35",
-    "--hv-nav-shadow": "0 4px 20px #0000000a, 0 1px 3px #00000006", "--hv-menu-shadow": "0 12px 40px #17203319, 0 2px 7px #00000008",
+    "--hv-chip": "#62676e", "--hv-chip-active": "#e5e8ea", "--hv-chip-line": "#dfe2e6", "--hv-count": "#656a71", "--hv-row-line": "#f0f1f2", "--hv-initial-bg": "#e9f1ff", "--hv-initial": "#3c659e",
+    "--hv-avatar-grad": "linear-gradient(140deg, #8a5f50, #5c4650)", "--hv-avatar-fg": "#ffffff", "--hv-logo-fg": "#ffffff", "--hv-online": "#2fa56d", "--hv-logo-grad": "linear-gradient(145deg, #3a4260, #232b40)", "--hv-logo-line": "#4a5270", "--hv-shade": "#0009", "--hv-handle": "#d9dcdf", "--hv-sheet": "#ffffff", "--hv-field": "#f0f1f3", "--hv-sheet-line": "#e6e8eb", "--hv-close": "#f0f1f3", "--hv-avatar-1": "linear-gradient(145deg, #906e59, #593d43)", "--hv-avatar-2": "linear-gradient(145deg, #5a7895, #32445e)", "--hv-avatar-3": "linear-gradient(145deg, #7c6d9a, #443951)", "--hv-avatar-4": "linear-gradient(145deg, #4e7e70, #2e554a)", "--hv-nav-shadow": "0 4px 20px #0000000a, 0 1px 3px #00000006", "--hv-menu-shadow": "0 12px 40px #17203319, 0 2px 7px #00000008",
     // The app dock and grid (founder's navigation reference, 19 Dec 2026): the mockup is the Original dark theme; these are its light twin on the same structure.
-    "--hv-dock": "#fffffff0", "--hv-dock-line": "#dfe2e6", "--hv-dock-open": "#ffffff", "--hv-dock-active": "linear-gradient(115deg, #dfe8ff, #d6e1fb 55%, #e4dcf6)", "--hv-dock-active-fg": "#1f3a8a", "--hv-dock-glow": "inset 0 0 12px #5a7ee62a", "--hv-dock-icon-glow": "drop-shadow(0 0 5px #5a7ee655)", "--hv-accent-text": "#2c48a8",
-    "--hv-dock-plus": "#ffffff", "--hv-dock-icon": "#5b6169", "--hv-slot": "#eef0f3", "--hv-fade": "#fafafb", "--hv-dot": "#3b6df0", "--hv-dock-shadow": "0 7px 26px #1720331f",
+    "--hv-dock": "#fffffff0", "--hv-dock-line": "#dfe2e6", "--hv-dock-open": "#ffffff", 
+    "--hv-dock-plus": "#ffffff", "--hv-dock-icon": "#5b6169", "--hv-slot": "#eef0f3", "--hv-fade": "#fafafb", "--hv-dock-shadow": "0 7px 26px #1720331f",
     "--hv-tile-fg": "#ffffff", "--hv-tile-glint": "#ffffff30", "--hv-tile-blue": "#5a7ee6", "--hv-tile-violet": "#7a5de0", "--hv-tile-rose": "#d4617a", "--hv-tile-teal": "#2f9a96", "--hv-tile-orange": "#c47831", "--hv-tile-gold": "#b5862a", "--hv-tile-slate": "#7c8190", "--hv-tile-green": "#34a085", "--hv-tile-fuchsia": "#b24bbb", "--hv-tile-sky": "#2b88bd", "--hv-tile-lime": "#5b8f2a", "--hv-tile-indigo": "#5a5fd6",
   },
   dark: {
+    ...dockAccent,
     "--hv-header": "var(--card)", "--hv-line": "var(--border)", "--hv-avatar": "var(--muted)", "--hv-icon-hover": "var(--accent)", "--hv-tab": "var(--muted-foreground)", "--hv-tab-active": "var(--foreground)",
     "--hv-underline": "var(--foreground)", "--hv-nav": "color-mix(in srgb, var(--card) 98%, transparent)", "--hv-nav-line": "var(--border)", "--hv-nav-icon": "var(--muted-foreground)",
     "--hv-nav-active-bg": "var(--accent)", "--hv-nav-active": "var(--foreground)", "--hv-menu": "var(--popover)", "--hv-menu-line": "var(--border)", "--hv-menu-chosen": "var(--accent)",
-    "--hv-menu-icon": "var(--muted-foreground)", "--hv-blue": "#3b8bf0", "--hv-link": "color-mix(in srgb, var(--primary) 80%, var(--foreground))", "--hv-search-line": "var(--border)", "--hv-search": "var(--card)", "--hv-search-ph": "var(--muted-foreground)",
+    "--hv-menu-icon": "var(--muted-foreground)", "--hv-link": "color-mix(in srgb, var(--primary) 80%, var(--foreground))", "--hv-search-line": "var(--border)", "--hv-search": "var(--card)", "--hv-search-ph": "var(--muted-foreground)",
     "--hv-search-focus": "var(--ring)", "--hv-search-ring": "color-mix(in srgb, var(--ring) 30%, transparent)", "--hv-search-shadow": "none", "--hv-filter-on": "color-mix(in srgb, var(--primary) 22%, transparent)",
-    "--hv-chip": "var(--muted-foreground)", "--hv-chip-active": "var(--accent)", "--hv-count": "var(--muted-foreground)", "--hv-row-line": "var(--border)",
+    "--hv-chip": "var(--muted-foreground)", "--hv-chip-active": "var(--accent)", "--hv-chip-line": "var(--border)", "--hv-count": "var(--muted-foreground)", "--hv-row-line": "var(--border)",
     "--hv-initial-bg": "color-mix(in srgb, var(--primary) 18%, transparent)", "--hv-initial": "var(--foreground)", "--hv-avatar-grad": "linear-gradient(140deg, #a57666, #503f48)", "--hv-avatar-fg": "#f6e8df", "--hv-logo-fg": "#ffffff", "--hv-online": "#74c397", "--hv-logo-grad": "linear-gradient(145deg, #39415b, #20283b)", "--hv-logo-line": "#454c62", "--hv-shade": "#0009", "--hv-handle": "#424248", "--hv-sheet": "#19191c", "--hv-field": "#2a2a2e", "--hv-sheet-line": "#303036", "--hv-close": "#29292e", "--hv-avatar-1": "linear-gradient(145deg, #816250, #593d43)", "--hv-avatar-2": "linear-gradient(145deg, #506b84, #32445e)", "--hv-avatar-3": "linear-gradient(145deg, #70628b, #443951)", "--hv-avatar-4": "linear-gradient(145deg, #467063, #2e554a)",
-    "--hv-fab-shadow": "0 5px 16px #3b8bf035", "--hv-nav-shadow": "0 4px 20px #00000040, 0 1px 3px #00000030", "--hv-menu-shadow": "0 12px 40px #00000066, 0 2px 7px #00000030",
+    "--hv-nav-shadow": "0 4px 20px #00000040, 0 1px 3px #00000030", "--hv-menu-shadow": "0 12px 40px #00000066, 0 2px 7px #00000030",
     // The dock and grid of the navigation reference (Original dark): the surfaces follow the theme's own tokens, the tile colours are the reference's.
     "--hv-dock": "color-mix(in srgb, var(--card) 93%, transparent)", "--hv-dock-line": "var(--border)", "--hv-dock-open": "var(--card)",
-    "--hv-dock-active": "linear-gradient(115deg, #38496e, #323e68 55%, #443861)", "--hv-dock-active-fg": "#e4eaff", "--hv-dock-glow": "inset 0 0 12px #8997ff27", "--hv-dock-icon-glow": "drop-shadow(0 0 6px #9caaff88)", "--hv-accent-text": "#a9bcff",
+    
     "--hv-dock-plus": "var(--card)", "--hv-dock-icon": "var(--muted-foreground)", "--hv-slot": "var(--muted)",
     "--hv-fade": "var(--background)", "--hv-dot": "color-mix(in srgb, var(--primary) 80%, var(--foreground))", "--hv-dock-shadow": "0 7px 26px #00000070",
     "--hv-tile-fg": "#ffffff", "--hv-tile-glint": "#ffffff30", "--hv-tile-blue": "#678af0", "--hv-tile-violet": "#8365e8", "--hv-tile-rose": "#df7088", "--hv-tile-teal": "#3d9d9b", "--hv-tile-orange": "#d08133", "--hv-tile-gold": "#c1892a", "--hv-tile-slate": "#797e8e", "--hv-tile-green": "#3aa489", "--hv-tile-fuchsia": "#c868d3", "--hv-tile-sky": "#3f95c9", "--hv-tile-lime": "#6f9f30", "--hv-tile-indigo": "#7479e6",
   },
 } as const;
-/** The Home's first quick card: a quiet gradient (founder navigation mockup), deeper in Day so the white text keeps its contrast; the tile colours are the shared `--hv-tile-*`. */
-const homeHeroVars = (day: boolean) => ({ "--hv-hero": day ? "linear-gradient(130deg, #3d4a86, #2b3160)" : "linear-gradient(130deg, #283052, #202128)" });
+/** The Home's first quick card: a quiet gradient in the theme's colour, deeper in Day so the white text keeps its contrast; the tile colours are the shared `--hv-tile-*`. */
+export const homeHeroVars = (day: boolean) => ({ "--hv-hero": day ? "linear-gradient(130deg, color-mix(in srgb, var(--primary) 55%, #101114), color-mix(in srgb, var(--primary) 30%, #101114))"
+  : "linear-gradient(130deg, color-mix(in srgb, var(--primary) 30%, var(--card)), var(--card))" });
 /** The semantic mapping of the phone chrome: every colour comes from the theme's own tokens, so each of the other palettes recolours it (light and dark). */
 const phoneChromeThemed = { ...phoneChrome.dark,
-  // The Original dark values of the dock are exact hex; the other palettes recolour them from their own tokens.
-  "--hv-dock-active": "linear-gradient(115deg, color-mix(in srgb, var(--primary) 34%, var(--card)), color-mix(in srgb, var(--primary) 24%, var(--card)) 55%, color-mix(in srgb, var(--primary) 20%, var(--card)))",
-  "--hv-dock-active-fg": "color-mix(in srgb, var(--primary) 18%, var(--foreground))", "--hv-dock-glow": "inset 0 0 12px color-mix(in srgb, var(--primary) 18%, transparent)",
-  "--hv-dock-icon-glow": "drop-shadow(0 0 6px color-mix(in srgb, var(--primary) 45%, transparent))", "--hv-accent-text": "color-mix(in srgb, var(--primary) 55%, var(--foreground))",
   "--hv-avatar-grad": "linear-gradient(140deg, color-mix(in srgb, var(--primary) 55%, var(--card)), color-mix(in srgb, var(--primary) 18%, var(--card)))", "--hv-avatar-fg": "var(--foreground)", "--hv-logo-fg": "var(--foreground)", "--hv-logo-grad": "linear-gradient(145deg, color-mix(in srgb, var(--primary) 22%, var(--card)), var(--card))", "--hv-logo-line": "var(--border)",
   "--hv-handle": "var(--border)", "--hv-sheet": "var(--popover)", "--hv-field": "var(--muted)", "--hv-sheet-line": "var(--border)", "--hv-close": "var(--accent)",
-  "--hv-blue": "var(--primary)", "--hv-fab-shadow": "0 5px 16px color-mix(in srgb, var(--primary) 35%, transparent)" } as const;
+  // The phone header must read apart from the content in every palette; a card colour equals the background in some.
+  "--hv-header": "color-mix(in srgb, var(--foreground) 6%, var(--background))" } as const;
 const cssVars = (vars: Record<string, string>) => Object.entries(vars).map(([name, value]) => `${name}:${value}`).join(";");
+/** The reference's `--bg`, `--card`, `--line`, search fill and header; muted text is a step lighter than its `#99999f` so it keeps 4.5:1 on a card even at 80% opacity. */
+const originalPhoneDark = { "--surface": "#111113", "--surface-card": "#202023", "--surface-raised": "#19191c", "--surface-sunken": "#29292d", "--surface-tint": "#2c2d31",
+  "--border-default": "#2b2b2f", "--text-muted": "#a1a1a7", "--hv-header": "#1b1b1e", "--hv-search-fill": "#29292d", "--hv-chip-active": "#303136", "--hv-chip-line": "#343438" };
 /** Original light carries the mockup's exact values (the default); Original dark and every other palette map onto their semantic tokens. */
 const phoneChromeCss = [
   `:root{${cssVars({ ...phoneChrome.light, ...homeHeroVars(true) })}}`,
   `:root[data-theme="dark"]{${cssVars({ ...phoneChrome.dark, ...homeHeroVars(false) })}}`,
+  // Original dark on the phone shell only: the reference's neutral near-black surfaces (founder's navigation reference). Desktop and the other palettes are unchanged.
+  `@media (max-width: 1023.98px){:root[data-theme="dark"]:not([data-brand-theme]):has([data-unified-phone]),:root[data-theme="dark"][data-brand-theme="${DEFAULT_BRAND_THEME}"]:has([data-unified-phone]){${cssVars(originalPhoneDark)}}}`,
   ...BRAND_THEMES.filter((brand) => brand !== DEFAULT_BRAND_THEME).flatMap((brand) => COLOR_MODES.map((mode) => {
     const light = mode === "light" ? { "--hv-shade": phoneChrome.light["--hv-shade"], "--hv-nav-shadow": phoneChrome.light["--hv-nav-shadow"], "--hv-menu-shadow": phoneChrome.light["--hv-menu-shadow"], "--hv-dock-shadow": phoneChrome.light["--hv-dock-shadow"] } : {};
     return `:root[data-brand-theme="${brand}"][data-theme="${mode}"]{${cssVars({ ...phoneChromeThemed, ...light })}}`;
@@ -2965,23 +2979,23 @@ const onboardingChromeCss = [
 ].join("\n");
 
 /**
- * Settings screens (founder mockup docs/design/reference/settings/settings-reference.html, Dec 2026). Same rule as the onboarding and community mockups: the mockup is the
- * look of the Original theme (dark values exactly; the Day set is its `body.light`, with the accent darkened so accent text keeps 4.5:1 on white), and every other
+ * Settings screens (founder mockup docs/design/reference/settings/settings-reference.html, Dec 2026). The accent is the theme's own link ink, not the mockup's lilac (founder, 22 Dec). Otherwise, as the onboarding and community mockups: the mockup is the
+ * look of the Original theme (dark values exactly; the Day set is its `body.light`), and every other
  * theme recolours these screens through its own semantic tokens. Used only by `src/components/settings/settings.css`.
  */
 export const settingsChrome = {
   dark: {
     "--st-bg": "#151619", "--st-card": "#202125", "--st-hover": "#292a2f", "--st-line": "#303136", "--st-text": "#f2f2f4", "--st-muted": "#a1a3ad",
-    "--st-sub": "#777b86", "--st-accent": "#8eaef8", "--st-tile": "#303238", "--st-green": "#87c8af", "--st-red": "#ee8888", "--st-switch": "#555860", "--st-thumb": "#ffffff", "--st-org-tile": "#393226", "--st-org-fg": "#edbe67",
+    "--st-sub": "#777b86", "--st-accent": "var(--brand-color)", "--st-tile": "#303238", "--st-green": "#87c8af", "--st-red": "#ee8888", "--st-switch": "#555860", "--st-thumb": "#ffffff", "--st-org-tile": "#393226", "--st-org-fg": "#edbe67",
   },
   light: {
     "--st-bg": "#f4f5f7", "--st-card": "#ffffff", "--st-hover": "#f1f2f5", "--st-line": "#e4e6eb", "--st-text": "#191b22", "--st-muted": "#636976",
-    "--st-sub": "#5f6675", "--st-accent": "#3f63c6", "--st-tile": "#eff1f5", "--st-green": "#248561", "--st-red": "#c13a40", "--st-switch": "#b9bec9", "--st-thumb": "#ffffff", "--st-org-tile": "#f6e8cc", "--st-org-fg": "#a8741d",
+    "--st-sub": "#5f6675", "--st-accent": "var(--brand-color)", "--st-tile": "#eff1f5", "--st-green": "#248561", "--st-red": "#c13a40", "--st-switch": "#b9bec9", "--st-thumb": "#ffffff", "--st-org-tile": "#f6e8cc", "--st-org-fg": "#a8741d",
   },
   themed: {
     "--st-bg": "var(--surface)", "--st-card": "var(--surface-card)", "--st-hover": "color-mix(in srgb, var(--text-strong) 6%, var(--surface-card))",
     "--st-line": "var(--border-default)", "--st-text": "var(--text-strong)", "--st-muted": "color-mix(in srgb, var(--text-strong) 68%, var(--surface-card))",
-    "--st-sub": "color-mix(in srgb, var(--text-strong) 52%, var(--surface-card))", "--st-accent": "color-mix(in srgb, var(--primary) 82%, var(--text-strong))",
+    "--st-sub": "color-mix(in srgb, var(--text-strong) 52%, var(--surface-card))", "--st-accent": "var(--brand-color)",
     "--st-tile": "color-mix(in srgb, var(--text-strong) 8%, var(--surface-card))", "--st-green": "var(--success)", "--st-red": "var(--destructive)",
     "--st-switch": "color-mix(in srgb, var(--text-strong) 30%, var(--surface-card))", "--st-thumb": "var(--primary-foreground)",
     "--st-org-tile": "color-mix(in srgb, var(--accent-sand) 22%, var(--surface-card))", "--st-org-fg": "var(--accent-sand)",
@@ -3091,13 +3105,22 @@ export const communityPhone = {
 
 export const communityPhoneStyles = `.cp{${Object.entries(communityPhone.tokens.light).map(([name, value]) => `${name}:${value}`).join(";")}}\n.dark .cp,[data-theme="dark"] .cp{${Object.entries(communityPhone.tokens.dark).map(([name, value]) => `${name}:${value}`).join(";")}}`;
 
+/**
+ * Glisse (the switch; src/components/ui/glass.tsx): its accent, off track, focus ring and knob come from the theme's own tokens. A pale accent keeps
+ * its hue but is darkened until the white knob shows on it (3:1 and more).
+ */
+const glisseCss = [
+  `:root,[data-theme]{--lg-on:var(--primary);--lg-off:color-mix(in srgb,var(--foreground) 30%,var(--background));--lg-ring:var(--ring);--lg-knob:var(--background)}`,
+  `@supports (color:oklch(from currentColor l c h)){:root,[data-theme]{--lg-on:oklch(from var(--primary) min(l,0.62) c h);--lg-knob:oklch(from var(--primary) 1 0 h)}}`,
+].join("\n");
+
 export const themeStyles = BRAND_THEMES.flatMap((brand) => COLOR_MODES.map((mode) => {
   const fallback = brand === DEFAULT_BRAND_THEME && mode === "light" ? ":root," : "";
   // `.theme-preview[data-preview-brand]` draws a palette in the page's mode; adding `data-preview-mode` fixes the mode (the Appearance miniatures).
   const selectors = fallback + ` :root[data-brand-theme="${brand}"][data-theme="${mode}"], [data-theme="${mode}"] .theme-preview[data-preview-brand="${brand}"]:not([data-preview-mode]), .theme-preview.theme-preview[data-preview-brand="${brand}"][data-preview-mode="${mode}"]`;
   const tokens = Object.entries(themeRegistry[brand][mode]).map(([name, value]) => `${name}:${value}`).join(";");
   return `${selectors}{color-scheme:${mode};${tokens}}`;
-})).concat(phoneChromeCss, onboardingChromeCss, settingsChromeCss, communityPhoneStyles).join("\n");
+})).concat(phoneChromeCss, onboardingChromeCss, settingsChromeCss, communityPhoneStyles, glisseCss).join("\n");
 
 /** HC-03 printable QR exports: the quiet zone is always white; the standard ink is black. */
 export const qrExportColors = { background: "#ffffff", standardInk: "#000000" } as const;

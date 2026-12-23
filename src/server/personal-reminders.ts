@@ -5,21 +5,25 @@ import type { Database } from "../db/client";
 import { personalReminders as reminders } from "../db/schema";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
+import { requireAccount } from "./account-lock";
 import { withUser } from "./tenancy";
 
 const id = z.string().uuid();
 const version = z.number().int().positive().max(2147483647);
 const title = z.string().trim().min(1).max(200).refine((value) => !value.includes("\u0000"));
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => { const at = Date.parse(`${value}T00:00:00Z`); return Number.isFinite(at) && new Date(at).toISOString().startsWith(value); });
+/** Optional place: trimmed, an empty box is no place. */
+const place = z.string().trim().max(200).refine((value) => !value.includes("\u0000")).transform((value) => value || null).nullable().default(null);
 const time = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/);
 const command = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("create"), title, dueOn: day, dueTime: time.nullable().default(null) }).strict(),
+  z.object({ action: z.literal("create"), title, dueOn: day, dueTime: time.nullable().default(null), location: place }).strict(),
   z.object({ action: z.literal("done"), id, version, done: z.boolean() }).strict(),
+  z.object({ action: z.literal("save"), id, version, title, dueOn: day, dueTime: time.nullable().default(null) }).strict(),
   z.object({ action: z.literal("delete"), id, version }).strict(),
 ]);
 const stale = () => new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"));
-const columns = { id: reminders.id, title: reminders.title, dueOn: reminders.dueOn, dueTime: reminders.dueTime, doneAt: reminders.doneAt, version: reminders.version };
-export type Reminder = { id: string; title: string; dueOn: string; dueTime: string | null; doneAt: Date | string | null; version: number };
+const columns = { id: reminders.id, title: reminders.title, dueOn: reminders.dueOn, dueTime: reminders.dueTime, location: reminders.location, doneAt: reminders.doneAt, version: reminders.version };
+export type Reminder = { id: string; title: string; dueOn: string; dueTime: string | null; location: string | null; doneAt: Date | string | null; version: number };
 export const reminderRange = z.object({ from: day, to: day }).refine((range) => range.from <= range.to && Date.parse(range.to) - Date.parse(range.from) <= 100 * 86_400_000);
 
 /** The person's reminders due between two calendar days (inclusive), soonest first. Only they can read or write them (row-level security by user). */
@@ -32,14 +36,16 @@ export function listReminders(db: Database, userId: string, range: { from: strin
 export function writeReminder(db: Database, userId: string, raw: unknown) {
   const input = command.parse(raw);
   return withUser(db, userId, async (tx) => {
-    if (input.action === "create") return (await tx.insert(reminders).values({ userId, title: input.title, dueOn: input.dueOn, dueTime: input.dueTime }).returning(columns))[0];
+    await requireAccount(tx, userId);
+    if (input.action === "create") return (await tx.insert(reminders).values({ userId, title: input.title, dueOn: input.dueOn, dueTime: input.dueTime, location: input.location }).returning(columns))[0];
     const match = and(eq(reminders.userId, userId), eq(reminders.id, input.id), eq(reminders.version, input.version));
     if (input.action === "delete") {
       const [row] = await tx.delete(reminders).where(match).returning({ id: reminders.id });
       if (!row) throw stale();
       return row;
     }
-    const [row] = await tx.update(reminders).set({ doneAt: input.done ? sql`clock_timestamp()` : null, version: sql`${reminders.version} + 1`, updatedAt: sql`clock_timestamp()` }).where(match).returning(columns);
+    const changes = input.action === "save" ? { title: input.title, dueOn: input.dueOn, dueTime: input.dueTime } : { doneAt: input.done ? sql`clock_timestamp()` : null };
+    const [row] = await tx.update(reminders).set({ ...changes, version: sql`${reminders.version} + 1`, updatedAt: sql`clock_timestamp()` }).where(match).returning(columns);
     if (!row) throw stale();
     return row;
   });

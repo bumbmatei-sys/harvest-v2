@@ -9,7 +9,7 @@ import { leaveReasons } from "../lib/community-stats";
 import type { Answers, Question } from "../lib/questions";
 import { can } from "../lib/permissions";
 import { message } from "../i18n/messages";
-import { communitySlug, listCommunities } from "./communities";
+import { communitySlug, listCommunities, changedOnConflict } from "./communities";
 import { withCommunityPictures } from "./community-pictures-public";
 import { countLandingJoin } from "./connect-landing";
 import { landingJoinCode } from "../lib/connect-landing";
@@ -67,7 +67,7 @@ export async function enterCommunity(db: Database, userId: string, slug: string,
     // C20: a new open join from a QR page's recommended community adds one to that page's count (no person is linked; a failure never blocks the join).
     if (o === "joined" && input.qr && !input.invite && !input.inviteId) await countLandingJoin(tx, input.qr, parsed);
     return o;
-  });
+  }).catch(changedOnConflict);
   if (outcome === "joined" || outcome === "already_member" || outcome === "applied") return { outcome } as const;
   throw (refusals[outcome as keyof typeof refusals] ?? refusals.not_allowed)();
 }
@@ -120,7 +120,7 @@ export type MyApplication = { id: string; slug: string; name: string; status: "p
 /** The published communities the person is an active member of, for the Settings pop-up's profile section (one member-path query, no invitations or hosted lists). */
 /** Shared within one page render (the ministry layout asks twice when it builds the Settings menu); route handlers read it each call. */
 export const joinedCommunities = cache(function joinedCommunities(db: Database, userId: string) {
-  return withUser(db, userId, (tx) => tx.select({ slug: communities.slug, name: communities.name }).from(communityMemberships)
+  return withUser(db, userId, (tx) => tx.select({ slug: communities.slug, name: communities.name, memberCount: communities.memberCount }).from(communityMemberships)
     .innerJoin(communities, and(eq(communities.tenantId, communityMemberships.tenantId), eq(communities.id, communityMemberships.communityId)))
     .where(and(eq(communityMemberships.userId, userId), eq(communityMemberships.status, "active"), eq(communities.status, "published")))
     .orderBy(communities.name));
@@ -128,9 +128,16 @@ export const joinedCommunities = cache(function joinedCommunities(db: Database, 
 
 /** Joined (member path), Invited (definer, matched to the verified email), Applications (definer, own only, no reviewer notes)
  * and Hosted (staff path per ministry). */
+const communitiesOf = async (db: Database, userId: string, tenants: readonly string[]) => (await Promise.all(tenants.map((tenantId) => listCommunities(db, userId, tenantId))))
+  .flat().map((c) => ({ tenantId: c.tenantId, id: c.id, slug: c.slug, name: c.name, status: c.status }));
+/** The community at `slug` when the person may set it up (communities:manage in its ministry, whatever their role inside the community), else undefined. */
+export async function hostedCommunity(db: Database, userId: string, slug: string) {
+  const managed = await withUser(db, userId, (tx) => tx.select({ tenantId: workspaceMembers.tenantId, role: workspaceMembers.roleId }).from(workspaceMembers).where(eq(workspaceMembers.userId, userId)));
+  return (await communitiesOf(db, userId, managed.filter((m) => can(m.role, "communities:manage")).map((m) => m.tenantId))).find((c) => c.slug === slug);
+}
 export async function myCommunities(db: Database, userId: string) {
   const { joined, invited, applications, managed } = await withUser(db, userId, async (tx) => ({
-    joined: await tx.select({ slug: communities.slug, name: communities.name, role: communityMemberships.role }).from(communityMemberships)
+    joined: await tx.select({ slug: communities.slug, name: communities.name, role: communityMemberships.role, visibility: communities.visibility }).from(communityMemberships)
       .innerJoin(communities, and(eq(communities.tenantId, communityMemberships.tenantId), eq(communities.id, communityMemberships.communityId)))
       .where(and(eq(communityMemberships.userId, userId), eq(communityMemberships.status, "active"), eq(communities.status, "published")))
       .orderBy(communities.name),
@@ -139,8 +146,7 @@ export async function myCommunities(db: Database, userId: string) {
     managed: (await tx.select({ tenantId: workspaceMembers.tenantId, role: workspaceMembers.roleId }).from(workspaceMembers).where(eq(workspaceMembers.userId, userId)))
       .filter((m) => can(m.role, "communities:manage")).map((m) => m.tenantId),
   }));
-  const hosted = (await Promise.all(managed.map((tenantId) => listCommunities(db, userId, tenantId))))
-    .flat().map((c) => ({ tenantId: c.tenantId, id: c.id, name: c.name, status: c.status }));
+  const hosted = await communitiesOf(db, userId, managed);
   return { joined, invited, applications, hosted };
 }
 

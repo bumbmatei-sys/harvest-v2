@@ -7,12 +7,12 @@ import { signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 
-// Bible reader screens (free personal app; founder, 12 Dec 2026). The screens run on the fixture Bible client: a few KJV verses (John 1:1-14 and
-// Psalm 23) and personal data kept in the browser. Reader, Fonts and settings with the reading themes, book and chapter picker, Versions and
+// Bible reader screens (free personal app; founder, 12 Dec 2026). The screens read the imported King James text through the public Bible routes;
+// personal data is kept in the browser. Reader, Fonts and settings with the reading themes, book and chapter picker, Versions and
 // Languages, verse actions, Saved verses and search, at 390 and 360 in light and dark (axe, 44px targets, no sideways scroll), and desktop 1440.
 const expect = baseExpect.configure({ timeout: 20_000 });
 test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
-const shots = process.env.BIBLE_SHOTS ?? "test-results/bible-shots";
+const shots = process.env.BIBLE_SHOTS ?? "audit-shots";
 const axeTags = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
 
 async function scheme(page: Page, colorScheme: "light" | "dark") {
@@ -52,7 +52,7 @@ async function immersive(page: Page, width: number, mode: string) {
   await expect(toolbar).not.toBeInViewport();
   await expect(chapter).toBeInViewport();
   // One movement: the chapter pill moves down by the tab bar's space only (no second shift on top of the dock's).
-  await expect.poll(async () => Math.round((await chapter.boundingBox())!.y - above)).toBe(52);
+  await expect.poll(async () => Math.round((await chapter.boundingBox())!.y - above)).toBe(71); // the dock's own height (founder, 22 Dec)
   const box = (await chapter.boundingBox())!;
   expect(box.y + box.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   expect(box.y + box.height).toBeGreaterThan(tabTop);
@@ -82,6 +82,8 @@ async function reveal(page: Page) {
   await expect(page.locator("html")).not.toHaveAttribute("data-chrome-hidden");
 }
 const verse = (page: Page, number: number) => page.locator(`[data-reader-text] [data-verse="${number}"]`).first();
+/** A person has used the page. Until then a scroll is the page's own and keeps the top row and the tab bar, where Playwright's scroll-then-click lands under them. */
+const inUse = (page: Page) => page.keyboard.press("Shift");
 const pageColor = (page: Page) => page.evaluate(() => getComputedStyle(document.querySelector("#main-content")!.parentElement!).backgroundColor);
 
 test("Bible reader screens on phones and desktop", async ({ browser }) => {
@@ -89,31 +91,29 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await mkdir(shots, { recursive: true });
   const errors: string[] = [];
 
-  // A visitor reads without signing in: John 1 by default, no page title, the large chapter number, italic headings, superscript verse numbers.
+  // A visitor reads without signing in: John 1 by default, no page title, the large chapter number, superscript verse numbers, added words in italics.
   let page = await phone(browser, 390);
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/bible");
   await expect(verse(page, 14)).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "John 1" })).toBeAttached();
   await expect(page.locator("[data-chapter-number]")).toHaveText("1");
-  await expect(page.locator("[data-section-heading]").first()).toHaveText("The Word");
-  expect(await page.locator("[data-section-heading]").first().evaluate((element) => getComputedStyle(element).fontStyle)).toBe("italic");
   await expect(verse(page, 2).locator("sup")).toContainText("2");
   await expect(verse(page, 8).locator("em")).toHaveText("was sent");
   await expect(page.locator("[data-reader-version]:visible")).toHaveText("KJV");
   await expect(page.locator("[data-reader-bar=phone] [data-reader-chapter]:visible")).toHaveText("John 1");
-  // The compact Read, Plans and Saved pills at the top left (Saved signs a visitor in first; Plans is Coming soon).
+  // The compact Read, Plans and Saved pills at the top left (Saved signs a visitor in first).
   const pills = page.locator("[data-reader-pills]:visible");
   expect(await pills.getByRole("link").evaluateAll((links) => links.map((link) => [link.textContent, link.getAttribute("href"), link.getAttribute("aria-current")]))).toEqual([
-    ["Read", "/bible", "page"], ["Plans", "/coming-soon/bible", null], ["Saved", "/sign-in?next=%2Faccount%2Fbible%2Fsaved", null]]);
+    ["Read", "/bible", "page"], ["Plans", "/bible/plans", null], ["Saved", "/sign-in?next=%2Faccount%2Fbible%2Fsaved", null]]);
   // No audio button anywhere on the reader.
   await expect(page.getByRole("button", { name: /audio|listen|play/i })).toHaveCount(0);
-  // The Bible tab's pills: Read and Bookmarks are built, Plans is still Coming soon.
   await expect(page.locator("[data-app-dock]")).toBeVisible(); // Bible is a tool of the personal grid: the dock shows no destination as current
   await expect(page.locator("[data-app-dock] [aria-current=page]")).toHaveCount(0);
   for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await check(page, "reader visitor", 390, mode); await shot(page, `reader-visitor-390-${mode}`); }
   await scheme(page, "light");
   // A visitor's verse actions offer Copy and Share link, and sign-in to save.
+  await inUse(page);
   await verse(page, 1).click();
   let actions = page.locator("[data-verse-actions]");
   await expect(actions.getByRole("heading", { name: "John 1:1" })).toBeVisible();
@@ -131,6 +131,7 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await expect(verse(page, 14)).toBeVisible();
 
   // Verse actions: highlight, bookmark, reflection, copy and share.
+  await inUse(page);
   await verse(page, 2).click();
   await expect(actions.getByRole("heading", { name: "John 1:2" })).toBeVisible();
   await expect(actions.getByText("The same was in the beginning with God.")).toBeVisible();
@@ -141,8 +142,8 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await expect(actions.getByRole("button", { name: "Green highlight" })).toHaveAttribute("aria-pressed", "true");
   await actions.getByRole("button", { name: "Save bookmark" }).click();
   await expect(actions.getByRole("button", { name: "Remove bookmark" })).toBeVisible();
-  await actions.getByRole("button", { name: "Write a reflection" }).click();
-  await actions.getByRole("textbox", { name: "Reflection on John 1:2" }).fill("He was there from the start.");
+  await actions.getByRole("button", { name: "Write a note" }).click();
+  await actions.getByRole("textbox", { name: "Note on John 1:2" }).fill("He was there from the start.");
   await shot(page, "verse-reflection-390-light");
   await actions.getByRole("button", { name: "Save", exact: true }).click();
   await expect(actions.locator("[data-reflection-text]")).toHaveText("He was there from the start.");
@@ -156,13 +157,42 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   // The verse shows its highlight, bookmark and reflection in the text.
   await expect(verse(page, 2)).toHaveClass(/bg-accent-sage/);
   await expect(verse(page, 2)).toContainText("Bookmarked");
-  await expect(verse(page, 2)).toContainText("Has a reflection");
+  await expect(verse(page, 2)).toContainText("Has a note");
   await verse(page, 5).focus();
   await page.keyboard.press("Enter");
   await expect(actions.getByRole("heading", { name: "John 1:5" })).toBeVisible();
   await actions.getByRole("button", { name: "Rose highlight" }).click();
   await expect(actions.getByRole("button", { name: "Rose highlight" })).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Escape");
+
+  // The two buttons under each chapter: with no verse chosen they ask for one, which then opens its sheet; the chapter bar sits clear of the dock.
+  await page.reload();
+  const under = page.locator('[data-reader-verse-buttons="JHN.1"]');
+  await under.getByRole("button", { name: "Highlight a verse" }).click();
+  await expect(under.getByRole("status")).toHaveText("Tap the verse you want.");
+  // A verse runs over lines, so the middle of its box can be a neighbour: tap the middle of its first line.
+  const line = await verse(page, 3).evaluate((element) => { element.scrollIntoView({ block: "center" }); const box = element.getClientRects()[0]; return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; });
+  await page.mouse.click(line.x, line.y);
+  await expect(page.locator("[data-verse-actions]").getByRole("heading", { name: "John 1:3" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await under.getByRole("button", { name: "Highlight John 1:3" }).click();
+  await expect(page.locator("[data-verse-actions]").getByRole("heading", { name: "John 1:3" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await reveal(page);
+  const bar = (await page.locator("[data-reader-bar=phone]").boundingBox())!, dock = (await page.locator("[data-app-dock]").boundingBox())!;
+  expect(bar.y + bar.height, "chapter bar above the dock").toBeLessThanOrEqual(dock.y);
+  // Continuous scrolling adds the next chapter below, and the buttons stay at the end of the chapter they belong to.
+  await page.goto("/bible?v=KJV&ref=MAT.5");
+  const fifth = page.locator('[data-reader-verse-buttons="MAT.5"]');
+  await expect(fifth).toHaveCount(1);
+  await fifth.scrollIntoViewIfNeeded();
+  await expect(page.locator('[data-chapter="MAT.6"]')).toHaveCount(1);
+  await fifth.getByRole("button", { name: "Highlight a verse" }).scrollIntoViewIfNeeded();
+  await expect(fifth.getByRole("button", { name: "Add a note" })).toBeInViewport();
+  const [buttons, next] = [(await fifth.boundingBox())!, (await page.locator('[data-chapter="MAT.6"]').boundingBox())!];
+  expect(buttons.y + buttons.height, "Matthew 5's buttons come before Matthew 6").toBeLessThanOrEqual(next.y + 1);
+  await page.goto("/bible?v=KJV&ref=JHN.1");
+  await expect(verse(page, 1)).toBeVisible();
 
   // Fonts and settings: text size, line spacing, font, continuous scrolling, reading themes, All settings.
   await reveal(page); await page.locator("[data-reader-more]:visible").click();
@@ -216,9 +246,8 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await scheme(page, "light");
   await page.locator('[data-reader-bar=phone] [data-reader-step="next"]:visible').click();
   await expect(page).toHaveURL(/ref=JHN\.2/);
-  await expect(page.getByRole("heading", { name: "John 2 isn't available in KJV yet" })).toBeVisible();
+  await expect(verse(page, 1)).toContainText("a marriage in Cana of Galilee");
   await expect(page.locator("[data-reader-bar=phone] [data-reader-chapter]:visible")).toHaveText("John 2");
-  await check(page, "reader unavailable", 390, "light");
   await page.locator('[data-reader-bar=phone] [data-reader-step="previous"]:visible').click();
   await expect(page).toHaveURL(/ref=JHN\.1/);
   await expect(verse(page, 14)).toBeVisible();
@@ -236,10 +265,11 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await expect(picker.locator("[data-chapter-grid] a")).toHaveCount(150);
   await check(page, "chapters", 390, "light");
   await shot(page, "chapters-390-light");
-  await picker.getByRole("link", { name: "Psalms 23", exact: true }).click();
+  await picker.getByRole("link", { name: "Psalm 23", exact: true }).click();
   await expect(page).toHaveURL(/ref=PSA\.23/);
   await expect(verse(page, 6)).toContainText("goodness and mercy");
   await expect(page.locator("[data-section-heading]").first()).toHaveText("A Psalm of David.");
+  expect(await page.locator("[data-section-heading]").first().evaluate((element) => getComputedStyle(element).fontStyle)).toBe("italic");
   await shot(page, "reader-psalm-390-light");
   await page.locator("[data-reader-bar=phone] [data-reader-chapter]:visible").click();
   await picker.getByRole("combobox").fill("John 1:5");
@@ -251,42 +281,53 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await reveal(page); await page.locator("[data-reader-version]:visible").click();
   await expect(page).toHaveURL(/\/bible\/versions\?/);
   const versions = page.locator("[data-version-picker] [data-version]");
-  await expect(versions).toHaveCount(3);
-  await expect(versions.nth(0)).toContainText("BSB");
-  await expect(versions.nth(0)).toContainText("Berean Standard Bible");
+  await expect(versions).toHaveCount(1);
+  await expect(versions.nth(0)).toContainText("KJV");
+  await expect(versions.nth(0)).toContainText("King James Version");
   await expect(page.locator('[data-version="KJV"]')).toHaveAttribute("aria-current", "true");
   await expect(page.locator("[data-language-row]")).toContainText("English");
   for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await check(page, "versions", 390, mode); await shot(page, `versions-390-${mode}`); }
   await scheme(page, "light");
   await page.locator("[data-language-row]").click();
   await expect(page.getByRole("tab", { name: "Suggested" })).toHaveAttribute("aria-selected", "true");
-  await expect(page.locator('[data-language="en"]').first()).toContainText("English (3)");
+  await expect(page.locator('[data-language="en"]').first()).toContainText("English (1)");
   for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await check(page, "languages", 390, mode); await shot(page, `languages-390-${mode}`); }
   await scheme(page, "light");
   await page.getByRole("tab", { name: "All" }).click();
   await page.locator('[data-language="en"]').last().click();
   await expect(page).toHaveURL(/\/bible\/versions\?.*lang=en/);
-  await page.locator('[data-version="WEB"]').click();
-  await expect(page).toHaveURL(/\/bible\?v=WEB&ref=JHN\.1/);
-  await expect(page.locator("[data-reader-version]:visible")).toHaveText("WEB");
-  await expect(page.getByRole("heading", { name: "John 1 isn't available in WEB yet" })).toBeVisible();
-  await reveal(page); await page.locator("[data-reader-version]:visible").click();
   await page.locator('[data-version="KJV"]').click();
+  await expect(page).toHaveURL(/\/bible\?v=KJV&ref=JHN\.1/);
   await expect(page.locator("[data-reader-version]:visible")).toHaveText("KJV");
+  // A version that is not published has no text, and says so.
+  await page.goto("/bible?v=WEB&ref=JHN.1");
+  await expect(page.getByRole("heading", { name: "John 1 isn't available in WEB yet" })).toBeVisible();
+  await check(page, "reader unavailable", 390, "light");
+  // Without a connection the reader says so and tries again.
+  await page.route("**/api/bible/chapter?**", (route) => route.abort("internetdisconnected"));
+  await page.goto("/bible?v=KJV&ref=JHN.1");
+  await expect(page.getByRole("heading", { name: "Couldn't load the Bible" })).toBeVisible();
+  for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await check(page, "reader offline", 390, mode); await shot(page, `reader-offline-390-${mode}`); }
+  await scheme(page, "light");
+  await page.unroute("**/api/bible/chapter?**");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(verse(page, 14)).toBeVisible();
 
   // Search: words in the version, snippets with the words marked, a result opens the verse.
   await reveal(page); await page.locator("[data-reader-search]:visible").click();
   await expect(page).toHaveURL(/\/bible\/search\?v=KJV/);
   const search = page.getByRole("searchbox", { name: "Search words or a reference" });
   await search.fill("light");
-  await expect(page.locator("[data-bible-search] [data-verse-row]")).toHaveCount(5);
-  await expect(page.getByText("5 verses", { exact: true })).toBeVisible();
+  await expect(page.locator("[data-bible-search] [data-verse-row]")).toHaveCount(20);
+  await expect(page.locator("[data-bible-search] [role=status]")).toHaveText(/^\d{3} verses$/);
+  await page.getByRole("button", { name: "Show more" }).click();
+  await expect(page.locator("[data-bible-search] [data-verse-row]")).toHaveCount(40);
   await expect(page.locator("[data-bible-search] mark").first()).toHaveText("light");
   for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await check(page, "search", 390, mode); await shot(page, `search-390-${mode}`); }
   await scheme(page, "light");
   await search.fill("zebra");
   await expect(page.getByText("Nothing matches")).toBeVisible();
-  await search.fill("shepherd");
+  await search.fill("shepherd want");
   await page.locator("[data-bible-search] [data-verse-row] a").first().click();
   await expect(page).toHaveURL(/ref=PSA\.23&verse=1/);
   await expect(verse(page, 1)).toBeVisible();
@@ -296,6 +337,9 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Saved verses" })).toBeVisible();
   const rows = page.locator("[data-saved-verses] [data-verse-row]");
   await expect(rows).toHaveCount(4);
+  // Nothing sits beside the search here, so it reaches the right edge.
+  const field = (await page.locator("[data-saved-verses] [data-slot=input-group]:visible").boundingBox())!;
+  expect(390 - (field.x + field.width), "search fills the row").toBeLessThanOrEqual(18);
   await openPageMenu(page);
   await expect(phonePicker(page).locator("[aria-current=page]").filter({ hasText: "Bookmarks" })).toBeVisible();
   await closePageMenu(page);
@@ -303,7 +347,7 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await scheme(page, "light");
   await page.getByRole("button", { name: "Highlights" }).click();
   await expect(rows).toHaveCount(2);
-  await page.getByRole("button", { name: "Reflections" }).click();
+  await page.getByRole("button", { name: "Notes" }).click();
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("He was there from the start.");
   await page.getByRole("button", { name: "All", exact: true }).click();
@@ -333,9 +377,10 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await shot(page, "settings-sheet-360-dark");
   await page.keyboard.press("Escape");
   await scheme(page, "light");
-  for (const path of ["/account/bible/saved", "/bible/search?v=KJV&q=word", "/bible/books?v=KJV", "/bible/versions?v=KJV"]) {
+  for (const [path, ready] of [["/account/bible/saved", "[data-saved-verses] [data-verse-row]"], ["/bible/search?v=KJV&q=word", "[data-bible-search] [data-verse-row]"],
+    ["/bible/books?v=KJV", "[data-book]"], ["/bible/versions?v=KJV", "[data-version]"]]) {
     await page.goto(path);
-    await expect(page.locator("main")).toBeVisible();
+    await expect(page.locator(ready).first()).toBeVisible();
     await check(page, path, 360, "light");
   }
   await page.context().close();
@@ -368,9 +413,35 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await check(page, "saved desktop", 1440, "light");
   await shot(page, "saved-1440-light");
   await page.goto("/bible/books?v=KJV&ref=JHN.1");
+  await expect(page.locator("[data-book-picker] [data-book]")).toHaveCount(66);
   await check(page, "books desktop", 1440, "light");
   await shot(page, "books-1440-light");
   await desktop.close();
 
   expect(errors).toEqual([]);
+});
+
+test("a short chapter stays the one being read while the next is loaded below it", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const page = await phone(browser, 390);
+  const pill = page.locator("[data-reader-bar=phone] [data-reader-chapter]:visible");
+  const loaded = (ref: string) => page.locator(`[data-chapter="${ref}"]`);
+  for (const [short, next] of [[117, 118], [134, 135]]) {
+    await page.goto(`/bible?v=KJV&ref=PSA.${short}`);
+    await expect(loaded(`PSA.${next}`)).toBeAttached();
+    await page.waitForTimeout(1500);
+    await expect(pill).toHaveText(`Psalm ${short}`);
+    // Leaving and coming back opens the same chapter: nothing moved the saved place.
+    await page.goto("/bible");
+    await expect(loaded(`PSA.${next}`)).toBeAttached();
+    await page.waitForTimeout(1500);
+    await expect(pill).toHaveText(`Psalm ${short}`);
+    // Scrolling on to the next chapter does move the place.
+    await loaded(`PSA.${next}`).evaluate((element) => window.scrollBy(0, element.getBoundingClientRect().top - 20));
+    await expect(pill).toHaveText(`Psalm ${next}`);
+    await page.goto("/bible");
+    await expect(pill).toHaveText(`Psalm ${next}`);
+    await page.evaluate(() => window.scrollTo(0, 0));
+  }
+  await page.context().close();
 });

@@ -40,6 +40,25 @@ async function api(page: Page, method: "get" | "post" | "put" | "patch", path: s
   return { status: response.status(), body: await response.json().catch(() => ({})) };
 }
 const ready = (page: Page) => async () => { await expect(page.getByTestId("reports-page")).toHaveAttribute("data-ready", "true"); };
+// Below 1024px the unified phone shows the report list first; the report is the opened row. Only the hydrated phone screens count here: the server's
+// first paint still draws the wider report until the screen size is known, and a check made on it would not be checking the phone.
+const overviewRow = (page: Page) => page.locator('main [data-report-row="overview"] button');
+const onPhoneList = (page: Page) => unifiedNavOn && page.viewportSize()!.width < 1024;
+// The open report is kept in the address, so it is still open after a reload; the list is photographed with it closed.
+async function closeReport(page: Page) {
+  const opened = page.locator("[data-reports-unified]");
+  await expect(overviewRow(page).or(opened).first()).toBeVisible();
+  if (new URL(page.url()).searchParams.get("report")) { await expect(opened).toBeVisible(); await page.getByTestId("phone-detail-back").click(); }
+  await expect(opened).toBeHidden();
+}
+async function openReport(page: Page) {
+  if (!onPhoneList(page)) return;
+  const opened = page.locator("[data-reports-unified]");
+  await expect(overviewRow(page).or(opened).first()).toBeVisible();
+  if (!(await opened.isVisible())) await overviewRow(page).click();
+  await expect(opened).toBeVisible();
+}
+const readyOpened = (page: Page) => async () => { await openReport(page); await ready(page)(); };
 
 test("CRM reports follow-ups: time zone, stage movement and export", async ({ page, browser }) => {
   test.setTimeout(600_000);
@@ -102,17 +121,25 @@ test("CRM reports follow-ups: time zone, stage movement and export", async ({ pa
   expect(deals.headers()["content-type"]).toContain("text/csv");
   for (const [width, height] of [[1280, 900], [768, 1024], [360, 800]] as const) {
     await page.setViewportSize({ width, height });
-    for (const mode of ["light", "dark"] as const) { await setMode(page, mode); await capture(page, `reports-owner-${width}-${mode}`, ready(page)); }
+    for (const mode of ["light", "dark"] as const) {
+      await setMode(page, mode);
+      if (onPhoneList(page)) await closeReport(page);
+      if (onPhoneList(page)) await capture(page, `reports-list-owner-${width}-${mode}`, async () => { await expect(overviewRow(page)).toBeVisible(); });
+      await capture(page, `reports-owner-${width}-${mode}`, readyOpened(page));
+    }
   }
   await setMode(page, "light");
   await page.setViewportSize({ width: 360, height: 800 });
   // Phones: the card exports move into the More menu (• • • sheet with the unified menu, round button before), a 44px target; the stage export is one of its items.
   await expect(page.getByTestId("report-export-stages")).toBeHidden();
-  const more = page.locator(unifiedNavOn ? "main [data-phone-more]" : "[data-report-more]");
+  // The unified phone opens the report from the list; its exports are in the detail's More menu.
+  if (unifiedNavOn) await openReport(page);
+  const more = unifiedNavOn ? page.locator("[data-report-detail]").getByRole("button", { name: "More actions" }) : page.locator("[data-report-more]");
   expect((await more.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
   await more.click();
   expect((await page.getByTestId("phone-report-export-stages").boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
   await page.keyboard.press("Escape");
+  if (unifiedNavOn) await page.getByTestId("phone-detail-back").click();
   await page.setViewportSize({ width: 1280, height: 900 });
 
   // Settings: the zone is a field of Ministry settings for owners and admins.

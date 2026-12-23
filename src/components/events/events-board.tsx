@@ -20,7 +20,7 @@ import { EventsPhoneRows } from "@/components/events/events-phone-rows";
 import { MonthCalendar } from "@/components/events/month-calendar";
 import { WeekView } from "@/components/calendar/week-view";
 import { Button } from "@/components/ui/button";
-import { dateKey, eventsFilters, eventsViews, filterEvents, type EventsFilter, formatLongDay, groupByDay, parseDate, shiftDays, toCalendarEvents, weekStart, weekTitle, type CalendarEvent, type EventItem, type EventsView } from "@/lib/event-view";
+import { dateKey, eventsFilters, eventsViews, filterEvents, type EventsFilter, formatLongDay, groupByDay, parseDate, shiftDays, toCalendarEvents, weekStart, weekTitle, type CalendarEvent, type EventItem, type EventsView, allEvents } from "@/lib/event-view";
 import { cn } from "@/lib/utils";
 
 export type { EventsView } from "@/lib/event-view";
@@ -30,44 +30,52 @@ export type { EventsView } from "@/lib/event-view";
  * rendered and shareable; choosing a day in the month only changes what is listed under the grid. Week and day use the shared week grid (Social and
  * Office Calendar use the same one), with each event at its own wall-clock time. `base` is the page, `detail` the detail route prefix.
  */
-export function EventsBoard({ events: all, view, month, date, base, detail, now, manage = false, emptyAction, phone }: {
+export function EventsBoard({ events: all, view, month, date, base, detail, now, manage = false, emptyAction, phone, clocks }: { /** The person's clock convention, where the page knows it. */ clocks?: string;
   events: EventItem[]; view: EventsView; month: string; date?: string; base: string; detail: string; now: number; manage?: boolean; emptyAction?: React.ReactNode;
   /** The ministry list on phones (Harvest Mobile M6): search, chips Upcoming / Drafts / Past and the count in the phone list header (PhoneListHead), and the
    * latest past events under an empty upcoming list (Eden 24). Desktop is unchanged. */
-  phone?: { filter: EventsFilter; past: EventItem[]; /** The community Events tab (Eden 24): this small menu in place of the search, chips and count. */ menu?: React.ReactNode };
+  phone?: { filter: EventsFilter | "all"; past: EventItem[]; /** Past only: the address that also loads the next older events. */ olderHref?: string; /** The community Events tab (Eden 24): this small menu in place of the search, chips and count. */ menu?: React.ReactNode };
 }) {
   const t = useTranslations("Events"), locale = useLocale(), router = useRouter();
   const [selected, setSelected] = useState<Date | null>(null), hydrated = useHydrated();
   const day = parseDate(date, new Date(now)), [query, setQuery] = useState("");
-  const filter = phone?.filter ?? "upcoming", needle = query.trim().toLowerCase();
-  const events = useMemo(() => filterEvents(all, view === "list" ? filter : "upcoming", now).filter((event) => !needle || event.title.toLowerCase().includes(needle)), [all, view, filter, now, needle]);
+  const phoneList = usePhoneList(), unified = useUnifiedPhone(), [recent, setRecent] = useState(false);
+  // "all" is the unified phone's alone: until it is known to be one (and on desktop) the list is the upcoming one.
+  const filter = phone?.filter === "all" ? (unified ? "all" : "upcoming") : phone?.filter ?? "upcoming", needle = query.trim().toLowerCase(), pastEvents = phone?.past;
+  const events = useMemo(() => {
+    const listed = filter === "all" && view === "list" ? allEvents(all, pastEvents ?? [], now) : filterEvents(all, view === "list" && filter !== "all" ? filter : "upcoming", now);
+    if (unified && recent) listed.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    return listed.filter((event) => !needle || event.title.toLowerCase().includes(needle));
+  }, [all, pastEvents, view, filter, now, needle, unified, recent]);
   const href = (next: EventsView, value?: string) => next === "list" ? base : next === "calendar" ? `${base}?view=calendar&month=${value ?? month}` : `${base}?view=${next}&date=${value ?? dateKey(day)}`;
   const calendarEvents = useMemo(() => toCalendarEvents(events, now), [events, now]);
   const [year, monthIndex] = month.split("-").map(Number);
   const currentDate = new Date(year, monthIndex - 1, 1);
   const onDay = new Set(selected ? getAllEventsForDay(calendarEvents, selected).map((event) => event.id) : []);
   const dayList = events.filter((event) => onDay.has(event.id));
-  const card = (event: EventItem) => <li key={event.id}><EventCard event={event} href={`${detail}/${event.id}`} now={now} manage={manage} /></li>;
-  const switcher = <nav aria-label={t("viewLabel")} className={cn(phone && "phone-list:hidden", "inline-flex max-w-full overflow-x-auto rounded-lg bg-muted p-[3px]")}>
-    {eventsViews.map((item) => <Link key={item} href={href(item)} prefetch={false} aria-current={view === item ? "page" : undefined}
-      className={cn("inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:px-4 lg:min-h-9", view === item ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>{t(item === "calendar" ? "month" : item)}</Link>)}
-  </nav>;
+  const card = (event: EventItem) => <li key={event.id}><EventCard event={event} href={`${detail}/${event.id}`} now={now} manage={manage} clocks={clocks} /></li>;
+  const switcher = <ChipRow label={t("viewLabel")} labelHidden className={cn("mx-0 px-0", phone && "phone-list:hidden")}
+    chips={eventsViews.map((item) => ({ id: item, label: t(item === "calendar" ? "month" : item), active: view === item, href: href(item) }))} />;
   // Phone list header places (PhoneListHead): the search with the page's + and More, the chips, then the count line.
   const phoneHead = phone?.menu ? <div {...phoneListFlat} className="hidden phone-list:contents"><div {...phoneListSlot("lead")}>{phone.menu}</div></div> : phone && <div {...phoneListFlat} className="hidden phone-list:contents" data-density="compact">
     <div {...phoneListSlot("lead")} className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-      <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
+      <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("searchPlaceholder")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
     {view === "list" && <div {...phoneListSlot("chips")}><ChipRow label={t("filtersLabel")} labelHidden className="mx-0 px-0"
-      chips={eventsFilters.map((value) => ({ id: value, label: t(`filters.${value}`), active: filter === value, href: value === "upcoming" ? base : `${base}?filter=${value}` }))} /></div>}
-    {view === "list" && <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground">{t("phoneCount", { count: events.length })}</p>}
+      chips={unified ? [
+        { id: "all", label: t("all"), active: filter === "all" && !recent, onSelect: () => { setRecent(false); if (filter !== "all") router.push(base); } },
+        { id: "recent", label: t("recent"), active: recent, onSelect: () => setRecent(true) },
+        // The filter picked from •••, so it is visible; All clears it.
+        ...(filter === "all" ? [] : [{ id: filter, label: t(`filters.${filter}`), active: true, removable: true, onSelect: () => router.push(base) }]),
+      ] : eventsFilters.map((value) => ({ id: value, label: t(`filters.${value}`), active: filter === value, href: value === "upcoming" ? base : `${base}?filter=${value}` }))} /></div>}
+    {view === "list" && <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: events.length })}</span></p>}
   </div>;
   // Eden 24: no events coming up shows the calendar cards, then the latest past events.
   // The next three months' short names on the cards (distinct labels: the shared state keys its cards by label).
   const monthLabel = (ahead: number) => { const at = new Date(now); return new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + ahead, 1))).toUpperCase(); };
-  const phoneList = usePhoneList(), unified = useUnifiedPhone();
   const useUnifiedRows = Boolean(unified && phone && !phone.menu);
   const pastSlice = phone ? filterEvents(phone.past, "past", now).slice(0, 5) : [];
   const phoneEmpty = <div className="space-y-6" data-events-phone-empty="">
-    <CardsEmptyState title={t(filter === "drafts" ? "emptyDrafts" : filter === "past" ? "emptyPast" : needle ? "noMatch" : "emptyComing")} action={filter === "upcoming" && !needle ? emptyAction : undefined}
+    <CardsEmptyState title={t(filter === "drafts" ? "emptyDrafts" : filter === "past" ? "emptyPast" : needle ? "noMatch" : "emptyComing")} action={(filter === "upcoming" || filter === "all") && !needle ? emptyAction : undefined}
       cards={[{ icon: CalendarDays, label: monthLabel(0), badge: "bg-accent-rose-soft text-accent-rose" }, { icon: CalendarPlus, label: monthLabel(1), badge: "bg-accent-rose-soft text-accent-rose" }, { icon: CalendarCheck, label: monthLabel(2), badge: "bg-accent-rose-soft text-accent-rose" }]} />
     {filter === "upcoming" && !needle && pastSlice.length > 0 && <section aria-labelledby="past-events" className="space-y-2">
       <h2 id="past-events" className="text-sm font-medium text-muted-foreground">{t("pastEvents")}</h2>
@@ -76,7 +84,7 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
         : <ul className="space-y-2">{pastSlice.map(card)}</ul>}</section>}
   </div>;
   const days = filter === "past" ? groupByDay(events).reverse() : groupByDay(events);
-  const time = (value: Date) => new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(value);
+  const time = (value: Date) => new Intl.DateTimeFormat(clocks ?? locale, { hour: "numeric", minute: "2-digit" }).format(value);
   const line = (event: CalendarEvent, isOverlapLead = false) => <>
     <span className={cn("truncate font-medium", event.status === "cancelled" && "line-through")}>{event.title}</span>
     <span className={cn("truncate text-muted-foreground", isOverlapLead && "max-sm:sr-only")}>{time(event.start)}</span>
@@ -119,6 +127,8 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
           {selected && (dayList.length === 0 ? <p className="text-sm text-muted-foreground">{t("emptyDay")}</p> : <ul className="space-y-2">{dayList.map(card)}</ul>)}
         </section>
       </div> : grid()}
+    {view === "list" && filter === "past" && phone?.olderHref && <Button asChild variant="outline" className="min-h-11 w-full lg:w-auto">
+      <Link href={phone.olderHref} scroll={false} data-events-older="">{t("loadOlder")}</Link></Button>}
   </div>;
 }
 

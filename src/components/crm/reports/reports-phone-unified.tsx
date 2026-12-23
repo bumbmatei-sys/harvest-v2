@@ -1,13 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   Briefcase,
   ChartColumn,
   CheckSquare,
   ChevronDown,
+  ChevronRight,
   Clock,
   Download,
+  Ellipsis,
   GitCompareArrows,
   ListChecks,
   RotateCw,
@@ -25,15 +29,19 @@ import { ReportBarsCard } from "@/components/charts/lazy-charts";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { EmptyState } from "@/components/empty-state";
 import { AppTile } from "@/components/phone-nav/app-dock";
+import { recordChevron, recordDetail, recordList, recordMedia, recordRow, recordTile, recordTitle } from "@/components/phone-nav/record-row";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
-import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
-import { phoneSheetOption } from "@/components/phone-nav/phone-sheet";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { StatusBadge } from "@/components/status-badge";
+import { usePipelinesOn } from "@/components/crm/people-features";
 import { ReportStagesCard } from "@/components/crm/reports/report-stages-card";
 import type { ReportExport } from "@/components/crm/reports/report-phone-bar";
 import type { ReportStat } from "@/components/crm/reports/report-stat-cards";
 import { reportPeriods, type ReportPeriod } from "@/lib/crm-reports";
-import type { PhoneTone } from "@/lib/phone-apps";
+import { phoneAppPresentation, type PhoneTone } from "@/lib/phone-apps";
 import { cn } from "@/lib/utils";
 import type { CrmReport } from "@/server/crm-reports";
 
@@ -50,6 +58,9 @@ const statVisuals: Record<string, StatVisual> = {
 
 type BreakdownId = "deals" | "tasks" | "sources" | "stages";
 
+/** Where the other reports live, when this person may open them. */
+export type ReportLinks = { giving: string | null; projects: string | null };
+
 type BreakdownItem = {
   id: BreakdownId;
   title: string;
@@ -60,7 +71,7 @@ type BreakdownItem = {
 };
 
 /**
- * Unified phone layout for Ministry Reports (`title · search · chips · list · •••`).
+ * Unified phone layout for Ministry Reports: the list of reports, then a report full screen (the ministry overview here; giving and projects are their own screens).
  * Rendered only when `useUnifiedPhone()` is true; desktop and legacy phone layouts stay untouched.
  */
 export function ReportsPhoneUnified({
@@ -73,6 +84,7 @@ export function ReportsPhoneUnified({
   sources,
   quiet,
   exports: reportExports,
+  links,
   onPeriod,
   onRetry,
 }: {
@@ -85,21 +97,32 @@ export function ReportsPhoneUnified({
   sources: NonNullable<CrmReport["contacts"]>["sources"];
   quiet: boolean;
   exports: readonly ReportExport[];
+  /** The other reports this person may open. */
+  links: ReportLinks;
   onPeriod: (period: ReportPeriod) => void;
   onRetry: () => void;
 }) {
   const t = useTranslations("CrmReports");
   const format = useFormatter();
   const [query, setQuery] = useState("");
+  // The open report is in the address (?report=overview), so Back closes it and a reload keeps it.
+  const open = useSearchParams().get("report") === "overview", pushed = useRef(false);
+  const setOpen = (next: boolean) => {
+    const url = new URL(window.location.href);
+    if (next) { url.searchParams.set("report", "overview"); window.history.pushState(null, "", url); pushed.current = true; }
+    else if (pushed.current) { pushed.current = false; window.history.back(); }
+    else { url.searchParams.delete("report"); window.history.replaceState(null, "", url); }
+  };
   const [expanded, setExpanded] = useState<Partial<Record<BreakdownId, boolean>>>({});
-  const { deals, tasks, contacts, stages } = report;
+  const pipelines = usePipelinesOn();
+  const { deals, tasks, contacts } = report, stages = pipelines ? report.stages : undefined;
 
   const dateTime = (value: string, options: { dateStyle?: "medium"; timeStyle?: "short" }) =>
     format.dateTime(new Date(value), { timeZone: report.timeZone, ...options });
 
   const allBreakdowns = useMemo<BreakdownItem[]>(() => {
     const items: BreakdownItem[] = [
-      {
+      ...(pipelines ? [{
         id: "deals",
         title: t("deals.title"),
         description: t("deals.description"),
@@ -117,7 +140,7 @@ export function ReportsPhoneUnified({
             series={[{ key: "count", label: t("deals.count"), color: "var(--chart-1)" }]}
           />
         ),
-      },
+      } satisfies BreakdownItem] : []),
       {
         id: "tasks",
         title: t("tasks.title"),
@@ -156,10 +179,10 @@ export function ReportsPhoneUnified({
             description={t("sources.description")}
             caption={t("chart.sources")}
             keyHeader={t("sources.source")}
-            rows={sources.map((row) => ({ key: row.source, label: t(`sources.${row.source}`), values: { added: row.added, withDeal: row.withDeal } }))}
+            rows={sources.map((row) => ({ key: row.source, label: t(`sources.${row.source}`), values: { added: row.added, ...(pipelines ? { withDeal: row.withDeal } : {}) } }))}
             series={[
               { key: "added", label: t("sources.added"), color: "var(--chart-1)" },
-              { key: "withDeal", label: t("sources.withDeal"), color: "var(--chart-2)" },
+              ...(pipelines ? [{ key: "withDeal", label: t("sources.withDeal"), color: "var(--chart-2)" }] : []),
             ]}
           />
         ),
@@ -179,81 +202,68 @@ export function ReportsPhoneUnified({
     }
     return items;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [contacts, deals, report.timeZone, sources, stages, t, tasks]);
-
-  const needle = query.trim().toLowerCase();
-  const visibleStats = useMemo(
-    () => stats.filter((stat) => !needle || stat.name.toLowerCase().includes(needle) || (stat.description?.toLowerCase().includes(needle) ?? false)),
-    [stats, needle],
-  );
-  const visibleBreakdowns = useMemo(
-    () => (quiet ? [] : allBreakdowns.filter((item) => !needle || item.title.toLowerCase().includes(needle) || item.description.toLowerCase().includes(needle))),
-    [allBreakdowns, quiet, needle],
-  );
+  }, [contacts, deals, pipelines, report.timeZone, sources, stages, t, tasks]);
 
   const toggleBreakdown = (id: BreakdownId) => setExpanded((current) => ({ ...current, [id]: !current[id] }));
-  const noSearchMatch = Boolean(needle) && visibleStats.length === 0 && visibleBreakdowns.length === 0;
+  const needle = query.trim().toLowerCase();
+  // The first level is the list of reports (the navigation reference); a row opens that report.
+  const reports = [
+    { id: "overview", title: t("phone.overview"), detail: t("phone.overviewDetail"), href: null },
+    ...(links.giving ? [{ id: "giving", title: t("phone.givingReport"), detail: t("phone.givingReportDetail"), href: links.giving }] : []),
+    ...(links.projects ? [{ id: "projects", title: t("phone.projects"), detail: t("phone.projectsDetail"), href: links.projects }] : []),
+  ].filter((item) => !needle || item.title.toLowerCase().includes(needle) || item.detail.toLowerCase().includes(needle));
 
   return (
-    <PhoneListHead
-      className="min-w-0 space-y-4"
-      data-testid="reports-page"
-      data-period={report.period}
-      data-scope={report.scope}
-      data-ready={ready ? "true" : undefined}
-      data-reports-unified=""
-      aria-busy={!ready || undefined}
-    >
+    <PhoneListHead className="min-w-0 space-y-3" data-reports-list="">
       <div {...phoneListFlat} data-density="compact">
         <h1 className="sr-only">{t("title")}</h1>
         <div {...phoneListSlot("lead")} className="relative">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            aria-label={t("phone.search")}
-            placeholder={t("phone.search")}
-            className="min-h-11 ps-9"
-          />
-        </div>
-        <div {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1">
-          {reportExports.length > 0 && (
-            <PhoneMoreSheet title={t("title")} label={t("phone.more")}>
-              {reportExports.map(({ table, label }) => (
-                <a
-                  key={table}
-                  href={`/api/workspaces/${tenantId}/crm/reports/export?table=${table}&period=${period}`}
-                  download
-                  data-testid={`phone-report-export-${table}`}
-                  className={phoneSheetOption}
-                >
-                  <Download aria-hidden="true" />
-                  {label}
-                </a>
-              ))}
-            </PhoneMoreSheet>
-          )}
-        </div>
-        <div {...phoneListSlot("chips")}>
-          <ChipRow
-            label={t("period")}
-            labelHidden
-            className="mx-0 px-0"
-            chips={reportPeriods.map((value) => ({
-              id: value,
-              label: t(`periods.${value}`),
-              active: period === value,
-              onSelect: () => onPeriod(value),
-            }))}
-          />
+          <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("phone.searchLabel")} placeholder={t("phone.search")} className="min-h-11 ps-9" />
         </div>
       </div>
-
-      <div className="flex items-center justify-between gap-2 px-0.5">
-        <span data-testid="report-scope-phone" data-phone-count=""><StatusBadge tone="neutral" label={t(report.scope === "ministry" ? "scopeMinistry" : "scopeOwn")} /></span>
-      </div>
-
+      {reports.length === 0 ? <EmptyState icon={Search} size="compact" title={t("phone.noMatch")} /> : (
+        <ul aria-label={t("title")} data-phone-rows="" className={recordList}>
+          {reports.map((item) => {
+            const inner = <>
+              <ItemMedia className={recordMedia}><AppTile app={phoneAppPresentation("reports")} className={recordTile} /></ItemMedia>
+              <ItemContent className="min-w-0 gap-0.5">
+                <ItemTitle className={recordTitle}>{item.title}</ItemTitle>
+                <ItemDescription className={recordDetail}>{item.detail}</ItemDescription>
+              </ItemContent>
+              <ItemActions className="shrink-0"><ChevronRight aria-hidden="true" className={recordChevron} /></ItemActions>
+            </>;
+            return (
+              <li key={item.id} data-report-row={item.id}>
+                <Item size="sm" asChild className={recordRow}>
+                  {item.href ? <Link href={item.href} prefetch={false}>{inner}</Link> : <button type="button" onClick={() => setOpen(true)}>{inner}</button>}
+                </Item>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetContent side="right" showCloseButton={false} className="h-dvh w-full gap-0 border-0 sm:max-w-full" data-report-detail="">
+          <SheetTitle className="sr-only">{t("phone.overview")}</SheetTitle>
+          <SheetDescription className="sr-only">{t("phone.overviewDetail")}</SheetDescription>
+          <PhoneDetailHeader title={t("phone.overview")} backLabel={t("phone.back")} onBack={() => setOpen(false)} action={reportExports.length > 0 ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><PhoneRoundButton label={t("phone.more")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                {reportExports.map(({ table, label }) => (
+                  <DropdownMenuItem key={table} asChild className="min-h-11">
+                    <a href={`/api/workspaces/${tenantId}/crm/reports/export?table=${table}&period=${period}`} download data-testid={`phone-report-export-${table}`}>
+                      <Download aria-hidden="true" />{label}
+                    </a>
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : undefined} />
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pb-[calc(24px+env(safe-area-inset-bottom))]" data-testid="reports-page" data-period={report.period} data-scope={report.scope} data-ready={ready ? "true" : undefined} data-reports-unified="" aria-busy={!ready || undefined}>
+            <ChipRow label={t("period")} labelHidden className="mx-0 px-0"
+              chips={reportPeriods.map((value) => ({ id: value, label: t(`periods.${value}`), active: period === value, onSelect: () => onPeriod(value) }))} />
       {failed && (
         <Alert variant="destructive" data-testid="reports-error">
           <AlertDescription className="flex flex-wrap items-center gap-3">
@@ -267,39 +277,38 @@ export function ReportsPhoneUnified({
       )}
 
       <div className={cn("flex min-w-0 flex-col gap-4 transition-opacity", !ready && "opacity-60")}>
-        {noSearchMatch ? (
-          <EmptyState icon={Search} size="compact" title={t("phone.noMatch")} />
-        ) : (
-          <>
-            {visibleStats.length > 0 && (
+            {stats.length > 0 && (
               <section aria-label={t("phone.summary")} className="min-w-0 space-y-2">
-                <h2 className="px-0.5 text-xs font-medium text-muted-foreground">{t("phone.summary")}</h2>
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-xs font-medium text-muted-foreground">{t("phone.summary")}</h2>
+                  {report.scope !== "ministry" && <span data-testid="report-scope-phone" data-phone-count=""><StatusBadge tone="neutral" label={t("scopeOwn")} /></span>}
+                </div>
                 <ul
                   aria-label={t("phone.summary")}
                   data-phone-rows=""
                   className="divide-y"
                   data-testid="report-stats"
                 >
-                  {visibleStats.map((stat) => {
+                  {stats.map((stat) => {
                     const visual = statVisuals[stat.id] ?? { icon: ChartColumn, tone: "slate" as PhoneTone };
                     return (
                       <li key={stat.id} data-testid="report-stat" data-metric={stat.id}>
                         <Item
                           size="sm"
-                          className="min-h-14 flex-nowrap rounded-none border-0 px-0 py-2.5"
+                          className={recordRow}
                         >
-                          <ItemMedia>
-                            <AppTile app={{ icon: visual.icon, tone: visual.tone }} className="size-9 rounded-[10px]" />
+                          <ItemMedia className={recordMedia}>
+                            <AppTile app={{ icon: visual.icon, tone: visual.tone }} className={recordTile} />
                           </ItemMedia>
                           <ItemContent className="min-w-0 gap-0.5">
-                            <ItemTitle className="w-full min-w-0 truncate text-sm font-medium">{stat.name}</ItemTitle>
-                            {stat.target && <ItemDescription className="text-xs line-clamp-1">{stat.target}</ItemDescription>}
+                            <ItemTitle className={recordTitle}>{stat.name}</ItemTitle>
+                            {stat.target && <ItemDescription className={recordDetail}>{stat.target}</ItemDescription>}
                           </ItemContent>
                           <ItemActions className="shrink-0">
                             {stat.value === null ? (
                               <span data-testid="report-hidden"><StatusBadge tone="neutral" label={t("hidden")} /></span>
                             ) : (
-                              <span className="text-base font-semibold tabular-nums text-foreground" data-testid="report-value">
+                              <span className="text-sm font-medium tabular-nums text-foreground" data-testid="report-value">
                                 {stat.value}
                               </span>
                             )}
@@ -312,10 +321,10 @@ export function ReportsPhoneUnified({
               </section>
             )}
 
-            {quiet && !needle ? (
-              <EmptyState icon={ChartColumn} title={t("empty.title")} description={t("empty.description")} solid headingLevel={2} />
+            {quiet ? (
+              <EmptyState icon={ChartColumn} title={t("empty.title")} description={t("empty.description", { pipelines: pipelines ? "on" : "off" })} solid headingLevel={2} />
             ) : (
-              visibleBreakdowns.length > 0 && (
+              allBreakdowns.length > 0 && (
                 <section aria-label={t("phone.breakdowns")} className="min-w-0 space-y-2">
                   <h2 className="px-0.5 text-xs font-medium text-muted-foreground">{t("phone.breakdowns")}</h2>
                   <ul
@@ -324,16 +333,16 @@ export function ReportsPhoneUnified({
                     className="divide-y"
                     data-testid="reports-phone-breakdowns"
                   >
-                    {visibleBreakdowns.map((item) => {
+                    {allBreakdowns.map((item) => {
                       const isOpen = Boolean(expanded[item.id]);
                       return (
                         <li key={item.id} className="min-w-0" data-report-breakdown={item.id}>
                           <Item
                             size="sm"
-                            className="relative min-h-14 flex-nowrap rounded-none border-0 px-0 py-2.5 hover:bg-accent/40"
+                            className={cn(recordRow, "relative")}
                           >
-                            <ItemMedia>
-                              <AppTile app={{ icon: item.icon, tone: item.tone }} className="size-9 rounded-[10px]" />
+                            <ItemMedia className={recordMedia}>
+                              <AppTile app={{ icon: item.icon, tone: item.tone }} className={recordTile} />
                             </ItemMedia>
                             <ItemContent className="min-w-0 gap-0.5">
                               <ItemTitle className="w-full min-w-0">
@@ -347,7 +356,7 @@ export function ReportsPhoneUnified({
                                   {item.title}
                                 </button>
                               </ItemTitle>
-                              <ItemDescription className="text-xs line-clamp-1">{item.description}</ItemDescription>
+                              <ItemDescription className={recordDetail}>{item.description}</ItemDescription>
                             </ItemContent>
                             <ItemActions className="pointer-events-none shrink-0 text-muted-foreground">
                               <ChevronDown className={cn("size-4 transition-transform", isOpen && "rotate-180")} aria-hidden="true" />
@@ -361,8 +370,6 @@ export function ReportsPhoneUnified({
                 </section>
               )
             )}
-          </>
-        )}
       </div>
 
       <footer className="flex flex-col gap-1 text-xs text-muted-foreground" data-testid="report-footer">
@@ -379,6 +386,9 @@ export function ReportsPhoneUnified({
           {contacts && ` ${t("footer.sources")}`}
         </p>
       </footer>
+          </div>
+        </SheetContent>
+      </Sheet>
     </PhoneListHead>
   );
 }

@@ -1,14 +1,20 @@
 import { spawn, type SpawnOptions } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { writeFile } from "node:fs/promises";
 import { appendFileSync, writeFileSync } from "node:fs";
 import { testDatabase } from "../tests/database";
 import { storageMock } from "../tests/storage-mock";
+import { readFile, writeFile } from "node:fs/promises";
+import { drizzle } from "drizzle-orm/node-postgres";
+import * as schema from "../src/db/schema";
+import { importBible, readBibleSource } from "./import-bible";
 const productionBuild = process.env.E2E_SERVER === "production";
 if (productionBuild && (process.env.VERCEL_ENV !== undefined || process.env.VERCEL_TARGET_ENV !== undefined)) {
   throw new Error("The E2E production runner requires a local test environment.");
 }
 const database = await testDatabase();
+// The reader and the Home verse read the committed King James text, as a preview does.
+process.env.HARVEST_ENV ??= "test";
+await importBible(drizzle(database.admin, { schema }), JSON.parse(await readFile("data/bible/kjv.manifest.json", "utf8")), await readBibleSource("data/bible/kjv.json.gz"), "preview");
 const storage = await storageMock();
 // Browser tests may simulate a slow database (for loading states) on this disposable DB only.
 if (process.env.HARVEST_E2E_MAILBOX) await writeFile(`${process.env.HARVEST_E2E_MAILBOX}.database`, database.appURL, { mode: 0o600 });
@@ -41,7 +47,9 @@ const env: NodeJS.ProcessEnv = { ...process.env,
   HARVEST_CRM_FORMS: "synthetic", HARVEST_CRM_FORMS_TEST_KEY: formsKey,
   // Link in bio "Message me": synthetic mode against this disposable database only; nothing is ever sent.
   HARVEST_LINK_IN_BIO_MESSAGES: "synthetic", HARVEST_LINK_IN_BIO_MESSAGES_TEST_KEY: bioKey,
-  HARVEST_ENV: "test", QA_PREVIEW_TOKEN: qaPreviewToken,
+  HARVEST_ENV: "test", QA_PREVIEW_TOKEN: qaPreviewToken, SUPPORT_EMAIL: "support@example.test",
+  // The street map's tile file: the browser test answers this address from tests/fixtures/map/city.pmtiles; nothing is served otherwise.
+  NEXT_PUBLIC_MAP_TILES: "/map-dev/city.pmtiles",
   DATABASE_URL: database.appURL, DATABASE_URL_UNPOOLED: "", BETTER_AUTH_SECRET: authSecret,
   BETTER_AUTH_URL: `http://127.0.0.1:${port}`, RESEND_API_KEY: "re_e2e_mock_only", EMAIL_FROM: "Harvest <test@example.invalid>",
   // Hosted newsletter sign-ups sign their confirmation links with this key; the message goes to the in-memory fake sink only.

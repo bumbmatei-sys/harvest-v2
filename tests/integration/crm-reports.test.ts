@@ -64,7 +64,7 @@ const taskOpen = async (assignee: string, due: "past" | "future") => {
 };
 
 beforeAll(async () => {
-  fixture = await testDatabase();
+  fixture = await testDatabase({ migrationOwner: false });
   await fixture.db.insert(users).values(people.map((id) => ({ id, name: `Synthetic ${id}`, email: `${id}@example.test` })));
   tenant = (await createWorkspace(fixture.db, "owner", "Reports A")).tenantId;
   other = (await createWorkspace(fixture.db, "owner-b", "Reports B")).tenantId;

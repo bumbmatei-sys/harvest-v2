@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { Database } from "../db/client";
 import { personalPrayers as prayers } from "../db/schema";
 import { message } from "../i18n/messages";
+import { requireAccount } from "./account-lock";
 import { AccessError } from "./permissions";
 import { withUser } from "./tenancy";
 
@@ -44,6 +45,7 @@ export function listPrayedBetween(db: Database, userId: string, range: { from: s
 export function writePrayer(db: Database, userId: string, raw: unknown) {
   const input = command.parse(raw);
   return withUser(db, userId, async (tx) => {
+    await requireAccount(tx, userId);
     if (input.action === "create") return (await tx.insert(prayers).values({ userId, title: input.title, body: input.body }).returning(columns))[0];
     const match = and(eq(prayers.userId, userId), eq(prayers.id, input.id), eq(prayers.version, input.version));
     if (input.action === "delete") {

@@ -20,13 +20,13 @@ for (const scheme of ["light", "dark"] as const) {
     await page.goto(`/workspaces/${tenant}/crm/people?settings=modules`);
     await expect(page.locator("[data-hydrated=true]")).toBeVisible();
     await expect(dialog(page)).toBeVisible();
-    await expect(page.getByTestId("settings-back-bar").getByRole("heading", { name: "Applications" })).toBeVisible();
+    await expect(page.getByTestId("settings-back-bar").getByRole("heading", { name: "Module setup" })).toBeVisible();
     await expect(content(page).getByText("Configure the tools your ministry uses. Each module has one place for its defaults.")).toBeVisible();
     await expect(content(page).getByText("Ministry tools", { exact: true })).toBeVisible();
     await content(page).getByRole("button", { name: /^People/ }).click();
     await expect(page).toHaveURL(/settings=modules(%2F|\/)crm/);
-    await expect(content(page).getByRole("link", { name: "CRM fields", exact: true })).toBeVisible();
-    await expect(content(page).getByRole("link", { name: "Pipeline settings", exact: true })).toBeVisible();
+    await expect(content(page).getByRole("link", { name: "Custom fields", exact: true })).toBeVisible();
+    await expect(content(page).getByRole("link", { name: "Pipelines", exact: true })).toBeVisible();
     await settleForAxe(page);
     expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

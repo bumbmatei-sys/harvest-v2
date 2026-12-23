@@ -1,3 +1,4 @@
+import { clockLocale } from "@/server/clock-locale";
 import { eventCalendarLink } from "@/lib/site-address";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -34,7 +35,7 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         <h2 id="event-title" className="text-2xl font-semibold break-words">{event.title}</h2>
         <EventBadges event={event} now={now} />
         <dl className="grid gap-3 text-sm sm:grid-cols-2">
-          <div><dt className="text-muted-foreground">{t("when")}</dt><dd className="font-medium">{formatLongDay(event.startsAt, event.timeZone, locale)}</dd><dd>{formatTimeRange(event, locale)}</dd></div>
+          <div><dt className="text-muted-foreground">{t("when")}</dt><dd className="font-medium">{formatLongDay(event.startsAt, event.timeZone, locale)}</dd><dd>{formatTimeRange(event, locale, await clockLocale(session.user.id))}</dd></div>
           {event.capacity !== null && <div><dt className="text-muted-foreground">{t("seats")}</dt><dd className="font-medium">{t("seatsTotal", { count: event.capacity })}</dd></div>}
         </dl>
         {ended && <EventReplay slug={ctx.slug} eventId={event.id} title={event.title} initial={replay} canEdit={ctx.canModerate} />}

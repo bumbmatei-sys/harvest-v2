@@ -118,6 +118,8 @@ test("Library Resources and Downloads on phones", async ({ page: owner, browser 
   await page.getByRole("link", { name: "Open prayer-rhythm.txt" }).click();
   await expect(page.getByRole("heading", { name: "prayer-rhythm.txt", level: 1 })).toBeVisible();
   await expect(page.getByTestId("resource-detail-header")).toBeVisible();
+  const band = (await page.getByTestId("resource-detail-header").locator("xpath=..").boundingBox())!;
+  expect([Math.round(band.x), Math.round(band.width)], "the header band spans the phone").toEqual([0, 390]);
   await expect(page.locator("[data-phone-dock]")).toHaveCount(0);
   await expect(page.locator("[data-resource-preview=text]")).toContainText("Give thanks for one good thing.");
   for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await check(page, "resource detail", 390, mode); await shot(page, `resource-detail-390-${mode}`); }

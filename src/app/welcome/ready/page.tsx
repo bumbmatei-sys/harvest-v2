@@ -6,7 +6,7 @@ import { discoverGateOpen, discoverRouteDeps } from "@/server/discover/gate";
 import { searchDiscover, type DiscoverCard } from "@/server/discover/public";
 import { listDiscoverSaveKeys } from "@/server/discover/saves";
 import { communitiesEnabled } from "@/server/communities-mode";
-import { verseOfTheDay } from "@/lib/bible/verse-of-the-day";
+import { verseOfTheDay } from "@/server/verse-of-the-day";
 import { formatReference } from "@/lib/bible/reference";
 import { filtersToParams } from "@/lib/discover-ui";
 import { landingDiscover, personalGoalIds, type PersonalGoalId } from "@/lib/first-run";
@@ -28,7 +28,7 @@ export default async function Ready({ searchParams }: { searchParams: Promise<{ 
   const goal = personalGoalIds.find((id) => id === raw), home = safePath(next);
   if (!goal) redirect(home);
   if (goal === "bible") {
-    const today = verseOfTheDay(serverNow());
+    const today = await verseOfTheDay(getDb(), serverNow());
     return <PersonalLanding goal={goal} home={home} owner={session.user.id}
       verse={today ? { reference: formatReference(today.ref), version: today.version, number: today.verse, text: today.text, range: { ...today.ref, verse: today.verse } } : null} />;
   }

@@ -20,6 +20,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneItemList } from "@/components/phone-nav/phone-item-list";
+import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -29,7 +30,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function ImportsPage({ params, searchParams }: { params: Promise<{ tenantId: string }>; searchParams: Promise<{ entity?: string }> }) {
   const t = await getTranslations("Imports");
-  const crm = await getTranslations("Crm"), status = await getTranslations("ImportStatus");
+  const status = await getTranslations("ImportStatus");
   const format = await getFormatter();
   const session = await pageSession(), { tenantId } = await params, { entity } = await searchParams;
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
@@ -46,13 +47,13 @@ export default async function ImportsPage({ params, searchParams }: { params: Pr
   // import rows (list-block13). The desktop header and table are unchanged.
   return <PhoneListHead className="space-y-4" data-imports-list="">
     <div {...phoneListFlat} className="flex flex-wrap items-end justify-between gap-3">
-      <div {...phoneListFlat}><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground"><FileUp className="size-3.5" aria-hidden="true" />{crm("crm")}</div>
-        <h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("imports")}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(imports.length, "integer")}</Badge></h1>
-        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">{t("description")}</p>
+      <div {...phoneListFlat}><h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("imports")}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(imports.length, "integer")}</Badge></h1>
         <p data-phone-count {...phoneListSlot("count")} className="hidden text-muted-foreground phone-list:block">{t("phone.count", { count: imports.length })}</p></div>
       <div data-list-actions {...phoneListSlot("actions")} className="flex flex-wrap items-center gap-2 phone-list:flex-nowrap phone-list:gap-1">
         {diagnostics && <Button asChild variant="outline" className="min-h-11 phone-list:hidden"><Link href={`${base}/status`}>{status("link")}</Link></Button>}
-        {diagnostics && <div className="hidden phone-list:contents"><DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("phone.more")} data-imports-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+        {/* With the unified menu ••• is the shared sheet (New import, then import status). */}
+        <PhoneMoreSheet title={t("imports")} actions={[{ id: "status", label: status("link"), href: `${base}/status`, hidden: !diagnostics }]} />
+        {diagnostics && <div className="hidden phone-list:contents [[data-unified-phone]_&]:hidden"><DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("phone.more")} data-imports-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52"><DropdownMenuItem asChild className="min-h-11"><Link href={`${base}/status`}>{status("link")}</Link></DropdownMenuItem></DropdownMenuContent></DropdownMenu></div>}
         <NewImportDialog tenantId={tenantId} entity={preset} defaultOpen={entity === "person" || entity === "company"} phoneTrigger />
       </div>

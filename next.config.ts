@@ -15,7 +15,7 @@ const analyzeMode = process.env.HARVEST_ANALYZE === "json" || process.env.HARVES
 // Loaded only in the browser (dynamic import inside an effect); scripts/cf-check-startup.mjs checks they stay out of the Worker.
 // next/web-vitals (the Web Vitals reporter, src/components/web-vitals-reporter.tsx) calls a bare global addEventListener, which makes Wrangler
 // treat the split server handler as a service worker (scripts/cf-split-server.mjs fails); its hook only runs in the browser.
-const browserOnlyPackages = ["pdfjs-dist", "next/web-vitals"];
+const browserOnlyPackages = ["pdfjs-dist", "next/web-vitals", "maplibre-gl", "pmtiles", "@protomaps/basemaps"];
 const otpModule = "@/server/auth-otp-hooks";
 const previewOtpModule = "./src/server/auth-otp-hooks-preview.ts";
 

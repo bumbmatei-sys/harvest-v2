@@ -1,3 +1,4 @@
+import { openAccountMenu } from "./helpers/account-menu";
 import { mkdir } from "node:fs/promises";
 import { expect as base, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -67,7 +68,7 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   current = await send("patch", api, { version: current.version, visibility: "listed", allowOpen: true });
   await send("post", `${api}/publish`, { version: current.version, published: true });
   const news = await send("post", `${api}/categories`, { name: "Announcements", emoji: null, hostsOnly: true });
-  const created = await send("post", `/api/workspaces/${tenant}/catalog`, { kind: "course", slug: courseSlug, title: "Walking with God", summary: "Three short lessons.", visibility: "listed",
+  const created = await send("post", `/api/workspaces/${tenant}/catalog`, { kind: "course", slug: courseSlug, title: "Walking with God through every season of a long and faithful life", summary: "Three short lessons.", visibility: "listed",
     sections: [{ title: "Week one", lessons: ["Prayer", "Scripture", "Community"].map((name) => ({ title: name, body: doc(name), published: true })) }] });
   await send("put", `/api/workspaces/${tenant}/catalog/${created.id}/state`, { version: created.version, state: "published" });
   // The course is listed in Discover (owner opt-in, then the reviewer's approval), so the member can save it.
@@ -112,16 +113,13 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   // The profile has no links card of its own any more: Preferences, Saved items and Help open from the account menu (free app follow-ups, 12 Dec 2026).
   await expect(member.locator("[data-account-screen=profile]").getByRole("link", { name: "Preferences" })).toHaveCount(0);
   await member.goto("/account/welcome");
-  await member.waitForFunction(() => { const c = document.querySelector("[data-free-account]"); return !!c && Object.keys(c).some((k) => k.startsWith("__reactProps")); });
-  await member.locator("[data-free-phone-header]").getByRole("button", { name: "Your account" }).click();
-  const menu = member.getByRole("dialog", { name: "Your account" });
-  for (const [name, href] of [["Privacy and data", "/account/preferences"], ["Notifications", "/account/notifications"], ["Saved items", "/account/saved"], ["Help and support", "/account/help"]] as const)
-    await expect(menu.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
+  const menu = await openAccountMenu(member);
+  await expect(menu.getByRole("link", { name: /^Help and support/ })).toHaveAttribute("href", "/account/help");
 
   // Preferences: one list of existing settings, each row a 44px+ target.
-  await menu.getByRole("link", { name: "Privacy and data", exact: true }).click();
+  await menu.getByRole("button", { name: /^Settings/ }).click();
   await expect(member).toHaveURL(/\/account\/preferences$/);
-  await nativeScreen(member, "Preferences");
+  await nativeScreen(member, "Settings");
   const hub = member.locator("[data-preferences-hub]");
   for (const [name, href] of [["Appearance", "/account/preferences/appearance"], ["Notifications", "/account/notifications"], ["Response preferences", "/connect/rights"], ["Language", "/account/profile"], ["Delete account", "/account/delete"]] as const)
     await expect(hub.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute("href", href);
@@ -174,7 +172,7 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await member.keyboard.press("Escape");
   // The course to continue keeps its own bookmark row, so it can still be removed and is counted.
   await expect(saved.locator("[data-saved-resume]")).toContainText("Walking with God");
-  await expect(saved.getByRole("button", { name: "Bookmarks · 1" })).toBeVisible();
+  await expect(saved.getByRole("button", { name: "Saved · 1" })).toBeVisible();
   await audit(member, "saved");
   for (const value of ["light", "dark"] as const) {
     await scheme(member, value);
@@ -191,14 +189,17 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await expect(courseRow).toHaveCount(0);
   await audit(member, "saved-empty");
 
-  // Help: expandable answers, no message form.
+  // Help: expandable answers, the support address as an email link, no message form.
   await member.goto("/account/help");
   await nativeScreen(member, "Help");
   await expect(member.locator("[data-help-question]")).toHaveCount(5);
   await member.getByRole("button", { name: "Can I join more than one community?" }).click();
   await expect(member.getByText(/Join as many as you like/)).toBeVisible();
   await expect(member.locator("form")).toHaveCount(0);
+  await expect(member.getByRole("link", { name: "support@example.test" })).toHaveAttribute("href", "mailto:support@example.test");
   await audit(member, "help");
+  for (const value of ["light", "dark"] as const) { await scheme(member, value); await member.screenshot({ caret: "initial", path: `audit-shots/help-390-${value}.png` }); }
+  await scheme(member, "light");
 
   // Purchases: the enrolled course as a phone row that continues the course.
   await member.goto("/account/purchases");
@@ -214,7 +215,7 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await expect(fresh).toHaveURL(/\/account\/preferences$/);
   await fresh.close();
 
-  // Desktop 1440 is unchanged: the profile keeps its brand header, title, email, Save profile button, Your data and Back to your account; purchases keep the cards.
+  // Desktop 1440 is unchanged: the profile keeps its brand header, title, email, Your data and Back to your account; purchases keep the cards.
   await member.setViewportSize({ width: 1440, height: 1000 });
   await member.goto("/account/profile");
   await expect(member.locator("header").first()).toBeVisible();
@@ -229,7 +230,7 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await expect(member.getByRole("heading", { name: "Purchases", level: 1 })).toBeVisible();
   await member.screenshot({ caret: "initial", path: `${shots}/desktop-1440-purchases.png`, fullPage: true });
   await member.goto("/account/preferences");
-  await expect(member.getByRole("heading", { name: "Preferences", level: 1 })).toBeVisible();
+  await expect(member.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
   await member.screenshot({ caret: "initial", path: `${shots}/desktop-1440-preferences.png`, fullPage: true });
   await context.close();
   expect(errors).toEqual([]);

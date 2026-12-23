@@ -2,6 +2,7 @@ import { message } from "../i18n/messages";
 import type { Locale } from "../i18n/locale";
 import { Resend } from "resend";
 import { requiredEnv } from "../lib/env";
+import { supportEmail } from "../lib/support";
 import {
   maskAddress, parseSender, readEmailProvider, syntheticTestAddress,
   type EmailProvider, type MailConfig, type SendEmailBinding, type StagingRealSignInMail,
@@ -98,6 +99,12 @@ export async function sendSignInCode(email: string, otp: string, locale: Locale 
 /** The code that confirms a new sign-in address (Settings → Account). Same routing and failure behaviour as a sign-in code. */
 export async function sendEmailChangeCode(email: string, code: string, locale: Locale = "en", config?: MailConfig, staging?: StagingRealSignInMail | null) {
   await sendCodeMail(email, message("Email.changeEmailSubject", undefined, locale), message("Email.changeEmailBody", { code }, locale), config, staging);
+}
+
+/** Tells the address an account had that its sign-in email changed. The new address is not named. Same routing as a sign-in code. */
+export async function sendEmailChangedNotice(email: string, locale: Locale = "en", config?: MailConfig, staging?: StagingRealSignInMail | null) {
+  const support = supportEmail();
+  await sendCodeMail(email, message("Email.changedSubject", undefined, locale), support ? message("Email.changedBody", { support }, locale) : message("Email.changedBodyNoAddress", undefined, locale), config, staging);
 }
 
 async function sendCodeMail(email: string, subject: string, text: string, config?: MailConfig, staging?: StagingRealSignInMail | null) {

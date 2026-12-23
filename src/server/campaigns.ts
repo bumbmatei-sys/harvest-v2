@@ -1,6 +1,8 @@
-import { and, count, desc, eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
+import { z } from "zod";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, campaigns, users } from "../db/schema";
+import { auditLogs, campaigns, crmTasks, users, workspaces } from "../db/schema";
+import { DEFAULT_TIME_ZONE, zonedIsoDate } from "../lib/time-zone";
 import { uuidInput } from "../lib/contact-input";
 import { CAMPAIGN_PAGE_SIZE, campaignIdempotencyKey, campaignInput, campaignPage } from "../lib/campaigns";
 import { checklistItemKeys } from "../lib/campaign-wizard";
@@ -43,24 +45,48 @@ export function createCampaign(db: Database, userId: string, workspace: string, 
   return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:write", (tx, tenantId) => insertCampaign(tx, userId, tenantId, data, key));
 }
 
-/** `completed` lists the campaigns that are archived or whose end date has passed (the phone Completed chip); the others list as before. */
-export function listCampaigns(db: Database, userId: string, workspace: string, pageInput: unknown = 1, { completed = false }: { completed?: boolean } = {}) {
+/**
+ * `completed` lists the campaigns that are archived or whose end date has passed (the phone Completed chip); `ongoing` leaves those out (the phone All,
+ * matching it), and with `planning` only the drafts among those; neither lists as before. Each row carries `tasks`, its live (not archived) task count. "Passed" is judged by today in the ministry's time zone.
+ */
+/** Projects a record can be linked to: not archived and not past their end date (the ministry's day), by name, at most 20. */
+export function pickCampaigns(db: Database, userId: string, workspace: string, search: unknown) {
+  const q = z.string().max(100).parse(search ?? "").trim();
+  return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:read", async (tx, tenantId) => {
+    const [ministry] = await tx.select({ timeZone: workspaces.timeZone }).from(workspaces).where(eq(workspaces.tenantId, tenantId));
+    const today = zonedIsoDate(new Date(), ministry?.timeZone ?? DEFAULT_TIME_ZONE);
+    const rows = await tx.select({ id: campaigns.id, name: campaigns.name }).from(campaigns).where(and(eq(campaigns.tenantId, tenantId), isNull(campaigns.archivedAt),
+      or(isNull(campaigns.endDate), gte(campaigns.endDate, today)), q ? ilike(campaigns.name, `%${q.replace(/[\\%_]/g, "\\$&")}%`) : undefined))
+      .orderBy(asc(campaigns.name), asc(campaigns.id)).limit(20);
+    return { rows };
+  });
+}
+
+export function listCampaigns(db: Database, userId: string, workspace: string, pageInput: unknown = 1, { completed = false, ongoing = false, planning = false }: { completed?: boolean; ongoing?: boolean; planning?: boolean } = {}) {
   const page = campaignPage.parse(pageInput);
   return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:read", async (tx, tenantId) => {
-    const today = new Date().toISOString().slice(0, 10);
-    const where = completed ? and(eq(campaigns.tenantId, tenantId), or(isNotNull(campaigns.archivedAt), lt(campaigns.endDate, today))) : and(eq(campaigns.tenantId, tenantId), isNull(campaigns.archivedAt));
+    const [ministry] = await tx.select({ timeZone: workspaces.timeZone }).from(workspaces).where(eq(workspaces.tenantId, tenantId));
+    const today = zonedIsoDate(new Date(), ministry?.timeZone ?? DEFAULT_TIME_ZONE);
+    const where = completed ? and(eq(campaigns.tenantId, tenantId), or(isNotNull(campaigns.archivedAt), lt(campaigns.endDate, today)))
+      : and(eq(campaigns.tenantId, tenantId), isNull(campaigns.archivedAt), ongoing ? or(isNull(campaigns.endDate), gte(campaigns.endDate, today)) : undefined,
+        planning ? eq(campaigns.status, "draft") : undefined);
     const [{ total }] = await tx.select({ total: count() }).from(campaigns).where(where);
     const rows = await tx.select(columns).from(campaigns).where(where)
       .orderBy(desc(campaigns.createdAt), desc(campaigns.id)).limit(CAMPAIGN_PAGE_SIZE).offset((page - 1) * CAMPAIGN_PAGE_SIZE);
     const progressRows = rows.length ? await tx.execute<{ id: string; done: number }>(sql`
       select * from public.campaign_list_progress(${tenantId}::uuid, ${sql.param(rows.map((row) => row.id))}::uuid[], ${eventsEnabled()})
     `) : { rows: [] };
+    const taskRows = rows.length ? await tx.select({ id: crmTasks.campaignId, total: count() }).from(crmTasks)
+      .where(and(eq(crmTasks.tenantId, tenantId), inArray(crmTasks.campaignId, rows.map((row) => row.id)), eq(crmTasks.isMilestone, false), isNull(crmTasks.archivedAt)))
+      .groupBy(crmTasks.campaignId) : [];
+    const tasksOf = new Map(taskRows.map((row) => [row.id, row.total]));
     const byCampaign = new Map(progressRows.rows.map(({ id, done }) => [id, { done, total: checklistItemKeys.length }]));
     return {
-      campaigns: rows.flatMap((row): (typeof row & { progress: { done: number; total: number } | null })[] => {
+      campaigns: rows.flatMap((row): (typeof row & { tasks: number; progress: { done: number; total: number } | null })[] => {
         const progress = byCampaign.get(row.id);
         // An archive committed between the list and progress reads removes the card; the Completed list keeps archived ones, without a checklist bar.
-        return progress ? [{ ...row, progress }] : completed ? [{ ...row, progress: null }] : [];
+        const tasks = tasksOf.get(row.id) ?? 0;
+        return progress ? [{ ...row, tasks, progress }] : completed ? [{ ...row, tasks, progress: null }] : [];
       }),
       total, page, pageSize: CAMPAIGN_PAGE_SIZE,
     };

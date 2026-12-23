@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { expect as check, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -7,7 +8,7 @@ import { settleForAxe } from "./helpers/settle";
 // Settings rework, part 2: Ministry profile (details with rename, public identity, branding, locations). 390 px screenshots when HARVEST_SHOTS_DIR is set.
 test.use({ actionTimeout: 20_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
 const expect = check.configure({ timeout: 30_000 });
-const shots = process.env.HARVEST_SHOTS_DIR;
+const shots = process.env.HARVEST_SHOTS_DIR ?? "audit-shots";
 const headers = { origin };
 
 const dialog = (page: Page) => page.getByRole("dialog", { name: "Settings", exact: true });
@@ -31,21 +32,23 @@ async function audit(page: Page, name: string, scheme: string) {
 }
 const profile = async (page: Page, tenant: string) => (await page.request.get(`/api/workspaces/${tenant}/profile`)).json();
 
+// One test per screen and scheme: each has the whole time limit to itself, so a slow machine does not fail a long walk.
 for (const scheme of ["light", "dark"] as const) {
-  test(`Ministry profile screens pass axe, ${scheme}`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme: scheme });
-    const tenant = await ministry(page);
-    for (const [key, name, ready] of [
-      ["ministry", "ministry-details", (p: Page) => content(p).getByLabel("Ministry name")],
-      ["ministry/public", "ministry-public", (p: Page) => content(p).getByLabel("Handle", { exact: true })],
-      ["ministry/branding", "ministry-branding", (p: Page) => content(p).getByRole("button", { name: "Upload logo" })],
-      ["ministry/locations", "ministry-locations", (p: Page) => content(p).getByRole("heading", { name: "No locations" })],
-    ] as const) {
+  for (const [key, name, ready] of [
+    ["ministry", "ministry-details", (p: Page) => content(p).getByLabel("Ministry name")],
+    ["ministry/public", "ministry-public", (p: Page) => content(p).getByLabel("Handle", { exact: true })],
+    ["ministry/branding", "ministry-branding", (p: Page) => content(p).getByRole("button", { name: "Upload logo" })],
+    ["ministry/locations", "ministry-locations", (p: Page) => content(p).getByRole("heading", { name: "No locations" })],
+    ["ministry/social", "ministry-social", (p: Page) => content(p).getByRole("button", { name: "Add link" })],
+  ] as const) {
+    test(`Ministry profile screens pass axe, ${scheme}: ${name}`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: scheme });
+      const tenant = await ministry(page);
       await open(page, tenant, key);
       await expect(ready(page)).toBeVisible();
       await audit(page, name, scheme);
-    }
-  });
+    });
+  }
 }
 
 test("renaming the ministry and editing its details saves by itself", async ({ page }) => {
@@ -74,6 +77,11 @@ test("public identity: the address shows /@handle, can be changed before publica
   await content(page).getByLabel("Description").fill("Public words.");
   await expect.poll(async () => (await profile(page, tenant)).settings?.description?.value).toBe("Public words.");
   await open(page, tenant, "ministry/public");
+  // Looking creates no public page; choosing a handle does.
+  const peek = async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio?peek=1`)).json()).handle as string | null;
+  await expect(content(page).getByLabel("Handle", { exact: true })).toHaveValue("");
+  expect(await peek()).toBeNull();
+  await expect(content(page).getByRole("button", { name: /^Copy/ })).toBeDisabled();
   await expect(content(page).getByText("Your unique Harvest address is shared across your public pages, events and giving links.")).toBeVisible();
   await expect(content(page).getByRole("button", { name: "Preview public page" })).toBeVisible();
   await expect(content(page).getByTestId("public-address")).toContainText("/@");
@@ -86,8 +94,24 @@ test("public identity: the address shows /@handle, can be changed before publica
   await expect(content(page).getByTestId("public-address")).toContainText(`/@${next}`);
   await content(page).getByRole("switch", { name: "Show ministry description" }).click();
   await expect.poll(async () => (await profile(page, tenant)).settings?.description?.visibility).toBe("public");
+  await expect.poll(peek).toBe(next);
+  await expect(content(page).getByRole("button", { name: /^Copy/ })).toBeEnabled();
   await page.reload();
   await expect(content(page).getByLabel("Handle", { exact: true })).toHaveValue(next);
+});
+
+// A new address typed just before leaving is still saved: neither the pause before saving nor the check may lose it.
+for (const leave of ["reload", "back"] as const) test(`public identity: a handle typed just before ${leave === "reload" ? "reloading" : "going back"} is saved`, async ({ page }) => {
+  const tenant = await ministry(page);
+  await open(page, tenant, "ministry");
+  await open(page, tenant, "ministry/public");
+  const handle = content(page).getByLabel("Handle", { exact: true });
+  await expect(handle).toBeEnabled();
+  const next = `leave-${Date.now().toString(36)}`.slice(0, 30);
+  await handle.fill(next);
+  if (leave === "reload") await page.reload();
+  else await page.getByTestId("settings-back-bar").getByRole("button").first().click();
+  await expect.poll(async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).json()).handle).toBe(next);
 });
 
 async function addLocation(page: Page, name: string, city: string) {
@@ -104,8 +128,14 @@ test("locations: add, list, make primary, service times, public switch and remov
   await open(page, tenant, "ministry/locations");
   await expect(content(page).getByText("Add your campuses, addresses and service times.")).toBeVisible();
   await addLocation(page, "Main campus", "Cluj-Napoca");
-  await content(page).getByLabel("Service times").fill("Sunday 10:00\nWednesday 19:00");
-  await expect.poll(async () => (await profile(page, tenant)).locations?.map((l: { name: string; serviceTimes: string[] }) => [l.name, l.serviceTimes])).toEqual([["Main campus", ["Sunday 10:00", "Wednesday 19:00"]]]);
+  for (const [day, time, name] of [["Sunday", "10:00", "Sunday service"], ["Wednesday", "19:00", "Bible study"]]) {
+    await content(page).getByRole("button", { name: "Add service" }).click();
+    const row = content(page).locator("[data-service-rows] section").last();
+    await row.getByLabel("Day").selectOption({ label: day });
+    await row.getByLabel("Time").fill(time);
+    await row.getByLabel("Service name").fill(name);
+  }
+  await expect.poll(async () => (await profile(page, tenant)).locations?.map((l: { name: string; services: { day: number; time: string; name: string }[] }) => [l.name, l.services])).toEqual([["Main campus", [{ day: 7, time: "10:00", name: "Sunday service" }, { day: 3, time: "19:00", name: "Bible study" }]]]);
   await page.getByTestId("settings-back-bar").getByRole("button", { name: "Locations and service times" }).click();
   const row = content(page).getByRole("button", { name: /^Main campus/ });
   await expect(row).toContainText("Cluj-Napoca, Romania");
@@ -123,6 +153,67 @@ test("locations: add, list, make primary, service times, public switch and remov
   if (shots) await audit(page, "ministry-locations-list", "dark");
 });
 
+const names = async (page: Page, tenant: string) => (await profile(page, tenant)).locations?.map((l: { name: string }) => l.name).sort();
+const toList = async (page: Page) => page.getByTestId("settings-back-bar").getByRole("button", { name: "Locations and service times" }).click();
+const asking = (page: Page) => page.getByRole("alertdialog", { name: "Discard your changes?" });
+
+test("locations: an unfinished one never blocks the others, Discard removes it, and a removal is not asked about twice", async ({ page }) => {
+  const tenant = await ministry(page);
+  await open(page, tenant, "ministry/locations");
+  await addLocation(page, "Main campus", "Cluj-Napoca");
+  await toList(page);
+  await addLocation(page, "Youth house", "Turda");
+  await content(page).getByRole("switch", { name: "Show on public page" }).click();
+  await expect.poll(async () => (await profile(page, tenant)).locations?.find((l: { name: string }) => l.name === "Youth house")?.visibility).toBe("public");
+  await toList(page);
+
+  // A new, empty location: leaving asks, and Discard takes it out of the list. A later edit to another one is stored.
+  await content(page).getByRole("button", { name: "Add location" }).click();
+  await expect(content(page).getByLabel("Location name")).toHaveValue("");
+  await content(page).getByLabel("Location name").fill("Half");
+  await content(page).getByLabel("City").fill("Dej");
+  for (const missing of ["Country is required.", "Street address is required."]) await expect(content(page).getByRole("alert").filter({ hasText: missing })).toBeVisible();
+  await toList(page);
+  await asking(page).getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(content(page).locator('[data-settings-group="locations"] button')).toHaveCount(2);
+  await expect(content(page).locator("[data-autosave]")).toHaveCount(0);
+  await content(page).getByRole("button", { name: /^Main campus/ }).click();
+  await content(page).getByLabel("City").fill("Dej");
+  await expect.poll(async () => (await profile(page, tenant)).locations?.find((l: { name: string }) => l.name === "Main campus")?.city).toBe("Dej");
+
+  // What was typed over a stored one and left unfinished is given up too.
+  await content(page).getByLabel("City").fill("");
+  await toList(page);
+  await asking(page).getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(content(page).getByRole("button", { name: /^Main campus/ })).toContainText("Dej");
+
+  // Removing an unfinished new one: one confirmation, no second question.
+  await content(page).getByRole("button", { name: "Add location" }).click();
+  await content(page).getByRole("button", { name: "Remove location" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove location" }).click();
+  await expect(content(page).locator('[data-settings-group="locations"] button')).toHaveCount(2);
+  await expect(asking(page)).toHaveCount(0);
+
+  // A public location removed while another is unfinished goes offline.
+  await content(page).getByRole("button", { name: /^Youth house/ }).click();
+  await content(page).getByRole("button", { name: "Remove location" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Remove location" }).click();
+  await expect(asking(page)).toHaveCount(0);
+  await expect.poll(() => names(page, tenant)).toEqual(["Main campus"]);
+});
+
+test("a wrong website is named at its field and the stored one stays", async ({ page }) => {
+  const tenant = await ministry(page);
+  await open(page, tenant, "ministry");
+  const website = content(page).getByLabel("Website");
+  await website.fill("http://example.org");
+  await expect(content(page).getByRole("alert").filter({ hasText: "The address must start with https://." })).toBeVisible();
+  await expect(website).toHaveAttribute("aria-invalid", "true");
+  await website.fill("https://example.org");
+  await expect(website).not.toHaveAttribute("aria-invalid", "true");
+  await expect.poll(async () => (await profile(page, tenant)).settings?.website?.value).toBe("https://example.org");
+});
+
 test("an admin sees the contact email and phone read-only, with the owner-only line", async ({ page, browser }) => {
   const tenant = await ministry(page);
   const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" }), admin = await context.newPage();
@@ -136,4 +227,279 @@ test("an admin sees the contact email and phone read-only, with the owner-only l
   await open(page, tenant, "ministry");
   await expect(content(page).getByLabel("Contact email")).not.toHaveAttribute("readonly", "");
   await context.close();
+});
+
+/** "Add link" asks for the network first, then the field takes a name or a link. */
+async function addSocial(page: Page, network: string) {
+  await content(page).getByRole("button", { name: "Add link" }).click();
+  await content(page).getByRole("group", { name: "Choose a network" }).getByRole("button", { name: network, exact: true }).click();
+  await expect(content(page).getByLabel(network, { exact: true })).toBeFocused();
+}
+
+test("social media links save by themselves, keep other labels, and the details screen lists owner and creation month", async ({ page }) => {
+  const tenant = await ministry(page);
+  expect((await page.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version: (await profile(page, tenant)).version, published: false, locations: [],
+    fields: { socialLinks: { value: [{ label: "Podcast", url: "https://example.org/podcast" }], visibility: "staff" } } } })).status()).toBe(200);
+  await open(page, tenant, "ministry/social");
+  await expect(content(page).getByLabel("Podcast")).toHaveValue("https://example.org/podcast");
+  await addSocial(page, "Facebook");
+  await content(page).getByLabel("Facebook").fill("http://facebook.com/grace");
+  await expect(content(page).getByText("Enter a name without spaces, or a link that starts with https://")).toBeVisible();
+  await content(page).getByLabel("Facebook").fill("");
+  await addSocial(page, "Instagram");
+  await content(page).getByLabel("Instagram").fill("@grace");
+  await content(page).getByRole("switch", { name: "Show social links publicly" }).click();
+  await expect.poll(async () => (await profile(page, tenant)).settings?.socialLinks).toEqual({ value: [{ label: "Podcast", url: "https://example.org/podcast" }, { label: "Instagram", url: "https://instagram.com/grace" }], visibility: "public" });
+  await open(page, tenant, "ministry");
+  await expect(content(page).locator('[data-settings-row="social"] [data-settings-value]')).toHaveText("2");
+  await expect(content(page).locator('[data-settings-row="owner"]')).toBeVisible();
+  await expect(content(page).locator('[data-settings-row="created"] [data-settings-value]')).toHaveText(/\b20\d\d$/);
+});
+
+test("social links: a cleared extra keeps its field and label, and two links with one label edit separately", async ({ page }) => {
+  const tenant = await ministry(page);
+  expect((await page.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version: (await profile(page, tenant)).version, published: false, locations: [],
+    fields: { socialLinks: { value: [{ label: "Podcast", url: "https://example.org/one" }, { label: "Podcast", url: "https://example.org/two" }], visibility: "staff" } } } })).status()).toBe(200);
+  await open(page, tenant, "ministry/social");
+  const fields = content(page).getByLabel("Podcast");
+  await expect(fields).toHaveCount(2);
+  await fields.first().fill("");
+  await expect(fields).toHaveCount(2);
+  await fields.first().fill("https://example.org/new");
+  await expect.poll(async () => (await profile(page, tenant)).settings?.socialLinks?.value).toEqual([{ label: "Podcast", url: "https://example.org/new" }, { label: "Podcast", url: "https://example.org/two" }]);
+});
+
+test("an unfinished address never reads as saved: the rest still saves, and leaving asks", async ({ page }) => {
+  const tenant = await ministry(page);
+  await open(page, tenant, "ministry");
+  await content(page).getByLabel("Website").fill("https://example.org");
+  await expect.poll(async () => (await profile(page, tenant)).settings?.website?.value).toBe("https://example.org");
+  await content(page).getByLabel("Website").fill("http://exa");
+  await expect(content(page).getByText("Not saved yet")).toBeVisible();
+  await content(page).getByLabel("Description").fill("Saved beside an unfinished address.");
+  await expect.poll(async () => { const p = await profile(page, tenant); return [p.settings?.description?.value, p.settings?.website?.value]; }).toEqual(["Saved beside an unfinished address.", "https://example.org"]);
+  await expect(content(page).getByText("Not saved yet")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("alertdialog", { name: "Discard your changes?" })).toBeVisible();
+});
+
+test("an unfinished social link never keeps the links public: switching them off is saved and the screen says what is not", async ({ page }) => {
+  const tenant = await ministry(page);
+  expect((await page.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version: (await profile(page, tenant)).version, published: false, locations: [],
+    fields: { socialLinks: { value: [{ label: "Instagram", url: "https://instagram.com/grace" }], visibility: "public" } } } })).status()).toBe(200);
+  await open(page, tenant, "ministry/social");
+  await addSocial(page, "Facebook");
+  await content(page).getByLabel("Facebook").fill("http://face");
+  await content(page).getByRole("switch", { name: "Show social links publicly" }).click();
+  await expect.poll(async () => (await profile(page, tenant)).settings?.socialLinks).toEqual({ value: [{ label: "Instagram", url: "https://instagram.com/grace" }], visibility: "staff" });
+  await expect(content(page).getByText("Not saved yet")).toBeVisible();
+  await expect(content(page).getByText("Changes saved")).toHaveCount(0);
+});
+
+test("church profile: what is switched on is on the church page, what is off is not", async ({ page }) => {
+  test.setTimeout(90_000);
+  const tenant = await ministry(page);
+  await open(page, tenant, "ministry/locations");
+  await addLocation(page, "Main campus", "Cluj-Napoca");
+  await expect.poll(async () => (await profile(page, tenant)).locations?.length).toBe(1);
+  await open(page, tenant, "ministry");
+  await content(page).getByRole("button", { name: "Church profile" }).click();
+  await expect(content(page).getByRole("button", { name: /Main campus/ })).toContainText("1 Church Street");
+  // A service changes nothing about what is shown: the address stays off until the person switches it on.
+  const place = content(page).getByRole("switch", { name: "Show address and services" });
+  await expect(place).not.toBeChecked();
+  await content(page).getByRole("button", { name: "Add service" }).click();
+  await content(page).getByLabel("Service name").fill("Sunday service");
+  await expect(content(page).getByText("Not shown on your profile yet")).toBeVisible();
+  await expect(place).not.toBeChecked();
+  await content(page).getByRole("switch", { name: "Publish church profile" }).click();
+  await expect.poll(async () => { const p = await profile(page, tenant); return [p.published, p.locations?.[0]?.visibility, p.locations?.[0]?.services?.length]; }).toEqual([true, "staff", 1]);
+  await page.goto(`/account/churches/${tenant}`);
+  await expect(page.locator("[data-church-page]")).toBeVisible();
+  for (const hidden of ["Sunday service", "1 Church Street"]) await expect(page.locator("[data-church-page]").getByText(hidden)).toHaveCount(0);
+  await open(page, tenant, "ministry/church");
+  await content(page).getByRole("switch", { name: "Publish church profile" }).click();
+  await page.getByRole("alertdialog", { name: "Unpublish this profile?" }).getByRole("button", { name: "Unpublish" }).click();
+  await expect.poll(async () => (await profile(page, tenant)).published).toBe(false);
+  await content(page).getByRole("button", { name: "Show address and services" }).click();
+  await expect(place).toBeChecked();
+  await expect(content(page).getByText("Not shown on your profile yet")).toHaveCount(0);
+  // A switch the person set stays as set, also after the field is emptied and filled again.
+  const website = content(page).getByRole("switch", { name: "Show on profile: website" });
+  await content(page).getByLabel("Website", { exact: true }).fill("https://example.com");
+  await expect(website).toBeChecked();
+  await website.click();
+  await content(page).getByLabel("Website", { exact: true }).fill("");
+  await content(page).getByLabel("Website", { exact: true }).fill("https://example.org");
+  await expect(website).not.toBeChecked();
+  await website.click();
+  await addSocial(page, "WhatsApp");
+  await content(page).getByLabel("WhatsApp", { exact: true }).fill("+40 700 000 000");
+  await expect(content(page).getByRole("switch", { name: "Show on profile: social links" })).toBeChecked();
+  await content(page).getByLabel("Pastor", { exact: true }).fill("Daniel Brooks");
+  await content(page).getByRole("switch", { name: "Show on profile: pastor" }).click();
+  await expect(content(page).getByRole("switch", { name: "Publish church profile" })).not.toBeChecked();
+  await content(page).getByRole("switch", { name: "Publish church profile" }).click();
+  // Typed but left switched off.
+  await content(page).getByLabel("Email (optional)").fill("office@example.org");
+  await content(page).getByLabel("Phone (optional)").fill("+40 711 111 111");
+  await expect.poll(async () => { const p = await profile(page, tenant); return [p.published, p.settings?.pastor, p.settings?.website?.visibility, p.settings?.socialLinks, p.settings?.email?.visibility, p.settings?.phone?.value, p.locations?.[0]?.visibility, p.locations?.[0]?.services]; })
+    .toEqual([true, { value: "Daniel Brooks", visibility: "public" }, "public", { value: [{ label: "WhatsApp", url: "https://wa.me/40700000000" }], visibility: "public" }, "staff", "+40 711 111 111", "public", [{ day: 7, time: "10:00", name: "Sunday service" }]]);
+
+  for (const off of ["email", "phone"]) await expect(content(page).getByRole("switch", { name: `Show on profile: ${off}` })).not.toBeChecked();
+
+  const shown = async (scope: ReturnType<Page["locator"]>) => {
+    for (const text of ["Daniel Brooks", "Sunday service", "1 Church Street", "Website"]) await expect(scope.getByText(text, { exact: false }).first()).toBeVisible();
+    await expect(scope.locator('a[href="https://wa.me/40700000000"]')).toHaveCount(1);
+    for (const hidden of ["office@example.org", "+40 711 111 111"]) await expect(scope.getByText(hidden)).toHaveCount(0);
+  };
+  await content(page).getByRole("button", { name: "Preview church profile" }).click();
+  await shown(page.locator("[data-church-preview]"));
+  await page.keyboard.press("Escape");
+  await audit(page, "church-profile", "light");
+  await page.goto(`/account/churches/${tenant}`);
+  await shown(page.locator("[data-church-page]"));
+  // On a published profile a part filled for the first time stays off until it is switched on.
+  await open(page, tenant, "ministry/church");
+  await content(page).getByRole("combobox", { name: "Denomination" }).selectOption("Baptist");
+  await expect.poll(async () => (await profile(page, tenant)).settings?.tradition).toEqual({ value: "Baptist", visibility: "staff" });
+  await expect(content(page).getByRole("switch", { name: "Show on profile: denomination" })).not.toBeChecked();
+  // Switching a part off takes it off the page.
+  await open(page, tenant, "ministry/church");
+  await content(page).getByRole("switch", { name: "Show on profile: pastor" }).click();
+  await expect.poll(async () => (await profile(page, tenant)).settings?.pastor?.visibility).toBe("staff");
+  await page.goto(`/account/churches/${tenant}`);
+  await expect(page.locator("[data-church-page]").getByText("Sunday service")).toBeVisible();
+  await expect(page.locator("[data-church-page]").getByText("Daniel Brooks")).toHaveCount(0);
+});
+
+test("church profile: a picture is added from storage, shown as a thumbnail and changed", async ({ page }) => {
+  // Its own poll allows 60 s, more than the default limit of the whole test.
+  test.setTimeout(120_000);
+  const tenant = await ministry(page);
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
+  for (const name of ["first-cover.png", "second-cover.png"]) {
+    const created = await (await page.request.post(`/api/workspaces/${tenant}/files`, { headers, data: { name, mime: "image/png", size: png.length, checksum: createHash("sha256").update(png).digest("hex"), visibility: "private" } })).json();
+    expect((await page.request.put(created.upload.url, { headers: created.upload.headers, data: png })).ok()).toBe(true);
+    expect((await page.request.post(`/api/workspaces/${tenant}/files/${created.file.id}/confirm`, { headers })).status()).toBe(200);
+  }
+  await open(page, tenant, "ministry/church");
+  const card = content(page).locator('[data-church-picture="cover"]'), shown = content(page).getByRole("switch", { name: "Show on profile: cover image" });
+  await expect(shown).toHaveCount(0);
+  await card.getByRole("button", { name: "Add cover" }).click();
+  await page.getByRole("button", { name: "first-cover.png" }).click();
+  await expect(card.locator("img")).toBeVisible();
+  await expect.poll(async () => card.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(shown).toBeChecked();
+  await expect.poll(async () => Boolean((await profile(page, tenant)).settings?.cover?.value)).toBe(true);
+  const first = (await profile(page, tenant)).settings.cover.value;
+  await card.getByRole("button", { name: "Change cover image" }).click();
+  await page.getByRole("button", { name: "second-cover.png" }).click();
+  await expect.poll(async () => (await profile(page, tenant)).settings?.cover?.value).not.toBe(first);
+  await audit(page, "church-profile-cover", "light");
+
+  // A logo too: Your page follows both pictures.
+  await open(page, tenant, "ministry/church");
+  const logo = content(page).locator('[data-church-picture="logo"]');
+  await logo.getByRole("button").first().click();
+  await page.getByRole("button", { name: "first-cover.png" }).click();
+  await expect(logo.locator("img")).toBeVisible();
+  await expect.poll(async () => (await profile(page, tenant)).settings?.logo?.visibility).toBe("public");
+
+  // On a desktop each followed picture keeps its 64px and "Use another" stays inside its row.
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  const pictures = page.locator("[data-bio-from-profile]").filter({ has: page.locator("img") });
+  for (const [width, height] of [[1024, 800], [1280, 800], [1440, 900]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(pictures).toHaveCount(2);
+    for (const row of await pictures.all()) {
+      await expect.poll(async () => Math.round((await row.locator("img").boundingBox())!.width)).toBe(64);
+      const outer = (await row.boundingBox())!, button = (await row.getByRole("button", { name: "Use another" }).boundingBox())!;
+      expect(button.x + button.width).toBeLessThanOrEqual(outer.x + outer.width + 1);
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+
+  // Your page follows that cover; after a real upload of its own, "Use ministry profile" goes back to following.
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  await page.locator("[data-bio-edit]").click();
+  const followed = page.locator("[data-bio-from-profile]").filter({ has: page.locator("img:not(.rounded-full)") });
+  await expect(followed).toHaveCount(1);
+  await followed.getByRole("button", { name: "Use another" }).click();
+  await page.locator('[data-testid="cover-input"]').first().setInputFiles({ name: "own.png", mimeType: "image/png", buffer: png });
+  const back = page.locator("[data-bio-use-profile]").first();
+  await expect.poll(async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).json()).coverFileId as string | null, { timeout: 60_000 }).not.toBeNull();
+  await back.click();
+  await expect(followed).toHaveCount(1);
+  await expect.poll(async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).json()).coverFileId as string | null).toBeNull();
+});
+
+test("Your page: the followed name and short bio keep a readable width on a desktop", async ({ page }) => {
+  const tenant = await ministry(page);
+  const bio = "A church that serves its city. Sundays at ten, and everyone is welcome to come.";
+  await open(page, tenant, "ministry");
+  await content(page).getByLabel("Description").fill(bio);
+  await expect.poll(async () => (await profile(page, tenant)).settings?.description?.value).toBe(bio);
+  await open(page, tenant, "ministry/public");
+  await content(page).getByRole("switch", { name: "Show ministry description" }).click();
+  await expect.poll(async () => (await profile(page, tenant)).settings?.description?.visibility).toBe("public");
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  const followed = page.locator("[data-bio-followed-bio]");
+  for (const [width, height] of [[1280, 800], [1440, 900]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(followed).toHaveText(bio);
+    await expect.poll(async () => (await followed.boundingBox())!.width).toBeGreaterThan(220);
+  }
+});
+
+for (const [width, height] of [[1280, 800], [1440, 900]] as const) {
+  for (const scheme of ["light", "dark"] as const) {
+    test(`church profile on desktop ${width} ${scheme}: centred form and the page preview`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ colorScheme: scheme });
+      const tenant = await ministry(page), open_ = (value: unknown) => ({ value, visibility: "public" });
+      // A filled, published church, so the pictures show what a real one looks like.
+      expect((await page.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version: (await profile(page, tenant)).version, published: true,
+        fields: { name: open_("Grace Community Church"), tradition: open_("Baptist"), pastor: open_("Daniel Brooks"), website: open_("https://example.org"), email: open_("office@example.org"),
+          socialLinks: open_([{ label: "Instagram", url: "https://instagram.com/grace" }, { label: "YouTube", url: "https://youtube.com/@grace" }]) },
+        locations: [{ name: "Main campus", address1: "1 Church Street", city: "Cluj-Napoca", country: "Romania", serviceTimes: [], primary: true, visibility: "public",
+          services: [{ day: 7, time: "10:00", name: "Sunday service" }, { day: 3, time: "19:00", name: "Bible study" }] }] } })).status()).toBe(200);
+      await open(page, tenant, "ministry/church");
+      const form = (await content(page).locator('[data-settings-screen="ministry/church"]').boundingBox())!, area = (await content(page).boundingBox())!;
+      expect(Math.abs((form.x - area.x) - (area.x + area.width - form.x - form.width)), "centred").toBeLessThanOrEqual(16);
+      await settleForAxe(page);
+      expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
+      if (shots) { mkdirSync(shots, { recursive: true }); await page.screenshot({ path: `${shots}/church-form-${width}-${scheme}.png`, animations: "disabled" }); }
+      await content(page).getByRole("button", { name: "Preview church profile" }).click();
+      await expect(page.locator("[data-church-preview] [data-church-page]")).toBeVisible();
+      if (shots) await page.screenshot({ path: `${shots}/church-preview-${width}-${scheme}.png`, animations: "disabled" });
+    });
+  }
+}
+
+test("desktop: a link that leaves the pop-up from the search asks first, and closing forgets the search", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const tenant = await ministry(page);
+  await open(page, tenant, "ministry");
+  await content(page).getByLabel("Website").fill("http://exa");
+  await expect(content(page).getByText("Not saved yet")).toBeVisible();
+  const ask = page.getByRole("alertdialog", { name: "Discard your changes?" });
+  const search = dialog(page).locator("[data-settings-side-search]");
+  await search.fill("delete");
+  await dialog(page).locator("[data-settings-results]").getByRole("link", { name: "Delete account" }).click();
+  await expect(ask).toBeVisible();
+  await expect(page).toHaveURL(/settings=ministry/);
+  await ask.getByRole("button", { name: /Discard/ }).click();
+  await expect(page).toHaveURL(/\/account\/delete/);
+  await page.goBack();
+  await expect(dialog(page)).toBeVisible();
+  await expect(search).toHaveValue("");
+});
+
+test("desktop: a side-list link goes straight there when nothing is unsaved", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const tenant = await ministry(page);
+  await open(page, tenant, "account");
+  await dialog(page).getByRole("link", { name: "Delete account" }).click();
+  await expect(page).toHaveURL(/\/account\/delete/);
 });

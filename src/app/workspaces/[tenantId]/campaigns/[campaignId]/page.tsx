@@ -35,10 +35,12 @@ import { ProjectOptions } from "@/components/campaigns/project-options";
 import { getCampaignBoards } from "@/server/campaign-boards";
 import { getCampaignBudget } from "@/server/campaign-budget";
 import { listCampaignTeam } from "@/server/campaign-team";
+import { ministerDirectoryEnabled } from "@/server/minister-profile";
 import { eventPhase } from "@/lib/event-view";
 import { formatCents } from "@/lib/fundraising";
 import { initials } from "@/lib/volunteer-roster-ui";
 import { uuidInput } from "@/lib/contact-input";
+import { timeZoneOrDefault, zonedIsoDate } from "@/lib/time-zone";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
@@ -61,12 +63,14 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
   if (!campaign) notFound();
   noteRecentOpen(session.user.id, tenantId, "campaign", campaignId);
   const workspace = await getWorkspace(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
-  const canActivate = workspace ? can(workspace.role, "campaigns:activate") : false;
+  // An archived project is read only: the server refuses every change, so no write control is drawn.
+  const archived = campaign.archivedAt !== null;
+  const canActivate = !archived && workspace ? can(workspace.role, "campaigns:activate") : false;
   // The setup checklist is for the people who set the campaign up (they can write campaigns), not for read-only members.
-  const checklist = workspace && can(workspace.role, "campaigns:write") ? await getChecklist(getDb(), session.user.id, tenantId, campaignId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; }) : null;
+  const checklist = !archived && workspace && can(workspace.role, "campaigns:write") ? await getChecklist(getDb(), session.user.id, tenantId, campaignId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; }) : null;
   const dashboard = workspace && can(workspace.role, "campaigns:write") ? await getCampaignOverview(getDb(), session.user.id, tenantId, campaignId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; }) : null;
   // CW-11: owners and admins also see the campaign's follow-up counts and team. Any refusal simply hides the card.
-  const followUp = workspace && can(workspace.role, "followup:manage") ? await Promise.all([
+  const followUp = !archived && workspace && can(workspace.role, "followup:manage") ? await Promise.all([
     campaignFollowUpCounts(getDb(), session.user.id, tenantId, campaignId), campaignFollowUpTeam(getDb(), session.user.id, tenantId, campaignId),
     listAssignableMembers(getDb(), session.user.id, tenantId),
   ]).then(([counts, team, members]) => ({ counts, team, members }), (error: unknown) => { if (error instanceof AccessError) return null; throw error; }) : null;
@@ -121,29 +125,29 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
       events={upcoming} tabs={projectTabIds.filter((id) => id !== "overview" && available(id))}
       milestones={milestones.map((milestone) => ({ id: milestone.id, title: milestone.title, dueDate: milestone.dueDate, department: departmentOf(milestone.board), tasks: milestone.tasks, tasksDone: milestone.tasksDone }))}
       description={campaign.description ?? ""} lead={campaign.ownerUserId === session.user.id ? t("you") : campaign.ownerName.trim() || t("workspaceMember")} />
-    {dashboard && <CampaignDashboard overview={dashboard} connectHref={`/workspaces/${tenantId}/campaigns/${campaignId}/connect`} formHref={workspace && can(workspace.role, "crm:forms_manage") ? `/workspaces/${tenantId}/crm/forms` : null} />}
+    {dashboard && <CampaignDashboard overview={dashboard} connectHref={archived ? null : `/workspaces/${tenantId}/campaigns/${campaignId}/connect`} formHref={workspace && can(workspace.role, "crm:forms_manage") ? `/workspaces/${tenantId}/crm/forms` : null} />}
     {summary && <CampaignCharts summary={summary} />}
-    {campaignEvents && <CampaignEvents tenantId={tenantId} campaignId={campaignId} view={campaignEvents} candidates={eventCandidates} now={serverNow()} />}
+    {campaignEvents && <CampaignEvents tenantId={tenantId} campaignId={campaignId} view={archived ? { ...campaignEvents, manage: false } : campaignEvents} candidates={eventCandidates} now={serverNow()} />}
     {followUp && <CampaignFollowUp tenantId={tenantId} campaignId={campaignId} {...followUp} />}
-    {fundraising && <CampaignFundraisingCard tenantId={tenantId} campaignId={campaignId} campaignName={campaign.name} {...fundraising} canManage={can(workspace!.role, "fundraising:manage")} />}
+    {fundraising && <CampaignFundraisingCard tenantId={tenantId} campaignId={campaignId} campaignName={campaign.name} {...fundraising} canManage={!archived && can(workspace!.role, "fundraising:manage")} />}
     {checklist && <CampaignChecklist tenantId={tenantId} campaignId={campaignId} initial={checklist} />}
     <Card><CardHeader><CardTitle>{t("details")}</CardTitle></CardHeader><CardContent>
       <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{details.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 break-words text-sm">{value}</dd></div>)}</dl>
       {campaign.mission && <div className="mt-4"><h2 className="text-xs text-muted-foreground">{t("mission")}</h2><p className="mt-1 whitespace-pre-wrap break-words text-sm">{campaign.mission}</p></div>}
     </CardContent></Card>
-    <Card><CardContent className="flex flex-wrap items-center justify-between gap-4">
+    {!archived && <Card><CardContent className="flex flex-wrap items-center justify-between gap-4">
       <div className="flex min-w-0 items-start gap-3"><QrCode className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
         <div className="min-w-0"><h2 className="text-base font-semibold">{links("openLinks")}</h2></div></div>
       <Button asChild variant="outline" className="min-h-11"><Link href={`/workspaces/${tenantId}/campaigns/${campaignId}/connect`}>{links("openLinks")}</Link></Button>
-    </CardContent></Card>
+    </CardContent></Card>}
     {campaign.status === "draft" && <p className="text-xs text-muted-foreground">{t("draftNote")}</p>}
   </>;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = zonedIsoDate(new Date(), timeZoneOrDefault(workspace?.timeZone));
   const panels: Record<string, React.ReactNode> = {
     overview,
     ...(boardsView ? { tasks: <CampaignBoards tenantId={tenantId} campaignId={campaignId} initial={boardsView} today={today} /> } : {}),
-    ...(team ? { team: <ProjectTeam members={members} volunteersHref={workspace && can(workspace.role, "volunteers:read") ? `/workspaces/${tenantId}/volunteers?tab=teams` : null} /> } : {}),
-    ...(budgetView ? { budget: <CampaignBudget tenantId={tenantId} campaignId={campaignId} initial={budgetView} raisedCents={raisedCents} ledgerHref={`/workspaces/${tenantId}/giving/ledger?tab=budget&campaign=${campaignId}`} /> } : {}),
+    ...(team ? { team: <ProjectTeam members={members} volunteersHref={workspace && can(workspace.role, "volunteers:read") ? `/workspaces/${tenantId}/volunteers?tab=teams` : null} ministersHref={ministerDirectoryEnabled() && workspace && can(workspace.role, "contacts:read") ? `/workspaces/${tenantId}/ministers` : null} /> } : {}),
+    ...(budgetView ? { budget: <CampaignBudget tenantId={tenantId} campaignId={campaignId} initial={archived ? { ...budgetView, manage: false } : budgetView} raisedCents={raisedCents} ledgerHref={`/workspaces/${tenantId}/giving/ledger?tab=budget&campaign=${campaignId}`} /> } : {}),
   };
   const tabs = projectTabIds.filter((id) => panels[id]).map((id) => ({ id, label: project(`tabs.${id}`) }));
   const percent = allTasks.length ? Math.round((tasksDone / allTasks.length) * 100) : 0;

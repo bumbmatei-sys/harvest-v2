@@ -1,15 +1,18 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { usePathname } from "next/navigation";
-import { Plus } from "lucide-react";
+import { PlusIcon } from "@/lib/phone-icons";
 import { useTranslations } from "next-intl";
 import type { PhoneCreateGroup, PhoneNavigation, PhoneTab } from "@/lib/navigation";
-import { resolveCompactPhone, suggestedCreateKinds } from "@/lib/compact-phone-navigation";
+import { resolveCompactPhone } from "@/lib/compact-phone-navigation";
 import { defaultPersonalFavorites, personalApps, type PersonalAppGates } from "@/lib/phone-apps";
 import { writeLastTool } from "@/lib/phone-memory";
 import { userKey } from "@/lib/scroll-memory";
 import { PhoneCreateMenu } from "./create-menu";
 import { PhoneAppDock, dockPlusClass } from "./app-dock";
+
+/** The row each personal screen suggests first in the + sheet (navigation reference, `create()`): the open tool or dock destination. */
+const suggestedHere: Record<string, readonly string[]> = { connect: ["newMessage"], calendar: ["personalReminder"], prayer: ["prayer"], notes: ["personalNote"] };
 
 /**
  * The personal app\'s phone dock (founder\'s navigation reference): Home, Discover, Connect and the app grid, with the same component as the ministry\'s; the page groups come from the compact navigation model (`resolveCompactPhone`)
@@ -31,11 +34,13 @@ export function PersonalPhoneDock({ name, nav, search, create, gates }: { name?:
   const model = useMemo(() => resolveCompactPhone({ mode: "personal", nav, search }), [nav, search]);
   const { fixed, apps } = useMemo(() => personalApps(model, pathname, gates), [model, pathname, gates]);
   const tool = apps.find((app) => app.active);
+  const here = tool?.id ?? fixed.find((app) => app.active)?.id;
+  const suggested = useMemo(() => new Set(here ? suggestedHere[here] ?? [] : []), [here]);
   useEffect(() => { if (tool) writeLastTool(user, "personal", tool.id); }, [user, tool]);
   const change = (ids: string[]) => {
     setSaved(ids);
     void fetch("/api/account/home-prefs", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ favorites: ids }) }).catch(() => undefined);
   };
   return <PhoneAppDock mode="personal" user={user} pathname={pathname} fixed={fixed} apps={apps} pinned={pinned} onPinnedChange={change}
-    create={create.length ? <PhoneCreateMenu groups={create} suggested={suggestedCreateKinds(model.active)} trigger={<button type="button" data-phone-create="" aria-label={t("phoneCreate")} className={dockPlusClass}><Plus aria-hidden="true" className="size-[26px] stroke-[1.75]" /></button>} /> : null} />;
+    create={create.length ? <PhoneCreateMenu groups={create} suggested={suggested} personal trigger={<button type="button" data-phone-create="" aria-label={t("phoneCreate")} className={dockPlusClass}><PlusIcon aria-hidden="true" className="size-[26px] stroke-[1.75]" /></button>} /> : null} />;
 }

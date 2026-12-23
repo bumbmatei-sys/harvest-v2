@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Building2, ChevronRight, FileText, FolderOpen, ListChecks, Search, UserRound, type LucideIcon } from "lucide-react";
+import { ChevronRight, Search } from "lucide-react";
+import { OrganizationIcon, type AppIcon } from "@/lib/phone-icons";
 import { cn } from "@/lib/utils";
 import { filterPhoneSearch, type PhoneTab } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,7 @@ import type { PhoneSearchHit, PhoneSearchKind } from "@/server/phone-search";
  * The phone header's search button and its bottom sheet (founder's prototype "Search Harvest"): every page this viewer can open from the phone
  * menu, grouped by section, filtered by tab, section and page name. Only pages the navigation registry already shows this viewer are listed.
  */
-const recordIcon: Record<PhoneSearchKind, LucideIcon> = { person: UserRound, organization: Building2, task: ListChecks, doc: FileText, file: FolderOpen };
+const recordIcon: Record<PhoneSearchKind, AppIcon> = { person: phoneAppPresentation("people").icon, organization: OrganizationIcon, task: phoneAppPresentation("tasks").icon, doc: phoneAppPresentation("docs").icon, file: phoneAppPresentation("files").icon };
 /** No row is highlighted until there is hover or keyboard focus (cmdk selects the first row by itself; its highlight shows only after a key press). */
 const rowClass = "min-h-14 gap-3 rounded-[12px] px-1 py-[11px] hover:bg-[var(--hv-icon-hover)] data-[selected=true]:bg-transparent [[data-keys]_&]:data-[selected=true]:bg-[var(--hv-icon-hover)]";
 
@@ -60,12 +61,12 @@ function PhoneSearchSheet({ tabs, tenantId, className, apps: appList }: { tabs: 
   const done = (value: boolean) => { setOpen(value); if (!value) { setQuery(""); setFound(null); setKeyboard(false); } };
   return <PhoneSheet open={open} onOpenChange={done}>
     <PhoneSheetTrigger asChild><button type="button" data-phone-search="" aria-label={t("phoneSearch")} className={cn(className, "flex h-11 min-w-0 flex-1 items-center gap-[9px] rounded-[12px] border-0 bg-[var(--hv-search-fill,var(--muted))] px-3 text-left text-sm text-[var(--hv-tab)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50")}><Search aria-hidden="true" className="size-[19px] shrink-0" /><span className="truncate">{t("phoneSearchPill")}</span></button></PhoneSheetTrigger>
-    <PhoneSheetContent title={t("phoneSearchTitle")} closeLabel={t("phoneBack")} data-phone-search-menu="" className="h-[92dvh] max-h-[92dvh]">
+    <PhoneSheetContent title={t("phoneSearchTitle")} closeLabel={t("phoneBack")} data-phone-search-menu="" className="pb-0">
       {/* shadcn Command (cmdk): the search field and the grouped list; the matching is ours (pages by name here, records from the server). */}
       <Command shouldFilter={false} data-keys={keyboard ? "" : undefined} onKeyDown={() => setKeyboard(true)} className="h-auto min-h-0 flex-1 bg-transparent">
         <CommandInput autoFocus aria-label={t("phoneSearch")} placeholder={t("phoneSearchHarvest")} value={query} onValueChange={setQuery}
           wrapperClassName="mb-2 h-11 rounded-[12px] border-0 bg-[var(--hv-field)]" />
-        <CommandList className="max-h-none flex-1 overflow-y-auto">
+        <CommandList className="max-h-none flex-1 overflow-y-auto pb-[calc(24px+env(safe-area-inset-bottom))]">
           {records.length > 0 && <CommandGroup heading={t("phoneSearchRecords")} data-search-group="records" className="p-0">
             {records.map((hit) => <CommandItem key={`${hit.kind}-${hit.id}`} value={`${hit.kind}-${hit.id}`} asChild onSelect={() => { done(false); router.push(hit.href); }} className={rowClass}>
               <Link href={hit.href} onClick={() => done(false)} data-search-kind={hit.kind}><AppTile app={{ icon: recordIcon[hit.kind], tone: phoneAppPresentation(recordKindApp[hit.kind] ?? "more").tone }} />

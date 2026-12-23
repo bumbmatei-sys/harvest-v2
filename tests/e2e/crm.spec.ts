@@ -80,9 +80,9 @@ test("CRM: company People tab truncates long names, roles and emails without sid
     await page.goto(`${root}/crm/companies/${company.body.id}`);
     await expect(page.locator('[data-slot="sidebar-wrapper"]')).toHaveAttribute("data-hydrated", "true");
     if (width >= 1024) await expect(page.locator('[data-slot="sidebar"][data-state]')).toHaveAttribute("data-state", "expanded");
-    // Below 768px the shared DataTable renders a card list with the same data (Kit PR 3); wider screens keep the table.
+    // Below 768px each person is a People-style row (avatar, name, role and email on one truncated line); wider screens keep the table.
     const cards = width < 768;
-    const table = cards ? page.locator('[data-slot="data-table-cards"]') : page.getByRole("table");
+    const table = cards ? page.locator("main [data-phone-rows]") : page.getByRole("table");
     const link = table.getByRole("link", { name: new RegExp(name) });
     await expect(link).toBeVisible();
     await expect(link).toHaveAttribute("href", `${root}/crm/people/${person.body.id}`);
@@ -101,17 +101,17 @@ test("CRM: company People tab truncates long names, roles and emails without sid
     expect(fit.ellipsis).toBe("ellipsis");
     // Check whichever role representation the container exposes, including the
     // mobile subtitle; clipping the whole card must not hide overflowing text.
-    const roles = table.getByText(title, { exact: true });
+    const roles = table.getByText(cards ? `${title} · ${email}` : title, { exact: true });
     let visibleRoles = 0;
     for (const role of await roles.all()) if (await role.isVisible()) {
       visibleRoles += 1;
-      // A card wraps the role onto several lines (nothing clipped) instead of truncating it.
+      // A phone row keeps one line and ends it with an ellipsis, so rows never grow into each other.
       const fitRole = await role.evaluate((element) => ({ truncated: element.scrollWidth > element.clientWidth, ellipsis: getComputedStyle(element).textOverflow }));
       if (roomy) expect(fitRole.ellipsis).toBe("ellipsis");
-      else expect(fitRole).toEqual(cards ? { truncated: false, ellipsis: "clip" } : { truncated: true, ellipsis: "ellipsis" });
+      else expect(fitRole).toEqual({ truncated: true, ellipsis: "ellipsis" });
     }
     expect(visibleRoles).toBe(1);
-    if (cards) await expect(table.getByText("Role", { exact: true })).toBeVisible();
+    if (cards) expect((await table.locator("li").first().boundingBox())!.height).toBeGreaterThanOrEqual(44);
     if (width === 768 || width === 2560) await expect(table.getByRole("columnheader", { name: "Role", exact: true })).toBeVisible();
     if (width === 2560) {
       const emailCell = table.getByRole("cell", { name: email, exact: true });

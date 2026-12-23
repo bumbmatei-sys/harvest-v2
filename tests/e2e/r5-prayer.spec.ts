@@ -89,6 +89,20 @@ test("Prayer: add, pray, mark answered, edit and delete a private prayer", async
   await expect(page.getByRole("dialog").getByRole("button", { name: "New prayer" })).toBeVisible();
   await page.keyboard.press("Escape");
 
+  // Desktop: the search box narrows the list to what is typed.
+  for (const width of [1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const search = page.getByRole("searchbox", { name: "Search prayers" });
+    await search.fill("tanzania");
+    await expect(rows).toHaveCount(1);
+    await search.fill("zzzz");
+    await expect(rows).toHaveCount(0);
+    await search.fill("");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width} sideways`).toBe(true);
+    await page.screenshot({ path: `${dir}/desktop-search-prayer-${width}.png` });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+
   // Save bookmark puts the prayer on Saved; Remove from Saved takes it off.
   await rows.first().click();
   const pin = page.locator("[data-prayer-detail] [data-pin]");

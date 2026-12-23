@@ -14,6 +14,9 @@ export function phoneListSlot(slot: PhoneListSlot) {
   return { "data-phone-slot": slot } as const;
 }
 
+/** Marks what the list shows, kept inside the header's box so the pinned search stays to the end of the list. */
+export const phoneListBody = { "data-phone-body": "" } as const;
+
 /** Marks a wrapper between the header and its places: on the phone list it adds no box of its own (`display: contents`); desktop keeps it. */
 export const phoneListFlat = { "data-phone-flat": "" } as const;
 

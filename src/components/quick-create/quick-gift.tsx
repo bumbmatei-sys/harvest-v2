@@ -1,22 +1,120 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { GeneralGiftDialog } from "@/components/fundraising/giving-dialogs";
+import { ChevronDown, ChevronUp, UserRound, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { RecordPicker, type PickerItem } from "@/components/crm/record-picker";
 import { useRequest } from "@/hooks/use-request";
+import { fundraisingCurrencies, looksLikeAccountNumber, parseCents } from "@/lib/fundraising";
 import { notify } from "@/lib/toast";
+import { QuickField, QuickSheet } from "./quick-form";
 
-/** Record gift: the Gifts screen's own form (`GeneralGiftDialog`, the same `POST .../giving/gifts` call), opened here without leaving the page. */
-export function QuickGift({ tenantId, person, onClose }: { tenantId: string; /** The person page's Record gift fills the donor in. */ person?: { id: string; label: string }; onClose: () => void }) {
-  const t = useTranslations("QuickCreate"), request = useRequest(), router = useRouter();
-  const [campaigns, setCampaigns] = useState<{ id: string; name: string }[] | null>(null);
+const pad = (value: number) => String(value).padStart(2, "0");
+const today = () => { const now = new Date(); return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`; };
+const methods = ["cash", "transfer", "check", "card"] as const;
+type Method = (typeof methods)[number] | "other";
+
+/**
+ * Record gift (navigation reference `form()`): the short sheet over the Gifts service (`POST .../giving/gifts`), with that screen's rules: a valid amount and date,
+ * a campaign or a fund name (not both), no account numbers, the ministry's own confirmation, and one idempotency key per sheet. Rarely used fields sit under
+ * "More details". The Gifts screen keeps its full form.
+ */
+export function QuickGift({ tenantId, ministryName, person: preset, onClose }: { tenantId: string; ministryName?: string; /** The person page's Record gift fills the donor in. */ person?: PickerItem; onClose: () => void }) {
+  const t = useTranslations("QuickCreate"), f = useTranslations("Fundraising"), giving = useTranslations("ManualGiving"), request = useRequest(), router = useRouter();
+  const [campaigns, setCampaigns] = useState<{ id: string; name: string }[]>([]);
+  const [person, setPerson] = useState<PickerItem | null>(preset ?? null), [agreed, setAgreed] = useState(false), [more, setMore] = useState(false);
+  // The currency starts as the newest gift's (as on the Gifts screen); the choice stays in view until that is known, or when there is no gift yet.
+  const [currency, setCurrency] = useState("USD"), [fromLast, setFromLast] = useState(false), chosen = useRef(false);
+  const [fund, setFund] = useState(""), [check, setCheck] = useState(false);
+  // Which field is on top is settled by whether the project list had arrived when the person first typed there, so it never changes under their fingers.
+  const [typedFund, setTypedFund] = useState(false), projectsOnTop = campaigns.length > 0 && !typedFund;
+  // The service stores the method as free text: the usual four are offered, anything else is typed under Other.
+  const [method, setMethod] = useState<Method>("cash"), [otherMethod, setOtherMethod] = useState("");
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [date] = useState(today), key = useRef(crypto.randomUUID());
   useEffect(() => {
     let live = true;
-    // The campaign picker is optional: a member without campaigns:read, or a failed read, simply has no campaigns to pick.
-    void request<{ campaigns: { id: string; name: string }[] }>(`/api/workspaces/${tenantId}/campaigns`, { method: "GET" }).then((result) => { if (live) setCampaigns(result.ok ? result.data.campaigns.map(({ id, name }) => ({ id, name })) : []); });
+    // The campaign picker is optional: a member without campaigns:read, or a failed read, simply names the fund by hand.
+    void request<{ campaigns: { id: string; name: string }[] }>(`/api/workspaces/${tenantId}/campaigns`, { method: "GET" }).then((result) => { if (live && result.ok) setCampaigns(result.data.campaigns.map(({ id, name }) => ({ id, name }))); });
+    void request<{ entries: { currency: string }[] }>(`/api/workspaces/${tenantId}/giving/gifts?limit=1`, { method: "GET" }).then((result) => {
+      const last = result.ok ? result.data.entries[0]?.currency : undefined;
+      if (live && last && !chosen.current) { setCurrency(last); setFromLast(true); }
+    });
     return () => { live = false; };
   }, [request, tenantId]);
-  if (!campaigns) return null;
-  return <GeneralGiftDialog endpoint={`/api/workspaces/${tenantId}/giving`} tenantId={tenantId} campaigns={campaigns} defaults={person ? { person } : undefined} submitClassName="bg-foreground text-background font-semibold hover:bg-foreground/90 disabled:opacity-40" open onOpenChange={(open) => { if (!open) onClose(); }}
-    onSaved={() => { notify.success(t("giftSaved")); onClose(); router.refresh(); }} />;
+  async function submit(form: FormData) {
+    const value = (name: string) => String(form.get(name) ?? "").trim() || null;
+    const amountCents = parseCents(String(form.get("amount") ?? ""));
+    if (!amountCents) return setError(f("invalidAmount"));
+    if (!value("giftDate")) return setError(f("dateRequired"));
+    const campaignId = value("campaignId"), fundName = value("fundName");
+    const methodLabel = method === "other" ? otherMethod.trim() || null : t(`methods.${method}`);
+    if (campaignId && fundName) { setMore(true); return setError(giving("campaignOrFund")); }
+    if (looksLikeAccountNumber(methodLabel) || looksLikeAccountNumber(value("reference"))) return setError(f("accountNumber"));
+    if (!agreed) return setError(t("giftConfirm"));
+    setBusy(true); setError(""); setCheck(false);
+    const result = await request(`/api/workspaces/${tenantId}/giving/gifts`, { method: "POST", headers: { "Idempotency-Key": key.current }, body: {
+      amountCents, currency, giftDate: value("giftDate"), campaignId, fundName, contactId: person?.id ?? null, supporterName: person ? null : value("supporterName"),
+      methodLabel, reference: value("reference"), confirmed: true } });
+    setBusy(false);
+    if (!result.ok) {
+      // No usable answer: the gift may be there. The same key makes saving again safe; a conflict means an earlier try arrived with other details.
+      const lost = result.status === 0 || result.status >= 500;
+      setCheck(lost || result.status === 409);
+      return setError(lost ? t("giftMaybeRecorded") : result.error);
+    }
+    notify.success(t("giftSaved")); onClose(); router.refresh();
+  }
+  const currencyField = <QuickField id="qg-currency" label={f("fields.currency")}><NativeSelect id="qg-currency" value={currency} className="w-full" onChange={(event) => { chosen.current = true; setCurrency(event.target.value); }}>
+    {fundraisingCurrencies.map((code) => <NativeSelectOption key={code} value={code}>{code}</NativeSelectOption>)}
+  </NativeSelect></QuickField>;
+  return <QuickSheet formId="gift" title={t("giftSheetTitle")} context={ministryName && t("giftContext", { name: ministryName })} submitLabel={giving("recordGift")} busyLabel={f("saving")} busy={busy} error={error} onClose={onClose} onSubmit={(form) => void submit(form)}>
+    <QuickField id="qg-amount" label={t("amountIn", { currency })}><Input id="qg-amount" name="amount" inputMode="decimal" autoComplete="off" placeholder={t("amountPlaceholder")} className="!h-[70px] text-[29px] font-semibold" /></QuickField>
+    {!fromLast && currencyField}
+    <QuickField id="qg-donor" label={t("donor")}>
+      <div className="flex h-12 items-center gap-2 rounded-[12px] border bg-[var(--hv-field)] px-3">
+        <UserRound className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+        <span id="qg-donor" data-gift-person="" className={person ? "min-w-0 flex-1 truncate text-sm" : "text-muted-foreground min-w-0 flex-1 truncate text-sm"}>{person?.label ?? t("anonymous")}</span>
+        <RecordPicker endpoint={`/api/workspaces/${tenantId}/contacts`} toItem={(row) => ({ id: String(row.id), label: String(row.name) })} exclude={person ? [person.id] : []} title={giving("choosePerson")}
+          placeholder={giving("searchPeople")} emptyLabel={giving("noPeople")} align="end"
+          trigger={<Button type="button" size="sm" variant="ghost" className="h-11 text-xs" aria-label={person ? giving("changePerson") : giving("choosePerson")}>{person ? giving("change") : giving("choose")}</Button>} onSelect={(item) => setPerson(item)} />
+        {person && <Button type="button" size="icon" variant="ghost" className="size-11" aria-label={giving("clearPerson")} onClick={() => setPerson(null)}><X aria-hidden="true" /></Button>}
+      </div>
+    </QuickField>
+    {/* Words already typed stay when the project list arrives later. */}
+    {projectsOnTop
+      ? <QuickField id="qg-campaign" label={t("fund")}><NativeSelect id="qg-campaign" name="campaignId" defaultValue="" className="w-full">
+          <NativeSelectOption value="">{t("noFund")}</NativeSelectOption>{campaigns.map((campaign) => <NativeSelectOption key={campaign.id} value={campaign.id}>{campaign.name}</NativeSelectOption>)}
+        </NativeSelect></QuickField>
+      : <QuickField id="qg-fund" label={t("fund")}><Input id="qg-fund" name="fundName" value={fund} onChange={(event) => { setTypedFund(true); setFund(event.target.value); }} maxLength={120} autoComplete="off" placeholder={giving("fields.fundPlaceholder")} /></QuickField>}
+    <div className="grid grid-cols-2 gap-[10px]">
+      <QuickField id="qg-date" label={t("received")}><Input id="qg-date" name="giftDate" type="date" required defaultValue={date} /></QuickField>
+      <QuickField id="qg-method" label={t("method")}>
+        <NativeSelect id="qg-method" value={method} className="w-full" onChange={(event) => setMethod(event.target.value as Method)}>
+          {[...methods, "other" as const].map((key) => <NativeSelectOption key={key} value={key}>{t(`methods.${key}`)}</NativeSelectOption>)}
+        </NativeSelect>
+      </QuickField>
+    </div>
+    {method === "other" && <QuickField id="qg-other-method" label={t("otherMethod")}><Input id="qg-other-method" value={otherMethod} onChange={(event) => setOtherMethod(event.target.value)} maxLength={80} autoComplete="off" /></QuickField>}
+    <QuickField id="qg-reference" label={t("reference")}><Input id="qg-reference" name="reference" maxLength={120} autoComplete="off" /></QuickField>
+    <Button type="button" variant="ghost" className="min-h-11 justify-start px-0 text-sm" aria-expanded={more} onClick={() => setMore((open) => !open)}>
+      {t("moreDetails")}{more ? <ChevronUp aria-hidden="true" className="size-4" /> : <ChevronDown aria-hidden="true" className="size-4" />}
+    </Button>
+    {/* Hidden rather than removed, so what was typed here still goes with the gift. */}
+    <div hidden={!more} className="flex flex-col gap-[15px]">
+      {fromLast && currencyField}
+      {!person && <QuickField id="qg-name" label={giving("fields.supporterName")}><Input id="qg-name" name="supporterName" maxLength={120} autoComplete="off" /></QuickField>}
+      {projectsOnTop && <QuickField id="qg-other-fund" label={giving("fields.fund")}><Input id="qg-other-fund" name="fundName" value={fund} onChange={(event) => setFund(event.target.value)} maxLength={120} autoComplete="off" placeholder={giving("fields.fundPlaceholder")} /></QuickField>}
+    </div>
+    {check && <Link href={`/workspaces/${tenantId}/giving/gifts`} onClick={onClose} className="text-primary flex min-h-11 items-center text-sm font-medium underline underline-offset-4">{t("openGifts")}</Link>}
+    <Field orientation="horizontal" className="min-h-11">
+      <Checkbox id="qg-confirm" checked={agreed} onCheckedChange={(checked) => setAgreed(checked === true)} />
+      <FieldLabel htmlFor="qg-confirm" className="text-sm font-normal">{f("attest")}</FieldLabel>
+    </Field>
+  </QuickSheet>;
 }

@@ -13,6 +13,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { chipLook, chipLookOn } from "@/components/ui/chip-look";
 import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
 import { ChipRow } from "@/components/discover/discover-chips";
@@ -26,7 +27,7 @@ import { PlatformLogo } from "@/components/social/platform-logo";
 import { WeekView } from "@/components/calendar/week-view";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
-import { PhoneListHead, phoneListSlot } from "@/components/phone-nav/phone-list-head";
+import { PhoneListHead, phoneListBody, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
@@ -183,8 +184,8 @@ export function CalendarWorkspace({ tenantId, api, connection, noticeVersion, so
     {events_ && overlayOn && posts.partial && <Alert role="status" data-testid="social-partial"><TriangleAlert aria-hidden="true" /><AlertDescription>{t("socialPartial")}</AlertDescription></Alert>}
   </>;
   const sourceChips = sources.length > 1 && events_ && <div role="group" aria-label={t("sourceFilter")} className="flex flex-wrap items-center gap-2" data-testid="source-filter">
-    <Button type="button" size="responsive" variant={selection.size === 0 ? "default" : "outline"} aria-pressed={selection.size === 0} onClick={() => setSelection(new Set())} data-testid="source-all">{t("allSources")}</Button>
-    {sources.map((source) => <Button key={source.id} type="button" size="responsive" variant={selection.has(source.id) ? "default" : "outline"} aria-pressed={selection.has(source.id)} onClick={() => setSelection(toggleSource(selection, source.id, sources.map((item) => item.id)))} data-testid={`source-${source.id}`}>
+    <Button type="button" size="responsive" variant="outline" className={cn(chipLook, selection.size === 0 && chipLookOn)} aria-pressed={selection.size === 0} onClick={() => setSelection(new Set())} data-testid="source-all">{t("allSources")}</Button>
+    {sources.map((source) => <Button key={source.id} type="button" size="responsive" variant="outline" className={cn(chipLook, selection.has(source.id) && chipLookOn)} aria-pressed={selection.has(source.id)} onClick={() => setSelection(toggleSource(selection, source.id, sources.map((item) => item.id)))} data-testid={`source-${source.id}`}>
       <CalendarLogo source={source.kind} />{source.name}</Button>)}
   </div>;
   const socialSwitch = socialOverlay && events_ && <label className="flex min-h-11 items-center gap-2 text-sm lg:min-h-9"><Switch checked={overlayOn} onCheckedChange={(value) => go({ social: value ? "1" : null })} data-testid="social-toggle" />{t("showSocial")}</label>;
@@ -218,7 +219,7 @@ export function CalendarWorkspace({ tenantId, api, connection, noticeVersion, so
     const needle = unifiedPhone ? query.trim().toLowerCase() : "";
     const filteredList = needle ? list.filter((event) => event.title.toLowerCase().includes(needle)) : list;
     const dayEvents = view === "month" ? getAgendaEventsForDay(filteredList, date) : [];
-    const chip = "inline-flex h-8 items-center whitespace-nowrap rounded-full border px-3 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground group-data-[state=on]:border-transparent group-data-[state=on]:bg-foreground group-data-[state=on]:text-background";
+    const chip = "inline-flex h-8 items-center whitespace-nowrap rounded-full border px-3 text-xs font-medium text-muted-foreground transition-colors group-hover:text-foreground group-data-[state=on]:bg-foreground/10 group-data-[state=on]:text-foreground";
     const unifiedRow = (event: CalendarEvent) => {
       const entry = entries.get(event.id);
       const timeText = event.allDay ? t("allDay") : time.format(event.start);
@@ -236,7 +237,7 @@ export function CalendarWorkspace({ tenantId, api, connection, noticeVersion, so
       </>;
     };
     const optionsSheet = <Sheet open={optionsOpen} onOpenChange={setOptionsOpen}>
-      <SheetContent side="bottom" className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-[25px] p-0 pb-[env(safe-area-inset-bottom)]" data-testid="phone-calendar-options">
+      <SheetContent fit side="bottom" className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-[25px] p-0 pb-[env(safe-area-inset-bottom)]" data-testid="phone-calendar-options">
         <SheetHeader className="flex-row items-center justify-between gap-2"><SheetTitle className="text-[17px]">{t("phone.calendars")}</SheetTitle><SheetDescription className="sr-only">{t("phone.calendarsDescription")}</SheetDescription>
           <Button type="button" variant="ghost" size="responsive" className="me-8" onClick={() => { setVersion((value) => value + 1); setOptionsOpen(false); }} data-testid="refresh"><RotateCw aria-hidden="true" />{t("refresh")}</Button></SheetHeader>
         <div className="space-y-4 px-4 pb-4">{sourceChips}{socialSwitch}<div className="border-t pt-3">{accountChip}</div></div>
@@ -271,7 +272,7 @@ export function CalendarWorkspace({ tenantId, api, connection, noticeVersion, so
             <ChipRow label={t("viewLabel")} labelHidden className="mx-0 px-0" chips={viewChips} />
           </div>
           <p data-phone-count {...phoneListSlot("count")} className="sr-only">{t("phone.count", { count: filteredList.length })}</p>
-        </PhoneListHead>
+        <div {...phoneListBody} className="space-y-3">
         <div className="flex items-center gap-1" role="toolbar" aria-label={t("toolbar")}>
           {events_ && <button type="button" onClick={() => setOptionsOpen(true)} aria-haspopup="dialog" aria-label={t("phone.calendarsPicker", { name: shownName })} className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-md px-1 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" data-testid="phone-calendars">
             <Layers className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="min-w-0 truncate">{shownName}</span><ChevronDown className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -304,6 +305,8 @@ export function CalendarWorkspace({ tenantId, api, connection, noticeVersion, so
             {view === "agenda" && <div className="overflow-hidden rounded-xl border bg-card"><AgendaView unifiedPhone currentDate={date} events={filteredList} renderRow={unifiedRow} onEventSelect={(event) => setSelected(event.id)} /></div>}
             {weekGrid}
           </div>}
+        </div>
+        </PhoneListHead>
         {optionsSheet}
         {panels}
       </div>;
@@ -314,7 +317,7 @@ export function CalendarWorkspace({ tenantId, api, connection, noticeVersion, so
         <div className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <ToggleGroup type="single" spacing={1} value={view} onValueChange={(value) => { if (value) go({ view: value === "month" ? null : value }); }} aria-label={t("viewLabel")} className="w-max" data-testid="view-switch">
             {calendarViews.filter((value) => value !== "availability" || availabilityOn).map((value) => <ToggleGroupItem key={value} value={value} aria-label={t(`views.${value}`)} data-testid={`view-${value}`}
-              className="group h-11 shrink-0 rounded-full border-0 bg-transparent px-0 shadow-none hover:bg-transparent data-[state=on]:bg-transparent"><span className={chip}>{t(`views.${value}`)}</span></ToggleGroupItem>)}
+              className="group h-11 shrink-0 rounded-full border-0 bg-transparent px-0 shadow-none before:hidden"><span className={chip}>{t(`views.${value}`)}</span></ToggleGroupItem>)}
           </ToggleGroup>
         </div>
         <PhoneRoundButton label={t("newEvent")} onClick={() => setForm({ item: null })} data-testid="new-event"><CalendarPlus aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>

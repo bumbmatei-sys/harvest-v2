@@ -137,17 +137,14 @@ test("People list: a filled list with tags, saved lists, filters and the phone c
   await card().getByRole("button", { name: "Clear filters" }).click();
   for (const mode of ["light", "dark"] as const) await audit(page, "people-filled", mode, 1440);
 
-  // Phone: the count sits on the chips' row at the right (founder's People reference, 18 Dec 2026). The order holds.
+  // Phone: the order holds.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${root}/crm/people`);
   await hydrated(page);
   await expect(page.locator("main [data-phone-count]")).toHaveText("6 people");
   expect(await phoneListOrderProblems(page)).toEqual([]);
-  const rowTops = await page.evaluate(() => {
-    const top = (selector: string) => document.querySelector(selector)?.getBoundingClientRect().top ?? NaN;
-    return { count: top("main [data-phone-count]"), chips: top('main [data-phone-slot="chips"]') };
-  });
-  expect(Math.abs(rowTops.count - rowTops.chips)).toBeLessThan(24); // the count shares the chips' row at the right
+  // No counter is drawn beside the chips; it stays in the page for screen readers.
+  expect((await page.locator("main [data-phone-count]").boundingBox())!.width).toBeLessThanOrEqual(1.5);
   await expect(page.locator("main [data-phone-rows] li")).toHaveCount(6);
   for (const mode of ["light", "dark"] as const) await audit(page, "people-filled", mode, 390);
   expect(errors).toEqual([]);

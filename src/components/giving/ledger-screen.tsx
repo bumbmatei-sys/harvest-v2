@@ -3,9 +3,10 @@
 import { usePhoneList } from "@/hooks/use-phone-list";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
-import { Coins, Download, Ellipsis, Eye, HandCoins, MoreHorizontal, Pencil, Plus, Search, SlidersHorizontal, Trash2, TriangleAlert, Wallet } from "lucide-react";
+import { Coins, Download, Ellipsis, FolderKanban, Heart, Eye, HandCoins, MoreHorizontal, Pencil, Plus, Search, SlidersHorizontal, Trash2, TriangleAlert, Wallet } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRequest } from "@/hooks/use-request";
 import { useCreateIntent } from "@/hooks/use-create-intent";
@@ -29,6 +30,7 @@ import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { LedgerFilterButton, LedgerFilterChips } from "./ledger-filters";
+import { useCategoryName } from "./use-category-name";
 import { LedgerPhoneRows } from "./ledger-phone-rows";
 import { LedgerEntrySheet } from "./ledger-entry-sheet";
 import { LedgerCharts, LedgerPhoneStats } from "./ledger-charts";
@@ -44,20 +46,21 @@ const tabs: readonly Tab[] = ["all", "income", "expense"];
  * PhoneListHead orders the search with More and add, the type pills with the filter button, the filter chips and the count, then the totals and the
  * rows by day.
  */
-export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: string; initial: LedgerPage; campaigns: { id: string; name: string }[] }) {
+export function LedgerScreen({ tenantId, initial, campaigns, canCreateProject = false }: { tenantId: string; initial: LedgerPage; campaigns: { id: string; name: string }[]; /** campaigns:write: "New project" is offered while there is none. */ canCreateProject?: boolean }) {
   const t = useTranslations("Ledger"), g = useTranslations("ComponentsAppShell"), format = useFormatter(), locale = useLocale(), request = useRequest();
   const api = `/api/workspaces/${tenantId}/giving/ledger`;
   const [filters, setFilters] = useState<LedgerFilters>({});
   const [page, setPage] = useState(initial), [state, setState] = useState<"ready" | "loading" | "error">("ready"), [more, setMore] = useState(false);
   const [query, setQuery] = useState(""), [currency, setCurrency] = useState<string | null>(null);
   const [open, setOpen] = useState<LedgerEntry | null>(null), [editing, setEditing] = useState<LedgerEntry | null>(null), [voiding, setVoiding] = useState<LedgerEntry | null>(null);
-  const [creating, setCreating] = useState(false);
-  const seq = useRef(0);
+  const [creating, setCreating] = useState(false), [unfolded, setUnfolded] = useState(true);
+  const seq = useRef(0), search = useRef("");
   useCreateIntent("expense", () => setCreating(true));
 
   const campaignNames = useMemo(() => new Map(campaigns.map((campaign) => [campaign.id, campaign.name])), [campaigns]);
   const campaignName = useCallback((entry: LedgerEntry) => (entry.campaignId && campaignNames.get(entry.campaignId)) || null, [campaignNames]);
-  const title = useCallback((entry: LedgerEntry) => entry.kind === "expense" ? entry.category : t(`kinds.${entry.kind}`), [t]);
+  const categoryName = useCategoryName();
+  const title = useCallback((entry: LedgerEntry) => entry.kind === "expense" ? categoryName(entry.category) : t(`kinds.${entry.kind}`), [t, categoryName]);
   const caption = useCallback((entry: LedgerEntry) => [campaignName(entry), entry.note].filter(Boolean).join(" · ") || t(`types.${entry.type}`), [campaignName, t]);
   // Categories offered by the filter: those seen in the loaded rows, plus the one filtered on.
   const categories = useMemo(() => [...new Set([...page.entries.map((entry) => entry.category), ...(filters.category ? [filters.category] : [])])].sort(), [page.entries, filters.category]);
@@ -65,7 +68,7 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
   const load = useCallback(async (next: LedgerFilters, offset = 0) => {
     const mine = ++seq.current;
     if (offset) setMore(true); else setState("loading");
-    const result = await request<LedgerPage>(`${api}${ledgerQuery(next, { offset })}`, { method: "GET" });
+    const result = await request<LedgerPage>(`${api}${ledgerQuery(next, { offset }, search.current)}`, { method: "GET" });
     if (mine !== seq.current) return;
     setMore(false);
     if (!result.ok) { setState("error"); return; }
@@ -81,12 +84,14 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
   }, [tenantId, load]);
   const reload = () => { setOpen(null); void load(filters); };
 
-  const shown = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    if (!needle) return page.entries;
-    return page.entries.filter((entry) => [title(entry), entry.note ?? "", campaignName(entry) ?? "", entry.currency].some((text) => text.toLowerCase().includes(needle)));
-  }, [page.entries, query, title, campaignName]);
-  const count = query.trim() ? shown.length : page.count;
+  // Search runs on the server over the whole ledger, a moment after typing stops.
+  const needle = query.trim();
+  useEffect(() => {
+    if (needle === search.current) return;
+    const timer = window.setTimeout(() => { search.current = needle; void load(filters); }, 300);
+    return () => window.clearTimeout(timer);
+  }, [needle, filters, load]);
+  const shown = page.entries, count = page.count;
   const tab: Tab = filters.type ?? "all";
   const filtered = Boolean(filters.type || filters.from || filters.category || filters.campaignId || query.trim());
 
@@ -139,7 +144,7 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
   const chartTotal = page.totals.find((total) => total.currency === chartCurrency);
   const totals = chartTotal && <div data-ledger-totals="" data-ledger-currency={chartTotal.currency}>
     <div className="phone-list:hidden"><LedgerCharts aggregates={page} total={chartTotal} currencies={currencies} ranged={Boolean(filters.from || filters.to)} onCurrency={setCurrency} /></div>
-    <div className="hidden phone-list:block">{!unified && <LedgerPhoneStats aggregates={page} total={chartTotal} />}</div>
+    <div className="hidden phone-list:block [[data-unified-phone]_&]:hidden">{!unified && <LedgerPhoneStats aggregates={page} total={chartTotal} />}</div>
   </div>;
 
   const empty = filtered
@@ -147,7 +152,7 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
     : <EmptyState icon={Wallet} title={t("empty")} size="compact" action={addButton} />;
   const failed = <Alert variant="destructive" role="alert"><TriangleAlert aria-hidden="true" /><AlertDescription className="flex flex-wrap items-center gap-2">{t("loadFailed")}
     <Button type="button" variant="outline" size="sm" onClick={() => void load(filters)}>{t("retry")}</Button></AlertDescription></Alert>;
-  const loadMore = page.entries.length < page.count && !query.trim()
+  const loadMore = page.entries.length < page.count
     ? <div className="flex justify-center"><Button type="button" variant="outline" className="min-h-11" disabled={more} onClick={() => void load(filters, page.entries.length)}>{more && <Spinner decorative size="sm" />}{t("loadMore")}</Button></div> : null;
   const filterButton = <LedgerFilterButton filters={filters} categories={categories} campaigns={campaigns} onChange={(draft) => apply({ type: filters.type, ...draft })} />;
   const chips = <LedgerFilterChips filters={filters} campaigns={campaigns} onRemove={(keys) => { const next = { ...filters }; for (const key of keys) delete next[key]; apply(next); }} />;
@@ -159,10 +164,18 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
         <h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("title")}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(page.count, "integer")}</Badge></h1>
         <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count })}</span></p></div>
       <div data-density="compact" data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1 lg:gap-2">
-        <div className="hidden lg:contents">{exportButton}{addButton}</div>
-        <PhoneMoreSheet title={t("title")} label={t("moreActions")} actions={[
+        <div className="hidden lg:contents">
+          {campaigns.length > 0 && <Button variant="ghost" asChild><Link href={`/workspaces/${tenantId}/giving/ledger?view=projects`} data-ledger-projects=""><FolderKanban aria-hidden="true" />{t("byProject")}</Link></Button>}
+          {exportButton}
+          {campaigns.length === 0 && canCreateProject && <Button variant="ghost" asChild><Link href={`/workspaces/${tenantId}/campaigns/new`}><FolderKanban aria-hidden="true" />{t("newProject")}</Link></Button>}
+          <Button variant="outline" asChild><Link href={`/workspaces/${tenantId}/giving/gifts?create=gift`}><Heart aria-hidden="true" />{t("recordGift")}</Link></Button>
+          {addButton}</div>
+        <PhoneMoreSheet title={t("title")} label={t("moreActions")} className="[[data-unified-phone]_&]:lg:hidden" actions={[
+          // The existing Record gift form, on the Gifts screen; first, beside the Add expense the sheet puts on top.
+          { id: "gift", label: t("recordGift"), icon: Heart, href: `/workspaces/${tenantId}/giving/gifts?create=gift` },
           { id: "filters", label: t("filters"), icon: SlidersHorizontal, checked: Boolean(filters.from || filters.to || filters.category || filters.campaignId) || undefined, onSelect: () => document.querySelector<HTMLElement>("main [data-ledger-filters]")?.click() },
           { id: "export", label: t("export"), icon: Download, href: exportHref },
+          { id: "projects", label: t("byProject"), icon: FolderKanban, href: `/workspaces/${tenantId}/giving/ledger?view=projects`, hidden: campaigns.length === 0 },
           ...(currencies.length > 1 && chartCurrency ? currencies.map((code) => ({ id: `currency-${code}`, label: code, icon: Coins, checked: chartCurrency === code, onSelect: () => setCurrency(code) })) : []),
         ]} />
         <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")} className="lg:hidden [[data-unified-phone]_&]:hidden"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
@@ -182,7 +195,7 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
     <div {...phoneListFlat} className="hidden space-y-3 phone-list:block" data-density="compact">
       <div {...phoneListSlot("lead")} className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("phoneSearch")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
-      <div {...phoneListSlot("chips")} className="[[data-unified-phone]_&]:flex [[data-unified-phone]_&]:flex-col [[data-unified-phone]_&]:gap-3">{unified && chartTotal && <LedgerBalancePanel total={chartTotal} />}<ChipRow label={t("typeTabs")} labelHidden className="mx-0 px-0" chips={tabs.map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => apply({ ...filters, type: value === "all" ? undefined : value }) }))} /></div>
+      <div {...phoneListSlot("chips")} className="[[data-unified-phone]_&]:flex [[data-unified-phone]_&]:flex-col [[data-unified-phone]_&]:gap-4">{unified && chartTotal && <LedgerBalancePanel total={chartTotal} />}<ChipRow label={t("typeTabs")} labelHidden className="mx-0 px-0" chips={tabs.map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => apply({ ...filters, type: value === "all" ? undefined : value }) }))} /></div>
       <div {...phoneListSlot("chips-end")}>{filterButton}</div>
       {/* Only when a filter is set, as the CRM list: an empty place would add a row gap above the count. */}
       {(filters.from || filters.to || filters.category || filters.campaignId) && <div {...phoneListSlot("filters")}>{chips}</div>}
@@ -192,7 +205,8 @@ export function LedgerScreen({ tenantId, initial, campaigns }: { tenantId: strin
 
     <div className="hidden phone-list:block" data-ledger-phone="">
       {state === "error" ? failed : state === "loading" ? <div className="flex justify-center py-8"><Spinner label={t("loading")} /></div>
-        : shown.length ? <div className="space-y-3"><LedgerPhoneRows entries={shown} title={title} caption={caption} label={t("listLabel")} onOpen={setOpen} />{loadMore}</div> : phoneList && empty}
+        : shown.length ? <div className="space-y-3"><LedgerPhoneRows entries={shown} title={title} caption={caption} label={t("listLabel")} onOpen={setOpen}
+          group={{ open: unfolded, onOpenChange: setUnfolded, addLabel: t("addExpense"), onAdd: () => setCreating(true) }} />{loadMore}</div> : phoneList && empty}
     </div>
 
     <div className="phone-list:hidden">

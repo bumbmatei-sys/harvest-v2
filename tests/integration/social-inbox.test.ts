@@ -8,6 +8,7 @@ import { inboxCapabilities, socialPlatforms } from "../../src/lib/social/platfor
 import { changeMemberAccess } from "../../src/server/access";
 import { useKeyProvider } from "../../src/server/connect-key-provider";
 import * as crmTasks from "../../src/server/crm-tasks";
+import { createCampaign, pickCampaigns } from "../../src/server/campaigns";
 import { drainJobs } from "../../src/server/jobs/service";
 import { enqueueJob } from "../../src/server/jobs/outbox";
 import { FakeProvider } from "../../src/server/social/fake-provider";
@@ -84,6 +85,22 @@ beforeAll(async () => {
 });
 afterEach(() => expect(network).not.toHaveBeenCalled());
 afterAll(async () => { network?.mockRestore(); useKeyProvider(null); await f?.close(); });
+
+it("a caller that stops waiting ends the provider read, and nothing is written", async () => {
+  const rows = async () => Number((await f.db.execute(sql`select count(*) as n from social_inbox_scan_items`)).rows[0].n);
+  const before = await rows(), signals: AbortSignal[] = [];
+  const slow = vi.spyOn(provider, "listInbox").mockImplementation((_credential, request: InboxListQuery) => {
+    if (request.signal) signals.push(request.signal);
+    return new Promise(() => {});
+  });
+  const started = Date.now();
+  await expect(listInbox(f.db, people.owner, people.tenant, {}, deps, AbortSignal.timeout(100))).rejects.toThrow();
+  expect(Date.now() - started).toBeLessThan(2_000);
+  expect(signals.length).toBeGreaterThan(0);
+  expect(signals.every((signal) => signal.aborted)).toBe(true);
+  expect(await rows()).toBe(before);
+  slow.mockRestore();
+});
 
 it("reports the Publish inventory, isolates account and kind identity, and keeps unverified connections explicit", async () => {
   const first = await list({ account: accounts("facebook") });
@@ -253,6 +270,21 @@ it("links a real same-ministry contact explicitly and creates a CRM task under e
   expect(itemVersion).toBe(link.version + 1);
   await expect(followUp()).rejects.toMatchObject({ status: 409 });
   expect((await f.admin.query("select count(*)::int from contact_consents")).rows[0].count).toBe(0);
+});
+
+it("links a conversation to a live project of the same ministry, and unlinks it", async () => {
+  const item = await open();
+  const make = async (user: string, tenant: string, name: string) => (await createCampaign(f.db, user, tenant,
+    { type: "conference", name, country: "US", cityRegion: "Example City", startDate: "2099-03-01", endDate: "2099-03-03", timeZone: "UTC", structure: "single" }, randomUUID())).id;
+  const local = await make(people.owner, people.tenant, "Spring conference"), archived = await make(people.owner, people.tenant, "Old conference"), foreign = await make(people.outsider, people.other, "Other ministry");
+  await f.admin.query("update campaigns set archived_at = now() where id=$1", [archived]);
+  for (const campaignId of [foreign, archived]) await expect(patch(item.id, item.version, { action: "linkProject", campaignId })).rejects.toMatchObject({ status: 404 });
+  const linked = await patch(item.id, item.version, { action: "linkProject", campaignId: local });
+  const stored = async () => (await f.admin.query("select campaign_id from social_inbox_items where id=$1", [item.id])).rows[0].campaign_id;
+  expect(await stored()).toBe(local);
+  expect((await pickCampaigns(f.db, people.owner, people.tenant, null)).rows.map((row) => row.id)).toEqual([local]);
+  await patch(item.id, linked.version, { action: "linkProject", campaignId: null });
+  expect(await stored()).toBeNull();
 });
 
 it("rechecks the reply window and refuses revoked connections or demoted senders before dispatch", async () => {

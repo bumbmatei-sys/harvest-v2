@@ -70,9 +70,13 @@ test("personal Home body: verse save, favorites, learning, communities with unre
     videoUrl: null, coverFileId: null, attachmentIds: [], commentsOff: false, likesOff: false } })).ok()).toBe(true);
   expect((await member.request.post("/api/discover/saves", { headers: { origin }, data: { type: "course", id: created.id } })).ok()).toBe(true);
 
+  // A pinned prayer shows in Recently saved, and opens itself.
+  const prayer = await (await member.request.post("/api/account/prayers", { headers: { origin }, data: { action: "create", title: "Synthetic pinned prayer", body: "" } })).json() as { id: string };
+  expect((await member.request.post("/api/account/pins", { headers: { origin }, data: { itemType: "prayer", itemId: prayer.id } })).ok()).toBe(true);
   await member.goto("/account/welcome");
   const body = member.locator("[data-personal-home-body]");
   await expect(body).toBeVisible();
+  await expect(member.locator("[data-phone-header-row] [data-phone-destination]")).toHaveText("Personal");
   await expect(body.getByRole("heading", { level: 2 })).toHaveText(["Favorites", "Continue learning", "My communities", "Upcoming events", "Recently saved"]);
   // The verse: today's verse from the reader's content, a link to the reader, and a save that is the Bible's own bookmark.
   await expect(body.locator("[data-home-verse]")).toContainText("Verse of the day");
@@ -83,20 +87,23 @@ test("personal Home body: verse save, favorites, learning, communities with unre
   await member.reload();
   await expect(body.locator("[data-home-verse]").getByRole("button", { name: "Remove saved verse" })).toBeVisible();
   // Favorites: Bible, Learning, Notes, Saved by default; Customize Home changes them.
-  await expect(body.locator("[data-home-favorite]")).toHaveText(["Bible", "Learning", "Notes", "Events"]);
+  await expect(body.locator("[data-home-favorite]")).toHaveText(["Bible", "Learning", "Notes", "Prayer"]);
   await body.getByRole("button", { name: "Customize Home" }).last().click();
   const sheet = member.getByRole("dialog", { name: "Customize Home" });
   await Promise.all([member.waitForResponse((response) => response.url().endsWith("/api/account/home-prefs") && response.request().method() === "PUT" && response.ok()), sheet.locator('[data-home-customize-app="notes"]').click()]);
   await sheet.getByRole("button", { name: "Done" }).click();
-  await expect(body.locator("[data-home-favorite]")).toHaveText(["Bible", "Learning", "Events"]);
+  await expect(body.locator("[data-home-favorite]")).toHaveText(["Bible", "Learning", "Prayer"]);
   // The choice is saved on the person's profile: it is still there after a reload.
   await member.reload();
-  await expect(body.locator("[data-home-favorite]")).toHaveText(["Bible", "Learning", "Events"]);
+  await expect(body.locator("[data-home-favorite]")).toHaveText(["Bible", "Learning", "Prayer"]);
   // The real screens behind each group.
   await expect(body.locator("[data-home-continue]")).toContainText("Walking with God");
   const communities = body.locator('[data-home-group="myCommunities"]');
   await expect(communities.getByRole("link", { name: /Youth Group/ })).toHaveAttribute("href", `/communities/${slug}/forum`);
   await expect(communities).toContainText(/\d+ new/);
+  // Two members here: a count of 1 to 4 stays hidden.
+  await expect(communities).not.toContainText(/\d+ members/);
+  await expect(body.locator('[data-home-group="recentlySaved"]').getByRole("link", { name: /Synthetic pinned prayer/ })).toHaveAttribute("href", `/account/prayer?open=${prayer.id}`);
   await expect(body.locator("[data-home-event]")).toContainText("Sunday gathering");
   await expect(body.locator('[data-home-group="recentlySaved"]')).toContainText("Walking with God");
   // A group folds and opens again.

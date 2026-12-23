@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, it } from "vitest";
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { testDatabase } from "../database";
@@ -7,6 +7,9 @@ import { users } from "../../src/db/schema";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { changeMemberAccess, leaveMinistry, removeMember } from "../../src/server/access";
 import { AccessError } from "../../src/server/permissions";
+import { writeNote } from "../../src/server/personal-notes";
+
+vi.mock("server-only", () => ({}));
 
 // Removing a member and leaving a ministry (Settings → Members and access). Runs under a restricted migration owner so the definer policies are real.
 let f: Awaited<ReturnType<typeof testDatabase>>, tenant: string, other: string;
@@ -73,4 +76,22 @@ it("two owners leaving at the same moment: exactly one leaves, the other is refu
   const refused = outcomes.find((o) => o.status === "rejected") as PromiseRejectedResult;
   expect((refused.reason as AccessError).status).toBe(409);
   expect((await f.admin.query("select 1 from workspace_members where tenant_id=$1 and role_id='owner'", [racing])).rowCount).toBe(1);
+});
+
+it("leaving or being removed takes nothing from the person's own account", async () => {
+  const person = "rl-keeps";
+  await f.db.insert(users).values({ id: person, name: person, email: `${person}@example.invalid`, emailVerified: true });
+  await f.admin.query("insert into personal_prayers(user_id,title) values ($1,'Synthetic prayer')", [person]);
+  await writeNote(f.db, person, { action: "note", title: "Synthetic note" });
+  const owned = async () => (await f.admin.query(`select (select count(*)::int from users where id=$1) as account, (select count(*)::int from personal_prayers where user_id=$1) as prayers,
+    (select count(*)::int from personal_notes where user_id=$1) as notes`, [person])).rows[0];
+  const before = await owned();
+  expect(before).toEqual({ account: 1, prayers: 1, notes: 1 });
+  await putMember(f.db, "rl-owner2", tenant, `${person}@example.invalid`, "member");
+  await leaveMinistry(f.db, person, tenant);
+  expect(await owned()).toEqual(before);
+  await putMember(f.db, "rl-owner2", tenant, `${person}@example.invalid`, "member");
+  await removeMember(f.db, "rl-owner2", tenant, person);
+  expect(await isMember(person)).toBe(false);
+  expect(await owned()).toEqual(before);
 });

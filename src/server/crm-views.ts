@@ -1,7 +1,8 @@
 import { message } from "../i18n/messages";
+import { requireAccount } from "./account-lock";
 import { and, asc, eq, isNull, or, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, crmSavedViews } from "../db/schema";
+import { auditLogs, crmSavedViews, workspaces } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import { fullState, objectTypes, systemViews, viewInput, viewPatch, viewState, type ObjectType, type ViewInput, type ViewPatch, type ViewState } from "../lib/crm-fields";
 import { loadDefinitions, resolveSourceReferences, resolveState, sourceAccessDenied } from "./crm-filters";
@@ -46,8 +47,10 @@ export function listViews(db: Database, userId: string, workspace: string, objec
     const rows = await visibleRows(tx, tenantId, userId, type);
     const saved = rows.map((row) => toView(row, writable)).flatMap((view) => !sourceLocked(role, view.state) ? [view]
       : options?.includeLocked ? [{ ...view, editable: false, locked: true }] : []);
+    // With Organizations off "No organization" is not offered; a direct link to it still opens.
+    const [ministry] = await tx.select({ organizations: workspaces.peopleOrganizations }).from(workspaces).where(eq(workspaces.tenantId, tenantId));
     return [
-      ...systemViews[type].map((view): SavedView => ({ id: view.id, name: view.name, objectType: type, kind: "system", state: fullState(view.state), version: 1, editable: false })),
+      ...systemViews[type].filter((view) => ministry?.organizations || view.id !== "system:no-company").map((view): SavedView => ({ id: view.id, name: view.name, objectType: type, kind: "system", state: fullState(view.state), version: 1, editable: false })),
       ...saved,
     ];
   });
@@ -73,6 +76,7 @@ export function createView(db: Database, userId: string, workspace: string, data
   return withTenant(db, userId, uuidInput.parse(workspace), writePermission(input.objectType), async (tx, tenantId, _role, role) => {
     resolveState(input.objectType, input.state, await loadDefinitions(tx, tenantId, input.objectType));
     await checkSources(tx, tenantId, role, input.state);
+    await requireAccount(tx, userId);
     const [row] = await tx.insert(crmSavedViews).values({ tenantId, objectType: input.objectType, name: input.name, ownerUserId: input.shared ? null : userId, state: input.state, createdBy: userId }).returning();
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "crm.view_create", targetId: row.id, metadata: { objectType: row.objectType, shared: String(input.shared) } });
     return toView(row, true);

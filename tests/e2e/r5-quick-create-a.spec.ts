@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Page } from "./helpers/test";
@@ -49,13 +50,36 @@ test("Quick create: Record gift, Follow-up and Reminder open in place and save t
   await expect(gift).toBeVisible();
   await expect(page).toHaveURL(/\/home/);
   await audit(page, "quick-gift");
+  // No gift yet: the currency is asked for in view.
+  await gift.getByLabel("Currency").selectOption("RON");
   await gift.getByLabel("Amount").fill("150.00");
+  // The amount is the sheet's main field (mockup: about 70px); the method is a list that starts on Cash, with Other typed.
+  expect((await gift.getByLabel("Amount").boundingBox())!.height).toBeGreaterThanOrEqual(68);
+  await expect(gift.getByLabel("Method", { exact: true })).toHaveValue("cash");
+  await gift.getByLabel("Method", { exact: true }).selectOption("other");
+  await gift.getByLabel("Other method").fill("Mobile money");
+  await gift.getByRole("button", { name: "More details" }).click();
   await gift.getByLabel(/^Name/).fill("Maria Santos");
   await gift.getByLabel("Our ministry confirmed this gift outside Harvest.").check();
+  // The server records the gift but its answer is lost: the sheet says so, and saving again records nothing twice.
+  let lose = true;
+  await page.route("**/giving/gifts", async (route) => {
+    if (route.request().method() !== "POST" || !lose) return route.continue();
+    lose = false; await route.fetch(); await route.abort();
+  });
+  await gift.getByRole("button", { name: "Record gift" }).click();
+  await expect(gift.getByRole("alert")).toContainText("may already be recorded");
+  await expect(gift.getByRole("link", { name: "Open Gifts" })).toBeVisible();
   await gift.getByRole("button", { name: "Record gift" }).click();
   await expect(gift).toBeHidden();
-  const gifts = await (await page.request.get(`${api}/giving/gifts`)).json() as { items?: { amountCents: string | number }[]; entries?: unknown[] };
-  expect(JSON.stringify(gifts)).toContain("15000");
+  const gifts = await (await page.request.get(`${api}/giving/gifts`)).json() as { entries: { amountCents: string; currency: string; methodLabel: string | null }[] };
+  expect(gifts.entries.map((entry) => [String(entry.amountCents), entry.currency, entry.methodLabel])).toEqual([["15000", "RON", "Mobile money"]]);
+  // The next gift opens in the newest gift's currency.
+  await openCreate(page, "gift");
+  await expect(page.getByRole("dialog").getByLabel("Amount · RON")).toBeVisible();
+  await expect(page.getByRole("dialog").getByLabel("Currency")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
 
   // Follow-up: a task linked to the person, "How" as the title's first words.
   await openCreate(page, "followUp");
@@ -82,4 +106,26 @@ test("Quick create: Record gift, Follow-up and Reminder open in place and save t
   await expect(reminder).toBeHidden();
   const mine = await (await page.request.get(`${api}/crm/tasks`)).json() as { tasks: { title: string }[] };
   expect(mine.tasks.map((task) => task.title)).toContain("Order the welcome packs");
+});
+
+test("Quick create: in a ministry with projects, a fund typed under More details keeps the keyboard and is checked against the project", async ({ page }) => {
+  test.setTimeout(200_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  expect((await page.request.post(`/api/workspaces/${tenant}/campaigns`, { headers: { ...headers, "Idempotency-Key": randomUUID() }, data: { name: "Tanzania outreach", type: "conference" } })).ok()).toBe(true);
+  await page.goto(`/workspaces/${tenant}/home`);
+  await openCreate(page, "gift");
+  const gift = page.getByRole("dialog");
+  await expect(gift.locator("#qg-campaign")).toBeVisible();
+  await gift.getByRole("button", { name: "More details" }).click();
+  const fund = gift.locator("#qg-other-fund");
+  await fund.pressSequentially("Building");
+  await expect(fund).toBeFocused();
+  await expect(fund).toHaveValue("Building");
+  await gift.locator("#qg-campaign").selectOption({ label: "Tanzania outreach" });
+  await gift.getByLabel("Amount").fill("10.00");
+  await gift.getByRole("button", { name: "Record gift" }).click();
+  await expect(gift.getByRole("alert")).toContainText("not both");
+  await expect(fund).toHaveValue("Building");
 });

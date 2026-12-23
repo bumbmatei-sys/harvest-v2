@@ -86,10 +86,14 @@ it("stems words, limits results to the selected translation and paginates withou
   const page = await first.json();
   expect(page).toEqual({
     version: "MOCK",
-    items: [{ book: "TST", chapter: 1, verse: 1, snippet: expect.stringContaining("running beside the silver fence") }],
+    total: 2,
+    items: [{ book: "TST", chapter: 1, verse: 1, snippet: expect.stringContaining("running beside the silver fence"), marks: expect.any(Array) }],
     next: "1.1.1",
   });
   expect(page.items[0].snippet).not.toMatch(/[\uE000\uE001]/);
+  expect(page.total).toBe(2);
+  const [[start, end]] = page.items[0].marks;
+  expect(page.items[0].snippet.slice(start, end)).toMatch(/^run/i);
   const second = await search(request("search?version=MOCK&q=runs&limit=1&after=1.1.1"));
   expect(await second.json()).toMatchObject({ items: [{ book: "TST", chapter: 1, verse: 3 }], next: null });
   expect((await search(request("search?version=MOCK&q=run&limit=51"))).status).toBe(400);
@@ -127,4 +131,29 @@ it("checks local integrity and publication approval before importing and retries
     ...metadata("BAD"), licenseReview: { reference: "Synthetic draft review", globalPublicationApproved: false },
   }, source, true)).rejects.toThrow("licence review");
   expect((await fixture.pool.query("select count(*)::int from bible_verses where version_code = 'MOCK'")).rows[0].count).toBe(4);
+});
+
+it("publishes a preview edition only with its own recorded approval, and never in production", async () => {
+  const importer = drizzle(fixture.admin, { schema });
+  const pending = (previewPublicationApproved?: boolean) => ({ ...metadata("PREVIEW"), licenseReview: { reference: "Synthetic preview review", globalPublicationApproved: false, previewPublicationApproved } });
+  await expect(importBible(importer, pending(), source, "preview")).rejects.toThrow("licence review");
+  await expect(importBible(importer, pending(true), source, true)).rejects.toThrow("licence review");
+  vi.stubEnv("HARVEST_ENV", "");
+  await expect(importBible(importer, pending(true), source, "preview")).rejects.toThrow("HARVEST_ENV");
+  vi.stubEnv("HARVEST_ENV", "production");
+  await expect(importBible(importer, pending(true), source, "preview")).rejects.toThrow("HARVEST_ENV");
+  vi.stubEnv("HARVEST_ENV", "staging");
+  vi.stubEnv("VERCEL_ENV", "production");
+  await expect(importBible(importer, pending(true), source, "preview")).rejects.toThrow("production");
+  vi.unstubAllEnvs();
+  expect((await books(request("books?version=PREVIEW"))).status).toBe(404);
+  vi.stubEnv("HARVEST_ENV", "test");
+  await expect(importBible(importer, pending(true), source, "preview")).resolves.toEqual({ code: "PREVIEW", status: "published" });
+  expect((await books(request("books?version=PREVIEW"))).status).toBe(200);
+  vi.unstubAllEnvs();
+});
+
+it("reads a gzipped file against the digest of its text", async () => {
+  const { readBibleSource } = await import("../../scripts/import-bible");
+  expect((await readBibleSource("data/bible/kjv.json.gz")).subarray(0, 10).toString()).toBe('{"books":[');
 });

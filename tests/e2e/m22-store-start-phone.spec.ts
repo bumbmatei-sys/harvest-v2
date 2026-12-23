@@ -53,7 +53,8 @@ test("M22 on phones: Store Dashboard with Start selling, start steps and Tools; 
     await phone.goto(`${root}/files`);
   } else await expect(phone.locator("[data-phone-tab=store]")).toHaveAttribute("href", `${root}/store`);
   await phone.goto(`${root}/store`);
-  await expect(await phonePageEntry(phone)).toHaveText("Dashboard");
+  // The Store tool opens on the product list (founder, 22 Dec 2026); the Dashboard stays one tap away in the same picker.
+  await expect(await phonePageEntry(phone)).toHaveText(unifiedNavOn ? "Products" : "Dashboard");
   await expect(await phonePageEntry(phone, "Dashboard")).toHaveAttribute("aria-current", "page");
   await closePageMenu(phone);
 
@@ -67,12 +68,12 @@ test("M22 on phones: Store Dashboard with Start selling, start steps and Tools; 
     await expect(start).not.toContainText(/Coaching|Membership|Workshop/);
     await expect(phone.locator("[data-store-step]")).toHaveCount(3);
     await expect(phone.locator("[data-store-step=page]")).toHaveAttribute("data-state", "next");
-    await expect(phone.locator("[data-store-step=page] a")).toHaveAttribute("href", `${root}/church-profile`);
+    await expect(phone.locator("[data-store-step=page] a")).toHaveAttribute("href", `${root}/link-in-bio`);
     await expect(phone.locator("[data-store-step=payments]")).toHaveAttribute("data-state", "waiting");
     await expect(phone.locator("[data-store-step=payments] a")).toHaveCount(0);
     await expect(phone.locator("[data-store-step=payments] [aria-disabled=true]")).toContainText("After paid selling launches");
     await expect(phone.locator("[data-store-step=product] a")).toHaveAttribute("href", `${root}/products`);
-    await expect(phone.locator("[data-store-tool]")).toHaveText(["Products", "Courses", "Communities", "Newsletter", "Link in bio"]);
+    await expect(phone.locator("[data-store-tool]")).toHaveText(["Products", "Courses", "Communities", "Newsletter", "Your page"]);
     await audit(phone, `start-${width}`);
   }
   // Three tiles to a row, square.
@@ -80,6 +81,15 @@ test("M22 on phones: Store Dashboard with Start selling, start steps and Tools; 
   expect(tiles[0].top).toBe(tiles[2].top);
   expect(tiles[3].top).toBeGreaterThan(tiles[0].top);
   expect(Math.abs(tiles[0].w - tiles[0].h)).toBeLessThanOrEqual(1);
+  // With nothing to sell yet, the product list's empty state is the same start steps.
+  if (unifiedNavOn) {
+    await phone.goto(`${root}/products`);
+    await expect(phone.locator("main [data-store-step]").filter({ visible: true })).toHaveCount(3);
+    await expect(phone.locator("main [data-store-step=product] a")).toHaveAttribute("href", `${root}/products/new`);
+    await audit(phone, "products-empty-390");
+    await phone.goto(`${root}/store`);
+  }
+
   // A step opens its screen.
   await phone.locator("[data-store-step=product] a").click();
   await expect(phone).toHaveURL(new RegExp(`${root}/products$`));

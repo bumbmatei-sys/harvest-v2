@@ -40,7 +40,7 @@ export function FileView({ file, load }: { file: ViewerFile; load: () => Promise
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [file.name, file.mime, attempt]);
 
-  if (!loaded) return <div className="space-y-3 p-4" aria-busy="true" aria-label={t("loading")} data-file-view="loading"><Skeleton className="h-6 w-2/3" /><Skeleton className="aspect-[3/4] w-full max-w-xl" /></div>;
+  if (!loaded) return <div className="space-y-3 p-4" role="status" aria-busy="true" aria-label={t("loading")} data-file-view="loading"><Skeleton className="h-6 w-2/3" /><Skeleton className="aspect-[3/4] w-full max-w-xl" /></div>;
   if (loaded.kind === "failed") return <div className="p-4" data-file-view="failed"><Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("failed")}
     <Button type="button" variant="outline" className="min-h-11 lg:min-h-8" onClick={() => { setLoaded(null); setAttempt(attempt + 1); }}>{t("retry")}</Button></AlertDescription></Alert></div>;
   if (loaded.kind === "pdf") return <PdfPages data={loaded.blob} name={file.name} />;

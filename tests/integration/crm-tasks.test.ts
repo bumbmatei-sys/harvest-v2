@@ -25,8 +25,8 @@ const outbox = (key: string) => fixture.admin.query("select kind, payload from o
 beforeAll(async () => {
   fixture = await testDatabase();
   await fixture.db.insert(users).values(["owner-a", "admin-a", "member-a", "member-a2", "viewer-a", "owner-b", "outsider"].map((id) => ({ id, name: `Synthetic ${id}`, email: `${id}@example.invalid` })));
-  tenantA = (await createWorkspace(fixture.db, "owner-a", "Tasks A")).tenantId;
-  tenantB = (await createWorkspace(fixture.db, "owner-b", "Tasks B")).tenantId;
+  tenantA = (await createWorkspace(fixture.db, "owner-a", "Tasks A", null, "Europe/Berlin")).tenantId;
+  tenantB = (await createWorkspace(fixture.db, "owner-b", "Tasks B", null, "Europe/Berlin")).tenantId;
   for (const [email, role] of [["admin-a", "admin"], ["member-a", "member"], ["member-a2", "member"], ["viewer-a", "viewer"]] as const) await putMember(fixture.db, "owner-a", tenantA, `${email}@example.invalid`, role);
   personA = (await createContact(fixture.db, "owner-a", tenantA, { name: "Synthetic Priscilla" })).id;
   companyA = (await createCompany(fixture.db, "owner-a", tenantA, { name: "Corinth Tents" })).id;
@@ -112,7 +112,7 @@ describe("tasks", () => {
     await expect(listTasks(fixture.db, "owner-a", tenantA, query({ assignee: "outsider" }))).rejects.toMatchObject({ status: 400 });
     // "Today" uses the Berlin day: due later today counts; due at midnight tonight does not.
     const today = new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Berlin" });
-    const tonight = zonedToInstant(`${today}T23:59`)!;
+    const tonight = zonedToInstant(`${today}T23:59`, "Europe/Berlin")!;
     if (tonight.getTime() > Date.now() + 60_000) {
       await createTask(fixture.db, "owner-a", tenantA, { title: "Due tonight", assigneeUserId: "owner-a", dueAt: tonight.toISOString() });
       expect((await listTasks(fixture.db, "owner-a", tenantA, query({ due: "today" }))).tasks.map((task) => task.title)).toEqual(["Due tonight"]);

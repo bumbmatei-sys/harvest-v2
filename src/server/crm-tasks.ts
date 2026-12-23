@@ -6,11 +6,14 @@ import type { Database, Transaction } from "../db/client";
 import { auditLogs, companies, contacts, crmNotes, crmNotificationPreferences, crmNotifications, crmTaskSubtasks, crmTasks, opportunities, taskProjects, users, workspaceMembers } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import {
-  BOARD_COLUMN_LIMIT, BOARD_DONE_PAGE, CALENDAR_LIMIT, RELATED_TASKS_LIMIT, TASK_PAGE_SIZE, boardColumns, nextDueAt, noteInput, notePatch, subtaskList, taskInput, taskMove, taskPatch,
-  zonedDay, zonedToInstant, type NoteInput, type NotePatch, type TaskBoardQuery, type TaskCalendarQuery, type TaskInput, type TaskMove, type TaskPatch, type TaskQuery, type TaskRepeat, type TaskStatus,
+  BOARD_COLUMN_LIMIT, BOARD_DONE_PAGE, CALENDAR_LIMIT, RELATED_TASKS_LIMIT, TASK_PAGE_SIZE, boardColumns, nextDueAt, noteInput, notePatch, subtaskList, taskInput, taskInputIn, taskMove, taskPatch, taskPatchIn,
+  zonedDay, zonedToInstant, type NoteInput, type NotePatch, type TaskBoardQuery, type TaskCalendarQuery, type TaskInput, type TaskMove, type TaskPatch, type TaskQuery, type TaskRepeat, type TaskStatus, taskUndoCompletion, type TaskUndoCompletion,
 } from "../lib/crm-tasks";
+import { ministryTimeZone } from "./ministry-time-zone";
+import { zonedStartOfDay } from "../lib/time-zone";
 import { likePattern } from "./crm-filters";
 import { emitCrmEvent } from "./crm-events";
+import { lockBoards } from "./board-lock";
 import { AccessError, can } from "./permissions";
 import { withTenant } from "./tenancy";
 import { fundraisingEnabled } from "./fundraising";
@@ -127,8 +130,12 @@ function taskPayload(task: TaskRow, actorId: string, subtasks?: SubtaskCounts) {
 export function createTask(db: Database, userId: string, workspace: string, data: TaskInput) {
   const parsed = taskInput.safeParse(data);
   if (!parsed.success) throw invalidTask();
-  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:write", (tx, tenantId, _role, access) =>
-    createTaskInTenant(tx, userId, tenantId, parsed.data, access));
+  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:write", async (tx, tenantId, _role, access) => {
+    // A wall-clock due time is in the ministry's own zone; a time that does not exist there is refused.
+    const input = taskInputIn(await ministryTimeZone(tx, tenantId)).safeParse(data);
+    if (!input.success) throw invalidTask();
+    return createTaskInTenant(tx, userId, tenantId, input.data, access);
+  });
 }
 
 /** Called with an authorized tenant transaction and tasks:write permission. `access` is the caller's role token (CRM read decides links). */
@@ -177,7 +184,7 @@ async function rollForward(tx: Transaction, userId: string, tenantId: string, do
   await checkCapacity(tx, tenantId, "tasks", 1);
   const id = randomUUID();
   const [next] = await tx.insert(crmTasks).values({
-    id, tenantId, title: done.title, body: done.body, priority: done.priority, dueAt: nextDueAt(done.dueAt, repeat), assigneeUserId,
+    id, tenantId, title: done.title, body: done.body, priority: done.priority, dueAt: nextDueAt(done.dueAt, repeat, new Date(), await ministryTimeZone(tx, tenantId)), assigneeUserId,
     contactId: done.contactId, companyId: done.companyId, opportunityId, createdBy: userId,
     status: "open", projectId: done.projectId, boardPosition: await endOfColumn(tx, tenantId, done.projectId, "open"), repeat, seriesId: done.seriesId,
   }).returning().catch(guarded);
@@ -306,9 +313,40 @@ export function updateTask(db: Database, userId: string, workspace: string, task
   const id = uuidInput.parse(task);
   const parsed = taskPatch.safeParse(data);
   if (!parsed.success) throw invalidTask();
-  const { version, archived, subtasks, ...input } = parsed.data;
-  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:write", (tx, tenantId, _role, access) =>
-    applyTaskChange(tx, userId, tenantId, access, id, version, input, archived, subtasks));
+  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:write", async (tx, tenantId, _role, access) => {
+    const zoned = taskPatchIn(await ministryTimeZone(tx, tenantId)).safeParse(data);
+    if (!zoned.success) throw invalidTask();
+    const { version, archived, subtasks, ...input } = zoned.data;
+    return applyTaskChange(tx, userId, tenantId, access, id, version, input, archived, subtasks);
+  });
+}
+
+/**
+ * Undo of a completion, in one transaction: the next occurrence a repeating task made is deleted (archived) and the task goes back to the status
+ * it had. The series allows one open task, so the order is that; a refusal of either change rolls both back. A next occurrence that someone has
+ * changed, completed or deleted since is left alone and the Undo is refused.
+ */
+export function undoCompletion(db: Database, userId: string, workspace: string, task: string, data: TaskUndoCompletion) {
+  const id = uuidInput.parse(task);
+  const parsed = taskUndoCompletion.safeParse(data);
+  if (!parsed.success) throw invalidTask();
+  const { status, version, nextTaskId } = parsed.data;
+  return withTenant(db, userId, uuidInput.parse(workspace), "tasks:write", async (tx, tenantId, _role, access) => {
+    const [done] = await tx.select({ status: crmTasks.status, version: crmTasks.version, seriesId: crmTasks.seriesId }).from(crmTasks)
+      .where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, id))).for("update");
+    if (!done) throw missingTask();
+    if (done.version !== version || done.status !== "done") throw stale();
+    if (nextTaskId) {
+      const [next] = await tx.select({ status: crmTasks.status, version: crmTasks.version, seriesId: crmTasks.seriesId, archivedAt: crmTasks.archivedAt }).from(crmTasks)
+        .where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, nextTaskId))).for("update");
+      // Version 1 and open: nobody has touched the occurrence since the completion made it.
+      if (nextTaskId === id || !next || !done.seriesId || next.seriesId !== done.seriesId || next.version !== 1 || next.status !== "open" || next.archivedAt) {
+        throw new AccessError(409, message("Errors.theNextTaskHasChanged"), { reason: "next_changed" });
+      }
+      await applyTaskChange(tx, userId, tenantId, access, nextTaskId, 1, {}, true, undefined);
+    }
+    return applyTaskChange(tx, userId, tenantId, access, id, version, { status }, undefined, undefined);
+  });
 }
 
 /**
@@ -322,14 +360,17 @@ export function moveTask(db: Database, userId: string, workspace: string, task: 
   if (!parsed.success) throw invalidTask();
   const { status, index, version } = parsed.data;
   return withTenant(db, userId, uuidInput.parse(workspace), "tasks:write", async (tx, tenantId, _role, access) => {
-    const [current] = await tx.select({ projectId: crmTasks.projectId, archivedAt: crmTasks.archivedAt, version: crmTasks.version }).from(crmTasks)
-      .where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, id))).for("update");
+    // The board's lock comes before any task row (lockBoards): read the project without a lock, lock it, then lock the task and check it did not move.
+    const renumbers = status !== "done" && index !== undefined;
+    const own = and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.id, id));
+    const [seen] = renumbers ? await tx.select({ projectId: crmTasks.projectId }).from(crmTasks).where(own) : [];
+    if (seen?.projectId) await lockBoards(tx, seen.projectId);
+    const [current] = await tx.select({ projectId: crmTasks.projectId, archivedAt: crmTasks.archivedAt, version: crmTasks.version }).from(crmTasks).where(own).for("update");
     if (!current || current.archivedAt) throw missingTask();
-    if (current.version !== version) throw stale();
+    if (current.version !== version || (renumbers && current.projectId !== seen?.projectId)) throw stale();
     let position: number | undefined;
     if (current.projectId && status !== "done" && index !== undefined) {
-      // Serialises moves inside one project, then renumbers the target column in one statement (only rows whose position changes).
-      await tx.select({ id: taskProjects.id }).from(taskProjects).where(and(eq(taskProjects.tenantId, tenantId), eq(taskProjects.id, current.projectId))).for("update");
+      // Renumbers the target column in one statement (only rows whose position changes).
       const column = await tx.select({ id: crmTasks.id }).from(crmTasks)
         .where(and(eq(crmTasks.tenantId, tenantId), eq(crmTasks.projectId, current.projectId), eq(crmTasks.status, status), isNull(crmTasks.archivedAt), ne(crmTasks.id, id)))
         .orderBy(asc(crmTasks.boardPosition), asc(crmTasks.createdAt), asc(crmTasks.id));
@@ -389,13 +430,13 @@ async function loadMembers(tx: Transaction, tenantId: string) {
     .where(eq(workspaceMembers.tenantId, tenantId)).orderBy(asc(users.name), asc(users.id));
   return rows.map((row) => ({ id: row.id, name: row.name || row.email }));
 }
-/** Start of a day (YYYY-MM-DD) in the CRM time zone, as an instant. */
-function dayStart(day: string) { return zonedToInstant(`${day}T00:00`); }
+/** Start of a day (YYYY-MM-DD) in the ministry's time zone, as an instant. */
+function dayStart(day: string, timeZone: string) { return zonedToInstant(`${day}T00:00`, timeZone) ?? zonedStartOfDay(Number(day.slice(0, 4)), Number(day.slice(5, 7)), Number(day.slice(8, 10)), timeZone); }
 function dayAfter(day: string) { const next = new Date(`${day}T12:00:00Z`); next.setUTCDate(next.getUTCDate() + 1); return next.toISOString().slice(0, 10); }
-/** Start of today and of tomorrow in the CRM time zone, as instants. */
-function dayBounds(now = new Date()) {
-  const today = zonedDay(now);
-  return { start: dayStart(today)!, end: dayStart(dayAfter(today))! };
+/** Start of today and of tomorrow in the ministry's time zone, as instants. */
+function dayBounds(now: Date, timeZone: string) {
+  const today = zonedDay(now, timeZone);
+  return { start: dayStart(today, timeZone), end: dayStart(dayAfter(today), timeZone) };
 }
 const notDone = ne(crmTasks.status, "done");
 const prioritySort = sql`case ${crmTasks.priority} when 'high' then 3 when 'medium' then 2 when 'low' then 1 else 0 end`;
@@ -404,7 +445,7 @@ const sortColumns = { due: crmTasks.dueAt, created: crmTasks.createdAt, updated:
 type Filters = Omit<TaskQuery, "status" | "sort" | "page">;
 /** The shared list and board filters. "me" means the signed-in member; a project filter names a project of this ministry. */
 async function taskFilters(tx: Transaction, userId: string, tenantId: string, query: Filters, members: { id: string }[], now: Date) {
-  const { start, end } = dayBounds(now);
+  const { start, end } = dayBounds(now, await ministryTimeZone(tx, tenantId));
   const assignee = query.assignee === "me" ? userId : query.assignee;
   if (assignee !== "any" && assignee !== "none" && !members.some((member) => member.id === assignee)) throw notMember();
   if (query.project !== "all" && query.project !== "none") {
@@ -493,7 +534,7 @@ export function getTaskBoard(db: Database, userId: string, workspace: string, qu
  */
 export function listTaskCalendar(db: Database, userId: string, workspace: string, query: TaskCalendarQuery) {
   return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId) => {
-    const start = dayStart(query.from), end = dayStart(dayAfter(query.to));
+    const timeZone = await ministryTimeZone(tx, tenantId), start = dayStart(query.from, timeZone), end = dayStart(dayAfter(query.to), timeZone);
     if (!start || !end) throw new AccessError(400, message("Errors.checkTheCalendarRange"));
     if (query.project !== "all" && query.project !== "none") {
       const [project] = await tx.select({ id: taskProjects.id }).from(taskProjects).where(and(eq(taskProjects.tenantId, tenantId), eq(taskProjects.id, query.project)));

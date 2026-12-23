@@ -1,3 +1,4 @@
+import { openAccountMenu } from "./helpers/account-menu";
 import { mkdir } from "node:fs/promises";
 import { expect as base, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -47,10 +48,10 @@ async function audit(page: Page, name: string) {
       expect(await smallTouchTargets(page, { heightOnly: true }), `${name} ${width} ${value} small targets`).toEqual([]);
       expect(await smallText(page), `${name} ${width} ${value} small text`).toEqual([]);
       // Viewport screenshots (what the phone shows), at the top and scrolled to the very end of the page and of any scrolling panel.
-      await page.screenshot({ path: `${shots}/${name}-${width}-${value}-top.png` });
+      await page.screenshot({ caret: "initial", path: `${shots}/${name}-${width}-${value}-top.png` });
       await page.evaluate(() => { for (const element of [document.scrollingElement!, ...document.querySelectorAll("[role=dialog] *")]) if (element.scrollHeight > element.clientHeight + 1) element.scrollTop = element.scrollHeight; });
       await settleForAxe(page);
-      await page.screenshot({ path: `${shots}/${name}-${width}-${value}-bottom.png` });
+      await page.screenshot({ caret: "initial", path: `${shots}/${name}-${width}-${value}-bottom.png` });
       await page.evaluate(() => { for (const element of [document.scrollingElement!, ...document.querySelectorAll("[role=dialog] *")]) element.scrollTop = 0; });
     }
   }
@@ -89,8 +90,8 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   await expect(home.locator("[data-home-empty=learning]")).toHaveText("No courses yet");
   if (!unifiedNavOn) await expect(home.locator("[data-home-empty=notifications]")).toHaveText("You are all caught up");
   await audit(member, "home-empty");
-  // Nothing to create yet (no community, FA-3): no +; since FA-8 the section has Dashboard and Activity, so its page pills draw the dock row.
-  await expect(member.locator("[data-phone-create]")).toHaveCount(0);
+  // The + is on every signed-in screen (navigation reference, 19 Dec 2026): with no community yet it still creates a reminder and a prayer.
+  await expect(member.locator("[data-phone-create]")).toHaveCount(unifiedNavOn ? 1 : 0);
   await expect(member.locator("[data-phone-dock]")).not.toHaveAttribute("data-dock-row");
 
   // Join, enrol and finish one lesson; the host then posts an announcement.
@@ -137,15 +138,15 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   // The app shell, not a guest page: no public footer line, and the Overview pages (Activity since FA-8).
   await expect(member.getByText("Resources are free. No signup required.")).toHaveCount(0);
   await expect(member.locator("[data-phone-dock]").getByRole("navigation", { name: "Main menu" }).getByRole("link")).toHaveCount(3); // Home, Discover and Connect; the fourth button opens the grid
-  // The member can now post in Youth Group, so the FA-3 + shares the dock row with the page pills (the last block still clears the dock below).
-  await expect(member.locator("[data-phone-create]")).toHaveCount(0); // no floating + on Home (founder rule, 18 Dec 2026)
+  // The + stays on Home (navigation reference, 19 Dec 2026); the earlier menu has none here. The last block still clears the dock below.
+  await expect(member.locator("[data-phone-create]")).toHaveCount(unifiedNavOn ? 1 : 0);
   await expect(member.locator("[data-phone-dock]")).not.toHaveAttribute("data-dock-row");
   // The dock stays pinned to the bottom of the screen while the page scrolls, and the last block clears it at the bottom.
   for (const value of ["light", "dark"] as const) {
     await scheme(member, value);
     await member.evaluate(() => window.scrollTo(0, 0));
     await settleForAxe(member);
-    await member.screenshot({ path: `${shots}/home-390-${value}-viewport.png` });
+    await member.screenshot({ caret: "initial", path: `${shots}/home-390-${value}-viewport.png` });
     await member.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await settleForAxe(member);
     const layout = await member.evaluate(() => {
@@ -157,40 +158,40 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
     expect(layout.position, `dock ${value}`).toBe("fixed");
     expect(Math.abs(layout.dockBottom - layout.height), `dock pinned ${value}`).toBeLessThan(24);
     expect(layout.lastBottom, `last block clears the dock ${value}`).toBeLessThanOrEqual(layout.dockTop);
-    await member.screenshot({ path: `${shots}/home-390-${value}-bottom.png` });
+    await member.screenshot({ caret: "initial", path: `${shots}/home-390-${value}-bottom.png` });
   }
   await scheme(member, "light");
   await member.evaluate(() => window.scrollTo(0, 0));
 
-  // The account menu: full screen, grouped rows (Eden 38), Sign out and Delete account last.
-  await member.waitForFunction(() => { const c = document.querySelector("[data-free-account]"); return !!c && Object.keys(c).some((k) => k.startsWith("__reactProps")); });
-  await member.locator("[data-free-phone-header]").getByRole("button", { name: "Your account" }).click();
-  const menu = member.getByRole("dialog", { name: "Your account" });
-  await expect(menu.locator("[data-free-account-profile]")).toContainText("Personal account");
-  const rows: [string, string][] = [["Profile", "/account/profile"], ["Purchases and receipts", "/account/purchases"], ["Saved items", "/account/saved"], ["Your learning", "/account/learning"],
-    ["Your notes", "/account/notes"], ["Your communities", "/account/communities"], ["Appearance", "/account/preferences/appearance"], ["Notifications", "/account/notifications"], ["Privacy and data", "/account/preferences"],
-    ["Help and support", "/account/help"], ["Free resources", "/resources/start"], ["Response preferences", "/connect/rights"],
-    ["Start a ministry", "/workspaces/new"], ["Delete account", "/account/delete"]];
-  for (const [name, href] of rows) await expect(menu.getByRole("link", { name, exact: true })).toHaveAttribute("href", href);
-  await expect(menu.getByRole("button", { name: "Sign out" })).toBeVisible();
-  const box = await menu.boundingBox();
-  expect(box!.width).toBeGreaterThanOrEqual(389);
+  // The account sheet (navigation reference): the name and the short list; everything else is one step further.
+  const menu = await openAccountMenu(member);
+  await expect(menu.locator("[data-account-identity]")).toContainText("Personal account");
+  for (const name of ["Switch ministry", "Settings", "Customize Home", "Notifications", "Help and support", "Sign out"]) await expect(menu.getByRole("button", { name: new RegExp(`^${name}`) }).or(menu.getByRole("link", { name: new RegExp(`^${name}`) }))).toBeVisible();
   await audit(member, "account-menu");
-  // The menu is a full-screen sheet over the page: nothing of the page or the dock shows through, and its last group scrolls fully into view.
-  expect(await menu.evaluate((node) => { const box = node.getBoundingClientRect(); return [box.top, box.bottom - innerHeight]; })).toEqual([0, 0]);
-  for (const width of [390, 360]) {
-    await member.setViewportSize({ width, height: 844 });
-    const remove = menu.getByRole("link", { name: "Delete account" });
-    await remove.scrollIntoViewIfNeeded();
-    const end = await remove.evaluate((node) => ({ bottom: node.getBoundingClientRect().bottom, height: innerHeight, top: document.elementFromPoint(innerWidth / 2, node.getBoundingClientRect().top + 10)?.closest("a")?.textContent }));
-    expect(end.bottom, `Delete account reachable at ${width}`).toBeLessThanOrEqual(end.height);
-    expect(end.top, `Delete account not covered at ${width}`).toContain("Delete account");
-    await expect(menu.getByRole("button", { name: "Sign out" })).toBeInViewport();
-  }
-  await member.setViewportSize({ width: 390, height: 844 });
+  // Nothing of the old list is lost: Settings holds these.
+  await menu.getByRole("button", { name: /^Settings/ }).click();
+  await expect(member).toHaveURL(/\/account\/preferences$/);
+  const hub = member.locator("[data-preferences-hub]");
+  for (const [name, href] of [["Profile", "/account/profile"], ["Appearance", "/account/preferences/appearance"], ["Notifications", "/account/notifications"], ["Purchases and receipts", "/account/purchases"], ["Free resources", "/resources/start"], ["Response preferences", "/connect/rights"], ["Delete account", "/account/delete"]] as const)
+    await expect(hub.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute("href", href);
+  // While the list of ministries fails, the switcher says so and claims nothing about having none; Try again reads it.
+  const before = errors.length;
+  await member.route("**/api/workspaces", (route) => route.fulfill({ status: 500, json: { error: "synthetic" } }));
+  await member.goto("/account/welcome");
+  await (await openAccountMenu(member)).getByRole("button", { name: /^Switch ministry/ }).click();
+  const failing = member.locator("[data-phone-switcher]");
+  await expect(failing.getByRole("alert")).toHaveText("Could not load your ministries.");
+  await expect(failing.getByRole("link", { name: /Start a ministry/ })).toHaveCount(0);
+  await member.unroute("**/api/workspaces");
+  // The browser logs the one failure made here; it is the only new entry, and it is taken out again.
+  expect(errors.splice(before)).toEqual([expect.stringContaining("500 (Internal Server Error)")]);
+  await failing.getByRole("button", { name: "Try again" }).click();
+  await expect(failing.getByRole("link", { name: /Start a ministry/ })).toBeVisible();
+  await member.goto("/account/welcome");
+  await (await openAccountMenu(member)).getByRole("button", { name: /^Switch ministry/ }).click();
+  await expect(member.locator("[data-phone-switcher]").getByRole("link", { name: /Start a ministry/ })).toContainText("Set up a ministry");
+  await member.keyboard.press("Escape");
   await expect(member.getByText("Resources are free. No signup required.")).toHaveCount(0);
-  await menu.getByRole("button", { name: "Close your account" }).click();
-  await expect(menu).toBeHidden();
 
   // Purchases: the person's course as a phone row (FA-4: a native full screen; desktop keeps the shared Purchased view's cards).
   await member.goto("/account/purchases");
@@ -208,7 +209,7 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
       await scheme(member, value);
       await member.evaluate(() => window.scrollTo(0, 0));
       await settleForAxe(member);
-      await member.screenshot({ path: `${shots}/shell-${name}-390-${value}-top.png` });
+      await member.screenshot({ caret: "initial", path: `${shots}/shell-${name}-390-${value}-top.png` });
       await member.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await settleForAxe(member);
       const layout = await member.evaluate(() => {
@@ -218,7 +219,7 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
       });
       expect(Math.abs(layout.dockBottom - layout.height), `${path} dock pinned ${value}`).toBeLessThan(24);
       expect(layout.last, `${path} content clears the dock ${value}`).toBeLessThanOrEqual(layout.dockTop + 1);
-      await member.screenshot({ path: `${shots}/shell-${name}-390-${value}-bottom.png` });
+      await member.screenshot({ caret: "initial", path: `${shots}/shell-${name}-390-${value}-bottom.png` });
     }
     await scheme(member, "light");
   }
@@ -229,7 +230,7 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   await expect(member.getByRole("heading", { name: "Welcome to Harvest", level: 1 })).toBeVisible();
   await expect(member.getByRole("link", { name: "Manage my profile" })).toBeVisible();
   await expect(member.locator("[data-personal-home]")).toBeHidden();
-  await member.screenshot({ path: `${shots}/desktop-1440.png`, fullPage: true });
+  await member.screenshot({ caret: "initial", path: `${shots}/desktop-1440.png`, fullPage: true });
   await context.close();
   expect(errors).toEqual([]);
 });

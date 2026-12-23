@@ -10,6 +10,7 @@ import {
 import { audit } from "./audit";
 import { likePattern } from "./crm-filters";
 import { AccessError, can } from "./permissions";
+import { ministryTimeZone } from "./ministry-time-zone";
 import { withTenant } from "./tenancy";
 import { emitCrmEvent } from "./crm-events";
 import { z } from "zod";
@@ -260,7 +261,7 @@ export function listDeals(db: Database, userId: string, workspace: string, pipel
     const pipelines = await loadPipelines(tx, tenantId, false);
     const current = pickPipeline(pipelines, pipeline ? uuidInput.parse(pipeline) : null);
     const members = await loadMembers(tx, tenantId);
-    const today = crmToday();
+    const today = crmToday(await ministryTimeZone(tx, tenantId));
     if (!current) return { pipelines, pipeline: null, deals: [], total: 0, page: 1, stageTotals: {} as Record<string, { count: number; amount: number }>, staleCount: 0, openTotal: 0, weightedTotal: 0, today, members, empty: true };
     const stageIds = current.stages.map((stage) => stage.id);
     if (query.stage && !stageIds.includes(query.stage)) throw missingStage();
@@ -489,7 +490,7 @@ export function getDeal(db: Database, userId: string, workspace: string, deal: s
       const actor = actors.find((item) => item.id === log.actorId);
       return { id: log.id, action: log.action, createdAt: log.createdAt, actor: { id: log.actorId, name: actor?.name || null, isMember: !!actor }, fields: log.metadata.fields ? log.metadata.fields.split(",").filter(Boolean) : [], fromStage: stageName(log.metadata.fromStageId), toStage: stageName(log.metadata.toStageId) };
     });
-    return { deal: named, pipeline: { ...pipeline, stages }, members: await loadMembers(tx, tenantId), activity, today: crmToday() };
+    return { deal: named, pipeline: { ...pipeline, stages }, members: await loadMembers(tx, tenantId), activity, today: crmToday(await ministryTimeZone(tx, tenantId)) };
   });
 }
 
@@ -501,6 +502,6 @@ export function listRelatedDeals(db: Database, userId: string, workspace: string
       .from(opportunities).innerJoin(crmPipelineStages, and(eq(crmPipelineStages.tenantId, opportunities.tenantId), eq(crmPipelineStages.id, opportunities.stageId)))
       .where(and(eq(opportunities.tenantId, tenantId), isNull(opportunities.archivedAt), objectType === "company" ? eq(opportunities.companyId, id) : eq(opportunities.contactId, id)))
       .orderBy(desc(opportunities.updatedAt), asc(opportunities.id)).limit(50);
-    return { deals: rows, today: crmToday(), members: await loadMembers(tx, tenantId) };
+    return { deals: rows, today: crmToday(await ministryTimeZone(tx, tenantId)), members: await loadMembers(tx, tenantId) };
   });
 }
