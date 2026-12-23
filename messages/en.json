@@ -11142,6 +11142,10 @@
     }
   },
   "WebsiteHub": {
+    "givingPages": "Giving pages",
+    "eventPages": "Event pages",
+    "qrPages": "QR landing pages",
+    "pageCount": "{count, plural, one {# published page} other {# published pages}}",
     "title": "Website",
     "search": "Search website…",
     "publicPage": "Public ministry page",

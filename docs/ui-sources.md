@@ -2144,3 +2144,7 @@ No new kit item. `src/components/docs/file-picker.tsx` gets the installed shadcn
 ## Text block and suggested sections per ministry type (U05, 23 December 2026)
 
 No new kit item. The text block reuses the About card in `bio-facts.tsx` and the shared `Field`, `Input` and `Textarea`.
+
+## Published landing pages in Publish > Pages (U05-06, 23 December 2026)
+
+No new visual piece: more rows of the same `ToolRows` list (giving pages, upcoming event pages, QR landing pages), each opening its own editors.

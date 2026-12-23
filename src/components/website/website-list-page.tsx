@@ -11,7 +11,7 @@ import { linkInBioEnabled } from "@/server/link-in-bio-mode";
 import { readMinistryProfile } from "@/server/ministry-profile";
 import { pageSession } from "@/server/page-session";
 import { AccessError, can } from "@/server/permissions";
-import { websiteHubSummary } from "@/server/website-hub";
+import { publishedLandingCounts, websiteHubSummary } from "@/server/website-hub";
 import { getWorkspace } from "@/server/workspaces";
 
 /**
@@ -26,8 +26,9 @@ export async function WebsiteListPage({ tenantId }: { tenantId: string }) {
   const workspace = await getWorkspace(db, user, tenantId).catch(denied);
   if (!workspace || !(can(workspace.role, "blog:manage") || can(workspace.role, "bio:manage") || can(workspace.role, ministryPageManage))) return <AccessState />;
   const on = linkInBioEnabled();
-  const [t, pages, profile, summary] = await Promise.all([getTranslations("WebsiteHub"), getTranslations("PublishPages"),
-    can(workspace.role, ministryPageManage) ? readMinistryProfile(db, user, tenantId).catch(denied) : null, websiteHubSummary(db, user, tenantId)]);
+  const [t, pages, profile, summary, landing] = await Promise.all([getTranslations("WebsiteHub"), getTranslations("PublishPages"),
+    can(workspace.role, ministryPageManage) ? readMinistryProfile(db, user, tenantId).catch(denied) : null, websiteHubSummary(db, user, tenantId),
+    publishedLandingCounts(db, user, tenantId)]);
   const root = `/workspaces/${tenantId}`, rows: WebsiteRow[] = [], church = workspace.audience === "church";
   const published = Boolean(profile && "published" in profile && profile.published);
   const state = (live: boolean, unlisted = false) => live ? { label: pages(unlisted ? "unlisted" : "published"), tone: "success" as const } : { label: pages("draft"), tone: "pending" as const };
@@ -36,5 +37,8 @@ export async function WebsiteListPage({ tenantId }: { tenantId: string }) {
     ? { id: "page", title: pages(church ? "churchProfile" : "ministryProfile"), detail: "", href: `${root}/pages?settings=ministry/${church ? "church" : "public"}`, state: state(published) }
     : { id: "page", title: t("publicPage"), detail: published ? creatorLink(tenantId).replace(/^https?:\/\//, "") : "", href: `${root}/church-profile`, state: state(published) });
   if (summary.journal) rows.push({ id: "journal", title: t("journal"), detail: t("articles", { count: summary.journal.articles }), href: `${root}/blog`, editedAt: summary.journal.editedAt });
+  // Published landing pages: one row per kind, opening that kind's own editors.
+  for (const [id, total, path] of [["givingPages", landing.giving, "giving/fundraising"], ["eventPages", landing.eventPages, "events"], ["qrPages", landing.landings, "connect/links"]] as const)
+    if (total) rows.push({ id, title: t(id), detail: t("pageCount", { count: total }), href: `${root}/${path}` });
   return <WebsiteHub title={on ? pages("title") : t("title")} rows={rows} publicPage={published ? `/creators/${encodeURIComponent(tenantId)}` : null} />;
 }
