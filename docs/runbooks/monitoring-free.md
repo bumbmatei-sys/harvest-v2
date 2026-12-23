@@ -8,7 +8,7 @@ Founder decision, 19 Dec 2026: **nothing paid is set up now.** This runbook is t
 
 - **(verified in repo)** Workers Logs are already switched on in the deploy config: `observability: { enabled: true }` is written into the staging Worker config (`tests/cf07/prepare-staging.ts`) and the production one (`scripts/cf-prepare-production.ts`). You only need to look at them (section 1.3).
 - **(verified in repo)** Every deploy runs a smoke check on `/sign-in` and `/manifest.webmanifest` (`.github/workflows/cf-staging.yml`, step "Smoke check"). That runs only when someone deploys.
-- **(verified in repo)** There is no `/api/health` route. The new uptime check (section 2) uses those two pages instead.
+- **(verified in repo)** `/api/health` answers `{"ok":true}` (200) or `{"ok":false}` (503) and nothing else. It asks the database one trivial question and reuses the answer for a minute; on the Worker every request still opens a database connection first, so every call reaches and wakes the database, and with the database down the answer is a 503 with an empty body. The uptime check (section 2) does not call it yet.
 
 ## 1. Dashboard setup (you, about 20 minutes)
 
@@ -89,7 +89,27 @@ Behaviour to know (all **(confirm)** against GitHub's page on scheduled workflow
 - GitHub switches scheduled workflows off after a long stretch with no activity in the repository (60 days is what we remember); if this repo ever goes quiet that long, re-enable it from the Actions tab;
 - the person who last changed the cron line is the one GitHub notifies about scheduled failures. After merging, make sure the founder's account made that last change, or re-save the workflow from the founder's account.
 
-It does not check the database (there is no health route, and a route that touches the database would wake Neon's compute on every check), sign-in, or production. When production exists, add a second job with the production origin from `cloudflare/production.json`; that is a separate change.
+It does not check the database, sign-in or production. Adding `/api/health` to it would check the database, and would also wake Neon's compute on every run (every 30 minutes): your choice, since it uses free compute hours. When production exists, add a second job with the production origin from `cloudflare/production.json`; that is a separate change.
+
+## 2a. When something fails (U01-12)
+
+**Who does what.** The founder receives every alert and is the support owner: reads it, decides whether people need to be told, and asks an engineer (or an engineering session) to look. The engineer looks in Workers Logs (1.3) for the lines below and reports what was found; nobody else has production access. There is no on-call rota and no paid paging.
+
+| Log line | Means | First step |
+| --- | --- | --- |
+| `request_failed` with `route`, `code` | a request answered 500; `code` is the database's error code or `none` | same route and code repeating: check the last deploy, then the database |
+| `health_check_failed` | the app cannot reach its database | Neon status and the Hyperdrive setting |
+| `job_failed` with `kind`, `status` | a background job failed; `dead_letter` will not retry by itself | fix the cause, then replay the job |
+| `outbox_flush_failed`, `jobs_command_failed` | queued work was not handed on | run the drain again; if it repeats, the database |
+| `email_delivery_failed` with `provider`, `reason` | a message (sign-in codes included) was not sent | the mail provider's dashboard |
+| `auth_error`, `auth_warn` | the sign-in library reported a problem | try signing in; check the mail line above |
+| `account_delete_objects_pending` with `count` | stored files of a deleted account remain | delete them by hand; nothing retries |
+| `*_webhook_store_failed`, `newsletter_callback_failed`, `community_email_feedback_failed` | a provider's notice was not stored | the provider retries; check it arrives |
+| `Migration failed` with a code (in the migration run, not Workers Logs) | the database change did not apply | stop the deploy; restore plan in `database-backups.md` |
+
+No line carries a name, address, id, message text or token.
+
+**Not covered without an account or a paid service:** an alert raised by these log lines themselves (the free plan has no log alerts we know of, so they are read, not pushed), and error tracking with stack traces.
 
 ## 3. Cloudflare data processing agreement
 
