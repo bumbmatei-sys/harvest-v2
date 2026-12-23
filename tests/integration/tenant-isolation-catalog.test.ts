@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { PoolClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { testDatabase } from "../database";
 
@@ -19,7 +20,7 @@ const unproven: Record<string, string> = {};
 const actions = ["select", "update", "delete"] as const;
 type Action = typeof actions[number];
 type Side = "a" | "b";
-type Column = { name: string; type: string; kind: string; required: boolean; ministry: boolean; person: boolean; writable: boolean };
+type Column = { name: string; type: string; kind: string; required: boolean; ministry: boolean; person: boolean; writable: boolean; insertable: boolean };
 type Table = { name: string; grants: Record<Action, boolean>; columns: Column[] };
 
 const ministry = { a: randomUUID(), b: randomUUID() }, owner = { a: "isolation-owner-a", b: "isolation-owner-b" };
@@ -31,6 +32,7 @@ const mailbox = { a: randomUUID(), b: randomUUID() };
 /** Values some policy asks for, so that the row is one its own ministry can reach. */
 const given: Record<string, Record<string, string>> = {
   campaign_draft_invitations: { status: "'pending'" },
+  campaign_drafts: { departments: "'{x}'" },
   campaign_responses: { status: "'verified'" },
   communities: { status: "'published'", chat_enabled: "true" },
   community_dm_participants: { left_at: "null" },
@@ -41,10 +43,19 @@ const given: Record<string, Record<string, string>> = {
   entitlements: { resource_type: "'community'" },
   giving_statement_rows: { gift_id: "null" },
   office_connections: { kind: "'calendar'" },
+  blog_external_destinations: { authorization: "'authorized'", health: "'healthy'" },
 };
 
 /** Where a policy accepts only one kind of change, that change; elsewhere a column is set to itself. */
 const changes: Record<string, string> = { campaign_draft_invitations: "status = 'revoked', responded_at = now()", giving_statement_rows: "gift_id = gen_random_uuid()" };
+
+/** What an insert policy asks of a new row beyond its ministry. */
+const newRow: Record<string, Record<string, unknown>> = {
+  blog_external_jobs: { operation: "check" },
+  campaign_draft_invitations: { status: "pending", responded_at: null, accepted_by: null, department: "x" },
+  campaign_drafts: { status: "draft", version: 1, campaign_id: null, finished_at: null },
+  community_notifications: { kind: "application" },
+};
 
 let f: Awaited<ReturnType<typeof testDatabase>>, tables: Table[] = [];
 const unseeded: string[] = [];
@@ -81,7 +92,8 @@ beforeAll(async () => {
           and k.conkey[array_position(k.confkey, r.attnum)] = a.attnum) as ministry,
       format_type(a.atttypid, null) = 'text' and (a.attname ~ '(^(user_id|account_id|owner_id|author_id|recipient_id|member_id|person_id|actor_id|reader_id|uploader_id|created_by|updated_by)|_user_id)$'
         or exists (select 1 from pg_constraint k where k.contype = 'f' and k.conrelid = c.oid and k.confrelid = 'public.users'::regclass and a.attnum = any (k.conkey))) as person,
-      a.attgenerated = '' and a.attidentity <> 'a' and has_column_privilege('harvest_app', c.oid, a.attnum, 'UPDATE') as writable
+      a.attgenerated = '' and a.attidentity <> 'a' and has_column_privilege('harvest_app', c.oid, a.attnum, 'UPDATE') as writable,
+      a.attgenerated = '' and has_column_privilege('harvest_app', c.oid, a.attnum, 'INSERT') as insertable
     from pg_class c join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
     join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
     join pg_type t on t.oid = a.atttypid
@@ -148,6 +160,44 @@ async function reach(table: Table, action: Action, actor: Side, rowsOf: Side): P
   } finally { await client.query("rollback").catch(() => undefined); client.release(); }
 }
 
+type Outcome = number | "refused" | { failed: string };
+
+/** As `actor` in their own ministry: run `work` with triggers off, after `before` has prepared the row as the database owner; then undo all. */
+async function inMinistry(actor: Side, before: (client: PoolClient) => Promise<[string, unknown[]] | null>): Promise<Outcome> {
+  const client = await f.admin.connect();
+  try {
+    await client.query("begin");
+    await client.query("set local session_replication_role = replica");
+    const statement = await before(client);
+    if (!statement) return { failed: "no row to work with" };
+    await client.query("set local role harvest_app");
+    await client.query("select set_config('app.user_id', $1, true), set_config('app.tenant_id', $2, true)", [owner[actor], ministry[actor]]);
+    return (await client.query(...statement)).rowCount ?? 0;
+  } catch (error) {
+    return (error as { code?: string }).code === "42501" ? "refused" : { failed: (error as Error).message };
+  } finally { await client.query("rollback").catch(() => undefined); client.release(); }
+}
+
+/** Puts a ministry's own seeded row back, as the app: taken out first, so that no key is in the way and its parents are all there. */
+function insert(table: Table, actor: Side, rowsOf: Side, asActor: boolean) {
+  return inMinistry(actor, async (client) => {
+    const name = `public.${quoted(table.name)}`;
+    const where = table.columns.filter((c) => c.ministry).map((c) => `${quoted(c.name)} = '${ministry[rowsOf]}'`).join(" or ");
+    const { rows } = await client.query(`delete from ${name} where ctid in (select ctid from ${name} where ${where} limit 1) returning to_jsonb(${quoted(table.name)}.*) as row`);
+    if (!rows.length) return null;
+    const row = rows[0].row as Record<string, unknown>;
+    Object.assign(row, newRow[table.name]);
+    if (asActor) for (const column of table.columns) if (column.person) row[column.name] = owner[actor];
+    const columns = table.columns.filter((c) => c.insertable).map((c) => quoted(c.name)).join(", ");
+    return [`insert into ${name} (${columns}) select ${columns} from jsonb_populate_record(null::${name}, $1)`, [JSON.stringify(row)]];
+  });
+}
+
+/** Sets a ministry column of the actor's own row to `to`: their own (the control) or the other ministry. */
+function move(table: Table, column: Column, actor: Side, to: Side) {
+  return inMinistry(actor, async () => [`update public.${quoted(table.name)} set ${quoted(column.name)} = '${ministry[to]}' where ${quoted(column.name)} = '${ministry[actor]}'`, []]);
+}
+
 async function probe(probed: Table[]) {
   const reached: string[] = [], notProven: string[] = [], failed: string[] = [];
   let proven = 0, refused = 0;
@@ -163,6 +213,42 @@ async function probe(probed: Table[]) {
     if (controlled) proven++; else notProven.push(`${action} ${table.name}`);
   }
   return { reached: [...new Set(reached)], notProven, failed: [...new Set(failed)], proven, refused };
+}
+
+/** Writing into another ministry: a new row, and moving one of one's own there. Each with its control in one's own. */
+async function probeWrites() {
+  const reached: string[] = [], notProven: string[] = [];
+  const count = { insert: { proven: 0, refused: 0 }, move: { proven: 0, refused: 0 } };
+  const wrote = (result: Outcome) => typeof result === "object" || (typeof result === "number" && result > 0);
+  const own = (result: Outcome) => typeof result === "number" && result > 0;
+  for (const table of tables) {
+    const ministryColumns = table.columns.filter((c) => c.ministry);
+    if (!ministryColumns.some((c) => c.insertable)) count.insert.refused++;
+    else {
+      let controlled = true;
+      for (const [actor, other] of [["a", "b"], ["b", "a"]] as const) {
+        const control = await insert(table, actor, actor, false);
+        if (!own(control)) controlled = false;
+        // The other ministry's row as it was, and the same row carrying the actor as its person.
+        for (const asActor of [false, true]) {
+          const cross = await insert(table, actor, other, asActor);
+          if (wrote(cross)) reached.push(`insert ${table.name}${typeof cross === "object" ? `: ${cross.failed}` : ""}`);
+        }
+      }
+      if (controlled) count.insert.proven++; else notProven.push(`insert ${table.name}`);
+    }
+    for (const column of ministryColumns) {
+      if (!column.writable) { count.move.refused++; continue; }
+      let controlled = true;
+      for (const [actor, other] of [["a", "b"], ["b", "a"]] as const) {
+        const control = await move(table, column, actor, actor), cross = await move(table, column, actor, other);
+        if (!own(control)) controlled = false;
+        if (wrote(cross)) reached.push(`move ${table.name}.${column.name}${typeof cross === "object" ? `: ${cross.failed}` : ""}`);
+      }
+      if (controlled) count.move.proven++; else notProven.push(`move ${table.name}.${column.name}`);
+    }
+  }
+  return { reached: [...new Set(reached)], notProven, count };
 }
 
 describe("every table with a ministry id", () => {
@@ -191,11 +277,22 @@ describe("every table with a ministry id", () => {
     expect(result.proven + result.refused + result.notProven.length).toBe(tables.length * actions.length);
   }, 240_000);
 
+  // An error other than a refusal means the row got past row security, so it counts as written.
+  it("lets nobody write a row into another ministry, or move one there", async () => {
+    const result = await probeWrites();
+    console.info(`isolation writes: insert ${result.count.insert.proven} proven with a control, ${result.count.insert.refused} refused by grant; move ${result.count.move.proven} proven, ${result.count.move.refused} refused by grant; ${result.notProven.length} unproven`);
+    expect(result.reached).toEqual([]);
+    expect(result.notProven).toEqual([]);
+  }, 240_000);
+
   // The cross-ministry statement does report a row it can reach.
   it("does report a table whose row security is taken away", async () => {
     await f.admin.query("alter table public.contacts disable row level security");
     try {
-      expect((await probe(tables.filter((table) => table.name === "contacts"))).reached).toEqual(["select contacts", "update contacts"]);
+      const contacts = tables.filter((table) => table.name === "contacts");
+      expect((await probe(contacts)).reached).toEqual(["select contacts", "update contacts"]);
+      // And the write side: with no row security, a row written into the other ministry is reported.
+      expect(await insert(contacts[0], "a", "b", false)).toBe(1);
     } finally { await f.admin.query("alter table public.contacts enable row level security"); }
   });
 });
