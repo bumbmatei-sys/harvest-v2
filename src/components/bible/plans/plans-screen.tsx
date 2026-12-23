@@ -17,6 +17,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { bookByCode } from "@/lib/bible/books";
 import { PLAN_TOPICS } from "@/lib/reading-plan";
 import { cn } from "@/lib/utils";
+import { ReaderPills } from "../reader-toolbar";
 import { PlanCover } from "./plan-cover";
 import { PlanRow, planHref } from "./plan-rows";
 import { useSavedPlans } from "./save-plan";
@@ -183,6 +184,8 @@ export function PlansScreen({ signedIn, plans, running, saved: savedCards, compl
     : <EmptyState icon={BookOpen} headingLevel={2} title={empty} />;
 
   return <div className="mx-auto w-full max-w-2xl space-y-4 lg:max-w-5xl" data-plans-screen="">
+    {/* The Bible's own three tabs stay, so Read, Plans and Saved feel like one app. */}
+    <ReaderPills signedIn={signedIn} page="plans" />
     <div className="flex min-h-11 items-center gap-2">
       {searching ? <>
         <Input autoFocus type="search" value={query} onChange={(event) => setQuery(event.target.value)} onKeyDown={(event) => { if (event.key === "Escape") { setSearching(false); setQuery(""); } }}

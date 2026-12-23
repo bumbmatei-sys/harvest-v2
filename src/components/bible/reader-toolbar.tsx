@@ -20,9 +20,9 @@ const pillLabel = { read: "pillRead", plans: "pillPlans", bookmarks: "pillSaved"
  * The page tabs (founder's People reference, 18 Dec 2026): plain underline tabs in the reading colours, 44px tall. The links are the free app's Bible pages (`freeTabs`): Read, Plans
  * (Coming soon until reading plans exist) and Saved, which sends a visitor through sign-in.
  */
-function ReaderPills({ signedIn }: { signedIn: boolean }) {
+export function ReaderPills({ signedIn, page = "read" }: { signedIn: boolean; page?: "read" | "plans" | "bookmarks" }) {
   const t = useTranslations("Bible");
-  const items = resolveFreePhoneNavigation({ tab: "bible", page: "read", signedIn }).nav.section?.items ?? [];
+  const items = resolveFreePhoneNavigation({ tab: "bible", page, signedIn }).nav.section?.items ?? [];
   return <nav aria-label={t("biblePages")} className="flex min-w-0 items-center overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-reader-pills="">
     {items.map((item) => <Link key={item.id} href={item.href} prefetch={false} aria-current={item.active ? "page" : undefined} data-reader-pill={item.id}
       className={cn("relative flex h-11 shrink-0 items-center px-2.5 text-[13px] font-medium tracking-[-0.2px] outline-none max-[389px]:px-2 max-[389px]:text-xs max-[339px]:px-1.5",
