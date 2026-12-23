@@ -1,4 +1,4 @@
-/** Harvest composition of the shadcn `Item` rows and the sortable row pattern of the link in bio editor (itself from Shadcn UI Kit list-block26, approved 2026-11-27); docs/ui-sources.md. */
+/** Derived from Shadcn UI Kit item list-block26 (premium), registry retrieved 2026-11-27, approved 2026-11-27. Visual reference only, no kit code: the sortable row of the link in bio editor on the shadcn Item parts; docs/ui-sources.md. */
 "use client";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
