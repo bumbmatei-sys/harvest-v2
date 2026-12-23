@@ -7,6 +7,15 @@ import { origin, signIn } from "./helpers/session";
 const expect = baseExpect.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", viewport: { width: 1280, height: 900 } });
 
+/** The reviewers' phone pictures, light and dark (CI uploads audit-shots/). */
+async function shots(page: Page, name: string) {
+  for (const theme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `audit-shots/${name}-390-${theme}.png` });
+  }
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+}
 async function ministry(page: Page) {
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
@@ -64,7 +73,12 @@ test("phone new link: the drawer makes a project from its picker and keeps the t
   const drawer = page.locator('[data-slot=phone-sheet][data-quick-create="link"]');
   await drawer.getByLabel("Internal name").fill("Foyer poster");
   await expect(drawer.getByLabel("Public title")).toBeHidden();
+  await shots(page, "new-qr-link");
+  await drawer.getByRole("button", { name: "More details" }).click();
+  await shots(page, "new-qr-link-more");
+  await drawer.getByRole("button", { name: "More details" }).click();
   await drawer.getByRole("combobox", { name: "Project" }).click();
+  await shots(page, "new-qr-link-project-picker");
   await page.locator("[data-create-new]").click();
   const named = page.getByRole("dialog", { name: "New project" });
   await named.getByLabel("Project name").fill("Autumn outreach");
