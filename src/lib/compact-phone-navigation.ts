@@ -21,7 +21,7 @@ const ministry = {
 };
 const personal = {
   home: ["dashboard", "activity"],
-  discover: ["all", "community", "course", "product", "discoverCommunities"],
+  discover: ["all", "community", "course", "product", "event", "discoverCommunities"],
   // Connect is the person's chats (/account/connect), a screen outside the free navigation: `personalApps` (phone-apps.ts) adds it to the dock while community
   // chat is open. Its key stays third so the dock's anchors are Home, Discover, Connect.
   connect: [],

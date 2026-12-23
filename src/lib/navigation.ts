@@ -538,7 +538,9 @@ export function resolvePhoneNavigation({ tenantId, role, audience, pathname, fea
 export type FreeTabId = "home" | "discover" | "library" | "bible" | "events";
 export type FreePageDef = { id: string; label: NavLabelKey; icon: LucideIcon; href: string | null };
 export type FreeSectionDef = { id: string; label: NavLabelKey; /** Drawn in the bottom tab's hold menu (prototype: Overview a house, Communities people). */ icon?: LucideIcon; pages: readonly FreePageDef[] };
-export type FreeDiscoverPage = "all" | "community" | "course" | "product";
+export type FreeDiscoverPage = "all" | "community" | "course" | "product" | "event";
+/** `event` is given only where public events can be searched; the Events page joins the others then. */
+export type FreeDiscoverLinks = { hrefs: Record<Exclude<FreeDiscoverPage, "event">, string> & { event?: string }; active: FreeDiscoverPage };
 export const freeTabs: readonly { id: FreeTabId; label: NavLabelKey; icon: LucideIcon; sections: readonly FreeSectionDef[] }[] = [
   { id: "home", label: "phoneHome", icon: HomeIcon, sections: [
     // FA-8: Activity is assembled from the person's own notes, course progress and memberships (`personalActivity`).
@@ -588,13 +590,14 @@ const signInFirst = (href: string) => `/sign-in?next=${encodeURIComponent(href)}
  * state) and the open type. `search` is the same tabs with only built pages, for the header's search sheet.
  */
 export function resolveFreePhoneNavigation({ tab: current, page: currentPage, signedIn, discover, create: options, unified = true, tools = true }: { tab: FreeTabId; page?: string; signedIn: boolean; /** false: the Notes screen is closed here, so no menu or search lists it. */ tools?: boolean; /** false (HARVEST_UNIFIED_NAV=disabled): the earlier menu with the dock page pills. */ unified?: boolean;
-  discover?: { hrefs: Record<FreeDiscoverPage, string>; active: FreeDiscoverPage }; create?: FreeCreateOptions }): { nav: PhoneNavigation; search: PhoneTab[] } {
+  discover?: FreeDiscoverLinks; create?: FreeCreateOptions }): { nav: PhoneNavigation; search: PhoneTab[] } {
   const build = (builtOnly: boolean) => freeTabs.map((tab): PhoneTab => {
     const open = tab.id === current;
     const sections = tab.sections.map((sectionDef, sectionIndex): PhoneSection => {
-      const pages = sectionDef.pages.filter((page) => (!builtOnly || page.href !== null) && (tools || page.id !== "notes"));
+      const events = tab.id === "discover" && discover?.hrefs.event ? [{ id: "event", label: "events" as const, icon: CalendarCheck, href: discover.hrefs.event }] : [];
+      const pages = [...sectionDef.pages, ...events].filter((page) => (!builtOnly || page.href !== null) && (tools || page.id !== "notes"));
       const items = pages.map((page, pageIndex): NavItem => {
-        const raw = tab.id === "discover" && discover ? discover.hrefs[page.id as FreeDiscoverPage] : page.href ?? freeComingSoonHref(tab.id);
+        const raw = tab.id === "discover" && discover ? discover.hrefs[page.id as FreeDiscoverPage]! : page.href ?? freeComingSoonHref(tab.id);
         const href = !signedIn && raw.startsWith("/account/") ? signInFirst(raw) : raw;
         const active = open && (tab.id === "discover" && discover ? discover.active === page.id : currentPage ? currentPage === page.id : sectionIndex === 0 && pageIndex === 0);
         return { id: page.id, label: page.label, icon: page.icon, href, active };

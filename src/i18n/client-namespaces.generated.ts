@@ -16,7 +16,7 @@ export const scopeNamespaces = {
   "courses": ["Carousel","Catalog.structure","CatalogLanding","CatalogPhone","CatalogPublic","DiscoverScreens","FileViewer","FreeApp","FreeShell","ShareLink"],
   "creators": ["Creator","DiscoverScreens","FreeShell","ShareLink"],
   "dev": ["CommunityEditor.memberStatuses","CommunityEditor.roles","CommunityForum","CommunityProfile","CommunityScreens.members","CommunityTakedown","ComponentsCopyButton","ComponentsDataTable","ComponentsStatusTracker","ComponentsStickySaveBar","Discover","Report","RichText","UiShowcase"],
-  "discover": ["Carousel","Discover","DiscoverScreens","FreeApp","FreeShell"],
+  "discover": ["Carousel","Discover","DiscoverScreens","Events","FreeApp","FreeShell"],
   "docs-print": ["Docs"],
   "give": ["ComponentsCopyButton","GivePage.public","WaysToGive.public","WaysToGive.report"],
   "invitations": ["MinistryInvitation"],
