@@ -9,7 +9,11 @@ import { unifiedNavOn } from "./helpers/unified-nav";
 // UI rework R4, Tasks (the founder's navigation reference `taskPage`): four count cards (Today, Overdue, Upcoming, Completed), the chips All, Today, Overdue, Upcoming, Completed,
 // the rows, and the assignee choice behind •••. The counts are the list's own predicates. Synthetic tasks only. Screenshots go to R4_SHOTS (default audit-shots/), never committed.
 const expect = base.configure({ timeout: 30_000 });
-test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
+// "Today" is the ministry's calendar day. The ministry and the browser get a zone where it is now about noon, so the day cannot change while the test runs
+// (a run across midnight UTC once moved the task due today into the past). Etc/GMT names carry the opposite sign of the offset.
+const noonOffset = 12 - new Date().getUTCHours();
+const zone = noonOffset === 0 ? "Etc/GMT" : `Etc/GMT${noonOffset > 0 ? "-" : "+"}${Math.abs(noonOffset)}`;
+test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", timezoneId: zone });
 test.skip(!unifiedNavOn, "the navigation reference pattern ships with the unified menu");
 const dir = process.env.R4_SHOTS ?? "audit-shots";
 async function scheme(page: Page, mode: "light" | "dark") {
@@ -34,10 +38,8 @@ test("Tasks on phones: count cards, chips, rows, assignee behind •••", asy
   await mkdir(dir, { recursive: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
-  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
-  const day = 86_400_000, soon = new Date(Date.now() + 3_600_000);
-  // Today only counts a task still due later today, so the "today" one is due in an hour unless that crosses midnight (then it is due at the last minute).
-  const today = soon.toDateString() === new Date().toDateString() ? soon : new Date(new Date().setHours(23, 59, 0, 0));
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church", timeZone: zone } })).json()).tenantId as string;
+  const day = 86_400_000, today = new Date(Date.now() + 3_600_000);
   // Tasks start unassigned and the list defaults to "assigned to me", so assign each one to the owner (the only member).
   const me = ((await (await page.request.get(`/api/workspaces/${tenant}/crm/tasks?assignee=any`)).json()).members as { id: string }[])[0].id;
   const made: { id: string; version: number }[] = [];
