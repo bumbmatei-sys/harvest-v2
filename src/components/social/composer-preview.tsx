@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import type { ConnectionView, DestinationPreview } from "@/lib/social/api";
-import { destinationMedia, destinationText, ringFor, type ComposerState } from "@/lib/social/composer-state";
+import { hasOwnText } from "@/lib/social/phone-composer";
+import { destinationMedia, destinationText, destinationThread, ringFor, type ComposerState } from "@/lib/social/composer-state";
 import { platformLabels } from "@/lib/social/labels";
 import { MediaThumb } from "@/components/social/media-strip";
 import { PlatformLogo } from "@/components/social/platform-logo";
@@ -11,8 +12,10 @@ import { StatusBadge } from "@/components/status-badge";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 /** The right column's preview: a tab per selected account (and All), the post as it will be sent with that account's counter, and the server's errors and warnings. */
-export function ComposerPreview({ state, connections, previews }: { state: ComposerState; connections: readonly ConnectionView[]; previews: readonly DestinationPreview[] }) {
-  const t = useTranslations("SocialPublish.preview"), reason = useReason(), [picked, setPicked] = useState("all");
+export function ComposerPreview({ state, connections, previews, picked: chosen, onPick }: { state: ComposerState; connections: readonly ConnectionView[]; previews: readonly DestinationPreview[];
+  /** The open tab, when the composer also shows that network's version. */ picked?: string; onPick?: (id: string) => void }) {
+  const t = useTranslations("SocialPublish.preview"), threadText = useTranslations("SocialPublish.thread"), reason = useReason(), [own, setOwn] = useState("all");
+  const picked = chosen ?? own, setPicked = onPick ?? setOwn;
   const selected = connections.filter((connection) => state.connectionIds.includes(connection.id));
   const current = selected.find((connection) => connection.id === picked) ?? null, platform = (current ?? selected[0])?.platform ?? null;
   const preview = current ? previews.find((item) => item.account.id === current.id) : undefined;
@@ -22,7 +25,7 @@ export function ComposerPreview({ state, connections, previews }: { state: Compo
     {selected.length > 0 && <ToggleGroup type="single" value={current ? current.id : "all"} onValueChange={(value) => { if (value) setPicked(value); }} aria-label={t("tabs")} className="w-full justify-start">
       <ToggleGroupItem value="all" className="min-h-11 flex-none px-3 lg:min-h-8">{t("all")}</ToggleGroupItem>
       {selected.map((connection) => <ToggleGroupItem key={connection.id} value={connection.id} aria-label={platformLabels[connection.platform]} className="min-h-11 min-w-11 flex-none px-3 lg:min-h-8 lg:min-w-8">
-        <PlatformLogo colored platform={connection.platform} className="size-4" /></ToggleGroupItem>)}
+        <PlatformLogo colored platform={connection.platform} className="size-4" />{hasOwnText(state, connection.platform) && <span aria-hidden="true" className="ml-1 size-1.5 rounded-full bg-primary" data-testid="own-version-dot" />}</ToggleGroupItem>)}
     </ToggleGroup>}
     <div className="flex items-center justify-between text-xs text-muted-foreground">
       <span>{current ? t("previewOn", { platform: platformLabels[current.platform] }) : t("main")}</span>
@@ -32,6 +35,8 @@ export function ComposerPreview({ state, connections, previews }: { state: Compo
       <header className="flex items-center gap-2"><span className="inline-flex size-8 items-center justify-center rounded-full bg-muted text-xs font-semibold" aria-hidden="true">{author.slice(0, 1).toUpperCase()}</span>
         <p className="min-w-0 flex-1 truncate text-sm font-semibold">{author}</p>{platform && <PlatformLogo colored platform={platform} className="size-4 text-muted-foreground" />}</header>
       {text ? <p className="whitespace-pre-wrap break-words text-sm" data-testid="preview-text">{text}</p> : <p className="text-sm text-muted-foreground" data-testid="preview-empty">{t("noText")}</p>}
+      {platform && state.type === "post" && destinationThread(state, platform).map((part, index, all) => <div key={part.key} className="border-t pt-2" data-testid="preview-part">
+        <p className="text-xs text-muted-foreground">{threadText("part", { index: index + 2, total: all.length + 1 })}</p><p className="whitespace-pre-wrap break-words text-sm">{part.text}</p></div>)}
       {media.length > 0 && <ul className="m-0 grid list-none grid-cols-3 gap-1 p-0">{media.map((item) => <li key={item.key} className="relative aspect-square overflow-hidden rounded-md bg-muted">
         <MediaThumb item={item} alt={item.altText} />
       </li>)}</ul>}
