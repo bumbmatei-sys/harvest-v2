@@ -16,8 +16,8 @@ BEGIN
     SELECT q.id, q.title,
         CASE WHEN NOT is_manager THEN (SELECT c.slug FROM public.community_event_links l
           JOIN public.communities c ON c.tenant_id = l.tenant_id AND c.id = l.community_id
-          WHERE l.tenant_id = p_tenant AND l.event_id = q.id
-            AND EXISTS (SELECT FROM jsonb_object_keys(public.events_sources(p_tenant, q.id, actor, moment)) k WHERE starts_with(k, l.id::text || ':'))
+          -- Only a community that lets the person in (the rule its pages use), never merely one they have a membership row in.
+          WHERE l.tenant_id = p_tenant AND l.event_id = q.id AND c.status = 'published' AND public.community_can_read(p_tenant, c.id)
           ORDER BY c.name, c.slug LIMIT 1) END AS community,
         row_number() OVER (ORDER BY (q.ends_at < moment), CASE WHEN q.ends_at >= moment THEN q.starts_at END, q.starts_at DESC, q.id) AS rank
       FROM public.events q
