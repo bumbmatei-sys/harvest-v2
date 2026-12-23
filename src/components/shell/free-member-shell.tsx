@@ -48,7 +48,7 @@ export function FreeMemberShell({ tab, gates, serves: answer, children }: { tab:
     return () => { live = false; };
   }, [answer]);
   // Connect stays while either of its views is open: chats, or the person's communities.
-  const shown = freeRail.filter((def: FreeRailItem) => !def.gate || (def.gate === "serving" ? serves : def.id === "connect" ? gates.connect || gates.communities : gates[def.gate]));
+  const shown = freeRail.filter((def: FreeRailItem) => !def.gate || (def.gate === "serving" ? serves || pathname === def.href || pathname.startsWith(`${def.href}/`) : def.id === "connect" ? gates.connect || gates.communities : gates[def.gate]));
   // The page's own address decides what is open; a page outside the list (a course, a creator) marks the tab it was opened under.
   const under = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
   const active = shown.find((def) => (def.href && under(def.href)) || def.also?.some(under))?.id ?? (tab === "events" ? "calendar" : tab);

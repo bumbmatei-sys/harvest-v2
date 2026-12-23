@@ -34,6 +34,10 @@ test("Serving: empty, then the person's own shift with its details", async ({ pa
   await page.goto("/account/serving");
   await expect(page.getByRole("heading", { name: "Serving", level: 1 })).toBeVisible();
   await expect(page.getByText("No shifts yet")).toBeVisible();
+  // On the desktop the rail names the page it is on, also before any shift exists.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.locator('[data-slot="sidebar-content"]').getByRole("link", { name: "Serving" })).toHaveAttribute("aria-current", "page");
+  await page.setViewportSize({ width: 390, height: 844 });
   // Home says nothing about serving to a person with no shift.
   await page.goto("/account/welcome");
   await expect(page.locator('[data-home-group="favorites"]:visible')).toBeVisible();

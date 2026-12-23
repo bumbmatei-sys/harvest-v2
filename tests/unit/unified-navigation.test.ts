@@ -265,3 +265,12 @@ describe("unified phone shell (bottom bar and top row, no page pill row)", () =>
     expect(phone("viewer", `${root}/home`).create).toEqual([]);
   });
 });
+
+describe("Store screens on the desktop", () => {
+  it("mark Manage and Products, though their entries are the phone's", () => {
+    for (const path of [`${root}/store`, `${root}/store/access`, `${root}/store/analytics`]) {
+      const nav = resolveUnifiedNavigation({ tenantId, role: "owner", pathname: path, features: allFeatures, screen: "desktop" });
+      expect([nav.destination?.id, nav.section?.id], path).toEqual(["manage", "products"]);
+    }
+  });
+});
