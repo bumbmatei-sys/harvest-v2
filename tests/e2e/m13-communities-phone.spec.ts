@@ -133,7 +133,7 @@ test("M13 on phones: my communities with chat and private messages; desktop unch
       await expect(card).toContainText("Bible Study");
       // Fewer than 5 members: the count stays hidden.
       await expect(card).not.toContainText("3 members");
-      await expect(phone.getByText("No invitations.")).toBeHidden();
+      await expect(phone.getByText("No invitations")).toBeHidden();
       expect(await pill(phone.getByRole("navigation", { name: "Show" }).getByRole("link").first())).toBeLessThanOrEqual(34);
       await audit(phone, `communities-${width}`);
     }
@@ -144,7 +144,7 @@ test("M13 on phones: my communities with chat and private messages; desktop unch
     await expect(phone.locator("[data-phone-count]")).toHaveText("0 communities");
     await expect(phone.getByRole("heading", { name: "No communities here yet" })).toBeVisible();
     await expect(phone.locator("[data-joined-cards]")).toHaveCount(0);
-    await expect(phone.getByText("No invitations.")).toBeHidden();
+    await expect(phone.getByText("No invitations")).toBeHidden();
     await audit(phone, "communities-390-invited");
     await phone.goto("/account/communities");
     await phone.getByRole("searchbox", { name: "Search communities" }).fill("zzz");

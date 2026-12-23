@@ -121,3 +121,44 @@ test("phone chips, ••• and the People star show a focus ring", async ({ pa
     expect(await ring(), `target ${index} shows its ring`).toBe(true);
   }
 });
+
+/** A phone keyboard, faked as iOS reports it: the page keeps its size and only the visual viewport gets shorter (0 puts it away). */
+const keyboard = (page: Page, visible: number) => page.evaluate((height) => {
+  const viewport = window.visualViewport!;
+  if (height) Object.defineProperty(viewport, "height", { configurable: true, get: () => height });
+  else delete (viewport as unknown as { height?: number }).height;
+  viewport.dispatchEvent(new Event("resize"));
+}, visible);
+
+test("with the keyboard open a short drawer stays on screen, its button stays reachable and it does not jump afterwards", async ({ page }) => {
+  test.setTimeout(400_000);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await signIn(page, `keyboard-${randomUUID()}@example.invalid`);
+  expect((await page.request.post("/api/account/onboarding", { headers: { origin }, data: { action: "save", name: "Paul Grant", locale: null, cityRegion: null } })).ok()).toBe(true);
+  const drawers: [string, () => Promise<void>][] = [
+    ["note folder", async () => { await page.goto("/account/notes"); await ready(page); await page.locator("[data-phone-more]").click(); await page.getByRole("dialog").getByRole("button", { name: "New folder" }).click(); }],
+    ["reminder", async () => { await page.goto("/account/calendar"); await ready(page); await page.locator("[data-phone-create]").click(); await page.locator('[data-create-kind="personalReminder"]').click(); }],
+    ["prayer", async () => { await page.goto("/account/prayer"); await ready(page); await page.locator("[data-phone-create]").click(); await page.locator('[data-create-kind="prayer"]').click(); }],
+  ];
+  const box = async () => sheet(page).evaluate(async (node) => {
+    await Promise.all(node.getAnimations().map((animation) => animation.finished));
+    const { top, bottom, height } = node.getBoundingClientRect();
+    return { top: Math.round(top), bottom: Math.round(bottom), height: Math.round(height) };
+  });
+  for (const [name, open] of drawers) {
+    await open();
+    await expect(sheet(page).getByRole("textbox").first(), name).toBeVisible();
+    const before = await box();
+    await keyboard(page, 280);
+    await expect.poll(async () => (await box()).bottom, { message: `${name}: sits on the keyboard` }).toBe(280);
+    expect((await box()).top, `${name}: its top is on screen`).toBeGreaterThanOrEqual(0);
+    await expect(sheet(page).locator('[data-slot="sheet-title"]').first(), name).toBeInViewport({ ratio: 1 });
+    await expect(sheet(page).getByRole("button", { name: /^(Close|Back)$/ }).first(), name).toBeInViewport({ ratio: 1 });
+    const submit = sheet(page).locator('button[type="submit"]').last();
+    await submit.scrollIntoViewIfNeeded();
+    const at = (await submit.boundingBox())!;
+    expect(at.y + at.height, `${name}: the button is above the keyboard`).toBeLessThanOrEqual(280);
+    await keyboard(page, 0);
+    await expect.poll(async () => await box(), { message: `${name}: back as it was` }).toEqual(before);
+  }
+});

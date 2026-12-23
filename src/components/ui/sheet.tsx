@@ -112,13 +112,13 @@ function SheetContent({
     node.current = element
     swipeRef(element)
     sized.current?.disconnect()
-    // Once open it only grows: an error, a longer text or a shorter list never makes it jump down under the person's finger.
+    // Once open it only grows (never past the room a keyboard leaves, see --sheet-room): an error, a longer text or a shorter list never makes it jump down under the person's finger.
     if (element && keepHeight && window.matchMedia("(max-width: 1023.98px)").matches) {
       let tallest = 0
       sized.current = new ResizeObserver(() => {
         if (element.offsetHeight <= tallest) return
         tallest = element.offsetHeight
-        element.style.minHeight = `min(${tallest}px, 80dvh)`
+        element.style.minHeight = `min(${tallest}px, 80dvh, var(--sheet-room, 100dvh))`
       })
       sized.current.observe(element)
     }

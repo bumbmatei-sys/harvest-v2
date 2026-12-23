@@ -33,7 +33,7 @@ test("search fields, header height and list spacing are the same on every tool s
   await expect(home).toHaveCSS("font-size", "16px");
   const top = Math.round((await home.boundingBox())!.y);
 
-  for (const path of ["crm/people", "crm/tasks", "events", "calendar", "files", "docs", "giving/ledger"]) {
+  for (const path of ["crm/people", "crm/tasks", "events", "calendar", "files", "docs", "giving/ledger", "newsletter/forms"]) {
     await page.goto(`/workspaces/${tenant}/${path}`);
     await expect(page.locator('[data-phone-list-head] input[type="search"]').filter({ visible: true }).first()).toBeVisible();
     await expect.poll(async () => await search(page), { message: path }).toEqual({ font: "16px", gap: 8, top });
@@ -45,4 +45,22 @@ test("search fields, header height and list spacing are the same on every tool s
   await page.goto(`/workspaces/${tenant}/calendar`);
   await expect(page.locator("main [data-calendar-list] li").first()).toBeVisible();
   expect(await belowChips(page)).toBe(people);
+});
+
+test("a tool that is empty for the first time shows its drawing, a one-line title with no full stop and buttons of one height", async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
+  for (const [path, drawing] of [[`/workspaces/${tenant}/crm/tasks`, "emptyList"], [`/workspaces/${tenant}/giving/fundraising`, "emptyGiving"], ["/account/learning", "emptyCourses"], ["/account/communities", "emptyCommunity"]]) {
+    await page.goto(path);
+    const empty = page.locator('[data-slot="empty"]').filter({ visible: true });
+    await expect(empty, path).toHaveCount(1);
+    await expect(empty.locator(`svg[data-illustration="${drawing}"]`), path).toBeVisible();
+    const title = empty.locator('[data-slot="empty-title"]');
+    await expect(title, path).not.toContainText(/\.$/);
+    expect(await title.evaluate((node) => Math.round(node.getBoundingClientRect().height / parseFloat(getComputedStyle(node).lineHeight))), path).toBe(1);
+    const buttons = await empty.locator('[data-slot="empty-content"] :is(a, button)').evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().height)));
+    expect(buttons.length, path).toBeGreaterThan(0);
+    expect(new Set(buttons), path).toEqual(new Set([44]));
+  }
 });
