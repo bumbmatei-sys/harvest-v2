@@ -116,7 +116,7 @@ export function TeamInvitations({ context, roleId, open, onOpenChange }: { conte
               {invalid && <FieldError>{t("badEmail")}</FieldError>}
             </Field>}
             {members.length > 0 && !email && <Field>
-              <FieldLabel htmlFor="invite-member">{t("member")}</FieldLabel>
+              <FieldLabel htmlFor="invite-member">{t(member ? "memberChosen" : "member")}</FieldLabel>
               <NativeSelect id="invite-member" className="max-lg:min-h-11" value={member} onChange={(event) => { setMember(event.target.value); setInvalid(false); }}>
                 <NativeSelectOption value="">{t("noMember")}</NativeSelectOption>
                 {members.map(([userId, name]) => <NativeSelectOption key={userId} value={userId}>{name}</NativeSelectOption>)}

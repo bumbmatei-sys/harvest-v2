@@ -12,7 +12,7 @@ export type PickerItem = { id: string; label: string; hint?: string | null };
  * Server-searched combobox. Results are tenant-scoped by the same list endpoint the
  * tables use, so a picker can never offer another workspace's record.
  */
-export function RecordPicker({ endpoint, toItem, exclude = [], trigger, title, placeholder, emptyLabel, onSelect, createLabel, onCreate, align = "start", inline, onDone }: {
+export function RecordPicker({ endpoint, toItem, exclude = [], trigger, title, placeholder, emptyLabel, onSelect, createLabel, onCreate, align = "start", inline, onDone, noneLabel }: {
   endpoint: string; toItem: (row: Record<string, unknown>) => PickerItem; exclude?: string[];
   trigger?: React.ReactNode; title: string; placeholder: string; emptyLabel: string;
   onSelect: (item: PickerItem) => Promise<string | null> | void;
@@ -20,6 +20,8 @@ export function RecordPicker({ endpoint, toItem, exclude = [], trigger, title, p
   align?: "start" | "end";
   /** Draw the search in place (inside a drawer or dialog) instead of behind a trigger; `onDone` closes what holds it. */
   inline?: boolean; onDone?: () => void;
+  /** Said instead of `emptyLabel` when nothing was typed and there is nothing to pick. */
+  noneLabel?: string;
 }) {
   const crmRequest = useCrmRequest();
   const t = useTranslations("Crm");
@@ -56,9 +58,9 @@ export function RecordPicker({ endpoint, toItem, exclude = [], trigger, title, p
     <CommandInput value={query} onValueChange={(value) => { setQuery(value); search(value); }} placeholder={placeholder} disabled={busy} />
     <CommandList aria-busy={loading}>
       {error && <p role="alert" className="px-3 py-2 text-xs text-destructive">{error}</p>}
-      {loading && !visible.length ? <p role="status" className="px-3 py-6 text-center text-sm text-muted-foreground">{t("searching")}</p> : <CommandEmpty>{emptyLabel}</CommandEmpty>}
+      {loading && !visible.length ? <p role="status" className="px-3 py-6 text-center text-sm text-muted-foreground">{t("searching")}</p> : <CommandEmpty>{(!query.trim() && noneLabel) || emptyLabel}</CommandEmpty>}
       {visible.length > 0 && <CommandGroup>
-        {visible.map((item) => <CommandItem key={item.id} value={item.id} disabled={busy} onSelect={() => void run(() => onSelect(item))}>
+        {visible.map((item) => <CommandItem key={item.id} value={item.id} className={inline ? "min-h-11" : undefined} disabled={busy} onSelect={() => void run(() => onSelect(item))}>
           <span className="min-w-0 flex-1 truncate">{item.label}</span>{item.hint && <span className="ml-2 truncate text-xs text-muted-foreground">{item.hint}</span>}
         </CommandItem>)}
       </CommandGroup>}

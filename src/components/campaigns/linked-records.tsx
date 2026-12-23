@@ -22,7 +22,7 @@ type Kind = CampaignLinkKind | "project";
 type Row = { kind: Kind; id: string; label: string };
 const icons = { course: BookOpen, file: Paperclip, doc: FileText, article: Newspaper, form: TextCursorInput, person: UserRound, project: FolderKanban } as const;
 const paths: Record<Kind, (id: string) => string> = {
-  course: () => "courses", file: () => "files", doc: (id) => `docs/${id}`, article: (id) => `blog/${id}`, form: (id) => `crm/forms/${id}`, person: (id) => `crm/people/${id}`, project: (id) => `campaigns/${id}`,
+  course: (id) => `products/${id}`, file: (id) => `files?file=${id}`, doc: (id) => `docs/${id}`, article: (id) => `blog/${id}`, form: (id) => `crm/forms/${id}`, person: (id) => `crm/people/${id}`, project: (id) => `campaigns/${id}`,
 };
 
 /**
@@ -71,7 +71,7 @@ export function LinkedRecords({ tenantId, campaignId, contactId }: { tenantId: s
         {kinds.map((value) => <NativeSelectOption key={value} value={value}>{t(`kinds.${value}`)}</NativeSelectOption>)}
       </NativeSelect>
     </div>}
-    <RecordPicker key={chosen} inline onDone={() => setAdding(false)} title={t("searchTitle")} placeholder={t("search")} emptyLabel={t("noMatches")}
+    <RecordPicker key={chosen} inline onDone={() => setAdding(false)} title={t("searchTitle")} placeholder={t("search")} emptyLabel={t("noMatches")} noneLabel={rows.some((row) => row.kind === chosen) ? t("noneLeft") : t(`none.${chosen}`)}
       endpoint={campaignId ? `${read}?kind=${chosen}` : `${read}?candidates=1`} toItem={(row) => ({ id: String(row.id), label: String(row.label) })}
       exclude={rows.filter((row) => row.kind === chosen).map((row) => row.id)} onSelect={(item) => change({ kind: chosen, id: item.id, label: item.label }, true)} />
   </div>;
@@ -92,13 +92,13 @@ export function LinkedRecords({ tenantId, campaignId, contactId }: { tenantId: s
         <Item size="sm" className="min-h-14 flex-nowrap rounded-none border-0 px-0">
           <ItemMedia className="bg-muted text-accent-sage size-10 !translate-y-0 !self-center rounded-xl [[data-unified-phone]_&]:max-lg:size-9 [[data-unified-phone]_&]:max-lg:bg-[color-mix(in_srgb,var(--accent-blue)_16%,transparent)] [[data-unified-phone]_&]:max-lg:text-accent-blue"><Icon aria-hidden="true" className="size-[19px]" /></ItemMedia>
           <ItemContent className="min-w-0 gap-0.5">
-            <ItemTitle className="w-full"><Link href={`/workspaces/${tenantId}/${paths[row.kind](row.id)}`} prefetch={false} className="-my-2 flex min-h-11 min-w-0 items-center truncate underline-offset-4 hover:underline">{row.label}</Link></ItemTitle>
+            <ItemTitle className="w-full"><Link href={`/workspaces/${tenantId}/${paths[row.kind](row.id)}`} prefetch={false} className="-my-2 flex min-h-11 min-w-0 items-center underline-offset-4 hover:underline"><span className="truncate">{row.label}</span></Link></ItemTitle>
             <ItemDescription className="text-xs">{t(`kinds.${row.kind}`)}</ItemDescription>
           </ItemContent>
           {kinds.includes(row.kind) && <ItemActions className="shrink-0">
             <DropdownMenu>
               <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="max-lg:size-11" aria-label={t("actions", { name: row.label })}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-44"><DropdownMenuItem className="min-h-11 lg:min-h-8" onSelect={() => void remove(row)}><Unlink aria-hidden="true" />{t("remove")}</DropdownMenuItem></DropdownMenuContent>
+              <DropdownMenuContent align="end" className="w-44" sheetTitle={row.label}><DropdownMenuItem className="min-h-11 lg:min-h-8" onSelect={() => void remove(row)}><Unlink aria-hidden="true" />{t("remove")}</DropdownMenuItem></DropdownMenuContent>
             </DropdownMenu>
           </ItemActions>}
         </Item>
