@@ -60,9 +60,12 @@
 /* Personal notes: a to-do lines up with the bullets above it, with the Docs tick box; its tap area is not drawn and is exactly its own row. */
 [data-note-editor] .docs-prose ul[data-type="taskList"] { padding-inline-start: 0; }
 [data-note-editor] .docs-prose ul[data-type="taskList"] li { position: relative; gap: 0; margin-top: 0; }
-[data-note-editor] .docs-prose ul[data-type="taskList"] li > label { justify-content: flex-start; width: 1.5em; min-width: 1.5em; min-height: 1.7em; }
-/* The Docs tick box (1.5rem) reaches into the gutter, so the text still lines up with the bullets above and keeps a gap from the box. */
-[data-note-editor] .docs-prose ul[data-type="taskList"] li > label input { flex: none; margin-inline-start: -0.5rem; }
+[data-note-editor] .docs-prose ul[data-type="taskList"] li > label { justify-content: flex-start; width: 2rem; min-width: 2rem; min-height: 1.7em; }
+/* The Docs tick box (1.5rem) starts where the text does; bullets and numbers take the same indent, so list and to-do text line up. */
+[data-note-editor] .docs-prose ul[data-type="taskList"] li > label input { flex: none; margin-inline-start: 0; }
+[data-note-editor] .docs-prose :is(ul:not([data-type="taskList"]), ol) { padding-inline-start: 2rem; }
+/* Desktop rows keep clear of each other, so two tick boxes never touch. */
+@media (min-width: 1024px) { [data-note-editor] .docs-prose ul[data-type="taskList"] li { padding-block: 0.25rem; } }
 [data-note-editor] .docs-prose ul[data-type="taskList"] li > label::after { content: ""; position: absolute; top: 0; bottom: 0; inset-inline-start: -14px; width: 44px; }
 /* Phones: rows are at least 44px, so no tap area reaches into the next one. A row with its own list below keeps the area on its first line. */
 @media (max-width: 1023px) {

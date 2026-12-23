@@ -64,9 +64,7 @@ test("Communities on unified phones: flat rows, search, chips, ••• sheet",
   await expect(main.locator("[data-community-rows]")).toContainText("Sunday Volunteers");
 
   const chips = main.getByRole("navigation", { name: "Show" });
-  // One row: Created and Joined, then Recent after a thin line.
-  await expect(chips.locator("[data-chip]")).toHaveText(["Created", "Joined", "Recent"]);
-  await expect(chips.locator("[data-chip-divider]")).toHaveCount(1);
+  await expect(chips.getByRole("button")).toHaveText(["All", "Recent"]);
   // A community of one member shows no count (1 to 4 are withheld).
   await expect(main.locator("[data-community-rows]")).not.toContainText("member");
   await expect(main.locator("[data-phone-count]")).toHaveText("2 communities");
@@ -93,12 +91,18 @@ test("Communities on unified phones: flat rows, search, chips, ••• sheet",
   await expect(dialog.getByRole("link", { name: "Joined" })).toBeVisible();
   await page.keyboard.press("Escape");
 
-  // Created and Joined are chips (and ••• keeps its view links).
+  // Created and Joined sit behind •••; while Joined is open a chip says so and returns to Created.
   await main.locator("[data-phone-more]").click();
   await page.getByRole("dialog").getByRole("link", { name: "Joined" }).click();
   await expect(page).toHaveURL(/view=joined/);
-  await expect(chips.locator("[data-chip]")).toHaveText(["Created", "Joined"]);
-  await expect(chips.locator('[data-chip][aria-current="page"]')).toHaveText("Joined");
+  await expect(chips.getByTestId("tool-filter")).toHaveText("Joined");
   await expect(main.locator("[data-phone-more]")).toBeVisible();
   await audit(page, "communities-joined");
+
+  // Desktop has one row: Created and Joined, then (on Created) Recent after a thin line.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/workspaces/${tenant}/communities`);
+  const row = main.getByRole("navigation", { name: "Show" }).locator("visible=true");
+  await expect(row.locator("[data-chip]")).toHaveText(["Created", "Joined", "Recent"]);
+  await expect(row.locator("[data-chip-divider]")).toHaveCount(1);
 });
