@@ -222,8 +222,8 @@ test("Back returns to the place where the person was reading", async ({ page }) 
   await still(page);
   const left = await top();
   expect(left).toBeGreaterThan(500);
-  await click('a[href="/coming-soon/bible"]');
-  await expect(page).toHaveURL(/coming-soon/);
+  await click('a[href="/bible/plans"]');
+  await expect(page).toHaveURL(/\/bible\/plans$/);
   await page.goBack();
   await expect.poll(async () => Math.abs((await top()) - left)).toBeLessThanOrEqual(4);
   await still(page);
