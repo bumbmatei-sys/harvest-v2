@@ -48,6 +48,8 @@ The file name changes with each version, so ranges can be cached for a year. Clo
 
 A byte range says roughly which area someone is looking at, so the Worker **must not log the `Range` header**.
 
+**Before production:** check what Workers Logs keeps per request, and turn invocation logs off (`observability.logs.invocation_logs = false`) or leave the Range header out. Request logs (which part of the map was viewed) must be settled before production.
+
 ## Licence
 
 OpenStreetMap data is ODbL: keep the "© OpenStreetMap contributors" credit and see `docs/third-party-licenses.md`.

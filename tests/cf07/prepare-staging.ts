@@ -35,12 +35,11 @@ if (process.env.CF07_PREPARE_STAGING === "1" && (!process.env.CI || process.env.
     throw new Error("CF07_STAGING_REAL_EMAIL_FROM must be a sender on the onboarded domain");
   }
   const senders = [...new Set([...(emailProvider === "cloudflare" ? [parseSender(emailFrom).email] : []), ...(realFrom ? [parseSender(realFrom).email] : [])])];
-  // The street map (docs/plans/street-map-tiles.md): optional. The bucket is private; only the Worker reads it.
-  const mapBucket = process.env.CF07_STAGING_MAP_BUCKET ? setting("CF07_STAGING_MAP_BUCKET", /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/) : "";
-  if (process.env.CF07_STAGING_MAP_FILE) {
-    setting("CF07_STAGING_MAP_FILE", /^streets-\d{4}-\d{2}\.pmtiles$/);
-    if (!mapBucket) throw new Error("CF07_STAGING_MAP_FILE needs CF07_STAGING_MAP_BUCKET");
-  }
+  // The street map (docs/plans/street-map-tiles.md): optional. The bucket is private and bound only once a file is named, so a deploy never
+  // depends on it while the map is off.
+  const mapFile = process.env.CF07_STAGING_MAP_FILE;
+  if (mapFile) setting("CF07_STAGING_MAP_FILE", /^streets-\d{4}-\d{2}\.pmtiles$/);
+  const mapBucket = mapFile ? setting("CF07_STAGING_MAP_BUCKET", /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/) : "";
   const config = {
     name, main: "worker/app-worker.mjs",
     // The OpenNext server handler is its own module, loaded by the first page request (scripts/cf-split-server.mjs).
