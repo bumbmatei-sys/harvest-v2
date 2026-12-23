@@ -2,9 +2,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Ellipsis, Plus, type LucideIcon } from "lucide-react";
+import { Ellipsis, Pin, PinOff, Plus, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { usePins } from "./pin-store";
 import { PhoneSheet, PhoneSheetCheck, PhoneSheetContent, PhoneSheetTrigger, phoneSheetOption } from "./phone-sheet";
 
 /** One action of a list screen's ••• sheet, as data: a link (`href`) or a handler, with an icon and, for a choice, whether it is the chosen one. */
@@ -15,13 +16,15 @@ export type PhoneAction = { id: string; label: string; icon?: LucideIcon; href?:
  * list header's own add button, which the unified phone hides and which stays the one source of the create dialog), then the screen's other actions given as
  * `actions` data or, for screens that already render rows of their own, as `children`. Drawn only with the unified menu.
  */
-export function PhoneMoreSheet({ title, label, actions = [], children, className }: { title: string; /** The button's accessible name (default: More actions). */ label?: string; actions?: readonly PhoneAction[]; children?: React.ReactNode; className?: string }) {
+export function PhoneMoreSheet({ title, label, actions = [], children, className, pin }: { title: string; /** The button's accessible name (default: More actions). */ label?: string; actions?: readonly PhoneAction[]; children?: React.ReactNode; className?: string;
+  /** The tool's app id: the sheet ends with Pin to Home, or Unpin, while the ministry dock can open that app. */ pin?: string }) {
   const t = useTranslations("ComponentsAppShell");
   const [open, setOpen] = useState(false);
   const [add, setAdd] = useState<HTMLElement | null>(null);
+  const pins = usePins(), pinnable = pin && pins?.openable.includes(pin) ? { on: pins.pinned.includes(pin), toggle: () => pins.toggle(pin) } : null;
   return <PhoneSheet open={open} onOpenChange={(value) => { setOpen(value); setAdd(value ? document.querySelector<HTMLElement>("main [data-phone-list-head] [data-list-add]") : null); }}>
     <PhoneSheetTrigger asChild><Button type="button" variant="secondary" size="icon" aria-label={label ?? t("phoneMoreActions")} data-phone-more className={cn("hidden size-[45px] rounded-[13px] max-lg:[[data-unified-phone]_&]:flex lg:hidden", className)}><Ellipsis aria-hidden="true" className="size-5" /></Button></PhoneSheetTrigger>
-    <PhoneSheetContent title={title} closeLabel={t("phoneBack")}>
+    <PhoneSheetContent fit title={title} closeLabel={t("phoneBack")}>
       <div className="flex flex-col items-stretch [&_[data-button]]:h-[49px] [&_[data-button]]:w-full [&_[data-button]]:justify-start [&_[data-button]]:gap-[13px] [&_[data-button]]:rounded-none [&_[data-button]]:px-0 [&_[data-button]]:text-[15px] [&_[data-button]]:font-normal [&_[data-button]]:border-0 [&_[data-button]]:border-b [&_[data-button]]:border-[var(--hv-line)] [&_[data-button]]:bg-transparent [&_[data-button]]:shadow-none [&_[data-button]:hover]:bg-transparent [&_[data-button]:last-child]:border-b-0">
         {add && <button type="button" disabled={(add as HTMLButtonElement).disabled || add.getAttribute("aria-disabled") === "true"} className={cn(phoneSheetOption, "disabled:opacity-50")} onClick={() => { setOpen(false); add.click(); }}><Plus aria-hidden="true" />{add.getAttribute("aria-label")}</button>}
         {actions.filter((action) => !action.hidden).map((action) => {
@@ -33,6 +36,8 @@ export function PhoneMoreSheet({ title, label, actions = [], children, className
             : <button key={action.id} type="button" aria-pressed={action.checked === undefined ? undefined : action.checked} className={cls} onClick={() => { setOpen(false); action.onSelect?.(); }}>{body}</button>;
         })}
         {children}
+        {pinnable && <button type="button" data-pin-home="" className={phoneSheetOption} onClick={() => { setOpen(false); pinnable.toggle(); }}>
+          {pinnable.on ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />}{t(pinnable.on ? "unpinHome" : "pinHome")}</button>}
       </div>
     </PhoneSheetContent>
   </PhoneSheet>;

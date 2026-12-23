@@ -173,7 +173,9 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
     expect(response.status(), `create ${title}`).toBeLessThan(300);
   }
   await page.goto(`${root}/products`);
-  await expect(main.locator("[data-phone-count]")).toBeVisible();
+  // The unified menu keeps the count line for screen readers only, as the navigation reference draws none.
+  if (unifiedNavOn) await expect(main.locator("[data-phone-count]")).toHaveText("2 products");
+  else await expect(main.locator("[data-phone-count]")).toBeVisible();
   await expect(main.getByRole("navigation", { name: "Type" })).toBeVisible();
   await audit(page, "products");
 

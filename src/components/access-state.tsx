@@ -9,6 +9,6 @@ export function AccessState({ missing = false, href = "/", kind = "person" }: { 
     <EmptyMedia><Illustration name={missing ? "notFound" : "noAccess"} /></EmptyMedia>
     <EmptyTitle><h1>{missing ? kind === "company" ? t("companyNotFound") : kind === "deal" ? t("dealNotFound") : kind === "import" ? t("importNotFound") : t("contactNotFound") : t("workspaceAccessDenied")}</h1></EmptyTitle>
     <EmptyDescription>{missing ? kind === "company" ? t("thisCompanyIsNotAvailableInThisWorkspace") : kind === "deal" ? t("thisDealIsNotAvailableInThisWorkspace") : kind === "import" ? t("thisImportIsNotAvailableInThisWorkspace") : t("thisContactIsNotAvailableInThisWorkspace") : t("yourAccountDoesnTHaveAccessToThis")}</EmptyDescription>
-    </EmptyHeader><EmptyContent><Button variant="outline" asChild><Link href={href}>{missing ? kind === "company" ? t("backToCompanies") : kind === "deal" ? t("backToPipelines") : kind === "import" ? t("backToImports") : t("backToContacts") : t("backToMinistry")}</Link></Button></EmptyContent>
+    </EmptyHeader><EmptyContent><Button variant="outline" size="responsive" asChild><Link href={href}>{missing ? kind === "company" ? t("backToCompanies") : kind === "deal" ? t("backToPipelines") : kind === "import" ? t("backToImports") : t("backToContacts") : t("backToMinistry")}</Link></Button></EmptyContent>
   </Empty>;
 }

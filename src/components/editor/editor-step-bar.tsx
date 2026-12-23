@@ -42,7 +42,7 @@ export function EditorStepBar({ context, onStep, onPreview, className }: { conte
       <div aria-hidden="true" className="mx-4 mb-2 h-1.5 overflow-hidden rounded-full bg-muted">
         <div className="h-full rounded-full bg-[color:var(--accent-current,var(--primary))] transition-[width] duration-200 motion-reduce:transition-none" style={{ width: `${stepProgress(position.current - 1, position.total)}%` }} />
       </div>
-      <SheetContent side="bottom" className="overflow-y-auto"
+      <SheetContent fit side="bottom" className="overflow-y-auto"
         onCloseAutoFocus={(event) => { if (!picked.current) return; picked.current = false; event.preventDefault(); const heading = document.querySelector<HTMLElement>('[data-slot="wizard-heading"]'); scrollToTop(heading); heading?.focus({ preventScroll: true }); }}>
         <SheetHeader><SheetTitle>{t("allSteps")}</SheetTitle></SheetHeader>
         <div className="space-y-2 px-4 pb-4">

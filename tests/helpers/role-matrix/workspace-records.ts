@@ -5,7 +5,14 @@ import {
   auditLogs, bioFiles, blogExternalDeliveries, blogExternalDestinations, blogExternalJobs, socialConnections, bioPages, churchNetworkLinks, communityPointsHiddenMembers, communityProductLinks, communityTakedownAppeals, discoverControls,
   discoverListings, officeBookmarks, workspaceInvitations, ministerProfiles, ministerShortlists, inquiries, inquiryBlocks,
 } from "@/db/schema";
-import type { Permission } from "@/lib/permissions";
+import { permissionArea, roleToken, type AccessLevel } from "@/lib/access-areas";
+import { can, type Permission } from "@/lib/permissions";
+import { defaultBrand } from "@/lib/email/blocks";
+import { templateDocument } from "@/lib/email/templates";
+import { contentSources, type ContentPage, type ContentSource } from "@/lib/content-list";
+import { writeCampaign } from "@/server/newsletter-campaigns/campaigns";
+import { saveDraft } from "@/server/social/drafts";
+import { socialRouteDeps } from "@/server/social-publish-gate";
 import { managers, permit, writers, type MatrixCase, type MatrixFixture } from "./cases";
 import type { Actor } from "./fixture";
 import { coverIntent, eventStorage } from "./event-storage";
@@ -62,6 +69,9 @@ export async function seedWorkspaceRecords({ admin, db, people }: MatrixFixture)
   const { rows: [destination] } = await admin.query(`INSERT INTO blog_external_destinations (tenant_id, connection_id, blog_ref, title, platform, health, "authorization")
     VALUES ($1, $2, 'matrix', 'Synthetic blog', 'wordpress', 'healthy', 'authorized') RETURNING id`, [people.tenant, blogConnection]);
   const article = await createBlogPost(db, people.owner, people.tenant);
+  // One item of each kind for Publish's list.
+  await saveDraft(db, people.owner, people.tenant, { type: "post", content: "Synthetic matrix draft", connectionIds: [] }, socialRouteDeps());
+  await writeCampaign(db, people.owner, people.tenant, { name: "Synthetic matrix email", subject: "Synthetic", selection: { listIds: [] }, content: templateDocument("welcome", { ...defaultBrand, address: "1 Synthetic Street" }) });
   return { tenant: people.tenant, photo, banner, gallery, course: course.id, community: community.id, neighbour, neighbourOwner,
     blogConnection, destination: String(destination.id), article: article.id };
 }
@@ -120,7 +130,29 @@ const upload = (kind: BioImageKind) => async ({ db, people }: MatrixFixture, _: 
 };
 const version = { fileId: null, version: 1 };
 
+/**
+ * Publish's list answers every signed-in caller and holds only what they may read: nothing for a caller with no publishing right, a non-member or
+ * another ministry's owner; one kind for someone granted only that kind.
+ */
+const contentPermission: Record<ContentSource, Permission> = { post: "social:schedule", email: "newsletter:campaigns", article: "blog:manage" };
+function contentList(scenario: string, permission: Permission): MatrixCase<Records> {
+  const verify = (response: string, _: Records, actor: Actor) => {
+    const page = JSON.parse(response) as ContentPage;
+    const may = (source: ContentSource) => actor.area ? can(roleToken("collaborator", { [actor.area]: actor.level as AccessLevel }), contentPermission[source])
+      : ["owner", "admin", "member", "viewer"].includes(actor.label) && can(actor.label as "owner", contentPermission[source]);
+    const expected = contentSources.filter(may);
+    expect([...page.readable].sort(), actor.label).toEqual([...expected].sort());
+    expect([...new Set(page.items.map((item) => item.source))].sort(), actor.label).toEqual([...expected].sort());
+  };
+  const levels = permit(permission, 404).grants!.slice(1) as AccessLevel[];
+  return { path: "/api/workspaces/[tenantId]/content", method: "GET", scenario, staff: [], allSignedIn: true, grants: [permissionArea[permission] as "social", ...levels], denied: 404, status: 200, verify };
+}
+
 export const workspaceRecordCases: MatrixCase<Records>[] = [
+  // Publish
+  contentList("social grant only", "social:schedule"),
+  contentList("newsletter grant only", "newsletter:campaigns"),
+  contentList("blog grant only", "blog:manage"),
   // The ministers directory, as a ministry reads it (U06). Which profiles each ministry sees is in minister-directory.test.ts.
   { path: "/api/workspaces/[tenantId]/ministers", method: "GET", ...p("contacts:read", 403),
     verify: (text) => expect(JSON.parse(text)).toHaveProperty("items") },

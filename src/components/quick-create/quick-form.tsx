@@ -46,7 +46,7 @@ export function QuickSheet({ long = false, context, secondary, title, submitLabe
     </DialogContent>
   </Dialog>;
   return <PhoneSheet open onOpenChange={change}>
-    <PhoneSheetContent title={title} closeLabel={t("phoneBack")} className="max-h-[92dvh]" data-quick-create={formId}>
+    <PhoneSheetContent title={title} closeLabel={t("phoneBack")} busy={busy} className="max-h-[92dvh]" data-quick-create={formId}>
       {body}
     </PhoneSheetContent>
   </PhoneSheet>;

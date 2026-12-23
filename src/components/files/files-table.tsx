@@ -11,6 +11,8 @@ import { EntryIcon } from "@/components/files/entry-icon";
 import { FileDetail } from "@/components/files/file-detail";
 import { ViewToggle } from "@/components/discover/catalog-view-bar";
 import { PhoneItemList } from "@/components/phone-nav/phone-item-list";
+import { ToolRows, type ToolRow } from "@/components/phone-nav/tool-rows";
+import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { byteSize, glyphOf, type FileEntry } from "@/lib/files-screen";
 
@@ -21,7 +23,7 @@ const viewKey = "harvest-files-view", viewEvent = "harvest-files-view";
 let memoryView: "list" | "grid" = "list";
 function readView(): "list" | "grid" { try { const stored = localStorage.getItem(viewKey); if (stored) return stored === "grid" ? "grid" : "list"; } catch { /* storage blocked: the choice lives in memory */ } return memoryView; }
 function writeView(view: "list" | "grid") { memoryView = view; try { localStorage.setItem(viewKey, view); } catch { /* kept in memory until the page closes */ } window.dispatchEvent(new Event(viewEvent)); }
-function usePhoneView() {
+export function useFilesPhoneView() {
   const view = useSyncExternalStore((notify) => { window.addEventListener(viewEvent, notify); return () => window.removeEventListener(viewEvent, notify); }, readView, () => "list" as const);
   return [view, writeView] as const;
 }
@@ -37,10 +39,10 @@ export function FilesTable({ entries, marked, label, note, phoneNote = true, bus
   onOpenFolder: (entry: FileEntry) => void; onHarvestAction: (entry: FileEntry, action: "download" | "confirm") => void; onPreview: (entry: FileEntry) => void;
   state?: "ready" | "loading" | "error"; empty: React.ReactNode; error?: React.ReactNode; pagination?: React.ReactNode; bordered?: boolean;
 }) {
-  const t = useTranslations("FilesScreen");
+  const t = useTranslations("FilesScreen"), unified = useUnifiedPhone();
   const h = useTranslations("ComponentsFilesFileList");
   const format = useFormatter();
-  const phone = useIsMobile(), [view, setView] = usePhoneView(), [opened, setOpened] = useState<FileEntry | null>(null);
+  const phone = useIsMobile(), [view, setView] = useFilesPhoneView(), [opened, setOpened] = useState<FileEntry | null>(null);
   const columns: DataTableColumn[] = [
     { id: "name", header: t("columns.name"), card: "title", className: "min-w-0 whitespace-normal break-words" },
     ...(marked ? [{ id: "source", header: t("columns.source"), showFrom: "@lg" as const }] : []),
@@ -78,13 +80,20 @@ export function FilesTable({ entries, marked, label, note, phoneNote = true, bus
   const meta = (entry: FileEntry) => [sizeOf(entry), entry.addedAt ? format.dateTime(new Date(entry.addedAt), "date") : null, marked ? entry.source.name : null].filter(Boolean).join(" · ");
   const badge = (entry: FileEntry) => entry.harvest && entry.harvest.status !== "ready" ? <StatusBadge tone={scanTone(entry.harvest.status)} label={h(`statusValues.${entry.harvest.status}`)} /> : undefined;
   const nameOf = (entry: FileEntry) => marked ? t("entryIn", { kind: entry.kind, name: entry.name, source: entry.source.name }) : undefined;
-  return <div className="space-y-3 p-3" data-files-phone={view}>
-    <div className="flex items-center justify-between gap-2">
+  // The unified phone (founder's navigation reference): the shared flat rows; the list or grid choice sits behind the screen's •••.
+  const toolRows: ToolRow[] = entries.map((entry) => {
+    const count = (entry as FileEntry & { count?: number }).count, isFolder = entry.kind === "folder", scan = entry.harvest && entry.harvest.status !== "ready" ? h(`statusValues.${entry.harvest.status}`) : null;
+    return { id: entry.key, title: entry.name, onOpen: () => open(entry), openLabel: nameOf(entry), titleOnly: marked, data: { "data-file-row": entry.kind },
+      subtitle: isFolder ? [t("phoneFolder"), count !== undefined && t("items", { count }), marked && entry.source.name] : [scan, sizeOf(entry), entry.addedAt && format.dateTime(new Date(entry.addedAt), "date"), marked && entry.source.name],
+      media: marked ? <EntryIcon glyph={glyphOf(entry)} source={entry.source} /> : undefined };
+  });
+  return <div className={unified ? "space-y-3" : "space-y-3 p-3"} data-files-phone={view}>
+    <div className={unified && !(note && phoneNote) ? "sr-only" : "flex items-center justify-between gap-2"}>
       {note && phoneNote ? <p className="text-xs text-muted-foreground">{note}</p> : <span>{note && <span className="sr-only">{note}</span>}</span>}
-      <ViewToggle view={view} onView={setView} label={t("detail.view")} listLabel={t("detail.list")} gridLabel={t("detail.grid")} buttonClassName="size-11" />
+      {!unified && <ViewToggle view={view} onView={setView} label={t("detail.view")} listLabel={t("detail.list")} gridLabel={t("detail.grid")} buttonClassName="size-11" />}
     </div>
     {view === "list"
-      ? <PhoneItemList label={label} flat items={entries.map((entry) => ({ id: entry.key, bareIcon: true,
+      ? unified ? <ToolRows app="files" label={label} rows={toolRows} /> : <PhoneItemList label={label} flat items={entries.map((entry) => ({ id: entry.key, bareIcon: true,
           icon: <EntryIcon glyph={glyphOf(entry)} source={marked ? entry.source : undefined} />, title: entry.name, onOpen: () => open(entry), openLabel: nameOf(entry),
           badge: badge(entry), meta: entry.kind === "folder" ? undefined : meta(entry), data: { "data-file-row": entry.kind } }))} />
       : <ul aria-label={label} className="grid grid-cols-2 gap-3" data-phone-grid="">{entries.map((entry) => <li key={entry.key}>

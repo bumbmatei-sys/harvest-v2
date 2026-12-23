@@ -17,13 +17,14 @@ import type { StatSparkline as Sparkline } from "@/components/stat-sparkline";
 // so a part that mounts in the browser before its chunk arrives (a picker shown after a click) suspends the nearest boundary above it: the
 // update waits, or a section's loading screen replaces the page. The empty `loading` gives each part its own boundary; it still renders on
 // the server and keeps its server HTML while hydrating.
+// The phone views chart holds its height instead of rendering nothing, so what sits below it stays put.
 export type { ReportBar, ReportSeries } from "@/components/crm/reports/report-bars-card";
 export type { TrendPoint, TrendSeries } from "@/components/crm/reports/report-trend-card";
 export type { SparkPoint } from "@/components/stat-sparkline";
 
 export const ReportBarsCard = dynamic(() => import("@/components/crm/reports/report-bars-card").then((module) => module.ReportBarsCard), { loading: () => null }) as typeof BarsCard;
 export const ReportTrendCard = dynamic(() => import("@/components/crm/reports/report-trend-card").then((module) => module.ReportTrendCard), { loading: () => null }) as typeof TrendCard;
-export const PhoneViewsChart = dynamic(() => import("@/components/social/phone/phone-views-chart").then((module) => module.PhoneViewsChart), { loading: () => null }) as typeof ViewsChart;
+export const PhoneViewsChart = dynamic(() => import("@/components/social/phone/phone-views-chart").then((module) => module.PhoneViewsChart), { loading: () => <div className="h-[268px]" aria-hidden="true" /> }) as typeof ViewsChart;
 export const PostSheet = dynamic(() => import("@/components/social/analytics/post-sheet").then((module) => module.PostSheet), { loading: () => null }) as typeof PostSheetType;
 export const SeriesCard = dynamic(() => import("@/components/social/analytics/series-card").then((module) => module.SeriesCard), { loading: () => null }) as typeof SeriesCardType;
 export const StatCard = dynamic(() => import("@/components/social/analytics/stat-card").then((module) => module.StatCard), { loading: () => null }) as typeof StatCardType;

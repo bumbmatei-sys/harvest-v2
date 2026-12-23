@@ -80,13 +80,13 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested, m
   return <>
   {!shared && <QuickCreateHost create={quick} ministryName={ministryName} onClose={() => setOwnQuick(null)} />}
   <PhoneSheet open={open && phoneSheet} onOpenChange={close}>
-    <PhoneSheetContent title={t("phoneCreate")} closeLabel={t("phoneBack")} className="h-[92dvh] max-h-[92dvh]" onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}>
+    <PhoneSheetContent title={t("phoneCreate")} closeLabel={t("phoneBack")} className="pb-0" onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}>
       {/* shadcn Command (cmdk) draws the search and the list; the filtering is ours (group and label, `filterPhoneCreate`). */}
       <Command shouldFilter={false} data-keys={keyboard ? "" : undefined} onKeyDown={() => setKeyboard(true)} className="h-auto min-h-0 flex-1 bg-transparent">
         {personal ? <p className="text-muted-foreground mb-1 text-xs font-medium">{t("createPersonal")}</p>
           : <CommandInput aria-label={t("createSearch")} placeholder={t("createSearchPlaceholder")} value={query} onValueChange={setQuery} className="h-11"
             wrapperClassName="mb-2 h-11 rounded-[12px] border-0 bg-[var(--hv-field)]" />}
-        <CommandList className="max-h-none flex-1 overflow-y-auto">
+        <CommandList className="max-h-none flex-1 overflow-y-auto pb-[calc(24px+env(safe-area-inset-bottom))]">
           {rows.map(({ group, item, name }) => { const kind = item.id, own = phoneCreateRows[kind]; return <CommandItem key={`${group.id}-${kind}`} value={`${group.id}-${kind}`} asChild
             onSelect={() => { close(false); if (item.quick) setQuick(item.quick); else if (!navigationBlocked(item.href)) router.push(item.href); }} className={cn("min-h-14 gap-3 rounded-[12px] py-[11px] hover:bg-[var(--hv-icon-hover)] data-[selected=true]:bg-transparent [[data-keys]_&]:data-[selected=true]:bg-[var(--hv-icon-hover)]", personal ? "px-0" : "px-1")}>
             <Link href={item.href} onClick={(event) => { close(false); if (item.quick) { event.preventDefault(); setQuick(item.quick); } }} data-create-kind={kind} data-create-group={group.id} aria-label={name}>

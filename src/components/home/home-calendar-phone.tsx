@@ -77,7 +77,7 @@ export function HomeCalendarPhone({ rows, sheet, addEventHref, addTaskHref, cale
               { id: "all", label: t("all"), active: view === null && !recent, onSelect: () => { setView(null); setRecent(false); } },
               { id: "recent", label: t("recent"), active: recent, onSelect: () => setRecent(true) },
               // The kind picked from •••, so it is visible; tapping it clears it.
-              ...(view ? [{ id: view, label: t(view), active: true, onSelect: () => setView(null) }] : []),
+              ...(view ? [{ id: view, label: t(view), active: true, removable: true, onSelect: () => setView(null) }] : []),
             ]} />
         </div>
         <p data-phone-count {...phoneListSlot("count")} className="sr-only">{t("count", { count: visible.length })}</p>

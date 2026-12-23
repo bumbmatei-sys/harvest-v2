@@ -27,15 +27,15 @@ export function AddressBar({ address, bookmarked, onLoad, onToggleBookmark, busy
   const [query, setQuery] = React.useState(() => addressFieldText(address));
   const [shown, setShown] = React.useState(address);
   const [error, setError] = React.useState(false);
+  // Phones show only the site's name, centred, until the field is used.
+  const [typing, setTyping] = React.useState(false), phone = useIsMobile();
+  const siteName = phone && !typing && !error && address && query === addressFieldText(address) ? browserHost(address) : null;
   const errorId = React.useId();
   // A new address (another tab, back, forward, a bookmark) replaces what the field shows.
   if (shown !== address) { setShown(address); setQuery(addressFieldText(address)); setError(false); }
   // The https:// prefix hides while the text carries its own scheme (an http address, or a pasted full address), so no scheme shows twice.
   const prefixed = !typedScheme(query);
 
-  // Phones show only the site's name, centred, until the field is used.
-  const [typing, setTyping] = React.useState(false), phone = useIsMobile();
-  const siteName = phone && !typing && !error && address && query === addressFieldText(address) ? browserHost(address) : null;
   return (
     <form
       className={cn("grid min-w-0 flex-1 gap-1", className)}
@@ -48,6 +48,8 @@ export function AddressBar({ address, bookmarked, onLoad, onToggleBookmark, busy
         setError(false);
         setQuery(addressFieldText(next));
         onLoad(next);
+        // Phones: the keyboard closes and the short site name shows.
+        if (phone) (document.activeElement as HTMLElement | null)?.blur();
       }}
     >
       <InputGroup className="shadow-soft h-9 rounded-full bg-card max-lg:h-[45px] max-lg:pr-1!" data-testid="browser-address">
@@ -87,7 +89,7 @@ export function AddressBar({ address, bookmarked, onLoad, onToggleBookmark, busy
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
-      {error && <p id={errorId} role="alert" className="text-destructive px-3 text-sm max-lg:absolute max-lg:top-full max-lg:left-0" data-testid="browser-address-error">{t("addressError")}</p>}
+      {error && <p id={errorId} role="alert" className="text-destructive px-3 text-sm max-lg:pt-1" data-testid="browser-address-error">{t("addressError")}</p>}
     </form>
   );
 }

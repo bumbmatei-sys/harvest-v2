@@ -108,6 +108,27 @@ test("phone Social Dashboard and Auto-DM follow the prototype; desktop unchanged
   await expect(dashboard.getByTestId("dashboard-conversation")).toHaveCount(3);
   await expect(page.locator("nav[aria-label=Breadcrumb]:visible")).toHaveCount(0);
   await checkPhone(page, "social-dashboard", dashboardReady);
+  // From a phone's browser the figures and conversations arrive with the page, and hydrate over it without a mismatch.
+  const mismatches: string[] = [];
+  page.on("console", (message) => { if (/hydrat/i.test(message.text())) mismatches.push(message.text().slice(0, 300)); });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const browser = await page.context().newCDPSession(page), desktopAgent = await page.evaluate(() => navigator.userAgent);
+  // A production build has a service worker, which would fetch the page with the browser's own name and not the phone's.
+  await browser.send("Network.enable");
+  await browser.send("Network.setBypassServiceWorker", { bypass: true });
+  await browser.send("Network.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Mobile Safari/537.36" });
+  const inboxReads: string[] = [];
+  page.on("request", (request) => { if (request.url().endsWith("/social/inbox") && request.method() === "POST") inboxReads.push(request.url()); });
+  const served = await (await page.goto(`${root}/social/dashboard`))!.text();
+  expect(served).toContain('data-testid="stat-card"');
+  expect(served).toContain('data-testid="dashboard-conversation"');
+  await dashboardReady();
+  await expect(dashboard.getByTestId("dashboard-conversation")).toHaveCount(3);
+  await page.waitForLoadState("networkidle");
+  expect(inboxReads, "the server's conversations are not read again by the browser").toEqual([]);
+  expect(mismatches).toEqual([]);
+  expect(errors).toEqual([]);
+  await browser.send("Network.setUserAgentOverride", { userAgent: desktopAgent });
   // A conversation opens full screen in the inbox; See all opens the inbox list.
   await page.setViewportSize({ width: 390, height: 844 });
   await dashboard.getByTestId("dashboard-conversation").first().click();
@@ -193,6 +214,23 @@ test("phone Social Dashboard and Auto-DM follow the prototype; desktop unchanged
   await expect(page.getByTestId("open-test-mode")).toBeHidden();
   await desktop(page, "auto-dm-rule");
   expect(errors).toEqual([]);
+});
+
+test("phone Social Dashboard with no account: the notice is in the served page, once; desktop shows Analytics", async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page);
+  const tenant = (await (await post(page, "/api/workspaces", { name: "Grace Community Church", audience: "church" })).json()).tenantId as string;
+  const path = `/workspaces/${tenant}/social/dashboard`, notice = "Connect a social account to see how your posts perform.";
+  // As served, before any script runs.
+  expect(await (await page.request.get(path)).text()).toContain(notice);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(path);
+  await expect(page.getByTestId("phone-social-dashboard")).toHaveCount(1);
+  await expect(page.getByText(notice).filter({ visible: true })).toHaveCount(1);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(path);
+  await expect(page.getByTestId("analytics-page")).toBeVisible();
+  await expect(page.getByTestId("phone-social-dashboard")).toHaveCount(0);
 });
 
 test("phone Ads follow the prototype: account, Create and More, level chips, Spend and Link clicks, campaign cards; desktop unchanged", async ({ page }) => {

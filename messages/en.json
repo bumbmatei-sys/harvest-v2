@@ -110,7 +110,12 @@
     "yourChangesMayNotHaveBeenSavedTry": "Your changes may not have been saved. Try again.",
     "tryAgain": "Try again",
     "couldNotLoadWorkspaces": "Could not load ministries",
-    "pleaseTryAgainInAMoment": "Please try again in a moment."
+    "pleaseTryAgainInAMoment": "Please try again in a moment.",
+    "goHome": "Go to Home"
+  },
+  "AppNotFound": {
+    "title": "Page not found",
+    "body": "It may have moved, or you may not have access."
   },
   "AppWorkspacesFilesPage": {
     "pageTitle": "Storage"
@@ -351,6 +356,8 @@
     "notificationUnreadCount": "{count, plural, =0 {No unread notifications} one {# unread} other {# unread}}",
     "notificationMarkAll": "Mark all as read",
     "phoneBack": "Back",
+    "pinHome": "Pin to Home",
+    "unpinHome": "Unpin from Home",
     "phoneActivity": "Activity",
     "volunteersRota": "Rota",
     "volunteersTeams": "Teams",
@@ -395,6 +402,13 @@
     "navSections": "In this section",
     "navChoosePage": "{page}, choose a page",
     "phoneMoreActions": "More actions",
+    "toolRows": {
+      "all": "All",
+      "recent": "Recent",
+      "favorites": "Favorites",
+      "filter": "Filter: {name}",
+      "options": "More options for {name}"
+    },
     "phoneApps": {
       "browser": "Browser",
       "home": "Home",
@@ -588,10 +602,10 @@
     "retryVerification": "Retry verification",
     "unavailable": "Unavailable",
     "statusValues": {
-      "pending": "pending",
-      "uploaded": "uploaded",
-      "quarantined": "quarantined",
-      "ready": "ready"
+      "pending": "Pending",
+      "uploaded": "Uploaded",
+      "quarantined": "Quarantined",
+      "ready": "Ready"
     }
   },
   "ComponentsFilesUploadControl": {
@@ -637,6 +651,8 @@
     "allSources": "All",
     "search": "Search files and folders",
     "searchPlaceholder": "Search files and folders",
+    "phoneSearch": "Search files…",
+    "phoneFolder": "Folder",
     "items": "{count, plural, one {# item} other {# items}}",
     "sizeValue": "{value} {unit}",
     "entryIn": "{kind, select, folder {Folder {name}, {source}} other {File {name}, {source}}}",
@@ -750,7 +766,11 @@
     "morePages": "More pages"
   },
   "ComponentsUiSheet": {
-    "close": "Close"
+    "close": "Close",
+    "discardTitle": "Discard your changes?",
+    "discardBody": "What you entered here will be lost.",
+    "discard": "Discard",
+    "keepEditing": "Keep editing"
   },
   "ComponentsConfirmDialog": {
     "failed": "Something went wrong. Try again."
@@ -1993,10 +2013,9 @@
     "newTask": "New task",
     "editTask": "Edit task",
     "editTaskNamed": "Edit {task}",
-    "taskDialogDescription": "Give it a clear title. Due times are in {zone}.",
+    "utc": "UTC",
     "title": "Title",
     "due": "Due",
-    "dueHelp": "Leave empty for no due date.",
     "priority": "Priority",
     "priorities": {
       "none": "No priority",
@@ -3564,6 +3583,8 @@
     "explore": "Explore Discover",
     "joinedTitle": "Joined communities",
     "search": "Search communities",
+    "phoneSearch": "Search communities…",
+    "memberCount": "{count, plural, one {# member} other {# members}}",
     "newCommunity": "New community",
     "phoneCount": "{count, plural, one {# community} other {# communities}}",
     "noMatches": "No communities match"
@@ -7506,7 +7527,9 @@
         "draft": "Draft"
       },
       "count": "{count, plural, one {# form} other {# forms}}",
-      "meta": "{fields, plural, one {# field} other {# fields}} · {responses, plural, one {# response} other {# responses}}"
+      "meta": "{fields, plural, one {# field} other {# fields}} · {responses, plural, one {# response} other {# responses}}",
+      "search": "Search forms…",
+      "favorite": "Favorite"
     },
     "pageTitle": "Forms",
     "newPageTitle": "New form",
@@ -7707,8 +7730,6 @@
       "lists": "Choose lists that exist in this ministry."
     },
     "bar": {
-      "kind": "Form",
-      "signupKind": "Sign-up form",
       "more": "More actions",
       "saving": "Saving",
       "saved": "Saved",
@@ -7849,6 +7870,12 @@
       "remove": "Remove: {label}",
       "removed": "Removed {label}",
       "edit": "Edit {label}",
+      "editing": "Close",
+      "actions": "Actions for {label}",
+      "moveUpShort": "Move up",
+      "moveDownShort": "Move down",
+      "removeShort": "Delete",
+      "editHint": "Edit",
       "mandatory": "Mandatory",
       "editConsent": "Edit consent",
       "fields": {
@@ -9010,7 +9037,13 @@
       }
     },
     "moreActions": "More actions",
-    "phoneCount": "{count, plural, one {# doc} other {# docs}}"
+    "phoneCount": "{count, plural, one {# doc} other {# docs}}",
+    "phoneSearch": "Search docs…",
+    "scope": {
+      "mine": "Created by me",
+      "shared": "Shared with me",
+      "private": "Private"
+    }
   },
   "NewsletterCampaigns": {
     "pageTitle": "Campaigns",
@@ -9514,7 +9547,8 @@
         "scheduled": "Scheduled",
         "sent": "Sent"
       },
-      "count": "{count, plural, one {# campaign} other {# campaigns}}"
+      "count": "{count, plural, one {# campaign} other {# campaigns}}",
+      "search": "Search newsletter…"
     }
   },
   "NewsletterAudience": {
@@ -10814,9 +10848,52 @@
       "switch": "Run {name}"
     }
   },
+  "WebsiteHub": {
+    "title": "Website",
+    "search": "Search website…",
+    "publicPage": "Public ministry page",
+    "linkInBio": "Link in Bio",
+    "journal": "Journal",
+    "published": "Published",
+    "draft": "Draft",
+    "notPublished": "Not published",
+    "articles": "{count, plural, one {# article} other {# articles}}",
+    "viewPage": "View public page",
+    "views": "Website views",
+    "noMatch": "Nothing matches."
+  },
+  "ContentList": {
+    "title": "Content",
+    "search": "Search content…",
+    "filter": "Show",
+    "status": { "all": "All", "drafts": "Drafts", "scheduled": "Scheduled", "published": "Published" },
+    "states": { "draft": "Draft", "scheduled": "Scheduled", "sending": "Sending", "published": "Published", "partial": "Partly sent", "failed": "Failed", "cancelled": "Cancelled" },
+    "sources": { "post": "Social post", "email": "Newsletter", "article": "Article" },
+    "columns": { "title": "Title", "type": "Type", "status": "Status", "date": "Date" },
+    "failed": { "post": "Social posts couldn't be loaded.", "email": "Newsletters couldn't be loaded.", "article": "Articles couldn't be loaded." },
+    "loadFailed": "The list couldn't be loaded.",
+    "retry": "Try again",
+    "create": "Create",
+    "newPost": "New social post",
+    "newEmail": "New newsletter",
+    "newArticle": "New article",
+    "untitled": "Untitled",
+    "empty": "Nothing yet.",
+    "noMatch": "Nothing matches.",
+    "loadMore": "Load more",
+    "back": "Back"
+  },
   "Catalog": {
     "coursesTitle": "Courses",
     "phoneCaption": "{kind} · {visibility}",
+    "phoneSearchCourses": "Search courses…",
+    "phoneSearchStore": "Search store…",
+    "offer": {
+      "course": "Course",
+      "freeCourse": "Free course",
+      "resource": "Digital resource",
+      "freeResource": "Free resource"
+    },
     "phoneCountProducts": "{count, plural, one {# product} other {# products}}",
     "phoneCountCourses": "{count, plural, one {# course} other {# courses}}",
     "productsTitle": "Products",
@@ -14165,7 +14242,8 @@
       "planner": "{platform} copy"
     },
     "phoneMore": "More actions",
-    "phoneCount": "{count, plural, one {# article} other {# articles}}"
+    "phoneCount": "{count, plural, one {# article} other {# articles}}",
+    "phoneSearch": "Search website…"
   },
   "MyNotes": {
     "searchPlaceholder": "Search notes…",
@@ -14625,7 +14703,7 @@
       "createPost": "Create a post",
       "changeTimes": "Edit posting times",
       "unified": {
-        "search": "Search posts",
+        "search": "Search social…",
         "more": "More options",
         "show": "Show posts",
         "count": "{count, plural, one {# post} other {# posts}}",

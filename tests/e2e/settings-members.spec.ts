@@ -88,6 +88,11 @@ test("settings members: team, invite, invitations, member access, remove, owners
   const invite = page.getByRole("dialog", { name: "Invite a member" });
   await expect(invite).toBeVisible();
   await invite.getByRole("textbox", { name: "Email address" }).fill("helper@example.test");
+  // Crossing 1024px with the form open keeps its shape and what was typed.
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 834, height: 1194 });
+  await expect(invite.getByRole("textbox", { name: "Email address" })).toHaveValue("helper@example.test");
+  await page.setViewportSize(size);
   await invite.getByRole("combobox", { name: "Role" }).click();
   await page.getByRole("option", { name: "Collaborator", exact: true }).click();
   await invite.locator('[data-grant-area="crm"]').getByRole("radio", { name: "View" }).click();

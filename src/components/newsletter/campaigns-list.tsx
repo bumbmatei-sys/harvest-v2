@@ -10,12 +10,12 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { AppTile } from "@/components/phone-nav/app-dock";
+import { ToolRows } from "@/components/phone-nav/tool-rows";
+import { useToolChips } from "@/components/phone-nav/tool-chips";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { PhoneItemList, type PhoneItem } from "@/components/phone-nav/phone-item-list";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
-import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { usePhoneList } from "@/hooks/use-phone-list";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
@@ -57,6 +57,11 @@ export function CampaignsList({ tenantId, ministryName, campaigns, brand }: { te
     return campaigns.filter((c) => (!needle || c.name.toLowerCase().includes(needle)) && (!phone || show === "all" || shows[show].includes(c.state))).sort((a, b) => sort === "status" ? a.state.localeCompare(b.state) || a.name.localeCompare(b.name) : a.name.localeCompare(b.name));
   }, [campaigns, query, sort, phone, show]);
 
+  // The unified phone (founder's navigation reference): the All chip, the state as a ••• filter, rows that end in a chevron. Campaigns keep no edit
+  // time, so there is no Recent chip.
+  const tool = useToolChips<Exclude<Show, "all">>({ view: "all", onView: () => {}, recent: false, filter: show === "all" ? null : show, onFilter: (value) => setShow(value ?? "all"),
+    filters: (["draft", "scheduled", "sent"] as const).map((id) => ({ id, label: tp(`chips.${id}`) })) });
+
   async function create(id: TemplateId | "blank") {
     setBusy(true); setError("");
     const doc = id === "blank" ? blankDocument(brand) : templateDocument(id, brand);
@@ -97,40 +102,26 @@ export function CampaignsList({ tenantId, ministryName, campaigns, brand }: { te
     <div {...phoneListFlat} className="hidden phone-list:block" data-density="compact">
       <h1 className="sr-only">{t("heading")}</h1>
       <div {...phoneListSlot("lead")}><InputGroup className="w-full min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-        <InputGroupInput type="search" className="min-h-11" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} aria-label={t("search")} /></InputGroup></div>
+        <InputGroupInput type="search" className="min-h-11" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={unified ? tp("search") : t("search")} aria-label={unified ? tp("search") : t("search")} /></InputGroup></div>
       <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
-        <PhoneMoreSheet title={t("heading")} label={tp("more")} actions={(["name", "status"] as const).map((key) => ({ id: key, label: t(key === "name" ? "sortName" : "sortStatus"), icon: ArrowUpDown, checked: sort === key, onSelect: () => setSort(key) }))} />
+        <PhoneMoreSheet pin="newsletter" title={t("heading")} label={tp("more")} actions={[...tool.actions, ...(["name", "status"] as const).map((key) => ({ id: key, label: t(key === "name" ? "sortName" : "sortStatus"), icon: ArrowUpDown, checked: sort === key, onSelect: () => setSort(key) }))]} />
         <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={tp("more")} data-campaigns-more="" className="[[data-unified-phone]_&]:hidden"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52"><DropdownMenuLabel className="text-xs text-muted-foreground">{t("sort")}</DropdownMenuLabel>
             <DropdownMenuRadioGroup value={sort} onValueChange={(v) => setSort(v as Sort)}><DropdownMenuRadioItem value="name" className="min-h-11">{t("sortName")}</DropdownMenuRadioItem><DropdownMenuRadioItem value="status" className="min-h-11">{t("sortStatus")}</DropdownMenuRadioItem></DropdownMenuRadioGroup></DropdownMenuContent></DropdownMenu>
         <PhoneRoundButton label={t("newCampaign")} data-list-add="" onClick={() => setPicker(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
       </div>
-      <div {...phoneListSlot("chips")}><ChipRow label={tp("show")} labelHidden className="mx-0 px-0" chips={(["all", "draft", "scheduled", "sent"] as const).map((id) => ({ id, label: tp(`chips.${id}`), active: show === id, onSelect: () => setShow(id) }))} /></div>
+      {(!unified || tool.chips.length > 0) && <div {...phoneListSlot("chips")}><ChipRow label={tp("show")} labelHidden className="mx-0 px-0" chips={unified ? tool.chips : (["all", "draft", "scheduled", "sent"] as const).map((id) => ({ id, label: tp(`chips.${id}`), active: show === id, onSelect: () => setShow(id) }))} /></div>}
       <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{tp("count", { count: rows.length })}</span></p>
     </div>
-    {phone && <div className="hidden phone-list:block">{phoneItems.length ? unified ? (
-      <ItemGroup aria-label={t("heading")} data-newsletter-phone-rows="" className="gap-0" role="list">
-        {rows.map((c) => {
-          const actions = tableRows.find((row) => row.id === c.id)?.cells.actions;
-          return (
-            <div key={c.id} role="listitem" data-campaign-row={c.id} className="border-b last:border-b-0">
-              <Item size="sm" className="relative min-h-16 flex-nowrap rounded-none border-0 px-0 py-2.5">
-                <AppTile app={{ icon: Mail, tone: "sky" }} className="size-10 rounded-xl [&>svg]:size-[18px]" />
-                <ItemContent className="min-w-0 flex-1 gap-0.5">
-                  <ItemTitle className="w-full min-w-0 flex-nowrap font-semibold">
-                    <Link href={`${base}/${c.id}`} className="min-w-0 truncate outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:rounded-md focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50">{c.name}</Link>
-                  </ItemTitle>
-                  <ItemDescription className="flex min-w-0 items-center gap-2 text-xs line-clamp-none">
-                    <span className="shrink-0"><StatusBadge tone={tones[c.state] ?? "neutral"} label={t(`status.${c.state}` as "status.draft")} dot /></span>
-                    <span className="min-w-0 truncate">{when(c)}</span>
-                  </ItemDescription>
-                </ItemContent>
-                {actions && <ItemActions className="relative z-10 gap-0.5">{actions}</ItemActions>}
-              </Item>
-            </div>
-          );
-        })}
-      </ItemGroup>
+    {phone && <div className={unified && tool.chips.length === 0 ? "hidden pt-7 phone-list:block" : "hidden phone-list:block"}>{rows.length ? unified ? (
+      <ToolRows app="newsletter" label={t("heading")} data-newsletter-phone-rows="" rows={rows.map((c) => ({
+        id: c.id, title: c.name, href: `${base}/${c.id}`, data: { "data-campaign-row": c.id },
+        subtitle: [t(`status.${c.state}` as "status.draft"), c.scheduledAt && when(c)], optionsLabel: t("menu", { name: c.name }),
+        options: [
+          { id: "analytics", label: t("analytics"), icon: ChartLine, href: `/workspaces/${tenantId}/newsletter/analytics/${c.id}` },
+          { id: "duplicate", label: t("duplicate"), icon: Copy, onSelect: () => void duplicate(c) },
+        ],
+      }))} />
     ) : <PhoneItemList label={t("heading")} items={phoneItems} />
       : phoneList && <EmptyState icon={Search} illustration={campaigns.length === 0 ? "emptyList" : undefined} size={campaigns.length === 0 ? undefined : "compact"} title={campaigns.length === 0 ? t("emptyTitle") : t("noMatch")}
         action={campaigns.length === 0 ? <Button type="button" className="min-h-11" onClick={() => setPicker(true)}><Plus aria-hidden="true" />{t("newCampaign")}</Button> : undefined} />}</div>}

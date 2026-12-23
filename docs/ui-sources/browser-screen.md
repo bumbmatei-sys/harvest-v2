@@ -6,3 +6,5 @@ Harvest-owned layout of parts already recorded for the Office browser in `docs/u
 - Phones: the title reads Browser; the address takes a full row in the search field's look; the tab switcher is the shared drawer at 80% of the screen; the screen ends above the dock.
 - A browser window is the Browser's icon; the globe stays Website's.
 - Unchanged: the frame's sandbox and no-referrer, Harvest's own address never framed, no search engine, private bookmarks, access rights.
+
+Recorded choice (23 Dec 2026): the dock marks Files while the Browser is open, because the Browser sits under Files on phones.

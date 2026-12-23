@@ -8,6 +8,7 @@ import type { AccessGrants } from "@/lib/access-areas";
 import { assignableRoles, grantsPayload, inviteLink, type AssignableRole } from "@/lib/member-access-ui";
 import { notify } from "@/lib/toast";
 import { useRequest } from "@/hooks/use-request";
+import { useFormLayout } from "@/hooks/use-form-layout";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -25,7 +26,7 @@ import { GrantRows } from "./grant-rows";
  * sent yet, so the toast says so. When the invitation route returns a one-time accept link on the app's origin, the toast offers Copy link.
  */
 export function InviteDialog({ tenantId, open, owner, onOpenChange, onInvited }: { tenantId: string; open: boolean; owner: boolean; onOpenChange: (open: boolean) => void; onInvited: () => void }) {
-  const t = useTranslations("MembersSettings"), request = useRequest(), phone = useMediaQuery("(max-width: 1023.98px)");
+  const t = useTranslations("MembersSettings"), request = useRequest(), phone = useFormLayout(open, useMediaQuery("(max-width: 1023.98px)"));
   const [email, setEmail] = useState(""), [role, setRole] = useState<AssignableRole>("member"), [grants, setGrants] = useState<AccessGrants>({});
   const [admins, setAdmins] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), [invalid, setInvalid] = useState(false);
   function reset() { setEmail(""); setRole("member"); setGrants({}); setAdmins(false); setError(""); setInvalid(false); }
@@ -65,7 +66,7 @@ export function InviteDialog({ tenantId, open, owner, onOpenChange, onInvited }:
   );
   // A phone gets the bottom sheet of the reference ("Invite a member"); from 1024px the existing centred dialog.
   if (phone) return <PhoneSheet open={open} onOpenChange={(next) => { if (!next) reset(); onOpenChange(next); }}>
-    <PhoneSheetContent title={t("invite.title")} closeLabel={t("cancel")} data-invite-dialog="">
+    <PhoneSheetContent title={t("invite.title")} closeLabel={t("cancel")} busy={busy} data-invite-dialog="">
       {form}
       <Button type="submit" form="member-invite" className="mt-4 min-h-11 w-full" disabled={busy}>{busy && <Spinner />}{t("invite.submit")}</Button>
     </PhoneSheetContent>
