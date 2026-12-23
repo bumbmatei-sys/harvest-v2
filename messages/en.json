@@ -1760,7 +1760,8 @@
     "tagsColumn": "Tags",
     "importSpreadsheet": "Import spreadsheet",
     "noTags": "No tags",
-    "savedLists": "Saved lists"
+    "savedLists": "Saved lists",
+    "add": "Add"
   },
   "Deals": {
     "crm": "CRM",
@@ -1854,7 +1855,7 @@
     "amount": "Amount",
     "linkedTo": "Linked to",
     "owner": "Owner",
-    "expectedClose": "Expected close",
+    "expectedClose": "Expected date",
     "noAmount": "No amount",
     "noDate": "No date",
     "dealPages": "Journey card pages",
@@ -1907,7 +1908,7 @@
     "fieldNames": {
       "name": "the name",
       "amount": "the amount",
-      "expectedCloseDate": "the expected close date",
+      "expectedCloseDate": "the expected date",
       "ownerUserId": "the owner",
       "companyId": "the organization",
       "contactId": "the person",
@@ -2311,7 +2312,7 @@
     "dealFields": {
       "name": "the name",
       "amount": "the amount",
-      "expectedCloseDate": "the expected close date",
+      "expectedCloseDate": "the expected date",
       "ownerUserId": "the owner",
       "companyId": "the organization",
       "contactId": "the person",

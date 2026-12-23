@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { getFormatter, getTranslations } from "next-intl/server";
 import Link from "next/link";
-import { AtSign, Building2, CalendarDays, Mail, Phone, ShieldCheck, SlidersHorizontal, StickyNote, UserRound } from "lucide-react";
+import { History, AtSign, Building2, CalendarDays, Mail, Phone, ShieldCheck, SlidersHorizontal, StickyNote, UserRound } from "lucide-react";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { noteRecentOpen } from "@/server/recent-open";
@@ -116,7 +116,7 @@ export default async function PersonPage({ params }: { params: Promise<{ tenantI
         profile={<>
           <Card className="gap-3"><CardHeader><CardTitle className="flex items-center gap-2 text-sm"><UserRound className="size-4 text-muted-foreground" aria-hidden="true" />{t("details")}</CardTitle></CardHeader>
             <CardContent><ContactFields email={value("email")} phone={value("phone")} social={value("social")} icons={{ email: <Mail aria-hidden="true" />, phone: <Phone aria-hidden="true" />, social: <AtSign aria-hidden="true" /> }} /></CardContent></Card>
-          {contact.sourceHistory && <Card className="gap-3"><CardHeader><CardTitle className="text-sm">{t("sourceHistory.title")}</CardTitle></CardHeader><CardContent>
+          {contact.sourceHistory && <Card className="gap-3"><CardHeader><CardTitle className="flex items-center gap-2 text-sm"><History className="size-4 text-muted-foreground" aria-hidden="true" />{t("sourceHistory.title")}</CardTitle></CardHeader><CardContent>
             {contact.sourceHistory.length ? <ul className="space-y-3">{contact.sourceHistory.map(event => <li key={event.id} className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>{t("sourceHistory.event", {source: t(`sourceHistory.${event.kind}`), outcome: t(`sourceHistory.${event.outcome}`)})}{event.revertedAt ? t("sourceHistory.revertedSuffix") : ""}{event.sourceLabel&&<span className="block text-xs text-muted-foreground">{event.sourceLabel}{event.entryRoute?t("sourceHistory.route",{route:t(`sourceHistory.${event.entryRoute}`)}):""}</span>}</span><time dateTime={event.occurredAt.toISOString()} className="text-xs text-muted-foreground">{format.dateTime(event.occurredAt, "date")}</time></li>)}</ul> : <p className="text-sm text-muted-foreground">{t("sourceHistory.unknown")}</p>}
             {contact.sourceHistoryHasMore && <p className="mt-3 text-xs text-muted-foreground">{t("sourceHistory.recentLimit")}</p>}
           </CardContent></Card>}

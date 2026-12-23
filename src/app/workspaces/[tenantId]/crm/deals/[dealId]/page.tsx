@@ -64,8 +64,8 @@ export default async function DealPage({ params }: { params: Promise<{ tenantId:
       {tracker.steps.length > 1 && <Card data-record-overview><CardContent><StatusTracker steps={tracker.steps} current={deal.stageId} tone={tracker.tone} label={t("stageProgress")} /></CardContent></Card>}
       {deal.archivedAt && <Alert><AlertDescription className="flex flex-wrap items-center gap-3">{t("archivedDealNotice")}{can(workspace.role, "opportunities:write") && <RecordProvider endpoint={`/api/workspaces/${tenantId}/crm/deals/${dealId}`} version={deal.version} writable><DealArchiveControl archived board={board} /></RecordProvider>}</AlertDescription></Alert>}
       {!can(workspace.role, "opportunities:write") && <Alert><AlertDescription>{t("viewOnlyDeal")}</AlertDescription></Alert>}
-      {late && <Alert data-record-overview className="border-warning/40 bg-warning-tint shadow-soft"><Clock className="text-warning" aria-hidden="true" />
-        <AlertDescription className="flex flex-wrap items-center justify-between gap-2 text-foreground">{t("staleDealNotice")}{writable && <ChangeDateButton label={t("changeDate")} />}</AlertDescription></Alert>}
+      {late && <Alert data-record-overview className="border-warning/40 bg-warning-tint gap-x-2! px-2.5 shadow-soft"><Clock className="text-warning" aria-hidden="true" />
+        <AlertDescription className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1 text-xs text-foreground">{t("staleDealNotice")}{writable && <ChangeDateButton label={t("changeDate")} />}</AlertDescription></Alert>}
       <StaleNotice />
       <RecordGrid
         profile={<Card className="gap-3"><CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Kanban className="size-4 text-muted-foreground" aria-hidden="true" />{t("dealDetails")}</CardTitle></CardHeader>
@@ -76,15 +76,15 @@ export default async function DealPage({ params }: { params: Promise<{ tenantId:
             <DealOwnerControl ownerUserId={deal.ownerUserId} ownerName={deal.ownerName} members={members} />
             {stage.kind !== "open" && <DealReasonField value={deal.closedReason ?? ""} />}
           </CardContent></Card>}
-        context={<Card className="gap-3"><CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Building2 className="size-4 text-muted-foreground" aria-hidden="true" />{t("linkedTo")}</CardTitle></CardHeader>
+        context={<><Card className="gap-3"><CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Building2 className="size-4 text-muted-foreground" aria-hidden="true" />{t("linkedTo")}</CardTitle></CardHeader>
           <CardContent className="space-y-0.5">
             <DealRelationControl kind="company" tenantId={tenantId} value={deal.companyId} name={deal.companyName} otherLinked={!!deal.contactId} />
             <DealRelationControl kind="person" tenantId={tenantId} value={deal.contactId} name={deal.contactName} otherLinked={!!deal.companyId} />
             {!deal.companyId && !deal.contactId && <p className="flex items-center gap-1.5 px-2 pt-2 text-xs text-muted-foreground"><UserRound className="size-3.5" aria-hidden="true" />{t("noRelationHelp")}</p>}
-          </CardContent></Card>}
-        history={<div className="space-y-4">
+          </CardContent></Card>
           <RelatedTasks tenantId={tenantId} userId={session.user.id} role={workspace.role} type="deal" record={{ id: deal.id, name: deal.name }} locked={!!deal.archivedAt}
-            prefill={{ contact: deal.contactId && deal.contactName ? { id: deal.contactId, label: deal.contactName } : null, company: deal.companyId && deal.companyName ? { id: deal.companyId, label: deal.companyName } : null }} />
+            prefill={{ contact: deal.contactId && deal.contactName ? { id: deal.contactId, label: deal.contactName } : null, company: deal.companyId && deal.companyName ? { id: deal.companyId, label: deal.companyName } : null }} /></>}
+        history={<div className="space-y-4">
           <Card className="gap-3"><CardHeader><CardTitle className="flex items-center gap-2 text-sm"><History className="size-4 text-muted-foreground" aria-hidden="true" />{t("activityTitle")}</CardTitle></CardHeader>
           <CardContent className="space-y-5">{notesWritable && <NoteComposer tenantId={tenantId} target="deal" targetId={dealId} />}
             <ActivityTimeline items={timeline.items} nextCursor={timeline.nextCursor} endpoint={`/api/workspaces/${tenantId}/crm/deals/${dealId}/timeline`} tenantId={tenantId} subject="deal" currentUserId={session.user.id}

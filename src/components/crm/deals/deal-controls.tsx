@@ -29,7 +29,7 @@ function Row({ label, htmlFor, children }: { label: string; htmlFor?: string; ch
   </div>;
 }
 /** A picker that reads as the row's value: no box, the value at the right with a small chevron, its mark (a dot, initials) before it. */
-const plainSelect = "max-w-full [field-sizing:content] border-0 bg-transparent pr-7 text-right text-sm shadow-none [text-align-last:right] dark:bg-transparent";
+const plainSelect = "max-w-full [field-sizing:content] border-0 bg-transparent pr-9 text-right text-sm shadow-none [text-align-last:right] dark:bg-transparent";
 function Picked({ mark, children }: { mark?: React.ReactNode; children: React.ReactNode }) {
   return <div className="flex min-w-0 items-center justify-end gap-1 *:data-[slot=native-select-wrapper]:-mr-3 *:data-[slot=native-select-wrapper]:min-w-0">{mark}{children}</div>;
 }
@@ -147,7 +147,7 @@ export function DealRelationControl({ kind, tenantId, value, name, otherLinked }
 
 /** The passed-date notice's one action: opens the date field below. */
 export function ChangeDateButton({ label }: { label: string }) {
-  return <Button type="button" variant="outline" size="sm" className="min-h-11 shrink-0 lg:min-h-9" onClick={() => {
+  return <Button type="button" variant="outline" size="sm" className="min-h-11 shrink-0 px-2 text-[13px] lg:min-h-9" onClick={() => {
     const field = document.querySelector<HTMLButtonElement>('[data-record-field="expectedCloseDate"] button');
     field?.scrollIntoView({ block: "center" }); field?.click();
   }}>{label}</Button>;
