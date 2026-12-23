@@ -3,6 +3,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export type Violation = { rule: "i18n" | "color" | "consent-gate"; line: number; text: string };
+/** Approved illustrations keep the founder's own colours in both themes (the onboarding drawings): this one generated file, nothing else. */
+const ARTWORK = "components/onboarding/art.ts";
 const userAttributes = /^(?:aria-label|aria-description|alt|title|placeholder|label|tooltip|description)$/;
 const rawColor = /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch)\s*\(/i;
 // `(?<!-)`: the section accent tokens (`text-accent-blue`, theme-registry SECTION_ACCENTS) are theme utilities, not Tailwind's `accent-blue` palette class.
@@ -53,7 +55,7 @@ export function inspectSource(source: string, file = "component.tsx"): Violation
       };
       if (options && ts.isObjectLiteralExpression(options)) checkOptions(options, false);
     }
-    if (!file.endsWith("theme-registry.ts") && (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node))) {
+    if (!file.endsWith("theme-registry.ts") && !file.endsWith(ARTWORK) && (ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node))) {
       if (rawColor.test(node.text) || palette.test(node.text)) report("color", node, node.text);
     }
     ts.forEachChild(node, visit);

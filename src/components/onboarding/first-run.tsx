@@ -6,7 +6,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import { Calendar, Camera, Check, ChevronLeft, ChevronRight, Globe, HandCoins, Heart, Church, MessageSquare, Mic, LayoutGrid, UsersRound, Video, type LucideIcon } from "lucide-react";
+import { Camera, Check, ChevronLeft, ChevronRight, Church } from "lucide-react";
 
 import { authClient } from "@/lib/auth-client";
 import { forgetOthersAfterSignIn } from "@/lib/offline-files";
@@ -22,9 +22,10 @@ import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-shee
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
-import { goalIds, goalShots, ministrySlides, ministrySteps, personalSlides, RESEND_SECONDS, typeAudience, typeIds, typeShots, validEmail, type GoalId, type Step, type TypeId } from "@/lib/first-run";
+import {goalIds, ministrySlides, ministrySteps, personalSlides, RESEND_SECONDS, typeAudience, typeIds, validEmail, type GoalId, type Step, type TypeId, goalPictures, personalPictures, tourPictures, typePictures } from "@/lib/first-run";
 import { cn } from "@/lib/utils";
-import { PhoneShot, shotFiles } from "./phone-shot";
+import { StepPicture, type Picture } from "./step-picture";
+import { goalTiles, tileIcon, typeTiles, type ArtIcon } from "./art";
 import "./onboarding.css";
 
 type Props = {
@@ -37,10 +38,10 @@ type Props = {
   returnTo?: string;
 };
 
-const typeIcons: Record<TypeId, LucideIcon> = { church: Church, evangelist: Mic, missionary: Globe, ministry: Heart, creator: Video, other: LayoutGrid };
-const goalIcons: Record<GoalId, LucideIcon> = { connect: UsersRound, events: Calendar, giving: HandCoins, community: MessageSquare };
 const paidPlans = ["starter", "pro", "organization"] as const;
 const stored = "harvest:first-run";
+/** The Welcome drawings, rendered from the approved design pages (public/onboarding). */
+const drawing = (name: string) => ({ light: `/onboarding/${name}-light.webp`, dark: `/onboarding/${name}-dark.webp` });
 type Kept = { step: Step; work: boolean; slide: number; email: string; name: string; city: string; type: TypeId | null; goal: GoalId | null; org: string; handle: string | null };
 
 // Module-level pieces: defined inside FirstRun they would be new types on every render and remount the inputs under them.
@@ -53,8 +54,8 @@ function Top({ back, dot, dots, skip }: { back?: () => void; dot?: number; dots?
   </header>;
 }
 function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) { return <div className="ob-field"><label htmlFor={id}>{label}</label>{children}</div>; }
-function Choice({ icon: Icon, label, selected, onSelect, tone }: { icon: LucideIcon; label: string; selected: boolean; onSelect: () => void; tone: number }) {
-  return <button type="button" role="radio" aria-checked={selected} className="ob-choice" onClick={onSelect}><span className="ob-tile" data-tone={tone}><Icon aria-hidden="true" /></span><span>{label}</span></button>;
+function Choice({ tile: [, icon, color], label, selected, onSelect }: { tile: readonly [string, ArtIcon, string]; label: string; selected: boolean; onSelect: () => void }) {
+  return <button type="button" role="radio" aria-checked={selected} className="ob-choice" onClick={onSelect}><span className="ob-tile" style={{ background: color }}><svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: tileIcon(icon) }} /></span><span>{label}</span></button>;
 }
 const Main = ({ children, ...props }: React.ComponentProps<typeof Button>) => <Button type="submit" className="ob-main" {...props}>{children}</Button>;
 const Problem = ({ error }: { error: string }) => error ? <p role="alert" className="ob-alert">{error}</p> : null;
@@ -192,7 +193,7 @@ export function FirstRun({ start, email: knownEmail = "", name: knownName = "", 
     ];
   };
 
-  let screen: ReactNode, shot: string | null = null;
+  let screen: ReactNode, picture: Picture | null = null;
   switch (step) {
     case "welcome":
       screen = <>
@@ -200,8 +201,8 @@ export function FirstRun({ start, email: knownEmail = "", name: knownName = "", 
         <div className="ob-ask"><h1>{t("welcome.title")}</h1><p>{t("welcome.lead")}</p></div>
         <div className="ob-pair">{[false, true].map((ministry) => <button key={String(ministry)} type="button" className="ob-card ob-welcome" onClick={() => { keep({ work: ministry, slide: 0 }); go("tour"); }}>
           {(["light", "dark"] as const).map((mode) => <picture key={mode} className={mode === "light" ? "dark:hidden" : "hidden dark:block"}>
-            <source media="(min-width: 1024px)" srcSet={shotFiles(ministry ? "welcome-wide-ministry" : "welcome-wide-me")[mode]} />
-            <img alt="" width={700} height={455} src={shotFiles(ministry ? "welcome-ministry" : "welcome-me")[mode]} />
+            <source media="(min-width: 1024px)" srcSet={drawing(ministry ? "welcome-wide-ministry" : "welcome-wide-me")[mode]} />
+            <img alt="" width={700} height={455} src={drawing(ministry ? "welcome-ministry" : "welcome-me")[mode]} />
           </picture>)}
           <span><span><b>{t(ministry ? "welcome.ministryTitle" : "welcome.personalTitle")}</b><small>{t(ministry ? "welcome.ministryLead" : "welcome.personalLead")}</small></span>
             <span className="ob-go" aria-hidden="true"><ChevronRight /></span></span>
@@ -210,10 +211,10 @@ export function FirstRun({ start, email: knownEmail = "", name: knownName = "", 
       break;
     case "tour": {
       const id = slides[Math.min(slide, slides.length - 1)], key = `tour.${work ? "ministry" : "personal"}.${id}`;
-      shot = id;
+      picture = work ? { tour: tourPictures[id as keyof typeof tourPictures] } : { personal: personalPictures[id as keyof typeof personalPictures] };
       screen = <>
         <Top back={() => slide ? keep({ slide: slide - 1 }) : go("welcome")} dot={slide} dots={slides.length} skip={() => go(signedIn ? "profile" : "email")} />
-        <div className="ob-copy"><h1>{t(`${key}.title`)}</h1><p>{t(`${key}.body`)}</p><Main type="button" onClick={nextTour}>{t("next")}</Main></div></>;
+        <div className="ob-copy"><h1>{t(`${key}.title`)}</h1><p>{t(`${key}.body`)}</p><Main type="button" onClick={nextTour}>{t(slide < slides.length - 1 ? "next" : "getStarted")}</Main></div></>;
       break;
     }
     case "email":
@@ -249,19 +250,19 @@ export function FirstRun({ start, email: knownEmail = "", name: knownName = "", 
         <div className="ob-foot"><Main disabled={busy || !name.trim()}>{t("continue")}</Main></div></form>;
       break;
     case "type":
-      shot = type ? typeShots[type] : "home";
+      picture = { choice: typePictures[type ?? "church"] };
       screen = <>
         <Top back={() => go("profile")} {...dots("type")} skip={() => { keep({ type: null }); go("goal"); }} />
         <div className="ob-copy"><h1 id="ob-type">{t("type.title")}</h1>
-          <div className="ob-grid" role="radiogroup" aria-labelledby="ob-type">{typeIds.map((id, index) => <Choice key={id} icon={typeIcons[id]} tone={index} label={t(`type.types.${id}`)} selected={type === id} onSelect={() => keep({ type: id })} />)}</div>
+          <div className="ob-grid" role="radiogroup" aria-labelledby="ob-type">{typeIds.map((id, index) => <Choice key={id} tile={typeTiles[index]} label={t(`type.types.${id}`)} selected={type === id} onSelect={() => keep({ type: id })} />)}</div>
           <Main type="button" disabled={!type} onClick={() => go("goal")}>{t("continue")}</Main></div></>;
       break;
     case "goal":
-      shot = goal ? goalShots[goal] : "home";
+      picture = { choice: goalPictures[goal ?? "connect"] };
       screen = <>
         <Top back={() => go("type")} {...dots("goal")} skip={() => { keep({ goal: null }); go("name"); }} />
         <div className="ob-copy"><h1 id="ob-goal">{t("goal.title")}</h1>
-          <div className="ob-list" role="radiogroup" aria-labelledby="ob-goal">{goalIds.map((id, index) => <Choice key={id} icon={goalIcons[id]} tone={[0, 4, 3, 1][index]} label={t(`goal.goals.${id}`)} selected={goal === id} onSelect={() => keep({ goal: id })} />)}</div>
+          <div className="ob-list" role="radiogroup" aria-labelledby="ob-goal">{goalIds.map((id, index) => <Choice key={id} tile={goalTiles[index]} label={t(`goal.goals.${id}`)} selected={goal === id} onSelect={() => keep({ goal: id })} />)}</div>
           <Main type="button" disabled={!goal} onClick={() => go("name")}>{t("continue")}</Main></div></>;
       break;
     case "name": {
@@ -272,7 +273,7 @@ export function FirstRun({ start, email: knownEmail = "", name: knownName = "", 
         <label className="ob-avatar ob-logo">{logoUrl
             // eslint-disable-next-line @next/next/no-img-element -- a local preview of the picture just chosen, not yet uploaded.
             ? <img className="ob-preview" src={logoUrl} alt="" />
-            : <span aria-hidden="true">{initials(org)}</span>}<span className="ob-camera"><Camera aria-hidden="true" /></span>
+            : <span aria-hidden="true">{initials(org) || <Church />}</span>}<span className="ob-camera"><Camera aria-hidden="true" /></span>
           <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label={t("name.logo")} onChange={(event) => setLogo(event.target.files?.[0] ?? null)} /></label>
         <Field id="ob-org" label={t("name.name")}><Input id="ob-org" maxLength={100} value={org} autoComplete="organization" onChange={(event) => keep({ org: event.target.value })} /></Field>
         {address?.open !== false && <Field id="ob-handle" label={t("name.address")}><InputGroup className="ob-address"><InputGroupAddon><InputGroupText>{t("name.prefix", { site: window.location.host })}</InputGroupText></InputGroupAddon>
@@ -299,12 +300,10 @@ export function FirstRun({ start, email: knownEmail = "", name: knownName = "", 
       break;
   }
 
-  const next = step === "tour" ? slides[slide + 1] : undefined;
   return <div className="ob" data-onboarding={step} data-ready={ready || undefined}>
     <main id="main-content" tabIndex={-1} className="ob-app">
-      <section className={cn("ob-screen", shot && "ob-pictured")} key={step}>
-        {shot && <div className="ob-picture"><PhoneShot {...shotFiles(shot)} eager /></div>}
-        {next && <link rel="prefetch" as="image" href={shotFiles(next).light} />}
+      <section className={cn("ob-screen", picture && "ob-pictured")} key={step}>
+        {picture && <div className="ob-picture"><StepPicture picture={picture} /></div>}
         {screen}
       </section>
     </main>

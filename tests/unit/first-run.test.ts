@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import messages from "../../messages/en.json";
 import { audiences } from "../../src/lib/audience";
-import { goalIds, goalShots, ministrySlides, personalSlides, RESEND_SECONDS, typeAudience, typeIds, typeShots, validEmail } from "../../src/lib/first-run";
+import { goalIds, ministrySlides, personalSlides, RESEND_SECONDS, typeAudience, typeIds, validEmail } from "../../src/lib/first-run";
 import { otpPolicy } from "../../src/server/auth-otp-hash";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- the copy is read by path in this test
@@ -17,7 +17,7 @@ describe("first-run onboarding data (docs/design/reference/onboarding-new)", () 
 
   it("has a five-page personal tour and an eight-page ministry tour, with copy for every page and choice", () => {
     expect(personalSlides).toHaveLength(5);
-    expect(ministrySlides).toHaveLength(7);
+    expect(ministrySlides).toHaveLength(8);
     for (const id of personalSlides) expect(copy.tour.personal[id].title, id).toBeTruthy();
     for (const id of ministrySlides) expect(copy.tour.ministry[id].title, id).toBeTruthy();
     for (const id of typeIds) expect(copy.type.types[id], id).toBeTruthy();
@@ -25,7 +25,8 @@ describe("first-run onboarding data (docs/design/reference/onboarding-new)", () 
   });
 
   it("has a light and a dark picture for every screen it shows", () => {
-    const shots = new Set([...personalSlides, ...ministrySlides, ...Object.values(typeShots), ...Object.values(goalShots), "welcome-me", "welcome-ministry", "welcome-wide-me", "welcome-wide-ministry"]);
+    // Only the Welcome drawings are files; every other step has one replaceable picture component.
+    const shots = ["welcome-me", "welcome-ministry", "welcome-wide-me", "welcome-wide-ministry"];
     for (const shot of shots) for (const mode of ["light", "dark"]) expect(existsSync(`public/onboarding/${shot}-${mode}.webp`), `${shot} ${mode}`).toBe(true);
   });
 

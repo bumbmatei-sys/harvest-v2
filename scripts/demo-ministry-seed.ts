@@ -21,7 +21,7 @@ try {
   const [owner] = await db.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.email, target.owner));
   if (!owner) throw new Error("DEMO_SEED_OWNER_MISSING");
   if (target.admin) { admin = new Client({ connectionString: target.admin }); await admin.connect(); }
-  console.log(JSON.stringify(await seedDemoMinistry(db, owner.id, { admin, presentation: process.env.HARVEST_DEMO_PRESENTATION === "1" })));
+  console.log(JSON.stringify(await seedDemoMinistry(db, owner.id, { admin })));
 } catch (error) {
   const reason = error instanceof Error && /^(DEMO|QA)_SEED_[A-Z_:a-z]+$/.test(error.message) ? error.message : "DEMO_SEED_FAILED";
   console.error(reason);

@@ -4,36 +4,25 @@ Approved by the founder on 23 December 2026. Synthetic data only. Every file has
 
 ## Screens
 1. **Welcome:** `welcome.html` (phone) and `desktop-welcome-*`. The founder chose this version over later ones: keep it exactly, pictures included.
-2. **Tour:** `tour-personal-*` (5 pages) or `tour-ministry-*` (8 pages: home, person, finances, social planner, public page, products, community, browser; the founder asked for a tour as varied as the app, not only contact and messages), `desktop-tour-*`. Skip on every page.
+2. **Tour:** `personal-final/tour-*` (5 pages) or `ministry-final/tour-*` (8 pages: home, person, finances, social planner, public page, products, community, browser; the founder asked for a tour as varied as the app, not only contact and messages). Skip on every page.
 3. **Email code**, then **profile** (`code-profile-name-home-*`). Name is needed, city is optional.
-4. **Ministry type** (`ministry-type-*`, `desktop-type-*`), can be skipped.
-5. **First goal** (`goal-*`, `desktop-goal-*`), can be skipped.
+4. **Ministry type** (`ministry-final/roles-goals-*`), can be skipped.
+5. **First goal** (`ministry-final/roles-goals-*`), can be skipped.
 6. **Name your ministry** (`code-profile-name-home-*`): name, logo, city, address with the check for a free name.
 7. **Choose your plan** (`plan-first-event-*`, `desktop-plan-*`): the last step before the app, only for the person who created the ministry.
 8. **Home on the first day** with the next step and "First steps", the first event, and Home right after publishing.
 
 Personal accounts go from profile to their Home. Invited people never see steps 4 to 7.
 
-## Pictures are the real app
-- After Welcome there are **no drawn pictures**. Every picture is a real Harvest screen in a thin phone frame (4 px at 300 px width, dark; dark grey in dark theme), large enough to read. The founder found drawings childish and a thick frame wrong.
-- Make them from the real app: one script opens a demo ministry with this synthetic content, takes each screen at 390 x 844 at double size in light and dark, and saves small image files in the repo. The script is run again whenever a screen changes. These HTML files show the content each screen needs.
-- `all-app-screens-*` shows every screen the pictures need, side by side: home, person, project, finances, social planner, public page, products, browser, giving, fundraiser, service, newsletter, course, event, community, Bible, churches map, serving. A screen that is not finished yet uses the nearest finished one; never show something that does not work.
-- Images are decorative for screen readers when the title says the same; otherwise a short alt text. Loaded only when needed, next page preloaded, fixed size so nothing jumps.
-- Ministry type and goal: the picture above (phone) or on the left (computer) follows the choice with a soft fade; no movement when the person asked for less motion.
-- Computer: the whole phone is always visible, never cut, at 1024, 1280, 1440 and 1920 wide and 700 high: it gets smaller.
-
-| Choice | Screen |
-|---|---|
-| Church | Sunday service |
-| Evangelist | Project |
-| Missionary | Newsletter to partners |
-| Ministry or nonprofit | Fundraiser |
-| Christian creator | Course |
-| Something else | Home |
-| Connect with my congregation | Person |
-| Organize church events | Event |
-| Manage giving | Giving |
-| Build a community | Community |
+## Pictures (final, founder, 23 December, evening)
+The founder rejected app screenshots and drawn phone screens for the ministry, and approved new pictures: "these are perfect, don't change them".
+- **Ministry tour (8 pages), ministry type (6) and first goal (4):** `ministry-final/`. Calm landscape over the whole top, one picture per section, rounded white sheet with title, line and blue button. One to one: positions, colors, words, sizes. `draw.cjs` holds every number.
+- **Personal tour (5 pages):** `personal-final/`, approved the same evening ("these are perfect, go with these ones"): scripture card with marking colors, church cards, prayer conversation, course stack, serving stack. Same frame and rules as the ministry tour; `personal-final/draw.cjs` holds every number (the later `S.bible`, `S.church`, `S.together`, `S.serve` count).
+- **Welcome:** `welcome.html`, unchanged.
+- Never screenshots of the app, and no other pictures without the founder's yes.
+- Build them as code (SVG components) with the landscape of `<CalmCover>`; extra palettes rose, night, lake and clay are in `draw.cjs`. Decorative (`aria-hidden`); fixed size so nothing jumps. The picture follows the choice with a soft fade; no movement when the person asked for less motion.
+- Dark theme: the landscape gets darker, the picture itself stays the same.
+- Computer: the same picture on the left with its landscape filling that half, the sheet's content on the right. The whole picture is always visible at 1024, 1280, 1440 and 1920 wide and 700 high: it gets smaller, never cut.
 
 ## Plan step
 - Free is chosen from the start and is the only plan that can be used. Starter, Professional and Organization say "Coming soon"; a tap opens what they contain, with "I want Starter". That keeps the wish only (the ministry stays on Free, nothing is charged) and Harvest tells the person in the app when the plan opens. It can be changed or taken back in Settings > Plan and usage.

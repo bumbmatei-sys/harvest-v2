@@ -17516,6 +17516,7 @@
     "back": "Go back",
     "skip": "Skip",
     "continue": "Continue",
+    "getStarted": "Get started",
     "next": "Next",
     "step": "Step {n} of {total}",
     "welcome": {
@@ -17562,6 +17563,10 @@
         "finances": {
           "title": "Keep your finances clear",
           "body": "Income, expenses and reports."
+        },
+        "planner": {
+          "title": "Plan your social media",
+          "body": "Write once, post everywhere."
         },
         "page": {
           "title": "One page for everything",

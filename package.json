@@ -9,7 +9,6 @@
     "qa:seed": "tsx scripts/qa-seed.ts",
     "qa:preview-seed": "tsx --import ./scripts/server-only-node.mjs scripts/qa-preview-seed.ts",
     "demo:seed": "tsx --import ./scripts/server-only-node.mjs scripts/demo-ministry-seed.ts",
-    "onboarding:pictures": "HARVEST_ONBOARDING_PICTURES=1 playwright test onboarding-pictures --trace off",
     "lint": "eslint . --max-warnings=0 && tsx scripts/check-source.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --project unit",

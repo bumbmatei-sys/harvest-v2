@@ -2165,3 +2165,7 @@ No new kit item. `src/components/docs/file-picker.tsx` gets the installed shadcn
 ## Pictures leave the device without the camera's notes (U05, 23 December 2026)
 
 `src/lib/public-picture.ts` re-encodes on the device; used by every picture upload that can become public. No visual change.
+
+## Onboarding pictures (23 Dec 2026)
+
+`src/components/onboarding/art.ts` and `step-picture.tsx`: the founder's approved drawings (`docs/design/reference/onboarding-new/ministry-final` and `personal-final`), ported from their `draw.cjs` with types added. No kit code. `tests/unit/onboarding-art.test.ts` compares every picture with the drawing pages. The pictures keep their own colours in both themes (dark only dims the landscape), so this one file is exempt from the colour guard. The social network marks are the path data the drawings read from `pl.txt`.

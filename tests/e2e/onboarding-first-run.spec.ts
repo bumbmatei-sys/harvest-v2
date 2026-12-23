@@ -69,7 +69,7 @@ async function wholePhone(page: Page) {
   for (const width of [1024, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 700 });
     await expect.poll(async () => {
-      const [phone, side] = await Promise.all([page.locator(".ob-phone").boundingBox(), page.locator(".ob-picture").boundingBox()]);
+      const [phone, side] = await Promise.all([page.locator(".ob-scene").boundingBox(), page.locator(".ob-picture").boundingBox()]);
       return Boolean(phone && side && phone.x >= side.x && phone.y >= side.y && phone.x + phone.width <= side.x + side.width && phone.y + phone.height <= side.y + side.height && side.y + side.height <= 700);
     }, `phone inside the left side at ${width}`).toBe(true);
   }
@@ -88,7 +88,7 @@ test("a person: welcome, the five pages, code, profile, then Home; back and relo
     for (const [index, title] of ["Make time for Scripture", "Find a church near you", "Grow together", "Keep learning", "Serve with your gifts"].entries()) {
       await expect(page.getByRole("heading", { name: title })).toBeVisible();
       await shot(page, `tour-personal-${index + 1}`);
-      await page.getByRole("button", { name: "Next", exact: true }).click();
+      await page.getByRole("button", { name: index < 4 ? "Next" : "Get started", exact: true }).click();
     }
     await verify(page, email, "personal");
     await page.getByLabel("Name").fill("Ana Mendes");
@@ -108,7 +108,7 @@ test("a person: welcome, the five pages, code, profile, then Home; back and relo
   } finally { await context.close(); }
 });
 
-test("a ministry: seven pages, profile, type, goal, name with logo and free address, plan, then its Home", async ({ browser }) => {
+test("a ministry: eight pages, profile, type, goal, name with logo and free address, plan, then its Home", async ({ browser }) => {
   test.setTimeout(900_000);
   await mkdir(shots, { recursive: true });
   const email = `ministry-${randomUUID().slice(0, 8)}@example.test`, { context, page } = await visitor(browser, email);
@@ -116,25 +116,27 @@ test("a ministry: seven pages, profile, type, goal, name with logo and free addr
   try {
     await page.goto("/welcome");
     await page.getByRole("button", { name: /For my ministry/ }).click();
-    for (let index = 1; index <= 7; index++) {
+    for (let index = 1; index <= 8; index++) {
       await expect(page.locator("[data-onboarding='tour'] h1")).toBeVisible();
       if (index === 1) await wholePhone(page);
       await shot(page, `tour-ministry-${index}`);
-      await page.getByRole("button", { name: "Next", exact: true }).click();
+      await page.getByRole("button", { name: index < 8 ? "Next" : "Get started", exact: true }).click();
     }
     await verify(page, email);
     await page.getByLabel("Name").fill("Ana Mendes");
     await shot(page, "ministry-profile");
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByRole("heading", { name: "What describes you best?" })).toBeVisible();
-    await page.getByRole("radio", { name: "Church" }).click();
-    await shot(page, "type-church");
-    await page.getByRole("radio", { name: "Evangelist" }).click();
-    await shot(page, "type-evangelist");
+    for (const [name, id] of [["Church", "church"], ["Evangelist", "evangelist"], ["Missionary", "missionary"], ["Ministry or nonprofit", "ministry"], ["Christian creator", "creator"], ["Something else", "other"]]) {
+      await page.getByRole("radio", { name }).click();
+      await shot(page, `type-${id}`);
+    }
     await page.getByRole("radio", { name: "Church" }).click();
     await page.getByRole("button", { name: "Continue" }).click();
-    await page.getByRole("radio", { name: "Organize church events" }).click();
-    await shot(page, "goal-events");
+    for (const [name, id] of [["Connect with my congregation", "connect"], ["Manage giving", "giving"], ["Build a community", "community"], ["Organize church events", "events"]]) {
+      await page.getByRole("radio", { name }).click();
+      await shot(page, `goal-${id}`);
+    }
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByRole("heading", { name: "Name your ministry" })).toBeVisible();
     await page.getByLabel("Name").fill("Grace Church");
