@@ -1,4 +1,5 @@
 "use client";
+import { useUnifiedMenu } from "@/components/phone-nav/unified-menu";
 import { useRemembered } from "@/hooks/use-remembered";
 import { usePhoneList } from "@/hooks/use-phone-list";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
@@ -33,7 +34,9 @@ export type CommunityViews = { created: string; joined: string; active: "created
  * (Created, for managers: it opens the page's own create dialog through `?create=community`), the Created and Joined pills, then the count.
  * On unified phone, the ••• sheet is always available (with view switch links) and search uses the shared Input primitive.
  */
-function CommunitiesPhoneHead({ views, query, onQuery, count, add, unified, view, onView }: { views: CommunityViews; query: string; onQuery: (value: string) => void; count: number; add: string | null; unified: boolean; view: ToolView; onView: (view: ToolView) => void }) {
+function CommunitiesPhoneHead({ views, query, onQuery, count, add, view, onView }: { views: CommunityViews; query: string; onQuery: (value: string) => void; count: number; add: string | null; view: ToolView; onView: (view: ToolView) => void }) {
+  // Drawn only in the phone list, where the server already knows which menu the page has.
+  const unified = useUnifiedMenu();
   const t = useTranslations("CommunitiesPage"), v = useTranslations("ViewPills");
   // The unified phone (founder's navigation reference): All and Recent (joined rows carry no edit time); Joined shows as a chip that returns to Created.
   const tool = useToolChips<never>({ view, onView, recent: views.active === "created", filters: [], filter: null, onFilter: () => {} });
@@ -87,7 +90,7 @@ export function CommunitiesTable({ tenantId, communities: all, manage, views }: 
   const empty = query.trim() && all.length ? <EmptyState icon={Search} title={t("noMatches")} size="compact" /> : <EmptyState illustration="emptyCommunity" title={t(manage ? "emptyManage" : "empty")} />;
   // Phones (Harvest Mobile M8; unified phone uses the shared ToolRows; legacy phone keeps list-block29 cards). Desktop keeps the table.
   return <>
-    <CommunitiesPhoneHead views={views} query={query} onQuery={setQuery} count={shownRows.length} add={manage ? `${views.created}?create=community` : null} unified={unified} view={view} onView={setView} />
+    <CommunitiesPhoneHead views={views} query={query} onQuery={setQuery} count={shownRows.length} add={manage ? `${views.created}?create=community` : null} view={view} onView={setView} />
     <div {...phoneListFlat} className="hidden phone-list:block">{communities.length ? (
       unified ? (
         <ToolRows app="communities" label={t("title")} data-community-rows="" rows={shownRows.map((community) => ({
@@ -137,7 +140,7 @@ export function JoinedCommunitiesTable({ communities: all, explore, openBase, vi
   const empty = query.trim() && all.length ? <EmptyState icon={Search} title={t("noMatches")} size="compact" />
     : <EmptyState illustration="emptyCommunity" title={t("joinedEmpty")} action={<Button asChild className="min-h-11"><Link href={explore}>{t("explore")}</Link></Button>} />;
   return <>
-    <CommunitiesPhoneHead views={views} query={query} onQuery={setQuery} count={communities.length} add={null} unified={unified} view="all" onView={() => {}} />
+    <CommunitiesPhoneHead views={views} query={query} onQuery={setQuery} count={communities.length} add={null} view="all" onView={() => {}} />
     {unified && (
       <div {...phoneListFlat} className="hidden phone-list:block">{communities.length ? (
         <ToolRows app="communities" label={t("joinedTitle")} data-community-rows="" rows={communities.map((community) => ({

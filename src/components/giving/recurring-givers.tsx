@@ -4,6 +4,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useUnifiedMenu } from "@/components/phone-nav/unified-menu";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import {
@@ -96,7 +97,7 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
   tenantId: string; list: RecurrenceList; names: Record<string, string>; campaigns: { id: string; name: string }[]; today: string;
 }) {
   const t = useTranslations("ManualGiving"), g = useTranslations("ComponentsAppShell"), format = useFormatter(), locale = useLocale();
-  const router = useRouter(), request = useRequest(), unifiedPhone = useUnifiedPhone(), firstPaint = useFirstPaint();
+  const router = useRouter(), request = useRequest(), unifiedPhone = useUnifiedPhone(), menu = useUnifiedMenu(), firstPaint = useFirstPaint();
   const [query, setQuery] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<Status[]>([]);
   const [creating, setCreating] = React.useState(false), [ending, setEnding] = React.useState<RecurrenceSchedule | null>(null);
@@ -232,7 +233,7 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
         <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
           <PhoneMoreSheet title={t("recurring.title")} actions={statusOptions.map((status) => ({ id: status, label: t(`recurring.statuses.${status}`), checked: statusFilter.includes(status), onSelect: () => toggleStatus(status) }))} />
           <PhoneRoundButton label={t("recurring.add")} data-list-add onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></div>
-        {(!unifiedPhone || statusFilter.length > 0) && <div {...phoneListSlot("chips")} className={firstPaint}><ChipRow label={t("recurring.filter")} labelHidden className="mx-0 px-0" chips={unifiedPhone ? [
+        {(!menu || statusFilter.length > 0) && <div {...phoneListSlot("chips")}><ChipRow label={t("recurring.filter")} labelHidden className="mx-0 px-0" chips={menu ? [
           { id: "all", label: t("recurring.all"), active: !statusFilter.length, onSelect: () => setStatusFilter([]) },
           ...statusFilter.map((status) => ({ id: status, label: t(`recurring.statuses.${status}`), active: true, removable: true, onSelect: () => toggleStatus(status) })),
         ] : phoneChips} /></div>}
