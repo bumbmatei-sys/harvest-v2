@@ -14,6 +14,12 @@ test("phone header names the page; drafts and requests say one thing once", asyn
     await page.goto(`${root}/${path}`);
     await expect(page.locator("[data-phone-destination]"), path).toHaveText(name);
   }
+  // Follow-up has no search, so its ••• stands in the top header beside the bell, not on a row of its own.
+  await page.goto(`${root}/connect/follow-up`);
+  await page.locator("[data-phone-header-row] [data-phone-more]").click();
+  await expect(page.getByRole("dialog", { name: "Follow-up" }).getByRole("button", { name: "Open cases" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("main [data-phone-more]")).toHaveCount(0);
   // Requests: not open until the church is verified and listed; its owner gets the reason and the way there.
   const requests = await page.goto(`${root}/requests`);
   if (requests?.status() !== 404) {
@@ -34,8 +40,9 @@ test("a new gift or expense never shows a currency before the ministry's own is 
   expect((await page.request.post(`${api}/gifts`, { headers: { origin, "idempotency-key": "walk-gift" }, data: { amountCents: "2500", currency: "EUR", giftDate: "2026-11-21", fundName: "Missions", confirmed: true } })).ok()).toBe(true);
   expect((await page.request.post(`${api}/ledger/expenses`, { headers: { origin, "idempotency-key": "walk-expense" }, data: { amountCents: "400", currency: "EUR", date: "2026-11-22", category: "Printing" } })).ok()).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
-  let release = () => {};
-  await page.route(/\/giving\/(gifts\?limit=1|ledger$)/, async (route) => { await new Promise<void>((done) => { release = done; }); await route.continue(); });
+  // Every held request is let go together: the page may ask more than once.
+  const held: (() => void)[] = [], release = () => held.splice(0).forEach((done) => done());
+  await page.route(/\/giving\/(gifts\?limit=1|ledger$)/, async (route) => { await new Promise<void>((done) => { held.push(done); }); await route.continue(); });
   for (const [kind, save] of [["gift", "Record gift"], ["expense", "Add expense"]] as const) {
     await page.goto(`/workspaces/${tenant}/home`);
     const plus = page.locator("[data-phone-create]").filter({ visible: true }).first();

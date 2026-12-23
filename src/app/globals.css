@@ -119,7 +119,7 @@
   [data-phone-shell="list"] [data-phone-list-head] [data-phone-flat] { display: contents; }
   [data-phone-shell="list"] [data-phone-list-head] > *, [data-phone-shell="list"] [data-phone-list-head] [data-phone-flat] > * { grid-column: 1 / -1; min-width: 0; margin-block: 0; }
   [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="lead"] { grid-column: 1; order: -6; }
-  [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="actions"] { grid-column: 2; order: -5; }
+  [data-phone-shell="list"] [data-phone-list-head] :is([data-phone-slot="actions"], [data-phone-slot="header-actions"]) { grid-column: 2; order: -5; }
   [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="chips"] { grid-column: 1; order: -4; }
   /* The round filter button sits at the row's right edge, under the + button (founder, 5 Dec 2026), not under More. */
   [data-phone-shell="list"] [data-phone-list-head] [data-phone-slot="chips-end"] { grid-column: 2; order: -3; justify-self: end; min-width: max-content; }
@@ -149,6 +149,8 @@
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not(:has([data-phone-slot="actions"])) [data-phone-slot="lead"] { grid-column: 1 / -1; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] { grid-column: 2; grid-row: 1; order: -5; justify-self: end; margin: 0 -5px 0 -4px; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-list-add] { display: none; }
+  /* A list with buttons and no search (Follow-up) has no row of its own for them: its ••• is in the top header (`HeaderMore`). */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="header-actions"] { display: none; }
   /* The phone has one + (the dock's Create sheet, founder 20 Dec 2026): the list header's own add stays hidden on every list, empty or not; the page's create dialog opens from the sheet. */
   /* A header with buttons and no search (Follow-up): the pinned band's curve takes taps, so the chips start below it and keep their 44px tap area. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not([data-one-pipeline]):not(:has([data-phone-slot="lead"])):has([data-phone-slot="actions"]) [data-phone-slot="chips"] { margin-top: 12px; }
