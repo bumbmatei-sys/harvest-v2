@@ -69,8 +69,8 @@ export function PlanPage({ planId, plan, signedIn, following, saved: initial, re
     </div>}
     {plan && bar && <>
       {/* Room for the fixed button, so the last row can scroll above it. */}
-      <div aria-hidden="true" className="h-24" />
-      <div className="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-background via-background/90 to-transparent px-4 pt-6 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:left-[var(--sidebar-width,0px)]">
+      <div aria-hidden="true" className="h-32" />
+      <div className="fixed inset-x-0 bottom-0 z-30 bg-gradient-to-t from-background via-background via-60% to-transparent px-4 pt-12 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:left-[var(--sidebar-width,0px)]">
         <Button asChild className="mx-auto flex min-h-12 w-full max-w-md rounded-full text-base"><Link href={bar.href} prefetch={false}>{bar.label}</Link></Button>
       </div>
     </>}

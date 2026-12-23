@@ -177,7 +177,7 @@ export function PlanReader({ plan, sample, startPart, signedIn }: { plan: Reader
     </div>
     {pages > 1 && <Dots pages={pages} at={at} within={within} label={t("parts")} name={(index) => t("goToPart", { part: index + 1 })} onGo={go} />}
     {paged && at < pages - 1 && <Button type="button" variant="outline" onClick={() => go(at + 1)}
-      className="sr-only focus:not-sr-only focus:absolute focus:right-4 focus:bottom-4 lg:not-sr-only lg:absolute lg:right-6 lg:bottom-6 lg:min-h-11 lg:rounded-full lg:bg-transparent">{t("nextPart")}</Button>}
+      className="sr-only focus:not-sr-only focus:absolute focus:right-4 focus:bottom-[calc(1rem+env(safe-area-inset-bottom))] focus:h-11 focus:rounded-full focus:px-5 lg:not-sr-only lg:absolute lg:right-6 lg:bottom-6 lg:h-11 lg:rounded-full lg:bg-transparent lg:px-5">{t("nextPart")}</Button>}
     {settings && <ReaderSettingsSheet open={settingsOpen} onOpenChange={setSettingsOpen} settings={settings}
       onChange={(change) => { setSettings({ ...settings, ...change }); void client.personal.saveSettings(change).catch(() => undefined); }} />}
   </div>;
@@ -193,8 +193,9 @@ function Dots({ pages, at, within, label, name, onGo }: { pages: number; at: num
         onGo(event.detail === 0 ? at + 1 : Math.floor((event.clientY - box.top) / box.height * pages));
       }}>
       {Array.from({ length: pages }, (_, index) => index === at
-        ? <span key={index} data-plan-dot="open" className="relative h-7 w-2 rounded-full bg-[var(--reading-fg,var(--foreground))]">
-          <span className="absolute left-1/2 size-1 -translate-x-1/2 rounded-full bg-[var(--reading-bg,var(--background))]" style={{ top: `${3 + within * 21}px` }} /></span>
+        ? <span key={index} data-plan-dot="open" className="relative h-10 w-2.5 rounded-full bg-[color-mix(in_oklab,var(--reading-fg,var(--foreground))_25%,transparent)]">
+          {/* The dark part is where the reading stands within this part: it moves from the top of the pill to the bottom. */}
+          <span className="absolute inset-x-0 h-4 rounded-full bg-[var(--reading-fg,var(--foreground))]" style={{ top: `${within * 24}px` }} /></span>
         : <span key={index} data-plan-dot="" className={cn("rounded-full bg-[var(--reading-muted,var(--muted-foreground))] opacity-60", pages > 6 && Math.abs(index - at) > 2 ? "size-1" : "size-2")} />)}
     </button>
   </nav>;

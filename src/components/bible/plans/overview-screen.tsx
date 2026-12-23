@@ -71,7 +71,8 @@ export function OverviewScreen({ initial }: { initial: FollowedPlan }) {
     {header}
     <div className="space-y-5 pt-2">
       <AspectRatio ratio={16 / 9} className="mx-auto max-w-md overflow-hidden rounded-3xl shadow-soft"><PlanCover id={plan.id} title={plan.title} cover={plan.cover} /></AspectRatio>
-      <h2 className="text-center text-xl font-bold tracking-tight text-balance">{plan.title}</h2>
+      {/* A drawn cover already shows the name, so it is not written twice. */}
+      <h2 className={cn("text-center text-xl font-bold tracking-tight text-balance", !plan.cover && "sr-only")}>{plan.title}</h2>
       <ul ref={strip} className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-plan-days="">
         {days.map((_, index) => {
           const number = index + 1, date = addDays(plan.startDate, index), isToday = date === today, shown = format.dateTime(asDate(date), { day: "numeric", month: "short" });

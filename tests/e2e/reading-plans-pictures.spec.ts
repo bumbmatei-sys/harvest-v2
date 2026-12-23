@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import { expect as base, test, type Page } from "./helpers/test";
-import { seedPlans, signInHere } from "./helpers/reading-plans";
+import { database, seedPlans, signInHere } from "./helpers/reading-plans";
 import { settleForAxe } from "./helpers/settle";
 
 // The reading plan screens with twelve made-up plans. It walks the screens on every run and writes their pictures only with HARVEST_E2E_SHOTS set
@@ -29,7 +29,9 @@ async function picture(page: Page, name: string, wide = false) {
 test("reading plans: the screens, with made-up plans", async ({ page }) => {
   test.setTimeout(420_000);
   if (shots) await mkdir(dir, { recursive: true });
-  const mark = randomUUID().slice(0, 4), ids = await seedPlans(mark), planId = ids["Peace in the storm"];
+  // Plain names, as a reader would see them. For pictures, plans other specs left published are put away (this run's test database only).
+  const ids = await seedPlans(""), planId = ids["Peace in the storm"];
+  if (shots) await database((admin) => admin.query("update reading_plans set published = null, status = 'draft' where published is not null and id <> all($1::uuid[])", [Object.values(ids)]));
 
   await page.goto("/bible/plans");
   await expect(page.getByRole("heading", { name: "Plans", exact: true })).toBeVisible();
