@@ -276,7 +276,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
           <Field><FieldLabel htmlFor="community-welcome">{t("welcomeMessage")}</FieldLabel>
             <Textarea id="community-welcome" rows={3} value={fields.welcomeMessage ?? ""} maxLength={1000} disabled={!writable} onChange={(e) => set("welcomeMessage", e.target.value)} /></Field>
           <Field><FieldLabel htmlFor="community-intro-category">{t("introCategory")}</FieldLabel>
-            <SearchableSelect id="community-intro-category" className={cn("w-full sm:w-72", !writable && "pointer-events-none opacity-50")} value={fields.introCategoryId ?? undefined}
+            <SearchableSelect id="community-intro-category" className={cn("w-full sm:w-72 lg:min-h-11", !writable && "pointer-events-none opacity-50")} value={fields.introCategoryId ?? undefined}
               onChange={(value) => set("introCategoryId", value ?? null)} options={allCategories.map((c) => ({ value: c.id, label: c.emoji ? `${c.emoji} ${c.name}` : c.name }))}
               allLabel={t("noIntroCategory")} placeholder={t("noIntroCategory")} searchLabel={t("searchCategories")} emptyLabel={t("noCategoryMatch")}
               createNew={writable ? { label: t("newCategory"), onSelect: (name) => setNewCategory(name) } : undefined} />

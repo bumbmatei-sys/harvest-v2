@@ -79,7 +79,7 @@ export function CreateLinkDialog({ endpoint, formVersions, campaigns, canNewForm
             <FieldDescription id={`${id}-locale-help`}>{t("localeHelp")}</FieldDescription></Field>
           <Field><FieldLabel htmlFor={`${id}-form`}>{t("form")}</FieldLabel>
             <input type="hidden" name="formVersionId" value={formVersionId} />
-            <SearchableSelect id={`${id}-form`} ariaLabel={t("form")} className="w-full" value={formVersionId || undefined} onChange={(value) => setFormVersionId(value ?? "")}
+            <SearchableSelect id={`${id}-form`} ariaLabel={t("form")} className="w-full lg:min-h-11" value={formVersionId || undefined} onChange={(value) => setFormVersionId(value ?? "")}
               allLabel={t("resourcesOnly")} placeholder={t("resourcesOnly")} searchLabel={t("searchForms")} emptyLabel={t("noFormMatch")}
               options={[...made, ...formVersions.filter((version) => !made.some((one) => one.id === version.id))].map((version) => ({ value: version.id,
                 label: version.draft ? t("formDraftOption", { name: version.formName }) : t("formOption", { name: version.formName, version: version.version }) }))}

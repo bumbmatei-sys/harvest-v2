@@ -112,7 +112,7 @@ export function LandingEditor({ initial, endpoint, backHref, manifest, community
           <div className="flex flex-wrap gap-2"><Button id={`${id}-add-resource`} type="button" variant="outline" disabled={cards.length >= 8} className="min-h-11 whitespace-normal" onClick={() => add({ kind: "resource", resourceId: "first-reading" })}><Plus aria-hidden="true" />{t("addResource")}</Button>
             <Button type="button" variant="outline" disabled={cards.length >= 8} className="min-h-11 whitespace-normal" onClick={() => add({ kind: "external", category: "community", price: "free", title: "", description: "", url: "" })}><Plus aria-hidden="true" />{t("addExternal")}</Button></div>
           {communityPicker && <Field><FieldLabel htmlFor={`${id}-community`}>{t("recommendedCommunity")}</FieldLabel>
-            <SearchableSelect id={`${id}-community`} ariaLabel={t("recommendedCommunity")} className="w-full" value={communityId || undefined}
+            <SearchableSelect id={`${id}-community`} ariaLabel={t("recommendedCommunity")} className="w-full lg:min-h-11" value={communityId || undefined}
               onChange={(value) => { setNotice(""); setCommunityId(value ?? ""); }} allLabel={t("noCommunity")} placeholder={communityId && !recommended ? t("communityUnavailable") : t("noCommunity")}
               searchLabel={t("searchCommunities")} emptyLabel={t("noCommunityMatch")} options={data.communities.map((c) => ({ value: c.id, label: c.name }))}
               createNew={data.permissions.newCommunity ? { label: t("newCommunity"), onSelect: (name) => setNewCommunity(name) } : undefined} />
