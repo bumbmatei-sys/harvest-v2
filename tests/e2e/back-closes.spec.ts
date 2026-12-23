@@ -230,13 +230,13 @@ test("free app: Back from Settings stays in the app, whether it opened as a page
   await expect(page.locator("[data-free-account]").first()).toBeVisible();
   await page.goto("/discover");
   await page.goto("/account/welcome");
-  // The account sheet's Settings row is a page of its own here: one Back returns, the next one leaves.
+  // The account sheet's Settings row opens the pop-up over Home: one Back closes it, the next one leaves.
   await page.locator("[data-free-account]").first().click();
   await page.getByRole("dialog").getByRole("button", { name: /^Settings/ }).click();
-  await expect(page).toHaveURL(/\/account\/preferences$/);
+  await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toBeVisible();
   await page.goBack();
-  await expect(page).toHaveURL(/\/account\/welcome$/);
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page).toHaveURL(/\/account\/welcome$/);
   await page.goBack();
   await expect(page).toHaveURL(/\/discover/);
   // The pop-up on the profile page: section, list, closed, then away.
