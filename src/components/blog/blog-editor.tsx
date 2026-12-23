@@ -20,6 +20,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DocEditorSurface, type SurfaceHandle } from "@/components/docs/doc-editor-surface";
 import { FilePicker } from "@/components/docs/file-picker";
 import { InsertDialog, type InsertMode } from "@/components/docs/insert-dialog";
+import { LinkedRecords } from "@/components/campaigns/linked-records";
 import { EditorShell } from "@/components/editor/editor-shell";
 import { useEditorHosted } from "@/components/editor/editor-context";
 import { FormSection } from "@/components/form-section";
@@ -194,6 +195,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
           <PictureField id="share" label={t("sharePicture")} hint={t("sharesCover")} tenantId={tenantId} fileId={fields.shareFileId} onChoose={() => setDialog("share")} onRemove={() => set({ shareFileId: null })} />
           <div className="xl:hidden"><SearchPreview label={t("searchPreview")} untitled={t("untitled")} title={fields.title} seoTitle={fields.seoTitle} seoDescription={fields.seoDescription} excerpt={fields.excerpt} body={previewBody ?? body} url={url} /></div>
         </FormSection>
+        <LinkedRecords tenantId={tenantId} record={{ kind: "article", id: initial.post.id }} />
       </>}
       {step === "publish" && <FormSection title={<span className="text-base font-semibold">{t("steps.publish")}</span>}>
         <Label htmlFor="blog-harvest-page" className="flex min-h-11 w-fit items-center gap-3 font-normal" data-blog-harvest-page>

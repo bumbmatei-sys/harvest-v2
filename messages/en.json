@@ -583,7 +583,7 @@
     "couldNotConnectPleaseTryAgain": "Could not connect. Please try again.",
     "eraseContact": "Erase contact",
     "eraseThisContact": "Erase this contact?",
-    "thisPermanentlyRemovesTheirNameIdentifiersNotesAnd": "This permanently removes their name, identifiers, notes and consent evidence. Only anonymous consent facts remain. This cannot be undone.",
+    "thisPermanentlyRemovesTheirNameIdentifiersNotesAnd": "This permanently removes their name, identifiers, notes, team places and consent evidence. Only anonymous consent facts remain. Messages stay on the social platform. This cannot be undone.",
     "cancel": "Cancel",
     "erasing": "Erasing…",
     "erasePersonalData": "Erase personal data"
@@ -1242,7 +1242,8 @@
     "linkInBioPhotoMissing": "Add a profile photo to publish.",
     "theNextTaskHasChanged": "The next task in this series has changed, so this was not undone.",
     "pageUnlisted": "Your page is unlisted. Make it public first.",
-    "eventAlreadyEnded": "This event has already ended. Change the date to publish it."
+    "eventAlreadyEnded": "This event has already ended. Change the date to publish it.",
+    "servingInviteLimited": "Too many invitations today. Try again tomorrow."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
@@ -1980,6 +1981,27 @@
     "recordSections": "Deal sections"
   },
   "Tasks": {
+    "subtasks": "Subtasks",
+    "addSubtask": "Add subtask",
+    "subtaskNumber": "Subtask {number}",
+    "subtaskDone": "Subtask {number} done",
+    "removeSubtask": "Remove subtask {number}",
+    "repeat": "Repeat",
+    "repeats": {
+      "none": "Does not repeat",
+      "daily": "Every day",
+      "weekly": "Every week",
+      "monthly": "Every month"
+    },
+    "repeatLine": {
+      "daily": "Repeats daily",
+      "weekly": "Repeats weekly",
+      "monthly": "Repeats monthly"
+    },
+    "undo": "Undo",
+    "deleteTask": "Delete task",
+    "deletedToast": "Task deleted",
+    "completedToast": "Task completed",
     "crm": "Office",
     "tasks": "Tasks",
     "pageTitle": "{page} · Harvest",
@@ -2038,6 +2060,19 @@
     "noTasksOnRecordViewer": "No tasks linked yet.",
     "searchTasks": "Search tasks",
     "searchTasksPlaceholder": "Search titles and details",
+    "searchTasksPhone": "Search tasks…",
+    "phoneTomorrow": "Tomorrow",
+    "phoneToday": "Today",
+    "phonePriority": {
+      "low": "Low priority",
+      "medium": "Medium priority",
+      "high": "High priority"
+    },
+    "task": "Task",
+    "openTaskNamed": "Open task {task}",
+    "completeAction": "Complete task",
+    "markIncomplete": "Mark incomplete",
+    "close": "Close",
     "clearSearch": "Clear search",
     "filterAssignee": "Filter by assignee",
     "assignedToMe": "Assigned to me",
@@ -2122,44 +2157,18 @@
     "taskOverdue": "<task></task> is overdue",
     "notifyDue": "Task due",
     "notifyOverdue": "Task overdue",
-    "loadingTasks": "Loading tasks",
-    "searchTasksPhone": "Search tasks…",
-    "phoneTomorrow": "Tomorrow",
-    "phoneToday": "Today",
-    "task": "Task",
-    "openTaskNamed": "Open task {task}",
-    "completeAction": "Complete task",
-    "markIncomplete": "Mark incomplete",
-    "close": "Close",
-    "subtasks": "Subtasks",
-    "addSubtask": "Add subtask",
-    "subtaskNumber": "Subtask {number}",
-    "subtaskDone": "Subtask {number} done",
-    "removeSubtask": "Remove subtask {number}",
-    "repeat": "Repeat",
-    "repeats": {
-      "none": "Does not repeat",
-      "daily": "Every day",
-      "weekly": "Every week",
-      "monthly": "Every month"
-    },
-    "repeatLine": {
-      "daily": "Repeats daily",
-      "weekly": "Repeats weekly",
-      "monthly": "Repeats monthly"
-    },
-    "undo": "Undo",
-    "deleteTask": "Delete task",
-    "deletedToast": "Task deleted",
-    "completedToast": "Task completed",
-    "phonePriority": {
-      "low": "Low priority",
-      "medium": "Medium priority",
-      "high": "High priority"
-    }
+    "loadingTasks": "Loading tasks"
   },
   "CrmReports": {
     "phone": {
+      "searchLabel": "Search reports",
+      "overview": "Ministry overview",
+      "overviewDetail": "People and activity",
+      "givingReport": "Giving report",
+      "givingReportDetail": "Income and expenses",
+      "projects": "Project progress",
+      "projectsDetail": "Active projects",
+      "back": "Back",
       "periodButton": "Reporting period: {period}",
       "more": "More actions",
       "exports": "Download as CSV",
@@ -2168,15 +2177,7 @@
       "summary": "Summary",
       "breakdowns": "Breakdowns",
       "expand": "Show details for {title}",
-      "collapse": "Hide details for {title}",
-      "searchLabel": "Search reports",
-      "overview": "Ministry overview",
-      "overviewDetail": "People and activity",
-      "givingReport": "Giving report",
-      "givingReportDetail": "Income and expenses",
-      "projects": "Project progress",
-      "projectsDetail": "Active projects",
-      "back": "Back"
+      "collapse": "Hide details for {title}"
     },
     "pageTitle": "Reports · Harvest",
     "title": "Reports",
@@ -2731,6 +2732,8 @@
     "wizardLinkLabel": "Evangelistic response QR"
   },
   "Campaigns": {
+    "phoneEmptyTitle": "No projects yet",
+    "phoneTitle": "Projects",
     "title": "Campaigns",
     "pageTitle": "Campaigns · Harvest",
     "description": "Campaigns organized within this ministry.",
@@ -2789,6 +2792,8 @@
     "invitationClosed": "This invitation is no longer open.",
     "coverAlt": "Cover of {name}",
     "registrationFormTitle": "{name} registration",
+    "searchProjects": "Search projects…",
+    "listRowTasks": "{type} · {count, plural, one {# task} other {# tasks}}",
     "search": "Search campaigns",
     "statusTabs": "Show campaigns",
     "all": "All",
@@ -2800,11 +2805,7 @@
     "noneInView": "No campaigns here",
     "moreActions": "More",
     "project": "Project",
-    "listRow": "{type} · {status}",
-    "searchProjects": "Search projects…",
-    "listRowTasks": "{type} · {count, plural, one {# task} other {# tasks}}",
-    "phoneEmptyTitle": "No projects yet",
-    "phoneTitle": "Projects"
+    "listRow": "{type} · {status}"
   },
   "Associations": {
     "permissionsTitle": "Contact permissions",
@@ -3887,8 +3888,13 @@
     "resubmit": "Send",
     "withdraw": "Withdraw",
     "phone": {
+      "searchPlaceholder": "Search communities…",
       "search": "Search communities",
       "chipsLabel": "Show",
+      "title": "Communities",
+      "members": "{count, plural, one {# member} other {# members}}",
+      "community": "Community",
+      "privateCommunity": "Private community",
       "chips": {
         "all": "All",
         "joined": "Joined",
@@ -3905,11 +3911,6 @@
       "messages": "Messages",
       "chatUnread": "{count, plural, one {Chat, # unread message} other {Chat, # unread messages}}",
       "messagesUnread": "{count, plural, one {Messages, # conversation with unread messages} other {Messages, # conversations with unread messages}}",
-      "searchPlaceholder": "Search communities…",
-      "title": "Communities",
-      "members": "{count, plural, one {# member} other {# members}}",
-      "community": "Community",
-      "privateCommunity": "Private community",
       "unlisted": "Unlisted"
     }
   },
@@ -5091,6 +5092,8 @@
     }
   },
   "Events": {
+    "duplicate": "Duplicate",
+    "loadOlder": "Load older",
     "title": "Events",
     "upcoming": "Upcoming events",
     "calendar": "Calendar",
@@ -5256,6 +5259,9 @@
     "sameTime": "At the same time",
     "emptyWeek": "No events this week.",
     "search": "Search events",
+    "searchPlaceholder": "Search events…",
+    "all": "All",
+    "recent": "Recent",
     "filtersLabel": "Show events",
     "filters": {
       "upcoming": "Upcoming",
@@ -5270,17 +5276,12 @@
     "pastEvents": "Past events",
     "moreActions": "More",
     "eventActions": "Event actions",
+    "copiedJoinLink": "Join link copied from the original: {link}",
     "attendees": "Attendees",
     "calendarSync": "Calendar sync",
     "publicListed": "Show on public page",
     "publicOnline": "Online event",
-    "publicLocation": "Show location publicly",
-    "searchPlaceholder": "Search events…",
-    "all": "All",
-    "recent": "Recent",
-    "duplicate": "Duplicate",
-    "loadOlder": "Load older",
-    "copiedJoinLink": "Join link copied from the original: {link}"
+    "publicLocation": "Show location publicly"
   },
   "SocialPublish": {
     "nav": {
@@ -13132,6 +13133,7 @@
     }
   },
   "WaysToGive": {
+    "chipRecent": "Recent",
     "title": "Ways to give",
     "description": "Your ministry's own giving accounts, shown on your public pages.",
     "add": "Add method",
@@ -13346,10 +13348,16 @@
     },
     "phoneCount": "{count, plural, =0 {No ways to give yet} one {# way to give · {live} shown} other {# ways to give · {live} shown}}",
     "noMatches": "No ways to give match",
-    "resetFilters": "Reset filters",
-    "chipRecent": "Recent"
+    "resetFilters": "Reset filters"
   },
   "Fundraising": {
+    "phoneRaised": "{amount} raised",
+    "phoneKind": "Fundraiser",
+    "chipAll": "All",
+    "chipRecent": "Recent",
+    "phoneRaisedOfGoal": "{raised} of {goal}",
+    "phoneGoal": "Goal {goal}",
+    "phoneSearch": "Search giving…",
     "title": "Fundraising campaigns",
     "metaTitle": "Fundraising",
     "notFound": "Fundraising campaign not found",
@@ -13541,16 +13549,9 @@
     "notSet": "Not set",
     "recordsSummary": "{gifts}, {pledges}",
     "characterCount": "{count}/{max}",
-    "phoneKind": "Fundraiser",
     "moreActions": "More actions",
     "phoneAll": "All",
-    "phoneCount": "{count, plural, one {# fundraiser} other {# fundraisers}}",
-    "phoneRaised": "{amount} raised",
-    "chipAll": "All",
-    "chipRecent": "Recent",
-    "phoneRaisedOfGoal": "{raised} of {goal}",
-    "phoneGoal": "Goal {goal}",
-    "phoneSearch": "Search giving…"
+    "phoneCount": "{count, plural, one {# fundraiser} other {# fundraisers}}"
   },
   "Volunteers": {
     "title": "Volunteers",
@@ -13611,27 +13612,20 @@
     "you": "You",
     "peopleLabel": "{count, plural, =0 {Nobody assigned} one {# person} other {# people}}",
     "mine": {
-      "title": "My shifts",
-      "askedYou": "{name} asked you to take this shift"
+      "title": "My shifts"
     },
     "shift": {
       "actions": "Actions for {name}",
       "view": "View",
       "edit": "Edit",
       "assign": "Assign people",
-      "signup": "Sign up",
       "decline": "Can't serve",
-      "swap": "Ask for a swap",
       "withdraw": "Withdraw request",
-      "accept": "Accept swap",
-      "refuse": "Decline swap",
-      "pendingSwap": "Swap requested",
       "pendingDecline": "Can't serve requested",
       "assigned": "You're on this shift",
       "remove": "Remove {name}",
       "people": "People",
       "nobody": "Nobody assigned yet",
-      "signedUp": "You're signed up",
       "full": "Full",
       "when": "When",
       "team": "Team"
@@ -13644,7 +13638,6 @@
       "start": "Starts",
       "end": "Ends",
       "needed": "People needed",
-      "open": "Open sign-up",
       "save": "Save",
       "saving": "Saving…",
       "cancel": "Cancel",
@@ -13669,19 +13662,15 @@
       "on": "Assigned",
       "button": "Assign"
     },
-    "swapDialog": {
-      "title": "Ask for a swap",
-      "replacement": "Who takes your place",
-      "choose": "Choose a member",
-      "send": "Ask",
-      "cancel": "Cancel",
-      "none": "No other members to ask"
-    },
     "teams": {
       "next": "Next serving",
       "nextAt": "{day}, {time}",
       "noneThisWeek": "Nothing this week",
       "listLabel": "Teams",
+      "search": "Search teams",
+      "openProject": "Open project",
+      "noMatches": "No teams match",
+      "removeName": "Remove: {name}",
       "empty": "No teams yet",
       "count": "{count, plural, =0 {No volunteers} one {# volunteer} other {# volunteers}}",
       "archived": "Archived",
@@ -13698,7 +13687,8 @@
       "noVolunteers": "No volunteers in this team yet",
       "actions": "Actions for {name}",
       "since": "Since {date}",
-      "stopName": "Stop serving: {name}"
+      "stopName": "Stop serving: {name}",
+      "addContactShort": "People"
     },
     "roleForm": {
       "newTitle": "New team",
@@ -13763,7 +13753,33 @@
     "saved": "Saved",
     "warned": "Saved with a warning: {warning}",
     "morePeople": "+{count}",
-    "youTag": "(you)"
+    "youTag": "(you)",
+    "invite": {
+      "open": "Invite",
+      "title": "Invitations",
+      "email": "Email",
+      "badEmail": "Enter an email address",
+      "member": "Or choose a member",
+      "noMember": "No member chosen",
+      "shifts": "Shifts",
+      "cancel": "Cancel",
+      "send": "Send invitation",
+      "sent": "Invitation sent",
+      "withdrawn": "Invitation withdrawn",
+      "pending": "Invited",
+      "notAccepted": "Not accepted",
+      "resend": "Send again",
+      "withdraw": "Withdraw",
+      "actions": "Actions for {name}",
+      "invited": "Invited. They see it when they sign in with this email.",
+      "shareNote": "No email is sent. You share the link yourself.",
+      "link": "Invitation link",
+      "copyLink": "Copy link",
+      "copied": "Copied",
+      "copyFailed": "Could not copy",
+      "done": "Done",
+      "memberChosen": "Member"
+    }
   },
   "MapPin": {
     "section": "Map",
@@ -14045,6 +14061,9 @@
     }
   },
   "Ledger": {
+    "recordGift": "Record gift",
+    "byProject": "By project",
+    "newProject": "New project",
     "title": "Finance",
     "moneyIn": "+{amount}",
     "search": "Search entries",
@@ -14151,10 +14170,7 @@
     "balance": {
       "label": "Available balance · {currency}"
     },
-    "transactions": "Transactions",
-    "byProject": "By project",
-    "recordGift": "Record gift",
-    "newProject": "New project"
+    "transactions": "Transactions"
   },
   "CampaignEvents": {
     "title": "Events",
@@ -14478,12 +14494,6 @@
     "searchPlaceholder": "Search notes…",
     "search": "Search notes",
     "noMatch": "Nothing matches",
-    "title": "My notes",
-    "empty": "No notes yet",
-    "emptyDescription": "Notes you write on lessons appear here.",
-    "unavailable": "Course no longer available",
-    "open": "Open lesson",
-    "updated": "Updated {date, date, medium}",
     "filters": "Note filters",
     "all": "All",
     "recent": "Recent",
@@ -14540,6 +14550,12 @@
       "stay": "Stay",
       "leave": "Leave"
     },
+    "title": "My notes",
+    "empty": "No notes yet",
+    "emptyDescription": "Notes you write on lessons appear here.",
+    "unavailable": "Course no longer available",
+    "open": "Open lesson",
+    "updated": "Updated {date, date, medium}",
     "choose": "No note open",
     "chooseDescription": "Choose one on the left, or write a new one.",
     "lessonNote": "Lesson note",
@@ -14553,6 +14569,7 @@
     "viewDownloads": "Downloads",
     "resourcesTitle": "Resources",
     "downloadsTitle": "Downloads",
+    "searchPlaceholder": "Search library…",
     "search": "Search resources",
     "searchDownloads": "Search downloads",
     "filters": "File type",
@@ -14598,8 +14615,7 @@
     "noDownloadsDescription": "Save a resource to open it without a connection.",
     "browseResources": "Browse resources",
     "unsupported": "This browser cannot keep files offline.",
-    "removed": "Removed from this device",
-    "searchPlaceholder": "Search library…"
+    "removed": "Removed from this device"
   },
   "MyLearning": {
     "title": "Your learning",
@@ -14635,7 +14651,9 @@
       "statFinished": "{count} finished",
       "resume": "Pick up where you left off",
       "filters": "Show",
+      "recent": "Recent",
       "all": "All",
+      "searchPlaceholder": "Search learning…",
       "search": "Search your learning",
       "noMatch": "No courses in this view",
       "line": "{done} of {total} lessons · {state}",
@@ -14644,9 +14662,7 @@
       "review": "Review",
       "seeCourse": "See all course details",
       "previewFailed": "The lessons could not be loaded.",
-      "done": "Completed",
-      "recent": "Recent",
-      "searchPlaceholder": "Search learning…"
+      "done": "Completed"
     }
   },
   "CommunityTakedown": {
@@ -14975,13 +14991,13 @@
       "primary": "Primary",
       "markAllRead": "Mark all read",
       "harvest": "Harvest",
+      "yesterday": "Yesterday",
       "settings": "Inbox settings",
       "formerMember": "Former member",
       "harvestRowLabel": "Harvest, {community}",
       "channelUnread": "{count, plural, one {# new message} other {# new messages}} in {community}",
       "harvestEmptyTitle": "You are all caught up",
-      "harvestEmpty": "Private messages and chat channels with new messages show up here.",
-      "yesterday": "Yesterday"
+      "harvestEmpty": "Private messages and chat channels with new messages show up here."
     },
     "dashboard": {
       "title": "Social dashboard",
@@ -15491,6 +15507,10 @@
     "cancel": "Cancel"
   },
   "ManualGiving": {
+    "showList": "Show",
+    "chipAll": "All",
+    "chipRecent": "Recent",
+    "phoneSearch": "Search giving…",
     "title": "Gifts",
     "listLabel": "Gifts",
     "search": "Search gifts",
@@ -15760,11 +15780,7 @@
       "recordGift": "Record gift",
       "withDate": " · {date}"
     },
-    "receiptAction": "Receipt",
-    "showList": "Show",
-    "chipAll": "All",
-    "chipRecent": "Recent",
-    "phoneSearch": "Search giving…"
+    "receiptAction": "Receipt"
   },
   "CommunityLive": {
     "back": "Back",
@@ -16862,6 +16878,7 @@
       "noRsvpsBody": "Find a gathering in Upcoming.",
       "none": "No upcoming events",
       "noneBody": "New gatherings will appear here.",
+      "myCalendar": "My calendar",
       "searchPlaceholder": "Search events…",
       "search": "Search events",
       "noMatch": "Nothing matches",
@@ -16873,8 +16890,7 @@
       "full": "This gathering is full.",
       "youGoing": "You are going.",
       "waitlisted": "You are on the waitlist.",
-      "cancelled": "RSVP cancelled.",
-      "myCalendar": "My calendar"
+      "cancelled": "RSVP cancelled."
     },
     "forum": {
       "title": "Forum",
@@ -17674,6 +17690,16 @@
     "emptyFiltered": "Nothing here"
   },
   "QuickCreate": {
+    "personalMessage": "Personal · Direct message",
+    "personalNoteOnlyYou": "Personal · Only you",
+    "personalNoteSaved": "Note saved",
+    "prayerTitle": "New prayer",
+    "prayerFor": "Prayer for",
+    "details": "Details",
+    "prayerOnlyYou": "Only you can see this prayer.",
+    "savePrayer": "Save prayer",
+    "prayerSaved": "Prayer saved",
+    "personalReminderTitle": "Reminder",
     "giftSaved": "Gift recorded",
     "followUpTitle": "Follow-up",
     "reminderTitle": "Reminder",
@@ -17696,6 +17722,11 @@
     "followUpSaved": "Follow-up scheduled",
     "reminderSaved": "Reminder saved",
     "reminderNote": "No alert will be sent.",
+    "accountLoadFailed": "Your account could not be loaded.",
+    "tryAgain": "Try again",
+    "followUpRowNote": "Set a reminder",
+    "giftRow": "Record gift",
+    "giftRowNote": "Add to Finance",
     "date": "Date",
     "time": "Time",
     "done": "Done",
@@ -17738,26 +17769,11 @@
     "messageSent": "Message sent to {name}",
     "messageNote": "Sent inside Harvest as a private message. Nothing leaves the app.",
     "inviteSent": "The invitation was emailed. You can also share this link.",
-    "noteWithoutText": "Your text may not be saved yet.",
-    "accountLoadFailed": "Your account could not be loaded.",
-    "tryAgain": "Try again",
-    "followUpRowNote": "Set a reminder",
-    "giftRow": "Record gift",
-    "giftRowNote": "Add to Finance",
-    "personalMessage": "Personal · Direct message",
-    "personalNoteOnlyYou": "Personal · Only you",
-    "personalNoteSaved": "Note saved",
-    "prayerTitle": "New prayer",
-    "prayerFor": "Prayer for",
-    "details": "Details",
-    "prayerOnlyYou": "Only you can see this prayer.",
-    "savePrayer": "Save prayer",
-    "prayerSaved": "Prayer saved",
-    "personalReminderTitle": "Reminder",
     "noteMaybeSaved": "No answer came back, so the note may already be saved. Check Docs before saving again.",
     "openDocs": "Open Docs",
     "noteMaybeOnPerson": "No answer came back, so the note may already be on {name}''s record. Check it before saving again.",
     "openPerson": "Open {name}",
+    "noteWithoutText": "Your text may not be saved yet.",
     "noteContext": "{name} · Note",
     "inviteContext": "Invite to {name}",
     "qrContext": "Create a standalone code for any public HTTPS link.",
@@ -17840,6 +17856,8 @@
   },
   "MyPrayers": {
     "title": "Prayer",
+    "search": "Search prayers",
+    "searchPlaceholder": "Search prayer…",
     "listTitle": "Prayer list",
     "newPrayer": "New prayer",
     "newPrayerTitle": "New prayer",
@@ -17874,9 +17892,7 @@
     "empty": "No prayers yet",
     "emptyDescription": "Add what you are praying for. Only you can see it.",
     "emptyFiltered": "Nothing here",
-    "noDetails": "Personal prayer",
-    "search": "Search prayers",
-    "searchPlaceholder": "Search prayer…"
+    "noDetails": "Personal prayer"
   },
   "MyChurches": {
     "title": "Churches",
@@ -18305,5 +18321,71 @@
     "reauthTitle": "Sign in again",
     "reauthBody": "Staff review needs a sign-in from the last 15 minutes.",
     "reauthAction": "Sign in again"
+  },
+  "LinkedRecords": {
+    "title": "Linked",
+    "add": "Add",
+    "choose": "What to link",
+    "searchTitle": "Search records",
+    "search": "Search…",
+    "noMatches": "No matches",
+    "empty": "Nothing linked yet",
+    "actions": "Actions for {name}",
+    "remove": "Remove",
+    "removed": "Link removed",
+    "undo": "Undo",
+    "loadFailed": "Linked records did not load.",
+    "kinds": {
+      "course": "Course",
+      "file": "File",
+      "doc": "Document",
+      "article": "Article",
+      "form": "Form",
+      "person": "Person",
+      "project": "Project"
+    },
+    "noneLeft": "Nothing more to add",
+    "addTitle": "Add link",
+    "projects": "Projects",
+    "none": {
+      "course": "No courses yet",
+      "file": "No files yet",
+      "doc": "No documents yet",
+      "article": "No articles yet",
+      "form": "No forms yet",
+      "person": "No people yet",
+      "project": "No projects yet"
+    }
+  },
+  "ServingInvites": {
+    "homeChurchAsk": "Set {name} as your home church?",
+    "homeChurchYes": "Set as home church",
+    "homeChurchNo": "Not now",
+    "homeChurchSet": "Home church set",
+    "loadFailed": "Serving could not load",
+    "invitedTo": "Invitation to serve: {team}",
+    "from": "{ministry} · invited by {name}",
+    "leadersSee": "Leaders of this ministry will see your name and the dates you mark away.",
+    "adult": "I am 18 or older",
+    "accept": "Accept",
+    "decline": "Decline",
+    "block": "Don't invite me again",
+    "accepted": "You're on the team",
+    "declined": "Invitation declined",
+    "actions": "Actions for {name}",
+    "asked": "Can't serve requested",
+    "shiftLine": "{when} · {team}",
+    "cannot": "Can't serve",
+    "withdraw": "Withdraw",
+    "saved": "Saved",
+    "teams": "Teams",
+    "leave": "Leave team",
+    "leaveTitle": "Leave {team}?",
+    "cancel": "Cancel",
+    "away": "Away dates",
+    "awayDate": "Date you are away",
+    "addDate": "Add",
+    "removeDate": "Remove {day}",
+    "blockTitle": "Stop invitations from {ministry}?"
   }
 }

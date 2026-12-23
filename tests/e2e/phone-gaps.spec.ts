@@ -179,7 +179,7 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   await expect(main.getByRole("navigation", { name: "Type" })).toBeVisible();
   await audit(page, "products");
 
-  // Desktop is unchanged: the table keeps its header row with the count badge and no row stars; the saved-view chips stay. The phone list
+  // Desktop: the table keeps its header row with the count badge and draws the viewer's star beside each name; the saved-view chips stay. The phone list
   // header adds no layout there: the title row comes first, then the toolbar with the search, view menu and filter, then the table.
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`${root}/crm/people`);
@@ -199,7 +199,12 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
     await page.screenshot({ path: `${dir}/gaps-${path.split("/")[1]}-1280-light.png` });
   }
   await page.goto(`${root}/crm/people`);
-  await expect(main.getByRole("button", { name: /^(Star|Remove star from) / })).toHaveCount(0);
+  // Wait for the table's rows first: a count taken before they are drawn says nothing.
+  const table = main.getByRole("grid");
+  await expect(table.getByRole("row")).toHaveCount(21);
+  await expect(main.getByRole("button", { name: /^(Star|Remove star from) / })).toHaveCount(20);
+  await expect(table.getByRole("button", { name: /^(Star|Remove star from) / })).toHaveCount(20);
+  await expect(main.locator("[data-phone-rows]")).toBeHidden();
   await expect(main.getByRole("navigation", { name: "Show" })).toBeHidden();
   expect(errors).toEqual([]);
 });
