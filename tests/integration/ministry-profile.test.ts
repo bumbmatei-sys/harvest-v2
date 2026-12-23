@@ -10,6 +10,7 @@ import { readSiteAddresses, siteAddressScope } from "../../src/lib/site-address"
 import { GET } from "../../src/app/api/public/ministries/[tenantId]/profile/route";
 import { sql } from "drizzle-orm";
 import { testDatabase } from "../database";
+import { callAs } from "../helpers/definer-call";
 import { users } from "../../src/db/schema";
 import { createWorkspace } from "../../src/server/workspaces";
 import { ministryProfileImage, publicMinistryProfile, readMinistryProfile, saveMinistryProfile } from "../../src/server/ministry-profile";
@@ -68,6 +69,13 @@ it("projects only published fields at each visibility and denies cross-ministry 
   expect(result.locations).toEqual([expect.objectContaining({ name: "Chapel", primary: true })]);
   expect(new URL(result.locations[0].mapsHref).searchParams.get("query")).toBe("1 A & B #2, München, DE");
   expect(result.locations[0].visibility).toBeUndefined();
+  // Public by design: the function itself, asked by another ministry's owner, gives the published public fields and nothing else.
+  const [{ data }] = await callAs<{ data: { fields: Record<string, unknown>; locations: Record<string, unknown>[] } }>(f.db, { user: outsider, ministry: other },
+    sql`select public.ministry_public_profile(${tenant}::uuid, null) as data`);
+  expect(Object.keys(data)).toEqual(["fields", "locations"]);
+  expect(Object.keys(data.fields).sort()).toEqual(["name", "website"]);
+  expect(data.locations).toHaveLength(1);
+  for (const hidden of ["tenant_id", "visibility", "created_at", "latitude", "longitude", "pin_check"]) expect(data.locations[0]).not.toHaveProperty(hidden);
   const members = await readMinistryProfile(f.db, member, tenant);
   expect(members.fields).toEqual({ ...result.fields, phone: "+1 555 0100" });
   expect(members.locations).toHaveLength(2);
