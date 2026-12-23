@@ -14,7 +14,7 @@ import { useRequest } from "@/hooks/use-request";
 
 /**
  * The ••• in the project's header: a "Project options" sheet with Change status (owners and admins: Planning is the draft state, Active the live one),
- * View team, Archive or Restore (owners and admins, phones) and Back to projects. Changing status only flips the campaign's state; nothing is published or sent, and a project without its place, dates
+ * View team, Archive or Restore (owners and admins) and Back to projects. Changing status only flips the campaign's state; nothing is published or sent, and a project without its place, dates
  * and time zone is refused with the server's message.
  */
 export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, canArchive, archived, teamEnabled, backHref }: {
@@ -40,7 +40,7 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
   return <>
     <ShellHeaderPortal><Button type="button" variant="ghost" size="icon" className="ms-auto size-11 rounded-full lg:size-9" aria-label={t("options")} data-project-options="" onClick={() => { setStep("menu"); setError(""); setOpen(true); }}><Ellipsis aria-hidden="true" /></Button></ShellHeaderPortal>
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetContent side="bottom" className="max-h-[85dvh] gap-3 overflow-y-auto rounded-t-2xl pb-6" data-project-sheet="">
+      <SheetContent side="bottom" className="max-h-[85dvh] gap-3 overflow-y-auto rounded-t-2xl pb-6 lg:mx-auto lg:max-w-md" data-project-sheet="">
         <SheetHeader><SheetTitle>{step === "menu" ? t("options") : step === "status" ? t("statusSheet") : t("archive")}</SheetTitle><SheetDescription className="sr-only">{t("options")}</SheetDescription></SheetHeader>
         {step === "menu" ? <ItemGroup className="px-2">
           {error && <Alert variant="destructive" role="alert" className="mx-2 w-auto"><AlertDescription>{error}</AlertDescription></Alert>}
@@ -48,8 +48,7 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
             <ItemContent><ItemTitle>{t("changeStatus")}</ItemTitle><ItemDescription>{c(`statuses.${status}`)}</ItemDescription></ItemContent><ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions></button></Item></div>}
           {teamEnabled && <div role="listitem"><Item size="sm" asChild><button type="button" className="w-full text-start" onClick={() => { setOpen(false); openProjectTab("team"); }}>
             <ItemContent><ItemTitle>{t("viewTeam")}</ItemTitle><ItemDescription>{t("viewTeamHint")}</ItemDescription></ItemContent><ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions></button></Item></div>}
-          {/* Phones only: the Completed list, where an archived project is found again, is a phone view. */}
-          {canArchive && <div role="listitem" className="lg:hidden"><Item size="sm" asChild><button type="button" className="w-full text-start" disabled={busy} onClick={() => { setError(""); if (archived) void setArchived(false); else setStep("archive"); }}>
+          {canArchive && <div role="listitem"><Item size="sm" asChild><button type="button" className="w-full text-start" disabled={busy} onClick={() => { setError(""); if (archived) void setArchived(false); else setStep("archive"); }}>
             <ItemContent><ItemTitle>{archived ? t("restore") : t("archive")}</ItemTitle><ItemDescription>{archived ? t("restoreHint") : t("archiveHint")}</ItemDescription></ItemContent><ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions></button></Item></div>}
           <div role="listitem"><Item size="sm" asChild><Link href={backHref}>
             <ItemContent><ItemTitle>{t("backToProjects")}</ItemTitle><ItemDescription>{t("backHint")}</ItemDescription></ItemContent><ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions></Link></Item></div>

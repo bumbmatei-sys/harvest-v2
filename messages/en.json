@@ -2747,6 +2747,7 @@
     "title": "Campaigns",
     "pageTitle": "Campaigns · Harvest",
     "description": "Campaigns organized within this ministry.",
+    "emptyArchived": "No archived projects",
     "emptyTitle": "No campaigns yet",
     "emptyDescription": "Start a campaign and it is saved as a draft while you set it up.",
     "emptyPage": "No campaigns on this page",

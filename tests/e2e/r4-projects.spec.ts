@@ -130,3 +130,46 @@ test("Projects on phones: cards with progress, chips, Drafts behind •••", 
   await expect(page).toHaveURL(/page=2&status=completed/);
   await expect(cards).toHaveCount(2);
 });
+
+test("Projects from 1024px: archive and restore from •••, found again under the Archived chip", async ({ page }) => {
+  test.setTimeout(300_000);
+  await mkdir(dir, { recursive: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page, `desktop-archive-${randomUUID()}@example.test`);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Desktop Archive Church", audience: "church" } })).json()).tenantId as string;
+  expect((await page.request.post(`/api/workspaces/${tenant}/campaigns`, { headers: { origin, "Idempotency-Key": randomUUID() }, data: { name: "Harbour outreach", type: "local_outreach" } })).status()).toBe(201);
+  const main = page.locator("main"), list = main.getByRole("list", { name: "Campaigns" }), chips = main.getByRole("navigation", { name: "Show campaigns" }).filter({ visible: true });
+  const pictures = async (name: string) => {
+    for (const width of [1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const mode of ["light", "dark"] as const) {
+        await scheme(page, mode);
+        expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations.map((v) => v.id), `${name} ${width} ${mode}`).toEqual([]);
+        await page.screenshot({ path: `${dir}/${name}-${width}-${mode}.png` });
+      }
+    }
+    await scheme(page, "light");
+  };
+  await page.goto(`/workspaces/${tenant}/campaigns`);
+  await list.getByRole("link", { name: /Harbour outreach/ }).click();
+  await page.locator("[data-project-options]").click();
+  await page.locator("[data-project-sheet]").getByRole("button", { name: /Archive project/ }).click();
+  await pictures("project-archive-desktop");
+  await page.locator("[data-project-sheet]").getByRole("button", { name: "Archive project" }).click();
+  await expect(main.locator("[data-project-status]")).toHaveText("Archived");
+
+  await page.goto(`/workspaces/${tenant}/campaigns`);
+  await expect(main.getByRole("link", { name: /Harbour outreach/ })).toHaveCount(0);
+  await chips.getByRole("link", { name: "Archived" }).click();
+  await expect(page).toHaveURL(/status=archived/);
+  await expect(chips.getByRole("link", { name: "Archived" })).toHaveAttribute("aria-current", "page");
+  await expect(list.getByRole("link", { name: /Harbour outreach/ })).toContainText("Archived");
+  await pictures("projects-archived-desktop");
+
+  await list.getByRole("link", { name: /Harbour outreach/ }).click();
+  await page.locator("[data-project-options]").click();
+  await page.locator("[data-project-sheet]").getByRole("button", { name: /Restore project/ }).click();
+  await expect(main.locator("[data-project-status]")).not.toHaveText("Archived");
+  await page.goto(`/workspaces/${tenant}/campaigns`);
+  await expect(list.getByRole("link", { name: /Harbour outreach/ })).toBeVisible();
+});

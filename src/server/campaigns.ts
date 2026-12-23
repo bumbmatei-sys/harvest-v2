@@ -62,12 +62,12 @@ export function pickCampaigns(db: Database, userId: string, workspace: string, s
   });
 }
 
-export function listCampaigns(db: Database, userId: string, workspace: string, pageInput: unknown = 1, { completed = false, ongoing = false, planning = false }: { completed?: boolean; ongoing?: boolean; planning?: boolean } = {}) {
+export function listCampaigns(db: Database, userId: string, workspace: string, pageInput: unknown = 1, { completed = false, ongoing = false, planning = false, archived = false }: { completed?: boolean; ongoing?: boolean; planning?: boolean; /** Only archived projects. */ archived?: boolean } = {}) {
   const page = campaignPage.parse(pageInput);
   return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:read", async (tx, tenantId) => {
     const [ministry] = await tx.select({ timeZone: workspaces.timeZone }).from(workspaces).where(eq(workspaces.tenantId, tenantId));
     const today = zonedIsoDate(new Date(), ministry?.timeZone ?? DEFAULT_TIME_ZONE);
-    const where = completed ? and(eq(campaigns.tenantId, tenantId), or(isNotNull(campaigns.archivedAt), lt(campaigns.endDate, today)))
+    const where = archived ? and(eq(campaigns.tenantId, tenantId), isNotNull(campaigns.archivedAt)) : completed ? and(eq(campaigns.tenantId, tenantId), or(isNotNull(campaigns.archivedAt), lt(campaigns.endDate, today)))
       : and(eq(campaigns.tenantId, tenantId), isNull(campaigns.archivedAt), ongoing ? or(isNull(campaigns.endDate), gte(campaigns.endDate, today)) : undefined,
         planning ? eq(campaigns.status, "draft") : undefined);
     const [{ total }] = await tx.select({ total: count() }).from(campaigns).where(where);
@@ -86,7 +86,7 @@ export function listCampaigns(db: Database, userId: string, workspace: string, p
         const progress = byCampaign.get(row.id);
         // An archive committed between the list and progress reads removes the card; the Completed list keeps archived ones, without a checklist bar.
         const tasks = tasksOf.get(row.id) ?? 0;
-        return progress ? [{ ...row, tasks, progress }] : completed ? [{ ...row, tasks, progress: null }] : [];
+        return progress ? [{ ...row, tasks, progress }] : completed || archived ? [{ ...row, tasks, progress: null }] : [];
       }),
       total, page, pageSize: CAMPAIGN_PAGE_SIZE,
     };
