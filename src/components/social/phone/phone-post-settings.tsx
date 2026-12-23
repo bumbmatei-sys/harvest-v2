@@ -61,7 +61,9 @@ export function PhonePostSettings({ tenantId, state, connections, mode, autoDm, 
     <div className="flex min-h-0 flex-1 flex-col" data-testid="phone-post-settings">
       <header className="phone-header-curve relative z-10 mb-1 grid min-h-14 shrink-0 grid-cols-[2.75rem_1fr_2.75rem] items-center gap-2 px-4 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-1">
         <PhoneRoundButton label={t("back")} onClick={onBack}><ArrowLeft aria-hidden="true" className="size-[18px] rtl:rotate-180" /></PhoneRoundButton>
-        <h1 className="text-center text-[17px] font-semibold">{t("settingsTitle")}</h1>
+        {/* The phone shell hides every h1, so the title people see sits beside the one screen readers read. */}
+        <h1 className="sr-only">{t("settingsTitle")}</h1>
+        <div aria-hidden="true" className="min-w-0 truncate text-center text-base font-semibold" data-testid="post-settings-title">{t("settingsTitle")}</div>
       </header>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
         {titled.map((platform) => {

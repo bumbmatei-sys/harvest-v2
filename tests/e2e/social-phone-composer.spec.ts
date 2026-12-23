@@ -141,7 +141,7 @@ test("phone composer: accounts, tabs, own text, attachments, post settings and s
     await tapTargets(composer, "platform tab");
     await axe(page, `platform tab ${scheme}`);
     await shot("platform-tab", scheme);
-    await page.getByTestId("phone-sync-line").getByRole("button", { name: "Use the shared text again" }).click();
+    await page.getByTestId("phone-sync-line").getByRole("button", { name: "Use shared text" }).click();
     await expect(page.getByTestId("phone-sync-line")).toContainText("Same as the others");
     await expect(chip("twitter")).not.toHaveAttribute("data-own", "true");
     await expect(page.getByTestId("phone-synced-text")).toHaveText(sunday);
@@ -176,7 +176,9 @@ test("phone composer: accounts, tabs, own text, attachments, post settings and s
     await expect(page.getByTestId("settings-dot")).toHaveCount(1); // the YouTube title counts as a setting
     await page.getByTestId("phone-settings").click();
     const settings = page.getByTestId("phone-post-settings");
-    await expect(settings.getByRole("heading", { name: "Post settings" })).toBeVisible();
+    await expect(settings.getByRole("heading", { name: "Post settings" })).toBeAttached();
+    // The phone shell hides every h1: the line people see is its own.
+    await expect(settings.getByTestId("post-settings-title")).toBeVisible();
     await expect(settings.getByTestId("phone-title-field")).toContainText("YouTube");
     const card = (name: string) => settings.getByTestId("phone-setting").filter({ hasText: name });
     await card("First comment").getByRole("switch").click();

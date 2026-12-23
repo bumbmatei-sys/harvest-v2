@@ -173,7 +173,8 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
 
   const writtenNow = JSON.stringify(buildDocument(state, data.connections, autoDm));
   // Judged by what is on the screen, never by what happened before (a published result may still be showing): choosing accounts alone is not writing.
-  const hasWriting = state.attachments.length > 0 || JSON.stringify(buildDocument({ ...state, connectionIds: [] }, data.connections, autoDm)) !== JSON.stringify(buildDocument(emptyComposer(state.type), []));
+  const trimmed = (value: unknown) => JSON.stringify(value, (_key, entry) => typeof entry === "string" ? entry.trim() : entry); // spaces alone are not writing
+  const hasWriting = state.attachments.length > 0 || trimmed(buildDocument({ ...state, connectionIds: [] }, data.connections, autoDm)) !== trimmed(buildDocument(emptyComposer(state.type), []));
   const unsaved = draft ? writtenNow !== savedText : hasWriting;
   async function store() {
     const body = buildDocument(stateRef.current, data.connections, autoDmRef.current), held = draftRef.current;

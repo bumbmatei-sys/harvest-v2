@@ -54,7 +54,7 @@ export function PlannerPhone({ tenantId, zone, weekStart, day, onDay, entries, l
         {loading ? <Skeleton className="h-24 w-full rounded-[20px]" /> : <ul className="m-0 list-none space-y-3 p-0">
           {shown.map((entry) => <li key={entry.id}><PlannerCard tenantId={tenantId} entry={entry} zone={zone} busy={busy} onOpen={() => onOpen(entry)} onApprove={() => onApprove(entry)} onDecline={() => onDecline(entry)} /></li>)}
         </ul>}
-        <Button asChild variant="ghost" className="min-h-14 w-full justify-start rounded-[20px] border border-dashed text-base text-muted-foreground">
+        <Button asChild variant="ghost" className="mt-3 min-h-14 w-full justify-start rounded-[20px] border border-dashed text-base text-muted-foreground">
           <Link href={writeHref(day)} prefetch={false}><Plus aria-hidden="true" />{today ? t("writeToday") : t("writeForDay", { day: format(day, "MMMM d") })}</Link></Button>
       </section>
     </div>

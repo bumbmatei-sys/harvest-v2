@@ -157,8 +157,8 @@ export function PhoneComposer(props: PhoneComposerProps) {
         <div className="empty:hidden"><ThreadHelp state={state} platforms={chosen} onChange={(next) => setState(() => next)} onOpenNetwork={(platform) => { const target = selected.find((connection) => connection.platform === platform); if (target) openTab(target.id); }} /></div>
       </> : <>
         <div className="flex min-h-11 items-center justify-between gap-2 text-sm" data-testid="phone-sync-line">
-          <span className="min-w-0 text-muted-foreground">{own ? version("own", { platform: platformLabels[current.platform] }) : version("same")}</span>
-          <Button type="button" variant="ghost" size="responsive" className="shrink-0" onClick={() => setState((value) => own ? resetToShared(value, current.platform) : customize(value, current.platform))}>{own ? version("useShared") : version("writeOwn")}</Button>
+          <span className="min-w-0 truncate whitespace-nowrap text-muted-foreground">{own ? version("own", { platform: platformLabels[current.platform] }) : version("same")}</span>
+          <Button type="button" variant="ghost" size="responsive" className="shrink-0" onClick={() => setState((value) => own ? resetToShared(value, current.platform) : customize(value, current.platform))}>{own ? version("useSharedShort") : version("writeOwn")}</Button>
         </div>
         <section className="flex flex-col gap-3" data-testid="phone-platform-card" aria-label={platformLabels[current.platform]}>
           {(titleRequired(current.platform) || state.type === "article") && <TitleField platform={current.platform} value={destinationOf(state, current.platform).options.title} onChange={(title) => options(current.platform, { title })} />}

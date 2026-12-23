@@ -366,3 +366,13 @@ it("keeps a picture on a later thread post while the draft or a planned delivery
   await asStored("update social_posts set status='cancelled' where draft_id=$1", [draft.id]);
   expect(await sweep()).toEqual([]);
 });
+it("saves and sends although a switched-off network's own picture is gone", async () => {
+  const gone = randomUUID();
+  const data = { ...document([account("facebook")]), variants: { instagram: { mode: "custom", content: "Kept for later", media: [{ fileId: gone }] } } };
+  const { draft } = await saveDraft(f.db, p.owner, p.tenant, data, deps);
+  expect(draft.document.variants.instagram).toMatchObject({ content: "Kept for later" });
+  await submitNow(draft.id, draft.version);
+  expect(await run()).toMatchObject({ published: 1 });
+  // Switched on again, the missing picture is a real problem.
+  await expect(saveDraft(f.db, p.owner, p.tenant, { ...data, connectionIds: [account("instagram")] }, deps)).rejects.toMatchObject({ status: 404 });
+});

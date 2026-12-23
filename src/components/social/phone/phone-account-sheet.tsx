@@ -4,13 +4,8 @@
 import { Check, ChevronRight, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
+import { Sheet } from "@/components/ui/sheet";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SettingsLink } from "@/components/settings/settings-link";
 import { PlatformLogo } from "@/components/social/platform-logo";
@@ -30,12 +25,8 @@ export function PhoneAccountSheet({ open, onOpenChange, tenantId, connections, s
   const t = useTranslations("SocialPublish.phone"), composer = useTranslations("SocialPublish.composer");
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent fit side="bottom" className="rounded-t-[25px]" data-testid="phone-account-sheet">
-        <SheetHeader>
-          <SheetTitle className="text-[17px]">{t("accountSheet")}</SheetTitle>
-          <SheetDescription>{t("accountSheetNote")}</SheetDescription>
-        </SheetHeader>
-        <div className="space-y-3 px-4">
+      <PhoneSheetContent title={t("accountSheet")} closeLabel={t("close")} className="overflow-y-auto" data-testid="phone-account-sheet">
+        <div className="space-y-3">
           <div className="space-y-1">
             <ToggleGroup type="single" variant="outline" value={type} aria-label={composer("postType")} onValueChange={(value) => { if (value) onType(value as ComposerState["type"]); }}>
               <ToggleGroupItem value="post" className="px-4">{composer("types.post")}</ToggleGroupItem>
@@ -63,10 +54,10 @@ export function PhoneAccountSheet({ open, onOpenChange, tenantId, connections, s
             </SettingsLink></li>
           </ul>
         </div>
-        <div className="border-t p-4">
-          <Button type="button" size="responsive" className="w-full rounded-full" onClick={() => onOpenChange(false)}>{t("done")}</Button>
+        <div className="sticky bottom-[calc(-24px-env(safe-area-inset-bottom))] -mx-4 bg-[var(--hv-sheet)] px-4 pt-3 pb-1">
+          <Button type="button" size="lg" className="h-12 w-full rounded-full" onClick={() => onOpenChange(false)}>{t("done")}</Button>
         </div>
-      </SheetContent>
+      </PhoneSheetContent>
     </Sheet>
   );
 }
