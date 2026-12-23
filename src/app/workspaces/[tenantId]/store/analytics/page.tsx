@@ -1,3 +1,4 @@
+import { StoreTabs } from "@/components/store/store-tabs";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
@@ -20,6 +21,7 @@ export default async function StoreAnalyticsPage({ params }: { params: Promise<{
   const report = await readStoreAnalytics(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!report) return <AccessState />;
   return <div className="min-w-0 space-y-6">
+    <StoreTabs tenantId={tenantId} path="/store/analytics" />
     <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
     <StoreAnalyticsView tenantId={tenantId} report={report} />
   </div>;

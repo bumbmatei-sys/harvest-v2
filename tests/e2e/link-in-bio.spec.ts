@@ -97,13 +97,13 @@ test("editor, public page, click counts, Message me and messages", async ({ page
   await expect(page.locator("[data-bio-preview] [data-bio-photo]")).toBeVisible();
   await page.getByRole("radio", { name: "Left" }).click();
   await expect(page.locator("[data-bio-preview] [data-bio-align]")).toHaveAttribute("data-bio-align", "left");
-  await page.getByRole("radio", { name: "Centre" }).click();
+  await page.getByRole("radio", { name: "Center" }).click();
   await expect(page.locator("[data-bio-preview] [data-bio-align]")).toHaveAttribute("data-bio-align", "center");
   await expect(page.locator("[data-bio-preview]")).toContainText("Sundays at 10:00");
   // Social and website icons: one style for the page.
   await page.getByRole("button", { name: "Add social icon" }).click();
   await page.getByLabel("Profile link (https)").fill("https://example.org/grace");
-  await page.getByRole("radio", { name: "Colour" }).click();
+  await page.getByRole("radio", { name: "Color" }).click();
   await expect(page.locator("[data-bio-preview] [data-bio-socials]")).toHaveAttribute("data-bio-icon-style", "color");
   await expect(page.locator("[data-bio-preview] [data-bio-socials] [data-colored]")).toHaveCount(1);
 
@@ -245,9 +245,11 @@ test("editor, public page, click counts, Message me and messages", async ({ page
   await expect(page.locator("[data-bio-message]")).toContainText("Could someone call me about baptism?", { timeout: 90_000 });
   await expect(page.locator("[data-bio-message]")).toContainText("ana@example.test");
   await audit(page, "messages", "[data-bio-messages]");
-  await page.getByRole("button", { name: "Mark handled" }).click();
+  await page.getByRole("button", { name: /^More actions for/ }).first().click();
+  await page.getByRole("menuitem", { name: "Mark handled" }).click();
   await expect(page.getByText("Handled", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("button", { name: /^More actions for/ }).first().click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByText("No messages yet")).toBeVisible();
 
@@ -282,17 +284,13 @@ test("editor, public page, click counts, Message me and messages", async ({ page
   await unlisted.close();
   await setVisibility("public");
 
-  // On a phone, Share sits on the first screen of a published page and opens as a drawer from the bottom.
+  // On a phone, Share is in the header menu of a published page and opens as a drawer from the bottom.
   const desktop = page.viewportSize()!;
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(editor);
-  // Share to Edit looks as far apart as the card's other rows: a phone button draws 6px inside its 44px, so 6px of layout reads as 18px.
-  await expect(page.locator("[data-bio-summary] [data-bio-share]")).toBeVisible();
-  const share = (await page.locator("[data-bio-summary] [data-bio-share]").boundingBox())!;
-  const edit = (await page.locator("[data-bio-summary] [data-bio-edit]").boundingBox())!;
-  expect(Math.round(edit.y - (share.y + share.height))).toBe(6);
+  await page.locator("[data-bio-more]").click();
   await page.screenshot({ caret: "initial", path: "audit-shots/page-published-390.png" });
-  await page.locator("[data-bio-summary] [data-bio-share]").click();
+  await page.getByRole("menuitem", { name: "Share" }).click();
   await expect(page.locator('[data-slot="phone-sheet"][data-bio-share-dialog]')).toBeVisible();
   await expect.poll(() => page.locator("[data-bio-share-qr]").evaluate((image) => (image as HTMLImageElement).naturalWidth), { timeout: 60_000 }).toBeGreaterThan(0);
   await page.screenshot({ caret: "initial", path: "audit-shots/page-share-drawer-390.png" });

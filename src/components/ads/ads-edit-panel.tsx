@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { X } from "lucide-react";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { StatusBadge } from "@/components/status-badge";
@@ -26,7 +27,9 @@ export type EditActions = {
 export function AdsEditPanel({ row, currency, today, actions, onClose }: { row: Entity | null; currency: string; today: string; actions: EditActions; onClose: () => void }) {
   const t = useTranslations("Ads.panel"), l = useTranslations("Ads"), explain = useAdsError(), format = useFormatter();
   return <Sheet open={row !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
-    <SheetContent className="w-full overflow-y-auto sm:max-w-md" data-ads-panel>
+    <SheetContent showCloseButton={false} className="w-full overflow-y-auto sm:max-w-md" data-ads-panel>
+      {/* The panel's own close button: a full 44px target above the heading. */}
+      <SheetClose asChild><Button type="button" variant="ghost" size="icon" className="absolute end-2 top-[calc(0.5rem+env(safe-area-inset-top))] size-11" aria-label={t("close")}><X aria-hidden="true" /></Button></SheetClose>
       {row && <PanelBody key={`${row.id}:${row.version}`} {...{ row, currency, today, actions, t, l, explain, format }} />}
     </SheetContent>
   </Sheet>;

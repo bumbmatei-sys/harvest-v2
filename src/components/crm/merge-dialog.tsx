@@ -1,13 +1,12 @@
 "use client";
-import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Ellipsis, Merge } from "lucide-react";
+import { Merge } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { ShellHeaderPortal } from "@/components/shell-header-slot";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { RecordPinMenu } from "./record-pin-menu";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { RecordPicker } from "./record-picker";
 import { useCrmRequest } from "./request";
@@ -22,10 +21,10 @@ type Preview = {
  * Explicit merge (owners and admins): pick the duplicate, read exactly what moves to this person,
  * then confirm. Nothing merges from a suggestion alone, and the merged person is erased.
  */
-export function MergeDialog({ tenantId, contactId, contactName, preset = null, compact = false, headerMenu = false }: {
-  tenantId: string; contactId: string; contactName: string; preset?: { id: string; name: string } | null; compact?: boolean; /** The record's own action: a button on wide screens, the header's ••• below that. */ headerMenu?: boolean;
+export function MergeDialog({ tenantId, contactId, contactName, preset = null, compact = false, headerMenu = false, pinned = false }: {
+  tenantId: string; contactId: string; contactName: string; preset?: { id: string; name: string } | null; compact?: boolean; /** With `headerMenu`: whether this person is pinned to Home. */ pinned?: boolean; /** The record's own action: a button on wide screens, the header's ••• below that. */ headerMenu?: boolean;
 }) {
-  const t = useTranslations("Merge"), shell = useTranslations("ComponentsAppShell");
+  const t = useTranslations("Merge");
   const router = useRouter();
   const crmRequest = useCrmRequest();
   const [open, setOpen] = useState(false), [preview, setPreview] = useState<Preview | null>(null), [loading, setLoading] = useState(false);
@@ -52,10 +51,9 @@ export function MergeDialog({ tenantId, contactId, contactName, preset = null, c
   }
   const counts = preview ? (["links", "consents", "tasks", "notes", "deals", "values", "activities"] as const).filter((key) => preview[key] > 0) : [];
   return <Dialog open={open} onOpenChange={change}>
-    {headerMenu && <ShellHeaderPortal><div className="ms-auto flex lg:hidden">
-      <DropdownMenu modal={false}><DropdownMenuTrigger asChild><PhoneRoundButton label={shell("phoneMoreActions")} data-record-more=""><Ellipsis aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-52"><DropdownMenuItem className="min-h-11" onSelect={() => change(true)}><Merge aria-hidden="true" />{t("merge")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
-    </div></ShellHeaderPortal>}
+    {headerMenu && <RecordPinMenu tenantId={tenantId} kind="person" id={contactId} pinned={pinned}>
+      <DropdownMenuItem className="min-h-11 lg:hidden" onSelect={() => change(true)}><Merge aria-hidden="true" />{t("merge")}</DropdownMenuItem>
+    </RecordPinMenu>}
     <DialogTrigger asChild>{compact
       ? <Button type="button" size="sm" variant="outline" className="min-h-11" aria-label={t("mergeNamed", { name: preset?.name ?? "" })}><Merge aria-hidden="true" />{t("suggestion")}</Button>
       : <Button className={headerMenu ? "min-h-11 max-lg:hidden" : "min-h-11"} type="button" variant="outline"><Merge aria-hidden="true" />{t("merge")}</Button>}</DialogTrigger>

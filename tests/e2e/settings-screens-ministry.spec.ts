@@ -100,18 +100,63 @@ test("public identity: the address shows /@handle, can be changed before publica
   await expect(content(page).getByLabel("Handle", { exact: true })).toHaveValue(next);
 });
 
-// A new address typed just before leaving is still saved: neither the pause before saving nor the check may lose it.
-for (const leave of ["reload", "back"] as const) test(`public identity: a handle typed just before ${leave === "reload" ? "reloading" : "going back"} is saved`, async ({ page }) => {
+// Leaving right after typing: nothing is lost, and an address the check has not passed is never sent (it is a public address).
+for (const leave of ["reload", "back"] as const) test(`public identity: ${leave === "reload" ? "reloading" : "going back"} keeps a confirmed handle and never sends an unchecked one`, async ({ page }) => {
+  const tenant = await ministry(page);
+  const stored = async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).json()).handle as string;
+  const go = async () => { if (leave === "reload") await page.reload(); else await page.getByTestId("settings-back-bar").getByRole("button").first().click(); };
+  const enter = async () => { await open(page, tenant, "ministry"); await open(page, tenant, "ministry/public"); await expect(content(page).getByLabel("Handle", { exact: true })).toBeEnabled(); };
+  await enter();
+  const confirmed = `leave-${Date.now().toString(36)}`.slice(0, 30);
+  await content(page).getByLabel("Handle", { exact: true }).fill(confirmed);
+  await expect(content(page).getByRole("status").filter({ hasText: "Available." })).toBeVisible();
+  await go();
+  await expect.poll(stored).toBe(confirmed);
+  await enter();
+  // The check is held back, so the next address is still unchecked when the person leaves.
+  await page.route("**/link-in-bio/handle?*", () => {});
+  let sent = 0;
+  page.on("request", (request) => { if (request.method() === "PUT" && request.url().includes("/link-in-bio")) sent++; });
+  await content(page).getByLabel("Handle", { exact: true }).fill(`${confirmed}-x`.slice(0, 30));
+  await page.waitForTimeout(1_500);
+  await go();
+  await page.waitForTimeout(1_500);
+  expect(sent).toBe(0);
+  expect(await stored()).toBe(confirmed);
+});
+
+test("public identity: a failed availability check says so, sends nothing and keeps Copy off until it can be checked", async ({ page }) => {
   const tenant = await ministry(page);
   await open(page, tenant, "ministry");
   await open(page, tenant, "ministry/public");
-  const handle = content(page).getByLabel("Handle", { exact: true });
+  const handle = content(page).getByLabel("Handle", { exact: true }), status = content(page).getByRole("status").filter({ hasText: "Couldn't check this address, so it isn't saved." });
+  const copy = content(page).getByRole("button", { name: /^Copy/ }), retry = content(page).getByRole("button", { name: "Try again" });
   await expect(handle).toBeEnabled();
-  const next = `leave-${Date.now().toString(36)}`.slice(0, 30);
+  await page.route("**/link-in-bio/handle?*", (route) => route.fulfill({ status: 500, json: { error: "down" } }));
+  let sent = 0;
+  page.on("request", (request) => { if (request.method() === "PUT" && request.url().includes("/link-in-bio")) sent++; });
+  const next = `down-${Date.now().toString(36)}`.slice(0, 30);
   await handle.fill(next);
-  if (leave === "reload") await page.reload();
-  else await page.getByTestId("settings-back-bar").getByRole("button").first().click();
-  await expect.poll(async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).json()).handle).toBe(next);
+  await expect(status).toBeVisible();
+  await expect(copy).toBeDisabled();
+  expect(sent).toBe(0);
+  expect((await retry.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await page.unroute("**/link-in-bio/handle?*");
+  await retry.click();
+  await expect(content(page).getByRole("status").filter({ hasText: "Available." })).toBeVisible();
+  await expect.poll(async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio?peek=1`)).json()).handle).toBe(next);
+  await expect(copy).toBeEnabled();
+  await expect(retry).toBeHidden();
+});
+
+// The other fields save through the same autosave: text typed just before leaving is stored.
+for (const leave of ["reload", "back"] as const) test(`ministry profile: a description typed just before ${leave === "reload" ? "reloading" : "going back"} is saved`, async ({ page }) => {
+  const tenant = await ministry(page);
+  await open(page, tenant, "ministry");
+  const words = `Typed just before leaving (${leave}).`;
+  await content(page).getByLabel("Description").fill(words);
+  if (leave === "reload") await page.reload(); else await page.getByTestId("settings-back-bar").getByRole("button").first().click();
+  await expect.poll(async () => (await profile(page, tenant)).settings?.description?.value).toBe(words);
 });
 
 async function addLocation(page: Page, name: string, city: string) {
@@ -471,16 +516,17 @@ test("church profile: a picture is added from storage, shown as a thumbnail and 
 
   // Your page follows that cover; after a real upload of its own, "Use ministry profile" goes back to following.
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
-  await page.locator("[data-bio-edit]").click();
-  const followed = page.locator("[data-bio-from-profile]").filter({ has: page.locator("img:not(.rounded-full)") });
-  await expect(followed).toHaveCount(1);
-  await followed.getByRole("button", { name: "Use another" }).click();
-  await page.locator('[data-testid="cover-input"]').first().setInputFiles({ name: "own.png", mimeType: "image/png", buffer: png });
-  const back = page.locator("[data-bio-use-profile]").first();
-  await expect.poll(async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).json()).coverFileId as string | null, { timeout: 60_000 }).not.toBeNull();
-  await back.click();
-  await expect(followed).toHaveCount(1);
-  await expect.poll(async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).json()).coverFileId as string | null).toBeNull();
+  const slot = page.locator('[data-builder-screen] [data-image-slot="cover"]');
+  await expect(slot.locator("img")).toBeVisible();
+  const own = async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).json()).coverFileId as string | null;
+  expect(await own()).toBeNull();
+  await slot.locator('input[type="file"]').setInputFiles({ name: "own.png", mimeType: "image/png", buffer: png });
+  await page.getByRole("button", { name: "Use picture" }).click();
+  await expect.poll(own, { timeout: 60_000 }).not.toBeNull();
+  await slot.locator("[data-image-change]").click();
+  await page.getByRole("button", { name: "Use ministry profile" }).click();
+  await expect.poll(own).toBeNull();
+  await expect(slot.locator("img")).toBeVisible();
 });
 
 test("Your page: the followed name and short bio keep a readable width on a desktop", async ({ page }) => {
@@ -551,4 +597,20 @@ test("desktop: a side-list link goes straight there when nothing is unsaved", as
   await open(page, tenant, "account");
   await dialog(page).getByRole("link", { name: "Delete account" }).click();
   await expect(page).toHaveURL(/\/account\/delete/);
+});
+
+test("church profile: a picture is uploaded from the phone and chosen at once", async ({ page }) => {
+  test.setTimeout(120_000);
+  const tenant = await ministry(page);
+  // A signed upload from the browser must not carry the sign-in helper's forwarded-for header (CORS preflight).
+  await page.context().setExtraHTTPHeaders({});
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, tenant, "ministry/church");
+  const card = content(page).locator('[data-church-picture="cover"]');
+  await card.getByRole("button").first().click();
+  const picker = page.getByRole("dialog", { name: /cover/i });
+  await picker.locator('input[type="file"]').setInputFiles({ name: "hall.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64") });
+  await expect(picker).toHaveCount(0, { timeout: 60_000 });
+  await expect(card.locator("img")).toBeVisible();
+  await expect.poll(async () => Boolean((await profile(page, tenant)).settings?.cover?.value)).toBe(true);
 });

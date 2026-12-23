@@ -2153,3 +2153,30 @@ No new kit code. `src/components/link-in-bio/blocks/bio-places.tsx` draws both b
 - "© OpenStreetMap contributors" (ODbL), also shown on every map.
 - "Town list from GeoNames, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)".
 - **Gate before public launch:** these credits must be visible on the app's "About Harvest" screen.
+
+**Project list on wide screens (U03, 23 Dec 2026).** No new kit item: `campaign-phone-list.tsx` (the `list-block22` card) now also serves wide screens, with the same search and status chips, the existing shared `ToggleGroup` to pick rows or cards, and the rows the desktop list had (shared `Item`), now with the progress bar.
+
+## Picture upload in the image picker (U05, 23 December 2026)
+
+No new kit item. `src/components/docs/file-picker.tsx` gets the installed shadcn `Button` and `Spinner` and reuses the shared upload (`uploadCatalogFile`), so a phone can add a picture where it chooses one.
+
+## Text block and suggested sections per ministry type (U05, 23 December 2026)
+
+No new kit item. The text block reuses the About card in `bio-facts.tsx` and the shared `Field`, `Input` and `Textarea`.
+
+## Published landing pages in Publish > Pages (U05-06, 23 December 2026)
+
+No new visual piece: more rows of the same `ToolRows` list (giving pages, upcoming event pages, QR landing pages), each opening its own editors.
+
+## Image slot (page builder, 23 December 2026)
+
+No new kit item. `src/components/image-slot.tsx` composes the installed shadcn `Button`, `Dialog` and `Spinner` with `PhoneSheetContent`, `FilePicker` and a canvas crop (`src/lib/image-crop.ts`).
+
+## Pictures leave the device without the camera's notes (U05, 23 December 2026)
+
+`src/lib/public-picture.ts` re-encodes on the device; used by every picture upload that can become public. No visual change.
+
+## Page builder, phone (Harvest-owned, 23 Dec 2026)
+
+No new kit item. `src/components/builder/` (the phone builder every editor shares) composes the shared phone drawer, round header buttons, colour tiles, `ImageSlot` and the installed shadcn parts
+(brief: `docs/design/page-builder.md`). Phones only; wider screens keep the step editor until the desktop layout is built.

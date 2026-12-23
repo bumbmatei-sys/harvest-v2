@@ -20,7 +20,7 @@ export const metadata = { robots: { index: false, follow: false }, referrer: "no
 /**
  * The personal profile. Desktop keeps the page as it was (brand header, title, email, the form, Your data). Phones (FA-4; prototype personal-account.js
  * `profile`) get a native full screen: the back bar, the initials and name with the email and the compact form with a full-width Save pill at the bottom.
- * Preferences, Saved items and Help open from the account menu (Download my data and Delete account live in Preferences).
+ * Settings, Saved items and Help open from the account menu (Download my data and Delete account live in Settings).
  */
 export default async function PersonalProfile() {
   const session = await pageSession("personal"), profile = await getAccountProfile(getDb(), session.user.id), t = await getTranslations("Invitations");

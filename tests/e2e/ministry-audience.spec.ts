@@ -41,26 +41,19 @@ test("ministry type at creation, in settings, and read-only for viewers", async 
 
   const tenant = (await (await page.request.get("/api/workspaces")).json()).find((item: { name: string }) => item.name === "Grace Mission").tenantId as string;
   await page.goto(`/workspaces/${tenant}/crm/people`);
-  // Ministry settings left the sidebar; the page stays reachable at its own address (the Settings pop-up has its own spec).
+  // The old address takes an owner to the Settings pop-up's Ministry section, where the type saves as it is chosen.
   await page.goto(`/workspaces/${tenant}/settings`);
-  await expect(page.getByRole("heading", { name: "Ministry settings", exact: true })).toBeVisible();
-  await expect(page.getByRole("radio", { name: "Evangelist or missionary", exact: true })).toBeChecked();
-  await page.getByRole("radio", { name: "Church", exact: true }).check();
-  // Discard puts the saved type back and hides the bar; choosing again brings it back.
-  await expect(page.locator('[data-slot="sticky-save-bar"]')).toBeVisible();
-  await page.getByRole("button", { name: "Discard", exact: true }).click();
-  await expect(page.getByRole("radio", { name: "Evangelist or missionary", exact: true })).toBeChecked();
-  await expect(page.locator('[data-slot="sticky-save-bar"]')).toHaveCount(0);
-  await page.getByRole("radio", { name: "Church", exact: true }).check();
-  await page.getByRole("button", { name: "Save", exact: true }).click();
-  // The confirmation is a toast in the polite live region, not an inline alert.
-  await expect(page.getByRole("region", { name: "Notifications" }).getByText("Ministry settings saved.", { exact: true })).toBeVisible();
-  await expect(page.getByRole("main").getByText("Ministry settings saved.", { exact: true })).toHaveCount(0);
+  await expect(page).toHaveURL(/settings=ministry/);
+  const type = page.getByRole("dialog").getByRole("combobox", { name: "Ministry type" });
+  await expect(type).toHaveValue("evangelist_missionary");
+  const saved = page.waitForResponse((response) => response.url().endsWith("/audience") && response.request().method() === "PATCH");
+  await type.selectOption("church");
+  expect((await saved).status()).toBe(200);
   await page.reload();
-  await expect(page.getByRole("radio", { name: "Church", exact: true })).toBeChecked();
+  await expect(page.getByRole("dialog").getByRole("combobox", { name: "Ministry type" })).toHaveValue("church");
   await shoot(page, "settings-owner");
 
-  // A viewer sees the type but cannot change it, in the form or through the API.
+  // A viewer keeps the page as it was: the type is shown but cannot be changed, in the form or through the API.
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: "reduce" });
   try {
     const viewer = await context.newPage(), email = await signIn(viewer);

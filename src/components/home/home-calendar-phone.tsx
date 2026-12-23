@@ -81,7 +81,7 @@ export function HomeCalendarPhone({ rows, sheet, addEventHref, addTaskHref, cale
             ]} />
         </div>
         <p data-phone-count {...phoneListSlot("count")} className="sr-only">{t("count", { count: visible.length })}</p>
-      <div {...phoneListBody}>
+      <div {...phoneListBody} className="pt-0!">
       {visible.length > 0 ? (
         <ul data-calendar-list="" className={recordList}>
           {visible.map((row) => (

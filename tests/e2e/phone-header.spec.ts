@@ -49,7 +49,10 @@ test("phone header: Home identity, search and customize; a tool's title and page
   await expect(page.locator("[data-phone-search-row] [data-phone-search]")).toBeVisible();
   await expect(page.locator("[data-phone-customize]")).toBeVisible();
   await expect(page.locator("[data-phone-page-sheet]")).toHaveCount(0);
-  await expect(page.getByRole("heading", { level: 1, name: "Home" }).filter({ visible: true })).toHaveCount(0);
+  // No big title: the Home heading is there for screen readers only (a 1px box), so nothing of it is drawn.
+  const title = page.getByRole("heading", { level: 1, name: "Home" });
+  await expect(title).toHaveCount(1);
+  expect((await title.boundingBox())?.height ?? 0).toBeLessThanOrEqual(1);
   expect(await small(page, "[data-shell-header]")).toEqual([]);
   await checks(page, "header-home");
 

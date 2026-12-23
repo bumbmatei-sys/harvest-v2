@@ -55,10 +55,12 @@ test("desktop Home dashboard and campaign charts: real figures, empty states, pe
   // A new ministry: the dashboard shows its empty states, never invented numbers.
   await page.goto(`${root}/home`);
   const main = page.locator("main");
-  await expect(main.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
-  await expect(main.locator('[data-home-kpi="contacts"]')).toContainText("0");
+  await expect(main.getByRole("heading", { level: 1, name: "Home" })).toBeVisible();
+  // With the unified Home the counts on top stand for tasks and events, and contacts is a figure in its chart; the earlier Home keeps its KPI row and task card.
+  if (unifiedNavOn) await expect(main.locator("[data-home-kpis], [data-home-list=\"tasks\"]")).toHaveCount(0);
+  else await expect(main.locator('[data-home-kpi="contacts"]')).toContainText("0");
   await expect(main.getByTestId("report-card-home-people")).toContainText("No people yet");
-  await expect(main.locator('[data-home-list="tasks"]')).toContainText("No open tasks");
+  if (!unifiedNavOn) await expect(main.locator('[data-home-list="tasks"]')).toContainText("No open tasks");
 
   // The month the gifts are dated in. The server reads "this month" when the page loads (the ministry's zone, UTC by default).
   const seededMonth = utcMonth();
@@ -85,14 +87,22 @@ test("desktop Home dashboard and campaign charts: real figures, empty states, pe
   // A run that crosses a UTC month boundary after seeding reads today's gift as last month's and the older two as outside both months.
   const crossedMonth = utcMonth() !== seededMonth;
   await page.reload();
-  await expect(main.locator("[data-home-kpis]")).toBeVisible();
-  await expect(main.locator('[data-home-kpi="contacts"]')).toContainText("5");
-  await expect(main.locator('[data-home-kpi="contacts"]')).toContainText("+5 in 12 weeks");
-  await expect(main.locator('[data-home-kpi="giving"]')).toContainText("€500");
-  await expect(main.locator('[data-home-kpi="tasks"]')).toContainText("3");
-  await expect(main.locator('[data-home-kpi="tasks"]')).toContainText("1 overdue");
-  await expect(main.locator('[data-home-list="tasks"] li')).toHaveText([/Call the new family.*Overdue/, /Synthetic outreach task 11.*Campaign task.*Due today/, /Plan the welcome lunch.*Due/]);
-  await expect(main.locator('[data-home-list="tasks"] li').nth(1).getByRole("link")).toHaveAttribute("href", `${root}/campaigns/${campaign.id}`);
+  if (unifiedNavOn) {
+    await expect(main.locator("[data-home-people-stats]")).toContainText("People5");
+    await expect(main.locator("[data-home-people-stats]")).toContainText("New+5");
+    await expect(main.locator("[data-home-kpis], [data-home-list=\"tasks\"]")).toHaveCount(0);
+    await expect(main.locator('[data-home-quick-card="tasks"]')).toBeVisible();
+    await expect(main.locator("[data-home-work-row]").filter({ hasText: "Call the new family" })).toContainText("Overdue");
+  } else {
+    await expect(main.locator("[data-home-kpis]")).toBeVisible();
+    await expect(main.locator('[data-home-kpi="contacts"]')).toContainText("5");
+    await expect(main.locator('[data-home-kpi="contacts"]')).toContainText("+5 in 12 weeks");
+    await expect(main.locator('[data-home-kpi="giving"]')).toContainText("€500");
+    await expect(main.locator('[data-home-kpi="tasks"]')).toContainText("3");
+    await expect(main.locator('[data-home-kpi="tasks"]')).toContainText("1 overdue");
+    await expect(main.locator('[data-home-list="tasks"] li')).toHaveText([/Call the new family.*Overdue/, /Synthetic outreach task 11.*Campaign task.*Due today/, /Plan the welcome lunch.*Due/]);
+    await expect(main.locator('[data-home-list="tasks"] li').nth(1).getByRole("link")).toHaveAttribute("href", `${root}/campaigns/${campaign.id}`);
+  }
   const giving = main.locator("[data-home-giving-stats]");
   await expect(giving).toContainText("€500");
   await expect(giving).toContainText("Gifts3");
@@ -101,12 +111,23 @@ test("desktop Home dashboard and campaign charts: real figures, empty states, pe
   // The weekly table carries every figure; the range toggle shows the last 4 or 12 weeks.
   const people = main.getByTestId("report-card-home-people");
   await expect(people.getByTestId("report-table-home-people").locator("tbody tr")).toHaveCount(12);
+  // The card and its buttons arrive as server HTML before the lazily loaded chart part is interactive, and a click in that gap is dropped.
+  // The chart draws only in the browser, so a drawn chart means the toggle works.
+  await expect(people.locator(".recharts-surface").first()).toBeVisible();
   await people.getByRole("radio", { name: "Last 4 weeks" }).click();
   await expect(people.getByTestId("report-table-home-people").locator("tbody tr")).toHaveCount(4);
   await expect(people.getByTestId("report-table-home-people").locator("tbody tr").last()).toContainText("5");
   // The phone-only blocks are not on the desktop page.
   await expect(main.locator("[data-home-figures]")).toBeHidden();
   await expect(main.locator("[data-home-focus]")).toBeHidden();
+  // Two columns from 1280: the right one starts level with the first chart and its cards follow each other with one gap, whatever their heights.
+  if (unifiedNavOn) {
+    const box = async (id: string) => (await main.locator(`[data-home-block="${id}"]`).boundingBox())!;
+    const people = await box("people"), events = await box("events"), attention = await box("notifications"), giving = await box("giving");
+    expect(Math.abs(people.y - events.y), "the columns start together").toBeLessThanOrEqual(1);
+    expect(Math.abs(attention.y - (events.y + events.height) - 16), "no hole between the two right cards").toBeLessThanOrEqual(1);
+    expect(Math.abs(giving.y - (people.y + people.height) - 16), "no hole between the two charts").toBeLessThanOrEqual(1);
+  }
   await check(page, "home-1440");
 
   // Phone: the prototype's Home stays as it was; the desktop blocks are not shown.

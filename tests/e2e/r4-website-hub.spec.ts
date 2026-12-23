@@ -36,22 +36,25 @@ test("Website on phones: the ministry page, Link in bio and the Journal, each op
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   const root = `/workspaces/${tenant}`, main = page.locator("main"), rows = main.locator("[data-website-row]");
 
+  // One list: the phone's Website address leads to Publish > Pages.
   await page.goto(`${root}/site`);
+  await expect(page).toHaveURL(new RegExp(`${root}/pages$`));
   await expect(rows).toHaveCount(3);
   // Where "Your page" is on it is the one public page, first; the second row is the profile kept in Settings (as on Publish > Pages).
   await expect(rows.nth(0)).toContainText("Your pageDraft");
-  await expect(rows.nth(1)).toContainText("Church profileNot published");
-  await expect(rows.nth(2)).toContainText("Journal0 articles");
+  await expect(rows.nth(1)).toContainText("Church profileDraft");
+  // No zero: an empty Journal says nothing under its name.
+  await expect(rows.nth(2)).toHaveText("Journal");
   await audit(page, "website");
   await expectToolScreen(page, "Website");
 
-  await main.getByRole("searchbox", { name: "Search website…" }).fill("journal");
+  await main.getByRole("searchbox", { name: "Search pages…" }).fill("journal");
   await expect(rows).toHaveCount(1);
-  await main.getByRole("searchbox", { name: "Search website…" }).fill("");
+  await main.getByRole("searchbox", { name: "Search pages…" }).fill("");
 
   await page.goto(`${root}/site`);
   await main.locator('[data-website-row="page"] a').click();
-  await expect(page).toHaveURL(new RegExp(`${root}/site\\?settings=ministry(%2F|/)church$`));
+  await expect(page).toHaveURL(new RegExp(`${root}/pages\\?settings=ministry(%2F|/)church$`));
 
   for (const [id, path] of [["bio", "link-in-bio"], ["journal", "blog"]] as const) {
     await page.goto(`${root}/site`);
@@ -67,4 +70,12 @@ test("Website on phones: the ministry page, Link in bio and the Journal, each op
   await expect(rows.nth(2)).toContainText("Church profile");
   await main.getByRole("button", { name: "All", exact: true }).click();
   await expect(rows.nth(0)).toContainText("Your page");
+
+  // The same list on a desktop, with its title.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${root}/pages`);
+  await expect(page.getByRole("heading", { level: 1, name: "Pages" })).toBeVisible();
+  await expect(rows).toHaveCount(3);
+  await expect(page.locator("[data-website-hub] [data-phone-more]")).toBeHidden();
+  await page.screenshot({ path: `${dir}/website-1440.png` });
 });

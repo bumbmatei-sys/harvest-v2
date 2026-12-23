@@ -36,12 +36,11 @@ const view = (type: DiscoverType, id: string, name: string, published: boolean, 
 /** The ministry's own view: every community, course and download with its Discover state. */
 export function listMyListings(db: Database, user: string, workspace: string, deps: DiscoverDeps) {
   return ministry(db, user, workspace, deps, async (tx, tenant) => {
-    const [comms, items, controls, listings] = await Promise.all([
-      tx.select().from(communities).where(eq(communities.tenantId, tenant)).orderBy(asc(communities.name)),
-      tx.select().from(catalogItems).where(eq(catalogItems.tenantId, tenant)).orderBy(asc(catalogItems.title)),
-      tx.select().from(discoverControls).where(eq(discoverControls.tenantId, tenant)),
-      tx.select({ type: discoverListings.resourceType, id: discoverListings.resourceId }).from(discoverListings).where(eq(discoverListings.tenantId, tenant)),
-    ]);
+    // One transaction is one connection: its queries run one after another.
+    const comms = await tx.select().from(communities).where(eq(communities.tenantId, tenant)).orderBy(asc(communities.name));
+    const items = await tx.select().from(catalogItems).where(eq(catalogItems.tenantId, tenant)).orderBy(asc(catalogItems.title));
+    const controls = await tx.select().from(discoverControls).where(eq(discoverControls.tenantId, tenant));
+    const listings = await tx.select({ type: discoverListings.resourceType, id: discoverListings.resourceId }).from(discoverListings).where(eq(discoverListings.tenantId, tenant));
     const control = (t: string, id: string) => controls.find(c => c.resourceType === t && c.resourceId === id);
     const listed = new Set(listings.map(l => `${l.type}:${l.id}`));
     return { items: [
@@ -93,9 +92,10 @@ export async function changeListing(db: Database, user: string, workspace: strin
   });
 }
 async function listMine(tx: Transaction, tenant: string) {
-  const [comms, items, controls, listings] = await Promise.all([
-    tx.select().from(communities).where(eq(communities.tenantId, tenant)), tx.select().from(catalogItems).where(eq(catalogItems.tenantId, tenant)),
-    tx.select().from(discoverControls).where(eq(discoverControls.tenantId, tenant)), tx.select({ type: discoverListings.resourceType, id: discoverListings.resourceId }).from(discoverListings).where(eq(discoverListings.tenantId, tenant))]);
+  const comms = await tx.select().from(communities).where(eq(communities.tenantId, tenant));
+  const items = await tx.select().from(catalogItems).where(eq(catalogItems.tenantId, tenant));
+  const controls = await tx.select().from(discoverControls).where(eq(discoverControls.tenantId, tenant));
+  const listings = await tx.select({ type: discoverListings.resourceType, id: discoverListings.resourceId }).from(discoverListings).where(eq(discoverListings.tenantId, tenant));
   const listed = new Set(listings.map(l => `${l.type}:${l.id}`));
   const control = (t: string, id: string) => controls.find(c => c.resourceType === t && c.resourceId === id);
   return [...comms.map(c => view("community", c.id, c.name, c.status === "published" && c.visibility === "listed", c.discoverOptIn, listed.has(`community:${c.id}`), control("community", c.id))),

@@ -268,6 +268,7 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
   row("/files", "POST", { staff: writers, denied: 403 }, 201, { name: "matrix.png", mime: "image/png", size: 12, checksum: "a".repeat(64) }),
   row("/files/[fileId]/confirm", "POST", { staff: writers, denied: 403 }, 404),
   row("/files/[fileId]/download", "GET", p("workspace:read", 403), 404),
+  row("/files/[fileId]/picture", "GET", p("workspace:read", 403), 404),
   // Follow-up
   row("/followup-cases", "POST", p("followup:manage", 403), 200, {}),
   row("/followup-cases/[caseId]", "PATCH", p("followup:manage", 403), 404, { assigneeId: null, version: 1 }),
@@ -288,10 +289,14 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
       return { body: { version: page.version, definition: page.draft } };
     } } as MatrixCase<Records>,
   bioRow("/link-in-bio/photo/cover", "GET", 200, async () => ({})),
+  // With no picture the permitted answer is "not found": the bytes of one come from storage, which this matrix does not call (page-builder browser spec).
+  bioRow("/link-in-bio/photo/picture", "GET", 404, async (fixture) => { await fixture.admin.query("update bio_pages set photo_file_id = null"); return {}; }),
   bioRow("/link-in-bio/photo/cover", "PUT", 200, async (fixture, records) => ({ body: { fileId: records.photo, version: await bioVersion(fixture) } })),
   bioRow("/link-in-bio/photo/cover/uploads", "POST", 200, async () => ({ body: cover })),
   bioRow("/link-in-bio/photo/cover/uploads/[fileId]/confirm", "POST", 200, upload("photo")),
   bioRow("/link-in-bio/banner/cover", "GET", 200, async () => ({})),
+  // With no picture the permitted answer is "not found": the bytes of one come from storage, which this matrix does not call (page-builder browser spec).
+  bioRow("/link-in-bio/banner/picture", "GET", 404, async (fixture) => { await fixture.admin.query("update bio_pages set cover_file_id = null"); return {}; }),
   bioRow("/link-in-bio/banner/cover", "PUT", 200, async (fixture, records) => ({ body: { fileId: records.banner, version: await bioVersion(fixture) } })),
   bioRow("/link-in-bio/banner/cover/uploads", "POST", 200, async () => ({ body: cover })),
   bioRow("/link-in-bio/banner/cover/uploads/[fileId]/confirm", "POST", 200, upload("cover")),

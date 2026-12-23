@@ -1,6 +1,6 @@
 # Restore deletion record: design (U01-11)
 
-Status: **design for review, nothing built.** Revised after the first review. Policy: [pack §4a](../../decisions/hc-02-policy-pack.md). Migration 0283 (provisional).
+Status: **design for review, nothing built.** Revised after the first review. Policy: [pack §4a](../../decisions/hc-02-policy-pack.md). Migration 0305.
 
 ## Problem
 
@@ -38,9 +38,18 @@ All approved by the founder on 22 December 2026 ([pack §4a](../../decisions/hc-
 | `community_member_removed`, `community_member_banned` | community, account | removal, ban |
 | `own_message_deleted`, `own_note_deleted`, `own_prayer_deleted`, `own_form_deleted`, `own_bio_message_deleted` | the row, plus its community or account | a person deleting their own item; message and prayer kinds split per table when built |
 
+**Adding an own-item kind** is one line in the migration that brings the table: `SELECT public.restore_journal_own('public.<table>', 'own_<thing>_deleted'[, '<person column>', '<id column>']);`. Replay reads the registration from the table's trigger.
+
+**Not recorded yet** (a person can delete these on `ui-rework` today, and a restore would bring them back): a home church, a followed church, a minister profile, a Discover save, a personal reminder, a pin, a note folder, a lesson note, serving availability. Saved posts and follows (#857) and the serving invitations (#852) bring more.
+
 **Address blocks are replayed from ids, not hashes.** Replay looks up the person's address in the copy, makes the block record the way the live path does (`newsletter_suppression_digests`, the community feedback hash) and sets the subscriber flag or subscription state. When the person or address is not in the copy, the mail provider's list covers it (replay step 7). Every block Harvest makes itself (unsubscribe, staff block, community email off) has an internal id; no address or hash is stored.
 
 **Automatic-DM opt-outs: nothing to record yet, and a gap.** A STOP reply is matched and that one job skipped; nothing lasting is stored. It must be stored before automatic DMs are switched on (a blocking item in the activation register), and then adds a kind here.
+
+Invitations to serve (0289, agreed with its builder; its migration calls `restore_journal_add`):
+- `serving_ended` (the serving record in `subject_id`): a stop (an end date of today or earlier, or before the start); a planned later end is not recorded. Replay ends it the day before, if the record is back and still open.
+- `invite_blocked` (account in `subject_id`): "don't invite me again". Replay writes the block again.
+- Pending invitations need no record: replay expires every pending one, always.
 
 A lowered role or area permission is not a removal and is not recorded.
 
@@ -101,3 +110,11 @@ Replay writes each row into the journal again with its **original day**, so it i
 - Replay twice.
 - Deletion on day 1, restore on day 28 from an older copy, first object expired on day 31, second restore on day 35 to a point before the replay: the person stays gone.
 - No message is sent during any of it.
+
+## As built (first version)
+
+Differences from the text above, in `src/server/restore-journal/`:
+- Replay needs no database functions of its own: the operator script runs as the table owner and lifts row security (and the consent provenance trigger) inside its one transaction, putting both back before it commits.
+- Each export carries its own export time, and that time (not the store's upload time) is compared with the restore point.
+- A replayed withdrawal uses notice version `notice-v1` with source "Restore replay"; no new notice version and no change to the guard.
+- Address blocks: the subscriber flag, subscription state or community email setting is restored; the hashed address block itself comes back only with the provider's list.

@@ -122,3 +122,22 @@ test("Sign out on the Settings list asks first", async ({ page }) => {
   await ask.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/sign-in/);
 });
+
+test("Notifications: one Email frequency row, which asks which community when there are several", async ({ page }) => {
+  const tenant = await church(page);
+  // A row is offered per community the person is an active member of, once it is published.
+  for (const name of ["Youth Group", "Prayer Circle"]) {
+    const made = (await (await page.request.post(`/api/workspaces/${tenant}/communities`, { headers, data: { name, slug: `${name.split(" ")[0].toLowerCase()}-${Date.now().toString(36)}` } })).json()) as { id: string };
+    const api = `/api/workspaces/${tenant}/communities/${made.id}`, current = (await (await page.request.get(api)).json()) as { version: number };
+    expect((await page.request.post(`${api}/publish`, { headers, data: { version: current.version, published: true } })).ok()).toBe(true);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await go(page, tenant, "notifications");
+  const row = rowOf(page, "email-frequency");
+  await expect(row).toHaveCount(1);
+  await row.click();
+  const choice = page.getByRole("dialog", { name: "Email frequency" });
+  await expect(choice.getByRole("link")).toHaveCount(2);
+  await expect(choice.getByRole("link", { name: "Youth Group" })).toBeVisible();
+  await page.screenshot({ path: "audit-shots/email-frequency-390.png" });
+});

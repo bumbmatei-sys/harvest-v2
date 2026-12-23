@@ -6,6 +6,13 @@ export function BioAbout({ title, text, denomination }: { title: string; text: s
     {text && <p className="whitespace-pre-line break-words text-sm">{text}</p>}
   </section>;
 }
+/** A short text of the page's own, in the About card's look. */
+export function BioText({ title, body }: { title: string; body: string }) {
+  return <section aria-label={title || undefined} className="space-y-2 rounded-xl border bg-card p-4 text-card-foreground" data-bio-text>
+    {title && <h2 className="text-base font-semibold">{title}</h2>}
+    <p className="whitespace-pre-line break-words text-sm">{body}</p>
+  </section>;
+}
 export function BioServices({ title, groups }: { title: string; groups: { place: string; times: string[] }[] }) {
   return <section aria-label={title || undefined} className="space-y-3 rounded-xl border bg-card p-4 text-card-foreground" data-bio-services>
     {title && <h2 className="text-base font-semibold">{title}</h2>}

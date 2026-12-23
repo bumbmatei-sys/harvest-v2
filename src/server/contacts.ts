@@ -13,6 +13,7 @@ import { identifierSearch, insertIdentifiers as insertSealedIdentifiers, install
 import { lookupHashes } from "./crm-contact-crypto";
 import { loadRecordValues } from "./crm-fields";
 import { recordActivity } from "./activity";
+import { bulkKindsInput, contactKinds, type ContactKind } from "../lib/contact-kinds";
 import { AccessError, can } from "./permissions";
 import { withTenant } from "./tenancy";
 import { emitCrmEvent } from "./crm-events";
@@ -61,7 +62,7 @@ export function listContacts(db: Database, userId: string, workspace: string, pa
     if (state.sources.length) {
       const locked = !sourceAccess ? "source_access" as const : await resolveSourceReferences(tx, tenantId, state.sources).then((names) => { sourceNames = names; return null; },
         (error: unknown) => { if (isSourceLock(error)) return "invalid_source" as const; throw error; });
-      if (locked) return { rows: [] as ListRow[], tags: [] as PersonTag[], total: 0, page, state, definitions: definitions.filter((field) => !field.archivedAt), related: {} as Record<string, string>, locked };
+      if (locked) return { rows: [] as ListRow[], tags: [] as PersonTag[], kindsPresent: [] as ContactKind[], total: 0, page, state, definitions: definitions.filter((field) => !field.archivedAt), related: {} as Record<string, string>, locked };
     }
     const marketing = marketingEmailState(tenantId);
     const { where: baseWhere, order } = await peopleQuery(tx, tenantId, state, definitions, sourceAccess);
@@ -85,8 +86,11 @@ export function listContacts(db: Database, userId: string, workspace: string, pa
     const stars = await starredAmong(tx, tenantId, userId, ids);
     const tags = await topPersonTags(tx, tenantId, active);
     const filterNames = await relatedFilterNames(tx, tenantId, "person", state.filters, definitions);
+    // A People chip for a kind shows only when somebody has that kind (the filter itself always offers all three).
+    const held = await tx.execute(sql`select distinct unnest(${contacts.kinds}) as kind from ${contacts} where ${contacts.tenantId} = ${tenantId} and ${contacts.erasedAt} is null`);
+    const kindsPresent = contactKinds.filter((kind) => held.rows.some((row) => row.kind === kind));
     const listRows: ListRow[] = rows.map(({ ...row }) => ({ ...(extraKeys.length ? { extra: Object.fromEntries(extraKeys.map((key) => [key, (row as Record<string, unknown>)[key]])) } : {}), ...row, identifiers: identifiers.filter((item) => item.contactId === row.id), companies: links.filter((link) => link.contactId === row.id), custom: values.get(row.id) ?? {}, starred: stars.has(row.id), ...(sourceAccess ? { sourceKinds: sourceKinds.filter(event => event.contactId === row.id).map(event => event.kind) } : {}) }));
-    return { rows: listRows, tags, total, page, state, definitions: active, related: Object.fromEntries([...related, ...filterNames, ...sourceNames]) as Record<string, string>, locked: null as "source_access" | "invalid_source" | null };
+    return { rows: listRows, tags, kindsPresent, total, page, state, definitions: active, related: Object.fromEntries([...related, ...filterNames, ...sourceNames]) as Record<string, string>, locked: null as "source_access" | "invalid_source" | null };
   });
 }
 
@@ -224,14 +228,15 @@ async function requireCompany(tx: Transaction, tenantId: string, companyId: stri
 }
 
 export function createContact(db: Database, userId: string, workspace: string, data: ContactInput | NewContactInput) {
-  const { companyId, title, ...rest } = newContactInput.parse(data);
+  const { companyId, title, kinds: chosen, ...rest } = newContactInput.parse(data);
   const input = contactInput.parse(rest);
   return identityConflict(() => withTenant(db, userId, uuidInput.parse(workspace), "contacts:write", async (tx, tenantId) => {
     if (companyId) await requireCompany(tx, tenantId, companyId);
     await checkCapacity(tx, tenantId, "contacts", 1);
-    const [row] = await tx.insert(contacts).values({ tenantId, name: input.name, notes: input.notes }).returning();
+    const [row] = await tx.insert(contacts).values({ tenantId, name: input.name, notes: input.notes, kinds: chosen }).returning();
     await insertIdentifiers(tx, tenantId, row.id, input);
     await recordActivity(tx, { tenantId, actorId: userId, action: "contact.create", targetId: row.id });
+    await recordKinds(tx, tenantId, userId, row.id, [], chosen);
     if (companyId) {
       await tx.insert(contactCompanyLinks).values({ tenantId, contactId: row.id, companyId, title, isPrimary: true, createdBy: userId });
       await recordActivity(tx, { tenantId, actorId: userId, action: "contact.company_link", targetId: row.id, metadata: { companyId } });
@@ -273,17 +278,47 @@ export function patchContact(db: Database, userId: string, workspace: string, co
       if (!next ? Boolean(stored) : !stored || !(await lookupHashes(tenantId, kind, next)).includes(stored.lookupHash)) kindsChanged.push(kind);
     }
     changed.push(...kindsChanged);
-    if (!changed.length) return current;
+    const nextKinds = input.kinds !== undefined && input.kinds.join() !== current.kinds.join() ? input.kinds : undefined;
+    if (!changed.length && !nextKinds) return current;
     if (kindsChanged.length) {
       await tx.delete(contactIdentifiers).where(and(eq(contactIdentifiers.tenantId, tenantId), eq(contactIdentifiers.contactId, id), inArray(contactIdentifiers.kind, kindsChanged)));
       await insertIdentifiers(tx, tenantId, id, Object.fromEntries(kindsChanged.map((kind) => [kind, input[kind]])));
     }
-    const [row] = await tx.update(contacts).set({ ...(input.name !== undefined ? { name: input.name } : {}), ...(input.notes !== undefined ? { notes: input.notes } : {}), updatedAt: new Date(), version: sql`${contacts.version} + 1` })
+    const [row] = await tx.update(contacts).set({ ...(input.name !== undefined ? { name: input.name } : {}), ...(input.notes !== undefined ? { notes: input.notes } : {}), ...(nextKinds ? { kinds: nextKinds } : {}), updatedAt: new Date(), version: sql`${contacts.version} + 1` })
       .where(and(eq(contacts.tenantId, tenantId), eq(contacts.id, id), eq(contacts.version, version))).returning();
     if (!row) throw stale();
-    await recordActivity(tx, { tenantId, actorId: userId, action: "contact.update", targetId: id, metadata: { fields: changed.join(",") } });
+    // A change of kind has its own history line.
+    if (changed.length) await recordActivity(tx, { tenantId, actorId: userId, action: "contact.update", targetId: id, metadata: { fields: changed.join(",") } });
+    if (nextKinds) await recordKinds(tx, tenantId, userId, id, current.kinds, nextKinds);
     return row;
   }));
+}
+
+/** The history line of a change of kind: which were added and removed, nothing else. */
+async function recordKinds(tx: Transaction, tenantId: string, userId: string, contactId: string, before: readonly ContactKind[], after: readonly ContactKind[]) {
+  const added = after.filter((kind) => !before.includes(kind)), removed = before.filter((kind) => !after.includes(kind));
+  if (added.length || removed.length) await recordActivity(tx, { tenantId, actorId: userId, action: "contact.kinds_update", targetId: contactId, metadata: { added: added.join(","), removed: removed.join(",") } });
+}
+
+/** Adds or removes kinds for people chosen in the list. Only this ministry's live people are touched; `ids` are those that differ now (for Undo). */
+export function setContactKinds(db: Database, userId: string, workspace: string, data: unknown) {
+  const parsed = bulkKindsInput.safeParse(data);
+  if (!parsed.success) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
+  const { ids, add, remove } = parsed.data;
+  return withTenant(db, userId, uuidInput.parse(workspace), "contacts:write", async (tx, tenantId) => {
+    // Locked in id order, so two bulk changes of the same people cannot deadlock.
+    const rows = await tx.select({ id: contacts.id, kinds: contacts.kinds }).from(contacts)
+      .where(and(eq(contacts.tenantId, tenantId), inArray(contacts.id, ids), isNull(contacts.erasedAt))).orderBy(asc(contacts.id)).for("update");
+    const changed: string[] = [];
+    for (const row of rows) {
+      const next = contactKinds.filter((kind) => (row.kinds.includes(kind) || add.includes(kind)) && !remove.includes(kind));
+      if (next.join() === row.kinds.join()) continue;
+      await tx.update(contacts).set({ kinds: next, updatedAt: new Date(), version: sql`${contacts.version} + 1` }).where(and(eq(contacts.tenantId, tenantId), eq(contacts.id, row.id)));
+      await recordKinds(tx, tenantId, userId, row.id, row.kinds, next);
+      changed.push(row.id);
+    }
+    return { changed: changed.length, ids: changed };
+  });
 }
 
 export function linkCompany(db: Database, userId: string, workspace: string, contact: string, data: LinkInput) {

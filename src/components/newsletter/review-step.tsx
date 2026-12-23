@@ -181,14 +181,14 @@ export function ReviewStep({ tenantId, campaignId, campaignName, lists, groups, 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm" role="status" data-test-result={testResult ? (testResult.ok ? "sent" : "failed") : "none"}>
           {testResult ? (testResult.ok ? t("testSent", { time: new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(testResult.at) }) : t("testFailed")) : t("testNone")}</p>
-        <Button type="button" variant="outline" className="min-h-11" aria-disabled={testing || undefined} onClick={() => { if (!testing) void test(); }}>{testing ? <Spinner decorative /> : <Send aria-hidden="true" />}{t("sendTest")}</Button>
+        <Button type="button" variant="ghost" className="min-h-11" aria-disabled={testing || undefined} onClick={() => { if (!testing) void test(); }}>{testing ? <Spinner decorative /> : <Send aria-hidden="true" />}{t("sendTest")}</Button>
       </div>
     </FormSection>
 
     {!scheduled && !finished && <div className="flex flex-wrap items-center gap-2">
       {when.mode === "now"
-        ? <Button type="button" className="min-h-11" disabled data-send-button>{t("sendNow")}</Button>
-        : <Button type="button" className="min-h-11" disabled={!ready} aria-busy={working || undefined} onClick={() => void startSchedule()} data-schedule-button>{working && <Spinner decorative />}{t("schedule")}</Button>}
+        ? <Button type="button" variant="outline" className="min-h-11" disabled data-send-button>{t("sendNow")}</Button>
+        : <Button type="button" variant={ready ? "default" : "outline"} className="min-h-11" disabled={!ready} aria-busy={working || undefined} onClick={() => void startSchedule()} data-schedule-button>{working && <Spinner decorative />}{t("schedule")}</Button>}
       <p className="text-sm text-muted-foreground">{when.mode === "now" ? t("nowOff") : !ready ? t("fixFirst") : t("scheduleHint")}</p>
     </div>}
 
