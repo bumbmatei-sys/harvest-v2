@@ -1,4 +1,5 @@
 import { getDb } from "@/db/client";
+import { readPersonalJson } from "@/server/request-json";
 import { errorResponse, verifiedUser, verifyOrigin } from "@/server/http";
 import { ministerDirectoryEnabled } from "@/server/minister-profile";
 import { getPersonAddress, setPersonAddress } from "@/server/public-address";
@@ -14,6 +15,6 @@ export async function PUT(request: Request) {
     const off = closed();
     if (off) return off;
     verifyOrigin(request);
-    return answer(await setPersonAddress(getDb(), await verifiedUser(request), await request.json()));
+    return answer(await setPersonAddress(getDb(), await verifiedUser(request), await readPersonalJson(request)));
   } catch (error) { return errorResponse(error); }
 }

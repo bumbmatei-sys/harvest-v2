@@ -15,6 +15,7 @@ import { EventCoverPicker, type CoverChange } from "@/components/events/event-co
 import { NetworkMark } from "@/components/link-in-bio/bio-icons";
 import { bioIconStyles, bioLimits, bioNetworks, bioPhotoAligns, type BioDefinition } from "@/lib/link-in-bio";
 import { tapArea } from "@/lib/tap-area";
+import { pictureMissing, type BioSettingsIdentity } from "@/lib/link-in-bio-settings";
 
 /** A label-left row (stacked on a phone): the name of the setting, then its control. */
 function ProfileRow({ title, htmlFor, children }: { title: string; htmlFor?: string; children: ReactNode }) {
@@ -22,18 +23,6 @@ function ProfileRow({ title, htmlFor, children }: { title: string; htmlFor?: str
     <FieldContent>{htmlFor ? <FieldLabel htmlFor={htmlFor}>{title}</FieldLabel> : <FieldTitle>{title}</FieldTitle>}</FieldContent>
     <div className="flex min-w-0 flex-col gap-3">{children}</div>
   </div>;
-}
-
-/** What Settings holds for the header, public facts only. A page follows it until it sets its own. */
-export type BioSettingsIdentity = { name: string | null; bio: string | null; socials: BioDefinition["socials"]; logo: string | null; cover: string | null; /** A picture will show, also where this person may not read the file itself. */ hasLogo: boolean };
-
-const socialKey = (list: BioDefinition["socials"]) => list.map((social) => `${social.network} ${social.url}`).sort().join("\n");
-/** A value equal to the public one in Settings counts as following it, and is kept empty so a change there shows on the page. */
-export function followSettings(definition: BioDefinition, settings: BioSettingsIdentity): BioDefinition {
-  return { ...definition,
-    name: definition.name.trim() === settings.name ? "" : definition.name,
-    bio: definition.bio.trim() === settings.bio ? "" : definition.bio,
-    socials: definition.socials.length && socialKey(definition.socials) === socialKey(settings.socials) ? [] : definition.socials };
 }
 
 /** "From your ministry profile": what the page follows, with the way to replace it for this page. */
@@ -60,7 +49,7 @@ export function BioProfileStep({ definition, setDefinition, endpoint, version, c
   const [own, setOwn] = useState({ name: false, photo: false, cover: false });
   const followsName = !own.name && settings.name !== null && definition.name === "";
   const followsPhoto = !own.photo && !photo.fileId && settings.logo !== null, followsCover = !own.cover && !cover.fileId && settings.cover !== null;
-  const nameMissing = touched && !definition.name.trim() && settings.name === null, photoMissing = touched && !photo.fileId && settings.logo === null;
+  const nameMissing = touched && !definition.name.trim() && settings.name === null, photoMissing = touched && pictureMissing(photo.fileId, settings);
   const taken = definition.socials.map((s) => s.network);
   const updateSocial = (index: number, patch: Partial<BioDefinition["socials"][number]>) => setDefinition({ socials: definition.socials.map((s, i) => i === index ? { ...s, ...patch } : s) });
   return <>

@@ -437,3 +437,14 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.bio_settings_pictures(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.bio_settings_pictures(uuid) TO harvest_app;
+--> statement-breakpoint
+-- The Locations and Contact blocks lead somewhere too, so their clicks are counted like the other blocks' (U05).
+DO $$
+DECLARE definition text := pg_get_functiondef('public.bio_record_click_scoped(text,text,text)'::regprocedure);
+  listed constant text := $c$'contact','location','live')$c$;
+BEGIN
+  IF length(definition) - length(replace(definition, listed, '')) <> length(listed) THEN
+    RAISE EXCEPTION 'expected one clickable list in bio_record_click_scoped';
+  END IF;
+  EXECUTE replace(definition, listed, $c$'contact','location','live','locations','contacts')$c$);
+END $$;

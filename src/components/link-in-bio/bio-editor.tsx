@@ -39,7 +39,8 @@ import { BioTabsEditor } from "@/components/link-in-bio/bio-tabs-editor";
 import { BioBlockRow } from "@/components/link-in-bio/blocks/bio-block-row";
 import { BioBlockFields } from "@/components/link-in-bio/blocks/bio-block-fields";
 import { MinistryDetailsStep } from "@/components/link-in-bio/ministry-details-step";
-import { BioProfileStep, followSettings, type BioSettingsIdentity } from "@/components/link-in-bio/bio-profile-step";
+import { BioProfileStep } from "@/components/link-in-bio/bio-profile-step";
+import { followSettings, liveSettings, type BioSettingsIdentity } from "@/lib/link-in-bio-settings";
 import { bioHandleLocked, bioIcons, bioPath, bioLimits, bioSchemes, fieldIssues, handleProblem, isLegacyTabId, oneLine, newBlockId, moveItem, publishIssues, shownTabs,
   factBlock, isFactBlock, type BioBlock, type BioFacts, type BioDefinition, type BioTabId, type BioView, type BioViewBlock, type HandleProblem } from "@/lib/link-in-bio";
 import { cn } from "@/lib/utils";
@@ -114,8 +115,8 @@ function useGalleryUrls(endpoint: string, ids: string[]) {
   return urls;
 }
 
-export function BioEditor({ origin, tenantId, initial, choices, ministryName, brandTheme, base, messagesHref, canEditDetails, facts, settings, audience }: { origin: string;
-  tenantId: string; initial: BioOwnerView; choices: BioChoices; ministryName: string; brandTheme: string | null; base: string; messagesHref: string; canEditDetails: boolean; facts: BioFacts | null; settings: BioSettingsIdentity; audience: Audience | null;
+export function BioEditor({ origin, tenantId, initial, choices, ministryName, brandTheme, base, messagesHref, canEditDetails, facts, settings, settingsLive, audience }: { origin: string;
+  tenantId: string; initial: BioOwnerView; choices: BioChoices; ministryName: string; brandTheme: string | null; base: string; messagesHref: string; canEditDetails: boolean; facts: BioFacts | null; settings: BioSettingsIdentity; settingsLive: boolean; audience: Audience | null;
 }) {
   const t = useTranslations("LinkInBio"), request = useCrmRequest(), hosted = useEditorHosted();
   const endpoint = `/api/workspaces/${tenantId}/link-in-bio`;
@@ -137,7 +138,8 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   const galleryIds = fields.definition.blocks.flatMap((b) => b.type === "gallery" ? b.fileIds : []);
   const galleryUrls = useGalleryUrls(endpoint, galleryIds);
   // The page's own picture, else the one Settings holds.
-  const photoSrc = data.photoFileId ? photo.url : settings.logo, coverSrc = data.coverFileId ? banner.url : settings.cover;
+  const live = useMemo(() => liveSettings(settings, settingsLive), [settings, settingsLive]);
+  const photoSrc = data.photoFileId ? photo.url : live.logo, coverSrc = data.coverFileId ? banner.url : live.cover;
   const hasPhoto = data.photoFileId !== null || settings.hasLogo;
   const { definition } = fields, issues = fieldIssues(definition), checklist = publishIssues({ ...definition, name: definition.name.trim() || settings.name || "" }, { hasPhoto });
   const tabName = (x: BioDefinition["tabs"][number]) => x.label.trim() || (isLegacyTabId(x.id) ? t(`tabs.${x.id}`) : "");
@@ -262,8 +264,8 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
     openPage: published ? { href: path, label: t("openPage") } : undefined };
 
   // The preview shows what the page will: its own value, else the Settings one.
-  const shown = useMemo(() => ({ ...definition, name: definition.name || settings.name || "", bio: definition.bio || (definition.subtitle ? "" : settings.bio ?? ""),
-    socials: definition.socials.length ? definition.socials : settings.socials }), [definition, settings]);
+  const shown = useMemo(() => ({ ...definition, name: definition.name || live.name || "", bio: definition.bio || (definition.subtitle ? "" : live.bio ?? ""),
+    socials: definition.socials.length ? definition.socials : live.socials }), [definition, live]);
   const view = useMemo(() => draftView(shown, choices, ministryName, brandTheme, Boolean(photoSrc), Boolean(coverSrc), blockFacts), [shown, choices, ministryName, brandTheme, photoSrc, coverSrc, blockFacts]);
   const forced = definition.scheme === "auto" ? undefined : definition.scheme;
   const preview = <div className="mx-auto w-full max-w-[22rem]" data-bio-preview>

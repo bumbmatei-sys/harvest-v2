@@ -137,7 +137,7 @@ export const bioBlockSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("contacts"), id: blockId, hidden: z.boolean(), tab, title: plain(bioLimits.messageTitle).transform((value) => value.trim()) }).strict(),
 ]);
 /** Block types a visitor's click is counted for (the database's bio_record_click_scoped holds the same list). */
-export const bioClickTypes = ["link", "event", "community", "catalog", "files", "form", "video", "contact", "location", "live"] as const;
+export const bioClickTypes = ["link", "event", "community", "catalog", "files", "form", "video", "contact", "location", "live", "locations", "contacts"] as const;
 export type BioBlock = z.infer<typeof bioBlockSchema>;
 export type BioBlockType = BioBlock["type"];
 

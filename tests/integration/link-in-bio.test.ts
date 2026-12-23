@@ -687,6 +687,11 @@ it("fills Locations and Contact from the public facts, and never from a hidden o
     { type: "locations", id: "place001", title: "Find us", places: [{ name: "Main hall", address: "1 Public Road, Lincoln, Midlands, LN1, GB", times: ["Sunday 10:00"], services: [] }] },
     { type: "contacts", id: "reach001", title: "Contact", email: "hello@example.invalid", phone: "", website: "https://example.org/", socials: [{ network: "instagram", url: "https://instagram.com/synthetic" }] },
   ]);
+  // Directions and the contact links are counted like any other block's clicks.
+  for (const [block, ip] of [["place001", "203.0.113.90"], ["reach001", "203.0.113.91"]]) {
+    expect((await respondToBioClick(request(`/l/${saved.handle}/click`, { method: "POST", body: JSON.stringify({ block }), ip }), ctx(saved.handle))).status).toBe(204);
+  }
+  expect((await getBioPage(db(), owner, tenant)).clicks).toMatchObject({ place001: 1, reach001: 1 });
   // Nor a map pin: the public profile withholds those.
   expect(JSON.stringify(first)).not.toMatch(/Hidden Lane|Private home|Tuesday|000000|53\.2/);
   // Hiding what is left empties the blocks, and an empty block is not shown.

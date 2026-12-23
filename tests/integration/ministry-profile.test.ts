@@ -1,3 +1,4 @@
+import { putMember } from "@/server/workspaces";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
@@ -12,7 +13,7 @@ import { sql } from "drizzle-orm";
 import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
 import { createWorkspace } from "../../src/server/workspaces";
-import { ministryProfileImage, publicMinistryProfile, readMinistryDetails, readMinistryProfile, saveMinistryProfile } from "../../src/server/ministry-profile";
+import { ministryProfileImage, publicMinistryProfile, readMinistryDetails, readMinistryProfile, saveMinistryProfile, publicFacts } from "../../src/server/ministry-profile";
 import { withTenant, withUser } from "../../src/server/tenancy";
 import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 
@@ -217,6 +218,20 @@ it("tells the page editor which facts are not on the public page, so hidden stay
   const staffPlace = (read.details.locations as { id: string; name: string }[]).find((place) => place.name === "Staff place")!;
   expect(read.hidden.sort()).toEqual(["description", `location:${staffPlace.id}`]);
   expect(read.details).toMatchObject({ email: { showOnPublicPage: false } });
+});
+
+it("shows an admin's preview the public contacts and never a hidden one", async () => {
+  const creator = "public-contacts-owner", helper = "public-contacts-admin";
+  for (const id of [creator, helper]) await f.db.insert(users).values({ id, name: id, email: `${id}@example.invalid`, emailVerified: true });
+  const ministry = (await createWorkspace(f.db, creator, "Public contacts ministry", "church")).tenantId;
+  await putMember(f.db, creator, ministry, `${helper}@example.invalid`, "admin");
+  await saveMinistryProfile(f.db, creator, ministry, { version: 0, fields: { email: { value: "public@example.invalid", visibility: "public" }, phone: { value: "+44 1522 000000", visibility: "staff" } },
+    locations: [{ ...location, services: [{ day: 7, time: "10:00", name: "Sunday service" }] }] });
+  const read = await readMinistryDetails(f.db, helper, ministry);
+  expect(read.details).not.toHaveProperty("email");
+  const facts = publicFacts(read);
+  expect(facts).toMatchObject({ email: "public@example.invalid", locations: [{ services: [{ day: 7, time: "10:00", name: "Sunday service" }] }] });
+  expect(facts.phone).toBeUndefined();
 });
 
 it("sends an admin no contacts or hidden facts, and says which of the two reads it is", async () => {
