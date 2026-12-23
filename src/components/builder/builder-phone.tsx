@@ -18,6 +18,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import type { PhoneTone } from "@/lib/phone-apps";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { useBackCloses } from "@/components/builder/use-back-closes";
 
 /** The one round, full-width main button of the builder and its drawers. */
 export const builderMainButton = "h-12 w-full shrink-0 rounded-full text-[15px] font-semibold";
@@ -25,9 +26,9 @@ export const builderMainButton = "h-12 w-full shrink-0 rounded-full text-[15px] 
 export const builderFields = "[&_input:not([type=range]):not([type=search])]:h-12 [&_input:not([type=range]):not([type=search])]:rounded-[14px] [&_input:not([type=range]):not([type=search])]:border-0 [&_input:not([type=range]):not([type=search])]:bg-[var(--hv-field)] [&_select]:h-12 [&_select]:rounded-[14px] [&_select]:border-0 [&_select]:bg-[var(--hv-field)] [&_textarea]:rounded-[14px] [&_textarea]:border-0 [&_textarea]:bg-[var(--hv-field)]";
 
 /** One choice of a few, as rows in one card with a check mark at the chosen one. */
-export function BuilderChoices<T extends string>({ id, label, value, onChange, options, disabled }: { id: string; label: string; value: T; onChange: (value: T) => void; options: { value: T; label: string; hint?: string }[]; disabled?: boolean }) {
-  return <RadioGroup value={value} onValueChange={(next) => onChange(next as T)} disabled={disabled} aria-label={label} className="grid grid-cols-[minmax(0,1fr)] gap-0 overflow-hidden rounded-[18px] bg-[var(--hv-field)] px-3">
-    {options.map((option) => <Label key={option.value} htmlFor={`${id}-${option.value}`} className="relative flex min-h-14 min-w-0 items-center gap-3 border-b border-[var(--hv-row-line)] py-2 font-normal last:border-b-0 has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50">
+export function BuilderChoices<T extends string>({ chips, id, label, value, onChange, options, disabled }: { id: string; label: string; value: T; onChange: (value: T) => void; options: { value: T; label: string; hint?: string }[]; disabled?: boolean; /** Each choice its own soft chip instead of rows in one card. */ chips?: boolean }) {
+  return <RadioGroup value={value} onValueChange={(next) => onChange(next as T)} disabled={disabled} aria-label={label} className={cn("grid grid-cols-[minmax(0,1fr)]", chips ? "gap-2" : "gap-0 overflow-hidden rounded-[18px] bg-[var(--hv-field)] px-3")}>
+    {options.map((option) => <Label key={option.value} htmlFor={`${id}-${option.value}`} className={cn("relative flex min-w-0 items-center gap-3 py-2 font-normal has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50", chips ? "min-h-12 rounded-full bg-[var(--hv-field)] px-4" : "min-h-14 border-b border-[var(--hv-row-line)] last:border-b-0")}>
       <RadioGroupItem id={`${id}-${option.value}`} value={option.value} className="peer sr-only" />
       <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{option.label}</span>{option.hint && <span className="block truncate text-xs text-muted-foreground">{option.hint}</span>}</span>
       <Check aria-hidden="true" className={cn("size-5 shrink-0 text-[var(--hv-blue)]", value !== option.value && "invisible")} />
@@ -85,7 +86,8 @@ function Row({ row, onOpen, onMenu }: { row: BuilderRow; onOpen: () => void; /**
   </li>;
 }
 
-export function BuilderPhone({ onRetry, title, status, savedNote, backHref, menu, onPreview, header, alerts, rows, add, sections, publish }: {
+export function BuilderPhone({ overlay, onRetry, title, status, savedNote, backHref, menu, onPreview, header, alerts, rows, add, sections, publish }: {
+  /** Something of the editor's own open over the builder (its preview): the device's Back closes it. */ overlay?: { open: boolean; close: () => void };
   title: string; status?: ReactNode; /** "Saved", "Saving…" or nothing. */ savedNote: string; onRetry?: () => void; backHref: string;
   /** The ••• button with its menu. */ menu: ReactNode; onPreview: () => void;
   /** What sits above the rows (the thing as it will look); `open` shows one of the sections' drawers. */ header: (open: (id: string) => void) => ReactNode; alerts: ReactNode;
@@ -152,6 +154,12 @@ export function BuilderPhone({ onRetry, title, status, savedNote, backHref, menu
     else if (problem.go) setTimeout(problem.go, 350);
     else window.scrollTo({ top: 0 });
   }
+  useBackCloses(Boolean(current || chosen || adding || chooser || panel || publish.open || overlay?.open), () => {
+    if (overlay?.open) { overlay.close(); return; }
+    if (current) close();
+    setMenuFor(null); setAdding(false); setChoosing(null); setSection(null);
+    if (publish.open) publish.onOpenChange(false);
+  });
   const card = "overflow-hidden rounded-2xl border bg-card shadow-soft";
 
   return <div className="flex min-w-0 flex-col gap-4 pb-28" data-builder-screen="">
@@ -176,7 +184,7 @@ export function BuilderPhone({ onRetry, title, status, savedNote, backHref, menu
           <Button type="button" variant="ghost" className="min-h-11" aria-label={t("addNamed", { name: option.name })} onClick={() => addOne(option)}><Plus aria-hidden="true" />{t("add")}</Button>
         </li>)}
       </ul>}
-      {!add.inline && <Button type="button" variant="outline" className="min-h-11 rounded-full" disabled={Boolean(add.full)} onClick={() => setAdding(true)} data-builder-add=""><Plus aria-hidden="true" />{add.label}</Button>}
+      {!add.inline && <Button type="button" variant="outline" className="min-h-11 rounded-full" disabled={Boolean(add.full)} onClick={() => setAdding(true)} data-builder-add="" data-round=""><Plus aria-hidden="true" />{add.label}</Button>}
       {add.secondary && <Button type="button" variant="outline" className="min-h-11 rounded-xl" onClick={add.secondary.onClick} data-builder-add-secondary=""><Plus aria-hidden="true" />{add.secondary.label}</Button>}
       {add.full && <p className="px-1 text-xs text-muted-foreground">{add.full}</p>}
     </section>
@@ -192,7 +200,7 @@ export function BuilderPhone({ onRetry, title, status, savedNote, backHref, menu
 
     {/* No bar behind it: the page fades out under the button. */}
     <div className="fixed inset-x-0 bottom-0 z-20 bg-[linear-gradient(transparent,var(--background)_34%)] px-4 pt-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
-      <Button type="button" className={cn(builderMainButton, "h-[50px]")} disabled={publish.disabled} onClick={() => publish.onOpenChange(true)} data-builder-publish="">{publish.label}</Button>
+      <Button type="button" className={cn(builderMainButton, "h-[50px]")} disabled={publish.disabled} onClick={() => publish.onOpenChange(true)} data-builder-publish="" data-round="">{publish.label}</Button>
     </div>
 
     <PhoneSheet open={Boolean(current)} onOpenChange={(open) => { if (!open) close(); }}>

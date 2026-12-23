@@ -53,7 +53,7 @@ export function BioPictureHeader({ tenantId, endpoint, version, cover, photo, sh
   }
   return <section className="overflow-hidden rounded-2xl border bg-card shadow-soft" aria-label={t("phone.summary")} data-builder-header="">
     {/* Only a picture uploaded for this page can be taken off it. Undo is kept by the toast from before the removal, so it still knows which one to put back. */}
-    <div className="p-2 pb-0"><ImageSlot shape="cover" label={t("builder.cover")} tenantId={tenantId} url={showCover ? cover.src : null} onUrlFailed={cover.failed} onFile={(file, onProgress) => upload("banner", file, onProgress)} onLibrary={(id) => fromFiles("banner", id)}
+    <div className="p-2 pb-0"><ImageSlot pill shape="cover" label={t("builder.cover")} tenantId={tenantId} url={showCover ? cover.src : null} onUrlFailed={cover.failed} onFile={(file, onProgress) => upload("banner", file, onProgress)} onLibrary={(id) => fromFiles("banner", id)}
       removeLabel={fromProfile.cover ? t("profile.useProfile") : undefined} onRemove={cover.fileId ? () => set("banner", null) : undefined} onUndo={() => set("banner", cover.fileId)} bytes={cover.fileId ? `${endpoint}/banner/picture` : undefined} /></div>
     {/* The photo sits half over a cover picture; with no picture it sits below, clear of "Add cover". */}
     <div className={cn("flex flex-col items-center gap-1 px-4 pb-3 text-center", showCover && cover.src ? "-mt-8" : "mt-3")}>

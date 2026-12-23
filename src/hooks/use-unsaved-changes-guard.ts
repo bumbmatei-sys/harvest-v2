@@ -43,7 +43,8 @@ export function useUnsavedChangesGuard(guarded: boolean) {
     const navigation = (window as unknown as { navigation?: EventTarget }).navigation;
     function navigate(event: Event) {
       const e = event as Event & { navigationType?: string; destination?: { url: string }; canIntercept?: boolean };
-      if (guardedRef.current && e.navigationType === "traverse" && e.cancelable && e.destination && !onlySettingsDiffers(location.href, e.destination.url)) { e.preventDefault(); setDestination(e.destination.url); }
+      // Back to the very same address (a drawer closing) leaves nothing behind.
+      if (guardedRef.current && e.navigationType === "traverse" && e.cancelable && e.destination && e.destination.url !== location.href && !onlySettingsDiffers(location.href, e.destination.url)) { e.preventDefault(); setDestination(e.destination.url); }
     }
     const editorUrl = location.href, editorState = history.state;
     function pop(event: Event) {
