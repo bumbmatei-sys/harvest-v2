@@ -199,7 +199,7 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   // Fonts and settings: text size, line spacing, font, continuous scrolling, reading themes, All settings.
   await reveal(page); await page.locator("[data-reader-more]:visible").click();
   await expect(page.getByRole("menuitem", { name: "Saved verses" })).toHaveCount(0);
-  await page.getByRole("menuitem", { name: "Fonts & settings" }).click();
+ 
   const sheet = page.locator("[data-reader-settings]:visible");
   await expect(sheet.getByRole("heading", { name: "Fonts & settings" })).toBeVisible();
   const size = () => page.locator("[data-reader-text]:visible").evaluate((element) => parseFloat(getComputedStyle(element).fontSize));
@@ -227,7 +227,7 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await page.keyboard.press("Escape");
   await expect(sheet).toHaveCount(0);
   for (const theme of ["sepia", "dark", "navy"] as const) {
-    if (theme !== "sepia") { await reveal(page); await page.locator("[data-reader-more]:visible").click(); await page.getByRole("menuitem", { name: "Fonts & settings" }).click(); await sheet.locator(`[data-reading-swatch="${theme}"]`).click(); await page.keyboard.press("Escape"); await expect(sheet).toHaveCount(0); }
+    if (theme !== "sepia") { await reveal(page); await page.locator("[data-reader-more]:visible").click(); await sheet.locator(`[data-reading-swatch="${theme}"]`).click(); await page.keyboard.press("Escape"); await expect(sheet).toHaveCount(0); }
     await check(page, `reader ${theme}`, 390, "light");
     await shot(page, `reader-390-${theme}`);
   }
@@ -235,7 +235,7 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await page.reload();
   await expect.poll(() => pageColor(page)).toBe(colours.navy);
   await expect.poll(size).toBe(18);
-  await reveal(page); await page.locator("[data-reader-more]:visible").click(); await page.getByRole("menuitem", { name: "Fonts & settings" }).click();
+  await reveal(page); await page.locator("[data-reader-more]:visible").click();
   await sheet.locator('[data-reading-swatch="app"]').click();
   await sheet.getByRole("radio", { name: "Comfortable" }).click();
   await sheet.getByRole("radio", { name: "Geist Serif" }).click();
@@ -374,7 +374,7 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   for (const mode of ["light", "dark"] as const) { await scheme(page, mode); await page.evaluate(() => window.scrollTo(0, 0)); await rowFits(page, 320, mode); await check(page, "reader", 320, mode); await shot(page, `reader-320-${mode}`); }
   await page.setViewportSize({ width: 360, height: 844 });
-  await reveal(page); await page.locator("[data-reader-more]:visible").click(); await page.getByRole("menuitem", { name: "Fonts & settings" }).click();
+  await reveal(page); await page.locator("[data-reader-more]:visible").click();
   await check(page, "settings sheet", 360, "dark", { scope: "[data-reader-settings]" });
   await shot(page, "settings-sheet-360-dark");
   await page.keyboard.press("Escape");

@@ -68,12 +68,15 @@ export function VerseActions({ open, onOpenChange, version, chapterRef, verse, s
   const close = (next: boolean) => { if (!next) { setWriting(false); setDraft(written); } onOpenChange(next); };
   return <Sheet open={open} onOpenChange={close}>
     <SheetContent busy={busy} dirty={writing && draft.trim() !== written.trim()} fit side="bottom" showCloseButton={false} data-verse-actions="" className="max-h-[85dvh] gap-0 rounded-t-[25px] p-0 lg:mx-auto lg:max-w-xl">
-      <SheetHeader className="flex-row items-center justify-between gap-3 px-5 pt-3 pb-2">
-        <div className="min-w-0">
-          <SheetTitle className="truncate text-lg">{reference}</SheetTitle>
+      {/* The shared sheet header: centred title, round X. */}
+      <SheetHeader className="grid grid-cols-[44px_1fr_44px] items-center gap-2 px-4 pt-3 pb-2">
+        <span aria-hidden="true" />
+        <div className="min-w-0 text-center">
+          <SheetTitle className="truncate text-[17px] font-[650] tracking-[-0.4px]">{reference}</SheetTitle>
           <SheetDescription className="sr-only">{version}</SheetDescription>
         </div>
-        <Button type="button" variant="outline" size="icon" className="size-11 shrink-0 rounded-full" aria-label={t("close")} data-sheet-dismiss="" onClick={() => close(false)}><X aria-hidden="true" /></Button>
+        <button type="button" className="relative flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" aria-label={t("close")} data-sheet-dismiss="" onClick={() => close(false)}>
+          <span className="grid size-[34px] place-items-center rounded-full bg-[var(--hv-close,var(--muted))]"><X aria-hidden="true" className="size-5 stroke-[1.75]" /></span></button>
       </SheetHeader>
       {writing ? <>
         <div className="no-scrollbar overflow-y-auto px-5 pb-3">

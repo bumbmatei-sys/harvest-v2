@@ -28,8 +28,8 @@ export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false, follow: false } };
 
 /** Each kind wears its app's tile colour, as on the other personal lists. */
-const apps = { note: "notes", ownNote: "notes", course: "learning", community: "communities", church: "churches", prayer: "prayer", reminder: "calendar",
-  eventReminder: "events", feedPost: "churches", feedEvent: "calendar", feedCourse: "learning", feedReply: "communities" } as const;
+const apps = { note: "notes", ownNote: "notes", course: "learning", community: "communities", church: "churches", prayer: "prayer", reminder: "reminder",
+  eventReminder: "reminder", feedPost: "churches", feedEvent: "calendar", feedCourse: "learning", feedReply: "communities" } as const;
 
 /**
  * Home > Overview > Activity on the free app (FA-8; prototype "Your activity"): the person's own lesson notes, course progress, notes, prayers,

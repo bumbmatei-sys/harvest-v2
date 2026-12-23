@@ -26,7 +26,7 @@ export function MyLearningPhone({ courses }: { courses: MyCourse[] }) {
     return { id: course.slug, title: course.title, subtitle: p("line", { done: course.completed, total: course.lessons, state: t(state === "notStarted" ? "notStarted" : state) }), href: coursePage(course.slug), data: { "data-learning-course": course.slug } };
   });
   return <div data-learning-phone="">
-    <PersonalRowList app="learning" title={t("title")} rows={rows} placeholder={p("searchPlaceholder")} searchLabel={p("search")}
+    <PersonalRowList app="learning" title={t("title")} moreTitle={nav("phoneApps.learning")} rows={rows} placeholder={p("searchPlaceholder")} searchLabel={p("search")}
       // One Library tile covers courses and resources, so each names the other in its menu.
       more={[{ id: "resources", label: nav("phoneResources"), icon: Package, href: "/account/resources" }, { id: "explore", label: t("explore"), icon: Compass, href: "/discover?type=course" }]}
       chips={{ label: p("filters"), chips: [chip("all", p("all")), chip("recent", p("recent")), chip("inProgress", t("inProgress")), chip("completed", t("completed"))] }}
