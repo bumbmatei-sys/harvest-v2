@@ -10,4 +10,4 @@ Approved style for every drawing in the app; it replaces the thin-line pictures 
 - Still drawn in code (no image files), hidden from screen readers, still without movement.
 
 Shown here: inbox, people, events, files, giving, courses, communities, tasks and lists, nothing found.
-To be drawn in the same style: success, error, no access, offline, page not found, and the covers for documents, forms, newsletters and ads.
+`more-drawings-reference.html` holds the other 24: success, error, no access, offline, page not found, and the covers for documents, forms, newsletters and ads (names in the order of `illustrationGroups`).
