@@ -25,6 +25,7 @@ export function AppearanceScreen() {
         <Icon aria-hidden="true" className="size-6" />{picker(label)}
       </label>)}
     </RadioGroup>
+    {modePreference === "system" && <p className="st-note">{picker("followingDevice", { mode: picker(mode === "dark" ? "night" : "day") })}</p>}
     <h2 className="st-group-title" id="appearance-theme-title">{t("theme")}</h2>
     <RadioGroup aria-label={picker("themes")} value={activeBrand} onValueChange={(value) => save("harvest-brand-theme", value)} disabled={!hydrated} className="st-themegrid">
       {BRAND_THEMES.map((id) => <label key={id} className="st-theme" data-testid={`appearance-theme-${id}`}>

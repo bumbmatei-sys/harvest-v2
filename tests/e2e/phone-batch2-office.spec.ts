@@ -149,6 +149,9 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
     await expect(main.locator("[data-phone-count]")).toHaveText("1 form");
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText("Event registration");
+    // The list comes back as it was left: switch the filter off again, so the next width starts from the whole list.
+    await main.getByRole("navigation", { name: "Show" }).getByRole("button", { name: unifiedNavOn ? "Draft" : "All", exact: true }).click();
+    await expect(rows).toHaveCount(2);
 
     // New form: templates as compact cards, the shell's back button instead of the close button.
     await page.goto(`${root}/crm/forms/new`);
@@ -203,7 +206,7 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
     await page.keyboard.press("Escape");
     if (full) {
       await formBar.getByRole("button", { name: "More actions" }).click();
-      await expect(page.getByRole("menuitem")).toHaveText(["Open form", "Copy link", "Unpublish"]);
+      await expect(page.getByRole("menuitem")).toHaveText(["Open form", "Copy link", "Unpublish", "Pin to Home"]);
       await page.keyboard.press("Escape");
       await main.locator("[data-add-question]").click();
       const drawer = page.getByRole("dialog", { name: "Add question" });
