@@ -212,7 +212,9 @@ export const navEntries: readonly NavEntry[] = [
   // Publish > Pages (U05-06): the list of the ministry's public pages. Where "Your page" is off the Ministry page stays the section's first page.
   { id: "publishPages", group: "website", mode: "public", label: "navPages", icon: GalleryVerticalEnd, path: "/pages", match: under("/pages"), permission: "bio:manage", feature: "linkInBio" },
   // The Website tool's first screen on phones (founder's navigation reference): its three pages as rows. The desktop keeps them in the sidebar.
-  { id: "websiteHub", group: "website", mode: "public", label: "website", icon: Globe, path: "/site", match: under("/site"), permission: "blog:manage", feature: "blog", phoneOnly: true },
+  { id: "websiteHub", group: "website", mode: "public", label: "website", icon: Globe, path: "/site", match: under("/site"), permission: "blog:manage", feature: "blog", phoneOnly: true,
+    // Where "Your page" is on, Publish > Pages is that list, on phones too.
+    offWhen: "linkInBio" },
   { id: "linkInBio", group: "website", mode: "public", label: "linkInBio", icon: Link2, path: "/link-in-bio", match: under("/link-in-bio"), permission: "bio:manage", feature: "linkInBio" },
   { id: "articles", group: "website", mode: "public", label: "articles", icon: Newspaper, path: "/blog", match: under("/blog"), permission: "blog:manage", feature: "blog" },
   { id: "website", group: "website", mode: "public", status: "planned", label: "websiteBuilder", icon: LayoutTemplate, path: "/website", match: under("/website") },
@@ -391,16 +393,16 @@ export type PhoneCreateKind = {
 };
 export const phoneCreateKinds: readonly PhoneCreateKind[] = [
   { id: "task", group: "office", label: "createTask", icon: ListChecks, entryId: "tasks", path: "/crm/tasks", intent: "task", permission: "tasks:write", quick: "task" },
-  { id: "document", group: "office", label: "createDocument", icon: FileText, entryId: "documents", path: "/docs", intent: "document", permission: "docs:write" },
+  { id: "document", group: "office", label: "createDocument", icon: FileText, entryId: "documents", path: "/docs", intent: "document", permission: "docs:write", quick: "document" },
   { id: "upload", group: "office", label: "createUpload", icon: FileUp, entryId: "files", path: "/files", intent: "upload", permission: "files:upload" },
   { id: "event", group: "ministry", label: "createEvent", icon: Calendar, entryId: "events", path: "/events/new", permission: "communities:manage", quick: "event" },
-  { id: "campaign", group: "ministry", label: "createCampaign", icon: Flag, entryId: "campaigns", path: "/campaigns/new", permission: "campaigns:write" },
-  { id: "person", group: "people", label: "createPerson", icon: UserRoundPlus, entryId: "people", path: "/crm/people", intent: "person", permission: "contacts:write" },
+  { id: "campaign", group: "ministry", label: "createCampaign", icon: Flag, entryId: "campaigns", path: "/campaigns/new", permission: "campaigns:write", quick: "project" },
+  { id: "person", group: "people", label: "createPerson", icon: UserRoundPlus, entryId: "people", path: "/crm/people", intent: "person", permission: "contacts:write", quick: "person" },
   { id: "organization", group: "people", label: "createOrganization", icon: Building2, entryId: "companies", path: "/crm/companies", intent: "organization", permission: "companies:write" },
   { id: "pipeline", group: "people", label: "createPipeline", icon: Columns3, entryId: "pipelineSettings", path: "/crm/settings/pipelines", intent: "pipeline", permission: "crm:pipelines_write" },
   { id: "form", group: "people", label: "createForm", icon: TextCursorInput, entryId: "crmForms", path: "/crm/forms/new", permission: "crm:forms_manage" },
   { id: "fundraiser", group: "giving", label: "createFundraiser", icon: PiggyBank, entryId: "fundraising", path: "/giving/fundraising", intent: "fundraiser", permission: "fundraising:manage", quick: "fundraiser" },
-  { id: "expense", group: "giving", label: "createExpense", icon: ReceiptText, entryId: "ledger", path: "/giving/ledger", intent: "expense", permission: "giving:record" },
+  { id: "expense", group: "giving", label: "createExpense", icon: ReceiptText, entryId: "ledger", path: "/giving/ledger", intent: "expense", permission: "giving:record", quick: "expense" },
   { id: "socialPost", group: "publish", label: "createSocialPost", icon: Send, entryId: "planner", path: "/social/compose", permission: "social:schedule" },
   { id: "newsletter", group: "publish", label: "createNewsletter", icon: MailPlus, entryId: "newsletterCampaigns", path: "/newsletter/campaigns", intent: "newsletter", permission: "newsletter:campaigns" },
   { id: "automation", group: "publish", label: "createAutomation", icon: Zap, entryId: "newsletterAutomations", path: "/newsletter/automations", intent: "automation", permission: "newsletter:campaigns" },

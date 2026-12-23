@@ -74,9 +74,10 @@ test("visitor, learner and download: sign in to enrol, free enrolment, lessons i
   // Enrolling again is the same result; the public page now offers the lessons instead.
   expect((await learner.request.post(`/api/catalog/${courseSlug}/enrolment`, { headers: { origin } })).status()).toBe(200);
   await learner.goto(`/courses/${courseSlug}`);
-  // Both trees link to the lessons before hydration; this 1280px learner sees the desktop tree's link.
-  await expect(learner.locator("[data-viewport=desktop]").getByRole("link", { name: "Open lessons" })).toBeVisible();
-  await expect(learner.getByText("You are enrolled.")).toBeVisible();
+  // The page's header and closing call lead to the lessons too, so this aims at the buy box (the desktop tree's, for this 1280px learner).
+  const buyBox = learner.locator("[data-viewport=desktop] [data-slot=landing-buy-box]");
+  await expect(buyBox.getByRole("link", { name: "Open lessons" })).toBeVisible();
+  await expect(buyBox.getByText("You are enrolled.")).toBeVisible();
 
   // The download lists its files after enrolment and opens the authorised same-origin stream.
   await learner.goto(`/products/${downloadSlug}`);

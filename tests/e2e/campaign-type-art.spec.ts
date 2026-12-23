@@ -40,7 +40,7 @@ test("campaign type art: every card has header art, accessible at three widths i
     for (const width of [1280, 768, 360]) {
       await page.setViewportSize({ width, height: width === 1280 ? 900 : width === 768 ? 1024 : 800 });
       await page.goto(`${root}/drafts/${draft.id}`);
-      const step = page.getByRole("heading", { name: "Campaign Type", level: 2, exact: true });
+      const step = page.getByRole("heading", { name: "Project Type", level: 2, exact: true });
       if (!(await step.isVisible().catch(() => false))) {
         await expect(page.getByRole("heading", { name: "Basic Information", level: 2, exact: true })).toBeVisible();
         await hydrated(page);
@@ -95,7 +95,7 @@ test("campaign accents: steps 1 to 3 and the drafts list at desktop and phone in
       await expect(page.locator('[data-campaign-accent="primary"]')).toHaveCount(1);
       await expect(heading("Location & Dates")).toBeVisible();
       await hydrated(page);
-      for (const [name, step] of [["place", "Location & Dates"], ["basics", "Basic Information"], ["type", "Campaign Type"]] as const) {
+      for (const [name, step] of [["place", "Location & Dates"], ["basics", "Basic Information"], ["type", "Project Type"]] as const) {
         if (name !== "place") await page.locator("[data-shell-content]").getByRole("button", { name: "Back", exact: true }).click();
         await expect(heading(step)).toBeVisible();
         await expect(page.locator('[data-slot="card-header"] [data-slot="accent-icon"]')).toHaveCount(1);
@@ -148,7 +148,7 @@ test("campaign accents: department and feature chips on steps 4 and 5 at desktop
     if (scheme === "dark") await expectNoLightEdges(page, '[data-slot="card"], section[aria-labelledby^="department-"], [data-slot="accent-icon"]');
     await check(`accent-step-teams-${label}-${scheme}`);
     await page.getByRole("button", { name: "Next", exact: true }).click();
-    await expect(heading("Campaign Features")).toBeVisible();
+    await expect(heading("Project Features")).toBeVisible();
     await expect(page.locator('[role="group"] label [data-slot="accent-icon"][data-accent]')).toHaveCount(18);
     if (scheme === "dark") await expectNoLightEdges(page, '[data-slot="card"], [role="group"] label, [data-slot="accent-icon"]');
     await check(`accent-step-tools-${label}-${scheme}`);

@@ -11,7 +11,7 @@ import { settleForAxe } from "./helpers/settle";
 // the full-screen phone composer and the collapsed phone card, and the "Who can create forum posts" setting. Synthetic data only.
 test.use({ actionTimeout: 30000, reducedMotion: "reduce" });
 const shots = process.env.FORUM_COMPOSER_SHOTS ?? "test-results/forum-composer";
-const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYPj/HwADAgH/eL9GtQAAAABJRU5ErkJggg==", "base64");
+const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYPj/HwADAgH/5ncLrgAAAABJRU5ErkJggg==", "base64");
 const doc = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
 const widths = [["desktop", 1280, 900], ["phone", 360, 800]] as const;
 

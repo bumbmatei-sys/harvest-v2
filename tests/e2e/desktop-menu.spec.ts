@@ -9,6 +9,7 @@ test("ministry menu: name and switcher at the top, search by button and keyboard
   const headers = { origin };
   const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   await page.request.post(`/api/workspaces/${tenant}/contacts`, { headers, data: { name: "Person Example" } });
+  expect((await page.request.post(`/api/workspaces/${tenant}/campaigns`, { headers: { ...headers, "Idempotency-Key": crypto.randomUUID() }, data: { name: "Person outreach", type: "custom_project" } })).ok()).toBe(true);
   await page.goto(`/workspaces/${tenant}/crm/people`);
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   const header = page.locator("[data-ministry-header]");
@@ -21,6 +22,10 @@ test("ministry menu: name and switcher at the top, search by button and keyboard
   const box = page.getByRole("dialog");
   await box.getByRole("combobox").fill("Person Exa");
   await expect(box.locator('[data-search-kind="person"]')).toContainText("Person Example");
+  // Projects are found too, in the same rows.
+  await box.getByRole("combobox").fill("Person");
+  await expect(box.locator('[data-search-kind="project"]')).toContainText("Person outreach");
+  await page.screenshot({ path: "audit-shots/desktop-search-records.png" });
   await page.keyboard.press("Escape");
   await expect(box).toHaveCount(0);
 

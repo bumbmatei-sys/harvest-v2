@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { Church } from "lucide-react";
 import { getDb } from "@/db/client";
@@ -13,6 +14,9 @@ export default async function MinistrySettingsPage({ params }: { params: Promise
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
   const workspace = await getWorkspace(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!workspace) return <AccessState />;
+  // Owners and admins have all of this in the Settings pop-up's Ministry section. The pop-up offers that section to nobody else, so this page
+  // stays for viewers, members and collaborators.
+  if (workspace.role === "owner" || workspace.role === "admin") redirect(`/workspaces/${tenantId}/home?settings=ministry`);
   return <div className="space-y-6">
     <header className="space-y-1">
       <Church className="mb-3 size-5 text-muted-foreground" aria-hidden="true" />

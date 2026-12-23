@@ -142,7 +142,8 @@ export function CampaignEditor({ tenantId, ministryName, timeZone, campaign, bra
       actions={<>
         <Button type="button" variant="ghost" size="icon" className="size-11" disabled={!history.past.length} aria-label={e("undo")} onClick={() => setHistory(undo)}><Undo2 aria-hidden="true" /></Button>
         <Button type="button" variant="ghost" size="icon" className="size-11" disabled={!history.future.length} aria-label={e("redo")} onClick={() => setHistory(redo)}><Redo2 aria-hidden="true" /></Button>
-        <Button type="button" variant="outline" className="min-h-11" onClick={() => void sendTest()}><Send aria-hidden="true" />{e("sendTest")}</Button>
+        {/* The Review step has its own test send, so the header does not offer a second one there. */}
+        {step !== "review" && <Button type="button" variant="outline" className="min-h-11" onClick={() => void sendTest()}><Send aria-hidden="true" />{e("sendTest")}</Button>}
       </>}
       steps={[{ id: "write", label: e("write") }, { id: "send", label: e("send") }, { id: "review", label: e("review") }]} current={step} onStep={setStep} stepsLabel={e("steps")}
       preview={preview} previewLabel={e("preview")} sidebar={sidebar}>
