@@ -7,6 +7,7 @@ import { freeCreateOptions } from "@/server/free-create";
 import { pageSession } from "@/server/page-session";
 import { parseEventView, personalEventList, personalEventViews } from "@/server/personal-events";
 import { serverNow } from "@/server/event-page";
+import { withRsvpWays } from "@/server/personal-rsvp";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { EmptyState } from "@/components/empty-state";
@@ -35,10 +36,11 @@ export default async function PersonalEventsPage({ searchParams }: { searchParam
   const t = await getTranslations("PersonalHome.events"), brand = (await getTranslations("Invitations"))("personalBrand");
   const [events, create] = await Promise.all([personalEventList(db, session.user.id, view, now), freeCreateOptions(db, session.user.id)]);
   if (events === undefined) notFound();
-  const locale = await getLocale(), clocks = await clockLocale(session.user.id), rows = events.map(({ event, slug, tenantId, href, member }) => {
+  // Who can answer from this list, and by which route (past events take no answer).
+  const answerable = view === "past" ? events.map((row) => ({ ...row, way: null })) : await withRsvpWays(db, session.user.id, events);
+  const locale = await getLocale(), clocks = await clockLocale(session.user.id), rows = answerable.map(({ event, slug, tenantId, href, way }) => {
     const row = { ...toPhoneEvents([event], now, locale, clocks)[0], tenantId, slug, href: href ?? undefined };
-    // A public registration is changed on its own page, not from this list.
-    return member ? row : { ...row, open: false };
+    return way?.kind === "public" ? { ...row, publicRsvp: { handle: way.handle, slug: way.slug } } : way ? row : { ...row, open: false };
   });
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "events", page: view, signedIn: true, name: session.user.name, returnTo: "/account/events", create };
   // Upcoming, Going and Past: the same page addresses on a phone and on desktop.
@@ -51,9 +53,9 @@ export default async function PersonalEventsPage({ searchParams }: { searchParam
     <div className="space-y-4 max-lg:hidden" data-personal-events-desktop={view}>
       <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
       <ChipRow label={t("views")} labelHidden className="mx-0 px-0" chips={views} />
-      {events.length ? <ul className="space-y-3">{events.map(({ event, tenantId, href, member }) => <li key={`${tenantId}:${event.id}`}>
+      {answerable.length ? <ul className="space-y-3">{answerable.map(({ event, tenantId, href, way }) => <li key={`${tenantId}:${event.id}`}>
         <EventCard event={event} clocks={clocks} now={now} href={href ?? undefined} className="rounded-2xl shadow-soft" tile="calendar" />
-        {view !== "past" && member && <InlineRsvp tenantId={tenantId} event={event} />}
+        {way && <InlineRsvp tenantId={tenantId} event={event} publicRsvp={way.kind === "public" ? { handle: way.handle, slug: way.slug } : undefined} />}
       </li>)}</ul> : <EmptyState illustration="emptyFiles" size="compact" title={t(`${view}Empty`)} />}
     </div>
   </DiscoverFrame>;

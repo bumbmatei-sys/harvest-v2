@@ -19,7 +19,7 @@ import type { EventState } from "@/lib/event-view";
 export type PhoneEvent = { id: string; title: string; description: string; month: string; day: string; date: string; time: string; location: string | null; going: number | null; capacity: number | null;
   /** The list line: "Sunday · 11:00". */ when: string;
   rsvp: EventState | null; rsvpVersion: number; full: boolean; canClaimSeat: boolean; open: boolean;
-  /** The free app lists events of several communities: each row then names its own ministry and community (otherwise the screen's). */ tenantId?: string; slug?: string; /** The event's page when it is not under a community (a public registration). */ href?: string };
+  /** The free app lists events of several communities: each row then names its own ministry and community (otherwise the screen's). */ tenantId?: string; slug?: string; /** The event's page when it is not under a community (a public registration). */ href?: string; /** Answered through the public page, not the community RSVP. */ publicRsvp?: { handle: string; slug: string } };
 
 /** The community screens keep their mockup sheet; the person's own Events tab uses the shared phone sheet (centred title, round X), like its other drawers. */
 function EventSheet({ shared, open, onClose, title, closeLabel, children }: { shared: boolean; open: boolean; onClose: () => void; title: string; closeLabel: string; children: React.ReactNode }) {
@@ -41,6 +41,16 @@ export function EventsScreen({ tenantId, slug, events, menu, bare = false, empty
 
   async function respond(event: PhoneEvent, next: EventState) {
     setBusy(event.id);
+    if (event.publicRsvp) {
+      const answer = await fetch(`/l/${event.publicRsvp.handle}/events/${event.publicRsvp.slug}/rsvp`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state: next }) }).catch(() => null);
+      setBusy(null);
+      const outcome = answer?.ok ? (await answer.json().catch(() => null) as { outcome?: string } | null)?.outcome : undefined;
+      if (outcome !== "ok") { notify.error(t(outcome === "full" ? "full" : "failed")); router.refresh(); return; }
+      setState((all) => ({ ...all, [event.id]: { ...(all[event.id] ?? own(event)), rsvp: next } }));
+      notify.success(t(next === "going" ? "youGoing" : "cancelled"));
+      router.refresh();
+      return;
+    }
     const response = await fetch(`/api/workspaces/${event.tenantId ?? tenantId}/events/${event.id}/rsvp`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state: next, expectedVersion: own(event).version }) }).catch(() => null);
     setBusy(null);
     // The event changed elsewhere: forget what this screen held for it, so the refreshed values are the ones sent next.
@@ -56,6 +66,7 @@ export function EventsScreen({ tenantId, slug, events, menu, bare = false, empty
   const action = (event: PhoneEvent, className?: string, /** The personal drawer's own main button. */ main = false) => {
     if (!event.open) return null;
     const mine = own(event).rsvp, isGoing = mine === "going", waiting = mine === "waitlisted";
+    if (event.publicRsvp && event.full && !isGoing) return null;
     const next: EventState = isGoing || waiting ? "not_going" : event.full ? "waitlisted" : "going";
     return <button type="button" className={main ? cn(isGoing || waiting ? cn(sheetSecondary, "border bg-card") : sheetPrimary, "mt-3.5 flex items-center justify-center gap-2 disabled:opacity-40") : cn("cp-btn", isGoing || waiting ? "cp-secondary" : "cp-primary", className)} disabled={busy === event.id} aria-pressed={isGoing}
       onClick={() => void respond(event, next)}>{isGoing ? <><Ic name="check" />{t("goingButton")}</> : waiting ? t("waitlistedButton") : event.full ? t("joinWaitlist") : t("rsvp")}</button>;

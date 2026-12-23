@@ -42,7 +42,9 @@ export async function listPersonalEventsWithMine(db: Database, userId: string, r
       id: row.eventId, title: row.title, description: row.description, timeZone: row.timeZone, status: row.status, version: row.version, location: row.location,
       startsAt: new Date(row.startsAt).toISOString(), endsAt: new Date(row.endsAt).toISOString(), updatedAt: new Date(row.updatedAt).toISOString(),
       capacity: null, available: null, rsvp: row.rsvp, rsvpVersion: 0, canClaimSeat: false, reminderMinutes: row.reminderMinutes } }));
-  return [...listed, ...others];
+  // A ministry's own list shows no answer given on the event's public page: the person's registration fills it in.
+  const answers = new Map(mine.map((row) => [`${row.tenantId}:${row.eventId}`, row.rsvp]));
+  return [...listed.map((row) => (row.event.rsvp ? row : { ...row, event: { ...row.event, rsvp: answers.get(`${row.tenantId}:${row.event.id}`) ?? null } })), ...others];
 }
 
 /**

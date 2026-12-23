@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
 import { personalReminders as reminders } from "../db/schema";
@@ -50,3 +50,7 @@ export function writeReminder(db: Database, userId: string, raw: unknown) {
     return row;
   });
 }
+
+/** The person's reminder names by id, for their own Activity screen. */
+export const listReminderTitles = (db: Database, userId: string) => withUser(db, userId, (tx) => tx.select({ id: reminders.id, title: reminders.title }).from(reminders)
+  .where(eq(reminders.userId, userId)).orderBy(desc(reminders.updatedAt)).limit(100));

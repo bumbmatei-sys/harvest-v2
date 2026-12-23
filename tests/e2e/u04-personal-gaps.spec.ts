@@ -43,6 +43,25 @@ test("reminder in Activity, note from an event, and one Library tile", async ({ 
   expect((await page.request.put(`${events}/communities/${community.id}`, { headers: { origin }, data: {} })).ok()).toBe(true);
   expect((await page.request.put(`${events}/rsvp`, { headers: { origin }, data: { state: "going", expectedVersion: 0 } })).ok()).toBe(true);
 
+  // An event of the ministry in no community and with no public page: its owner sees it, with no answer button (the community route would refuse).
+  const lone = randomUUID(), loneUrl = `/api/workspaces/${tenant}/events/${lone}`;
+  expect((await page.request.put(loneUrl, { headers: { origin }, data: { version: 0, title: "Elders meeting", description: "", timeZone: "UTC", capacity: null, reminderMinutes: null, joinUrl: null,
+    startsAt: new Date(start + 7_200_000).toISOString(), endsAt: new Date(start + 9_000_000).toISOString() } })).ok()).toBe(true);
+  expect((await page.request.patch(loneUrl, { headers: { origin }, data: { action: "publish", version: 1 } })).ok()).toBe(true);
+  await page.goto("/account/events");
+  const list = page.locator("[data-personal-events]");
+  await list.getByRole("button", { name: /Elders meeting/ }).click();
+  const drawer = page.getByRole("dialog");
+  await expect(drawer).toBeVisible();
+  await expect(drawer.getByRole("button", { name: /RSVP|Going/ })).toHaveCount(0);
+  await drawer.getByRole("button", { name: /Close/ }).click();
+  // The one in a community changes its answer from the list and back.
+  await list.getByRole("button", { name: /Soon supper/ }).click();
+  await drawer.getByRole("button", { name: "Going", exact: true }).click();
+  await expect(drawer.getByRole("button", { name: "RSVP", exact: true })).toBeVisible();
+  await drawer.getByRole("button", { name: "RSVP", exact: true }).click();
+  await expect(drawer.getByRole("button", { name: "Going", exact: true })).toBeVisible();
+  await audit(page, "event-drawer");
   await page.goto("/account/activity");
   const reminder = page.locator("[data-activity-row=eventReminder]");
   await expect(reminder).toContainText("Soon supper");

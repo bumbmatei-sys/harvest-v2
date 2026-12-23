@@ -11,6 +11,7 @@ import { freeCreateOptions } from "@/server/free-create";
 import { pageSession } from "@/server/page-session";
 import { listPersonalActivity } from "@/server/personal-activity";
 import { dueEventReminders } from "@/server/my-events";
+import { listReminderTitles } from "@/server/personal-reminders";
 import { getFormatter } from "next-intl/server";
 import { parseActivityKind, personalActivity, personalActivityKinds, type PersonalActivityRow } from "@/lib/personal-home";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
@@ -47,6 +48,7 @@ export default async function PersonalActivityPage({ searchParams }: { searchPar
   // A follow row names the ministry; one whose page is gone says so. A followed church links to the directory, so it is left out while the directory is off.
   const ministryName = new Map(followed.map((ministry) => [`church-${ministry.tenantId}`, ministry.name]));
   const rows = personalActivity({ notes, courses, communities, own: churchDirectoryListingEnabled() ? own : own.filter((item) => item.type !== "church"), feed: feed.items, reminders }, kind), format = await getFormatter();
+  const reminderNames = new Map((await listReminderTitles(db, session.user.id)).map((item) => [`reminder-${item.id}`, item.title]));
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "home", page: "activity", signedIn: true, name: session.user.name, returnTo: "/account/activity", create };
   const on = (at: string) => format.dateTime(new Date(at), { day: "numeric", month: "short" });
   const meta = (row: PersonalActivityRow) => row.kind === "note" ? (row.course ? t("noteIn", { course: row.course }) : t("note"))
@@ -54,6 +56,8 @@ export default async function PersonalActivityPage({ searchParams }: { searchPar
     : row.kind === "eventReminder" ? t("eventReminder", { when: format.dateTime(new Date(row.startsAt), { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: row.timeZone }) })
     : "from" in row ? t(row.kind, { from: row.from, date: on(row.at) }) : on(row.at);
   const title = (row: PersonalActivityRow) => {
+    // A plain reminder is named by its own words: this screen is the person's alone (the activity API still carries no titles).
+    if (row.kind === "reminder") return reminderNames.get(row.key) || t(`own.reminder`);
     if ("title" in row) return row.title || t("untitled");
     if (row.kind !== "church") return t(`own.${row.kind}`);
     const name = ministryName.get(row.key);
