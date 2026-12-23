@@ -20,6 +20,13 @@ describe("page cards", () => {
     expect(html).not.toContain("data-calm-cover");
     expect(links(html)).toBe(0);
   });
+  it("makes a card or row with no button one link from edge to edge", () => {
+    const card = renderToStaticMarkup(createElement(MediaCard, { seed: "1", title: "Foundations", link: { href: "/c/x" } }));
+    expect(card).toMatch(/^<a [^>]*href="\/c\/x"/);
+    const row = renderToStaticMarkup(createElement(CardRows, null, createElement(CardRow, { title: "Sunday", link: { href: "/x" } })));
+    expect(row).toMatch(/<li[^>]*><a [^>]*min-h-14/);
+    expect(links(card) + links(row)).toBe(2);
+  });
   it("shows a fundraiser's amount only from five supporters", () => {
     const card = (supporters: number) => renderToStaticMarkup(createElement(FundraiserCard, { seed: "1", title: "A boat", supporters, percent: 64, amount: "€3,200 of €5,000", amountLabel: "64%" }));
     expect(card(4)).not.toContain("3,200");
