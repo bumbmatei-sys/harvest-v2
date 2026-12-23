@@ -19,7 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
 // Projection mode: the code as large as the screen allows, black on white whatever the theme,
 // with the short URL beneath for people who cannot scan. Covers the app shell.
-export default async function LinkProjection({ params }: { params: Promise<{ tenantId: string; campaignId: string; linkId: string }> }) {
+export default async function LinkProjection({ params, searchParams }: { params: Promise<{ tenantId: string; campaignId: string; linkId: string }>; searchParams: Promise<{ from?: string }> }) {
   const t = await getTranslations("ConnectLinks"), session = await pageSession(), { tenantId, campaignId, linkId } = await params;
   if (![tenantId, campaignId, linkId].every((id) => uuidInput.safeParse(id).success)) notFound();
   const data = await getConnectLink(getDb(), session.user.id, tenantId, campaignId, linkId)
@@ -29,7 +29,7 @@ export default async function LinkProjection({ params }: { params: Promise<{ ten
   return <div data-projection className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-background text-foreground">
     <div className="flex items-center justify-between gap-3 px-4 py-3 lg:px-6">
       <h1 className="text-sm font-medium text-muted-foreground">{t("presentTitle")}</h1>
-      <Button asChild variant="outline" className="min-h-11"><Link href={`/workspaces/${tenantId}/campaigns/${campaignId}/connect`}><X aria-hidden="true" />{t("presentExit")}</Link></Button>
+      <Button asChild variant="outline" className="min-h-11"><Link href={(await searchParams).from === "link" ? `/workspaces/${tenantId}/connect/links/${linkId}` : `/workspaces/${tenantId}/campaigns/${campaignId}/connect`}><X aria-hidden="true" />{t("presentExit")}</Link></Button>
     </div>
     {view.status !== "published" && <p role="status" className="mx-4 flex items-center gap-2 rounded-lg border border-destructive p-3 text-sm font-medium lg:mx-6">
       <TriangleAlert className="size-4 shrink-0 text-destructive" aria-hidden="true" />{t("presentNotLive")}</p>}

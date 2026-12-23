@@ -2,12 +2,12 @@
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Archive, CalendarClock, CircleCheck, CircleDashed, CircleX, Info, Pause, RefreshCw, Rocket } from "lucide-react";
+import { Archive, CalendarClock, CircleX, Pause, RefreshCw, Rocket } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { useRequest } from "@/hooks/use-request";
 import type { EffectiveLinkStatus, LinkAction, LinkOutcome } from "@/lib/connect-links";
@@ -23,18 +23,15 @@ function localValue(iso: string | null) {
   return new Date(date.getTime() - offset).toISOString().slice(0, 16);
 }
 
-export function LinkActions({ endpoint, status, publicCode, expiresAt, checks }: {
-  endpoint: string; status: EffectiveLinkStatus; publicCode: string; expiresAt: string | null; checks: Check[];
-}) {
-  const t = useTranslations("ConnectLinks");
-  const router = useRouter(), request = useRequest(), id = useId();
-  const [busy, setBusy] = useState<LinkAction | null>(null), [error, setError] = useState(""), [notice, setNotice] = useState("");
-  const [publishOpen, setPublishOpen] = useState(false), [expiry, setExpiry] = useState(localValue(expiresAt));
-  const blocked = checks.some((check) => check.state === "fail");
+export type LinkCheck = Check;
 
-  async function run(action: LinkAction) {
+/** The one request every link control makes, with its busy, error and done states. */
+export function useLinkAction(endpoint: string, publicCode: string) {
+  const t = useTranslations("ConnectLinks");
+  const router = useRouter(), request = useRequest();
+  const [busy, setBusy] = useState<LinkAction | null>(null), [error, setError] = useState(""), [notice, setNotice] = useState("");
+  async function run(action: LinkAction, expiresAtValue: string | null = null) {
     setBusy(action); setError(""); setNotice("");
-    const expiresAtValue = action === "publish" && expiry ? new Date(expiry).toISOString() : null;
     const result = await request<{ outcome: LinkOutcome }>(endpoint, { method: "POST", body: { action, expectedCode: publicCode, ...(action === "publish" ? { expiresAt: expiresAtValue } : {}) } });
     setBusy(null);
     if (!result.ok) {
@@ -47,6 +44,40 @@ export function LinkActions({ endpoint, status, publicCode, expiresAt, checks }:
     router.refresh();
     return true;
   }
+  return { busy, error, setError, notice, run };
+}
+
+/** "Publish this link?": the end date is optional, and only what stands in the way is listed (founder plan, 13 Dec). */
+export function PublishDialog({ open, onOpenChange, title, expiresAt, checks, action, trigger }: {
+  open: boolean; onOpenChange: (open: boolean) => void; title?: string; expiresAt: string | null; checks: Check[]; action: ReturnType<typeof useLinkAction>; trigger?: React.ReactNode;
+}) {
+  const t = useTranslations("ConnectLinks"), id = useId();
+  const [expiry, setExpiry] = useState(localValue(expiresAt)), [seen, setSeen] = useState(open);
+  if (seen !== open) { setSeen(open); if (open) setExpiry(localValue(expiresAt)); }
+  const blockers = checks.filter((check) => check.state === "fail"), { busy, error } = action;
+  return <Dialog open={open} onOpenChange={(value) => { if (!busy) { onOpenChange(value); action.setError(""); } }}>
+    {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
+    <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[560px]">
+      <DialogHeader><DialogTitle>{title ?? t("publishTitle")}</DialogTitle><DialogDescription>{t("publishDescription")}</DialogDescription></DialogHeader>
+      {blockers.map((check) => <Alert key={check.key} variant="destructive"><CircleX aria-hidden="true" /><AlertDescription>{t(`blockers.${check.key as "checkForm"}`)}</AlertDescription></Alert>)}
+      <Field><FieldLabel htmlFor={`${id}-expiry`}>{t("expiry")}</FieldLabel>
+        <Input id={`${id}-expiry`} type="datetime-local" value={expiry} onChange={(event) => setExpiry(event.target.value)} className="min-h-11" /></Field>
+      {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
+      <DialogFooter>
+        <DialogClose asChild><Button type="button" variant="ghost" className="min-h-11" disabled={busy !== null}>{t("cancel")}</Button></DialogClose>
+        <Button type="button" className="min-h-11" disabled={busy !== null || blockers.length > 0} onClick={() => void action.run("publish", expiry ? new Date(expiry).toISOString() : null).then((ok) => { if (ok) onOpenChange(false); })}>
+          {busy === "publish" ? t("publishing") : t("publishSubmit")}</Button>
+      </DialogFooter>
+    </DialogContent>
+  </Dialog>;
+}
+
+export function LinkActions({ endpoint, status, publicCode, expiresAt, checks }: {
+  endpoint: string; status: EffectiveLinkStatus; publicCode: string; expiresAt: string | null; checks: Check[];
+}) {
+  const t = useTranslations("ConnectLinks");
+  const action = useLinkAction(endpoint, publicCode), { busy, error, notice, run } = action;
+  const [publishOpen, setPublishOpen] = useState(false);
 
   const confirm = (action: Exclude<LinkAction, "publish">, Icon: typeof Pause, variant: "outline" | "destructive") => {
     const key = action === "disable" ? "disable" : action;
@@ -59,30 +90,8 @@ export function LinkActions({ endpoint, status, publicCode, expiresAt, checks }:
   const publishLabel = status === "draft" ? t("publish") : status === "published" ? t("updateExpiry") : t("republish");
   return <div className="space-y-3">
     <div className="flex flex-wrap gap-2">
-      <Dialog open={publishOpen} onOpenChange={(value) => { if (!busy) { setPublishOpen(value); setError(""); setExpiry(localValue(expiresAt)); } }}>
-        <DialogTrigger asChild><Button type="button" size="sm" variant={status === "published" ? "outline" : "default"} className="min-h-11" disabled={busy !== null}>{status === "published" ? <CalendarClock aria-hidden="true" /> : <Rocket aria-hidden="true" />}{publishLabel}</Button></DialogTrigger>
-        <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[560px]">
-          <DialogHeader><DialogTitle>{t("publishTitle")}</DialogTitle><DialogDescription>{t("publishDescription")}</DialogDescription></DialogHeader>
-          <ul className="divide-y rounded-lg border" aria-label={t("publishTitle")}>
-            {checks.map((check) => {
-              const Icon = check.state === "pass" ? CircleCheck : check.state === "fail" ? CircleX : check.key === "checkResponses" ? Info : CircleDashed;
-              return <li key={check.key} className="flex items-start gap-3 p-3 text-sm">
-                <Icon className={check.state === "fail" ? "mt-0.5 size-4 shrink-0 text-destructive" : "mt-0.5 size-4 shrink-0 text-muted-foreground"} aria-hidden="true" />
-                <span className={check.state === "fail" ? "font-medium" : undefined}>{t(check.key)}</span>
-              </li>;
-            })}
-          </ul>
-          <Field><FieldLabel htmlFor={`${id}-expiry`}>{t("expiry")}</FieldLabel>
-            <Input id={`${id}-expiry`} type="datetime-local" value={expiry} onChange={(event) => setExpiry(event.target.value)} className="min-h-11" aria-describedby={`${id}-expiry-help`} />
-            <FieldDescription id={`${id}-expiry-help`}>{t("expiryHelp")}</FieldDescription></Field>
-          {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-          <DialogFooter>
-            <DialogClose asChild><Button type="button" variant="ghost" className="min-h-11" disabled={busy !== null}>{t("cancel")}</Button></DialogClose>
-            <Button type="button" className="min-h-11" disabled={busy !== null || blocked} onClick={() => void run("publish").then((ok) => { if (ok) setPublishOpen(false); })}>
-              {busy === "publish" ? t("publishing") : t("publishSubmit")}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <PublishDialog open={publishOpen} onOpenChange={setPublishOpen} expiresAt={expiresAt} checks={checks} action={action}
+        trigger={<Button type="button" size="sm" variant={status === "published" ? "outline" : "default"} className="min-h-11" disabled={busy !== null}>{status === "published" ? <CalendarClock aria-hidden="true" /> : <Rocket aria-hidden="true" />}{publishLabel}</Button>} />
       {status === "published" || status === "expired" ? confirm("disable", Pause, "outline") : null}
       {confirm("rotate", RefreshCw, "outline")}
       {confirm("archive", Archive, "destructive")}

@@ -88,8 +88,25 @@ test("Connect on phones: QR & links, link detail, Responses, response detail and
       await expect(page).toHaveURL(new RegExp(`/connect/links/${link.id}$`));
       await expect(page.locator("[data-connect-link-detail] svg[role=img]")).toBeVisible();
       await expect(page.getByRole("button", { name: /^Copy / })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Download" })).toBeVisible();
+      // One main button by state; a live link's is Share, with the rest under More (docs/plans/connect-qr-links.md).
+      const actions = page.locator("[data-link-actions]");
+      await expect(actions.getByRole("button", { name: "Share" })).toBeVisible();
       await checkScreen(page, "link-detail");
+      await actions.getByRole("button", { name: "Share" }).click();
+      const share = page.getByRole("dialog", { name: "Share" });
+      await expect(share.getByRole("button", { name: "Copy link" })).toBeVisible();
+      await expect(share.getByRole("link", { name: "For printing (PDF, A4)" })).toHaveAttribute("href", /format=pdf&palette=standard/);
+      await share.getByRole("button", { name: "Ministry colours" }).click();
+      await expect(share.getByRole("link", { name: "Image (PNG)" })).toHaveAttribute("href", /format=png&palette=brand/);
+      await checkScreen(page, "link-share", { targets: false });
+      await page.keyboard.press("Escape");
+      await page.getByRole("button", { name: "More" }).filter({ visible: true }).click();
+      for (const name of ["Change end date", "Pause", "Replace code", "Retire link"]) await expect(page.getByRole("menuitem", { name })).toBeVisible();
+      await page.keyboard.press("Escape");
+      // Preview comes back to this page.
+      await page.getByRole("link", { name: "Preview as a guest" }).click();
+      await page.getByRole("link", { name: "QR codes and short links" }).click();
+      await expect(page).toHaveURL(new RegExp(`/connect/links/${link.id}$`));
     });
     await test.step(`Responses at ${width}`, async () => {
       await page.goto(`${root}/connect/responses`);
@@ -127,6 +144,17 @@ test("Connect on phones: QR & links, link detail, Responses, response detail and
     await expect(page.getByRole("table")).toBeVisible();
     await expect(page.locator("[data-connect-links]")).toBeHidden();
     await checkScreen(page, "links");
+    await page.goto(`${root}/connect/links/${link.id}`);
+    await expect(page.locator("[data-link-actions]").getByRole("button", { name: "Share" })).toBeVisible();
+    await checkScreen(page, "link-detail");
+    // A draft's one button is Publish; the sheet asks nothing it does not need.
+    await page.goto(`${root}/connect/links`);
+    await page.getByRole("link", { name: "Welcome table" }).first().click();
+    await page.locator("[data-link-actions]").getByRole("button", { name: "Publish", exact: true }).click();
+    const publish = page.getByRole("dialog", { name: "Publish this link?" });
+    await expect(publish.getByLabel("Expiry (optional)")).toBeVisible();
+    await checkScreen(page, "link-publish");
+    await publish.getByRole("button", { name: "Cancel" }).click();
     await page.goto(`${root}/connect/responses`);
     await expect(page.getByRole("table")).toBeVisible();
     await page.getByRole("button", { name: /^Open response / }).first().click();
