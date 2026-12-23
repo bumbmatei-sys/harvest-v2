@@ -22,6 +22,24 @@ test("desktop polish: store, events, audience, forms and connect at 1280", async
   expect(Math.abs(gap)).toBeLessThanOrEqual(1);
   await noSideways();
 
+  // The title stands clear of the card under it.
+  const title = (await page.getByRole("heading", { level: 1, name: "Store" }).boundingBox())!;
+  const under = (await page.locator("[data-store-dashboard] > :nth-child(2)").boundingBox())!;
+  expect(under.y - (title.y + title.height)).toBeGreaterThanOrEqual(20);
+
+  // A long title gives way in the Courses and Products tables: the row's buttons stay inside them.
+  const long = "A very long course title about prayer, scripture and serving our neighbours together through the whole of Lent";
+  for (const [kind, list] of [["course", "courses"], ["download", "products"]] as const) {
+    const made = await page.request.post(`/api/workspaces/${tenant}/catalog`, { headers: { origin }, data: { kind, title: long, slug: `long-${list}-${Date.now()}` } });
+    expect(made.status(), await made.text()).toBeLessThan(300);
+    await page.goto(`${root}/${list}`);
+    const table = page.getByRole("table");
+    const edit = (await table.getByRole("link", { name: new RegExp(`^Edit`) }).first().boundingBox())!;
+    const area = (await table.locator("xpath=..").boundingBox())!;
+    expect(edit.x + edit.width, list).toBeLessThanOrEqual(area.x + area.width + 1);
+    await noSideways();
+  }
+
   await page.goto(`${root}/store/analytics`);
   await expect(page.getByRole("heading", { level: 1, name: "Store analytics" })).toBeVisible();
 

@@ -59,7 +59,7 @@ export default async function StoreDashboardPage({ params }: { params: Promise<{
   // The public store page answers only once something on it is public.
   if (pageDone || published > 0) tools.push({ id: "viewStore", label: t("tool.viewStore"), icon: Compass, href: `/creators/${encodeURIComponent(tenantId)}`, tone: (tools.length % 4) as StoreTool["tone"], external: true });
 
-  return <div className="min-w-0 space-y-6" data-store-dashboard="">
+  return <div className="flex min-w-0 flex-col gap-6" data-store-dashboard="">
     <h1 className="sr-only text-page-title font-semibold tracking-tight lg:not-sr-only">{t("title")}</h1>
     {published === 0 && <EmptyState icon={ShoppingBag} solid title={t("startTitle")} description={t("startLine")} headingLevel={2} className="shadow-soft rounded-2xl" />}
     <StoreChecklist label={t("stepsLabel")} steps={steps} />

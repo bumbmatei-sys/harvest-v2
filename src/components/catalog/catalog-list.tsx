@@ -60,9 +60,10 @@ export function CatalogList({ tenantId, kind, initial, canManage }: { tenantId: 
   const tableRows: DataTableRow[] = shown.map((row) => ({
     id: row.id, label: row.title,
     cells: {
-      title: <span className="flex min-w-0 items-center gap-3">
+      // A long title or address gives way, so "Open page" and "Edit" stay inside the table at 1280.
+      title: <span className="flex w-max max-w-[14rem] min-w-0 items-center gap-3 whitespace-normal min-[1440px]:max-w-[24rem]">
         <CatalogCover src={canManage && row.coverFileId ? editorCoverSrc(tenantId, row.id, row.coverFileId) : null} kind={row.kind} className="size-10 shrink-0 rounded-lg border" />
-        <span className="min-w-0"><Link href={`${root}/${row.id}`} className="block truncate font-medium underline-offset-4 hover:underline">{row.title}</Link>
+        <span className="min-w-0"><Link href={`${root}/${row.id}`} className="line-clamp-2 font-medium wrap-anywhere underline-offset-4 hover:underline">{row.title}</Link>
           <span className="block truncate text-xs text-muted-foreground" dir="ltr">{publicPath(row.kind, row.slug)}</span></span></span>,
       kind: t(`kinds.${row.kind}`),
       state: <StatusBadge tone={stateTone(row.state)} label={t(`states.${row.state}`)} dot />,
