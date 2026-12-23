@@ -3862,7 +3862,9 @@
     "hosted": "Hosted",
     "hostedEmpty": "You don't host a community.",
     "open": "Open",
+    "openNamed": "Open {name}",
     "manage": "Manage",
+    "manageNamed": "Manage {name}",
     "expires": "Expires {date, date, medium}",
     "status": {
       "draft": "Draft",

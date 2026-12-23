@@ -100,7 +100,8 @@ for (const [size, width, height] of [["390", 390, 844], ["1440", 1440, 900]] as 
     await dialog.getByRole("button", { name: "Join", exact: true }).click();
     await expect(person).toHaveURL(new RegExp(`/communities/${circle}/forum$`));
     await person.goto("/account/communities");
-    await expect(person.locator("main").getByText("Olive circle").filter({ visible: true }).first()).toBeVisible();
+    if (wide) await expect(person.getByRole("link", { name: "Open Olive circle" })).toBeVisible();
+    else await expect(person.locator("main").getByText("Olive circle").filter({ visible: true }).first()).toBeVisible();
 
     // Join the free course. The church page does not list courses yet, so the person arrives by the course's own link.
     await person.goto(`/courses/${slug}`);
@@ -168,8 +169,11 @@ for (const [size, width, height] of [["390", 390, 844], ["1440", 1440, 900]] as 
     await expect(person.getByText("In the beginning was the Word").filter({ visible: true }).first()).toBeVisible();
     await shot(person, `4-reading-${size}`);
 
-    // Private things of their own: a note, a prayer and a highlighted verse.
-    const secret = { note: `Private note ${stamp}`, prayer: `Private prayer ${stamp}` };
+    // Private things of their own: a note, a prayer, a highlighted verse and a note on the course's lesson.
+    const secret = { note: `Private note ${stamp}`, prayer: `Private prayer ${stamp}`, lesson: `Private lesson note ${stamp}` };
+    const [{ id: lessonId }] = (await admin.q("select id from catalog_lessons where item_id = $1 order by position limit 1", [course.id])) as { id: string }[];
+    const noted = await person.request.put(`/api/catalog/${slug}/lessons/${lessonId}/note`, { headers, data: { body: secret.lesson } });
+    expect(noted.ok(), await noted.text()).toBe(true);
     expect((await person.request.post("/api/account/notes", { headers, data: { action: "note", title: secret.note, body: secret.note } })).ok()).toBe(true);
     expect((await person.request.post("/api/account/prayers", { headers, data: { action: "create", title: secret.prayer, body: secret.prayer } })).ok()).toBe(true);
     expect((await person.request.post("/api/account/bible/saved", { headers, data: { kind: "highlight", version: "KJV", range: { book: "JHN", chapter: 3, verse: 16 }, color: "sage" } })).ok()).toBe(true);
@@ -191,26 +195,34 @@ for (const [size, width, height] of [["390", 390, 844], ["1440", 1440, 900]] as 
     await expect(person.locator('[data-serving-shift="Sunday welcome"]')).toBeVisible();
     await shot(person, `6-serving-${size}`);
 
-    // The church, which also runs the course and asked them to serve, sees none of it: not the note, prayer, highlight or that it is their home church.
+    // The church, which also runs the course and asked them to serve, sees none of it: not the notes, prayer, highlight or that it is their home church.
+    // Every read answers, so an absent word is absent from a real page.
+    // Nothing above puts the person in the church's People; staff add them, and their page is read below.
+    const added = await owner.request.post(`/api/workspaces/${tenant}/contacts`, { headers, data: { name, email } });
+    expect(added.status(), await added.text()).toBe(201);
+    const contact = ((await added.json()) as { id: string }).id;
     const seen: string[] = [];
-    for (const path of ["contacts", "members", "church-directory", "inquiries", `catalog/${course.id}`, "audience", "home"]) {
+    for (const path of ["contacts", "church-directory", "inquiries", `catalog/${course.id}`, `catalog/${course.id}/progress`, "home"]) {
       const response = await owner.request.get(`/api/workspaces/${tenant}/${path}`);
-      if (response.ok()) seen.push(path + " " + await response.text());
+      expect(response.status(), path).toBe(200);
+      seen.push(path + " " + await response.text());
     }
-    expect(seen.length).toBeGreaterThan(3);
-    for (const [path] of [["crm/people"], ["volunteers"]]) {
-      await owner.goto(`/workspaces/${tenant}/${path}`);
-      await expect(owner.locator("main")).toBeVisible();
-      seen.push(path + " " + await owner.locator("body").innerText());
+    // The pages that name the person: the name is there first, then none of their private things.
+    for (const path of [`/workspaces/${tenant}/volunteers?tab=rota&day=${sunday}`, `/workspaces/${tenant}/events/${eventId}/roster`, `/communities/${circle}/members`, `/workspaces/${tenant}/crm/people/${contact}`, `/workspaces/${tenant}/crm/people`]) {
+      const response = await owner.goto(path);
+      expect(response!.status(), path).toBe(200);
+      // Volunteers names a person by their round initials; the other pages in words.
+      await expect(owner.locator("main").getByText(name).or(owner.locator("main").getByRole("img", { name })).filter({ visible: true }).first(), path).toBeVisible();
+      seen.push(path.replace(/\s/g, "") + " " + await owner.locator("body").innerText());
     }
     for (const text of seen) {
-      for (const value of [secret.note, secret.prayer, "JHN", "John 3:16"]) expect(text, `${text.split(" ")[0]} shows ${value}`).not.toContain(value);
+      for (const value of [secret.note, secret.prayer, secret.lesson, "JHN", "John 3:16"]) expect(text, `${text.split(" ")[0]} shows ${value}`).not.toContain(value);
       expect(text, `${text.split(" ")[0]} names their home church`).not.toMatch(/homeChurch|home church/i);
     }
     // The personal routes answer the church's owner with their own things only.
     for (const path of ["notes", "prayers", "bible/saved", "home-church"]) {
       const own = await (await owner.request.get(`/api/account/${path}`)).text();
-      for (const value of [secret.note, secret.prayer, "JHN", tenant]) expect(own, path).not.toContain(value);
+      for (const value of [secret.note, secret.prayer, secret.lesson, "JHN", tenant]) expect(own, path).not.toContain(value);
     }
 
   } finally {
