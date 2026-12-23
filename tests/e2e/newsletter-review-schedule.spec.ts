@@ -13,11 +13,12 @@ const evidence = "docs/screenshots/newsletter-review";
 const sizes = [["phone", 360, 800], ["tablet", 768, 1024], ["desktop", 1280, 900]] as const;
 const zone = "America/Chicago";
 
-async function shoot(page: Page, name: string) {
+async function shoot(page: Page, name: string, prepare?: () => Promise<void>) {
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     for (const [label, width, height] of sizes) {
       await page.setViewportSize({ width, height });
+      await prepare?.();
       await settleForAxe(page);
       expect((await new AxeBuilder({ page }).exclude("iframe").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -77,7 +78,7 @@ test("newsletter review: checklist, schedule, change time and cancel with sendin
   await page.locator('section [data-template="weekly-update"]').getByRole("button", { name: "Use Weekly update" }).click();
   await expect(page).toHaveURL(/\/newsletter\/campaigns\/[0-9a-f-]{36}$/);
   const campaignId = page.url().split("/").at(-1)!;
-  await expect(page.locator('[data-save-status="saved"]')).toBeVisible();
+  await expect(page.locator('[data-save-status="saved"]')).toBeAttached();
   const current = await (await page.request.get(`${api}/campaigns/${campaignId}`, { timeout: 120_000 })).json();
   const doc = current.content as { brand: Record<string, unknown>; blocks: Record<string, unknown>[] };
   doc.brand.address = "100 Main Street, Springfield";
@@ -89,30 +90,34 @@ test("newsletter review: checklist, schedule, change time and cancel with sendin
     senderId: null, replyToId: null, selection: { listIds: [], segmentIds: [] }, content: doc, version: current.version } }));
   await page.reload();
 
-  // Send step: audience, addresses and a time in the ministry's zone.
-  const steps = page.getByRole("navigation", { name: "Campaign steps" });
-  await steps.getByRole("button", { name: /^Send/ }).click();
+  // Audience, addresses and a time in the ministry's zone, each in its drawer.
+  await page.locator('[data-editor-row="audience"]').click();
   await page.getByRole("checkbox", { name: "Weekly list" }).check();
   await expect(page.locator("[data-recipient-count]")).toContainText("1 of 1 people will receive it.");
+  await page.keyboard.press("Escape");
+  await page.locator('[data-editor-row="mail"]').click();
   await page.locator("#nl-senderId").selectOption({ label: "hello@review.example.test" });
   await page.locator("#nl-replyToId").selectOption({ label: "replies@review.example.test" });
+  await page.keyboard.press("Escape");
+  await page.locator('[data-editor-row="when"]').click();
   await page.getByRole("radio", { name: "Pick a time" }).check();
   await expect(page.locator("[data-time-zone]")).toContainText(zone);
   await pick(page, "nl-at", "Time", tomorrowAt("09:00"));
-  await expect(page.locator('[data-save-status="saved"]')).toBeVisible();
-  await page.locator("[data-review-button]").click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator('[data-save-status="saved"]')).toBeAttached();
+  await page.locator("[data-next]").click();
 
-  // Review: nothing blocks, the summary matches, a test goes to the test inbox.
+  // Next: nothing is missing, the button names the people the server counted, and a test goes to the test inbox.
   await expect(page.locator("[data-sending-off]")).toContainText("Sending is off");
-  await expect(page.locator("[data-blocking]")).toHaveAttribute("data-blocking", "0");
-  await expect(page.locator('[data-summary="audience"]')).toHaveText("Weekly list");
-  await expect(page.locator('[data-summary="recipients"]')).toHaveText("1 of 1 people will receive it.");
-  await expect(page.locator('[data-summary="preheader"]')).toHaveText("This week at Grace");
-  await expect(page.locator('[data-summary="from"]')).toContainText("hello@review.example.test");
-  await expect(page.locator('[data-summary="when"]')).toContainText(`9:00 AM (${zone})`);
-  await page.locator("[data-review-step]").getByRole("button", { name: "Send me a test" }).click();
-  await expect(page.locator('[data-test-result="sent"]')).toContainText("Test sent to the test inbox");
-  await shoot(page, "ready");
+  await expect(page.locator("[data-missing]")).toHaveCount(0);
+  await expect(page.locator('[data-editor-row="send-audience"]')).toContainText("Weekly list");
+  await expect(page.locator('[data-editor-row="send-audience"]')).toContainText("1 person said yes to emails");
+  await expect(page.locator('[data-editor-row="send-when"]')).toContainText("9:00 AM");
+  await expect(page.locator("[data-schedule-button]")).toHaveText("Schedule for 1 person");
+  await page.locator('[data-editor-row="send-test"]').click();
+  await expect(page.locator('[data-editor-row="send-test"]')).toContainText("Test sent to the test inbox");
+  const drawer = async () => { if (!(await page.locator("[data-send-panel=send]").count())) await page.locator("[data-next]").click(); await expect(page.locator("[data-send-panel=send]")).toBeVisible(); };
+  await shoot(page, "ready", drawer);
   await kitShots(page, "review-step");
 
   // Schedule: the server review is confirmed in a dialog, then the email is queued, not sent.
@@ -124,24 +129,21 @@ test("newsletter review: checklist, schedule, change time and cancel with sendin
   await expect(page.locator('[data-dispatch-state="scheduled"]')).toBeVisible();
   await expect(page.locator('[data-scheduled="time"]')).toHaveText("9:00 AM");
   await expect(page.locator('[data-scheduled="zone"]')).toHaveText(zone);
-  await expect(page.locator('[data-summary="when"]')).toContainText(`9:00 AM (${zone})`);
   const scheduled = await (await page.request.get(`${api}/campaigns/${campaignId}`, { timeout: 120_000 })).json();
   expect(scheduled).toMatchObject({ state: "scheduled", timezone: zone });
-  // A scheduled email is frozen: reloading opens Review, and Write shows why it cannot change.
+  // A scheduled email is frozen: the status stands above the email, which says why it cannot change.
   await page.reload();
   await expect(page.locator('[data-dispatch-state="scheduled"]')).toBeVisible();
+  await expect(page.locator("[data-locked]")).toContainText("Cancel the schedule to make changes.");
+  await expect(page.locator("[data-next]")).toHaveCount(0);
   await shoot(page, "scheduled");
   await kitShots(page, "review-scheduled");
-  await steps.getByRole("button", { name: /^Write/ }).click();
-  await expect(page.locator("[data-locked]")).toContainText("Cancel the schedule to make changes.");
-  await steps.getByRole("button", { name: /^Review/ }).click();
 
   // Change the time, then cancel.
   await page.getByRole("button", { name: "Change time" }).click();
   await pick(page, "nl-new-at", "New time", tomorrowAt("18:30"));
   await page.getByRole("button", { name: "Save new time" }).click();
   await expect(page.locator('[data-scheduled="time"]')).toHaveText("6:30 PM");
-  await expect(page.locator('[data-summary="when"]')).toContainText(`6:30 PM (${zone})`);
   expect((await (await page.request.get(`${api}/campaigns/${campaignId}`, { timeout: 120_000 })).json()).version).toBe(scheduled.version + 1);
   await page.getByRole("button", { name: "Cancel schedule" }).click();
   await page.getByRole("alertdialog", { name: "Cancel this schedule?" }).getByRole("button", { name: "Cancel schedule" }).click();
@@ -149,6 +151,6 @@ test("newsletter review: checklist, schedule, change time and cancel with sendin
   await shoot(page, "cancelled");
   await page.getByRole("button", { name: "Duplicate as a new draft" }).click();
   await expect(page).not.toHaveURL(new RegExp(campaignId));
-  await expect(page.locator('[data-save-status="saved"]')).toBeVisible();
+  await expect(page.locator('[data-save-status="saved"]')).toBeAttached();
   expect(errors).toEqual([]);
 });

@@ -7,13 +7,16 @@ import { useTranslations } from "next-intl";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
 import { Bold, GripVertical, Italic, Link as LinkIcon, Trash2, Type } from "lucide-react";
+import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { RichTextView } from "@/components/rich-text/rich-text-view";
 import { publicFilePath } from "@/lib/files";
 import { defaultBrand, fontStacks, httpsUrl, radiusPx, type EmailBlock, type EmailDocument } from "@/lib/email/blocks";
-import { onColor, readable } from "@/lib/email/render";
+import { onColor, readable, tint } from "@/lib/email/render";
 import { emailColors } from "@/lib/email/email-theme-registry";
 import { safeHref, type RichDoc } from "@/lib/rich-text";
 import { cn } from "@/lib/utils";
@@ -34,27 +37,40 @@ function Field({ value, onChange, label, className, max }: { value: string; onCh
   const [editing, setEditing] = useState(false), merge = useContext(Merge);
   return <textarea rows={1} aria-label={label} placeholder={label} maxLength={max} value={editing ? value : merge(value)} onChange={(event) => onChange(event.target.value)}
     onFocus={() => setEditing(true)} onBlur={() => setEditing(false)}
-    className={cn("block w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-inherit outline-none [field-sizing:content] placeholder:text-current placeholder:opacity-40 focus-visible:ring-0", className)} />;
+    className={cn("block min-h-6 w-full min-w-16 resize-none overflow-hidden border-0 bg-transparent p-0 text-inherit outline-none [field-sizing:content] placeholder:text-current placeholder:opacity-40 focus-visible:ring-0", className)} />;
 }
 
 function Picture({ tenantId, url, fileId, alt, empty, onTap, className }: { tenantId: string; url: string; fileId?: string; alt: string; empty: string; onTap: () => void; className?: string }) {
   const src = fileId ? publicFilePath(tenantId, fileId) : httpsUrl(url);
-  return <button type="button" onClick={onTap} data-canvas-picture="" className={cn("block w-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", !src && "grid min-h-32 place-items-center bg-muted text-sm text-muted-foreground", className)}>
+  return <button type="button" onClick={onTap} data-canvas-picture="" className={cn("block w-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", !src && "grid min-h-32 place-items-center text-sm", className)} style={src ? undefined : { background: tint(emailColors.ink, 0.94), color: emailColors.muted }}>
     {/* eslint-disable-next-line @next/next/no-img-element -- the email's own picture, shown as the reader gets it */}
     {src ? <img src={src} alt={alt} className="block h-auto w-full" /> : empty}</button>;
 }
 
-export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, onSelect, onPatch, onRemove, onOpenPart, onPicture, disabled, grip }: {
+type Grip = ReturnType<typeof useSortable>;
+/** One part in the list, which can be dragged by the grip in its toolbar. */
+function Part({ id, children, className, ...props }: Omit<React.ComponentProps<"li">, "children" | "id"> & { id: string; children: (grip: Grip) => ReactNode }) {
+  const sortable = useSortable({ id });
+  return <li ref={sortable.setNodeRef} style={{ transform: CSS.Translate.toString(sortable.transform), transition: sortable.transition }} data-block={id}
+    className={cn(className, sortable.isDragging && "z-20 opacity-80")} {...props}>{children(sortable)}</li>;
+}
+
+export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, onSelect, onPatch, onRemove, onOpenPart, onPicture, onReorder, disabled, grip }: {
   tenantId: string; doc: EmailDocument; firstName: string; ministryName: string; selected: string | null; onSelect: (id: string | null) => void; onPatch: Patch;
-  onRemove: (id: string) => void; /** The "T" button: every field of the part, moving and copying. */ onOpenPart: (id: string) => void; onPicture: (id: string) => void;
+  onRemove: (id: string) => void; /** Dragging by the grip. */ onReorder: (from: number, to: number) => void; /** The "T" button: every field of the part, moving and copying. */ onOpenPart: (id: string) => void; onPicture: (id: string) => void;
   disabled?: boolean; /** Computer only: the drag handle for the chosen part. */ grip?: boolean;
 }) {
   const t = useTranslations("NewsletterCampaigns.canvas"), types = useTranslations("NewsletterCampaigns.blocks"), rich = useTranslations("NewsletterCampaigns.fields"), rt = useTranslations("RichText");
   const [editor, setEditor] = useState<Editor | null>(null);
   const keepEditor = useCallback((next: Editor | null) => setEditor(next), []);
   const brand = { ...defaultBrand, ...doc.brand };
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  const ids = doc.blocks.map((block) => block.id);
+  const dragEnd = ({ active, over }: DragEndEvent) => { if (over && active.id !== over.id) onReorder(ids.indexOf(String(active.id)), ids.indexOf(String(over.id))); };
   const merge = useCallback((value: string) => value.replace(/\{\{(firstName|ministryName)\}\}/g, (_, key) => key === "firstName" ? firstName : ministryName), [firstName, ministryName]);
   const primary = /^#[0-9a-f]{6}$/i.test(brand.primary) ? brand.primary : emailColors.defaultPrimary;
+  const accent = /^#[0-9a-f]{6}$/i.test(brand.accent) ? brand.accent : emailColors.defaultAccent;
+  const quiet = { color: emailColors.muted };
   const button = (label: string, key: string, id: string, centered = false) => <div className={cn("mt-2 mb-4", centered && "flex justify-center")}>
     <span className="inline-block min-w-40 border-2 px-6 py-3 text-center text-base font-semibold" style={{ borderColor: primary, borderRadius: radiusPx[brand.buttonRadius],
       background: brand.buttonStyle === "solid" ? primary : "transparent", color: brand.buttonStyle === "solid" ? onColor(primary) : readable(primary, emailColors.white) }}>
@@ -79,38 +95,41 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
       case "columns": return <div className="grid gap-4 sm:grid-cols-2">
         <div>{field("leftHeading", rich("leftHeading"), 100, "mb-2 text-lg font-bold")}{field("leftText", rich("leftText"), 500, "text-[15px] leading-6")}</div>
         <div>{field("rightHeading", rich("rightHeading"), 100, "mb-2 text-lg font-bold")}{field("rightText", rich("rightText"), 500, "text-[15px] leading-6")}</div></div>;
-      case "quote": return <div className="rounded-xl bg-muted p-5">{field("text", rich("text"), 600, "text-xl leading-8 italic")}{field("cite", rich("cite"), 120, "mt-2 text-xs tracking-wide text-muted-foreground uppercase")}</div>;
-      case "event": return <div className="rounded-2xl bg-muted p-4">{field("title", rich("title"), 160, "font-semibold")}
-        <div className="flex flex-wrap gap-x-2 text-sm text-muted-foreground">{field("date", rich("date"), 60, "w-auto")}{field("time", rich("time"), 60, "w-auto")}</div>
-        {field("location", rich("location"), 160, "text-sm text-muted-foreground")}{button(block.buttonLabel, "buttonLabel", block.id)}</div>;
-      case "giving": return <div className="rounded-xl bg-muted p-6 text-center">{field("heading", rich("heading"), 160, "mb-2 text-center text-2xl font-semibold")}{field("text", rich("text"), 500, "mb-2 text-center leading-7")}{button(block.buttonLabel, "buttonLabel", block.id, true)}</div>;
-      case "video": return <div><Picture tenantId={tenantId} url={block.thumbnailUrl} fileId={block.fileId} alt={block.alt} empty={t("addPicture")} onTap={() => onPicture(block.id)} />{field("caption", rich("caption"), 200, "mt-2 text-sm text-muted-foreground")}</div>;
+      case "quote": return <div className="rounded-xl p-5" style={{ background: tint(accent, 0.86) }}>{field("text", rich("text"), 600, "text-xl leading-8 italic")}{field("cite", rich("cite"), 120, "mt-2 text-xs tracking-wide uppercase")}</div>;
+      case "event": return <div className="rounded-2xl p-4" style={{ background: tint(primary, 0.9) }}>{field("title", rich("title"), 160, "font-semibold")}
+        <div className="my-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">{field("date", rich("date"), 60, "w-auto")}{field("time", rich("time"), 60, "w-auto")}</div>
+        {field("location", rich("location"), 160, "text-sm")}{button(block.buttonLabel, "buttonLabel", block.id)}</div>;
+      case "giving": return <div className="rounded-xl p-6 text-center" style={{ background: tint(primary, 0.9) }}>{field("heading", rich("heading"), 160, "mb-2 text-center text-2xl font-semibold")}{field("text", rich("text"), 500, "mb-2 text-center leading-7")}{button(block.buttonLabel, "buttonLabel", block.id, true)}</div>;
+      case "video": return <div><Picture tenantId={tenantId} url={block.thumbnailUrl} fileId={block.fileId} alt={block.alt} empty={t("addPicture")} onTap={() => onPicture(block.id)} />{field("caption", rich("caption"), 200, "mt-2 text-sm")}</div>;
       case "image": return <Picture tenantId={tenantId} url={block.imageUrl} fileId={block.fileId} alt={block.alt} empty={t("addPicture")} onTap={() => onPicture(block.id)} />;
       case "social": return <button type="button" onClick={() => onOpenPart(block.id)} className="flex min-h-11 w-full flex-wrap justify-center gap-4 text-sm font-semibold underline">{block.links.map((link, index) => <span key={index}>{link.label || rich("addLink")}</span>)}</button>;
-      case "divider": return <hr className="my-2" />;
+      case "divider": return <hr className="my-2" style={{ borderColor: tint(emailColors.ink, 0.88) }} />;
       case "spacer": return <div className={cn(block.size === "small" ? "h-3" : block.size === "large" ? "h-12" : "h-7")} />;
-      case "footer": return <div className="text-sm text-muted-foreground">{field("note", rich("note"), 300, "text-center whitespace-pre-line")}</div>;
+      case "footer": return <div className="text-sm" style={quiet}>{field("note", rich("note"), 300, "text-center whitespace-pre-line")}</div>;
     }
   }
 
   return <Merge value={merge}><div data-email-canvas="" className="relative overflow-hidden rounded-[20px] shadow-soft" style={{ fontFamily: fontStacks[brand.font], background: emailColors.white, color: emailColors.ink }} inert={disabled || undefined}>
     {doc.cover && <div onPointerDown={() => onSelect(COVER)}><Picture tenantId={tenantId} url={doc.cover.imageUrl} fileId={doc.cover.fileId} alt={doc.cover.alt} empty={t("addPicture")} onTap={() => onPicture(COVER)} /></div>}
+    <DndContext id="email-parts" sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}><SortableContext items={ids} strategy={verticalListSortingStrategy}>
     <ol aria-label={t("parts", { count: doc.blocks.length })} className="flex flex-col gap-1 p-3 sm:p-4">
       {doc.blocks.map((block) => { const chosen = selected === block.id;
-        return <li key={block.id} data-block={block.id} data-block-type={block.type} data-chosen={chosen || undefined} aria-label={types(block.type)}
+        return <Part key={block.id} id={block.id} data-block-type={block.type} data-chosen={chosen || undefined} aria-label={types(block.type)}
           onFocusCapture={() => onSelect(block.id)} onClick={() => onSelect(block.id)}
           className={cn("relative rounded-xl border-2 border-transparent px-2 py-1.5", chosen && "border-[var(--hv-blue)]")}>
-          {chosen && !disabled && <div role="toolbar" aria-label={t("toolbar", { label: types(block.type) })} data-canvas-toolbar=""
+          {(sortable) => <>{chosen && !disabled && <div role="toolbar" aria-label={t("toolbar", { label: types(block.type) })} data-canvas-toolbar=""
             className="absolute -bottom-12 left-1/2 z-10 flex -translate-x-1/2 items-center rounded-2xl bg-foreground p-1 text-background shadow-lg lg:-top-12 lg:bottom-auto">
             {block.type === "text" && <TextTools editor={editor} labels={{ bold: rt("bold"), italic: rt("italic"), link: rt("link"), address: rt("linkAddress"), add: rt("addLink"), unlink: rt("unlink") }} />}
             <Tool label={t("options", { label: types(block.type) })} onClick={() => onOpenPart(block.id)}><Type aria-hidden="true" /></Tool>
-            {grip && <span aria-hidden="true" className="grid size-11 place-items-center opacity-60"><GripVertical className="size-4" /></span>}
+            {grip && <button type="button" ref={sortable.setActivatorNodeRef} {...sortable.attributes} {...sortable.listeners} aria-label={t("drag", { label: types(block.type) })}
+              className="grid size-11 touch-none place-items-center rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><GripVertical aria-hidden="true" className="size-4" /></button>}
             <Tool label={t("remove", { label: types(block.type) })} onClick={() => onRemove(block.id)}><Trash2 aria-hidden="true" /></Tool>
           </div>}
-          {body(block)}
-        </li>; })}
+          {body(block)}</>}
+        </Part>; })}
     </ol>
-    <div className="border-t px-6 py-4 text-center text-xs" style={{ color: emailColors.muted }}>
+    </SortableContext></DndContext>
+    <div className="border-t px-6 py-4 text-center text-xs" style={{ color: emailColors.muted, borderColor: tint(emailColors.ink, 0.88) }}>
       <p className="whitespace-pre-line">{brand.address.trim() || t("noAddress")}</p><p className="underline">{t("unsubscribe")}</p></div>
   </div></Merge>;
 }

@@ -9926,7 +9926,8 @@
       "lastPart": "An email needs at least one part.",
       "up": "Move up",
       "down": "Move down",
-      "copy": "Copy"
+      "copy": "Copy",
+      "drag": "Drag {label}"
     },
     "add": {
       "text": "Text",
