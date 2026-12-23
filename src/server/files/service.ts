@@ -6,7 +6,7 @@ import { and, desc, eq, ilike, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../../db/client";
 import { files } from "../../db/schema";
-import { fileKey, publicFilePath, uploadInput } from "../../lib/files";
+import { fileKey, publicFilePath, uploadInput, MAX_FILE_SIZE } from "../../lib/files";
 import { parseRoleToken } from "../../lib/access-areas";
 import { AccessError, can } from "../permissions";
 import { withTenant } from "../tenancy";
@@ -103,6 +103,16 @@ export function fileDownload(db: Database, storage: StorageAdapter, userId: stri
     if (file.status !== "ready") throw new AccessError(409, message("Errors.thisFileIsNotAvailableForDownload"));
     if (file.visibility === "public") return { url: publicFilePath(tenantId, fileId), expiresIn: null };
     return { url: await storage.presignDownload(file.key, file.name), expiresIn: 60 };
+  });
+}
+/** Where the server itself reads a picture from, for the address that hands its bytes to the page. The rights are the download's. */
+export function filePicture(db: Database, storage: StorageAdapter, userId: string, workspaceHint: string, fileId: string) {
+  z.uuid().parse(fileId);
+  return withTenant(db, userId, z.uuid().parse(workspaceHint), "workspace:read", async (tx, tenantId) => {
+    const [file] = await tx.select().from(files).where(and(eq(files.tenantId, tenantId), eq(files.id, fileId)));
+    if (!file || !["image/jpeg", "image/png", "image/webp"].includes(file.mime)) throw new AccessError(404, message("Errors.fileNotFound"));
+    if (file.status !== "ready" || file.size > MAX_FILE_SIZE) throw new AccessError(409, message("Errors.thisFileIsNotAvailableForDownload"));
+    return { url: await storage.presignDownload(file.key, file.name), mime: file.mime, size: file.size };
   });
 }
 /** Deliberately anonymous: the RLS exception exposes only this one ready public file. */

@@ -16,4 +16,12 @@ describe("notes hidden in a stored picture", () => {
     expect(hasHiddenData(bytes("RIFF", [0, 0, 0, 0], "WEBPEXIF", [0, 0, 0, 0]))).toBe(true);
     expect(hasHiddenData(bytes("GIF89a"))).toBe(true);
   });
+  it("lets through the small block a browser writes itself and catches place, maker, time and a thumbnail", () => {
+    const short = (value: number) => [value >> 8, value & 255], long = (value: number) => [0, 0, ...short(value)];
+    const exif = (tags: number[], next = 0) => bytes("Exif\0\0MM", short(42), long(8), short(tags.length), tags.flatMap((tag) => [...short(tag), ...short(3), ...long(1), ...long(1)]), long(next));
+    const jpeg = (block: Uint8Array) => bytes([0xff, 0xd8, 0xff, 0xe1, ...short(block.length + 2)], [...block], [0xff, 0xda, 0, 2]);
+    expect(hasHiddenData(jpeg(exif([0x0112, 0x011a, 0x011b, 0x0128])))).toBe(false);
+    for (const note of [0x8825, 0x010f, 0x0132]) expect(hasHiddenData(jpeg(exif([0x0112, note])))).toBe(true);
+    expect(hasHiddenData(jpeg(exif([0x0112], 200)))).toBe(true);
+  });
 });
