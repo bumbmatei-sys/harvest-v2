@@ -1,6 +1,6 @@
 /** One event on one screen (founder's drawing, docs/design/reference/events): cover, title and text in place, rows that open drawers, and the visitor's view beside them from 1024px. Built from the shared builder parts (phone sheet, round buttons, choices, autosave) and the installed shadcn parts. */
 "use client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
@@ -35,6 +35,7 @@ import { latestUntil, monthlyParts, seriesDays, seriesFrequencies, type SeriesFr
 import { fromLocalInput, toLocalInput, type EventItem } from "@/lib/event-view";
 import type { PhoneTone } from "@/lib/phone-apps";
 import { tapArea } from "@/lib/tap-area";
+import { browserTimeZone } from "@/lib/time-zone";
 import { cn } from "@/lib/utils";
 import type { SeriesImpact, SeriesInfo } from "@/server/events";
 import type { EventPublicPage } from "@/server/public-events";
@@ -43,6 +44,7 @@ type SaveResult = { outcome: "ok"; event: EventItem } | { outcome: "full" };
 type SeriesChange = { event: EventItem; created: string[]; changed?: number };
 type Panel = "cover" | "when" | "repeat" | "place" | "who" | "linked" | "posts" | "preview" | null;
 const same = (a: EventFields, b: EventFields) => (Object.keys(a) as (keyof EventFields)[]).every((key) => a[key] === b[key]);
+const never = () => () => {};
 const hidden: EventPublicPage = { listed: false, online: false, showLocation: false, slug: null };
 
 function Row({ icon, tone, title, detail, value, onClick, id }: { icon: LucideIcon; tone: PhoneTone; title: string; detail?: string; value?: string; onClick: () => void; id: string }) {
@@ -88,6 +90,8 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
   // How a draft repeats is made into dates when it is published or left, so it can still be changed until then.
   const pendingRepeat = !series && !!fields.repeat;
   const edits = !same({ ...fields, repeat: "", until: "" }, { ...saved, repeat: "", until: "" }), seriesEnd = !!series && fields.until !== saved.until;
+  // A draft keeps everything as it is typed, the end of its repeat included; a published series asks first.
+  const unsaved = edits || (draft && seriesEnd);
   const dirty = edits || seriesEnd || pendingRepeat;
   const problems = fieldProblems(fields);
   const { destination, setDestination, leave } = useUnsavedChangesGuard(dirty || busy || coverBusy);
@@ -109,12 +113,17 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
   async function store(sent: EventFields): Promise<EventItem | null> {
     const body = saveBody({ ...sent, repeat: "", until: "" });
     if (!body) return null;
-    const version = current.current?.version ?? 0;
-    const result = await request<SaveResult>(endpoint, { method: "PUT", body: { version, ...body, location: sent.location.trim() || null } });
+    const now = current.current, version = now?.version ?? 0, input = { version, ...body, location: sent.location.trim() || null };
+    // Nothing of a draft is out yet, so all its dates change together.
+    const together = now?.series && now.status === "draft" ? now.series : null;
+    const result = together
+      ? await request<SaveResult>(`${endpoint}/series`, { method: "PUT", body: { ...input, scope: "all", ...(sent.until !== (together.until ?? "") ? { until: sent.until || null } : {}) } })
+      : await request<SaveResult>(endpoint, { method: "PUT", body: input });
     if (!result.ok) { fail(result); return null; }
     if (result.data.outcome === "full") { setError(events("capacityBelow")); return null; }
     keep(result.data.event);
     setSaved(sent); setError("");
+    if (together) setRevision((value) => value + 1);
     // The new event now has its own address; the screen stays as it is, with whatever is being typed.
     if (!version) window.history.replaceState(null, "", editHref);
     return result.data.event;
@@ -126,7 +135,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
     follow(result.data.event);
     return result.data.event;
   }
-  const autosave = useAutosave({ value: fields, dirty: edits, enabled: draft && !series && !busy && !!saveBody({ ...fields, repeat: "", until: "" }), save: async (sent) => !!await store(sent) });
+  const autosave = useAutosave({ value: fields, dirty: unsaved, enabled: draft && !busy && !problems.includes("until") && !!saveBody({ ...fields, repeat: "", until: "" }), save: async (sent) => !!await store(sent) });
 
   async function save(scope: SeriesScope = "one"): Promise<EventItem | null> {
     await autosave.settle();
@@ -139,7 +148,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
       follow(result.data.event);
       return result.data.event;
     }
-    return !now || edits ? store(fields) : now;
+    return !now || unsaved ? store(fields) : now;
   }
   async function run(action: "save" | "publish", scope: SeriesScope = "one") {
     setBusy(true); setError(""); setNotice(""); setStale(false);
@@ -155,12 +164,12 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
   }
   /** Changes to one date of a series first ask which dates they are for. */
   function start(action: "save" | "publish") {
-    if (series && (edits || seriesEnd) && saveBody(fields)) setAsk(action);
+    if (series && !draft && (edits || seriesEnd) && saveBody(fields)) setAsk(action);
     else void run(action);
   }
   /** Leaving a draft keeps what was chosen, the repeat included. */
   async function back() {
-    if (draft && dirty && !series && !problems.length) {
+    if (draft && dirty && !problems.length) {
       setBusy(true);
       let event = await save();
       if (event) event = await makeSeries(event);
@@ -222,6 +231,8 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
   }, [eventRecord, shut, tenantId, request]);
   const what = (values: string[]) => (behind ? joinParts(values) || t("nothingYet") : undefined);
 
+  // The zone is named only to someone whose own clock is somewhere else.
+  const readerZone = useSyncExternalStore(never, browserTimeZone, () => undefined);
   const starts = fromLocalInput(fields.startsAt, fields.timeZone), ends = fromLocalInput(fields.endsAt, fields.timeZone), zone = fields.timeZone;
   const clock = (at: string) => format.dateTime(new Date(at), { hour: "numeric", minute: "2-digit", timeZone: zone });
   const day = starts ? format.dateTime(new Date(starts), { weekday: "long", day: "numeric", month: "long", timeZone: zone }) : t("noDate");
@@ -241,7 +252,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
   const several = fields.repeat && fields.until ? upcoming : 0;
   const publishLabel = several > 1 ? t("publishDates", { count: several }) : events("publish");
   const place = fields.location.trim() || (fields.joinUrl.trim() || page.online ? t("online") : "");
-  const status = cancelled ? events("phases.cancelled") : draft ? (autosave.saving || busy ? t("saving") : autosave.failed ? t("notSaved") : data && !edits ? t("draftSaved") : t("draft")) : dirty ? t("unsaved") : t("published");
+  const status = cancelled ? events("phases.cancelled") : draft ? (autosave.saving || busy ? t("saving") : autosave.failed ? t("notSaved") : data && !unsaved ? t("draftSaved") : t("draft")) : dirty ? t("unsaved") : t("published");
 
   const toPublish = draft && !cancelled;
   const primary = <Button type="button" className={cn(builderMainButton, "lg:h-11 lg:w-auto lg:px-6")} disabled={busy || cancelled || (!toPublish && !dirty)} data-event-primary="" data-round=""
@@ -256,7 +267,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
     </DropdownMenuContent></DropdownMenu>;
   const backButton = <PhoneRoundButton className="max-lg:size-[46px] max-lg:before:inset-0" label={t("back")} onClick={() => void back()}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></PhoneRoundButton>;
 
-  const visitor = <VisitorEvent cover={<CoverArt url={data?.coverFileId ? cover.url : null} onError={cover.failed} className="h-44" />} title={fields.title.trim() || events("untitled")}
+  const visitor = (framed: boolean) => <VisitorEvent framed={framed} cover={<CoverArt url={data?.coverFileId ? cover.url : null} onError={cover.failed} className="h-44" />} title={fields.title.trim() || events("untitled")}
     ministry={ministry} startsAt={starts} endsAt={ends} timeZone={zone} place={page.online ? t("online") : !fields.location.trim() ? null : page.listed && page.showLocation ? fields.location.trim() : t("shownToMembers")}
     description={fields.description} repeats={fields.repeat ? repeatTitle : undefined}
     dates={tiles.map((date, index) => ({ key: date.key, startsAt: date.at, cancelled: date.cancelled, current: series ? date.key === eventId : index === 0 }))}>
@@ -306,7 +317,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
     </div> },
     linked: { title: t("linked"), body: data && <LinkedRecords tenantId={tenantId} record={{ kind: "event", id: data.id }} drafts={false} bare /> },
     posts: { title: t("posts"), body: data && <SourceDrafts tenantId={tenantId} source="event" sourceId={data.id} /> },
-    preview: { title: events("preview"), body: <div className="overflow-hidden rounded-[20px] border border-border bg-background">{visitor}</div> },
+    preview: { title: events("preview"), body: <div className="overflow-hidden rounded-[20px] border border-border bg-background">{visitor(false)}</div> },
   };
   const open = panel ? panels[panel] : null;
 
@@ -337,7 +348,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
           : autosave.failed && <Button type="button" variant="outline" className="min-h-11" onClick={autosave.retry}>{t("retry")}</Button>}</AlertDescription></Alert>}
         {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
         <ul className={eventCard}>
-          <Row id="when" icon={Clock} tone="rose" title={day} detail={hours} onClick={() => setPanel("when")} />
+          <Row id="when" icon={Clock} tone="rose" title={day} detail={hours && (readerZone && readerZone !== zone ? `${hours} · ${zone}` : hours)} onClick={() => setPanel("when")} />
           <Row id="repeat" icon={Repeat} tone="violet" title={repeatTitle} detail={repeatDetail} onClick={() => setPanel("repeat")} />
           <Row id="place" icon={MapPin} tone="orange" title={place || t("addPlace")} detail={!fields.location.trim() ? undefined : page.listed && page.showLocation ? t("placePublic") : t("placePrivate")} onClick={() => setPanel("place")} />
         </ul>
@@ -350,7 +361,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
         </ul>}
       </div>
       <aside aria-label={events("preview")} className="hidden justify-center rounded-[18px] bg-muted p-6 lg:flex">
-        <div className="sticky top-24 h-fit w-full max-w-[344px] overflow-hidden rounded-[32px] border border-border bg-background shadow-soft" data-event-live-preview="">{visitor}</div>
+        <div className="sticky top-24 h-fit w-full max-w-[344px]" data-event-live-preview="">{visitor(true)}</div>
       </aside>
     </div>
     <div className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-2 gap-2 bg-[linear-gradient(transparent,var(--background)_34%)] px-4 pt-4 pb-[calc(16px+env(safe-area-inset-bottom))] lg:hidden">{previewButton}{primary}</div>

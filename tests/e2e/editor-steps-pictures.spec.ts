@@ -58,18 +58,17 @@ test("editor steps and member pages: what the design review asked for, on a phon
   await picture(page, "download-sales", 390);
   await open("publish", "Publish");
   await picture(page, "download-publish", 390);
-  await page.goto(`${root}/events/new`);
-  await expect(rail).toBeVisible();
-  await expect(page.locator("[data-phone-title] [data-title-words]")).toHaveText("New event");
-  await picture(page, "event-new", 390);
   // A step left wanting something is marked on its circle and said to a screen reader.
+  await open("details", "Details");
   await expect(rail.locator("[data-slot=stepper-attention]")).toHaveCount(0);
-  await page.getByRole("textbox", { name: "Description" }).fill("Bring a dish to share.");
-  await page.locator("[data-slot=sticky-save-bar]").getByRole("button", { name: "Save", exact: true }).click();
+  // Typing before the page is live would be thrown away.
+  await expect.poll(() => page.getByRole("textbox", { name: "Title" }).evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps")))).toBe(true);
+  await page.getByRole("textbox", { name: "Title" }).fill("");
+  await page.locator("[data-slot=sticky-save-bar]").getByRole("button", { name: /^Save/ }).click();
   await rail.getByRole("button").nth(1).click();
   await expect(rail.getByRole("button").first()).toContainText("Needs attention");
   await expect(rail.getByRole("button").first().locator("[data-slot=stepper-attention]")).toBeVisible();
-  await picture(page, "event-attention", 390);
+  await picture(page, "download-attention", 390);
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/account/purchases");

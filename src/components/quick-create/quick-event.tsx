@@ -4,16 +4,17 @@ import { useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { useMinistryTimeZone } from "@/components/crm/ministry-time-zone";
 import { useRequest } from "@/hooks/use-request";
-import { fromLocalInput } from "@/lib/event-view";
+import { fromLocalInput, toLocalInput } from "@/lib/event-view";
 import { QuickField, QuickMore, QuickSheet } from "./quick-form";
 import { OpenEditorButton, useDraftSave } from "./use-draft-save";
 
 const pad = (value: number) => String(value).padStart(2, "0");
-/** The next whole hour and the one after it, on this device's clock. */
-function nextSlot() {
-  const at = new Date(Date.now() + 3_600_000);
-  return { date: `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`, start: `${pad(at.getHours())}:00`, end: `${pad((at.getHours() + 1) % 24)}:00` };
+/** The next whole hour and the one after it, on the ministry's clock. */
+function nextSlot(timeZone: string) {
+  const at = toLocalInput(new Date(Date.now() + 3_600_000).toISOString(), timeZone), hour = Number(at.slice(11, 13));
+  return { date: at.slice(0, 10), start: `${pad(hour)}:00`, end: `${pad((hour + 1) % 24)}:00` };
 }
 type Values = Record<string, string>;
 const dayAfter = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
@@ -25,7 +26,8 @@ const dayAfter = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + 86
 export function QuickEvent({ tenantId, canLinkProject, onClose }: { tenantId: string; /** Linking an event to a project needs campaigns:write. */ canLinkProject: boolean; onClose: () => void }) {
   const t = useTranslations("QuickCreate"), request = useRequest();
   const base = `/api/workspaces/${tenantId}`;
-  const [id] = useState(() => crypto.randomUUID()), [slot] = useState(nextSlot), [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
+  const timeZone = useMinistryTimeZone();
+  const [id] = useState(() => crypto.randomUUID()), [slot] = useState(() => nextSlot(timeZone)), [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
   const typed = useRef<Values>({});
   const state = useDraftSave({ resumeKey: `${tenantId}:event`, listUrl: `/workspaces/${tenantId}/events`, editorUrl: (event) => `/workspaces/${tenantId}/events/${event}`, keyed: true, onClose });
   useEffect(() => {
@@ -35,7 +37,7 @@ export function QuickEvent({ tenantId, canLinkProject, onClose }: { tenantId: st
   }, [request, base]);
   function submit(form: FormData, openEditor: boolean) {
     if (!state.draft) typed.current = Object.fromEntries([...form].map(([key, value]) => [key, String(value).trim()]));
-    const v = typed.current, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const v = typed.current;
     const startsAt = fromLocalInput(`${v.date}T${v.start}`, timeZone);
     // An end earlier than the start is the next day; the same time is refused.
     const endsAt = fromLocalInput(`${v.end < v.start && v.date ? dayAfter(v.date) : v.date}T${v.end}`, timeZone);
