@@ -199,8 +199,8 @@ test("CRM-04: pipelines, deals, board moves, list, deal detail, related deals, s
   await expect(page.getByRole("table", { name: "Stages of Pipeline" }).getByRole("row").nth(3)).toContainText("Proposal");
   // A stage that still has deals cannot be archived.
   await page.getByRole("table", { name: "Stages of Pipeline" }).getByRole("button", { name: "Actions for Qualified" }).click();
-  await page.getByRole("menuitem", { name: "Archive stage" }).click();
-  await expect(page.getByText("Move the journey cards out of this stage before archiving it.")).toBeVisible();
+  await page.getByRole("menuitem", { name: "Remove stage" }).click();
+  await expect(page.getByText("Move the journey cards out of this stage before removing it.")).toBeVisible();
   await both(page, "pipeline-settings");
   await page.goto(`${root}/crm/pipelines`);
   await expect(page.getByRole("region", { name: "Journey cards board" }).getByRole("heading")).toHaveText(["New", "Contacted", "Proposal", "Qualified", "Completed", "Stopped"]);

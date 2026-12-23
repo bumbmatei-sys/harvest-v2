@@ -32,7 +32,8 @@ import { ProjectSummaryCard } from "@/components/campaigns/project-summary-card"
 import { ProjectTabs } from "@/components/campaigns/project-tabs";
 import { ProjectTeam, type TeamMember } from "@/components/campaigns/project-team";
 import { ProjectOverview, type OverviewTile } from "@/components/campaigns/project-overview";
-import { projectSections } from "@/lib/campaign-wizard";
+import { projectSections, type ModuleKey } from "@/lib/campaign-wizard";
+import { listConnectLinks } from "@/server/connect-links";
 import { ProjectOptions } from "@/components/campaigns/project-options";
 import { getCampaignBoards } from "@/server/campaign-boards";
 import { getCampaignBudget } from "@/server/campaign-budget";
@@ -58,7 +59,7 @@ const projectTabIds = ["overview", "tasks", "team", "budget"] as const;
  * project only. A tab shows only when the server let this person read what is on it.
  */
 export default async function CampaignPage({ params }: { params: Promise<{ tenantId: string; campaignId: string }> }) {
-  const t = await getTranslations("Campaigns"), links = await getTranslations("ConnectLinks"), session = await pageSession(), { tenantId, campaignId } = await params;
+  const t = await getTranslations("Campaigns"), connectText = await getTranslations("ConnectLinks"), session = await pageSession(), { tenantId, campaignId } = await params;
   if (!uuidInput.safeParse(tenantId).success || !uuidInput.safeParse(campaignId).success) notFound();
   const campaign = await getCampaign(getDb(), session.user.id, tenantId, campaignId)
     .catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
@@ -84,8 +85,6 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
   const eventCandidates = campaignEvents?.manage ? await campaignEventCandidates(getDb(), session.user.id, tenantId, campaignId).catch((error: unknown) => { if (error instanceof AccessError) return []; throw error; }) : [];
   // Campaign charts: anyone who can read the campaign; each chart checks its own module's permission and switch (`campaignSummary`).
   const summary = await campaignSummary(getDb(), session.user.id, tenantId, campaignId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
-  // The tools the project uses decide what this page shows; a project made without the wizard shows everything.
-  const shows = projectSections(campaign.tools);
   const format = await getFormatter(), locale = await getLocale(), project = await getTranslations("CampaignProject"), departmentNames = await getTranslations("CampaignWizard.departments");
   const denied = (error: unknown) => { if (error instanceof AccessError) return null; throw error; };
   const [boardsView, team, budgetView] = await Promise.all([
@@ -93,6 +92,19 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
     getCampaignBudget(getDb(), session.user.id, tenantId, campaignId).catch(denied),
   ]);
   const allTasks = boardsView?.boards.flatMap((entry) => entry.tasks) ?? [], tasksDone = allTasks.filter((task) => task.status === "done").length;
+  // The tools the project uses decide what this page shows; one that already holds something stays, whatever the list says.
+  const links = !archived && !projectSections(campaign.tools).links ? await listConnectLinks(getDb(), session.user.id, tenantId, campaignId).catch(denied) : null;
+  const holds = (yes: unknown, ...keys: ModuleKey[]) => (yes ? keys : []);
+  const used = [
+    ...holds(allTasks.length || boardsView?.milestones.length, "tasks_boards"),
+    ...holds(team?.departments.some((department) => department.placements.length), "departments_teams", "volunteer_management"),
+    ...holds(budgetView?.categories.some((entry) => entry.planned || entry.spentCents !== "0"), "budget_expenses"),
+    ...holds(campaignEvents?.events.length, "events_checkin"),
+    ...holds(fundraising?.fundraising, "fundraising_donations"),
+    ...holds(links?.links.length, "registration_forms", "qr_response_forms"),
+    ...holds(followUp && (followUp.team.length || Object.values(followUp.counts).some(Boolean)), "discipleship_follow_up"),
+  ];
+  const shows = projectSections(campaign.tools, used);
   const upcomingEvents = campaignEvents ? campaignEvents.events.filter((event) => eventPhase(event, serverNow()) === "upcoming").length : null;
   const raised = fundraising?.fundraising?.totals ? fundraising.fundraising : null;
   const raisedCents = raised?.totals?.raisedCents ?? null;
@@ -142,8 +154,8 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
     </CardContent></Card>
     {!archived && shows.links && <Card><CardContent className="flex flex-wrap items-center justify-between gap-4">
       <div className="flex min-w-0 items-start gap-3"><QrCode className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
-        <div className="min-w-0"><h2 className="text-base font-semibold">{links("openLinks")}</h2></div></div>
-      <Button asChild variant="outline" className="min-h-11"><Link href={`/workspaces/${tenantId}/campaigns/${campaignId}/connect`}>{links("openLinks")}</Link></Button>
+        <div className="min-w-0"><h2 className="text-base font-semibold">{connectText("openLinks")}</h2></div></div>
+      <Button asChild variant="outline" className="min-h-11"><Link href={`/workspaces/${tenantId}/campaigns/${campaignId}/connect`}>{connectText("openLinks")}</Link></Button>
     </CardContent></Card>}
     {campaign.status === "draft" && <p className="text-xs text-muted-foreground">{t("draftNote")}</p>}
   </>;
@@ -158,7 +170,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
   const percent = allTasks.length ? Math.round((tasksDone / allTasks.length) * 100) : 0;
   return <div className="space-y-4">
     <Button variant="link" asChild className="h-auto min-h-11 px-0 text-muted-foreground max-lg:hidden lg:min-h-0"><Link href={`/workspaces/${tenantId}/campaigns`}><ArrowLeft className="size-4" aria-hidden="true" />{t("backToCampaigns")}</Link></Button>
-    <ProjectOptions tenantId={tenantId} campaignId={campaignId} status={campaign.status} canChangeStatus={canActivate} teamEnabled={team !== null && shows.team} tools={campaign.tools} canChangeTools={canActivate} backHref={`/workspaces/${tenantId}/campaigns`} />
+    <ProjectOptions tenantId={tenantId} campaignId={campaignId} status={campaign.status} canChangeStatus={canActivate} teamEnabled={team !== null && shows.team} tools={campaign.tools} usedTools={used} canChangeTools={canActivate} backHref={`/workspaces/${tenantId}/campaigns`} />
     <ProjectSummaryCard name={campaign.name} type={t(`types.${campaign.type}`)} status={t(`statuses.${campaign.status}`)} activeLabel={t("statuses.active")} done={tasksDone} total={allTasks.length} showProgress={shows.tasks}
       progressLabel={project("tasksProgressLong", { done: tasksDone, total: allTasks.length, percent })} people={(shows.team ? teamPeople : []).slice(0, 4).map((person) => person.name || initials(null))}
       moreLabel={shows.team && teamPeople.length > 4 ? project("morePeople", { count: teamPeople.length - 4 }) : null} viewTeamLabel={project("viewTeam")} teamEnabled={team !== null && shows.team} />

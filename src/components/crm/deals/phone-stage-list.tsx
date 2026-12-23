@@ -31,6 +31,8 @@ export function PhoneStageList({ pipeline, editable, busy, kindLabel, onReorder,
   const savedKey = saved.map((stage) => stage.id).join();
   // The dragged order shows until the saved order replaces it, so a dropped row does not jump back while saving.
   const [dragged, setDragged] = useState<{ from: string; ids: string[] } | null>(null);
+  // Once the saved order has arrived (this drag's or anyone's) the dragged one is forgotten.
+  if (dragged && dragged.from !== savedKey) setDragged(null);
   const live = dragged?.from === savedKey ? dragged.ids.map((id) => saved.find((stage) => stage.id === id)!) : saved;
   const ids = live.map((stage) => stage.id);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
@@ -39,8 +41,8 @@ export function PhoneStageList({ pipeline, editable, busy, kindLabel, onReorder,
   const announcements: Announcements = {
     onDragStart: ({ active }) => t("dragStarted", { stage: name(active.id) }),
     onDragOver: ({ active, over }) => over ? t("dragMovedTo", { stage: name(active.id), ...place(over.id) }) : undefined,
-    onDragEnd: ({ active, over }) => over ? t("dragDropped", { stage: name(active.id), ...place(over.id) }) : t("dragCancelled", { stage: name(active.id) }),
-    onDragCancel: ({ active }) => t("dragCancelled", { stage: name(active.id) }),
+    onDragEnd: ({ active, over }) => over ? t("dragDropped", { stage: name(active.id), ...place(over.id) }) : t("stageDragCancelled", { stage: name(active.id) }),
+    onDragCancel: ({ active }) => t("stageDragCancelled", { stage: name(active.id) }),
   };
   async function reorder(next: string[]) {
     setDragged({ from: savedKey, ids: next });
@@ -54,7 +56,7 @@ export function PhoneStageList({ pipeline, editable, busy, kindLabel, onReorder,
     accessibility={{ announcements, screenReaderInstructions: { draggable: t("dragInstructions") } }}>
     <ul aria-label={t("stagesOf", { pipeline: pipeline.name })} data-phone-stages="" className="divide-y">
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
-        {live.map((stage, index) => <StageRow key={stage.id} stage={stage} draggable={editable} busy={busy} meta={kindLabel(stage.kind)}
+        {live.map((stage, index) => <StageRow key={stage.id} stage={stage} draggable={editable} busy={busy} meta={kindLabel(stage.kind).toLowerCase() === stage.name.trim().toLowerCase() ? null : kindLabel(stage.kind)}
           menu={editable ? <>
             <DropdownMenuItem className="min-h-11" onSelect={() => onRename(stage)}><Pencil aria-hidden="true" />{t("renameStage")}</DropdownMenuItem>
             <DropdownMenuItem className="min-h-11" disabled={index === 0} onSelect={() => void reorder(arrayMove(ids, index, index - 1))}><ArrowUp aria-hidden="true" />{t("moveUp")}</DropdownMenuItem>
@@ -62,7 +64,7 @@ export function PhoneStageList({ pipeline, editable, busy, kindLabel, onReorder,
             <DropdownMenuItem className="min-h-11" onSelect={() => onArchive(stage, true)}><Archive aria-hidden="true" />{t("removeStage")}</DropdownMenuItem>
           </> : null} />)}
       </SortableContext>
-      {archived.map((stage) => <StageRow key={stage.id} stage={stage} draggable={false} busy={busy} meta={t("archived")}
+      {archived.map((stage) => <StageRow key={stage.id} stage={stage} draggable={false} busy={busy} meta={t("removedStage")}
         menu={editable ? <DropdownMenuItem className="min-h-11" onSelect={() => onArchive(stage, false)}><RotateCcw aria-hidden="true" />{t("restoreStage")}</DropdownMenuItem> : null} />)}
       {editable && <li><Button type="button" variant="ghost" className="min-h-12 w-full justify-start gap-3 rounded-none px-4 text-primary" disabled={saved.length >= 20} onClick={onAdd}>
         <Plus aria-hidden="true" />{t("addStage")}</Button></li>}
@@ -70,7 +72,7 @@ export function PhoneStageList({ pipeline, editable, busy, kindLabel, onReorder,
   </DndContext>;
 }
 
-function StageRow({ stage, draggable, busy, meta, menu }: { stage: Stage; draggable: boolean; busy: boolean; meta: string; menu: React.ReactNode }) {
+function StageRow({ stage, draggable, busy, meta, menu }: { stage: Stage; draggable: boolean; busy: boolean; meta: string | null; menu: React.ReactNode }) {
   const t = useTranslations("Deals");
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: stage.id, disabled: !draggable || busy });
   return <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} data-stage-row={stage.id}
@@ -82,7 +84,7 @@ function StageRow({ stage, draggable, busy, meta, menu }: { stage: Stage; dragga
       <StageDot color={stage.color} className="size-3" />
       <ItemContent className="min-w-0 gap-0">
         <ItemTitle className="line-clamp-2 w-full font-medium break-words">{stage.name}</ItemTitle>
-        <ItemDescription className="text-xs">{meta}</ItemDescription>
+        {meta && <ItemDescription className="text-xs">{meta}</ItemDescription>}
       </ItemContent>
       {menu && <ItemActions><DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild><Button size="icon" variant="ghost" className="size-11" disabled={busy} aria-label={t("stageActions", { stage: stage.name })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>

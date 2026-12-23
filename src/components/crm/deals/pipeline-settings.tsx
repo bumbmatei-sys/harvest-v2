@@ -10,7 +10,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { PhoneSheet, PhoneSheetClose, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -23,7 +23,6 @@ import { PhoneStageList } from "./phone-stage-list";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useCrmRequest } from "../request";
 import { StageDot } from "./stage-badge";
-import { phoneFormDialog } from "@/lib/phone-form";
 
 type Editing = { kind: "pipeline-new" } | { kind: "pipeline-rename"; pipeline: Pipeline } | { kind: "stage-new"; pipeline: Pipeline } | { kind: "stage-edit"; stage: Stage };
 
@@ -35,9 +34,10 @@ export function PipelineSettings({ tenantId, pipelines, writable }: { tenantId: 
   const [editing, setEditing] = useState<Editing | null>(null), [busy, setBusy] = useState(""), [error, setError] = useState("");
   useCreateIntent("pipeline", () => setEditing({ kind: "pipeline-new" }), writable);
   const api = `/api/workspaces/${tenantId}/crm`;
-  async function run(key: string, path: string, method: "PATCH" | "PUT" | "POST", body: unknown) {
+  /** `keepalive`: the save finishes even when the page is closed or reloaded right after (a dropped stage). */
+  async function run(key: string, path: string, method: "PATCH" | "PUT" | "POST", body: unknown, keepalive = false) {
     setBusy(key); setError("");
-    const result = await crmRequest(`${api}${path}`, { method, body });
+    const result = await crmRequest(`${api}${path}`, { method, body, keepalive });
     setBusy("");
     if (!result.ok) { setError(result.error); return result.error; }
     router.refresh();
@@ -62,7 +62,7 @@ export function PipelineSettings({ tenantId, pipelines, writable }: { tenantId: 
       const live = pipeline.stages.filter((stage) => !stage.archivedAt), archived = pipeline.stages.filter((stage) => stage.archivedAt);
       const editable = writable && !pipeline.archivedAt;
       return <Card key={pipeline.id} className={cn("gap-3", pipeline.archivedAt && "opacity-80")}>
-        <CardHeader><CardTitle className="flex flex-wrap items-center gap-2 text-base"><span className="truncate">{pipeline.name}</span>
+        <CardHeader className="max-lg:grid-cols-[minmax(0,1fr)_auto] max-lg:items-center"><CardTitle className="flex min-w-0 flex-wrap items-center gap-2 text-base"><span className="min-w-0 break-words lg:truncate">{pipeline.name}</span>
           {pipeline.isDefault && <Badge variant="secondary" className="font-normal">{t("default")}</Badge>}
           {pipeline.archivedAt && <Badge variant="secondary" className="font-normal text-muted-foreground">{t("archived")}</Badge>}</CardTitle>
           {writable && <CardAction className="flex items-center gap-2 max-lg:self-center">
@@ -81,7 +81,7 @@ export function PipelineSettings({ tenantId, pipelines, writable }: { tenantId: 
         {/* A phone: each stage is a row with its whole name, dragged by its handle; "Add stage" is the last row. */}
         <CardContent className="px-0 lg:hidden">
           <PhoneStageList pipeline={pipeline} editable={editable} busy={!!busy} kindLabel={kindLabel}
-            onReorder={(stageIds) => run(`order-${pipeline.id}`, `/pipelines/${pipeline.id}/stages`, "PUT", { stageIds })}
+            onReorder={(stageIds) => run(`order-${pipeline.id}`, `/pipelines/${pipeline.id}/stages`, "PUT", { stageIds }, true)}
             onRename={(stage) => setEditing({ kind: "stage-edit", stage })}
             onArchive={(stage, archived) => void run(stage.id, `/stages/${stage.id}`, "PATCH", { archived, version: stage.version })}
             onAdd={() => setEditing({ kind: "stage-new", pipeline })} />
@@ -100,7 +100,7 @@ export function PipelineSettings({ tenantId, pipelines, writable }: { tenantId: 
                   <Button size="icon-responsive" variant="ghost" className="lg:size-6" disabled={index === 0 || !!busy} aria-label={t("moveStageUp", { stage: stage.name })} onClick={() => moveStage(pipeline, index, -1)}><ArrowUp aria-hidden="true" /></Button>
                   <Button size="icon-responsive" variant="ghost" className="lg:size-6" disabled={index === live.length - 1 || !!busy} aria-label={t("moveStageDown", { stage: stage.name })} onClick={() => moveStage(pipeline, index, 1)}><ArrowDown aria-hidden="true" /></Button>
                 </span>}</TableCell>}
-                <TableCell className={cn("overflow-hidden", !editable && "pl-6")}><span className="flex min-w-0 items-center gap-2"><StageDot color={stage.color} /><span className="truncate font-medium">{stage.name}</span>{isArchived && <Badge variant="secondary" className="h-5 shrink-0 text-xs font-normal">{t("archived")}</Badge>}</span></TableCell>
+                <TableCell className={cn("overflow-hidden", !editable && "pl-6")}><span className="flex min-w-0 items-center gap-2"><StageDot color={stage.color} /><span className="truncate font-medium">{stage.name}</span>{isArchived && <Badge variant="secondary" className="h-5 shrink-0 text-xs font-normal">{t("removedStage")}</Badge>}</span></TableCell>
                 <TableCell className="text-xs">{kindLabel(stage.kind)}</TableCell>
                 {editable && <TableCell className="pr-6 text-right"><DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild><Button size="icon-responsive" variant="ghost" className="lg:size-8" disabled={!!busy} aria-label={t("stageActions", { stage: stage.name })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
@@ -143,17 +143,17 @@ function SettingsDialog({ editing, kindLabel, onClose, onSubmit }: { editing: Ed
     setBusy(false);
     if (failure) setProblem(failure); else onClose();
   }
-  return <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-    <DialogContent data-phone-form className={cn("max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[440px]", phoneFormDialog)}>
-      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{isStage ? t("stageDialogHelp") : t("pipelineDialogHelp")}</DialogDescription></DialogHeader>
+  return <PhoneSheet open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
+    <PhoneSheetContent fit title={title} closeLabel={t("cancel")} className="overflow-y-auto">
+      <p className="mb-4 text-center text-xs text-muted-foreground">{isStage ? t("stageDialogHelp") : t("pipelineDialogHelp")}</p>
       <form onSubmit={submit} className="space-y-4">
         {problem && <p role="alert" className="text-xs text-destructive">{problem}</p>}
         <Field className="gap-2"><FieldLabel htmlFor="settings-name">{isStage ? t("stageName") : t("pipelineName")}</FieldLabel>
-          <Input id="settings-name" required maxLength={60} value={values.name} autoFocus onChange={(event) => setValues({ ...values, name: event.target.value })} /></Field>
+          <Input id="settings-name" className="max-lg:h-11 max-lg:text-base" required maxLength={60} value={values.name} autoFocus onChange={(event) => setValues({ ...values, name: event.target.value })} /></Field>
         {isStage && <>
           <div>
             <Field className="gap-2"><FieldLabel htmlFor="settings-kind">{t("stageKind")}</FieldLabel>
-              <NativeSelect id="settings-kind" value={values.kind} disabled={!!stage} onChange={(event) => setValues({ ...values, kind: event.target.value as StageKind })} className="w-full">
+              <NativeSelect id="settings-kind" value={values.kind} disabled={!!stage} onChange={(event) => setValues({ ...values, kind: event.target.value as StageKind })} className="w-full max-lg:h-11 max-lg:py-0 max-lg:text-base">
                 {stageKinds.map((kind) => <NativeSelectOption key={kind} value={kind}>{kindLabel(kind)}</NativeSelectOption>)}
               </NativeSelect></Field>
           </div>
@@ -163,8 +163,8 @@ function SettingsDialog({ editing, kindLabel, onClose, onSubmit }: { editing: Ed
               {stageColors.map((color) => <Label key={color} className="flex items-center gap-1.5 text-xs font-normal"><RadioGroupItem value={color} /><StageDot color={color} />{t(`stageColors.${color}`)}</Label>)}
             </RadioGroup></fieldset>
         </>}
-        <DialogFooter><DialogClose asChild><Button type="button" variant="ghost" disabled={busy}>{t("cancel")}</Button></DialogClose><Button disabled={busy}>{busy ? t("saving") : t("save")}</Button></DialogFooter>
+        <div className="flex flex-col gap-2 lg:flex-row lg:justify-end"><PhoneSheetClose asChild><Button type="button" variant="ghost" className="max-lg:hidden" disabled={busy}>{t("cancel")}</Button></PhoneSheetClose><Button className="max-lg:min-h-11" disabled={busy}>{busy ? t("saving") : t("save")}</Button></div>
       </form>
-    </DialogContent>
-  </Dialog>;
+    </PhoneSheetContent>
+  </PhoneSheet>;
 }

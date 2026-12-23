@@ -67,9 +67,12 @@ export type InvitationState = "pending" | "accepted" | "expired" | "revoked";
 /** The tools that each show something on the project's own page; the others only describe the project. Edited from the page's menu after creation. */
 export const pageTools = ["tasks_boards", "departments_teams", "volunteer_management", "events_checkin", "budget_expenses", "fundraising_donations",
   "registration_forms", "qr_response_forms", "discipleship_follow_up", "campaign_analytics"] as const satisfies readonly ModuleKey[];
-/** What the project page shows for its tools. Null (a project made without the wizard, or before tools were kept) shows everything. */
-export function projectSections(tools: readonly string[] | null | undefined) {
-  const on = (...keys: ModuleKey[]) => !tools || keys.some((key) => tools.includes(key));
+/**
+ * What the project page shows for its tools. Null (a project made without the wizard, or before tools were kept) shows everything. A tool that already
+ * holds something (`used`) stays shown when it is off, so turning a tool off never hides a budget, a task or a person.
+ */
+export function projectSections(tools: readonly string[] | null | undefined, used: readonly ModuleKey[] = []) {
+  const on = (...keys: ModuleKey[]) => !tools || keys.some((key) => tools.includes(key) || used.includes(key));
   return { tasks: on("tasks_boards"), team: on("departments_teams", "volunteer_management"), budget: on("budget_expenses"), events: on("events_checkin"),
     fundraising: on("fundraising_donations"), links: on("qr_response_forms", "registration_forms"), followUp: on("discipleship_follow_up"), analytics: on("campaign_analytics") };
 }

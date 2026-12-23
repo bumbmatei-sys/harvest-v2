@@ -1147,7 +1147,7 @@
     "thisPipelineIsNotAvailable": "This pipeline is not available.",
     "thisStageIsNotAvailable": "This stage is not available.",
     "checkTheDealDetails": "Check the journey card details.",
-    "moveTheDealsOutOfThisStageFirst": "Move the journey cards out of this stage before archiving it.",
+    "moveTheDealsOutOfThisStageFirst": "Move the journey cards out of this stage before removing it.",
     "thisPipelineStillHasDeals": "This pipeline still has journey cards. Archive or move them first.",
     "theOwnerMustBeAWorkspaceMember": "The owner must be a member of this ministry.",
     "chooseAnotherDefaultPipelineFirst": "Make another pipeline the default before archiving this one.",
@@ -1773,7 +1773,7 @@
     "pipelineSettings": "Pipeline settings",
     "pipelinesDescription": "Journey cards, gifts and partnerships moving through your stages.",
     "pipelineSettingsDescription": "Name your pipelines and order their stages. Completed and Stopped close a journey card.",
-    "pipelineSettingsHelp": "Archiving keeps history. A stage that still has journey cards cannot be archived: move its journey cards first. A pipeline needs at least one open stage, and the default pipeline cannot be archived.",
+    "pipelineSettingsHelp": "Archiving keeps history. A stage that still has journey cards cannot be removed: move its journey cards first. A pipeline needs at least one open stage, and the default pipeline cannot be archived.",
     "viewOnlyPipelineSettings": "Only ministry owners and admins can change pipelines and stages.",
     "viewOnlyDeals": "You have view-only access. Ask a ministry owner, admin or member to add or move journey cards.",
     "viewOnlyDeal": "You have view-only access to this journey card.",
@@ -1843,7 +1843,7 @@
     "pickedUp": "Picked up {deal}.",
     "overStage": "Over {stage}.",
     "droppedIn": "Dropped in {stage}.",
-    "dragCancelled": "{stage} returned.",
+    "dragCancelled": "Move cancelled.",
     "reload": "Reload",
     "closeDealTitle": "Move to {stage}",
     "closeDealDescription": "Optionally record why the journey card closed. It appears on the journey card and can be edited later.",
@@ -1931,7 +1931,7 @@
     "pipelineActions": "Actions for {pipeline}",
     "addStage": "Add stage",
     "editStage": "Edit stage",
-    "archiveStage": "Archive stage",
+    "archiveStage": "Remove stage",
     "restoreStage": "Restore stage",
     "stageActions": "Actions for {stage}",
     "order": "Order",
@@ -1956,7 +1956,7 @@
     "stageName": "Stage name",
     "pipelineName": "Pipeline name",
     "stageKindFixed": "The type cannot change after a stage is created.",
-    "stageColor": "Colour",
+    "stageColor": "Color",
     "actions": "Actions",
     "loadingPipelines": "Loading pipelines",
     "loadingDeal": "Loading journey card",
@@ -1984,7 +1984,9 @@
     "dragInstructions": "Press space to pick up, arrow keys to move, space to drop, escape to cancel.",
     "dragStarted": "Picked up {stage}.",
     "dragMovedTo": "{stage} at position {position} of {total}.",
-    "dragDropped": "{stage} dropped at position {position} of {total}."
+    "dragDropped": "{stage} dropped at position {position} of {total}.",
+    "stageDragCancelled": "{stage} returned.",
+    "removedStage": "Removed"
   },
   "Tasks": {
     "subtasks": "Subtasks",
@@ -13181,7 +13183,8 @@
     "dot": "·",
     "tools": "Tools",
     "toolsHint": "What this project shows",
-    "toolsSave": "Save tools"
+    "toolsSave": "Save tools",
+    "toolHasData": "Has data, stays shown"
   },
   "CampaignDashboard": {
     "title": "Project setup",

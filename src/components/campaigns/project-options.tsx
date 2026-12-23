@@ -20,8 +20,8 @@ import { useRequest } from "@/hooks/use-request";
  * View team and Back to projects. Changing status only flips the campaign's state; nothing is published or sent, and a project without its place, dates
  * and time zone is refused with the server's message.
  */
-export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, teamEnabled, tools, canChangeTools, backHref }: {
-  tenantId: string; campaignId: string; status: "draft" | "active"; canChangeStatus: boolean; teamEnabled: boolean; tools: string[] | null; canChangeTools: boolean; backHref: string;
+export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, teamEnabled, tools, usedTools, canChangeTools, backHref }: {
+  tenantId: string; campaignId: string; status: "draft" | "active"; canChangeStatus: boolean; teamEnabled: boolean; tools: string[] | null; /** Tools that already hold something: shown whatever the list says. */ usedTools: string[]; canChangeTools: boolean; backHref: string;
 }) {
   const t = useTranslations("CampaignProject"), c = useTranslations("Campaigns"), a = useTranslations("CampaignWizard.activate"), m = useTranslations("CampaignWizard.modules"), request = useRequest(), router = useRouter();
   const [open, setOpen] = useState(false), [step, setStep] = useState<"menu" | "status" | "tools">("menu"), [error, setError] = useState(""), [busy, setBusy] = useState(false);
@@ -58,8 +58,9 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
             <ItemContent><ItemTitle>{t("backToProjects")}</ItemTitle><ItemDescription>{t("backHint")}</ItemDescription></ItemContent><ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions></Link></Item></div>
         </ItemGroup> : step === "tools" ? <div className="space-y-2 px-4">
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-          <div className="divide-y">{pageTools.map((key) => <Label key={key} className="flex min-h-11 items-center justify-between gap-3 py-1 text-sm font-normal">{m(key)}
-            <Switch checked={chosen.includes(key)} disabled={busy} onCheckedChange={(on) => setChosen((list) => on ? [...list, key] : list.filter((item) => item !== key))} /></Label>)}</div>
+          <div className="divide-y">{pageTools.map((key) => { const held = usedTools.includes(key);
+            return <Label key={key} className="flex min-h-11 items-center justify-between gap-3 py-1 text-sm font-normal"><span>{m(key)}{held && <span className="block text-xs text-muted-foreground">{t("toolHasData")}</span>}</span>
+              <Switch aria-label={m(key)} checked={held || chosen.includes(key)} disabled={busy || held} onCheckedChange={(on) => setChosen((list) => on ? [...list, key] : list.filter((item) => item !== key))} /></Label>; })}</div>
           <Button type="button" className="min-h-11 w-full" disabled={busy} onClick={() => void saveTools()}>{t("toolsSave")}</Button>
         </div> : <div className="space-y-2 px-4">
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}

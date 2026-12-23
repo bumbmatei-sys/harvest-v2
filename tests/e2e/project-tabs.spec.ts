@@ -59,6 +59,7 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
     expect(finished.status(), await finished.text()).toBe(200);
     const campaign = { id: (await finished.json()).campaignId as string };
     const capi = `${api}/campaigns/${campaign.id}`, url = `${root}/campaigns/${campaign.id}`;
+    const step2 = async (target: { id: string; version: number }, name: string, data: unknown, at = target.version) => (await (await page.request.patch(`${drafts}/${target.id}`, { headers: { origin }, data: { version: at, step: name, data } })).json()).version as number;
     for (const [title, status] of [["Book the hall", "done"], ["Print the flyers", "done"], ["Recruit greeters", "in_progress"], ["Plan the prayer walk", "todo"]] as const) {
       const created = await post(page, `${capi}/boards/tasks`, { board: "prayer_intercession", title, status });
       expect(created.status(), await created.text()).toBe(201);
@@ -183,35 +184,58 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
     await plain.page.getByRole("button", { name: "Project options" }).click();
     await expect(plain.page.getByRole("button", { name: "Tools" })).toHaveCount(0);
     await plain.page.keyboard.press("Escape");
+    // A tool that already holds something cannot be hidden: the budget has lines, so its switch is locked and says why.
+    await page.goto(url);
+    await page.getByRole("button", { name: "Project options" }).click();
+    await page.getByRole("button", { name: "Tools" }).click();
+    const sheet = page.locator("[data-project-sheet]");
+    await expect(sheet.getByRole("switch", { name: "Budget & Expenses" })).toBeDisabled();
+    await expect(sheet.getByText("Has data, stays shown").first()).toBeVisible();
+    await page.keyboard.press("Escape");
+    expect((await page.request.put(`${capi}/tools`, { headers: { origin }, data: { modules: [] } })).status()).toBe(200);
+    await page.goto(url);
+    await expect(page.getByRole("tablist", { name: "Project sections" }).getByRole("tab")).toHaveText([...tabNames]);
+    // An empty Local Outreach project has no Budget tab until it is added under Tools.
+    const fresh = await post(page, drafts, { type: "local_outreach" }, { "Idempotency-Key": randomUUID() });
+    const second = await fresh.json();
+    let next = await step2(second, "basics", { name: "Synthetic autumn outreach", description: null, mission: null });
+    next = await step2(second, "place", { country: "Chile", cityRegion: "Santiago", startDate: "2027-09-01", endDate: "2027-09-02", timeZone: "America/Santiago", structure: "single" }, next);
+    const made = await post(page, `${drafts}/${second.id}/finish`, { version: next });
+    const secondId = (await made.json()).campaignId as string;
     for (const size of sizes) {
       await page.setViewportSize({ width: size.width, height: size.height });
-      await page.goto(url);
-      const tabs = page.getByRole("tablist", { name: "Project sections" }), sheet = page.locator("[data-project-sheet]");
+      await page.goto(`${root}/campaigns/${secondId}`);
+      const tabs = page.getByRole("tablist", { name: "Project sections" });
       const budgetTool = async (on: boolean) => {
         await page.getByRole("button", { name: "Project options" }).click();
         await page.getByRole("button", { name: "Tools" }).click();
         const toggle = sheet.getByRole("switch", { name: "Budget & Expenses" });
         await expect(toggle).toHaveAttribute("aria-checked", String(!on));
         await toggle.click();
-        if (!on) await page.screenshot({ path: `${shots}/${size.name}-tools.png` });
+        if (on) await page.screenshot({ path: `${shots}/${size.name}-tools.png` });
         await sheet.getByRole("button", { name: "Save tools" }).click();
         await expect(sheet).toHaveCount(0);
         await expect(tabs.getByRole("tab", { name: "Budget", exact: true })).toHaveCount(on ? 1 : 0);
       };
-      await budgetTool(false);
-      await page.reload();
-      await expect(tabs.getByRole("tab", { name: "Tasks", exact: true })).toBeVisible();
       await expect(tabs.getByRole("tab", { name: "Budget", exact: true })).toHaveCount(0);
       await budgetTool(true);
+      await budgetTool(false);
     }
-    // A project keeps only its chosen tools: without tasks there is no progress, milestone or task figure.
-    expect((await page.request.put(`${capi}/tools`, { headers: { origin }, data: { modules: ["budget_expenses"] } })).status()).toBe(200);
-    await page.goto(url);
+    // With only the budget tool and nothing recorded, there is no progress, milestone or task figure.
+    expect((await page.request.put(`${api}/campaigns/${secondId}/tools`, { headers: { origin }, data: { modules: ["budget_expenses"] } })).status()).toBe(200);
+    await page.goto(`${root}/campaigns/${secondId}`);
     await expect(page.locator("[data-project-summary]").getByRole("progressbar")).toHaveCount(0);
     await expect(page.locator("[data-project-milestones]")).toHaveCount(0);
     await expect(page.locator("[data-metric=tasks], [data-metric=team], [data-metric=events]")).toHaveCount(0);
     await expect(page.getByRole("tablist", { name: "Project sections" }).getByRole("tab")).toHaveText(["Overview", "Budget"]);
     await clean(page);
+    // The three project types on the start screen, for the record.
+    for (const size of sizes) {
+      await page.setViewportSize({ width: size.width, height: size.height });
+      await page.goto(`${root}/campaigns/new`);
+      for (const type of ["Fundraiser", "Church Planting", "Course Launch"]) await expect(page.getByRole("radio", { name: new RegExp(type) })).toBeVisible();
+      await page.screenshot({ path: `${shots}/${size.name}-types.png`, fullPage: true });
+    }
 
     expect(errors).toEqual([]);
   } finally {
