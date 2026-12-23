@@ -30,6 +30,7 @@ import { availableModes, displayMode, modeForShortcut, modeSnapshot, rememberMod
 import { ModeSwitcher, modeLabelKey } from "@/components/mode-switcher";
 import { menuButton } from "@/components/shell-styles";
 import { EditingSidebar } from "@/components/editor/editing-sidebar";
+import { rememberPlainPage } from "@/lib/previous-page";
 import { ContextualSidebar } from "@/components/editor/contextual-sidebar";
 import { EditorProvider, useContextualPortal, useEditorSidebar } from "@/components/editor/editor-context";
 import type { Audience } from "@/lib/audience";
@@ -206,6 +207,8 @@ function ShellAccountMenu(props: Omit<React.ComponentProps<typeof AccountMenu>, 
   return <AccountMenu {...rest} ministries={workspaces} onNavigate={() => setOpenMobile(false)} />;
 }
 const modeNavId = "shell-mode-navigation";
+/** Whether the last input was not the keyboard (a mouse, touch, or nothing yet: a direct load draws no ring either). */
+let pointerLast = true;
 /**
  * An open editor swaps the entry list for the item's own sidebar, and a page-owned contextual sidebar (Inbox) replaces the whole sidebar the same
  * way, while `owns` (the menu that owns the page is the one shown). Focus follows the swap: into the frame's back arrow when it opens, back to the
@@ -223,8 +226,18 @@ function useSidebarSwap(owns: boolean) {
     wasSwapped.current = swapped;
     const root = document.querySelector<HTMLElement>(`#${modeNavId}`);
     const target = swapped ? root?.querySelector<HTMLElement>("[data-contextual-back] a") : (root?.querySelector<HTMLElement>('a[aria-current="page"]') ?? root?.querySelector<HTMLElement>("a[href]"));
-    target?.focus();
+    if (!target) return;
+    if (pointerLast) {
+      target.dataset.quietFocus = "";
+      target.addEventListener("blur", () => { delete target.dataset.quietFocus; }, { once: true });
+    }
+    target.focus();
   }, [swapped]);
+  useEffect(() => {
+    const pointer = () => { pointerLast = true; }, key = () => { pointerLast = false; };
+    document.addEventListener("pointerdown", pointer, true); document.addEventListener("keydown", key, true);
+    return () => { document.removeEventListener("pointerdown", pointer, true); document.removeEventListener("keydown", key, true); };
+  }, []);
   return { editor, editing, portal, contextual, swapped };
 }
 /** Per-mode sidebar (shell slice 2, behind a flag): the switcher plus the groups of the shown mode. Choosing a mode never navigates. */
@@ -384,6 +397,9 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
     if (next !== last) writeLastSections(memoryKey, next);
   }, [unified, selected, last, memoryKey]);
   const section = pathname === "/profile" ? t("profile") : unified?.section ? `${t(unified.destination!.label)} / ${t(unified.section.label)}` : sectionKey ? t(sectionKey) : t("workspaces");
+  // Pages that take over the sidebar (the Inbox, Email, Forms) lead back to the last page that did not.
+  const takesSidebar = /\/(social\/inbox|mail|crm\/forms)(\/|$)/.test(pathname), pageName = unified?.section ? t(unified.section.label) : section;
+  useEffect(() => { if (selected && !takesSidebar && pathname.startsWith(`/workspaces/${selected}/`)) rememberPlainPage({ tenant: selected, href: pathname, label: pageName }); }, [selected, takesSidebar, pathname, pageName]);
   // The phone shell: with the unified menu the bottom bar holds the five destinations and the top row their sections (no page pill row); the section's other pages are the screen title's dropdown.
   const phone = phoneMenu && selected ? (unifiedNav ? resolveUnifiedPhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname: navPath, features, last })
     : resolvePhoneNavigation({ tenantId: selected, role: workspace?.role, audience: workspace?.audience, pathname, features })) : null;
@@ -396,6 +412,8 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   // The phone top bar's title and page picker come from the one compact navigation model (the dock reads the same).
   const compact = useMemo(() => (dock ? resolveCompactPhone({ mode: "ministry", nav: dock }) : null), [dock]);
   const compactActive = compact?.active ?? null;
+  // One ministry, one picture: the open ministry carries its logo in every list; the others show the wheat.
+  const pictured = workspaces.map((item) => (item.tenantId === selected ? { ...item, logoUrl: ministryLogo } : item));
   // The apps the phone search suggests and matches: the model's dock destinations and tools (never Home), only those this person can open.
   const searchApps = useMemo(() => (compact ? appsFromGroups([...compact.fixed.filter((group) => group.id !== "home").sort((a, b) => Number(b.id === "people") - Number(a.id === "people")), ...compact.tools], ministryAppIds) : []), [compact]);
   const compactPages = useMemo(() => (compact ? [...compact.fixed, ...compact.tools].find((group) => group.id === compactActive)?.pages ?? [] : []), [compact, compactActive]);
@@ -430,7 +448,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
           </Link></SidebarMenuButton></SidebarMenuItem></SidebarMenu>
         </SidebarHeader>}
         {unified && selected ? <UnifiedNavigationView nav={unified} create={createGroups}
-          header={<MinistryHeader ministries={workspaces.map((item) => (item.tenantId === selected ? { ...item, logoUrl: ministryLogo } : item))} selected={selected} name={workspace?.name ?? ""} logoUrl={ministryLogo} />}
+          header={<MinistryHeader ministries={pictured} selected={selected} name={workspace?.name ?? ""} logoUrl={ministryLogo} />}
           search={phone ? <DesktopSearch tabs={phone.tabs} tenantId={selected} apps={searchApps} /> : null} />
         : modeSwitcher && selected ? <ModeNavigation selected={selected} workspace={workspace} pathname={pathname} features={features} create={createGroups} announce={setAnnouncement} />
         : <SidebarContent className="gap-0 pt-1"><nav aria-label={t("workspaceNavigation")}>
@@ -444,7 +462,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
         <SidebarFooter className="gap-1 border-t border-sidebar-border p-0 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:py-2">
           <div className="flex h-[52px] items-center gap-1 pl-4 pr-3 group-data-[collapsible=icon]:h-auto group-data-[collapsible=icon]:flex-col group-data-[collapsible=icon]:px-0 group-data-[collapsible=icon]:gap-1.5 group-data-[collapsible=icon]:[&_button]:size-10 group-data-[collapsible=icon]:[&_button]:rounded-full group-data-[collapsible=icon]:[&_button]:bg-background group-data-[collapsible=icon]:[&_button]:shadow-xs">
             <div className="flex min-w-0 flex-1 items-center gap-2 group-data-[collapsible=icon]:flex-none">
-            <ShellAccountMenu email={email} name={displayName} workspaces={workspaces} selected={selected} busy={busy} container={navigationContainer} onSignOut={() => void signOut()} />
+            <ShellAccountMenu email={email} name={displayName} workspaces={pictured} selected={selected} busy={busy} container={navigationContainer} onSignOut={() => void signOut()} />
             <span className="truncate text-[13px] font-medium text-sidebar-accent-foreground group-data-[collapsible=icon]:sr-only">{displayName}</span>
             </div>
             <ThemeToggle />
@@ -458,9 +476,9 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
           section pills, the bell and a search button. No breadcrumb or sidebar trigger on the phone; desktop is unchanged (its own bell). */}
       <header data-shell-header className={cn("flex h-12 shrink-0 items-center gap-2 border-b px-4 lg:px-6", (unifiedPhone || plainPhone) && "phone-header-curve max-lg:relative max-lg:z-20", phoneShell && "max-lg:h-auto max-lg:min-h-10 max-lg:gap-[9px] max-[399.98px]:gap-1! max-[399.98px]:px-3! max-lg:border-b-0 max-lg:px-3.5 max-lg:pt-2 max-lg:pb-3 max-lg:box-content max-lg:[&_[data-round]]:-my-0.5 max-lg:[&>[data-phone-account]]:-my-0.5", phone && pills && unifiedPhone && "max-lg:flex-wrap max-lg:gap-x-[10px] max-lg:gap-y-0 max-[399.98px]:gap-x-[10px]! max-[399.98px]:gap-y-0! max-lg:px-4 max-[399.98px]:px-4! max-lg:pt-[13px] max-lg:pb-0 max-lg:[&>[data-phone-account]]:-mx-[5px] max-lg:[&>[data-phone-account]]:-my-[0.5px] max-lg:[&_[data-round]]:-my-[0.5px] max-[365px]:px-[13px]!")}>
         {phoneShell && !pills && <PhoneBackButton fallback={phone ? phone.section?.href ?? phone.tab?.href ?? `/workspaces/${selected}` : "/"} />}
-        {phone && pills && !unifiedPhone && <div data-phone-account className="flex shrink-0 lg:hidden"><ShellAccountMenu phone email={email} name={displayName} workspaces={workspaces} selected={selected} busy={busy} container={null} side="bottom" onSignOut={() => void signOut()} /></div>}
+        {phone && pills && !unifiedPhone && <div data-phone-account className="flex shrink-0 lg:hidden"><ShellAccountMenu phone email={email} name={displayName} workspaces={pictured} selected={selected} busy={busy} container={null} side="bottom" onSignOut={() => void signOut()} /></div>}
         {/* The prototype's one-row header (founder, 18 Dec 2026): the profile menu, the open destination as the title, the bell and search on the right; the section pills drop to their own plain row under it. */}
-        {phone && pills && unifiedPhone && workspace && selected && <PhoneHeaderRow home={compactActive === "home"} pages={compactPages.map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: t(page.label) }))} title={compactActive ? t(`phoneApps.${compactActive}` as never) : ""} ministryName={workspace.name} ministries={workspaces.map((item) => (item.tenantId === selected ? { ...item, logoUrl: ministryLogo } : item))} selected={selected} tenantId={workspace.tenantId} name={displayName} email={email} busy={busy} onSignOut={() => void signOut()} />}
+        {phone && pills && unifiedPhone && workspace && selected && <PhoneHeaderRow home={compactActive === "home"} pages={compactPages.map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: t(page.label) }))} title={compactActive ? t(`phoneApps.${compactActive}` as never) : ""} ministryName={workspace.name} ministries={pictured} selected={selected} tenantId={workspace.tenantId} name={displayName} email={email} busy={busy} onSignOut={() => void signOut()} />}
         <SidebarTrigger size="icon-responsive" className={cn("shrink-0", phoneShell && "max-lg:hidden")} />
         <Breadcrumb className={cn("min-w-0", phoneShell && "max-lg:hidden")}><BreadcrumbList className="flex-nowrap text-[13px]">
           {workspace && <><BreadcrumbItem className="min-w-0"><BreadcrumbLink asChild className="truncate"><IntentLink href={homeHref}>{workspace.name}</IntentLink></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /></>}
@@ -485,7 +503,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
                 {phone && pills && !unifiedPhone && <PhoneSearch tabs={phone.tabs} className={workspace ? "" : undefined} />}
         {/* Keeps the title pill centred when the page has no header actions (the prototype's 38px spacer). */}
         {/* No tabs and no dock on the account's own page, so its account menu sits in the header. */}
-        {plainPhone && <div data-phone-account className="ms-auto flex shrink-0 lg:hidden"><ShellAccountMenu phone face={<ProfileAvatar name={displayName} size="header" online />} email={email} name={displayName} workspaces={workspaces} selected={selected} busy={busy} container={null} side="bottom" onSignOut={() => void signOut()} /></div>}
+        {plainPhone && <div data-phone-account className="ms-auto flex shrink-0 lg:hidden"><ShellAccountMenu phone face={<ProfileAvatar name={displayName} size="header" online />} email={email} name={displayName} workspaces={pictured} selected={selected} busy={busy} container={null} side="bottom" onSignOut={() => void signOut()} /></div>}
         {phoneShell && !plainPhone && !pills && <span aria-hidden="true" className="size-11 shrink-0 lg:hidden [[data-shell-header-page]:not(:empty)~&]:hidden" />}
       </header>
       <ScrollMemory user={email} />

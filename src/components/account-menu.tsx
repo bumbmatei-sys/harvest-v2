@@ -10,10 +10,11 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { MinistrySearchDialog } from "@/components/ministry-switcher";
+import { MinistryMark } from "@/components/phone-nav/phone-header";
 import { usePlanUsage } from "@/components/plan/use-plan-usage";
 import { useSettings } from "@/components/settings/settings-context";
 import { ownsMinistry, personalHomePath } from "@/lib/ministry-landing";
-import { ministryHref, ministryInitials, shouldShowMinistrySearch, switcherRoleKey, type SwitcherMinistry } from "@/lib/ministry-switcher";
+import { ministryHref, shouldShowMinistrySearch, switcherRoleKey, type SwitcherMinistry } from "@/lib/ministry-switcher";
 import { cn } from "@/lib/utils";
 
 const row = "min-h-11 w-full gap-3 rounded-[11px] px-3 py-2.5 text-sm focus:bg-accent data-[highlighted]:bg-accent";
@@ -49,7 +50,7 @@ function PlanRow({ tenantId, onOpen }: { tenantId: string; onOpen: () => void })
 
 /**
  * The profile-picture menu (founder mockup, 18 Dec 2026), one component for the phone header avatar and the desktop sidebar: identity (name, "Harvest account"),
- * Switch ministry (the person's ministries with a logo tile, role and member count, a check on the current one, then Personal app), in a ministry the plan row and a
+ * Switch ministry (the person's ministries with the ministry's picture, role and member count, a check on the current one, then Personal app), in a ministry the plan row and a
  * disabled Upgrade, Settings and Sign out. On a phone a shade covers the page under the header; Escape and a tap outside close it.
  */
 export function AccountMenu({ email, name, ministries, selected, busy, container, onSignOut, onNavigate, side = "top", phone = false, face }: {
@@ -93,7 +94,7 @@ export function AccountMenu({ email, name, ministries, selected, busy, container
             const active = item.tenantId === selected;
             return <DropdownMenuItem key={item.tenantId} asChild className={cn(row, active && chosen)}>
               <Link href={ministryHref(item.tenantId)} aria-current={active ? "true" : undefined} onClick={leave}>
-                <span aria-hidden="true" className={cn(tile, active && "bg-popover text-foreground")}>{ministryInitials(item.name)}</span>
+                <MinistryMark logoUrl={item.logoUrl} />
                 <span className="min-w-0 flex-1"><b data-workspace-name className="block truncate font-semibold tracking-tight">{item.name}</b><small className={cn("mt-[3px] block truncate text-xs", active ? "text-accent-foreground" : "text-muted-foreground")}>{roleDetail(item)}</small></span>
                 {active && <Check aria-hidden="true" className={cn(iconSize, "text-accent-foreground")} />}
               </Link>

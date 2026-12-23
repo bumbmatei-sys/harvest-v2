@@ -4,6 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { SidebarGroup, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
 import { menuButton } from "@/components/shell-styles";
+import { previousPlainPage } from "@/lib/previous-page";
 
 /**
  * The back arrow at the very top of every contextual sidebar (an open editor, the Inbox). One component, so the editors and the Inbox leave the same way:
@@ -24,9 +25,12 @@ export function ContextualBack({ href, label }: { href: string; label: string })
 
 /**
  * The page-owned variant: the frame the shell draws when a page registers a contextual sidebar. The page portals its panel into `slotRef`'s element. In the
- * icon rail only the back arrow shows.
+ * icon rail only the back arrow shows. The arrow goes back to the page the person came from; without one (a direct load) it says Home.
  */
-export function ContextualSidebar({ title, back, label, id, slotRef }: { title: string; back: { href: string; label: string }; label: string; id: string; slotRef: (element: HTMLDivElement | null) => void }) {
+export function ContextualSidebar({ title, back: fallback, label, id, slotRef }: { title: string; back: { href: string; label: string }; label: string; id: string; slotRef: (element: HTMLDivElement | null) => void }) {
+  const t = useTranslations("EditorMode");
+  const tenant = /^\/workspaces\/([^/]+)/.exec(fallback.href)?.[1];
+  const back = tenant ? previousPlainPage(tenant) ?? { href: `/workspaces/${tenant}/home`, label: t("home") } : fallback;
   return <div id={id} role="group" aria-label={label} data-shell-contextual className="flex min-h-full flex-col">
     <ContextualBack href={back.href} label={back.label} />
     <h2 className="mt-2 truncate px-[21px] text-sm font-semibold text-sidebar-accent-foreground group-data-[collapsible=icon]:hidden" data-contextual-title>{title}</h2>

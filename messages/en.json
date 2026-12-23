@@ -777,6 +777,7 @@
   "EditorMode": {
     "editing": "Editing {title}",
     "backTo": "Back to {label}",
+    "home": "Home",
     "stepOf": "Step {current} of {total}",
     "stepBarLabel": "Step {current} of {total}: {label}. Show all steps",
     "allSteps": "All steps",
@@ -7984,7 +7985,7 @@
   "OfficeMail": {
     "title": "Email",
     "pageTitle": "Email",
-    "subtitle": "Your own mailbox. Messages are read live and never stored in Harvest.",
+    "promise": "Messages are read live and never stored in Harvest.",
     "sidebarLabel": "Email folders",
     "folders": "Folders",
     "foldersDescription": "Choose a folder.",

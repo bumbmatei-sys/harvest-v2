@@ -106,7 +106,7 @@ export function InboxThread({ tenantId, canLink = false, canProject = false, can
   }
 
   const bare = phone ? <PhoneThreadHeader title={hint?.title ?? t("thread.label")} meta={hint ? platformLabels[hint.account.platform] : ""} platform={hint?.account.platform ?? null} markers={null} me={me} assignees={assignees} busy={false} onBack={onBack} /> : <Header back={onBack} />;
-  if (load.status === "loading") return <div className="flex min-h-0 flex-1 flex-col" aria-busy="true" data-testid="thread-loading">{bare}
+  if (load.status === "loading") return <div className="flex min-h-0 flex-1 flex-col" aria-busy="true" data-testid="thread-loading">{phone ? bare : <Header back={onBack}><Skeleton className="size-10 shrink-0 rounded-[11px]" /><span className="space-y-2"><Skeleton className="block h-4 w-32" /><Skeleton className="block h-3 w-48" /></span></Header>}
     <div className="space-y-4 p-4" role="status" aria-label={t("thread.loading")}>{[0, 1, 2].map((row) => <div key={row} className={cn("flex gap-3", row === 1 && "justify-end")}><Skeleton className="size-10 shrink-0 rounded-full" /><Skeleton className={cn("h-14 rounded-xl", row === 1 ? "w-2/3" : "w-3/4")} /></div>)}</div></div>;
   if (load.status === "gone") return <div className="flex min-h-0 flex-1 flex-col">{bare}<div className="p-4"><EmptyState icon={ShieldAlert} title={t("thread.goneTitle")} description={t("thread.gone")} solid /></div></div>;
   if (load.status === "error") return <div className="flex min-h-0 flex-1 flex-col">{bare}<div className="p-4"><Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-2">{t("thread.failed")}

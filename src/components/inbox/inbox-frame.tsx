@@ -28,7 +28,7 @@ export function useCollapsibleList() {
  * when `hosted` (portalled into `slot`); otherwise it stays inline from 1280px and opens in a sheet below that. Each module owns its own data, copy and
  * permissions; this frame owns only the layout and the pane switching.
  */
-export function InboxFrame({ testId = "inbox", hosted, slot, filterPane, labels, paneOpen, onPaneOpenChange, selected, listOpen, list, thread, toggleRef, onToggleList, toggleLabels, headerless = !selected }: {
+export function InboxFrame({ testId = "inbox", hosted, slot, filterPane, labels, paneOpen, onPaneOpenChange, selected, listOpen, list, thread, toggleRef, onToggleList, toggleLabels, headerless = !selected, toggleRow = "min-h-16 items-center px-4", title }: {
   testId?: string; hosted: boolean; slot: HTMLElement | null; filterPane: React.ReactNode;
   labels: { filters: string; filtersDescription: string; thread: string };
   paneOpen: boolean; onPaneOpenChange: (open: boolean) => void;
@@ -38,16 +38,21 @@ export function InboxFrame({ testId = "inbox", hosted, slot, filterPane, labels,
   toggleRef?: React.Ref<HTMLButtonElement>; onToggleList?: (open: boolean) => void; toggleLabels?: { show: string; hide: string };
   /** The right-hand pane has no conversation header (nothing open, or a new draft): the button stands at its top left. */
   headerless?: boolean;
+  /** The padding and height of the conversation header, so the button stands at the same spot with or without one. */
+  toggleRow?: string;
+  /** The page's title, kept as a hidden heading while the list (which shows it) is hidden. */
+  title: string;
 }) {
   const button = onToggleList && toggleLabels && <Button ref={toggleRef} type="button" variant="ghost" size="icon-responsive" className="shrink-0 max-md:hidden" aria-expanded={listOpen} aria-controls="inbox-list-pane"
     aria-label={listOpen ? toggleLabels.hide : toggleLabels.show} onClick={() => onToggleList(!listOpen)} data-testid={listOpen ? "list-collapse" : "list-expand"}>{listOpen ? <PanelLeftClose aria-hidden="true" /> : <PanelLeftOpen aria-hidden="true" />}</Button>;
   return <ToggleContext.Provider value={button}>
-    <div className="flex flex-col overflow-hidden rounded-xl border bg-card md:h-[calc(100dvh-11.5rem)] lg:h-[calc(100dvh-7.5rem)] md:min-h-[32rem] md:flex-row" data-testid={testId}>
+    <div className="flex flex-col overflow-hidden rounded-xl border bg-card md:h-[calc(100dvh-11.5rem)] lg:-mt-4 lg:h-[calc(100dvh-6.5rem)] md:min-h-[32rem] md:flex-row" data-testid={testId}>
       {hosted ? slot && createPortal(filterPane, slot)
         : <aside className="hidden overflow-y-auto border-r xl:block xl:w-64 xl:shrink-0" aria-label={labels.filters}>{filterPane}</aside>}
       <div id="inbox-list-pane" className={`min-h-0 min-w-0 flex-col md:w-[22rem] md:shrink-0 md:border-r xl:w-[24rem] ${selected ? "hidden" : "flex"} ${listOpen ? "md:flex" : "md:hidden"}`}>{list}</div>
       <section className={`min-h-0 min-w-0 flex-1 flex-col ${selected ? "flex" : "hidden md:flex"}`} aria-label={labels.thread} data-testid="thread-pane">
-        {headerless && button && <div className="hidden px-4 py-3 md:flex">{button}</div>}
+        {!listOpen && <h1 className="sr-only max-md:hidden">{title}</h1>}
+        {headerless && button && <div className={`hidden md:flex ${toggleRow}`}>{button}</div>}
         {thread}
       </section>
     </div>

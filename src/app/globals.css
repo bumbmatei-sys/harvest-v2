@@ -328,6 +328,7 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip]:hover::before { background: var(--control-selected); }
 }
 [data-slot="sidebar-menu-button"][data-active="true"] { background: var(--sidebar-accent); }
+[data-quiet-focus]:focus-visible { box-shadow: none !important; outline: none !important; }
 /* The ministry menu's highlights are a softer tone of the accent: the open page's row, and the switcher while hovered or open (founder, 22 Dec 2026). */
 [data-unified-nav] [data-slot="sidebar-menu-button"][data-active="true"], [data-unified-nav] [data-slot="sidebar-menu-sub-button"][data-active="true"],
 [data-ministry-header]:not([data-collapsible="icon"] *):is(:hover, :active, [data-state="open"]) { background: color-mix(in srgb, var(--sidebar-accent) 55%, transparent); }

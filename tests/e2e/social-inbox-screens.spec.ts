@@ -262,7 +262,7 @@ test("social inbox: list, filters, thread, comments, reply states, empty, errors
     await expect(page.getByRole("tablist", { name: "Menu mode" })).toHaveCount(0);
     await expect(inboxSide.getByTestId("folder-all")).toBeVisible();
     await expect(page.getByTestId("inbox").getByTestId("folder-all")).toHaveCount(0);
-    const back = inboxSide.getByRole("link", { name: "Back to Planner" });
+    const back = inboxSide.getByRole("link", { name: /^Back to / });
     await expect(back).toBeFocused();
     expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(35);
     // Account groups collapse and expand with disclosure semantics.

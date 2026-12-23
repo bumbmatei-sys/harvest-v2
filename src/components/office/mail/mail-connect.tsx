@@ -18,7 +18,7 @@ import { mailboxLabel, platformName, type MailApi, type OfficeConnection, type O
 export function MailConnect({ api, notice, noticeVersion, connection, onConnected, onRefresh, disconnect }: {
   api: MailApi; notice: string; noticeVersion: number; connection: OfficeConnection | null; onConnected: () => void; onRefresh: () => void; disconnect: React.ReactNode;
 }) {
-  const c = useTranslations("OfficeMail.connect");
+  const c = useTranslations("OfficeMail.connect"), t = useTranslations("OfficeMail");
   const reconnect = connection?.health === "reconnect_needed" || (connection !== null && connection.platform === null);
   const attention = connection !== null && !reconnect && connection.health !== "healthy";
   const [checking, setChecking] = useState(false);
@@ -40,7 +40,9 @@ export function MailConnect({ api, notice, noticeVersion, connection, onConnecte
   return <section className="flex w-full flex-col items-center gap-6 rounded-xl border bg-card px-4 py-10 text-center sm:px-6 md:py-14" aria-labelledby="mail-connect-title" data-testid="mail-connect" data-state={attention ? "attention" : reconnect ? "reconnect" : "connect"}>
     <div className="flex flex-col items-center gap-3">
       <span className="flex size-12 shrink-0 items-center justify-center rounded-xl border bg-background"><Mail className="size-6" aria-hidden="true" /></span>
-      <h2 id="mail-connect-title" className="text-lg font-semibold">{title}</h2>
+      <h1 className="text-lg font-semibold">{t("title")}</h1>
+      <h2 id="mail-connect-title" className="text-sm font-medium">{title}</h2>
+      <p className="max-w-xl text-sm text-muted-foreground">{t("promise")}</p>
     </div>
     <p className="flex max-w-xl items-start gap-2 text-left text-xs leading-relaxed text-muted-foreground" data-testid="connect-notice"><ShieldCheck className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />{notice}</p>
 
