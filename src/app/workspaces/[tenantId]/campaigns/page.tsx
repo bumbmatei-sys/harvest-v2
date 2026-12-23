@@ -48,7 +48,7 @@ export default async function CampaignsPage({ params, searchParams }: {
     progress: (campaign as { progress?: { done: number; total: number } | null }).progress ?? null }));
   return <PhoneListHead className="space-y-4">
     <div {...phoneListFlat} className="flex flex-wrap items-start justify-between gap-3">
-      <div {...phoneListFlat}><h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1><p className="mt-1 text-sm text-muted-foreground max-lg:hidden">{t("description")}</p></div>
+      <div {...phoneListFlat}><h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1></div>
       <div data-density="compact" data-list-actions {...phoneListSlot("actions")} className="flex flex-wrap items-center gap-1 lg:gap-2">
         <div className="contents max-lg:hidden">
         <Badge variant="secondary">{t("count", { count: result.total })}</Badge>

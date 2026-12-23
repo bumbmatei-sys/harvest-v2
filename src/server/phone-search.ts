@@ -29,7 +29,8 @@ export async function searchWorkspaceRecords(db: Database, user: string, tenantI
   const q = raw.trim().slice(0, 100);
   if (q.length < 2) return [];
   // Membership first: a caller who is not in this ministry is refused here; a member who may read none of the sources gets an empty list.
-  const [ministry] = await withTenant(db, user, z.uuid().parse(tenantId), "workspace:read", (tx, id) => tx.select({ organizations: workspaces.peopleOrganizations, pipelines: workspaces.peoplePipelines }).from(workspaces).where(eq(workspaces.tenantId, id)));
+  const [ministry] = await withTenant(db, user, z.uuid().parse(tenantId), "workspace:read", async (tx, id) => tx.select({ organizations: workspaces.peopleOrganizations, pipelines: workspaces.peoplePipelines })
+    .from(workspaces).where(eq(workspaces.tenantId, id)));
   const base = `/workspaces/${tenantId}`;
   const guarded = async <T,>(read: () => Promise<T>): Promise<T | null> => {
     try { return await read(); } catch (error) {
@@ -53,7 +54,8 @@ export async function searchWorkspaceRecords(db: Database, user: string, tenantI
     ...(companies?.rows ?? []).map((row): PhoneSearchHit => ({ id: row.id, kind: "organization", title: row.name, href: `${base}/crm/companies/${row.id}` })),
     ...(tasks?.tasks ?? []).map((row): PhoneSearchHit => ({ id: row.id, kind: "task", title: row.title, href: `${base}/crm/tasks?status=all&assignee=any&q=${encodeURIComponent(q)}` })),
     ...(projects?.rows ?? []).map((row): PhoneSearchHit => ({ id: row.id, kind: "project", title: row.name, href: `${base}/campaigns/${row.id}` })),
-    ...(events ?? []).map((row): PhoneSearchHit => ({ id: row.id, kind: "event", title: row.title, href: `${base}/events/${row.id}` })),
+    // A manager opens the ministry's event page; anyone else the event inside the community that admits them.
+    ...(events ?? []).map((row): PhoneSearchHit => ({ id: row.id, kind: "event", title: row.title, href: row.community ? `/communities/${row.community}/events/${row.id}` : `${base}/events/${row.id}` })),
     ...(deals?.rows ?? []).map((row): PhoneSearchHit => ({ id: row.id, kind: "deal", title: row.name, href: `${base}/crm/deals/${row.id}` })),
     ...(forms ?? []).filter((row) => row.title.toLocaleLowerCase().includes(q.toLocaleLowerCase())).slice(0, PHONE_SEARCH_CAP)
       .map((row): PhoneSearchHit => ({ id: row.id, kind: "form", title: row.title, href: `${base}/crm/forms/${row.id}` })),

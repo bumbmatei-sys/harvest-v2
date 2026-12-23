@@ -11,6 +11,7 @@ import { filterPhoneSearch, type PhoneTab } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { EmptyState } from "@/components/empty-state";
+import { Spinner } from "@/components/ui/spinner";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { PhoneRoundButton } from "./create-button";
 import { AppTile } from "./app-dock";
@@ -40,7 +41,9 @@ export function useAppSearch({ tabs, tenantId, apps: appList, open, query }: { t
     const controller = new AbortController();
     const timer = window.setTimeout(() => {
       void fetch(`/api/workspaces/${tenantId}/search?q=${encodeURIComponent(wanted)}`, { signal: controller.signal, cache: "no-store" })
-        .then((response) => (response.ok ? response.json() : { hits: [] })).then((body: { hits: PhoneSearchHit[] }) => setFound({ q: wanted, hits: body.hits })).catch(() => undefined);
+        .then((response) => (response.ok ? response.json() : { hits: [] })).then((body: { hits: PhoneSearchHit[] }) => setFound({ q: wanted, hits: body.hits }))
+        // A lost connection ends the wait too; a request replaced by newer typing does not.
+        .catch(() => { if (!controller.signal.aborted) setFound({ q: wanted, hits: [] }); });
     }, 250);
     return () => { controller.abort(); window.clearTimeout(timer); };
   }, [tenantId, open, wanted]);
@@ -56,8 +59,17 @@ export function useAppSearch({ tabs, tenantId, apps: appList, open, query }: { t
     return groups.flatMap((group) => group.items.filter((item) => tenantId || !/^\/account\/(?:churches|serving)/.test(item.href)).map((item) => ({ ...item, group: group.label })));
   }, [tabs, tenantId, query, wanted, t]);
   const records = found && found.q === wanted ? found.hits : [];
-  const empty = apps.length === 0 && records.length === 0 && pages.length === 0;
-  return { wanted, records, apps, pages, empty, reset: () => setFound(null) };
+  // Until the answer for this text is in, nothing is "not found" yet.
+  const loading = Boolean(tenantId) && wanted.length >= 2 && found?.q !== wanted;
+  const empty = !loading && apps.length === 0 && records.length === 0 && pages.length === 0;
+  return { wanted, records, apps, pages, loading, empty, reset: () => setFound(null) };
+}
+
+/** Under the results: still looking, or nothing found. */
+export function SearchStatus({ results: { loading, empty } }: { results: ReturnType<typeof useAppSearch> }) {
+  const t = useTranslations("ComponentsAppShell");
+  if (loading) return <div className="flex items-center justify-center gap-2 py-4 text-sm text-muted-foreground" data-search-loading=""><Spinner decorative />{t("phoneSearchLoading")}</div>;
+  return empty ? <div role="status"><EmptyState icon={Search} size="compact" title={t("phoneSearchNoMatch")} /></div> : null;
 }
 
 /** The result groups inside a shadcn Command list. */
@@ -109,7 +121,7 @@ function PhoneSearchSheet({ tabs, tenantId, className, apps: appList }: { tabs: 
           <SearchResults results={results} done={() => done(false)} />
         </CommandList>
       </Command>
-      {results.empty && <div role="status"><EmptyState icon={Search} size="compact" title={t("phoneSearchNoMatch")} /></div>}
+      <SearchStatus results={results} />
     </PhoneSheetContent>
   </PhoneSheet>;
 }

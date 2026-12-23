@@ -7,6 +7,7 @@ import { createContact } from "../../src/server/contacts";
 import { createDeal, listPipelines } from "../../src/server/crm-deals";
 import { createCrmForm } from "../../src/server/crm-forms";
 import { saveEvent, searchEvents, transitionEvent } from "../../src/server/events";
+import { createCommunity } from "../../src/server/communities";
 import { searchWorkspaceRecords } from "../../src/server/phone-search";
 
 // Global search: projects, events, deals and forms join people and docs, each only for someone who may open it.
@@ -56,4 +57,30 @@ it("finds events of any date for those who may open them, and nothing for anyone
   expect(await searchEvents(f.db, "ws-viewer", tenant, "harvest supper")).toEqual([]);
   expect(await searchEvents(f.db, "ws-outsider", tenant, "harvest supper")).toEqual([]);
   expect(await searchEvents(f.db, "ws-outsider", other, "harvest supper")).toEqual([]);
+});
+
+it("opens an event for a community member on their community's page, coming events first, and never offers one they cannot open", async () => {
+  const day = 86_400_000, at = (days: number) => new Date(Date.now() + days * day).toISOString();
+  const community = (await createCommunity(f.db, "ws-owner", tenant, { name: "Choir", slug: "choir" })).id;
+  await f.admin.query("update communities set status = 'published' where id = $1", [community]);
+  const make = async (title: string, days: number) => {
+    const id = crypto.randomUUID();
+    // An ended event cannot be published, so every one is published ahead of time and then moved to its day.
+    await saveEvent(f.db, "ws-owner", tenant, id, { version: 0, title, timeZone: "Europe/Bucharest", startsAt: at(1), endsAt: at(1.05) });
+    await f.admin.query("insert into community_event_links (tenant_id, event_id, community_id) values ($1, $2, $3)", [tenant, id, community]);
+    await transitionEvent(f.db, "ws-owner", tenant, id, { action: "publish", version: 1 });
+    await f.admin.query("update events set starts_at = $2, ends_at = $3 where id = $1", [id, at(days), at(days + 0.05)]);
+    return id;
+  };
+  // Six weekly services already over and one coming: the coming one leads, and the oldest falls off the five.
+  for (let week = 6; week >= 1; week--) await make(`Choir night ${week} weeks ago`, -7 * week);
+  const next = await make("Choir night next week", 7);
+  const events = async (user: string) => (await searchWorkspaceRecords(f.db, user, tenant, "Choir night")).filter((hit) => hit.kind === "event");
+  expect((await events("ws-owner")).map((hit) => hit.title)).toEqual(["Choir night next week", ...[1, 2, 3, 4].map((week) => `Choir night ${week} weeks ago`)]);
+  expect((await events("ws-owner"))[0].href).toBe(`/workspaces/${tenant}/events/${next}`);
+  // A viewer outside the community gets nothing; as its member, the community's event page.
+  expect(await events("ws-viewer")).toEqual([]);
+  await f.admin.query("insert into community_memberships (tenant_id, community_id, user_id, status) values ($1, $2, 'ws-viewer', 'active')", [tenant, community]);
+  await f.admin.query("insert into entitlements (tenant_id, id, user_id, resource_type, resource_id, source) values ($1, gen_random_uuid(), 'ws-viewer', 'community', $2, 'admin_grant')", [tenant, community]);
+  expect((await events("ws-viewer"))[0]).toEqual({ id: next, kind: "event", title: "Choir night next week", href: `/communities/choir/events/${next}` });
 });
