@@ -1,11 +1,15 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
-import { catalogItems, users, workspaceAuthors } from "../db/schema";
+import { catalogItems, users, workspaceAuthors, workspaceMembers, workspaces } from "../db/schema";
 import { message } from "../i18n/messages";
 import { freeCatalogEnabled } from "./free-catalog-mode";
 import { AccessError } from "./permissions";
 import { withTenant, withUser } from "./tenancy";
+
+/** The roles whose yes the ministry can use: a person with another role keeps their choice, but is not shown or chosen. */
+const authorRoles = ["owner", "admin"];
+const isAuthor = and(eq(workspaceMembers.tenantId, workspaceAuthors.tenantId), eq(workspaceMembers.userId, workspaceAuthors.userId), inArray(workspaceMembers.roleId, authorRoles));
 
 /** Who a course or product can show as its author. Being shown is each person's own choice (off by default); staff only choose among those. */
 export type AuthorChoices = { chosen: string | null; own: { userId: string; name: string; shown: boolean; line: string }; authors: { userId: string; name: string; line: string }[] };
@@ -25,7 +29,7 @@ export async function getItemAuthor(db: Database, user: string, tenant: string, 
     if (!found) throw notFound();
     const [me] = await tx.select({ name: users.name }).from(users).where(eq(users.id, user));
     const rows = await tx.select({ userId: workspaceAuthors.userId, name: users.name, shown: workspaceAuthors.shown, line: workspaceAuthors.line }).from(workspaceAuthors)
-      .innerJoin(users, eq(users.id, workspaceAuthors.userId)).where(eq(workspaceAuthors.tenantId, scope)).orderBy(asc(users.name), asc(users.id));
+      .innerJoin(users, eq(users.id, workspaceAuthors.userId)).innerJoin(workspaceMembers, isAuthor).where(eq(workspaceAuthors.tenantId, scope)).orderBy(asc(users.name), asc(users.id));
     const mine = rows.find((row) => row.userId === user);
     const authors = rows.filter((row) => row.shown && row.name.trim()).map((row) => ({ userId: row.userId, name: row.name, line: row.line ?? "" }));
     return { chosen: authors.some((row) => row.userId === found.chosen) ? found.chosen : null,
@@ -46,7 +50,7 @@ export async function setItemAuthor(db: Database, user: string, tenant: string, 
     }
     if (input.authorUserId !== undefined) {
       if (input.authorUserId !== null) {
-        const [shown] = await tx.select({ userId: workspaceAuthors.userId }).from(workspaceAuthors)
+        const [shown] = await tx.select({ userId: workspaceAuthors.userId }).from(workspaceAuthors).innerJoin(workspaceMembers, isAuthor)
           .where(and(eq(workspaceAuthors.tenantId, scope), eq(workspaceAuthors.userId, input.authorUserId), eq(workspaceAuthors.shown, true)));
         if (!shown) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
       }
@@ -79,4 +83,24 @@ export async function publicAuthorWithItems(db: Database, slug: string, user?: s
   const query = sql`select public.catalog_author_items(${slug}) as data`;
   const result = user ? await withUser(db, user, (tx) => tx.execute<{ data: AuthorItem[] | null }>(query)) : await db.execute<{ data: AuthorItem[] | null }>(query);
   return { author, items: result.rows[0]?.data ?? [] };
+}
+
+// (a) A person's own yes, wherever they gave it, needs only being signed in as them: a lost role never takes away the way to say no.
+export type MyAuthorChoice = { tenantId: string; ministry: string };
+export async function listMyAuthorChoices(db: Database, user: string): Promise<MyAuthorChoice[]> {
+  if (!freeCatalogEnabled()) return [];
+  const rows = await withUser(db, user, (tx) => tx.select({ tenantId: workspaceAuthors.tenantId }).from(workspaceAuthors).where(and(eq(workspaceAuthors.userId, user), eq(workspaceAuthors.shown, true))));
+  const found = await Promise.all(rows.map((row) => withTenant(db, user, row.tenantId, "workspace:read", async (tx, scope) => {
+    const [workspace] = await tx.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.tenantId, scope));
+    return { tenantId: scope, ministry: workspace?.name ?? "" };
+  })));
+  return found.sort((a, b) => a.ministry.localeCompare(b.ministry));
+}
+const stopInput = z.object({ tenantId: z.uuid() }).strict();
+export async function stopShowingMe(db: Database, user: string, raw: unknown): Promise<MyAuthorChoice[]> {
+  if (!freeCatalogEnabled()) throw notFound();
+  const { tenantId } = stopInput.parse(raw);
+  await withTenant(db, user, tenantId, "workspace:read", (tx, scope) => tx.update(workspaceAuthors).set({ shown: false, updatedAt: new Date() })
+    .where(and(eq(workspaceAuthors.tenantId, scope), eq(workspaceAuthors.userId, user))));
+  return listMyAuthorChoices(db, user);
 }

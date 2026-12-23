@@ -47,6 +47,16 @@ BEGIN
   IF definition = patched THEN RAISE EXCEPTION 'missing authors deletion anchor'; END IF;
   EXECUTE patched;
 
+  -- Leaving or being removed takes the yes away in the same moment, so coming back needs a new one. The trigger runs as the owner; inside a trigger only.
+  EXECUTE format('CREATE POLICY author_leave ON public.workspace_authors TO %I USING (pg_catalog.pg_trigger_depth() > 0) WITH CHECK (false)', current_user);
+  EXECUTE $f$CREATE FUNCTION public.author_leaves() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $body$
+    BEGIN
+      DELETE FROM public.workspace_authors WHERE tenant_id = OLD.tenant_id AND user_id = OLD.user_id;
+      RETURN OLD;
+    END $body$ $f$;
+  REVOKE ALL ON FUNCTION public.author_leaves() FROM PUBLIC, harvest_app;
+  CREATE TRIGGER workspace_members_author_leaves AFTER DELETE ON public.workspace_members FOR EACH ROW EXECUTE FUNCTION public.author_leaves();
+
   -- The definers' two flags are cleared by every scope reset, like the other definer flags.
   anchor := quote_literal('app.access_target') || ',';
   FOREACH definition IN ARRAY ARRAY['public.blog_scope_clear()', 'public.account_self_reset()', 'public.community_definer_reset()'] LOOP
@@ -73,7 +83,7 @@ BEGIN
     JOIN public.workspace_members m ON m.tenant_id = a.tenant_id AND m.user_id = a.user_id
     JOIN public.users u ON u.id = a.user_id
     LEFT JOIN public.user_profiles p ON p.user_id = a.user_id
-    WHERE a.tenant_id = chosen_tenant AND a.user_id = chosen AND a.shown AND length(trim(u.name)) > 0;
+    WHERE a.tenant_id = chosen_tenant AND a.user_id = chosen AND a.shown AND public.access_role(m.tenant_id, m.user_id, 'owner_admin', m.role_id) IN ('owner', 'admin') AND length(trim(u.name)) > 0;
   PERFORM set_config('app.author_read', '', true);
   PERFORM set_config('app.author_user', '', true);
   RETURN result;
@@ -94,7 +104,7 @@ BEGIN
   RETURN QUERY SELECT p.photo_mime, p.photo FROM public.user_profiles p
     WHERE p.user_id = chosen AND p.photo IS NOT NULL AND EXISTS (SELECT 1 FROM public.workspace_authors a
       JOIN public.workspace_members m ON m.tenant_id = a.tenant_id AND m.user_id = a.user_id
-      WHERE a.tenant_id = chosen_tenant AND a.user_id = chosen AND a.shown);
+      WHERE a.tenant_id = chosen_tenant AND a.user_id = chosen AND a.shown AND public.access_role(m.tenant_id, m.user_id, 'owner_admin', m.role_id) IN ('owner', 'admin'));
   PERFORM set_config('app.author_read', '', true);
   PERFORM set_config('app.author_user', '', true);
 END $$;

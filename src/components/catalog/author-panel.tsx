@@ -16,10 +16,12 @@ import type { AuthorChoices } from "@/server/authors";
 export function useItemAuthor(tenantId: string, itemId: string | null) {
   const request = useRequest(), url = itemId ? `/api/workspaces/${tenantId}/catalog/${itemId}/author` : null;
   const [data, setData] = useState<AuthorChoices | null>(null), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false), [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!url) return;
-    void request<AuthorChoices>(url, { method: "GET" }).then((result) => { if (result.ok) setData(result.data); });
-  }, [request, url]);
+    void request<AuthorChoices>(url, { method: "GET" }).then((result) => { if (result.ok) setData(result.data); setFailed(!result.ok); });
+  }, [request, url, attempt]);
+  const retry = () => { setFailed(false); setAttempt((n) => n + 1); };
   async function save(change: { authorUserId?: string | null; own?: { shown: boolean; line: string } }) {
     if (!url) return;
     setBusy(true); setError("");
@@ -27,7 +29,7 @@ export function useItemAuthor(tenantId: string, itemId: string | null) {
     if (result.ok) setData(result.data); else setError(result.error);
     setBusy(false);
   }
-  return { data, error, busy, save };
+  return { data, error, busy, failed, retry, save };
 }
 export type ItemAuthor = ReturnType<typeof useItemAuthor>;
 
@@ -38,9 +40,12 @@ export function AuthorAvatar({ name, userId }: { name: string; userId: string | 
 
 export function AuthorPanel({ author, ministry, editable }: { author: ItemAuthor; ministry: string; editable: boolean }) {
   const t = useTranslations("Catalog.author");
-  const { data, busy, error, save } = author;
+  const { data, busy, error, failed, retry, save } = author;
   const [line, setLine] = useState<string | null>(null);
-  if (!data) return <p className="text-sm text-muted-foreground" role="status">{t("loading")}</p>;
+  if (!data) return failed
+    ? <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("loadFailed")}
+      <Button type="button" variant="outline" className="min-h-11" onClick={retry}>{t("retry")}</Button></AlertDescription></Alert>
+    : <p className="text-sm text-muted-foreground" role="status">{t("loading")}</p>;
   const choices = [{ userId: null as string | null, name: ministry, line: t("ministry") }, ...data.authors.map((row) => ({ userId: row.userId as string | null, name: row.name, line: row.line || t("author") }))];
   return <div className="flex flex-col gap-4" data-author-panel="">
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}

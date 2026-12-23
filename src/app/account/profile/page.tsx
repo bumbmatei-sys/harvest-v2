@@ -10,6 +10,8 @@ import { AccountProfileForm } from "@/components/account-profile-form";
 import { AccountPhoneHeader } from "@/components/account/account-phone-header";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { YourData } from "@/components/your-data";
+import { ShownAsAuthor } from "@/components/account/shown-as-author";
+import { listMyAuthorChoices } from "@/server/authors";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { memberInitials } from "@/lib/community-members";
@@ -24,6 +26,7 @@ export const metadata = { robots: { index: false, follow: false }, referrer: "no
  */
 export default async function PersonalProfile() {
   const session = await pageSession("personal"), profile = await getAccountProfile(getDb(), session.user.id), t = await getTranslations("Invitations");
+  const authorChoices = await listMyAuthorChoices(getDb(), session.user.id);
   const screens = await getTranslations("AccountScreens"), nav = await getTranslations("ComponentsAppShell");
   return <DiscoverFrame signedIn tab="profile" titleAligned brand={t("personalBrand")} headerClassName="max-lg:hidden" mainClassName="pt-0 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:pb-16 lg:py-16">
     <div className="mx-auto max-w-xl space-y-6 max-lg:space-y-5 lg:max-w-2xl" data-account-screen="profile">
@@ -41,6 +44,7 @@ export default async function PersonalProfile() {
           <Button key={href} asChild variant="outline" className="min-h-11 justify-between"><Link href={href}><span className="flex items-center gap-3"><Icon aria-hidden="true" />{label}</span><ChevronRight aria-hidden="true" className="rtl:rotate-180" /></Link></Button>)}
       </nav>
       <div className="max-w-xl"><AccountProfileForm mode="profile" initial={{ name: profile.name, locale: profile.locale, cityRegion: profile.cityRegion }} /></div>
+      <ShownAsAuthor initial={authorChoices} />
       {ministerDirectoryEnabled() && <Button asChild variant="outline" className="min-h-11 w-full max-w-xl justify-between">
         <Link href="/account/minister">{(await getTranslations("MinisterProfile"))("title")}<ChevronRight aria-hidden="true" className="rtl:rotate-180" /></Link></Button>}
       <div className="max-w-xl max-lg:hidden"><YourData /></div>

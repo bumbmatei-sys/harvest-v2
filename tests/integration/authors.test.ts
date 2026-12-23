@@ -1,10 +1,11 @@
+import { removeMember } from "../../src/server/access";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { createCatalogItem, setCatalogState } from "../../src/server/free-catalog";
-import { getItemAuthor, publicAuthor, publicAuthorPhoto, publicAuthorWithItems, setItemAuthor } from "../../src/server/authors";
+import { getItemAuthor, listMyAuthorChoices, publicAuthor, publicAuthorPhoto, publicAuthorWithItems, setItemAuthor, stopShowingMe } from "../../src/server/authors";
 import { withTenant } from "../../src/server/tenancy";
 
 const [owner, admin, member, outsider] = ["author-owner", "author-admin", "author-member", "author-outsider"];
@@ -50,4 +51,28 @@ it("shows a person only by their own choice, to the public only for a published 
   expect(await publicAuthor(f.db, slug)).toBeNull();
   expect((await getItemAuthor(f.db, owner, tenant, item)).chosen).toBeNull();
   expect(await publicAuthorWithItems(f.db, slug)).toBeNull();
+});
+
+it("lets a person take the yes back without the role, hides them while their role cannot be chosen, and forgets the yes when they leave", async () => {
+  await putMember(f.db, owner, tenant, `${admin}@example.test`, "admin");
+  await setItemAuthor(f.db, admin, tenant, item, { own: { shown: true, line: "" } });
+  await setItemAuthor(f.db, owner, tenant, item, { authorUserId: admin });
+  expect((await publicAuthor(f.db, slug))?.name).toBe(`Name ${admin}`);
+  // Another role: the yes stays, nobody sees it or can choose it, and the person can still say no.
+  await putMember(f.db, owner, tenant, `${admin}@example.test`, "member");
+  await expect(getItemAuthor(f.db, admin, tenant, item)).rejects.toBeTruthy();
+  expect(await publicAuthor(f.db, slug)).toBeNull();
+  expect(await getItemAuthor(f.db, owner, tenant, item)).toMatchObject({ chosen: null, authors: [] });
+  await expect(setItemAuthor(f.db, owner, tenant, item, { authorUserId: admin })).rejects.toMatchObject({ status: 400 });
+  expect(await listMyAuthorChoices(f.db, admin)).toEqual([{ tenantId: tenant, ministry: "Author Ministry" }]);
+  expect(await listMyAuthorChoices(f.db, owner)).toEqual([]);
+  expect(await stopShowingMe(f.db, admin, { tenantId: tenant })).toEqual([]);
+  await putMember(f.db, owner, tenant, `${admin}@example.test`, "admin");
+  expect(await publicAuthor(f.db, slug)).toBeNull();
+  // Leaving deletes the yes with the membership: coming back needs a new one.
+  await setItemAuthor(f.db, admin, tenant, item, { own: { shown: true, line: "" } });
+  await removeMember(f.db, owner, tenant, admin);
+  await putMember(f.db, owner, tenant, `${admin}@example.test`, "admin");
+  expect((await getItemAuthor(f.db, admin, tenant, item)).own.shown).toBe(false);
+  expect(await publicAuthor(f.db, slug)).toBeNull();
 });

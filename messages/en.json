@@ -11842,7 +11842,12 @@
       "line": "Your line (optional)",
       "linePlaceholder": "Pastor",
       "save": "Save",
-      "addName": "Add your name first"
+      "addName": "Add your name first",
+      "loadFailed": "Couldn't load the author",
+      "retry": "Try again",
+      "mine": "Shown as author",
+      "stop": "Stop",
+      "stopNamed": "Stop showing me in {ministry}"
     },
     "remove": {
       "title": "Remove this lesson?",

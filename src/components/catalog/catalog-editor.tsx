@@ -347,7 +347,11 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     {removeDialog}
     <CatalogBuilderPhone kind={kind} tenantId={tenantId} askRemove={guarded ? askRemove : undefined} restoreLesson={restoreLesson}
       author={<AuthorPanel author={author} ministry={host} editable={editable} />}
-      authorRow={(() => { const chosen = author.data?.authors.find((row) => row.userId === author.data?.chosen); return chosen ? { name: chosen.name, line: chosen.line || shared("author.author"), userId: chosen.userId } : { name: host, line: shared("author.ministry"), userId: null }; })()}
+      authorRow={(() => {
+        // Until the choice is known no name is shown: a wrong one would be worse than none.
+        if (!author.data) return { name: shared(author.failed ? "author.loadFailed" : "author.loading"), line: shared("author.author"), userId: null };
+        const chosen = author.data.authors.find((row) => row.userId === author.data!.chosen); return chosen ? { name: chosen.name, line: chosen.line || shared("author.author"), userId: chosen.userId } : { name: host, line: shared("author.ministry"), userId: null };
+      })()}
       setStructure={setStructure} onOpenLesson={setOpenLesson} onVideoLesson={(key) => setVideoLessons((keys) => new Set(keys).add(key))}
       structure={kind === "course" ? <LessonListEditor structureOnly value={form} onChange={setStructure} onLabels={(next) => set("labels", next)} disabled={!editable} problems={attempted} tenantId={tenantId} files={files} onFiles={setFiles} /> : undefined}
       linked={kind === "course" ? <LinkedRecords tenantId={tenantId} record={{ kind: "course", id: item.id }} /> : undefined}

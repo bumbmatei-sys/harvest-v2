@@ -37,6 +37,15 @@ test("a course's author: own switch, byline, author page", async ({ browser }) =
   await screen.locator('[data-builder-header] input[type="file"]').setInputFiles({ name: "cover.jpg", mimeType: "image/jpeg", buffer: cover });
   const use = page.getByRole("button", { name: "Use picture" });
   if (await use.isVisible({ timeout: 5_000 }).catch(() => false)) await use.click();
+  // A failed load says so and offers another try; no name is guessed meanwhile.
+  await page.route("**/author", (route) => route.fulfill({ status: 500, contentType: "application/json", body: "{}" }));
+  await page.reload();
+  await expect(screen.locator("[data-builder-author]")).toContainText("Couldn't load the author");
+  await screen.locator("[data-builder-author]").click();
+  await page.unroute("**/author");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator("[data-author-panel]")).toBeVisible();
+  await page.goBack();
   await screen.locator("[data-builder-author]").click();
   const panel = page.locator("[data-author-panel]");
   await panel.getByRole("switch", { name: "Show me as an author" }).click();
@@ -61,5 +70,11 @@ test("a course's author: own switch, byline, author page", async ({ browser }) =
   await settleForAxe(page);
   expect((await new AxeBuilder({ page }).withTags(axeTags).analyze()).violations).toEqual([]);
   await shot("author-page");
+  // The yes can be taken back from the person's own profile.
+  await page.goto("/account/profile");
+  await page.locator("[data-shown-as-author]").getByRole("button", { name: "Stop showing me in Grace Community Church" }).click();
+  await expect(page.locator("[data-shown-as-author]")).toHaveCount(0);
+  await page.goto(`/courses/${slug}`);
+  await expect(page.locator("[data-catalog-phone-creator]")).not.toContainText("Anna Meyer");
   await context.close();
 });
