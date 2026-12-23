@@ -19,7 +19,12 @@ export function ScrollMemory({ user }: { user?: string }) {
     if (!main) return;
     let positions: Positions = load(window.sessionStorage), frame = 0, timer: ReturnType<typeof setTimeout> | undefined;
     const save = () => { try { window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(positions)); } catch { /* storage is a convenience only */ } };
-    const onScroll = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { positions = remember(positions, addressKey(), main.scrollTop); save(); }); };
+    const onScroll = () => {
+      // A page with nothing to scroll (the next screen's loading rows, still under this address) pulls the position to 0; that is not where the list was left.
+      if (main.scrollHeight <= main.clientHeight) return;
+      // Read now: by the time the frame runs the page may be empty, or the address the next one.
+      const key = addressKey(), top = main.scrollTop;
+      cancelAnimationFrame(frame); frame = requestAnimationFrame(() => { positions = remember(positions, key, top); save(); }); };
     const stop = () => { if (timer) clearTimeout(timer); timer = undefined; };
     const restore = () => {
       stop();

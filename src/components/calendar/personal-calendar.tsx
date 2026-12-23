@@ -171,7 +171,7 @@ export function PersonalCalendar({ openReminder, startDay, clocks = "en-US" }: {
     </PhoneSheet>
 
     <PhoneSheet open={adding || !!editing} onOpenChange={(next) => { if (!next && !busy) { setAdding(false); setEditing(null); setError(""); } }}>
-      {(adding || editing) && <PhoneSheetContent title={t(editing ? "editReminder" : "newEventTitle")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-calendar-form>
+      {(adding || editing) && <PhoneSheetContent busy={busy} title={t(editing ? "editReminder" : "newEventTitle")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-calendar-form>
         <form className="flex flex-col gap-4 pt-3 pb-2 [&_input]:h-11" onSubmit={(event) => { event.preventDefault(); void create(new FormData(event.currentTarget)); }}>
           <Field className="gap-1.5"><FieldLabel htmlFor="cal-title">{t(editing ? "reminderFor" : "eventName")}</FieldLabel><Input id="cal-title" name="title" required maxLength={200} autoComplete="off" defaultValue={editing?.title ?? ""} /></Field>
           <div className="grid grid-cols-2 gap-3">

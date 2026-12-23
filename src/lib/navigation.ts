@@ -1,4 +1,4 @@
-import { Activity, AlarmClock, AppWindow, ArrowLeftRight, BadgeDollarSign, Banknote, BookOpen, Bookmark, Bot, Briefcase, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock, CalendarDays, CalendarX2, ChartColumn, ChartLine, ChartNoAxesColumn, ChartNoAxesCombined, Church, CircleCheck, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Coins, Columns3, Compass, Contact, ContactRound, FileSpreadsheet, FileText, FileUp, Flag, Gift, Globe, GraduationCap, HandCoins, HandHeart, Handshake, HeartHandshake, History, Kanban, KeyRound, Landmark, LayoutDashboard, LayoutTemplate, Library, Link2, ListChecks, Mail, MailPlus, MessageCircleQuestion, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, NotebookPen, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ReceiptText, Repeat, ScanQrCode, ScrollText, Send, Settings, Share2, Sheet, ShieldCheck, ShoppingBag, SlidersHorizontal, Sparkles, Target, TextCursorInput, TicketPercent, UserCheck, UserCog, UserPlus, UserRound, UserRoundCheck, UserRoundPlus, UserRoundSearch, Users, UsersRound, Wallet, Waypoints, Workflow, Zap, type LucideIcon } from "lucide-react";
+import { Activity, AlarmClock, AppWindow, ArrowLeftRight, BadgeDollarSign, Banknote, BookOpen, Bookmark, Bot, Briefcase, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock, CalendarDays, CalendarX2, ChartColumn, ChartLine, ChartNoAxesColumn, ChartNoAxesCombined, Church, CircleCheck, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Coins, Columns3, Compass, Contact, ContactRound, FileSpreadsheet, FileText, FileUp, Flag, Gift, Globe, GraduationCap, HandCoins, HandHeart, Handshake, HeartHandshake, History, Kanban, KeyRound, Landmark, LayoutDashboard, LayoutTemplate, Library, Link2, ListChecks, Mail, MailPlus, Megaphone, MessageCircleQuestion, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, NotebookPen, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ReceiptText, Repeat, ScanQrCode, ScrollText, Send, Settings, Share2, Sheet, ShieldCheck, ShoppingBag, SlidersHorizontal, Sparkles, Target, TextCursorInput, TicketPercent, UserCheck, UserCog, UserPlus, UserRound, UserRoundCheck, UserRoundPlus, UserRoundSearch, Users, UsersRound, Wallet, Waypoints, Workflow, Zap, type LucideIcon } from "lucide-react";
 import { HomeIcon } from "./phone-icons";
 import type { Audience } from "./audience";
 import { can, type Permission } from "./permissions";
@@ -187,6 +187,7 @@ export const navEntries: readonly NavEntry[] = [
   // Phones are unchanged: their menu keeps the listings page for owners and admins (the entry `discover`).
   { id: "discoverBrowse", group: "discover", mode: "public", label: "discover", icon: Compass, path: "/discover", match: under("/discover"), feature: "discover", screen: "desktop" },
   { id: "discover", group: "discover", mode: "public", label: "discover", icon: Compass, path: "/discover/manage", match: under("/discover/manage"), permission: "catalog:manage", feature: "discover", screen: "phone" },
+  { id: "content", group: "publishing", mode: "public", label: "navContent", icon: Megaphone, path: "/content", match: under("/content"), permission: "social:schedule", unifiedOnly: true },
   { id: "socialPublish", group: "publishing", mode: "public", label: "phonePublish", icon: Send, path: "/social/publish", match: under("/social/publish"), permission: "social:schedule", feature: "social", phoneOnly: true, phoneRank: 1 },
   // U06: contact and visit requests people sent this church (owners and admins). The shell shows the row only to a ministry that receives them.
   { id: "churchRequests", group: "publishing", mode: "public", label: "churchRequests", icon: MessageCircleQuestion, path: "/requests", match: under("/requests"), permission: "members:write", feature: "churchRequests" },
@@ -206,6 +207,8 @@ export const navEntries: readonly NavEntry[] = [
   { id: "newsletterAudience", group: "newsletter", mode: "public", label: "audience", icon: ContactRound, path: "/newsletter/audience", match: under("/newsletter/audience"), permission: "newsletter:read", feature: "newsletter" },
   { id: "signupForms", group: "newsletter", mode: "public", label: "signupForms", icon: ClipboardPen, path: "/newsletter/forms", match: under("/newsletter/forms"), permission: "newsletter:manage", feature: "newsletter" },
   { id: "newsletterSender", group: "newsletter", mode: "public", label: "newsletterSender", icon: ShieldCheck, path: "/newsletter/sender", match: under("/newsletter/sender"), permission: "newsletter:delivery", feature: "newsletter" },
+  // The Website tool's first screen on phones (founder's navigation reference): its three pages as rows. The desktop keeps them in the sidebar.
+  { id: "websiteHub", group: "website", mode: "public", label: "website", icon: Globe, path: "/site", match: under("/site"), permission: "blog:manage", feature: "blog", phoneOnly: true },
   { id: "linkInBio", group: "website", mode: "public", label: "linkInBio", icon: Link2, path: "/link-in-bio", match: under("/link-in-bio"), permission: "bio:manage", feature: "linkInBio" },
   { id: "articles", group: "website", mode: "public", label: "articles", icon: Newspaper, path: "/blog", match: under("/blog"), permission: "blog:manage", feature: "blog" },
   { id: "website", group: "website", mode: "public", status: "planned", label: "websiteBuilder", icon: LayoutTemplate, path: "/website", match: under("/website") },
@@ -259,7 +262,7 @@ const toItem = (entry: NavEntry, { tenantId, audience, pathname }: { tenantId: s
 export function resolveNavigation({ tenantId, role, audience, pathname, features = [] }: Viewer & { pathname: string }, entries: readonly NavEntry[] = navEntries): NavGroup[] {
   return legacyGroups.map((group) => ({
     ...group,
-    items: entries.map((entry, index) => ({ entry, rank: entry.legacyRank ?? index })).filter(({ entry }) => !entry.phoneOnly && entry.screen !== "phone" && (entry.legacyGroup ?? entry.group) === group.id && visibleTo(entry, role, audience, features))
+    items: entries.map((entry, index) => ({ entry, rank: entry.legacyRank ?? index })).filter(({ entry }) => !entry.phoneOnly && !entry.unifiedOnly && entry.screen !== "phone" && (entry.legacyGroup ?? entry.group) === group.id && visibleTo(entry, role, audience, features))
       .sort((a, b) => a.rank - b.rank).map(({ entry }) => toItem(entry, { tenantId, audience, pathname })),
   })).filter((group) => group.items.length > 0);
 }
@@ -281,7 +284,7 @@ export function resolveMode({ pathname, choice, fallback = "operations" }: { pat
 /** Which modes have at least one visible (live, permitted, audience-matching) entry; an empty mode is hidden from the switcher. */
 export function modeAvailability({ role, audience, features = [], keepTop = false }: Omit<Viewer, "tenantId"> & { keepTop?: boolean }, entries: readonly NavEntry[] = navEntries): Record<NavMode, boolean> {
   // The Home overview and, on the desktop, the other top rows (resolveSidebarTop) show in every mode, so they never make a mode available on their own.
-  const available = (mode: NavMode) => entries.some((entry) => entry.mode === mode && entry.group !== "home" && onScreen(entry, keepTop) && (keepTop || !sidebarTopEntryIds.includes(entry.id)) && visibleTo(entry, role, audience, features));
+  const available = (mode: NavMode) => entries.some((entry) => !entry.unifiedOnly && entry.mode === mode && entry.group !== "home" && onScreen(entry, keepTop) && (keepTop || !sidebarTopEntryIds.includes(entry.id)) && visibleTo(entry, role, audience, features));
   return { operations: available("operations"), public: available("public"), assistant: available("assistant") };
 }
 
@@ -305,7 +308,7 @@ export function resolveModeNavigation({ tenantId, role, audience, pathname, feat
   const resolved: ModeResolution = mode ? { mode, neutral: false } : resolveMode({ pathname, choice }, entries);
   const groups = groupsByMode[resolved.mode].map((group) => ({
     ...group,
-    items: entries.filter((entry) => !entry.phoneOnly && onScreen(entry, keepTop) && (keepTop || !sidebarTopEntryIds.includes(entry.id)) && entry.mode === resolved.mode && entry.group === group.id && visibleTo(entry, role, audience, features)).map((entry) => toItem(entry, { tenantId, audience, pathname })),
+    items: entries.filter((entry) => !entry.phoneOnly && !entry.unifiedOnly && onScreen(entry, keepTop) && (keepTop || !sidebarTopEntryIds.includes(entry.id)) && entry.mode === resolved.mode && entry.group === group.id && visibleTo(entry, role, audience, features)).map((entry) => toItem(entry, { tenantId, audience, pathname })),
   })).filter((group) => group.items.length > 0);
   return { ...resolved, groups };
 }

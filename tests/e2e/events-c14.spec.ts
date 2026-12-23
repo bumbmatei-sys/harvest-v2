@@ -87,7 +87,7 @@ test("events: owner form and roster, member list, calendar and detail with RSVP,
   const at = (ms: number) => new Date(ms).toISOString();
   try {
     await join(m1.page, slug, name); await join(m2.page, slug, name);
-    const now = Date.now(), notFoundText = "This page could not be found";
+    const now = Date.now(), notFoundText = "Page not found";
 
     // 1. Owner creates the main event in the form, then publishes it.
     let mainId = "";

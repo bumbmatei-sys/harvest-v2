@@ -26,7 +26,7 @@ export function AccountProfileForm({ initial, mode, from }: { initial: Initial; 
   // The profile saves by itself (founder decision: no Save buttons in Settings); onboarding keeps its Save and continue.
   const auto = useSettingsAutosave<ReturnType<typeof values>>(async (body) => {
     try {
-      const response = await fetch("/api/account/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      const response = await fetch("/api/account/profile", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true });
       if (response.status === 401) { router.replace("/sign-in?personal=1"); return true; }
       if (response.ok) router.refresh();
       return response.ok;

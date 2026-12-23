@@ -35,7 +35,7 @@ export function BrowserTabStrip({ tabs, max, onClose, onNew }: { tabs: BrowserTa
   return (
     <div className="flex min-w-0 items-center gap-1" data-testid="browser-tab-strip">
       <ScrollArea className="min-w-0">
-        <TabsList aria-label={t("tabs")} className="text-foreground h-auto gap-1 bg-transparent p-0 py-1">
+        <TabsList aria-label={t("tabs")} className="text-foreground">
           {tabs.map((tab) => (
             <TabsTrigger
               key={tab.id}
