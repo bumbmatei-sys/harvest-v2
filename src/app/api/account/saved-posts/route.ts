@@ -1,5 +1,6 @@
 import { getDb } from "@/db/client";
 import { errorResponse, verifiedUser, verifyOrigin } from "@/server/http";
+import { readPersonalJson } from "@/server/request-json";
 import { communitiesEnabled } from "@/server/communities-mode";
 import { listSavedPosts, setSavedPost } from "@/server/saved-posts";
 
@@ -15,6 +16,6 @@ export async function PUT(request: Request) {
     const off = closed();
     if (off) return off;
     verifyOrigin(request);
-    return Response.json(await setSavedPost(getDb(), await verifiedUser(request), await request.json()), { headers });
+    return Response.json(await setSavedPost(getDb(), await verifiedUser(request), await readPersonalJson(request)), { headers });
   } catch (error) { return errorResponse(error); }
 }

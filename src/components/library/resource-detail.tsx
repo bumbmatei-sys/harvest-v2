@@ -131,10 +131,10 @@ export function ResourceDetail({ resource, user }: { resource: MyResource; user:
       <h1 className="text-page-title font-semibold tracking-tight break-words">{resource.name}</h1>
       <p className="text-sm text-muted-foreground">{meta}</p>
     </div>
-    <ChipRow label={t("views")} labelHidden chips={[
+    <div className="mb-3"><ChipRow label={t("views")} labelHidden chips={[
       { id: "preview", label: t("preview"), active: view === "preview", onSelect: () => setView("preview") },
       { id: "details", label: t("details"), active: view === "details", onSelect: () => setView("details") },
-    ]} />
+    ]} /></div>
     {view === "preview" ? <ResourcePreview resource={resource} user={user} saved={copy !== null} />
       : <dl className="divide-y rounded-2xl border bg-card px-4 shadow-soft" data-resource-details="">
         {details.map(([label, value]) => <div key={label} className="flex min-h-12 items-center justify-between gap-4 py-2 text-sm">
