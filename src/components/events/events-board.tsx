@@ -7,12 +7,11 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { CalendarCheck, CalendarDays, CalendarPlus, ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { format } from "date-fns";
 import { getAllEventsForDay, openingHour } from "@/lib/calendar-days";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { EmptyState } from "@/components/empty-state";
-import { CardsEmptyState } from "@/components/cards-empty-state";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { Input } from "@/components/ui/input";
@@ -72,14 +71,11 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
   </div>;
   // Eden 24: no events coming up shows the calendar cards, then the latest past events.
   // The next three months' short names on the cards (distinct labels: the shared state keys its cards by label).
-  const monthLabel = (ahead: number) => { const at = new Date(now); return new Intl.DateTimeFormat(locale, { month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth() + ahead, 1))).toUpperCase(); };
   const useUnifiedRows = Boolean(unified && phone && !phone.menu);
   const pastSlice = phone ? filterEvents(phone.past, "past", now).slice(0, 5) : [];
   const phoneEmpty = <div className="space-y-6" data-events-phone-empty="">
-    {/* The month cards are Calendar's drawing for nothing coming up; a search or a filter that finds nothing shows the tile. */}
     {needle || filter === "drafts" || filter === "past" ? <EmptyState icon={needle ? Search : CalendarDays} title={t(filter === "drafts" ? "emptyDrafts" : filter === "past" ? "emptyPast" : "noMatch")} />
-      : <CardsEmptyState title={t("emptyComing")} action={emptyAction}
-      cards={[{ icon: CalendarDays, label: monthLabel(0), badge: "bg-accent-rose-soft text-accent-rose" }, { icon: CalendarPlus, label: monthLabel(1), badge: "bg-accent-rose-soft text-accent-rose" }, { icon: CalendarCheck, label: monthLabel(2), badge: "bg-accent-rose-soft text-accent-rose" }]} />}
+      : <EmptyState illustration="emptyEvents" title={t("emptyComing")} action={emptyAction} />}
     {filter === "upcoming" && !needle && pastSlice.length > 0 && <section aria-labelledby="past-events" className="space-y-2">
       <h2 id="past-events" className="text-sm font-medium text-muted-foreground">{t("pastEvents")}</h2>
       {useUnifiedRows

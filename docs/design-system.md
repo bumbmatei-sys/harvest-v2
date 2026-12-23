@@ -110,7 +110,6 @@ Harvest's palettes are mostly neutral, so a small colour layer lives in the **sa
 | `--accent-support-1..3`, `-soft` | At most three quieter supporting tones, used sparingly | The sage, blue and violet section accents (one accent set for the whole app, founder decision 3 Dec 2026, port plan question 6) |
 | `--art-1..5-from`, `-to`, `-glow`, `-ink` | The five artwork families (gradient ends, highlight, line colour) of code-drawn illustrations such as `CampaignTypeArt` | Seeded from the sage, blue, violet, sand and rose section accents |
 | `--pic-*` | The illustration system (`<Illustration>`; style "option A", founder 23 Dec 2026, replaces the thin-line pictures with the gold accent): little pieces of the app on a softly coloured tile | The approved reference's hues in every palette; `--pic-card`, `--pic-line`, `--pic-muted`, `--pic-tile` and `--pic-shadow` change in dark |
-| `--illustration-line`, `--illustration-accent`, `--illustration-backdrop` | The earlier thin-line style, no longer drawn by any picture | Kept until the theme files drop them |
 
 Drawing rules (`docs/design/reference/drawings/README.md`): white cards with one soft shadow on a tile in the tool's colour (13% in light, 26% in dark), one fainter card behind, text as bars (only "404" is written), red as the accent once or twice, people as neutral round marks with no faces. Decorative (`aria-hidden`), still, ids unique per use.
 
