@@ -6056,7 +6056,11 @@ export const inquiries = pgTable("inquiries", {
   endsOn: date("ends_on"),
   online: boolean("online").notNull().default(false),
   place: text("place").notNull().default(""),
-  status: text("status", { enum: ["sent", "accepted", "declined", "withdrawn"] }).notNull().default("sent"),
+  // "expired" (0309): 30 days without an answer. Read from the date; stored only when the same person writes again.
+  status: text("status", { enum: ["sent", "accepted", "declined", "withdrawn", "expired"] }).notNull().default("sent"),
+  // An invitation's optional terms (0309): no amounts.
+  travel: text("travel", { enum: ["", "covered", "not_covered", "discuss"] }).notNull().default(""),
+  pay: text("pay", { enum: ["", "volunteer", "honorarium", "paid", "discuss"] }).notNull().default(""),
   reply: text("reply").notNull().default(""),
   answeredAt: timestamp("answered_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -6066,7 +6070,8 @@ export const inquiries = pgTable("inquiries", {
 }, (t) => [
   check("inquiry_receiver", sql`(${t.churchId} is null) <> (${t.ministerId} is null)`),
   check("inquiry_sender", sql`(${t.ministerId} is not null) = (${t.senderTenantId} is not null) and (${t.churchId} is not null) = (${t.purpose} is not null)`),
-  check("inquiry_shape", sql`${t.status} in ('sent','accepted','declined','withdrawn') and (${t.status} = 'withdrawn' or char_length(${t.message}) >= 1) and char_length(${t.message}) <= 1000 and char_length(${t.reply}) <= 1000 and char_length(${t.role}) <= 80 and char_length(${t.place}) <= 120 and (${t.endsOn} is null or ${t.startsOn} <= ${t.endsOn})`),
+  check("inquiry_terms", sql`${t.travel} in ('','covered','not_covered','discuss') and ${t.pay} in ('','volunteer','honorarium','paid','discuss')`),
+  check("inquiry_shape", sql`${t.status} in ('sent','accepted','declined','withdrawn','expired') and (${t.status} = 'withdrawn' or char_length(${t.message}) >= 1) and char_length(${t.message}) <= 1000 and char_length(${t.reply}) <= 1000 and char_length(${t.role}) <= 80 and char_length(${t.place}) <= 120 and (${t.endsOn} is null or ${t.startsOn} <= ${t.endsOn})`),
   uniqueIndex("inquiries_one_open_invitation").on(t.senderTenantId, t.ministerId).where(sql`${t.status} = 'sent' and ${t.ministerId} is not null`),
   uniqueIndex("inquiries_one_open_contact").on(t.senderId, t.churchId).where(sql`${t.status} = 'sent' and ${t.churchId} is not null`),
   index("inquiries_church").on(t.churchId, t.createdAt),

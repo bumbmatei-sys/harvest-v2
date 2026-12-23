@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -15,20 +15,26 @@ import { RequestCard } from "@/components/inquiries/request-card";
 import { EmptyState } from "@/components/empty-state";
 import { useMapStyle } from "@/components/map/use-map-style";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
+import { ResponsivePanel } from "@/components/responsive-panel";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { useApplicationSettings } from "@/components/personal/application-settings";
 import { ToolRow, ToolRows, ToolScreen } from "@/components/personal/tool-screen";
+import { pinsOf } from "@/lib/church-pins";
 import { hasStreets } from "@/lib/map-style";
+import { denominations } from "@/lib/ministry-profile";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
-import type { Box, Position } from "./churches-map";
+import type { Box, Narrowed, Position } from "./churches-map";
 
 const ChurchesMap = dynamic(() => import("./churches-map"), { ssr: false });
 const tile = { icon: Church, tone: "teal" as const };
+const world: Box = { west: -180, south: -90, east: 180, north: 90 };
 /** Nearby pages read for distances: the closest 80 churches with a pin. */
 const pages = 4;
 
 /** What a row and the search need, and nothing else of the church's profile is sent to the page. */
-export type ChurchRow = { ministryId: string; name: string; following: boolean; denomination: string; places: string[] };
+export type ChurchRow = { ministryId: string; name: string; following: boolean; denomination: string; places: string[]; /** The public venues with a point, [longitude, latitude]. */ pins: [number, number][] };
 type Nearby = { ministryId: string; name: string; distanceKm: number | null; fields: { tradition?: unknown }; locations: { city: string; region: string | null }[] };
 /** A button that lies on the map: solid in light and dark, like the zoom buttons. */
 const onMap = "border border-border bg-background shadow-soft hover:bg-accent dark:bg-background dark:hover:bg-accent";
@@ -46,7 +52,7 @@ function distance(km: number, locale: string) {
 }
 
 /** The nearby churches, nearest first. The position goes in the request body for this one question and is stored nowhere. */
-async function nearby(ask: { point: Position; radiusKm: number } | { area: Box; point?: Position }) {
+async function nearby(ask: ({ point: Position; radiusKm: number } | { area: Box; point?: Position }) & Narrowed) {
   const found: Nearby[] = [];
   let after: unknown = null;
   for (let page = 0; page < pages; page += 1) {
@@ -75,24 +81,33 @@ export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /*
   const [radius, setRadius] = useState<number | null>(null);
   // Where the person moved the map to, and the churches found there once they ask.
   const [looked, setLooked] = useState<Box | null>(null), [inArea, setInArea] = useState<Nearby[] | null>(null), [searching, setSearching] = useState(false);
+  // The filters are asked of the database: the list then holds what it answers, and the map's marks the same.
+  const [narrowed, setNarrowed] = useState<Narrowed>({}), [matched, setMatched] = useState<Nearby[] | null>(null);
+  const [filtering, setFiltering] = useState(false), fromList = useRef(false), asking = useRef(0);
   const style = useMapStyle();
   const map = !!style && hasStreets(style) && !failed;
 
   const wanted = text.trim().toLocaleLowerCase();
+  // Typing waits a moment; then the map moves to what was found. Searching an area takes that back, so the map stays where it was put.
+  const [sought, setSought] = useState("");
+  useEffect(() => { const timer = setTimeout(() => setSought(wanted), 600); return () => clearTimeout(timer); }, [wanted]);
   // The first list is at most 200 churches; a nearby one beyond it joins once the person shares where they are.
   const far = new Map(close.map((church) => [church.ministryId, church.distanceKm]));
   const listed = new Set(initial.map((church) => church.ministryId));
-  const extra = new Map([...close, ...(inArea ?? [])].map((church) => [church.ministryId, church]));
+  const extra = new Map([...close, ...(matched ?? []), ...(inArea ?? [])].map((church) => [church.ministryId, church]));
   const all: ChurchRow[] = [...initial, ...[...extra.values()].filter((church) => !listed.has(church.ministryId)).map((church) => ({
     ministryId: church.ministryId, name: church.name, following: false, denomination: typeof church.fields.tradition === "string" ? church.fields.tradition : "",
-    places: church.locations.flatMap((location) => [location.city, location.region ?? ""]),
+    places: church.locations.flatMap((location) => [location.city, location.region ?? ""]), pins: pinsOf(church.locations),
   }))];
-  const within = inArea && new Set(inArea.map((church) => church.ministryId));
+  const narrowedBy = Object.keys(narrowed).length;
+  const held = inArea ?? (narrowedBy ? matched ?? [] : null);
+  const within = held && new Set(held.map((church) => church.ministryId));
   const shown = all.filter((church) => (filter !== "following" || church.following)
     && (!within || within.has(church.ministryId))
     && (radius === null || (far.get(church.ministryId) ?? Infinity) <= radius)
     && (!wanted || [church.name, ...church.places].some((value) => value.toLocaleLowerCase().includes(wanted))))
     .sort((a, b) => (far.get(a.ministryId) ?? Infinity) - (far.get(b.ministryId) ?? Infinity));
+  const found = wanted && wanted === sought ? shown.flatMap((church) => church.pins) : null;
   const open = (id: string) => router.push(`/account/churches/${id}`);
 
   function locate() {
@@ -115,21 +130,38 @@ export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /*
   async function searchArea() {
     if (!looked) return;
     setSearching(true); setProblem(false); setRadius(null);
-    const found = await nearby({ area: looked, ...(position ? { point: position } : {}) });
-    setSearching(false);
+    const found = await nearby({ area: looked, ...narrowed, ...(position ? { point: position } : {}) });
+    setSearching(false); setSought("");
     if (!found) { notify.error(t("areaFailed")); return; }
     setInArea(found); setLooked(null); setFilter("all");
     // The list is a drawer on a phone; beside the map it is already in view.
     setListOpen(window.matchMedia("(max-width: 1023px)").matches);
   }
+  async function narrow(next: Narrowed) {
+    const turn = ++asking.current;
+    setNarrowed(next); setInArea(null); setMatched(null);
+    if (!Object.keys(next).length) return;
+    const answer = await nearby({ area: world, ...next, ...(position ? { point: position } : {}) });
+    if (turn !== asking.current) return;
+    if (!answer) { notify.error(t("filterFailed")); setNarrowed({}); return; }
+    setMatched(answer);
+  }
+  const pick = (next: Narrowed) => void narrow(Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined)));
+  function filtersOpen(open: boolean) {
+    // One drawer at a time on a phone: the list gives way and comes back.
+    if (open) { fromList.current = listOpen; setListOpen(false); }
+    else if (fromList.current) setListOpen(true);
+    setFiltering(open);
+  }
   const chips = (["all", "following", ...(asked.requests.length ? ["requests" as const] : [])] as const).map((id) => ({ id, label: id === "requests" ? requests("title") : t(`chips.${id}`), active: view === id, onSelect: () => setFilter(id) }));
+  const filterChip = { id: "filters", label: narrowedBy ? t("filtersActive", { count: narrowedBy }) : t("filters"), active: narrowedBy > 0, onSelect: () => filtersOpen(true) };
   const search = (className: string) => <InputGroup className={cn("h-11 rounded-[12px]", className)}>
     <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
     <InputGroupInput type="search" aria-label={t("search")} placeholder={t("searchPlaceholder")} value={text} maxLength={120} onChange={(event) => setText(event.target.value)} className="h-11" />
   </InputGroup>;
   const locateButton = <button type="button" className="flex min-h-11 shrink-0 items-center gap-2 self-start rounded-md px-1 text-sm font-medium text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50" disabled={locating} onClick={locate}>
     {locating ? <Spinner /> : <LocateFixed aria-hidden="true" className="size-4" />}{t("useLocation")}</button>;
-  const narrow = view === "all" && <>
+  const choices = view === "all" && <>
     {position && close.length > 0 && <ChipRow label={t("radiusLabel")} labelHidden className="mx-0 px-0" chips={[null, ...radii(usesMiles())].map((km) => ({ id: String(km), label: km === null ? t("anyDistance") : distance(km, locale), active: radius === km, onSelect: () => setRadius(km) }))} />}
     {inArea && <Button type="button" variant="outline" className="min-h-11" onClick={() => setInArea(null)}>{t("showAll")}</Button>}
   </>;
@@ -138,6 +170,7 @@ export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /*
   const problemNote = problem && <Alert variant="destructive" role="alert"><AlertDescription>{t("locationFailed")}</AlertDescription></Alert>;
   const rows = view === "requests"
     ? <ul className="space-y-3" data-my-requests="">{asked.requests.map((item) => <li key={item.id}><RequestCard request={item} title={initial.find((church) => church.ministryId === item.ministryId)?.name ?? requests("aChurch")} onWithdraw={asked.withdraw} /></li>)}</ul>
+    : narrowedBy > 0 && !inArea && matched === null ? <div aria-busy="true" className="flex justify-center py-6"><Spinner /></div>
     : shown.length === 0
     ? <EmptyState icon={Church} size="compact" title={t(all.length === 0 ? "empty" : filter === "following" && !wanted && !inArea ? "emptyFollowing" : "emptyFiltered")} description={all.length === 0 ? t("emptyDescription") : undefined} />
     : <ToolRows label={t("title")}>{shown.map((church) => {
@@ -147,7 +180,8 @@ export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /*
         data={{ "data-testid": "church-row", "data-following": church.following }}
         end={km == null ? <span /> : <span className="tabular-nums" data-church-distance="">{distance(km, locale)}</span>} />;
     })}</ToolRows>;
-  const chipRow = <ChipRow label={t("chipsLabel")} labelHidden chips={chips} className="mx-0 px-0" />;
+  const chipRow = <ChipRow label={t("chipsLabel")} labelHidden chips={[...chips, filterChip]} className="mx-0 px-0" />;
+  const day = (value: number) => new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, value)));
 
   return <div>
     <ToolScreen search={{ value: text, onChange: setText, label: t("search"), placeholder: t("searchPlaceholder") }} more={[settings]} moreTitle={t("title")}>
@@ -161,12 +195,12 @@ export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /*
           {search("max-lg:hidden shrink-0")}
           {chipRow}
           {view === "all" && locateButton}
-          {narrow}
+          {choices}
           {problemNote}
           {rows}
         </div>
         {map && <div className={cn("relative min-h-80 overflow-hidden rounded-2xl border lg:h-[calc(100dvh-7.625rem)]", switcher ? "h-[calc(100dvh-18.5rem)]" : "h-[calc(100dvh-15rem)]")} data-church-map-all="">
-          <ChurchesMap style={style} position={position} only={wanted || filter === "following" || radius !== null ? new Set(shown.map((church) => church.ministryId)) : null} onOpen={open} onLook={setLooked} onError={() => setFailed(true)} />
+          <ChurchesMap style={style} position={position} only={wanted || filter === "following" || radius !== null ? new Set(shown.map((church) => church.ministryId)) : null} onOpen={open} onLook={setLooked} found={found} narrowed={narrowed} onError={() => setFailed(true)} />
           <div className="absolute inset-x-3 top-3 z-10 flex justify-between gap-2 lg:hidden">
             <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full", onMap)} onClick={() => setListOpen(true)}><List aria-hidden="true" />{t("openList")}</Button>
             <Button type="button" variant="ghost" size="icon" className={cn("size-11 rounded-full", onMap)} aria-label={t("useLocation")} disabled={locating} onClick={locate}>
@@ -174,10 +208,26 @@ export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /*
           </div>
           {searchHere && <div className="absolute inset-x-3 top-16 z-10 flex justify-center lg:top-3">{searchHere}</div>}
           {/* A search that matches nothing empties the map: say so, since the list is closed on a phone. */}
-          {(wanted !== "" || filter === "following") && shown.length === 0 && <p role="status" data-church-none="" className="absolute inset-x-6 top-1/2 z-10 -translate-y-1/2 rounded-xl border bg-background px-4 py-3 text-center text-sm shadow-soft lg:hidden">{t(filter === "following" && !wanted ? "emptyFollowing" : "emptyFiltered")}</p>}
+          {(wanted !== "" || filter === "following" || matched !== null) && shown.length === 0 && <p role="status" data-church-none="" className="absolute inset-x-6 top-1/2 z-10 -translate-y-1/2 rounded-xl border bg-background px-4 py-3 text-center text-sm shadow-soft lg:hidden">{t(filter === "following" && !wanted ? "emptyFollowing" : "emptyFiltered")}</p>}
         </div>}
       </div>
     </ToolScreen>
+
+    <ResponsivePanel open={filtering} onOpenChange={filtersOpen} title={t("filters")} name="data-church-filters" footer={<div className="grid grid-cols-2 gap-3">
+      <Button type="button" variant="outline" className="min-h-11" disabled={!narrowedBy} onClick={() => pick({})}>{t("reset")}</Button>
+      <Button type="button" className="min-h-11" onClick={() => filtersOpen(false)}>{t("done")}</Button>
+    </div>}>
+      <div className="flex flex-col gap-4">
+        <Field><FieldLabel htmlFor="churches-denomination">{t("denomination")}</FieldLabel>
+          <NativeSelect id="churches-denomination" className="min-h-11" value={narrowed.denomination ?? ""} onChange={(event) => pick({ ...narrowed, denomination: event.target.value || undefined })}>
+            <NativeSelectOption value="">{t("any")}</NativeSelectOption>{denominations.map((value) => <NativeSelectOption key={value} value={value}>{value}</NativeSelectOption>)}
+          </NativeSelect></Field>
+        <Field><FieldLabel htmlFor="churches-day">{t("serviceDay")}</FieldLabel>
+          <NativeSelect id="churches-day" className="min-h-11" value={narrowed.serviceDay ?? ""} onChange={(event) => pick({ ...narrowed, serviceDay: Number(event.target.value) || undefined })}>
+            <NativeSelectOption value="">{t("any")}</NativeSelectOption>{[7, 1, 2, 3, 4, 5, 6].map((value) => <NativeSelectOption key={value} value={value} suppressHydrationWarning>{day(value)}</NativeSelectOption>)}
+          </NativeSelect></Field>
+      </div>
+    </ResponsivePanel>
 
     <PhoneSheet open={map && listOpen} onOpenChange={setListOpen}>
       <PhoneSheetContent title={t("title")} closeLabel={shell("phoneBack")} className="h-[80dvh]">
@@ -185,7 +235,7 @@ export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /*
           {search("")}
           {chipRow}
           {view === "all" && locateButton}
-          {narrow}
+          {choices}
           {problemNote}
           {rows}
         </div>

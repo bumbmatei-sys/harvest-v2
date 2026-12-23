@@ -13547,7 +13547,23 @@
       "sent": "Waiting",
       "accepted": "Accepted",
       "declined": "Declined",
-      "withdrawn": "Withdrawn"
+      "withdrawn": "Withdrawn",
+      "expired": "No answer"
+    },
+    "closed": "This had no answer for 30 days, so it is closed",
+    "travel": "Travel",
+    "pay": "Pay",
+    "notSaid": "Not said",
+    "travelTerms": {
+      "covered": "Travel covered",
+      "not_covered": "Travel not covered",
+      "discuss": "Travel to discuss"
+    },
+    "payTerms": {
+      "volunteer": "Volunteer",
+      "honorarium": "Honorarium",
+      "paid": "Paid",
+      "discuss": "Pay to discuss"
     }
   },
   "Ministers": {
@@ -17576,7 +17592,15 @@
     "showAll": "Show all churches",
     "areaFailed": "Could not search here",
     "radiusLabel": "Distance",
-    "anyDistance": "Any distance"
+    "anyDistance": "Any distance",
+    "filters": "Filters",
+    "filtersActive": "Filters ({count} on)",
+    "denomination": "Denomination",
+    "serviceDay": "Service day",
+    "any": "Any",
+    "reset": "Reset",
+    "done": "Done",
+    "filterFailed": "Could not filter the churches"
   },
   "MyServing": {
     "title": "Serving",

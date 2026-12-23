@@ -48,7 +48,7 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
   const names = { grace: `Harbour Church ${suffix}`, hope: `Hilltop Fellowship ${suffix}`, far: `Northern Chapel ${suffix}` };
   const ids: Record<string, string> = {};
   try {
-    for (const [name, city, times, latitude, longitude] of [[names.grace, "Orlando", ["Sunday 10:00"], 35.9601, 14.3601], [names.hope, "Winter Park", ["Sunday 11:00"], 35.943, 14.328], [names.far, "Tampa", ["Sunday 09:00"], 36.08, 14.36]] as const) {
+    for (const [name, city, times, latitude, longitude] of [[names.grace, "Orlando", ["Sunday 10:00"], 35.8995, 14.5128], [names.hope, "Winter Park", ["Sunday 11:00"], 35.884, 14.49], [names.far, "Tampa", ["Sunday 09:00"], 36.035, 14.512]] as const) {
       // One ministry per person: each church has its own signed-in owner.
       const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
       const owner = await context.newPage();
@@ -56,7 +56,7 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
       expect((await owner.request.put("/api/account/profile", { headers, data: { name: "Ruth Lane", locale: null, cityRegion: null } })).ok()).toBe(true);
       const tenant = (await (await owner.request.post("/api/workspaces", { headers, data: { name, audience: "church" } })).json()).tenantId as string;
       const profile = await owner.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version: 0, published: true, fields: { name: { value: name, visibility: "public" }, tradition: { value: "Baptist", visibility: "public" } },
-        locations: [{ name: "Main", address1: "1 Example Road", city, region: "Florida", country: "GB", serviceTimes: [...times], primary: true, visibility: "public", latitude, longitude }] } });
+        locations: [{ name: "Main", address1: "1 Example Road", city, region: "Florida", country: "GB", serviceTimes: [...times], services: name === names.grace ? [{ day: 3, time: "19:00", name: "Midweek" }] : [], primary: true, visibility: "public", latitude, longitude }] } });
       expect(profile.ok(), await profile.text()).toBe(true);
       expect((await owner.request.put(`/api/workspaces/${tenant}/church-directory`, { headers, data: { optedIn: true, publicVenues: true } })).ok()).toBe(true);
       await admin.q("update church_directory_entries set verified_at = now() where tenant_id = $1", [tenant]);
@@ -74,7 +74,7 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await page.addInitScript(() => {
       const state = window as unknown as { asked: number };
       state.asked = 0;
-      navigator.geolocation.getCurrentPosition = (ok) => { state.asked += 1; ok({ coords: { latitude: 35.96012345, longitude: 14.36098765 } } as GeolocationPosition); };
+      navigator.geolocation.getCurrentPosition = (ok) => { state.asked += 1; ok({ coords: { latitude: 35.89951234, longitude: 14.51248765 } } as GeolocationPosition); };
     });
     await page.goto("/account/churches");
     await expect(page.getByRole("heading", { name: "Churches", level: 1 })).toBeVisible();
@@ -106,15 +106,28 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     // The position leaves the device only to about 100 m: no number asked about has more than three decimals.
     const bodies = sent.filter((body) => body.includes('"point"'));
     expect(bodies.length).toBeGreaterThan(0);
-    for (const body of bodies) expect(body).toContain('"point":{"latitude":35.96,"longitude":14.361}');
+    for (const body of bodies) expect(body).toContain('"point":{"latitude":35.9,"longitude":14.512}');
     await audit(page, "churches-drawer", "[data-church-drawer]");
-    // "Within" narrows the list to the chosen distance; the chapel 13 km north drops out and comes back.
+    // "Within" narrows the list to the chosen distance; the chapel 15 km north drops out and comes back.
     const within = drawer.getByRole("navigation", { name: "Distance" }), farRow = rows.filter({ hasText: names.far });
     await expect(farRow).toHaveCount(1);
     await within.getByRole("button", { name: /^(5 mi|10 km)$/ }).click();
     await expect(farRow).toHaveCount(0);
     await expect(rows.filter({ hasText: names.grace })).toBeVisible();
     await within.getByRole("button", { name: "Any distance" }).click();
+    await expect(farRow).toHaveCount(1);
+    // The filters are asked of the database: only one church holds a service on Wednesday, in the list and on the map.
+    const filters = page.locator("[data-church-filters]");
+    await chips.getByRole("button", { name: "Filters" }).click();
+    await filters.getByLabel("Denomination").selectOption("Baptist");
+    await filters.getByLabel("Service day").selectOption("3");
+    await audit(page, "churches-filters", "[data-church-filters]");
+    await filters.getByRole("button", { name: "Done" }).click();
+    await expect(rows).toHaveCount(1);
+    await expect(rows).toContainText(names.grace);
+    await chips.getByRole("button", { name: "Filters (2 on)" }).click();
+    await filters.getByRole("button", { name: "Reset" }).click();
+    await filters.getByRole("button", { name: "Done" }).click();
     await expect(farRow).toHaveCount(1);
     await page.keyboard.press("Escape");
 
@@ -132,6 +145,15 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await expect(map.locator("[data-church-pin]")).toHaveCount(0);
     await page.getByRole("searchbox", { name: "Search churches" }).fill("");
     await expect(map.locator("[data-church-none]")).toHaveCount(0);
+
+    // Zooming the map on a phone offers the same search; its result opens in the drawer.
+    await map.getByRole("button", { name: "Zoom in" }).click();
+    await audit(page, "churches-search-area", "[data-church-map-all]");
+    await map.getByRole("button", { name: "Search this area" }).click();
+    await expect(drawer.getByRole("button", { name: "Show all churches" })).toBeVisible();
+    await audit(page, "churches-area-results", "[data-church-drawer]");
+    await drawer.getByRole("button", { name: "Show all churches" }).click();
+    await page.keyboard.press("Escape");
 
     // ••• has the tool's place in Settings.
     await page.locator("main [data-phone-more]:visible").click();
@@ -224,9 +246,27 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await expect(listed.filter({ hasText: names.far })).toHaveCount(0);
     await expect(listed.filter({ hasText: names.grace })).toBeVisible();
     await expect(map.getByRole("button", { name: "Search this area" })).toHaveCount(0);
-    await page.screenshot({ path: `${dir}/churches-area-1440.png` });
+    for (const mode of ["light", "dark"] as const) {
+      await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+      await page.waitForTimeout(800);
+      await page.screenshot({ path: `${dir}/churches-area-1440-${mode}.png` });
+    }
     await page.locator("[data-church-list]").getByRole("button", { name: "Show all churches" }).click();
     await expect(listed.filter({ hasText: names.far })).toHaveCount(1);
+    // A typed search brings what it found into view: the chapel 15 km away gets its pin, though the map was on the streets round the person.
+    await expect(map.getByRole("button", { name: `Open ${names.far}` })).toHaveCount(0);
+    const typed = page.locator("[data-church-list]").getByRole("searchbox");
+    await typed.fill(names.far);
+    await expect(map.getByRole("button", { name: `Open ${names.far}` })).toBeVisible();
+    await typed.fill("");
+    await page.locator("[data-church-list]").getByRole("button", { name: "Filters" }).click();
+    for (const mode of ["light", "dark"] as const) {
+      await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+      await settleForAxe(page);
+      expect.soft((await new AxeBuilder({ page }).include("[role=dialog]").analyze()).violations, `church filters 1440 ${mode}`).toEqual([]);
+      await page.screenshot({ path: `${dir}/churches-filters-1440-${mode}.png` });
+    }
+    await page.locator("[data-church-filters]").getByRole("button", { name: "Done" }).click();
     for (const mode of ["light", "dark"] as const) {
       await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
       await page.waitForTimeout(800);

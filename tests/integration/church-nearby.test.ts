@@ -162,3 +162,20 @@ it("pages through the nearest and turns a crowded area into counted clusters", a
   // Every listed venue is counted once; the unverified church's thirty are not.
   expect(crowded.clusters.reduce((sum, cluster) => sum + cluster.count, 0)).toBe(6 + 22 + 6 * 30);
 }, 240_000);
+
+it("narrows the nearby list and the map by denomination and by the day a service is held, from closed lists only", async () => {
+  await f.admin.query("insert into ministry_profile_fields (tenant_id, field, value, visibility) values ($1,'tradition','\"Baptist\"','public'), ($2,'tradition','\"Baptist\"','staff')", [ids.near, ids.campus]);
+  await f.admin.query(`update ministry_locations set services = '[{"day":7,"time":"10:00","name":"Morning"}]' where tenant_id = $1 and visibility = 'public'`, [ids.near]);
+  await f.admin.query(`update ministry_locations set services = '[{"day":3,"time":"19:00","name":"Midweek"}]' where tenant_id = $1 and visibility = 'staff'`, [ids.campus]);
+  const list = async (narrowed: object) => names(await nearbyChurches(f.db, { area: world, ...narrowed }));
+  expect(await list({ denomination: "Baptist" })).toEqual(["near"]);
+  expect(await list({ serviceDay: 7 })).toEqual(["near"]);
+  expect(await list({ denomination: "Lutheran" })).toEqual([]);
+  // A service at a place only staff see narrows nothing in.
+  expect(await list({ serviceDay: 3 })).toEqual([]);
+  const marks = await churchMapMarks(f.db, { area: world, denomination: "Baptist", serviceDay: 7 });
+  expect(marks.points.map(point => point.ministryId)).toEqual([ids.near]);
+  expect((await churchMapMarks(f.db, { area: world, serviceDay: 1 })).points).toEqual([]);
+  await expect(nearbyChurches(f.db, { area: world, denomination: "Anything else" })).rejects.toThrow();
+  await expect(churchMapMarks(f.db, { area: world, serviceDay: 8 })).rejects.toThrow();
+});

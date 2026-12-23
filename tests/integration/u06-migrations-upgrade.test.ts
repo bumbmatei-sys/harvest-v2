@@ -6,7 +6,7 @@ import { testDatabase } from "../database";
 
 // Drizzle skips, without a word, a migration whose `when` is not later than the last one applied. So the four U06 migrations are checked by their
 // recorded hashes: on a new database, on one at 0278 and on one where ui-rework stands (0283), all migrated by the restricted owner.
-const u06 = ["0284_church_details", "0285_minister_directory", "0287_inquiries", "0288_church_listing", "0308_church_listing_facts_retention"];
+const u06 = ["0284_church_details", "0285_minister_directory", "0287_inquiries", "0288_church_listing", "0308_church_listing_facts_retention", "0309_u06_filters_terms_expiry"];
 const starts = [["upgraded from 0278", "beforeDeletionGuardMigration", 278], ["upgraded from ui-rework (0283)", "beforeChurchDetailsMigration", 283]] as const;
 
 it.each(["fresh", ...starts.map(([name]) => name)])("applies every U06 migration: %s", async (scenario) => {

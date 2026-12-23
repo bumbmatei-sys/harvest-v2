@@ -1926,6 +1926,13 @@
       "when": 1797987986586,
       "tag": "0308_church_listing_facts_retention",
       "breakpoints": true
+    },
+    {
+      "idx": 309,
+      "version": "7",
+      "when": 1797992868210,
+      "tag": "0309_u06_filters_terms_expiry",
+      "breakpoints": true
     }
   ]
 }

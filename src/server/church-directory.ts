@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
-import type { Service } from "../lib/ministry-profile";
+import { denominations, type Service } from "../lib/ministry-profile";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
 import { withUser } from "./tenancy";
@@ -93,14 +93,17 @@ export async function reportChurchListing(db: Database, user: string, rawTenant:
 const latitude = z.number().min(-90).max(90), longitude = z.number().min(-180).max(180);
 /** A map area. `west` greater than `east` means it crosses the date line. */
 const area = z.strictObject({ west: longitude, south: latitude, east: longitude, north: latitude }).refine(box => box.south <= box.north);
+/** Closed lists only: a denomination from the list churches choose from, and the day a service is held (1 Monday to 7 Sunday). */
+const narrowing = { denomination: z.enum(denominations).nullish(), serviceDay: z.number().int().min(1).max(7).nullish() };
 const nearbyQuery = z.strictObject({
+  ...narrowing,
   point: z.strictObject({ latitude, longitude }).nullish(),
   radiusKm: z.number().positive().max(20_016).nullish(),
   area: area.nullish(),
   name: searchText.nullish(),
   after: z.strictObject({ km: z.number().min(0), id: z.uuid() }).nullish(),
 }).refine(query => query.radiusKm != null ? query.point != null && query.area == null : query.area != null);
-const mapQuery = z.strictObject({ area, name: searchText.nullish() });
+const mapQuery = z.strictObject({ area, name: searchText.nullish(), ...narrowing });
 const nearbyPageSize = 20;
 
 type Venue = Entry["locations"][number] & { latitude: number | null; longitude: number | null };
@@ -127,7 +130,7 @@ export async function nearbyChurches(db: Database, input: unknown) {
   const { rows: [row] } = await db.execute<{ items: (ChurchCard & { km: number })[] }>(sql`select public.church_directory_nearby(
     ${from.latitude}::float8, ${from.longitude}::float8, ${query.radiusKm ?? null}::float8,
     ${box?.west ?? null}::float8, ${box?.south ?? null}::float8, ${box?.east ?? null}::float8, ${box?.north ?? null}::float8,
-    ${query.name ?? null}, ${query.after?.km ?? null}::float8, ${query.after?.id ?? null}::uuid) as items`);
+    ${query.name ?? null}, ${query.after?.km ?? null}::float8, ${query.after?.id ?? null}::uuid, ${query.denomination ?? null}, ${query.serviceDay ?? null}::integer) as items`);
   const page = row.items.slice(0, nearbyPageSize), last = page.at(-1);
   return {
     items: page.map(({ km, ...church }) => ({ ...church, distanceKm: query.point ? Math.round(km * 10) / 10 : null })),
@@ -136,9 +139,9 @@ export async function nearbyChurches(db: Database, input: unknown) {
 }
 
 export async function churchMapMarks(db: Database, input: unknown) {
-  const { area: box, name } = mapQuery.parse(input);
+  const { area: box, name, denomination, serviceDay } = mapQuery.parse(input);
   const { rows: [row] } = await db.execute<{ marks: ChurchMarks }>(
-    sql`select public.church_directory_map(${box.west}::float8, ${box.south}::float8, ${box.east}::float8, ${box.north}::float8, ${name ?? null}) as marks`);
+    sql`select public.church_directory_map(${box.west}::float8, ${box.south}::float8, ${box.east}::float8, ${box.north}::float8, ${name ?? null}, ${denomination ?? null}, ${serviceDay ?? null}::integer) as marks`);
   return row.marks;
 }
 

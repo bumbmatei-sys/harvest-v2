@@ -10,6 +10,7 @@ import type { useMapStyle } from "@/components/map/use-map-style";
 import type { ChurchMarks } from "@/server/church-directory";
 
 export type Position = { latitude: number; longitude: number };
+export type Narrowed = { denomination?: string; serviceDay?: number };
 export type Box = { west: number; south: number; east: number; north: number };
 const world: Box = { west: -180, south: -85, east: 180, north: 85 };
 const none: ChurchMarks = { points: [], clusters: [] };
@@ -19,12 +20,13 @@ const ours = { automatic: true };
 const wrap = (longitude: number) => ((((longitude + 180) % 360) + 360) % 360) - 180;
 
 /** The churches' pins for what is in view, from the public map search. The area goes in the request body and is not kept. */
-function Marks({ only, position, onOpen, onLook }: { only: Set<string> | null; position: Position | null; onOpen: (id: string) => void; /** The person moved or zoomed the map: what is in view now. */ onLook: (area: Box) => void }) {
+function Marks({ only, position, onOpen, onLook, found, narrowed }: { only: Set<string> | null; position: Position | null; onOpen: (id: string) => void; /** The venues a typed search found: the map moves to show them. */ found: [number, number][] | null; /** The chosen filters, asked of the database with the area. */ narrowed: Narrowed; /** The person moved or zoomed the map: what is in view now. */ onLook: (area: Box) => void }) {
   const t = useTranslations("MyChurches");
   const { map } = useMap();
   const [marks, setMarks] = useState<ChurchMarks>(none);
   const fitted = useRef(false), asked = useRef(position);
   useEffect(() => { asked.current = position; }, [position]);
+  const filters = useRef(narrowed), again = useRef<() => void>(null);
   const look = useRef(onLook);
   useEffect(() => { look.current = onLook; }, [onLook]);
 
@@ -33,7 +35,7 @@ function Marks({ only, position, onOpen, onLook }: { only: Set<string> | null; p
     let live = true, last = 0;
     async function read(area: Box) {
       const mine = ++last;
-      const response = await fetch("/api/public/churches/map", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ area, name: null }) }).catch(() => null);
+      const response = await fetch("/api/public/churches/map", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ area, name: null, ...filters.current }) }).catch(() => null);
       // A read that fails or is limited keeps the pins already shown.
       if (!response?.ok) return none;
       const found = await response.json() as ChurchMarks;
@@ -46,6 +48,7 @@ function Marks({ only, position, onOpen, onLook }: { only: Set<string> | null; p
       return { south: Math.max(bounds.getSouth(), -90), north: Math.min(bounds.getNorth(), 90), ...(east - west >= 360 ? { west: -180, east: 180 } : { west: wrap(west), east: wrap(east) }) };
     }
     const inView = () => void read(view());
+    again.current = inView;
     const looked = (event: { automatic?: boolean }) => { if (!event.automatic) look.current(view()); };
     // The first time, without the person's position, the map opens around the churches there are.
     async function start() {
@@ -73,6 +76,24 @@ function Marks({ only, position, onOpen, onLook }: { only: Set<string> | null; p
     if (map && position) map.easeTo({ center: [position.longitude, position.latitude], zoom: 12, duration: 300 }, ours);
   }, [map, position]);
 
+  // Changing a filter asks again for what is in view.
+  const chosen = `${narrowed.denomination ?? ""}|${narrowed.serviceDay ?? ""}`, lastChosen = useRef(chosen);
+  useEffect(() => {
+    filters.current = narrowed;
+    if (lastChosen.current === chosen) return;
+    lastChosen.current = chosen;
+    again.current?.();
+  }, [chosen, narrowed]);
+
+  // A typed search that found churches brings them into view, never closer than street level. A drag or a search of this area does not.
+  const target = found?.length ? JSON.stringify(found) : "";
+  useEffect(() => {
+    if (!map || !target) return;
+    const points = JSON.parse(target) as [number, number][];
+    const longitudes = points.map(([longitude]) => longitude), latitudes = points.map(([, latitude]) => latitude);
+    map.fitBounds([[Math.min(...longitudes), Math.min(...latitudes)], [Math.max(...longitudes), Math.max(...latitudes)]], { padding: 56, maxZoom: 14, duration: 300 }, ours);
+  }, [map, target]);
+
   // While a search or a chip narrows the list, only those churches' own pins are drawn.
   const points = only ? marks.points.filter((point) => only.has(point.ministryId)) : marks.points;
   return <>
@@ -98,7 +119,7 @@ function Marks({ only, position, onOpen, onLook }: { only: Set<string> | null; p
 }
 
 /** Every listed church with a pin, on the street map. */
-export default function ChurchesMap({ style, position, onError, ...marks }: { style: NonNullable<ReturnType<typeof useMapStyle>>; only: Set<string> | null; position: Position | null; onOpen: (id: string) => void; onLook: (area: Box) => void; onError: () => void }) {
+export default function ChurchesMap({ style, position, onError, ...marks }: { style: NonNullable<ReturnType<typeof useMapStyle>>; only: Set<string> | null; position: Position | null; onOpen: (id: string) => void; onLook: (area: Box) => void; found: [number, number][] | null; narrowed: Narrowed; onError: () => void }) {
   const t = useTranslations("MyChurches");
   return <Map style={style} creditFolded onError={onError} center={position ? [position.longitude, position.latitude] : [0, 20]} zoom={position ? 12 : 1}>
     <Marks {...marks} position={position} />
