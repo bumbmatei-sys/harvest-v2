@@ -1889,7 +1889,7 @@
     "createdOn": "Created {date}",
     "dealDetails": "Details",
     "archivedDealNotice": "This journey card is archived. It is hidden from boards and lists.",
-    "staleDealNotice": "The expected close date has passed. Update it or move the journey card to keep the pipeline accurate.",
+    "staleDealNotice": "The expected date has passed.",
     "noRelationHelp": "The linked person was erased or removed. Link an organization or person to keep context.",
     "activityTitle": "Activity",
     "noActivityYet": "No activity yet",
@@ -1968,7 +1968,10 @@
     "phoneShowDeals": "Show journey cards",
     "overviewTab": "Overview",
     "activityTab": "Activity",
-    "recordSections": "Journey card sections"
+    "recordSections": "Journey card sections",
+    "changeDate": "Change date",
+    "companyActions": "Organization options",
+    "personActions": "Person options"
   },
   "Tasks": {
     "subtasks": "Subtasks",

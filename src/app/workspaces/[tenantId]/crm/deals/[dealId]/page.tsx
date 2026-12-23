@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { getFormatter, getTranslations } from "next-intl/server";
-import { Building2, CalendarDays, History, Kanban, UserRound } from "lucide-react";
+import { Building2, CalendarDays, Clock, History, Kanban, UserRound } from "lucide-react";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
@@ -19,7 +19,7 @@ import { RecordTitle } from "@/components/crm/record-title";
 import { RecordBackLink, RecordGrid, RecordHeader } from "@/components/crm/record-layout";
 import { RecordPhoneTabBar, RecordPhoneTabs } from "@/components/crm/record-phone";
 import { StaleNotice } from "@/components/crm/stale-notice";
-import { DealAmountField, DealArchiveControl, DealCloseDateField, DealOwnerControl, DealReasonField, DealRelationControl, DealStageControl } from "@/components/crm/deals/deal-controls";
+import { DealAmountField, DealArchiveControl, ChangeDateButton, DealCloseDateField, DealOwnerControl, DealReasonField, DealRelationControl, DealStageControl } from "@/components/crm/deals/deal-controls";
 import { StaleBadge, StageBadge } from "@/components/crm/deals/stage-badge";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -54,9 +54,9 @@ export default async function DealPage({ params }: { params: Promise<{ tenantId:
           <RecordTitle field="name" value={deal.name} label={t("dealName")} maxLength={200} phoneProfile />
           <p data-phone-keep className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <StageBadge name={stage.name} color={stage.color} />
+            {late && <StaleBadge label={t("stale")} />}
             <span className="flex items-center gap-1.5"><Kanban className="size-3.5" aria-hidden="true" />{pipeline.name}</span>
             <span className="flex items-center gap-1.5"><CalendarDays className="size-3.5" aria-hidden="true" />{t("createdOn", { date: format.dateTime(deal.createdAt, "date") })}</span>
-            {late && <StaleBadge label={t("stale")} />}
           </p>
         </div>
       </RecordHeader>
@@ -64,12 +64,13 @@ export default async function DealPage({ params }: { params: Promise<{ tenantId:
       {tracker.steps.length > 1 && <Card data-record-overview><CardContent><StatusTracker steps={tracker.steps} current={deal.stageId} tone={tracker.tone} label={t("stageProgress")} /></CardContent></Card>}
       {deal.archivedAt && <Alert><AlertDescription className="flex flex-wrap items-center gap-3">{t("archivedDealNotice")}{can(workspace.role, "opportunities:write") && <RecordProvider endpoint={`/api/workspaces/${tenantId}/crm/deals/${dealId}`} version={deal.version} writable><DealArchiveControl archived board={board} /></RecordProvider>}</AlertDescription></Alert>}
       {!can(workspace.role, "opportunities:write") && <Alert><AlertDescription>{t("viewOnlyDeal")}</AlertDescription></Alert>}
-      {late && <Alert><AlertDescription>{t("staleDealNotice")}</AlertDescription></Alert>}
+      {late && <Alert data-record-overview className="border-warning/40 bg-warning-tint shadow-soft"><Clock className="text-warning" aria-hidden="true" />
+        <AlertDescription className="flex flex-wrap items-center justify-between gap-2 text-foreground">{t("staleDealNotice")}{writable && <ChangeDateButton label={t("changeDate")} />}</AlertDescription></Alert>}
       <StaleNotice />
       <RecordGrid
         profile={<Card className="gap-3"><CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Kanban className="size-4 text-muted-foreground" aria-hidden="true" />{t("dealDetails")}</CardTitle></CardHeader>
           <CardContent className="space-y-0.5">
-            <DealStageControl stageId={deal.stageId} stages={pipeline.stages.map((item) => ({ id: item.id, name: item.name, kind: item.kind, archived: !!item.archivedAt }))} />
+            <DealStageControl stageId={deal.stageId} stages={pipeline.stages.map((item) => ({ id: item.id, name: item.name, kind: item.kind, color: item.color, archived: !!item.archivedAt }))} />
             <DealAmountField value={deal.amount ?? ""} />
             <DealCloseDateField value={deal.expectedCloseDate ?? ""} />
             <DealOwnerControl ownerUserId={deal.ownerUserId} ownerName={deal.ownerName} members={members} />

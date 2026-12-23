@@ -51,7 +51,7 @@ test("organization, person and deal screens keep long rows apart on phones", asy
       await rowsDoNotOverlap(page, `${name} ${width}`);
       // A linked organization's long name ends in an ellipsis instead of being cut mid-letter.
       if (name === "deal") {
-        const linked = page.locator(`main a[href$="/crm/companies/${company}"] span`).filter({ visible: true });
+        const linked = page.locator(`main a[href$="/crm/companies/${company}"] span.truncate`).filter({ hasText: long }).filter({ visible: true });
         await expect(linked).toHaveCSS("text-overflow", "ellipsis");
         expect(await linked.evaluate((node) => [getComputedStyle(node).display, node.scrollWidth > node.clientWidth])).toEqual(["block", true]);
       }

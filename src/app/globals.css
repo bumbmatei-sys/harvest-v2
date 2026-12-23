@@ -284,13 +284,24 @@
 /* With the earlier menus the reader's buttons stay separate on phones too. */
 :root:not([data-phone-curve]) [data-reader-toolbar] .phone-actions > * { border-radius: 9999px; }
 :root:not([data-phone-curve]) [data-reader-toolbar] .phone-actions > [data-slot="button"]:last-child { border-inline-start-width: 1px; }
+/* Record pages (founder, 23 Dec 2026): every block is its own raised card with the title inside (the shared Card, shadow-soft), 16px apart on the sheet. */
+/* Rows: at least 52px, thin lines between them, none after the last. An empty block is one quiet row. */
+.dark [data-phone-shell="page"] [data-record-tab] [data-slot="card"]:not([data-slot="card"] *) { background: var(--secondary); }
+.dark [data-record-region] [data-record-row] + [data-record-row], .dark [data-record-region] [data-slot="card-content"] > ul > li + li, .dark [data-person-actions] [role="listitem"] { border-color: color-mix(in srgb, var(--foreground) 12%, transparent); }
+/* No card in a card: a boxed choice inside a section is a plain row. */
+[data-record-region] [data-slot="card-content"] [data-slot="permission-card"] { border-inline: 0; border-bottom: 0; border-radius: 0; background: transparent; padding: .75rem 0 .25rem; }
+[data-record-region] [data-slot="card-content"] li[data-slot="permission-card"]:first-child { border-top: 0; }
+[data-record-region] [data-record-row] { min-height: 3.25rem; align-content: center; }
+[data-record-region] [data-record-row] + [data-record-row], [data-record-region] [data-slot="card-content"] > ul > li + li { border-top: 1px solid var(--border); }
+.dark [data-phone-shell="page"] [data-record-region] [data-record-row] + [data-record-row] { border-top-color: color-mix(in srgb, var(--foreground) 12%, transparent); }
+[data-record-region] [data-slot="card-content"] > p:only-child { display: flex; min-height: 3.25rem; align-items: center; flex-wrap: wrap; gap: .25rem; font-size: .875rem; }
 /* Record pages on a phone (Harvest Mobile M4, prototype contactDetail/companyDetail): one full-screen view with pill tabs (RecordPhoneTabs sets
-   data-record-tab). Overview shows the profile and context regions, the other tabs the history region; desktop always shows every region. The cards
-   become plain sections (the prototype's label-left, value-right rows under a section title), so a record reads as one page, not a stack of boxes. */
+   data-record-tab). Overview shows the profile and context regions, the other tabs the history region; desktop always shows every region. */
 @media (max-width: 1023.98px) {
   [data-phone-shell="page"] [data-record-tab="overview"] [data-record-region="history"],
   [data-phone-shell="page"] [data-record-tab]:not([data-record-tab="overview"]) :is([data-record-region="profile"], [data-record-region="context"], [data-record-overview]) { display: none; }
-  [data-phone-shell="page"] [data-record-tab] [data-record-region] [data-slot="card"]:not([data-slot="card"] *) { border: 0; border-radius: 0; background: transparent; box-shadow: none; padding-block: 0; gap: .25rem; --card-pad: 0px; }
+  /* Air above the picture and name, so they do not touch the edge of the sheet. */
+  [data-phone-shell="page"] [data-record-tab] { padding-top: 1rem; }
   /* Every link, field and button of a record at the 44px tap height (prototype .pm-kv rows are 45px); inline links become 44px rows. */
   [data-phone-shell="page"] [data-record-tab] :is(a[href], [data-slot="input"], [data-slot="native-select"], [data-slot="select-trigger"], [data-button]:not(.sr-only)) { min-height: 2.75rem; }
   [data-phone-shell="page"] [data-record-tab] a[href]:not(.block, .flex, .grid, .inline-flex, .inline-block, [data-button]) { display: inline-flex; align-items: center; }
