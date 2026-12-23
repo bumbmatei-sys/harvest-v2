@@ -17,8 +17,9 @@ export function RecordPicker({ endpoint, toItem, exclude = [], trigger, title, p
   trigger?: React.ReactNode; title: string; placeholder: string; emptyLabel: string;
   onSelect: (item: PickerItem) => Promise<string | null> | void;
   createLabel?: (query: string) => string; onCreate?: (query: string) => Promise<string | null>;
-  /** "New …", always there, also when there is nothing to pick (founder: a picker never ends in "none yet"). Once a name is typed, `onCreate` takes its place. */
-  createNew?: { label: string; onSelect: () => void };
+  /** "New …", always there and always first, also when there is nothing to pick (founder: a picker never ends in "none yet"). What was typed
+   *  in the search is passed on as the name. With `onCreate`, its "Create 'name'" row takes this place once a name is typed. */
+  createNew?: { label: string; onSelect: (name: string) => void };
   align?: "start" | "end";
   /** Draw the search in place (inside a drawer or dialog) instead of behind a trigger; `onDone` closes what holds it. */
   inline?: boolean; onDone?: () => void;
@@ -57,25 +58,28 @@ export function RecordPicker({ endpoint, toItem, exclude = [], trigger, title, p
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per mount
   }, []);
   const creating = Boolean(onCreate && createLabel && query.trim() && !exact);
+  const name = query.trim(), createRow = "create-new";
   const nothing = !visible.length && !creating;
-  const list = <Command shouldFilter={false} label={title} className={inline ? "h-auto rounded-xl border" : undefined}>
-    <CommandInput value={query} onValueChange={(value) => { setQuery(value); search(value); }} placeholder={placeholder} disabled={busy} />
-    {/* Said beside the list: a listbox may hold only options. */}
-    {nothing && <p role="status" className="px-3 py-6 text-center text-sm text-muted-foreground">{loading ? t("searching") : (!query.trim() && noneLabel) || emptyLabel}</p>}
+  const [active, setActive] = useState(""), [moved, setMoved] = useState(false);
+  const highlighted = !moved && active === createRow && visible[0] ? visible[0].id : active;
+  const list = <Command shouldFilter={false} label={title} value={highlighted} onValueChange={setActive} onKeyDown={(event) => { if (event.key === "ArrowUp" || event.key === "ArrowDown") setMoved(true); }} className={inline ? "h-auto rounded-xl border" : undefined}>
+    <CommandInput value={query} onValueChange={(value) => { setQuery(value); setMoved(false); search(value); }} placeholder={placeholder} disabled={busy} />
     <CommandList aria-busy={loading} className={nothing && !createNew ? "hidden" : undefined}>
       {error && <p role="alert" className="px-3 py-2 text-xs text-destructive">{error}</p>}
+      {(creating || createNew) && <><CommandGroup>
+        {onCreate && createLabel && creating
+          ? <CommandItem value={createRow} data-create-new="" className="min-h-11 lg:min-h-8" disabled={busy} onSelect={() => void run(() => onCreate(name))}><Plus aria-hidden="true" />{createLabel(name)}</CommandItem>
+          : createNew && <CommandItem value={createRow} data-create-new="" className="min-h-11 lg:min-h-8" disabled={busy} onPointerMove={() => setMoved(true)} onSelect={() => { setOpen(false); createNew.onSelect(name); }}>
+            <Plus aria-hidden="true" /><span className="min-w-0 truncate">{name ? t("createNamed", { label: createNew.label, name }) : createNew.label}</span></CommandItem>}
+      </CommandGroup>{visible.length > 0 && <CommandSeparator />}</>}
       {visible.length > 0 && <CommandGroup>
         {visible.map((item) => <CommandItem key={item.id} value={item.id} className={inline ? "min-h-11" : undefined} disabled={busy} onSelect={() => void run(() => onSelect(item))}>
           <span className="min-w-0 flex-1 truncate">{item.label}</span>{item.hint && <span className="ml-2 truncate text-xs text-muted-foreground">{item.hint}</span>}
         </CommandItem>)}
       </CommandGroup>}
-      {onCreate && createLabel && creating && <><CommandSeparator /><CommandGroup>
-        <CommandItem value={`create:${query}`} disabled={busy} onSelect={() => void run(() => onCreate(query.trim()))}><Plus aria-hidden="true" />{createLabel(query.trim())}</CommandItem>
-      </CommandGroup></>}
-      {createNew && !creating && <>{visible.length > 0 && <CommandSeparator />}<CommandGroup>
-        <CommandItem value="create-new" data-create-new="" className="min-h-11 lg:min-h-8" disabled={busy} onSelect={() => { setOpen(false); createNew.onSelect(); }}><Plus aria-hidden="true" />{createNew.label}</CommandItem>
-      </CommandGroup></>}
     </CommandList>
+    {/* Said beside the list: a listbox may hold only options. */}
+    {nothing && <p role="status" className="px-3 py-6 text-center text-sm text-muted-foreground">{loading ? <><span className="sr-only">{t("searching")}</span><span aria-hidden="true" className="inline-block h-5" /></> : (!query.trim() && noneLabel) || emptyLabel}</p>}
   </Command>;
   if (inline) return list;
   return <Popover open={open} onOpenChange={(value) => { setOpen(value); if (value) search(query); }}>

@@ -8,6 +8,7 @@ import { BookOpen, Ellipsis, FileText, FolderKanban, Link2, Newspaper, Paperclip
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useRequest } from "@/hooks/use-request";
 import { notify } from "@/lib/toast";
+import { ContactForm } from "@/components/contact-form";
 import { RecordPicker, type PickerItem } from "@/components/crm/record-picker";
 import { PhoneDrawer } from "@/components/phone-drawer";
 import { EmptyState } from "@/components/empty-state";
@@ -33,7 +34,7 @@ const paths: Record<Kind, (id: string) => string> = {
 export function LinkedRecords({ tenantId, campaignId, record }: { tenantId: string } & ({ campaignId: string; record?: undefined } | { record: { kind: CampaignLinkKind | "event"; id: string }; campaignId?: undefined })) {
   const t = useTranslations("LinkedRecords"), request = useRequest(), router = useRouter(), base = `/api/workspaces/${tenantId}`;
   const phone = useMediaQuery("(max-width: 1023.98px)"), kindId = useId();
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(false), [newPerson, setNewPerson] = useState<string | null>(null);
   const [rows, setRows] = useState<Row[] | null>(null), [kinds, setKinds] = useState<Kind[]>([]), [kind, setKind] = useState<Kind | null>(null), [failed, setFailed] = useState(false), [version, setVersion] = useState(0);
   const recordKind = record?.kind, recordId = record?.id;
   const read = campaignId ? `${base}/campaigns/${campaignId}/links` : `${base}/linked-projects/${recordKind}/${recordId}`;
@@ -76,7 +77,7 @@ export function LinkedRecords({ tenantId, campaignId, record }: { tenantId: stri
       </NativeSelect>
     </div>}
     <RecordPicker key={chosen} inline onDone={() => setAdding(false)}
-      createNew={chosen === "person" ? { label: t("newPerson"), onSelect: () => router.push(`/workspaces/${tenantId}/crm/people?create=person`) } : chosen === "project" ? { label: t("newProject"), onSelect: () => router.push(`/workspaces/${tenantId}/campaigns/new`) } : undefined} title={t("searchTitle")} placeholder={t("search")} emptyLabel={t("noMatches")} noneLabel={rows.some((row) => row.kind === chosen) ? t("noneLeft") : t(`none.${chosen}`)}
+      createNew={chosen === "person" ? { label: t("newPerson"), onSelect: (name: string) => { setAdding(false); setNewPerson(name); } } : chosen === "project" ? { label: t("newProject"), onSelect: () => router.push(`/workspaces/${tenantId}/campaigns/new`) } : undefined} title={t("searchTitle")} placeholder={t("search")} emptyLabel={t("noMatches")} noneLabel={rows.some((row) => row.kind === chosen) ? t("noneLeft") : t(`none.${chosen}`)}
       endpoint={campaignId ? `${read}?kind=${chosen}` : `${read}?candidates=1`} toItem={(row) => ({ id: String(row.id), label: String(row.label) })}
       exclude={rows.filter((row) => row.kind === chosen).map((row) => row.id)} onSelect={(item) => change({ kind: chosen, id: item.id, label: item.label }, true)} />
   </div>;
@@ -92,6 +93,10 @@ export function LinkedRecords({ tenantId, campaignId, record }: { tenantId: stri
         </DialogContent>
       </Dialog>)}
     </CardHeader>
+    {newPerson !== null && <ContactForm tenantId={tenantId} picked={{ name: newPerson, onClose: () => setNewPerson(null), onCreated: (person) => {
+      setNewPerson(null);
+      void change({ kind: "person", id: person.id, label: person.name }, true).then((failure) => { if (failure) notify.error(failure); else notify.success(t("addedAndLinked", { name: person.name })); });
+    } }} />}
     <CardContent>
       {rows.length === 0 ? <EmptyState icon={Link2} title={t("empty")} size="compact" /> : <ul className="divide-y">{rows.map((row) => { const Icon = icons[row.kind]; return <li key={`${row.kind}:${row.id}`} data-linked-row={row.kind}>
         <Item size="sm" className="min-h-14 flex-nowrap rounded-none border-0 px-0">

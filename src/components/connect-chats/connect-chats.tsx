@@ -74,7 +74,7 @@ export function ConnectChats({ rows: initial, communities }: { rows: HarvestRow[
     </PhoneListHead>
     {readFailed && <p role="alert" className="text-destructive text-sm">{t("markFailed")}</p>}
     <HomeGroup id="connect-chats" title={t("title")} open={open} onOpenChange={setOpen} action={communities.length > 0 ? { label: t("newChat"), onClick: startChat } : undefined}>
-      {rows.length === 0 ? <EmptyState illustration="emptyMessages" title={t("empty")} description={t("emptyDescription")}
+      {rows.length === 0 ? <EmptyState illustration="emptyMessages" className="border-0" title={t("empty")} description={t("emptyDescription")}
           action={communities.length > 0 ? <Button type="button" className="min-h-11" onClick={startChat}>{t("newChat")}</Button> : <Button asChild className="min-h-11"><Link href="/discover?type=community" prefetch={false}>{t("explore")}</Link></Button>} />
         : shown.length === 0 ? <EmptyState icon={MessageCircle} size="compact" title={t("emptyFiltered")} />
         : <ul aria-label={t("title")} className="flex flex-col divide-y divide-[var(--hv-row-line)]">{shown.map((row) => {

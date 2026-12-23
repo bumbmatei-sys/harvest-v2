@@ -35,6 +35,8 @@ test("both Connect tabs show the same first-time screen: a drawing, a title and 
       await expect(empty, `${path} ${width}`).toHaveCount(1);
       await expect(empty.locator(`svg[data-illustration="${drawing}"]`), `${path} ${width}`).toBeVisible();
       await expect(empty.getByRole("link", { name: "Explore communities" }).or(empty.getByRole("link", { name: "Explore" })), `${path} ${width}`).toBeVisible();
+      // No outer box around it, on the desktop either.
+      await expect(empty, `${path} ${width}`).toHaveCSS("border-top-width", "0px");
       await page.screenshot({ path: `audit-shots/${drawing}-${width}.png` });
       // One look: the two buttons are the same size, and a full tap target on a phone.
       const button = empty.locator('[data-slot="empty-content"] a');

@@ -91,7 +91,7 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
         chips={shows.filter((value) => value !== "removed" || bans.length > 0).map((value) => ({ id: value, label: p(`chips.${value}`), active: show === value, href: href(value) }))} /></div>
       <p data-phone-count className="pb-3 text-xs text-muted-foreground lg:hidden">{p("count", { count })}</p>
       {count === 0 && <MyCommunitiesPhoneEmpty searched={!!q} />}
-      {nothing && <EmptyState illustration="emptyCommunity" title={p("empty")} headingLevel={2} className="max-lg:hidden"
+      {nothing && <EmptyState illustration="emptyCommunity" title={p("empty")} headingLevel={2} className="border-0 max-lg:hidden"
         action={<Button asChild className="min-h-11"><Link href="/discover?type=community" prefetch={false}>{p("explore")}</Link></Button>} />}
       {/* Phones: the reference's plain rows. A member count shows from 5 members, as in Discover; below that a community that is not listed says it is private. */}
       {(show === "all" || show === "joined") && joined.length > 0 && <MyCommunitiesRows label={t("joined")} rows={await Promise.all(joined.map(async (c) => {

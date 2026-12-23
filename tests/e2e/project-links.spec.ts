@@ -67,7 +67,14 @@ test("link records to a project and a project to a person, then remove and undo"
   await expect(page.getByRole("option", { name: "New person" })).toBeVisible();
   await settleForAxe(page);
   await page.screenshot({ path: "audit-shots/picker-new-1440.png" });
-  await page.keyboard.press("Escape");
+  // It is the first row, right under the search, and takes what was typed as the name; the new person comes back linked.
+  await page.getByRole("dialog").getByPlaceholder("Search…").fill("Maria");
+  await expect(page.getByRole("dialog").getByRole("listbox").getByRole("option").first()).toHaveText("New person: Maria");
+  await page.getByRole("option", { name: "New person: Maria" }).click();
+  await expect(page.getByRole("dialog").getByLabel("Full name")).toHaveValue("Maria");
+  await page.getByRole("dialog").getByRole("button", { name: "Save person" }).click();
+  await expect(page.getByText("Maria added and linked")).toBeVisible();
+  await expect(section.getByRole("link", { name: "Maria" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await section.getByRole("button", { name: "Actions for Run sheet" }).click();

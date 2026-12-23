@@ -21,13 +21,14 @@ import { cn } from "@/lib/utils";
  * Create a person. Editing happens inline on the record page. When opened from a
  * company, the new person is linked to it in the same transaction.
  */
-export function ContactForm({ tenantId, company, variant = "default", phoneTrigger = false }: { tenantId: string; company?: { id: string; name: string }; variant?: "default" | "outline"; /** On the phone list, a round add button (prototype) replaces the text button. */ phoneTrigger?: boolean }) {
+export function ContactForm({ tenantId, company, variant = "default", phoneTrigger = false, picked }: { /** Opened by a picker: no button of its own, the name filled in, and the new person handed back instead of opened. */ picked?: { name: string; onClose: () => void; onCreated: (person: { id: string; name: string }) => void }; tenantId: string; company?: { id: string; name: string }; variant?: "default" | "outline"; /** On the phone list, a round add button (prototype) replaces the text button. */ phoneTrigger?: boolean }) {
   const crmRequest = useRequest();
   const t = useTranslations("ComponentsContactForm");
   const router = useRouter();
-  const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [own, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
   // The People list answers the phone create menu (`?create=person`); the company page's "New person" does not.
-  useCreateIntent("person", () => { setError(""); setOpen(true); }, !company);
+  useCreateIntent("person", () => { setError(""); setOpen(true); }, !company && !picked);
+  const open = picked ? true : own;
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
     const form = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>;
@@ -38,17 +39,18 @@ export function ContactForm({ tenantId, company, variant = "default", phoneTrigg
     const result = await crmRequest<{ id: string }>(`/api/workspaces/${tenantId}/contacts`, { method: "POST", body: company ? { ...parsed.data, companyId: company.id, title: title.trim() } : parsed.data }, { text: t("couldNotSaveThisContactTryAgain") });
     setBusy(false);
     if (!result.ok) { setError(result.error); return; }
+    if (picked) { picked.onCreated({ id: result.data.id, name: parsed.data.name }); return; }
     setOpen(false);
     if (company) router.refresh(); else router.push(`/workspaces/${tenantId}/crm/people/${result.data.id}`);
   }
-  return <Dialog open={open} onOpenChange={(value) => { setOpen(value); if (value) setError(""); }}>
-    <DialogTrigger asChild><Button size="responsive" variant={variant} className={phoneTrigger ? "phone-list:hidden" : undefined}><Plus aria-hidden="true" />{company ? t("newPerson") : t("addContact")}</Button></DialogTrigger>
+  return <Dialog open={open} onOpenChange={(value) => { if (picked && !value) { if (!busy) picked.onClose(); return; } setOpen(value); if (value) setError(""); }}>
+    {!picked && <DialogTrigger asChild><Button size="responsive" variant={variant} className={phoneTrigger ? "phone-list:hidden" : undefined}><Plus aria-hidden="true" />{company ? t("newPerson") : t("addContact")}</Button></DialogTrigger>}
     {phoneTrigger && <DialogTrigger asChild><PhoneRoundButton label={t("addContact")} data-list-add className="hidden phone-list:inline-flex"><UserPlus aria-hidden="true" className="size-5" /></PhoneRoundButton></DialogTrigger>}
     <DialogContent data-phone-form className={cn("max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[460px]", phoneFormDialog)}>
       <DialogHeader><DialogTitle>{company ? t("addAPersonAtCompany", { company: company.name }) : t("addAContact")}</DialogTitle><DialogDescription>{t("keepTheDetailsThatHelpYouStayConnected")}</DialogDescription></DialogHeader>
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-        <Field className="gap-2"><FieldLabel htmlFor="contact-name">{t("fullName")}</FieldLabel><Input id="contact-name" name="name" required maxLength={100} autoComplete="name" autoFocus /></Field>
+        <Field className="gap-2"><FieldLabel htmlFor="contact-name">{t("fullName")}</FieldLabel><Input id="contact-name" name="name" required maxLength={100} autoComplete="name" defaultValue={picked?.name} autoFocus /></Field>
         <Field className="gap-2"><FieldLabel htmlFor="contact-email">{t("emailAddress")} <span className="text-xs text-muted-foreground">{t("optional")}</span></FieldLabel><Input id="contact-email" name="email" type="email" autoComplete="email" maxLength={254} /></Field>
         <div className="grid gap-4 sm:grid-cols-2"><Field className="gap-2"><FieldLabel htmlFor="contact-phone">{t("phone")} <span className="text-xs text-muted-foreground">{t("optional")}</span></FieldLabel><Input id="contact-phone" name="phone" type="tel" autoComplete="tel" maxLength={40} placeholder={t("49")} /></Field><Field className="gap-2"><FieldLabel htmlFor="contact-social">{t("socialHandle")} <span className="text-xs text-muted-foreground">{t("optional")}</span></FieldLabel><Input id="contact-social" name="social" maxLength={100} placeholder={t("handle")} /></Field></div>
         {company && <Field className="gap-2"><FieldLabel htmlFor="contact-title">{t("roleAtCompany", { company: company.name })} <span className="text-xs text-muted-foreground">{t("optional")}</span></FieldLabel><Input id="contact-title" name="title" maxLength={100} /></Field>}
