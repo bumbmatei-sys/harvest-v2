@@ -1,0 +1,69 @@
+/** "Source changed" (U07): what is different, old struck through next to new, and the person's choice. Harvest composition of the shared PhoneDrawer (Dialog from 1024px). */
+"use client";
+import { useState } from "react";
+import { useTranslations } from "next-intl";
+import { PhoneDrawer } from "@/components/phone-drawer";
+import { StatusBadge } from "@/components/status-badge";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { useRequest } from "@/hooks/use-request";
+import type { SourceChange } from "@/lib/linked-drafts";
+
+type View = { seen: string; editable: boolean; changes: (Pick<SourceChange, "part" | "old" | "now"> & { edited: boolean })[] };
+
+export function SourceChanged({ tenantId, linkId, onClose }: { tenantId: string; linkId: string; /** `wrote` when the draft's words were changed, here or back again. */ onClose: (result: { wrote: boolean }) => void }) {
+  const t = useTranslations("LinkedDrafts"), request = useRequest();
+  const phone = useMediaQuery("(max-width: 1023.98px)");
+  const [open, setOpen] = useState(false), [view, setView] = useState<View | null>(null), [busy, setBusy] = useState(false);
+  const [done, setDone] = useState<"use" | "keep" | null>(null), [error, setError] = useState(""), [wrote, setWrote] = useState(false);
+  const endpoint = `/api/workspaces/${tenantId}/linked-drafts`;
+  async function show() {
+    setOpen(true); setView(null); setDone(null); setError(""); setWrote(false);
+    const result = await request<View>(`${endpoint}?change=${linkId}`, { method: "GET" });
+    if (result.ok) setView(result.data); else setError(result.error);
+  }
+  async function act(action: "use" | "keep" | "undo") {
+    setBusy(true); setError("");
+    const result = await request<{ done: string }>(endpoint, { method: "PATCH", body: { action, linkId, ...(action === "undo" ? {} : { seen: view?.seen }) } });
+    setBusy(false);
+    if (!result.ok) { setError(result.status === 409 ? t("moved") : result.error); return; }
+    if (action === "use") setWrote(true);
+    if (action === "undo") { if (done === "use") setWrote(true); setDone(null); } else setDone(action);
+  }
+  function close(next: boolean) {
+    if (next) return;
+    setOpen(false);
+    onClose({ wrote });
+  }
+  const usable = !!view && view.editable && view.changes.some((change) => !change.edited);
+  const body = <div className="grid gap-4" data-source-change="">
+    {done ? <>
+      <p role="status" className="text-sm">{t(done === "use" ? "used" : "kept")}</p>
+      <div className="grid grid-cols-2 gap-2">
+        <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => void act("undo")}>{t("undo")}</Button>
+        <Button type="button" className="min-h-11" onClick={() => close(false)}>{t("done")}</Button>
+      </div>
+    </> : view && <>
+      <ul className="grid gap-3">{view.changes.map((change, index) => <li key={index} className="grid min-w-0 gap-1 break-words text-sm" data-change={change.part}>
+        <span className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">{t(`parts.${change.part}`)}{change.edited && view.editable && <StatusBadge tone="warning" label={t("edited")} />}</span>
+        {change.old !== null && <del className="text-muted-foreground">{change.old}</del>}
+        {change.now !== null && <ins className="no-underline">{change.now}</ins>}
+      </li>)}</ul>
+      <div className="grid gap-2">
+        {usable && <Button type="button" className="min-h-11 w-full" disabled={busy} onClick={() => void act("use")}>{t("use")}</Button>}
+        <Button type="button" variant="outline" className="min-h-11 w-full" disabled={busy} onClick={() => void act("keep")}>{t("keep")}</Button>
+      </div>
+    </>}
+    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+  </div>;
+  return <>
+    <Button type="button" variant="outline" size="sm" className="min-h-11 shrink-0 lg:min-h-9" onClick={() => void show()}>
+      <span aria-hidden="true" className="size-2 rounded-full bg-warning" />{t("changed")}</Button>
+    {phone ? <PhoneDrawer fit open={open} onOpenChange={close} title={t("changed")}>
+      <div className="px-4 pt-1 pb-[max(1.5rem,env(safe-area-inset-bottom))]">{body}</div>
+    </PhoneDrawer> : <Dialog open={open} onOpenChange={close}>
+      <DialogContent aria-describedby={undefined} className="max-h-[85dvh] max-w-md overflow-y-auto"><DialogHeader><DialogTitle>{t("changed")}</DialogTitle></DialogHeader>{body}</DialogContent>
+    </Dialog>}
+  </>;
+}

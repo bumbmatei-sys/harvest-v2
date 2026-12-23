@@ -6,6 +6,7 @@ import { createBlogPost, getBlogPost, saveBlogPost } from "../../src/server/blog
 import { saveEvent } from "../../src/server/events";
 import { createCatalogItem, getCatalogDraft } from "../../src/server/free-catalog";
 import { createLinkedDraft, draftOrigins, draftsFrom } from "../../src/server/linked-drafts";
+import { changeLinkedDraft, sourceChange } from "../../src/server/linked-draft-changes";
 import { getCampaign } from "../../src/server/newsletter-campaigns/campaigns";
 import { isEmailDocument } from "../../src/lib/email/blocks";
 import { testDatabase } from "../database";
@@ -117,4 +118,108 @@ describe("a draft made from a record", () => {
     expect(await status(draftsFrom(db(), people.member, people.tenant, { source: "doc", sourceId: doc.id }))).toBe(404);
   });
 
+});
+
+describe("when the source changes", () => {
+  const at = (day: string) => ({ timeZone: "Europe/Bucharest", startsAt: `${day}T18:00:00+02:00`, endsAt: `${day}T20:00:00+02:00`, capacity: null, joinUrl: null });
+  const first = { title: "Prayer night", description: "Bring a friend.\nCome early.", location: "The hall", ...at("2027-03-06") };
+  async function start(target: "social" | "newsletter" | "lesson") {
+    const event = randomUUID();
+    await saveEvent(db(), people.owner, people.tenant, event, { version: 0, ...first });
+    await make(target, { source: "event", sourceId: event });
+    const list = async () => (await draftsFrom(db(), people.owner, people.tenant, { source: "event", sourceId: event })).drafts[0];
+    const linked = await list();
+    const change = (over: Partial<typeof first>, version = 1) => saveEvent(db(), people.owner, people.tenant, event, { version, ...first, ...over });
+    const show = () => sourceChange(db(), people.owner, people.tenant, { linkId: linked.id });
+    const act = async (action: "use" | "keep" | "undo", seen?: string) => changeLinkedDraft(db(), people.owner, people.tenant,
+      { action, linkId: linked.id, ...(action === "undo" ? {} : { seen: seen ?? (await show()).seen }) });
+    return { event, id: idIn(linked.href), href: linked.href, change, show, act, list };
+  }
+  const document = async (id: string) => (await fixture.admin.query("select document from social_drafts where id=$1", [id])).rows[0].document.content as string;
+  const rewrite = (id: string, edit: (text: string) => string) => fixture.admin.query(
+    "update social_drafts set document = jsonb_set(document, '{content}', to_jsonb($2::text)), version = version + 1 where id=$1", [id, edit("")]);
+
+  it("shows what changed, old and new, and marks what the person edited", async () => {
+    const run = await start("social");
+    const content = await document(run.id);
+    await rewrite(run.id, () => content.replace("Come early.", "Come at five."));
+    await run.change({ title: "Evening of prayer", location: "The chapel", description: "Bring a friend.\nDoors open early." });
+    expect((await run.show()).changes.map((row) => [row.part, row.old, row.now, row.edited])).toEqual([
+      ["title", "Prayer night", "Evening of prayer", false],
+      ["place", "The hall", "The chapel", false],
+      ["text", "Come early.", "Doors open early.", true],
+    ]);
+  });
+
+  it("uses the new text only where the words came from the source, and Undo brings the draft back", async () => {
+    const run = await start("social");
+    const mine = (await document(run.id)).replace("Come early.", "Come at five.") + "\n\nSee you there!";
+    await rewrite(run.id, () => mine);
+    await run.change({ title: "Evening of prayer", location: "The chapel", description: "Bring a friend.\nDoors open early." });
+    await run.act("use");
+    expect(await document(run.id)).toBe("Evening of prayer\n\nSaturday, March 6, 2027 at 6:00 PM\n\nThe chapel\n\nBring a friend.\n\nCome at five.\n\nSee you there!");
+    expect((await run.list()).changed).toBe(false);
+    await run.act("undo");
+    expect(await document(run.id)).toBe(mine);
+    expect((await run.list()).changed).toBe(true);
+  });
+
+  it("does not undo over words typed afterwards", async () => {
+    const run = await start("social");
+    await run.change({ location: "The chapel" });
+    await run.act("use");
+    await rewrite(run.id, () => "Typed afterwards.");
+    expect(await status(run.act("undo"))).toBe(409);
+    expect(await document(run.id)).toBe("Typed afterwards.");
+  });
+
+  it("hides the notice with Keep my draft until the next change", async () => {
+    const run = await start("social");
+    const before = await document(run.id);
+    await run.change({ location: "The chapel" });
+    await run.act("keep");
+    expect((await run.list()).changed).toBe(false);
+    expect(await document(run.id)).toBe(before);
+    await run.act("undo");
+    expect((await run.list()).changed).toBe(true);
+    await run.act("keep");
+    await run.change({ location: "The garden" }, 2);
+    expect((await run.list()).changed).toBe(true);
+    // The comparison is still with the words the draft carries, not with the dismissed ones.
+    expect((await run.show()).changes).toEqual([expect.objectContaining({ part: "place", old: "The hall", now: "The garden" })]);
+  });
+
+  it("refuses when the source changed again after it was shown, and for people without access", async () => {
+    const run = await start("social");
+    await run.change({ location: "The chapel" });
+    const { seen } = await run.show();
+    await run.change({ location: "The garden" }, 2);
+    expect(await status(run.act("use", seen))).toBe(409);
+    const [linked] = [await run.list()];
+    for (const user of [people.member, people.viewer, people.outsider]) {
+      expect(await status(sourceChange(db(), user, people.tenant, { linkId: linked.id }))).toBeGreaterThanOrEqual(403);
+      expect(await status(changeLinkedDraft(db(), user, people.tenant, { action: "keep", linkId: linked.id, seen }))).toBeGreaterThanOrEqual(403);
+    }
+  });
+
+  it("brings the new words into a newsletter and into a lesson", async () => {
+    const letter = await start("newsletter");
+    await letter.change({ title: "Evening of prayer", location: "The chapel" });
+    await letter.act("use");
+    const campaign = await getCampaign(db(), people.owner, people.tenant, letter.id);
+    expect(campaign).toMatchObject({ subject: "Evening of prayer", name: "Evening of prayer" });
+    expect(JSON.stringify(campaign.content)).toContain("The chapel");
+    expect(JSON.stringify(campaign.content)).not.toContain("The hall");
+    expect(JSON.stringify(campaign.content)).toContain("Hello {{firstName}},");
+
+    const lesson = await start("lesson");
+    await lesson.change({ title: "Evening of prayer", location: "The chapel" });
+    await lesson.act("use");
+    const course = await getCatalogDraft(db(), people.owner, people.tenant, lesson.id);
+    expect(course).toMatchObject({ title: "Evening of prayer" });
+    expect("lessons" in course && course.lessons[0].title).toBe("Evening of prayer");
+    expect("lessons" in course && JSON.stringify(course.lessons[0].body)).toContain("The chapel");
+    await lesson.act("undo");
+    expect(await getCatalogDraft(db(), people.owner, people.tenant, lesson.id)).toMatchObject({ title: "Prayer night" });
+  });
 });

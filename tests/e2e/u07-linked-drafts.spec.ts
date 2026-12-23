@@ -28,6 +28,10 @@ for (const width of [390, 1440]) {
     test.setTimeout(300_000);
     await mkdir(dir, { recursive: true });
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    // Nothing may fail or warn on the console, on any of the pages walked through.
+    const errors: string[] = [];
+    page.on("console", (entry) => { if (entry.type() === "error") errors.push(entry.text()); });
+    page.on("pageerror", (error) => errors.push(error.message));
     await signIn(page);
     const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
     const id = randomUUID(), url = `/api/workspaces/${tenant}/events/${id}`, start = Date.now() + 3 * 86_400_000;
@@ -49,13 +53,30 @@ for (const width of [390, 1440]) {
 
     expect((await page.request.put(url, { headers: { origin }, data: { version: 1, ...event, description: "Bring two friends." } })).ok()).toBe(true);
     await page.goto(draft);
-    await expect(from.getByText("Source changed")).toBeVisible();
-    await expect(from.getByText("Open the source to compare")).toBeVisible();
+    await expect(from.getByRole("button", { name: "Source changed" })).toBeVisible();
     await shots(page, "u07-draft-origin", width);
+    // The drawer shows old and new; Keep my draft hides the notice and Undo brings it back.
+    await from.getByRole("button", { name: "Source changed" }).click();
+    const drawer = page.locator("[data-source-change]");
+    await expect(drawer.locator("del")).toHaveText("Bring a friend.");
+    await expect(drawer.locator("ins")).toHaveText("Bring two friends.");
+    await shots(page, "u07-source-changed", width);
+    await drawer.getByRole("button", { name: "Keep my draft" }).click();
+    await expect(drawer.getByRole("status")).toHaveText("Draft kept");
+    await drawer.getByRole("button", { name: "Undo" }).click();
+    await expect(drawer.getByRole("button", { name: "Use the new text" })).toBeVisible();
+    await drawer.getByRole("button", { name: "Use the new text" }).click();
+    await expect(drawer.getByRole("status")).toHaveText("New text used");
+    // The editor comes back with the new words, then the event changes once more for the pictures of its own page.
+    await drawer.getByRole("button", { name: "Done" }).click();
+    await expect(from.getByText("Youth night")).toBeVisible();
+    await expect(from.getByRole("button", { name: "Source changed" })).toHaveCount(0);
+    if (width > 1024) await expect(page.frameLocator('iframe[title="Email preview"]').first().locator("body")).toContainText("Bring two friends.");
+    expect((await page.request.put(url, { headers: { origin }, data: { version: 2, ...event, description: "Bring three friends." } })).ok()).toBe(true);
     await page.goto(`/workspaces/${tenant}/events/${id}`);
-    await expect(card.locator("[data-draft-row='newsletter']").getByText("Source changed")).toBeVisible();
-    await expect(card.locator("[data-draft-row='newsletter']").getByText("Edit this draft or make a new one")).toBeVisible();
+    await expect(card.locator("[data-draft-row='newsletter']").getByRole("button", { name: "Source changed" })).toBeVisible();
     await card.scrollIntoViewIfNeeded();
     await shots(page, "u07-draft-source", width);
+    expect(errors).toEqual([]);
   });
 }

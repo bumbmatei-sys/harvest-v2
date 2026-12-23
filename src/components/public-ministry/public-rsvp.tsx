@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -20,18 +20,19 @@ export function PublicRsvp({ handle, slug, signedIn, signInHref, repeats = false
   // What the person already answered on other dates, and the answer waiting for a second press because it would replace one.
   const [earlier, setEarlier] = useState<{ slug: string; state: string }[]>([]), [confirming, setConfirming] = useState<Answer | null>(null);
   const address = `/@${encodeURIComponent(handle)}/events/${encodeURIComponent(slug)}/rsvp`;
+  // Until the earlier answers are here, "all dates" could replace one unannounced, so it waits for them.
+  const [known, setKnown] = useState<"loading" | "failed" | "ready">("loading");
   // A date already answered, on its own or through "all dates", shows that answer when it is opened.
+  const read = useCallback(() => request<{ slug: string; state: string }[]>(address, { method: "GET" }).then((result) => {
+    if (!result.ok) { setKnown("failed"); return; }
+    setEarlier(result.data);
+    const mine = result.data.find((answer) => answer.slug === slug)?.state;
+    setAnswered(mine === "going" || mine === "not_going" ? mine : null);
+    setKnown("ready");
+  }), [address, slug]);
   useEffect(() => {
-    if (!signedIn || !repeats) return;
-    let live = true;
-    void request<{ slug: string; state: string }[]>(address, { method: "GET" }).then((result) => {
-      if (!live || !result.ok) return;
-      setEarlier(result.data);
-      const mine = result.data.find((answer) => answer.slug === slug)?.state;
-      if (mine === "going" || mine === "not_going") setAnswered(mine);
-    });
-    return () => { live = false; };
-  }, [address, signedIn, repeats, slug]);
+    if (signedIn && repeats) void read();
+  }, [read, signedIn, repeats]);
   if (!signedIn) return <Button asChild variant="outline" className="min-h-11 w-full"><a href={signInHref}>{t("signInRsvp")}</a></Button>;
   async function answer(state: Answer) {
     const replaced = all && confirming !== state ? earlier.filter((answer) => answer.slug !== slug && answer.state !== state).length : 0;
@@ -41,20 +42,25 @@ export function PublicRsvp({ handle, slug, signedIn, signInHref, repeats = false
     if (!result.ok) setMessage(result.status === 404 ? t("rsvpMembers") : t("rsvpFailed"));
     else if (result.data.answered !== undefined) {
       if (result.data.here === "ok") setAnswered(state); else setAnswered(null);
-      // Every date now holds this answer.
-      setEarlier((current) => current.map((answer) => ({ ...answer, state }))); setAll(false);
+      setAll(false);
       const dates = result.data.answered ? t(state === "going" ? "rsvpGoingDates" : "rsvpNotGoingDates", { count: result.data.answered }) : "";
       setMessage([dates, result.data.full ? t("rsvpSomeFull", { count: result.data.full }) : ""].filter(Boolean).join(" "));
     } else if (result.data.outcome === "full") setMessage(t("rsvpFull"));
     else { setAnswered(state); setMessage(t("rsvpSaved", { answer: t(state === "going" ? "rsvpGoing" : "rsvpNotGoing") })); }
+    // What is stored now, for the next "all dates": full dates kept their old answer and unanswered ones have one.
+    if (repeats && result.ok) await read();
     setBusy(false);
   }
   return <div className="grid gap-2" data-public-rsvp>
     {repeats && <Label className="flex min-h-11 items-center gap-3"><Checkbox className={tapArea.box} checked={all} disabled={busy} onCheckedChange={(value) => { setAll(value === true); setConfirming(null); setMessage(""); }} />{t("allDates")}</Label>}
     <div className="grid grid-cols-2 gap-2">
-      {(["going", "not_going"] as const).map((state) => <Button key={state} type="button" variant={answered === state ? "default" : "outline"} className="min-h-11" disabled={busy} aria-pressed={answered === state}
+      {(["going", "not_going"] as const).map((state) => <Button key={state} type="button" variant={answered === state ? "default" : "outline"} className="min-h-11" disabled={busy || (all && known !== "ready")} aria-pressed={answered === state}
         onClick={() => void answer(state)}>{t(state === "going" ? "rsvpGoing" : "rsvpNotGoing")}</Button>)}
     </div>
+    {all && known === "failed" && <div className="flex flex-wrap items-center justify-between gap-2">
+      <p role="alert" className="text-sm text-muted-foreground">{t("answersFailed")}</p>
+      <Button type="button" variant="outline" className="min-h-11" onClick={() => { setKnown("loading"); void read(); }}>{t("tryAgain")}</Button>
+    </div>}
     <p role="status" className="min-h-5 text-sm text-muted-foreground">{message}</p>
   </div>;
 }

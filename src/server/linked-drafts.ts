@@ -7,7 +7,7 @@ import { message } from "../i18n/messages";
 import { draftPayload, formFromItem, newLesson } from "../lib/catalog";
 import { docText, sanitizeDocContent, type DocContent } from "../lib/docs";
 import { blankDocument } from "../lib/email/templates";
-import { asParagraphs, asText, draftSources, draftTargets, oneLine, type DraftOrigin, type DraftSource, type DraftTarget, type MadeDraft, type SourceText } from "../lib/linked-drafts";
+import { asParagraphs, asText, draftSources, draftTargets, oneLine, paragraphsOf, type DraftOrigin, type DraftSource, type DraftTarget, type MadeDraft, type SourceText } from "../lib/linked-drafts";
 import type { RichDoc } from "../lib/rich-text";
 import { getBlogPost } from "./blog";
 import { getCampaign } from "./campaigns";
@@ -30,31 +30,33 @@ import { withTenant } from "./tenancy";
 const uuid = z.uuid();
 const createInput = z.object({ source: z.enum(draftSources), sourceId: uuid, target: z.enum(draftTargets),
   /** Lesson only: the draft course that gets the lesson; a new course without it. */ courseId: uuid.optional(), requestId: uuid }).strict();
-const missing = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));
+export const missing = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));
 /** The person may not use this module here, or it is switched off: the same as not there. */
-const closed = (error: unknown) => error instanceof AccessError && [400, 403, 404].includes(error.status);
+export const closed = (error: unknown) => error instanceof AccessError && [400, 403, 404].includes(error.status);
 
-type Source = { kind: DraftSource; id: string };
+export type Source = { kind: DraftSource; id: string };
 type Read = SourceText & { version: number | null; href: string };
-const fingerprint = (source: SourceText) => createHash("sha256").update(JSON.stringify([source.title, source.paragraphs])).digest("hex");
+export const fingerprint = (source: SourceText) => createHash("sha256").update(JSON.stringify([source.title, paragraphsOf(source)])).digest("hex");
+/** Changed since the draft was made, and not waved away with "Keep my draft". */
+const changedSince = (row: { sourceHash: string; keptHash: string | null }, now: string) => now !== row.sourceHash && now !== row.keptHash;
 const lines = (...values: (string | null | undefined)[]) => values.flatMap((value) => (value ?? "").split(/\n+/)).map((value) => value.trim()).filter(Boolean);
 const blocks = (content: DocContent) => lines(...(content.content ?? []).map((node) => docText(node)));
 
-async function readSource(db: Database, user: string, tenant: string, source: Source): Promise<Read> {
+export async function readSource(db: Database, user: string, tenant: string, source: Source): Promise<Read> {
   const root = `/workspaces/${tenant}`;
   if (source.kind === "article") {
     const { post } = await getBlogPost(db, user, tenant, source.id);
-    return { title: post.title, paragraphs: lines(post.excerpt, ...blocks(post.body)), version: post.version, href: `${root}/blog/${source.id}` };
+    return { title: post.title, time: null, place: null, text: lines(post.excerpt, ...blocks(post.body)), version: post.version, href: `${root}/blog/${source.id}` };
   }
   if (source.kind === "event") {
     const event = await getEvent(db, user, tenant, source.id);
     const when = new Intl.DateTimeFormat("en", { dateStyle: "full", timeStyle: "short", timeZone: event.timeZone }).format(new Date(event.startsAt));
-    return { title: event.title, paragraphs: lines(when, event.location, event.description), version: event.version, href: `${root}/events/${source.id}` };
+    return { title: event.title, time: when, place: lines(event.location).join(" ") || null, text: lines(event.description), version: event.version, href: `${root}/events/${source.id}` };
   }
   if (source.kind === "project") {
     const project = await getCampaign(db, user, tenant, source.id);
-    return { title: project.name, paragraphs: lines([project.startDate, project.endDate].filter(Boolean).join(" – "),
-      [project.cityRegion, project.country].filter(Boolean).join(", "), project.description, project.mission), version: null, href: `${root}/campaigns/${source.id}` };
+    return { title: project.name, time: [project.startDate, project.endDate].filter(Boolean).join(" – ") || null,
+      place: [project.cityRegion, project.country].filter(Boolean).join(", ") || null, text: lines(project.description, project.mission), version: null, href: `${root}/campaigns/${source.id}` };
   }
   // A document (a sermon, say) is read whole: someone who only has one shared page of it cannot make a draft of it.
   requireDocsEnabled();
@@ -64,7 +66,7 @@ async function readSource(db: Database, user: string, tenant: string, source: So
       .where(and(eq(docPages.tenantId, tenantId), eq(docPages.docId, row.id), isNull(docPages.archivedAt)))
       .orderBy(asc(docPages.position), asc(docPages.createdAt), asc(docPages.id)).limit(50);
     const paragraphs = pages.flatMap((page, index) => [...(index && page.title ? [page.title] : []), ...blocks(sanitizeDocContent(page.content))]);
-    return { title: row.title || pages[0]?.title || "", paragraphs, version: row.version, href: `${root}/docs/${row.id}` };
+    return { title: row.title || pages[0]?.title || "", time: null, place: null, text: lines(...paragraphs), version: row.version, href: `${root}/docs/${row.id}` };
   });
 }
 
@@ -103,7 +105,7 @@ async function make(db: Database, user: string, tenant: string, target: DraftTar
   return { id: courseId, part: "lessons" in after ? after.lessons.find((lesson) => !before.has(lesson.id))?.id ?? null : null };
 }
 
-const href = (tenant: string, target: DraftTarget, id: string) => `/workspaces/${tenant}/${target === "social" ? `social/compose?draft=${id}` : target === "newsletter" ? `newsletter/campaigns/${id}` : `products/${id}`}`;
+export const href = (tenant: string, target: DraftTarget, id: string) => `/workspaces/${tenant}/${target === "social" ? `social/compose?draft=${id}` : target === "newsletter" ? `newsletter/campaigns/${id}` : `products/${id}`}`;
 
 export async function createLinkedDraft(db: Database, user: string, workspace: string, raw: unknown) {
   const tenant = uuid.parse(workspace), input = createInput.parse(raw);
@@ -115,14 +117,14 @@ export async function createLinkedDraft(db: Database, user: string, workspace: s
   if (done) return { target: done.targetKind, href: href(tenant, done.targetKind, done.targetId) };
   const made = await make(db, user, tenant, input.target, text, input.courseId);
   await withTenant(db, user, tenant, "workspace:read", (tx) => tx.insert(linkedDrafts).values({ tenantId: tenant, sourceKind: source.kind, sourceId: source.id,
-    sourceVersion: text.version, sourceHash: fingerprint(text), targetKind: input.target, targetId: made.id, targetPart: made.part, requestId: input.requestId })
+    sourceVersion: text.version, sourceHash: fingerprint(text), sourceText: { title: text.title, time: text.time, place: text.place, text: text.text }, targetKind: input.target, targetId: made.id, targetPart: made.part, requestId: input.requestId })
     .onConflictDoNothing());
   return { target: input.target, href: href(tenant, input.target, made.id) };
 }
 
 const targetPermission = { social: "social:schedule", newsletter: "newsletter:campaigns" } as const;
 /** What this person may make here, by each module's own switch and permission. Nobody who may make nothing learns anything about drafts. */
-async function allowedTargets(db: Database, user: string, tenant: string): Promise<DraftTarget[]> {
+export async function allowedTargets(db: Database, user: string, tenant: string): Promise<DraftTarget[]> {
   const probe = async (target: DraftTarget) => {
     try {
       if (target === "lesson") return await draftCourses(db, user, tenant) !== null ? target : null;
@@ -139,7 +141,7 @@ async function allowedTargets(db: Database, user: string, tenant: string): Promi
 }
 
 /** Whether this person can open the draft. */
-async function draftOpens(db: Database, user: string, tenant: string, target: DraftTarget, id: string, part: string | null) {
+export async function draftOpens(db: Database, user: string, tenant: string, target: DraftTarget, id: string, part: string | null) {
   try {
     if (target === "social") await readDraft(db, user, tenant, id, socialRouteDeps());
     else if (target === "newsletter") await getNewsletter(db, user, tenant, id);
@@ -173,7 +175,7 @@ export async function draftsFrom(db: Database, user: string, workspace: string, 
   const drafts: MadeDraft[] = [];
   for (const row of rows) {
     if (!await draftOpens(db, user, tenant, row.targetKind, row.targetId, row.targetPart)) continue;
-    drafts.push({ id: row.id, target: row.targetKind, href: href(tenant, row.targetKind, row.targetId), createdAt: row.createdAt.toISOString(), changed: row.sourceHash !== now });
+    drafts.push({ id: row.id, target: row.targetKind, href: href(tenant, row.targetKind, row.targetId), createdAt: row.createdAt.toISOString(), changed: changedSince(row, now) });
   }
   return { drafts, targets, courses: targets.includes("lesson") ? await draftCourses(db, user, tenant) ?? [] : [] };
 }
@@ -191,7 +193,7 @@ export async function draftOrigins(db: Database, user: string, workspace: string
     if (!await draftOpens(db, user, tenant, row.targetKind, row.targetId, row.targetPart)) continue;
     try {
       const text = await readSource(db, user, tenant, { kind: row.sourceKind, id: row.sourceId });
-      origins.push({ id: row.id, source: row.sourceKind, title: text.title, href: text.href, createdAt: row.createdAt.toISOString(), changed: row.sourceHash !== fingerprint(text) });
+      origins.push({ id: row.id, source: row.sourceKind, title: text.title, href: text.href, createdAt: row.createdAt.toISOString(), changed: changedSince(row, fingerprint(text)) });
     } catch (error) { if (!closed(error)) throw error; }
   }
   return { origins };

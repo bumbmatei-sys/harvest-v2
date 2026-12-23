@@ -5,6 +5,9 @@ CREATE TABLE "linked_drafts" (
 	"source_id" uuid NOT NULL,
 	"source_version" integer,
 	"source_hash" text NOT NULL,
+	"source_text" jsonb NOT NULL,
+	"kept_hash" text,
+	"undo" jsonb,
 	"target_kind" text NOT NULL,
 	"target_id" uuid NOT NULL,
 	"target_part" uuid,
@@ -27,4 +30,6 @@ REVOKE ALL ON public.linked_drafts FROM PUBLIC, harvest_app;--> statement-breakp
 CREATE POLICY linked_drafts_tenant ON public.linked_drafts TO harvest_app
   USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid)
   WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
-GRANT SELECT, INSERT ON public.linked_drafts TO harvest_app;
+GRANT SELECT, INSERT ON public.linked_drafts TO harvest_app;--> statement-breakpoint
+-- What a draft was made of never moves; only the words it was last compared with and the one step of Undo.
+GRANT UPDATE (source_version, source_hash, source_text, kept_hash, undo) ON public.linked_drafts TO harvest_app;

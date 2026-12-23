@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { BookOpen, FilePenLine, Mail, Plus, Share2 } from "lucide-react";
+import { SourceChanged } from "@/components/linked-drafts/source-changed";
 import { PhoneDrawer } from "@/components/phone-drawer";
-import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -26,14 +26,14 @@ const icons = { social: Share2, newsletter: Mail, lesson: BookOpen } as const;
 export function SourceDrafts({ tenantId, source, sourceId, card = false }: { tenantId: string; source: DraftSource; sourceId: string; /** On a page of cards; inside an editor's card it is a flat section. */ card?: boolean }) {
   const t = useTranslations("LinkedDrafts"), locale = useLocale(), request = useRequest(), router = useRouter(), courseField = useId();
   const phone = useMediaQuery("(max-width: 1023.98px)");
-  const [data, setData] = useState<Data | null>(null), [busy, setBusy] = useState(false), [lesson, setLesson] = useState(false), [course, setCourse] = useState("");
+  const [data, setData] = useState<Data | null>(null), [round, setRound] = useState(0), [busy, setBusy] = useState(false), [lesson, setLesson] = useState(false), [course, setCourse] = useState("");
   const endpoint = `/api/workspaces/${tenantId}/linked-drafts`;
   useEffect(() => {
     let live = true;
     // Someone who may make nothing here, or may not read the record, gets no card.
     void request<Data>(`${endpoint}?source=${source}&sourceId=${sourceId}`, { method: "GET" }).then((result) => { if (live && result.ok) setData(result.data); });
     return () => { live = false; };
-  }, [request, endpoint, source, sourceId]);
+  }, [request, endpoint, source, sourceId, round]);
   if (!data) return null;
   async function make(target: DraftTarget) {
     setBusy(true);
@@ -69,13 +69,13 @@ export function SourceDrafts({ tenantId, source, sourceId, card = false }: { ten
       </Dialog>}
     </Head>
     {data.drafts.length > 0 && <Body><ul className="divide-y">{data.drafts.map((draft) => { const Icon = icons[draft.target]; return <li key={draft.id} data-draft-row={draft.target}>
-      <Item size="sm" asChild className="min-h-14 flex-nowrap rounded-none border-0 px-0">
-        <Link href={draft.href} prefetch={false}>
+      <Item size="sm" className="min-h-14 flex-nowrap rounded-none border-0 px-0">
+        <Link href={draft.href} prefetch={false} className="flex min-h-11 min-w-0 flex-1 items-center gap-3">
           <ItemMedia className="size-10 !translate-y-0 !self-center rounded-xl bg-muted"><Icon aria-hidden="true" className="size-[19px]" /></ItemMedia>
           <ItemContent className="min-w-0 gap-0.5"><ItemTitle>{t(`targets.${draft.target}`)}</ItemTitle>
-            <ItemDescription className="text-xs">{draft.changed ? t("review") : new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(draft.createdAt))}</ItemDescription></ItemContent>
-          {draft.changed && <ItemActions><StatusBadge tone="warning" label={t("changed")} /></ItemActions>}
+            <ItemDescription className="text-xs">{new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(draft.createdAt))}</ItemDescription></ItemContent>
         </Link>
+        {draft.changed && <ItemActions className="shrink-0"><SourceChanged tenantId={tenantId} linkId={draft.id} onClose={() => setRound((value) => value + 1)} /></ItemActions>}
       </Item></li>; })}</ul></Body>}
   </Frame>;
 }
