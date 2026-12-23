@@ -100,6 +100,20 @@ test("public identity: the address shows /@handle, can be changed before publica
   await expect(content(page).getByLabel("Handle", { exact: true })).toHaveValue(next);
 });
 
+// A new address typed just before leaving is still saved: neither the pause before saving nor the check may lose it.
+for (const leave of ["reload", "back"] as const) test(`public identity: a handle typed just before ${leave === "reload" ? "reloading" : "going back"} is saved`, async ({ page }) => {
+  const tenant = await ministry(page);
+  await open(page, tenant, "ministry");
+  await open(page, tenant, "ministry/public");
+  const handle = content(page).getByLabel("Handle", { exact: true });
+  await expect(handle).toBeEnabled();
+  const next = `leave-${Date.now().toString(36)}`.slice(0, 30);
+  await handle.fill(next);
+  if (leave === "reload") await page.reload();
+  else await page.getByTestId("settings-back-bar").getByRole("button").first().click();
+  await expect.poll(async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).json()).handle).toBe(next);
+});
+
 async function addLocation(page: Page, name: string, city: string) {
   await content(page).getByRole("button", { name: "Add location" }).click();
   await expect(page.getByTestId("settings-back-bar").getByRole("heading", { name: "Location details" })).toBeVisible();

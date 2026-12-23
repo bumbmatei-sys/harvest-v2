@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
+import { publishPins } from "@/components/phone-nav/pin-store";
 import { PlusIcon } from "@/lib/phone-icons";
 import { useTranslations } from "next-intl";
 import type { PhoneCreateGroup, PhoneNavigation } from "@/lib/navigation";
@@ -41,6 +42,13 @@ export function MinistryPhoneDock({ tenantId, ministryName, user, audience, nav,
     setSaved(ids);
     void fetch(`/api/workspaces/${tenantId}/home-layout/favorites`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ favorites: ids as MinistryAppId[] }) }).catch(() => undefined);
   };
+  // The tools' ••• sheets offer the same pin as the app grid's Edit mode.
+  useEffect(() => {
+    publishPins({ pinned, openable, toggle: (id) => change(pinned.includes(id) ? pinned.filter((value) => value !== id) : [...pinned, id]) });
+    return () => publishPins(null);
+    // `change` is new on every render and only uses the ministry's id.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pinned, openable, tenantId]);
   return <PhoneAppDock mode="ministry" user={user} pathname={pathname} fixed={fixed} apps={apps} pinned={pinned} onPinnedChange={change}
     create={create.length ? <PhoneCreateMenu ministryName={ministryName} groups={create} suggested={suggestedCreateKinds(model.active)} trigger={<button type="button" data-phone-create="" aria-label={t("phoneCreate")} className={dockPlusClass}><PlusIcon aria-hidden="true" className="size-[26px] stroke-[1.75]" /></button>} /> : null} />;
 }

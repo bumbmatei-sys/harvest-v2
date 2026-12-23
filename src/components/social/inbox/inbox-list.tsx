@@ -1,5 +1,6 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied 19 Nov 2026): app/dashboard/(auth)/apps/mail/components/mail-list.tsx and mail.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
+import { ChipRow } from "@/components/discover/discover-chips";
 import Link from "next/link";
 import { useState } from "react";
 import { Inbox as InboxIcon, ListFilter, PanelLeftClose, RotateCw, Search, ShieldAlert, Star, TriangleAlert, X } from "lucide-react";
@@ -45,10 +46,8 @@ export function InboxList({ tenantId, view, filters, search, selected, me, accou
         </NativeSelect>
       </div>
       {/* Quick folders only while the folder list is out of view (it sits in the sidebar or filter pane from md or xl up). */}
-      <div role="group" aria-label={t("tabs.label")} className={cn("flex w-full overflow-x-auto rounded-lg bg-muted p-[3px] [scrollbar-width:none]", hosted ? "md:hidden" : "xl:hidden")}>
-        {tabFolders.map((folder) => <button key={folder} type="button" aria-pressed={filters.folder === folder} onClick={() => onFilters({ ...filters, folder })}
-          className={cn("inline-flex min-h-11 flex-1 shrink-0 items-center justify-center rounded-md px-3 text-sm font-medium whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-8", filters.folder === folder ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>{t(`tabs.${folder}`)}</button>)}
-      </div>
+      <ChipRow label={t("tabs.label")} labelHidden className={cn("mx-0 px-0 lg:flex-nowrap", hosted ? "md:hidden" : "xl:hidden")}
+        chips={tabFolders.map((folder) => ({ id: folder, label: t(`tabs.${folder}`), active: filters.folder === folder, onSelect: () => onFilters({ ...filters, folder }) }))} />
       <form role="search" onSubmit={(event) => { event.preventDefault(); onSearch(draft.trim()); }}>
         <InputGroup className="min-h-11 lg:min-h-9">
           <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>

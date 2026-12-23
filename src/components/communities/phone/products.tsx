@@ -1,5 +1,6 @@
 "use client";
 /** Products on the community phone screens (founder mockup): art, cards, rows, the Products tab and the product and manage sheets. Courses and downloads only. */
+import { Switch } from "@/components/ui/switch";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -153,9 +154,11 @@ export function ManageSheet({ setSheet }: { setSheet: (sheet: SheetName | null) 
     <p className="cp-p">{t("intro", { name: phone.name })}</p>
     {options.length ? options.map((option) => {
       const on = pending.includes(option.id);
-      return <button key={option.id} type="button" className="cp-item cp-btn" role="switch" aria-checked={on} aria-label={option.title} onClick={() => setPending(on ? pending.filter((id) => id !== option.id) : [...pending, option.id])}>
+      // A label, so a tap anywhere on the row turns the switch.
+      return <label key={option.id} className="cp-item cp-btn">
         <span className="cp-tile"><Ic name={kindIcon[option.kind]} /></span>
-        <span className="cp-grow"><strong>{option.title}</strong><small className="cp-small">{t(`kind.${option.kind}`)}</small></span><span className={cn("cp-btn cp-switch", on && "cp-on")} aria-hidden="true" /></button>;
+        <span className="cp-grow"><strong>{option.title}</strong><small className="cp-small">{t(`kind.${option.kind}`)}</small></span>
+        <Switch checked={on} aria-label={option.title} onCheckedChange={(next) => setPending(next ? [...pending, option.id] : pending.filter((id) => id !== option.id))} /></label>;
     }) : <p className="cp-p">{t("none")}</p>}
     <button type="button" className="cp-btn cp-primary cp-full" disabled={busy} onClick={() => void save()}>{t("save", { count: pending.length })}</button>
     <button type="button" className="cp-btn cp-secondary cp-full" onClick={() => setSheet(null)}>{t("cancel")}</button>

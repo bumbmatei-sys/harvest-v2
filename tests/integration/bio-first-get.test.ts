@@ -2,7 +2,7 @@ import { afterAll, beforeAll, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { users } from "../../src/db/schema";
 import { createWorkspace } from "../../src/server/workspaces";
-import { getBioPage } from "../../src/server/link-in-bio";
+import { getBioPage, saveBioDraft } from "../../src/server/link-in-bio";
 import { testDatabase } from "../database";
 import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 
@@ -36,6 +36,19 @@ it("parallel first reads of different ministries with the same name get differen
   const made = await Promise.all(people.slice(4, 8).map(async (user) => ({ user, tenant: (await createLegacyWorkspace(f.db, user, "Same Name Church", "church")).tenantId })));
   const results = await Promise.allSettled(made.map(({ user, tenant }) => getBioPage(f.db, user, tenant)));
   expect(results.map((r) => r.status === "fulfilled" ? "ok" : String((r as PromiseRejectedResult).reason?.message ?? r))).toEqual(Array(4).fill("ok"));
+});
+
+it("one save with version 0 creates the page with the chosen handle; a refused one leaves nothing behind", async () => {
+  const count = async (tenant: string) => (await f.admin.query("select count(*)::int n from bio_pages where tenant_id=$1", [tenant])).rows[0].n;
+  const first = (await createWorkspace(f.db, people[0], "One Request Ministry", "church")).tenantId;
+  const saved = await saveBioDraft(f.db, people[0], first, { version: 0, handle: "one-request" });
+  expect([saved.handle, saved.status, saved.version > 0]).toEqual(["one-request", "draft", true]);
+  // A page exists now, so version 0 is stale and a definition is required for any other version.
+  await expect(saveBioDraft(f.db, people[0], first, { version: 0, handle: "second-try" })).rejects.toMatchObject({ status: 409 });
+  await expect(saveBioDraft(f.db, people[0], first, { version: saved.version, handle: "second-try" })).rejects.toThrow();
+  const second = (await createWorkspace(f.db, people[1], "Other Ministry", "church")).tenantId;
+  await expect(saveBioDraft(f.db, people[1], second, { version: 0, handle: "one-request" })).rejects.toMatchObject({ status: 409 });
+  expect(await count(second)).toBe(0);
 });
 
 // The route as the browser calls it: session, tenant in the path, JSON out.

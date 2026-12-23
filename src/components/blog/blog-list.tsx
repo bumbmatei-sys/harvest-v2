@@ -12,7 +12,7 @@ import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
+import { PhoneMoreSheet, type PhoneAction } from "@/components/phone-nav/phone-more-sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
@@ -20,7 +20,8 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
-import { BlogPhoneRows } from "@/components/blog/blog-phone-rows";
+import { ToolRows } from "@/components/phone-nav/tool-rows";
+import { toolView, useToolChips, type ToolView } from "@/components/phone-nav/tool-chips";
 import { BlogSettingsDialog } from "@/components/blog/blog-settings-dialog";
 import { useRequest } from "@/hooks/use-request";
 import { useCreateIntent } from "@/hooks/use-create-intent";
@@ -56,6 +57,11 @@ export function BlogList({ origin, tenantId, initial }: { origin: string; tenant
     const needle = query.trim().toLowerCase();
     return rows.filter((r) => (tab === "all" || r.status === tab) && (!needle || `${r.title} ${r.slug}`.toLowerCase().includes(needle)));
   }, [rows, tab, query]);
+  // The unified phone (founder's navigation reference): All and Recent chips, the status as a ••• filter.
+  const [view, setView] = useState<ToolView>("all");
+  const tool = useToolChips<Exclude<Tab, "all">>({ view, onView: setView, filter: tab === "all" ? null : tab, onFilter: (value) => setTab(value ?? "all"),
+    filters: (["published", "draft", "scheduled"] as const).map((id) => ({ id, label: t(`tabs.${id}`) })) });
+  const shownRows = unified ? toolView(shown, view, (row) => row.updatedAt) : shown;
 
   async function create() {
     setCreating(true); setError("");
@@ -115,24 +121,31 @@ export function BlogList({ origin, tenantId, initial }: { origin: string; tenant
     } };
   });
 
+  const optionsFor = (row: BlogListRow): PhoneAction[] => [
+    { id: "view", label: t("view"), icon: ExternalLink, href: blogPath(settings.handle, row.slug), external: true, hidden: row.status !== "published" },
+    { id: "copy", label: t("copyLink"), icon: Link2, hidden: row.status !== "published", onSelect: () => void copy(row) },
+    { id: "unschedule", label: t("unschedule"), icon: CalendarX2, hidden: row.status !== "scheduled", onSelect: () => void change(row, "unschedule") },
+    { id: "unpublish", label: t("unpublish"), icon: Undo2, hidden: row.status !== "published", onSelect: () => setPending({ kind: "unpublish", row }) },
+    { id: "delete", label: t("delete"), icon: Trash2, destructive: true, onSelect: () => setPending({ kind: "delete", row }) },
+  ];
   const menuFor = (row: BlogListRow) => tableRows.find((item) => item.id === row.id)?.cells.actions;
   const phoneItems: PhoneItem[] = shown.map((row) => ({ id: row.id, icon: <Newspaper aria-hidden="true" />, title: row.title || t("untitled"), href: `${root}/${row.id}`, data: { "data-article-row": row.id },
     badge: <StatusBadge tone={tone[row.status]} label={t(`status.${row.status}`)} dot />, meta: when(row), actions: menuFor(row) }));
   const phoneHead = <div {...phoneListFlat} className="hidden phone-list:block" data-density="compact">
     <h1 className="sr-only">{t("title")}</h1>
     <div {...phoneListSlot("lead")}><InputGroup className="w-full min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-      <InputGroupInput type="search" className="min-h-11" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("search")} aria-label={t("search")} /></InputGroup></div>
+      <InputGroupInput type="search" className="min-h-11" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={unified ? t("phoneSearch") : t("search")} aria-label={unified ? t("phoneSearch") : t("search")} /></InputGroup></div>
     <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
       <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("phoneMore")} data-blog-more="" className="[[data-unified-phone]_&]:hidden"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
           <DropdownMenuItem className="min-h-11" onSelect={() => setSettingsOpen(true)}><Settings2 aria-hidden="true" />{t("settings")}</DropdownMenuItem>
           {counts.published > 0 && <DropdownMenuItem asChild className="min-h-11"><Link href={blogPath(settings.handle)} target="_blank" rel="noopener"><ExternalLink aria-hidden="true" />{t("viewBlog")}</Link></DropdownMenuItem>}
         </DropdownMenuContent></DropdownMenu>
-      <PhoneMoreSheet title={t("title")} actions={[{ id: "settings", label: t("settings"), icon: Settings2, onSelect: () => setSettingsOpen(true) }, { id: "view", label: t("viewBlog"), icon: ExternalLink, href: blogPath(settings.handle), external: true, hidden: counts.published === 0 }]} />
+      <PhoneMoreSheet pin="website" title={t("title")} actions={[...tool.actions, { id: "settings", label: t("settings"), icon: Settings2, onSelect: () => setSettingsOpen(true) }, { id: "view", label: t("viewBlog"), icon: ExternalLink, href: blogPath(settings.handle), external: true, hidden: counts.published === 0 }]} />
       {rows.length > 0 && <PhoneRoundButton label={t("newArticle")} data-list-add="" disabled={creating} onClick={() => void create()}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
     </div>
-    {rows.length > 0 && <div {...phoneListSlot("chips")}><ChipRow label={t("tabsLabel")} labelHidden className="mx-0 px-0" chips={(["all", "published", "draft", "scheduled"] as const).map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => setTab(value) }))} /></div>}
-    {rows.length > 0 && <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{t("phoneCount", { count: shown.length })}</p>}
+    {rows.length > 0 && <div {...phoneListSlot("chips")}><ChipRow label={t("tabsLabel")} labelHidden className="mx-0 px-0" chips={unified ? tool.chips : (["all", "published", "draft", "scheduled"] as const).map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => setTab(value) }))} /></div>}
+    {rows.length > 0 && <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: shownRows.length })}</span></p>}
   </div>;
   const newButton = <Button ref={newRef} type="button" data-create-intent-target className="min-h-11 lg:min-h-9" disabled={creating} onClick={() => void create()}>{creating ? <Spinner decorative size="sm" /> : <Plus aria-hidden="true" />}{creating ? t("creating") : t("newArticle")}</Button>;
   return <PhoneListHead className="min-w-0 space-y-6 phone-list:space-y-4">
@@ -148,8 +161,9 @@ export function BlogList({ origin, tenantId, initial }: { origin: string; tenant
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {rows.length === 0
       ? <EmptyState illustration="emptyFiles" title={t("empty")} description={t("emptyDescription")} action={newButton} solid />
-      : <>{phone && <div className="hidden phone-list:block">{shown.length ? (unified
-          ? <BlogPhoneRows rows={shown} root={root} label={t("listLabel")} untitled={t("untitled")} statusLabel={(status) => t(`status.${status}`)} when={when} actions={menuFor} />
+      : <>{phone && <div className="hidden phone-list:block">{shownRows.length ? (unified
+          ? <ToolRows app="website" label={t("listLabel")} data-blog-phone-rows="" rows={shownRows.map((row) => ({ id: row.id, title: row.title || t("untitled"), href: `${root}/${row.id}`,
+              subtitle: [t(`status.${row.status}`), when(row)], data: { "data-article-row": row.id }, optionsLabel: t("more", { title: row.title || t("untitled") }), options: optionsFor(row) }))} />
           : <PhoneItemList label={t("listLabel")} items={phoneItems} />)
         : <EmptyState icon={Search} title={t("noMatches")} size="compact" />}</div>}
       <div className="phone-list:hidden"><DataTable label={t("listLabel")} columns={columns} rows={tableRows}

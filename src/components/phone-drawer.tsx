@@ -12,21 +12,21 @@ import { cn } from "@/lib/utils";
  * corners and 44px controls. `size="full"` opens it over the whole screen with a back arrow (a full-screen detail view, like a native app);
  * `expandable` adds a button that grows an auto-height drawer to the full height; `onBack` puts a back arrow there instead (a drawer's second level). `trailing` replaces the close button (for example Done).
  */
-export function PhoneDrawer({ open, onOpenChange, title, description, children, footer, size = "auto", expandable = false, trailing, onBack, className, bodyClassName, onCloseAutoFocus, ...rest }: {
+export function PhoneDrawer({ open, onOpenChange, title, description, children, footer, size = "auto", expandable = false, fit = false, busy, dirty, trailing, onBack, className, bodyClassName, onCloseAutoFocus, ...rest }: {
   open: boolean; onOpenChange: (open: boolean) => void; title: React.ReactNode; description?: string; children: React.ReactNode; footer?: React.ReactNode;
-  size?: "auto" | "full"; expandable?: boolean; trailing?: React.ReactNode; onBack?: () => void; className?: string; bodyClassName?: string; onCloseAutoFocus?: (event: Event) => void;
+  size?: "auto" | "full"; expandable?: boolean; /** As tall as its content: a short menu. */ fit?: boolean; busy?: boolean; dirty?: boolean; trailing?: React.ReactNode; onBack?: () => void; className?: string; bodyClassName?: string; onCloseAutoFocus?: (event: Event) => void;
 } & { [key: `data-${string}`]: string | boolean | undefined }) {
   const t = useTranslations("ComponentsPhoneDrawer");
   const [grown, setGrown] = useState(false), full = size === "full" || grown;
   return <Sheet open={open} onOpenChange={(next) => { if (!next) setGrown(false); onOpenChange(next); }}>
-    <SheetContent side="bottom" showCloseButton={false} showHandle={!full} {...(description ? {} : { "aria-describedby": undefined })} onCloseAutoFocus={onCloseAutoFocus} {...rest}
-      className={cn("gap-0 overflow-hidden rounded-t-[25px] p-0", full ? "h-[100dvh] max-h-[100dvh] rounded-t-none pt-[env(safe-area-inset-top)]" : "max-h-[85dvh]", className)}>
+    <SheetContent side="bottom" showCloseButton={false} showHandle={!full} fit={fit} busy={busy} dirty={dirty} {...(description ? {} : { "aria-describedby": undefined })} onCloseAutoFocus={onCloseAutoFocus} {...rest}
+      className={cn("gap-0 overflow-hidden rounded-t-[25px] p-0", full ? "h-[100dvh] max-h-[100dvh] rounded-t-none pt-[env(safe-area-inset-top)] max-lg:h-[100dvh] max-lg:max-h-[100dvh]" : "max-h-[85dvh]", className)}>
       <SheetHeader className="grid min-h-14 shrink-0 grid-cols-[2.75rem_1fr_2.75rem] items-center gap-1 px-2 py-1">
-        {onBack || size === "full" ? <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("back")} onClick={() => (onBack ?? (() => onOpenChange(false)))()}><ArrowLeft aria-hidden="true" /></Button>
+        {onBack || size === "full" ? <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("back")} {...(onBack ? {} : { "data-sheet-dismiss": "" })} onClick={() => (onBack ?? (() => onOpenChange(false)))()}><ArrowLeft aria-hidden="true" /></Button>
           : expandable ? <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={grown ? t("shrink") : t("expand")} aria-pressed={grown} onClick={() => setGrown((g) => !g)}>{grown ? <ChevronsDown aria-hidden="true" /> : <ChevronsUp aria-hidden="true" />}</Button>
           : <span aria-hidden="true" />}
         <SheetTitle className="min-w-0 truncate text-center text-base font-semibold">{title}</SheetTitle>
-        {trailing ?? (size === "full" ? <span aria-hidden="true" /> : <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("close")} onClick={() => onOpenChange(false)}><X aria-hidden="true" /></Button>)}
+        {trailing ?? (size === "full" ? <span aria-hidden="true" /> : <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("close")} data-sheet-dismiss="" onClick={() => onOpenChange(false)}><X aria-hidden="true" /></Button>)}
         {description ? <SheetDescription className="sr-only">{description}</SheetDescription> : null}
       </SheetHeader>
       <div className={cn("min-h-0 flex-1 overflow-y-auto", bodyClassName)}>{children}</div>

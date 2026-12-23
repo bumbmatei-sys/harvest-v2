@@ -160,7 +160,7 @@ export function PersonalCalendar({ clocks = "en-US" }: { /** The person's clock 
     </PhoneSheet>
 
     <PhoneSheet open={adding} onOpenChange={(next) => { if (!next && !busy) { setAdding(false); setError(""); } }}>
-      {adding && <PhoneSheetContent title={t("newEventTitle")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-calendar-form>
+      {adding && <PhoneSheetContent busy={busy} title={t("newEventTitle")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-calendar-form>
         <form className="flex flex-col gap-4 pt-3 pb-2 [&_input]:h-11" onSubmit={(event) => { event.preventDefault(); void create(new FormData(event.currentTarget)); }}>
           <Field className="gap-1.5"><FieldLabel htmlFor="cal-title">{t("eventName")}</FieldLabel><Input id="cal-title" name="title" required maxLength={200} autoComplete="off" /></Field>
           <div className="grid grid-cols-2 gap-3">

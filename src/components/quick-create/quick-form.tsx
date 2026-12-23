@@ -18,7 +18,7 @@ export function QuickSheet({ context, secondary, title, submitLabel, busyLabel, 
 }) {
   const t = useTranslations("ComponentsAppShell");
   return <PhoneSheet open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-    <PhoneSheetContent title={title} closeLabel={t("phoneBack")} className="max-h-[92dvh]" data-quick-create={formId}>
+    <PhoneSheetContent title={title} closeLabel={t("phoneBack")} busy={busy} className="max-h-[92dvh]" data-quick-create={formId}>
       <form className="flex flex-col gap-[15px] pt-1 pb-2 [&_input]:h-12 [&_select]:h-12 [&_input]:rounded-[12px] [&_select]:rounded-[12px] [&_textarea]:rounded-[12px] [&_input]:bg-[var(--hv-field)] [&_select]:bg-[var(--hv-field)] [&_textarea]:bg-[var(--hv-field)] [&_textarea]:min-h-24" noValidate={false} onSubmit={(event) => { event.preventDefault(); onSubmit(new FormData(event.currentTarget)); }}>
         {context && <p data-quick-context="" className="text-muted-foreground text-xs">{context}</p>}
         {children}
