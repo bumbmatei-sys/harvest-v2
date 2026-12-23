@@ -82,6 +82,10 @@ test("personal Home body: verse save, favorites, learning, communities with unre
   await expect(body.locator("[data-home-verse]")).toContainText("Verse of the day");
   await expect(body.locator("[data-home-verse] a")).toHaveAttribute("href", /^\/bible\?v=KJV&ref=[A-Z0-9.]+&verse=\d+$/);
   const save = body.locator("[data-home-verse]").getByRole("button", { name: "Save verse" });
+  // The bookmark ends on the same edge as the book mark above it (the button keeps its 44px target).
+  const edges = await body.locator("[data-home-verse]").evaluate((card) => [...card.querySelectorAll("p > svg, button > svg")].map((mark) => mark.getBoundingClientRect().right));
+  expect(edges).toHaveLength(2);
+  expect(Math.abs(edges[0]! - edges[1]!), JSON.stringify(edges)).toBeLessThanOrEqual(2);
   await save.click();
   await expect(body.locator("[data-home-verse]").getByRole("button", { name: "Remove saved verse" })).toHaveAttribute("aria-pressed", "true");
   await member.reload();

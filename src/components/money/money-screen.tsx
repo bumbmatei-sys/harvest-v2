@@ -58,8 +58,9 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
     const target = opener.current?.isConnected && opener.current !== document.body ? opener.current : transactionsHeading.current ?? mainRef.current;
     target?.focus();
   };
-  // The + in the top row (and the create intent "expense") opens a small sheet: Record gift first, Record expense second. The shell's floating + is hidden here (moneyStyles).
-  useCreateIntent("expense", () => setSheet({ kind: "record" }), canExport);
+  // The + in the top row opens a small sheet: Record gift first, Record expense second. Create's "Expense" row asks for the expense form itself (the sheet, with
+  // its "new project" line, only where nothing can be recorded yet). The shell's floating + is hidden here (moneyStyles).
+  useCreateIntent("expense", () => setSheet(data.view.manage && data.transactions !== null && data.view.currency !== null ? { kind: "expense" } : { kind: "record" }), canExport);
   const { view, transactions } = data, currency = view.currency, manage = view.manage && transactions !== null;
   const project = projects.find((entry) => entry.id === projectId) ?? projects[0];
   const money = (cents: string) => wholeMoney(cents, currency, locale);
@@ -103,10 +104,10 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
     if (!result.ok) return result.error;
     done(t("recorded.gift", { amount: money(value.amountCents) })); return null;
   }
-  async function recordExpense(value: { amountCents: string; name: string; kind: string; date: string }, edit?: MoneyTransaction): Promise<FormResult> {
+  async function recordExpense(value: { amountCents: string; name: string; kind: string; date: string; key: string }, edit?: MoneyTransaction): Promise<FormResult> {
     const body = { amountCents: value.amountCents, spentOn: value.date, category: value.kind, description: value.name };
     const result = edit ? await request(`${api}/${projectId}/budget/expenses/${edit.id}`, { method: "PATCH", body: { ...body, version: edit.version } })
-      : await request(`${api}/${projectId}/budget/expenses`, { method: "POST", body });
+      : await request(`${api}/${projectId}/budget/expenses`, { method: "POST", headers: { "Idempotency-Key": `money.${value.key}` }, body });
     if (!result.ok) return result.error;
     done(t(edit ? "recorded.expenseUpdated" : "recorded.expense", { amount: money(value.amountCents) })); return null;
   }

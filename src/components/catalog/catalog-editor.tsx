@@ -13,6 +13,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { ShellHeaderPortal } from "@/components/shell-header-slot";
 import { Stepper } from "@/components/stepper";
+import { LinkedRecords } from "@/components/campaigns/linked-records";
 import { EditorShell } from "@/components/editor/editor-shell";
 import { useEditorHosted } from "@/components/editor/editor-context";
 import { StatusBadge } from "@/components/status-badge";
@@ -148,7 +149,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   }
 
   const steps = editorSteps.map((id) => ({ id, label: label(id), disabled: (id === "publish" || id === "sales") && !item,
-    done: id === "details" ? checklist[0].done && checklist[1].done : id === "content" ? checklist[2].done : id === "access" ? true : id === "sales" ? (sales?.landing.version ?? 0) > 0 : state === "published",
+    done: id === "details" ? checklist[0].done && checklist[1].done : id === "content" ? checklist[2].done : id === "access" ? !!item || form.visibility !== saved.visibility || shelves.length > 0 : id === "sales" ? (sales?.landing.version ?? 0) > 0 : state === "published",
     attention: attempted && ((id === "details" && (found.includes("title") || found.includes("address"))) || (id === "content" && found.some((problem) => contentProblems.includes(problem)))) }));
   const sidebar = { typeLabel: shared(`kinds.${kind}`), status: { kind: state === "published" ? "live" as const : "draft" as const, label: shared(`states.${state}`) }, back: { href: listHref, label: listLabel },
     openPage: state === "published" && item ? { href: publicPath(kind, form.slug), label: t("openPage") } : undefined, dirty };
@@ -194,6 +195,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
         cover={writable && <CatalogCoverField tenantId={tenantId} itemId={item?.id ?? null} coverFileId={item?.coverFileId ?? null} version={item?.version ?? 0} files={files} onFiles={setFiles}
           disabled={!editable} onSaved={({ coverFileId, version }) => { setNotice(""); setError(""); setItem((current) => current && { ...current, coverFileId, version }); }} />}
         status={status} access={t(`access.choices.${choiceOf(form.visibility)}`)} onAccess={() => setStep("access")} />}
+      {step === "details" && kind === "course" && item && <LinkedRecords tenantId={tenantId} record={{ kind: "course", id: item.id }} />}
       {step === "content" && (kind === "course"
         ? <LessonListEditor value={form} onChange={(next) => { setNotice(""); setForm((current) => ({ ...current, ...next })); }} onLabels={(next) => set("labels", next)}
           disabled={!editable} problems={attempted} tenantId={tenantId} files={files} onFiles={setFiles} />

@@ -95,6 +95,9 @@ export function CampaignsList({ tenantId, ministryName, campaigns, brand }: { te
   const when = (c: CampaignRow) => c.scheduledAt ? new Date(c.scheduledAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : t("notScheduled");
   const phoneItems: PhoneItem[] = rows.map((c) => ({ id: c.id, icon: <Mail aria-hidden="true" />, title: c.name, href: `${base}/${c.id}`, data: { "data-campaign-row": c.id },
     badge: <StatusBadge tone={tones[c.state] ?? "neutral"} label={t(`status.${c.state}` as "status.draft")} dot />, meta: when(c), actions: tableRows.find((row) => row.id === c.id)?.cells.actions }));
+  // The ministry's own campaigns come first; with none yet, the templates lead.
+  const templates = <section aria-labelledby="nl-templates" className="space-y-3"><h2 id="nl-templates" className="text-sm font-medium text-muted-foreground">{t("startFromTemplate")}</h2>
+    <TemplatePicker brand={brand} ministryName={ministryName} busy={busy} onPick={(id) => void create(id)} /></section>;
   return <PhoneListHead className="min-w-0 space-y-8 phone-list:space-y-4" data-campaigns-list>
     <div {...phoneListFlat} className="hidden phone-list:block" data-density="compact">
       <h1 className="sr-only">{t("heading")}</h1>
@@ -128,8 +131,7 @@ export function CampaignsList({ tenantId, ministryName, campaigns, brand }: { te
       <Button type="button" className="min-h-11" onClick={() => setPicker(true)}><Plus aria-hidden="true" />{t("newCampaign")}</Button>
     </header>
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-    <section aria-labelledby="nl-templates" className="space-y-3"><h2 id="nl-templates" className="text-sm font-medium text-muted-foreground">{t("startFromTemplate")}</h2>
-      <TemplatePicker brand={brand} ministryName={ministryName} busy={busy} onPick={(id) => void create(id)} /></section>
+    {campaigns.length === 0 && templates}
     <section className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-52 flex-1 sm:max-w-sm"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -141,6 +143,7 @@ export function CampaignsList({ tenantId, ministryName, campaigns, brand }: { te
         : rows.length === 0 ? !phoneList && <EmptyState icon={Search} size="compact" title={t("noMatch")} />
         : <DataTable label={t("heading")} columns={columns} rows={tableRows} />}
     </section>
+    {campaigns.length > 0 && templates}
     </div>
     {error && phone && <Alert variant="destructive" className="hidden phone-list:flex"><AlertDescription>{error}</AlertDescription></Alert>}
     <Dialog open={picker} onOpenChange={setPicker}><DialogContent className={cn("max-h-[90dvh] w-full overflow-y-auto sm:max-w-5xl", phoneFormDialog, "max-lg:overflow-y-auto")} data-phone-form=""><DialogHeader><DialogTitle>{t("pickTemplate")}</DialogTitle></DialogHeader>

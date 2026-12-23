@@ -1,4 +1,4 @@
-import { Activity, AlarmClock, AppWindow, ArrowLeftRight, BadgeDollarSign, Banknote, BookOpen, BookOpenCheck, Bookmark, Bot, Briefcase, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock, CalendarDays, CalendarX2, ChartColumn, ChartLine, ChartNoAxesColumn, ChartNoAxesCombined, Church, CircleCheck, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Coins, Columns3, Compass, Contact, ContactRound, FileSpreadsheet, FileText, FileUp, Flag, Gift, Globe, GraduationCap, HandCoins, Handshake, HeartHandshake, History, Kanban, KeyRound, Landmark, LayoutDashboard, LayoutTemplate, Library, Link2, ListChecks, Mail, MailPlus, MessageCircleQuestion, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, NotebookPen, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ReceiptText, Repeat, ScanQrCode, ScrollText, Send, Settings, Share2, Sheet, ShieldCheck, ShoppingBag, SlidersHorizontal, Sparkles, Target, TextCursorInput, TicketPercent, UserCheck, UserCog, UserPlus, UserRound, UserRoundCheck, UserRoundPlus, UserRoundSearch, Users, UsersRound, Wallet, Waypoints, Workflow, Zap, type LucideIcon, GalleryVerticalEnd, Megaphone } from "lucide-react";
+import { Activity, AlarmClock, AppWindow, ArrowLeftRight, BadgeDollarSign, Banknote, BookOpen, BookOpenCheck, Bookmark, Bot, Briefcase, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock, CalendarDays, CalendarX2, ChartColumn, ChartLine, ChartNoAxesColumn, ChartNoAxesCombined, Church, CircleCheck, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Coins, Columns3, Compass, Contact, ContactRound, FileSpreadsheet, FileText, FileUp, Flag, GalleryVerticalEnd, Gift, Globe, GraduationCap, HandCoins, HandHeart, Handshake, HeartHandshake, History, Kanban, KeyRound, Landmark, LayoutDashboard, LayoutTemplate, Library, Link2, ListChecks, Mail, MailPlus, Megaphone, MessageCircleQuestion, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, NotebookPen, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ReceiptText, Repeat, ScanQrCode, ScrollText, Send, Settings, Share2, Sheet, ShieldCheck, ShoppingBag, SlidersHorizontal, Sparkles, Target, TextCursorInput, TicketPercent, UserCheck, UserCog, UserPlus, UserRound, UserRoundCheck, UserRoundPlus, UserRoundSearch, Users, UsersRound, Wallet, Waypoints, Workflow, Zap, type LucideIcon } from "lucide-react";
 import { HomeIcon } from "./phone-icons";
 import type { Audience } from "./audience";
 import { can, type Permission } from "./permissions";
@@ -144,16 +144,16 @@ export const navEntries: readonly NavEntry[] = [
     permission: "members:write", phoneRank: 2000,
     // "Your page" takes its place wherever that is on; where it is off (production today) this editor stays.
     offWhen: "linkInBio" },
-  // Volunteers (5 Dec 2026): the roster API's own read rule (owners, admins, members, and collaborators with a Volunteers grant); staff controls on the page follow volunteers:manage.
   // U06: the ministers directory (public profiles; a verified church also sees "churches only" ones). Hidden unless the directory is open (never in production).
   { id: "ministers", group: "workspace", mode: "operations", label: "ministers", icon: UserRoundSearch, path: "/ministers", match: under("/ministers"), permission: "contacts:read", feature: "ministers" },
-  { id: "volunteers", area: "volunteers", group: "workspace", mode: "operations", label: "volunteers", icon: UserCheck, path: "/volunteers", match: (pathname) => under("/volunteers")(pathname.split("?")[0]) && !volunteerViews.test(pathname), permission: "volunteers:read",
+  // Volunteers (founder, 22 Dec 2026): only the people who assign others to serve (volunteers:manage). Everyone else sees only their own serving.
+  { id: "volunteers", area: "volunteers", group: "workspace", mode: "operations", label: "volunteers", icon: UserCheck, path: "/volunteers", match: (pathname) => under("/volunteers")(pathname.split("?")[0]) && !volunteerViews.test(pathname), permission: "volunteers:manage",
     // phoneRank after Campaigns and Events: Campaigns stays the phone Ministry section's landing page (and keeps its Create button).
     phoneRank: 1999 },
   // The phone's Volunteers views (rota, teams, requests, availability) are pages of the Volunteers dropdown (founder, 18 Dec 2026: no second tab row). Phone only; the page tells them apart by ?tab=.
-  { id: "volunteersTeams", area: "volunteers", group: "workspace", mode: "operations", label: "volunteersTeams", icon: UsersRound, path: "/volunteers?tab=teams", match: (pathname) => /\/volunteers\?(?:.*&)?tab=teams(?:&|$)/.test(pathname), permission: "volunteers:read", phoneOnly: true, unifiedOnly: true },
+  { id: "volunteersTeams", area: "volunteers", group: "workspace", mode: "operations", label: "volunteersTeams", icon: UsersRound, path: "/volunteers?tab=teams", match: (pathname) => /\/volunteers\?(?:.*&)?tab=teams(?:&|$)/.test(pathname), permission: "volunteers:manage", phoneOnly: true, unifiedOnly: true },
   { id: "volunteersRequests", area: "volunteers", group: "workspace", mode: "operations", label: "volunteersRequests", icon: ArrowLeftRight, path: "/volunteers?tab=requests", match: (pathname) => /\/volunteers\?(?:.*&)?tab=requests(?:&|$)/.test(pathname), permission: "volunteers:manage", phoneOnly: true, unifiedOnly: true },
-  { id: "volunteersAvailability", area: "volunteers", group: "workspace", mode: "operations", label: "volunteersAvailability", icon: CalendarX2, path: "/volunteers?tab=availability", match: (pathname) => /\/volunteers\?(?:.*&)?tab=availability(?:&|$)/.test(pathname), permission: "volunteers:read", phoneOnly: true, unifiedOnly: true },
+  { id: "volunteersAvailability", area: "volunteers", group: "workspace", mode: "operations", label: "volunteersAvailability", icon: CalendarX2, path: "/volunteers?tab=availability", match: (pathname) => /\/volunteers\?(?:.*&)?tab=availability(?:&|$)/.test(pathname), permission: "volunteers:manage", phoneOnly: true, unifiedOnly: true },
   { id: "livestream", group: "workspace", mode: "operations", status: "planned", label: "livestream", icon: Radio, path: "/livestream", match: under("/livestream") },
   { id: "campaigns", area: "campaigns", group: "workspace", mode: "operations", label: "campaigns", icon: Flag, path: "/campaigns", match: under("/campaigns") },
   // HC-13: the follow-up queue. Owners, admins and members open it (a member sees only the cases assigned to them); viewers never see a dead link.
@@ -567,19 +567,29 @@ export const freeTabs: readonly { id: FreeTabId; label: NavLabelKey; icon: Lucid
   ] }] },
 ];
 /**
- * The desktop rail of the signed-in member shell (founder, 5 Dec 2026): the free app's tabs plus My communities, with the profile pinned at the bottom. A
- * `null` href has no page yet and is shown disabled (coming soon), never invented. Search and Activity have no desktop page and are left out.
+ * The desktop navigation of the signed-in member shell, as data in one place (the sidebar draws it; a new sidebar can read the same list): everything
+ * the phone's dock and app grid reach (founder, 22 Dec 2026: the desktop follows the phone), with the profile pinned at the bottom. A `gate` names the
+ * deployment switch that must be open (`personalAppGates`); `serving` shows only for a person with a shift. A `null` href has no page yet and is shown
+ * disabled (coming soon), never invented.
  */
-export type FreeRailId = FreeTabId | "communities" | "profile";
-export type FreeRailItem = { id: FreeRailId; label: NavLabelKey; icon: LucideIcon; href: string | null; /** Pinned to the bottom of the rail. */ end?: true };
+export type FreeRailId = FreeTabId | "communities" | "profile" | "connect" | "learning" | "notes" | "saved" | "prayer" | "churches" | "calendar" | "serving" | "settings";
+export type FreeRailItem = { id: FreeRailId; label: NavLabelKey | `phoneApps.${"connect" | "learning" | "notes" | "saved" | "prayer" | "churches" | "calendar" | "serving" | "settings"}`; icon: LucideIcon; href: string | null; /** Other addresses that mark this entry. */ also?: readonly string[]; /** Pinned to the bottom. */ end?: true; gate?: "connect" | "saved" | "churches" | "communities" | "tools" | "serving" };
 export const freeRail: readonly FreeRailItem[] = [
   { id: "home", label: "phoneHome", icon: HomeIcon, href: "/account/welcome" },
   { id: "discover", label: "discover", icon: Compass, href: "/discover" },
-  { id: "library", label: "phoneLibrary", icon: Library, href: "/account/learning" },
+  { id: "connect", label: "phoneApps.connect", icon: MessageSquareText, href: "/account/connect", gate: "connect" },
   { id: "bible", label: "phoneBible", icon: BookOpen, href: "/bible" },
-  { id: "events", label: "events", icon: CalendarCheck, href: "/account/events" },
-  { id: "communities", label: "communities", icon: MessagesSquare, href: "/account/communities" },
-  { id: "profile", label: "profile", icon: UserRound, href: "/account/profile", end: true },
+  // Courses and resources are one entry with two chips (founder, 22 Dec 2026); /account/library opens the right one.
+  { id: "library", label: "phoneLibrary", icon: Library, href: "/account/library", also: ["/account/learning", "/account/resources"], gate: "tools" },
+  { id: "notes", label: "phoneApps.notes", icon: NotebookPen, href: "/account/notes", gate: "tools" },
+  // The calendar and the events are one entry with the chips All and Events.
+  { id: "calendar", label: "phoneApps.calendar", icon: Calendar, href: "/account/calendar", also: ["/account/events"] },
+  { id: "prayer", label: "phoneApps.prayer", icon: HandHeart, href: "/account/prayer", gate: "tools" },
+  { id: "churches", label: "phoneApps.churches", icon: Church, href: "/account/churches", also: ["/account/ministers"], gate: "churches" },
+  { id: "communities", label: "communities", icon: MessagesSquare, href: "/account/communities", gate: "communities" },
+  { id: "serving", label: "phoneApps.serving", icon: HeartHandshake, href: "/account/serving", gate: "serving" },
+  // Saved and Settings are rows on the profile page.
+  { id: "profile", label: "profile", icon: UserRound, href: "/account/profile", also: ["/account/saved", "/account/preferences"], end: true },
 ];
 export const freeTabIds: readonly FreeTabId[] = freeTabs.map((tab) => tab.id);
 /** The shared screen of a tab that is not built yet. */

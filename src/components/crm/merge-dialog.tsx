@@ -1,4 +1,5 @@
 "use client";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -52,7 +53,7 @@ export function MergeDialog({ tenantId, contactId, contactName, preset = null, c
   const counts = preview ? (["links", "consents", "tasks", "notes", "deals", "values", "activities"] as const).filter((key) => preview[key] > 0) : [];
   return <Dialog open={open} onOpenChange={change}>
     {headerMenu && <ShellHeaderPortal><div className="ms-auto flex lg:hidden">
-      <DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" aria-label={shell("phoneMoreActions")} data-record-more=""><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
+      <DropdownMenu modal={false}><DropdownMenuTrigger asChild><PhoneRoundButton label={shell("phoneMoreActions")} data-record-more=""><Ellipsis aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52"><DropdownMenuItem className="min-h-11" onSelect={() => change(true)}><Merge aria-hidden="true" />{t("merge")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
     </div></ShellHeaderPortal>}
     <DialogTrigger asChild>{compact
