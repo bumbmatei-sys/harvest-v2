@@ -1760,7 +1760,8 @@
     "tagsColumn": "Tags",
     "importSpreadsheet": "Import spreadsheet",
     "noTags": "No tags",
-    "savedLists": "Saved lists"
+    "savedLists": "Saved lists",
+    "add": "Add"
   },
   "Deals": {
     "crm": "CRM",
@@ -1854,12 +1855,12 @@
     "amount": "Amount",
     "linkedTo": "Linked to",
     "owner": "Owner",
-    "expectedClose": "Expected close",
+    "expectedClose": "Expected date",
     "noAmount": "No amount",
     "noDate": "No date",
     "dealPages": "Journey card pages",
     "newDeal": "Add journey card",
-    "newDealDescription": "Track a gift, partnership or sale through your pipeline. Link it to an organization, a person or both.",
+    "newDealDescription": "Track a gift or partnership through your pipeline. Link it to an organization, a person or both.",
     "dealName": "Journey card name",
     "amountUsd": "Amount (USD)",
     "amountPlaceholder": "0.00",
@@ -1889,7 +1890,7 @@
     "createdOn": "Created {date}",
     "dealDetails": "Details",
     "archivedDealNotice": "This journey card is archived. It is hidden from boards and lists.",
-    "staleDealNotice": "The expected close date has passed. Update it or move the journey card to keep the pipeline accurate.",
+    "staleDealNotice": "The expected date has passed.",
     "noRelationHelp": "The linked person was erased or removed. Link an organization or person to keep context.",
     "activityTitle": "Activity",
     "noActivityYet": "No activity yet",
@@ -1907,7 +1908,7 @@
     "fieldNames": {
       "name": "the name",
       "amount": "the amount",
-      "expectedCloseDate": "the expected close date",
+      "expectedCloseDate": "the expected date",
       "ownerUserId": "the owner",
       "companyId": "the organization",
       "contactId": "the person",
@@ -1935,7 +1936,6 @@
     "moveStageUp": "Move {stage} up",
     "moveStageDown": "Move {stage} down",
     "stagesOf": "Stages of {pipeline}",
-    "stageKey": "Key",
     "stageKind": "Type",
     "stageKinds": {
       "open": "Open",
@@ -1949,7 +1949,7 @@
       "warning": "Warning",
       "destructive": "Alert"
     },
-    "stageDialogHelp": "Open stages count toward the pipeline value. Completed and Stopped close a journey card.",
+    "stageDialogHelp": "Completed and Stopped close a journey card.",
     "pipelineDialogHelp": "New pipelines start with the standard stages, which you can rename and reorder.",
     "stageName": "Stage name",
     "pipelineName": "Pipeline name",
@@ -1968,7 +1968,10 @@
     "phoneShowDeals": "Show journey cards",
     "overviewTab": "Overview",
     "activityTab": "Activity",
-    "recordSections": "Journey card sections"
+    "recordSections": "Journey card sections",
+    "changeDate": "Change date",
+    "companyActions": "Organization options",
+    "personActions": "Person options"
   },
   "Tasks": {
     "subtasks": "Subtasks",
@@ -2125,7 +2128,7 @@
     "taskList": "Tasks",
     "taskPages": "Task pages",
     "noTasksYet": "No tasks yet",
-    "noTasksYetHelp": "Add a follow-up here or from a {links, select, all {person, organization or deal} organizations {person or organization} cards {person or deal} other {person}}.",
+    "noTasksYetHelp": "Add a follow-up here or from a {links, select, all {person, organization or journey card} organizations {person or organization} cards {person or journey card} other {person}}.",
     "noTasksYetViewer": "Tasks your team adds will appear here.",
     "noMatchingTasks": "No matching tasks",
     "noMatchingTasksHelp": "Try another search or reset the filters.",
@@ -2230,7 +2233,7 @@
     },
     "empty": {
       "title": "Nothing to report in this period",
-      "description": "Figures appear here as {pipelines, select, off {tasks and contacts} other {deals, tasks and contacts}} are added."
+      "description": "Figures appear here as {pipelines, select, off {tasks and contacts} other {journey cards, tasks and contacts}} are added."
     },
     "error": {
       "message": "The report could not be loaded.",
@@ -2309,7 +2312,7 @@
     "dealFields": {
       "name": "the name",
       "amount": "the amount",
-      "expectedCloseDate": "the expected close date",
+      "expectedCloseDate": "the expected date",
       "ownerUserId": "the owner",
       "companyId": "the organization",
       "contactId": "the person",

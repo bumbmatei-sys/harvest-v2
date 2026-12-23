@@ -5,12 +5,12 @@ import { dealQueryParams, type DealQuery } from "@/lib/crm-deals";
 import { DealFilters } from "./deal-filters";
 
 /** URL-backed board and list state: every change is one navigation. */
-export function DealToolbar({ query, stages, members, attention }: { query: DealQuery; stages: { id: string; name: string }[]; members: { id: string; name: string }[]; attention: number }) {
+export function DealToolbar({ query, stages, members, attention, switcher }: { switcher?: React.ReactNode; query: DealQuery; stages: { id: string; name: string }[]; members: { id: string; name: string }[]; attention: number }) {
   const router = useRouter(), pathname = usePathname();
   const [pending, startTransition] = useTransition();
   function navigate(next: Partial<DealQuery>) {
     const value = dealQueryParams({ ...query, page: 1, ...next }).toString();
     startTransition(() => router.push(value ? `${pathname}?${value}` : pathname));
   }
-  return <DealFilters query={query} stages={stages} members={members} attention={attention} navigate={navigate} busy={pending} />;
+  return <DealFilters query={query} stages={stages} members={members} attention={attention} switcher={switcher} navigate={navigate} busy={pending} />;
 }

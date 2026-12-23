@@ -73,7 +73,7 @@ export function PipelineSettings({ tenantId, pipelines, writable }: { tenantId: 
           <div className="@container"><Table aria-label={t("stagesOf", { pipeline: pipeline.name })} className="table-fixed">
             <TableHeader><TableRow>
               {editable && <TableHead className="w-28 pl-6 lg:w-20"><span className="sr-only">{t("order")}</span></TableHead>}
-              <TableHead className={cn(!editable && "pl-6")}>{t("stage")}</TableHead><TableHead className="hidden w-40 @xl:table-cell">{t("stageKey")}</TableHead>
+              <TableHead className={cn(!editable && "pl-6")}>{t("stage")}</TableHead>
               <TableHead className="w-24">{t("stageKind")}</TableHead>
               {editable && <TableHead className="w-16 pr-6 lg:w-14"><span className="sr-only">{t("actions")}</span></TableHead>}
             </TableRow></TableHeader>
@@ -84,7 +84,6 @@ export function PipelineSettings({ tenantId, pipelines, writable }: { tenantId: 
                   <Button size="icon-responsive" variant="ghost" className="lg:size-6" disabled={index === live.length - 1 || !!busy} aria-label={t("moveStageDown", { stage: stage.name })} onClick={() => moveStage(pipeline, index, 1)}><ArrowDown aria-hidden="true" /></Button>
                 </span>}</TableCell>}
                 <TableCell className={cn("overflow-hidden", !editable && "pl-6")}><span className="flex min-w-0 items-center gap-2"><StageDot color={stage.color} /><span className="truncate font-medium">{stage.name}</span>{isArchived && <Badge variant="secondary" className="h-5 shrink-0 text-xs font-normal">{t("archived")}</Badge>}</span></TableCell>
-                <TableCell className="hidden truncate font-mono text-xs text-muted-foreground @xl:table-cell">{stage.key}</TableCell>
                 <TableCell className="text-xs">{kindLabel(stage.kind)}</TableCell>
                 {editable && <TableCell className="pr-6 text-right"><DropdownMenu modal={false}>
                   <DropdownMenuTrigger asChild><Button size="icon-responsive" variant="ghost" className="lg:size-8" disabled={!!busy} aria-label={t("stageActions", { stage: stage.name })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>

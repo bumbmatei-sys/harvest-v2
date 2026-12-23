@@ -11,7 +11,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { PhoneSheet, PhoneSheetContent, PhoneSheetTrigger } from "@/components/phone-nav/phone-sheet";
 import { phoneListSlot } from "@/components/phone-nav/phone-list-head";
 
 type Draft = Pick<DealQuery, "mode" | "q" | "owner" | "stale" | "min" | "max" | "sort">;
@@ -21,23 +21,23 @@ type Draft = Pick<DealQuery, "mode" | "q" | "owner" | "stale" | "min" | "max" | 
  * its date, and a round filter button. The button opens the sheet (a centred dialog from 1024px) with the view (board or list), search, owner,
  * needs attention, amount range and the list sort. They apply together, so the URL (the state) changes once.
  */
-export function DealFilters({ query, stages, members, attention, navigate, busy }: { query: DealQuery; stages: { id: string; name: string }[]; members: { id: string; name: string }[]; attention: number; navigate: (next: Partial<DealQuery>) => void; busy: boolean }) {
-  const t = useTranslations("Deals"), id = useId();
+export function DealFilters({ query, stages, members, attention, navigate, busy, switcher }: { /** The pipeline switcher, first in the row, with two or more pipelines. */ switcher?: React.ReactNode; query: DealQuery; stages: { id: string; name: string }[]; members: { id: string; name: string }[]; attention: number; navigate: (next: Partial<DealQuery>) => void; busy: boolean }) {
+  const t = useTranslations("Deals"), shell = useTranslations("ComponentsAppShell"), id = useId();
   const [open, setOpen] = useState(false), [draft, setDraft] = useState<Draft>(query);
   const set = (next: Partial<Draft>) => setDraft((value) => ({ ...value, ...next }));
   const filtered = !!(query.q || query.owner || query.stale || query.min || query.max);
   const select = "min-h-11 w-full rounded-xl";
   const [sortKey, descending] = [draft.sort.replace(/^-/, ""), draft.sort.startsWith("-")];
   return <div {...phoneListSlot("chips")} className="flex items-center gap-1" aria-busy={busy}>
-    <ChipRow label={t("filterStage")} labelHidden className="mx-0 min-w-0 flex-1 px-0" chips={[
+    {switcher}
+    <ChipRow label={t("filterStage")} labelHidden className="mx-0 min-w-0 flex-1 px-0 lg:flex-nowrap" chips={[
       ...[{ id: "", name: t("phoneAllStages") }, ...stages].map((stage) => ({ id: stage.id || "all", label: stage.name, active: query.stage === stage.id, onSelect: () => navigate({ stage: stage.id }) })),
       ...(attention || query.stale ? [{ id: "attention", label: t("staleOnly"), count: attention || undefined, active: !!query.stale, removable: true, onSelect: () => navigate({ stale: query.stale ? "" : "1" }) }] : []),
     ]} />
-    <Sheet open={open} onOpenChange={(next) => { if (next) setDraft(query); setOpen(next); }}>
-      <SheetTrigger asChild><PhoneRoundButton label={t("phoneFilters")} data-deal-filters="" data-active={filtered || undefined}><SlidersHorizontal aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></SheetTrigger>
-      <SheetContent side="bottom" className="max-h-[90dvh] overflow-y-auto rounded-t-[25px]" aria-describedby={undefined} data-deal-filter-sheet="">
-        <SheetHeader><SheetTitle className="text-[17px]">{t("phoneFilters")}</SheetTitle></SheetHeader>
-        <form id={id} className="space-y-4 px-4 [&_[data-slot=native-select-wrapper]]:w-full" onSubmit={(event) => { event.preventDefault(); setOpen(false); navigate({ ...draft, q: draft.q.trim(), min: draft.min.trim(), max: draft.max.trim() }); }}>
+    <PhoneSheet open={open} onOpenChange={(next) => { if (next) setDraft(query); setOpen(next); }}>
+      <PhoneSheetTrigger asChild><PhoneRoundButton label={t("phoneFilters")} data-deal-filters="" data-active={filtered || undefined}><SlidersHorizontal aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></PhoneSheetTrigger>
+      <PhoneSheetContent title={t("phoneFilters")} closeLabel={shell("phoneBack")} className="overflow-y-auto" data-deal-filter-sheet="">
+        <form id={id} className="space-y-4 [&_[data-slot=native-select-wrapper]]:w-full" onSubmit={(event) => { event.preventDefault(); setOpen(false); navigate({ ...draft, q: draft.q.trim(), min: draft.min.trim(), max: draft.max.trim() }); }}>
           <Field><FieldLabel htmlFor={`${id}-mode`}>{t("viewMode")}</FieldLabel>
             <NativeSelect id={`${id}-mode`} className={select} value={draft.mode} onChange={(event) => set({ mode: event.target.value as DealQuery["mode"] })}>
               <NativeSelectOption value="board">{t("boardMode")}</NativeSelectOption><NativeSelectOption value="list">{t("listMode")}</NativeSelectOption>
@@ -61,11 +61,11 @@ export function DealFilters({ query, stages, members, attention, navigate, busy 
               {dealSorts.flatMap((key) => (["asc", "desc"] as const).map((direction) => <NativeSelectOption key={`${key}:${direction}`} value={`${key}:${direction}`}>{t(`sorts.${key}.${direction}`)}</NativeSelectOption>))}
             </NativeSelect></Field>}
         </form>
-        <div className="flex flex-col gap-2 p-4">
+        <div className="flex shrink-0 flex-col gap-2 pt-4">
           <Button type="submit" form={id} className="h-11 w-full rounded-full">{t("phoneShowDeals")}</Button>
           {filtered && <Button type="button" variant="ghost" className="h-11 w-full rounded-full text-muted-foreground" onClick={() => { setOpen(false); navigate({ q: "", owner: "", stale: "", min: "", max: "" }); }}>{t("clearFilters")}</Button>}
         </div>
-      </SheetContent>
-    </Sheet>
+      </PhoneSheetContent>
+    </PhoneSheet>
   </div>;
 }

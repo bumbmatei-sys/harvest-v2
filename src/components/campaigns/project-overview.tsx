@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { CalendarDays, ChevronRight, CircleCheck, Flag, HandCoins, UsersRound } from "lucide-react";
+import { Info, CalendarDays, ChevronRight, CircleCheck, Flag, HandCoins, UsersRound } from "lucide-react";
 import { openProjectTab } from "@/components/campaigns/project-tabs";
 import { ProjectMetricCard } from "@/components/campaigns/project-metric-card";
 import { Button } from "@/components/ui/button";
@@ -37,7 +37,7 @@ export function ProjectOverview({ tiles: figures, events, milestones, descriptio
           : <div key={figure.id} className="flex">{card}</div>;
       })}
     </div>
-    <Card data-project-milestones=""><CardHeader><CardTitle><h2 className="text-base font-semibold">{t("upcomingMilestones")}</h2></CardTitle></CardHeader><CardContent className="px-2">
+    <Card data-project-milestones=""><CardHeader><CardTitle><h2 className="flex items-center gap-2 text-base font-semibold"><Flag className="size-4 text-muted-foreground" aria-hidden="true" />{t("upcomingMilestones")}</h2></CardTitle></CardHeader><CardContent className="px-2">
       {milestones.length ? <ItemGroup>{milestones.map((entry) => <div key={entry.id} role="listitem"><Item size="sm" asChild>
         <button type="button" className="w-full text-start" onClick={() => setSheet({ milestone: entry })}>
           <ItemMedia className="size-11 flex-col rounded-lg border bg-muted text-xs leading-none tabular-nums" data-date-box="">
@@ -47,7 +47,7 @@ export function ProjectOverview({ tiles: figures, events, milestones, descriptio
           <ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions>
         </button></Item></div>)}</ItemGroup> : <p className="px-2 py-3 text-sm text-muted-foreground">{t("noMilestones")}</p>}
     </CardContent></Card>
-    <Card data-project-details=""><CardHeader><CardTitle><h2 className="text-base font-semibold">{t("details")}</h2></CardTitle></CardHeader><CardContent className="space-y-2">
+    <Card data-project-details=""><CardHeader><CardTitle><h2 className="flex items-center gap-2 text-base font-semibold"><Info className="size-4 text-muted-foreground" aria-hidden="true" />{t("details")}</h2></CardTitle></CardHeader><CardContent className="space-y-2">
       <p className="whitespace-pre-wrap break-words text-sm">{description || t("noDescription")}</p>
       <p className="text-xs text-muted-foreground">{t("leadLine", { name: lead })}</p>
     </CardContent></Card>
