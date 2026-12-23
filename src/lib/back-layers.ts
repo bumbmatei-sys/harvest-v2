@@ -45,6 +45,8 @@ export function createBackLayers(history: HistoryLike, url: () => string) {
       return () => { const at = layers.indexOf(layer); if (at >= 0) layers.splice(at, 1); };
     },
     /** True while the current entry is one left behind by a layer that has closed: going back over entries has to count it. */
+    /** Another owner of history entries has just written one (the Settings pop-up): the current entry is now that one, not the last layer's. */
+    sync() { here = { layer: idOf(history.state), url: url() }; },
     onStaleEntry() { const current = idOf(history.state); return !!current && !alive(current); },
     pop(state: unknown) {
       const from = here;

@@ -138,8 +138,8 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     await page.goto(`${root}/home`);
     await fromMenu();
     await expect(popup).toBeVisible();
-    await (phone ? popup.getByRole("button", { name: /^Security and devices/ }) : popup.getByRole("button", { name: "Security and devices", exact: true })).click();
-    await expect(page).toHaveURL(/settings=security/);
+    await (phone ? popup.getByRole("button", { name: /^Plan and usage/ }) : popup.getByRole("button", { name: "Plan and usage", exact: true })).click();
+    await expect(page).toHaveURL(/settings=plan/);
     await page.goBack();
     if (phone) {
       await expect(page).toHaveURL(/settings=home/);
@@ -210,7 +210,7 @@ test("saves made while a form is open leave no dead Back presses", async ({ page
     await page.getByRole("button", { name: "Add task", exact: true }).first().click();
     const dialog = page.getByRole("dialog").filter({ has: page.locator("#task-title") });
     await dialog.getByLabel("Title", { exact: true }).fill(title);
-    await dialog.locator('button[type="submit"]').click();
+    await dialog.getByRole("button", { name: "Create task", exact: true }).click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByText(title).first()).toBeVisible();
     await page.waitForLoadState("networkidle");

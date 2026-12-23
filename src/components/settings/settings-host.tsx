@@ -40,24 +40,28 @@ function writeSection(next: string | null): boolean {
   }
   if (step.kind === "replace") {
     pushed.stack = step.key === null ? [] : stack.length ? [...stack.slice(0, -1), step.key] : [];
-    window.history.replaceState(pushed.stack.length ? { ...window.history.state, [settingsStackKey]: pushed.stack } : null, "", sectionUrl(step.key));
+    // An entry a closed layer left behind keeps its mark, so closing still counts it.
+    const mark = window.history.state?.harvestLayer;
+    window.history.replaceState(pushed.stack.length ? { [settingsStackKey]: pushed.stack, ...(mark ? { harvestLayer: mark } : {}) } : null, "", sectionUrl(step.key));
+    backLayers().sync();
     return false;
   }
   let keys = stack;
   // Opened from a sheet or menu: that one's entry is being left (it closes with this), so it becomes the first of these instead of staying under them.
-  let take = !stack.length && Boolean(window.history.state?.harvestLayer);
+  let take = Boolean(window.history.state?.harvestLayer) && (!stack.length || backLayers().onStaleEntry());
   for (const key of step.keys) {
     keys = [...keys, key];
     window.history[take ? "replaceState" : "pushState"]({ [settingsStackKey]: keys }, "", sectionUrl(key));
     take = false;
   }
   pushed.stack = keys;
+  backLayers().sync();
   return false;
 }
 /** An address that arrived with the pop-up already named (a saved link, a redirect, a plain link): puts the closed page under it, so Back closes it first. */
 function adopt(key: string) {
   if (stackNow() || pushed.stack.at(-1) === key) return;
-  window.history.replaceState(window.history.state, "", sectionUrl(null));
+  window.history.replaceState(null, "", sectionUrl(null));
   pushed.stack = [];
   writeSection(key);
 }
