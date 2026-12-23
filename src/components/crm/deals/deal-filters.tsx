@@ -17,21 +17,22 @@ import { phoneListSlot } from "@/components/phone-nav/phone-list-head";
 type Draft = Pick<DealQuery, "mode" | "q" | "owner" | "stale" | "min" | "max" | "sort">;
 
 /**
- * Pipelines on a phone (Harvest Mobile M4, prototype pipelines()): the stage chips (All, then each stage) with a round filter button at the end. The
- * button opens a bottom sheet with every other option of the desktop toolbar: view (board or list), search, owner, stale only, amount range and the
- * list sort. The choices apply together on Show deals, so the URL (the state) changes once.
+ * Pipelines' one row (founder, 13 Dec 2026), on phone and desktop: the stage chips (All, then each stage), "Needs attention" when something is past
+ * its date, and a round filter button. The button opens the sheet (a centred dialog from 1024px) with the view (board or list), search, owner,
+ * needs attention, amount range and the list sort. They apply together, so the URL (the state) changes once.
  */
-export function DealPhoneFilters({ query, stages, members, navigate }: { query: DealQuery; stages: { id: string; name: string }[]; members: { id: string; name: string }[]; navigate: (next: Partial<DealQuery>) => void }) {
+export function DealFilters({ query, stages, members, attention, navigate, busy }: { query: DealQuery; stages: { id: string; name: string }[]; members: { id: string; name: string }[]; attention: number; navigate: (next: Partial<DealQuery>) => void; busy: boolean }) {
   const t = useTranslations("Deals"), id = useId();
   const [open, setOpen] = useState(false), [draft, setDraft] = useState<Draft>(query);
   const set = (next: Partial<Draft>) => setDraft((value) => ({ ...value, ...next }));
   const filtered = !!(query.q || query.owner || query.stale || query.min || query.max);
   const select = "min-h-11 w-full rounded-xl";
   const [sortKey, descending] = [draft.sort.replace(/^-/, ""), draft.sort.startsWith("-")];
-  return <div {...phoneListSlot("chips")} className="hidden items-center gap-1 phone-list:flex">
-    <ChipRow label={t("filterStage")} labelHidden className="mx-0 min-w-0 flex-1 px-0" chips={[{ id: "", name: t("phoneAllStages") }, ...stages].map((stage) => ({
-      id: stage.id || "all", label: stage.name, active: query.stage === stage.id, onSelect: () => navigate({ stage: stage.id }),
-    }))} />
+  return <div {...phoneListSlot("chips")} className="flex items-center gap-1" aria-busy={busy}>
+    <ChipRow label={t("filterStage")} labelHidden className="mx-0 min-w-0 flex-1 px-0" chips={[
+      ...[{ id: "", name: t("phoneAllStages") }, ...stages].map((stage) => ({ id: stage.id || "all", label: stage.name, active: query.stage === stage.id, onSelect: () => navigate({ stage: stage.id }) })),
+      ...(attention || query.stale ? [{ id: "attention", label: t("staleOnly"), count: attention || undefined, active: !!query.stale, removable: true, onSelect: () => navigate({ stale: query.stale ? "" : "1" }) }] : []),
+    ]} />
     <Sheet open={open} onOpenChange={(next) => { if (next) setDraft(query); setOpen(next); }}>
       <SheetTrigger asChild><PhoneRoundButton label={t("phoneFilters")} data-deal-filters="" data-active={filtered || undefined}><SlidersHorizontal aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></SheetTrigger>
       <SheetContent side="bottom" className="max-h-[90dvh] overflow-y-auto rounded-t-[25px]" aria-describedby={undefined} data-deal-filter-sheet="">

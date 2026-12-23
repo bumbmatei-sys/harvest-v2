@@ -59,7 +59,7 @@ test("organization, person and deal screens keep long rows apart on phones", asy
         await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
         await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
         // The header has settled: its record chip in every mode, and on a person the ••• that holds Merge (an organization has no such actions).
-        await expect(page.locator("header").getByText(name === "organization" ? "Organization" : name === "person" ? "Person" : "Deal", { exact: true }).filter({ visible: true })).toBeVisible();
+        await expect(page.locator("header").getByText(name === "organization" ? "Organization" : name === "person" ? "Person" : "Journey card", { exact: true }).filter({ visible: true })).toBeVisible();
         if (name === "person") await expect(page.locator("header [data-record-more]")).toBeVisible();
         await page.screenshot({ path: `${dir}/long-${name}-${width}-${mode}.png`, fullPage: true });
       }

@@ -74,7 +74,6 @@ export default async function DealPage({ params }: { params: Promise<{ tenantId:
             <DealCloseDateField value={deal.expectedCloseDate ?? ""} />
             <DealOwnerControl ownerUserId={deal.ownerUserId} ownerName={deal.ownerName} members={members} />
             {stage.kind !== "open" && <DealReasonField value={deal.closedReason ?? ""} />}
-            {stage.probability !== null && stage.kind === "open" && <p className="px-2 pt-2 text-xs text-muted-foreground">{t("probabilityNote", { value: stage.probability })}</p>}
           </CardContent></Card>}
         context={<Card className="gap-3"><CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Building2 className="size-4 text-muted-foreground" aria-hidden="true" />{t("linkedTo")}</CardTitle></CardHeader>
           <CardContent className="space-y-0.5">

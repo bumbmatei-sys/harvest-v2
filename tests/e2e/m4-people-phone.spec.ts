@@ -177,30 +177,29 @@ test("phone People, Organizations, records and Pipelines follow the prototype, l
   await expect(main.getByRole("navigation", { name: "Record sections" }).getByRole("button")).toHaveText(["Overview", "Activity"]);
   await checkScreen(page, "organization");
 
-  // Pipelines (no search on the page): the pipeline picker with the round add on its row, the stage chips with the filter sheet, the count line,
-  // then the open and weighted figures; the board scrolls sideways inside itself.
+  // Pipelines (no search on the page): the pipeline picker with the round add on its row, the stage chips with the filter sheet, the count line;
+  // the board scrolls sideways inside itself.
   await page.goto(`${root}/crm/pipelines`);
-  await expect(main.locator("[data-phone-count]")).toHaveText("2 deals");
+  await expect(main.locator("[data-phone-count]")).toHaveText("2 journey cards");
   expect(await phoneListOrderProblems(page, { lead: false })).toEqual([]);
-  expect((await main.locator('[data-home-figure="open"]').boundingBox())!.y).toBeGreaterThan((await main.locator('[data-phone-slot="chips"]').boundingBox())!.y);
-  await expect(main.locator('[data-home-figure="open"]')).toContainText("$1,200");
+  await expect(main.locator("[data-home-figure]")).toHaveCount(0); // no values or weighting on screen (founder, 13 Dec 2026)
   const stages = main.getByRole("navigation", { name: "Filter by stage" });
   await expect(stages.getByRole("button").first()).toHaveText("All");
   await checkScreen(page, "pipelines");
-  await main.getByRole("button", { name: "Filter deals" }).click();
-  const sheet = page.getByRole("dialog", { name: "Filter deals" });
+  await main.getByRole("button", { name: "Filter journey cards" }).click();
+  const sheet = page.getByRole("dialog", { name: "Filter journey cards" });
   await sheet.getByLabel("View").selectOption("list");
-  await sheet.getByRole("button", { name: "Show deals" }).click();
+  await sheet.getByRole("button", { name: "Show journey cards" }).click();
   await expect(page).toHaveURL(/mode=list/);
-  await expect(main.getByRole("table", { name: "Deals" }).or(main.locator("table")).first()).toBeVisible();
+  await expect(main.getByRole("table", { name: "Journey cards" }).or(main.locator("table")).first()).toBeVisible();
   await page.goto(`${root}/crm/pipelines`);
-  if (unifiedNavOn) await main.locator("[data-list-add]").first().evaluate((button) => (button as HTMLElement).click()); else await main.getByRole("button", { name: "New deal" }).click(); // unified: the header add is hidden, the blue button runs it
+  if (unifiedNavOn) await main.locator("[data-list-add]").first().evaluate((button) => (button as HTMLElement).click()); else await main.getByRole("button", { name: "Add journey card" }).click(); // unified: the header add is hidden, the blue button runs it
   await checkScreen(page, "new-deal", { dock: false });
   await page.keyboard.press("Escape");
 
   // A deal: its name under the header, Overview and Activity.
   await page.goto(`${root}/crm/deals/${deal}`);
-  await expect(page.locator("[data-phone-title]")).toHaveText("Deal");
+  await expect(page.locator("[data-phone-title]")).toHaveText("Journey card");
   await expect(main.getByRole("heading", { level: 1, name: "Hope Church partnership" })).toBeVisible();
   await checkScreen(page, "deal");
 
@@ -225,7 +224,7 @@ test("phone People, Organizations, records and Pipelines follow the prototype, l
     ["pipelines", "/crm/pipelines"], ["people", "/crm/people"], ["organizations", "/crm/companies"],
     ["organization", "/crm/companies", () => main.getByRole("link", { name: "Hope Church" }).first().click().then(() => expect(main.getByRole("heading", { level: 1, name: "Hope Church" })).toBeVisible())],
     ["deal", `/crm/deals/${deal}`], ["new-person", "/crm/people?create=person", () => expect(page.getByRole("dialog")).toBeVisible()],
-    ["new-deal", "/crm/pipelines", () => main.getByRole("button", { name: "New deal" }).click()], ["pipeline-settings", "/crm/settings/pipelines"],
+    ["new-deal", "/crm/pipelines", () => main.getByRole("button", { name: "Add journey card" }).click()], ["pipeline-settings", "/crm/settings/pipelines"],
   ];
   for (const [name, path, open] of desktop) {
     await page.goto(`${root}${path}`);
