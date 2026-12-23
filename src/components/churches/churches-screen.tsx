@@ -132,7 +132,7 @@ export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /*
         <div className={cn("flex min-w-0 flex-col gap-3 [&>*]:shrink-0", map && "max-lg:hidden lg:max-h-[calc(100dvh-7.625rem)] lg:overflow-y-auto")} data-church-list="">
           {search("max-lg:hidden shrink-0")}
           {chipRow}
-          {locateButton}
+          {view === "all" && locateButton}
           {problemNote}
           {rows}
         </div>
@@ -154,7 +154,7 @@ export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /*
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-2 [&>*]:shrink-0" data-church-drawer="">
           {search("")}
           {chipRow}
-          {locateButton}
+          {view === "all" && locateButton}
           {problemNote}
           {rows}
         </div>

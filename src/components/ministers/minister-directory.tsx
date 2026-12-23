@@ -11,6 +11,7 @@ import { MinisterCard } from "@/components/ministers/minister-card";
 import { ResponsivePanel } from "@/components/responsive-panel";
 import { ToolScreen } from "@/components/personal/tool-screen";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
+import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -84,6 +85,8 @@ export function MinisterDirectory({ base, canShortlist = false, signInHref, fill
   const current = desktop && typeof page !== "string" ? page.items.find((item) => item.id === selected?.id) ?? page.items[0] ?? null : selected;
   const place = (minister: MinisterListing) => [minister.region, minister.country && regionName(minister.country, locale)].filter(Boolean).join(", ");
   const active = Object.values(filters).filter(Boolean).length;
+  // The button lights up for filters other than the shortlist itself.
+  const narrowed = active - (filters.shortlisted ? 1 : 0);
   const sorted = (codes: readonly string[], label: (code: string) => string) => (hydrated ? codes : []).map((code) => [code, label(code)] as const).sort((a, b) => a[1].localeCompare(b[1], locale));
 
   async function shortlist(minister: MinisterListing) {
@@ -131,15 +134,20 @@ export function MinisterDirectory({ base, canShortlist = false, signInHref, fill
   const check = (id: "travel" | "online" | "available", label: string) => <label htmlFor={`ministers-${id}`} className="flex min-h-11 items-center gap-3 text-sm">
     <Checkbox id={`ministers-${id}`} checked={filters[id]} onCheckedChange={(on) => setFilters({ ...filters, [id]: on === true })} />{label}</label>;
 
-  const filterButton = <Button type="button" variant={active ? "default" : "outline"} size="icon" className="size-11 shrink-0" aria-label={active ? t("filtersActive", { count: active }) : t("filters")} onClick={() => setFiltering(true)}><SlidersHorizontal aria-hidden="true" /></Button>;
-  const screen = <div className="lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-6" data-minister-directory="">
-    <section aria-label={t("title")} className={cn("space-y-3 lg:border-e lg:pe-4", fill)}>
-      <div className={cn("flex items-center gap-2", personal && "max-lg:hidden")}>
-        <InputGroup className="h-11 flex-1">
-          <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-          <InputGroupInput type="search" aria-label={t("search")} placeholder={t("search")} maxLength={60} value={name} onChange={(event) => setName(event.target.value)} />
-        </InputGroup>
-        {filterButton}
+  // A ministry's page is a PhoneListHead: these mark where its search and filter go. The personal screen has its own header.
+  const flat = personal ? {} : phoneListFlat, slot = (name: "lead" | "chips-end") => personal ? {} : phoneListSlot(name);
+  const filterButton = <Button type="button" variant={narrowed ? "default" : "outline"} size="icon" className="size-11 shrink-0" aria-label={narrowed ? t("filtersActive", { count: narrowed }) : t("filters")} onClick={() => setFiltering(true)}><SlidersHorizontal aria-hidden="true" /></Button>;
+  const screen = <div {...flat} className="lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-6" data-minister-directory="">
+    <section {...flat} aria-label={t("title")} className={cn("space-y-3 lg:border-e lg:pe-4", fill)}>
+      {/* A ministry's list: on a phone these two go to the header band. */}
+      <div {...flat} className={cn("flex items-center gap-2", personal && "max-lg:hidden")}>
+        <div {...slot("lead")} className="min-w-0 flex-1">
+          <InputGroup className="h-11">
+            <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+            <InputGroupInput type="search" aria-label={t("search")} placeholder={t("search")} maxLength={60} value={name} onChange={(event) => setName(event.target.value)} />
+          </InputGroup>
+        </div>
+        <div {...slot("chips-end")}>{filterButton}</div>
       </div>
       {page === "failed" ? <Alert variant="destructive" role="alert"><AlertDescription className="flex items-center justify-between gap-3">{t("failed")}<Button type="button" variant="outline" className="min-h-11" onClick={() => void load(null)}>{t("retry")}</Button></AlertDescription></Alert>
         : page === "loading" ? <div aria-busy="true" className="space-y-2">{[0, 1, 2].map((row) => <Skeleton key={row} className="h-16 w-full" />)}</div>

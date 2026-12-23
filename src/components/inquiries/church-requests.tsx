@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Ellipsis, Inbox } from "lucide-react";
+import { Ellipsis, Inbox, Mail } from "lucide-react";
 
 import { EmptyState } from "@/components/empty-state";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -48,7 +48,7 @@ export function ChurchRequests({ base }: { base: string }) {
     </div>
     <p className="text-sm text-muted-foreground">{[t(`purposes.${item.purpose}`), item.visitOn ? requestDay(item.visitOn, locale) : new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(item.createdAt))].join(" · ")}</p>
     <p className="text-sm whitespace-pre-line break-words">{item.message}</p>
-    {item.email && <a href={`mailto:${item.email}`} className="flex min-h-11 items-center text-sm break-all underline underline-offset-2">{item.email}</a>}
+    {item.email && <a href={`mailto:${item.email}`} title={item.email} className="flex min-h-11 min-w-0 items-center gap-2 text-sm underline underline-offset-2"><Mail aria-hidden="true" className="size-4 shrink-0" /><span className="truncate">{item.email}</span></a>}
     {item.reply && <p className="rounded-lg bg-muted px-3 py-2 text-sm whitespace-pre-line break-words">{item.reply}</p>}
     {item.status === "sent" && <>
       <Textarea aria-label={shared("reply")} placeholder={shared("reply")} rows={2} maxLength={1000} value={replies[item.id] ?? ""} onChange={(event) => setReplies({ ...replies, [item.id]: event.target.value })} />
