@@ -5224,7 +5224,8 @@
     "draft": "Draft",
     "unsaved": "Not saved yet",
     "published": "Published",
-    "retry": "Try again"
+    "retry": "Try again",
+    "copyFailed": "Could not copy the link."
   },
   "PublicEvent": {
     "free": "Free",
@@ -17535,7 +17536,8 @@
     "goingOf": "{hasCapacity, select, yes {{going} going of {capacity} places} other {{going} going}}",
     "follow": "Follow",
     "following": "Following",
-    "followFailed": "That did not save. Try again."
+    "followFailed": "That did not save. Try again.",
+    "copyFailed": "Could not copy the link."
   },
   "PublicGive": {
     "title": "Give",

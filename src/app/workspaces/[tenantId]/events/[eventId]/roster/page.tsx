@@ -12,6 +12,7 @@ import { uuidInput } from "@/lib/contact-input";
 import { AccessState } from "@/components/access-state";
 import { RosterTable } from "@/components/events/roster-table";
 import { ShareEvent } from "@/components/events/share-event";
+import { BuilderHeader } from "@/components/builder/builder-phone";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { bioLink } from "@/lib/site-address";
 import { ministryIdentity } from "@/server/link-in-bio";
@@ -42,7 +43,9 @@ export default async function EventRosterPage({ params, searchParams }: Props) {
   const table = <RosterTable entries={entries.map((entry) => ({ ...entry, name: names.get(entry.userId) ?? "" }))} next={next}
     share={event.status === "published" ? <ShareEvent url={url} listHref={`${back}/edit?do=share`} title={event.title} /> : undefined} />;
   return <div className="min-w-0 space-y-4" data-builder-screen="">
-    <header className="flex items-center gap-3">
+    {/* Phone: the shared band, the title in the middle and the event under it. */}
+    <div className="contents lg:hidden"><BuilderHeader title={t("rosterTitle")} savedNote={event.title} backHref={back} /></div>
+    <header className="hidden items-center gap-3 lg:flex">
       <PhoneRoundButton asChild label={t("rosterBack")}><Link href={back} prefetch={false}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Link></PhoneRoundButton>
       <div className="min-w-0">
         {/* The list shell hides every h1 on a phone, so the title people see sits beside the one screen readers read. */}

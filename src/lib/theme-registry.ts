@@ -3230,3 +3230,6 @@ export const CALM_COVERS = {
   sand: { sky: ["#a9998c", "#e0c8aa", "#f7e2c0"], light: "#fff4de", land: [["#bfa18a", "#e0c9b0"], ["#a58468", "#c4a68a"], ["#826248", "#a18269"], ["#5b4132", "#422e23"]] },
   green: { sky: ["#7c9a95", "#bdcdbe", "#eef0d8"], light: "#fbfbe6", land: [["#93a894", "#c4ceba"], ["#68866f", "#92a78d"], ["#416250", "#658068"], ["#29463a", "#1a3129"]] },
 } as const;
+
+/** The founder's option A drawing for a guest list (docs/design/reference/drawings): its own colours in every theme; only the tile's strength follows Day/Night. */
+export const GUEST_LIST_DRAWING = { tile: "#ea580c", card: "#ffffff", line: "#e2e8f0", bar: "#94a3b8", tick: "#059669", face: "#ffffff", people: ["#2563eb", "#059669", "#7c3aed"], shadow: "#0f172a" } as const;

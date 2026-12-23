@@ -12,7 +12,6 @@ export function ShareEvent({ url, listHref, title }: { url: string | null; listH
   if (!url) return <Button asChild data-round="" className="h-11 rounded-full px-6"><Link href={listHref}>{body}</Link></Button>;
   return <Button type="button" data-round="" className="h-11 rounded-full px-6" onClick={async () => {
     if (navigator.share) { await navigator.share({ title, url }).catch(() => {}); return; }
-    await navigator.clipboard.writeText(url);
-    notify.success(t("linkCopied"));
+    try { await navigator.clipboard.writeText(url); notify.success(t("linkCopied")); } catch { notify.error(t("copyFailed")); }
   }}>{body}</Button>;
 }

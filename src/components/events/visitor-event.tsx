@@ -1,6 +1,6 @@
 /** One event as a visitor sees it (founder's drawing, docs/design/reference/events): the public page and the editor's preview. Harvest composition of shared tiles; presentational. */
 "use client";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { PreviewCard } from "@/components/builder/preview-card";
 import { CalmCover, type CalmCoverVariant } from "@/components/cards/calm-cover";
 import { useFormatter, useTranslations } from "next-intl";
@@ -22,8 +22,12 @@ export function DayTile({ at, timeZone, current, cancelled, className }: { at: s
 
 /** The event's picture; without one, the calm landscape that is this event's everywhere (the seed is its id). */
 export function CoverArt({ url, seed, variant, onError, className, testId }: { url: string | null; seed: string; variant?: CalmCoverVariant; onError?: () => void; className?: string; testId?: string }) {
+  const picture = useRef<HTMLImageElement>(null), failed = useRef(onError);
+  useEffect(() => { failed.current = onError; });
+  // A picture that failed before the page was live raised its error with nobody listening.
+  useEffect(() => { if (picture.current?.complete && !picture.current.naturalWidth) failed.current?.(); }, [url]);
   // eslint-disable-next-line @next/next/no-img-element -- a short-lived signed address from the server; not optimisable
-  return url ? <img src={url} alt="" onError={onError} className={cn("w-full object-cover", className)} data-testid={testId} />
+  return url ? <img ref={picture} src={url} alt="" onError={onError} className={cn("w-full object-cover", className)} data-testid={testId} />
     : <div className={cn("w-full overflow-hidden", className)}><CalmCover seed={seed} variant={variant} /></div>;
 }
 

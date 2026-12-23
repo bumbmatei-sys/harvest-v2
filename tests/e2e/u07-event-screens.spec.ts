@@ -203,6 +203,14 @@ test("the team's page, and a visitor answers one date", async ({ page, browser }
   // The visitor sees the event's own picture, from our address.
   await expect.poll(() => person.getByTestId("public-cover").evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth).catch(() => 0)).toBeGreaterThan(0);
   expect(await person.getByTestId("public-cover").getAttribute("src")).toBe(`/@${handle}/events/${slug}/cover`);
+  // A picture that cannot be had, even one that fails before the page is live, leaves the drawn landscape and no hole.
+  await person.route("**/events/*/cover", (route) => route.abort());
+  await person.reload();
+  await expect(person.getByTestId("public-cover")).toHaveCount(0);
+  await expect(person.locator("[data-calm-cover]")).toBeVisible();
+  await person.unroute("**/events/*/cover");
+  await person.reload();
+  await expect.poll(() => person.getByTestId("public-cover").evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth).catch(() => 0)).toBeGreaterThan(0);
   // The answer buttons stay at the bottom of a phone.
   const docked = (await going.boundingBox())!;
   expect(docked.y + docked.height).toBeGreaterThan(844 - 90);
@@ -249,7 +257,13 @@ test("the team's page, and a visitor answers one date", async ({ page, browser }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/workspaces/${tenant}/events/${dates[1].id}/roster`);
   await expect(page.getByRole("button", { name: "Share event" })).toBeVisible();
+  // The title sits in the middle of the phone's header, the event under it.
+  const words = (await page.locator("[data-builder-title]").boundingBox())!;
+  expect(Math.abs(words.x + words.width / 2 - 195)).toBeLessThanOrEqual(4);
+  await expect(page.locator("[data-guest-list-drawing]")).toBeVisible();
   await shots(page, "u07-event-guests-empty", 390);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await shots(page, "u07-event-guests-empty", 1440);
   await page.goto(`/workspaces/${tenant}/events/${id}`);
   await page.locator("[data-event-edit]").filter({ visible: true }).click();
   await expect(page.locator("[data-event-builder] #event-title")).toHaveValue("Sunday gathering");

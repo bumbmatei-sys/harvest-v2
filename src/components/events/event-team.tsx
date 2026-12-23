@@ -50,7 +50,7 @@ export function EventTeam({ tenantId, event, going, listHref, checkIn }: { tenan
   const time = format.dateTime(new Date(event.startsAt), { hour: "numeric", minute: "2-digit", timeZone: event.timeZone });
   const summary = series ? t("repeatsAt", { frequency: events(`repeat.${series.frequency}`, monthlyParts(toLocalInput(event.startsAt, event.timeZone).slice(0, 10), locale)), time })
     : t("dayAt", { day: format.dateTime(new Date(event.startsAt), { weekday: "long", day: "numeric", month: "long", timeZone: event.timeZone }), time });
-  const back = <PhoneRoundButton asChild label={t("back")}><Link href={listHref}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Link></PhoneRoundButton>;
+  const back = <PhoneRoundButton asChild className="size-[46px] before:inset-0 lg:size-11 lg:before:inset-[3px]" label={t("back")}><Link href={listHref}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Link></PhoneRoundButton>;
   const tiles = [
     { id: "guests", label: t("guests"), icon: Users, href: `${base}/roster`, tone: "text-[var(--hv-tile-green)]" },
     ...(checkIn && !cancelled ? [{ id: "check-in", label: t("checkIn"), icon: SquareCheck, href: `${base}/roster?view=check-in`, tone: "text-[var(--hv-blue)]" }] : []),
@@ -62,7 +62,7 @@ export function EventTeam({ tenantId, event, going, listHref, checkIn }: { tenan
       <div className="flex items-center gap-2">
       {/* The computer keeps the main button in the header, as the editor does; the phone has it at the bottom. */}
       {!cancelled && <Button asChild data-round="" className="hidden h-11 rounded-full px-6 font-semibold lg:inline-flex"><Link href={`${base}/edit`} data-event-edit=""><Pencil aria-hidden="true" />{t("edit")}</Link></Button>}
-      <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={events("eventActions")} data-event-menu=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+      <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton className="size-[46px] before:inset-0 lg:size-11 lg:before:inset-[3px]" label={events("eventActions")} data-event-menu=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56" sheetTitle={events("eventActions")}>
           <DropdownMenuItem asChild className="min-h-11"><Link href={`${listHref}/new?from=${event.id}`}><Copy aria-hidden="true" />{events("duplicate")}</Link></DropdownMenuItem>
           {series && <DropdownMenuItem asChild className="min-h-11"><Link href={`${base}/edit?do=end`}><Repeat aria-hidden="true" />{events("repeat.change")}</Link></DropdownMenuItem>}

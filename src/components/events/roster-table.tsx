@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
+import { GuestListDrawing } from "@/components/illustration/guest-list-drawing";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { defineStatusTones } from "@/lib/status-tone";
@@ -23,7 +24,7 @@ export function RosterTable({ entries, next, share }: { entries: RosterEntry[]; 
     seat: t(entry.eligible ? "seatActive" : "seatLapsed"),
   } }));
   // Nobody yet: no table and no box around the words.
-  if (!entries.length && !next) return <EmptyState title={t("rosterEmpty")} action={share} />;
+  if (!entries.length && !next) return <EmptyState drawing={<GuestListDrawing />} title={t("rosterEmpty")} action={share} />;
   return <div className="space-y-4">
     <DataTable label={t("rosterTitle")} columns={columns} rows={rows} empty={<EmptyState title={t("rosterEmpty")} />} />
     {next && <Button asChild variant="outline" className="min-h-11"><Link href={next} prefetch={false}>{t("rosterNext")}</Link></Button>}

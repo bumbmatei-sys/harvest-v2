@@ -25,8 +25,7 @@ export function EventPage({ model, event, coverUrl, landscape, ended }: { model:
   const place = event.online ? t("online") : event.location;
   async function share() {
     if (navigator.share) { await navigator.share({ title: event.title, url }).catch(() => {}); return; }
-    await navigator.clipboard.writeText(url);
-    notify.success(t("linkCopied"));
+    try { await navigator.clipboard.writeText(url); notify.success(t("linkCopied")); } catch { notify.error(t("copyFailed")); }
   }
   function addToCalendar() {
     const link = document.createElement("a");

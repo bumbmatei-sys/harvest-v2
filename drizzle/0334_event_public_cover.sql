@@ -1,6 +1,6 @@
 -- The cover of a public event, readable signed out (founder, 23 Dec 2026). For a published, listed event on a published ministry page: its id (the server
 -- turns it into the drawn landscape and never sends it on) and, only when the page is Public, the picture. A repeat date without its own picture uses the
--- series' one (events_cover_of). Anything else answers null, so a draft, a cancelled, unlisted or withdrawn event and an unknown address look the same.
+-- series' one (events_cover_of), which may belong to another published date of the series even when that date is not listed, as the team sees it. Anything else answers null, so a draft, a cancelled, unlisted or withdrawn event and an unknown address look the same.
 -- The key goes to the server only, never to the visitor.
 CREATE FUNCTION public.event_public_cover(p_handle text, p_slug text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
