@@ -22,6 +22,7 @@ import { ToolsStep } from "@/components/campaigns/tools-step";
 import { BudgetStep } from "@/components/campaigns/budget-step";
 import { ConnectStep } from "@/components/campaigns/connect-step";
 import { ReviewStep } from "@/components/campaigns/review-step";
+import { startersFor } from "@/lib/campaign-starters";
 import { useAutosave, type AutosaveResult } from "@/hooks/use-autosave";
 import { useRequest } from "@/hooks/use-request";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
@@ -56,6 +57,7 @@ export function CampaignWizard({ tenantId, initial, canDiscard, listHref, people
   // Resume where the person left off, but never on a step that is not available yet.
   const [step, setStep] = useState<WizardStep>(() => { const at = wizardSteps[Math.min(Math.max(initial.currentStep, 1), wizardSteps.length) - 1]; return isAvailable(at) ? at : "tools"; });
   const [saveState, setSaveState] = useState<SaveState>("saved"), [error, setError] = useState(""), [attempted, setAttempted] = useState<Partial<Record<EditableStep, boolean>>>({});
+  const [skipped, setSkipped] = useState<string[]>([]);
   const [serverIssues, setServerIssues] = useState<Issue[]>([]), [finishing, setFinishing] = useState(false), [discarding, setDiscarding] = useState(false), [coverBusy, setCoverBusy] = useState(false), [confirmLeave, setConfirmLeave] = useState(false);
   const formRef = useRef(form), draftRef = useRef(draft), locked = useRef(false);
   const conflict = saveState === "conflict", disabled = conflict;
@@ -144,7 +146,8 @@ export function CampaignWizard({ tenantId, initial, canDiscard, listHref, people
     if (disabled || !await flush()) return;
     if (issuesOf(formRef.current, draftRef.current).length) return;
     setFinishing(true);
-    const result = await request<{ campaignId: string }>(`${endpoint}/finish`, { method: "POST", body: { version: draftRef.current.version } });
+    const result = await request<{ campaignId: string }>(`${endpoint}/finish`, { method: "POST", body: { version: draftRef.current.version,
+      starters: startersFor(formRef.current.type, formRef.current.leaders.departments).map((item) => item.key).filter((key) => !skipped.includes(key)) } });
     if (result.ok) { locked.current = true; router.push(`/workspaces/${tenantId}/campaigns/${result.data.campaignId}`); return; }
     setFinishing(false);
     if (result.status === 409) { stale(); return; }
@@ -159,7 +162,7 @@ export function CampaignWizard({ tenantId, initial, canDiscard, listHref, people
     locked.current = true; location.assign(listHref);
   }
 
-  const body = step === "review" ? <ReviewStep form={form} draft={draft} people={people} issues={issues} serverIssues={serverIssues} onEdit={(id) => setStep(id)} /> : isEditable(step) ? {
+  const body = step === "review" ? <ReviewStep skipped={skipped} onSkip={(key, skip) => setSkipped((current) => skip ? [...current, key] : current.filter((item) => item !== key))} form={form} draft={draft} people={people} issues={issues} serverIssues={serverIssues} onEdit={(id) => setStep(id)} /> : isEditable(step) ? {
     type: <TypeStep form={form} set={set} disabled={disabled} problems={problems} />,
     basics: <BasicsStep form={form} set={set} disabled={disabled} problems={problems} cover={
       <EventCoverPicker endpoint={endpoint} saved coverFileId={draft.coverFileId} version={draft.version} url={cover.url} onUrlFailed={cover.failed} onChange={coverChanged}

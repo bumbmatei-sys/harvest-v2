@@ -1,4 +1,4 @@
-import { provisionDepartments } from "./campaign-boards";
+import { addStarters, provisionDepartments } from "./campaign-boards";
 import { randomUUID } from "node:crypto";
 import { checkCapacity } from "./plans";
 import { and, desc, eq, isNull, notInArray } from "drizzle-orm";
@@ -7,9 +7,10 @@ import { auditLogs, campaignDraftAssignments, campaignDrafts, campaigns, workspa
 import { uuidInput } from "../lib/contact-input";
 import {
   campaignStatusInput, campaignTemplates, createDraftInput, defaultBudget, defaultOutreach, draftClientKey, placeIssues, saveInput, validateDraft,
-  versionInput, wizardSteps, type DataStep, type DraftSnapshot, type Issue,
+  versionInput, finishInput, wizardSteps, type DataStep, type DraftSnapshot, type Issue,
 } from "../lib/campaign-wizard";
-import { message } from "../i18n/messages";
+import { startersFor } from "../lib/campaign-starters";
+import { message, type MessageKey } from "../i18n/messages";
 import { insertCampaign } from "./campaigns";
 import { createDraftForm } from "./crm-forms";
 import { insertWizardDraftLink } from "./connect-links";
@@ -155,7 +156,7 @@ export async function discardDraft(db: Database, userId: string, workspace: stri
  * those stay on the finished draft until the setup that reads them exists.
  */
 export async function finishDraft(db: Database, userId: string, workspace: string, draft: string, raw: unknown) {
-  const id = uuidInput.parse(draft), { version } = versionInput.parse(raw);
+  const id = uuidInput.parse(draft), { version, starters } = finishInput.parse(raw);
   return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:write", async (tx, tenantId, role) => {
     const current = await visibleDraft(tx, tenantId, id);
     if (current.status === "finished") return { draft: await view(tx, current), campaignId: current.campaignId as string };
@@ -184,6 +185,8 @@ export async function finishDraft(db: Database, userId: string, workspace: strin
       throw stale();
     }
     await provisionDepartments(tx, tenantId, campaign.id, userId, row.departments);
+    await addStarters(tx, tenantId, campaign.id, userId, startersFor(row.type, row.departments).filter((item) => starters.includes(item.key))
+      .map((item) => ({ ...item, title: message(`CampaignStarters.${item.key}` as MessageKey) })), row.startDate);
     // Only the finish that won the update gets here, so a retry or a second tab never adds a second link.
     if (current.outreach.qrResponse) await insertWizardDraftLink(tx, userId, tenantId, campaign.id);
     if (registrationFormId) await createDraftForm(tx, tenantId, userId, { id: registrationFormId, title: message("Campaigns.registrationFormTitle", { name: campaign.name }).slice(0, 200) });

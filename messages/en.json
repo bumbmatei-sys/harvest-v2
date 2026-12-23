@@ -10476,7 +10476,9 @@
       "goal": "Fundraising goal",
       "online": "Online donations",
       "yes": "Yes",
-      "no": "No"
+      "no": "No",
+      "starters": "Start with these",
+      "milestoneIn": "Milestone · {department}"
     },
     "checklist": {
       "title": "Setup checklist",
@@ -18433,5 +18435,31 @@
       "followUp": "Follow up {name}",
       "thankYou": "Thank you for the gift"
     }
+  },
+  "CampaignStarters": {
+    "venue_confirmed": "Venue confirmed",
+    "publicity_starts": "Publicity starts",
+    "volunteers_trained": "Volunteers trained",
+    "book_venue": "Book the venue",
+    "prayer_plan": "Plan the prayer cover",
+    "invite_churches": "Invite local churches",
+    "plan_follow_up": "Plan the follow-up",
+    "travel_booked": "Travel booked",
+    "funds_raised": "Funds raised",
+    "travel_documents": "Check travel documents",
+    "partner_update": "Send partners an update",
+    "packing_list": "Make the packing list",
+    "registration_opens": "Registration opens",
+    "programme_final": "Programme final",
+    "invite_speakers": "Invite speakers",
+    "volunteer_rota": "Fill the volunteer rota",
+    "safety_check": "Check safety and first aid",
+    "outreach_day": "Outreach day",
+    "pick_location": "Choose the location",
+    "recruit_team": "Recruit the team",
+    "follow_up_plan": "Plan the follow-up",
+    "kickoff": "Kick-off",
+    "set_goals": "Set the goals",
+    "assign_roles": "Give everyone a role"
   }
 }
