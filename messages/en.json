@@ -3603,33 +3603,19 @@
   },
   "CommunityEditor": {
     "steps": {
-      "offer": "Offer",
-      "basics": "Basics",
-      "joining": "Joining",
-      "channels": "Channels",
-      "messages": "Messages",
-      "people": "People",
-      "products": "Classroom and products",
-      "live": "Live",
-      "page": "Page",
-      "publish": "Publish"
+      "channels": "Channels"
     },
-    "comingSoon": "Coming soon",
-    "stepsLabel": "Community setup",
     "typeLabel": "Community",
     "openPage": "Open page",
-    "goToStep": "Go to {step}",
     "preview": "Preview",
     "status": {
       "draft": "Draft",
       "published": "Published",
       "archived": "Archived"
     },
-    "saveDraft": "Save draft",
     "saving": "Saving…",
     "publish": "Publish",
     "unpublish": "Unpublish",
-    "saved": "Saved.",
     "publishedNotice": "Published.",
     "unpublishedNotice": "Moved back to draft.",
     "reload": "Reload",
@@ -3641,25 +3627,22 @@
     "stay": "Stay",
     "leave": "Leave",
     "back": "Communities",
-    "price": "Price",
-    "free": "Free",
-    "paid": "Paid",
     "name": "Name",
     "tagline": "Tagline (optional)",
     "address": "Address",
     "addressLocked": "Fixed once published, so shared links keep working.",
     "visibility": "Who can find it",
     "visibilities": {
-      "listed": "Listed: appears in Discover",
-      "unlisted": "Unlisted: anyone with the link",
-      "hidden": "Hidden: invitation only"
+      "listed": "Everyone",
+      "unlisted": "People with the link",
+      "hidden": "Members only"
     },
-    "admission": "Ways to join",
+    "admission": "How people get in",
     "admissions": {
-      "allowOpen": "Anyone can join",
-      "allowApply": "People apply first",
-      "allowInvite": "By invitation",
-      "allowEntitlement": "Included with a purchase"
+      "allowOpen": "Anyone",
+      "allowApply": "After you say yes",
+      "allowInvite": "People you invite",
+      "allowEntitlement": "With a purchase"
     },
     "memberName": "Name",
     "memberRole": "Role",
@@ -3689,19 +3672,14 @@
     "checkOpen": "Not done",
     "description": "Description (optional)",
     "showInDiscover": "Show in Discover",
-    "rulesTitle": "Rules",
     "rulesSwitch": "Ask new members to agree",
-    "questionsTitle": "Join questions",
     "questionsSwitch": "Ask new members a few questions",
     "previewPage": "Page",
-    "previewJoin": "Join",
     "previewApply": "Apply",
     "previewJoinButton": "Join",
     "forumCategories": "Forum categories",
     "chatChannels": "Chat channels",
-    "moderationTitle": "Moderation",
     "holdFirstPosts": "Approve new members' first post",
-    "welcomeTitle": "Welcome card",
     "welcomeMessage": "Welcome message",
     "introCategory": "Introductions category",
     "noIntroCategory": "None",
@@ -3808,6 +3786,52 @@
         "scan": "The image failed the safety check. Choose another.",
         "stale": "This community changed since you opened it. Reload, then try again."
       }
+    },
+    "one": {
+      "saved": "saved",
+      "notSaved": "not saved",
+      "undo": "Undo",
+      "redo": "Redo",
+      "change": "Change",
+      "changePicture": "Change picture",
+      "pictures": "Pictures",
+      "done": "Done",
+      "about": "About",
+      "join": "Who can join",
+      "before": "Before joining",
+      "members": "Members",
+      "live": "Livestream",
+      "products": "Courses and products",
+      "safety": "Keeping it safe",
+      "addAbout": "Say what it is for",
+      "noWay": "Nobody can join yet",
+      "nothing": "Nothing yet",
+      "noStream": "No stream planned",
+      "noWelcome": "No welcome message",
+      "holds": "First posts wait for you",
+      "postsNow": "Posts show right away",
+      "ways": {
+        "allowOpen": "Anyone",
+        "allowApply": "After you say yes",
+        "allowInvite": "People you invite",
+        "allowEntitlement": "With a purchase"
+      },
+      "beforeSub": "{questions, plural, one {# question} other {# questions}}, {rules, plural, one {# rule} other {# rules}}",
+      "channelsSub": "{posts} for posts, {chat} for chat",
+      "membersSub": "{people, plural, one {# person} other {# people}}{waiting, plural, =0 {} other {, # waiting for you}}",
+      "shelfSub": "{count} added",
+      "wayHints": {
+        "allowOpen": "They join right away",
+        "allowApply": "They answer your questions first",
+        "allowInvite": "With a link or by name",
+        "allowEntitlement": "When they buy something that includes it"
+      },
+      "findHints": {
+        "listed": "On your page and in Discover",
+        "unlisted": "It is not in any list",
+        "hidden": "Nobody else can see it"
+      },
+      "managersOnly": "Owners and admins only"
     }
   },
   "CommunityPage": {

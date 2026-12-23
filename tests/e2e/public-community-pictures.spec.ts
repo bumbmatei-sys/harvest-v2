@@ -89,6 +89,8 @@ test("public community picture: the public page and the Discover card, initials 
 
   await test.step("the owner picks a square picture in the community editor", async () => {
     await page.goto(`/workspaces/${tenant}/communities/${withPicture.id}/edit`);
+    await expect(page.locator("[data-hydrated=true]")).toBeVisible({ timeout: 120_000 });
+    await page.locator("[data-change-pictures]").click();
     await expect(page.getByTestId("cover-zone").first()).toBeVisible();
     await page.getByTestId("cover-input").first().setInputFiles({ name: "harvest.png", mimeType: "image/png", buffer: png() });
     await expect(page.getByTestId("cover-image").first()).toBeVisible({ timeout: 60_000 });

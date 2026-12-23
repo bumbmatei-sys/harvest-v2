@@ -1,3 +1,4 @@
+import { openPart } from "./helpers/community-editor";
 import { mkdir } from "node:fs/promises";
 import { expect as baseExpect, test, type Browser, type Locator, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -121,7 +122,7 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   await page.keyboard.press("Escape");
   // The community editor shows the same card in the Joining step (replacing the old checkbox).
   await page.goto(`${root}/communities/${community.id}/edit`);
-  await page.getByRole("button", { name: /Joining/ }).first().click();
+  await openPart(page, "join");
   const card = page.locator('[data-slot="list-in-discover"]');
   await expect(card.getByRole("switch", { name: "List in Discover" })).toBeChecked();
   await expect(card.getByText("In review", { exact: true })).toBeVisible();

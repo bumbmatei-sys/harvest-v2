@@ -1,3 +1,4 @@
+import { openPart } from "./helpers/community-editor";
 import { mkdir } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
@@ -71,8 +72,7 @@ test("Community Live: editor step, member stream, comments, prayer requests and 
 
   // Editor Live step: a stream with a validated video link, a start time, held comments and a give link.
   await page.goto(`/workspaces/${tenant}/communities/${community.id}/edit`);
-  const steps = page.getByRole("navigation", { name: "Community setup" });
-  await steps.getByRole("button", { name: /^Live/ }).click();
+  await openPart(page, "live");
   await expect(page.getByText("No live streams yet")).toHaveCount(0);
   await page.getByLabel("Title", { exact: true }).fill("Sunday worship");
   await page.getByLabel("Video link", { exact: true }).fill("https://example.invalid/not-a-video");
@@ -86,9 +86,8 @@ test("Community Live: editor step, member stream, comments, prayer requests and 
   await expect(page.getByRole("list", { name: "Live streams" }).getByText("Scheduled")).toBeVisible();
   const openStream = async () => {
     if (await page.getByLabel("Title", { exact: true }).count()) return;
-    // A reload opens Basics again; phones list the steps behind the step menu button.
-    if (!(await steps.isVisible())) await page.locator("button[aria-expanded]").filter({ hasText: /Step \d+ of 10/ }).click();
-    await steps.getByRole("button", { name: /^Live/ }).click();
+    // The address keeps the open drawer, so a reload opens it again.
+    if (!(await page.locator("[data-editor-drawer=live]").isVisible())) await openPart(page, "live");
     await page.getByRole("list", { name: "Live streams" }).getByRole("button").first().click();
   };
 

@@ -90,6 +90,8 @@ test("phone Home: trend lines, community picture, Recently opened and the Activi
 
   await test.step("a square community picture, set in the editor, fills the Home tile", async () => {
     await page.goto(`${root}/communities/${groups[0]}/edit`);
+    await expect(page.locator("[data-hydrated=true]")).toBeVisible({ timeout: 120_000 });
+    await page.locator("[data-change-pictures]").click();
     const zone = page.getByTestId("cover-zone").first();
     await expect(zone).toBeVisible();
     await page.getByTestId("cover-input").first().setInputFiles({ name: "harvest.png", mimeType: "image/png", buffer: png() });
@@ -100,7 +102,7 @@ test("phone Home: trend lines, community picture, Recently opened and the Activi
     await page.goto(`${root}/crm/people/${people[0]}`);
     await expect(page.getByRole("heading", { name: "Synthetic Supporter 1" }).first()).toBeVisible();
     await page.goto(`${root}/communities/${groups[1]}/edit`);
-    await expect(page.getByTestId("cover-zone").first()).toBeVisible();
+    await expect(page.locator("[data-community-editor]")).toBeVisible();
   });
 
   await test.step("Home: trend lines under both figures, the picture tile and Recently opened", async () => {

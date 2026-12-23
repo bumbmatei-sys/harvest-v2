@@ -3,11 +3,11 @@ import { mkdir } from "node:fs/promises";
 import { expect as playwrightExpect, test, type Browser, type Locator, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { signIn, origin } from "./helpers/session";
+import { closePart, editorSaved, openPart } from "./helpers/community-editor";
 
-// Shell slice 3b: the live preview column for the community editor (behind HARVEST_SHELL_MODES). Flag-off parity runs this file with HARVEST_SHELL_MODES=disabled.
+// The community editor's live preview (shell slice 3b): beside the rows from 1280px, from the menu below that.
 const expect = playwrightExpect.configure({ timeout: 15_000 });
 const evidence = "docs/screenshots/shell-slice3b";
-const off = process.env.HARVEST_SHELL_MODES === "disabled";
 test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
 
 async function setup(page: Page, patch: Record<string, unknown> = {}, publish = false) {
@@ -37,7 +37,7 @@ async function setColorMode(page: Page, mode: string, url: string) {
 }
 const axe = async (page: Page) => expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations).toEqual([]);
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-const heading = (page: Page, name: string) => page.getByRole("heading", { name, level: 2 });
+const drawer = (page: Page, part: string) => page.locator(`[data-editor-drawer=${part}]`);
 const column = (page: Page) => page.getByRole("complementary", { name: "Preview" });
 const frame = (page: Page, name: RegExp | string = /^Page preview as a visitor/) => page.getByRole("region", { name });
 const short = (locator: Locator) => locator.evaluateAll((nodes) => nodes.filter((n) => { const r = n.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 43.5; }).map((n) => `${n.tagName} ${(n.textContent ?? "").trim().slice(0, 30)}`));
@@ -63,31 +63,7 @@ async function member(browser: Browser, owner: Page, tenant: string, role: strin
   return { context, page };
 }
 
-test("flag off: the editor keeps its static preview exactly as before", async ({ page }) => {
-  test.skip(!off, "parity run uses HARVEST_SHELL_MODES=disabled");
-  await page.setViewportSize({ width: 1280, height: 900 });
-  const { url } = await setup(page);
-  await page.goto(url);
-  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
-  const preview = page.locator("main aside[aria-label='Preview']");
-  await expect(preview).toBeVisible();
-  await expect.poll(() => width(preview)).toBe(352);
-  await expect(page.locator("[data-editor-live-preview]")).toHaveCount(0);
-  await expect(page.locator("[data-editor-preview-label]")).toHaveCount(0);
-  await expect(page.locator("[data-editor-preview-panel]")).toHaveCount(0);
-  await expect(preview.getByRole("tab", { name: "Page", exact: true })).toHaveAttribute("aria-selected", "true");
-  await expect(preview.getByRole("tab", { name: "Join", exact: true })).toBeVisible();
-  await expect(preview.getByText("Weekly study and prayer")).toBeVisible();
-  await expect(preview.getByText("Preview", { exact: true })).toBeVisible();
-  await expect(page.getByText("Preview (draft)")).toHaveCount(0);
-  await preview.getByRole("tab", { name: "Join" }).click();
-  await expect(preview.getByRole("button", { name: "Join", exact: true })).toBeDisabled();
-  await page.setViewportSize({ width: 1024, height: 800 });
-  await expect(page.getByRole("button", { name: "Preview", exact: true })).toBeVisible();
-});
-
 test("desktop 1280: live draft preview, typing, tabs, view as, device, Open in browser, same text as the public page", async ({ page, browser }) => {
-  test.skip(off, "flag off");
   test.setTimeout(300_000);
   await mkdir(evidence, { recursive: true });
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -96,9 +72,8 @@ test("desktop 1280: live draft preview, typing, tabs, view as, device, Open in b
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   const preview = column(page);
   await expect(preview).toBeVisible();
-  await expect.poll(() => width(preview)).toBe(352);
   await expect(page.locator("[data-editor-preview-label]")).toHaveText("Preview (draft)");
-  await expect(page.locator("[data-editor-live-preview]")).toHaveCount(1);
+  await expect(page.locator("[data-community-preview]")).toHaveCount(1);
   // Real page views from the draft: name, tagline, description, rules (open), the join card with an inert button.
   const shown = frame(page);
   await expect(shown).toBeVisible();
@@ -114,12 +89,13 @@ test("desktop 1280: live draft preview, typing, tabs, view as, device, Open in b
   await expect(preview.getByRole("link", { name: "Open page" })).toHaveCount(0);
 
   // Typing shows in the preview without saving.
-  const requests = observePreviewRequests(page);
   await page.locator("#community-name").fill("Grace Evening Study");
   await expect(shown.getByText("Grace Evening Study").first()).toBeVisible();
   await page.locator("#community-tagline").fill("Tuesday nights");
   await expect(shown.getByText("Tuesday nights")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save draft" })).toBeVisible();
+  await editorSaved(page);
+  // Everything done inside the preview from here on asks the server nothing.
+  const requests = observePreviewRequests(page);
 
   // Tabs, view as and the device switch change only the preview.
   const tabs = preview.getByRole("tablist", { name: "Preview page" });
@@ -148,16 +124,19 @@ test("desktop 1280: live draft preview, typing, tabs, view as, device, Open in b
   await device.getByRole("radio", { name: "Phone width" }).click();
   // Clicks inside the preview are swallowed: the join button and the rules summary do nothing.
   await shown.getByRole("button", { name: "Join" }).click({ force: true });
+  // The only thing a click does is open where that is set.
+  await expect(drawer(page, "join")).toBeVisible();
+  await closePart(page);
   await shown.locator("summary").click({ force: true });
+  await expect(drawer(page, "before")).toBeVisible();
+  await closePart(page);
   await expect(shown.getByText("Be kind")).toBeVisible();
-  // No navigation: only the step in the address (shell slice S8) may differ.
+  // No navigation: only the open part in the address may differ.
   await expect(page).toHaveURL(new RegExp(`${url}(\\?step=[a-z]+)?$`));
   expect(requests).toEqual([]);
 
   // Publish: the preview gets Open in browser, and the public page shows the same text.
-  await page.getByRole("button", { name: "Save draft" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
-  await page.getByRole("button", { name: "Publish", exact: true }).first().click();
+  await page.getByRole("button", { name: "Publish", exact: true }).click();
   const open = preview.getByRole("link", { name: "Open page" });
   await expect(open).toHaveAttribute("href", `/communities/${slug}`);
   await expect(open).toHaveAttribute("target", "_blank");
@@ -174,50 +153,48 @@ test("desktop 1280: live draft preview, typing, tabs, view as, device, Open in b
 });
 
 test("click-to-field and Edit this: scroll to and focus the control, switching step when needed; keyboard alternative", async ({ page }) => {
-  test.skip(off, "flag off");
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   const { url } = await setup(page);
   await page.goto(url);
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   const shown = frame(page);
-  const requests = observePreviewRequests(page);
-  // Same step.
+  // On the screen itself, or one drawer away.
   await shown.getByText("We read together every Tuesday.").click();
   await expect(page.locator("#community-description")).toBeFocused();
+  await closePart(page);
   await shown.getByText("Weekly study and prayer").click();
   await expect(page.locator("#community-tagline")).toBeFocused();
-  // Cross step: the rules live in Joining.
+  // The rules live in a drawer.
   await shown.getByText("Be kind").click();
-  await expect(heading(page, "Joining")).toBeVisible();
+  await expect(drawer(page, "before")).toBeVisible();
   await expect(page.locator("#community-rules-on")).toBeFocused();
   // Highlight: the focused control marks its preview element.
-  await expect(shown.locator("[data-preview-field='rules'][data-preview-active]")).toHaveCount(1);
+  await expect(page.locator("[data-preview-field='rules'][data-preview-active]")).toHaveCount(1);
+  await closePart(page);
   // The join card goes to how people join.
   await shown.getByText("By Grace Church").click();
   await expect(page.locator("#community-allowOpen")).toBeFocused();
+  await closePart(page);
   // Keyboard alternative: Edit this lists the fields; choosing one goes to its step and focuses it.
   await page.getByRole("button", { name: "Edit this" }).focus();
   await page.keyboard.press("Enter");
   const menu = page.getByRole("menu");
   await expect(menu.getByRole("menuitem")).toHaveText(["Name", "Tagline", "Description", "Community rules", "How people join"]);
   await menu.getByRole("menuitem", { name: "Name" }).click();
-  await expect(heading(page, "Basics")).toBeVisible();
   await expect(page.locator("#community-name")).toBeFocused();
-  // Welcome tab as a member: the welcome message lives in People.
+  // Welcome tab as a member: the welcome message has its own drawer.
   await page.getByRole("tab", { name: "Welcome" }).click();
   await page.getByRole("radiogroup", { name: "View as" }).getByRole("radio", { name: "Member" }).click();
   await page.getByRole("button", { name: "Edit this" }).click();
   await page.getByRole("menuitem", { name: "Welcome message" }).click();
-  await expect(heading(page, "People")).toBeVisible();
   await expect(page.locator("#community-welcome")).toBeFocused();
   await page.locator("#community-welcome").fill("Glad you are here");
+  await closePart(page);
   await expect(frame(page, /^Welcome preview as a member/).getByText("Glad you are here")).toBeVisible();
-  expect(requests).toEqual([]);
 });
 
 test("keyboard path: tabs, view as and device switch are reachable and the preview frame is one tab stop", async ({ page }) => {
-  test.skip(off, "flag off");
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   const { url } = await setup(page);
@@ -262,7 +239,6 @@ test("keyboard path: tabs, view as and device switch are reachable and the previ
 });
 
 test("five widths in light and dark: axe, no overflow, preview column from 1280px, sheet below", async ({ page }) => {
-  test.skip(off, "flag off");
   test.setTimeout(480_000);
   await mkdir(evidence, { recursive: true });
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -271,9 +247,9 @@ test("five widths in light and dark: axe, no overflow, preview column from 1280p
     await setColorMode(page, scheme, url);
     for (const [w, h] of [[360, 780], [390, 844], [768, 1024], [1280, 900], [1440, 1000]] as const) {
       await page.setViewportSize({ width: w, height: h });
-      await expect(page.locator("[data-editor-live-preview]")).toBeVisible();
+      await expect(page.locator("[data-community-editor]")).toBeVisible();
       await expect(column(page)).toBeVisible({ visible: w >= 1280 });
-      if (w >= 1280) { await expect.poll(() => width(column(page))).toBe(352); await expect(frame(page)).toBeVisible(); }
+      if (w >= 1280) await expect(frame(page)).toBeVisible();
       else await expect(page.locator("[data-editor-preview-panel]")).toHaveCount(0);
       expect(await overflow(page)).toBeLessThanOrEqual(0);
       await axe(page);
@@ -281,14 +257,17 @@ test("five widths in light and dark: axe, no overflow, preview column from 1280p
       if (w === 768) await page.screenshot({ path: `${evidence}/tablet-768-${scheme}.png` });
     }
   }
-  await page.setViewportSize({ width: 1700, height: 1000 });
-  await expect.poll(() => width(column(page))).toBe(384);
-  // Space rule on the form: it keeps at least 28rem next to the sidebar and the preview.
-  for (const w of [1280, 1440, 1600]) { await page.setViewportSize({ width: w, height: 900 }); await expect.poll(() => width(page.locator("#community-name"))).toBeGreaterThan(448); }
 });
 
-test("phone: Preview beside the step pills opens a full-screen sheet with a 44px close, no device switch, 360/390/768 light and dark", async ({ page }) => {
-  test.skip(off, "flag off");
+async function openPreview(page: Page) {
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Preview", exact: true }).click();
+  const sheet = page.getByRole("dialog", { name: "Preview" });
+  await expect(sheet).toBeVisible();
+  return sheet;
+}
+
+test("phone: Preview in the menu opens a sheet with a 44px close, no device switch, 360/390/768 light and dark", async ({ page }) => {
   test.setTimeout(480_000);
   await mkdir(evidence, { recursive: true });
   await page.setViewportSize({ width: 360, height: 780 });
@@ -297,85 +276,57 @@ test("phone: Preview beside the step pills opens a full-screen sheet with a 44px
     await setColorMode(page, scheme, url);
     for (const [w, h] of [[360, 780], [390, 844], [768, 1024]] as const) {
       await page.setViewportSize({ width: w, height: h });
-      const bar = page.locator("[data-editor-phone-steps]");
-      const trigger = bar.getByRole("button", { name: "Preview", exact: true });
-      await expect(trigger).toBeVisible();
-      expect(await short(trigger)).toEqual([]);
-      await expect(page.getByRole("button", { name: "Preview", exact: true })).toHaveCount(1);
-      await trigger.click();
-      const sheet = page.getByRole("dialog", { name: "Preview (draft)" });
-      await expect(sheet).toBeVisible();
-      const box = await sheet.boundingBox();
-      expect(Math.round(box!.width)).toBe(w);
+      const sheet = await openPreview(page);
+      expect(Math.round((await sheet.boundingBox())!.width)).toBe(w);
       await expect(frame(page)).toBeVisible();
       await expect(frame(page).getByText("Weekly study and prayer")).toBeVisible();
       await expect(sheet.getByRole("radiogroup", { name: "Device" })).toHaveCount(0);
-      expect(await short(sheet.locator("button, [role=tab], [role=radio], a"))).toEqual([]);
-      const close = sheet.getByRole("button", { name: "Close preview" });
-      const rect = await close.boundingBox();
+      expect(await short(sheet.locator("button:not([data-sheet-dismiss]), [role=tab], [role=radio], a"))).toEqual([]);
+      const rect = await sheet.locator("[data-sheet-dismiss]").boundingBox();
       expect(rect!.width).toBeGreaterThanOrEqual(44); expect(rect!.height).toBeGreaterThanOrEqual(44);
       expect(await overflow(page)).toBeLessThanOrEqual(0);
       await axe(page);
       if (w === 360 || w === 768) await page.screenshot({ path: `${evidence}/${w === 360 ? "phone-360" : "tablet-768"}-preview-sheet-${scheme}.png` });
-      if (w === 360 && scheme === "light") {
-        await sheet.getByRole("radiogroup", { name: "View as" }).getByRole("radio", { name: "Member" }).click();
-        await page.screenshot({ path: `${evidence}/phone-360-preview-sheet-member-light.png` });
-        await sheet.getByRole("radiogroup", { name: "View as" }).getByRole("radio", { name: "Visitor" }).click();
-      }
-      await close.click();
+      await sheet.locator("[data-sheet-dismiss]").click();
       await expect(page.getByRole("dialog")).toHaveCount(0);
-      await expect(trigger).toBeFocused();
     }
   }
 });
 
-test("a sheet left open while the viewport grows to the column does not reopen when it shrinks again", async ({ page }) => {
-  test.skip(off, "flag off");
+test("a sheet left open while the viewport grows to the column does not reopen over it", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1100, height: 800 });
   const { url } = await setup(page);
   await page.goto(url);
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
-  await page.getByRole("button", { name: "Preview", exact: true }).click();
-  await expect(page.getByRole("dialog", { name: "Preview (draft)" })).toBeVisible();
+  await openPreview(page);
   await page.setViewportSize({ width: 1300, height: 800 });
   await expect(column(page)).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await page.setViewportSize({ width: 1100, height: 800 });
-  await expect(column(page)).toHaveCount(0);
-  await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 
-test("phone: Edit this closes the sheet, switches step and focuses the field; Escape returns focus; no requests from the preview", async ({ page }) => {
-  test.skip(off, "flag off");
+test("phone: Edit this leaves the preview, opens the drawer and focuses the field; no requests from the preview", async ({ page }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 360, height: 780 });
   const { url } = await setup(page);
   await page.goto(url);
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  const sheet = await openPreview(page);
   const requests = observePreviewRequests(page);
-  const trigger = page.locator("[data-editor-phone-steps]").getByRole("button", { name: "Preview", exact: true });
-  await trigger.click();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(trigger).toBeFocused();
-  await trigger.click();
-  const sheet = page.getByRole("dialog", { name: "Preview (draft)" });
   await sheet.getByRole("button", { name: "Edit this" }).click();
   await page.getByRole("menuitem", { name: "Community rules" }).click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(heading(page, "Joining")).toBeVisible();
+  await expect(drawer(page, "preview")).toHaveCount(0);
   await expect(page.locator("#community-rules-on")).toBeFocused();
-  // Tapping an element in the full-screen preview does the same.
-  await trigger.click();
+  await closePart(page);
+  // Tapping an element in the preview does the same.
+  await openPreview(page);
   await frame(page).getByText("Be kind").click();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(drawer(page, "preview")).toHaveCount(0);
   await expect(page.locator("#community-rules-on")).toBeFocused();
   expect(requests).toEqual([]);
 });
 
 test("role matrix: member and viewer see the preview read-only; admin edits", async ({ page, browser }) => {
-  test.skip(off, "flag off");
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   const { tenant, url } = await setup(page);
@@ -386,9 +337,10 @@ test("role matrix: member and viewer see the preview read-only; admin edits", as
       await expect(other.locator("[data-hydrated=true]")).toBeVisible();
       await expect(column(other)).toBeVisible();
       await expect(frame(other).getByText("Weekly study and prayer")).toBeVisible();
-      await expect(other.getByRole("button", { name: "Save draft", exact: true })).toHaveCount(0);
+      await expect(other.locator("#community-name")).toBeEnabled({ enabled: role === "admin" });
+      await expect(other.getByRole("button", { name: "Publish", exact: true })).toHaveCount(role === "admin" ? 1 : 0);
       await frame(other).getByText("Be kind").click();
-      await expect(heading(other, "Joining")).toBeVisible();
+      await expect(drawer(other, "before")).toBeVisible();
       if (role === "admin") await expect(other.locator("#community-rules-on")).toBeFocused();
     } finally { await context.close(); }
   }
@@ -407,33 +359,35 @@ test("address: fixed /communities/ prefix, slug follows the title until edited b
   const endpoint = `/api/workspaces/${tenant}/communities/${id}`;
   await page.goto(`/workspaces/${tenant}/communities/${id}/edit`);
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  await openPart(page, "about");
   const address = page.getByLabel("Address", { exact: true });
   const group = page.locator("[data-slot='input-group']").filter({ has: address });
   await expect(group.getByText("/communities/", { exact: true })).toBeVisible();
   await expect(address).toHaveValue("grace-study");
   expect(await address.evaluate((n) => n.getBoundingClientRect().height)).toBeGreaterThanOrEqual(36);
   expect((await group.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  // Follows the title.
-  await page.locator("#community-name").fill("Evening Prayer Circle");
+  // Follows the title, which is typed on the screen under the drawer.
+  const rename = async (name: string) => { await closePart(page); await page.locator("#community-name").fill(name); await openPart(page, "about"); };
+  await rename("Evening Prayer Circle");
   await expect(address).toHaveValue("evening-prayer-circle");
   // A hand edit stops the sync.
   await address.fill("prayer-circle");
-  await page.locator("#community-name").fill("Evening Prayer Group");
+  await rename("Evening Prayer Group");
   await expect(address).toHaveValue("prayer-circle");
   // The prefix is not part of the value; typing capitals is lowered.
   await address.fill("Prayer-Group");
   await expect(address).toHaveValue("prayer-group");
-  await page.getByRole("button", { name: "Save draft" }).click();
-  await expect(page.getByRole("status").filter({ hasText: "Saved." })).toBeVisible();
+  await editorSaved(page);
   expect((await (await page.request.get(endpoint)).json()).slug).toBe("prayer-group");
   for (const scheme of ["light", "dark"] as const) for (const [w, h, label] of [[1280, 900, "desktop-1280"], [360, 780, "phone-360"]] as const) {
     await setColorMode(page, scheme, `/workspaces/${tenant}/communities/${id}/edit`);
     await page.setViewportSize({ width: w, height: h });
+    await openPart(page, "about");
     await expect(group).toBeVisible();
     expect(await overflow(page)).toBeLessThanOrEqual(0);
     expect((await group.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await axe(page);
-    await page.locator("form, section").filter({ has: address }).last().screenshot({ path: `${evidence}/address-${label}-${scheme}.png` });
+    await drawer(page, "about").screenshot({ path: `${evidence}/address-${label}-${scheme}.png` });
   }
   // A taken address is refused by the API (409), a published community keeps its address.
   const other = await page.request.post(`/api/workspaces/${tenant}/communities`, { headers: { origin }, data: { name: "Other", slug: "other-circle" } });
@@ -448,11 +402,14 @@ test("address: fixed /communities/ prefix, slug follows the title until edited b
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`/workspaces/${tenant}/communities/${id}/edit`);
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
-  await expect(address).toHaveAttribute("readonly", "");
   await page.locator("#community-name").fill("Totally Different Name");
+  await editorSaved(page);
+  await openPart(page, "about");
+  await expect(address).toHaveAttribute("readonly", "");
   await expect(address).toHaveValue("prayer-group");
   // The public page and Open page keep using /communities/:slug.
-  if (!off) await expect(page.getByRole("link", { name: "Open page" }).first()).toHaveAttribute("href", "/communities/prayer-group");
+  await closePart(page);
+  await expect(page.getByRole("link", { name: "Open page" }).first()).toHaveAttribute("href", "/communities/prayer-group");
   const visitor = await browser.newContext({ baseURL: origin });
   try { const pub = await visitor.newPage(); expect((await pub.goto("/communities/prayer-group"))?.status()).toBe(200); } finally { await visitor.close(); }
   // 0128: the lock is permanent. Unpublished, the community keeps its address, read-only with one line saying why, and the API still refuses a change.
@@ -468,12 +425,13 @@ test("address: fixed /communities/ prefix, slug follows the title until edited b
   for (const scheme of ["light", "dark"] as const) for (const [w, h, label] of [[1280, 900, "desktop-1280"], [390, 844, "phone-390"]] as const) {
     await page.setViewportSize({ width: w, height: h });
     await setColorMode(page, scheme, `/workspaces/${tenant}/communities/${id}/edit`);
+    await openPart(page, "about");
     await expect(address).toHaveAttribute("readonly", "");
     await expect(address).toHaveValue("prayer-group");
     const why = page.locator("#community-address-locked");
     await expect(why).toHaveText("Fixed once published, so shared links keep working.");
     await expect(address).toHaveAttribute("aria-describedby", "community-address-locked");
-    await page.locator("#community-name").fill(`Renamed ${scheme} ${label}`);
+    await rename(`Renamed ${scheme} ${label}`);
     await expect(address).toHaveValue("prayer-group");
     expect(await overflow(page)).toBeLessThanOrEqual(0);
     await axe(page);

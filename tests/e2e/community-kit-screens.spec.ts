@@ -1,3 +1,4 @@
+import { openPart } from "./helpers/community-editor";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
@@ -112,12 +113,8 @@ test("community screens from the kit: categories editor screenshots", async ({ b
   for (const [name, hostsOnly] of [["Announcements", true], ["Prayer requests", false]] as const)
     expect((await owner.request.post(`${api}/communities/${community.id}/categories`, { headers: { origin }, data: { name, hostsOnly } })).ok()).toBe(true);
   await shoot(owner, "categories-editor", `/workspaces/${tenant}/communities/${community.id}/edit`, async (page) => {
-    // Phones show the steps behind a "Show all steps" button.
-    const collapsed = page.getByRole("button", { name: /Show all steps/ });
-    await expect(collapsed.or(page.getByRole("navigation", { name: "Community setup" })).first()).toBeVisible({ timeout: 300_000 });
-    if (await collapsed.isVisible()) await collapsed.click();
-    await page.getByRole("button", { name: /^Channels/ }).last().click();
-    if (await page.getByRole("dialog").isVisible()) await page.keyboard.press("Escape");
+    await expect(page.locator("[data-community-editor]")).toBeVisible({ timeout: 300_000 });
+    await openPart(page, "channels");
     await expect(page.getByRole("list", { name: "Forum categories" }).getByRole("listitem")).toHaveCount(3, { timeout: 60_000 });
   });
 });

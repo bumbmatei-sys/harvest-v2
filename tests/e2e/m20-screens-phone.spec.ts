@@ -1,3 +1,4 @@
+import { openPart } from "./helpers/community-editor";
 import { mkdir, readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
@@ -81,7 +82,7 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     await phone.keyboard.press("Escape");
     // The owner turns member links on in the editor's Joining step (one switch row; saved at once).
     await owner.page.goto(`/workspaces/${tenant}/communities/${community.id}/edit`);
-    await owner.page.getByRole("navigation", { name: "Community setup" }).getByRole("button", { name: /Joining/ }).click();
+    await openPart(owner.page, "join");
     const invites = owner.page.locator("[data-member-invite-setting]").getByRole("switch", { name: "Member invite links" });
     await expect(invites).not.toBeChecked();
     await invites.click();
@@ -262,7 +263,7 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     await segment(moderator.page, "Support").click();
     await expect(moderator.page.locator("[data-support-list=member]")).toBeVisible();
     await host.goto(`/workspaces/${tenant}/communities/${community.id}/edit`);
-    await host.getByRole("navigation", { name: "Community setup" }).getByRole("button", { name: /People/ }).click();
+    await openPart(host, "members");
     const access = host.locator(`[data-support-access="${moderatorId}"]`).getByRole("switch");
     await expect(access).not.toBeChecked();
     await expect(host.locator(`[data-support-access="${memberId}"]`)).toHaveCount(0);
