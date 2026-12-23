@@ -13,4 +13,5 @@ cp cloudflare/open-next.config.ts.in open-next.config.ts
 HARVEST_WORKER_BUILD=1 NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS="${NODE_OPTIONS:-} --max-old-space-size=8192" cloudflare/tooling/node_modules/.bin/opennextjs-cloudflare build --skipWranglerConfigCheck
 node scripts/cf-patch-opennext.mjs
 node scripts/cf-share-manifests.mjs
+node scripts/cf-share-route-handlers.mjs
 node scripts/cf-split-server.mjs
