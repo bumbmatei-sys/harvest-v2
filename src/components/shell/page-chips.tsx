@@ -25,6 +25,6 @@ export function PageChips({ pair, current, only, phone = false }: { /** The copy
   if (items.length < 2) return null;
   // The phone's copy is part of the header band, between the title and the search (globals.css, `data-phone-views`).
   return <div className={phone ? "lg:hidden" : "max-lg:hidden"} data-page-chips={pair} data-phone-views={phone ? "" : undefined}>
-    <ChipRow label={t(`views.${pair}`)} labelHidden className="mx-0 px-0" chips={items.map((item) => ({ id: item.id, label: t(`view.${item.id}`), href: item.href, active: item.id === current }))} />
+    <ChipRow label={t(`views.${pair}`)} labelHidden className={phone ? "compact-chips mx-0 px-0" : "mx-0 px-0"} chips={items.map((item) => ({ id: item.id, label: t(`view.${item.id}`), href: item.href, active: item.id === current }))} />
   </div>;
 }

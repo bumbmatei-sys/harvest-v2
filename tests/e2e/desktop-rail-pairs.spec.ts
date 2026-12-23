@@ -62,15 +62,19 @@ test("desktop rail: two entries with chips, and Saved on the profile", async ({ 
 
   // Phone: one header band (title, Chats / Communities, search) at the same height on both views.
   await page.setViewportSize({ width: 390, height: 844 });
-  const places: number[][] = [];
+  const places: number[][] = [], chipLooks: string[][] = [];
   for (const path of ["/account/connect", "/account/communities"]) {
     await page.goto(path);
     const views = page.locator("[data-phone-views]"), search = page.getByRole("searchbox").first();
     await expect(views).toBeVisible();
     await expect(search).toBeVisible();
     places.push([(await views.boundingBox())!.y, (await search.boundingBox())!.y]);
+    // The two chips keep their places, sizes and outline whichever is selected.
+    chipLooks.push(await views.getByRole("link").evaluateAll((links) => links.map((link) => { const box = link.getBoundingClientRect(), style = getComputedStyle(link);
+      return [box.x, box.y, box.width, box.height, style.borderTopWidth, link.getAttribute("aria-current") ? "selected" : style.borderTopColor].filter((value, index) => index < 5).join(" "); })));
   }
   expect(places[1]).toEqual(places[0]);
+  expect(chipLooks[1]).toEqual(chipLooks[0]);
 
   // Home asks a new account to set itself up first.
   expect((await page.request.post("/api/account/onboarding", { headers: { origin }, data: { action: "save", name: "Paul Grant", locale: null, cityRegion: null } })).ok()).toBe(true);
