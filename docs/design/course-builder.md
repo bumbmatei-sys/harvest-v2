@@ -25,6 +25,7 @@ Editor, both kinds (`catalog-editor.tsx`)
 - [ ] States: draft, publish (with what is missing), unpublish, archive (confirm); read only for those who cannot edit; archived is read only
 - [ ] Save keeps the whole draft with the version; "changed elsewhere" with Reload; leave-without-saving question
 - [ ] Access: Public, Link only, Community members; communities' shelves on/off; member counts (1 to 4 withheld); share link; change while published
+- [ ] New: with no community yet, "New community" right in Access (short create, comes back chosen)
 - [ ] Sales page (`sales-page-editor.tsx`): subtitle, long text (block editor), what is included (12), about (heading, text, photo), FAQ (12),
       closing quote and button label, shown-only price with a timed sale (countdown), hide/show reviews
 - [ ] Discover listing (opt in) after publish
