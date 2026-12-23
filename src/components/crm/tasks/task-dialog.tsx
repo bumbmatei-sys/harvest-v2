@@ -37,12 +37,13 @@ const sheetButton = "h-12 rounded-[13px] text-sm font-semibold";
  * Create or edit a task. From a record page the record is pre-linked (and kept);
  * from the Tasks page a person and/or company can be picked, or none for a personal task.
  */
-export function TaskDialog({ tenantId, members, currentUserId, task: listed = null, contact = null, company = null, deal = null, variant = "default", compact = false, phoneTrigger = false, rowCover = false, sheet, readOnly = false }: {
+export function TaskDialog({ tenantId, members, currentUserId, task: listed = null, contact = null, company = null, deal = null, variant = "default", compact = false, phoneTrigger = false, rowCover = false, sheet, readOnly = false, deepLink = false }: {
   tenantId: string; members: { id: string; name: string }[]; currentUserId: string; task?: EditableTask | null;
   contact?: Relation; company?: Relation; deal?: Relation; variant?: "default" | "outline" | "ghost"; compact?: boolean; /** On the phone list, a round add button (prototype) replaces the text button. */ phoneTrigger?: boolean;
   /** On the phone list, an edit task's row opens it (prototype) instead of the pencil button; the row's `li` must be `relative`. */ rowCover?: boolean;
   /** With `rowCover`: the row opens the task sheet (complete, edit, close) before the edit form. */ sheet?: TaskSheetInfo;
   /** A member without tasks:write: only the sheet, with Close. */ readOnly?: boolean;
+  /** Opened by its address (a notification): the form is up at once and there is no button. */ deepLink?: boolean;
 }) {
   const t = useTranslations("Tasks");
   // What this form last saved. The list behind it refreshes a moment later, so until then the form reads this: opened again, it shows the saved
@@ -56,7 +57,7 @@ export function TaskDialog({ tenantId, members, currentUserId, task: listed = nu
   const { remove } = useTaskUndo(tenantId);
   const initial = () => ({ contact: task?.contact ?? contact, company: task?.company ?? company, deal: task?.deal ?? deal });
   const organizations = useOrganizationsOn();
-  const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), [links, setLinks] = useState(initial);
+  const [open, setOpen] = useState(deepLink), [busy, setBusy] = useState(false), [error, setError] = useState(""), [links, setLinks] = useState(initial);
   // Below 1024px the form is the shared drawer (title and close stay, swipe closes, Save at the bottom), like every other form; it keeps that shape while open.
   const phone = useFormLayout(open, narrow);
   const [stale, setStale] = useState(false), [peek, setPeek] = useState(false);
@@ -67,7 +68,9 @@ export function TaskDialog({ tenantId, members, currentUserId, task: listed = nu
   const subtasks = edited ?? (task ? detail?.subtasks ?? null : []), repeat = picked ?? (task ? detail?.repeat ?? null : "none");
   // Only the plain "Add task" of the Tasks page answers the phone create menu (`?create=task`), never an edit or a record's own tasks panel.
   useCreateIntent("task", () => change(true), !task && !contact && !company && !deal);
-  function change(value: boolean) { if (busy) return; setOpen(value); if (value) { setError(""); setStale(false); setLinks(initial()); setEdited(null); setPicked(null); } }
+  function change(value: boolean) { if (busy) return; setOpen(value);
+    // Closed, the address no longer asks for the task, so a reload does not open it again.
+    if (!value && deepLink) { const url = new URL(window.location.href); url.searchParams.delete("task"); window.history.replaceState(window.history.state, "", url); } if (value) { setError(""); setStale(false); setLinks(initial()); setEdited(null); setPicked(null); } }
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
     const form = new FormData(event.currentTarget);
@@ -178,9 +181,9 @@ export function TaskDialog({ tenantId, members, currentUserId, task: listed = nu
       </form>
   );
   return <Dialog open={open} onOpenChange={change}>
-    <DialogTrigger asChild>{task
+    {!deepLink && <DialogTrigger asChild>{task
       ? <Button type="button" size="icon-sm" variant="ghost" aria-label={t("editTaskNamed", { task: task.title })} className={rowCover ? "phone-list:hidden" : undefined}><Pencil aria-hidden="true" /></Button>
-      : <Button type="button" size="responsive" variant={variant} className={phoneTrigger ? "phone-list:hidden" : undefined}><Plus aria-hidden="true" />{compact ? t("add") : t("addTask")}</Button>}</DialogTrigger>
+      : <Button type="button" size="responsive" variant={variant} className={phoneTrigger ? "phone-list:hidden" : undefined}><Plus aria-hidden="true" />{compact ? t("add") : t("addTask")}</Button>}</DialogTrigger>}
     {peekSheet}
     {phoneTrigger && !task && <DialogTrigger asChild><PhoneRoundButton label={t("addTask")} data-list-add className="hidden phone-list:inline-flex"><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></DialogTrigger>}
     {phone ? <PhoneSheet open={open} onOpenChange={change}>

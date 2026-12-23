@@ -52,6 +52,7 @@ const exported = {
     office_browser_settings: "user_id",
     home_layouts: "user_id",
     home_pins: "user_id",
+    event_notices: "recipient_user_id",
     community_points_hidden_members: "user_id",
     community_posts: "author_id",
     community_support_threads: "assigned_to member_id",
