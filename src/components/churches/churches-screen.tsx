@@ -256,7 +256,7 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
     else if (fromList.current) setListOpen(true);
     setFiltering(open);
   }
-  const chips = (["all", "following", ...(asked.requests.length ? ["requests" as const] : [])] as const).map((id) => ({ id, label: id === "requests" ? requests("title") : t(`chips.${id}`), active: view === id, href: id === "all" ? "/account/churches" : `/account/churches?show=${id}` }));
+  const chips = (["all", "following", ...(asked.requests.length ? ["requests" as const] : [])] as const).map((id) => ({ id, label: id === "requests" ? requests("title") : t(`chips.${id}`), active: view === id, local: true, href: id === "all" ? "/account/churches" : `/account/churches?show=${id}` }));
   const filterChip = { id: "filters", label: narrowedBy ? t("filtersActive", { count: narrowedBy }) : t("filters"), active: narrowedBy > 0, opener: true, onSelect: () => filtersOpen(true) };
   const search = (className: string) => <InputGroup className={cn("h-11 rounded-[12px]", className)}>
     <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
