@@ -31,10 +31,11 @@ END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.events_search(uuid, text) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.events_search(uuid, text) TO harvest_app;
 --> statement-breakpoint
--- The public event search of Discover: published, listed events of ministries whose public page is published, across ministries, readable signed out.
+-- The public event search of Discover: published, listed events of ministries whose public page is published and Public (an Unlisted page is for those
+-- with the link, so it is in no search), across ministries, readable signed out.
 -- No counts, no drafts, no cancelled and no link-only events. The flag opens only those rows, only to this function, and is cleared before it returns.
 CREATE POLICY public_event_search ON public.bio_pages FOR SELECT TO CURRENT_USER
-  USING (status = 'published' AND current_setting('app.public_event_search', true) = 'on');--> statement-breakpoint
+  USING (status = 'published' AND visibility = 'public' AND current_setting('app.public_event_search', true) = 'on');--> statement-breakpoint
 CREATE POLICY public_event_search ON public.events FOR SELECT TO CURRENT_USER
   USING (status = 'published' AND current_setting('app.public_event_search', true) = 'on');--> statement-breakpoint
 CREATE POLICY public_event_search ON public.event_public_pages FOR SELECT TO CURRENT_USER
@@ -51,7 +52,7 @@ BEGIN
       FROM public.event_public_pages p
       JOIN public.events e ON e.tenant_id = p.tenant_id AND e.id = p.event_id
       JOIN public.bio_pages b ON b.tenant_id = p.tenant_id
-      WHERE p.listed AND e.status = 'published' AND b.status = 'published'
+      WHERE p.listed AND e.status = 'published' AND b.status = 'published' AND b.visibility = 'public'
         AND e.ends_at > coalesce(p_from, clock_timestamp()) AND (p_to IS NULL OR e.starts_at < p_to)
         AND (needle = '' OR position(needle in lower(e.title)) > 0 OR position(needle in lower(coalesce(b.published->>'name', ''))) > 0)
         AND (p_after_start IS NULL OR p_after_id IS NULL OR (e.starts_at, e.id) > (p_after_start, p_after_id))
