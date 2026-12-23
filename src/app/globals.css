@@ -352,6 +352,8 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 [data-slot="button"] { transition-duration: 150ms; transition-timing-function: cubic-bezier(.4,0,.2,1); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 /* The phone dock without its pill row (a section with one page, founder 11 Dec 2026): the content keeps only the tab bar's height free. */
+/* Phones, writing: the keyboard row takes the bottom edge, so the Save and Discard bar waits until the keyboard is closed. */
+@media (max-width: 1023px) { body:has([data-docs-keyboard-bar]) [data-slot="sticky-save-bar"] { display: none; } }
 :root:has([data-phone-dock]:not([data-dock-row])) { --phone-dock-space: 6rem; }
 /* The unified dock's content space: the reference's main keeps 110px free at the bottom. */
 :root:has([data-phone-dock][data-unified-dock]) { --phone-dock-space: 110px; }
