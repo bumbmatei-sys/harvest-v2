@@ -101,7 +101,8 @@ function LessonFiles({ lesson, number, word, context, patch, disabled }: { lesso
   </div>;
 }
 
-function LessonCard({ lesson, number, names, value, open, setOpen, onChange, patch, disabled, problems, context, nested, phone, videoLesson }: {
+function LessonCard({ lesson, number, names, value, open, setOpen, onChange, patch, disabled, problems, context, nested, phone, videoLesson, askRemove }: {
+  askRemove?: (key: string, then: () => void) => void;
   /** Added as a video lesson. */ videoLesson: boolean;
   /** Below 1024px (Harvest Mobile M8, list-block26 rows): a row that opens the lesson full screen in the phone drawer. */ phone: boolean;
   lesson: LessonForm; nested: boolean; number: number; names: Names; value: Value; open: string | null; setOpen: (key: string | null) => void; context: FilesContext;
@@ -125,7 +126,7 @@ function LessonCard({ lesson, number, names, value, open, setOpen, onChange, pat
         </Field>
         <MoveButtons label={word} number={number} disabled={disabled} up={canMoveLesson(value, lesson.key, -1)} down={canMoveLesson(value, lesson.key, 1)}
           onMove={(direction) => onChange(moveLesson(value, lesson.key, direction))} removable
-          onRemove={() => { onChange({ ...value, lessons: value.lessons.filter((item) => item.key !== lesson.key) }); if (expanded) { setOpen(null); setSheet(false); } }} />
+          onRemove={() => { const remove = () => { onChange({ ...value, lessons: value.lessons.filter((item) => item.key !== lesson.key) }); if (expanded) { setOpen(null); setSheet(false); } }; if (askRemove) askRemove(lesson.key, remove); else remove(); }} />
       </div>
       {showVideo ? <Field data-invalid={badVideo ? true : undefined}>
         <FieldLabel htmlFor={videoId}>{t("video")}</FieldLabel>
@@ -192,7 +193,9 @@ function LessonCard({ lesson, number, names, value, open, setOpen, onChange, pat
  * reads as the plain ordered lesson list it always was. Up and down move within a group and, at its edge, into the neighbouring section or level (no
  * dragging, so it works by keyboard and on phones). One lesson body editor is mounted at a time. The server stores the order and checks every rule.
  */
-export function LessonListEditor({ value, onChange: publish, onLabels, disabled, problems, tenantId, files, onFiles }: {
+export function LessonListEditor({ value, onChange: publish, onLabels, disabled, problems, tenantId, files, onFiles, structureOnly = false, askRemove }: {
+  /** A course learners may have progress in: removing a lesson asks first. */ askRemove?: (key: string, then: () => void) => void;
+  /** The phone builder's drawer: sections, levels and names only; the lessons are already on its screen. */ structureOnly?: boolean;
   value: Value; onChange: (next: CourseStructure) => void; onLabels: (next: LabelsForm) => void; disabled: boolean; problems: boolean;
   /** The ministry's private files for the lesson files picker. */ tenantId: string; files: CatalogFile[]; onFiles: (files: CatalogFile[]) => void;
 }) {
@@ -214,7 +217,7 @@ export function LessonListEditor({ value, onChange: publish, onLabels, disabled,
   }
   const number = (key: string) => value.lessons.findIndex((lesson) => lesson.key === key) + 1;
   const sectionName = (index: number, title: string) => title.trim() || t("numbered", { label: names.section.title, number: index });
-  const card = (lesson: LessonForm, nested = false) => <LessonCard key={lesson.key} phone={phone} videoLesson={videoKeys.has(lesson.key)} nested={nested} lesson={lesson} number={number(lesson.key)} names={names} value={value} open={open} setOpen={setOpen}
+  const card = (lesson: LessonForm, nested = false) => <LessonCard key={lesson.key} askRemove={askRemove} phone={phone} videoLesson={videoKeys.has(lesson.key)} nested={nested} lesson={lesson} number={number(lesson.key)} names={names} value={value} open={open} setOpen={setOpen}
     onChange={onChange} patch={patch} disabled={disabled} problems={problems} context={{ tenantId, files, onFiles }} />;
   const addLessonButton = (section?: string) => <>{([true, false] as const).map((video) => <Button key={String(video)} type="button" variant="outline" className="min-h-11" disabled={value.lessons.length >= maxCourseLessons}
     onClick={() => add(video, section)}>{video ? <Video aria-hidden="true" /> : <FileText aria-hidden="true" />}{t(video ? "addVideoLesson" : "addTextLesson", { label: names.lesson.word })}</Button>)}</>;
@@ -236,13 +239,15 @@ export function LessonListEditor({ value, onChange: publish, onLabels, disabled,
         <MoveButtons label={names.section.word} number={index + 1} disabled={disabled} up={canMoveSection(value, key, -1)} down={canMoveSection(value, key, 1)}
           onMove={(direction) => onChange(moveSection(value, key, direction))} removable={canRemoveSection(value, key)} onRemove={() => onChange(removeSection(value, key))} />
       </div>
-      {lessons.length > 0 && <ol aria-label={t("lessonsIn", { name: sectionName(index + 1, section.title) })} className="space-y-3">{lessons.map((lesson) => card(lesson, true))}</ol>}
-      {!disabled && <div className="flex flex-wrap gap-2">{addLessonButton(key)}</div>}
+      {!structureOnly && lessons.length > 0 && <ol aria-label={t("lessonsIn", { name: sectionName(index + 1, section.title) })} className="space-y-3">{lessons.map((lesson) => card(lesson, true))}</ol>}
+      {!structureOnly && !disabled && <div className="flex flex-wrap gap-2">{addLessonButton(key)}</div>}
     </li>;
   }
 
   let body: React.ReactNode;
-  if (!value.lessons.length && !value.sections.length && !value.levels.length) {
+  if (structureOnly && !showsStructure(value)) {
+    body = !disabled && <div className="flex flex-wrap gap-2">{addSectionButton()}{addLevelButton}</div>;
+  } else if (!value.lessons.length && !value.sections.length && !value.levels.length) {
     body = <EmptyState icon={BookOpen} title={t("empty")} size="compact" solid
       action={!disabled ? <div className="flex flex-wrap justify-center gap-2">{addLessonButton()}{addSectionButton()}{addLevelButton}</div> : undefined} />;
   } else if (!showsStructure(value)) {

@@ -88,7 +88,8 @@ export function CatalogFilePicker({ tenantId, value, onChange, files, onFiles, d
   const busy = stage !== "";
   return <div className="space-y-5">
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-    <section aria-labelledby="catalog-files-chosen" className="space-y-3">
+    {/* Nothing chosen and nothing to choose from: the library's one line says it. */}
+    {(chosen.length > 0 || available.length > 0) && <section aria-labelledby="catalog-files-chosen" className="space-y-3">
       <h3 id="catalog-files-chosen" className="text-base font-semibold">{heading}</h3>
       {chosen.length === 0
         ? <EmptyState icon={Paperclip} title={t("noneChosen")} size="compact" solid />
@@ -104,7 +105,7 @@ export function CatalogFilePicker({ tenantId, value, onChange, files, onFiles, d
             </span>
           </li>)}
         </ol>}
-    </section>
+    </section>}
     {!disabled && <section aria-labelledby="catalog-files-library" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 id="catalog-files-library" className="text-base font-semibold">{t("library")}</h3>

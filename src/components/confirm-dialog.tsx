@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Spinner } from "@/components/ui/spinner";
+import { Button } from "@/components/ui/button";
 import { runConfirm, type ConfirmResult } from "@/lib/confirm-flow";
 
 /**
@@ -13,7 +14,11 @@ import { runConfirm, type ConfirmResult } from "@/lib/confirm-flow";
  * from the tab order, so keyboard focus stays where it is) and the dialog cannot be dismissed. A thrown error or a
  * returned message keeps it open. All text comes from the caller; it never fetches or decides permissions.
  */
-export function ConfirmDialog({ trigger, open, onOpenChange, tone = "destructive", title, description, confirmLabel, cancelLabel, busyLabel, failedLabel, onConfirm, returnFocusRef }: {
+export function ConfirmDialog({ trigger, open, onOpenChange, tone = "destructive", title, description, confirmLabel, cancelLabel, busyLabel, failedLabel, onConfirm, returnFocusRef, keepFirst = false, otherLabel, onOther }: {
+  /** A second way out that keeps the work ("Hide it instead"). */
+  otherLabel?: string; onOther?: () => void;
+  /** Staying is the expected choice (leaving would lose work): Cancel is the filled button. */
+  keepFirst?: boolean;
   /** Element that opens the dialog (rendered with asChild). Omit when `open` is controlled elsewhere. */
   trigger?: React.ReactNode;
   open?: boolean; onOpenChange?: (open: boolean) => void;
@@ -51,8 +56,9 @@ export function ConfirmDialog({ trigger, open, onOpenChange, tone = "destructive
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
       <span role="status" className="sr-only">{busy ? (busyLabel ?? confirmLabel) : ""}</span>
       <AlertDialogFooter>
-        <AlertDialogCancel size="responsive" className={blockedClass} {...blocked}>{cancelLabel}</AlertDialogCancel>
-        <AlertDialogAction size="responsive" variant={tone === "destructive" ? "destructive" : "default"} className={blockedClass} {...blocked} onClick={(event) => void confirm(event)}>
+        <AlertDialogCancel size="responsive" variant={keepFirst ? "default" : "outline"} className={blockedClass} {...blocked}>{cancelLabel}</AlertDialogCancel>
+        {otherLabel && <Button type="button" variant="secondary" className="min-h-11" disabled={busy} onClick={onOther}>{otherLabel}</Button>}
+        <AlertDialogAction size="responsive" variant={tone === "destructive" ? "destructive" : keepFirst ? "outline" : "default"} className={blockedClass} {...blocked} onClick={(event) => void confirm(event)}>
           {busy && <Spinner decorative />}{busy ? (busyLabel ?? confirmLabel) : confirmLabel}</AlertDialogAction>
       </AlertDialogFooter>
     </AlertDialogContent>

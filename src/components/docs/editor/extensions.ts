@@ -86,11 +86,11 @@ export const BlockFocus = Extension.create({
 
 export type EditorLabels = { placeholder: string; summary: string };
 /** The Docs editor's extension set: the shared rich-text base (Tiptap StarterKit) plus tables, checklists, toggles, colours, alignment, banners, columns and an outline block. */
-export function docExtensions(labels: EditorLabels): AnyExtension[] {
+export function docExtensions(labels: EditorLabels, linkHref: (value: unknown) => string | null = safeDocHref): AnyExtension[] {
   return [
     StarterKit.configure({
       heading: { levels: [1, 2, 3, 4] }, blockquote: false,
-      link: { openOnClick: false, autolink: true, defaultProtocol: "https", protocols: ["https"], isAllowedUri: (url) => safeDocHref(url) !== null, HTMLAttributes: { rel: "nofollow noopener noreferrer ugc", target: "_blank" } },
+      link: { openOnClick: false, autolink: true, defaultProtocol: "https", protocols: ["https"], isAllowedUri: (url) => linkHref(url) !== null, HTMLAttributes: { rel: "nofollow noopener noreferrer ugc", target: "_blank" } },
     }),
     TextStyle, Color, Highlight.configure({ multicolor: true }),
     TextAlign.configure({ types: ["heading", "paragraph"] }),

@@ -9114,7 +9114,13 @@
       "insert": "Insert",
       "indent": "Indent",
       "outdent": "Outdent",
-      "closeKeyboard": "Close keyboard"
+      "closeKeyboard": "Close keyboard",
+      "textShort": "Text",
+      "lists": "Lists",
+      "done": "Done",
+      "orderedList": "Numbered list",
+      "linkRefused": "Use an https, http or email link.",
+      "headingShort": "H{level}"
     },
     "pageTitleField": "Page title",
     "addAsNewPages": "Add as new pages",
@@ -11601,7 +11607,8 @@
       "outline": "Outline",
       "outlinePlaceholder": "One point per line",
       "outlineInvalid": "Up to 30 points of 200 characters each.",
-      "addVideo": "Add a video"
+      "addVideo": "Add a video",
+      "linkRefused": "This link can't be used: {link}. Use an https, http or email link."
     },
     "structure": {
       "namesTitle": "Names",
@@ -11736,7 +11743,10 @@
       "publishCourse": "Publish course",
       "saved": "Saved",
       "addSection": "Add {label}",
-      "videoMinutes": "Video · {minutes} min"
+      "videoMinutes": "Video · {minutes} min",
+      "notSaved": "Not saved yet",
+      "saveChanges": "Save changes",
+      "author": "Author"
     },
     "lessonScreen": {
       "header": "{label} {number}",
@@ -11761,7 +11771,16 @@
       "new": "New {label}",
       "length": "Length",
       "lengthMinutes": "Minutes",
-      "minutes": "{minutes} min"
+      "minutes": "{minutes} min",
+      "placeholder": "Write something for your learners, or leave it empty."
+    },
+    "remove": {
+      "title": "Remove this lesson?",
+      "count": "{count} people's progress in it is removed too.",
+      "few": "A few people's progress in it is removed too.",
+      "none": "Learners' progress and notes in it are removed too.",
+      "confirm": "Remove",
+      "hide": "Hide it instead"
     }
   },
   "Ads": {
