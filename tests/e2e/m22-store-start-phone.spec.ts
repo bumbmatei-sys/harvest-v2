@@ -122,7 +122,8 @@ test("M22 on phones: Store Dashboard with Start selling, start steps and Tools; 
   await page.goto(`${root}/products`);
   await expect(page.getByRole("heading", { level: 1, name: "Products" })).toBeVisible();
   await expect(page.locator("[data-phone-tabs]")).toBeHidden();
-  // The phone menu's markup (hidden at this width) links the Store tab here; nothing visible on the desktop does.
-  await expect(page.locator(`a[href="${root}/store"]`).filter({ visible: true })).toHaveCount(0);
+  // The desktop page chips are the one visible way back to the Store; the phone menu's link (hidden at this width) is not another.
+  await expect(page.locator(`a[href="${root}/store"]`).filter({ visible: true })).toHaveCount(1);
+  await expect(page.locator(`[data-store-tabs] a[href="${root}/store"]`)).toBeVisible();
   await audit(page, "products-1440", false);
 });

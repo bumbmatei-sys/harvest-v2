@@ -77,8 +77,10 @@ test("Header band: chips without a search stay at the top, the header catches ta
   }
   // Chips and no search: the chips open the page, not the bottom of it.
   await page.goto(`${root}/store/access`);
-  await expect(page.locator("[data-store-access] [data-chip]").first()).toBeVisible();
-  expect((await page.locator("[data-store-access] [data-chip]").first().boundingBox())!.y).toBeLessThan(140);
+  // The Store's page chips are drawn for wide screens only; a phone's first chips are this screen's own.
+  const chips = page.locator("[data-store-access] [data-chip]").filter({ visible: true });
+  await expect(chips).toHaveText(["All", "Communities", "Courses", "Downloads"]);
+  expect((await chips.first().boundingBox())!.y).toBeLessThan(140);
 
   // An empty spot of the header, with a row scrolled under it, opens nothing.
   await page.goto(`${root}/crm/people`);

@@ -40,26 +40,38 @@ test("page editor: ministry details, and the Save bar above the phone dock", asy
   await expect(page.locator('[data-detail="email"]')).toContainText("Hidden");
   await expect(page.locator('[data-detail="phone"]')).toContainText("Not added");
   await shots(page, "page-details", 390);
+  // On a phone the pop-up closes a level at a time: Back goes from the Ministry section to the Settings list, then to the page.
+  // Closing it also reads the page again from the server (the preview shows what was just saved): let that land before the next tap.
+  const leaveSettings = async () => {
+    const refreshed = page.waitForResponse((response) => response.request().headers()["rsc"] === "1" && response.url().includes("/link-in-bio?") && !response.url().includes("settings="));
+    await page.goBack();
+    await expect(page.locator("[data-settings-dialog][data-settings-view=list]")).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await (await refreshed).finished();
+  };
   // Edit opens the one form in Settings; closing it comes back to the same step.
   await page.getByRole("link", { name: "Edit details" }).click();
   await expect(page).toHaveURL(/settings=ministry/);
   await expect(page.getByRole("dialog")).toBeVisible();
-  await page.goBack();
+  await leaveSettings();
   await expect(page.locator('[data-detail="denomination"]')).toBeVisible();
 
-  // With unsaved page edits, Edit details opens without a warning, and the edit and the step are still there after.
-  await page.getByRole("button", { name: "Back" }).last().click();
+  // With unsaved page edits, Edit details opens without a warning, and the edit and the step are still there after. A phone moves between steps
+  // by the numbered circles.
+  const step = (name: RegExp) => page.locator("[data-editor-phone-steps]").getByRole("button", { name });
+  await step(/Profile/).click();
   await page.getByLabel("Short bio (one line)").fill("Unsaved line");
-  await page.getByRole("button", { name: "Next" }).last().click();
+  await step(/Ministry details/).click();
   await page.getByRole("link", { name: "Edit details" }).click();
   await expect(page).toHaveURL(/settings=ministry/);
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
-  await page.goBack();
+  await leaveSettings();
   await expect(page.locator('[data-detail="denomination"]')).toBeVisible();
-  await page.getByRole("button", { name: "Back" }).last().click();
+  await step(/Profile/).click();
   await expect(page.getByLabel("Short bio (one line)")).toHaveValue("Unsaved line");
   await page.getByLabel("Short bio (one line)").fill("");
-  await page.getByRole("button", { name: "Next" }).last().click();
+  await step(/Ministry details/).click();
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(page.locator('[data-detail="denomination"]')).toBeVisible();

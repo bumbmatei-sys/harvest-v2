@@ -55,7 +55,12 @@ async function selectBrand(page: Page, brand: string) {
   }
 }
 async function theme(page: Page, brand: keyof typeof themeNames, mode: "light" | "dark") {
-  await selectBrand(page, themeNames[brand]);
+  // /appearance is the Settings pop-up, which hides the account menu behind it: choose on its own tiles there.
+  const popup = new URL(page.url()).searchParams.get("settings") === "appearance";
+  if (popup) {
+    await page.getByRole("dialog").getByTestId(`appearance-theme-${brand}`).click();
+    await page.getByRole("dialog").getByTestId(`appearance-mode-${mode}`).click();
+  } else await selectBrand(page, themeNames[brand]);
   await expect(page.locator("html")).toHaveAttribute("data-brand-theme", brand);
   if (await page.locator("html").getAttribute("data-theme") !== mode) await page.getByRole("button", { name: new RegExp(`^Switch to ${mode}`) }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
@@ -129,11 +134,12 @@ async function matrix(page: Page, screen: string) {
     await theme(page, brand, mode);
     if (screen === "contact-detail") await surfaces(page, `${brand}-${mode}`);
     if (screen === "appearance") {
-      // The selected theme tile's outline (the kit radio tile hides the radio itself) against the card it sits on.
-      const colors = await page.locator('[data-testid^="appearance-theme-"]:has([data-state="checked"]) > div').first().evaluate((frame) => ({
-        border: getComputedStyle(frame).borderTopColor,
-        background: getComputedStyle(frame.closest('[data-slot="card"]')!).backgroundColor,
-      }));
+      // The selected theme tile's outline (the radio itself is unseen) against the pop-up it sits on.
+      const colors = await page.locator('[data-testid^="appearance-theme-"]:has([data-state="checked"])').first().evaluate((tile) => {
+        let behind: Element | null = tile.parentElement;
+        while (behind && getComputedStyle(behind).backgroundColor === "rgba(0, 0, 0, 0)") behind = behind.parentElement;
+        return { border: getComputedStyle(tile).borderTopColor, background: getComputedStyle(behind!).backgroundColor };
+      });
       const luminance = (color: string) => {
         const channels = color.match(/[\d.]+/g)!.slice(0, 3).map(Number).map((value) => { const c = value / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
         return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
@@ -372,11 +378,8 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   await expect(page.getByRole("radiogroup", { name: "Color mode" }).getByRole("radio")).toHaveCount(3);
   await expect(page.locator('[data-preview-brand="original"]').first()).toBeVisible();
   await expect(page.locator('[data-preview-brand="terracotta"]').first()).toBeVisible();
-  await page.getByRole("textbox", { name: "Find a theme" }).fill("honey");
-  await expect(page.getByRole("radiogroup", { name: "Themes" }).getByRole("radio")).toHaveCount(2);
-  await page.getByRole("button", { name: "Clear theme search" }).click();
-  await expect(page.getByRole("combobox", { name: "Ministry theme" })).toHaveText("Original");
-  await expect(page.getByRole("button", { name: "Save appearance" })).toBeDisabled();
+  // Only each person's own theme is offered: there is no ministry theme control (founder decision, 13 Dec 2026).
+  await expect(page.getByRole("combobox", { name: "Ministry theme" })).toHaveCount(0);
   expect((await page.request.patch(`/api/workspaces/${tenantId}/appearance`, { headers: { origin }, data: { brandTheme: "studio" } })).status()).toBe(400);
   expect((await page.request.patch(`/api/workspaces/${tenantId}/appearance`, { headers: { origin }, data: { brandTheme: "terracotta" } })).status()).toBe(200);
   await page.getByTestId("appearance-theme-original").click();
@@ -384,12 +387,13 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-brand-theme", "original");
   await expect(page.locator("html")).toHaveAttribute("data-workspace-theme", "terracotta");
-  await expect(page.getByRole("combobox", { name: "Ministry theme" })).toHaveText("Terracotta");
-  await page.getByRole("button", { name: "Ministry default" }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-brand-theme", "terracotta");
+  // With no choice of their own on this browser, a person gets the ministry's stored theme.
+  await page.evaluate(() => localStorage.removeItem("harvest-brand-theme"));
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-brand-theme", "terracotta");
   await matrix(page, "appearance");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "Account menu" }).click();
   await capture(page, "account-menu-terracotta-dark");
   await page.keyboard.press("Escape");
