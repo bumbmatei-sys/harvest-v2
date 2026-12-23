@@ -178,6 +178,15 @@ test("money: one ledger in both views; record, edit, void, plan; viewer sees tot
     await expect(phone.locator("[data-money-footer]")).toBeHidden();
     await expect(phone.locator("[data-money-screen] header")).toBeHidden();
     await audit(phone, "finance-390", true);
+    // Gift and expense details: a full screen with the curved header band and the round back button.
+    await phone.locator("[data-money-list] button", { hasText: "Flight deposit" }).click();
+    const detail = phone.locator("[data-money-sheet]");
+    await expect(detail.locator(".phone-header-curve")).toBeVisible();
+    // The sheet is portalled outside the screen and still has the money colours.
+    await expect(detail).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+    await audit(phone, "detail-390", true);
+    await detail.getByTestId("phone-detail-back").click();
+    await expect(detail).toBeHidden();
     await phone.goto(`/workspaces/${tenant}/giving/ledger/budget?project=${project}`);
     await hydrated(phone);
     await audit(phone, "budget-390", true);
