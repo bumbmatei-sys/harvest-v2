@@ -61,18 +61,20 @@ async function serving(db: Database, userId: string, tenant: string) {
   return { shifts, canAssign };
 }
 
-/** Everything the church page shows: the church, what it made public (communities and events) and whether Serving applies to this person. */
+/** Everything the church page shows: the church, what it made public (communities, courses and events) and whether Serving applies to this person. */
 export async function churchPage(db: Database, userId: string, rawTenant: string) {
   const tenant = z.uuid().safeParse(rawTenant);
   if (!churchDirectoryListingEnabled() || !tenant.success) throw missing();
   const church = await card(db, userId, tenant.data);
   if (!church) throw missing();
   const nothing = <T>(value: T) => (error: unknown) => { if (error instanceof AccessError && error.status === 404) return value; throw error; };
-  const [communities, address] = await Promise.all([
-    publicCreatorPage(db, tenant.data, { type: "community" }).then((page) => page.items).catch(nothing([])),
+  const listed = (type: "community" | "course") => publicCreatorPage(db, tenant.data, { type }).then((page) => page.items).catch(nothing([]));
+  const [communities, courses, address] = await Promise.all([
+    listed("community"),
+    listed("course"),
     db.execute<{ handle: string | null }>(sql`select public.ministry_address(${tenant.data}::uuid) as handle`).then(({ rows }) => rows[0].handle),
   ]);
   const events = address ? await publicMinistryEvents(db, address).catch(nothing([])) : [];
   const following = (await withUser(db, userId, (tx) => tx.select({ id: churchFollows.tenantId }).from(churchFollows).where(and(eq(churchFollows.userId, userId), eq(churchFollows.tenantId, tenant.data))))).length > 0;
-  return { following, church: { ...church, logo: logo(church), cover: church.hasCover ? image(church, "cover") : null }, communities, events, eventsHandle: events.length ? address : null, serving: await serving(db, userId, tenant.data) };
+  return { following, church: { ...church, logo: logo(church), cover: church.hasCover ? image(church, "cover") : null }, communities, courses, events, eventsHandle: events.length ? address : null, serving: await serving(db, userId, tenant.data) };
 }

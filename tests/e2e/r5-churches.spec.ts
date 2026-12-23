@@ -45,10 +45,10 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
   await mkdir(dir, { recursive: true });
   const admin = await discoverAdmin();
   const suffix = randomUUID().slice(0, 6);
-  const names = { grace: `Harbour Church ${suffix}`, hope: `Hilltop Fellowship ${suffix}` };
+  const names = { grace: `Harbour Church ${suffix}`, hope: `Hilltop Fellowship ${suffix}`, far: `Northern Chapel ${suffix}` };
   const ids: Record<string, string> = {};
   try {
-    for (const [name, city, times, latitude, longitude] of [[names.grace, "Orlando", ["Sunday 10:00"], 35.9601, 14.3601], [names.hope, "Winter Park", ["Sunday 11:00"], 35.943, 14.328]] as const) {
+    for (const [name, city, times, latitude, longitude] of [[names.grace, "Orlando", ["Sunday 10:00"], 35.9601, 14.3601], [names.hope, "Winter Park", ["Sunday 11:00"], 35.943, 14.328], [names.far, "Tampa", ["Sunday 09:00"], 36.5, 14.36]] as const) {
       // One ministry per person: each church has its own signed-in owner.
       const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
       const owner = await context.newPage();
@@ -108,6 +108,14 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     expect(bodies.length).toBeGreaterThan(0);
     for (const body of bodies) expect(body).toContain('"point":{"latitude":35.96,"longitude":14.361}');
     await audit(page, "churches-drawer", "[data-church-drawer]");
+    // "Within" narrows the list to the chosen distance; the chapel 60 km north drops out and comes back.
+    const within = drawer.getByRole("navigation", { name: "Distance" }), farRow = rows.filter({ hasText: names.far });
+    await expect(farRow).toHaveCount(1);
+    await within.getByRole("button", { name: /^(5 mi|10 km)$/ }).click();
+    await expect(farRow).toHaveCount(0);
+    await expect(rows.filter({ hasText: names.grace })).toBeVisible();
+    await within.getByRole("button", { name: "Any distance" }).click();
+    await expect(farRow).toHaveCount(1);
     await page.keyboard.press("Escape");
 
     // On a short screen the list is longer than the drawer: the chips keep their height and can be tapped at once.
@@ -207,6 +215,18 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     expect(900 - (box.y + box.height)).toBeLessThanOrEqual(40);
     await page.locator("[data-church-list]").getByRole("button", { name: "Use my location" }).click();
     for (const name of [names.grace, names.hope]) await expect(page.locator("[data-church-list]").getByTestId("church-row").filter({ hasText: name }).locator("[data-church-distance]")).toHaveCount(1);
+    // Looking somewhere else offers a search of what is in view; the list then holds those churches until "Show all".
+    const listed = page.locator("[data-church-list]").getByTestId("church-row");
+    await expect(map.getByRole("button", { name: "Search this area" })).toHaveCount(0);
+    await page.waitForTimeout(600);
+    await map.getByRole("button", { name: "Zoom in" }).click();
+    await map.getByRole("button", { name: "Search this area" }).click();
+    await expect(listed.filter({ hasText: names.far })).toHaveCount(0);
+    await expect(listed.filter({ hasText: names.grace })).toBeVisible();
+    await expect(map.getByRole("button", { name: "Search this area" })).toHaveCount(0);
+    await page.screenshot({ path: `${dir}/churches-area-1440.png` });
+    await page.locator("[data-church-list]").getByRole("button", { name: "Show all churches" }).click();
+    await expect(listed.filter({ hasText: names.far })).toHaveCount(1);
     for (const mode of ["light", "dark"] as const) {
       await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
       await page.waitForTimeout(800);
@@ -217,5 +237,18 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await expect(map.locator("[data-church-pin]")).toHaveCount(1);
     await map.getByRole("button", { name: `Open ${names.grace}` }).click();
     await expect(page).toHaveURL(new RegExp(`/account/churches/${ids[names.grace]}$`));
+
+    // Location refused: it says so and the list is as before. A street map that fails: the list is the whole screen.
+    await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = (_ok, denied) => denied?.({ code: 1 } as GeolocationPositionError); });
+    await page.goto("/account/churches");
+    const list = page.locator("[data-church-list]");
+    await list.getByRole("button", { name: "Use my location" }).click();
+    await expect(list.getByRole("alert")).toHaveText("Your location is not available");
+    await expect(list.getByTestId("church-row").filter({ hasText: names.grace }).locator("[data-church-distance]")).toHaveCount(0);
+    await page.unroute("**/map-dev/city.pmtiles");
+    await page.route("**/map-dev/city.pmtiles", (route) => route.fulfill({ status: 500 }));
+    await page.goto("/account/churches");
+    await expect(map).toHaveCount(0);
+    await expect(list.getByTestId("church-row").filter({ hasText: names.grace })).toBeVisible();
   } finally { await admin.end(); }
 });

@@ -1,10 +1,11 @@
 "use client";
 
+import { publicHref } from "@/lib/discover-ui";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { Bell, BellOff, CalendarCheck, CalendarDays, Check, ChevronRight, Church, Ellipsis, Flag, Globe, Home, Link2, Mail, MapPin, Navigation, Phone, Share2, Trash2, UsersRound } from "lucide-react";
+import { Bell, BellOff, BookOpen, CalendarCheck, CalendarDays, Check, ChevronRight, Church, Ellipsis, Flag, Globe, Home, Link2, Mail, MapPin, Navigation, Phone, Share2, Trash2, UsersRound } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { NetworkMark } from "@/components/link-in-bio/bio-icons";
@@ -31,6 +32,7 @@ export type ChurchPageData = {
   following: boolean;
   church: ChurchPageCard & { logo: string | null; cover: string | null };
   communities: { id: string; slug: string; name: string; summary: string | null }[];
+  courses: { id: string; slug: string; name: string; summary: string | null }[];
   events: PublicEvent[]; eventsHandle: string | null;
   serving: { shifts: { id: string; roleName: string; title: string; startsAt: string }[]; canAssign: boolean };
 };
@@ -72,7 +74,7 @@ function ListSection({ title, rows, className }: { title: string; rows: Row[]; c
  */
 export function ChurchPage({ data, currentHome }: { data: ChurchPageData; currentHome: { id: string; name: string } | null }) {
   const t = useTranslations("ChurchPage"), list = useTranslations("MyChurches"), bio = useTranslations("LinkInBio.public"), locale = useLocale(), router = useRouter();
-  const { church, communities, events, eventsHandle, serving } = data;
+  const { church, communities, courses, events, eventsHandle, serving } = data;
   const [following, setFollowing] = useState(data.following), [visit, setVisit] = useState(false);
   const [home, setHome] = useState(currentHome), [asking, setAsking] = useState(false), [busy, setBusy] = useState(false), [choosing, setChoosing] = useState(false);
   const mine = home?.id === church.ministryId;
@@ -146,7 +148,7 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
   const pastor = text(fields.pastor), about = text(fields.description);
   const hasServices = services.length > 0 || lines.length > 0, hasContact = contact.length > 0 || links.length > 0, hasServing = serving.canAssign || serving.shifts.length > 0;
   // Two columns on a wide screen only when both have something; otherwise one centred column. On a phone the order classes give one list.
-  const two = (hasServices || !!about || !!pastor || hasServing || communities.length > 0 || !!eventsHandle) && (hasContact || !!destination?.pin);
+  const two = (hasServices || !!about || !!pastor || hasServing || communities.length > 0 || courses.length > 0 || !!eventsHandle) && (hasContact || !!destination?.pin);
   const column = cn("max-lg:contents lg:flex lg:min-w-0 lg:flex-col", two ? "lg:gap-6" : "lg:gap-5");
 
   return <div className="space-y-5" data-church-page="">
@@ -215,6 +217,7 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
           <p className="min-w-0 text-sm break-words">{pastor}</p></div></Section>}
         {about && <Section title={t("about")} className="order-5"><p className="px-4 py-3 text-sm whitespace-pre-line break-words">{about}</p></Section>}
         <ListSection title={t("communities")} className="order-7" rows={communities.map((community) => ({ key: community.id, icon: <UsersRound aria-hidden="true" />, title: community.name, detail: community.summary ?? undefined, href: `/communities/${community.slug}` }))} />
+        <ListSection title={t("courses")} className="order-7" rows={courses.map((course) => ({ key: course.id, icon: <BookOpen aria-hidden="true" />, title: course.name, detail: course.summary ?? undefined, href: publicHref({ type: "course", slug: course.slug }) }))} />
         <ListSection title={t("events")} className="order-8" rows={eventsHandle ? events.map((event) => ({ key: event.slug, icon: <CalendarDays aria-hidden="true" />, title: event.title, detail: when(event.startsAt, event.timeZone), href: `/@${eventsHandle}/events/${event.slug}` })) : []} />
       </div>
       <div className={column}>

@@ -10,19 +10,23 @@ import type { useMapStyle } from "@/components/map/use-map-style";
 import type { ChurchMarks } from "@/server/church-directory";
 
 export type Position = { latitude: number; longitude: number };
-type Box = { west: number; south: number; east: number; north: number };
+export type Box = { west: number; south: number; east: number; north: number };
 const world: Box = { west: -180, south: -85, east: 180, north: 85 };
 const none: ChurchMarks = { points: [], clusters: [] };
+/** Marks a camera move as ours, so it does not count as the person looking somewhere else. */
+const ours = { automatic: true };
 
 const wrap = (longitude: number) => ((((longitude + 180) % 360) + 360) % 360) - 180;
 
 /** The churches' pins for what is in view, from the public map search. The area goes in the request body and is not kept. */
-function Marks({ only, position, onOpen }: { only: Set<string> | null; position: Position | null; onOpen: (id: string) => void }) {
+function Marks({ only, position, onOpen, onLook }: { only: Set<string> | null; position: Position | null; onOpen: (id: string) => void; /** The person moved or zoomed the map: what is in view now. */ onLook: (area: Box) => void }) {
   const t = useTranslations("MyChurches");
   const { map } = useMap();
   const [marks, setMarks] = useState<ChurchMarks>(none);
   const fitted = useRef(false), asked = useRef(position);
   useEffect(() => { asked.current = position; }, [position]);
+  const look = useRef(onLook);
+  useEffect(() => { look.current = onLook; }, [onLook]);
 
   useEffect(() => {
     if (!map) return;
@@ -36,11 +40,13 @@ function Marks({ only, position, onOpen }: { only: Set<string> | null; position:
       if (live && mine === last) setMarks(found);
       return found;
     }
-    function inView() {
+    function view(): Box {
       const bounds = map!.getBounds();
       const west = bounds.getWest(), east = bounds.getEast();
-      void read({ south: Math.max(bounds.getSouth(), -90), north: Math.min(bounds.getNorth(), 90), ...(east - west >= 360 ? { west: -180, east: 180 } : { west: wrap(west), east: wrap(east) }) });
+      return { south: Math.max(bounds.getSouth(), -90), north: Math.min(bounds.getNorth(), 90), ...(east - west >= 360 ? { west: -180, east: 180 } : { west: wrap(west), east: wrap(east) }) };
     }
+    const inView = () => void read(view());
+    const looked = (event: { automatic?: boolean }) => { if (!event.automatic) look.current(view()); };
     // The first time, without the person's position, the map opens around the churches there are.
     async function start() {
       if (fitted.current || asked.current) { fitted.current = true; inView(); return; }
@@ -52,17 +58,19 @@ function Marks({ only, position, onOpen }: { only: Set<string> | null; position:
       // The person may have asked for their own position while this was being read: the map stays with them.
       if (!spots.length || asked.current) return;
       const longitudes = spots.map((spot) => spot.longitude), latitudes = spots.map((spot) => spot.latitude);
-      map!.fitBounds([[Math.min(...longitudes), Math.min(...latitudes)], [Math.max(...longitudes), Math.max(...latitudes)]], { padding: 56, maxZoom: 13, duration: 0 });
+      map!.fitBounds([[Math.min(...longitudes), Math.min(...latitudes)], [Math.max(...longitudes), Math.max(...latitudes)]], { padding: 56, maxZoom: 13, duration: 0 }, ours);
       inView();
     }
     void start();
     map.on("moveend", inView);
-    return () => { live = false; map.off("moveend", inView); };
+    map.on("dragend", looked);
+    map.on("zoomend", looked);
+    return () => { live = false; map.off("moveend", inView); map.off("dragend", looked); map.off("zoomend", looked); };
     // The position is only where the map first opens (read from a ref); a later one moves the map, which reads again.
   }, [map]);
 
   useEffect(() => {
-    if (map && position) map.easeTo({ center: [position.longitude, position.latitude], zoom: 12, duration: 300 });
+    if (map && position) map.easeTo({ center: [position.longitude, position.latitude], zoom: 12, duration: 300 }, ours);
   }, [map, position]);
 
   // While a search or a chip narrows the list, only those churches' own pins are drawn.
@@ -90,7 +98,7 @@ function Marks({ only, position, onOpen }: { only: Set<string> | null; position:
 }
 
 /** Every listed church with a pin, on the street map. */
-export default function ChurchesMap({ style, position, onError, ...marks }: { style: NonNullable<ReturnType<typeof useMapStyle>>; only: Set<string> | null; position: Position | null; onOpen: (id: string) => void; onError: () => void }) {
+export default function ChurchesMap({ style, position, onError, ...marks }: { style: NonNullable<ReturnType<typeof useMapStyle>>; only: Set<string> | null; position: Position | null; onOpen: (id: string) => void; onLook: (area: Box) => void; onError: () => void }) {
   const t = useTranslations("MyChurches");
   return <Map style={style} creditFolded onError={onError} center={position ? [position.longitude, position.latitude] : [0, 20]} zoom={position ? 12 : 1}>
     <Marks {...marks} position={position} />

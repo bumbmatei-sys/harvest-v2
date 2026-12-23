@@ -14206,12 +14206,6 @@
       "stay": "Stay",
       "leave": "Leave"
     },
-    "title": "My notes",
-    "empty": "No notes yet",
-    "emptyDescription": "Notes you write on lessons appear here.",
-    "unavailable": "Course no longer available",
-    "open": "Open lesson",
-    "updated": "Updated {date, date, medium}",
     "choose": "No note open",
     "chooseDescription": "Choose one on the left, or write a new one.",
     "lessonNote": "Lesson note",
@@ -17577,7 +17571,12 @@
     "visitSave": "Add to calendar",
     "visitSheetTitle": "Personal event",
     "visitName": "Event name",
-    "visitAdded": "Added to your calendar"
+    "visitAdded": "Added to your calendar",
+    "searchArea": "Search this area",
+    "showAll": "Show all churches",
+    "areaFailed": "Could not search here",
+    "radiusLabel": "Distance",
+    "anyDistance": "Any distance"
   },
   "MyServing": {
     "title": "Serving",
@@ -17647,7 +17646,8 @@
       "cancel": "Cancel",
       "send": "Send report",
       "sent": "Report sent"
-    }
+    },
+    "courses": "Courses"
   },
   "ChurchListing": {
     "title": "Church directory",

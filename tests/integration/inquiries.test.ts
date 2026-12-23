@@ -143,6 +143,18 @@ it("answers the menu with the open number alone, to the same owner or admin only
   await run(counted, sql`select public.account_delete('DELETE') as v`);
 });
 
+it("lets the minister decline, once, and tells the church", async () => {
+  const declining = "iq-declining";
+  await f.db.insert(users).values({ id: declining, name: declining, email: `${declining}@example.invalid` });
+  const profile = (await saveMinisterProfile(f.db, declining, listing("Declining Person"))).profile.id;
+  expect(await invite(pastor, church, profile)).toBe("sent");
+  const [received] = (await mine(declining)).received;
+  expect(await act(declining, received.id, "decline", "Not this year")).toBe(true);
+  expect(await act(declining, received.id, "accept")).toBe(false);
+  expect((await invitations(pastor, church))!.find((row) => row.ministerId === profile)).toMatchObject({ status: "declined", reply: "Not this year" });
+  await run(declining, sql`select public.account_delete('DELETE') as v`);
+});
+
 it("gives the app role no direct way to the tables", async () => {
   await expect(run(asker, sql`select count(*) as v from inquiries`)).rejects.toThrow();
   await expect(run(asker, sql`select count(*) as v from inquiry_blocks`)).rejects.toThrow();
