@@ -29,6 +29,9 @@ import { getPersonalHome } from "@/server/personal-home";
 import { HomeLine, HomeTile } from "@/components/home/home-group";
 import { avatarTone } from "@/lib/avatar-tone";
 import { HomeLearningCard } from "@/components/home/home-learning-card";
+import { HomeChurchLink } from "@/components/home/home-church-link";
+import { churchDirectoryListingEnabled } from "@/server/church-directory";
+import { homeChurch } from "@/server/home-church";
 import { PublicFrame } from "@/components/connect/public-frame";
 import { PersonalSignOut } from "@/components/connect/personal-sign-out";
 import { BlockHeading } from "@/components/home/block-heading";
@@ -152,6 +155,7 @@ async function personalHome({userId,name,title,extras,hasExtras,phone}:{userId:s
   const favorites=(prefs.favorites??[...defaultPersonalFavorites]).filter((id)=>apps.some((app)=>app.id===id));
   const kept=blocks.filter((block)=>block.id==="extras");
   kept.unshift({id:"home-body",on:"phone",node:<PersonalHomeBody owner={userId} verse={verse} groups={groups} favorites={favorites} collapsed={prefs.collapsedGroups} apps={apps}/>});
+  if(churchDirectoryListingEnabled())kept.unshift({id:"church",on:"phone",node:<HomeChurchLink church={await homeChurch(db,userId).catch(()=>null)}/>});
   return <div data-personal-home="" data-unified-phone=""><HomeDashboard title={title} blocks={kept}/></div>;
  }
  return <div data-personal-home="" data-unified-phone={unifiedNavEnabled()?"":undefined}><HomeDashboard title={title} blocks={blocks}/></div>;

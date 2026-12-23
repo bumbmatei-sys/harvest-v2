@@ -1893,37 +1893,65 @@
       "breakpoints": true
     },
     {
+      "idx": 284,
+      "version": "7",
+      "when": 1797966253184,
+      "tag": "0284_church_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 285,
+      "version": "7",
+      "when": 1797966300000,
+      "tag": "0285_minister_directory",
+      "breakpoints": true
+    },
+    {
+      "idx": 287,
+      "version": "7",
+      "when": 1797966400000,
+      "tag": "0287_inquiries",
+      "breakpoints": true
+    },
+    {
+      "idx": 288,
+      "version": "7",
+      "when": 1797966401000,
+      "tag": "0288_church_listing",
+      "breakpoints": true
+    },
+    {
       "idx": 289,
       "version": "7",
-      "when": 1797952850000,
+      "when": 1797967000000,
       "tag": "0289_follow_and_saved_posts",
       "breakpoints": true
     },
     {
       "idx": 290,
       "version": "7",
-      "when": 1797952900000,
+      "when": 1797967100000,
       "tag": "0290_personal_bible",
       "breakpoints": true
     },
     {
       "idx": 291,
       "version": "7",
-      "when": 1797953000000,
+      "when": 1797967200000,
       "tag": "0291_my_events",
       "breakpoints": true
     },
     {
       "idx": 296,
       "version": "7",
-      "when": 1797953100000,
+      "when": 1797967300000,
       "tag": "0296_reading_plans",
       "breakpoints": true
     },
     {
       "idx": 297,
       "version": "7",
-      "when": 1797953200000,
+      "when": 1797967400000,
       "tag": "0297_personal_reminder_location",
       "breakpoints": true
     }
