@@ -3059,9 +3059,7 @@
     "presentNotLive": "Not live: scanning this code shows the general resources page until the link is published.",
     "previewHeading": "Preview: {name}",
     "publicTitleLine": "Public title: {title}",
-    "copyNamed": "Copy link {url}",
-    "newForm": "New form",
-    "newFormNeedsPublisher": "Only people who can publish forms can add one."
+    "copyNamed": "Copy link {url}"
   },
   "Intake": {
     "unavailable": "This response form is unavailable. Free resources are still available.",
@@ -3247,9 +3245,7 @@
     "privateDraft": "Your draft is private. Visitors will see it after it is published.",
     "unpublishedChanges": "Your saved changes are ready to publish. Visitors still see the previous version.",
     "publishedCurrent": "Your published page is up to date.",
-    "unsavedDraft": "Your changes aren’t saved yet. Save a draft to keep them, then publish when you’re ready.",
-    "newCommunity": "New community",
-    "newCommunityHelp": "It can be chosen here once it is published and listed."
+    "unsavedDraft": "Your changes aren’t saved yet. Save a draft to keep them, then publish when you’re ready."
   },
   "UiShowcase": {
     "title": "Component showcase",
