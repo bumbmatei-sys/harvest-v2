@@ -32,7 +32,7 @@ export function InboxList({ tenantId, view, filters, search, selected, me, accou
   /** The phone's "Mark all read": the unread conversations listed now. */ onMarkAllRead: () => void;
 }) {
   const t = useTranslations("SocialInbox"), [draft, setDraft] = useState(search);
-  const phone = useTranslations("SocialInbox.phone");
+  const phone = useTranslations("SocialPhone.inbox");
   const searching = search.trim().length > 0;
   const problems = view.channels.filter((channel) => accountProblem(channel) !== null);
   const filtered = filters.folder !== "all" || !!filters.platform || !!filters.account || !!filters.kind || !!filters.label || searching;
