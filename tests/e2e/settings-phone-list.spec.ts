@@ -91,6 +91,8 @@ test("phone settings list: groups and values, a section full screen with back, a
   // A row with nothing behind it yet says so, keeps its arrow and opens the Coming soon screen.
   for (const id of ["payments", "billing", "audit"]) await expect(row(page, id).locator("[data-settings-value]"), id).toHaveText("Coming soon");
   await expect(row(page, "locations").locator("[data-settings-value]")).toHaveCount(0);
+  // The longest label stays on one line beside "Coming soon".
+  expect((await row(page, "audit").boundingBox())!.height).toBeLessThanOrEqual((await row(page, "billing").boundingBox())!.height + 1);
   await row(page, "billing").click();
   await expect(settings(page).getByRole("heading", { name: "Billing is coming soon" })).toBeVisible();
   await expect(row(page, "payment-method")).toContainText("None");
@@ -160,7 +162,7 @@ test("phone settings list: groups and values, a section full screen with back, a
   await settings(page).getByRole("button", { name: "Back to settings", exact: true }).click();
   await settings(page).getByRole("tab", { name: "Personal" }).click();
   await row(page, "security").click();
-  expect(await settings(page).locator("[data-settings-row]").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-settings-row")))).toEqual(["email", "sign-out", "sign-out-everywhere"]);
+  expect(await settings(page).locator("[data-settings-row]").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-settings-row")))).toEqual(["soon-sessions", "email", "sign-out", "sign-out-everywhere"]);
   await audit(page, "security", true);
   await settings(page).getByRole("button", { name: "Back to settings", exact: true }).click();
   await settings(page).getByRole("tab", { name: "Personal" }).click();
@@ -193,19 +195,30 @@ test("phone settings list: groups and values, a section full screen with back, a
   await expect(settings(page)).toHaveCount(0);
   await expect(page).not.toHaveURL(/settings=/);
 
-  // ---- Desktop is unchanged: the side list with the first section open --------------------------------------------------------------------
+  // ---- Desktop: the side list holds the list's own rows and opens on the ministry's first ---------------------------------------------------
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`${root}/crm/people`); await ready(page);
   await page.getByRole("button", { name: "Account menu", exact: true }).first().click();
   await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
-  await expect(page).toHaveURL(/[?&]settings=profile/);
-  await expect(settings(page).getByRole("heading", { name: "Profile", level: 2 })).toBeVisible();
+  await expect(page).toHaveURL(/[?&]settings=ministry/);
+  await expect(settings(page).getByRole("heading", { name: "Ministry details", level: 2, exact: true })).toBeVisible();
   const nav = settings(page).getByRole("navigation", { name: "Settings sections" });
-  expect(await nav.getByRole("button").allInnerTexts()).toEqual(expect.arrayContaining(["Account", "Appearance", "Ministry profile", "Members and access", "Connections", "Applications"]));
+  expect(await nav.getByRole("button").allInnerTexts()).toEqual(expect.arrayContaining(["Public identity", "Locations", "Members and access", "Ownership", "Financial preferences", "Billing", "Activity and audit history"]));
   await expect(home(page)).toHaveCount(0);
   await expect(settings(page).getByTestId("settings-back-bar")).toHaveCount(0);
+  // The open item is marked with the app side menu's own darker fill, not the list's background.
+  const fill = (element: Element) => { for (let at: Element | null = element; at; at = at.parentElement) { const colour = getComputedStyle(at).backgroundColor; if (colour !== "rgba(0, 0, 0, 0)") return colour; } return ""; };
+  expect(await nav.locator('[aria-current="page"]').evaluate(fill)).not.toBe(await nav.evaluate(fill));
+  // Search is a field over the side list: results take the sections' place and no drawer opens.
+  await settings(page).getByPlaceholder("Find a setting").fill("billing");
+  await expect(page.locator("[data-settings-search-sheet]")).toHaveCount(0);
+  await expect(nav).toHaveCount(0);
+  await settings(page).locator("[data-settings-results]").getByRole("button", { name: "Plan and usage", exact: true }).click();
+  await expect(page).toHaveURL(/[?&]settings=plan/);
+  await expect(nav).toBeVisible();
+  await expect(settings(page).getByPlaceholder("Find a setting")).toHaveValue("");
   await page.goto(`${root}/crm/people?settings=home`); await ready(page);
-  await expect(nav.getByRole("button").first()).toHaveAttribute("aria-current", "page");
+  await expect(settings(page).getByRole("navigation", { name: "Settings sections" })).toBeVisible();
   await expect(home(page)).toHaveCount(0);
   await audit(page, "desktop", false);
   await page.keyboard.press("Escape");

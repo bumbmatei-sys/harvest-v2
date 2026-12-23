@@ -2,7 +2,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Check, CheckCheck, EyeOff, Mail, MailOpen, Paperclip, RotateCw, ShieldAlert, Star, TriangleAlert, UserRound } from "lucide-react";
+import { ArrowLeft, Check, CheckCheck, EyeOff, Mail, MailOpen, Paperclip, RotateCw, ShieldAlert, Star, TriangleAlert, UserRound, ListPlus, UserRoundPlus, FolderPlus } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
@@ -14,8 +14,9 @@ import { StatusBadge } from "@/components/status-badge";
 import UserAvatar from "@/components/user-avatar";
 import { PlatformLogo } from "@/components/social/platform-logo";
 import { InboxComposer, type ReplyTarget } from "@/components/social/inbox/inbox-composer";
+import { ConversationTaskDialog, LinkPersonDialog, LinkProjectDialog } from "@/components/social/inbox/inbox-person-actions";
 import { PhoneThreadHeader } from "@/components/social/phone/phone-thread-header";
-import { accountProblem, kindAction, mergeMessages, type Conversation, type InboxApi, type InboxItem, type ItemChange, type ThreadMessage } from "@/lib/social/inbox";
+import { accountProblem, kindAction, mergeMessages, type Conversation, type InboxApi, type InboxItem, type ItemChange, type LinkContactChange, type LinkProjectChange, type ThreadMessage } from "@/lib/social/inbox";
 import { SocialApiError } from "@/lib/social/api";
 import { platformLabels } from "@/lib/social/labels";
 import { notify } from "@/lib/toast";
@@ -28,8 +29,8 @@ type LocalItem = Conversation["item"];
  * The open conversation: header with the Harvest-only markers and actions, the messages exactly as the provider returns them right now (nothing is
  * stored, so a failure shows an error and never invented text), and the reply composer. Comment threads add per-comment actions.
  */
-export function InboxThread({ tenantId, api, itemId, hint, me, assignees, sendEnabled, refreshKey, onBack, onChanged, phone = false }: {
-  tenantId: string; api: InboxApi; itemId: string; hint?: InboxItem; me: string; assignees: { id: string; name: string }[]; sendEnabled: boolean; refreshKey: number;
+export function InboxThread({ tenantId, canLink = false, canProject = false, canTask = false, api, itemId, hint, me, assignees, sendEnabled, refreshKey, onBack, onChanged, phone = false }: {
+  tenantId: string; /** May link a person or a project, and make a task, from this conversation. */ canLink?: boolean; canProject?: boolean; canTask?: boolean; api: InboxApi; itemId: string; hint?: InboxItem; me: string; assignees: { id: string; name: string }[]; sendEnabled: boolean; refreshKey: number;
   onBack: () => void; onChanged: (id: string, version: number, fields: Partial<InboxItem>) => void;
   /** Phones (Harvest Mobile M7): the chat header with the actions in its More menu instead of the header and toolbar. */
   phone?: boolean;
@@ -38,6 +39,7 @@ export function InboxThread({ tenantId, api, itemId, hint, me, assignees, sendEn
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [messages, setMessages] = useState<ThreadMessage[]>([]), [nextCursor, setNextCursor] = useState<string | null>(null), [more, setMore] = useState<"idle" | "loading" | "error">("idle");
   const [item, setItem] = useState<LocalItem | null>(null), [busy, setBusy] = useState(false), [target, setTarget] = useState<ReplyTarget | null>(null);
+  const [panel, setPanel] = useState<"person" | "project" | "task" | null>(null);
   const markedRead = useRef(false), seq = useRef(0);
 
   // State is set only after the request answers, so a load started by an effect never sets state synchronously. `retry` shows the skeleton first.
@@ -57,7 +59,7 @@ export function InboxThread({ tenantId, api, itemId, hint, me, assignees, sendEn
   useEffect(() => { void Promise.resolve().then(() => read(true)); const current = seq; return () => { current.current++; }; }, [read]);
   useEffect(() => { if (refreshKey > 0) void Promise.resolve().then(() => read(true)); }, [refreshKey, read]);
 
-  const change = useCallback(async (change: ItemChange, fields: Partial<InboxItem>, quiet = false) => {
+  const change = useCallback(async (change: ItemChange | LinkContactChange | LinkProjectChange, fields: Partial<InboxItem>, quiet = false) => {
     if (!item) return;
     setBusy(true);
     try {
@@ -76,6 +78,19 @@ export function InboxThread({ tenantId, api, itemId, hint, me, assignees, sendEn
     if (load.status !== "ready" || load.data.state !== "available" || !item || item.readInHarvest || markedRead.current) return;
     markedRead.current = true; void change({ action: "read", value: true }, { readInHarvest: true }, true);
   }, [load, item, change]);
+
+  async function createTask(task: { title: string; dueAt?: string; assigneeUserId: string | null }) {
+    if (!item) return t("changes.failed");
+    try {
+      const result = await api.followUp(itemId, item.version, task);
+      setItem((current) => current ? { ...current, version: result.itemVersion } as LocalItem : current);
+      onChanged(itemId, result.itemVersion, {});
+      return null;
+    } catch (error) {
+      if (error instanceof SocialApiError && error.conflict) { void read(true); return t("changes.stale"); }
+      return t("changes.failed");
+    }
+  }
 
   async function loadMore() {
     if (!nextCursor) return;
@@ -110,7 +125,8 @@ export function InboxThread({ tenantId, api, itemId, hint, me, assignees, sendEn
       onRead={() => void change({ action: "read", value: !local.readInHarvest }, { readInHarvest: !local.readInHarvest })}
       onStar={() => void change({ action: "star", value: !local.starred }, { starred: !local.starred })}
       onDone={() => void change({ action: "status", value: local.status === "done" ? "open" : "done" }, { status: local.status === "done" ? "open" : "done" })}
-      onAssign={(value) => void change({ action: "assign", assigneeId: value }, { assigneeId: value })} /> : <>
+      onAssign={(value) => void change({ action: "assign", assigneeId: value }, { assigneeId: value })}
+      linked={!!local.contactId} onLinkPerson={canLink ? () => setPanel("person") : undefined} inProject={!!local.campaignId} onLinkProject={canProject ? () => setPanel("project") : undefined} onAddTask={canTask ? () => setPanel("task") : undefined} /> : <>
     <Header back={onBack}>
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-card"><PlatformLogo platform={account.platform} colored className="size-5" /></span>
@@ -129,6 +145,9 @@ export function InboxThread({ tenantId, api, itemId, hint, me, assignees, sendEn
         <Star aria-hidden="true" className={cn(local.starred && "fill-current")} />{local.starred ? t("actions.unstar") : t("actions.star")}</Button>
       <Button type="button" variant="outline" size="responsive" disabled={busy} onClick={() => void change({ action: "status", value: local.status === "done" ? "open" : "done" }, { status: local.status === "done" ? "open" : "done" })}>
         {local.status === "done" ? <RotateCw aria-hidden="true" /> : <CheckCheck aria-hidden="true" />}{local.status === "done" ? t("actions.reopen") : t("actions.done")}</Button>
+      {canLink && <Button type="button" variant="outline" size="responsive" disabled={busy} onClick={() => setPanel("person")}><UserRoundPlus aria-hidden="true" />{local.contactId ? t("actions.linkedPerson") : t("actions.linkPerson")}</Button>}
+      {canProject && <Button type="button" variant="outline" size="responsive" disabled={busy} onClick={() => setPanel("project")}><FolderPlus aria-hidden="true" />{local.campaignId ? t("actions.linkedProject") : t("actions.linkProject")}</Button>}
+      {canTask && <Button type="button" variant="outline" size="responsive" disabled={busy} onClick={() => setPanel("task")}><ListPlus aria-hidden="true" />{t("actions.addTask")}</Button>}
       <label className="flex items-center gap-2 text-sm"><span className="flex items-center gap-1.5 text-muted-foreground"><UserRound className="size-4" aria-hidden="true" />{t("actions.assign")}</span>
         <NativeSelect value={assigned ?? ""} disabled={busy} className="min-h-11 lg:min-h-9" onChange={(event) => { const value = event.target.value || null; void change({ action: "assign", assigneeId: value }, { assigneeId: value }); }}>
           <NativeSelectOption value="">{t("actions.unassigned")}</NativeSelectOption>
@@ -137,6 +156,12 @@ export function InboxThread({ tenantId, api, itemId, hint, me, assignees, sendEn
         </NativeSelect></label>
     </div>
     </>}
+
+    {panel === "person" && <LinkPersonDialog phone={phone} tenantId={tenantId} contactId={local.contactId} busy={busy} onClose={() => setPanel(null)}
+      onLink={(contactId) => { setPanel(null); void change({ action: "linkContact", contactId }, { contactId }); }} />}
+    {panel === "project" && <LinkProjectDialog phone={phone} tenantId={tenantId} campaignId={local.campaignId} busy={busy} onClose={() => setPanel(null)}
+      onLink={(campaignId) => { setPanel(null); void change({ action: "linkProject", campaignId }, { campaignId }); }} />}
+    {panel === "task" && <ConversationTaskDialog phone={phone} tenantId={tenantId} me={me} create={createTask} onClose={() => setPanel(null)} />}
 
     {problem && <div className="p-4"><Alert variant="attention" role="alert" data-testid="thread-problem"><TriangleAlert aria-hidden="true" /><AlertDescription className="flex flex-wrap items-center gap-x-2 gap-y-1">{t(`thread.problem.${problem}`)}
       {(problem === "expired" || problem === "unhealthy" || problem === "disabled") && <Link href={`/workspaces/${tenantId}/social/accounts`} prefetch={false} className="font-medium underline underline-offset-2">{t("manageAccounts")}</Link>}</AlertDescription></Alert></div>}

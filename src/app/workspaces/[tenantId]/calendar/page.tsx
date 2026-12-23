@@ -9,6 +9,8 @@ import { AccessError, can } from "@/server/permissions";
 import { getFormatter } from "next-intl/server";
 import { unifiedNavEnabled } from "@/server/unified-nav";
 import { calendarAddEventHref } from "@/server/home-calendar";
+import { formatClock } from "@/lib/clock";
+import { clockLocale } from "@/server/clock-locale";
 import { ministryHomeOverview, type OverviewFocus } from "@/server/home-overview";
 import { HomeCalendarPhone } from "@/components/home/home-calendar-phone";
 import type { FocusRow } from "@/components/home/home-focus";
@@ -49,13 +51,14 @@ export default async function CalendarPage({ params, searchParams }: { params: P
   const from = new Date(view === "month" ? monthStart - 8 * dayMs : at - 8 * dayMs), to = new Date(view === "month" ? monthStart + 45 * dayMs : at + 8 * dayMs);
   const own = query.connect === "1" ? null : await ministryCalendar(getDb(), session.user.id, tenantId, from, to).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   const today = dayKey(now.toISOString(), timeZone), tomorrow = dayKey(new Date(now.getTime() + 86_400_000).toISOString(), timeZone), week = dayKey(new Date(now.getTime() + 6 * 86_400_000).toISOString(), timeZone);
-  // "Today · 2:00 PM", "Tomorrow · 10:30 AM", "Sunday · 11:00 AM", "Jan 5 · 11:00 AM"; a campaign task has a day and no time.
+  const clocks = await clockLocale(session.user.id);
+  // "Today · 14:00", "Tomorrow · 10:30", "Sunday · 11:00", "Jan 5 · 11:00"; a campaign task has a day and no time.
   const when = (row: OverviewFocus) => {
     if (row.at === null) return "";
     const at = new Date(row.allDay ? `${row.at}T12:00:00Z` : row.at), zone = row.allDay ? "UTC" : timeZone, key = row.allDay ? row.at : dayKey(row.at, timeZone);
     const day = row.overdue || key < today || key > week ? format.dateTime(at, { month: "short", day: "numeric", timeZone: zone })
       : key === today ? t("focusToday") : key === tomorrow ? t("calendarTab.tomorrow") : format.dateTime(at, { weekday: "long", timeZone: zone });
-    return row.allDay ? day : `${day} · ${format.dateTime(at, { hour: "numeric", minute: "2-digit", timeZone })}`;
+    return row.allDay ? day : `${day} · ${formatClock(at, clocks, timeZone)}`;
   };
   const rows: FocusRow[] = (home?.focus ?? []).map((row) => ({ id: row.id, kind: row.kind, title: row.title, overdue: row.overdue, href: row.href, updatedAt: row.updatedAt,
     meta: row.overdue ? t("focusOverdue", { when: when(row) }) : when(row) }));

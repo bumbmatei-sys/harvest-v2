@@ -1,7 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
-import { accountExportRequests, churchFollows, ministerProfiles, personalNotes, personalPins, personalPrayers, personalReminders, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
+import { accountExportRequests, churchFollows, homeChurches, ministerProfiles, personalNotes, personalPins, personalPrayers, personalReminders, publicAddresses, userProfiles, users, workspaceMembers, workspaces, inquiries, inquiryBlocks, churchListingReports } from "@/db/schema";
 import { email, type Actor } from "./fixture";
 import { blankMinisterProfile } from "@/lib/minister-profile";
+import { seedMinister } from "./ministers";
 import type { MatrixCase } from "./cases";
 
 type Ministries = { tenant: string; other: string };
@@ -21,6 +23,9 @@ export const accountCases: MatrixCase<Ministries>[] = [
   { path: "/api/account/calendar", method: "GET", ...account,
     prepare: () => ({ query: new URLSearchParams({ from: "2026-12-01", to: "2026-12-31" }) }),
     verify: text => expect(JSON.parse(text)).toEqual({ reminders: [], prayers: [], events: [] }) },
+  { path: "/api/account/places", method: "GET", ...account,
+    prepare: () => ({ query: new URLSearchParams({ city: "Exampleton", country: "Testland" }) }),
+    verify: text => expect(JSON.parse(text)).toEqual({ place: null }) },
   { path: "/api/account/reminders", method: "POST", ...account, tables: [personalReminders],
     prepare: () => ({ body: { action: "create", title: "Synthetic reminder", dueOn: "2026-12-24" } }),
     verify: text => expect(JSON.parse(text)).toMatchObject({ title: "Synthetic reminder", dueOn: "2026-12-24", dueTime: null, version: 1 }) },
@@ -41,6 +46,50 @@ export const accountCases: MatrixCase<Ministries>[] = [
     verify: text => expect(JSON.parse(text)).toMatchObject({ profile: { displayName: "Synthetic minister", visibility: "hidden" } }) },
   { path: "/api/account/minister-profile", method: "DELETE", ...account, tables: [ministerProfiles],
     verify: text => expect(JSON.parse(text)).toEqual({ profile: null }) },
+  { path: "/api/account/home-church", method: "GET", ...account,
+    verify: text => expect(JSON.parse(text)).toEqual({ homeChurch: null }) },
+  // The fixture's ministry is not a listed church: a team member may choose it, anyone else is told it does not exist.
+  { path: "/api/account/home-church", method: "PUT", ...account, tables: [homeChurches],
+    prepare: () => ({ body: { tenantId: "00000000-0000-4000-8000-000000000001" } }), status: 404 },
+  { path: "/api/account/home-church", method: "DELETE", ...account, tables: [homeChurches],
+    verify: text => expect(JSON.parse(text)).toEqual({ homeChurch: null }) },
+  { path: "/api/account/churches/[tenantId]", method: "GET", ...account, status: 404,
+    prepare: () => ({ params: { tenantId: "00000000-0000-4000-8000-000000000001" } }) },
+
+  { path: "/api/account/ministers", method: "GET", ...account,
+    verify: text => expect(JSON.parse(text)).toEqual({ items: [], next: null }) },
+  { path: "/api/account/ministers/[ministerId]", method: "GET", ...account,
+    prepare: async fixture => ({ params: await seedMinister(fixture) }),
+    verify: text => expect(JSON.parse(text)).toMatchObject({ displayName: "Synthetic listed minister" }) },
+  { path: "/api/account/ministers/[ministerId]/photo", method: "GET", ...account,
+    prepare: async fixture => ({ params: await seedMinister(fixture) }),
+    verify: text => expect(text).toBe("synthetic") },
+  { path: "/api/account/ministers/[ministerId]/report", method: "POST", ...account, tables: [ministerProfiles],
+    prepare: async fixture => ({ params: await seedMinister(fixture), body: { reason: "other" } }),
+    verify: text => expect(JSON.parse(text)).toEqual({ reported: true }) },
+  { path: "/api/account/public-address", method: "GET", ...account,
+    verify: text => expect(JSON.parse(text)).toEqual({ handle: null, locked: false, webPage: false }) },
+  { path: "/api/account/public-address", method: "PUT", ...account, tables: [publicAddresses],
+    prepare: async ({ admin }, _, actor) => {
+      if (actor.user) await admin.query("insert into minister_profiles (user_id,display_name,adult_confirmed_at) values ($1,'Synthetic minister',now()) on conflict (user_id) do update set adult_confirmed_at=now()", [actor.user]);
+      return { body: { handle: `matrix-${randomUUID().slice(0, 8)}` } };
+    },
+    verify: text => expect(JSON.parse(text)).toMatchObject({ locked: false, webPage: false, handle: expect.stringMatching(/^matrix-/) }) },
+  { path: "/api/account/public-address/web-page", method: "PUT", ...account, tables: [publicAddresses],
+    prepare: () => ({ body: { on: false } }),
+    verify: text => expect(JSON.parse(text)).toMatchObject({ webPage: false }) },
+  // Contact and invitations (0287). The matrix ministry is not a listed church, and nobody has an invitation; behaviour is in inquiries.test.ts.
+  { path: "/api/account/inquiries", method: "GET", ...account,
+    verify: text => expect(JSON.parse(text)).toEqual({ received: [], sent: [] }) },
+  { path: "/api/account/inquiries/[inquiryId]", method: "POST", ...account, status: 404, tables: [inquiries, inquiryBlocks],
+    prepare: () => ({ params: { inquiryId: "00000000-0000-4000-8000-000000000001" }, body: { action: "accept" } }) },
+  { path: "/api/account/inquiries/[inquiryId]", method: "DELETE", ...account, status: 404, tables: [inquiries],
+    prepare: () => ({ params: { inquiryId: "00000000-0000-4000-8000-000000000001" } }) },
+  { path: "/api/account/churches/[tenantId]/inquiry", method: "POST", ...account, status: 404, tables: [inquiries],
+    prepare: () => ({ params: { tenantId: "00000000-0000-4000-8000-000000000001" }, body: { purpose: "contact", message: "Hello" } }) },
+  // The fixture's ministry is not a listed church, so there is nothing to report.
+  { path: "/api/account/churches/[tenantId]/report", method: "POST", ...account, status: 404, tables: [churchListingReports],
+    prepare: () => ({ params: { tenantId: "00000000-0000-4000-8000-000000000001" }, body: { kind: "closed" } }) },
   { path: "/api/account/prayers", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual({ prayers: [] }) },
   { path: "/api/account/prayers", method: "POST", ...account, tables: [personalPrayers],

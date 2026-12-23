@@ -5,6 +5,7 @@ import type { Database } from "../db/client";
 import { personalReminders as reminders } from "../db/schema";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
+import { requireAccount } from "./account-lock";
 import { withUser } from "./tenancy";
 
 const id = z.string().uuid();
@@ -32,6 +33,7 @@ export function listReminders(db: Database, userId: string, range: { from: strin
 export function writeReminder(db: Database, userId: string, raw: unknown) {
   const input = command.parse(raw);
   return withUser(db, userId, async (tx) => {
+    await requireAccount(tx, userId);
     if (input.action === "create") return (await tx.insert(reminders).values({ userId, title: input.title, dueOn: input.dueOn, dueTime: input.dueTime }).returning(columns))[0];
     const match = and(eq(reminders.userId, userId), eq(reminders.id, input.id), eq(reminders.version, input.version));
     if (input.action === "delete") {

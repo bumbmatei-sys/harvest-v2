@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { clockLocale } from "@/server/clock-locale";
 import { Bookmark } from "lucide-react";
 import { redirect } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
@@ -28,6 +29,9 @@ import { getPersonalHome } from "@/server/personal-home";
 import { HomeLine, HomeTile } from "@/components/home/home-group";
 import { avatarTone } from "@/lib/avatar-tone";
 import { HomeLearningCard } from "@/components/home/home-learning-card";
+import { HomeChurchLink } from "@/components/home/home-church-link";
+import { churchDirectoryListingEnabled } from "@/server/church-directory";
+import { homeChurch } from "@/server/home-church";
 import { PublicFrame } from "@/components/connect/public-frame";
 import { PersonalSignOut } from "@/components/connect/personal-sign-out";
 import { BlockHeading } from "@/components/home/block-heading";
@@ -114,7 +118,7 @@ async function personalHome({userId,name,title,extras,hasExtras,phone}:{userId:s
  blocks.push({id:"quick",on:"phone",labelledBy:"home-quick",node:<><BlockHeading id="home-quick" title={t("yourSpace")} seeAll={t("seeAll")}/><PersonalQuickActions labelledBy="home-quick" tools={freeCatalogEnabled()}/></>});
  if(next!==undefined)blocks.push({id:"events",on:"phone",labelledBy:"home-events",node:<>
   <BlockHeading id="home-events" title={t("comingUp")} seeAll={t("seeAll")}/>
-  {next?<div data-home-event=""><EventCard event={next.event} now={now} href={`/communities/${encodeURIComponent(next.slug)}/events/${next.event.id}`} className="rounded-2xl shadow-soft" tile="calendar"/></div>
+  {next?<div data-home-event=""><EventCard event={next.event} clocks={await clockLocale(userId)} now={now} href={`/communities/${encodeURIComponent(next.slug)}/events/${next.event.id}`} className="rounded-2xl shadow-soft" tile="calendar"/></div>
    :<HomeEmptyCard id="events" text={t("noEvents")}/>}
  </>});
  if(hasExtras)blocks.push({id:"extras",on:"phone",node:extras});
@@ -151,6 +155,7 @@ async function personalHome({userId,name,title,extras,hasExtras,phone}:{userId:s
   const favorites=(prefs.favorites??[...defaultPersonalFavorites]).filter((id)=>apps.some((app)=>app.id===id));
   const kept=blocks.filter((block)=>block.id==="extras");
   kept.unshift({id:"home-body",on:"phone",node:<PersonalHomeBody owner={userId} verse={verse} groups={groups} favorites={favorites} collapsed={prefs.collapsedGroups} apps={apps}/>});
+  if(churchDirectoryListingEnabled())kept.unshift({id:"church",on:"phone",node:<HomeChurchLink church={await homeChurch(db,userId).catch(()=>null)}/>});
   return <div data-personal-home="" data-unified-phone=""><HomeDashboard title={title} blocks={kept}/></div>;
  }
  return <div data-personal-home="" data-unified-phone={unifiedNavEnabled()?"":undefined}><HomeDashboard title={title} blocks={blocks}/></div>;

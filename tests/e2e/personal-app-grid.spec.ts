@@ -62,12 +62,10 @@ test("personal grid: Connect, Saved, Prayer, Churches, Communities and Calendar 
     await tile.click();
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     expect((await page.request.get(path)).status(), name).toBe(200);
-    // Screens that draw the personal dock mark their own tile as open.
-    if (name !== "Saved") {
-      await openGrid(page);
-      await expect(grid(page).getByRole("link", { name, exact: true })).toHaveAttribute("aria-current", "page");
-      await page.keyboard.press("Escape");
-    }
+    // Every one of these screens draws the personal dock and marks its own tile as open.
+    await openGrid(page);
+    await expect(grid(page).getByRole("link", { name, exact: true })).toHaveAttribute("aria-current", "page");
+    await page.keyboard.press("Escape");
   }
 
   // Connect from the dock opens the chats screen and marks Connect as the open destination.

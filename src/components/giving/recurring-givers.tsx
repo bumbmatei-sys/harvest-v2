@@ -234,20 +234,20 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
           <PhoneRoundButton label={t("recurring.add")} data-list-add onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></div>
         {(!unifiedPhone || statusFilter.length > 0) && <div {...phoneListSlot("chips")} className={firstPaint}><ChipRow label={t("recurring.filter")} labelHidden className="mx-0 px-0" chips={unifiedPhone ? [
           { id: "all", label: t("recurring.all"), active: !statusFilter.length, onSelect: () => setStatusFilter([]) },
-          ...statusFilter.map((status) => ({ id: status, label: t(`recurring.statuses.${status}`), active: true, onSelect: () => toggleStatus(status) })),
+          ...statusFilter.map((status) => ({ id: status, label: t(`recurring.statuses.${status}`), active: true, removable: true, onSelect: () => toggleStatus(status) })),
         ] : phoneChips} /></div>}
         <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("recurring.phoneCount", { count: rows.length })}</span></p>
       </div>
-      <Card className={`w-full phone-list:gap-0 phone-list:border-0 phone-list:bg-transparent phone-list:py-0 phone-list:shadow-none ${firstPaint}`}>
-        <CardHeader className="max-sm:flex max-sm:flex-col phone-list:p-0">
+      <Card className={`w-full phone-list:gap-0 phone-list:border-0 phone-list:bg-transparent phone-list:py-0 phone-list:shadow-none lg:gap-4 lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:py-0 lg:shadow-none lg:ring-0 ${firstPaint}`}>
+        <CardHeader className="max-sm:flex max-sm:flex-col phone-list:p-0 lg:px-0">
           <div className="mb-0.5 flex items-center gap-2 text-xs text-muted-foreground max-lg:hidden"><HandCoins className="size-3.5" aria-hidden="true" />{g("giving")}</div>
-          <CardTitle><h1 className="text-2xl font-semibold tracking-tight">{t("recurring.title")}</h1></CardTitle>
+          <CardTitle><h1 className="text-page-title font-semibold tracking-tight">{t("recurring.title")}</h1></CardTitle>
           <CardAction className="flex items-center gap-2 phone-list:hidden">
             {add}
           </CardAction>
         </CardHeader>
         <CardContent className="flex flex-col gap-4 px-0">
-          <dl className="grid grid-cols-3 gap-4 px-4 phone-list:hidden" data-recurring-summary="">
+          <dl className="grid grid-cols-3 gap-4 px-4 phone-list:hidden lg:px-0" data-recurring-summary="">
             {(["active", "expected", "settled"] as const).map((key) => (
               <div key={key} className="flex min-w-0 flex-col gap-1">
                 <dt className="text-muted-foreground truncate text-xs">
@@ -266,7 +266,7 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
             ))}
           </dl>
 
-          <div className="flex flex-wrap items-center gap-2 px-4 phone-list:hidden">
+          <div className="flex flex-wrap items-center gap-2 px-4 phone-list:hidden lg:px-0">
             <InputGroup className="w-full max-lg:min-h-11 sm:w-64">
               <InputGroupAddon>
                 <Search />
@@ -383,8 +383,8 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
               <EmptyState icon={CalendarClock} title={t("recurring.empty")} size="compact" action={list.schedules.length ? undefined : add} />
             )
           ) : (
-            <DataTable label={t("recurring.listLabel")} columns={columns} rows={tableRows} bordered={false}
-              empty={<EmptyState icon={CalendarClock} title={t("recurring.empty")} size="compact" action={list.schedules.length ? undefined : add} />} />
+            <div className="lg:overflow-hidden lg:rounded-xl lg:border lg:bg-card"><DataTable label={t("recurring.listLabel")} columns={columns} rows={tableRows} bordered={false}
+              empty={<EmptyState icon={CalendarClock} title={t("recurring.empty")} size="compact" action={list.schedules.length ? undefined : add} />} /></div>
           )}
         </CardContent>
       </Card>

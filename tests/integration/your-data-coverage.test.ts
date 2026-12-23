@@ -14,10 +14,16 @@ const exported = {
     personal_notes: "user_id",
     personal_pins: "user_id",
     minister_profiles: "user_id",
+    public_addresses: "user_id",
+    minister_reports: "reporter_id",
+    inquiries: "sender_id",
+    inquiry_blocks: "blocker_user_id blocked_user_id",
     personal_reminders: "user_id",
     note_folders: "user_id",
     personal_prayers: "user_id",
     church_follows: "user_id",
+    church_listing_reports: "reporter_id",
+    home_churches: "user_id",
     catalog_progress: "user_id",
     catalog_reviews: "user_id",
     community_applications: "user_id",
@@ -108,6 +114,8 @@ const reviewedNotExported = {
   // Ministry plan history. The actor is the owner who changed the plan (ministry admin audit, the same accountability record as the audit log). It is not
   // personal export data, and it grants no access to the owner's other records.
     ministry_plan_changes: "actor_id",
+  // Which team member shortlisted a minister for the ministry: a ministry record, detached (set to null) when the account is deleted.
+    minister_shortlists: "added_by",
   // Ministry publishing or collaboration records. Creator, editor and access references may identify staff or collaborators.
     bio_files: "uploader_id",
     bio_pages: "created_by",
@@ -303,6 +311,7 @@ ORDER BY 1
 // Every current base table must have an explicit entry. Classifications refer
 // to the intended contents. Shared free-text fields may carry incidental data.
 const tablesWithoutClassifiedUserColumns = [
+    "public_address_holds",
   // Account, credentials and abuse-control metadata.
   "otp_cooldowns",
   "rate_limits",

@@ -249,7 +249,7 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
         { id: "all", label: t("chipAll"), active: !statusFilter.length && !recent, onSelect: () => { setStatusFilter([]); setRecent(false); } },
         { id: "recent", label: t("chipRecent"), active: recent, onSelect: () => setRecent(true) },
         // The statuses picked from •••, so they are visible; tapping one clears it.
-        ...statusFilter.map((status) => ({ id: status, label: label(status), active: true, onSelect: () => toggleStatus(status) })),
+        ...statusFilter.map((status) => ({ id: status, label: label(status), active: true, removable: true, onSelect: () => toggleStatus(status) })),
       ] : phoneChips} /></div>
       <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: rows.length })}</span></p>
     </div>
@@ -293,9 +293,9 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
         <EmptyTitle>{hasFilters ? t("noMatches") : t("empty")}</EmptyTitle></EmptyHeader>
         {hasFilters && <EmptyContent><Button variant="outline" size="sm" className="min-h-11" onClick={() => { setQuery(""); setStatusFilter([]); }}>{t("resetFilters")}</Button></EmptyContent>}</Empty>}
     </div>
-    <Card className="w-full phone-list:hidden">
-      <CardHeader className="max-sm:flex max-sm:flex-col">
-        <CardTitle><h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1></CardTitle>
+    <Card className="w-full phone-list:hidden lg:gap-4 lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:py-0 lg:shadow-none lg:ring-0" data-fundraising-desktop="">
+      <CardHeader className="max-sm:flex max-sm:flex-col lg:px-0">
+        <CardTitle><h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1></CardTitle>
         <CardDescription>
           {t("recordOnly")}
         </CardDescription>
@@ -304,7 +304,7 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
         </CardAction>}
       </CardHeader>
       <CardContent className="flex flex-col gap-4 px-0">
-        <dl className="grid grid-cols-3 gap-4 px-4">
+        <dl className="grid grid-cols-3 gap-4 px-4 lg:px-0">
           {summary.map((item) => (
             <div key={item.label} className="flex min-w-0 flex-col gap-1">
               <dt className="text-muted-foreground truncate text-xs">
@@ -317,7 +317,7 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
           ))}
         </dl>
 
-        <div className="flex flex-wrap items-center gap-2 px-4">
+        <div className="flex flex-wrap items-center gap-2 px-4 lg:px-0">
           <InputGroup className="w-full max-lg:min-h-11 sm:w-64">
             <InputGroupAddon>
               <Search />
@@ -376,8 +376,9 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
           </DropdownMenu>
         </div>
 
+        <div className="lg:overflow-hidden lg:rounded-xl lg:border lg:bg-card">
         <DataTable label={t("listLabel")} columns={columns} rows={tableRows} bordered={false}
-          className="[&_td:first-child]:ps-4 [&_td:last-child]:pe-4 [&_th:first-child]:ps-4 [&_th:last-child]:pe-4 [&_thead_tr]:bg-muted/50 [&_thead_tr]:hover:bg-muted/50 [&_th]:text-muted-foreground [&_thead_tr]:border-t"
+          className="[&_td:first-child]:ps-4 [&_td:last-child]:pe-4 [&_th:first-child]:ps-4 [&_th:last-child]:pe-4 [&_thead_tr]:bg-muted/50 [&_thead_tr]:hover:bg-muted/50 [&_th]:text-muted-foreground [&_thead_tr]:border-t lg:[&_thead_tr]:border-t-0"
           empty={!phoneList && (
             <Empty>
               <EmptyHeader>
@@ -408,6 +409,7 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
               )}
             </Empty>)
           } />
+        </div>
       </CardContent>
     </Card>
     {canManage && <FundraisingFormDialog endpoint={endpoint} campaigns={campaigns} open={creating} onOpenChange={setCreating} onSaved={(row) => router.push(`${root}/${row.id}`)} />}

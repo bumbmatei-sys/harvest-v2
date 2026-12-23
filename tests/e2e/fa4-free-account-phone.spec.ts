@@ -20,6 +20,7 @@ async function scheme(page: Page, value: "light" | "dark") {
   await page.emulateMedia({ colorScheme: value, reducedMotion: "reduce" });
   await page.evaluate((v) => { const root = document.documentElement; root.dataset.theme = v; root.classList.toggle("dark", v === "dark"); }, value);
 }
+// Screenshots keep the caret as it is: hiding it injects a style into inputs that have not hydrated yet, which React then reports as a mismatch.
 /** axe, no sideways scroll, every visible control 44px tall, at 390 and 360 in light and dark, with a viewport screenshot each. */
 async function audit(page: Page, name: string) {
   for (const width of [390, 360]) {
@@ -67,7 +68,7 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   current = await send("patch", api, { version: current.version, visibility: "listed", allowOpen: true });
   await send("post", `${api}/publish`, { version: current.version, published: true });
   const news = await send("post", `${api}/categories`, { name: "Announcements", emoji: null, hostsOnly: true });
-  const created = await send("post", `/api/workspaces/${tenant}/catalog`, { kind: "course", slug: courseSlug, title: "Walking with God", summary: "Three short lessons.", visibility: "listed",
+  const created = await send("post", `/api/workspaces/${tenant}/catalog`, { kind: "course", slug: courseSlug, title: "Walking with God through every season of a long and faithful life", summary: "Three short lessons.", visibility: "listed",
     sections: [{ title: "Week one", lessons: ["Prayer", "Scripture", "Community"].map((name) => ({ title: name, body: doc(name), published: true })) }] });
   await send("put", `/api/workspaces/${tenant}/catalog/${created.id}/state`, { version: created.version, state: "published" });
   // The course is listed in Discover (owner opt-in, then the reviewer's approval), so the member can save it.
@@ -89,6 +90,9 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await expect(member).toHaveURL(new RegExp(`/communities/${slug}/forum$`), { timeout: 90_000 });
   expect((await member.request.post(`/api/catalog/${courseSlug}/enrolment`, { headers: { origin } })).status()).toBe(200);
   expect((await member.request.post("/api/discover/saves", { headers: { origin }, data: { type: "course", id: created.id } })).ok()).toBe(true);
+  // One finished lesson makes the course "in progress", so Saved offers to continue it.
+  const lessons = ((await (await member.request.get(`/api/catalog/${courseSlug}/content`)).json()) as { lessons: { id: string }[] }).lessons;
+  expect((await member.request.put(`/api/catalog/${courseSlug}/lessons/${lessons[0].id}/progress`, { headers: { origin }, data: { completed: true } })).status()).toBe(200);
   for (const title of ["Camp registration is open", "Bring a friend on Sunday"]) await send("post", `/api/communities/${slug}/posts`, { categoryId: news.id, title, body: doc(title),
     videoUrl: null, coverFileId: null, attachmentIds: [], commentsOff: false, likesOff: false });
 
@@ -115,7 +119,7 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   // Preferences: one list of existing settings, each row a 44px+ target.
   await menu.getByRole("button", { name: /^Settings/ }).click();
   await expect(member).toHaveURL(/\/account\/preferences$/);
-  await nativeScreen(member, "Preferences");
+  await nativeScreen(member, "Settings");
   const hub = member.locator("[data-preferences-hub]");
   for (const [name, href] of [["Appearance", "/account/preferences/appearance"], ["Notifications", "/account/notifications"], ["Response preferences", "/connect/rights"], ["Language", "/account/profile"], ["Delete account", "/account/delete"]] as const)
     await expect(hub.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute("href", href);
@@ -156,19 +160,33 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   // The unified Home has no Notifications block or bell in its body (UI rework R2); the shell header's bell is R1's.
   if (!unifiedNavOn) await expect(member.locator("[data-personal-home] [data-home-block=notifications]").getByRole("link", { name: "See all" })).toHaveAttribute("href", "/account/notifications");
 
-  // Saved items: the saved course as a phone row; the bookmark unsaves in place.
+  // Saved (navigation reference): the tool screen with the person's title, the saved course as a row, its sheet removes the bookmark.
   await member.goto("/account/saved");
-  await nativeScreen(member, "Saved items");
-  const saved = member.locator("[data-saved-items]");
-  await expect(saved.locator("[data-discover-row=course]")).toContainText("Walking with God");
-  await expect(saved.getByRole("link", { name: "Your notes" })).toHaveAttribute("href", "/account/notes");
+  await expect(member.locator("[data-free-phone-header] [data-phone-destination]")).toHaveText("Saved");
+  await expect(member.locator("[data-phone-dock]")).toBeVisible();
+  const saved = member.locator("[data-saved-phone]");
+  const courseRow = saved.locator('[data-saved-row="course"]');
+  await expect(courseRow).toContainText("Walking with God");
+  await saved.locator("[data-phone-more]").click();
+  await expect(member.getByRole("dialog").getByRole("link", { name: "Your notes" })).toHaveAttribute("href", "/account/notes");
+  await member.keyboard.press("Escape");
+  // The course to continue keeps its own bookmark row, so it can still be removed and is counted.
+  await expect(saved.locator("[data-saved-resume]")).toContainText("Walking with God");
+  await expect(saved.getByRole("button", { name: "Bookmarks · 1" })).toBeVisible();
   await audit(member, "saved");
-  const bookmark = saved.getByRole("button", { name: /Walking with God/ });
-  await expect(bookmark).toHaveAttribute("aria-pressed", "true");
-  await Promise.all([member.waitForResponse((r) => r.url().endsWith("/api/discover/saves") && r.request().method() === "DELETE" && r.ok()), bookmark.click()]);
-  await expect(bookmark).toHaveAttribute("aria-pressed", "false");
+  for (const value of ["light", "dark"] as const) {
+    await scheme(member, value);
+    await member.screenshot({ caret: "initial", path: `audit-shots/saved-resume-390-${value}.png` });
+  }
+  await scheme(member, "light");
+  await courseRow.click();
+  const sheet = member.locator("[data-saved-detail]");
+  await expect(sheet.getByRole("link", { name: "Open" })).toHaveAttribute("href", new RegExp(courseSlug));
+  await Promise.all([member.waitForResponse((r) => r.url().endsWith("/api/discover/saves") && r.request().method() === "DELETE" && r.ok()), sheet.getByRole("button", { name: "Remove from Saved" }).click()]);
+  await expect(courseRow).toHaveCount(0);
   await member.reload();
   await expect(saved.getByText("Nothing saved yet")).toBeVisible();
+  await expect(courseRow).toHaveCount(0);
   await audit(member, "saved-empty");
 
   // Help: expandable answers, the support address as an email link, no message form.
@@ -197,7 +215,7 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await expect(fresh).toHaveURL(/\/account\/preferences$/);
   await fresh.close();
 
-  // Desktop 1440 is unchanged: the profile keeps its brand header, title, email, Save profile button, Your data and Back to your account; purchases keep the cards.
+  // Desktop 1440 is unchanged: the profile keeps its brand header, title, email, Your data and Back to your account; purchases keep the cards.
   await member.setViewportSize({ width: 1440, height: 1000 });
   await member.goto("/account/profile");
   await expect(member.locator("header").first()).toBeVisible();
@@ -212,7 +230,7 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await expect(member.getByRole("heading", { name: "Purchases", level: 1 })).toBeVisible();
   await member.screenshot({ caret: "initial", path: `${shots}/desktop-1440-purchases.png`, fullPage: true });
   await member.goto("/account/preferences");
-  await expect(member.getByRole("heading", { name: "Preferences", level: 1 })).toBeVisible();
+  await expect(member.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
   await member.screenshot({ caret: "initial", path: `${shots}/desktop-1440-preferences.png`, fullPage: true });
   await context.close();
   expect(errors).toEqual([]);

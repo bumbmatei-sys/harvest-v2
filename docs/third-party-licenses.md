@@ -881,5 +881,15 @@ Development dependency only, for `npm run perf:bundles` (never in the app or the
 | Package | Version | License |
 | --- | --- | --- |
 | `maplibre-gl` | 5.24.2 | BSD-3-Clause |
-| `world-atlas` (Natural Earth data, public domain) | 2.0.2 | ISC |
-| `topojson-client` | 3.1.0 | ISC |
+| `pmtiles` | 4.5.0 | BSD-3-Clause |
+| `fflate` | 0.8.4 | MIT |
+| `@protomaps/basemaps` (layer definitions) | 5.7.2 | BSD-3-Clause |
+
+### Map data and fonts
+
+- **OpenStreetMap data** (ODbL 1.0), as the Protomaps basemap build. Test extract `tests/fixtures/map/city.pmtiles`: central Valletta (bbox 14.47,35.875,14.54,35.915, zoom 0 to 14), cut with `pmtiles extract` from `https://build.protomaps.com/20261221.pmtiles` on 22 Dec 2026. It is used by tests and local development only and is not served by the app.
+- **Other data in the build:** its metadata says it is derived from OpenStreetMap and Natural Earth (public domain). It also holds a `landcover` layer from satellite land-cover data with its own credit; Harvest does not draw that layer. Check the Protomaps documentation before publishing the production file.
+- **Credit:** the map shows "© OpenStreetMap contributors", linking to https://www.openstreetmap.org/copyright, in its corner; it folds into an (i) button after five seconds or on the first drag. No logo and no library badge.
+- **The rule followed:** the OSMF Attribution Guidelines (adopted 25 June 2021) allow an interactive map's credit to collapse on map interaction or after five seconds if it stays findable, for example behind an (i) button. The guideline page could not be opened from the build session (network), so this is from a web search summary of it: read https://osmfoundation.org/wiki/Licence/Attribution_Guidelines before launch.
+- **Fonts:** Noto Sans Regular and Medium glyph ranges (Latin, Greek, Cyrillic) in `public/map/fonts`, from `protomaps/basemaps-assets`, SIL Open Font License 1.1. Other scripts have no glyphs yet.
+- **Town list** (`src/server/map-cities.json`, server only): names and positions of capitals and towns of 15,000 people or more from **GeoNames** (https://www.geonames.org, CC BY 4.0), built with `scripts/map/cities.mjs` from the `all-the-cities` 3.1.0 package. About 690 KB (300 KB compressed). Attribution: "Town list from GeoNames, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)". **Gate before public launch:** this credit must be visible on the app's "About Harvest" screen, with the other credits.

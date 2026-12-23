@@ -56,12 +56,25 @@ test("money: one ledger in both views; record, edit, void, plan; viewer sees tot
 
   await page.goto(`/workspaces/${tenant}/giving/ledger?project=${project}`);
   await hydrated(page);
-  await expect(page.getByRole("heading", { name: "Finance", level: 1 })).toBeVisible();
+  // The project view is named after its project.
+  await expect(page.getByRole("heading", { name: "Tanzania outreach", level: 1 })).toBeVisible();
   // Raised 3,300; expenses 1,590; planned 10,000; remaining 8,410: the same in both views.
   const finance = await figures(page);
   expect(finance).toEqual(["$3,300", "$1,590", "$10,000", "$8,410"]);
   await expect(page.locator("[data-money-list] button")).toHaveCount(4);
   await audit(page, "finance-1440", false);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await audit(page, "finance-1280", false);
+  // The open tab's focus frame, seen whole.
+  await page.getByRole("tab", { name: "Finance" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowLeft");
+  await page.screenshot({ path: "test-results/money-shots/finance-1280-tab-focus.png", clip: { x: 272, y: 60, width: 500, height: 160 } });
+  await page.setViewportSize({ width: 1440, height: 1400 });
+  // Wide screens use their width: the totals sit beside the transactions, and the record actions are in the page header.
+  const summary = (await page.locator("[data-money-summary]:visible").boundingBox())!, list = (await page.locator("[data-money-list]:visible").boundingBox())!;
+  expect(list.x).toBeGreaterThan(summary.x + summary.width);
+  expect(list.width).toBeGreaterThan(560);
   // Each row says what it is in text, and expense amounts carry a sign.
   await expect(page.locator("[data-money-list] button", { hasText: "Flight deposit" })).toContainText("Expense");
   await expect(page.locator("[data-money-list] button", { hasText: "Flight deposit" })).toContainText("\u2212$1,250");
@@ -84,6 +97,12 @@ test("money: one ledger in both views; record, edit, void, plan; viewer sees tot
   await sheet.getByLabel(/^Amount/).fill("100");
   await expect(sheet.locator("[data-money-hint]")).toHaveText("Funds raised after gift · $3,400");
   await sheet.getByLabel("Donor name (optional)").fill("Hope Fellowship");
+  // A tablet turned over crosses 1024px: the open form keeps its shape, so what was typed stays.
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 834, height: 1194 });
+  await expect(sheet.getByLabel("Donor name (optional)")).toHaveValue("Hope Fellowship");
+  await expect(sheet.getByLabel(/^Amount/)).toHaveValue("100");
+  await page.setViewportSize(size);
   await sheet.getByRole("button", { name: "Record gift" }).click();
   await expect(page.getByText("✓ $100 gift recorded in both views.")).toBeVisible();
   await expect(stat(page, 0)).toHaveText("$3,400");

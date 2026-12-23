@@ -1,3 +1,5 @@
+import { formatClock } from "@/lib/clock";
+import { clockLocale } from "@/server/clock-locale";
 import Link from "next/link";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
@@ -26,10 +28,11 @@ export async function OverviewScreen({ userId, slug }: { userId: string; slug: s
     eventsEnabled() ? listEvents(db, userId, ctx.tenantId, upcomingRange(now)).then((list) => list as EventItem[], () => [] as EventItem[]) : Promise.resolve([] as EventItem[]),
     communityChatEnabled() && ctx.chatEnabled ? chatState(db, userId, slug).catch(() => null) : Promise.resolve(null),
   ]);
+  const clocks = await clockLocale(userId);
   const channels = state && "channels" in state ? state.channels.filter((channel) => !channel.archived).slice(0, 2) : [];
   const previews = await channelPreviews(db, userId, slug, channels.map((channel) => channel.id));
   const event = events.find((item) => item.status === "published") ?? null, post = posts[0] ?? null;
-  const base = `/communities/${encodeURIComponent(slug)}`, time = (value: string, timeZone: string) => new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hour12: false, timeZone }).format(new Date(value));
+  const base = `/communities/${encodeURIComponent(slug)}`, time = (value: string, timeZone: string) => formatClock(new Date(value), clocks, timeZone);
   const category = post ? ctx.categories.find((item) => item.id === post.categoryId)?.name ?? "" : "";
   return <div className="cp cp-main" data-community-overview="">
     <Hero slug={slug} name={ctx.name} description={ctx.description} members={phone.members} cover={phone.cover}

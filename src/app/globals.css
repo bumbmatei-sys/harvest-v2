@@ -146,9 +146,12 @@
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] { grid-template-columns: minmax(0, 1fr) auto; column-gap: 7px; row-gap: 0; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] { margin-bottom: 0; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] { grid-column: 1; grid-row: 1; order: -6; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not(:has([data-phone-slot="actions"])) [data-phone-slot="lead"] { grid-column: 1 / -1; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] { grid-column: 2; grid-row: 1; order: -5; justify-self: end; margin: 0 -5px 0 -4px; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-list-add] { display: none; }
   /* The phone has one + (the dock's Create sheet, founder 20 Dec 2026): the list header's own add stays hidden on every list, empty or not; the page's create dialog opens from the sheet. */
+  /* A header with buttons and no search (Follow-up): the pinned band's curve takes taps, so the chips start below it and keep their 44px tap area. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not([data-one-pipeline]):not(:has([data-phone-slot="lead"])):has([data-phone-slot="actions"]) [data-phone-slot="chips"] { margin-top: 12px; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips-end"] { grid-column: 1; grid-row: 1; order: -4; justify-self: end; align-self: center; z-index: 2; margin-right: 5px; min-width: 0; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] :is([data-slot="input-group"], [data-slot="input"][type="search"]) { padding-right: 46px; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips"] { grid-column: 1 / -1; grid-row: 2; order: -3; margin: 14px 0 18px; padding-right: 76px; }
@@ -224,12 +227,16 @@
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] { position: relative; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:has([data-phone-slot="lead"], > [data-phone-slot="actions"], > [data-phone-flat] > [data-phone-slot="actions"], > [data-phone-flat] > [data-phone-flat] > [data-phone-slot="actions"])::before { content: ""; grid-column: 1 / -1; grid-row: 1; align-self: stretch; margin: -16px -16px -4px; background: var(--hv-header); position: sticky; top: var(--phone-list-top, 0px); z-index: 5; pointer-events: auto;
     mask: linear-gradient(var(--foreground) 0 0) top / 100% calc(100% - 20px) no-repeat, radial-gradient(circle at 100% 100%, transparent 19.5px, var(--foreground) 20px) left bottom / 20px 20px no-repeat,
-      radial-gradient(circle at 0 100%, transparent 19.5px, var(--foreground) 20px) right bottom / 20px 20px no-repeat; }
+      radial-gradient(circle at 0 100%, transparent 19.5px, var(--foreground) 20px) right bottom / 20px 20px no-repeat;
+      /* A mask does not stop taps: clip the same invisible last 20px away, so it never takes the top of the chips' tap area below. */
+      clip-path: polygon(0 0, 100% 0, 100% 100%, calc(100% - 20px) calc(100% - 20px), 20px calc(100% - 20px), 0 100%); }
   /* A header with neither keeps the empty first grid row the band holds, so its chips stay at the top and its content follows them. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]::before { content: ""; grid-column: 1 / -1; grid-row: 1; margin: -16px -16px 16px; pointer-events: none; }
   /* What the list shows stays inside the header's box, so the pinned search lasts to the last row. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] > [data-phone-body] { padding-top: 16px; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="lead"], [data-phone-slot="actions"]) { margin-bottom: 32px; }
+  /* One pipeline has no title to show: its stage chips and filter sit on the header row beside the ••• (founder, U03-03). */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head][data-one-pipeline]:not(:has([data-phone-slot="lead"])) [data-phone-slot="chips"] { grid-column: 1; grid-row: 1; margin: 0 0 32px; padding-right: 0; position: relative; z-index: 1; align-self: center; min-width: 0; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips-end"] { align-self: start; min-height: 45px; align-items: center; }
   /* A search with no ••• beside it runs to the right gutter; actions nested in a screen's own row (Calendar's title row) are not beside it. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not(:has(> [data-phone-slot="actions"], > [data-phone-flat] > [data-phone-slot="actions"], > [data-phone-flat] > [data-phone-flat] > [data-phone-slot="actions"])) [data-phone-slot="lead"] { grid-column: 1 / -1; }
@@ -307,14 +314,14 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 [data-slot="dialog-content"], [data-slot="select-content"], [data-slot="dropdown-menu-content"], [data-slot="alert-dialog-content"] { box-shadow: var(--shadow-popover); }
 /* The open chip of a ChipRow inside the compact region draws its soft grey fill and hairline border on the ::before like every compact button. */
 :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-variant="secondary"]::before { background: color-mix(in srgb, var(--foreground) 10%, transparent); border-color: var(--border); }
-/* Phone chips follow the prototype's .hx-segment (founder, 3 Dec 2026): a 32px pill (7px 11px, 12px text, radius 20px) on the control surface with a
-   1px control border; the open chip on the control selection fill with the control ring as border and a 1px inset ring. The ::before is the visible
-   pill and the button stays a 44px tap target, like every compact button. */
+:where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-variant="outline"]::before { background: transparent; border-color: var(--border); }
+/* Phone chips keep the prototype's .hx-segment size (founder, 3 Dec 2026): a 32px pill (7px 11px, 12px text, radius 20px) in a 44px tap target. Since
+   22 Dec 2026 they share the one chip look (chip-look.ts): see-through with a hairline border, a grey fill on the chosen one, no darker edge. */
 @media (max-width: 1023.98px) {
   :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip] { padding-inline: 11px; color: var(--control-fg); }
-  :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip]::before { background: var(--control-surface); border-color: var(--control-border); border-radius: 20px; }
-  :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip][data-variant="secondary"]::before { background: var(--control-selected); border-color: var(--control-ring); box-shadow: inset 0 0 0 1px var(--control-ring); }
-  :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip]:hover::before { background: var(--control-selected); }
+  :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip]::before { background: transparent; border-color: var(--border); border-radius: 20px; }
+  :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip][data-variant="secondary"]::before { background: color-mix(in srgb, var(--foreground) 10%, transparent); border-color: var(--border); box-shadow: none; }
+  :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip]:hover::before { background: color-mix(in srgb, var(--foreground) 6%, transparent); }
 }
 [data-slot="sidebar-menu-button"][data-active="true"] { background: var(--sidebar-accent); }
 [data-slot="button"] { transition-duration: 150ms; transition-timing-function: cubic-bezier(.4,0,.2,1); }
@@ -383,8 +390,17 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   [data-sheet-menu]:not([data-account-menu]) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]):focus { background: var(--hv-menu-chosen); }
   [data-sheet-menu]:not([data-account-menu]) :is([role="menuitemradio"], [role="menuitemcheckbox"]) > span:first-child { position: static; order: 2; margin-left: auto; width: 21px; height: 21px; }
   [data-sheet-menu]:not([data-account-menu]) :is([role="menuitemradio"], [role="menuitemcheckbox"]) > span:first-child svg { width: 21px; height: 21px; color: var(--hv-blue); }
+  /* A group's name lines up with the rows under it, which have no side padding. */
+  [data-sheet-menu]:not([data-account-menu]) [data-slot="dropdown-menu-label"] { padding-inline: 0; }
   [data-sheet-menu] [role="separator"] { margin: 6px 0; background: var(--hv-line); }
   [data-sheet-menu][data-account-menu] [data-account-identity] { display: none; }
   [data-sheet-menu][data-account-menu] { padding-inline: 0; }
   [data-sheet-menu][data-account-menu] > [data-sheet-title] { padding-inline: 20px; }
 }
+
+/* Page editor, Ministry details on phones: the step box already names the step, so the card's own heading stays for screen readers only. */
+@media (max-width: 1023.98px) {
+  [data-slot="card"]:has([data-ministry-details]) > [data-slot="card-header"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+/* A 44px touch height around the 26px switch (the library rounds to 43). */
+.lg-switch::before { top: -10px; bottom: -10px; }

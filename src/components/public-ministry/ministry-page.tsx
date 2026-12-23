@@ -85,8 +85,8 @@ export function MinistryPage({ model }: { model: PublicMinistryModel }) {
       </div>
       <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="gap-0">
         <div id="pm-tabs" className="sticky top-0 z-20 -mx-4 mt-1.5 border-b border-border bg-background px-4">
-          <TabsList variant="line" aria-label={t("tabsLabel")} className="h-11 w-full gap-6 p-0 max-lg:my-0">
-            {tabs.map((id) => <TabsTrigger key={id} value={id} className="my-0 h-11 min-w-11 text-[13px] font-semibold max-lg:my-0 [&_[data-slot=tabs-trigger-pill]]:px-0">{t(id)}</TabsTrigger>)}
+          <TabsList aria-label={t("tabsLabel")} className="w-full max-lg:my-0 max-lg:py-0">
+            {tabs.map((id) => <TabsTrigger key={id} value={id} className="min-w-11 max-lg:my-0">{t(id)}</TabsTrigger>)}
           </TabsList>
         </div>
         {tabs.map((id) => <TabsContent key={id} value={id} className="mt-1 outline-none">
@@ -121,7 +121,7 @@ export function EventBody({ event, model, ended = false }: { event: PublicEvent;
   const path = `/@${encodeURIComponent(model.handle)}/events/${encodeURIComponent(event.slug)}`;
   return <>
     {event.description && <p className="whitespace-pre-line text-muted-foreground">{event.description}</p>}
-    {(event.going !== null || event.capacity !== null) && <small className="block text-xs text-muted-foreground">{t("goingOf", { going: event.going ?? 0, capacity: event.capacity ?? 0, hasCapacity: event.capacity === null ? "no" : "yes" })}</small>}
+    {event.going !== null && <small className="block text-xs text-muted-foreground">{t("goingOf", { going: event.going ?? 0, capacity: event.capacity ?? 0, hasCapacity: event.capacity === null ? "no" : "yes" })}</small>}
     {ended ? <p className="text-muted-foreground">{t("eventEnded")}</p> : <PublicRsvp handle={model.handle} slug={event.slug} signedIn={model.signedIn} signInHref={`/sign-in?next=${encodeURIComponent(path)}`} />}
   </>;
 }

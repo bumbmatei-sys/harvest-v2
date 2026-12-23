@@ -31,7 +31,7 @@ const pollMs = 30_000;
  * assigned, done, starred) and the live conversation beside it. Message text is read live and never stored. Three panes from 1280px, list and thread from
  * 768px, one pane at a time on phones.
  */
-export function Inbox({ tenantId, me, sendEnabled, harvest = null, view }: { tenantId: string; me: string; sendEnabled: boolean; /** The member's community conversations (the phone list's Harvest channel); null when they may not read them or chat is off. */ harvest?: HarvestRow[] | null; view: "inbox" | "settings" }) {
+export function Inbox({ tenantId, canLink, canProject, canTask, me, sendEnabled, harvest = null, view }: { tenantId: string; me: string; sendEnabled: boolean; /** May link a person to a conversation, and make a task from it. */ canLink: boolean; canProject: boolean; canTask: boolean; /** The member's community conversations (the phone list's Harvest channel); null when they may not read them or chat is off. */ harvest?: HarvestRow[] | null; view: "inbox" | "settings" }) {
   const t = useTranslations("SocialInbox"), nav = useTranslations("ComponentsAppShell");
   const { setOpenMobile } = useSidebar();
   const exit = contextExit(tenantId, "inbox");
@@ -126,6 +126,14 @@ export function Inbox({ tenantId, me, sendEnabled, harvest = null, view }: { ten
   const changeFilters = (next: Filters) => { setHarvestOnly(false); setList(emptyList); setFilters(next); };
   const changeSearch = (value: string) => { setList(emptyList); setSearch(value); };
   const retryList = () => { if (list.status !== "ready") setList(emptyList); void loadFirst(); };
+  const unmarkRead = async (targets: { id: string; version: number }[]) => {
+    try {
+      const { results } = await api.bulk(targets, { action: "read", value: false });
+      setList((current) => ({ ...current, items: results.reduce((items, result) => result.status === "updated" && result.version !== undefined ? patchItem(items, result.id, result.version, { readInHarvest: false }) : items, current.items) }));
+      void loadSidebar();
+      if (results.some((result) => result.status !== "updated")) notify.error(t("phone.undoSome"));
+    } catch { notify.error(t("phone.undoSome")); }
+  };
   // "Mark all read" on the phone: the unread conversations loaded now (the route takes 25 at a time), then the sidebar counts again.
   const markAllRead = async () => {
     const targets = harvestOnly ? [] : list.items.filter((item) => !item.readInHarvest).slice(0, 25).map(({ id, version }) => ({ id, version }));
@@ -133,22 +141,28 @@ export function Inbox({ tenantId, me, sendEnabled, harvest = null, view }: { ten
     const showsHarvest = harvestOnly || (filters.folder === "all" || filters.folder === "unread") && !filters.platform && !filters.account && !filters.kind && !filters.label && !search.trim();
     const community = showsHarvest ? (harvestRows ?? []).filter((row) => row.unread > 0) : [];
     if (targets.length === 0 && community.length === 0) return;
-    let failed = false;
+    let failed = false, marked: { id: string; version: number }[] = [];
     if (targets.length) {
       try {
         const { results } = await api.bulk(targets, { action: "read", value: true });
         setList((current) => ({ ...current, items: results.reduce((items, result) => result.status === "updated" && result.version !== undefined ? patchItem(items, result.id, result.version, { readInHarvest: true }) : items, current.items) }));
         void loadSidebar();
         if (results.some((result) => result.status !== "updated")) failed = true;
+        marked = results.flatMap((result) => result.status === "updated" && result.version !== undefined ? [{ id: result.id, version: result.version }] : []);
       } catch { failed = true; }
     }
     if (community.length) {
       const done = await Promise.all(community.map((row) => fetch(harvestReadEndpoint(row), { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ upTo: row.latestRev }) }).then((response) => response.ok, () => false)));
-      const marked = new Set(community.filter((_, index) => done[index]).map((row) => row.key));
-      setHarvestRows((current) => current && current.map((row) => marked.has(row.key) ? { ...row, unread: 0 } : row));
-      if (marked.size < community.length) failed = true;
+      const read = new Set(community.filter((_, index) => done[index]).map((row) => row.key));
+      setHarvestRows((current) => current && current.map((row) => read.has(row.key) ? { ...row, unread: 0 } : row));
+      if (read.size < community.length) failed = true;
     }
     if (failed) notify.error(t("phone.markSome"));
+    // Undo marks the same social conversations unread again. Community chats have no "unread" route, so the message says they stay read.
+    if (marked.length) notify.success(t("phone.markedRead", { count: marked.length }), {
+      duration: 10_000, description: community.length ? t("phone.chatsStayRead") : undefined,
+      action: { label: t("phone.undo"), onClick: () => void unmarkRead(marked) },
+    });
   };
   const accounts = sidebar.data?.platforms.flatMap((group) => group.accounts) ?? [];
   const accountCount = sidebar.data ? accounts.length : null;
@@ -176,7 +190,7 @@ export function Inbox({ tenantId, me, sendEnabled, harvest = null, view }: { ten
       </SheetContent>
     </Sheet>
     {selected && <section className="fixed inset-0 z-50 flex flex-col bg-background" aria-label={t("thread.label")} data-testid="thread-pane">
-      <InboxThread key={selected} phone tenantId={tenantId} api={api} itemId={selected} hint={hint} me={me} assignees={sidebar.data?.assignees ?? []} sendEnabled={sendEnabled} refreshKey={threadRefresh} onBack={() => go({ item: null })} onChanged={onChanged} />
+      <InboxThread key={selected} canLink={canLink} canProject={canProject} canTask={canTask} phone tenantId={tenantId} api={api} itemId={selected} hint={hint} me={me} assignees={sidebar.data?.assignees ?? []} sendEnabled={sendEnabled} refreshKey={threadRefresh} onBack={() => go({ item: null })} onChanged={onChanged} />
     </section>}
   </div>;
   return <div className="space-y-4">
@@ -187,7 +201,7 @@ export function Inbox({ tenantId, me, sendEnabled, harvest = null, view }: { ten
       list={<InboxList tenantId={tenantId} view={list} filters={filters} search={search} selected={selected} me={me} accountCount={accountCount}
         onFilters={changeFilters} onSearch={changeSearch} onSelect={(id) => go({ item: id })} onLoadMore={() => void loadMore()} onRetry={retryList} onFilterPane={() => hosted ? setOpenMobile(true) : setPaneOpen(true)} hosted={hosted} onCollapse={() => toggleList(false)} collapseRef={listToggle} />}
       thread={selected
-        ? <InboxThread key={selected} tenantId={tenantId} api={api} itemId={selected} hint={hint} me={me} assignees={sidebar.data?.assignees ?? []} sendEnabled={sendEnabled} refreshKey={threadRefresh} onBack={() => go({ item: null })} onChanged={onChanged} />
+        ? <InboxThread key={selected} canLink={canLink} canProject={canProject} canTask={canTask} tenantId={tenantId} api={api} itemId={selected} hint={hint} me={me} assignees={sidebar.data?.assignees ?? []} sendEnabled={sendEnabled} refreshKey={threadRefresh} onBack={() => go({ item: null })} onChanged={onChanged} />
         : <div className="flex flex-1 items-center justify-center p-6"><EmptyState size="compact" icon={MessagesSquare} title={t("thread.selectTitle")} description={t("thread.select")} /></div>} />
   </div>;
 }

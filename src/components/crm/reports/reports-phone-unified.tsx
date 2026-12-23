@@ -36,6 +36,7 @@ import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { StatusBadge } from "@/components/status-badge";
+import { usePipelinesOn } from "@/components/crm/people-features";
 import { ReportStagesCard } from "@/components/crm/reports/report-stages-card";
 import type { ReportExport } from "@/components/crm/reports/report-phone-bar";
 import type { ReportStat } from "@/components/crm/reports/report-stat-cards";
@@ -113,14 +114,15 @@ export function ReportsPhoneUnified({
     else { url.searchParams.delete("report"); window.history.replaceState(null, "", url); }
   };
   const [expanded, setExpanded] = useState<Partial<Record<BreakdownId, boolean>>>({});
-  const { deals, tasks, contacts, stages } = report;
+  const pipelines = usePipelinesOn();
+  const { deals, tasks, contacts } = report, stages = pipelines ? report.stages : undefined;
 
   const dateTime = (value: string, options: { dateStyle?: "medium"; timeStyle?: "short" }) =>
     format.dateTime(new Date(value), { timeZone: report.timeZone, ...options });
 
   const allBreakdowns = useMemo<BreakdownItem[]>(() => {
     const items: BreakdownItem[] = [
-      {
+      ...(pipelines ? [{
         id: "deals",
         title: t("deals.title"),
         description: t("deals.description"),
@@ -138,7 +140,7 @@ export function ReportsPhoneUnified({
             series={[{ key: "count", label: t("deals.count"), color: "var(--chart-1)" }]}
           />
         ),
-      },
+      } satisfies BreakdownItem] : []),
       {
         id: "tasks",
         title: t("tasks.title"),
@@ -177,10 +179,10 @@ export function ReportsPhoneUnified({
             description={t("sources.description")}
             caption={t("chart.sources")}
             keyHeader={t("sources.source")}
-            rows={sources.map((row) => ({ key: row.source, label: t(`sources.${row.source}`), values: { added: row.added, withDeal: row.withDeal } }))}
+            rows={sources.map((row) => ({ key: row.source, label: t(`sources.${row.source}`), values: { added: row.added, ...(pipelines ? { withDeal: row.withDeal } : {}) } }))}
             series={[
               { key: "added", label: t("sources.added"), color: "var(--chart-1)" },
-              { key: "withDeal", label: t("sources.withDeal"), color: "var(--chart-2)" },
+              ...(pipelines ? [{ key: "withDeal", label: t("sources.withDeal"), color: "var(--chart-2)" }] : []),
             ]}
           />
         ),
@@ -200,7 +202,7 @@ export function ReportsPhoneUnified({
     }
     return items;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [contacts, deals, report.timeZone, sources, stages, t, tasks]);
+  }, [contacts, deals, pipelines, report.timeZone, sources, stages, t, tasks]);
 
   const toggleBreakdown = (id: BreakdownId) => setExpanded((current) => ({ ...current, [id]: !current[id] }));
   const needle = query.trim().toLowerCase();
@@ -279,7 +281,7 @@ export function ReportsPhoneUnified({
               <section aria-label={t("phone.summary")} className="min-w-0 space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-xs font-medium text-muted-foreground">{t("phone.summary")}</h2>
-                  <span data-testid="report-scope-phone" data-phone-count=""><StatusBadge tone="neutral" label={t(report.scope === "ministry" ? "scopeMinistry" : "scopeOwn")} /></span>
+                  {report.scope !== "ministry" && <span data-testid="report-scope-phone" data-phone-count=""><StatusBadge tone="neutral" label={t("scopeOwn")} /></span>}
                 </div>
                 <ul
                   aria-label={t("phone.summary")}
@@ -320,7 +322,7 @@ export function ReportsPhoneUnified({
             )}
 
             {quiet ? (
-              <EmptyState icon={ChartColumn} title={t("empty.title")} description={t("empty.description")} solid headingLevel={2} />
+              <EmptyState icon={ChartColumn} title={t("empty.title")} description={t("empty.description", { pipelines: pipelines ? "on" : "off" })} solid headingLevel={2} />
             ) : (
               allBreakdowns.length > 0 && (
                 <section aria-label={t("phone.breakdowns")} className="min-w-0 space-y-2">

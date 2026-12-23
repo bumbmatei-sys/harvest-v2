@@ -1,6 +1,6 @@
 /** Reuse only: PhoneListHead (layout only), shadcn InputGroup search, ChipRow (product-list5), AppTile, EmptyState (empty-state15), Alert and Button. Layout source: docs/design/reference/navigation/missing-screens-reference.html (Personal -> Saved). Notes: docs/ui-sources.md. */
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Bookmark, HandHeart, Search } from "lucide-react";
@@ -19,6 +19,8 @@ export type SavedPin = {
   itemType: SavedPinType;
   itemId: string;
   title: string;
+  /** The start of a note or prayer, for the sheet. */
+  text?: string;
   createdAt: string;
 };
 
@@ -71,14 +73,14 @@ export function SavedPins({
     });
   }, [pins, filter, query, t]);
 
+  useEffect(() => { onCountChange?.(pins.length); }, [pins.length, onCountChange]);
+
   async function unpin(pin: SavedPin) {
     if (pending.has(pin.id)) return;
-    const previous = pins;
-    const next = pins.filter((entry) => entry.id !== pin.id);
+    const at = pins.findIndex((entry) => entry.id === pin.id);
     setError(null);
     setPending((current) => new Set(current).add(pin.id));
-    setPins(next);
-    onCountChange?.(next.length);
+    setPins((current) => current.filter((entry) => entry.id !== pin.id));
     try {
       const response = await fetch("/api/account/pins", {
         method: "DELETE",
@@ -87,8 +89,8 @@ export function SavedPins({
       });
       if (!response.ok) throw new Error("UNPIN");
     } catch {
-      setPins(previous);
-      onCountChange?.(previous.length);
+      // Only the failed pin goes back: another one removed meanwhile stays removed.
+      setPins((current) => current.some((entry) => entry.id === pin.id) ? current : [...current.slice(0, at), pin, ...current.slice(at)]);
       setError(t("unpinFailed"));
     } finally {
       setPending((current) => {

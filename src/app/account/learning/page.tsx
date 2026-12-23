@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import { CoursesListTable } from "@/components/catalog/learning/courses-list";
 import { LearningPathCard } from "@/components/catalog/learning/learning-path-card";
 import { ProgressStatisticsCard } from "@/components/catalog/learning/progress-statistics-card";
+import { toolHeaderClass, toolMainClass } from "@/components/personal/tool-screen-classes";
+import { cn } from "@/lib/utils";
 import { MyLearningPhone } from "@/components/catalog/learning/my-learning-phone";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
 import { unifiedNavEnabled } from "@/server/unified-nav";
@@ -35,24 +37,24 @@ export default async function MyLearning() {
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "library", page: "learning", signedIn: true, name: session.user.name, returnTo: "/account/learning", create };
   const brand = (await getTranslations("Invitations"))("personalBrand");
   return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
-    headerClassName={freePhoneHeaderClass(phone.unified)}
-    mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
-    <div className="space-y-4 lg:space-y-6" data-slot="my-learning">
-      <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
-      {courses.length === 0
-        ? <EmptyState illustration="emptyCourses" title={t("empty")} headingLevel={2}
-          action={<Button asChild className="min-h-11"><Link href="/discover?type=course">{t("explore")}</Link></Button>} />
-        : <>
-          {/* Phones (below 1024px): the Harvest Mobile list (FA-6). Desktop keeps the academy cards and table. */}
-          <div className="lg:hidden"><MyLearningPhone courses={courses} /></div>
-          <div className="space-y-4 max-lg:hidden lg:space-y-6">
+    headerClassName={cn(freePhoneHeaderClass(phone.unified), toolHeaderClass)}
+    mainClassName={`pt-6 pb-10 lg:py-16 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
+    <div className="lg:space-y-6" data-slot="my-learning">
+      <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
+      {/* Phones (below 1024px): the navigation reference's list, with its own empty state. Desktop keeps the academy cards and table. */}
+      <div className="lg:hidden"><MyLearningPhone courses={courses} /></div>
+      <div className="space-y-4 max-lg:hidden lg:space-y-6">
+        {courses.length === 0
+          ? <EmptyState illustration="emptyCourses" title={t("empty")} headingLevel={2}
+            action={<Button asChild className="min-h-11"><Link href="/discover?type=course">{t("explore")}</Link></Button>} />
+          : <>
             <div className="grid gap-4 lg:grid-cols-12 lg:gap-6">
               <div className="lg:col-span-7"><LearningPathCard courses={courses} /></div>
               <div className="lg:col-span-5"><ProgressStatisticsCard courses={courses} /></div>
             </div>
             <CoursesListTable courses={courses} />
-          </div>
-        </>}
+          </>}
+      </div>
     </div>
   </DiscoverFrame>;
 }

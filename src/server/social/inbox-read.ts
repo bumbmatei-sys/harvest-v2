@@ -40,15 +40,20 @@ const pageSize = 10;
 const maxSourcesPerRequest = 12;
 const concurrency = 4;
 
-async function timeBound<T>(run: (signal: AbortSignal) => Promise<T>) {
+async function timeBound<T>(run: (signal: AbortSignal) => Promise<T>, cut?: AbortSignal) {
+  cut?.throwIfAborted();
   const abort = new AbortController();
+  let stop: (() => void) | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([run(abort.signal), new Promise<never>((_resolve, reject) => {
-      timer = setTimeout(() => { reject(new SocialProviderError("UNAVAILABLE")); abort.abort(); }, 2_500);
+      stop = () => { reject(new SocialProviderError("UNAVAILABLE")); abort.abort(); };
+      timer = setTimeout(stop, 2_500);
+      cut?.addEventListener("abort", stop, { once: true });
     })]);
   } finally {
     clearTimeout(timer);
+    if (stop) cut?.removeEventListener("abort", stop);
   }
 }
 
@@ -100,7 +105,7 @@ async function metadata(tx: Transaction, tenant: string, user: string, items: It
 function publicItem(row: Metadata) {
   const { id, connectionId, kind, activityAt, status, assigneeId, starred, snoozedUntil, version } = row.item;
   return { id, connectionId, kind, activityAt, status, assigneeId, starred, snoozedUntil, version,
-    contactId: row.contactId, labelIds: row.labels, readInHarvest: !!row.readThrough && (!activityAt || row.readThrough >= activityAt) };
+    contactId: row.contactId, campaignId: row.item.campaignId, labelIds: row.labels, readInHarvest: !!row.readThrough && (!activityAt || row.readThrough >= activityAt) };
 }
 
 function matchesFolder(folder: Folder, row: ReturnType<typeof publicItem>, user: string) {
@@ -136,7 +141,8 @@ async function observe(tx: Transaction, tenantId: string, pages: { account: Inbo
 }
 const itemKey = (connection: string, kind: InboxKind, ref: string) => JSON.stringify([connection, kind, ref]);
 
-export async function listInbox(db: Database, user: string, workspace: string, data: unknown, deps = defaultSocialDeps()) {
+/** `cut` ends a read its caller stops waiting for: provider calls are dropped and nothing is written. The call still has to be awaited. */
+export async function listInbox(db: Database, user: string, workspace: string, data: unknown, deps = defaultSocialDeps(), cut?: AbortSignal) {
   const query = listInput.parse(data);
   const { cursor, ...filter } = query;
   const accounts = await withInbox(db, user, workspace, deps, (tx, tenant) => inboxAccounts(tx, tenant));
@@ -174,7 +180,7 @@ export async function listInbox(db: Database, user: string, workspace: string, d
       try {
         const { provider, credential } = providerAccess(account, deps);
         const page = await timeBound(signal => provider.listInbox(credential, { accountRef: account.externalAccountRef, platform: account.platform,
-          kind, cursor: previous.cursor, limit: pageSize, search: query.search, signal }));
+          kind, cursor: previous.cursor, limit: pageSize, search: query.search, signal }), cut);
         if (page.items.length > pageSize || (page.nextCursor && (page.nextCursor.length > 20_000 || page.nextCursor === previous.cursor))) {
           throw new SocialProviderError("UNAVAILABLE");
         }
@@ -205,6 +211,7 @@ export async function listInbox(db: Database, user: string, workspace: string, d
     if (retryAt && retryAt > now) states.push({ accountId: source.account.id, kind: source.kind, state: "delayed", retryAt });
   }
   const remaining = sources.filter(source => !progress.sources[source.key]?.done);
+  cut?.throwIfAborted();
   return withInbox(db, user, workspace, deps, async (tx, tenant) => {
     const current = await inboxAccounts(tx, tenant);
     if (set !== accountSet(current)) throw publishConflict("INBOX_CURSOR_STALE");

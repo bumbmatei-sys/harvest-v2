@@ -28,7 +28,7 @@ export function HomeRowSheet({ title, detail, actions, children, className, href
   }
   return <PhoneSheet open={open} onOpenChange={setOpen}>
     <PhoneSheetTrigger asChild><button type="button" className={cn("flex w-full min-w-0 items-center text-start", className)} {...props} onClick={(event) => { if (href && window.matchMedia("(min-width: 1024px)").matches) { event.preventDefault(); router.push(href); } }}>{children}</button></PhoneSheetTrigger>
-    <PhoneSheetContent title={title} closeLabel={shell("phoneBack")}>
+    <PhoneSheetContent fit title={title} closeLabel={shell("phoneBack")}>
       {detail && <p className="text-muted-foreground mb-4 text-sm">{detail}</p>}
       <div className="flex flex-col gap-2.5">
         {actions.map((action, index) => {

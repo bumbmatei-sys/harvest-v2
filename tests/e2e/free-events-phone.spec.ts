@@ -112,6 +112,24 @@ test("free app Events: Upcoming, Going and Past across joined communities", asyn
   await cards.first().click();
   await expect(member.getByRole("dialog").getByRole("link", { name: "Open event page" })).toHaveAttribute("href", `/communities/${slug}/events/${ids.sunday}`);
   await member.keyboard.press("Escape");
+  // The answer changes elsewhere: the next tap is refused, and the one after it works without reopening the page.
+  const held = (await (await member.request.get(`/api/workspaces/${tenant}/events/${ids.sunday}`)).json()) as { rsvpVersion: number };
+  for (const [state, version] of [["not_going", held.rsvpVersion], ["going", held.rsvpVersion + 1]] as const)
+    expect((await member.request.put(`/api/workspaces/${tenant}/events/${ids.sunday}/rsvp`, { headers: { origin }, data: { state, expectedVersion: version } })).ok()).toBe(true);
+  await cards.first().click();
+  const sheet = member.getByRole("dialog"), answer = sheet.getByRole("button", { name: "Going", exact: true });
+  const refused = member.waitForResponse((response) => response.url().endsWith("/rsvp"));
+  await answer.click();
+  expect((await refused).status()).toBe(409);
+  await expect(async () => {
+    const accepted = member.waitForResponse((response) => response.url().endsWith("/rsvp"), { timeout: 5_000 });
+    await answer.click();
+    expect((await accepted).status()).toBe(200);
+  }).toPass({ timeout: 30_000 });
+  await expect(sheet.getByRole("button", { name: "RSVP", exact: true })).toBeVisible();
+  await sheet.getByRole("button", { name: "RSVP", exact: true }).click();
+  await expect(sheet.getByRole("button", { name: "Going", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await member.keyboard.press("Escape");
   await member.reload();
   await audit(member, "events-upcoming");
 
@@ -126,6 +144,66 @@ test("free app Events: Upcoming, Going and Past across joined communities", asyn
   await expect(member.locator("[data-personal-events=past] [data-personal-row]")).toHaveCount(1);
   await expect(member.locator("[data-personal-events=past] [data-personal-row]")).toContainText("Harvest picnic");
   await audit(member, "events-past");
+
+  // Desktop: the same three views on the sheet, and Saved fills its width.
+  for (const width of [1280, 1440]) {
+    await member.setViewportSize({ width, height: 900 });
+    await member.goto("/account/events");
+    const desktop = member.locator("[data-personal-events-desktop]");
+    await desktop.getByRole("link", { name: "Past" }).click();
+    await expect(desktop).toHaveAttribute("data-personal-events-desktop", "past");
+    await expect(desktop.getByText("Harvest picnic")).toBeVisible();
+    for (const value of ["light", "dark"] as const) {
+      await scheme(member, value);
+      await settleForAxe(member);
+      expect((await new AxeBuilder({ page: member }).withTags(axeTags).analyze()).violations, `events ${width} ${value}`).toEqual([]);
+      expect(await member.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `events ${width} ${value} scroll`).toBe(true);
+      await member.screenshot({ path: `audit-shots/free-events-desktop-${width}-${value}.png` });
+    }
+    await scheme(member, "light");
+    await member.goto("/account/saved");
+    const saved = member.locator('[data-account-screen="saved"]');
+    await expect(saved).toBeVisible();
+    expect((await saved.boundingBox())!.width, `saved ${width} fills the sheet`).toBeGreaterThan(width - 200);
+    await member.screenshot({ path: `audit-shots/saved-desktop-${width}.png` });
+    await member.goto("/account/resources");
+    const resources = member.locator('[data-account-screen="resources"]');
+    await expect(resources).toBeVisible();
+    expect((await resources.boundingBox())!.width, `resources ${width} fills the sheet`).toBeGreaterThan(width - 200);
+  }
+  await member.setViewportSize({ width: 390, height: 844 });
+  await member.goto("/account/events?view=past");
+
+  // Changing view inside the app keeps the screen mounted: an event the first view did not list still opens.
+  await openPageMenu(member);
+  await pills.getByRole("link", { name: "Upcoming" }).click();
+  await expect(member).toHaveURL(/\/account\/events(\?view=upcoming)?$/);
+  await member.locator("[data-personal-events=upcoming] [data-personal-row]").first().click();
+  await expect(member.getByRole("dialog").getByRole("link", { name: "Open event page" })).toBeVisible();
+  await member.keyboard.press("Escape");
+
+  // Hosted communities are flat rows on phones; "Manage community" is for the host only.
+  await owner.setViewportSize({ width: 390, height: 844 });
+  await owner.goto("/account/communities?show=hosted");
+  await expect(owner.locator("[data-joined-cards] a").filter({ hasText: "Youth Group" })).toHaveAttribute("href", `/communities/${slug}/home`);
+  await owner.goto(`/account/communities/manage/${slug}`);
+  await expect(owner).toHaveURL(/\/workspaces\/[^/]+\/communities\/[^/]+\/edit/);
+  expect((await member.request.get(`/account/communities/manage/${slug}`)).status()).toBe(404);
+
+  // The community menu offers "Manage community" by the ministry role, not the role inside the community.
+  const manage = member.getByRole("button", { name: "Manage community" }), menu = member.getByRole("button", { name: "Community menu", exact: true });
+  await member.goto(`/communities/${slug}/home`);
+  await menu.click();
+  await expect(member.getByRole("button", { name: "Members" })).toBeVisible();
+  await expect(manage).toHaveCount(0);
+  const roles = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+  await roles.connect();
+  try { await roles.query("insert into workspace_members (tenant_id, user_id, role_id) select $1, user_id, 'admin' from community_memberships where community_id = $2 and role = 'member'", [tenant, community.id]); }
+  finally { await roles.end(); }
+  await member.reload();
+  await menu.click();
+  await manage.click();
+  await expect(member).toHaveURL(/\/workspaces\/[^/]+\/communities\/[^/]+\/edit/);
 
   // The Events tab of the bottom bar opens this screen; the event opens in its community.
   await member.goto("/account/welcome");

@@ -81,7 +81,7 @@ test("Reports on unified phone: list of reports, the overview with summary and b
   await expect(root).toBeVisible();
   await expect(root).toHaveAttribute("data-ready", "true");
   await expect(root).toHaveAttribute("data-period", "last30");
-  await expect(root.getByTestId("report-scope-phone")).toHaveText("Ministry totals");
+  await expect(root.getByTestId("report-scope-phone")).toHaveCount(0);
 
   // Summary and Breakdowns lists use data-phone-rows with direct <li> children.
   await expect(root.locator('[data-testid="report-stats"][data-phone-rows] > li')).toHaveCount(6);

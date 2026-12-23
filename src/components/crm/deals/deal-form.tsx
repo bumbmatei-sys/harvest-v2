@@ -11,6 +11,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { RecordPicker, type PickerItem } from "../record-picker";
+import { useOrganizationsOn } from "@/components/crm/people-features";
 import { useCrmRequest } from "../request";
 import { phoneFormDialog } from "@/lib/phone-form";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
@@ -27,6 +28,7 @@ export function DealForm({ tenantId, pipelineId, stages, members, company = null
   const t = useTranslations("Deals");
   const router = useRouter();
   const crmRequest = useCrmRequest();
+  const organizations = useOrganizationsOn();
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [companyValue, setCompany] = useState<Relation>(company), [personValue, setPerson] = useState<Relation>(person);
   function reset(value: boolean) { setOpen(value); if (value) { setError(""); setCompany(company); setPerson(person); } }
@@ -45,7 +47,10 @@ export function DealForm({ tenantId, pipelineId, stages, members, company = null
     if (!result.ok) { setError(result.error); return; }
     setOpen(false); router.refresh();
   }
-  const picker = (kind: "company" | "person", value: Relation, set: (value: Relation) => void) => <div className="flex min-h-9 items-center gap-2 rounded-md border px-2 max-lg:min-h-11">
+  const picker = (kind: "company" | "person", value: Relation, set: (value: Relation) => void) => kind === "company" && !organizations
+    // With Organizations off the form offers none: one already set (opened from its page) is shown, read-only.
+    ? value && <div className="flex min-h-9 items-center gap-2 rounded-md border px-2 max-lg:min-h-11"><Building2 className="size-4 text-muted-foreground" aria-hidden="true" /><span className="min-w-0 flex-1 truncate text-sm">{value.label}</span></div>
+    : <div className="flex min-h-9 items-center gap-2 rounded-md border px-2 max-lg:min-h-11">
     {kind === "company" ? <Building2 className="size-4 text-muted-foreground" aria-hidden="true" /> : <UserRound className="size-4 text-muted-foreground" aria-hidden="true" />}
     <span className={value ? "min-w-0 flex-1 truncate text-sm" : "min-w-0 flex-1 truncate text-sm text-muted-foreground"}>{value?.label ?? (kind === "company" ? t("noCompany") : t("noPerson"))}</span>
     <RecordPicker endpoint={`/api/workspaces/${tenantId}/${kind === "company" ? "companies" : "contacts"}`} toItem={(row) => ({ id: String(row.id), label: String(row.name) })} exclude={value ? [value.id] : []}

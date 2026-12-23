@@ -19,6 +19,7 @@ import { EditorToolbar, type ToolbarExtra } from "@/components/docs/editor/toolb
 import { contentStats, type DocContent } from "@/lib/docs";
 import { cn } from "@/lib/utils";
 
+const filesOnly = (data: DataTransfer | null, tell: () => void) => { if (!data?.files.length || data.getData("text/plain")) return false; tell(); return true; };
 export type SurfaceHandle = { focusStart: () => void; getContent: () => DocContent; jumpTo: (position: number) => void; selectionText: () => string; jumpToText: (text: string) => void; insertBlock: (kind: "table" | "columns" | "checklist") => void; insertContent: (content: unknown) => void; insertLink: (text: string, href: string) => void };
 export type { MentionItem, InsertKind, InsertMediaKind };
 export type SurfaceStats = ReturnType<typeof contentStats>;
@@ -28,7 +29,7 @@ export type SurfaceStats = ReturnType<typeof contentStats>;
  * (outline, statistics), a handle for the few commands the page needs. Replacing the engine means replacing this component, the folder `editor/`, and the content sanitiser
  * (`engine` and `schema_version` are stored with every page for that day). `theme` is passed for engines that need it; Tiptap follows the shell's colour tokens and ignores it.
  */
-export function DocEditorSurface({ content, readOnly, theme, showToolbar, focusBlock = false, bodyClassName, header, handleRef, onChange, onNewPage, onInsert, mentionSource, onOutline, onStats, extraExtensions = [], slashExclude, mentions = true, label, toolbarExtras, above, insertMedia = {} }: {
+export function DocEditorSurface({ content, readOnly, theme, showToolbar, focusBlock = false, bodyClassName, header, handleRef, onChange, onNewPage, onInsert, mentionSource, onOutline, onStats, extraExtensions = [], slashExclude, mentions = true, label, toolbarExtras, above, insertMedia = {}, basic = false, pasteHtml, onPasteFiles }: {
   content: DocContent; readOnly: boolean; theme?: "light" | "dark"; showToolbar: boolean; focusBlock?: boolean; bodyClassName: string; header?: React.ReactNode; handleRef: RefObject<SurfaceHandle | null>;
   /** Called after every edit with a reader for the current content (read it only when saving). */
   onChange: (read: () => DocContent) => void;
@@ -39,6 +40,12 @@ export function DocEditorSurface({ content, readOnly, theme, showToolbar, focusB
   toolbarExtras?: readonly ToolbarExtra[]; above?: React.ReactNode;
   /** Phones: what the insert drawer's attachment and media items do in this editor (kinds left out are shown as Coming soon). */
   insertMedia?: Partial<Record<InsertMediaKind, () => void>>;
+  /** Personal notes: only what Markdown keeps, and no files or media. */
+  basic?: boolean;
+  /** Rewrites pasted HTML to what the editor's owner can store. */
+  pasteHtml?: (html: string) => string;
+  /** Told when files are pasted or dropped with no text, so nothing disappears without a word. Read once, when the editor is created. */
+  onPasteFiles?: () => void;
 }) {
   const t = useTranslations("Docs");
   // The editor is created once; its callbacks read the newest props through this ref (written after every render, read only from event handlers).
@@ -52,7 +59,9 @@ export function DocEditorSurface({ content, readOnly, theme, showToolbar, focusB
     immediatelyRender: false, editable: !readOnly, content,
     // eslint-disable-next-line react-hooks/refs -- the callbacks run later, from editor events, never during render
     extensions: [...docExtensions({ placeholder: t("placeholder"), summary: t("toggleSummary") }), ...extraExtensions, ...(mentions ? [MentionCommand.configure({ source: (q: string) => latest.current.mentionSource(q) })] : []), SlashCommand.configure({ actions: { newPage: (child) => latest.current.onNewPage(child), insert: (kind) => latest.current.onInsert(kind) }, labelOf: (item) => slashLabel(t, item), exclude: slashExclude, phone, openPhone: (range) => { slashRange.current = range; setInserting(true); } })],
-    editorProps: { attributes: { "aria-label": label ?? t("pageContent"), role: "textbox", "aria-multiline": "true", class: "docs-prose", ...(theme ? { "data-theme": theme } : {}) } },
+    editorProps: { attributes: { "aria-label": label ?? t("pageContent"), role: "textbox", "aria-multiline": "true", class: "docs-prose", ...(theme ? { "data-theme": theme } : {}) },
+      ...(pasteHtml ? { transformPastedHTML: pasteHtml } : {}),
+      ...(onPasteFiles ? { handlePaste: (_view, event: ClipboardEvent) => filesOnly(event.clipboardData, onPasteFiles), handleDrop: (_view, event: DragEvent) => filesOnly(event.dataTransfer, onPasteFiles) } : {}) },
     onCreate: ({ editor: e }) => publish(e),
     onUpdate: ({ editor: e }) => { latest.current.onChange(() => e.getJSON() as DocContent); publish(e); },
   });
@@ -94,13 +103,14 @@ export function DocEditorSurface({ content, readOnly, theme, showToolbar, focusB
   }
   return <>
     {above}
-    {editor && showToolbar && <div className="shrink-0 border-b bg-card max-lg:hidden" data-docs-toolbar-bar><EditorToolbar editor={editor} extras={toolbarExtras} /></div>}
+    {editor && showToolbar && <div className="shrink-0 border-b bg-card max-lg:hidden" data-docs-toolbar-bar><EditorToolbar editor={editor} extras={toolbarExtras} basic={basic} /></div>}
     {editor && showToolbar && <KeyboardBar editor={editor} onPlus={() => { slashRange.current = null; setInserting(true); }} />}
-    {editor && showToolbar && <InsertDrawer open={inserting} onOpenChange={setInserting} onPick={pick} onMedia={insertMedia} exclude={slashExclude} />}
+    {editor && showToolbar && <InsertDrawer open={inserting} onOpenChange={setInserting} onPick={pick} onMedia={insertMedia} exclude={slashExclude} noMedia={basic} />}
     <div className="min-h-0 flex-1 overflow-y-auto" data-docs-scroll>
       <div className={bodyClassName}>
         {header}
-        <div className={cn("relative mt-6 ps-0 sm:ps-10", focusBlock && "docs-focus-block")}>
+        {/* A note is one text with its title: a short gap (docs-prose.css drops the space above its first block). */}
+        <div className={cn("relative ps-0 sm:ps-10", basic ? "mt-2.5" : "mt-6", focusBlock && "docs-focus-block")}>
           {editor && !readOnly && <BlockHandles editor={editor} />}
           <EditorContent editor={editor} />
         </div>

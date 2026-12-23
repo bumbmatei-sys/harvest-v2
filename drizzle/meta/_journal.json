@@ -1863,6 +1863,69 @@
       "when": 1797932603909,
       "tag": "0276_minister_profiles",
       "breakpoints": true
+    },
+    {
+      "idx": 277,
+      "version": "7",
+      "when": 1797940000000,
+      "tag": "0277_people_features",
+      "breakpoints": true
+    },
+    {
+      "idx": 278,
+      "version": "7",
+      "when": 1797940001000,
+      "tag": "0278_inbox_project",
+      "breakpoints": true
+    },
+    {
+      "idx": 282,
+      "version": "7",
+      "when": 1797950385719,
+      "tag": "0282_deletion_write_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 283,
+      "version": "7",
+      "when": 1797952800000,
+      "tag": "0283_home_church",
+      "breakpoints": true
+    },
+    {
+      "idx": 284,
+      "version": "7",
+      "when": 1797966253184,
+      "tag": "0284_church_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 285,
+      "version": "7",
+      "when": 1797966300000,
+      "tag": "0285_minister_directory",
+      "breakpoints": true
+    },
+    {
+      "idx": 287,
+      "version": "7",
+      "when": 1797966400000,
+      "tag": "0287_inquiries",
+      "breakpoints": true
+    },
+    {
+      "idx": 288,
+      "version": "7",
+      "when": 1797966401000,
+      "tag": "0288_church_listing",
+      "breakpoints": true
+    },
+    {
+      "idx": 289,
+      "version": "7",
+      "when": 1797991600000,
+      "tag": "0286_public_addresses",
+      "breakpoints": true
     }
   ]
 }

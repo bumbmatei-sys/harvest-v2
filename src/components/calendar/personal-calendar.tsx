@@ -1,24 +1,25 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { Bell, CalendarDays, Check, ChevronLeft, ChevronRight, HeartHandshake, Plus } from "lucide-react";
+import { Bell, CalendarDays, Check, ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { addDays, dayOf, isDay, reminderSavedEvent, localDay, localTime, sortItems, weekOf, windowAround, withinWindow, type CalendarItem } from "@/lib/personal-calendar";
 import { request } from "@/hooks/use-request";
 import type { PersonalCalendar as Loaded } from "@/server/personal-calendar";
-import { ChatListRow } from "@/components/chat/chat-list-row";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
-import { AppTile } from "@/components/phone-nav/app-dock";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
-import { PhoneListHead, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
+import { PinButton } from "@/components/personal/pin-button";
+import { useApplicationSettings } from "@/components/personal/application-settings";
+import { SheetPanel, ToolGroup, ToolRow, ToolRows, ToolScreen, sheetPrimary, sheetSecondary } from "@/components/personal/tool-screen";
+import { phoneAppPresentation } from "@/lib/phone-apps";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type View = "day" | "week";
@@ -28,10 +29,11 @@ type View = "day" | "week";
  * Week, and that day's (or week's) items: the events the person is going to and their private reminders. A reminder opens a sheet to mark it done or delete it; the plus
  * adds one. Events read through each joined community's member event list; reminders are the person's own (`/api/account/reminders`, row-level security by user).
  */
-export function PersonalCalendar() {
-  const router = useRouter(), t = useTranslations("MyCalendar"), shell = useTranslations("ComponentsAppShell"), locale = useLocale();
+export function PersonalCalendar({ clocks = "en-US" }: { /** The person's clock convention (`clockLocale`). */ clocks?: string } = {}) {
+  const t = useTranslations("MyCalendar"), shell = useTranslations("ComponentsAppShell"), locale = useLocale(), settings = useApplicationSettings("calendar");
   const [today, setToday] = useState<string | null>(null), [day, setDay] = useState<string | null>(null), [view, setView] = useState<View>("day");
   const [loaded, setLoaded] = useState<{ range: { from: string; to: string }; data: Loaded; stale: boolean } | "error" | null>(null);
+  const [query, setQuery] = useState("");
   const [openKey, setOpenKey] = useState<string | null>(null), [adding, setAdding] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   // The person's own calendar day is known only in the browser.
   useEffect(() => { const start = () => { const now = dayOf(new Date()); setToday(now); setDay((current) => current ?? now); }; start(); }, []);
@@ -66,9 +68,13 @@ export function PersonalCalendar() {
   ]) : [], [data]);
   if (!day || !today) return <div className="space-y-4" aria-busy="true"><Skeleton className="h-10 w-full" /><Skeleton className="h-16 w-full" /><Skeleton className="h-40 w-full" /></div>;
 
-  const week = weekOf(day), shown = items.filter((item) => view === "week" ? week.includes(item.day) : item.day === day);
+  const wanted = query.trim().toLocaleLowerCase();
+  // A search looks through every item read so far, whichever day is open.
+  const week = weekOf(day), shown = items.filter((item) => wanted ? `${item.title} ${item.place ?? ""}`.toLocaleLowerCase().includes(wanted) : view === "week" ? week.includes(item.day) : item.day === day);
   const open = items.find((item) => item.key === openKey) ?? null;
   const fmt = (value: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, options).format(new Date(`${value}T12:00:00`));
+  // An item's time (HH:MM) in the person's own clock.
+  const clock = (time: string | null) => time && new Intl.DateTimeFormat(clocks, { hour: "numeric", minute: "2-digit" }).format(new Date(`2000-01-01T${time}:00`));
   const move = (days: number) => setDay(days === 0 ? today : addDays(day, days));
   async function write(body: Record<string, unknown>) {
     setBusy(true); setError("");
@@ -84,75 +90,86 @@ export function PersonalCalendar() {
     if (await write({ action: "create", title: String(form.get("title") ?? "").trim(), dueOn, dueTime: dueTime || null })) { setDay(dueOn); setAdding(false); }
   }
   const chips = (["day", "week"] as const).map((id) => ({ id, label: t(`chips.${id}`), active: view === id, onSelect: () => setView(id) }));
-  const round = "bg-[var(--hv-slot)] size-11 rounded-full";
+  const round = "size-11 rounded-full text-muted-foreground";
+  const openNew = () => { setError(""); setAdding(true); };
+  const groupTitle = wanted ? t("results") : view === "week" ? t("thisWeek") : fmt(day, { weekday: "short", month: "short", day: "numeric" });
   const rowOf = (item: CalendarItem) => {
-    const meta = [view === "week" ? fmt(item.day, { weekday: "short", day: "numeric" }) : null, item.time, item.place].filter(Boolean).join(" · ");
-    const body = { avatar: <AppTile app={item.kind === "event" ? { icon: CalendarDays, tone: "rose" } : item.kind === "prayer" ? { icon: HeartHandshake, tone: "violet" } : { icon: Bell, tone: "violet" }} />, name: <span className={cn(item.done && "line-through opacity-60")}>{item.title}</span>,
-      preview: <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">{[t(item.kind), meta].filter(Boolean).join(" · ")}</span> };
-    if (item.kind !== "reminder") return <ChatListRow key={item.key} active={null} onSelect={() => router.push(item.href as string)} className="pe-0" buttonClassName="min-h-[65px] items-center gap-3 px-0 py-2" nameClassName="text-sm font-medium"
-      buttonProps={{ "data-testid": "calendar-row", "data-kind": item.kind }} end={item.kind === "prayer" ? <Check className="text-muted-foreground size-4" aria-label={t("done")} role="img" /> : <ChevronRight className="text-muted-foreground size-4" aria-hidden="true" />} {...body} />;
-    return <ChatListRow key={item.key} active={null} onSelect={() => { setError(""); setOpenKey(item.key); }} className="pe-0" buttonClassName="min-h-[65px] items-center gap-3 px-0 py-2" nameClassName="text-sm font-medium"
-      buttonProps={{ "data-testid": "calendar-row", "data-kind": "reminder" }} end={item.done ? <Check className="text-muted-foreground size-4" aria-label={t("done")} role="img" /> : <ChevronRight className="text-muted-foreground size-4" aria-hidden="true" />} {...body} />;
+    const subtitle = [item.kind === "prayer" ? t("prayer") : null, fmt(item.day, { weekday: "short", month: "short", day: "numeric" }), clock(item.time), item.place].filter(Boolean).join(" · ");
+    const done = item.kind === "prayer" || !!item.done;
+    return <ToolRow key={item.key} app={item.kind === "event" ? phoneAppPresentation("events") : item.kind === "prayer" ? phoneAppPresentation("prayer") : { icon: Bell, tone: "violet" }}
+      title={item.title} titleClassName={item.done ? "line-through opacity-60" : undefined} subtitle={subtitle}
+      href={item.kind === "reminder" ? undefined : item.href as string} onOpen={item.kind === "reminder" ? () => { setError(""); setOpenKey(item.key); } : undefined}
+      data={{ "data-testid": "calendar-row", "data-kind": item.kind }}
+      end={done ? <Check className="size-4" aria-label={t("done")} role="img" /> : <ChevronRight className="size-4" aria-hidden="true" />} />;
   };
 
-  return <div className="space-y-4">
-    <PhoneListHead className="flex min-w-0 flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-page-title font-semibold tracking-tight" data-calendar-month>{fmt(day, { month: "long", year: "numeric" })}</h1>
-        <div className="flex items-center gap-2" {...phoneListSlot("actions")}>
+  return <div>
+    <ToolScreen search={{ value: query, onChange: setQuery, label: t("search"), placeholder: t("searchPlaceholder") }} more={[settings]} moreTitle={t("title")} add={{ label: t("newEvent"), onClick: openNew }}>
+      <div className="flex items-center justify-between gap-2">
+        <h1 className="text-[17px] font-semibold lg:text-page-title lg:tracking-tight" data-calendar-month>{fmt(day, { month: "long", year: "numeric" })}</h1>
+        <div className="flex items-center gap-1.5">
           <Button type="button" variant="ghost" className={round} aria-label={t("previous")} onClick={() => move(-7)}><ChevronLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Button>
-          <Button type="button" variant="ghost" className="bg-[var(--hv-slot)] h-11 rounded-full px-4 text-sm" onClick={() => move(0)}>{t("today")}</Button>
+          <Button type="button" variant="outline" className="relative h-[34px] rounded-full bg-transparent px-3.5 text-xs shadow-none after:absolute after:inset-x-0 after:-inset-y-[5px] lg:h-11" onClick={() => move(0)}>{t("today")}</Button>
           <Button type="button" variant="ghost" className={round} aria-label={t("next")} onClick={() => move(7)}><ChevronRight aria-hidden="true" className="size-5 rtl:rotate-180" /></Button>
-          <PhoneRoundButton label={t("newReminder")} data-list-add onClick={() => { setError(""); setAdding(true); }}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
+          <PhoneRoundButton label={t("newEvent")} className="max-lg:hidden" onClick={openNew}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
         </div>
       </div>
+      {/* Desktop: the search the phone header offers. */}
+      <InputGroup className="h-11 max-lg:hidden" data-desktop-search="">
+        <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+        <InputGroupInput type="search" aria-label={t("search")} placeholder={t("searchPlaceholder")} value={query} onChange={(event) => setQuery(event.target.value)} />
+      </InputGroup>
       <div role="group" aria-label={t("weekLabel")} className="grid grid-cols-7 gap-1" data-calendar-week>
         {week.map((value) => {
           const has = items.some((item) => item.day === value), selected = value === day;
           return <button key={value} type="button" aria-pressed={selected} aria-label={fmt(value, { weekday: "long", month: "long", day: "numeric" })} data-day={value}
-            className={cn("flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", selected ? "bg-foreground text-background" : "bg-[var(--hv-slot)]")}
+            className={cn("flex min-h-[76px] flex-col items-center justify-center gap-1.5 rounded-[13px] py-[9px] text-xs outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", selected ? "bg-[var(--hv-accent-text)] text-[var(--background)]" : "bg-[var(--hv-slot)]")}
             onClick={() => { setDay(value); setView("day"); }}>
             <span aria-hidden="true">{fmt(value, { weekday: "narrow" })}</span>
-            <b className="text-base" aria-hidden="true">{Number(value.slice(8))}</b>
-            <i aria-hidden="true" className={cn("size-1.5 rounded-full", has ? (selected ? "bg-background" : "bg-[var(--primary)]") : "bg-transparent")} />
+            <b className="text-sm" aria-hidden="true">{Number(value.slice(8))}</b>
+            <i aria-hidden="true" className={cn("size-[5px] rounded-full", has ? (selected ? "bg-[var(--background)]" : "bg-[color-mix(in_oklab,var(--primary)_65%,var(--hv-slot))]") : "bg-transparent")} />
           </button>;
         })}
       </div>
-      <div {...phoneListSlot("chips")}><ChipRow label={t("viewLabel")} labelHidden chips={chips} className="mx-0 px-0" /></div>
-    </PhoneListHead>
-    {data === "error" ? <Alert variant="destructive" role="alert"><AlertDescription>{t("loadFailed")} <Button type="button" variant="link" onClick={() => setLoaded(null)}>{t("retry")}</Button></AlertDescription></Alert>
-      : data === null ? <div aria-busy="true"><Skeleton className="h-14 w-full" /></div>
-        : <section aria-label={view === "week" ? t("thisWeek") : fmt(day, { weekday: "long", month: "long", day: "numeric" })}>
-          <h2 className="text-muted-foreground mb-1 text-sm font-medium">{view === "week" ? t("thisWeek") : fmt(day, { weekday: "long", month: "long", day: "numeric" })}</h2>
-          {shown.length === 0 ? <EmptyState icon={CalendarDays} title={t("freeDay")} description={t("freeDayDescription")} />
-            : <ul className="flex flex-col" data-calendar-list>{shown.map(rowOf)}</ul>}
-        </section>}
-    <p className="text-muted-foreground text-xs">{t("onlyYou")}</p>
+      <ChipRow label={t("viewLabel")} labelHidden chips={chips} className="mx-0 px-0" />
+      {/* Desktop keeps its own day heading; phones use the group's. */}
+      <h2 className="text-muted-foreground text-sm font-medium max-lg:hidden">{wanted || view === "week" ? groupTitle : fmt(day, { weekday: "long", month: "long", day: "numeric" })}</h2>
+      <ToolGroup title={groupTitle} add={{ label: t("newEvent"), onClick: openNew }}>
+        {data === "error" ? <Alert variant="destructive" role="alert"><AlertDescription>{t("loadFailed")} <Button type="button" variant="link" onClick={() => setLoaded(null)}>{t("retry")}</Button></AlertDescription></Alert>
+          : data === null ? <div aria-busy="true"><Skeleton className="h-14 w-full" /></div>
+            : shown.length === 0 ? <EmptyState icon={CalendarDays} size="compact" title={t(wanted ? "noMatch" : "freeDay")} description={wanted ? undefined : t("freeDayDescription")} />
+              : <div data-calendar-list><ToolRows label={groupTitle}>{shown.map(rowOf)}</ToolRows></div>}
+        <p className="text-muted-foreground mt-3 text-xs max-lg:hidden">{t("onlyYou")}</p>
+      </ToolGroup>
+    </ToolScreen>
 
     <PhoneSheet open={!!open} onOpenChange={(next) => { if (!next && !busy) { setOpenKey(null); setError(""); } }}>
       {open && <PhoneSheetContent title={open.title} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-calendar-detail>
         <div className="flex flex-col gap-3 pb-2">
-          <p className="text-muted-foreground text-sm">{[fmt(open.day, { weekday: "long", month: "long", day: "numeric" }), open.time].filter(Boolean).join(" · ")}</p>
+          <SheetPanel><p className="text-sm">{[fmt(open.day, { weekday: "long", month: "long", day: "numeric" }), clock(open.time)].filter(Boolean).join(" · ")}</p></SheetPanel>
+          <p className="text-muted-foreground text-xs">{t("private")}</p>
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-          <Button type="button" disabled={busy} className="h-12 w-full rounded-[13px] bg-foreground text-sm font-semibold text-background hover:bg-foreground/90"
+          <Button type="button" disabled={busy} className={sheetPrimary}
             onClick={async () => { if (await write({ action: "done", id: open.id, version: open.version, done: !open.done })) setOpenKey(null); }}>{open.done ? t("markNotDone") : t("markDone")}</Button>
-          <ConfirmDialog trigger={<Button type="button" variant="ghost" className="text-destructive h-12 w-full rounded-[13px] text-sm font-semibold">{t("deleteReminder")}</Button>}
-            title={t("deleteTitle")} description={t("deleteDescription")} confirmLabel={t("deleteReminder")} cancelLabel={t("cancel")}
+          {open.id && <PinButton key={open.id} itemType="reminder" itemId={open.id} />}
+          <ConfirmDialog trigger={<Button type="button" variant="secondary" className={sheetSecondary}>{t("remove")}</Button>}
+            title={t("removeTitle")} description={t("removeDescription")} confirmLabel={t("remove")} cancelLabel={t("cancel")}
             onConfirm={async () => { if (!(await write({ action: "delete", id: open.id, version: open.version }))) return error || t("deleteFailed"); setOpenKey(null); }} />
         </div>
       </PhoneSheetContent>}
     </PhoneSheet>
 
     <PhoneSheet open={adding} onOpenChange={(next) => { if (!next && !busy) { setAdding(false); setError(""); } }}>
-      {adding && <PhoneSheetContent title={t("newReminderTitle")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-calendar-form>
+      {adding && <PhoneSheetContent busy={busy} title={t("newEventTitle")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-calendar-form>
         <form className="flex flex-col gap-4 pt-3 pb-2 [&_input]:h-11" onSubmit={(event) => { event.preventDefault(); void create(new FormData(event.currentTarget)); }}>
-          <Field className="gap-1.5"><FieldLabel htmlFor="cal-title">{t("reminderFor")}</FieldLabel><Input id="cal-title" name="title" required maxLength={200} autoComplete="off" /></Field>
+          <Field className="gap-1.5"><FieldLabel htmlFor="cal-title">{t("eventName")}</FieldLabel><Input id="cal-title" name="title" required maxLength={200} autoComplete="off" /></Field>
           <div className="grid grid-cols-2 gap-3">
             <Field className="gap-1.5"><FieldLabel htmlFor="cal-date">{t("date")}</FieldLabel><Input id="cal-date" name="date" type="date" required defaultValue={day} /></Field>
-            <Field className="gap-1.5"><FieldLabel htmlFor="cal-time">{t("time")}<span className="text-muted-foreground ms-1 text-xs font-normal">{t("optional")}</span></FieldLabel><Input id="cal-time" name="time" type="time" /></Field>
+            <Field className="gap-1.5"><FieldLabel htmlFor="cal-time">{t("timeOptional")}</FieldLabel><Input id="cal-time" name="time" type="time" /></Field>
           </div>
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-          <Button type="submit" disabled={busy} className="h-12 w-full rounded-[13px] bg-foreground text-sm font-semibold text-background hover:bg-foreground/90 disabled:opacity-40">{busy ? t("saving") : t("saveReminder")}</Button>
+          <p className="text-muted-foreground text-xs">{t("private")}</p>
+          <Button type="submit" disabled={busy} className={sheetPrimary}>{busy ? t("saving") : t("addToCalendar")}</Button>
         </form>
       </PhoneSheetContent>}
     </PhoneSheet>

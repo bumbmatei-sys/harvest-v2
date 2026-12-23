@@ -31,7 +31,7 @@ describe("unified navigation: the five destinations", () => {
     expect(names("home", "phone")).toEqual(["Today", "Calendar", "Activity"]);
     expect(names("home", "desktop")).toEqual(["Today", "My tasks", "Calendar", "Activity"]);
     expect(names("connect", "phone")).toEqual(["People", "Projects", "Communities", "Connections"]);
-    expect(names("inbox", "phone")).toEqual(["All", "Email", "Social", "Team"]);
+    expect(names("inbox", "phone")).toEqual(["All", "Email", "Social", "Team", "Requests"]);
     expect(names("publish", "phone")).toEqual(["Content", "Calendar", "Pages", "Analytics"]);
     expect(names("manage", "phone")).toEqual(["Finance", "Products", "Files", "Automations"]);
     expect(names("manage", "desktop")).toEqual(["Finance", "Products", "Files", "Automations", "Reports"]);
@@ -102,7 +102,8 @@ describe("unified navigation: coverage (a page reachable in the old menu has a p
   it.each(screens)("shows nothing the earlier %s menu hid (role, area, audience and switch rules are the registry's own)", (screen) => {
     // The Home activity feed was phone-only; the desktop now lists it under Home (founder direction).
     // The phone also lists the Volunteers views (teams, requests, availability) as pages of the Volunteers dropdown.
-    const added = screen === "desktop" ? ["homeActivity"] : ["volunteersTeams", "volunteersRequests", "volunteersAvailability"];
+    // Publish's Content list is new in the unified menu on both screens (founder's U03-06); it shows nothing its sources' own pages would not.
+    const added = screen === "desktop" ? ["homeActivity", "content"] : ["volunteersTeams", "volunteersRequests", "volunteersAvailability", "content"];
     for (const role of roles) for (const features of featureSets) {
       const before = new Set(oldIds(role, features, screen));
       const extra = newIds(role, features, screen).filter((id) => !before.has(id) && !added.includes(id));

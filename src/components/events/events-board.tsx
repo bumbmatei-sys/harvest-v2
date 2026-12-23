@@ -30,7 +30,7 @@ export type { EventsView } from "@/lib/event-view";
  * rendered and shareable; choosing a day in the month only changes what is listed under the grid. Week and day use the shared week grid (Social and
  * Office Calendar use the same one), with each event at its own wall-clock time. `base` is the page, `detail` the detail route prefix.
  */
-export function EventsBoard({ events: all, view, month, date, base, detail, now, manage = false, emptyAction, phone }: {
+export function EventsBoard({ events: all, view, month, date, base, detail, now, manage = false, emptyAction, phone, clocks }: { /** The person's clock convention, where the page knows it. */ clocks?: string;
   events: EventItem[]; view: EventsView; month: string; date?: string; base: string; detail: string; now: number; manage?: boolean; emptyAction?: React.ReactNode;
   /** The ministry list on phones (Harvest Mobile M6): search, chips Upcoming / Drafts / Past and the count in the phone list header (PhoneListHead), and the
    * latest past events under an empty upcoming list (Eden 24). Desktop is unchanged. */
@@ -53,11 +53,9 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
   const currentDate = new Date(year, monthIndex - 1, 1);
   const onDay = new Set(selected ? getAllEventsForDay(calendarEvents, selected).map((event) => event.id) : []);
   const dayList = events.filter((event) => onDay.has(event.id));
-  const card = (event: EventItem) => <li key={event.id}><EventCard event={event} href={`${detail}/${event.id}`} now={now} manage={manage} /></li>;
-  const switcher = <nav aria-label={t("viewLabel")} className={cn(phone && "phone-list:hidden", "inline-flex max-w-full overflow-x-auto rounded-lg bg-muted p-[3px]")}>
-    {eventsViews.map((item) => <Link key={item} href={href(item)} prefetch={false} aria-current={view === item ? "page" : undefined}
-      className={cn("inline-flex min-h-11 items-center rounded-md px-3 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 sm:px-4 lg:min-h-9", view === item ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>{t(item === "calendar" ? "month" : item)}</Link>)}
-  </nav>;
+  const card = (event: EventItem) => <li key={event.id}><EventCard event={event} href={`${detail}/${event.id}`} now={now} manage={manage} clocks={clocks} /></li>;
+  const switcher = <ChipRow label={t("viewLabel")} labelHidden className={cn("mx-0 px-0", phone && "phone-list:hidden")}
+    chips={eventsViews.map((item) => ({ id: item, label: t(item === "calendar" ? "month" : item), active: view === item, href: href(item) }))} />;
   // Phone list header places (PhoneListHead): the search with the page's + and More, the chips, then the count line.
   const phoneHead = phone?.menu ? <div {...phoneListFlat} className="hidden phone-list:contents"><div {...phoneListSlot("lead")}>{phone.menu}</div></div> : phone && <div {...phoneListFlat} className="hidden phone-list:contents" data-density="compact">
     <div {...phoneListSlot("lead")} className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -67,7 +65,7 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
         { id: "all", label: t("all"), active: filter === "all" && !recent, onSelect: () => { setRecent(false); if (filter !== "all") router.push(base); } },
         { id: "recent", label: t("recent"), active: recent, onSelect: () => setRecent(true) },
         // The filter picked from •••, so it is visible; All clears it.
-        ...(filter === "all" ? [] : [{ id: filter, label: t(`filters.${filter}`), active: true, onSelect: () => router.push(base) }]),
+        ...(filter === "all" ? [] : [{ id: filter, label: t(`filters.${filter}`), active: true, removable: true, onSelect: () => router.push(base) }]),
       ] : eventsFilters.map((value) => ({ id: value, label: t(`filters.${value}`), active: filter === value, href: value === "upcoming" ? base : `${base}?filter=${value}` }))} /></div>}
     {view === "list" && <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: events.length })}</span></p>}
   </div>;
@@ -86,7 +84,7 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
         : <ul className="space-y-2">{pastSlice.map(card)}</ul>}</section>}
   </div>;
   const days = filter === "past" ? groupByDay(events).reverse() : groupByDay(events);
-  const time = (value: Date) => new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(value);
+  const time = (value: Date) => new Intl.DateTimeFormat(clocks ?? locale, { hour: "numeric", minute: "2-digit" }).format(value);
   const line = (event: CalendarEvent, isOverlapLead = false) => <>
     <span className={cn("truncate font-medium", event.status === "cancelled" && "line-through")}>{event.title}</span>
     <span className={cn("truncate text-muted-foreground", isOverlapLead && "max-sm:sr-only")}>{time(event.start)}</span>

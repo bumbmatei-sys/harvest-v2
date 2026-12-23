@@ -1,4 +1,24 @@
-/* The attribution and its button follow the theme (the library draws them white). The extra selector outranks the library's own sheet, whichever loads last. */
-[data-map] .maplibregl-ctrl.maplibregl-ctrl-attrib { background-color: var(--card); color: var(--card-foreground); }
+/* The map's colours, mixed from theme tokens so each theme and light or dark carry through (read by src/lib/map-style.ts). */
+:root {
+  --map-land: color-mix(in srgb, var(--text-muted) 4%, var(--surface-sunken));
+  --map-water: color-mix(in srgb, var(--hv-tile-blue) 26%, var(--surface));
+  --map-park: color-mix(in srgb, var(--hv-tile-green) 18%, var(--surface-sunken));
+  --map-road: var(--surface);
+  --map-road-edge: var(--border-default);
+  --map-building: color-mix(in srgb, var(--text-muted) 10%, var(--surface-sunken));
+  --map-label: var(--text-muted);
+  --map-halo: var(--surface);
+}
+:root.dark {
+  --map-label: color-mix(in srgb, var(--text-strong) 82%, var(--surface));
+  --map-water: color-mix(in srgb, var(--hv-tile-blue) 22%, var(--surface));
+  --map-park: color-mix(in srgb, var(--hv-tile-green) 14%, var(--surface-sunken));
+  --map-road: color-mix(in srgb, var(--text-muted) 32%, var(--surface-sunken));
+  --map-road-edge: var(--surface);
+}
+/* The credit and its button follow the theme (the library draws them white). The extra selector outranks the library's own sheet, whichever loads last. */
+[data-map] .maplibregl-ctrl.maplibregl-ctrl-attrib { background-color: var(--card); color: var(--card-foreground); font-size: 0.75rem; }
 [data-map] .maplibregl-ctrl.maplibregl-ctrl-attrib a { color: var(--card-foreground); }
-:root[data-theme="dark"] [data-map] .maplibregl-ctrl-attrib-button { filter: invert(1); }
+/* A full 44px target for the credit link without making its box taller. */
+[data-map] .maplibregl-ctrl.maplibregl-ctrl-attrib a { display: inline-block; min-height: 2.75rem; line-height: 2.75rem; margin-block: -0.75rem; vertical-align: middle; }
+:root.dark [data-map] .maplibregl-ctrl-attrib-button { filter: invert(1); }

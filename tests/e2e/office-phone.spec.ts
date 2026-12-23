@@ -217,6 +217,10 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   const viewSwitch = page.getByTestId("view-switch");
   await expect(viewSwitch.getByRole(unifiedNavOn ? "button" : "radio")).toHaveText(["Month", "Week", "Day", "Agenda", "Availability"]);
   if (unifiedNavOn) await expect(viewSwitch.getByRole("button", { name: "Month" })).toHaveAttribute("aria-pressed", "true");
+  // A tap 5px above a view chip is the chip's: the header band above it must not take it.
+  if (unifiedNavOn) await expect.poll(() => viewSwitch.getByRole("button", { name: "Week" }).evaluate((chip) => {
+    const box = chip.getBoundingClientRect(); return document.elementFromPoint(box.left + box.width / 2, box.top - 5)?.closest("button") === chip;
+  })).toBe(true);
   await check(page, "calendar-month", calScope);
 
   await page.getByTestId("phone-calendars").click();

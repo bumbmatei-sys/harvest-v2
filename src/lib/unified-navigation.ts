@@ -36,7 +36,7 @@ export const destinationDefs: readonly DestinationDef[] = [
     { id: "activity", label: "phoneActivity", pages: ["homeActivity"] },
   ] },
   { id: "connect", label: "connect", icon: UsersRound, sections: [
-    { id: "people", label: "people", toolsFrom: "imports", pages: ["people", "companies", "pipelines", { id: "volunteers", screen: "phone", label: "volunteersRota" }, { id: "volunteers", screen: "desktop" }, "volunteersTeams", "volunteersRequests", "volunteersAvailability", "imports", "newsletterAudience", { id: "crmReports", screen: "phone" }] },
+    { id: "people", label: "people", toolsFrom: "imports", pages: ["people", "companies", "pipelines", { id: "volunteers", screen: "phone", label: "volunteersRota" }, { id: "volunteers", screen: "desktop" }, "volunteersTeams", "volunteersRequests", "volunteersAvailability", "ministers", "imports", "newsletterAudience", { id: "crmReports", screen: "phone" }] },
     // Campaigns live in Projects. Tasks is the desktop's My tasks; the phone keeps it here, beside the projects it serves.
     { id: "projects", label: "navProjects", pages: ["campaigns", { id: "tasks", screen: "phone" }] },
     { id: "communities", label: "communities", pages: ["communities"] },
@@ -47,13 +47,14 @@ export const destinationDefs: readonly DestinationDef[] = [
     { id: "email", label: "navEmail", pages: ["mail"] },
     { id: "social", label: "phoneSocial", pages: ["inbox"] },
     { id: "team", label: "navTeam", planned: true, pages: [] },
+    { id: "requests", label: "navRequests", pages: ["churchRequests"] },
   ] },
   { id: "publish", label: "phonePublish", icon: Megaphone, sections: [
     // Ads and Discover stay reachable here as contextual publishing tools (desktop's Discover is also the pinned shortcut).
-    { id: "content", label: "navContent", pages: [{ id: "socialPublish", screen: "phone" }, "newsletterCampaigns", "articles", "ads", "newsletterSender", { id: "discover", screen: "phone" }] },
+    { id: "content", label: "navContent", pages: ["content", { id: "socialPublish", screen: "phone" }, "newsletterCampaigns", "articles", "ads", "newsletterSender", { id: "discover", screen: "phone" }] },
     { id: "calendar", label: "calendar", pages: ["planner"] },
-    { id: "pages", label: "navPages", // The Ministry page opens first; Link in bio is an editor that takes the sidebar over, reached from the page title's dropdown (the header stays).
-    pages: ["churchProfile", "linkInBio"] },
+    { id: "pages", label: "navPages", // The list of pages opens first (the Website screen on phones, the Ministry page where "Your page" is off); Your page is an editor that takes the sidebar over, reached from the page title's dropdown (the header stays).
+    pages: [{ id: "websiteHub", screen: "phone" }, "publishPages", "churchProfile", "linkInBio"] },
     { id: "analytics", label: "phoneAnalytics", pages: [{ id: "socialDashboard", screen: "phone", label: "navSocialDashboard" }, { id: "newsletterDashboard", screen: "phone", label: "navNewsletterDashboard" },
       { id: "socialAnalytics", label: "navSocialAnalytics" }, { id: "newsletterAnalytics", label: "navNewsletterAnalytics" }] },
   ] },

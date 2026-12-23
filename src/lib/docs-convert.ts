@@ -179,7 +179,8 @@ function blocks(nodes: ChildNode[]): DocNode[] {
         const stripped = c.map((b, i) => i === 0 && b.type === "paragraph" && b.content?.[0]?.type === "text" ? { ...b, content: [{ ...b.content[0], text: b.content[0].text!.replace(/^(\[[ xX]\]|☐|☑)\s*/, "") }, ...b.content.slice(1)].filter((r) => r.type !== "text" || r.text) } : b);
         return tasks ? { type: "taskItem", attrs: { checked }, content: stripped.length ? stripped : [{ type: "paragraph" }] } : { type: "listItem", content: stripped.length ? stripped : [{ type: "paragraph" }] };
       };
-      if (items.length) out.push({ type: tasks ? "taskList" : tag === "ol" ? "orderedList" : "bulletList", content: items.map(make) });
+      const start = Math.min(100_000, Number(attr(n, "start")) || 1);
+      if (items.length) out.push({ type: tasks ? "taskList" : tag === "ol" ? "orderedList" : "bulletList", ...(!tasks && tag === "ol" && start > 1 ? { attrs: { start } } : {}), content: items.map(make) });
     }
     else if (tag === "table") {
       const rows: Element[] = []; const collect = (el: Element) => { for (const c of el.children) if (isEl(c)) { const t = c.name.toLowerCase(); if (t === "tr") rows.push(c); else if (["thead", "tbody", "tfoot"].includes(t)) collect(c); } };

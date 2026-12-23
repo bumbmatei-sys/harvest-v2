@@ -2,6 +2,7 @@ import { getDb } from "@/db/client";
 import { errorResponse, verifiedUser, verifyOrigin } from "@/server/http";
 import { addPersonalPin, listPersonalPins, removePersonalPin } from "@/server/personal-pins";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
+import { readPersonalJson } from "@/server/request-json";
 
 const headers = { "Cache-Control": "private, no-store" };
 function failure(error: unknown) {
@@ -23,7 +24,7 @@ export async function POST(request: Request) {
   try {
     verifyOrigin(request);
     const user = await verifiedUser(request);
-    return Response.json(await addPersonalPin(getDb(), user, await request.json()), { headers });
+    return Response.json(await addPersonalPin(getDb(), user, await readPersonalJson(request)), { headers });
   } catch (error) { return failure(error); }
 }
 
@@ -32,6 +33,6 @@ export async function DELETE(request: Request) {
   try {
     verifyOrigin(request);
     const user = await verifiedUser(request);
-    return Response.json(await removePersonalPin(getDb(), user, await request.json()), { headers });
+    return Response.json(await removePersonalPin(getDb(), user, await readPersonalJson(request)), { headers });
   } catch (error) { return failure(error); }
 }

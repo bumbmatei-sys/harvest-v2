@@ -2,6 +2,7 @@
 "use client";
 
 import MapLibreGL, { type MarkerOptions } from "maplibre-gl";
+import { PMTiles, Protocol } from "pmtiles";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./map.css";
 import {
@@ -16,6 +17,7 @@ import {
 import { createPortal } from "react-dom";
 import { Minus, Plus } from "lucide-react";
 
+import { TileFile } from "@/lib/map-tile-file";
 import { cn } from "@/lib/utils";
 
 type MapContextValue = { map: MapLibreGL.Map | null; isLoaded: boolean };
@@ -31,11 +33,30 @@ type MapProps = {
   className?: string;
   /** The style of the map, from our own data. A new object replaces the current style. No outside map service is ever a default. */
   style: MapLibreGL.StyleSpecification;
-  /** Called if the map cannot start (no WebGL, worker refused): the screen keeps working without it. */
+  /** Called if the map cannot be shown (no WebGL, worker refused, or the tile file fails before anything was read): the screen keeps working without it. */
   onError?: () => void;
+  /** A small preview starts with the credit folded into its (i): the words would cover much of it. */
+  creditFolded?: boolean;
 } & Omit<MapLibreGL.MapOptions, "container" | "style">;
 
-function Map({ children, className, style, onError, ...props }: MapProps) {
+/** Tiles are read by range from one PMTiles file; the library asks this handler for `pmtiles://` addresses. Registered once. */
+let tilesReady = false;
+function readTiles() {
+  if (tilesReady) return;
+  tilesReady = true;
+  const protocol = new Protocol();
+  MapLibreGL.addProtocol("pmtiles", (request, controller) => {
+    // `pmtiles://<file>` for the file's description, then `pmtiles://<file>/z/x/y` for each tile.
+    const url = request.url.slice("pmtiles://".length).replace(/\/\d+\/\d+\/\d+$/, "");
+    if (!protocol.get(url)) protocol.add(new PMTiles(new TileFile(url)));
+    return protocol.tile(request, controller);
+  });
+}
+
+/** The credit is shown open, then folds into its (i) button after five seconds (the library already folds it on the first drag). */
+const creditSeconds = 5;
+
+function Map({ children, className, style, onError, creditFolded, ...props }: MapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [mapInstance, setMapInstance] = useState<MapLibreGL.Map | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
@@ -44,7 +65,9 @@ function Map({ children, className, style, onError, ...props }: MapProps) {
   useEffect(() => {
     if (!containerRef.current) return;
     let map: MapLibreGL.Map;
+    let fold: number | undefined;
     try {
+      readTiles();
       map = new MapLibreGL.Map({
         container: containerRef.current,
         style: currentStyle.current,
@@ -59,9 +82,21 @@ function Map({ children, className, style, onError, ...props }: MapProps) {
       return;
     }
     map.touchZoomRotate.disableRotation();
-    map.on("load", () => setIsLoaded(true));
+    // A tile file that cannot be read at all would leave an empty ground to place pins on. One failed tile after others were read takes nothing away.
+    let read = false;
+    map.on("sourcedata", (event) => { if (event.tile) read = true; });
+    map.on("error", (event) => { if (!read && "sourceId" in event) onError?.(); });
+    map.on("load", () => {
+      setIsLoaded(true);
+      fold = window.setTimeout(() => {
+        const credit = map.getContainer().querySelector(".maplibregl-ctrl-attrib");
+        credit?.classList.remove("maplibregl-compact-show");
+        credit?.removeAttribute("open");
+      }, creditFolded ? 0 : creditSeconds * 1000);
+    });
     setMapInstance(map);
     return () => {
+      window.clearTimeout(fold);
       map.remove();
       setIsLoaded(false);
       setMapInstance(null);
@@ -112,6 +147,8 @@ function MapMarker({ longitude, latitude, children, onDragEnd, ...options }: Map
     const stop = (event: MouseEvent) => event.stopPropagation();
     marker.on("dragend", moved);
     marker.addTo(map);
+    // A pin with its own button inside: the wrapper must not announce itself as a second control around it.
+    if (!marker.isDraggable()) for (const name of ["role", "aria-label", "tabindex"]) marker.getElement().removeAttribute(name);
     marker.getElement().addEventListener("click", stop);
     return () => {
       marker.off("dragend", moved);

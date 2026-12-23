@@ -1,4 +1,4 @@
-/** Reuse only: the rows are Discover's CommunityRows and ProductRows (list-block16 and avatar5, approved 2026-12-03) with their SaveToggle, the other saved things a SettingsList row (list-block2) and the empty state the shared EmptyState (empty-state15). FA-4, founder approval 11–12 Dec 2026; no kit code in this file. Notes: docs/ui-sources.md. */
+/** Phones use SavedPhone (the navigation reference); desktop keeps this layout. Reuse only: the rows are Discover's CommunityRows and ProductRows (list-block16 and avatar5, approved 2026-12-03) with their SaveToggle, the other saved things a SettingsList row (list-block2) and the empty state the shared EmptyState (empty-state15). FA-4, founder approval 11–12 Dec 2026; no kit code in this file. Notes: docs/ui-sources.md. */
 "use client";
 import { useState } from "react";
 import Link from "next/link";
@@ -10,6 +10,7 @@ import { SettingsList } from "@/components/settings/settings-list";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { SavedPins, type SavedPin } from "@/components/account/saved-pins";
+import { SavedPhone, type SavedResume } from "@/components/account/saved-phone";
 
 /**
  * The free app's Saved items (FA-4; prototype personal-account.js `saved`): the person's private pins (`note`, `prayer`, `reminder`),
@@ -22,6 +23,7 @@ export function SavedItems({
   more,
   pins = [],
   discoverOpen = true,
+  resume = null,
   notes = false,
 }: {
   /** The Notes screen is open here. */
@@ -30,6 +32,7 @@ export function SavedItems({
   more: boolean;
   pins?: readonly SavedPin[];
   discoverOpen?: boolean;
+  resume?: SavedResume | null;
 }) {
   const t = useTranslations("AccountScreens.saved");
   const [saved, setSaved] = useState<ReadonlySet<string>>(() => new Set(items.map(saveKey))), [error, setError] = useState(false);
@@ -46,7 +49,9 @@ export function SavedItems({
   const control: SaveControl = { saved, signedIn: true, signInHref: "/sign-in?next=%2Faccount%2Fsaved", onToggle: (item) => void toggle(item) };
   const people = items.filter((item) => item.type === "community"), growth = items.filter((item) => item.type !== "community");
   const empty = items.length === 0 && pinCount === 0;
-  return <div className="min-w-0 space-y-5" data-saved-items="">
+  return <div className="min-w-0" data-saved-items="">
+    <div className="lg:hidden"><SavedPhone items={items} more={more} pins={pins} resume={resume} discoverOpen={discoverOpen} /></div>
+    <div className="min-w-0 space-y-5 max-lg:hidden" data-saved-desktop="">
     <SavedPins initial={pins} onCountChange={setPinCount} />
     {error && <p role="alert" className="text-xs text-destructive">{t("saveFailed")}</p>}
     {empty
@@ -64,5 +69,6 @@ export function SavedItems({
         {more && <Button asChild variant="outline" className="min-h-11 w-full rounded-full lg:w-auto"><Link href="/discover?saved=1" prefetch={false}>{t("seeAll")}</Link></Button>}
       </>}
     {notes && <SettingsList groups={[{ id: "other", label: t("other"), rows: [{ id: "notes", kind: "link", icon: NotebookPen, label: t("notes"), href: "/account/notes" }] }]} />}
+    </div>
   </div>;
 }

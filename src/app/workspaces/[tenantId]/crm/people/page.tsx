@@ -47,5 +47,5 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
     create={<ContactForm tenantId={tenantId} />} viewOnly={writable ? null : t("viewOnlyPeople")} notice={notice} state={list.state} viewId={viewId} query={query}
     parts={parts} related={list.related} views={parts.summaries} current={parts.summaries.find((view) => view.id === current.id)!} modified={modified} writable={writable} rows={rows}
     sourceAccess={can(workspace.role, "contacts:sources_read")} peopleTags={list.tags} followUps={can(workspace.role, "followup:work")}
-    copy={{ searchLabel: t("searchPeople"), searchPlaceholder: t("searchPeoplePlaceholder"), noMatch: t("noMatchingPeople"), pageEmpty: t("noPeopleOnThisPage"), emptyTitle: t("everyConnectionStartsSomewhere"), emptyDescription: t("addYourFirstPerson"), pages: t("peoplePages"), privacy: t("privacyNote") }} />;
+    copy={{ searchLabel: t("searchPeople"), searchPlaceholder: t("searchPeoplePlaceholder", { organizations: workspace.peopleOrganizations ? "on" : "off" }), noMatch: t("noMatchingPeople"), pageEmpty: t("noPeopleOnThisPage"), emptyTitle: t("everyConnectionStartsSomewhere"), emptyDescription: t("addYourFirstPerson"), pages: t("peoplePages"), privacy: t("privacyNote") }} />;
 }

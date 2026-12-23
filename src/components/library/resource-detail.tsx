@@ -23,7 +23,7 @@ import { ResourceIcon, useOfflineSupported, useResourceAddress, useSizeText } fr
 /** The phone top bar of the resource screen: back to Resources and the screen's name. */
 export function ResourceDetailHeader() {
   const t = useTranslations("Library"), router = useRouter();
-  return <div className="phone-header-curve phone-header-pin -mx-4 lg:hidden"><PhoneDetailHeader title={t("resource")} backLabel={t("back")} onBack={() => router.push("/account/resources")} testId="resource-detail-header" /></div>;
+  return <div className="phone-header-curve phone-header-pin w-full lg:hidden"><PhoneDetailHeader title={t("resource")} backLabel={t("back")} onBack={() => router.push("/account/resources")} testId="resource-detail-header" /></div>;
 }
 
 type Preview = { kind: "image"; url: string } | { kind: "text"; text: string } | { kind: "none" } | { kind: "failed" };
@@ -52,7 +52,7 @@ function ResourcePreview({ resource, user, saved }: { resource: MyResource; user
     // The preview is read once per resource; a later save does not need to read it again.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resource.key, user]);
-  if (!preview) return <div aria-busy="true" aria-label={t("loadingPreview")} className="space-y-3 rounded-2xl bg-muted p-5"><Skeleton className="h-5 w-2/3" /><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-5/6" /></div>;
+  if (!preview) return <div role="status" aria-busy="true" aria-label={t("loadingPreview")} className="space-y-3 rounded-2xl bg-muted p-5"><Skeleton className="h-5 w-2/3" /><Skeleton className="h-4 w-full" /><Skeleton className="h-4 w-5/6" /></div>;
   if (preview.kind === "image") {
     // A blob address of the person's own file: next/image cannot load it. Tapping it opens the picture full screen with zoom (image-popup1).
     return <ImagePopup image={{ src: preview.url, alt: resource.name }} className="w-full rounded-2xl">
@@ -125,16 +125,16 @@ export function ResourceDetail({ resource, user }: { resource: MyResource; user:
     ...(resource.lessonTitle ? [[t("detailLesson"), resource.lessonTitle] as [string, React.ReactNode]] : []),
     ...(canSave ? [[t("detailOffline"), copy ? t("detailOfflineSaved", { date: new Date(copy.savedAt) }) : t("detailOfflineNo")] as [string, React.ReactNode]] : []),
   ];
-  return <div className="space-y-5 pb-28 lg:pb-0" data-resource-detail={resource.key}>
+  return <div className="space-y-5 pb-28 lg:pb-0" data-resource-detail={resource.key} data-unified-phone="">
     <div className="space-y-3">
       <span aria-hidden="true" className="flex size-12 items-center justify-center rounded-xl border bg-muted text-muted-foreground"><ResourceIcon resource={resource} className="size-5" /></span>
       <h1 className="text-page-title font-semibold tracking-tight break-words">{resource.name}</h1>
       <p className="text-sm text-muted-foreground">{meta}</p>
     </div>
-    <ChipRow label={t("views")} labelHidden chips={[
+    <div className="mb-3"><ChipRow label={t("views")} labelHidden chips={[
       { id: "preview", label: t("preview"), active: view === "preview", onSelect: () => setView("preview") },
       { id: "details", label: t("details"), active: view === "details", onSelect: () => setView("details") },
-    ]} />
+    ]} /></div>
     {view === "preview" ? <ResourcePreview resource={resource} user={user} saved={copy !== null} />
       : <dl className="divide-y rounded-2xl border bg-card px-4 shadow-soft" data-resource-details="">
         {details.map(([label, value]) => <div key={label} className="flex min-h-12 items-center justify-between gap-4 py-2 text-sm">

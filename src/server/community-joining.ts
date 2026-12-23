@@ -128,9 +128,16 @@ export const joinedCommunities = cache(function joinedCommunities(db: Database, 
 
 /** Joined (member path), Invited (definer, matched to the verified email), Applications (definer, own only, no reviewer notes)
  * and Hosted (staff path per ministry). */
+const communitiesOf = async (db: Database, userId: string, tenants: readonly string[]) => (await Promise.all(tenants.map((tenantId) => listCommunities(db, userId, tenantId))))
+  .flat().map((c) => ({ tenantId: c.tenantId, id: c.id, slug: c.slug, name: c.name, status: c.status }));
+/** The community at `slug` when the person may set it up (communities:manage in its ministry, whatever their role inside the community), else undefined. */
+export async function hostedCommunity(db: Database, userId: string, slug: string) {
+  const managed = await withUser(db, userId, (tx) => tx.select({ tenantId: workspaceMembers.tenantId, role: workspaceMembers.roleId }).from(workspaceMembers).where(eq(workspaceMembers.userId, userId)));
+  return (await communitiesOf(db, userId, managed.filter((m) => can(m.role, "communities:manage")).map((m) => m.tenantId))).find((c) => c.slug === slug);
+}
 export async function myCommunities(db: Database, userId: string) {
   const { joined, invited, applications, managed } = await withUser(db, userId, async (tx) => ({
-    joined: await tx.select({ slug: communities.slug, name: communities.name, role: communityMemberships.role }).from(communityMemberships)
+    joined: await tx.select({ slug: communities.slug, name: communities.name, role: communityMemberships.role, visibility: communities.visibility }).from(communityMemberships)
       .innerJoin(communities, and(eq(communities.tenantId, communityMemberships.tenantId), eq(communities.id, communityMemberships.communityId)))
       .where(and(eq(communityMemberships.userId, userId), eq(communityMemberships.status, "active"), eq(communities.status, "published")))
       .orderBy(communities.name),
@@ -139,8 +146,7 @@ export async function myCommunities(db: Database, userId: string) {
     managed: (await tx.select({ tenantId: workspaceMembers.tenantId, role: workspaceMembers.roleId }).from(workspaceMembers).where(eq(workspaceMembers.userId, userId)))
       .filter((m) => can(m.role, "communities:manage")).map((m) => m.tenantId),
   }));
-  const hosted = (await Promise.all(managed.map((tenantId) => listCommunities(db, userId, tenantId))))
-    .flat().map((c) => ({ tenantId: c.tenantId, id: c.id, name: c.name, status: c.status }));
+  const hosted = await communitiesOf(db, userId, managed);
   return { joined, invited, applications, hosted };
 }
 

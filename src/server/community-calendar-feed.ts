@@ -4,6 +4,7 @@ import type { Database } from "../db/client";
 import { message } from "../i18n/messages";
 import { calendarText, calendarTimestamp, fold, type CalendarEvent } from "../lib/event-calendar";
 import { appLink } from "../lib/site-address";
+import { requireAccount } from "./account-lock";
 import { withUser } from "./tenancy";
 
 const hash = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -23,6 +24,7 @@ export function communityCalendarState(db: Database, user: string) {
 
 export function resetCommunityCalendar(db: Database, user: string) {
   return withUser(db, user, async (tx) => {
+    await requireAccount(tx, user);
     const token = randomBytes(32).toString("base64url");
     const { rows: [row] } = await tx.execute<{ created_at: Date | string }>(sql`
       insert into public.user_profiles (user_id, community_calendar_hash, community_calendar_created_at) values (${user}, ${hash(token)}, now())

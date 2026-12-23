@@ -1,5 +1,6 @@
 /** Harvest-owned composition, no kit code of its own: the detail rows are list-block4 (premium, approved 2026-11-27) through ReviewSummary, the frame is the shared right Sheet with PhoneDetailHeader on phones (as the calendar event detail). Notes: docs/ui-sources.md. */
 "use client";
+import { useCategoryName } from "./use-category-name";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { Ellipsis, Pencil, Trash2 } from "lucide-react";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -53,12 +54,12 @@ export function LedgerEntrySheet({ entry, title, campaignName, onClose, onEdit, 
 }
 
 function EntryBody({ entry, title, campaign, state }: { entry: LedgerEntry; title: string; campaign: string | null; state: { tone: "success" | "neutral" | "warning"; label: string } | null }) {
-  const t = useTranslations("Ledger"), format = useFormatter(), locale = useLocale();
+  const t = useTranslations("Ledger"), format = useFormatter(), locale = useLocale(), categoryName = useCategoryName();
   const signed = signedCents(entry), incoming = BigInt(signed) > 0n, Icon = ledgerIcon[entry.kind];
   const details = [
     { key: "date", label: t("fields.date"), value: format.dateTime(dayDate(entry.date), { dateStyle: "long" }) },
     { key: "type", label: t("fields.type"), value: t(`types.${entry.type}`) },
-    ...(entry.kind === "expense" ? [{ key: "category", label: t("fields.category"), value: entry.category }] : []),
+    ...(entry.kind === "expense" ? [{ key: "category", label: t("fields.category"), value: categoryName(entry.category) }] : []),
     { key: "campaign", label: t("campaign"), value: campaign ?? t("none") },
     { key: "currency", label: t("fields.currency"), value: entry.currency },
     ...(entry.note ? [{ key: "note", label: t("fields.note"), value: entry.note }] : []),

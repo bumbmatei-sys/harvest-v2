@@ -2,12 +2,16 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Building2, ChevronRight, Copy, Eye, Globe, ImagePlus, MapPin, Lock, Palette, PenLine, Plus, Star, Trash2, AtSign } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { Building2, CalendarDays, ChevronRight, Copy, Eye, Globe, ImagePlus, Kanban, Link2, MapPin, Lock, Palette, PenLine, Plus, Star, Trash2, AtSign, UserRound, Hash, Search, Church } from "lucide-react";
+import { useFormatter, useTranslations } from "next-intl";
 import { FilePicker } from "@/components/docs/file-picker";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CardField, FieldCard } from "@/components/settings/field-card";
+import { ServiceRows } from "@/components/settings/service-rows";
+import { SocialLinkRows } from "@/components/settings/social-link-rows";
+import { FieldError } from "@/components/ui/field";
 import { SavedStatus } from "@/components/settings/saved-status";
+import { PublishProfileRow } from "@/components/settings/publish-row";
 import { SettingsList } from "@/components/settings/settings-list";
 import { OrgTile } from "@/components/settings/org-tile";
 import { MinistryPagePreview } from "@/components/ministry-page/ministry-page-preview";
@@ -17,13 +21,14 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { useSoonRows } from "@/components/settings/soon-rows";
 import { useMinistryPage } from "@/hooks/use-ministry-page";
 import { useRequest } from "@/hooks/use-request";
 import { useSettingsAutosave } from "@/hooks/use-settings-autosave";
 import { audiences, type Audience } from "@/lib/audience";
 import { bioHandleLocked, bioPath, handleProblem, type HandleProblem } from "@/lib/link-in-bio";
 import { LazyPinPicker } from "@/components/map/pin-picker-lazy";
-import { blankLocation, changedLocation, pinChange, pinState, ministryPageLimits, withoutLocation, withPrimary, type LocationDraft, type MinistryPageDraft } from "@/lib/ministry-page";
+import { locationIssues, pageIssues, blankLocation, changedLocation, pinChange, pinState, ministryPageLimits, withoutLocation, withPrimary, type LocationDraft, type MinistryPageDraft } from "@/lib/ministry-page";
 import { denominations } from "@/lib/ministry-profile";
 import { timeZoneChoices } from "@/lib/time-zone";
 import { notify } from "@/lib/toast";
@@ -40,7 +45,26 @@ function useHandle(ministry: MinistryShell) {
   return handle;
 }
 
-export type MinistryShell = { tenantId: string; name: string; role: string; audience: Audience | null; timeZone?: string; linkInBio: boolean };
+/** Who owns the ministry and when it was created, for the reference's Administration rows; a refused or failed read just leaves the row out. */
+function useAdministration(tenantId: string) {
+  const request = useRequest(), [admin, setAdmin] = useState<{ owner?: string; created?: string }>({});
+  useEffect(() => {
+    let live = true;
+    void (async () => {
+      const [members, list] = await Promise.all([
+        request<{ role: string; name: string | null; email: string }[]>(`/api/workspaces/${tenantId}/access`, { method: "GET" }),
+        request<{ tenantId: string; createdAt: string }[]>("/api/workspaces", { method: "GET" }),
+      ]);
+      if (!live) return;
+      const owner = members.ok ? members.data.find((entry) => entry.role === "owner") : undefined;
+      setAdmin({ owner: owner ? owner.name || owner.email : undefined, created: list.ok ? list.data.find((entry) => entry.tenantId === tenantId)?.createdAt : undefined });
+    })();
+    return () => { live = false; };
+  }, [tenantId, request]);
+  return admin;
+}
+
+export type MinistryShell = { tenantId: string; name: string; role: string; audience: Audience | null; timeZone?: string; linkInBio: boolean; organizations: boolean; pipelines: boolean };
 const Loading = () => <div className="max-w-xl space-y-4" aria-busy="true"><Skeleton className="h-16 w-full" /><Skeleton className="h-40 w-full" /></div>;
 
 function Problem({ reload, conflict, error }: { reload: () => void; conflict?: boolean; error?: boolean }) {
@@ -55,20 +79,26 @@ function Problem({ reload, conflict, error }: { reload: () => void; conflict?: b
 export function MinistryDetailsPage({ ministry, onOpen }: { ministry: MinistryShell; onOpen: (key: string) => void }) {
   const t = useTranslations("SettingsScreens.ministry"), kinds = useTranslations("ComponentsAudienceField"), router = useRouter(), owner = ministry.role === "owner";
   const page = useMinistryPage(ministry.tenantId, owner, ministry.name);
+  const admin = useAdministration(ministry.tenantId), format = useFormatter();
+  const created = admin.created ? format.dateTime(new Date(admin.created), { month: "long", year: "numeric" }) : undefined;
   const handle = useHandle(ministry), [preview, setPreview] = useState(false), [name, setName] = useState(ministry.name), [audience, setAudience] = useState(ministry.audience), [problem, setProblem] = useState<string | null>(null);
   const send = async (path: string, body: object) => {
-    const response = await fetch(`/api/workspaces/${ministry.tenantId}/${path}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const response = await fetch(`/api/workspaces/${ministry.tenantId}/${path}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), keepalive: true });
     if (response.status === 401) { router.replace("/sign-in"); return true; }
     if (response.ok) router.refresh();
     return response.ok;
   };
   const rename = useSettingsAutosave<string>(async (value) => { const ok = await send("name", { name: value }); if (ok) page.setText("name", { value }); return ok; });
   const type = useSettingsAutosave<Audience>((value) => send("audience", { audience: value }));
+  // A wrong website is named at its field after a short pause (an error appearing on blur would move the button being pressed).
+  const website = page.state.status === "ready" ? page.state.draft.text.website.value.trim() : "", [settled, setSettled] = useState("");
+  useEffect(() => { const timer = setTimeout(() => setSettled(website), 900); return () => clearTimeout(timer); }, [website]);
   if (page.state.status === "loading") return <Loading />;
   if (page.state.status === "error") return <Problem reload={page.reload} />;
   const { draft, conflict, imageUrls } = page.state;
+  const wrongWebsite = settled === website && pageIssues(draft, page.state.read.version).some((issue) => issue.at === "website") ? (website.startsWith("https://") ? "websiteInvalid" as const : "websiteNotHttps" as const) : null;
   const text = (field: "description" | "website" | "email" | "phone" | "tradition") => draft.text[field].value;
-  const states = [rename.state, type.state, page.saving], saving = states.includes("saving") ? "saving" : states.includes("error") ? "error" : states.includes("saved") ? "saved" : "idle";
+  const states = [rename.state, type.state, page.saving], saving = states.includes("incomplete") ? "incomplete" : states.includes("saving") ? "saving" : states.includes("error") ? "error" : states.includes("saved") ? "saved" : "idle";
   return <div className="max-w-xl" data-settings-screen="ministry">
     {conflict && <Problem reload={page.reload} conflict />}
     {problem && <p role="alert" className="mb-3 text-sm text-destructive">{problem}</p>}
@@ -77,6 +107,7 @@ export function MinistryDetailsPage({ ministry, onOpen }: { ministry: MinistrySh
       <span className="min-w-0 flex-1"><span className="block truncate text-[17px] font-semibold tracking-tight">{name}</span><span className="mt-0.5 block text-[13px]" style={{ color: "var(--st-muted)" }}>{t("changeBranding")}</span></span>
       <span className="st-chev"><ChevronRight aria-hidden="true" className="size-[17px] rtl:rotate-180" /></span>
     </button>
+    {ministry.audience === "church" && <SettingsList groups={[{ id: "church", rows: [{ id: "church", kind: "open", icon: Church, label: t("screens.church"), onSelect: () => onOpen("ministry/church") }] }]} />}
     <FieldCard title={t("identity")}>
       <CardField label={t("name")}>{(id) => <Input id={id} value={name} maxLength={ministryPageLimits.name} required onChange={(event) => { setName(event.target.value); setProblem(null); if (event.target.value.trim()) rename.schedule(event.target.value.trim()); }} onBlur={rename.flush} />}</CardField>
       <CardField label={t("type")}>{(id) => <NativeSelect id={id} value={audience ?? ""} onChange={(event) => { const next = event.target.value as Audience; setAudience(next); type.schedule(next); type.flush(); }}>
@@ -96,12 +127,20 @@ export function MinistryDetailsPage({ ministry, onOpen }: { ministry: MinistrySh
     <FieldCard title={t("contactInformation")}>
       <CardField label={t("email")}>{(id) => <Input id={id} type="email" dir="ltr" value={text("email")} maxLength={ministryPageLimits.email} placeholder={t("emailPlaceholder")} readOnly={!owner} onChange={(event) => page.setText("email", { value: event.target.value })} onBlur={page.flush} />}</CardField>
       <CardField label={t("phone")}>{(id) => <Input id={id} type="tel" dir="ltr" value={text("phone")} maxLength={ministryPageLimits.phone} readOnly={!owner} onChange={(event) => page.setText("phone", { value: event.target.value })} onBlur={page.flush} />}</CardField>
-      <CardField label={t("website")}>{(id) => <Input id={id} type="url" dir="ltr" value={text("website")} maxLength={ministryPageLimits.website} placeholder={t("urlPlaceholder")} onChange={(event) => page.setText("website", { value: event.target.value })} onBlur={page.flush} />}</CardField>
+      <CardField label={t("website")}>{(id) => <><Input id={id} type="url" dir="ltr" value={text("website")} maxLength={ministryPageLimits.website} placeholder={t("urlPlaceholder")} aria-invalid={wrongWebsite ? true : undefined} aria-describedby={wrongWebsite ? `${id}-error` : undefined} onChange={(event) => page.setText("website", { value: event.target.value })} onBlur={page.flush} />
+        {wrongWebsite && <FieldError id={`${id}-error`}>{t(wrongWebsite)}</FieldError>}</>}</CardField>
+      <button type="button" className="st-item" data-settings-row="social" onClick={() => onOpen("ministry/social")}><span className="st-tile"><Link2 aria-hidden="true" className="size-[18px]" /></span><span className="st-grow"><span className="st-title">{t("screens.social")}</span></span>
+        {draft.socialLinks.items.length > 0 && <span className="st-value" data-settings-value="">{draft.socialLinks.items.length}</span>}<span className="st-chev"><ChevronRight aria-hidden="true" className="size-[17px] rtl:rotate-180" /></span></button>
     </FieldCard>
     <p className="st-note" style={{ marginTop: -12 }}>{t(owner ? "contactNote" : "contactOwnerOnly")}</p>
     <SettingsList groups={[{ id: "regional", label: t("regional"), rows: [
-      { id: "locations", kind: "open", icon: MapPin, label: t("screens.locations"), value: String(draft.locations.length), onSelect: () => onOpen("ministry/locations") },
+      { id: "locations", kind: "open", icon: MapPin, label: t("locations.title"), value: String(draft.locations.length), onSelect: () => onOpen("ministry/locations") },
       { id: "general", kind: "open", icon: Globe, label: t("screens.general"), value: ministry.timeZone ?? "UTC", onSelect: () => onOpen("ministry/general") },
+    ] }]} />
+    <SettingsList groups={[{ id: "administration", label: t("administration"), rows: [
+      { id: "ministry-id", kind: "copy" as const, icon: Hash, label: t("ministryId"), value: ministry.tenantId },
+      ...(admin.owner ? [{ id: "owner", kind: "value" as const, icon: UserRound, label: t("owner"), value: admin.owner }] : []),
+      ...(created ? [{ id: "created", kind: "value" as const, icon: CalendarDays, label: t("created"), value: created }] : []),
     ] }]} />
     <SavedStatus state={saving} />
     <MinistryPagePreview open={preview} onOpenChange={setPreview} draft={draft} logo={imageUrls.logo} cover={imageUrls.cover} />
@@ -113,10 +152,10 @@ export function MinistryDetailsPage({ ministry, onOpen }: { ministry: MinistrySh
  * which report periods and labels follow). Currency, default language, date format, week start and ministry defaults have no server backing yet.
  */
 export function MinistryGeneralScreen({ ministry }: { ministry: MinistryShell }) {
-  const t = useTranslations("SettingsScreens.ministry"), router = useRouter();
+  const soon = useSoonRows(), t = useTranslations("SettingsScreens.ministry"), router = useRouter();
   const [zone, setZone] = useState(ministry.timeZone ?? "UTC");
   const zoneSave = useSettingsAutosave<string>(async (value) => {
-    const response = await fetch(`/api/workspaces/${ministry.tenantId}/time-zone`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ timeZone: value }) });
+    const response = await fetch(`/api/workspaces/${ministry.tenantId}/time-zone`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ timeZone: value }), keepalive: true });
     if (response.status === 401) { router.replace("/sign-in"); return true; }
     if (response.ok) router.refresh();
     return response.ok;
@@ -128,8 +167,31 @@ export function MinistryGeneralScreen({ ministry }: { ministry: MinistryShell })
       </NativeSelect>}</CardField>
     </FieldCard>
     <p className="st-note">{t("general.note")}</p>
+    <SettingsList groups={[{ id: "regional", rows: soon(Globe, ["currency", "defaultLanguage", "dateFormat", "weekStart"]) }, { id: "defaults", label: t("general.defaults"), rows: soon(Palette, ["landingPage", "suggestions"]) }]} />
+    <PeopleFeatureSwitches ministry={ministry} />
     <SavedStatus state={zoneSave.state} />
   </div>;
+}
+
+/** People features: Organizations and Pipelines in the menus, search and Create. Owners and admins switch them; nothing is deleted. */
+function PeopleFeatureSwitches({ ministry }: { ministry: MinistryShell }) {
+  const t = useTranslations("SettingsScreens.ministry"), router = useRouter(), writable = ministry.role === "owner" || ministry.role === "admin";
+  const [shown, setShown] = useState({ organizations: ministry.organizations, pipelines: ministry.pipelines }), [busy, setBusy] = useState(false);
+  async function change(key: "organizations" | "pipelines", value: boolean) {
+    setShown((current) => ({ ...current, [key]: value })); setBusy(true);
+    const response = await fetch(`/api/workspaces/${ministry.tenantId}/people-features`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ [key]: value }) }).catch(() => null);
+    setBusy(false);
+    if (response?.status === 401) { router.replace("/sign-in"); return; }
+    if (response?.ok) { router.refresh(); return; }
+    setShown((current) => ({ ...current, [key]: !value })); notify.error(t("general.peopleFeaturesFailed"));
+  }
+  return <>
+    <SettingsList groups={[{ id: "people-features", label: t("general.peopleFeatures"), rows: [
+      { id: "organizations", kind: "switch", icon: Building2, label: t("general.organizations"), checked: shown.organizations, disabled: !writable || busy, onCheckedChange: (value) => void change("organizations", value) },
+      { id: "pipelines", kind: "switch", icon: Kanban, label: t("general.pipelines"), checked: shown.pipelines, disabled: !writable || busy, onCheckedChange: (value) => void change("pipelines", value) },
+    ] }]} />
+    <p className="st-note">{t("general.peopleFeaturesNote")}</p>
+  </>;
 }
 
 /**
@@ -137,7 +199,7 @@ export function MinistryGeneralScreen({ ministry }: { ministry: MinistryShell })
  * footnote about the personal theme. Logo and cover are chosen from the ministry's Files.
  */
 export function MinistryBrandingScreen({ ministry }: { ministry: MinistryShell }) {
-  const t = useTranslations("SettingsScreens.ministry"), images = useTranslations("MinistryPage.images"), request = useRequest(), owner = ministry.role === "owner";
+  const soon = useSoonRows(), t = useTranslations("SettingsScreens.ministry"), images = useTranslations("MinistryPage.images"), request = useRequest(), owner = ministry.role === "owner";
   const page = useMinistryPage(ministry.tenantId, owner, ministry.name), [picking, setPicking] = useState<"logo" | "cover" | null>(null), [preview, setPreview] = useState(false);
   if (page.state.status === "loading") return <Loading />;
   if (page.state.status === "error") return <Problem reload={page.reload} />;
@@ -163,6 +225,7 @@ export function MinistryBrandingScreen({ ministry }: { ministry: MinistryShell }
         {draft.images.cover.value && <button type="button" className="st-button" onClick={() => page.setImage("cover", { value: null }, null)}>{t("removeCover")}</button>}
       </div>
     </section>
+    <SettingsList groups={[{ id: "public-branding", label: t("publicBranding"), rows: soon(Palette, ["brandColor", "pageStyle"]) }]} />
     <div className="st-stack"><button type="button" className="st-button" onClick={() => setPreview(true)}><Eye aria-hidden="true" className="size-4" />{t("previewPage")}</button></div>
     <p className="st-note"><Palette aria-hidden="true" className="size-[15px]" />{t("brandingNote")}</p>
     <SavedStatus state={page.saving} />
@@ -176,10 +239,17 @@ export function MinistryBrandingScreen({ ministry }: { ministry: MinistryShell }
  * location's details (`ministry/locations/<key>`): the Location details field card, Gatherings (service times, one per line), Show on public page, Make primary and Remove.
  * Everything saves with the page, by itself.
  */
-export function MinistryLocationsScreen({ ministry, item, onOpen }: { ministry: MinistryShell; item: string | null; onOpen: (key: string) => void }) {
+export function MinistryLocationsScreen({ ministry, item, onOpen, onLeave }: { ministry: MinistryShell; item: string | null; onOpen: (key: string) => void; /** Goes without asking about unsaved changes (after a removal). */ onLeave: (key: string) => void }) {
   const t = useTranslations("SettingsScreens.ministry.locations"), router = useRouter();
   const page = useMinistryPage(ministry.tenantId, ministry.role === "owner", ministry.name);
   const [removing, setRemoving] = useState(false), [pinning, setPinning] = useState(false), pinText = useTranslations("MapPin");
+  // Leaving a location (after the pop-up asked, where something was unfinished) gives up what was unfinished, so it never stays behind in the list.
+  const shown = useRef(item), discard = page.discardLocation;
+  useEffect(() => { const left = shown.current; shown.current = item; if (left && left !== item) discard(left); }, [item, discard]);
+  // What is missing or wrong is named at its field after a short pause (an error appearing on blur would move the button being pressed).
+  const open = page.state.status === "ready" ? page.state.draft.locations.find((l) => l.key === item) : undefined;
+  const typed = open ? [open.name, open.country, open.address1, open.address2, open.city, open.region, open.postalCode, ...open.serviceTimes].join("\n") : "", [settled, setSettled] = useState("");
+  useEffect(() => { const timer = setTimeout(() => setSettled(typed), 900); return () => clearTimeout(timer); }, [typed]);
   if (page.state.status === "loading") return <Loading />;
   if (page.state.status === "error") return <Problem reload={page.reload} />;
   const { draft, conflict } = page.state, locations = draft.locations, church = ministry.audience === "church";
@@ -188,26 +258,29 @@ export function MinistryLocationsScreen({ ministry, item, onOpen }: { ministry: 
   if (item && !current) return <p className="st-note" role="status">{t("notFound")}</p>;
   if (current) {
     const patch = (change: Partial<LocationDraft>) => page.edit((d: MinistryPageDraft) => ({ ...d, locations: d.locations.map((l) => l.key === current.key ? changedLocation(l, change) : l) }));
-    const field = (key: "name" | "country" | "address1" | "address2" | "city" | "region" | "postalCode", auto: string) => <CardField key={key} label={t(`fields.${key}`)}>{(id) =>
-      <Input id={id} autoComplete={auto} maxLength={key === "name" ? ministryPageLimits.locationName : key === "country" ? ministryPageLimits.country : key === "city" ? ministryPageLimits.city : key === "region" ? ministryPageLimits.region : key === "postalCode" ? ministryPageLimits.postalCode : ministryPageLimits.address}
-        value={current[key]} onChange={(event) => patch({ [key]: event.target.value })} onBlur={page.flush} />}</CardField>;
+    const issues = typed.trim() && settled === typed ? locationIssues(current) : {};
+    const field = (key: "name" | "country" | "address1" | "address2" | "city" | "region" | "postalCode", auto: string) => <CardField key={key} label={t(`fields.${key}`)}>{(id) => <>
+      <Input id={id} aria-invalid={issues[key] ? true : undefined} aria-describedby={issues[key] ? `${id}-error` : undefined} autoComplete={auto} maxLength={key === "name" ? ministryPageLimits.locationName : key === "country" ? ministryPageLimits.country : key === "city" ? ministryPageLimits.city : key === "region" ? ministryPageLimits.region : key === "postalCode" ? ministryPageLimits.postalCode : ministryPageLimits.address}
+        value={current[key]} onChange={(event) => patch({ [key]: event.target.value })} onBlur={page.flush} />
+      {issues[key] && <FieldError id={`${id}-error`}>{t(issues[key] === "required" ? "missingField" : "wrongField", { field: t(`fields.${key}`) })}</FieldError>}</>}</CardField>;
     return <div className="max-w-xl" data-settings-screen="ministry/location">
       {conflict && <Problem reload={page.reload} conflict />}
       <FieldCard title={t("details")}>{field("name", "organization")}{field("country", "country-name")}{field("address1", "address-line1")}{field("address2", "address-line2")}{field("city", "address-level2")}{field("region", "address-level1")}{field("postalCode", "postal-code")}</FieldCard>
-      <FieldCard title={t("gatherings")}><CardField label={t("serviceTimes")}>{(id) => <Textarea id={id} value={current.serviceTimes.join("\n")} placeholder={t("serviceTimePlaceholder")} onChange={(event) => patch({ serviceTimes: event.target.value.split("\n") })} onBlur={page.flush} />}</CardField></FieldCard>
+      <ServiceRows key={current.key} rows={current.services} onChange={(services) => patch({ services })} onBlur={page.flush} />
+      {current.serviceTimes.some((line) => line.trim()) && <FieldCard title={t("gatherings")}><CardField label={t("serviceTimes")}>{(id) => <Textarea id={id} value={current.serviceTimes.join("\n")} placeholder={t("serviceTimePlaceholder")} onChange={(event) => patch({ serviceTimes: event.target.value.split("\n") })} onBlur={page.flush} />}</CardField></FieldCard>}
       <p className="st-note" style={{ marginTop: -12 }}>{t("gatheringsNote")}</p>
       {ministry.role === "owner" && <SettingsList groups={[{ id: "map", label: pinText("section"), rows: [{ id: "pin", kind: "open", icon: MapPin, label: pinText("row"), value: pinText(pinState(current)), onSelect: () => setPinning(true) }] }]} />}
-      {pinning && <LazyPinPicker name={current.name} value={current.latitude === null || current.longitude === null ? null : { latitude: current.latitude, longitude: current.longitude }}
+      {pinning && <LazyPinPicker name={current.name} address={current} value={current.latitude === null || current.longitude === null ? null : { latitude: current.latitude, longitude: current.longitude }}
         onClose={() => setPinning(false)} onSave={(pin) => { patch(pinChange(pin)); setPinning(false); page.flush(); }} />}
       <SettingsList groups={[{ id: "listing", label: t("listing"), rows: [{ id: "public", kind: "switch", icon: Eye, label: t("showOnPage"), detail: t("showOnPageDetail"), checked: current.visibility === "public", onCheckedChange: (on) => { patch({ visibility: on ? "public" : "staff" }); page.flush(); } }] }]} />
       <div className="st-stack">
         {current.primary ? <span className="st-tag"><Star aria-hidden="true" className="size-3.5" />{t("primaryTag")}</span>
-          : <button type="button" className="st-button" onClick={() => { setLocations(withPrimary(locations, current.key)); notify.success(t("primaryUpdated")); }}>{t("makePrimary")}</button>}
+          : <button type="button" className="st-button" onClick={() => { setLocations(withPrimary(locations, current.key)); }}>{t("makePrimary")}</button>}
         <button type="button" className="st-textbtn st-danger" onClick={() => setRemoving(true)}>{t("remove")}</button>
       </div>
       <SavedStatus state={page.saving} />
       <ConfirmDialog tone="destructive" open={removing} onOpenChange={setRemoving} title={t("removeTitle")} description={t("removeDescription")} cancelLabel={t("cancel")} confirmLabel={t("remove")}
-        onConfirm={() => { setRemoving(false); setLocations(withoutLocation(locations, current.key)); onOpen("ministry/locations"); router.refresh(); }} />
+        onConfirm={() => { setRemoving(false); setLocations(withoutLocation(locations, current.key)); onLeave("ministry/locations"); router.refresh(); }} />
     </div>;
   }
   const rows = locations.map((l) => ({ id: l.key, kind: "open" as const, icon: MapPin, label: l.name || t("unnamed"), detail: [l.city, l.country].filter(Boolean).join(", ") || undefined, value: l.primary ? t("primary") : undefined, onSelect: () => onOpen(`ministry/locations/${l.key}`) }));
@@ -218,30 +291,41 @@ export function MinistryLocationsScreen({ ministry, item, onOpen }: { ministry: 
       : <div className="st-card st-group"><div className="st-empty"><span className="st-tile"><MapPin aria-hidden="true" className="size-[22px]" /></span><h3>{t("emptyTitle")}</h3><p>{t("emptyDescription")}</p></div></div>}
     <div className="st-stack"><button type="button" className="st-button" disabled={locations.length >= ministryPageLimits.locations}
       onClick={() => { const added = blankLocation(locations.length === 0); setLocations([...locations, added]); onOpen(`ministry/locations/${added.key}`); }}><Plus aria-hidden="true" className="size-[17px]" />{t("add")}</button></div>
-    <SavedStatus state={page.saving} />
+    {!page.quiet && <SavedStatus state={page.saving} />}
   </div>;
 }
 
 type Bio = { publicOrigin: string; handle: string; handleLocked: boolean; status: "draft" | "published"; version: number; draft: unknown };
+/** A ministry that has no public page yet: looking at this screen creates none (choosing a handle or opening the editor does). */
+const noPage: Bio = { publicOrigin: "", handle: "", handleLocked: false, status: "draft", version: 0, draft: null };
 /**
  * Ministry profile → Public identity: the handle (permanent once published, with the copyable /@handle address), the page's status, which fields appear on the public
  * page (each switch is that field's visibility; contact email and phone only an owner can make public) and a row to the public page editor for its sections.
  */
-export function MinistryPublicScreen({ ministry }: { ministry: MinistryShell }) {
-  const t = useTranslations("SettingsScreens.ministry"), problems = useTranslations("LinkInBio.publishing"), request = useRequest(), owner = ministry.role === "owner";
+export function MinistryPublicScreen({ ministry, onOpen }: { ministry: MinistryShell; onOpen: (key: string) => void }) {
+  const soon = useSoonRows(), t = useTranslations("SettingsScreens.ministry"), problems = useTranslations("LinkInBio.publishing"), request = useRequest(), owner = ministry.role === "owner";
   const page = useMinistryPage(ministry.tenantId, owner, ministry.name);
   const [preview, setPreview] = useState(false), [bio, setBio] = useState<Bio | "error" | null>(ministry.linkInBio ? null : "error"), [handle, setHandle] = useState(""), [check, setCheck] = useState<{ value: string; problem: HandleProblem | "taken" | null; checking: boolean } | null>(null);
-  const endpoint = `/api/workspaces/${ministry.tenantId}/link-in-bio`, bioRef = useRef<Bio | null>(null), timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const endpoint = `/api/workspaces/${ministry.tenantId}/link-in-bio`, bioRef = useRef<Bio | null>(null), timer = useRef<ReturnType<typeof setTimeout> | null>(null), typedRef = useRef("");
   useEffect(() => {
     if (!ministry.linkInBio) return;
     let cancelled = false;
-    void (async () => { const result = await request<Bio>(endpoint, { method: "GET" }); if (cancelled) return; if (result.ok) { bioRef.current = result.data; setBio(result.data); setHandle(result.data.handle); } else setBio("error"); })();
+    void (async () => {
+      const peek = await request<{ handle: string | null }>(`${endpoint}?peek=1`, { method: "GET" });
+      if (cancelled) return;
+      if (peek.ok && peek.data.handle === null) { bioRef.current = noPage; setBio(noPage); return; }
+      const result = peek.ok ? await request<Bio>(endpoint, { method: "GET" }) : peek;
+      if (cancelled) return;
+      if (result.ok) { bioRef.current = result.data; setBio(result.data); setHandle(result.data.handle); } else setBio("error");
+    })();
     return () => { cancelled = true; };
   }, [endpoint, ministry.linkInBio, request]);
   const handleSave = useSettingsAutosave<string>(async (value) => {
     const current = bioRef.current;
     if (!current) return false;
-    const result = await request<Bio>(endpoint, { method: "PUT", body: { version: current.version, handle: value, definition: current.draft } });
+    // One request, also when there is no page yet (version 0 creates it): leaving the page must not lose the handle between two.
+    const body = current === noPage ? { version: 0, handle: value } : { version: current.version, handle: value, definition: current.draft };
+    const result = await request<Bio>(endpoint, { method: "PUT", body, keepalive: true });
     if (!result.ok) return false;
     bioRef.current = result.data; setBio(result.data);
     return true;
@@ -251,33 +335,40 @@ export function MinistryPublicScreen({ ministry }: { ministry: MinistryShell }) 
   const { draft, conflict } = page.state, locked = bio !== "error" && bioHandleLocked(bio);
   function typed(value: string) {
     const next = value.toLowerCase().trim();
-    setHandle(next);
+    setHandle(next); typedRef.current = next;
     if (timer.current) clearTimeout(timer.current);
     const local = handleProblem(next);
-    if (local) { setCheck({ value: next, problem: local, checking: false }); return; }
-    if (bio !== null && bio !== "error" && next === bio.handle) { setCheck(null); return; }
+    if (local) { handleSave.cancel(); setCheck({ value: next, problem: local, checking: false }); return; }
+    if (bio !== null && bio !== "error" && next === bio.handle) { handleSave.cancel(); setCheck(null); return; }
+    // Waiting from the first keystroke, so leaving before the check answers still sends it (the server refuses a taken one).
+    handleSave.schedule(next);
     timer.current = setTimeout(async () => {
       setCheck({ value: next, problem: null, checking: true });
       const result = await request<{ problem: HandleProblem | "taken" | null }>(`${endpoint}/handle?handle=${encodeURIComponent(next)}`, { method: "GET" });
+      if (typedRef.current !== next) return;
       const found = result.ok ? result.data.problem : null;
       setCheck({ value: next, problem: found, checking: false });
-      if (!found) handleSave.schedule(next);
+      if (found) handleSave.cancel(); else handleSave.flush();
     }, 350);
   }
   const shown = check?.value === handle ? check : null, address = `${bio !== "error" ? bio.publicOrigin : ""}${bioPath(handle)}`;
-  const flag = (field: "description" | "website" | "email" | "phone") => ({ id: field, kind: "switch" as const, icon: field === "website" ? Globe : field === "description" ? Building2 : Eye, label: t(`show.${field}`),
+  const flag = (field: "description" | "website" | "email" | "phone") => ({ id: field, kind: "switch" as const, plain: true, icon: Eye, label: t(`show.${field}`),
+    detail: field === "email" || field === "phone" ? t(`privateByDefault.${field}`) : undefined,
     checked: draft.text[field].visibility === "public", disabled: (field === "email" || field === "phone") && !owner || !draft.text[field].value.trim(),
     onCheckedChange: (on: boolean) => page.setText(field, { visibility: on ? "public" : "staff" }, true) });
   return <div className="max-w-xl" data-settings-screen="ministry/public">
     {conflict && <Problem reload={page.reload} conflict />}
     <p className="st-intro">{t("publicIntro")}</p>
+    {/* Churches publish on their church profile screen; every other kind of ministry publishes here. */}
+    {ministry.audience !== "church" && <PublishProfileRow published={draft.published} label={t("publishProfile")} detail={t("publishProfileDetail")}
+      onChange={(on) => page.edit((d: MinistryPageDraft) => ({ ...d, published: on, text: { ...d.text, name: { ...d.text.name, visibility: "public" } } }), true)} />}
     {bio !== "error" && <FieldCard title={t("handleGroup")}>
       <CardField label={t("handle")}>{(id) => <div className="flex items-center gap-1 text-[17px]"><AtSign aria-hidden="true" className="size-[17px] shrink-0" style={{ color: "var(--st-muted)" }} />
         <Input id={id} dir="ltr" autoCapitalize="off" autoComplete="off" spellCheck={false} maxLength={30} value={handle} disabled={locked} aria-describedby="ministry-handle-status" onChange={(event) => typed(event.target.value)} onBlur={handleSave.flush} /></div>}</CardField>
       <div className="px-4 pb-2 pt-1"><p id="ministry-handle-status" role="status" className="text-xs" style={{ color: shown?.problem ? "var(--st-red)" : "var(--st-muted)" }}>
         {locked ? problems("handleLocked") : shown?.problem ? problems(`problems.${shown.problem}`) : shown?.checking ? problems("handleChecking") : shown ? problems("handleAvailable") : t("handleHint")}</p></div>
       <div className="st-linkbox"><span data-testid="public-address" data-full-address={address}>{address.replace(/^https?:\/\//, "")}</span>
-        <button type="button" className="st-round" aria-label={t("copyAddress")} onClick={() => { void navigator.clipboard.writeText(address).then(() => notify.success(t("copied")), () => notify.error(t("copyFailed"))); }}><span className="st-round-face"><Copy aria-hidden="true" className="size-[18px]" /></span></button></div>
+        <button type="button" className="st-round" aria-label={t("copyAddress")} disabled={!handle || bio === noPage} onClick={() => { void navigator.clipboard.writeText(address).then(() => notify.success(t("copied")), () => notify.error(t("copyFailed"))); }}><span className="st-round-face"><Copy aria-hidden="true" className="size-[18px]" /></span></button></div>
     </FieldCard>}
     <SettingsList groups={[
       { id: "page", label: t("publicPage"), rows: [
@@ -286,9 +377,31 @@ export function MinistryPublicScreen({ ministry }: { ministry: MinistryShell }) 
         ...(bio !== "error" ? [{ id: "editor", kind: "link" as const, icon: PenLine, label: t("editSections"), href: `/workspaces/${ministry.tenantId}/link-in-bio` }] : []),
       ] },
       { id: "information", label: t("publicInformation"), rows: (["description", "website", ...(owner ? ["email", "phone"] as const : [])] as const).map(flag) },
+      { id: "visible", label: t("visibleSections"), rows: soon(Eye, ["upcomingEvents", "giveButton", "coursesResources"]) },
+      // Churches only, as in the reference: listing in a directory is not built; the locations are.
+      ...(ministry.audience === "church" ? [{ id: "discovery", label: t("discovery"), rows: [...soon(Search, ["churchDirectory"]),
+        { id: "locations", kind: "open" as const, icon: MapPin, label: t("locations.title"), value: String(draft.locations.length), onSelect: () => onOpen("ministry/locations") }] }] : []),
     ]} />
     <p className="st-note"><Lock aria-hidden="true" className="size-[15px]" />{bio !== "error" ? t("handleNote") : t("visibilityNote")}</p>
     <MinistryPagePreview open={preview} onOpenChange={setPreview} draft={draft} logo={page.state.imageUrls.logo} cover={page.state.imageUrls.cover} />
-    <SavedStatus state={[page.saving, handleSave.state].includes("saving") ? "saving" : [page.saving, handleSave.state].includes("error") ? "error" : [page.saving, handleSave.state].includes("saved") ? "saved" : "idle"} />
+    <SavedStatus state={page.saving === "incomplete" ? "incomplete" : [page.saving, handleSave.state].includes("saving") ? "saving" : [page.saving, handleSave.state].includes("error") ? "error" : [page.saving, handleSave.state].includes("saved") ? "saved" : "idle"} />
+  </div>;
+}
+
+/**
+ * Ministry details → Social links: the public profile addresses (the ministry page's own links) and whether the public page shows them. Saves by itself.
+ */
+export function MinistrySocialScreen({ ministry }: { ministry: MinistryShell }) {
+  const page = useMinistryPage(ministry.tenantId, ministry.role === "owner", ministry.name), t = useTranslations("SettingsScreens.ministry");
+  if (page.state.status === "loading") return <Loading />;
+  if (page.state.status === "error") return <Problem reload={page.reload} />;
+  const { draft, conflict } = page.state;
+  return <div className="max-w-xl" data-settings-screen="ministry/social">
+    {conflict && <Problem reload={page.reload} conflict />}
+    <p className="st-intro">{t("social.intro")}</p>
+    <SocialLinkRows items={draft.socialLinks.items} onChange={(items) => page.edit((d: MinistryPageDraft) => ({ ...d, socialLinks: { ...d.socialLinks, items } }))} onBlur={page.flush} />
+    <SettingsList groups={[{ id: "visibility", label: t("social.visibility"), rows: [{ id: "show", kind: "switch", plain: true, icon: Eye, label: t("social.show"), disabled: draft.socialLinks.items.length === 0, checked: draft.socialLinks.visibility === "public",
+      onCheckedChange: (on) => { page.edit((d: MinistryPageDraft) => ({ ...d, socialLinks: { ...d.socialLinks, visibility: on ? "public" : "staff" } }), true); } }] }]} />
+    <SavedStatus state={page.saving} />
   </div>;
 }

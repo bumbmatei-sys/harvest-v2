@@ -1,14 +1,18 @@
+import { churchListingHref } from "@/lib/church-listing-href";
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { CalendarDays, HandCoins, LayoutDashboard, ListChecks, UsersRound } from "lucide-react";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
+import { formatClock } from "@/lib/clock";
+import { clockLocale } from "@/server/clock-locale";
 import { ministryHomeOverview, type OverviewFocus, type OverviewTrend } from "@/server/home-overview";
 import { AccessError } from "@/server/permissions";
 import { homePageParts, workspaceHome, type WorkspaceHome } from "@/server/dashboard-data";
 import { getHomeLayout } from "@/server/home-layout";
 import { enabledNavFeatures } from "@/server/nav-features";
+import { ministryNavFeatures } from "@/lib/ministry-features";
 import { unifiedNavEnabled } from "@/server/unified-nav";
 import { getWorkspace } from "@/server/workspaces";
 import { resolvePhoneNavigation } from "@/lib/navigation";
@@ -77,8 +81,9 @@ export default async function MinistryHomePage({ params, searchParams }: { param
   if (home.giving) figures.push({ id: "giving", label: t("giving"), icon: HandCoins, note: t("givingNote", { count: home.giving.gifts }), trend: line(home.giving.trend, "var(--accent-blue)"),
     value: formatMinor(Number(home.giving.totalCents), home.giving.currency, await getLocale(), { maximumFractionDigits: 0 }) });
   else if (home.giving === null) figures.push({ id: "giving", label: t("giving"), icon: HandCoins, value: "", note: "", empty: t("noGifts") });
+  const clocks = await clockLocale(session.user.id), clock = (at: Date, timeZone: string) => formatClock(at, clocks, timeZone);
   const when = (row: OverviewFocus) => row.at === null ? "" : row.allDay ? format.dateTime(new Date(`${row.at}T12:00:00Z`), { month: "short", day: "numeric", timeZone: "UTC" })
-    : format.dateTime(new Date(row.at), row.overdue ? { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: home.timeZone } : { hour: "numeric", minute: "2-digit", timeZone: home.timeZone });
+    : row.overdue ? `${format.dateTime(new Date(row.at), { month: "short", day: "numeric", timeZone: home.timeZone })}, ${clock(new Date(row.at), home.timeZone)}` : clock(new Date(row.at), home.timeZone);
   const focus: FocusRow[] = (home.focus ?? []).map((row) => ({ context: row.context, at: row.at, allDay: row.allDay, id: row.id, kind: row.kind, title: row.title, overdue: row.overdue, href: row.href,
     time: row.kind === "event" && row.at ? when(row) : undefined, meta: row.overdue ? t("focusOverdue", { when: when(row) }) : row.kind === "event" ? t("focusEvent", { when: when(row) }) : row.allDay ? t("focusToday") : t("focusDue", { when: when(row) }) }));
   const notices = home.notifications && home.notifications.items.length > 0 ? home.notifications : null;
@@ -115,7 +120,7 @@ export default async function MinistryHomePage({ params, searchParams }: { param
   });
   const eventRows: HomeListRow[] = (dash?.upcomingEvents ?? []).map((event) => ({ id: event.id, title: event.title, badge: d("event"),
     tone: dayKey(event.startsAt, event.timeZone) === dayKey(nowIso, event.timeZone) ? "today" : "later",
-    when: format.dateTime(new Date(event.startsAt), { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: event.timeZone }),
+    when: `${format.dateTime(new Date(event.startsAt), { weekday: "short", month: "short", day: "numeric", timeZone: event.timeZone })}, ${clock(new Date(event.startsAt), event.timeZone)}`,
     href: `${root}/events/${event.id}` }));
   const people: TrendPoint[] = (home.contactsTrend ?? []).map((point) => ({ day: point.week, values: { people: point.value }, noData: point.value === null }));
   const activity: TrendPoint[] = (dash?.community?.posts ?? []).map((point, index) => ({ day: point.date,
@@ -134,7 +139,7 @@ export default async function MinistryHomePage({ params, searchParams }: { param
   if (unified && body) {
     const b = await getTranslations("MinistryHome.body");
     // The same apps, ids, labels and routes as the phone grid: the compact navigation model over what this member can open (R1's phone-apps).
-    const model = resolveCompactPhone({ mode: "ministry", nav: resolveUnifiedPhoneNavigation({ tenantId, role: workspace.role, audience: workspace.audience, pathname: `${root}/home`, features: enabledNavFeatures() }) });
+    const model = resolveCompactPhone({ mode: "ministry", nav: resolveUnifiedPhoneNavigation({ tenantId, role: workspace.role, audience: workspace.audience, pathname: `${root}/home`, features: [...enabledNavFeatures(), ...ministryNavFeatures(workspace)] }) });
     const apps: HomeApp[] = appsFromGroups([...model.fixed, ...model.tools], ministryAppIds).filter((app) => app.pinnable && app.href).map((app) => ({ id: app.id, label: shell(`phoneApps.${app.label}`), href: app.href! }));
     const favorites = (layout.favorites ?? defaultFavorites(workspace.audience)).filter((id) => apps.some((app) => app.id === id));
     const todays = (dash?.tasks ?? []).filter((task) => taskOverdue(task) || taskDay(task) === today);
@@ -146,12 +151,12 @@ export default async function MinistryHomePage({ params, searchParams }: { param
     if (body.upcomingEvents !== null) quickCards.push({ id: "events", count: body.upcomingEvents, sub: b("eventsLabel"), href: `${root}/events` });
     const work = home.focus === undefined ? null : focus.filter((row) => row.kind === "task").map((row) => ({ id: row.id, title: row.title, subtitle: row.context ?? "",
       // The reference's end column: the time of day, or "Overdue" in red.
-      end: row.overdue ? b("workOverdue") : row.at && !row.allDay ? format.dateTime(new Date(row.at), { hour: "numeric", minute: "2-digit", timeZone: home.timeZone }) : b("workToday"),
+      end: row.overdue ? b("workOverdue") : row.at && !row.allDay ? clock(new Date(row.at), home.timeZone) : b("workToday"),
       overdue: row.overdue, href: row.href }));
     const projects = body.projects?.map((project) => { const total = project.open + project.done;
       return { id: project.id, name: project.name, percent: total === 0 ? 0 : Math.round((project.done / total) * 100), href: `${root}/crm/tasks?project=${project.id}&assignee=all`,
         subtitle: total === 0 ? b("noProjectTasks") : b("projectTaskCount", { count: total }) }; }) ?? null;
-    homeBody = <MinistryHomeBody tenantId={tenantId} quick={quickCards} apps={apps} favorites={favorites} collapsed={layout.collapsedGroups} work={work}
+    homeBody = <MinistryHomeBody attention={home.listing && { title: t(home.listing.hidden ? "listing.hidden" : "listing.due"), subtitle: t("listing.type"), href: churchListingHref(root) }} tenantId={tenantId} quick={quickCards} apps={apps} favorites={favorites} collapsed={layout.collapsedGroups} work={work}
       projects={projects} recent={home.focus === undefined && recent.length === 0 ? null : recent.map((row) => ({ id: row.key, title: row.title, subtitle: row.meta, href: row.href }))}
       draft={saved ? <div data-home-saved-draft className="mb-2"><HomeRecent rows={[{ key: `saved-${saved.href}`, kind: saved.kind, title: saved.title, meta: t("savedDraft"), href: saved.href }]} /></div> : null}
       pinned={body.pinned?.map((doc) => ({ id: doc.id, title: doc.title.trim() || t("untitled"), subtitle: b("document"), href: `${root}/docs/${doc.id}` })) ?? null} />;
@@ -164,7 +169,7 @@ export default async function MinistryHomePage({ params, searchParams }: { param
     {communities ? <CommunityShortcuts tenantId={tenantId} communities={communities} /> : <HomeEmptyCard id="communities" text={t("noCommunities")} />}
   </> });
   // Quick-action tiles (M19; Eden 31's row under the communities): the person's own choice from their + menu, or the defaults.
-  const creatable = resolvePhoneNavigation({ tenantId, role: workspace.role, audience: workspace.audience, pathname: `${root}/home`, features: enabledNavFeatures() })
+  const creatable = resolvePhoneNavigation({ tenantId, role: workspace.role, audience: workspace.audience, pathname: `${root}/home`, features: [...enabledNavFeatures(), ...ministryNavFeatures(workspace)] })
     .create.flatMap((group) => group.items).map((item) => ({ ...item, id: item.id as QuickActionId, label: shell(item.label) }));
   const quick = resolveQuickActions(creatable.map((item) => item.id), layout).flatMap((id) => creatable.filter((item) => item.id === id));
   if (quick.length > 0) blocks.push({ id: "quick", on: "phone", labelledBy: "home-quick", node: <>
@@ -175,9 +180,9 @@ export default async function MinistryHomePage({ params, searchParams }: { param
     <BlockHeading id="home-figures" title={t("analytics")} seeAll={t("seeAll")} />
     <HomeFigures figures={figures} />
   </> });
-  if (home.notifications) blocks.push({ id: "notifications", on: notices ? "both" : "phone", span: 1, labelledBy: "home-notifications", node: <>
+  if (home.notifications) blocks.push({ id: "notifications", on: notices || home.listing ? "both" : "phone", span: 1, labelledBy: "home-notifications", node: <>
     <BlockHeading id="home-notifications" title={unified ? t("notifications") : t("notificationsEarlier")} href={`${root}/crm/tasks?assignee=me&status=all`} hideLinkOnPhone={unified} seeAll={t("seeAll")} badge={unified ? notices?.unread : undefined} />
-    {notices ? <HomeNotifications key={notices.items.map((item) => `${item.id}${item.unread}`).join()} tenantId={tenantId} initial={notices} sheets={unified} /> : <HomeEmptyCard id="notifications" text={t("noNotifications")} />}
+    {notices || home.listing ? <HomeNotifications key={(notices?.items ?? []).map((item) => `${item.id}${item.unread}`).join()} tenantId={tenantId} initial={notices ?? { items: [], unread: 0 }} listing={home.listing} sheets={unified} /> : <HomeEmptyCard id="notifications" text={t("noNotifications")} />}
   </> });
   // Today's schedule is the day's events; My tasks is the rest of today's focus (the founder's Home Today order, 18 Dec 2026).
   // The earlier Home keeps its single focus list (events and tasks together, no schedule block, no greeting).

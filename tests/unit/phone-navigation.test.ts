@@ -19,7 +19,7 @@ describe("phone menu (Harvest Mobile M1)", () => {
   it.each(["owner", "admin", "member", "viewer", undefined])("shows %s exactly what the per-mode sidebars show, minus Settings, plus the phone-only pages and the Home overview", (role) => {
     const sidebar = navModes.flatMap((mode) => resolveModeNavigation({ tenantId, role, pathname: root, features, mode, keepTop: true }).groups.flatMap((group) => group.items.map((item) => item.id)));
     // M8: Your access is every member's own; Analytics follows catalog:manage (the read itself admits owners and admins only).
-    const phoneOnly = [...(role === "owner" || role === "admin" ? ["socialPublish", "socialDashboard", "newsletterDashboard"] : []), "storeAccess", ...(role !== undefined && can(role, "catalog:manage") ? ["storeAnalytics", "storeDashboard"] : [])];
+    const phoneOnly = [...(role === "owner" || role === "admin" ? ["socialPublish", "socialDashboard", "newsletterDashboard", "websiteHub"] : []), "storeAccess", ...(role !== undefined && can(role, "catalog:manage") ? ["storeAnalytics", "storeDashboard"] : [])];
     expect(ids(role)).toEqual([...sidebar, ...phoneOnly, "homeOverview", "homeActivity"].sort());
   });
   it("marks a section's home page (founder, 4 Dec 2026): the pill names any other page, and the + belongs to the home pages", () => {
@@ -85,7 +85,9 @@ describe("phone menu (Harvest Mobile M1)", () => {
     expect(nav.tab?.sections.find((section) => section.id === "crm")?.href).toBe(`${root}/crm/people`);
   });
   it("keeps Campaigns as the phone Ministry section's landing page, with the Ministry page last", () => {
-    const ministry = phone("owner", `${root}/campaigns`).tab?.sections.find((section) => section.id === "ministry");
+    // The Ministry page is there only where "Your page" is off; where it is on, it has taken that entry's place.
+    expect(phone("owner", `${root}/campaigns`).tab?.sections.find((section) => section.id === "ministry")?.items.some((item) => item.id === "churchProfile")).toBe(false);
+    const ministry = phone("owner", `${root}/campaigns`, features.filter((feature) => feature !== "linkInBio")).tab?.sections.find((section) => section.id === "ministry");
     expect(ministry?.href).toBe(`${root}/campaigns`);
     expect(ministry?.items.at(-1)?.id).toBe("churchProfile");
   });

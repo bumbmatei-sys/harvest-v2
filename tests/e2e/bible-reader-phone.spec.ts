@@ -166,6 +166,35 @@ test("Bible reader screens on phones and desktop", async ({ browser }) => {
   await expect(actions.getByRole("button", { name: "Rose highlight" })).toHaveAttribute("aria-pressed", "true");
   await page.keyboard.press("Escape");
 
+  // The two buttons under each chapter: with no verse chosen they ask for one, which then opens its sheet; the chapter bar sits clear of the dock.
+  await page.reload();
+  const under = page.locator('[data-reader-verse-buttons="JHN.1"]');
+  await under.getByRole("button", { name: "Highlight a verse" }).click();
+  await expect(under.getByRole("status")).toHaveText("Tap the verse you want.");
+  // A verse runs over lines, so the middle of its box can be a neighbour: tap the middle of its first line.
+  const line = await verse(page, 3).evaluate((element) => { element.scrollIntoView({ block: "center" }); const box = element.getClientRects()[0]; return { x: box.x + box.width / 2, y: box.y + box.height / 2 }; });
+  await page.mouse.click(line.x, line.y);
+  await expect(page.locator("[data-verse-actions]").getByRole("heading", { name: "John 1:3" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await under.getByRole("button", { name: "Highlight John 1:3" }).click();
+  await expect(page.locator("[data-verse-actions]").getByRole("heading", { name: "John 1:3" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await reveal(page);
+  const bar = (await page.locator("[data-reader-bar=phone]").boundingBox())!, dock = (await page.locator("[data-app-dock]").boundingBox())!;
+  expect(bar.y + bar.height, "chapter bar above the dock").toBeLessThanOrEqual(dock.y);
+  // Continuous scrolling adds the next chapter below, and the buttons stay at the end of the chapter they belong to.
+  await page.goto("/bible?v=KJV&ref=MAT.5");
+  const fifth = page.locator('[data-reader-verse-buttons="MAT.5"]');
+  await expect(fifth).toHaveCount(1);
+  await fifth.scrollIntoViewIfNeeded();
+  await expect(page.locator('[data-chapter="MAT.6"]')).toHaveCount(1);
+  await fifth.getByRole("button", { name: "Highlight a verse" }).scrollIntoViewIfNeeded();
+  await expect(fifth.getByRole("button", { name: "Add a note" })).toBeInViewport();
+  const [buttons, next] = [(await fifth.boundingBox())!, (await page.locator('[data-chapter="MAT.6"]').boundingBox())!];
+  expect(buttons.y + buttons.height, "Matthew 5's buttons come before Matthew 6").toBeLessThanOrEqual(next.y + 1);
+  await page.goto("/bible?v=KJV&ref=JHN.1");
+  await expect(verse(page, 1)).toBeVisible();
+
   // Fonts and settings: text size, line spacing, font, continuous scrolling, reading themes, All settings.
   await reveal(page); await page.locator("[data-reader-more]:visible").click();
   await expect(page.getByRole("menuitem", { name: "Saved verses" })).toHaveCount(0);

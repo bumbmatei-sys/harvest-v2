@@ -21,6 +21,7 @@ async function audit(page: Page, name: string, scope = "main") {
     expect.soft(await smallTouchTargets(page, { scope, heightOnly: true }), `${name} ${mode} targets under 44px`).toEqual([]);
     const result = await new AxeBuilder({ page }).include(scope).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect.soft(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${name} ${mode} axe`).toEqual([]);
+    await page.screenshot({ path: `audit-shots/${name}-390-${mode}.png` });
   }
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.evaluate(() => {
@@ -49,56 +50,93 @@ test("Saved pins: filter, search, link, rollback on failed unpin, and unpin", as
   }
 
   await page.goto("/account/saved");
-  const section = page.locator("[data-saved-pins]");
-  await expect(section).toBeVisible();
-  await expect(section.locator("[data-pin-row]")).toHaveCount(3);
-  await audit(page, "saved-pins");
+  const screen = page.locator("[data-saved-phone]"), rows = screen.locator("[data-saved-row]");
+  await expect(page.locator("[data-free-phone-header] [data-phone-destination]")).toHaveText("Saved");
+  await expect(rows).toHaveCount(3);
+  await expect(screen.getByRole("button", { name: "Bookmarks · 3" })).toBeVisible();
+  await audit(page, "saved");
 
-  // Links point to real item screens.
-  await expect(section.locator('[data-pin-row="note"] a')).toHaveAttribute("href", "/account/notes");
-  await expect(section.locator('[data-pin-row="prayer"] a')).toHaveAttribute("href", "/account/prayer");
-  await expect(section.locator('[data-pin-row="reminder"] a')).toHaveAttribute("href", "/account/calendar");
+  // Each row opens its sheet, which links to the item's real screen.
+  const sheet = page.locator("[data-saved-detail]");
+  for (const [kind, href] of [["note", "/account/notes"], ["prayer", "/account/prayer"], ["reminder", "/account/calendar"]] as const) {
+    await screen.locator(`[data-saved-row="${kind}"]`).click();
+    await expect(sheet.getByRole("link", { name: "Open" })).toHaveAttribute("href", href);
+    if (kind === "note") await audit(page, "saved-detail", "[data-saved-detail]");
+    await page.keyboard.press("Escape");
+    await expect(sheet).toBeHidden();
+  }
 
   // Filter chips narrow the list.
-  const chips = section.getByRole("navigation", { name: "Filter pinned items" });
-  await chips.getByRole("button", { name: "Notes" }).click();
-  await expect(section.locator("[data-pin-row]")).toHaveCount(1);
-  await expect(section.locator('[data-pin-row="note"]')).toContainText("Sunday reflection");
-  await chips.getByRole("button", { name: "Prayers" }).click();
-  await expect(section.locator("[data-pin-row]")).toHaveCount(1);
-  await expect(section.locator('[data-pin-row="prayer"]')).toContainText("Peace for family");
-  await chips.getByRole("button", { name: "Reminders" }).click();
-  await expect(section.locator("[data-pin-row]")).toHaveCount(1);
-  await expect(section.locator('[data-pin-row="reminder"]')).toContainText("Call mentor");
+  const chips = screen.getByRole("navigation", { name: "Saved filters" });
+  for (const [chip, kind, title] of [["Notes", "note", "Sunday reflection"], ["Prayers", "prayer", "Peace for family"], ["Reminders", "reminder", "Call mentor"]] as const) {
+    await chips.getByRole("button", { name: chip }).click();
+    await expect(rows).toHaveCount(1);
+    await expect(screen.locator(`[data-saved-row="${kind}"]`)).toContainText(title);
+  }
   await chips.getByRole("button", { name: "All" }).click();
-  await expect(section.locator("[data-pin-row]")).toHaveCount(3);
+  await expect(rows).toHaveCount(3);
 
-  // Search filters pins and shows compact empty state when no match.
-  const search = section.getByRole("searchbox", { name: "Search pinned items" });
+  // Search filters the bookmarks and shows the empty state when nothing matches.
+  const search = screen.getByRole("searchbox", { name: "Search saved" });
   await search.fill("Peace");
-  await expect(section.locator("[data-pin-row]")).toHaveCount(1);
+  await expect(rows).toHaveCount(1);
   await search.fill("nonexistent-pin-query");
-  await expect(section.getByText("No matching pinned items")).toBeVisible();
+  await expect(screen.getByText("Nothing here yet")).toBeVisible();
+  await expect(screen.getByText("Try another filter or explore Discover.")).toBeVisible();
+  await audit(page, "saved-no-match");
   await search.fill("");
-  await expect(section.locator("[data-pin-row]")).toHaveCount(3);
+  await expect(rows).toHaveCount(3);
 
-  // Failed DELETE rolls back optimistically and shows destructive Alert.
+  // A failed removal keeps the item and says so.
   await page.route("**/api/account/pins", (route) =>
     route.request().method() === "DELETE"
       ? route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "fail" }) })
       : route.continue(),
   );
-  await section.locator('[data-pin-row="note"] [data-unpin-button]').click();
-  await expect(section.locator("[data-pins-error]")).toBeVisible();
-  await expect(section.locator("[data-pin-row]")).toHaveCount(3);
+  await screen.locator('[data-saved-row="note"]').click();
+  await sheet.getByRole("button", { name: "Remove from Saved" }).click();
+  await expect(sheet.getByRole("alert")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(rows).toHaveCount(3);
   await page.unroute("**/api/account/pins");
 
-  // Real unpin persists across reload.
+  // A real removal persists across a reload.
+  await screen.locator('[data-saved-row="note"]').click();
   await Promise.all([
     page.waitForResponse((res) => res.url().endsWith("/api/account/pins") && res.request().method() === "DELETE" && res.ok()),
-    section.locator('[data-pin-row="note"] [data-unpin-button]').click(),
+    sheet.getByRole("button", { name: "Remove from Saved" }).click(),
   ]);
-  await expect(section.locator("[data-pin-row]")).toHaveCount(2);
+  await expect(rows).toHaveCount(2);
   await page.reload();
-  await expect(page.locator("[data-saved-pins] [data-pin-row]")).toHaveCount(2);
+  await expect(page.locator("[data-saved-phone] [data-saved-row]")).toHaveCount(2);
+
+  // Desktop (1280px) keeps the pinned list: filter, search, and one unpin failing while another one succeeds.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const desktop = page.locator("[data-saved-desktop] [data-saved-pins]"), pinned = desktop.locator("[data-pin-row]");
+  await expect(pinned).toHaveCount(2);
+  const filters = desktop.getByRole("navigation", { name: "Filter pinned items" });
+  await filters.getByRole("button", { name: "Prayers" }).click();
+  await expect(pinned).toHaveCount(1);
+  await filters.getByRole("button", { name: "All" }).click();
+  await desktop.getByRole("searchbox", { name: "Search pinned items" }).fill("mentor");
+  await expect(pinned).toHaveCount(1);
+  await desktop.getByRole("searchbox", { name: "Search pinned items" }).fill("");
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/api/account/pins", async (route) => {
+    const request = route.request();
+    if (request.method() !== "DELETE" || !request.postData()?.includes("prayer")) return route.continue();
+    await held;
+    return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "fail" }) });
+  });
+  await desktop.locator('[data-pin-row="prayer"] [data-unpin-button]').click();
+  await Promise.all([
+    page.waitForResponse((res) => res.url().endsWith("/api/account/pins") && res.request().method() === "DELETE" && res.ok()),
+    desktop.locator('[data-pin-row="reminder"] [data-unpin-button]').click(),
+  ]);
+  release();
+  await expect(desktop.locator("[data-pins-error]")).toBeVisible();
+  await expect(pinned).toHaveCount(1);
+  await expect(desktop.locator('[data-pin-row="prayer"]')).toBeVisible();
+  await page.unroute("**/api/account/pins");
 });

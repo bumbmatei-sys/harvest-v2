@@ -438,7 +438,7 @@ test("phone inbox: list, full-screen thread, back, assign; desktop unchanged", a
     await thread.getByTestId("thread-actions").click();
     const menu = page.getByRole("menu");
     await expect(menu.getByRole("menuitem", { name: /Mark as (un)?read/ })).toBeVisible();
-    expect((await menu.getByRole("menuitem").allTextContents()).map((text) => text.trim())).toEqual([expect.stringMatching(/^Mark as (un)?read$/), expect.stringMatching(/^(Mark done|Reopen)$/), expect.stringMatching(/^(Star|Remove star)$/)]);
+    expect((await menu.getByRole("menuitem").allTextContents()).map((text) => text.trim())).toEqual([expect.stringMatching(/^Mark as (un)?read$/), expect.stringMatching(/^(Mark done|Reopen)$/), expect.stringMatching(/^(Star|Remove star)$/), "Link person", "Link project", "Add task"]);
     await check(page, "inbox-thread-menu", scheme, menu);
     await page.keyboard.press("Escape");
     await thread.getByRole("button", { name: "Back to conversations" }).click();

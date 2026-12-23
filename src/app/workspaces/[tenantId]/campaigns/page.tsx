@@ -62,7 +62,7 @@ export default async function CampaignsPage({ params, searchParams }: {
         {canStart && <Button variant="outline" asChild className="min-h-11"><Link href={`${root}/drafts`}>{wizard("drafts")}</Link></Button>}
         {canStart && <Button asChild className="min-h-11"><Link href={`${root}/new`}>{wizard("newCampaign")}</Link></Button>}
         </div>
-        {canStart && <PhoneLinksSheet title={t("title")} label={t("moreActions")} links={[{ id: "planning", label: t("statuses.draft"), href: `${root}?status=planning` }, { id: "drafts", label: wizard("drafts"), href: `${root}/drafts` }]} />}
+        {canStart && <PhoneLinksSheet title={t("phoneTitle")} label={t("moreActions")} links={[{ id: "planning", label: t("statuses.draft"), href: `${root}?status=planning` }, { id: "drafts", label: wizard("drafts"), href: `${root}/drafts` }]} />}
         {canStart && <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")} className="lg:hidden [[data-unified-phone]_&]:hidden" data-campaigns-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52">
             <DropdownMenuItem asChild className="min-h-11"><Link href={`${root}/drafts`}><FileText aria-hidden="true" />{wizard("drafts")}</Link></DropdownMenuItem>

@@ -14,6 +14,7 @@ A doc stays in the trash for 30 days (no earlier decision in the PRD or plan; `d
 - **Job.** `docs_trash_purge` in the worker registry (daily, 03:07 UTC), leased and run like the other retention jobs.
 - **Contacts.** No foreign key points at `contacts`, so `erase_contact` and `merge_contacts` are unaffected.
 - **Style save flush.** A style change now goes through the shared save: the header status shows Saving, then Saved, and an error or conflict shows as for text. A style change not yet confirmed is held (`pendingStyle`) and sent with the next save, and on `pagehide` it is sent with the text and title through a keepalive request. When the tab is only hidden (`visibilitychange`) the normal save runs, so the version stays in step. The pending-fields rule is `pendingPageFields` in `src/lib/docs.ts`.
+- **Leaving while a save is on its way.** The exit save says so (`overtakes`) and is taken whether it reaches the server before or after that save; an icon picked just before leaving goes with it. The same person editing one page in two tabs: the closing tab's text wins.
 
 ## For Docs slice 2 (#225, #229)
 

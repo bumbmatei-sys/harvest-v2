@@ -44,7 +44,7 @@ const presentation: Record<string, { icon: AppIcon; tone: PhoneTone }> = {
   docs: { icon: DocsIcon, tone: "blue" }, files: { icon: FilesIcon, tone: "slate" }, website: { icon: WebsiteIcon, tone: "teal" }, reports: { icon: ReportsIcon, tone: "violet" },
   discover: { icon: DiscoverIcon, tone: "blue" }, connect: { icon: ConnectIcon, tone: "teal" }, bible: { icon: BibleIcon, tone: "gold" },
   library: { icon: LibraryIcon, tone: "indigo" }, learning: { icon: LearningIcon, tone: "sky" }, notes: { icon: NotesIcon, tone: "lime" },
-  more: { icon: GridIcon, tone: "slate" },
+  more: { icon: GridIcon, tone: "slate" }, page: { icon: WebsiteIcon, tone: "indigo" },
 };
 const personalExtraPresentation: Record<string, { icon: AppIcon; tone: PhoneTone }> = {
   saved: { icon: SavedIcon, tone: "violet" }, serving: { icon: ServingIcon, tone: "rose" }, prayer: { icon: PrayerIcon, tone: "fuchsia" }, churches: { icon: ChurchesIcon, tone: "teal" },
@@ -79,7 +79,7 @@ export function personalExtraApps(pathname: string, gates: PersonalAppGates = cl
     gates.saved && extra("saved", "/account/saved", under(pathname, "/account/saved", "/account/bible/saved"), true),
     gates.tools && extra("serving", "/account/serving", under(pathname, "/account/serving"), true),
     gates.tools && extra("prayer", "/account/prayer", under(pathname, "/account/prayer"), true),
-    gates.churches && extra("churches", "/account/churches", under(pathname, "/account/churches"), true),
+    gates.churches && extra("churches", "/account/churches", under(pathname, "/account/churches") || under(pathname, "/account/ministers"), true),
     gates.tools && extra("calendar", "/account/calendar", under(pathname, "/account/calendar"), true),
     extra("settings", "/account/preferences", under(pathname, "/account/preferences", "/account/profile"), true),
   ].filter((app): app is PhoneApp => app !== false);

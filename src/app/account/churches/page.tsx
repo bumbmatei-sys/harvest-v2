@@ -11,6 +11,10 @@ import { unifiedNavEnabled } from "@/server/unified-nav";
 import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
 import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
+import { toolHeaderClass, toolMainClass } from "@/components/personal/tool-screen-classes";
+import { cn } from "@/lib/utils";
+import { DirectorySwitch } from "@/components/directory-switch";
+import { ministerDirectoryEnabled } from "@/server/minister-profile";
 import { ChurchesScreen } from "@/components/churches/churches-screen";
 
 export const dynamic = "force-dynamic";
@@ -23,9 +27,13 @@ export default async function Churches() {
   const [list, create] = await Promise.all([listChurches(getDb(), session.user.id), freeCreateOptions(getDb(), session.user.id)]);
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "discover", page: "churches", signedIn: true, name: session.user.name, returnTo: "/account/churches", create };
   const brand = (await getTranslations("Invitations"))("personalBrand");
-  return <DiscoverFrame signedIn tab="discover" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
-    headerClassName={freePhoneHeaderClass(phone.unified)}
-    mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
-    <ChurchesScreen initial={list.items} />
+  return <DiscoverFrame signedIn tab="home" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
+    headerClassName={cn(freePhoneHeaderClass(phone.unified), toolHeaderClass)}
+    mainClassName={`pt-6 pb-10 lg:py-16 lg:!pb-0 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
+    <ChurchesScreen switcher={ministerDirectoryEnabled() ? <DirectorySwitch current="churches" /> : null} initial={list.items.map((church) => ({
+      ministryId: church.ministryId, name: church.name, following: church.following,
+      denomination: typeof church.fields.tradition === "string" ? church.fields.tradition : "",
+      places: church.locations.flatMap((location) => [location.city, location.region ?? ""]),
+    }))} />
   </DiscoverFrame>;
 }

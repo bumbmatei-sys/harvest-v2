@@ -32,7 +32,7 @@ export type EditorSidebarInfo = Pick<EditorContextData, "typeLabel" | "status" |
  * right, and always-visible actions in the header. Design follows the Eden reference editor; style is Studio Admin
  * via shared shadcn components. Without the shell's editing sidebar (flag off) the steps are the shared Stepper (`nav` layout): a scrollable bar on small
  * screens and the preview in a sheet. With `sidebar` and the shell hosting editors (shell slice 3a, behind HARVEST_SHELL_MODES) the steps move into the
- * shell's editing sidebar; below 1024px a "Step n of m" bar with an All steps sheet replaces them, and the in-page step list is not rendered.
+ * shell's editing sidebar; below 1024px a row of numbered circles replaces them, and the in-page step list is not rendered.
  * `?step=<id>` (shell slice S8) opens that step when it is known and not locked, and the address follows every step change; pass
  * `stepParam={false}` for an editor whose steps must not be linkable. Data, saving and permissions stay with the consumer.
  * Below 1024px the scroll container reserves scroll-padding for the sticky step bar and save bar (globals.css, keyed to the step bar), so a

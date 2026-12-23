@@ -37,10 +37,11 @@ const Sep = () => <ToolbarPrimitive.Separator className="mx-1 h-6 w-px shrink-0 
 /** `extras`: actions another editor adds near the start of the bar, after undo and redo, so they stay in view (the blog's in-body picture), with the same look, tooltip and 44px targets. */
 export type ToolbarExtra = { label: string; icon: typeof Bold; onSelect: () => void };
 /**
- * `keyboard`: the phone row docked above the on-screen keyboard (founder's reference): Insert (+), text style, indent and outdent, undo, redo and
+ * `keyboard`: the phone row docked above the on-screen keyboard (founder's reference): Insert (+), text style, bold, italic, indent and outdent, undo, redo and
  * Close (hides the keyboard). The same commands, Toggle and DropdownMenu as the full bar; 44px targets; one row that scrolls sideways if it must.
  */
-export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, onClose }: { editor: Editor; extras?: readonly ToolbarExtra[]; variant?: "full" | "keyboard"; onPlus?: () => void; onClose?: () => void }) {
+export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, onClose, basic = false }: { editor: Editor; extras?: readonly ToolbarExtra[]; variant?: "full" | "keyboard"; onPlus?: () => void; onClose?: () => void;
+  /** Only the formatting plain Markdown keeps (personal notes): no colours, alignment, toggle lists, tables or columns. */ basic?: boolean }) {
   const t = useTranslations("Docs.toolbar"), c = useTranslations("Docs");
   const s = useEditorState({ editor, selector: ({ editor: e }) => ({
     undo: e.can().undo(), redo: e.can().redo(), list: e.isActive("listItem") || e.isActive("taskItem"), bold: e.isActive("bold"), italic: e.isActive("italic"), underline: e.isActive("underline"), strike: e.isActive("strike"), code: e.isActive("code"),
@@ -87,6 +88,8 @@ export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, o
         {button(t("insert"), Plus, () => onPlus?.())}
         <Sep />
         {textStyle}
+        {([["bold", s.bold, Bold, () => run().toggleBold().run()], ["italic", s.italic, Italic, () => run().toggleItalic().run()]] as const).map(([mark, pressed, Icon, action]) =>
+          <Tool key={mark} label={t(mark)}><Toggle size="sm" className={target} pressed={pressed} onPressedChange={action} aria-label={t(mark)}><Icon aria-hidden="true" /></Toggle></Tool>)}
         {button(t("indent"), IndentIncrease, () => run().sinkListItem(item).run(), !s.list)}
         {button(t("outdent"), IndentDecrease, () => run().liftListItem(item).run(), !s.list)}
         <Sep />
@@ -112,19 +115,21 @@ export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, o
       {toggle(t("underline"), s.underline, Underline, () => run().toggleUnderline().run(), "Ctrl+U")}
       {toggle(t("strike"), s.strike, Strikethrough, () => run().toggleStrike().run())}
       {toggle(t("inlineCode"), s.code, Code, () => run().toggleCode().run(), "Ctrl+E")}
+      {!basic && <>
       <DropdownMenu><Tool label={t("textColor")}><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className={cn(target, "relative")} aria-label={t("textColor")}><Palette aria-hidden="true" />
         {s.color && <span className="absolute inset-x-2 bottom-1 h-0.5 rounded" style={{ background: s.color }} aria-hidden="true" />}</Button></DropdownMenuTrigger></Tool>{swatches("color")}</DropdownMenu>
       <DropdownMenu><Tool label={t("highlight")}><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className={cn(target, "relative")} aria-label={t("highlight")}><Highlighter aria-hidden="true" />
         {s.highlight && <span className="absolute inset-x-2 bottom-1 h-0.5 rounded" style={{ background: s.highlight }} aria-hidden="true" />}</Button></DropdownMenuTrigger></Tool>{swatches("highlight")}</DropdownMenu>
       <DropdownMenu><Tool label={t("alignment")}><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className={target} aria-label={t("alignment")}><AlignIcon aria-hidden="true" /></Button></DropdownMenuTrigger></Tool>
         <DropdownMenuContent align="start">{aligns.map((a) => <DropdownMenuItem key={a.id} className="min-h-11 gap-2" aria-current={s.align === a.id || undefined} onSelect={() => run().setTextAlign(a.id).run()}><a.icon aria-hidden="true" />{t(`align-${a.id}` as "align-left")}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>
+      </>}
       </div>
       <Sep />
       {toggle(t("bulletList"), s.bullet, List, () => run().toggleBulletList().run())}
       <div className="hidden lg:contents">
       {toggle(t("numberedList"), s.ordered, ListOrdered, () => run().toggleOrderedList().run())}
       {toggle(t("checklist"), s.task, ListChecks, () => run().toggleTaskList().run())}
-      {toggle(t("toggleList"), s.details, ListCollapse, () => { if (s.details) run().unsetDetails().run(); else run().setDetails().run(); })}
+      {!basic && toggle(t("toggleList"), s.details, ListCollapse, () => { if (s.details) run().unsetDetails().run(); else run().setDetails().run(); })}
       </div>
       <Sep />
       {s.link
@@ -137,6 +142,7 @@ export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, o
       {toggle(t("quote"), s.quote, Quote, () => run().toggleBlockquote().run())}
       {toggle(t("codeBlock"), s.codeBlock, Code2, () => run().toggleCodeBlock().run())}
       {button(t("divider"), Minus, () => run().setHorizontalRule().run())}
+      {!basic && <>
       <DropdownMenu><Tool label={t("table")}><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className={target} aria-label={t("table")}><Table aria-hidden="true" /></Button></DropdownMenuTrigger></Tool>
         <DropdownMenuContent align="start">
           <DropdownMenuItem className="min-h-11" onSelect={() => run().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}>{t("insertTable")}</DropdownMenuItem>
@@ -149,6 +155,7 @@ export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, o
             <DropdownMenuItem className="min-h-11" variant="destructive" onSelect={() => run().deleteTable().run()}>{t("deleteTable")}</DropdownMenuItem></>}
         </DropdownMenuContent></DropdownMenu>
       {button(t("columns"), Columns2, () => run().insertContent({ type: "columns", content: [{ type: "column", content: [{ type: "paragraph" }] }, { type: "column", content: [{ type: "paragraph" }] }] }).run())}
+      </>}
       {button(t("clearFormatting"), RemoveFormatting, () => run().unsetAllMarks().clearNodes().run())}
       </div>
       {/* Phones: the formatting the row above leaves out, in one menu (the same commands as the desktop buttons). */}

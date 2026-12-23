@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { hostedCommunity } from "@/server/community-joining";
 import { z } from "zod";
 import { DmLayout } from "@/components/communities/chat/dm-layout";
 import { CommunityShell } from "@/components/communities/community-shell";
@@ -52,7 +53,7 @@ export default async function MessagesPage({ params, searchParams }: {
   const members = staff?.members ?? forum?.members ?? [], hidden = staff?.hidden ?? [];
   const name = staff?.scope.name ?? forum?.context.name ?? slug;
   const phone = forum ? await communityPhone(db, me, slug) : null;
-  return <CommunityShell notes={freeCatalogEnabled()} account={{ name: session.user.name, unified: unifiedNavEnabled() }} phone={phone} canManage={role === "owner" || role === "admin"} slug={slug} name={name} chat chatView events={eventsEnabled()} link={forum ? communityShareLink(slug) : undefined /* published only: the member read exists only then */} canLeave={!!forum && role !== "owner"} invite={!!forum?.context.memberInvites} shelf={freeCatalogEnabled()} moderation={moderation} notifications={forum ? { unread, prefs: forum.context.prefs } : undefined}>
+  return <CommunityShell notes={freeCatalogEnabled()} account={{ name: session.user.name, unified: unifiedNavEnabled() }} phone={phone} canManage={role === "owner" || role === "admin"} canSetUp={Boolean(await hostedCommunity(db, me, slug))} slug={slug} name={name} chat chatView events={eventsEnabled()} link={forum ? communityShareLink(slug) : undefined /* published only: the member read exists only then */} canLeave={!!forum && role !== "owner"} invite={!!forum?.context.memberInvites} shelf={freeCatalogEnabled()} moderation={moderation} notifications={forum ? { unread, prefs: forum.context.prefs } : undefined}>
     <DmLayout key={`${me}:${slug}:${conversation.data ?? ""}`} slug={slug} me={me} initial={list as unknown as DmList} initialConversation={conversation.data}
       members={members} hidden={hidden} host={communityCan(role, "chat:manage_channels")} />
   </CommunityShell>;

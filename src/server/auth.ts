@@ -13,7 +13,7 @@ import type { Database } from "../db/client";
 import { auditLogs, authSchema, users } from "../db/schema";
 import { resolveLocale } from "../i18n/locale";
 import { withUser } from "./tenancy";
-import { sendEmailChangeCode, sendSignInCode } from "./email";
+import { sendEmailChangeCode, sendEmailChangedNotice, sendSignInCode } from "./email";
 import { authOtpHooks } from "@/server/auth-otp-hooks";
 import { authOtpHash, authOtpKey, otpPolicy } from "./auth-otp-hash";
 
@@ -120,6 +120,7 @@ export function makeAuth(db: Database, config: {
     emailChange: {
       hash: (email: string, code: string) => authOtpHash(otpKey, email, code),
       send: (email: string, code: string, locale: Parameters<typeof sendEmailChangeCode>[2]) => sendEmailChangeCode(email, code, locale, config.mail, config.stagingRealSignInMail),
+      notify: (email: string, locale: Parameters<typeof sendEmailChangeCode>[2]) => sendEmailChangedNotice(email, locale, config.mail, config.stagingRealSignInMail),
     },
     handler: async (request: Request) => {
       // Check before Better Auth's limiter, including in development/test where it

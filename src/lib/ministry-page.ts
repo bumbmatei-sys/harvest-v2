@@ -1,25 +1,27 @@
+import { serviceReady, type ServiceDraft } from "@/lib/church-services";
 import { locationInput, saveMinistryProfileInput, type profileVisibility } from "@/lib/ministry-profile";
 import type { z } from "zod";
 
 /** The ministry page editor's model (Ministry > Ministry page): the staff read of `readMinistryProfile`, a draft the screen edits, and the one save body. */
 export type Visibility = z.infer<typeof profileVisibility>;
 export const visibilities = ["public", "members", "staff"] as const satisfies readonly Visibility[];
-export const textFields = ["name", "tradition", "description", "website", "email", "phone"] as const;
+export const textFields = ["name", "tradition", "description", "website", "email", "phone", "pastor"] as const;
 export type TextField = (typeof textFields)[number];
 export const imageFields = ["logo", "cover"] as const;
 export type ImageField = (typeof imageFields)[number];
 export const ministryPageLimits = { socialLinks: 12, serviceTimes: 20, locations: 30, name: 100, tradition: 100, description: 800, website: 2048, email: 254, phone: 40,
-  linkLabel: 40, serviceTime: 160, locationName: 120, address: 180, city: 100, region: 100, postalCode: 32, country: 100 } as const;
+  linkLabel: 40, serviceTime: 160, pastor: 100, locationName: 120, address: 180, city: 100, region: 100, postalCode: 32, country: 100 } as const;
 
 export type MinistryLocation = {
   id: string; name: string; address1: string; address2: string | null; city: string; region: string | null; postalCode: string | null; country: string;
-  serviceTimes: string[]; primary: boolean; visibility?: Visibility; mapsHref: string; latitude?: number | null; longitude?: number | null; pinCheck?: boolean;
+  serviceTimes: string[]; services?: { day: number; time: string; name: string }[]; primary: boolean; visibility?: Visibility; mapsHref: string; latitude?: number | null; longitude?: number | null; pinCheck?: boolean;
 };
 type Setting = { value: unknown; visibility: Visibility };
 /** What GET /api/workspaces/{t}/profile returns to an owner or admin. `fields` holds image links for the logo and cover; `settings` the stored values. */
 export type MinistryPageRead = { version: number; published: boolean; fields: Record<string, unknown>; settings: Record<string, Setting>; locations: MinistryLocation[] };
 
-export type LocationDraft = Omit<MinistryLocation, "id" | "mapsHref" | "visibility" | "address2" | "region" | "postalCode" | "latitude" | "longitude" | "pinCheck"> & {
+export type LocationDraft = Omit<MinistryLocation, "id" | "mapsHref" | "visibility" | "address2" | "region" | "postalCode" | "latitude" | "longitude" | "pinCheck" | "services"> & {
+  services: ServiceDraft[];
   key: string; id?: string; address2: string; region: string; postalCode: string; visibility: Visibility; latitude: number | null; longitude: number | null; pinCheck: boolean; confirmPin?: boolean;
 };
 export type MinistryPageDraft = {
@@ -55,16 +57,17 @@ export function toDraft(read: MinistryPageRead): MinistryPageDraft {
 
 export function fromLocation(location: MinistryLocation): LocationDraft {
   return { key: location.id, id: location.id, name: location.name, address1: location.address1, address2: location.address2 ?? "", city: location.city, region: location.region ?? "",
-    postalCode: location.postalCode ?? "", country: location.country, serviceTimes: location.serviceTimes, primary: location.primary, visibility: location.visibility ?? "staff", latitude: location.latitude ?? null, longitude: location.longitude ?? null, pinCheck: location.pinCheck ?? false };
+    postalCode: location.postalCode ?? "", country: location.country, serviceTimes: location.serviceTimes, services: (location.services ?? []).map((service) => ({ key: draftKey(), ...service })), primary: location.primary, visibility: location.visibility ?? "staff", latitude: location.latitude ?? null, longitude: location.longitude ?? null, pinCheck: location.pinCheck ?? false };
 }
 export const blankLocation = (primary: boolean): LocationDraft => ({ key: draftKey(), name: "", address1: "", address2: "", city: "", region: "", postalCode: "", country: "",
-  serviceTimes: [], primary, visibility: "staff", latitude: null, longitude: null, pinCheck: false });
+  serviceTimes: [], services: [], primary, visibility: "staff", latitude: null, longitude: null, pinCheck: false });
 
 const orNull = (value: string) => value.trim() ? value.trim() : null;
 /** `withPin` false leaves the coordinates out, which keeps the stored pin: only the owner sends them. */
 export function locationBody(location: LocationDraft, withPin = true) {
   return { ...(withPin ? { latitude: location.latitude, longitude: location.longitude, ...(location.confirmPin ? { confirmPin: true } : {}) } : {}), ...(location.id ? { id: location.id } : {}), name: location.name.trim(), address1: location.address1.trim(), address2: orNull(location.address2), city: location.city.trim(),
     region: orNull(location.region), postalCode: orNull(location.postalCode), country: location.country.trim(), serviceTimes: location.serviceTimes.map((time) => time.trim()).filter(Boolean),
+    services: location.services.filter(serviceReady).map(({ day, time, name }) => ({ day, time, name: name.trim() })),
     primary: location.primary, visibility: location.visibility };
 }
 
@@ -119,15 +122,18 @@ export function pageIssues(draft: MinistryPageDraft, version: number): PageIssue
     const at = root === "fields" ? (index !== undefined && field === "socialLinks" ? `socialLinks.${index}.${part ?? "url"}` : field === "serviceTimes" && index !== undefined ? `serviceTimes.${index}` : field) : root;
     if (!issues.some((known) => known.at === at)) issues.push({ at, kind: "invalid" });
   }
+  // A service typed only in part is unfinished: its location keeps what is stored until it is whole or removed, so a cleared name never deletes it.
+  if (draft.locations.some((location) => !location.services.every(serviceReady)) && !issues.some((issue) => issue.at === "locations")) issues.push({ at: "locations", kind: "required" });
   return issues;
 }
 
 /** A location's problems by field (the dialog's own check, with the server's rules). */
 export function locationIssues(location: LocationDraft): Partial<Record<keyof LocationDraft, "required" | "invalid">> {
   const parsed = locationInput.safeParse(locationBody(location));
-  if (parsed.success) return {};
-  const out: Partial<Record<keyof LocationDraft, "required" | "invalid">> = {};
-  for (const issue of parsed.error.issues) {
+  const unfinished = !location.services.every(serviceReady);
+  if (parsed.success && !unfinished) return {};
+  const out: Partial<Record<keyof LocationDraft, "required" | "invalid">> = unfinished ? { services: "required" } : {};
+  for (const issue of parsed.success ? [] : parsed.error.issues) {
     const key = String(issue.path[0]) as keyof LocationDraft;
     out[key] ??= typeof location[key] === "string" && !(location[key] as string).trim() ? "required" : "invalid";
   }

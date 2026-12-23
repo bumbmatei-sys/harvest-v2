@@ -13,5 +13,6 @@ export default defineConfig({
   use: { launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH }, baseURL: `http://127.0.0.1:${port}`, trace: "retain-on-failure" },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
   webServer: { command: "npx tsx scripts/e2e-server.ts", url: `http://127.0.0.1:${port}/sign-in`, timeout: productionBuild ? 900_000 : 120_000, reuseExistingServer: false, stdout: "pipe", gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
-    env: { HARVEST_E2E_MAILBOX: mailbox, E2E_PORT: port } },
+    // Test ministries start with every People feature on (founder decision, 13 Dec 2026), as staging ministries do.
+    env: { HARVEST_E2E_MAILBOX: mailbox, E2E_PORT: port, HARVEST_PEOPLE_FEATURES: "all" } },
 });

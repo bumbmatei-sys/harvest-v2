@@ -21,11 +21,11 @@ import { ResourceIcon, useOfflineSupported, useSizeText } from "./resource-parts
  * its resource and a Remove button that deletes only the device copy. Copies of resources the person can no longer open (`available` is their
  * current Library) are deleted when the screen opens.
  */
-export function DownloadsList({ available, user }: { available: string[]; user: string }) {
+export function DownloadsList({ available, user, query, onQuery }: { available: string[]; user: string; query: string; onQuery: (value: string) => void }) {
   const t = useTranslations("Library"), size = useSizeText();
   const supported = useOfflineSupported(), [loaded, setFiles] = useState<OfflineFile[] | null>(null);
   const files = supported === false ? [] : loaded;
-  const [filter, setFilter] = useState<KindFilter>("all"), [query, setQuery] = useState(""), [notice, setNotice] = useState("");
+  const [filter, setFilter] = useState<KindFilter>("all"), [notice, setNotice] = useState("");
   useEffect(() => {
     let live = true;
     if (supported !== true) return;
@@ -55,9 +55,9 @@ export function DownloadsList({ available, user }: { available: string[]; user: 
       ? <EmptyState illustration="emptyFiles" title={t("noDownloads")} description={supported ? t("noDownloadsDescription") : undefined} headingLevel={2}
         action={<Button asChild className="min-h-11"><Link href="/account/resources" prefetch={false}>{t("browseResources")}</Link></Button>} />
       : <>
-        <ResourceFilters query={query} onQuery={setQuery} filter={filter} onFilter={setFilter} placeholder={t("searchDownloads")} />
+        <ResourceFilters query={query} onQuery={onQuery} filter={filter} onFilter={setFilter} placeholder={t("searchDownloads")} />
         {visible.length
-          ? <PhoneItemList flat label={t("downloadsTitle")} items={visible.map((file) => ({
+          ? <PhoneItemList flat className="pt-2 [&_[data-slot=item]]:px-0" label={t("downloadsTitle")} items={visible.map((file) => ({
             id: file.key, icon: <ResourceIcon resource={file} />, title: file.name, href: resourceHref(file), openLabel: t("openNamed", { name: file.name }),
             meta: t("line", { item: file.itemTitle, size: size(file.size) }), data: { "data-download": file.key },
             actions: <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" aria-label={t("removeNamed", { name: file.name })} onClick={() => void remove(file)}>

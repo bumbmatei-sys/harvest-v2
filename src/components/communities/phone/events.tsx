@@ -7,50 +7,58 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Empty, Ic, PhoneSheet } from "./ui";
 import { PersonalRowList } from "@/components/personal/personal-row-list";
+import { CalendarDays } from "lucide-react";
+import { EmptyState } from "@/components/empty-state";
+import type { Chip } from "@/components/discover/discover-chips";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { EventState } from "@/lib/event-view";
 
 export type PhoneEvent = { id: string; title: string; description: string; month: string; day: string; date: string; time: string; location: string | null; going: number | null; capacity: number | null;
+  /** The list line: "Sunday · 11:00". */ when: string;
   rsvp: EventState | null; rsvpVersion: number; full: boolean; canClaimSeat: boolean; open: boolean;
   /** The free app lists events of several communities: each row then names its own ministry and community (otherwise the screen's). */ tenantId?: string; slug?: string };
 
 function Info({ icon, children }: { icon: "clock" | "map" | "people" | "calendar"; children: React.ReactNode }) { return <div className="cp-info"><Ic name={icon} />{children}</div>; }
 
-export function EventsScreen({ tenantId, slug, events, menu, bare = false, emptyText }: { tenantId?: string; slug?: string; events: PhoneEvent[]; /** The free app's Events tab: no heading or chips (the tabs above are the filter), the list as given. */ bare?: boolean; emptyText?: string; /** The existing views menu (Upcoming, Past, Month, Calendar sync); it moves into the shared section dropdown when that lands. */ menu?: React.ReactNode }) {
+export function EventsScreen({ tenantId, slug, events, menu, bare = false, emptyText, listTitle, chips }: { tenantId?: string; slug?: string; events: PhoneEvent[]; /** The free app's Events tab: no heading or chips (the tabs above are the filter), the list as given. */ bare?: boolean; emptyText?: string; /** The free app tab: its name and view chips. */ listTitle?: string; chips?: { label: string; chips: Chip[] }; /** The existing views menu (Upcoming, Past, Month, Calendar sync); it moves into the shared section dropdown when that lands. */ menu?: React.ReactNode }) {
   const t = useTranslations("CommunityPhone.events"), router = useRouter();
   const [filter, setFilter] = React.useState<"upcoming" | "going">("upcoming"), [open, setOpen] = React.useState<string | null>(null), [busy, setBusy] = React.useState<string | null>(null);
   const [state, setState] = React.useState(() => Object.fromEntries(events.map((event) => [event.id, { rsvp: event.rsvp, version: event.rsvpVersion, going: event.going }])));
-  const going = events.filter((event) => state[event.id]?.rsvp === "going"), shown = filter === "going" ? going : events;
+  // The screen stays mounted when the view changes and on refresh, so a newly listed event has no entry yet: its own values stand.
+  const own = (event: PhoneEvent) => state[event.id] ?? { rsvp: event.rsvp, version: event.rsvpVersion, going: event.going };
+  const going = events.filter((event) => own(event).rsvp === "going"), shown = filter === "going" ? going : events;
   const current = events.find((event) => event.id === open) ?? null;
 
   async function respond(event: PhoneEvent, next: EventState) {
     setBusy(event.id);
-    const response = await fetch(`/api/workspaces/${event.tenantId ?? tenantId}/events/${event.id}/rsvp`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state: next, expectedVersion: state[event.id].version }) }).catch(() => null);
+    const response = await fetch(`/api/workspaces/${event.tenantId ?? tenantId}/events/${event.id}/rsvp`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ state: next, expectedVersion: own(event).version }) }).catch(() => null);
     setBusy(null);
-    if (!response?.ok) { notify.error(t("failed")); router.refresh(); return; }
+    // The event changed elsewhere: forget what this screen held for it, so the refreshed values are the ones sent next.
+    const forget = () => setState((all) => Object.fromEntries(Object.entries(all).filter(([id]) => id !== event.id)));
+    if (!response?.ok) { notify.error(t("failed")); forget(); router.refresh(); return; }
     const data = await response.json().catch(() => null) as { outcome?: string; event?: { rsvp: EventState | null; rsvpVersion: number; capacity: number | null; available: number | null } } | null;
-    if (data?.outcome === "full" || !data?.event) { notify.error(t("full")); router.refresh(); return; }
+    if (data?.outcome === "full" || !data?.event) { notify.error(t("full")); forget(); router.refresh(); return; }
     const updated = data.event;
-    setState((all) => ({ ...all, [event.id]: { rsvp: updated.rsvp, version: updated.rsvpVersion, going: updated.capacity !== null && updated.available !== null ? updated.capacity - updated.available : all[event.id].going } }));
+    setState((all) => ({ ...all, [event.id]: { rsvp: updated.rsvp, version: updated.rsvpVersion, going: updated.capacity !== null && updated.available !== null ? updated.capacity - updated.available : (all[event.id] ?? own(event)).going } }));
     notify.success(t(next === "going" ? "youGoing" : next === "waitlisted" ? "waitlisted" : "cancelled"));
     router.refresh();
   }
   const action = (event: PhoneEvent, className?: string) => {
     if (!event.open) return null;
-    const mine = state[event.id].rsvp, isGoing = mine === "going", waiting = mine === "waitlisted";
+    const mine = own(event).rsvp, isGoing = mine === "going", waiting = mine === "waitlisted";
     const next: EventState = isGoing || waiting ? "not_going" : event.full ? "waitlisted" : "going";
     return <button type="button" className={cn("cp-btn", isGoing || waiting ? "cp-secondary" : "cp-primary", className)} disabled={busy === event.id} aria-pressed={isGoing}
       onClick={() => void respond(event, next)}>{isGoing ? <><Ic name="check" />{t("goingButton")}</> : waiting ? t("waitlistedButton") : event.full ? t("joinWaitlist") : t("rsvp")}</button>;
   };
-  const count = (event: PhoneEvent) => state[event.id].going;
+  const count = (event: PhoneEvent) => own(event).going;
 
   return <>
     {!bare && <div className="cp-between"><div><h1 className="cp-h1">{t("title")}</h1><p className="cp-sub">{t("subtitle")}</p></div>{menu}</div>}
     {!bare && <div className="cp-scroll" role="group" aria-label={t("filter")}>{(["upcoming", "going"] as const).map((key) =>
       <button key={key} type="button" className={cn("cp-btn cp-chip", filter === key && "cp-active")} aria-pressed={filter === key} onClick={() => setFilter(key)}>{key === "going" ? t("goingChip", { count: going.length }) : t("upcoming")}</button>)}</div>}
-    {bare ? <PersonalRowList rows={shown.map((event) => ({ id: event.id, title: event.title, subtitle: `${event.date} · ${event.time}`, keywords: event.location ?? "", onOpen: () => setOpen(event.id) }))}
-      app="events" placeholder={t("searchPlaceholder")} searchLabel={t("search")} empty={<Empty icon="calendar" title={emptyText ?? t("none")} desc="" />} noMatch={<Empty icon="calendar" title={t("noMatch")} desc="" />} /> : <>
+    {bare ? <PersonalRowList rows={shown.map((event) => ({ id: event.id, title: event.title, subtitle: event.when, keywords: event.location ?? "", onOpen: () => setOpen(event.id) }))}
+      app="events" title={listTitle ?? t("title")} chips={chips} more={[{ id: "calendar", label: t("myCalendar"), icon: CalendarDays, href: "/account/calendar" }]} placeholder={t("searchPlaceholder")} searchLabel={t("search")} empty={<EmptyState icon={CalendarDays} size="compact" title={emptyText ?? t("none")} />} noMatch={<EmptyState icon={CalendarDays} size="compact" title={t("noMatch")} />} /> : <>
     {shown.map((event) => <div key={event.id} className="cp-card cp-pad" data-phone-event="">
       <button type="button" className="cp-btn cp-row cp-left" onClick={() => setOpen(event.id)} aria-label={t("open", { title: event.title })}>
         <span className="cp-date" aria-hidden="true"><span>{event.month}</span>{event.day}</span>

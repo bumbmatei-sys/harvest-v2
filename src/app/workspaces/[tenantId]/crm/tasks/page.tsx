@@ -42,6 +42,8 @@ export default async function TasksPage({ params, searchParams }: { params: Prom
     throw error;
   });
   const counts = await taskBucketCounts(db, session.user.id, tenantId, query).catch(() => undefined);
+  // What a task can be linked to, as the ministry's People features have it.
+  const links = workspace.peopleOrganizations ? workspace.peoplePipelines ? "all" : "organizations" : workspace.peoplePipelines ? "cards" : "people";
   const writable = can(workspace.role, "tasks:write"), base = `/workspaces/${tenantId}/crm/tasks`;
   const filtered = query.assignee !== "me" || query.status !== "open" || !!query.due || !!query.related || !!query.q;
   // Phone list (founder, 5 Dec 2026): PhoneListHead puts the search with the round add button first, then the chips, then the count line.
@@ -49,7 +51,7 @@ export default async function TasksPage({ params, searchParams }: { params: Prom
     <div {...phoneListFlat} className="flex flex-wrap items-end justify-between gap-3 max-lg:flex-nowrap max-lg:items-center">
       <div {...phoneListFlat}><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground"><ListChecks className="size-3.5" aria-hidden="true" />{t("crm")}</div>
         <h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("tasks")}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(result.total, "integer")}</Badge></h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t("tasksDescription")}</p>
+        <p className="mt-1 text-sm text-muted-foreground">{t("tasksDescription", { links })}</p>
         <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden [[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: result.total })}</p></div>
       <div {...phoneListSlot("actions")} className="flex shrink-0 items-center"><TaskMoreSheet title={t("tasks")} query={query} members={result.members} currentUserId={session.user.id} />
         {writable && <TaskDialog tenantId={tenantId} members={result.members} currentUserId={session.user.id} phoneTrigger />}</div>
@@ -66,7 +68,7 @@ export default async function TasksPage({ params, searchParams }: { params: Prom
     </div> : <Empty className="min-h-[280px] border border-solid bg-card p-7 sm:p-10">
       <EmptyHeader><EmptyMedia variant="icon"><ListChecks aria-hidden="true" /></EmptyMedia>
         <EmptyTitle><h2>{result.empty ? t("noTasksYet") : filtered ? t("noMatchingTasks") : t("nothingAssignedToYou")}</h2></EmptyTitle>
-        <EmptyDescription>{result.empty ? (writable ? t("noTasksYetHelp") : t("noTasksYetViewer")) : filtered ? t("noMatchingTasksHelp") : t("nothingAssignedToYouHelp")}</EmptyDescription></EmptyHeader>
+        <EmptyDescription>{result.empty ? (writable ? t("noTasksYetHelp", { links }) : t("noTasksYetViewer")) : filtered ? t("noMatchingTasksHelp") : t("nothingAssignedToYouHelp")}</EmptyDescription></EmptyHeader>
       <EmptyContent>{!result.empty && <Button variant="outline" asChild><Link href={filtered ? base : `${base}?assignee=any`}>{filtered ? t("resetFilters") : t("showEveryonesTasks")}</Link></Button>}
         {result.empty && writable && <TaskDialog tenantId={tenantId} members={result.members} currentUserId={session.user.id} variant="outline" />}</EmptyContent>
     </Empty>}
