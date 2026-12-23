@@ -374,6 +374,8 @@ test("church profile: what is switched on is on the church page, what is off is 
 });
 
 test("church profile: a picture is added from storage, shown as a thumbnail and changed", async ({ page }) => {
+  // Its own poll allows 60 s, more than the default limit of the whole test.
+  test.setTimeout(120_000);
   const tenant = await ministry(page);
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
   for (const name of ["first-cover.png", "second-cover.png"]) {
@@ -396,10 +398,32 @@ test("church profile: a picture is added from storage, shown as a thumbnail and 
   await expect.poll(async () => (await profile(page, tenant)).settings?.cover?.value).not.toBe(first);
   await audit(page, "church-profile-cover", "light");
 
+  // A logo too: Your page follows both pictures.
+  await open(page, tenant, "ministry/church");
+  const logo = content(page).locator('[data-church-picture="logo"]');
+  await logo.getByRole("button").first().click();
+  await page.getByRole("button", { name: "first-cover.png" }).click();
+  await expect(logo.locator("img")).toBeVisible();
+  await expect.poll(async () => (await profile(page, tenant)).settings?.logo?.visibility).toBe("public");
+
+  // On a desktop each followed picture keeps its 64px and "Use another" stays inside its row.
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  const pictures = page.locator("[data-bio-from-profile]").filter({ has: page.locator("img") });
+  for (const [width, height] of [[1024, 800], [1280, 800], [1440, 900]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(pictures).toHaveCount(2);
+    for (const row of await pictures.all()) {
+      await expect.poll(async () => Math.round((await row.locator("img").boundingBox())!.width)).toBe(64);
+      const outer = (await row.boundingBox())!, button = (await row.getByRole("button", { name: "Use another" }).boundingBox())!;
+      expect(button.x + button.width).toBeLessThanOrEqual(outer.x + outer.width + 1);
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+
   // Your page follows that cover; after a real upload of its own, "Use ministry profile" goes back to following.
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
   await page.locator("[data-bio-edit]").click();
-  const followed = page.locator("[data-bio-from-profile]").filter({ has: page.locator("img") });
+  const followed = page.locator("[data-bio-from-profile]").filter({ has: page.locator("img:not(.rounded-full)") });
   await expect(followed).toHaveCount(1);
   await followed.getByRole("button", { name: "Use another" }).click();
   await page.locator('[data-testid="cover-input"]').first().setInputFiles({ name: "own.png", mimeType: "image/png", buffer: png });

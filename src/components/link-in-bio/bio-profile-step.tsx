@@ -34,11 +34,11 @@ function UseProfile({ onClick, busy }: { onClick: () => void; busy?: boolean }) 
 }
 
 /** "From your ministry profile": what the page follows, with the way to replace it for this page. */
-function FromProfile({ children, onUseAnother, stacked = false }: { children: ReactNode; onUseAnother: () => void; stacked?: boolean }) {
+function FromProfile({ children, onUseAnother, stacked = false, picture = false }: { children: ReactNode; onUseAnother: () => void; stacked?: boolean; picture?: boolean }) {
   const t = useTranslations("LinkInBio.profile");
-  // A picture keeps one line on a desktop; text (stacked) takes the whole line, so the label and button never squeeze it.
-  return <div className={cn("flex flex-wrap items-center", stacked ? "gap-x-2 gap-y-1" : "gap-3 sm:flex-nowrap")} data-bio-from-profile>
-    <div className={cn("min-w-0 break-words", stacked && "sm:basis-full")}>{children}</div>
+  // The row wraps where it is narrow. Text (stacked) takes the whole line; a picture keeps its own size, so neither is squeezed.
+  return <div className={cn("flex flex-wrap items-center", stacked ? "gap-x-2 gap-y-1" : "gap-3")} data-bio-from-profile>
+    <div className={cn("min-w-0 break-words", stacked && "sm:basis-full", picture && "shrink-0")}>{children}</div>
     <span className="shrink-0 text-sm text-muted-foreground">{t("fromProfile")}</span>
     <Button type="button" variant="outline" className={cn("min-h-11 shrink-0", !stacked && "sm:ms-auto")} onClick={onUseAnother}>{t("useAnother")}</Button>
   </div>;
@@ -80,14 +80,14 @@ export function BioProfileStep({ definition, setDefinition, endpoint, version, c
       <div className="divide-y" data-bio-profile>
         <ProfileRow title={t("profile.cover")}>
           <Label htmlFor="bio-cover-on" className="flex min-h-11 items-center gap-3 font-normal"><Switch id="bio-cover-on" className={tapArea.switch} checked={definition.cover} onCheckedChange={(on) => setDefinition({ cover: on })} />{t("profile.coverShow")}</Label>
-          {definition.cover && followsCover && <FromProfile onUseAnother={() => setOwn({ ...own, cover: true })}>
+          {definition.cover && followsCover && <FromProfile picture onUseAnother={() => setOwn({ ...own, cover: true })}>
             {/* eslint-disable-next-line @next/next/no-img-element -- the ministry's own private picture, served by its access-checked address */}
             <img src={settings.cover!} alt="" className="size-16 rounded-md border object-cover" /></FromProfile>}
           {definition.cover && !followsCover && <EventCoverPicker variant="square" namespace="LinkInBio.banner" endpoint={`${endpoint}/banner`} saved coverFileId={cover.fileId} version={version} url={cover.url} onUrlFailed={cover.failed} onChange={cover.onChange} onBusyChange={onBusyChange} />}
           {definition.cover && !followsCover && settings.cover !== null && <UseProfile busy={clearing} onClick={() => void takeProfilePicture("cover", cover)} />}
         </ProfileRow>
         <ProfileRow title={t("profile.photoRow")}>
-          {followsPhoto ? <FromProfile onUseAnother={() => setOwn({ ...own, photo: true })}>
+          {followsPhoto ? <FromProfile picture onUseAnother={() => setOwn({ ...own, photo: true })}>
             {/* eslint-disable-next-line @next/next/no-img-element -- the ministry's own private picture, served by its access-checked address */}
             <img src={settings.logo!} alt="" className="size-16 rounded-full border object-cover" /></FromProfile>
             : <EventCoverPicker variant="square" invalid={photoMissing} namespace="LinkInBio.cover" endpoint={`${endpoint}/photo`} saved coverFileId={photo.fileId} version={version} url={photo.url} onUrlFailed={photo.failed} onChange={photo.onChange} onBusyChange={onBusyChange} />}

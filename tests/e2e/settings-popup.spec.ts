@@ -228,7 +228,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
     await other.page.goto(`${base}/crm/people?settings=connections`); await ready(other.page);
     await expect(dialog(other.page)).toBeVisible();
     const names = await sections(other.page).getByRole("button").allInnerTexts();
-    expect(names, role).toEqual(role === "admin" ? ["Ministry details", "Church profile", "Public identity", "Branding", "Locations", "Members and access", "Invitations", "Ownership", "General preferences", "Module setup", "Connections", "Financial preferences", "Payment connections", "Referrals", "Data management", "Activity and audit history"] : PERSONAL);
+    expect(names, role).toEqual(role === "admin" ? ["Ministry details", "Church profile", "Public identity", "Branding", "Locations", "Members and access", "Invitations", "Ownership", "General preferences", "Module setup", "Connections", "Financial preferences", "Payment connections", "Referrals", "Data management", "Activity and audit history", "Appearance"] : PERSONAL);
     // The non-production test credential travels only to staff: a member's page payload never carries it.
     expect((await other.page.content()).includes("harvest-test-credential"), `${role} payload carries the test credential`).toBe(role === "admin");
     if (role !== "admin") await expect(section(other.page, "Profile"), `${role} deep link falls back`).toHaveAttribute("aria-current", "page");

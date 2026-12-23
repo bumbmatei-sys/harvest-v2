@@ -16717,7 +16717,8 @@
     "personalApp": "Personal app",
     "plan": "{plan} plan",
     "contacts": "{used} of {limit} contacts",
-    "contactsUnlimited": "{used} contacts"
+    "contactsUnlimited": "{used} contacts",
+    "planLoading": "Loading your plan"
   },
   "CommunityPhone": {
     "tabs": {
