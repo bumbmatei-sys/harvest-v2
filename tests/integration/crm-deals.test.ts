@@ -45,7 +45,7 @@ describe("pipelines and stages", () => {
     pipelineA = first[0];
     expect(pipelineA).toMatchObject({ name: "Pipeline", isDefault: true });
     expect(pipelineA.stages.map((item) => [item.key, item.name, item.kind, item.probability])).toEqual([
-      ["new", "New", "open", 10], ["contacted", "Contacted", "open", 25], ["qualified", "Qualified", "open", 50], ["proposal", "Proposal", "open", 75], ["won", "Won", "won", 100], ["lost", "Lost", "lost", 0]]);
+      ["new", "New", "open", 10], ["contacted", "Contacted", "open", 25], ["qualified", "Qualified", "open", 50], ["proposal", "Proposal", "open", 75], ["won", "Completed", "won", 100], ["lost", "Stopped", "lost", 0]]);
     expect(await listPipelines(fixture.db, "viewer-a", tenantA)).toHaveLength(1);
     pipelineB = (await listPipelines(fixture.db, "owner-b", tenantB))[0];
   });
@@ -128,7 +128,7 @@ describe("deals", () => {
     const reopened = await moveDeal(fixture.db, "member-a", tenantA, dealId, { stageId: stage(pipelineA, "proposal").id, version: won.version, closedReason: "ignored" });
     const { deal, activity } = await getDeal(fixture.db, "member-a", tenantA, dealId);
     expect(deal).toMatchObject({ closedReason: null, stageId: stage(pipelineA, "proposal").id });
-    expect(activity[0]).toMatchObject({ action: "opportunity.move", fromStage: "Won", toStage: "Proposal" });
+    expect(activity[0]).toMatchObject({ action: "opportunity.move", fromStage: "Completed", toStage: "Proposal" });
     version = reopened.version;
   });
   it("denies viewers every deal mutation", async () => {

@@ -114,7 +114,7 @@ test("CRM-05: follow-up task from a deal, my tasks, completion, notes and the un
   await expect(timeline.getByText("Synthetic: board approved the match.")).toBeVisible();
   await expect(timeline.getByText(/completed Synthetic follow-up call/)).toBeVisible();
   await expect(timeline.getByText(/added task Synthetic follow-up call/)).toBeVisible();
-  await expect(timeline.getByText(/created this deal in New/)).toBeVisible();
+  await expect(timeline.getByText(/created this journey card in New/)).toBeVisible();
   await both(page, "deal-timeline");
 
   // A note on the person survives a reload and sits in the person's timeline with the task history.
@@ -212,7 +212,7 @@ test("CRM-05: follow-up task from a deal, my tasks, completion, notes and the un
     expect(refused.body.details).toEqual({ reason: "parent_archived" });
   }
   await gotoHydrated(page, `${root}/crm/deals/${deal}`);
-  await expect(page.getByText("This deal is archived", { exact: false }).first()).toBeVisible();
+  await expect(page.getByText("This journey card is archived", { exact: false }).first()).toBeVisible();
   await expect(page.getByLabel("New note")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Add", exact: true })).toHaveCount(0);
   await expect(page.getByRole("list", { name: "Timeline" }).getByRole("button", { name: "Edit", exact: true })).toHaveCount(0);

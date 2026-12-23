@@ -94,7 +94,7 @@ Drop the small pipeline-name line and put everything on one row (`src/components
 - One row: stage chips (All, then each stage), the filter button, then the round **+**, on phone and desktop.
 - Pipeline switcher only with two or more pipelines, as a small menu at the start of that row.
 - The open value and weighted value line goes. "Needs attention" stays, as a chip.
-- Desktop gets the phone's stage chips and filter sheet in place of the stage drop-down.
+- Desktop gets the phone's stage chips and filter button in place of the stage drop-down; from 1024px the filters open as a dialog.
 
 No data change.
 

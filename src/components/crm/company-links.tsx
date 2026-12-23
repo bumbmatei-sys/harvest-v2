@@ -7,7 +7,6 @@ import { Building2, MoreHorizontal, Plus, Star } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { RecordPicker } from "./record-picker";
@@ -69,7 +68,7 @@ export function CompanyLinks({ tenantId, contactId, links, writable }: { tenantI
           <DropdownMenuItem variant="destructive" onSelect={() => void act(mutate(`${base}/${item.companyId}`, "DELETE"))}>{t("unlinkCompany")}</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu></ItemActions>}
-    </Item>)}</ItemGroup> : <Empty className="p-3 md:p-3"><EmptyHeader><EmptyTitle className="text-sm">{t("noCompanyYet")}</EmptyTitle><EmptyDescription>{writable ? t("linkACompanyToSeeWhereThisPersonWorks") : t("noCompanyHasBeenLinked")}</EmptyDescription></EmptyHeader></Empty>}
+    </Item>)}</ItemGroup> : <p className="flex min-h-13 items-center text-sm text-muted-foreground">{t("noCompanyYet")}</p>}
     {writable && <RecordPicker endpoint={`/api/workspaces/${tenantId}/companies`} exclude={links.map((item) => item.companyId)}
       toItem={(row) => ({ id: String(row.id), label: String(row.name), hint: row.domain ? String(row.domain) : null })}
       trigger={<Button variant="outline" size="sm" className="w-full justify-start text-muted-foreground"><Plus aria-hidden="true" />{t("linkCompany")}</Button>}
