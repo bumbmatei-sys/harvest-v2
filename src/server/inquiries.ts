@@ -59,12 +59,13 @@ export async function churchInquiries(db: Database, userId: string, tenantId: st
   return { items };
 }
 
-/** The menu's number of open requests: the same owner or admin check as the list, and nothing but the number. */
+/**
+ * The menu's number of open requests, for the same owner or admin, and nothing but the number. A member or a ministry that receives none gets
+ * `null`, the same answer for both: the menu asks on ministry pages, so "there is no list for you" is not an error. An outsider is refused as ever.
+ */
 export async function churchInquiryCount(db: Database, userId: string, tenantId: string) {
   open(churchDirectoryListingEnabled());
-  const count = await ministry(db, userId, tenantId, (tx, tenant) => value<number | null>(tx, sql`select public.inquiry_church_open_count(${tenant}::uuid) as v`));
-  if (count === null) throw missing();
-  return { open: count };
+  return { open: await ministry(db, userId, tenantId, (tx, tenant) => value<number | null>(tx, sql`select public.inquiry_church_open_count(${tenant}::uuid) as v`)) };
 }
 
 export async function actOnChurchInquiry(db: Database, userId: string, tenantId: string, inquiryId: string, body: unknown) {
