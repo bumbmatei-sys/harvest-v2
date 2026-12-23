@@ -8,10 +8,10 @@ import { discoverAdmin } from "./helpers/discover";
 import { fakeEventInsert, fakeSearchDrop, fakeSearchSql } from "../helpers/fake-public-event-search";
 
 // Discover > Events: a shelf on All, the Events chip with date chips and search, cards that open the public event page. Made-up events through a stand-in
-// for the database search; screenshots go to U04_SHOTS (outside the repo), never committed.
+// for the database search. Pictures (390 light and dark, 1440) are written only with HARVEST_E2E_SHOTS: =1 for test-results, or a folder; never committed.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
-const dir = process.env.U04_SHOTS ?? "audit-shots";
+const shots = process.env.HARVEST_E2E_SHOTS, dir = shots === "1" ? "test-results/discover-events" : shots;
 
 async function audit(page: Page, name: string) {
   for (const [width, mode] of [[390, "light"], [390, "dark"], [1440, "light"]] as const) {
@@ -22,7 +22,7 @@ async function audit(page: Page, name: string) {
     expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} ${width} ${mode} sideways scroll`).toBe(true);
     const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
     expect.soft(result.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${name} ${width} ${mode} axe`).toEqual([]);
-    await page.screenshot({ path: `${dir}/events-${name}-${width}-${mode}.png` });
+    if (dir) await page.screenshot({ path: `${dir}/events-${name}-${width}-${mode}.png` });
   }
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -30,14 +30,15 @@ async function audit(page: Page, name: string) {
 
 test("Discover shows upcoming public events: shelf on All, the Events view, date chips and search", async ({ page }) => {
   test.setTimeout(400_000);
-  await mkdir(dir, { recursive: true });
+  if (dir) await mkdir(dir, { recursive: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
   const admin = await discoverAdmin();
   try {
     await admin.q(fakeSearchSql);
     const at = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
-    const events: [string, number, boolean][] = [["Picnic soon", 1, false], ["Online prayer night", 2, true], ...[3, 4, 5, 6, 20].map((day): [string, number, boolean] => [`Gathering ${day}`, day, false]), ["Choir far off", 60, false]];
+    const events: [string, number, boolean][] = [["Church picnic", 1, false], ["Online prayer night", 2, true], ["Young adults supper", 3, false], ["Marriage evening", 4, false],
+      ["Food bank morning", 5, false], ["Baptism service", 6, false], ["Youth weekend", 20, false], ["Choir concert", 60, false]];
     for (const [title, days, online] of events) await admin.q(fakeEventInsert, [randomUUID(), title, at(days), at(days + 0.05), online, online ? null : "Town hall", "Grace Community Church", "grace-demo", title.toLowerCase().replaceAll(" ", "-")]);
 
     await page.goto("/discover");
@@ -49,7 +50,7 @@ test("Discover shows upcoming public events: shelf on All, the Events view, date
     const view = page.locator("[data-discover-events-view]"), cards = view.locator("[data-discover-events] li");
     await expect(cards).toHaveCount(8);
     await expect(cards.filter({ hasText: "Online prayer night" })).toContainText("Grace Community Church · Online");
-    await expect(cards.filter({ hasText: "Picnic soon" }).getByRole("link")).toHaveAttribute("href", "/l/grace-demo/events/picnic-soon");
+    await expect(cards.filter({ hasText: "Church picnic" }).getByRole("link")).toHaveAttribute("href", "/l/grace-demo/events/church-picnic");
     await audit(page, "events");
     await view.getByRole("link", { name: "This week" }).click();
     await expect(cards).toHaveCount(6);
