@@ -94,17 +94,19 @@ it("records a person deleting their own note and prayer, and their account", asy
 });
 
 it("takes a new kind of own item with one line, which replay reads back from the table", async () => {
-  await f.admin.query("select public.restore_journal_own('public.personal_reminders', 'own_reminder_deleted')");
+  await f.admin.query("create table later_item (user_id text not null, id uuid not null)");
+  await f.admin.query("select public.restore_journal_own('public.later_item', 'own_later_item_deleted')");
   const item = "33333333-3333-4333-8333-333333333333";
-  await f.admin.query("insert into personal_reminders (user_id, id, title, due_on) values ($1, $2, 'Synthetic', '2026-12-24')", [owner, item]);
+  await f.admin.query("insert into later_item (user_id, id) values ($1, $2)", [owner, item]);
   await written();
-  await f.admin.query("delete from personal_reminders where user_id = $1", [owner]);
-  expect(await written()).toEqual([row("own_reminder_deleted", { scope_id: owner, subject_id: item })]);
-  await expect(f.admin.query("select public.restore_journal_own('public.personal_reminders', 'reminder_removed')")).rejects.toThrow("not an own-item kind");
-  // One table per kind, and never the message kind, which replay handles itself.
-  for (const kind of ["own_reminder_deleted", "own_note_deleted", "own_message_deleted"]) {
+  await f.admin.query("delete from later_item where user_id = $1", [owner]);
+  expect(await written()).toEqual([row("own_later_item_deleted", { scope_id: owner, subject_id: item })]);
+  await expect(f.admin.query("select public.restore_journal_own('public.later_item', 'item_removed')")).rejects.toThrow("not an own-item kind");
+  // One table per kind, and never the message kind, which replay handles itself. later_item's kind is taken too.
+  for (const kind of ["own_later_item_deleted", "own_note_deleted", "own_message_deleted"]) {
     await expect(f.admin.query(`select public.restore_journal_own('public.personal_pins', '${kind}', 'user_id', 'item_id')`), kind).rejects.toThrow("is already recorded");
   }
+  await f.admin.query("drop table later_item");
 });
 
 it("holds no name, address or text, and the application cannot read or write it", async () => {

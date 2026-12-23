@@ -88,4 +88,5 @@ it("keeps a single snapshot chain and an ordered migration journal (reserved num
   expect(hAfter.tables["public.audit_logs"].columns.actor_id.notNull).toBe(false);
   expect(hAfter.tables["public.audit_logs"].checkConstraints.audit_system_actor.value).toContain("followup.case.withdraw");
 
-});
+// It reads every snapshot (over 250 MB and growing), which passes five seconds on a busy machine.
+}, 30_000);

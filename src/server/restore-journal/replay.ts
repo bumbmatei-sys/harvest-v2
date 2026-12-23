@@ -215,15 +215,21 @@ export async function replayJournal(client: PoolClient, database: string, batche
         default: {
           const item = own.get(kind);
           if (!item) return { blocked: "unknown_kind" };
-          return done(await changed(sql`delete from ${sql.identifier(item.table)} where ${sql.identifier(item.person)}::text = ${scope} and ${sql.identifier(item.key)}::text = ${subject}`));
+          const key = sql.join(item.key.split(",").map((column) => sql`${sql.identifier(column)}::text`), sql`, `);
+          // A row made again after the act's day is the person's later choice and stays.
+          const earlier = item.made ? sql`and (${sql.identifier(item.made)} at time zone 'UTC')::date <= ${day}::date` : sql``;
+          // A deleted folder's notes are kept, outside any folder: where they were moved to is not recorded.
+          if (item.table === "note_folders") await changed(sql`update personal_notes set folder_id = null where user_id = ${scope} and folder_id = ${subject}::uuid`);
+          return done(await changed(sql`delete from ${sql.identifier(item.table)} where ${sql.identifier(item.person)}::text = ${scope} and concat_ws(':', ${key}) = ${subject} ${earlier}`));
         }
       }
     }
 
     // The own-item kinds, as restore_journal_own() registered them on their tables.
-    const own = new Map((await all<{ table: string; args: string }>(sql`select c.relname as table, encode(t.tgargs, 'escape') as args from pg_trigger t
-      join pg_proc p on p.oid = t.tgfoid join pg_class c on c.oid = t.tgrelid where p.proname = 'restore_journal_trigger' and t.tgnargs = 3`))
-      .map(({ table, args }) => { const [kind, person, key] = args.split("\\000"); return [kind, { table, person, key }] as const; }));
+    const own = new Map((await all<{ table: string; args: string; made: string | null }>(sql`select c.relname as table, encode(t.tgargs, 'escape') as args,
+        (select a.attname from pg_attribute a where a.attrelid = c.oid and not a.attisdropped and a.attname in ('created_at', 'updated_at') order by a.attname limit 1) as made
+      from pg_trigger t join pg_proc p on p.oid = t.tgfoid join pg_class c on c.oid = t.tgrelid where p.proname = 'restore_journal_trigger' and t.tgnargs = 3`))
+      .map(({ table, args, made }) => { const [kind, person, key] = args.split("\\000"); return [kind, { table, person, key, made }] as const; }));
     const fileKeys: string[] = [];
     const result: ReplayResult = { applied: {}, absent: {}, blocked: {}, fileKeys };
     const count = (into: Record<string, number>, name: string) => { into[name] = (into[name] ?? 0) + 1; };
