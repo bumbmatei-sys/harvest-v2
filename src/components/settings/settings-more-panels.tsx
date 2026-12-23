@@ -6,7 +6,7 @@ import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-shee
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { phoneSettingsQuery } from "@/lib/settings-sections";
-import { Ban, BellRing, Bookmark, Clock, Flag, Globe, HandHeart, History, Link2, MessageCircle, PenLine, RotateCcw, Send, Smartphone, Building2, CircleHelp, Database, Download, KeyRound, LogOut, Mail, Receipt, ShieldCheck, Trash2, Upload, User, UsersRound } from "lucide-react";
+import { Ban, BellRing, Bookmark, Clock, Flag, Globe, HeartHandshake, History, Link2, MessageCircle, PenLine, RotateCcw, Send, Smartphone, Building2, CircleHelp, Database, Download, KeyRound, LogOut, Mail, Receipt, ShieldCheck, Trash2, Upload, User, UsersRound } from "lucide-react";
 import { useDownloadMyData } from "@/components/download-my-data";
 import { NotificationSwitches } from "@/components/settings/settings-notifications";
 import { SettingsList, type SettingsListGroup, type SettingsListRow } from "@/components/settings/settings-list";
