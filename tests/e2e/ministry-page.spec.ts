@@ -15,6 +15,8 @@ import { tabItem, unifiedNavOn } from "./helpers/unified-nav";
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", viewport: { width: 1280, height: 900 } });
 const dir = process.env.PROFILE_SHOTS ?? "test-results/profile-shots";
+// Only where "Your page" is off (production today): the CI job "browser earlier menus" runs this with HARVEST_LINK_IN_BIO=disabled.
+test.skip(process.env.HARVEST_LINK_IN_BIO !== "disabled", '"Your page" has replaced this editor here; its redirect is covered in church-page-redirect.spec.ts');
 const axeTags = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
 // A 1x1 neutral grey PNG.
 const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGM4ceIMAAS4Al30Cj5QAAAAAElFTkSuQmCC", "base64");

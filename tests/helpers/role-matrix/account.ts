@@ -1,5 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
-import { accountExportRequests, churchFollows, homeChurches, ministerProfiles, personalNotes, personalPins, personalPrayers, personalReminders, userProfiles, users, workspaceMembers, workspaces, inquiries, inquiryBlocks, churchListingReports } from "@/db/schema";
+import { accountExportRequests, churchFollows, homeChurches, ministerProfiles, personalNotes, personalPins, personalPrayers, personalReminders, publicAddresses, userProfiles, users, workspaceMembers, workspaces, inquiries, inquiryBlocks, churchListingReports } from "@/db/schema";
 import { email, type Actor } from "./fixture";
 import { blankMinisterProfile } from "@/lib/minister-profile";
 import { seedMinister } from "./ministers";
@@ -66,6 +67,17 @@ export const accountCases: MatrixCase<Ministries>[] = [
   { path: "/api/account/ministers/[ministerId]/report", method: "POST", ...account, tables: [ministerProfiles],
     prepare: async fixture => ({ params: await seedMinister(fixture), body: { reason: "other" } }),
     verify: text => expect(JSON.parse(text)).toEqual({ reported: true }) },
+  { path: "/api/account/public-address", method: "GET", ...account,
+    verify: text => expect(JSON.parse(text)).toEqual({ handle: null, locked: false, webPage: false }) },
+  { path: "/api/account/public-address", method: "PUT", ...account, tables: [publicAddresses],
+    prepare: async ({ admin }, _, actor) => {
+      if (actor.user) await admin.query("insert into minister_profiles (user_id,display_name,adult_confirmed_at) values ($1,'Synthetic minister',now()) on conflict (user_id) do update set adult_confirmed_at=now()", [actor.user]);
+      return { body: { handle: `matrix-${randomUUID().slice(0, 8)}` } };
+    },
+    verify: text => expect(JSON.parse(text)).toMatchObject({ locked: false, webPage: false, handle: expect.stringMatching(/^matrix-/) }) },
+  { path: "/api/account/public-address/web-page", method: "PUT", ...account, tables: [publicAddresses],
+    prepare: () => ({ body: { on: false } }),
+    verify: text => expect(JSON.parse(text)).toMatchObject({ webPage: false }) },
   // Contact and invitations (0287). The matrix ministry is not a listed church, and nobody has an invitation; behaviour is in inquiries.test.ts.
   { path: "/api/account/inquiries", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual({ received: [], sent: [] }) },
