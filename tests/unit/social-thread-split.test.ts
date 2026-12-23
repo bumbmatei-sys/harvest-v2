@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { platformCharacterCounters } from "../../src/lib/social/characters";
-import { fitsEveryThreadNetwork, splitIntoThread, applyThread, getsWhole, strictestOver, wholeFor } from "../../src/lib/social/thread-split";
-import { buildDocument, emptyComposer } from "../../src/lib/social/composer-state";
-import { customize, editPlatformText, resetToShared } from "../../src/lib/social/phone-composer";
+import { fitsEveryThreadNetwork, splitIntoThread, applyThread, chooseWhole, cutsLink, getsWhole, strictestOver, undoSplit, wholeFor } from "../../src/lib/social/thread-split";
+import { buildDocument, destinationText, emptyComposer, stateFromDocument } from "../../src/lib/social/composer-state";
+import { composerInput, contentFor } from "../../src/lib/social/composer";
+import { editPlatformText, resetToShared, restoreDestination } from "../../src/lib/social/phone-composer";
 import { platformCapabilities } from "../../src/lib/social/platforms";
 
 const x = (value: string) => platformCharacterCounters.twitter(value).used;
@@ -58,11 +59,54 @@ describe("one post, several networks", () => {
     const first = buildDocument(threaded, accounts);
     expect(first.thread!.length).toBeGreaterThan(0);
     expect(first.variants.facebook).toBeUndefined();
-    const whole = wholeFor(threaded, "facebook")!;
-    const chosen = { ...threaded, destinations: { facebook: { ...customize(threaded, "facebook").destinations.facebook!, content: whole, thread: [] } } };
+    const chosen = chooseWhole(threaded, "facebook", true);
     expect(getsWhole(chosen, "facebook")).toBe(true);
-    expect(buildDocument(chosen, accounts).variants.facebook).toMatchObject({ mode: "custom", content: whole });
-    expect(buildDocument(chosen, accounts).content).toBe(threaded.content);
+    // The choice is stored, not the text: it follows the thread as it is now, on screen and in what is sent.
+    const changed = { ...chosen, thread: chosen.thread.map((part, index) => index === 0 ? { ...part, text: "Changed second part." } : part) };
+    const sent = buildDocument(changed, accounts);
+    expect(sent.variants.facebook).toEqual({ mode: "same", wholeThread: true });
+    expect(contentFor(sent, "facebook")).toBe(wholeFor(changed, "facebook"));
+    expect(contentFor(sent, "facebook")).toContain("Changed second part.");
+    expect(destinationText(changed, "facebook")).toBe(contentFor(sent, "facebook"));
+    expect(contentFor(sent, "twitter")).toBe(changed.content);
+    // Restored from the stored draft it is still the choice.
+    expect(getsWhole(stateFromDocument(composerInput.parse(sent)), "facebook")).toBe(true);
+    // Only Facebook chosen: the thread is still kept for it.
+    expect(buildDocument({ ...changed, connectionIds: [ids.facebook] }, accounts).thread).toHaveLength(changed.thread.length);
+    // Edited by hand it is Facebook's own text.
+    const own = editPlatformText(changed, "facebook", "By hand.");
+    expect(getsWhole(own, "facebook")).toBe(false);
+    expect(buildDocument(own, accounts).variants.facebook).toEqual({ mode: "custom", content: "By hand." });
+  });
+
+  it("undoes a split without taking back what was added since", () => {
+    const split = applyThread(state, splitIntoThread(text, ["twitter"])!);
+    const later = { ...split, connectionIds: [...split.connectionIds, "added-later"], attachments: [{ key: "photo" } as never] };
+    const undone = undoSplit(later, state);
+    expect(undone.content).toBe(text);
+    expect(undone.thread).toEqual([]);
+    expect(undone.connectionIds).toContain("added-later");
+    expect(undone.attachments).toHaveLength(1);
+  });
+
+  it("undoes \"Use the shared text again\" for that network only", () => {
+    const own = editPlatformText(editPlatformText(state, "facebook", "F"), "twitter", "X one");
+    const before = own.destinations.facebook;
+    const later = editPlatformText(resetToShared(own, "facebook"), "twitter", "X two");
+    const back = restoreDestination(later, "facebook", before);
+    expect(back.destinations.facebook?.content).toBe("F");
+    expect(back.destinations.twitter?.content).toBe("X two");
+    expect(restoreDestination(state, "facebook", undefined).destinations.facebook).toBeUndefined();
+  });
+
+  it("never cuts a link at a question mark or a full stop inside it, and says when one link is longer than a post", () => {
+    const link = "https://example.org/watch?V=Ab.Cd&list=Sunday?Special";
+    const long = `${"Come and see. ".repeat(19)}Watch ${link} tonight.`;
+    const parts = splitIntoThread(long, ["twitter"])!;
+    expect(parts.filter((part) => part.includes(link))).toHaveLength(1);
+    expect(cutsLink(long, ["twitter"])).toBe(false);
+    const huge = `https://example.org/${"a".repeat(600)}`;
+    expect(cutsLink(`Read ${huge}`, ["bluesky"])).toBe(true);
   });
 
   it("never overwrites a network's own text when the shared text changes", () => {

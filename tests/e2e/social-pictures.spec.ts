@@ -14,8 +14,8 @@ test.use({ actionTimeout: 30000, reducedMotion: "reduce", timezoneId: "UTC", dev
 const releaseAfter = releaseSocialConnectionsAfterEach();
 const shots = process.env.SOCIAL_SHOTS ?? "audit-shots";
 const long = "This Sunday we gather at ten for songs, prayer and a word from the book of Ruth. Children have their own class downstairs. "
-  + "Afterwards there is lunch in the hall, so stay and meet the people sitting next to you. If you need a lift, message the welcome team by Saturday evening. "
-  + "Bring a friend, a neighbour or anyone who has been looking for a church to call home.";
+  + "Afterwards there is lunch in the hall, so stay and meet the people sitting next to you. If you need a ride, message the welcome team by Saturday evening. "
+  + "Bring a friend, a neighbor or anyone who has been looking for a church to call home.";
 const picture = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="200" height="200" fill="#ffd8a8"/><circle cx="150" cy="60" r="28" fill="#fff4e6"/><path d="M0 150 Q70 100 200 140 V200 H0Z" fill="#20c997"/></svg>')}`;
 
 async function shoot(page: Page, screen: string, width: number) {

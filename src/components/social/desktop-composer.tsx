@@ -25,12 +25,12 @@ import type { ComposerAutoDm } from "@/lib/social/auto-dm-composer";
 import type { ConnectionView, DestinationPreview } from "@/lib/social/api";
 import { destinationOf, destinationText, ringFor, rootAttachments, type ComposerState, type DestinationState } from "@/lib/social/composer-state";
 import { platformLabels } from "@/lib/social/labels";
-import { addThreadPart, customize, editPlatformText, hasOwnText, resetToShared, setThreadParts, threadOffered, threadPartCount, threadParts } from "@/lib/social/phone-composer";
+import { addThreadPart, customize, editPlatformText, hasOwnText, resetToShared, restoreDestination, setThreadParts, threadOffered, threadPartCount, threadParts } from "@/lib/social/phone-composer";
 import { maxThreadParts, supportsThread, type SocialPlatform } from "@/lib/social/platforms";
 
-export function DesktopComposer({ tenantId, editing, saved, connections, state, setState, selected, mode, previews, autoDm, onAutoDm, blockedText, off, busy, error, notice, results, emoji, when,
+export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFailed, written, onTried, connections, state, setState, selected, mode, previews, autoDm, onAutoDm, blockedText, off, busy, error, notice, results, emoji, when,
   onWhen, onSchedule, onSaveDraft, onPublishNow, onDrafts, draftCount, onManage, onToggle, reasonFor, typeSupported, onDestination, onFiles, onMove, onRemove, onAlt }: {
-  tenantId: string; editing: boolean; saved: boolean; connections: readonly ConnectionView[]; state: ComposerState; setState: (change: (current: ComposerState) => ComposerState) => void;
+  tenantId: string; ministryName: string | null; editing: boolean; saved: boolean; saveFailed: boolean; /** Something has been typed or added. */ written: boolean; onTried: () => void; connections: readonly ConnectionView[]; state: ComposerState; setState: (change: (current: ComposerState) => ComposerState) => void;
   selected: readonly ConnectionView[]; mode: "none" | "image" | "video"; previews: readonly DestinationPreview[]; autoDm: ComposerAutoDm; onAutoDm: (next: ComposerAutoDm) => void;
   blockedText: string; off: boolean; busy: boolean; error: string; notice: React.ReactNode; results: React.ReactNode; emoji: readonly string[];
   /** What the When row says now. */ when: string;
@@ -47,7 +47,7 @@ export function DesktopComposer({ tenantId, editing, saved, connections, state, 
   const custom = platform ? hasOwnText(state, platform) : false;
   const parts = threadParts(state, platform), threadShown = state.type === "post" && parts.length > 1 && (!platform || custom);
   const threadOn = platform ? custom && state.type === "post" && supportsThread(platform) : threadOffered(state.type, chosen);
-  const [undone, setUndone] = useState<{ platform: SocialPlatform; before: ComposerState["destinations"] } | null>(null);
+  const [undone, setUndone] = useState<{ platform: SocialPlatform; before: DestinationState | undefined } | null>(null);
   const threadMedia = useThreadMedia({ attachments: state.attachments, previews, selected, platform, onFiles, onRemove, onAlt });
   const tiktok = selected.find((connection) => connection.platform === "tiktok");
   const openNetwork = (value: SocialPlatform) => { const target = selected.find((connection) => connection.platform === value); if (target) setPicked(target.id); };
@@ -58,7 +58,8 @@ export function DesktopComposer({ tenantId, editing, saved, connections, state, 
       <div className="flex min-w-0 items-center gap-3">
         <Button asChild variant="secondary" size="icon-responsive" className="rounded-full"><Link href={`/workspaces/${tenantId}/social/planner?view=calendar`} prefetch={false} aria-label={t("toPlanner")}><ArrowLeft aria-hidden="true" className="rtl:rotate-180" /></Link></Button>
         <div className="min-w-0"><h1 className="truncate text-lg font-semibold">{editing ? t("editPost") : t("newPost")}</h1>
-          <p className="text-xs text-muted-foreground" role="status">{saved ? t("savedState") : t("unsavedState")}</p></div>
+          <div className="flex items-center gap-1"><p className={saveFailed ? "text-xs font-medium text-destructive" : "text-xs text-muted-foreground"} role="status" data-testid="save-state">{saveFailed ? t("saveFailed") : saved ? t("savedState") : written ? t("unsavedState") : ""}</p>
+            {saveFailed && <Button type="button" variant="link" size="responsive" className="h-auto min-h-11 px-1 py-0 text-xs" onClick={onSaveDraft}>{t("tryAgain")}</Button>}</div></div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button type="button" variant="secondary" size="icon-responsive" className="rounded-full" aria-label={t("undo")} disabled={!history.canUndo} onClick={history.undo}><Undo2 aria-hidden="true" /></Button>
@@ -71,7 +72,7 @@ export function DesktopComposer({ tenantId, editing, saved, connections, state, 
             <DropdownMenuItem className="min-h-11" onSelect={onManage}><Settings2 aria-hidden="true" />{t("manageSchedules")}</DropdownMenuItem>
             <DropdownMenuItem asChild className="min-h-11"><SettingsLink section="connections" href={`/workspaces/${tenantId}/social/accounts`}><UserCog aria-hidden="true" />{t("accountsPage")}</SettingsLink></DropdownMenuItem>
           </DropdownMenuContent></DropdownMenu>
-        <Button type="button" size="responsive" className="rounded-full px-6" aria-disabled={off || undefined} onClick={() => { if (!off) onSchedule(); }}>{t("schedule")}</Button>
+        <Button type="button" size="responsive" className="rounded-full px-6" aria-disabled={off || undefined} onClick={() => { if (off) onTried(); else onSchedule(); }}>{t("schedule")}</Button>
       </div>
     </header>
     {blockedText && <p role="status" className="text-sm text-muted-foreground" data-testid="blocked-reason">{blockedText}</p>}
@@ -89,11 +90,11 @@ export function DesktopComposer({ tenantId, editing, saved, connections, state, 
           {platform && <div className="flex flex-wrap items-center justify-between gap-2" data-testid="version-line">
             <p className="flex items-center gap-2 text-sm font-medium"><PlatformLogo colored platform={platform} className="size-4" />{custom ? own("own", { platform: platformLabels[platform] }) : own("same")}</p>
             <Button type="button" variant="ghost" size="responsive" onClick={() => {
-              if (custom) { setUndone({ platform, before: state.destinations }); change((value) => resetToShared(value, platform)); }
+              if (custom) { setUndone({ platform, before: state.destinations[platform] }); change((value) => resetToShared(value, platform)); }
               else { setUndone(null); change((value) => customize(value, platform)); } }}>{custom ? own("useShared") : own("writeOwn")}</Button>
           </div>}
           {undone && undone.platform === platform && !custom && <div className="flex flex-wrap items-center justify-between gap-2" data-testid="version-undo"><p className="text-sm text-muted-foreground">{own("usingShared")}</p>
-            <Button type="button" variant="ghost" size="responsive" onClick={() => { const before = undone.before; change((value) => ({ ...value, destinations: before })); setUndone(null); }}>{threadText("undo")}</Button></div>}
+            <Button type="button" variant="ghost" size="responsive" onClick={() => { const { platform: network, before } = undone; change((value) => restoreDestination(value, network, before)); setUndone(null); }}>{threadText("undo")}</Button></div>}
           <MediaStrip attachments={rootAttachments(state)} onFiles={onFiles} onMove={onMove} onRemove={onRemove} onCancel={onRemove} onAlt={onAlt}
             toolbar={<>
               <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon-responsive" aria-label={t("emoji")}><Laugh aria-hidden="true" /></Button></PopoverTrigger>
@@ -105,7 +106,7 @@ export function DesktopComposer({ tenantId, editing, saved, connections, state, 
             </>}>
             {threadShown ? <PhoneThread media={threadMedia} parts={parts} onChange={(next) => change((value) => setThreadParts(value, platform, next))}
               label={(index, total) => threadText("part", { index: index + 1, total })} placeholder={() => t("placeholder")} count={(text) => threadPartCount(text, platform ? [platform] : chosen, state.type, "none")} />
-              : platform && !custom ? <p className="min-h-32 whitespace-pre-wrap break-words py-2 text-muted-foreground" data-testid="synced-text">{state.content || t("placeholder")}</p>
+              : platform && !custom ? <p className="min-h-32 whitespace-pre-wrap break-words py-2 text-muted-foreground" data-testid="synced-text">{destinationText(state, platform) || t("placeholder")}</p>
               : <Textarea id="post-text" aria-label={platform ? own("textFor", { platform: platformLabels[platform] }) : t("text")} placeholder={t("placeholder")}
                 value={platform ? destinationText(state, platform) : state.content}
                 onChange={(event) => { const text = event.target.value; change((value) => platform ? editPlatformText(value, platform, text) : { ...value, content: text }); }}
@@ -135,7 +136,7 @@ export function DesktopComposer({ tenantId, editing, saved, connections, state, 
         </button>
       </div>
       <aside className="min-w-0 xl:sticky xl:top-4" aria-label={t("preview")}>
-        <ComposerPreview state={state} connections={connections} previews={previews} picked={current ? current.id : "all"} onPick={setPicked} />
+        <ComposerPreview ministryName={ministryName} state={state} connections={connections} previews={previews} picked={current ? current.id : "all"} onPick={setPicked} />
       </aside>
     </div>
   </div>;

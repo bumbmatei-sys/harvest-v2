@@ -1,0 +1,111 @@
+// New post keeps what was written: a failed save says so, leaving keeps a draft and asks only when that fails, and another draft starts with no Undo.
+// On a phone: the preview is the post alone, Schedule is 48px and asks for an account only when pressed, and the header buttons are the shared ones.
+// Fake provider only; nothing is sent.
+import { expect as base, test, type Page } from "./helpers/test";
+import { origin, signIn } from "./helpers/session";
+import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
+
+const expect = base.configure({ timeout: 30_000 });
+test.use({ actionTimeout: 30000, reducedMotion: "reduce" });
+const releaseAfter = releaseSocialConnectionsAfterEach();
+const draftsRoute = "**/api/workspaces/*/social/drafts";
+
+async function ministry(page: Page) {
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  releaseAfter(tenant);
+  expect((await page.request.post(`/api/workspaces/${tenant}/social/connections`, { headers: { origin }, data: { provider: "fake", credential: "harvest-test-credential", accountRef: "test-facebook" } })).status()).toBe(201);
+  return tenant;
+}
+const drafts = async (page: Page, tenant: string) => (await (await page.request.get(`/api/workspaces/${tenant}/social/drafts?limit=20`)).json()).drafts as { id: string; summary: string }[];
+const breakSaving = (page: Page) => page.route(draftsRoute, (route) => route.request().method() === "POST" ? route.fulfill({ status: 500, json: { error: "x" } }) : route.fallback());
+
+test("on a computer: a failed save says so, leaving keeps a draft, and another draft has nothing to undo", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const tenant = await ministry(page), compose = `/workspaces/${tenant}/social/compose`;
+  await page.goto(compose);
+  // Nothing typed: nothing to say about saving, and no account is asked for yet.
+  await expect(page.getByTestId("save-state")).toHaveText("");
+  await expect(page.getByTestId("blocked-reason")).toHaveCount(0);
+  await expect(page.getByTestId("composer-preview")).toContainText("Grace Community Church");
+  await page.getByTestId("composer-header").getByRole("button", { name: "Schedule" }).click({ force: true });
+  await expect(page.getByTestId("blocked-reason")).toContainText("account");
+
+  await page.getByLabel("Post text").fill("Lunch after the service on Sunday.");
+  await breakSaving(page);
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Save draft" }).click();
+  await expect(page.getByTestId("save-state")).toHaveText("Couldn't save");
+  await expect(page.getByTestId("composer-header")).not.toContainText("Saved");
+  // Leaving while it cannot be saved asks first; staying keeps the words.
+  await page.getByRole("link", { name: "Back to the planner" }).click();
+  const ask = page.getByRole("alertdialog");
+  await expect(ask).toBeVisible();
+  await ask.getByRole("button", { name: "Stay" }).click();
+  await expect(page.getByLabel("Post text")).toHaveValue("Lunch after the service on Sunday.");
+  await page.unroute(draftsRoute);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByTestId("save-state")).toHaveText("Saved");
+
+  // New words, then Back: kept as a draft, and said so.
+  await page.getByLabel("Post text").fill("Choir practice moves to Thursday.");
+  await page.getByRole("link", { name: "Back to the planner" }).click();
+  await page.waitForURL(/\/social\/planner/);
+  await expect(page.getByText("Draft saved.")).toBeVisible();
+  await expect.poll(async () => (await drafts(page, tenant)).map((draft) => draft.summary)).toEqual(["Choir practice moves to Thursday."]);
+
+  const second = (await (await page.request.post(`/api/workspaces/${tenant}/social/drafts`, { headers: { origin }, data: { type: "post", content: "Another post.", media: [], connectionIds: [], variants: {} } })).json()).draft.id as string;
+  const [first] = (await drafts(page, tenant)).filter((draft) => draft.id !== second);
+  await page.goto(`${compose}?draft=${first.id}`);
+  await expect(page.getByLabel("Post text")).toHaveValue("Choir practice moves to Thursday.");
+  await page.getByLabel("Post text").fill("Choir practice moves to Friday.");
+  await expect(page.getByRole("button", { name: "Undo" })).toBeEnabled();
+  await page.getByTestId("composer-header").getByRole("button", { name: /^Drafts/ }).click();
+  await page.locator(`a[href$="draft=${second}"]`).click();
+  await expect(page.getByLabel("Post text")).toHaveValue("Another post.");
+  await expect(page.getByRole("button", { name: "Undo" })).toBeDisabled();
+});
+
+test("on a phone: Back keeps a draft, preview is the post alone, Schedule is 48px and the header buttons are the shared ones", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const tenant = await ministry(page), compose = `/workspaces/${tenant}/social/compose`;
+  await page.goto(compose);
+  const composer = page.getByTestId("phone-composer");
+  await expect(composer).toBeVisible();
+  await expect(page.getByTestId("blocked-reason")).toHaveCount(0);
+  const schedule = composer.getByTestId("phone-schedule");
+  expect((await schedule.boundingBox())!.height).toBe(48);
+  expect(await schedule.evaluate((node) => getComputedStyle(node, "::before").content)).toBe("none");
+  await schedule.click();
+  await expect(page.getByTestId("blocked-reason")).toContainText("account");
+  await expect(page.getByTestId("phone-schedule-sheet")).toHaveCount(0);
+
+  // Back and More are the same round buttons, on the header's own surface.
+  const circles = await Promise.all([composer.getByRole("link", { name: "Close" }), composer.getByRole("button", { name: "More", exact: true })].map((button) =>
+    button.evaluate((node) => { const style = getComputedStyle(node, "::before"); return [style.backgroundColor, style.borderRadius, style.boxShadow, node.getBoundingClientRect().width].join(" "); })));
+  expect(circles[0]).toBe(circles[1]);
+  expect(circles[0]).not.toContain("rgba(0, 0, 0, 0)");
+
+  await page.getByLabel("Post text").fill("Prayer night photos are up.");
+  await composer.getByRole("radio", { name: "Preview" }).click();
+  await expect(page.getByTestId("phone-preview")).toContainText("Prayer night photos are up.");
+  await expect(page.getByTestId("phone-toolbar")).toBeHidden();
+  expect(await page.getByTestId("phone-preview").getByTestId("composer-preview").evaluate((node) => getComputedStyle(node).borderTopWidth)).toBe("0px");
+  await composer.getByRole("radio", { name: "Write" }).click();
+
+  await composer.getByRole("link", { name: "Close" }).click();
+  await page.waitForURL(/\/social\/planner/);
+  await expect.poll(async () => (await drafts(page, tenant)).map((draft) => draft.summary)).toEqual(["Prayer night photos are up."]);
+
+  // The planner's filter and More are one joined pair, as the bell and profile are.
+  await page.goto(`/workspaces/${tenant}/social/planner?view=calendar`);
+  const planner = page.getByTestId("planner-phone");
+  const pair = await Promise.all(["Filter", "More"].map((name) => planner.locator("[data-slot=button-group] > *").and(planner.getByRole("button", { name })).evaluate((node) => {
+    const style = getComputedStyle(node), box = node.getBoundingClientRect();
+    return { left: box.left, right: box.right, start: style.borderStartStartRadius, end: style.borderStartEndRadius };
+  })));
+  expect(pair[1].left - pair[0].right).toBeLessThanOrEqual(2);
+  expect([pair[0].start, pair[0].end, pair[1].start, pair[1].end]).toEqual(["22px", "8px", "8px", "22px"]);
+});

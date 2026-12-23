@@ -14,7 +14,8 @@ import { StatusBadge } from "@/components/status-badge";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
 /** The right column's preview: a tab per selected account (and All), the post as it will be sent with that account's counter, and the server's errors and warnings. */
-export function ComposerPreview({ state, connections, previews, picked: chosen, onPick }: { state: ComposerState; connections: readonly ConnectionView[]; previews: readonly DestinationPreview[];
+export function ComposerPreview({ state, connections, previews, picked: chosen, onPick, ministryName = null, bare = false }: {
+  ministryName?: string | null; /** On its own screen it needs no card around the post's card. */ bare?: boolean; state: ComposerState; connections: readonly ConnectionView[]; previews: readonly DestinationPreview[];
   /** The open tab, when the composer also shows that network's version. */ picked?: string; onPick?: (id: string) => void }) {
   const t = useTranslations("SocialPublish.preview"), threadText = useTranslations("SocialPublish.thread"), reason = useReason(), [own, setOwn] = useState("all");
   const picked = chosen ?? own, setPicked = onPick ?? setOwn;
@@ -22,8 +23,8 @@ export function ComposerPreview({ state, connections, previews, picked: chosen, 
   const current = selected.find((connection) => connection.id === picked) ?? null, platform = (current ?? selected[0])?.platform ?? null;
   const preview = current ? previews.find((item) => item.account.id === current.id) : undefined;
   const text = platform ? destinationText(state, platform) : state.content, media = platform ? destinationMedia(state, platform) : rootAttachments(state).filter((item) => item.phase === "ready");
-  const count = platform ? ringFor(state, platform) : null, author = (current ?? selected[0])?.displayName ?? t("you");
-  return <section className="space-y-3 rounded-xl border bg-card p-3" data-testid="composer-preview" aria-label={t("title")}>
+  const count = platform ? ringFor(state, platform) : null, author = (current ?? selected[0])?.displayName ?? ministryName ?? t("you");
+  return <section className={bare ? "space-y-3" : "space-y-3 rounded-xl border bg-card p-3"} data-testid="composer-preview" aria-label={t("title")}>
     {selected.length > 0 && <ToggleGroup type="single" value={current ? current.id : "all"} onValueChange={(value) => { if (value) setPicked(value); }} aria-label={t("tabs")} className="w-full justify-start">
       <ToggleGroupItem value="all" className="min-h-11 flex-none px-3 lg:min-h-8">{t("all")}</ToggleGroupItem>
       {selected.map((connection) => <ToggleGroupItem key={connection.id} value={connection.id} aria-label={platformLabels[connection.platform]} className="min-h-11 min-w-11 flex-none px-3 lg:min-h-8 lg:min-w-8">
@@ -33,7 +34,7 @@ export function ComposerPreview({ state, connections, previews, picked: chosen, 
       <span>{current ? t("previewOn", { platform: platformLabels[current.platform] }) : t("main")}</span>
       {count && nearLimit(count) && <CountLine count={count} testId="preview-count" />}
     </div>
-    <article className="space-y-3 rounded-lg border p-3">
+    <article className={bare ? "space-y-3 rounded-2xl border bg-card p-3" : "space-y-3 rounded-lg border p-3"}>
       <header className="flex items-center gap-2"><span className="inline-flex size-8 items-center justify-center rounded-full bg-muted text-xs font-semibold" aria-hidden="true">{author.slice(0, 1).toUpperCase()}</span>
         <p className="min-w-0 flex-1 truncate text-sm font-semibold">{author}</p>{platform && <PlatformLogo colored platform={platform} className="size-4 text-muted-foreground" />}</header>
       {text ? <p className="whitespace-pre-wrap break-words text-sm" data-testid="preview-text">{text}</p> : <p className="text-sm text-muted-foreground" data-testid="preview-empty">{t("noText")}</p>}

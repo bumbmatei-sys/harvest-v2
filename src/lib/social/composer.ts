@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { normalizeSocialText } from "./characters";
-import { draftTypes, maxThreadParts, socialPlatforms } from "./platforms";
+import { draftTypes, maxThreadParts, socialPlatforms, supportsThread, type SocialPlatform } from "./platforms";
 
 export const storedText = (max: number) => z.string().max(max).refine(value => !value.includes("\u0000") && value.isWellFormed(), "INVALID_TEXT");
 const attachment = z.object({ fileId: z.uuid(), altText: storedText(1000).optional() }).strict();
@@ -41,8 +41,8 @@ const threadPost = z.union([threadText, z.object({ text: threadText, media: medi
 /** The posts after the first in a thread, in order. The first post is the content. */
 const thread = z.array(threadPost).min(1).max(maxThreadParts - 1);
 const variant = z.discriminatedUnion("mode", [
-  z.object({ mode: z.literal("same"), options: publishOptionsInput.optional() }).strict(),
-  z.object({ mode: z.literal("custom"), content: content.optional(), thread: thread.optional(), media: media.optional(), options: publishOptionsInput.optional() }).strict()
+  z.object({ mode: z.literal("same"), wholeThread: z.literal(true).optional(), options: publishOptionsInput.optional() }).strict(),
+  z.object({ mode: z.literal("custom"), wholeThread: z.literal(true).optional(), content: content.optional(), thread: thread.optional(), media: media.optional(), options: publishOptionsInput.optional() }).strict()
     .refine(value => value.thread === undefined || value.content !== undefined, "THREAD_NEEDS_CONTENT"),
 ]);
 export const composerInput = z.object({
@@ -55,6 +55,14 @@ export const composerInput = z.object({
 }).strict().refine(input => new TextEncoder().encode(JSON.stringify(input)).length <= 1_000_000, "DRAFT_TOO_LARGE");
 
 export type ComposerInput = z.infer<typeof composerInput>;
+/** A whole thread as one text, for a network without threads. */
+export const joinThread = (content: string, thread: readonly string[] = []) => [content, ...thread].map(part => part.trim()).filter(Boolean).join("\n\n");
+/** The text one network gets: its own, else the whole thread when that was chosen for a network without threads, else the shared post. */
+export function contentFor(input: Pick<ComposerInput, "content" | "thread" | "variants">, platform: SocialPlatform): string {
+  const variant = input.variants[platform];
+  if (variant?.mode === "custom" && variant.content !== undefined) return variant.content;
+  return variant?.wholeThread && !supportsThread(platform) ? joinThread(input.content, input.thread?.map(partText)) : input.content;
+}
 export type ComposerAttachment = z.infer<typeof attachment>;
 export type ComposerOptions = z.infer<typeof publishOptionsInput>;
 export type ThreadPost = z.infer<typeof threadPost>;

@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { DesktopComposer } from "@/components/social/desktop-composer";
 import { formatWhen } from "@/lib/social/time";
 import { joinParts } from "@/lib/social/join";
@@ -40,7 +42,7 @@ const emoji = ["🙏", "✝️", "❤️", "🙌", "😊", "🎉", "📖", "🕊
 const withoutFile = (thread: ComposerState["thread"], key: string) => thread.map((part) => part.media ? { ...part, media: part.media.filter((entry) => entry !== key) } : part);
 
 export function Composer({ tenantId, initialDraftId, ministryName = null, initialText = "" }: { tenantId: string; initialDraftId: string | null; ministryName?: string | null; initialText?: string }) {
-  const locale = useLocale(), t = useTranslations("SocialPublish.composer"), reason = useReason(), autoReason = useAutoDmReason(), router = useRouter(), params = useSearchParams();
+  const locale = useLocale(), leave = useTranslations("ComponentsStickySaveBar"), t = useTranslations("SocialPublish.composer"), reason = useReason(), autoReason = useAutoDmReason(), router = useRouter(), params = useSearchParams();
   const data = useSocialData(tenantId), api = useMemo(() => socialApi(tenantId), [tenantId]), phone = useIsMobile();
   const [state, setState] = useState<ComposerState>(() => { // opened for an Auto-DM rule: its account is already picked
     const from = parseBack(params.get("back")), account = from?.kind === "rule" && !initialDraftId ? readWork<{ connectionId?: string }>(tenantId, from)?.connectionId : null;
@@ -51,6 +53,11 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   const [error, setError] = useState(""), [notice, setNotice] = useState<{ kind: "saved" | "scheduled"; id?: string } | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false), [manageOpen, setManageOpen] = useState(false), [draftsOpen, setDraftsOpen] = useState(false);
   const [manageNew, setManageNew] = useState(false), [asking, setAsking] = useState<"when" | "schedule">("schedule"), [savedText, setSavedText] = useState("");
+  const [saveFailed, setSaveFailed] = useState(false), [tried, setTried] = useState(false), [askLeave, setAskLeave] = useState(false);
+  // Counts the posts opened in this screen: the editor starts fresh for each, so Undo never brings another post's words back.
+  const [opened, setOpened] = useState(0);
+  // The stored draft as it is now, not as of the last render: two saves in a row must not make two drafts.
+  const draftRef = useRef<{ id: string; version: number } | null>(null), saving = useRef<Promise<unknown>>(Promise.resolve());
   const newSchedule = () => { setManageNew(true); setManageOpen(true); };
   const [review, setReview] = useState<{ token: string; expiresAt: string; destinations: DestinationPreview[]; version: number } | null>(null);
   const [result, setResult] = useState<{ id: string; version: number; deliveries: Delivery[] } | null>(null), [retrying, setRetrying] = useState<string | null>(null);
@@ -76,7 +83,9 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
     loaded.current = initialDraftId;
     void api.draft(initialDraftId).then(({ draft: stored }) => {
       if (stored.status !== "draft") { setError(t("notEditable")); return; }
-      setState(stateFromDocument(stored.document, data.connections)); setDraft({ id: stored.id, version: stored.version });
+      const restored = stateFromDocument(stored.document, data.connections);
+      setState(restored); setDraft({ id: stored.id, version: stored.version }); draftRef.current = { id: stored.id, version: stored.version };
+      setSavedText(JSON.stringify(buildDocument(restored, data.connections))); setSaveFailed(false); setOpened((value) => value + 1); setDraftsOpen(false);
     }).catch(() => setError(t("draftMissing")));
   }, [api, data.connections, data.state, initialDraftId, t]);
 
@@ -156,16 +165,26 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
     const timer = setTimeout(() => setSlowCheck(true), 1000);
     return () => { clearTimeout(timer); setSlowCheck(false); };
   }, [previewing]);
-  const blockedText = uploading(state) ? t("blockedUploading") : selected.length === 0 ? t("blockedNoAccount") : !state.content.trim() && rootAttachments(state).length === 0 ? t("blockedEmpty") : previewing ? (slowCheck ? t("blockedChecking") : "")
+  const blockedText = uploading(state) ? t("blockedUploading") : selected.length === 0 ? (tried ? t("blockedNoAccount") : "") : !state.content.trim() && rootAttachments(state).length === 0 ? t("blockedEmpty") : previewing ? (slowCheck ? t("blockedChecking") : "")
     : issues.length ? t("blockedIssues", { count: issues.length }) : autoDmBlocked ? t("blockedAutoDm") : "";
 
   const writtenNow = JSON.stringify(buildDocument(state, data.connections));
-  async function persist() {
-    const body = buildDocument(stateRef.current, data.connections);
-    setSavedText(JSON.stringify(body));
-    if (!draft) { const created = await api.saveDraft(body); setDraft({ id: created.draft.id, version: created.draft.version }); return { id: created.draft.id, version: created.draft.version }; }
-    const saved = await api.change(draft.id, { action: "save", version: draft.version, document: body });
-    setDraft({ id: saved.draft.id, version: saved.draft.version }); return { id: saved.draft.id, version: saved.draft.version };
+  const hasWriting = state.content.trim() !== "" || state.attachments.length > 0 || state.thread.some((part) => part.text.trim() !== "") || Object.values(state.destinations).some((own) => own?.custom && own.content.trim() !== "");
+  const unsaved = !result && (draft ? writtenNow !== savedText : hasWriting);
+  async function store() {
+    const body = buildDocument(stateRef.current, data.connections), held = draftRef.current;
+    try {
+      const answer = held ? await api.change(held.id, { action: "save", version: held.version, document: body }) : await api.saveDraft(body);
+      const next = { id: answer.draft.id, version: answer.draft.version };
+      // Only now is it saved.
+      draftRef.current = next; setDraft(next); setSavedText(JSON.stringify(body)); setSaveFailed(false);
+      return next;
+    } catch (cause) { setSaveFailed(true); throw cause; }
+  }
+  function persist() {
+    const next = saving.current.catch(() => undefined).then(store);
+    saving.current = next;
+    return next;
   }
   async function run(kind: "save" | "schedule" | "publish", work: () => Promise<void>) {
     setBusy(kind); setError(""); setNotice(null);
@@ -184,14 +203,14 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
     }
     setAutoDm(emptyComposerAutoDm());
   }
-  const reset = () => { setWhenTarget(null); setState(emptyComposer(state.type)); setDraft(null); setPreviews([]); data.reload(); if (initialDraftId) router.replace(`/workspaces/${tenantId}/social/compose`); };
+  const reset = () => { setWhenTarget(null); setState(emptyComposer(state.type)); setDraft(null); draftRef.current = null; setSavedText(""); setSaveFailed(false); setTried(false); setOpened((value) => value + 1); setPreviews([]); data.reload(); if (initialDraftId) router.replace(`/workspaces/${tenantId}/social/compose`); };
   async function doSchedule(target: Target) {
     await run("schedule", async () => { const saved = await persist(); const done = await api.change(saved.id, { action: "schedule", version: saved.version, target }); void createAutoDmRules(done.draft.destinations); reset(); setNotice({ kind: "scheduled", id: done.draft.id });
       notify.success(t("scheduledToast")); if (back) router.push(backHref(tenantId, back, postFor(done.draft.destinations))); });
   }
   const startPublish = () => void run("publish", async () => {
     const saved = await persist(); const reviewed = await api.change(saved.id, { action: "review", version: saved.version });
-    setDraft({ id: reviewed.draft.id, version: reviewed.draft.version });
+    draftRef.current = { id: reviewed.draft.id, version: reviewed.draft.version }; setDraft(draftRef.current);
     setReview({ ...reviewed.review!, version: reviewed.draft.version });
   }).catch(() => undefined);
   async function confirmPublish() {
@@ -199,7 +218,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
     try {
       const done = await api.change(draft.id, { action: "publishNow", version: review.version, reviewToken: review.token, timezone: browserTimeZone() });
       void createAutoDmRules(done.draft.destinations);
-      setResult({ id: done.draft.id, version: done.draft.version, deliveries: done.draft.destinations }); setReview(null); setState(emptyComposer(state.type)); setDraft(null); setPreviews([]); data.reload();
+      setResult({ id: done.draft.id, version: done.draft.version, deliveries: done.draft.destinations }); setReview(null); setState(emptyComposer(state.type)); setDraft(null); draftRef.current = null; setSavedText(""); setOpened((value) => value + 1); setPreviews([]); data.reload();
     } catch (cause) { throw new Error(describe(cause)); }
   }
   // Results of a publish arrive from the worker: keep the list fresh while anything is still going out.
@@ -218,6 +237,20 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
     catch (cause) { notify.error(describe(cause)); }
   }
 
+  // Leaving (a link, Back, closing the tab) never drops what was written: it is kept as a draft and said so; only if that fails is the person asked.
+  const guard = useUnsavedChangesGuard(unsaved);
+  const { destination: leavingTo, setDestination: setLeavingTo } = guard;
+  // The guard holds back in-app addresses only, so the path of the one it held is enough.
+  const goTo = useCallback((href: string) => { const url = new URL(href, window.location.href); router.push(url.pathname + url.search + url.hash); }, [router]);
+  const keep = useRef<() => Promise<void>>(async () => undefined);
+  useEffect(() => { keep.current = async () => {
+    if (uploading(stateRef.current)) { setError(t("blockedUploading")); setAskLeave(true); return; }
+    try { await persist(); } catch (cause) { setError(describe(cause)); setAskLeave(true); return; }
+    notify.success(t("savedNotice"));
+    if (leavingTo) goTo(leavingTo);
+    setLeavingTo(null);
+  }; });
+  useEffect(() => { if (leavingTo) void keep.current(); }, [leavingTo]);
   const tz = browserTimeZone();
   if (data.state === "loading") return <div className="space-y-4" aria-busy="true"><Skeleton className="h-16 w-full" /><Skeleton className="h-64 w-full" /></div>;
   const frame = (body: React.ReactNode) => <div className="min-w-0 space-y-4"><SocialHeader tenantId={tenantId} active="compose" zone={tz} />{body}</div>;
@@ -230,6 +263,8 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   const mode = mediaMode(rootAttachments(state).filter((item) => item.phase === "ready"));
   // Shared by both layouts: the review step, the schedule manager and the drafts list.
   const overlays = <>
+    <ConfirmDialog tone="neutral" open={askLeave && leavingTo !== null} onOpenChange={(open) => { if (!open) { setAskLeave(false); setLeavingTo(null); } }}
+      title={leave("leaveTitle")} description={leave("leaveBody")} cancelLabel={leave("stay")} confirmLabel={leave("leave")} onConfirm={guard.leave} />
     <ReviewDialog open={review !== null} onOpenChange={(next) => { if (!next) setReview(null); }} destinations={review?.destinations ?? []} expiresAt={review?.expiresAt} onConfirm={confirmPublish} />
     <ScheduleManager key={manageNew ? "new" : "list"} tenantId={tenantId} open={manageOpen} onOpenChange={(open) => { setManageOpen(open); if (!open) setManageNew(false); }} schedules={data.schedules} onChanged={data.reload} startNew={manageNew} closeOnSave={manageNew} onCreated={setSchedule} />
     <Sheet open={draftsOpen} onOpenChange={setDraftsOpen}><SheetContent className="w-full overflow-y-auto sm:max-w-md" aria-describedby={undefined}>
@@ -255,7 +290,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   const reasonFor = (connection: (typeof data.connections)[number]) => connection.availability === "unavailable" ? t("accountNeedsAttention") : connection.capabilities.postTypes[state.type] === "unavailable" ? t("typeUnsupported", { platform: platformLabels[connection.platform] }) : undefined;
   // Below 1024px the composer is the full-screen phone layout (Harvest Mobile M7); same state, checks and server calls.
   if (phone) return <>
-    <PhoneComposer tenantId={tenantId} ministryName={ministryName} editing={draft !== null} saved={draft !== null && savedText === writtenNow} emoji={emoji} connections={data.connections} schedules={data.schedules} draftCount={data.drafts.length}
+    <PhoneComposer key={opened} tenantId={tenantId} ministryName={ministryName} editing={draft !== null} saved={draft !== null && savedText === writtenNow} saveFailed={saveFailed} onTried={() => setTried(true)} emoji={emoji} connections={data.connections} schedules={data.schedules} draftCount={data.drafts.length}
       state={state} setState={setState} selected={selected} mode={mode} previews={shownPreviews} autoDm={autoDm} onAutoDm={setAutoDm}
       blockedText={blockedText} off={off} busy={busy !== ""} error={error} notice={noticeView} results={resultsView}
       schedule={schedule} onSchedule={setSchedule} onManage={() => setManageOpen(true)} onDrafts={() => setDraftsOpen(true)} onNewSchedule={newSchedule} onDay={onDay}
@@ -272,7 +307,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
     else { setAsking("schedule"); setScheduleOpen(true); }
   };
   return <>
-    <DesktopComposer tenantId={tenantId} editing={draft !== null} saved={draft !== null && savedText === writtenNow} connections={data.connections} state={state} setState={setState} selected={selected} mode={mode} previews={shownPreviews}
+    <DesktopComposer key={opened} tenantId={tenantId} ministryName={ministryName} editing={draft !== null} saved={draft !== null && savedText === writtenNow} saveFailed={saveFailed} written={hasWriting} onTried={() => setTried(true)} connections={data.connections} state={state} setState={setState} selected={selected} mode={mode} previews={shownPreviews}
       autoDm={autoDm} onAutoDm={setAutoDm} blockedText={blockedText} off={off} busy={busy !== ""} error={error} notice={noticeView} results={resultsView} emoji={emoji} when={when}
       onWhen={() => { setAsking("when"); setScheduleOpen(true); }} onSchedule={scheduleNow} onSaveDraft={saveDraft} onPublishNow={startPublish} onDrafts={() => setDraftsOpen(true)} draftCount={data.drafts.length}
       onManage={() => setManageOpen(true)} onToggle={toggle} reasonFor={reasonFor} typeSupported={typeSupported} onDestination={setDestination}

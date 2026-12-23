@@ -1,7 +1,8 @@
 "use client";
 import Link from "next/link";
+import { useBackLayer } from "@/hooks/use-back-layer";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { joinParts } from "@/lib/social/join";
 import { CountLine } from "@/components/social/count-line";
 import { nearLimit, overBy } from "@/lib/social/counts";
 import { AppTile } from "@/components/phone-nav/app-dock";
@@ -46,7 +47,7 @@ export type PhoneComposerProps = {
   state: ComposerState; setState: (update: (current: ComposerState) => ComposerState) => void; selected: readonly ConnectionView[]; mode: "none" | "image" | "video";
   previews: readonly DestinationPreview[]; autoDm: ComposerAutoDm; onAutoDm: (next: ComposerAutoDm) => void;
   blockedText: string; off: boolean; busy: boolean; error: string; notice: React.ReactNode; results: React.ReactNode;
-  /** The text on screen is the stored draft. */ saved?: boolean; schedule: string; onSchedule: (id: string) => void; onManage: () => void; onNewSchedule: () => void; /** The day "Write for this day" asked for (yyyy-MM-dd). */ onDay?: string | null; onDrafts: () => void;
+  /** The text on screen is the stored draft. */ saved?: boolean; saveFailed: boolean; onTried: () => void; schedule: string; onSchedule: (id: string) => void; onManage: () => void; onNewSchedule: () => void; /** The day "Write for this day" asked for (yyyy-MM-dd). */ onDay?: string | null; onDrafts: () => void;
   onFiles: (files: File[], inPart?: boolean) => string[]; onMove: (from: number, to: number) => void; onRemove: (key: string) => void; onAlt: (key: string, text: string) => void;
   onToggle: (id: string) => void; onSaveDraft: () => void; onPublishNow: () => void; onConfirmSchedule: (target: Target) => Promise<void>;
   typeSupported: (type: ComposerState["type"]) => boolean; reasonFor: (connection: ConnectionView) => string | undefined;
@@ -63,6 +64,7 @@ export function PhoneComposer(props: PhoneComposerProps) {
   const version = useTranslations("SocialPublish.version"), counts = useTranslations("SocialPublish.count"), t = useTranslations("SocialPublish.phone"), composer = useTranslations("SocialPublish.composer"), d = useTranslations("SocialPublish.destination"), reason = useReason();
   const [tab, setTab] = useState("shared"), [view, setView] = useState<"compose" | "settings">("compose");
   const [accountsOpen, setAccountsOpen] = useState(false), [scheduleOpen, setScheduleOpen] = useState(false), [previewing, setPreviewing] = useState(false), [previewOpen, setPreviewOpen] = useState(false), [moreOpen, setMoreOpen] = useState(false);
+  useBackLayer({ open: view === "settings", onOpenChange: (open) => { if (!open) setView("compose"); } });
   const current = selected.find((connection) => connection.id === tab) ?? null;
   // Threads (M17): the post being edited on the open tab; the footer counter follows it.
   const [activePart, setActivePart] = useState(0), [focusToken, setFocusToken] = useState(0);
@@ -90,8 +92,8 @@ export function PhoneComposer(props: PhoneComposerProps) {
     : threadPartCount(text, chosen, state.type, index === 0 ? props.mode : "none");
   const threadMedia = useThreadMedia({ attachments: state.attachments, previews: props.previews, selected, platform: current?.platform ?? null, onFiles: props.onFiles, onRemove: props.onRemove, onAlt: props.onAlt });
   const activeCount = partCount(parts[active].text, active);
-  // A count only as the limit comes near; a thread says which post it belongs to.
-  const counter = nearLimit(activeCount) ? joinParts([parts.length > 1 ? String(active + 1) : "", counts("of", { used: activeCount.used, limit: activeCount.limit! })], " · ") : "";
+  // A count only as the limit comes near, and only where the post itself does not show one (thread posts and network tabs do).
+  const counter = !current && parts.length === 1 && nearLimit(activeCount) ? counts("of", { used: activeCount.used, limit: activeCount.limit! }) : "";
   const settingsOn = settingsInUse(state, props.autoDm);
   const options = (platform: SocialPlatform, patch: Partial<DestinationOptions>) => { const own = destinationOf(state, platform); props.onDestination(platform, { ...own, options: { ...own.options, ...patch } }); };
   const [panelOpen, setPanelOpen] = useState<Record<string, boolean>>({});
@@ -106,16 +108,18 @@ export function PhoneComposer(props: PhoneComposerProps) {
   const preview = current ? props.previews.find((item) => item.account.id === current.id) : undefined;
   const own = current ? hasOwnText(state, current.platform) : false;
   return <div className="group/composer fixed inset-0 z-40 flex flex-col bg-background" data-testid="phone-composer" data-tab={current ? current.platform : "shared"}>
-    <header className="flex min-h-14 shrink-0 items-center gap-2 px-4 pt-[calc(0.5rem+env(safe-area-inset-top))]">
-      <Button asChild variant="secondary" size="icon-responsive" className="rounded-full"><Link href={`/workspaces/${tenantId}/social/planner`} prefetch={false} aria-label={t("close")}><ArrowLeft aria-hidden="true" className="rtl:rotate-180" /></Link></Button>
+    <header className="phone-header-curve relative z-10 mb-3 flex min-h-14 shrink-0 items-center gap-2 px-4 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-1">
+      <PhoneRoundButton asChild label={t("close")}><Link href={`/workspaces/${tenantId}/social/planner`} prefetch={false}><ArrowLeft aria-hidden="true" className="size-[18px] rtl:rotate-180" /></Link></PhoneRoundButton>
       {/* "New post" and More at the far right; a wrapper margin, since the phone shell hides the h1 visually and any plain spacer just before it. */}
       {/* The list shell hides every h1 on a phone, so the title people see sits beside the one screen readers read. */}
       <h1 className="sr-only">{props.editing ? t("editPost") : t("newPost")}</h1>
       <div className="min-w-0 flex-1 text-center"><div aria-hidden="true" data-composer-title="" className="truncate text-base font-semibold">{props.editing ? t("editPost") : t("newPost")}</div>
-        {props.saved && <p role="status" data-phone-keep="" className="text-xs text-muted-foreground">{composer("savedState")}</p>}</div>
+        {props.saveFailed ? <div className="flex items-center justify-center gap-1"><p role="status" data-phone-keep="" className="text-xs font-medium text-destructive" data-testid="save-state">{composer("saveFailed")}</p>
+          <Button type="button" variant="link" size="responsive" className="-my-3 h-auto min-h-11 px-1 py-0 text-xs" onClick={props.onSaveDraft}>{composer("tryAgain")}</Button></div>
+          : props.saved && <p role="status" data-phone-keep="" className="text-xs text-muted-foreground" data-testid="save-state">{composer("savedState")}</p>}</div>
       <div className="flex items-center gap-2">
         <DropdownMenu open={moreOpen} onOpenChange={setMoreOpen}>
-          <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon-responsive" className="rounded-full" aria-label={t("more")}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
+          <DropdownMenuTrigger asChild><PhoneRoundButton label={t("more")}><MoreHorizontal aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-56">
             <DropdownMenuItem className="min-h-11" onSelect={() => setPreviewOpen(true)}><Eye aria-hidden="true" className="opacity-60" size={16} />{t("preview")}</DropdownMenuItem>
             <DropdownMenuItem className="min-h-11" disabled={props.busy} onSelect={props.onSaveDraft}><Save aria-hidden="true" className="opacity-60" size={16} />{composer("saveDraft")}</DropdownMenuItem>
@@ -130,7 +134,7 @@ export function PhoneComposer(props: PhoneComposerProps) {
       onValueChange={(value) => { if (value) setPreviewing(value === "preview"); }}>
       {(["write", "preview"] as const).map((value) => <ToggleGroupItem key={value} value={value} className="min-h-11 min-w-28 px-4">{t(value)}</ToggleGroupItem>)}
     </ToggleGroup>
-    {previewing && <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3" data-testid="phone-preview"><ComposerPreview state={state} connections={props.connections} previews={props.previews} /></div>}
+    {previewing && <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3" data-testid="phone-preview"><ComposerPreview bare ministryName={props.ministryName} state={state} connections={props.connections} previews={props.previews} /></div>}
     <div className={cn("shrink-0 px-4 pt-3", previewing && "hidden")}>
       <PhoneChips tenantId={tenantId} connections={selected} value={current ? current.id : "shared"} onValueChange={openTab} ownText={(connection) => hasOwnText(state, connection.platform)} reasonFor={props.reasonFor} />
     </div>
@@ -150,7 +154,7 @@ export function PhoneComposer(props: PhoneComposerProps) {
           <PhoneThread media={threadMedia} parts={parts} onChange={(next) => setState((value) => setThreadParts(value, null, next))} onFocusPart={setActivePart} count={partCount} focus={{ index: active, token: focusToken }}
             label={(index, total) => t("threadPart", { index: index + 1, total })} placeholder={(index) => index === 0 ? t("writePost") : t("addToThreadHint")}
             firstAside={<PhoneDictation className="shrink-0 pt-1" dictation={dictation} />} />
-          {parts.length < maxThreadParts && <PhoneThreadAdd onAdd={() => addPart(null)} />}
+          {parts.length < maxThreadParts && <div className="sticky bottom-0 z-10 flex flex-col bg-background"><PhoneThreadAdd onAdd={() => addPart(null)} /></div>}
                   </div> : <div className="flex min-h-[32dvh] flex-1 items-start gap-2">
           <Textarea aria-label={composer("text")} placeholder={t("writePost")} value={state.content} onChange={(event) => { const content = event.target.value; setState((value) => ({ ...value, content })); }}
             className="min-h-[32dvh] flex-1 self-stretch resize-none border-0 bg-transparent px-0 text-[17px] shadow-none focus-visible:ring-0 dark:bg-transparent" />
@@ -175,9 +179,9 @@ export function PhoneComposer(props: PhoneComposerProps) {
             {threadOn && <p className="text-sm text-muted-foreground" data-testid="phone-thread-label">{t("threadPost", { index: 1, total: parts.length, platform: platformLabels[current.platform] })}</p>}
             <Textarea aria-label={d("textFor", { platform: platformLabels[current.platform] })} placeholder={t("writeFor", { platform: platformLabels[current.platform] })}
               value={own ? destinationText(state, current.platform) : ""} onChange={(event) => { const text = event.target.value; setState((value) => editPlatformText(value, current.platform, text)); }}
-              className="min-h-40 resize-none border-0 bg-transparent px-0 text-[17px] shadow-none focus-visible:ring-0 dark:bg-transparent" />
+              className="min-h-16 resize-none border-0 bg-transparent px-0 text-[17px] shadow-none focus-visible:ring-0 dark:bg-transparent" />
           </>}
-          {!own && state.content && <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground" data-testid="phone-synced-text">{state.content}</p>}
+          {!own && state.content && <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground" data-testid="phone-synced-text">{destinationText(state, current.platform)}</p>}
           {!own && parts.slice(1).map((part, index) => <div key={part.key} className="border-t pt-2" data-testid="phone-synced-part">
             <p className="text-xs text-muted-foreground">{t("threadPost", { index: index + 2, total: parts.length, platform: platformLabels[current.platform] })}</p>
             <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">{part.text}</p></div>)}
@@ -191,11 +195,11 @@ export function PhoneComposer(props: PhoneComposerProps) {
         </div>
       </>}
     </div>
-    {!current && <div className="shrink-0 px-4"><PhoneMediaStrip attachments={rootAttachments(state)} onMove={props.onMove} onRemove={props.onRemove} onAlt={props.onAlt} /></div>}
-    {!current && <PhoneDictationStatus dictation={dictation} />}
+    {!current && !previewing && <div className="shrink-0 px-4"><PhoneMediaStrip attachments={rootAttachments(state)} onMove={props.onMove} onRemove={props.onRemove} onAlt={props.onAlt} /></div>}
+    {!current && !previewing && <PhoneDictationStatus dictation={dictation} />}
     {props.blockedText && <p role="status" className="shrink-0 truncate px-4 py-1 text-sm text-muted-foreground" data-testid="blocked-reason">{props.blockedText}</p>}
     <div className="shrink-0 px-4 pb-[calc(0.25rem+env(safe-area-inset-bottom))]">
-      <div className="flex items-center gap-1 border-t pt-2" data-testid="phone-toolbar">
+      <div className={cn("flex items-center gap-1 border-t pt-2", previewing && "hidden")} data-testid="phone-toolbar">
         {!current && <PhoneAttachMenu onFiles={(files) => { props.onFiles(files); }} />}
         {!current && <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon-responsive" aria-label={composer("emoji")}><Laugh aria-hidden="true" className="size-5" /></Button></PopoverTrigger>
           <PopoverContent side="top" align="start" className="w-64"><div className="grid grid-cols-6 gap-1" role="group" aria-label={composer("emoji")}>{props.emoji.map((value) => <button key={value} type="button"
@@ -213,8 +217,8 @@ export function PhoneComposer(props: PhoneComposerProps) {
         <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{composer("when")}</span><span className="block truncate text-xs text-muted-foreground">{props.onDay ?? props.schedules.find((item) => item.id === props.schedule)?.name ?? composer(props.schedules.length ? "nextSlot" : "chooseATime")}</span></span>
         <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground rtl:rotate-180" />
       </button>
-      <Button type="button" className="mt-2 h-12 w-full rounded-full text-[15px] font-semibold" data-testid="phone-schedule" aria-disabled={props.busy || undefined}
-        onClick={() => { if (!props.busy) setScheduleOpen(true); }}>{t("schedule")}</Button>
+      <div data-density="comfortable"><Button type="button" className="mt-2 h-12 w-full rounded-full text-[15px] font-semibold" data-testid="phone-schedule" aria-disabled={props.busy || undefined}
+        onClick={() => { if (props.busy) return; if (selected.length === 0) props.onTried(); else setScheduleOpen(true); }}>{t("schedule")}</Button></div>
       </div>
     </div>
     <PhoneAccountSheet open={accountsOpen} onOpenChange={setAccountsOpen} tenantId={tenantId} connections={props.connections} selected={state.connectionIds} onToggle={props.onToggle}

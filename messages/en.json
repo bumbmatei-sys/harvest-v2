@@ -5472,7 +5472,9 @@
       "options": "Post options",
       "when": "When",
       "setTime": "Set time",
-      "chooseATime": "Choose a time"
+      "chooseATime": "Choose a time",
+      "saveFailed": "Couldn't save",
+      "tryAgain": "Try again"
     },
     "destination": {
       "unavailableOn": "Not available on {platform}",
@@ -5503,7 +5505,8 @@
       "nothingMore": "Nothing more to set for this platform.",
       "moreFor": "More for {platform}",
       "firstComment": "First comment",
-      "firstCommentFor": "First comment for {platform}"
+      "firstCommentFor": "First comment for {platform}",
+      "nothingExtra": "Nothing extra"
     },
     "media": {
       "dropHint": "Drop files here or add them.",
@@ -5985,7 +5988,8 @@
       "everything": "Everything as one post",
       "tooLongWhole": "Everything would be too long for {platform}.",
       "choice": "What {platform} gets",
-      "picturesLeftOut": "Pictures on later posts are not sent to {platform}."
+      "picturesLeftOut": "Pictures on later posts are not sent to {platform}.",
+      "cutsLink": "A link is longer than one post, so it is cut."
     },
     "version": {
       "same": "Same as the others",
