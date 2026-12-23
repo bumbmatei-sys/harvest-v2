@@ -1,6 +1,8 @@
 import { normalizeSocialText, platformCharacterCounters } from "./characters";
 import { maxThreadParts, supportsThread, type SocialPlatform } from "./platforms";
-import { destinationText, destinationThread, mediaMode, destinationMedia, threadKey, type ComposerState } from "./composer-state";
+import { joinThread } from "./composer";
+import { resetToShared } from "./phone-composer";
+import { destinationOf, destinationText, mediaMode, destinationMedia, threadKey, type ComposerState } from "./composer-state";
 
 /** Whether one post of a thread fits every chosen network that publishes threads (and the byte limit Bluesky also has). */
 export function fitsEveryThreadNetwork(text: string, platforms: readonly SocialPlatform[]) {
@@ -11,7 +13,13 @@ export function fitsEveryThreadNetwork(text: string, platforms: readonly SocialP
   });
 }
 
-const sentences = (text: string) => Array.from(new Intl.Segmenter("en", { granularity: "sentence" }).segment(text), ({ segment }) => segment);
+/** A link still being read at the end of a piece: the sentence rules see "?" or "." inside it as an end. */
+const openLink = /(:\/\/|\bwww\.|[\p{L}\p{N}-]+\.\p{L}{2,}\/)\S*$/iu;
+const sentences = (text: string) => Array.from(new Intl.Segmenter("en", { granularity: "sentence" }).segment(text), ({ segment }) => segment)
+  .reduce<string[]>((all, segment) => { const before = all.at(-1); if (before !== undefined && openLink.test(before) && !/^\s/.test(segment)) all[all.length - 1] += segment; else all.push(segment); return all; }, []);
+/** True when a link is longer than one post by itself, so splitting has to cut it (and says so). */
+export const cutsLink = (text: string, platforms: readonly SocialPlatform[]) =>
+  (normalizeSocialText(text).match(/\S+/gu) ?? []).some((word) => openLink.test(word) && !fitsEveryThreadNetwork(word, platforms));
 const words = (text: string) => text.match(/\S+\s*/gu) ?? [];
 const letters = (text: string) => Array.from(new Intl.Segmenter("en", { granularity: "grapheme" }).segment(text), ({ segment }) => segment);
 
@@ -52,11 +60,18 @@ export function strictestOver(state: ComposerState, platforms: readonly SocialPl
 export const applyThread = (state: ComposerState, parts: readonly string[]): ComposerState =>
   ({ ...state, content: parts[0] ?? "", thread: parts.slice(1).map((text) => ({ key: threadKey(), text })) });
 
+/** Undoes a split: the text and the thread as they were. Pictures, accounts and own versions changed since stay. */
+export const undoSplit = (state: ComposerState, before: ComposerState): ComposerState => ({ ...state, content: before.content, thread: before.thread });
+
 /** The whole shared thread as one text, for a network without threads; null when it does not fit there. */
 export function wholeFor(state: ComposerState, platform: SocialPlatform): string | null {
-  const text = [state.content, ...state.thread.map((part) => part.text)].map((part) => part.trim()).filter(Boolean).join("\n\n");
+  const text = joinThread(state.content, state.thread.map((part) => part.text));
   const count = platformCharacterCounters[platform](text, { type: state.type, media: mediaMode(destinationMedia(state, platform)) });
   return count.remaining !== null && count.remaining < 0 ? null : text;
 }
-/** Whether a network without threads currently receives everything (as its own text) rather than the first part. */
-export const getsWhole = (state: ComposerState, platform: SocialPlatform) => !destinationThread(state, platform).length && state.thread.length > 0 && destinationText(state, platform) === wholeFor(state, platform);
+/** Chooses what a network without threads gets: the first part, or everything as one post. Only the choice is kept. */
+export function chooseWhole(state: ComposerState, platform: SocialPlatform, whole: boolean): ComposerState {
+  const base = resetToShared(state, platform), own = base.destinations[platform]!;
+  return { ...base, destinations: { ...base.destinations, [platform]: { ...own, whole } } };
+}
+export const getsWhole = (state: ComposerState, platform: SocialPlatform) => !destinationOf(state, platform).custom && destinationOf(state, platform).whole === true;

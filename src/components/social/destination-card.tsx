@@ -45,11 +45,14 @@ export function DestinationCard({ connection, type, state, count, attachments, p
   const video = ready.find((item) => item.kind === "video"), frame = (options.format === "reel" ? connection.mediaCapabilities.reel : connection.mediaCapabilities.post)?.frame;
   const over = count.limit !== null && count.used > count.limit, errors = preview?.errors.filter((code) => !code.startsWith("MEDIA_") && !code.startsWith("ALT_")) ?? [];
   const counter = count.limit === null ? t("counterNone", { used: count.used }) : t(count.rule === "estimate" ? "counterEstimate" : "counter", { used: count.used, limit: count.limit });
+  // What this network has beyond the post itself, in a line under its name.
+  const extras = [options.format ? t(options.format) : "", options.title, options.subreddit, options.boardId ? t("board") : "", options.channelId ? t("channel") : "",
+    options.coverTimeMs !== null || options.coverFileId ? t("cover") : "", state.mediaKeys !== null ? t("items", { count: state.mediaKeys.length, max: maxItems ?? state.mediaKeys.length }) : ""].filter(Boolean);
   return <Collapsible open={open} onOpenChange={onOpenChange} className="rounded-lg border bg-card" data-testid="destination-card" data-platform={platform}>
     <CollapsibleTrigger className="flex min-h-14 w-full items-center gap-3 rounded-lg px-3 py-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
       <PlatformLogo colored platform={platform} className="size-4 shrink-0" />
       <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{bare ? t("moreFor", { platform: label }) : label}</span>
-        <span className={cn("block truncate text-xs", over || errors.length ? "font-medium text-destructive" : "text-muted-foreground")}>{joinParts([state.custom ? t("custom") : t("same"), nearLimit(count) ? counter : ""])}</span></span>
+        <span className={cn("block truncate text-xs", over || errors.length ? "font-medium text-destructive" : "text-muted-foreground")}>{bare ? joinParts([...extras, nearLimit(count) ? counter : ""]) || t("nothingExtra") : joinParts([state.custom ? t("custom") : t("same"), nearLimit(count) ? counter : ""])}</span></span>
       <ChevronRight className={cn("size-4 shrink-0 transition-transform", open && "rotate-90")} aria-hidden="true" />
     </CollapsibleTrigger>
     <CollapsibleContent className="space-y-3 px-3 pb-3">

@@ -49,10 +49,11 @@ test("split into a thread on a computer: both networks get the right words", asy
   await page.getByRole("menuitem", { name: "Save draft" }).click();
   await expect(page.getByTestId("composer-notice")).toContainText("Draft saved.");
   const drafts = (await (await page.request.get(`/api/workspaces/${tenant}/social/drafts?limit=5`)).json()).drafts as { id: string }[];
-  const saved = (await (await page.request.get(`/api/workspaces/${tenant}/social/drafts/${drafts[0].id}`)).json()).draft.document as { content: string; thread: string[]; variants: { facebook: { content: string } } };
+  const saved = (await (await page.request.get(`/api/workspaces/${tenant}/social/drafts/${drafts[0].id}`)).json()).draft.document as { content: string; thread: string[]; variants: { facebook: unknown } };
   expect(saved.thread).toHaveLength(1);
   expect(`${saved.content} ${saved.thread[0]}`).toBe(long);
-  expect(saved.variants.facebook.content.replace(/\s+/g, " ")).toBe(long);
+  // "Everything as one post" is stored as the choice; the text is built from the thread when it is shown or sent.
+  expect(saved.variants.facebook).toEqual({ mode: "same", wholeThread: true });
 });
 
 test("split into a thread on a phone", async ({ page }) => {

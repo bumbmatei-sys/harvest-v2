@@ -1,10 +1,10 @@
 /** Derived from Shadcn UI Kit item switch-card1 (premium), registry retrieved 2026-12-03, approved 2026-12-03 (Harvest Mobile M7). Kit code; local changes: docs/ui-sources.md. */
 "use client";
 
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { useId } from "react";
 import { ArrowLeft, Link2, MessageCircle, Repeat2, Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -59,8 +59,8 @@ export function PhonePostSettings({ tenantId, state, connections, mode, autoDm, 
   const tiktok = connections.some((connection) => connection.platform === "tiktok") ? destinationOf(state, "tiktok").options : null;
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="phone-post-settings">
-      <header className="grid min-h-14 shrink-0 grid-cols-[2.75rem_1fr_2.75rem] items-center gap-2 px-4 pt-[calc(0.5rem+env(safe-area-inset-top))]">
-        <Button type="button" variant="secondary" size="icon-responsive" className="rounded-full" aria-label={t("back")} onClick={onBack}><ArrowLeft aria-hidden="true" /></Button>
+      <header className="phone-header-curve relative z-10 mb-1 grid min-h-14 shrink-0 grid-cols-[2.75rem_1fr_2.75rem] items-center gap-2 px-4 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-1">
+        <PhoneRoundButton label={t("back")} onClick={onBack}><ArrowLeft aria-hidden="true" className="size-[18px] rtl:rotate-180" /></PhoneRoundButton>
         <h1 className="text-center text-[17px] font-semibold">{t("settingsTitle")}</h1>
       </header>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">

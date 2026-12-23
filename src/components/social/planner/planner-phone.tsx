@@ -29,7 +29,7 @@ export function PlannerPhone({ tenantId, zone, weekStart, day, onDay, entries, l
   const shown = onDate(day), today = isSameDay(day, new Date());
   const month = format(day, "MMMM"), heading = today ? t("today") : format(day, "EEEE, MMMM d");
   return <div className="fixed inset-0 z-[41] flex flex-col bg-background" data-testid="planner-phone">
-    <header className="flex min-h-14 shrink-0 items-center gap-2.5 px-3.5 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-2">
+    <header className="phone-header-curve relative z-10 mb-3 flex min-h-14 shrink-0 items-center gap-2.5 px-3.5 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-2">
       <PhoneRoundButton asChild label={t("back")}><Link href={backHref}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Link></PhoneRoundButton>
       <h1 className="sr-only">{t("plannerTitle")}</h1>
       <Button type="button" variant="ghost" className="min-h-11 px-2 text-xl font-semibold" aria-label={t("pickDay", { month })} onClick={() => setPicking(true)} data-testid="calendar-title">{month}<ChevronDown aria-hidden="true" /></Button>

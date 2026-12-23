@@ -132,7 +132,7 @@ test("phone composer: accounts, tabs, own text, attachments, post settings and s
     await expect(page.getByTestId("phone-card-counter")).toContainText("12 too long");
     await composer.getByRole("textbox", { name: "Text for X" }).fill("x".repeat(259));
     await expect(page.getByTestId("phone-card-counter")).toHaveText("259 of 280");
-    await expect(page.getByTestId("phone-counter")).toHaveText("259 of 280");
+    await expect(page.getByTestId("phone-counter")).toHaveText("");
     await composer.getByRole("textbox", { name: "Text for X" }).fill("Worship Sunday 10am. All welcome.");
     await expect(page.getByTestId("phone-card-counter")).toHaveCount(0);
     await expect(chip("twitter")).toHaveAttribute("data-own", "true");

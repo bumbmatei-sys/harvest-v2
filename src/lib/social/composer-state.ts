@@ -1,5 +1,5 @@
 import { platformCharacterCounters, type CharacterCount } from "./characters";
-import type { ComposerInput, ComposerOptions } from "./composer";
+import { joinThread, type ComposerInput, type ComposerOptions } from "./composer";
 import { mediaKind, mediaRulesFor, type MediaKind } from "./media";
 import type { ConnectionView } from "./api";
 import { supportsThread, type DraftType, type SocialPlatform } from "./platforms";
@@ -25,7 +25,7 @@ export type DestinationOptions = {
 /** A post after the first in a thread; the key only keeps the editor's rows stable. */
 export type ThreadPart = { key: string; text: string };
 export const threadKey = () => globalThis.crypto.randomUUID();
-export type DestinationState = { custom: boolean; content: string; /** Its own thread after its own first post (used while `custom`). */ thread: ThreadPart[]; /** null: every attachment. */ mediaKeys: string[] | null; options: DestinationOptions };
+export type DestinationState = { custom: boolean; content: string; /** Its own thread after its own first post (used while `custom`). */ thread: ThreadPart[]; /** null: every attachment. */ mediaKeys: string[] | null; /** A network without threads gets the whole thread as one post (while it has no own text). */ whole?: boolean; options: DestinationOptions };
 export type ComposerState = {
   type: DraftType; content: string; /** The shared thread after the first post; only thread platforms publish it. */ thread: ThreadPart[]; connectionIds: string[]; attachments: Attachment[]; shared: SharedOptions;
   /** Per platform, as the draft API keys its variants. */
@@ -38,7 +38,8 @@ export const emptyDestination = (): DestinationState => ({ custom: false, conten
 export const emptyComposer = (type: DraftType = "post"): ComposerState => ({ type, content: "", thread: [], connectionIds: [], attachments: [], shared: emptyShared(), destinations: {} });
 
 export const destinationOf = (state: ComposerState, platform: SocialPlatform): DestinationState => state.destinations[platform] ?? emptyDestination();
-export const destinationText = (state: ComposerState, platform: SocialPlatform) => { const own = destinationOf(state, platform); return own.custom ? own.content : state.content; };
+export const destinationText = (state: ComposerState, platform: SocialPlatform) => { const own = destinationOf(state, platform);
+  return own.custom ? own.content : own.whole && !supportsThread(platform) ? joinThread(state.content, state.thread.map(part => part.text)) : state.content; };
 /** The thread after the first post that this platform publishes: its own when it has its own text, else the shared one (thread platforms only). */
 export const destinationThread = (state: ComposerState, platform: SocialPlatform): ThreadPart[] => {
   const own = destinationOf(state, platform);
@@ -105,10 +106,11 @@ export function buildDocument(state: ComposerState, connections: readonly (Caps 
     const options = buildOptions(connection, state.type, state.shared, own.options, mediaMode(items));
     const customMedia = own.mediaKeys !== null;
     const ownThread = own.custom && state.type === "post" && own.thread.length ? { thread: own.thread.map(part => part.text) } : {};
-    if (own.custom || customMedia) variants[platform] = { mode: "custom", ...(own.custom ? { content: own.content, ...ownThread } : {}), ...(customMedia ? { media: media(items) } : {}), ...(options ? { options } : {}) };
-    else if (options) variants[platform] = { mode: "same", options };
+    const whole = !own.custom && own.whole && !supportsThread(platform) && state.type === "post" ? { wholeThread: true as const } : {};
+    if (own.custom || customMedia) variants[platform] = { mode: "custom", ...whole, ...(own.custom ? { content: own.content, ...ownThread } : {}), ...(customMedia ? { media: media(items) } : {}), ...(options ? { options } : {}) };
+    else if (options || whole.wholeThread) variants[platform] = { mode: "same", ...whole, ...(options ? { options } : {}) };
   }
-  const thread = state.type === "post" && state.thread.length && platforms.some(supportsThread) ? { thread: state.thread.map(part => part.text) } : {};
+  const thread = state.type === "post" && state.thread.length && (platforms.some(supportsThread) || platforms.some(platform => destinationOf(state, platform).whole)) ? { thread: state.thread.map(part => part.text) } : {};
   return { type: state.type, content: state.content, ...thread, media: media(state.attachments.filter(item => item.phase === "ready")), connectionIds: state.connectionIds, variants };
 }
 
@@ -142,8 +144,8 @@ export function stateFromDocument(document: ComposerInput): ComposerState {
       if (source.tiktok) options.tiktokPrivacy = source.tiktok.privacy; // the confirmation is never restored: it is given again before each send
     }
     state.destinations[platform] = variant.mode === "custom"
-      ? { custom: variant.content !== undefined, content: variant.content ?? "", thread: parts(variant.thread), mediaKeys: variant.media ? variant.media.map(item => item.fileId) : null, options }
-      : { ...emptyDestination(), options };
+      ? { custom: variant.content !== undefined, content: variant.content ?? "", thread: parts(variant.thread), mediaKeys: variant.media ? variant.media.map(item => item.fileId) : null, options, ...(variant.wholeThread ? { whole: true } : {}) }
+      : { ...emptyDestination(), options, ...(variant.wholeThread ? { whole: true } : {}) };
   }
   return state;
 }

@@ -88,7 +88,8 @@ test("phone composer threads: add, write and remove posts; own thread per platfo
   await expect(parts.nth(2).getByTestId("phone-thread-count")).toHaveText("");
   await parts.nth(2).getByRole("textbox").fill("y".repeat(230));
   await expect(parts.nth(2).getByTestId("phone-thread-count")).toHaveText("230 of 280");
-  await expect(page.getByTestId("phone-counter")).toHaveText("3 · 230 of 280");
+  // The post shows its own count, so the toolbar does not repeat it.
+  await expect(page.getByTestId("phone-counter")).toHaveText("");
   await parts.nth(2).getByRole("textbox").fill("Week two: peace.");
   await expect(composer.getByTestId("no-threads")).toContainText("Facebook has no threads.");
   await expect(composer.getByTestId("no-threads").getByRole("radio", { name: "First part only" })).toBeChecked();

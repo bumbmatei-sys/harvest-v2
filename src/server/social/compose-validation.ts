@@ -1,7 +1,7 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { Transaction } from "../../db/client";
 import { files, socialConnections } from "../../db/schema";
-import type { ComposerInput, ComposerOptions } from "../../lib/social/composer";
+import { contentFor, type ComposerInput, type ComposerOptions } from "../../lib/social/composer";
 import { platformCharacterCounters } from "../../lib/social/characters";
 import { mediaFileErrors, mediaKind, mediaRulesFor, mediaRulesVersion, type ReadyMedia } from "../../lib/social/media";
 import { platformCapabilities, supportsThread, type DraftType, type SocialPlatform } from "../../lib/social/platforms";
@@ -143,7 +143,7 @@ export async function inspectComposer(tx: Transaction, tenantId: string, input: 
   const filesById = new Map(rows.map(file => [file.id, { ...file, ...file.metadata }]));
   const previews = connections.map(connection => {
     const variant = input.variants[connection.platform];
-    const content = variant?.mode === "custom" ? variant.content ?? input.content : input.content;
+    const content = contentFor(input, connection.platform);
     const attachments = variant?.mode === "custom" ? variant.media ?? input.media : input.media;
     const options = variant?.options;
     const attachmentsResult = inspectAttachments(connection.platform, input.type, options, attachments, filesById);

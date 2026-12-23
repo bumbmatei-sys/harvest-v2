@@ -10,7 +10,7 @@ import { useSettings } from "@/components/settings/settings-context";
  */
 export function SettingsLink({ section, onClick, ...props }: Omit<ComponentProps<typeof Link>, "prefetch"> & { section: SettingsSectionId }) {
   const settings = useSettings();
-  return <Link prefetch={false} {...props} onClick={(event) => {
+  return <Link prefetch={false} {...props} data-settings-link={settings ? "" : undefined} onClick={(event) => {
     onClick?.(event);
     if (!settings || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
     event.preventDefault(); settings.open(section, event.currentTarget);

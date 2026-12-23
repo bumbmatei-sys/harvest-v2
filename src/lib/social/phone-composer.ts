@@ -1,6 +1,6 @@
 import { socialMediaMimes } from "./media";
 import { platformCharacterCounters, type CharacterCount } from "./characters";
-import { destinationOf, destinationThread, threadKey, type ComposerState, type ThreadPart } from "./composer-state";
+import { destinationOf, destinationText, destinationThread, threadKey, type ComposerState, type DestinationState, type ThreadPart } from "./composer-state";
 import type { ComposerAutoDm } from "./auto-dm-composer";
 import { maxThreadParts, supportsThread, type DraftType, type SocialPlatform } from "./platforms";
 
@@ -21,18 +21,24 @@ export const hasOwnText = (state: ComposerState, platform: SocialPlatform) => de
 /** "Customize": the platform gets its own text, starting from the shared post. */
 export function customize(state: ComposerState, platform: SocialPlatform): ComposerState {
   const own = destinationOf(state, platform);
-  return { ...state, destinations: { ...state.destinations, [platform]: { ...own, custom: true, content: state.content, thread: supportsThread(platform) ? state.thread.map((part) => ({ key: threadKey(), text: part.text })) : [] } } };
+  return { ...state, destinations: { ...state.destinations, [platform]: { ...own, whole: false, custom: true, content: destinationText(state, platform), thread: supportsThread(platform) ? state.thread.map((part) => ({ key: threadKey(), text: part.text })) : [] } } };
 }
 /** "Reset to shared": the platform follows the shared post again and its own text is dropped. */
 export function resetToShared(state: ComposerState, platform: SocialPlatform): ComposerState {
   const own = destinationOf(state, platform);
-  return { ...state, destinations: { ...state.destinations, [platform]: { ...own, custom: false, content: "", thread: [] } } };
+  return { ...state, destinations: { ...state.destinations, [platform]: { ...own, whole: false, custom: false, content: "", thread: [] } } };
+}
+/** Undoes "Use the shared text again" for that network alone: what other networks say since then stays. */
+export function restoreDestination(state: ComposerState, platform: SocialPlatform, before: DestinationState | undefined): ComposerState {
+  const destinations = { ...state.destinations };
+  if (before) destinations[platform] = before; else delete destinations[platform];
+  return { ...state, destinations };
 }
 /** Typing on a platform tab: the text stays on that platform (it becomes its own text if it was synced). */
 export function editPlatformText(state: ComposerState, platform: SocialPlatform, content: string): ComposerState {
   const own = destinationOf(state, platform);
   const thread = own.custom ? own.thread : customize(state, platform).destinations[platform]!.thread;
-  return { ...state, destinations: { ...state.destinations, [platform]: { ...own, custom: true, content, thread } } };
+  return { ...state, destinations: { ...state.destinations, [platform]: { ...own, whole: false, custom: true, content, thread } } };
 }
 
 // Threads (M17, Eden 12, 05, 06): the editor works on every post of a thread, the first included. The first post is the text (shared or the platform's own);

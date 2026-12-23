@@ -5472,7 +5472,9 @@
       "options": "Post options",
       "when": "When",
       "setTime": "Set time",
-      "chooseATime": "Choose a time"
+      "chooseATime": "Choose a time",
+      "saveFailed": "Couldn't save",
+      "tryAgain": "Try again"
     },
     "destination": {
       "unavailableOn": "Not available on {platform}",
@@ -5501,7 +5503,8 @@
       "accepted": "Accepted",
       "rejected": "Rejected: {reasons}",
       "nothingMore": "Nothing more to set for this platform.",
-      "moreFor": "More for {platform}"
+      "moreFor": "More for {platform}",
+      "nothingExtra": "Nothing extra"
     },
     "media": {
       "dropHint": "Drop files here or add them.",
@@ -5981,7 +5984,8 @@
       "firstOnly": "First part only",
       "everything": "Everything as one post",
       "tooLongWhole": "Everything would be too long for {platform}.",
-      "choice": "What {platform} gets"
+      "choice": "What {platform} gets",
+      "cutsLink": "A link is longer than one post, so it is cut."
     },
     "version": {
       "same": "Same as the others",
