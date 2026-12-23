@@ -268,6 +268,7 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
   row("/files", "POST", { staff: writers, denied: 403 }, 201, { name: "matrix.png", mime: "image/png", size: 12, checksum: "a".repeat(64) }),
   row("/files/[fileId]/confirm", "POST", { staff: writers, denied: 403 }, 404),
   row("/files/[fileId]/download", "GET", p("workspace:read", 403), 404),
+  row("/files/[fileId]/picture", "GET", p("workspace:read", 403), 404),
   // Follow-up
   row("/followup-cases", "POST", p("followup:manage", 403), 200, {}),
   row("/followup-cases/[caseId]", "PATCH", p("followup:manage", 403), 404, { assigneeId: null, version: 1 }),
