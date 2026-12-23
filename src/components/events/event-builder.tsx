@@ -70,13 +70,13 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
   tenantId: string; ministry: { name: string; logoUrl: string | null }; eventId: string; initial: EventItem | null; initialFields: EventFields;
   initialPage: EventPublicPage | null; listHref: string; rosterHref: string | null; /** The event's own page, once it is published. */ teamHref: string;
   /** Duplicate only: the join link carried over from the original, named so it is noticed. */ copiedJoinLink?: string;
-  /** Chosen in the event page's menu: open that question straight away. */ intent?: "cancel" | "end";
+  /** Chosen on the event's page: open that question, or where it is listed, straight away. */ intent?: "cancel" | "end" | "share";
 }) {
   const t = useTranslations("EventBuilder"), events = useTranslations("Events"), drafts = useTranslations("LinkedDrafts"), format = useFormatter(), locale = useLocale(), request = useCrmRequest(), router = useRouter();
   const [data, setData] = useState<EventItem | null>(initial), [saved, setSaved] = useState(initialFields), [fields, setFields] = useState(initialFields);
   const [page, setPage] = useState<EventPublicPage>(initialPage ?? hidden), [pageBusy, setPageBusy] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [stale, setStale] = useState(false);
-  const [panel, setPanel] = useState<Panel>(null), [coverBusy, setCoverBusy] = useState(false);
+  const [panel, setPanel] = useState<Panel>(intent === "share" ? "who" : null), [coverBusy, setCoverBusy] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(intent === "cancel" && !initial?.series), [endHelp, setEndHelp] = useState(intent === "end" && !!initial?.series);
   const [ask, setAsk] = useState<"save" | "publish" | "cancel" | "end" | null>(intent === "cancel" && initial?.series ? "cancel" : null), [revision, setRevision] = useState(0);
   const [info, setInfo] = useState<SeriesInfo | null>(null);
