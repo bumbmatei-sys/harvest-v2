@@ -11,14 +11,22 @@ import { EditorToolbar } from "@/components/docs/editor/toolbar";
 export function KeyboardBar({ editor, onPlus }: { editor: Editor; onPlus: () => void }) {
   const [focused, setFocused] = useState(editor.isFocused), [offset, setOffset] = useState(0), bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const focus = () => setFocused(true);
+    // The row appears only once a press on the text is over. Drawn while the finger (or button) is still down, it can sit under it: the release then lands on
+    // the row, the editor never takes the tapped position and what is typed next goes where the cursor was before (the start of the note).
+    let pressed = false;
+    const down = () => { pressed = true; };
+    const up = () => { if (!pressed) return; pressed = false; setTimeout(() => { if (!editor.isDestroyed && editor.isFocused) setFocused(true); }, 0); };
+    const text = editor.view.dom;
+    text.addEventListener("pointerdown", down);
+    window.addEventListener("pointerup", up); window.addEventListener("pointercancel", up);
+    const focus = () => { if (!pressed) setFocused(true); };
     const blur = () => setTimeout(() => {
       const active = document.activeElement;
       if (active && (bar.current?.contains(active) || active.closest('[role="menu"]'))) return;
       setFocused(editor.isFocused);
     }, 0);
     editor.on("focus", focus); editor.on("blur", blur);
-    return () => { editor.off("focus", focus); editor.off("blur", blur); };
+    return () => { editor.off("focus", focus); editor.off("blur", blur); text.removeEventListener("pointerdown", down); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", up); };
   }, [editor]);
   useEffect(() => {
     const view = window.visualViewport;
