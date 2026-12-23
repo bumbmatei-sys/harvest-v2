@@ -3020,7 +3020,8 @@
     "imagePng": "Image (PNG)",
     "designSvg": "For designers (SVG)",
     "copyShare": "Copy link",
-    "joins": "Joins from this page"
+    "joins": "Joins from this page",
+    "formValue": "{name} (version {version})"
   },
   "Intake": {
     "unavailable": "This response form is unavailable. Free resources are still available.",

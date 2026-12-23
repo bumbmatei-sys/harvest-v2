@@ -121,8 +121,9 @@ test("HC-03: organizer lifecycle, exports and guest revocation in a real browser
   // Publish through the checklist dialog.
   await card.getByRole("button", { name: "Publish", exact: true }).click();
   const publish = page.getByRole("dialog", { name: "Publish this link?" });
-  await expect(publish.getByText("The campaign is not archived")).toBeVisible();
-  await expect(publish.getByText("Response collection is not enabled for real visitors")).toBeVisible();
+  // Only what stands in the way is listed: nothing does here, so the dialog is the end date and the button.
+  await expect(publish.getByRole("alert")).toHaveCount(0);
+  await expect(publish.getByText("The campaign is not archived")).toHaveCount(0);
   await axe(page, "admin-publish-dialog");
   await page.screenshot({ path: `${evidence}/admin-publish-dialog.png` });
   await publish.getByRole("button", { name: "Publish link" }).click();
@@ -186,7 +187,7 @@ test("HC-03: organizer lifecycle, exports and guest revocation in a real browser
   // Rotate: the old QR and short URL stop working at once; the new ones work.
   await card.getByRole("button", { name: "Replace code" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Replace code" }).click();
-  await expect(card.getByRole("status").filter({ hasText: "New code issued. Download it again before printing." })).toBeVisible();
+  await expect(card.getByRole("status").filter({ hasText: "Code replaced. Download it again before printing." })).toBeVisible();
   await expect(card.getByText("Replaced once")).toBeVisible();
   const [rotated] = (await (await page.request.get(api)).json()).links as { publicCode: string; shortCode: string }[];
   expect(rotated.publicCode).not.toBe(link.publicCode);
@@ -201,7 +202,7 @@ test("HC-03: organizer lifecycle, exports and guest revocation in a real browser
   const memberEmail = await signIn(member);
   expect((await page.request.put(`/api/workspaces/${tenantId}/members`, { headers: { origin }, data: { email: memberEmail, role: "member" } })).status()).toBe(200);
   await member.goto(`${root}/connect`);
-  await expect(member.getByText("Only owners and admins can publish, pause, rotate or archive links.")).toBeVisible();
+  await expect(member.getByText("Only owners and admins can publish, pause, replace or retire links.")).toBeVisible();
   await expect(member.getByRole("button", { name: "Replace code" })).toHaveCount(0);
   await expect(member.getByRole("button", { name: "New link" })).toBeVisible();
   const denied = await member.request.post(`${api}/${link.id}/actions`, { headers: { origin }, data: { action: "disable" } });

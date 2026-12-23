@@ -32,7 +32,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * only (the per-campaign read's rule). Scan counts are left out: scans are not stored per link.
  */
 export default async function ConnectLinkDetailPage({ params }: { params: Promise<{ tenantId: string; linkId: string }> }) {
-  const t = await getTranslations("ConnectMinistry"), links = await getTranslations("ConnectLinks"), landing = await getTranslations("LandingEditor");
+  const t = await getTranslations("ConnectMinistry"), links = await getTranslations("ConnectLinks");
   const session = await pageSession(), { tenantId, linkId } = await params, format = await getFormatter();
   if (!uuidInput.safeParse(tenantId).success || !uuidInput.safeParse(linkId).success) return <AccessState />;
   const db = getDb(), denied = (error: unknown) => { if (error instanceof AccessError) return null; throw error; };
@@ -50,7 +50,7 @@ export default async function ConnectLinkDetailPage({ params }: { params: Promis
   ];
   const rows: [string, React.ReactNode][] = [
     [t("campaign"), <Link key="campaign" href={root} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline lg:min-h-0">{campaign.name}</Link>],
-    [t("form"), link.formVersionId ? (link.formStatus === "retired" ? links("formRetired", { version: link.formVersion ?? 0 }) : links("formLine", { name: link.formName ?? "", version: link.formVersion ?? 0 })) : links("noForm")],
+    [t("form"), link.formVersionId ? (link.formStatus === "retired" ? links("formRetired", { version: link.formVersion ?? 0 }) : links("formValue", { name: link.formName ?? "", version: link.formVersion ?? 0 })) : links("noForm")],
     [t("expires"), link.expiresAt ? format.dateTime(link.expiresAt, { dateStyle: "medium", timeStyle: "short" }) : t("never")],
     ...(link.id in joins ? [[links("joins"), joins[link.id] === null ? links("communityJoinsFew") : links("communityJoins", { count: joins[link.id] ?? 0 })] as [string, React.ReactNode]] : []),
   ];

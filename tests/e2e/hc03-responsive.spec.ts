@@ -122,7 +122,7 @@ for (const viewport of [{ name: "mobile", width: 390, height: 844 }, { name: "ta
         const email = await signIn(member);
         expect((await page.request.put(`/api/workspaces/${tenant}/members`, { headers: { origin }, data: { email, role: "member" } })).status()).toBe(200);
         await member.goto(root);
-        await expect(member.getByText("Only owners and admins can publish, pause, rotate or archive links.")).toBeVisible();
+        await expect(member.getByText("Only owners and admins can publish, pause, replace or retire links.")).toBeVisible();
         await member.getByRole("main").evaluate((node) => node.scrollTo(0, node.scrollHeight));
         for (const name of ["Preview", "Present"]) await expect(member.getByRole("link", { name, exact: true })).toBeInViewport();
         await expect(member.getByRole("button", { name: "Download", exact: true })).toBeInViewport();
