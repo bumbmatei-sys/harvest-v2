@@ -82,11 +82,11 @@ const calendarConnection = { id: "22222222-2222-4222-8222-222222222222", kind: "
 const marker = (ref: string, extra = {}) => ({ ref, read: false, starred: false, contactId: null, ...extra });
 const today = new Date(), at = (days: number, hour: number, minute = 0) => { const d = new Date(today); d.setDate(d.getDate() + days); d.setHours(hour, minute, 0, 0); return d.toISOString(); };
 const threads = [
-  { ref: "t1", subject: "Sunday gathering final details", snippet: "The welcome team is ready for Sunday. Could you confirm the run of show and who will open in prayer?", latestMessageReceivedAt: at(0, 10, 42), unread: true, starred: true, marker: marker("t1") },
-  { ref: "t2", subject: "A quick update from our prayer group", snippet: "We had a wonderful evening yesterday. Three new people joined and we would love to arrange another night.", latestMessageReceivedAt: at(0, 9, 18), unread: true, marker: marker("t2") },
-  { ref: "t3", subject: "Partnership conversation", snippet: "Thank you for taking the time to meet with us. We would like to explore how we can support the winter outreach.", latestMessageReceivedAt: at(0, 8, 45), marker: marker("t3") },
-  { ref: "t4", subject: "November ministry report", snippet: "Attached is the summary for November, with attendance and the volunteer rota for December.", latestMessageReceivedAt: at(-1, 16, 5), marker: marker("t4") },
-  { ref: "t5", subject: "Volunteering with the food bank", snippet: "Hello, I saw the notice on Sunday and would like to help on Saturdays if there is room.", latestMessageReceivedAt: at(-2, 12, 30), marker: marker("t5") },
+  { ref: "t1", from: ["Daniel Pop", "You"], messageCount: 2, subject: "Sunday gathering final details", snippet: "The welcome team is ready for Sunday. Could you confirm the run of show and who will open in prayer?", latestMessageReceivedAt: at(0, 10, 42), unread: true, starred: true, marker: marker("t1") },
+  { ref: "t2", from: ["Ana Muresan"], subject: "A quick update from our prayer group", snippet: "We had a wonderful evening yesterday. Three new people joined and we would love to arrange another night.", latestMessageReceivedAt: at(0, 9, 18), unread: true, marker: marker("t2") },
+  { ref: "t3", from: ["Sam Carter"], subject: "Partnership conversation", snippet: "Thank you for taking the time to meet with us. We would like to explore how we can support the winter outreach.", latestMessageReceivedAt: at(0, 8, 45), marker: marker("t3") },
+  { ref: "t4", from: ["Ioana Radu"], subject: "November ministry report", snippet: "Attached is the summary for November, with attendance and the volunteer rota for December.", latestMessageReceivedAt: at(-1, 16, 5), marker: marker("t4") },
+  { ref: "t5", from: ["Mihai Stan"], subject: "Volunteering with the food bank", snippet: "Hello, I saw the notice on Sunday and would like to help on Saturdays if there is room.", latestMessageReceivedAt: at(-2, 12, 30), marker: marker("t5") },
 ];
 const events = [
   { ref: "e1", calendarRef: "primary", title: "Team prayer", start: at(0, 9), end: at(0, 9, 30), attendees: [], meetingLink: null, createdHere: true, version: "v1", description: "Weekly prayer before the staff meeting." },
@@ -143,8 +143,7 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   await expect((unifiedNavOn ? phoneTopRow(page) : page.getByRole("navigation", { name: "Pages" })).getByRole("link", { name: "Email" })).toHaveAttribute("aria-current", "page");
   if (unifiedNavOn) await page.keyboard.press("Escape");
   await expect(page.getByTestId("list-title")).toHaveText("Inbox");
-  await expect(page.getByTestId("list-title")).toBeVisible();
-  expect((await page.getByTestId("list-title").boundingBox())!.height).toBeGreaterThan(10);
+  await expect(page.getByTestId("day-heading").first()).toHaveText("Today");
   await expect(page.getByRole("heading", { level: 1, name: "Email" })).not.toBeInViewport();
   await expect(rows.first()).toContainText("Sunday gathering final details");
   await expect(rows.first().getByTestId("starred-marker")).toBeVisible();
@@ -159,7 +158,7 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   await expect(sheet.getByTestId("folder-inbox")).toHaveAttribute("aria-current", "true");
   await expect(sheet.getByTestId("folder-drafts")).toBeVisible();
   await expect(sheet.getByTestId("refresh")).toBeVisible();
-  await expect(sheet.getByTestId("disconnect")).toBeVisible();
+  await expect(sheet.getByTestId("account-more")).toBeVisible();
   await check(page, "mail-folders", sheet);
   await sheet.getByTestId("folder-archive").click();
   await expect(page.getByTestId("list-title")).toHaveText("Archive");
@@ -201,7 +200,7 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   await expect(composer.getByTestId("send-off")).toBeVisible();
   await expect(composer.getByLabel("To", { exact: true })).toBeFocused();
   await check(page, "mail-compose", composer);
-  await composer.getByTestId("phone-detail-back").click();
+  await composer.getByTestId("composer-close").click();
   await expect(page.getByTestId("composer")).toHaveCount(0);
   expect(sent).not.toContain("send");
 
@@ -298,7 +297,7 @@ test("Office on phones: Mail and Calendar follow the prototype; desktop keeps it
   await expect(page.getByTestId("phone-folder-picker")).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1, name: "Email" })).toBeVisible();
   await rows.first().click();
-  await expect(page.getByTestId("thread").getByTestId("star-toggle")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("thread").getByTestId("starred-marker")).toBeVisible();
   await expect(page.getByTestId("phone-detail-header")).toHaveCount(0);
   await check(page, "mail-desktop", main);
   await page.goto(`${root}/calendar`);

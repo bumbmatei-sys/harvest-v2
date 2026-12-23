@@ -1,7 +1,7 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/mail/components/mail-display.tsx (reply composer under the thread); code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Paperclip, Save, Send, Trash2, X } from "lucide-react";
+import { ChevronDown, Paperclip, Save, Send, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -9,10 +9,11 @@ import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
+import { ListToggleSlot } from "@/components/inbox/inbox-frame";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { RichTextEditor } from "@/components/rich-text/lazy-rich-text-editor";
 import { RecipientField, type Person } from "@/components/office/mail/recipient-field";
+import { FileKind } from "@/components/office/mail/mail-avatar";
 import { plainText, sanitizeRichText, type RichDoc } from "@/lib/rich-text";
 import { fileSize, maxAttachmentData, OfficeApiError, undoMilliseconds, validEmail, type ComposeMode, type Draft, type DraftContent, type MailApi, type OutgoingAttachment, type Sent } from "@/lib/office/mail";
 import { notify } from "@/lib/toast";
@@ -20,7 +21,9 @@ import { notify } from "@/lib/toast";
 /** A file in the composer: kept from the forwarded message, or added from the device. */
 export type ComposeFile = { name: string; size: number; value: OutgoingAttachment };
 /** What the composer opens with. A `draftRef` without text loads the saved draft first (some mailboxes list drafts without bodies). */
-export type ComposeSeed = { draftRef?: string; to?: string[]; cc?: string[]; bcc?: string[]; subject?: string; body?: string; doc?: unknown; mode?: ComposeMode; messageRef?: string; files?: ComposeFile[]; known?: Person[] };
+export type ComposeSeed = { draftRef?: string; to?: string[]; cc?: string[]; bcc?: string[]; subject?: string; body?: string; doc?: unknown; mode?: ComposeMode; messageRef?: string; files?: ComposeFile[]; known?: Person[];
+  /** The message being answered or forwarded, shown closed under the text. */
+  quote?: { heading: string; text: string } };
 type Status = "idle" | "saving" | "saved" | "failed" | "conflict" | "sending" | "sendFailed";
 
 /** The editor's document for plain text: one paragraph per line. */
@@ -60,6 +63,7 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
   const [ref, setRef] = useState(seed.draftRef ?? null), [version, setVersion] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>("idle"), [error, setError] = useState<string | null>(null), [dirty, setDirty] = useState(false), [discard, setDiscard] = useState(false);
   // One request id per composer, so a retried first save can never create a second draft.
+  const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null), [quoted, setQuoted] = useState(false);
   const requestId = useRef<string>(crypto.randomUUID()), first = useRef<HTMLInputElement>(null), picker = useRef<HTMLInputElement>(null) ;
 
   useEffect(() => {
@@ -91,17 +95,18 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
     return [...to, ...cc, ...bcc].some((value) => !validEmail(value)) ? c("recipientsInvalid") : null;
   };
 
-  async function save() {
+  async function save(): Promise<boolean> {
     const problem = recipientsProblem();
-    if (problem) return setError(problem);
+    if (problem) { setError(problem); return false; }
     setStatus("saving"); setError(null);
     try {
       const result = ref && version ? await api.updateDraft(connectionId, ref, version, content()) : ref ? await api.draft(connectionId, ref).then((current) => current.state === "available" && current.data.version ? api.updateDraft(connectionId, ref, current.data.version, content()) : current) : await api.createDraft(connectionId, content(), requestId.current);
-      if (result.state === "reconnect_needed") return onReconnect();
-      if (result.state !== "available") { setStatus("failed"); return; }
+      if (result.state === "reconnect_needed") { onReconnect(); return false; }
+      if (result.state !== "available") { setStatus("failed"); return false; }
       const saved = result.data as Draft;
-      setRef(saved.ref); setVersion(saved.version ?? null); setDirty(false); setStatus("saved"); notify.success(c("saved")); onSaved(saved);
-    } catch (failure) { setStatus(failure instanceof OfficeApiError && failure.conflict ? "conflict" : "failed"); }
+      setRef(saved.ref); setVersion(saved.version ?? null); setDirty(false); setStatus("saved"); onSaved(saved);
+      return true;
+    } catch (failure) { setStatus(failure instanceof OfficeApiError && failure.conflict ? "conflict" : "failed"); return false; }
   }
 
   async function send() {
@@ -136,63 +141,77 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
     notify.success(c("deleted")); onDeleted(ref); onClose();
   }
 
-  const close = () => { if (dirty) setDiscard(true); else onClose(); };
-  const back = <Button type="button" variant="ghost" size="icon-responsive" className="md:hidden" aria-label={t("thread.back")} onClick={close}><ArrowLeft aria-hidden="true" /></Button>;
+  // Closing keeps what was written as a draft and says so. Where it cannot be saved (nothing to save, a wrong address, a failure) it asks instead.
+  const close = () => {
+    if (!dirty) return onClose();
+    if (empty || recipientsProblem()) return setDiscard(true);
+    void save().then((kept) => { if (kept) { notify.success(c("saved")); onClose(); } });
+  };
+  const discardNow = () => { if (dirty) setDiscard(true); else onClose(); };
   const heading = link.mode === "forward" ? c("forwardTitle") : link.mode === "replyAll" ? c("replyAllTitle") : link.mode === "reply" ? c("replyTitle") : c("title");
-  const sendLabel = status === "sending" ? c("sending") : c("send");
-  const sendButton = (className?: string) => <Button type="button" size="responsive" className={className} disabled={!canSend || status === "sending"} aria-describedby={canSend ? undefined : "send-off"} onClick={() => void send()} data-testid="send">
-    {status === "sending" ? <Spinner /> : <Send aria-hidden="true" />}{sendLabel}</Button>;
-  const top = phone ? <PhoneDetailHeader title={heading} backLabel={t("thread.back")} onBack={close} action={sendButton("rounded-full")} /> : null;
+  const sendButton = <Button type="button" className="h-11 rounded-full px-5" disabled={!canSend || status === "sending"} aria-describedby={canSend ? undefined : "send-off"} onClick={() => void send()} data-testid="send">
+    {status === "sending" ? <Spinner /> : <Send aria-hidden="true" />}{status === "sending" ? c("sending") : c("send")}</Button>;
+  const top = <header className="flex shrink-0 items-center gap-3 px-3.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 lg:pt-4">
+    <Button type="button" variant="outline" size="icon" className="size-11 rounded-full shadow-soft" aria-label={c("close")} onClick={close} data-testid="composer-close"><X aria-hidden="true" /></Button>
+    <h2 className="min-w-0 flex-1 truncate text-center text-[17px] font-semibold">{heading}</h2>
+    {phone ? sendButton : <span className="grid size-11 place-items-center"><ListToggleSlot /></span>}
+  </header>;
   const skeleton = <div className="flex-1 space-y-4 p-4" role="status" aria-busy="true" aria-label={c("loading")}><Skeleton className="h-9 w-full" /><Skeleton className="h-9 w-full" /><Skeleton className="h-40 w-full" /></div>;
-  if (loading === "loading") return top ? <div className="flex min-h-0 flex-1 flex-col">{top}{skeleton}</div> : skeleton;
-  if (loading === "failed") return <div className="flex flex-1 flex-col">{top ?? <div className="border-b p-2">{back}</div>}<div className="p-4"><Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-2">{c("loadFailed")}<Button type="button" variant="outline" size="responsive" onClick={onClose}>{c("close")}</Button></AlertDescription></Alert></div></div>;
+  if (loading === "loading") return <div className="flex min-h-0 flex-1 flex-col">{top}{skeleton}</div>;
+  if (loading === "failed") return <div className="flex flex-1 flex-col">{top}<div className="p-4"><Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-2">{c("loadFailed")}<Button type="button" variant="outline" size="responsive" onClick={onClose}>{c("close")}</Button></AlertDescription></Alert></div></div>;
 
   const known = seed.known ?? [];
   const toggle = !copies && <Button type="button" variant="ghost" size="responsive" className="shrink-0 text-muted-foreground" onClick={() => setCopies(true)} data-testid="show-copies">{c("showCcBcc")}</Button>;
   const type = (key: keyof typeof typing) => (value: string) => edit(setTyping)({ ...typing, [key]: value });
-  const fields = <div>
-    <RecipientField tenantId={tenantId} label={c("to")} values={to} onChange={edit(setTo)} text={typing.to} onText={type("to")} known={known} inputRef={first} trailing={toggle} />
-    {copies && <>
-      <RecipientField tenantId={tenantId} label={c("cc")} values={cc} onChange={edit(setCc)} text={typing.cc} onText={type("cc")} known={known} />
-      <RecipientField tenantId={tenantId} label={c("bcc")} values={bcc} onChange={edit(setBcc)} text={typing.bcc} onText={type("bcc")} known={known} />
-    </>}
-    <div className="flex min-h-12 items-center gap-3 border-b focus-within:border-ring"><label htmlFor="mail-subject" className="w-16 shrink-0 text-sm text-muted-foreground">{c("subject")}</label>
-      <Input id="mail-subject" type="text" maxLength={500} value={subject} onChange={(event) => edit(setSubject)(event.target.value)} className="h-11 min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent" /></div>
-    <div className="py-3"><RichTextEditor value={doc} label={c("body")} autoFocus={answering} onChange={edit(setDoc)} /></div>
-    {files.length > 0 && <ul className="flex flex-wrap gap-2 pb-3" aria-label={t("thread.attachments")}>{files.map((file, index) => <li key={`${file.name}-${index}`} className="flex max-w-full items-center gap-1 rounded-lg border ps-3 text-sm" data-testid="compose-attachment">
-      <Paperclip className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="truncate">{file.name}</span>{file.size > 0 && <span className="shrink-0 text-xs text-muted-foreground">{fileSize(file.size)}</span>}
-      <Button type="button" variant="ghost" size="icon-responsive" aria-label={c("removeAttachment", { name: file.name })} onClick={() => edit(setFiles)(files.filter((_, at) => at !== index))}><X aria-hidden="true" /></Button></li>)}</ul>}
-  </div>;
+  const tool = "size-11";
+  // Files go straight to the mailbox with the message, so they can only be added where it can send.
+  const tools = <>
+    {canSend && <Button type="button" variant="ghost" size="icon" className={tool} aria-label={c("attach")} onClick={() => picker.current?.click()}><Paperclip aria-hidden="true" /></Button>}
+    <Button type="submit" variant="ghost" size="icon" className={tool} aria-label={status === "saving" ? c("saving") : c("save")} disabled={status === "saving" || status === "sending" || empty} data-testid="save-draft">{status === "saving" ? <Spinner /> : <Save aria-hidden="true" />}</Button>
+    {ref ? <ConfirmDialog tone="destructive" title={c("deleteTitle")} description={c("deleteBody")} confirmLabel={c("deleteConfirm")} cancelLabel={t("account.cancel")} failedLabel={c("deleteFailed")} onConfirm={remove}
+      trigger={<Button type="button" variant="ghost" size="icon" className={tool} aria-label={c("delete")} data-testid="delete-draft"><Trash2 aria-hidden="true" /></Button>} />
+      : <Button type="button" variant="ghost" size="icon" className={tool} aria-label={c("discard")} onClick={discardNow} data-testid="discard"><Trash2 aria-hidden="true" /></Button>}
+  </>;
   const notices = <>
     {error && <FieldError role="alert" data-testid="composer-error">{error}</FieldError>}
     {status === "failed" && <Alert variant="destructive" role="alert" data-testid="save-failed"><AlertDescription>{c("saveFailed")}</AlertDescription></Alert>}
     {status === "sendFailed" && <Alert variant="destructive" role="alert" data-testid="send-failed"><AlertDescription>{c("sendFailed")}</AlertDescription></Alert>}
     {status === "conflict" && <Alert variant="destructive" role="alert" data-testid="save-conflict"><AlertDescription>{c("conflict")}</AlertDescription></Alert>}
   </>;
-  const saveButton = <Button type="submit" size="responsive" variant={canSend ? "outline" : "default"} className={phone ? "rounded-full" : undefined} disabled={status === "saving" || status === "sending" || empty} data-testid="save-draft">{status === "saving" ? <Spinner /> : <Save aria-hidden="true" />}{status === "saving" ? c("saving") : c("save")}</Button>;
-  // Files go straight to the mailbox with the message, so they can only be added where it can send.
-  const attachButton = canSend && <>
-    <input ref={picker} type="file" multiple className="sr-only" tabIndex={-1} aria-hidden="true" data-testid="attach-input" onChange={(event) => { void attach(event.target.files); event.target.value = ""; }} />
-    <Button type="button" variant="ghost" size="icon-responsive" aria-label={c("attach")} onClick={() => picker.current?.click()}><Paperclip aria-hidden="true" /></Button></>;
-  const deleteButton = ref && <ConfirmDialog tone="destructive" title={c("deleteTitle")} description={c("deleteBody")} confirmLabel={c("deleteConfirm")} cancelLabel={t("account.cancel")} failedLabel={c("deleteFailed")} onConfirm={remove}
-    trigger={<Button type="button" variant="ghost" size="responsive" className="ms-auto" data-testid="delete-draft"><Trash2 aria-hidden="true" />{c("delete")}</Button>} />;
+  // Said beside the tools, not in a pop-up that would cover them.
+  const saved = status === "saved" && <p role="status" className="text-xs text-muted-foreground" data-testid="draft-saved">{c("saved")}</p>;
   const sendOff = !canSend && <p id="send-off" className="text-xs text-muted-foreground" data-testid="send-off">{c("sendOff")}</p>;
   const discardDialog = <ConfirmDialog open={discard} onOpenChange={setDiscard} tone="destructive" title={c("discardTitle")} description={c("discardBody")} confirmLabel={c("discard")} cancelLabel={t("account.cancel")} onConfirm={() => { setDiscard(false); onClose(); }} />;
 
   return <form className="flex min-h-0 flex-1 flex-col" onSubmit={(event) => { event.preventDefault(); void save(); }} data-testid="composer" aria-label={heading}>
-    {top ?? <header className="flex items-center gap-2 border-b p-2 md:px-3">
-      {back}
-      <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{heading}</h2>
-      <Button type="button" variant="ghost" size="icon-responsive" className="max-md:hidden" aria-label={c("close")} onClick={close} data-testid="composer-close"><X aria-hidden="true" /></Button>
-    </header>}
-    <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">{fields}<div className="space-y-2">{notices}</div></div>
-    <footer className={phone ? "shrink-0 space-y-2 border-t px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]" : "space-y-2 border-t p-3"}>
+    {top}
+    <div className="min-h-0 flex-1 overflow-y-auto px-3.5 pb-3 lg:px-6">
+      <div className="min-h-full rounded-[22px] border bg-card px-4 pb-4 shadow-soft">
+        <RecipientField tenantId={tenantId} label={c("to")} values={to} onChange={edit(setTo)} text={typing.to} onText={type("to")} known={known} inputRef={first} trailing={toggle} />
+        {copies && <>
+          <RecipientField tenantId={tenantId} label={c("cc")} values={cc} onChange={edit(setCc)} text={typing.cc} onText={type("cc")} known={known} />
+          <RecipientField tenantId={tenantId} label={c("bcc")} values={bcc} onChange={edit(setBcc)} text={typing.bcc} onText={type("bcc")} known={known} />
+        </>}
+        <div className="flex min-h-[52px] items-center gap-3 border-b focus-within:border-ring"><label htmlFor="mail-subject" className="w-16 shrink-0 text-[15px] text-muted-foreground">{c("subject")}</label>
+          <Input id="mail-subject" type="text" maxLength={500} value={subject} onChange={(event) => edit(setSubject)(event.target.value)} className="h-11 min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent" /></div>
+        <div className="py-2"><RichTextEditor value={doc} label={c("body")} autoFocus={answering} onChange={edit(setDoc)} toolbarSlot={toolbar} tools={tools} /></div>
+        {files.length > 0 && <ul className="flex flex-col gap-2 pb-3" aria-label={t("thread.attachments")}>{files.map((file, index) => <li key={`${file.name}-${index}`} className="flex items-center gap-3 rounded-[15px] bg-muted py-1 ps-3 pe-1" data-testid="compose-attachment">
+          <FileKind name={file.name} mimeType={"mimeType" in file.value ? file.value.mimeType : ""} className="size-10 rounded-[9px]" />
+          <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{file.name}</span>{file.size > 0 && <span className="block text-[13px] text-muted-foreground">{fileSize(file.size)}</span>}</span>
+          <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={c("removeAttachment", { name: file.name })} onClick={() => edit(setFiles)(files.filter((_, at) => at !== index))}><X aria-hidden="true" /></Button></li>)}</ul>}
+        {seed.quote && <div className="border-s-[3px] ps-3 text-[14.5px] text-muted-foreground" data-testid="compose-quote">
+          <Button type="button" variant="ghost" className="h-auto min-h-11 w-full justify-start gap-2 px-0 font-normal hover:bg-transparent" aria-expanded={quoted} onClick={() => setQuoted(!quoted)}><span className="truncate">{seed.quote.heading}</span><ChevronDown className={quoted ? "rotate-180" : undefined} aria-hidden="true" /></Button>
+          <p className={quoted ? "whitespace-pre-wrap break-words" : "truncate"}>{seed.quote.text}</p></div>}
+      </div>
+      <div className="space-y-2 pt-2">{notices}</div>
+    </div>
+    <input ref={picker} type="file" multiple className="sr-only" tabIndex={-1} aria-hidden="true" data-testid="attach-input" onChange={(event) => { void attach(event.target.files); event.target.value = ""; }} />
+    <footer className="shrink-0 space-y-2 px-3.5 pt-1 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:px-6">
       {sendOff}
-      <div className="flex flex-wrap items-center gap-2">
-        {!phone && sendButton()}
-        {saveButton}
-        {attachButton}
-        {deleteButton}
+      {saved}
+      <div className="flex items-center gap-3">
+        {!phone && sendButton}
+        <div ref={setToolbar} className="flex min-h-[52px] flex-1 items-center justify-center rounded-full border bg-card px-2 shadow-soft lg:flex-none" />
       </div>
     </footer>
     {discardDialog}

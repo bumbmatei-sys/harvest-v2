@@ -9,7 +9,7 @@ export class FakeMailProvider extends FakeStore implements MailProvider {
   private outbox = new Map<string, { account: string; at: number; message: MailMessage }>();
   constructor(accounts?: readonly string[], private readonly dailyLimit = 100, private readonly now = () => new Date("2026-11-16T12:00:00Z")) { super(accounts); }
   /** Conversations of a folder, newest first, matched and filtered as the mailbox would; a conversation is unread or starred when any of its messages is. */
-  async listThreads(c: Credential, q: Query & { folderRef?: string; unread?: boolean; starred?: boolean }) {
+  async listThreads(c: Credential, q: Query & { folderRef?: string; unread?: boolean; starred?: boolean; files?: boolean }) {
     this.authorize(c, q.accountRef);
     this.deliverDue();
     const all = this.entries(this.messages, q.accountRef), search = q.search?.toLowerCase();
@@ -17,24 +17,33 @@ export class FakeMailProvider extends FakeStore implements MailProvider {
     const threads = [...refs].map((ref) => {
       const messages = all.filter((m) => m.threadRef === ref).sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""));
       const last = messages.at(-1)!;
+      const files = messages.flatMap((m) => m.attachments ?? []);
       return {
         ref, subject: messages[0].subject, snippet: previewText(last.body, last.html).slice(0, 140),
         from: [...new Set(messages.map((m) => m.fromName || m.from))], latestMessageReceivedAt: last.date ?? null, messageCount: messages.length,
-        unread: messages.some((m) => m.unread), starred: messages.some((m) => m.starred), hasAttachment: messages.some((m) => (m.attachments?.length ?? 0) > 0),
+        unread: messages.some((m) => m.unread), starred: messages.some((m) => m.starred), hasAttachment: files.length > 0, ...(files.length && { file: { name: files[0].name, mimeType: files[0].mimeType }, fileCount: files.length }),
       };
-    }).filter((thread) => (q.unread === undefined || thread.unread === q.unread) && (q.starred === undefined || thread.starred === q.starred))
+    }).filter((thread) => (q.unread === undefined || thread.unread === q.unread) && (q.starred === undefined || thread.starred === q.starred) && (q.files === undefined || thread.hasAttachment === q.files))
       .sort((a, b) => (b.latestMessageReceivedAt ?? "").localeCompare(a.latestMessageReceivedAt ?? ""));
     return this.page(threads, q);
   }
   /** Read and star are flags of the mailbox: they apply to every message of the conversation. */
-  updateThread(c: Credential, accountRef: string, threadRef: string, change: { unread?: boolean; starred?: boolean }) {
+  updateThread(c: Credential, accountRef: string, threadRef: string, change: { unread?: boolean; starred?: boolean; folderRef?: string }) {
     this.authorize(c, accountRef);
     const found = [...this.messages].filter(([key, m]) => (JSON.parse(key) as string[])[0] === accountRef && m.threadRef === threadRef);
     if (!found.length) throw new OfficeProviderError("NOT_FOUND");
     for (const [, m] of found) {
       if (change.unread !== undefined) m.unread = change.unread;
       if (change.starred !== undefined) m.starred = change.starred;
+      // Moving takes the conversation out of where it was; a copy you sent stays in Sent.
+      if (change.folderRef !== undefined) m.labelRefs = [...new Set([...(m.labelRefs.includes("sent") ? ["sent"] : []), change.folderRef])];
     }
+  }
+  /** How many conversations of a folder have something unread. */
+  unreadCount(c: Credential, accountRef: string, folderRef: string) {
+    this.authorize(c, accountRef);
+    this.deliverDue();
+    return new Set(this.entries(this.messages, accountRef).filter((m) => m.unread && m.labelRefs.includes(folderRef)).map((m) => m.threadRef)).size;
   }
   async listMessages(c: Credential, q: Query & { threadRef: string }) { this.authorize(c, q.accountRef); this.deliverDue(); return this.page(this.entries(this.messages, q.accountRef).filter(m => m.threadRef === q.threadRef && (!q.search || `${m.subject} ${m.body}`.includes(q.search))).sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "")), q); }
   /** Puts a written message into Sent: at once, or once `at` has passed (the fake has no worker, so it delivers when the mailbox is next read). */

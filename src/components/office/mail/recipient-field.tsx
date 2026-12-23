@@ -2,10 +2,10 @@
 import { useEffect, useId, useState } from "react";
 import { X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { MailAvatar } from "@/components/office/mail/mail-avatar";
 import { validEmail } from "@/lib/office/mail";
 import { cn } from "@/lib/utils";
 
@@ -24,6 +24,7 @@ export function RecipientField({ tenantId, label, values, onChange, text, onText
 }) {
   const t = useTranslations("OfficeMail.compose");
   const id = useId();
+  const [names, setNames] = useState<Record<string, string>>({});
   const [focused, setFocused] = useState(false), [found, setFound] = useState<{ query: string; people: Person[] }>({ query: "", people: [] });
   const query = useDebouncedValue(text.trim(), 200);
 
@@ -38,6 +39,7 @@ export function RecipientField({ tenantId, label, values, onChange, text, onText
 
   const split = (value: string) => value.split(/[,;\s]+/).map((item) => item.trim()).filter(Boolean);
   const commit = (added: string[]) => {
+    for (const person of found.people) if (person.name && added.includes(person.address)) setNames((current) => ({ ...current, [person.address]: person.name! }));
     const next = [...values];
     for (const value of added) if (!next.some((item) => item.toLowerCase() === value.toLowerCase())) next.push(value);
     onChange(next); onText("");
@@ -51,12 +53,13 @@ export function RecipientField({ tenantId, label, values, onChange, text, onText
     <div className="flex min-h-12 items-center gap-3">
       <label htmlFor={id} className="w-16 shrink-0 self-start pt-3.5 text-sm text-muted-foreground">{label}</label>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 py-1">
-        {values.map((value) => <Badge key={value} variant="secondary" className={cn("max-w-full gap-1 py-0 pe-0 text-sm font-normal", !validEmail(value) && "border-destructive text-destructive")} data-testid="recipient">
-          <span className="truncate">{value}</span>
-          <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("removeRecipient", { person: value })} onClick={() => onChange(values.filter((item) => item !== value))}><X aria-hidden="true" /></Button>
-        </Badge>)}
+        {values.map((value) => { const name = known.find((person) => person.address.toLowerCase() === value.toLowerCase())?.name ?? names[value]; return <span key={value} title={value}
+          className={cn("inline-flex max-w-[calc(100%-3rem)] items-center gap-1.5 rounded-full bg-muted ps-1 text-[14.5px] font-medium", !validEmail(value) && "border border-destructive text-destructive")} data-testid="recipient" data-address={value}>
+          <MailAvatar label={name || value} id={value} className="size-[26px] text-xs" /><span className="truncate">{name || value}</span>
+          <Button type="button" variant="ghost" size="icon-responsive" className="rounded-full" aria-label={t("removeRecipient", { person: value })} onClick={() => onChange(values.filter((item) => item !== value))}><X aria-hidden="true" /></Button>
+        </span>; })}
         <Input ref={inputRef} id={id} type="text" inputMode="email" autoComplete="off" value={text}
-          className="h-11 min-w-32 flex-1 rounded-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent"
+          className={cn("h-11 flex-1", values.length ? "min-w-10" : "min-w-32", "rounded-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent")}
           onFocus={() => setFocused(true)}
           onBlur={() => { setFocused(false); if (text.trim()) commit(split(text)); }}
           onChange={(event) => { const value = event.target.value; if (/[,;]/.test(value)) commit(split(value)); else onText(value); }}

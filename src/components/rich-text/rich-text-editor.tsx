@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
 import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -14,7 +15,9 @@ import { cn } from "@/lib/utils";
  * Shared Harvest rich-text editor (Tiptap). Only the allow-listed formats are available: headings 2–3, bold, italic,
  * strike, lists, quotes and links. Output is JSON; the server sanitizes it again before saving.
  */
-export function RichTextEditor({ value, onChange, label, disabled = false, autoFocus = false }: { value: RichDoc | null; onChange: (doc: RichDoc) => void; label: string; disabled?: boolean; autoFocus?: boolean }) {
+export function RichTextEditor({ value, onChange, label, disabled = false, autoFocus = false, toolbarSlot, tools }: { value: RichDoc | null; onChange: (doc: RichDoc) => void; label: string; disabled?: boolean; autoFocus?: boolean;
+  /** A bare writing area (email): the short toolbar (bold, italic, list) is drawn into this element with the screen's own `tools` after it. */
+  toolbarSlot?: HTMLElement | null; tools?: React.ReactNode }) {
   const t = useTranslations("RichText");
   const editor = useEditor({
     immediatelyRender: false, editable: !disabled, autofocus: autoFocus && "start",
@@ -42,6 +45,15 @@ export function RichTextEditor({ value, onChange, label, disabled = false, autoF
     if (safe) chain().extendMarkRange("link").setLink({ href: safe }).run();
     setLinkOpen(false); setHref("");
   }
+  if (toolbarSlot !== undefined) return <>
+    <EditorContent editor={editor} className="[&_.tiptap]:max-h-none [&_.tiptap]:min-h-32 [&_.tiptap]:px-0 [&_.tiptap]:text-base [&_.tiptap]:focus-visible:ring-0" />
+    {toolbarSlot && createPortal(<div role="toolbar" aria-label={t("toolbar")} className="flex items-center gap-1">
+      {tool("bold", Bold, () => chain().toggleBold().run())}
+      {tool("italic", Italic, () => chain().toggleItalic().run())}
+      {tool("bullet", List, () => chain().toggleBulletList().run())}
+      {tools}
+    </div>, toolbarSlot)}
+  </>;
   return <div className="rounded-md border focus-within:ring-2 focus-within:ring-ring">
     <div role="toolbar" aria-label={t("toolbar")} className="flex flex-wrap items-center gap-0.5 border-b p-1">
       {tool("h2", Heading2, () => chain().toggleHeading({ level: 2 }).run())}

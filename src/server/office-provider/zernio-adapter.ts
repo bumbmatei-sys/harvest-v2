@@ -198,12 +198,12 @@ export class ZernioOfficeAdapter implements OfficeProvider {
 
     switch (request.action) {
       case "threads": {
-        const { folderRef, search, cursor, limit, unread, starred } = request.input;
-        return list(summary, await get("/email/threads", { folder: folderRef, searchQueryNative: search, cursor, limit, unread: unread === undefined ? undefined : String(unread), starred: starred === undefined ? undefined : String(starred) }));
+        const { folderRef, search, cursor, limit, unread, starred, files } = request.input;
+        return list(summary, await get("/email/threads", { folder: folderRef, searchQueryNative: search, cursor, limit, unread: unread === undefined ? undefined : String(unread), starred: starred === undefined ? undefined : String(starred), hasAttachment: files === undefined ? undefined : String(files) }));
       }
       case "updateThread": {
-        const { threadRef, ...change } = request.input;
-        await this.call(credential, `/email/threads/${segment(threadRef)}`, { method: "PATCH", body: { accountId, ...change } });
+        const { threadRef, folderRef: folder, ...change } = request.input;
+        await this.call(credential, `/email/threads/${segment(threadRef)}`, { method: "PATCH", body: { accountId, ...change, ...(folder && { folder }) } });
         return available({ ref: threadRef });
       }
       case "thread": return available(await this.thread(credential, account, request.input.threadRef));

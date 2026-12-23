@@ -54,8 +54,9 @@ const event = z.strictObject({
 });
 
 export const providerOperations = {
-  threads: z.strictObject({ ...page, folderRef: ref.optional(), search: text(300).min(1).optional(), unread: z.boolean().optional(), starred: z.boolean().optional() }),
-  updateThread: z.strictObject({ threadRef: ref, unread: z.boolean().optional(), starred: z.boolean().optional() }).refine(value => value.unread !== undefined || value.starred !== undefined),
+  threads: z.strictObject({ ...page, folderRef: ref.optional(), search: text(300).min(1).optional(), unread: z.boolean().optional(), starred: z.boolean().optional(), files: z.boolean().optional() }),
+  updateThread: z.strictObject({ threadRef: ref, unread: z.boolean().optional(), starred: z.boolean().optional(), folderRef: z.enum(["inbox", "archive", "trash", "spam"]).optional() })
+    .refine(value => value.unread !== undefined || value.starred !== undefined || value.folderRef !== undefined),
   thread: z.strictObject({ threadRef: ref }),
   folders: z.strictObject({}),
   labels: z.strictObject({}),

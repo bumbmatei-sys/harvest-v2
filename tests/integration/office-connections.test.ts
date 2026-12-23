@@ -203,7 +203,7 @@ it("passes mail and drafts through live, even after saved marker changes", async
   const read = await run("thread", { threadRef: mail.threadRef }, id);
   expect(read).toMatchObject({ state: "available", data: { subject: mailSubject, messages: [{ body: mailBody }], marker: { read: false, starred: false } } });
   expect(await run("threads", { search: mailBody, folderRef: "inbox" }, id)).toMatchObject({ data: { items: [{ ref: mail.threadRef }] } });
-  expect(await run("folders", {}, id)).toMatchObject({ data: { items: [{ ref: "inbox" }, { ref: "sent" }, { ref: "archive" }, { ref: "trash" }, { ref: "spam" }] } });
+  expect(await run("folders", {}, id)).toMatchObject({ data: { items: [{ ref: "inbox" }, { ref: "sent" }, { ref: "archive" }, { ref: "spam" }, { ref: "trash" }] } });
   expect(await run("labels", {}, id)).toMatchObject({ data: { items: [{ ref: "important" }] } });
   await expect(run("marker", { threadRef: mail.threadRef, contactId: otherContact }, id)).rejects.toMatchObject({ status: 404 });
   expect(await run("marker", { threadRef: mail.threadRef, read: true, contactId }, id)).toMatchObject({ data: { read: true, contactId } });

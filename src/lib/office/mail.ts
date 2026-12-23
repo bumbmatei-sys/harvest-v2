@@ -10,10 +10,14 @@ export type OfficeConnection = {
 export type OfficeOverview = { notice: { key: string; version: number }; connections: OfficeConnection[] };
 export type Marker = { ref: string; read: boolean; starred: boolean; contactId: string | null };
 export type ThreadSummary = { ref: string; subject: string; snippet?: string; latestMessageReceivedAt?: string | null; latestMessageSentAt?: string | null; marker: Marker;
-  from?: string[]; messageCount?: number; unread?: boolean; starred?: boolean; hasAttachment?: boolean };
+  from?: string[]; messageCount?: number; unread?: boolean; starred?: boolean; hasAttachment?: boolean;
+  file?: { name: string; mimeType: string }; fileCount?: number };
 /** Read and star are the mailbox's own flags. */
 export type Flags = { unread?: boolean; starred?: boolean };
-export type ListFilter = "all" | "unread" | "starred";
+export type Folder = "inbox" | "archive" | "trash" | "spam";
+/** The folder list, with what the mailbox tells about itself and its counts, where it does. */
+export type Folders = Page<NamedRef & { count?: number }> & { account?: { name?: string; address?: string }; draftCount?: number };
+export type ListFilter = "all" | "unread" | "starred" | "files";
 export type Attachment = { ref: string; name: string; mimeType: string; size: number };
 export type Message = { ref: string; subject: string; body: string; from: string; fromName?: string; to: string[]; cc?: string[]; date?: string; html?: string; remoteImages?: boolean;
   attachments?: Attachment[]; bodyUnavailable?: boolean };
@@ -66,9 +70,9 @@ export const mailApi = (tenantId: string) => {
     finishConnect: (attemptId: string) => call<Connected | { state: "pending" | "failed" }>(tenantId, { method: "POST", body: { action: "finishConnect", input: { attemptId } } }),
     health: (connectionId: string) => call<{ state: string }>(tenantId, { method: "POST", body: { action: "health", connectionId, input: {} } }),
     disconnect: (connectionId: string) => call<{ state: string }>(tenantId, { method: "POST", body: { action: "disconnect", connectionId, input: {} } }),
-    folders: (id: string, signal?: AbortSignal) => run<Page<NamedRef>>("folders", id, {}, signal),
-    threads: (id: string, input: { cursor?: string; folderRef?: string; search?: string; limit?: number; unread?: boolean; starred?: boolean }, signal?: AbortSignal) => run<Page<ThreadSummary>>("threads", id, input, signal),
-    updateThread: (id: string, threadRef: string, flags: Flags) => run<{ ref: string }>("updateThread", id, { threadRef, ...flags }),
+    folders: (id: string, signal?: AbortSignal) => run<Folders>("folders", id, {}, signal),
+    threads: (id: string, input: { cursor?: string; folderRef?: string; search?: string; limit?: number; unread?: boolean; starred?: boolean; files?: boolean }, signal?: AbortSignal) => run<Page<ThreadSummary>>("threads", id, input, signal),
+    updateThread: (id: string, threadRef: string, flags: Flags & { folderRef?: Folder }) => run<{ ref: string }>("updateThread", id, { threadRef, ...flags }),
     thread: (id: string, threadRef: string, signal?: AbortSignal) => run<ThreadDetail>("thread", id, { threadRef }, signal),
     marker: (id: string, input: { threadRef: string; read?: boolean; starred?: boolean; contactId?: string | null }) => run<Marker>("marker", id, input),
     drafts: (id: string, cursor?: string, signal?: AbortSignal) => run<Page<Draft>>("drafts", id, cursor ? { cursor } : {}, signal),

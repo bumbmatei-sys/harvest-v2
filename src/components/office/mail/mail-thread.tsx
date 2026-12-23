@@ -2,7 +2,8 @@
 "use client";
 import { ListToggleSlot } from "@/components/inbox/inbox-frame";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, FileText, Forward, MailCheck, MailOpen, MoreHorizontal, Reply, ReplyAll, ShieldAlert, Star } from "lucide-react";
+import Link from "next/link";
+import { Archive, ArrowLeft, FileText, Forward, MailCheck, MailOpen, MoreHorizontal, Reply, ReplyAll, ShieldAlert, Star, Trash2, UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -13,7 +14,10 @@ import { PersonLink } from "@/components/office/mail/person-link";
 import { MailMessage } from "@/components/office/mail/mail-message";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
-import { OfficeApiError, replyRecipients, type ComposeMode, type Draft, type Flags, type MailApi, type Marker, type Message, type ThreadDetail } from "@/lib/office/mail";
+import { MailAvatar } from "@/components/office/mail/mail-avatar";
+import { displayName, firstName, isSelf, parseSender } from "@/lib/office/mail-people";
+import { cn } from "@/lib/utils";
+import { OfficeApiError, replyRecipients, type ComposeMode, type Draft, type Flags, type Folder, type MailApi, type Marker, type Message, type ThreadDetail } from "@/lib/office/mail";
 import { notify } from "@/lib/toast";
 
 type Load = { status: "loading" } | { status: "error" } | { status: "gone" } | { status: "ready"; data: ThreadDetail };
@@ -22,11 +26,13 @@ type Load = { status: "loading" } | { status: "error" } | { status: "gone" } | {
  * The open conversation: its messages exactly as the mailbox returns them right now, stacked with the newest (and any unread) open and older ones
  * folded to a line. Read and star are the mailbox's own flags; the person link is Harvest's. A failure shows an error, never invented text.
  */
-export function MailThread({ tenantId, api, connectionId, threadRef, canReply, onBack, onMarker, onFlags, onReply, onDraft, onReconnect, revision = 0, draftsAvailable = false, phone = false }: {
+export function MailThread({ tenantId, api, connectionId, threadRef, canReply, onBack, onMarker, onFlags, onReply, onDraft, onMove, onReconnect, revision = 0, draftsAvailable = false, phone = false }: {
   tenantId: string; api: MailApi; connectionId: string; threadRef: string; canReply: boolean;
   onBack: () => void; onMarker: (marker: Marker) => void; onFlags: (threadRef: string, flags: Flags) => void; onReply: (thread: ThreadDetail, message: Message, mode: ComposeMode) => void; onDraft: (draftRef: string) => void; onReconnect: () => void;
   /** Moves when something was sent or saved, so the conversation and its drafts are read again. */
   revision?: number; draftsAvailable?: boolean;
+  /** Archive and trash, where the mailbox can move conversations. */
+  onMove?: (threadRef: string, folder: Folder) => void;
   /** Phones: the full-screen conversation with the star and read actions in a More menu and Reply pinned at the bottom. */
   phone?: boolean;
 }) {
@@ -100,58 +106,98 @@ export function MailThread({ tenantId, api, connectionId, threadRef, canReply, o
     <Button type="button" variant="outline" size="responsive" onClick={() => { setLoad({ status: "loading" }); void read(); }}>{t("retry")}</Button></AlertDescription></Alert></div></div>;
 
   const { data } = load, marker = data.marker, last = data.messages.at(-1), unread = Boolean(data.unread), starred = Boolean(data.starred);
-  const person = <PersonLink tenantId={tenantId} contactId={marker.contactId} busy={busy}
-    onLink={async (item) => { const done = await link(item.id); return done === null ? null : t("person.failed"); }}
-    onUnlink={() => void link(null)} />;
-  const messages = <div className="divide-y" data-testid="message-list">{data.messages.map((message, index) => {
+  // The person on the other side: the newest sender who is not the mailbox itself.
+  const other = [...data.messages].reverse().map((message) => parseSender(message.from, message.fromName)).find((person) => !isSelf(person, data.self));
+  const names = Object.fromEntries(data.messages.map((message) => parseSender(message.from, message.fromName)).filter((sender) => sender.name).map((sender) => [sender.address.toLowerCase(), sender.name]));
+  const picker = <PersonLink tenantId={tenantId} contactId={marker.contactId} busy={busy}
+      onLink={async (item) => { const done = await link(item.id); return done === null ? null : t("person.failed"); }}
+      onUnlink={() => void link(null)} />;
+  const person = <div className="flex flex-wrap items-center gap-2">
+    {!marker.contactId && other ? <PersonMatch tenantId={tenantId} address={other.address} fallback={picker} /> : picker}
+  </div>;
+  const messages = <div className="flex flex-col gap-3" data-testid="message-list">{data.messages.map((message, index) => {
     const open = toggled[message.ref] ?? index >= data.messages.length - arrived;
-    return <MailMessage key={message.ref} message={message} open={open} onToggle={() => setToggled((current) => ({ ...current, [message.ref]: !open }))} />;
+    return <MailMessage key={message.ref} message={message} self={data.self} names={names} open={open} onToggle={() => setToggled((current) => ({ ...current, [message.ref]: !open }))} />;
   })}</div>;
   const more = !!last && (() => { const all = replyRecipients(last, "replyAll", data.self); return all.to.length + all.cc.length > 1; })();
-  const answer = (mode: ComposeMode, Icon: typeof Reply, label: string, testId: string, className?: string, variant: "default" | "outline" = "outline") =>
-    <Button type="button" variant={variant} size="responsive" className={className} disabled={!canReply || !last} onClick={() => last && onReply(data, last, mode)} data-testid={testId}><Icon aria-hidden="true" />{label}</Button>;
-  const actions = (className?: string) => <>
-    {answer("reply", Reply, th("reply"), "reply", className, "default")}
-    {more && answer("replyAll", ReplyAll, th("replyAll"), "reply-all", className)}
-    {answer("forward", Forward, th("forward"), "forward", className)}
-  </>;
-  const unsent = drafts.length > 0 && <ul className="space-y-2 border-t py-3" data-testid="thread-drafts">{drafts.map((draft) => <li key={draft.ref}>
-    <Button type="button" variant="outline" size="responsive" className="w-full justify-start gap-2 font-normal" onClick={() => onDraft(draft.ref)} data-testid="thread-draft">
+  const act = (mode: ComposeMode) => () => { if (last) onReply(data, last, mode); };
+  const unsent = drafts.length > 0 && <ul className="space-y-2" data-testid="thread-drafts">{drafts.map((draft) => <li key={draft.ref}>
+    <Button type="button" variant="outline" size="responsive" className="h-12 w-full justify-start gap-2 rounded-2xl font-normal" onClick={() => onDraft(draft.ref)} data-testid="thread-draft">
       <FileText aria-hidden="true" /><span className="shrink-0 font-medium text-destructive">{th("draft")}</span><span className="truncate text-muted-foreground">{draft.body || draft.subject}</span>
     </Button></li>)}</ul>;
+  const heading = <h2 ref={title} tabIndex={-1} className="flex items-start gap-2 break-words text-[22px] leading-tight font-bold tracking-tight outline-none lg:text-[25px]" data-testid="thread-subject">
+    <span className="min-w-0 flex-1">{data.subject || t("list.noSubject")}</span>
+    {starred && <Star className="mt-1 size-5 shrink-0 fill-current text-warning" role="img" aria-label={t("list.starred")} data-testid="starred-marker" />}</h2>;
+  const moreMenu = (trigger: React.ReactElement) => <DropdownMenu modal={false}>
+    <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+    <DropdownMenuContent align="end" className="w-56" sheetTitle={th("actions")}>
+      <DropdownMenuItem className="min-h-11" onSelect={() => void flag({ starred: !starred })} data-testid="star-toggle" data-pressed={starred}>
+        <Star className={starred ? "fill-current text-warning" : undefined} aria-hidden="true" />{starred ? th("unstar") : th("star")}</DropdownMenuItem>
+      <DropdownMenuItem className="min-h-11" onSelect={() => void flag({ unread: !unread })} data-testid="read-toggle">
+        {unread ? <MailCheck aria-hidden="true" /> : <MailOpen aria-hidden="true" />}{unread ? th("markRead") : th("markUnread")}</DropdownMenuItem>
+    </DropdownMenuContent>
+  </DropdownMenu>;
+  const moves = onMove ? [{ folder: "archive" as const, label: th("archive"), Icon: Archive }, { folder: "trash" as const, label: th("trash"), Icon: Trash2 }] : [];
+  const disabled = !canReply || !last;
 
   if (phone) return <div className="flex min-h-0 flex-1 flex-col" data-testid="thread" data-thread={data.ref}>
-    <PhoneDetailHeader title={th("label")} backLabel={th("back")} onBack={onBack} action={<DropdownMenu modal={false}>
-      <DropdownMenuTrigger asChild><PhoneRoundButton label={th("actions")} disabled={busy} data-testid="thread-actions"><MoreHorizontal aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56" sheetTitle={th("actions")}>
-        <DropdownMenuItem className="min-h-11" onSelect={() => void flag({ starred: !starred })} data-testid="star-toggle" data-pressed={starred}>
-          <Star className={starred ? "fill-current text-warning" : undefined} aria-hidden="true" />{starred ? th("unstar") : th("star")}</DropdownMenuItem>
-        <DropdownMenuItem className="min-h-11" onSelect={() => void flag({ unread: !unread })} data-testid="read-toggle">
-          {unread ? <MailCheck aria-hidden="true" /> : <MailOpen aria-hidden="true" />}{unread ? th("markRead") : th("markUnread")}</DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>} />
-    <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4" data-testid="messages">
-      <h2 ref={title} tabIndex={-1} className="flex items-start gap-2 break-words pt-2 text-xl font-semibold tracking-tight outline-none" data-testid="thread-subject">
-        <span className="min-w-0 flex-1">{data.subject || t("list.noSubject")}</span>
-        {starred && <Star className="mt-1.5 size-4 shrink-0 fill-current text-warning" role="img" aria-label={t("list.starred")} data-testid="starred-marker" />}</h2>
-      <div className="flex flex-wrap items-center gap-2 py-2">{person}</div>
+    <header className="flex shrink-0 items-center gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
+      <PhoneRoundButton label={th("back")} onClick={onBack} data-testid="phone-detail-back"><ArrowLeft aria-hidden="true" className="size-5" /></PhoneRoundButton>
+      <span className="flex-1" />
+      {moves.map(({ folder, label, Icon }) => <PhoneRoundButton key={folder} label={label} onClick={() => onMove!(data.ref, folder)} data-testid={folder}><Icon aria-hidden="true" className="size-5" /></PhoneRoundButton>)}
+      {moreMenu(<PhoneRoundButton label={th("actions")} disabled={busy} data-testid="thread-actions"><MoreHorizontal aria-hidden="true" className="size-5" /></PhoneRoundButton>)}
+    </header>
+    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3.5 pb-4" data-testid="messages">
+      <div className="space-y-3 px-1.5">{heading}{person}</div>
       {messages}
       {unsent}
     </div>
-    <div className="flex shrink-0 gap-2 border-t px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">{actions("min-w-0 flex-1 rounded-full px-2")}</div>
+    <div className="flex shrink-0 items-center gap-2.5 px-3.5 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <Button type="button" className="h-12 flex-1 rounded-full text-base" disabled={disabled} onClick={act("reply")} data-testid="reply"><Reply aria-hidden="true" />{th("reply")}</Button>
+      {more && <Button type="button" variant="outline" size="icon" className="size-12 rounded-full shadow-soft" aria-label={th("replyAll")} disabled={disabled} onClick={act("replyAll")} data-testid="reply-all"><ReplyAll aria-hidden="true" /></Button>}
+      <Button type="button" variant="outline" size="icon" className="size-12 rounded-full shadow-soft" aria-label={th("forward")} disabled={disabled} onClick={act("forward")} data-testid="forward"><Forward aria-hidden="true" /></Button>
+    </div>
   </div>;
+  const round = "size-11 rounded-full shadow-soft";
   return <div className="flex min-h-0 flex-1 flex-col" data-testid="thread" data-thread={data.ref}>
-    <header className="flex flex-wrap items-center gap-2 border-b p-2 md:px-3">
-      <Button type="button" variant="ghost" size="icon-responsive" className="md:hidden" aria-label={th("back")} onClick={onBack} data-testid="thread-back"><ArrowLeft aria-hidden="true" /></Button>
+    <header className="flex flex-wrap items-center gap-2 px-6 pt-4 pb-2">
+      <Button type="button" variant="outline" size="icon" className={cn(round, "md:hidden")} aria-label={th("back")} onClick={onBack} data-testid="thread-back"><ArrowLeft aria-hidden="true" /></Button>
       <ListToggleSlot />
-      <h2 ref={title} tabIndex={-1} className="min-w-0 flex-1 basis-40 truncate text-base font-semibold outline-none" data-testid="thread-subject">{data.subject || t("list.noSubject")}</h2>
-      <Button type="button" variant="outline" size="icon-responsive" aria-pressed={starred} disabled={busy} aria-label={starred ? th("unstar") : th("star")} onClick={() => void flag({ starred: !starred })} data-testid="star-toggle">
-        <Star className={starred ? "fill-current text-warning" : undefined} aria-hidden="true" /></Button>
-      <Button type="button" variant="outline" size="icon-responsive" disabled={busy} aria-label={unread ? th("markRead") : th("markUnread")} onClick={() => void flag({ unread: !unread })} data-testid="read-toggle">
-        {unread ? <MailCheck aria-hidden="true" /> : <MailOpen aria-hidden="true" />}</Button>
+      {moves.map(({ folder, label, Icon }) => <Button key={folder} type="button" variant="outline" size="icon" className={round} aria-label={label} onClick={() => onMove!(data.ref, folder)} data-testid={folder}><Icon aria-hidden="true" /></Button>)}
+      {moreMenu(<Button type="button" variant="outline" size="icon" className={round} aria-label={th("actions")} disabled={busy} data-testid="thread-actions"><MoreHorizontal aria-hidden="true" /></Button>)}
+      <span className="flex-1" />
+      {person}
     </header>
-    <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">{person}</div>
-    <div className="min-h-0 flex-1 overflow-y-auto px-3 md:px-4" data-testid="messages">{messages}{unsent}
-      <div className="flex flex-wrap gap-2 border-t py-3">{actions()}</div></div>
+    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-6 pb-6" data-testid="messages">
+      <div className="px-0.5 pt-1 pb-1">{heading}</div>
+      {messages}
+      {unsent}
+      <div className="space-y-3 rounded-[20px] border bg-card px-5 py-4 shadow-soft" data-testid="reply-box">
+        <Button type="button" variant="ghost" className="h-11 w-full justify-start gap-3 px-0 font-normal text-muted-foreground hover:bg-transparent" disabled={disabled} onClick={act("reply")}>
+          <MailAvatar label={th("you").slice(0, 1)} id={data.self} className="size-9 text-xs" />{th("replyTo", { name: other ? firstName(other) || displayName(other) : "" })}</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button type="button" className="rounded-full px-5" disabled={disabled} onClick={act("reply")} data-testid="reply"><Reply aria-hidden="true" />{th("reply")}</Button>
+          <span className="flex-1" />
+          {more && <Button type="button" variant="secondary" disabled={disabled} onClick={act("replyAll")} data-testid="reply-all"><ReplyAll aria-hidden="true" />{th("replyAll")}</Button>}
+          <Button type="button" variant="secondary" disabled={disabled} onClick={act("forward")} data-testid="forward"><Forward aria-hidden="true" />{th("forward")}</Button>
+        </div>
+      </div>
+    </div>
   </div>;
+}
+
+/** Says when the sender's address belongs to someone in People, with a way to their record; otherwise the link picker. Nothing is stored and nobody is created. */
+function PersonMatch({ tenantId, address, fallback }: { tenantId: string; address: string; fallback: React.ReactNode }) {
+  const t = useTranslations("OfficeMail.person");
+  const [found, setFound] = useState<{ address: string; id: string; name: string } | null>(null);
+  useEffect(() => {
+    if (!address) return;
+    const controller = new AbortController();
+    fetch(`/api/workspaces/${tenantId}/contacts?${new URLSearchParams({ q: address })}`, { cache: "no-store", signal: controller.signal })
+      .then(async (response) => response.ok ? (await response.json() as { rows?: { id: string; name: string; identifiers?: { kind: string; value: string }[] }[] }).rows ?? [] : [])
+      .then((rows) => { const row = rows.find((item) => item.identifiers?.some((entry) => entry.kind === "email" && entry.value.toLowerCase() === address.toLowerCase())); if (row) setFound({ address, id: row.id, name: row.name }); }, () => undefined);
+    return () => controller.abort();
+  }, [tenantId, address]);
+  if (!found || found.address !== address) return <>{fallback}</>;
+  return <Button asChild variant="secondary" size="responsive" className="rounded-xl text-[13px]"><Link href={`/workspaces/${tenantId}/crm/people/${found.id}`} prefetch={false} data-testid="person-match"><UserRound aria-hidden="true" />{t("inPeople", { name: found.name })}</Link></Button>;
 }

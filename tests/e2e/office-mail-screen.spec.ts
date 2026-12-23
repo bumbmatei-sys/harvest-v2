@@ -128,8 +128,12 @@ test("office mail: connect, list, search, thread, markers, person link, drafts, 
   await expect(pane.getByTestId("folder-inbox")).toHaveAttribute("aria-current", "true");
   await expect(pane.getByTestId("folder-archive")).toBeVisible();
   await expect(pane.getByTestId("folder-drafts")).toBeVisible();
-  await expect(pane.getByTestId("account-chip")).toContainText("Gmail");
-  await expect(pane.locator("[data-provider-logo='gmail']")).toHaveCount(1);
+  // The mailbox by name and address; which service it is, and Disconnect, sit behind its More button.
+  await expect(pane.getByTestId("account-chip")).toContainText("Grace Community Church");
+  await expect(pane.getByTestId("account-address")).toHaveText("recipient@example.test");
+  await pane.getByTestId("account-more").click();
+  await expect(page.locator("[data-provider-logo='gmail']")).toHaveCount(1);
+  await page.keyboard.press("Escape");
   if (off) {
     await expect(page.getByRole("group", { name: "Email folders" })).toHaveCount(0);
     await expect(page.getByRole("complementary", { name: "Folders" })).toBeVisible();
@@ -171,25 +175,27 @@ test("office mail: connect, list, search, thread, markers, person link, drafts, 
 
   // ---- Star and read are the mailbox's flags and survive a reload -------------------------------------------------------------------------------------------
   await page.setViewportSize({ width: 1280, height: 900 });
-  const star = thread.getByTestId("star-toggle");
-  await expect(star).toHaveAttribute("aria-pressed", "false");
-  await star.click(); await expect(star).toHaveAttribute("aria-pressed", "true");
+  const choose = async (item: "star-toggle" | "read-toggle") => { await page.getByTestId("thread-actions").click(); await page.getByTestId(item).click(); };
+  await expect(thread.getByTestId("starred-marker")).toHaveCount(0);
+  await choose("star-toggle");
+  await expect(thread.getByTestId("starred-marker")).toBeVisible();
   await expect(rows.first().getByTestId("starred-marker")).toBeVisible();
-  await expect(thread.getByTestId("read-toggle")).toHaveAccessibleName("Mark as unread");
+  await page.getByTestId("thread-actions").click();
+  await expect(page.getByTestId("read-toggle")).toHaveText("Mark as unread");
   const markedUnread = page.waitForResponse((response) => {
     const request = response.request();
     if (request.method() !== "POST" || new URL(request.url()).pathname !== `${api}/office`) return false;
     const data = request.postDataJSON();
     return data.action === "updateThread" && data.input.unread === true;
   });
-  await thread.getByTestId("read-toggle").click();
+  await page.getByTestId("read-toggle").click();
   expect((await markedUnread).ok()).toBe(true);
   await expect(rows.first()).toHaveAttribute("data-unread", "true");
   await expect.poll(async () => ((await (await page.request.post(`${api}/office`, { headers: { origin }, data: { action: "threads", connectionId: connection.id, input: {} } })).json()) as { data: { items: { unread: boolean }[] } }).data.items[0].unread).toBe(true);
   await page.reload();
-  await expect(page.getByTestId("thread").getByTestId("star-toggle")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByTestId("thread").getByTestId("starred-marker")).toBeVisible();
   await expect(rows.first().getByTestId("starred-marker")).toBeVisible();
-  await page.getByTestId("star-toggle").click(); await expect(page.getByTestId("star-toggle")).toHaveAttribute("aria-pressed", "false");
+  await choose("star-toggle"); await expect(page.getByTestId("thread").getByTestId("starred-marker")).toHaveCount(0);
 
   // The responsive audit reloads the page, so run it after testing markers on the originally opened thread.
   await audit(page, "thread", async () => { await expect(thread).toBeVisible(); await expect(thread.getByTestId("message")).toBeVisible(); });
@@ -215,13 +221,13 @@ test("office mail: connect, list, search, thread, markers, person link, drafts, 
   await page.getByTestId("reply").click();
   const composer = page.getByTestId("composer");
   await expect(composer).toBeVisible();
-  await expect(composer.getByTestId("recipient")).toHaveText(["sender@example.test"]);
+  await expect(composer.getByTestId("recipient")).toHaveAttribute("data-address", "sender@example.test");
   await expect(composer.locator("#mail-subject")).toHaveValue(`Re: ${subject}`);
   const message = composer.getByRole("textbox", { name: "Message" });
   await expect(message).toBeFocused();
   await message.fill("Yes, the agenda works for me.");
   await expect(page.getByTestId("send")).toBeDisabled();
-  await expect(page.getByTestId("send")).toHaveAccessibleDescription(/Sending is not available yet/);
+  await expect(page.getByTestId("send")).toHaveAccessibleDescription(/Sending is not switched on yet/);
   await page.getByTestId("save-draft").click();
   await expect(page.getByTestId("delete-draft")).toBeVisible();
   await audit(page, "composer", async () => { await expect(composer).toBeVisible(); }, async () => {
@@ -272,7 +278,8 @@ test("office mail: connect, list, search, thread, markers, person link, drafts, 
 
   // ---- Disconnect returns to the connect state; the markers go with the connection ------------------------------------------------------------------
   const side = await folderPane(page);
-  await side.getByTestId("disconnect").click();
+  await side.getByTestId("account-more").click();
+  await page.getByTestId("disconnect").click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Disconnect", exact: true }).click();
   await expect(page.getByTestId("mail-connect")).toBeVisible();
   await expect(page.getByTestId("mail")).toHaveCount(0);
@@ -369,7 +376,6 @@ test("office mail: paging, partial page, failures, drafts conflict, reconnect an
   await expect(rows).toHaveCount(3);
   await expect(page.getByTestId("partial-notice")).toBeVisible();
   await expect(page.getByTestId("account-chip")).toContainText("Outlook");
-  await expect(page.locator("[data-provider-logo='outlook']").first()).toBeVisible();
   await expect(page.getByTestId("folder-sent")).toContainText("Sent items");
   await page.getByTestId("load-more").click();
   await expect(rows).toHaveCount(5);
@@ -464,7 +470,7 @@ test("office mail: reply all, forward, send and undo where the mailbox can send 
 
   // Reply all leaves out the mailbox's own address.
   await page.getByTestId("reply-all").click();
-  await expect(chips).toHaveText(["pat@example.test", "sam@example.test", "kim@example.test"]);
+  await expect.poll(() => chips.evaluateAll((all) => all.map((chip) => chip.getAttribute("data-address")))).toEqual(["pat@example.test", "sam@example.test", "kim@example.test"]);
   await composer.getByTestId("composer-close").click();
 
   // Forward keeps the files and needs a recipient.
@@ -490,6 +496,6 @@ test("office mail: reply all, forward, send and undo where the mailbox can send 
   // Undo takes the message back and reopens it as a draft.
   await page.getByRole("button", { name: "Undo" }).click();
   await expect(composer).toBeVisible();
-  await expect(chips).toHaveText(["pat@example.test"]);
+  await expect(chips).toHaveAttribute("data-address", "pat@example.test");
   expect(sent.at(-1)).toEqual({ action: "cancelSend", input: { scheduledRef: "s1" } });
 });

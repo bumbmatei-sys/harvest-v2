@@ -159,9 +159,13 @@ export class FakeOfficeProvider implements OfficeProvider {
       case "threads": return available(await mailbox!.listThreads(testCredential, { ...input, accountRef: account.ref }));
       case "thread": return available(await this.thread(credential, account, input.threadRef));
       case "updateThread":
-        mailbox!.updateThread(testCredential, account.ref, input.threadRef, { unread: input.unread, starred: input.starred });
+        mailbox!.updateThread(testCredential, account.ref, input.threadRef, { unread: input.unread, starred: input.starred, folderRef: input.folderRef });
         return available({ ref: input.threadRef });
-      case "folders": return available({ items: [{ ref: "inbox", name: "Inbox" }, { ref: "sent", name: "Sent" }, { ref: "archive", name: "Archive" }, { ref: "trash", name: "Trash" }, { ref: "spam", name: "Spam" }] });
+      case "folders": return available({
+        account: { name: "Grace Community Church", address: demoAddress },
+        items: [{ ref: "inbox", name: "Inbox", count: mailbox!.unreadCount(testCredential, account.ref, "inbox") }, { ref: "sent", name: "Sent" }, { ref: "archive", name: "Archive" }, { ref: "spam", name: "Spam" }, { ref: "trash", name: "Trash" }],
+        draftCount: stored.drafts.size,
+      });
       case "labels": return available({ items: [{ ref: "important", name: "Important" }] });
       case "drafts": return paged([...stored.drafts.values()].reverse(), input);
       case "draft": return available(structuredClone(getDraft(input.draftRef)));

@@ -1,5 +1,7 @@
 import type { AccountProvider, Credential, Page, Query } from "../office-provider/types";
-export type MailThread = { ref: string; subject: string; snippet?: string; from?: string[]; latestMessageReceivedAt?: string | null; messageCount?: number; unread?: boolean; starred?: boolean; hasAttachment?: boolean };
+export type MailThread = { ref: string; subject: string; snippet?: string; from?: string[]; latestMessageReceivedAt?: string | null; messageCount?: number; unread?: boolean; starred?: boolean; hasAttachment?: boolean;
+  /** The first file of the conversation and how many it holds. */
+  file?: { name: string; mimeType: string }; fileCount?: number };
 export type MailAttachment = { ref: string; name: string; mimeType: string; size: number };
 export type MailMessage = { ref: string; threadRef: string; subject: string; body: string; from: string; to: string[]; labelRefs: string[];
   fromName?: string; cc?: string[]; bcc?: string[]; date?: string; html?: string; attachments?: MailAttachment[]; unread?: boolean; starred?: boolean };
