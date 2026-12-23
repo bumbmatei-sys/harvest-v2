@@ -175,6 +175,8 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   await expect(anon).toHaveURL(/type=course/);
   await expect(anon.getByRole("heading", { name: "Foundations of Prayer", level: 3 })).toBeVisible();
   await hydrated(anon);
+  // The filter button can hydrate after the first control on the page: wait for its own handler.
+  await hydratedLoadMore(anon.getByRole("button", { name: "Filter discoveries" }));
   await anon.getByRole("button", { name: "Filter discoveries" }).click();
   const sheet = anon.getByRole("dialog", { name: "Find your next thing" });
   await sheet.getByLabel("Price").selectOption("1");
@@ -215,6 +217,7 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   await anon.goto("/discover?sort=name");
   await expect(anon.getByRole("heading", { name: "Grace Bible Study", level: 3 })).toBeVisible();
   await hydrated(anon);
+  await hydratedLoadMore(anon.getByRole("button", { name: "Filter discoveries" }));
   await anon.getByRole("button", { name: "Filter discoveries" }).click();
   await expect(sheet.getByLabel("Sort by")).toHaveValue("relevance");
   await anon.keyboard.press("Escape");
