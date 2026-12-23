@@ -41,7 +41,7 @@ export type PhoneComposerProps = {
   state: ComposerState; setState: (update: (current: ComposerState) => ComposerState) => void; selected: readonly ConnectionView[]; mode: "none" | "image" | "video";
   previews: readonly DestinationPreview[]; autoDm: ComposerAutoDm; onAutoDm: (next: ComposerAutoDm) => void;
   blockedText: string; off: boolean; busy: boolean; error: string; notice: React.ReactNode; results: React.ReactNode;
-  schedule: string; onSchedule: (id: string) => void; onManage: () => void; onNewSchedule: () => void; onDrafts: () => void;
+  schedule: string; onSchedule: (id: string) => void; onManage: () => void; onNewSchedule: () => void; /** The day "Write for this day" asked for (yyyy-MM-dd). */ onDay?: string | null; onDrafts: () => void;
   onFiles: (files: File[]) => void; onMove: (from: number, to: number) => void; onRemove: (key: string) => void; onAlt: (key: string, text: string) => void;
   onToggle: (id: string) => void; onSaveDraft: () => void; onPublishNow: () => void; onConfirmSchedule: (target: Target) => Promise<void>;
   typeSupported: (type: ComposerState["type"]) => boolean; reasonFor: (connection: ConnectionView) => string | undefined;
@@ -205,7 +205,7 @@ export function PhoneComposer(props: PhoneComposerProps) {
     <PhoneAccountSheet open={accountsOpen} onOpenChange={setAccountsOpen} tenantId={tenantId} connections={props.connections} selected={state.connectionIds} onToggle={props.onToggle}
       type={state.type} onType={(type) => setState((value) => ({ ...value, type }))} typeSupported={props.typeSupported} reasonFor={props.reasonFor} />
     <PhoneScheduleSheet key={String(scheduleOpen)} open={scheduleOpen} onOpenChange={setScheduleOpen} schedules={props.schedules} scheduleId={props.schedule} onScheduleId={props.onSchedule}
-      onManage={() => { setScheduleOpen(false); props.onManage(); }} onNew={() => { setScheduleOpen(false); props.onNewSchedule(); }} accounts={selected.length} blocked={props.off} onConfirm={props.onConfirmSchedule} onSaveDraft={props.onSaveDraft} onPublishNow={props.onPublishNow} />
+      onManage={() => { setScheduleOpen(false); props.onManage(); }} onNew={() => { setScheduleOpen(false); props.onNewSchedule(); }} onDay={props.onDay} accounts={selected.length} blocked={props.off} onConfirm={props.onConfirmSchedule} onSaveDraft={props.onSaveDraft} onPublishNow={props.onPublishNow} />
     <Sheet open={previewOpen} onOpenChange={setPreviewOpen}><SheetContent side="bottom" className="rounded-t-[25px]" aria-describedby={undefined}>
       <SheetHeader><SheetTitle className="text-[17px]">{t("preview")}</SheetTitle></SheetHeader>
       <div className="px-4 pb-4"><ComposerPreview state={state} connections={props.connections} previews={props.previews} /></div>

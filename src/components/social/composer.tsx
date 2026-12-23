@@ -63,6 +63,8 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   // Opened to fill a gap (an Auto-DM rule or a boost with no post): say so, start on the rule's account, and go back once the post is in.
   const back = parseBack(params.get("back"));
   const backAccount = () => back?.kind === "rule" ? readWork<{ connectionId?: string }>(tenantId, back)?.connectionId ?? null : null;
+  // "Write for this day" in the planner: the day is already chosen when the time is asked for.
+  const on = params.get("on"), onDay = on && /^\d{4}-\d{2}-\d{2}$/.test(on) && !Number.isNaN(Date.parse(`${on}T09:00`)) ? on : null;
   const autoDmRef = useRef(autoDm);
   useEffect(() => { autoDmRef.current = autoDm; });
   const controllers = useRef(new Map<string, AbortController>());
@@ -247,7 +249,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
     <PhoneComposer tenantId={tenantId} ministryName={ministryName} editing={draft !== null} emoji={emoji} connections={data.connections} schedules={data.schedules} draftCount={data.drafts.length}
       state={state} setState={setState} selected={selected} mode={mode} previews={shownPreviews} autoDm={autoDm} onAutoDm={setAutoDm}
       blockedText={blockedText} off={off} busy={busy !== ""} error={error} notice={noticeView} results={resultsView}
-      schedule={schedule} onSchedule={setSchedule} onManage={() => setManageOpen(true)} onDrafts={() => setDraftsOpen(true)} onNewSchedule={newSchedule}
+      schedule={schedule} onSchedule={setSchedule} onManage={() => setManageOpen(true)} onDrafts={() => setDraftsOpen(true)} onNewSchedule={newSchedule} onDay={onDay}
       onFiles={addFiles} onMove={moveAttachment} onRemove={removeAttachment} onAlt={(key, altText) => patchAttachment(key, { altText })}
       onToggle={toggle} onSaveDraft={saveDraft} onPublishNow={startPublish} onConfirmSchedule={doSchedule} typeSupported={typeSupported} reasonFor={reasonFor} onDestination={setDestination} />
     {overlays}
@@ -297,7 +299,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
         </section>
       </aside>
     </div>
-    <ScheduleDialog key={String(scheduleOpen)} open={scheduleOpen} onOpenChange={setScheduleOpen} title={t("scheduleTitle")} confirmLabel={t("scheduleConfirm")} onNew={newSchedule} schedules={data.schedules} scheduleId={schedule || undefined} onConfirm={doSchedule} />
+    <ScheduleDialog key={String(scheduleOpen)} open={scheduleOpen} onOpenChange={setScheduleOpen} title={t("scheduleTitle")} confirmLabel={t("scheduleConfirm")} initialIso={onDay ? new Date(`${onDay}T09:00`).toISOString() : undefined} onNew={newSchedule} schedules={data.schedules} scheduleId={schedule || undefined} onConfirm={doSchedule} />
     {overlays}
   </div>;
 }

@@ -24,14 +24,14 @@ const dayKey = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)
  * "Schedule post" (prototype open-schedule, Eden 16): the posting schedule menu, two radio rows (the schedule's next free slot, or a day on the kit's
  * bordered calendar with a time and time zone), the zone and account count, Save as draft and Publish now (through the existing review step), and Confirm.
  */
-export function PhoneScheduleSheet({ open, onOpenChange, schedules, scheduleId, onScheduleId, onManage, onNew, accounts, blocked, onConfirm, onSaveDraft, onPublishNow }: {
-  open: boolean; onOpenChange: (open: boolean) => void; schedules: readonly Schedule[]; scheduleId: string; onScheduleId: (id: string) => void; onManage: () => void; onNew: () => void;
+export function PhoneScheduleSheet({ open, onOpenChange, schedules, scheduleId, onScheduleId, onManage, onNew, onDay, accounts, blocked, onConfirm, onSaveDraft, onPublishNow }: {
+  open: boolean; onOpenChange: (open: boolean) => void; schedules: readonly Schedule[]; scheduleId: string; onScheduleId: (id: string) => void; onManage: () => void; onNew: () => void; onDay?: string | null;
   accounts: number; blocked: boolean; onConfirm: (target: Target) => Promise<void>; onSaveDraft: () => void; onPublishNow: () => void;
 }) {
   const t = useTranslations("SocialPublish.phone"), s = useTranslations("SocialPublish.schedule");
-  const [mode, setMode] = React.useState<"next" | "time">("next");
+  const [mode, setMode] = React.useState<"next" | "time">(onDay ? "time" : "next");
   const [zone, setZone] = React.useState(browserTimeZone), zones = React.useMemo(() => timeZones(browserTimeZone()), []);
-  const [date, setDate] = React.useState<Date | undefined>(undefined), [time, setTime] = React.useState("");
+  const [date, setDate] = React.useState<Date | undefined>(() => onDay ? new Date(`${onDay}T00:00`) : undefined), [time, setTime] = React.useState(onDay ? "09:00" : "");
   const [busy, setBusy] = React.useState(false), [error, setError] = React.useState("");
   const [today] = React.useState(() => dayKey(new Date()));
   const current = schedules.find((item) => item.id === scheduleId);

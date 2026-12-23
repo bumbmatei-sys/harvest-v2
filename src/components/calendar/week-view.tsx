@@ -50,6 +50,8 @@ interface WeekViewProps {
   overlap: { moreLabel: (count: number) => string; moreText: (count: number) => string; title: string; renderRow: (event: CalendarEvent) => React.ReactNode };
   /** Hour (0-23) to show first, just below the sticky day header, by scrolling the nearest scrolling ancestor once the grid is in the page. Omit to leave the scroll alone. */
   openAt?: number;
+  /** Height of one hour in pixels, for blocks that carry more than a line or two. */
+  hourHeight?: number;
 }
 
 /** The nearest ancestor that scrolls vertically (the screen's grid region). */
@@ -72,7 +74,7 @@ interface PositionedEvent {
   group?: CalendarEvent[];
 }
 
-export function WeekView({ currentDate, events, onEventSelect, renderChip, onDropAt, label, overlap, mode = "week", allDay, zoneLabel, openAt }: WeekViewProps) {
+export function WeekView({ currentDate, events, onEventSelect, renderChip, onDropAt, label, overlap, mode = "week", allDay, zoneLabel, openAt, hourHeight = WeekCellsHeight }: WeekViewProps) {
   // "Today" and the viewer's GMT offset are only known in the browser (the server runs in its own zone): both apply after hydration, so the server
   // render and the first client render are the same.
   const hydrated = useHydrated();
@@ -131,8 +133,8 @@ export function WeekView({ currentDate, events, onEventSelect, renderChip, onDro
         const endHour = isSameDay(day, eventEnd) ? getHours(eventEnd) + getMinutes(eventEnd) / 60 : EndHour;
 
         // Adjust the top calculation to account for the new start time
-        const top = (startHour - StartHour) * WeekCellsHeight;
-        const height = (endHour - startHour) * WeekCellsHeight;
+        const top = (startHour - StartHour) * hourHeight;
+        const height = (endHour - startHour) * hourHeight;
 
         // Find a column for this event
         let columnIndex = 0;
@@ -200,7 +202,7 @@ export function WeekView({ currentDate, events, onEventSelect, renderChip, onDro
     });
 
     return result;
-  }, [days, events]);
+  }, [days, events, hourHeight]);
 
   const handleEventClick = (event: CalendarEvent, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -221,7 +223,7 @@ export function WeekView({ currentDate, events, onEventSelect, renderChip, onDro
   const spanning = allDay ? events.filter((event) => event.allDay || isMultiDayEvent(event)) : [];
 
   return (
-    <div ref={root} data-slot="week-view" aria-label={label} role="group" className="flex h-full flex-col" style={{ "--week-cells-height": `${WeekCellsHeight}px` } as React.CSSProperties}>
+    <div ref={root} data-slot="week-view" aria-label={label} role="group" className="flex h-full flex-col" style={{ "--week-cells-height": `${hourHeight}px` } as React.CSSProperties}>
       <div ref={header} className={cn("bg-card/80 border-border/70 sticky top-0 z-30 grid border-b backdrop-blur-md", cols)}>
         <div className="text-muted-foreground py-2 text-center text-sm">
           <span className="max-[479px]:sr-only">{zoneLabel ?? (hydrated ? format(new Date(), "O") : "")}</span>

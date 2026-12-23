@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { addDays, addMonths, endOfMonth, endOfWeek, format, isSameDay, parseISO, startOfMonth, startOfWeek } from "date-fns";
-import { CalendarClock, ChevronLeft, ChevronRight, Clock3, Copy, Newspaper, Pencil, Plus, RotateCw, ShieldAlert, XCircle } from "lucide-react";
+import { CalendarClock, ChevronLeft, ChevronRight, Clock3, Copy, Ellipsis, FileText, ListFilter, Newspaper, Settings2, UserCog, Pencil, Plus, RotateCw, ShieldAlert, XCircle } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,14 @@ import { DraftsPanel } from "@/components/social/drafts-panel";
 import { PlatformLogo } from "@/components/social/platform-logo";
 import { ScheduleDialog } from "@/components/social/schedule-dialog";
 import { ScheduleManager } from "@/components/social/schedule-manager";
-import { SocialHeader, SocialToolbar } from "@/components/social/social-nav";
+import { PlannerCard, EntryMarks, EntryPicture, EntryStatus } from "@/components/social/planner/planner-card";
+import { DeclineDialog } from "@/components/social/planner/decline-dialog";
+import { PlannerPhone } from "@/components/social/planner/planner-phone";
+import { useApprovals } from "@/components/social/planner/use-approvals";
+import { plannerEntries, type PlannerEntry } from "@/lib/social/planner-entries";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { SettingsLink } from "@/components/settings/settings-link";
 import { useReason } from "@/components/social/use-reason";
 import { useSocialData } from "@/components/social/use-social-data";
 import { WeekView } from "@/components/calendar/week-view";
@@ -56,7 +63,7 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
   const t = useTranslations("SocialPublish.planner"), status = useTranslations("SocialPublish.status"), reason = useReason(), locale = useLocale(), phoneText = useTranslations("SocialPhone.queue");
   const router = useRouter(), pathname = usePathname(), params = useSearchParams();
   const data = useSocialData(tenantId), api = useMemo(() => socialApi(tenantId), [tenantId]);
-  const zone = useMemo(() => browserTimeZone(), []), wide = useMediaQuery("(min-width: 1280px)"), phone = useMediaQuery("(max-width: 767px)"), mobile = useIsMobile(), unified = useUnifiedPhone();
+  const zone = useMemo(() => browserTimeZone(), []), phone = useMediaQuery("(max-width: 767px)"), mobile = useIsMobile(), unified = useUnifiedPhone();
   // Publish is a phone page (start a post, pick up a draft); a wider screen shows the Queue there.
   const view = requested === "publish" && !mobile ? "queue" : requested;
   const mode = params.get("mode") === "month" ? "month" : "week", schedule = params.get("schedule") ?? "";
@@ -146,24 +153,11 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
   const copyById = useMemo(() => new Map(shownCopies.map((c) => [`blogcopy:${c.id}`, c])), [shownCopies]);
   const copyTone = defineStatusTones({ queued: "pending", scheduled_on_blog: "info", published: "success", draft_on_blog: "neutral", failed: "danger", changed_on_blog: "warning" });
   const copyLabel = (copy: ExternalPlannerDelivery) => joinParts([copyText("planner", { platform: platformLabels[copy.platform] }), copyText(`status.${copy.status}`), copy.title], ", ");
-  const copyChip = (copy: ExternalPlannerDelivery, isOverlapLead: boolean) => <>
-    <span className="flex items-center gap-1 text-xs text-muted-foreground"><PlatformLogo platform={copy.platform} className={cn("size-3.5 shrink-0", copy.status === "failed" && "text-destructive")} /><span className="truncate @max-[3.5rem]:sr-only max-sm:sr-only">{formatClock(copy.at, zone, locale)}</span></span>
-    <span className={weekChipTitle(isOverlapLead)}>{copy.title}</span>
-    <span className="sr-only">{copyLabel(copy)}</span></>;
-  const articleChip = (article: PlannerArticle, isOverlapLead: boolean) => <>
-    <span className="flex items-center gap-1 text-xs text-muted-foreground"><Newspaper className="size-3.5 shrink-0" aria-hidden="true" /><span className="truncate @max-[3.5rem]:sr-only max-sm:sr-only">{formatClock(article.at, zone, locale)}</span></span>
-    <span className={weekChipTitle(isOverlapLead)}>{article.title}</span>
-    <span className="sr-only">{joinParts([t2("article"), blogStatus(article.status), article.title], ", ")}</span></>;
-
   // Open the week an hour before its first post (or at 7 AM), not at midnight; the shared grid scrolls once the posts are loaded.
   const openAt = items === null ? undefined
     : openingHour(items.filter((item) => item.status !== "draft").map((item) => ({ start: new Date(item.at), end: new Date(item.at) })), weekStart, addDays(weekStart, 7));
   const visible = useMemo(() => (items ?? []).filter((item) => !schedule || item.scheduleId === schedule), [items, schedule]);
-  const toolbarProps = { schedules: data.schedules, schedule, onSchedule: (id: string) => setParam({ schedule: id }), onManage: () => setManageOpen(true), draftCount: data.drafts.length, onDrafts: () => setDraftsOpen(true) };
   const connectionName = (item: PlannerItem) => { const connection = data.connections.find((entry) => entry.id === item.connectionId); return connection?.displayName ?? (item.platform ? platformLabels[item.platform] : ""); };
-  const toEvent = (item: PlannerItem): CalendarEvent => ({ id: item.id, title: item.summary || t("noText"), start: new Date(item.at), end: new Date(new Date(item.at).getTime() + 60 * 60_000), status: item.status === "cancelled" ? "cancelled" : "published", ended: item.status === "published" });
-  const events = useMemo(() => [...visible.map(toEvent), ...shownArticles.map((a): CalendarEvent => ({ id: `article:${a.id}`, title: a.title, start: new Date(a.at), end: new Date(new Date(a.at).getTime() + 60 * 60_000), status: "published", ended: a.status === "published" })),
-    ...shownCopies.map((c): CalendarEvent => ({ id: `blogcopy:${c.id}`, title: c.title, start: new Date(c.at), end: new Date(new Date(c.at).getTime() + 60 * 60_000), status: c.status === "failed" ? "cancelled" : "published", ended: c.status === "published" }))], [visible, shownArticles, shownCopies]); // eslint-disable-line react-hooks/exhaustive-deps
   const byId = useMemo(() => new Map(visible.map((item) => [item.id, item])), [visible]);
   const logo = (item: PlannerItem) => item.platform ? <PlatformLogo platform={item.platform} className={cn("size-3.5 shrink-0", item.status === "failed" && "text-destructive")} /> : null;
   const monthChip = (event: CalendarEvent) => { const copy = copyById.get(event.id); if (copy) return <><PlatformLogo platform={copy.platform} className="size-3.5 shrink-0" /><span className="truncate max-sm:sr-only"><span className="opacity-70">{formatClock(copy.at, zone, locale)} </span>{copy.title}</span><span className="sr-only">{copyLabel(copy)}</span></>;
@@ -171,12 +165,40 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
     const item = byId.get(event.id); if (!item) return null;
     return <>{logo(item)}<span className="truncate max-sm:sr-only"><span className="opacity-70">{formatClock(item.at, zone, locale)} </span>{event.title}</span>
       <span className="sr-only">{joinParts([item.platform ? platformLabels[item.platform] : "", status(item.status), formatClock(item.at, zone, locale)], ", ")}</span></>; };
-  const weekChip = (event: CalendarEvent, isOverlapLead: boolean) => { const copy = copyById.get(event.id); if (copy) return copyChip(copy, isOverlapLead);
-    const article = articleById.get(event.id); if (article) return articleChip(article, isOverlapLead);
-    const item = byId.get(event.id); if (!item) return null;
-    return <><span className="flex items-center gap-1 text-xs text-muted-foreground">{logo(item)}<span className="truncate @max-[3.5rem]:sr-only">{formatClock(item.at, zone, locale)}</span>{item.status === "failed" && <span className="font-medium text-destructive max-sm:sr-only @max-[3.5rem]:sr-only">{status("failed")}</span>}</span>
-      <span className={weekChipTitle(isOverlapLead)}>{event.title}</span>
-      <span className="sr-only">{joinParts([item.platform ? platformLabels[item.platform] : "", status(item.status), event.title], ", ")}</span></>; };
+  const weekChip = (event: CalendarEvent, isOverlapLead: boolean) => { const entry = entries.find((one) => one.id === event.id || (one.kind === "post" && one.items.some((item) => item.id === event.id)));
+    if (!entry) return null;
+    const names = joinParts([entry.platforms.map((value) => platformLabels[value as keyof typeof platformLabels] ?? value).join(", "), entry.approval ? t("waiting") : entry.kind === "copy" ? copyText(`status.${entry.copy.status}`) : status(entry.status), event.title], ", ");
+    return <><span aria-hidden="true" className="flex items-center gap-1 text-xs text-muted-foreground"><EntryMarks entry={entry} /><span className="truncate @max-[5rem]:sr-only">{formatClock(entry.at, zone, locale)}</span>
+        <EntryPicture tenantId={tenantId} fileId={entry.mediaFileId} className="ms-auto size-6 shrink-0 rounded-[6px] object-cover @max-[7rem]:hidden" /></span>
+      <span aria-hidden="true" className={weekChipTitle(isOverlapLead)}>{event.title}</span>
+      <span aria-hidden="true" className="@max-[5rem]:sr-only"><EntryStatus entry={entry} /></span>
+      <span className="sr-only">{names}</span></>; };
+
+  // Cards: one per draft and time, an article with its websites, what waits for a decision marked.
+  const { approvals, approve, decline } = useApprovals(tenantId, reloadKey);
+  const entries = plannerEntries(visible, shownArticles, shownCopies, approvals);
+  const [declining, setDeclining] = useState<PlannerEntry | null>(null), [deciding, setDeciding] = useState(false), [waitingOpen, setWaitingOpen] = useState(false), [pickedDay, setPickedDay] = useState<Date | null>(null);
+  const openEntry = (entry: PlannerEntry) => {
+    setWaitingOpen(false);
+    if (entry.kind === "post") setDetail(entry.items[0]);
+    else router.push(`/workspaces/${tenantId}/blog/${entry.kind === "article" ? entry.articleId : entry.postId}`);
+  };
+  async function approveEntry(entry: PlannerEntry) {
+    if (!entry.approval) return; setDeciding(true);
+    try { await approve(entry.approval); notify.success(t("approved")); }
+    catch (cause) { notify.error(describe(cause)); }
+    finally { setDeciding(false); refresh(); }
+  }
+  async function declineEntry(note: string) {
+    if (!declining?.approval) return;
+    try { await decline(declining.approval, note); notify.success(t("declined")); }
+    catch (cause) { throw new Error(describe(cause)); }
+    finally { refresh(); }
+  }
+
+  // One block per card on the calendar.
+  const events: CalendarEvent[] = entries.map((entry) => ({ id: entry.kind === "post" ? entry.items[0].id : entry.id, title: entry.text || t("noText"), start: new Date(entry.at), end: new Date(new Date(entry.at).getTime() + 60 * 60_000),
+    status: entry.status === "cancelled" || entry.status === "failed" && entry.kind === "copy" ? "cancelled" : "published", ended: entry.status === "published" }));
 
   // Actions ---------------------------------------------------------------------------------------------
   const zoneOf = (item: PlannerItem) => item.displayTimezone || zone;
@@ -230,16 +252,15 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
 
 
   // Rendering --------------------------------------------------------------------------------------------
-  const header = (active: "calendar" | "queue") => <SocialHeader tenantId={tenantId} active={active} zone={zone} />;
+  const header = <h1 className="text-page-title font-semibold tracking-tight">{t("plannerTitle")}</h1>;
   if (data.state === "loading") return <div className="space-y-4" aria-busy="true"><Skeleton className="h-16 w-full" /><Skeleton className="h-64 w-full" /></div>;
-  const shownHeader = view === "calendar" ? "calendar" : "queue";
-  if (data.state === "unavailable") return <div className="space-y-4">{header(shownHeader)}<EmptyState icon={ShieldAlert} title={t("unavailableTitle")} description={t("unavailable")} solid /></div>;
-  if (data.state === "error") return <div className="space-y-4">{header(shownHeader)}<Alert variant="destructive" role="alert"><AlertDescription>{t("loadFailed")} <Button type="button" variant="link" onClick={data.reload}>{t("retry")}</Button></AlertDescription></Alert></div>;
+  if (data.state === "unavailable") return <div className="space-y-4">{header}<EmptyState icon={ShieldAlert} title={t("unavailableTitle")} description={t("unavailable")} solid /></div>;
+  if (data.state === "error") return <div className="space-y-4">{header}<Alert variant="destructive" role="alert"><AlertDescription>{t("loadFailed")} <Button type="button" variant="link" onClick={data.reload}>{t("retry")}</Button></AlertDescription></Alert></div>;
 
   const newPost = <Button asChild size="responsive"><Link href={`/workspaces/${tenantId}/social/compose`} prefetch={false}><Plus aria-hidden="true" />{t("newPost")}</Link></Button>;
   const href = (patch: Record<string, string>) => { const next = new URLSearchParams(params.toString()); next.set("view", "calendar"); for (const [key, value] of Object.entries(patch)) next.set(key, value); return `${pathname}?${next}`; };
   const drafts = <DraftsPanel tenantId={tenantId} drafts={data.drafts} connections={data.connections} draggable onSchedule={(draft) => setAction({ kind: "scheduleDraft", draft })} onDuplicate={(draft) => void duplicateDraftSummary(draft)} busyId={busyDraft} />;
-  const draftsSheet = <Sheet open={draftsOpen && (view === "queue" || !wide)} onOpenChange={setDraftsOpen}><SheetContent className="w-full overflow-y-auto sm:max-w-md" aria-describedby={undefined}><SheetHeader><SheetTitle>{t("draftsTitle")}</SheetTitle></SheetHeader><div className="p-4 pt-0">{drafts}</div></SheetContent></Sheet>;
+  const draftsSheet = <Sheet open={draftsOpen} onOpenChange={setDraftsOpen} modal={false}><SheetContent className="w-full overflow-y-auto sm:max-w-md" aria-describedby={undefined}><SheetHeader><SheetTitle>{t("draftsTitle")}</SheetTitle></SheetHeader><div className="p-4 pt-0">{drafts}</div></SheetContent></Sheet>;
 
   const lineOf = (item: PlannerItem) => joinParts([item.platform ? platformLabels[item.platform] : "", connectionName(item)]);
   const logos = (group: PlannerItem[]) => <span className="inline-flex items-center gap-1.5">{group.map((item) => <span key={item.id} className="inline-flex" title={lineOf(item)}>{logo(item)}<span className="sr-only">{lineOf(item)}</span></span>)}</span>;
@@ -319,43 +340,65 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
   const prev = mode === "week" ? href({ mode: "week", week: format(addDays(weekStart, -7), "yyyy-MM-dd") }) : href({ mode: "month", month: format(addMonths(month, -1), "yyyy-MM") });
   const next = mode === "week" ? href({ mode: "week", week: format(addDays(weekStart, 7), "yyyy-MM-dd") }) : href({ mode: "month", month: format(addMonths(month, 1), "yyyy-MM") });
   const todayHref = mode === "week" ? href({ mode: "week", week: format(startOfWeek(new Date(), { weekStartsOn: 1 }), "yyyy-MM-dd") }) : href({ mode: "month", month: format(new Date(), "yyyy-MM") });
-  const controls = <div className="flex flex-wrap items-center justify-between gap-2" role="group" aria-label={t("filters")}>
-    <div className="flex flex-wrap items-center gap-2">
-      <Button asChild variant="outline" size="responsive"><Link href={todayHref} prefetch={false}>{t("today")}</Link></Button>
-      <Button asChild variant="ghost" size="icon-responsive"><Link href={prev} prefetch={false} aria-label={mode === "week" ? t("previousWeek") : t("previousMonth")}><ChevronLeft aria-hidden="true" /></Link></Button>
-      <Button asChild variant="ghost" size="icon-responsive"><Link href={next} prefetch={false} aria-label={mode === "week" ? t("nextWeek") : t("nextMonth")}><ChevronRight aria-hidden="true" /></Link></Button>
-      <h2 className="text-base font-semibold" aria-live="polite" data-testid="calendar-title">{title}</h2>
+  const filterFields = <div className="flex flex-col gap-2" role="group" aria-label={t("filters")}>
+    <NativeSelect aria-label={t("account")} value={account} onChange={(event) => setParam({ account: event.target.value })} className="min-h-11 w-full">
+      <NativeSelectOption value="">{t("allAccounts")}</NativeSelectOption>{data.connections.map((connection) => <NativeSelectOption key={connection.id} value={connection.id}>{connection.displayName ?? platformLabels[connection.platform]}</NativeSelectOption>)}</NativeSelect>
+    <NativeSelect aria-label={t("platform")} value={platform} onChange={(event) => setParam({ platform: event.target.value })} className="min-h-11 w-full">
+      <NativeSelectOption value="">{t("allPlatforms")}</NativeSelectOption>{socialPlatforms.filter((value) => data.connections.some((connection) => connection.platform === value)).map((value) => <NativeSelectOption key={value} value={value}>{platformLabels[value]}</NativeSelectOption>)}</NativeSelect>
+    <NativeSelect aria-label={t("statusLabel")} value={statusFilter} onChange={(event) => setParam({ status: event.target.value })} className="min-h-11 w-full">
+      <NativeSelectOption value="">{t("allStatuses")}</NativeSelectOption>{statuses.map((value) => <NativeSelectOption key={value} value={value}>{status(value)}</NativeSelectOption>)}</NativeSelect>
+    <NativeSelect aria-label={t("scheduleFilter")} value={schedule} onChange={(event) => setParam({ schedule: event.target.value })} className="min-h-11 w-full">
+      <NativeSelectOption value="">{t("allSchedules")}</NativeSelectOption>{data.schedules.map((item) => <NativeSelectOption key={item.id} value={item.id}>{item.name}</NativeSelectOption>)}</NativeSelect>
+    <span className="text-xs text-muted-foreground" data-testid="calendar-zone">{zoneName}</span>
+  </div>;
+  const filtered = [account, platform, statusFilter, schedule].filter(Boolean).length;
+  const viewModes = (["week", "month", "list"] as const).map((value) => ({ id: value, label: t(value), active: value === "list" ? view === "queue" : view === "calendar" && mode === value,
+    onSelect: () => value === "list" ? setParam({ view: "queue" }) : setParam({ view: "calendar", mode: value }) }));
+  const moreItems = <>
+    <DropdownMenuItem className="min-h-11" onSelect={() => setManageOpen(true)}><Settings2 aria-hidden="true" />{t("manageSchedules")}</DropdownMenuItem>
+    <DropdownMenuItem asChild className="min-h-11"><SettingsLink section="connections" href={`/workspaces/${tenantId}/social/accounts`}><UserCog aria-hidden="true" />{t("accounts")}</SettingsLink></DropdownMenuItem>
+  </>;
+  const desktopHeader = <header className="flex flex-wrap items-center justify-between gap-3" data-testid="planner-header">
+    <div className="flex items-center gap-1">
+      <h1 className="text-page-title font-semibold tracking-tight" aria-live="polite" data-testid="calendar-title">{view === "calendar" ? title : t("plannerTitle")}</h1>
+      {view === "calendar" && <><Button asChild variant="ghost" size="icon-responsive"><Link href={prev} prefetch={false} aria-label={mode === "week" ? t("previousWeek") : t("previousMonth")}><ChevronLeft aria-hidden="true" /></Link></Button>
+        <Button asChild variant="ghost" size="icon-responsive"><Link href={next} prefetch={false} aria-label={mode === "week" ? t("nextWeek") : t("nextMonth")}><ChevronRight aria-hidden="true" /></Link></Button>
+        <Button asChild variant="ghost" size="responsive"><Link href={todayHref} prefetch={false}>{t("today")}</Link></Button></>}
     </div>
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-xs text-muted-foreground" data-testid="calendar-zone">{zoneName}</span>
-      <ChipRow label={t("viewMode")} labelHidden className="mx-0 px-0" chips={(["week", "month"] as const).map((value) => ({ id: value, label: t(value), active: mode === value, onSelect: () => setParam({ mode: value }) }))} />
+      {approvals.length > 0 && <Button type="button" variant="secondary" size="responsive" className="rounded-full" onClick={() => setWaitingOpen(true)}>{t("waitingCount", { count: approvals.length })}</Button>}
+      <Button type="button" variant="secondary" size="responsive" className="rounded-full" onClick={() => setDraftsOpen(true)}>{t("draftsCount")}<span className="tabular-nums" data-testid="draft-count">{data.drafts.length}</span></Button>
+      <ChipRow label={t("viewMode")} labelHidden className="mx-0 px-0" chips={viewModes} />
+      <Popover><PopoverTrigger asChild><Button type="button" variant={filtered ? "secondary" : "ghost"} size="icon-responsive" aria-label={t("filter")}><ListFilter aria-hidden="true" /></Button></PopoverTrigger>
+        <PopoverContent align="end" className="w-64">{filterFields}</PopoverContent></Popover>
+      <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon-responsive" aria-label={t("more")}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-52">{moreItems}</DropdownMenuContent></DropdownMenu>
       {newPost}
     </div>
-    <div className="flex w-full flex-wrap items-center gap-2">
-      <NativeSelect aria-label={t("account")} value={account} onChange={(event) => setParam({ account: event.target.value })} className="min-h-11 w-auto min-w-36 lg:min-h-9">
-        <NativeSelectOption value="">{t("allAccounts")}</NativeSelectOption>{data.connections.map((connection) => <NativeSelectOption key={connection.id} value={connection.id}>{connection.displayName ?? platformLabels[connection.platform]}</NativeSelectOption>)}</NativeSelect>
-      <NativeSelect aria-label={t("platform")} value={platform} onChange={(event) => setParam({ platform: event.target.value })} className="min-h-11 w-auto min-w-36 lg:min-h-9">
-        <NativeSelectOption value="">{t("allPlatforms")}</NativeSelectOption>{socialPlatforms.filter((value) => data.connections.some((connection) => connection.platform === value)).map((value) => <NativeSelectOption key={value} value={value}>{platformLabels[value]}</NativeSelectOption>)}</NativeSelect>
-      <NativeSelect aria-label={t("statusLabel")} value={statusFilter} onChange={(event) => setParam({ status: event.target.value })} className="min-h-11 w-auto min-w-36 lg:min-h-9">
-        <NativeSelectOption value="">{t("allStatuses")}</NativeSelectOption>{statuses.map((value) => <NativeSelectOption key={value} value={value}>{status(value)}</NativeSelectOption>)}</NativeSelect>
-    </div>
-  </div>;
-  const calendarBody = <div className="space-y-3">{controls}
-    <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_18rem]">
-      <div className="min-w-0 space-y-4">
+  </header>;
+  const calendarBody = <div className="min-w-0 space-y-4">
         {failed && <Alert variant="destructive" role="alert"><AlertDescription>{t("loadFailed")}</AlertDescription></Alert>}
         {mode === "month" ? <><MonthCalendar currentDate={month} events={events} selectedDay={selectedDay} onDaySelect={setSelectedDay} monthHref={(value) => href({ mode: "month", month: value })} namespace="SocialPublish.planner" weekStartsOn={1} renderChip={monthChip} onDropOnDay={dropOnDay} />
           <section aria-live="polite" aria-labelledby="planner-day" className="space-y-2"><h2 id="planner-day" className="text-sm font-medium text-muted-foreground">{selectedDay ? format(selectedDay, "EEEE, MMMM d") : t("selectDay")}</h2>
             {selectedDay && (dayItems.length + blogDay(selectedDay).length === 0 ? <p className="text-sm text-muted-foreground">{t("emptyDay")}</p> : <ul className="m-0 list-none space-y-2 p-0">{dayRows(dayItems, selectedDay)}</ul>)}</section></>
           : phone ? (items === null && !failed ? <Skeleton className="h-64 w-full" /> : agenda)
-          : <div className="overflow-hidden rounded-xl border bg-card"><div tabIndex={0} role="region" aria-label={t("calendarScroll")} className="max-h-[42rem] overflow-y-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><WeekView currentDate={weekStart} events={events} label={t("weekGrid")} overlap={{ moreText: (count) => t("overlapMore", { count }), moreLabel: (count) => t("overlapLabel", { count }), title: t("overlapTitle"), renderRow: overlapRow }} renderChip={weekChip} onEventSelect={(event) => { const copy = copyById.get(event.id); if (copy) { router.push(`/workspaces/${tenantId}/blog/${copy.postId}`); return; } const article = articleById.get(event.id); if (article) { router.push(`/workspaces/${tenantId}/blog/${article.id}`); return; } const item = byId.get(event.id); if (item) setDetail(item); }} onDropAt={dropAt} openAt={openAt} /></div></div>}
-      </div>
-      {wide && <aside aria-label={t("draftsTitle")} className="min-w-0 space-y-2 rounded-xl border bg-muted/30 p-3"><h2 className="text-sm font-semibold">{t("draftsTitle")}</h2>{drafts}</aside>}
-    </div></div>;
+          : <div className="overflow-hidden rounded-xl border bg-card"><div tabIndex={0} role="region" aria-label={t("calendarScroll")} className="max-h-[42rem] overflow-y-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><WeekView currentDate={weekStart} events={events} label={t("weekGrid")} overlap={{ moreText: (count) => t("overlapMore", { count }), moreLabel: (count) => t("overlapLabel", { count }), title: t("overlapTitle"), renderRow: overlapRow }} hourHeight={104} renderChip={weekChip} onEventSelect={(event) => { const copy = copyById.get(event.id); if (copy) { router.push(`/workspaces/${tenantId}/blog/${copy.postId}`); return; } const article = articleById.get(event.id); if (article) { router.push(`/workspaces/${tenantId}/blog/${article.id}`); return; } const item = byId.get(event.id); if (item) setDetail(item); }} onDropAt={dropAt} openAt={openAt} /></div></div>}
+  </div>;
 
   const newSchedule = () => { setManageNew(true); setManageOpen(true); };
   const moveText = action?.kind === "move" || action?.kind === "place" ? formatWhen(action.iso, zone, locale) : "";
+  const coveredDrafts = new Set(entries.flatMap((entry) => entry.approval && entry.kind === "post" ? entry.items.map((item) => item.draftId) : []));
   const overlays = <>
+    <Sheet open={waitingOpen && approvals.length > 0} onOpenChange={setWaitingOpen}><SheetContent className="w-full overflow-y-auto sm:max-w-md" aria-describedby={undefined} data-testid="waiting-sheet">
+      <SheetHeader><SheetTitle>{t("waiting")}</SheetTitle></SheetHeader>
+      <ul className="m-0 list-none space-y-3 p-4 pt-0">
+        {entries.filter((entry) => entry.approval).map((entry) => <li key={entry.id}><PlannerCard tenantId={tenantId} entry={entry} zone={zone} busy={deciding} onOpen={() => openEntry(entry)} onApprove={() => void approveEntry(entry)} onDecline={() => setDeclining(entry)} /></li>)}
+        {data.drafts.flatMap((draft) => { const approval = approvals.find((one) => one.draftId === draft.id); if (!approval || coveredDrafts.has(draft.id)) return [];
+          const entry: PlannerEntry = { kind: "post", id: draft.id, at: draft.updatedAt, text: draft.summary, status: "draft", platforms: data.connections.filter((connection) => draft.connectionIds.includes(connection.id)).map((connection) => connection.platform), mediaFileId: null, approval, items: [] };
+          return [<li key={draft.id}><PlannerCard tenantId={tenantId} entry={entry} zone={zone} busy={deciding} onOpen={() => router.push(`/workspaces/${tenantId}/social/compose?draft=${draft.id}`)} onApprove={() => void approveEntry(entry)} onDecline={() => setDeclining(entry)} /></li>]; })}
+      </ul>
+    </SheetContent></Sheet>
+    <DeclineDialog open={declining !== null} onOpenChange={(open) => { if (!open) setDeclining(null); }} onDecline={declineEntry} />
     <ScheduleManager key={manageNew ? "new" : "list"} tenantId={tenantId} open={manageOpen} onOpenChange={(open) => { setManageOpen(open); if (!open) setManageNew(false); }} schedules={data.schedules} onChanged={data.reload} startNew={manageNew} closeOnSave={manageNew} />
     <PostDialog key={detail?.id} tenantId={tenantId} item={detail} onClose={() => setDetail(null)} connections={data.connections} zone={zone}
       onReschedule={(item) => { setDetail(null); setAction({ kind: "reschedule", items: [item], whole: false }); }} onCancel={(item) => { setDetail(null); setAction({ kind: "cancel", item }); }}
@@ -372,7 +415,22 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
   </>;
 
   // Phones (below 1024px): the prototype's Publish and Scheduled pages over the same data, actions and dialogs (Harvest Mobile M7). Each card opens the post dialog.
-  if (mobile && view !== "calendar") {
+  if (mobile && view === "calendar") {
+    const shownDay = pickedDay && weekDays.some((day) => isSameDay(day, pickedDay)) ? pickedDay : agendaDay;
+    const pickDay = (day: Date) => { setPickedDay(day); const monday = startOfWeek(day, { weekStartsOn: 1 }); if (!isSameDay(monday, weekStart)) setParam({ mode: "week", week: format(monday, "yyyy-MM-dd") }); };
+    return <>
+      <PlannerPhone tenantId={tenantId} zone={zone} weekStart={weekStart} day={shownDay} onDay={pickDay} entries={entries} loading={items === null && !failed} failed={failed}
+        filters={filterFields} backHref={`/workspaces/${tenantId}/social/publish`} writeHref={(day) => `/workspaces/${tenantId}/social/compose?on=${format(day, "yyyy-MM-dd")}${schedule ? `&schedule=${schedule}` : ""}`}
+        onOpen={openEntry} busy={deciding} onApprove={(entry) => void approveEntry(entry)} onDecline={setDeclining}
+        menu={<><DropdownMenuItem className="min-h-11" onSelect={() => setParam({ view: "queue" })}>{t("list")}</DropdownMenuItem>
+          <DropdownMenuItem className="min-h-11" onSelect={() => setDraftsOpen(true)}><FileText aria-hidden="true" />{t("draftsMenu", { count: data.drafts.length })}</DropdownMenuItem>
+          {approvals.length > 0 && <DropdownMenuItem className="min-h-11" onSelect={() => setWaitingOpen(true)}>{t("waitingCount", { count: approvals.length })}</DropdownMenuItem>}
+          {moreItems}</>} />
+      {draftsSheet}
+      {overlays}
+    </>;
+  }
+  if (mobile) {
     const newPostHref = `/workspaces/${tenantId}/social/compose${schedule ? `?schedule=${schedule}` : ""}`;
     const days = { today: t("today"), yesterday: phoneText("yesterday"), tomorrow: t("tomorrow") };
     const phoneCard = (entry: PlannerItem[], kind: "scheduled" | "sent" | "attention") => { const first = entry[0];
@@ -399,8 +457,7 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
     </>;
   }
   return <div className="min-w-0 space-y-4">
-    {header(shownHeader)}
-    <SocialToolbar {...toolbarProps}>{view === "queue" && newPost}</SocialToolbar>
+    {desktopHeader}
     {view === "queue" ? queueBody : calendarBody}
     {draftsSheet}
     {overlays}

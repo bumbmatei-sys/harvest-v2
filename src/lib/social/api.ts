@@ -32,7 +32,10 @@ export type PlannerItem = {
   id: string; draftId: string | null; connectionId: string | null; scheduleId: string | null; platform: SocialPlatform | null; version: number; deliveryVersion: number | null;
   status: DeliveryStatus; at: string; displayTimezone: string; type: string; summary: string; lastErrorCode: string | null; scheduledFor: string | null;
   publishedAt: string | null; retryable: boolean; day: string; week: string;
+  /** The first attached picture or video, when there is one. */
+  mediaFileId: string | null;
 };
+export type ApprovalView = { id: string; draftId: string | null; postId: string | null; status: string; version: number };
 export type Target = { kind: "time"; scheduledFor: string; timezone: string } | { kind: "next"; scheduleId?: string };
 
 export class SocialApiError extends Error {
@@ -71,6 +74,9 @@ export const socialApi = (tenantId: string) => ({
   draft: (id: string, signal?: AbortSignal) => socialRequest<{ draft: DraftView }>(tenantId, `/drafts/${id}`, { signal }),
   saveDraft: (document: ComposerInput) => socialRequest<{ draft: DraftView; destinations: DestinationPreview[] }>(tenantId, "/drafts", { method: "POST", body: document }),
   preview: (document: ComposerInput, signal?: AbortSignal) => socialRequest<{ destinations: DestinationPreview[]; missingMedia: boolean }>(tenantId, "/drafts/preview", { method: "POST", body: document, signal }),
+  approvals: (signal?: AbortSignal) => socialRequest<{ approvals: ApprovalView[] }>(tenantId, "/approvals?status=pending", { signal }),
+  decideApproval: (id: string, body: { decision: "approve"; version: number } | { decision: "reject"; version: number; note: string }) =>
+    socialRequest<{ approval: ApprovalView }>(tenantId, `/approvals/${id}`, { method: "PATCH", body }),
   change: (id: string, body: object) => socialRequest<{ draft: DraftView; destinations?: DestinationPreview[]; review?: { token: string; expiresAt: string; destinations: DestinationPreview[] } }>(
     tenantId, `/drafts/${id}`, { method: "PATCH", body }),
 });
