@@ -81,7 +81,7 @@ test("desktop sidebar: section icons, dot sub-lists, Create menu, top rows, icon
   const sheet = page.getByRole("dialog", { name: "Create" });
   await expect(sheet).toBeVisible();
   await expect(sheet.locator("[data-create-group]").first()).toHaveAttribute("data-create-group", "people");
-  await expect(sheet.getByRole("link", { name: "Campaign", exact: true })).toHaveAttribute("href", `${root}/campaigns/new`);
+  await expect(sheet.getByRole("link", { name: "Project", exact: true })).toHaveAttribute("href", `${root}/campaigns/new`);
   await expect(sheet.getByRole("searchbox", { name: "Search what to create" })).toBeVisible();
   expect((await sheet.boundingBox())!.x).toBeLessThanOrEqual(1);
   for (const mode of ["light", "dark"] as const) {
@@ -218,7 +218,7 @@ test("unified desktop sidebar: Create, Discover, five destinations with section 
   const sheet = page.getByRole("dialog", { name: "Create" });
   await expect(sheet).toBeVisible();
   await expect(sheet.locator("[data-create-group]").first()).toHaveAttribute("data-create-group", "people");
-  await expect(sheet.getByRole("link", { name: "Campaign", exact: true })).toHaveAttribute("href", `${root}/campaigns/new`);
+  await expect(sheet.getByRole("link", { name: "Project", exact: true })).toHaveAttribute("href", `${root}/campaigns/new`);
   await expect(sheet.getByRole("searchbox", { name: "Search what to create" })).toBeVisible();
   expect((await sheet.boundingBox())!.x).toBeLessThanOrEqual(1);
   await sheet.getByRole("link", { name: "Form", exact: true }).click();

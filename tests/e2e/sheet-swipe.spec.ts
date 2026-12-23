@@ -4,7 +4,7 @@ import { expect as baseExpect, test, type Locator, type Page } from "./helpers/t
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
-// Bottom sheets (founder, 22 Dec 2026): 80% high, swipe down to close, scrolled content scrolls instead, and a half-filled form asks first.
+// Bottom sheets (founder, 22 and 23 Dec 2026): as tall as their content up to 80%, swipe down to close, scrolled content scrolls instead, and a half-filled form asks first.
 // The gestures are real touch input (CDP), so the browser's own scrolling and click suppression take part.
 const expect = baseExpect.configure({ timeout: 20_000 });
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
@@ -31,13 +31,15 @@ async function prayers(page: Page) {
   return page.context().newCDPSession(page);
 }
 
-test("a form sheet opens at 80%, springs back from a short drag, closes on a swipe, and asks before losing what was typed", async ({ page }) => {
+test("a short form sheet ends under its button, springs back from a short drag, closes on a swipe, and asks before losing what was typed", async ({ page }) => {
   test.setTimeout(180_000);
   const cdp = await prayers(page), sheet = page.locator("[data-prayer-form]"), question = page.getByRole("alertdialog", { name: "Discard your changes?" });
   const open = async () => { await page.getByRole("button", { name: "New prayer" }).tap(); return still(sheet); };
 
   let box = await open();
-  expect(Math.round(box.height)).toBe(Math.round(844 * 0.8));
+  // Founder, 23 Dec 2026 (supersedes "bottom sheets open at 80%"): as tall as the content, up to 80%, and on the bottom edge.
+  expect(box.height).toBeLessThan(844 * 0.8);
+  expect(Math.round(box.y + box.height)).toBe(844);
   await swipe(cdp, ...down(box, 80), 800); // slow and short
   expect((await still(sheet)).y).toBeCloseTo(box.y, 0);
   await swipe(cdp, ...down(box, 420));
@@ -201,7 +203,8 @@ test("on a small phone search and filters stay at 80%, and a long short-menu scr
   await page.getByRole("banner").getByRole("button", { name: "Search" }).tap();
   expect(Math.round((await still(sheet)).height)).toBe(512);
   await page.goto(`/workspaces/${workspace.tenantId}/crm/people`);
-  await page.locator("[data-phone-more]").tap();
+  // While the page streams in, React holds a hidden copy of the list head for a moment: tap the button that is on screen.
+  await page.locator("[data-phone-more]").filter({ visible: true }).tap();
   expect((await still(sheet)).height).toBeLessThanOrEqual(512);
 });
 

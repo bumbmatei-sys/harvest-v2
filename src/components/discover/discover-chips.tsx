@@ -6,9 +6,10 @@ import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { chipLook, chipLookOn } from "@/components/ui/chip-look";
+import { GlassSelection } from "@/components/ui/glass-selection";
 import { cn } from "@/lib/utils";
 
-export type Chip = { id: string; label: string; active: boolean; count?: number; href?: string; onSelect?: () => void; /** A chip that stands for something switched on, where a tap switches it off again. */ removable?: boolean; /** A chip that opens something (a filter panel): every tap opens it, also while it looks chosen. */ opener?: boolean; testId?: string; /** A small icon before the label (the People Starred chip's star). */ icon?: React.ComponentType<{ "aria-hidden"?: boolean; className?: string }> };
+export type Chip = { id: string; label: string; active: boolean; count?: number; href?: string; onSelect?: () => void; /** A chip that stands for something switched on, where a tap switches it off again. */ removable?: boolean; /** A chip that opens something (a filter panel): every tap opens it, also while it looks chosen. */ opener?: boolean; testId?: string; /** Classes for this one chip (one that is shown from a certain width only). */ className?: string; /** A small icon before the label (the People Starred chip's star). */ icon?: React.ComponentType<{ "aria-hidden"?: boolean; className?: string }> };
 
 /**
  * A labelled row of filter chips (type, category or price). Chips with an `href` are links (the page URL is the state); the others are toggle buttons. The row scrolls
@@ -46,10 +47,11 @@ export function ChipRow({ label, chips, className, labelHidden = false, fadeEnd 
     <nav
       ref={ref}
       style={fadeEnd && more ? { maskImage: "linear-gradient(to right, currentcolor calc(100% - 24px), transparent)", WebkitMaskImage: "linear-gradient(to right, currentcolor calc(100% - 24px), transparent)" } : undefined}
-      className={cn("-mx-4 flex items-center gap-1 overflow-x-auto lg:gap-1.5 px-4 py-[3px] [scrollbar-width:none] lg:-mx-[3px] lg:flex-wrap lg:px-[3px] [&::-webkit-scrollbar]:hidden", className)}
+      className={cn("relative -mx-4 flex items-center gap-1 overflow-x-auto lg:gap-1.5 px-4 py-[3px] [scrollbar-width:none] lg:-mx-[3px] lg:flex-wrap lg:px-[3px] [&::-webkit-scrollbar]:hidden", className)}
       aria-label={label}
     >
       {!labelHidden && <span aria-hidden="true" className="text-muted-foreground me-1 shrink-0 text-xs">{label}</span>}
+      <GlassSelection className="bg-foreground/10" />
       {chips.map((chip) => <FilterChip key={chip.id} chip={chip} />)}
       {end}
     </nav>
@@ -67,7 +69,7 @@ export const chipClass = (active: boolean, className?: string) => cn("shrink-0",
  * fill on the open one. A chip with an `href` is a link, else a button. `current` says what an open button is (`step`); without it the button is a toggle.
  */
 export function FilterChip({ chip, current, scroll, className, ...props }: { chip: Omit<Chip, "id">; current?: "step"; /** false keeps the page where it is when a link chip is chosen. */ scroll?: boolean; className?: string } & { "data-phone-page-button"?: string }) {
-  const look = chipClass(chip.active, className);
+  const look = chipClass(chip.active, cn(chip.className, className));
   const inner = <>{chip.icon && <chip.icon aria-hidden className="size-[15px]" />}{chip.label}
     {chip.count !== undefined && <span className={cn("text-xs", !chip.active && "text-muted-foreground")}>{chip.count}</span>}</>;
   return chip.href

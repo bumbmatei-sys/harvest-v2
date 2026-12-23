@@ -57,7 +57,7 @@ export function CatalogCoverField({ tenantId, itemId, coverFileId, version, file
       return;
     }
     setCoverError(null);
-    const outcome = await uploadCatalogFile(request, tenantId, file, { accept: ACCEPTED_TYPES, onStage: setStage, onProgress: setProgress });
+    const outcome = await uploadCatalogFile(request, tenantId, file, { accept: ACCEPTED_TYPES, publicPicture: true, onStage: setStage, onProgress: setProgress });
     if (fileRef.current) fileRef.current.value = "";
     const list = await request<CatalogFile[]>(`/api/workspaces/${tenantId}/files?for=catalog`, { method: "GET" });
     if (list.ok) onFiles(list.data);

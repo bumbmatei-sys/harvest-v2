@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { confirmEventCover, coverFileProblem, sha256Hex, uploadEventCover } from "../../src/lib/event-cover";
 
+// The re-encoding needs a browser's canvas (proven in tests/e2e/public-picture.spec.ts); here it passes the file on, or refuses it.
+const picture = vi.hoisted(() => ({ refuse: false }));
+vi.mock("@/lib/public-picture", () => ({ withoutHiddenData: async (file: File) => { if (picture.refuse) throw new Error(); return file; } }));
+
 const endpoint = "/api/workspaces/t/events/e";
 const reply = (status: number, body: unknown = {}) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const hooks = () => ({ onPhase: vi.fn(), onProgress: vi.fn() });
@@ -31,6 +35,11 @@ describe("cover upload", () => {
     const h = hooks();
     expect(await uploadEventCover(endpoint, new File(["x"], "a.gif", { type: "image/gif" }), h)).toEqual({ ok: false, problem: "type" });
     expect(fetchMock).not.toHaveBeenCalled(); expect(h.onPhase).not.toHaveBeenCalled();
+  });
+  it("sends nothing when the picture cannot be re-encoded on the device", async () => {
+    const fetchMock = vi.fn(); vi.stubGlobal("fetch", fetchMock); picture.refuse = true;
+    expect(await uploadEventCover(endpoint, new File(["abc"], "a.png", { type: "image/png" }), hooks())).toEqual({ ok: false, problem: "rejected" });
+    expect(fetchMock).not.toHaveBeenCalled(); picture.refuse = false;
   });
   it("sends the checksum, name, type and size when asking for a slot, and maps refusals", async () => {
     const calls: [string, RequestInit][] = [];

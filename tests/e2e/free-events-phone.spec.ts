@@ -71,7 +71,7 @@ test("free app Events: Upcoming, Going and Past across joined communities", asyn
 
   // Nothing joined yet: each view is empty.
   await member.goto("/account/events");
-  await expect(member.locator("[data-personal-events=upcoming]")).toContainText("No upcoming events.");
+  await expect(member.locator("[data-personal-events=upcoming]")).toContainText("No upcoming events");
   await audit(member, "events-empty");
 
   await member.goto(`/communities/${slug}`);

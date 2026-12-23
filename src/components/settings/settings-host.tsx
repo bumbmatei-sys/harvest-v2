@@ -6,6 +6,8 @@ import type { Audience } from "@/lib/audience";
 import type { NavFeature } from "@/lib/navigation";
 import type { BrandTheme } from "@/lib/theme-registry";
 import { openSection, phoneSettingsQuery, resolveSettingsSections, screenAllowed, settingsHome, settingsParam, settingsViewer, splitSettingsKey, type ShellSettings } from "@/lib/settings-sections";
+import { settingsStackKey, settingsStep } from "@/lib/settings-history";
+import { backLayers } from "@/lib/back-layers";
 import { SettingsContext, type SettingsOpener } from "@/components/settings/settings-context";
 import { useIdlePreload } from "@/hooks/use-idle-preload";
 // Static on purpose: the pop-up's own chunk is fetched lazily, and a stylesheet chunk requested while the device is offline rejects with an Event.
@@ -19,10 +21,49 @@ const SettingsDialog = dynamic(() => loadDialog().then((module) => module.Settin
 export type SettingsShell = { email: string; /** The name shown over the phone Settings list. */ name?: string; /** The shell's own sign out (the profile menu's); the phone list offers it. */ onSignOut?: () => void; signingOut?: boolean; tenantId?: string; ministryName?: string; role?: string; audience?: Audience | null; timeZone?: string; /** The open ministry's theme (Appearance). */ brandTheme?: BrandTheme; features: readonly NavFeature[]; settings: ShellSettings };
 
 /** Writes the section into the URL without a server round trip (Next keeps useSearchParams in step with the History API). */
-function writeSection(section: string | null) {
+function sectionUrl(section: string | null) {
   const url = new URL(window.location.href);
   if (section) url.searchParams.set(settingsParam, section); else url.searchParams.delete(settingsParam);
-  window.history.replaceState(null, "", url);
+  return url;
+}
+const stackNow = (): string[] | undefined => window.history.state?.[settingsStackKey];
+/** The entries this pop-up pushed, kept too in memory: the router rewrites history.state on some of its own updates. */
+const pushed = { stack: [] as string[] };
+/** Writes `next` into the address, pushing or going back over the pop-up's entries. True when the browser has to travel first (popstate follows). */
+function writeSection(next: string | null): boolean {
+  const stack = stackNow() ?? pushed.stack;
+  const step = settingsStep(stack, next, window.matchMedia(phoneSettingsQuery).matches, settingsHome);
+  if (step.kind === "back") {
+    pushed.stack = step.rest;
+    window.history.go(-step.count - (backLayers().onStaleEntry() ? 1 : 0));
+    return true;
+  }
+  if (step.kind === "replace") {
+    pushed.stack = step.key === null ? [] : stack.length ? [...stack.slice(0, -1), step.key] : [];
+    // An entry a closed layer left behind keeps its mark, so closing still counts it.
+    const mark = window.history.state?.harvestLayer;
+    window.history.replaceState(pushed.stack.length ? { [settingsStackKey]: pushed.stack, ...(mark ? { harvestLayer: mark } : {}) } : null, "", sectionUrl(step.key));
+    backLayers().sync();
+    return false;
+  }
+  let keys = stack;
+  // Opened from a sheet or menu: that one's entry is being left (it closes with this), so it becomes the first of these instead of staying under them.
+  let take = Boolean(window.history.state?.harvestLayer) && (!stack.length || backLayers().onStaleEntry());
+  for (const key of step.keys) {
+    keys = [...keys, key];
+    window.history[take ? "replaceState" : "pushState"]({ [settingsStackKey]: keys }, "", sectionUrl(key));
+    take = false;
+  }
+  pushed.stack = keys;
+  backLayers().sync();
+  return false;
+}
+/** An address that arrived with the pop-up already named (a saved link, a redirect, a plain link): puts the closed page under it, so Back closes it first. */
+function adopt(key: string) {
+  if (stackNow() || pushed.stack.at(-1) === key) return;
+  window.history.replaceState(null, "", sectionUrl(null));
+  pushed.stack = [];
+  writeSection(key);
 }
 function Host({ shell, returnRef }: { shell: SettingsShell; returnRef: React.RefObject<HTMLElement | null> }) {
   const params = useSearchParams();
@@ -34,11 +75,19 @@ function Host({ shell, returnRef }: { shell: SettingsShell; returnRef: React.Ref
   const [shown, setShown] = useState(fromUrl);
   // `known` is the address value this host last wrote or followed; `writing` is its own write the router has not rendered yet.
   // The effect runs after every render: another writer can change the address while the rendered search value stays the same.
-  const known = useRef(fromUrl), writing = useRef<{ value: string | null } | null>(null);
+  const known = useRef(fromUrl), writing = useRef<{ value: string | null } | null>(null), travelling = useRef(false);
+  useEffect(() => {
+    const arrived = () => { travelling.current = false; pushed.stack = stackNow() ?? []; };
+    window.addEventListener("popstate", arrived);
+    return () => window.removeEventListener("popstate", arrived);
+  }, []);
   // No dependency list on purpose (see above). Each branch changes state only when the address or the shown section differs, so it settles.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
+    if (travelling.current) return;
     const address = new URL(window.location.href).searchParams.get(settingsParam);
+    if (address !== null) adopt(address);
+    else if (!stackNow()) pushed.stack = [];
     if (address !== known.current) {
       // Another writer changed the address (the menu opener, a link, back): follow it and drop any write of ours it replaced.
       known.current = address;
@@ -53,7 +102,7 @@ function Host({ shell, returnRef }: { shell: SettingsShell; returnRef: React.Ref
     if (shown !== address) {
       known.current = shown;
       writing.current = { value: shown };
-      writeSection(shown);
+      if (writeSection(shown)) { travelling.current = true; writing.current = null; }
     }
   });
   const { section: named, screen: namedScreen, detail: namedDetail } = splitSettingsKey(shown), section = openSection(named, sections), screen = section !== null && section === named && namedScreen !== null && screenAllowed(`${section}/${namedScreen}`, shell.role, shell.features, shell.audience) ? namedScreen : null, detail = screen !== null ? namedDetail : null;
@@ -73,7 +122,7 @@ export function SettingsProvider({ shell, children }: { shell: SettingsShell; ch
   const first = settingsViewer({ role: shell.role, hasMinistry: Boolean(shell.tenantId) }).staff ? "ministry" : "profile";
   const open = useCallback<SettingsOpener["open"]>((section, from) => {
     returnRef.current = from ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
-    // A phone opens on the Settings list (`home`); desktop on the first section, as before.
+    // A phone without a named section opens on the list; a named one has the list under it.
     writeSection(section ?? (window.matchMedia(phoneSettingsQuery).matches ? settingsHome : first));
   }, [first]);
   const value = useMemo<SettingsOpener>(() => ({ open }), [open]);

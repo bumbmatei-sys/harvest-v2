@@ -219,7 +219,7 @@ test("CRM: people and companies create, edit, link, filter, isolate and render i
   await page.getByRole("button", { name: "Edit Email" }).click();
   await page.getByRole("textbox", { name: "Email" }).fill("GRACE.OTHER@example.test");
   await page.getByRole("textbox", { name: "Email" }).press("Enter");
-  await expect(page.getByRole("alert").filter({ hasText: "already belongs to a contact" })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: "already has this email or phone" })).toBeVisible();
   await capture(page, "person-inline-duplicate-error-light");
   await page.getByRole("textbox", { name: "Email" }).press("Escape");
   await page.reload();

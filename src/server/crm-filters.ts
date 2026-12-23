@@ -177,6 +177,13 @@ export function compileFilter(tenantId: string, objectType: ObjectType, filter: 
         const list = sql.join(values.map((value) => sql`${value}`), sql`, `);
         return filter.op === "any_of" ? sql`${state} in (${list})` : sql`${state} not in (${list})`;
       }
+      case "kind": {
+        if (filter.op === "is_empty") return sql`cardinality(contacts.kinds) = 0`;
+        if (filter.op === "is_not_empty") return sql`cardinality(contacts.kinds) > 0`;
+        const values = Array.isArray(filter.value) ? filter.value : [];
+        const any = sql`contacts.kinds && ARRAY[${sql.join(values.map((value) => sql`${value}`), sql`, `)}]::text[]`;
+        return filter.op === "any_of" ? any : sql`not (${any})`;
+      }
       case "starred": return starredCondition(tenantId, String(filter.value));
       case "follow_up": return followUpCondition(tenantId, String(filter.value));
       case "company": {
