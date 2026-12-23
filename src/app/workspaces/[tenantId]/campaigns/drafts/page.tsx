@@ -29,7 +29,8 @@ export default async function CampaignDraftsPage({ params }: { params: Promise<{
   return <div className="min-w-0 space-y-6">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div><h1 className="text-page-title font-semibold tracking-tight">{t("draftsTitle")}</h1><p className="mt-1 text-sm text-muted-foreground">{t("draftsAll")}</p></div>
-      {canStart && <Button asChild className="min-h-11"><Link href={`/workspaces/${tenantId}/campaigns/new`}>{t("newCampaign")}</Link></Button>}
+      {/* With no draft the empty state carries New project, once. */}
+      {canStart && result.drafts.length > 0 && <Button asChild className="min-h-11"><Link href={`/workspaces/${tenantId}/campaigns/new`}>{t("newCampaign")}</Link></Button>}
     </div>
     <DraftsList tenantId={tenantId} viewerId={session.user.id} role={workspace.role} canStart={canStart} creators={Object.fromEntries(members.map((member) => [member.id, member.name]))}
       rows={result.drafts.map((row) => ({ ...row, updatedAt: row.updatedAt.toISOString() }))} />

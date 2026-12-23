@@ -96,6 +96,10 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   await expect(views.getByRole("link", { name: "Your listings" })).toHaveAttribute("aria-current", "page");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("link", { name: "Browse Discover" })).toHaveAttribute("href", "/discover");
+  // Phones: rows with the name and where it stands, under the header "Your listings"; no table of boxed cards.
+  await expect(page.locator("[data-phone-destination]")).toHaveText("Your listings");
+  await expect(page.locator("[data-listings-phone] li").filter({ hasText: "Foundations of Prayer" })).toContainText("Not listed");
+  await expect(page.getByRole("table", { name: "Your listings" })).toBeHidden();
   await page.setViewportSize({ width: 1280, height: 900 });
   await hydrated(page);
   await audit(page, "owner-my-listings");

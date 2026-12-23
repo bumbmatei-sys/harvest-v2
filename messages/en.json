@@ -134,6 +134,7 @@
     "backToMinistry": "Back to your ministry"
   },
   "ComponentsAppShell": {
+    "navYourListings": "Your listings",
     "createMinistry": "Create a ministry",
     "searchMinistries": "Search ministries",
     "switchMinistry": "Switch ministry",
@@ -14073,6 +14074,8 @@
     "findMinisters": "Find ministers"
   },
   "Requests": {
+    "notListed": "Requests open once your church is verified and listed.",
+    "openProfile": "Church profile",
     "title": "Requests",
     "empty": "No requests yet",
     "aChurch": "A church",
