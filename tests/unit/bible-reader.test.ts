@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { BIBLE_BOOKS } from "../../src/lib/bible/books";
 import { createServerBibleClient } from "../../src/lib/bible/server-client";
 import type { DeviceStorage } from "../../src/lib/bible/device-store";
-import type { BibleVerse } from "../../src/lib/bible/types";
+import { createDevicePersonal } from "../../src/lib/bible/device-personal";
+import type { BibleClient, BibleVerse } from "../../src/lib/bible/types";
 import { syntheticBibleFetch } from "../fixtures/bible/fetch";
 import { deleteBibleDeviceData, forgetBibleDataAfterSignIn } from "../../src/lib/bible/device-store";
 import { adjacentChapter, chapterKey, findBook, formatReference, parseChapterKey, parseReference, rangeHas, readerHref } from "../../src/lib/bible/reference";
@@ -17,8 +18,11 @@ function memoryStorage() {
     key: (index: number) => [...data.keys()][index] ?? null, get length() { return data.size; }, data };
 }
 
-const device = (storage: DeviceStorage | null, now?: () => Date, owner: string | null = null) =>
-  createServerBibleClient({ fetcher: syntheticBibleFetch(), storage, ...(now ? { now } : {}), owner });
+const device = (storage: DeviceStorage | null, now?: () => Date, owner: string | null = null): BibleClient => {
+  const api = createServerBibleClient({ fetcher: syntheticBibleFetch(), storage, ...(now ? { now } : {}), owner });
+  const getVerses = api.getVerses;
+  return { ...api, personal: createDevicePersonal({ storage, now: now ?? (() => new Date()), owner, getVerses }).personal };
+};
 
 describe("Bible references", () => {
   it("knows the 66 books in canonical order with their chapter counts", () => {

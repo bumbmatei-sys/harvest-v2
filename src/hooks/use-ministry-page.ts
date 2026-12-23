@@ -19,11 +19,14 @@ export function useMinistryPage(tenantId: string, owner: boolean, canonicalName:
   const [state, setState] = useState<MinistryPageState>({ status: "loading" }), [attempt, setAttempt] = useState(0);
   const draftRef = useRef<MinistryPageDraft | null>(null), readRef = useRef<MinistryPageRead | null>(null), versionRef = useRef(0);
   const urls = (read: MinistryPageRead) => ({ logo: imageUrl(read, "logo"), cover: imageUrl(read, "cover") });
-  const apply = useCallback((read: MinistryPageRead, keepDraft = false) => {
-    const draft = keepDraft && draftRef.current ? draftRef.current : (() => { const next = toDraft(read); if (!next.text.name.value) next.text.name.value = canonicalName; return next; })();
+  // Held in a ref: a rename changes the name, and that must not load the page again (the reload would replace a draft holding unsaved typing).
+  const nameRef = useRef(canonicalName);
+  useEffect(() => { nameRef.current = canonicalName; }, [canonicalName]);
+  const apply = useCallback((read: MinistryPageRead) => {
+    const draft = (() => { const next = toDraft(read); if (!next.text.name.value) next.text.name.value = nameRef.current; return next; })();
     draftRef.current = draft; readRef.current = read; versionRef.current = read.version;
     setState({ status: "ready", draft, read, conflict: false, imageUrls: urls(read) });
-  }, [canonicalName]);
+  }, []);
   useEffect(() => {
     let cancelled = false;
     void (async () => {
