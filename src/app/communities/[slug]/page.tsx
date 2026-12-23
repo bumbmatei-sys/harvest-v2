@@ -5,9 +5,8 @@ import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
 import { Button } from "@/components/ui/button";
-import { forumContext } from "@/server/community-forum";
 import { communitiesEnabled } from "@/server/communities-mode";
-import { getPublicCommunity } from "@/server/community-joining";
+import { getPublicCommunity, joinedCommunities } from "@/server/community-joining";
 import { publicCommunityPicture, publicCommunityPictureSrc } from "@/server/community-pictures-public";
 import { publicReadCharge } from "@/server/public-read-limit";
 import { communityCanJoin } from "@/lib/editor-preview";
@@ -44,8 +43,8 @@ export default async function CommunityPage({ params, searchParams }: Props) {
   const community = await getPublicCommunity(getDb(), slug, invite);
   if (!community) notFound();
   const session = await optionalSession(), t = await getTranslations("CommunityPage");
-  // Someone already in the community is offered the way in, not Join.
-  const member = session ? Boolean(await forumContext(getDb(), session.user.id, community.slug).catch(() => null)) : false;
+  // Someone who has joined is offered the way in, not Join. A host without a membership can still join (the forum lets a host in either way).
+  const member = session ? (await joinedCommunities(getDb(), session.user.id)).some((joined) => joined.slug === community.slug) : false;
   // The picture follows the page's rule without an invitation: a hidden community opened through one shows the initials. A failed read does too.
   const picture = publicCommunityPictureSrc(community.slug, (await publicCommunityPicture(getDb(), community.slug).catch(() => null))?.id);
   const invited = community.invited ? invite : undefined, canJoin = communityCanJoin({ invited: Boolean(invited), allowOpen: community.allowOpen, allowApply: community.allowApply });

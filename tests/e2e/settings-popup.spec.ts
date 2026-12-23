@@ -62,10 +62,8 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   const patched = await (await page.request.patch(`${endpoint}/${community.id}`, { headers, data: { version: community.version, visibility: "listed", allowOpen: true } })).json();
   expect((await page.request.post(`${endpoint}/${community.id}/publish`, { headers, data: { version: patched.version, published: true } })).ok()).toBe(true);
   await page.goto(`/communities/${slug}`);
-  await page.getByRole("button", { name: "Join", exact: true }).click();
-  const join = page.getByRole("dialog", { name: /^Join / });
-  await join.getByLabel("I confirm I am 18 or older").click();
-  await join.getByRole("button", { name: "Join", exact: true }).click();
+  // Whoever created the community is already in it: the public page offers the way in, not Join (joining has its own spec).
+  await page.getByRole("link", { name: "Open", exact: true }).click();
   await expect(page.getByRole("link", { name: "Members", exact: true })).toBeVisible();
 
   // ---- Sidebar regroup: no Settings group, no settings rows, every built route still reachable ----------------------------------------------
