@@ -337,3 +337,15 @@ END $$;
 ALTER TABLE "personal_reading_plans" DROP CONSTRAINT "personal_reading_plans_done";--> statement-breakpoint
 ALTER TABLE "personal_reading_plans" DROP COLUMN "done";--> statement-breakpoint
 ALTER TABLE "personal_reading_plans" ADD CONSTRAINT "personal_reading_plans_done_days" CHECK (cardinality("personal_reading_plans"."done_days") <= 366);
+--> statement-breakpoint
+-- The cleanup flag is reset with the others (0296 added app.reading_plans the same way).
+DO $$ DECLARE fn text; def text; marker constant text := '''app.reading_plans''';
+BEGIN
+  FOREACH fn IN ARRAY ARRAY['public.blog_scope_clear()', 'public.account_self_reset()', 'public.community_definer_reset()'] LOOP
+    def := pg_get_functiondef(fn::regprocedure);
+    IF length(def) - length(replace(def, marker, '')) <> length(marker) OR position('app.reading_plan_cleanup' IN def) > 0 THEN
+      RAISE EXCEPTION 'reading plan cover cleanup: unexpected body of %', fn;
+    END IF;
+    EXECUTE replace(def, marker, marker || ',''app.reading_plan_cleanup''');
+  END LOOP;
+END $$;
