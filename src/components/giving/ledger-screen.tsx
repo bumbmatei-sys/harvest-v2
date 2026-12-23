@@ -106,7 +106,8 @@ export function LedgerScreen({ tenantId, initial, campaigns, canCreateProject = 
     return <span className={cn("tabular-nums", incoming && !entry.voidedAt && "text-success", entry.voidedAt && "text-muted-foreground line-through")}>{incoming ? t("moneyIn", { amount: formatCents(signed, entry.currency, locale) }) : formatCents(signed, entry.currency, locale)}</span>;
   };
   const columns: DataTableColumn[] = [
-    { id: "entry", header: t("columns.entry"), card: "title" },
+    // The name takes what the other columns leave, and is cut there: a long name or note never pushes the table off the screen.
+    { id: "entry", header: t("columns.entry"), card: "title", className: "w-full max-w-0" },
     { id: "type", header: t("columns.type"), showFrom: "@md" },
     { id: "campaign", header: t("campaign"), showFrom: "@lg" },
     { id: "date", header: t("columns.date") },

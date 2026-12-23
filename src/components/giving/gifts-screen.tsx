@@ -119,7 +119,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
   </>;
 
   const columns: DataTableColumn[] = [
-    { id: "gift", header: t("columns.gift"), card: "title" },
+    { id: "gift", header: t("columns.gift"), card: "title", className: "w-full max-w-0" },
     { id: "destination", header: t("columns.destination"), showFrom: "@md" },
     { id: "status", header: t("columns.status"), showFrom: "@lg" },
     { id: "date", header: t("columns.date") },
