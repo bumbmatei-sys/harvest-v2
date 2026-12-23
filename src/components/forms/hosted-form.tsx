@@ -39,8 +39,8 @@ const logoOf = (manifest: Manifest) => ({ src: manifest.ministry?.logo ? `/@${en
  * both this, so what the ministry sees is what a visitor gets. The page follows the device and draws its own background, so the form's theme and
  * background choices are not applied.
  */
-export function VisitorForm({ form, ministryName, logoUrl, idPrefix, preview, embedded, onSubmit, formKey }: {
-  form: FormDefinition; ministryName: string | null; logoUrl: string; idPrefix: string; preview: boolean; embedded?: boolean; onSubmit?: (answers: FormAnswers) => void | Promise<void>; formKey?: string;
+export function VisitorForm({ form, ministryName, logoUrl, idPrefix, preview, embedded, onSubmit }: {
+  form: FormDefinition; ministryName: string | null; logoUrl: string; idPrefix: string; preview: boolean; embedded?: boolean; onSubmit?: (answers: FormAnswers) => void | Promise<void>;
 }) {
   const shown: FormDefinition = { ...form, settings: { ...form.settings, theme: "light", background: "plain" } };
   return <VisitorFrame screen="form" cover={form.cover} embedded={embedded} over={<Logo src={logoUrl} name={ministryName ?? form.title} className={cn("size-20 text-lg ring-4 ring-background", !embedded && "sm:ring-card")} />}>
@@ -52,7 +52,7 @@ export function VisitorForm({ form, ministryName, logoUrl, idPrefix, preview, em
       </header>
       {/* The shared form look; the ministry's own button colour, where it chose one, stays. */}
       <div data-form-look="" {...(form.settings.buttonColor === "primary" ? {} : { "data-accent-action": "" })}>
-        <PublicForm key={formKey} form={shown} ministryName={ministryName} idPrefix={idPrefix} preview={preview} onSubmit={onSubmit} header={false} frameClassName="flex flex-col gap-4" />
+        <PublicForm form={shown} ministryName={ministryName} idPrefix={idPrefix} preview={preview} onSubmit={onSubmit} header={false} frameClassName="flex flex-col gap-4" />
       </div>
     </div>
   </VisitorFrame>;
@@ -93,7 +93,7 @@ function Thanks({ manifest, definition, answers, onAgain }: { manifest: Manifest
       {page && <Button asChild className={cn(mainButton, "mt-4 bg-foreground text-background hover:bg-foreground/90")}><a href={`/@${encodeURIComponent(page.handle)}`}>{t("visit")}</a></Button>}
       {/* The ministry's own "submit another response" switch. */}
       {manifest.settings.showResubmit && <Button type="button" variant="ghost" onClick={onAgain}
-        className={cn(page ? "mt-2.5 h-13 w-full rounded-full bg-muted text-base font-semibold sm:h-11 sm:bg-transparent" : cn(mainButton, "mt-4 bg-foreground text-background hover:bg-foreground/90 hover:text-background"))}>{t("again")}</Button>}
+        className={cn(page ? "mt-2.5 h-13 w-full rounded-full border border-foreground/20 bg-foreground/8 text-base font-semibold sm:h-11 sm:border-transparent sm:bg-transparent" : cn(mainButton, "mt-4 bg-foreground text-background hover:bg-foreground/90 hover:text-background"))}>{t("again")}</Button>}
     </div>
   </VisitorFrame>;
 }
@@ -145,6 +145,5 @@ export function HostedForm({ slug }: { slug: string }) {
 
   if (sent) return <Thanks manifest={manifest} definition={definition} answers={sent} onAgain={() => setSent(null)} />;
 
-  // Keyed by the wording, so a changed wording starts again with the box unticked.
-  return <VisitorForm form={definition} ministryName={manifest.ministryName} logoUrl={logoOf(manifest).src} idPrefix="form" preview={false} onSubmit={submit} formKey={manifest.newsletter?.wordingVersion ?? "form"} />;
+  return <VisitorForm form={definition} ministryName={manifest.ministryName} logoUrl={logoOf(manifest).src} idPrefix="form" preview={false} onSubmit={submit} />;
 }

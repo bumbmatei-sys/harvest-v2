@@ -58,7 +58,6 @@ export function HostedSignup({ slug, embed = false }: { slug: string; embed?: bo
     endTitle: manifest.endTitle, endBody: manifest.endBody, blocks: manifest.blocks.map((block) => ({ ...block, mapTo: null })),
     settings: { ownerId: null, labels: [], landing: "build", ...manifest.settings }, newsletter: { listIds: [], ...manifest.newsletter! },
   };
-  // Keyed by the wording, so a page that reloads a changed wording starts again with the box unticked.
   return (
     <section className={cn("w-full", !embed && "px-4 py-14 lg:py-24")}>
       <Card className="bg-muted/50 mx-auto max-w-4xl">
@@ -80,7 +79,7 @@ export function HostedSignup({ slug, embed = false }: { slug: string; embed?: bo
             </div>
           </div>
 
-          <PublicForm key={manifest.newsletter!.wordingVersion} form={definition} ministryName={manifest.ministryName} idPrefix="signup" preview={false} onSubmit={submit}
+          <PublicForm form={definition} ministryName={manifest.ministryName} idPrefix="signup" preview={false} onSubmit={submit}
             header={false} frameClassName="flex flex-col gap-4 rounded-2xl border p-6" />
         </CardContent>
       </Card>

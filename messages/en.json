@@ -8313,7 +8313,8 @@
       "progress": "Question {current} of {total}",
       "back": "Back",
       "next": "Next",
-      "submitFailed": "Could not send your details. Try again."
+      "submitFailed": "Could not send your details. Try again.",
+      "changed": "This form has changed. Check it and send again."
     },
     "settings": {
       "after": {

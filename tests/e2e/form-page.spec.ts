@@ -75,7 +75,42 @@ test("a published form is a page a visitor can send, twice; then thank you; anyt
   await shot("thanks-page");
   await visitor.unroute(`**/api/f/${slug}`);
 
+  // Published again while someone is filling it in: the answers stay and are sent. (Each part is its own visitor: one may send five times a minute.)
+  const newVisitor = (last: number) => guest.setExtraHTTPHeaders({ "x-forwarded-for": `198.51.100.${last}` });
+  await newVisitor(43);
+  const republish = async (change: (next: typeof definition) => void) => {
+    ({ definition } = await (await page.request.get(`${api}/${id}`)).json());
+    change(definition);
+    expect((await page.request.put(`${api}/${id}`, { headers, data: { definition, revision: definition.revision } })).ok()).toBe(true);
+    ({ definition } = await (await page.request.get(`${api}/${id}`)).json());
+    expect((await page.request.post(`${api}/${id}/publication`, { headers, data: { action: "publish", slug, revision: definition.revision } })).ok()).toBe(true);
+  };
+  await visitor.reload();
+  await form.getByLabel("Name").fill("Sunday Visitor");
+  await republish((next) => { next.title = "Visitor card, corrected"; });
+  await send("Sunday Visitor");
+  await expect(visitor.getByRole("heading", { name: "Thank you, Sunday" })).toBeVisible();
+  // A question taken away and new consent words: shown first, the answers kept, only the box empty.
+  await visitor.reload();
+  await form.getByLabel("Name").fill("Patient Visitor");
+  await form.getByLabel("Email").fill("guest@example.test");
+  await form.getByLabel("Phone").fill("+12025550123");
+  const consent = form.getByRole("checkbox", { name: "I agree to the use of my details" });
+  await consent.check();
+  await republish((next) => { next.blocks = next.blocks.filter((block: { mapTo: string | null }) => block.mapTo !== "phone"); next.blocks.at(-1).text = "We keep your details to answer you, and no longer."; });
+  await visitor.waitForTimeout(1100);
+  await form.getByRole("button", { name: "Submit" }).click();
+  await expect(form.getByRole("alert")).toContainText("This form has changed");
+  await expect(form.getByLabel("Name")).toHaveValue("Patient Visitor");
+  await expect(form.getByLabel("Phone")).toHaveCount(0);
+  await expect(consent).not.toBeChecked();
+  await consent.check();
+  await visitor.waitForTimeout(1100);
+  await form.getByRole("button", { name: "Submit" }).click();
+  await expect(visitor.getByRole("heading", { name: "Thank you, Patient" })).toBeVisible();
+
   // With the switch off, no second response is offered.
+  await newVisitor(44);
   ({ definition } = await (await page.request.get(`${api}/${id}`)).json());
   definition.settings.showResubmit = false;
   expect((await page.request.put(`${api}/${id}`, { headers, data: { definition, revision: definition.revision } })).ok()).toBe(true);
