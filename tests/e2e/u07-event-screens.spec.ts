@@ -217,6 +217,17 @@ test("the team's page, and a visitor answers one date", async ({ page, browser }
   const shareBox = (await person.getByRole("button", { name: "Share" }).boundingBox())!, addBox = (await person.getByRole("button", { name: "Add to calendar" }).boundingBox())!;
   expect(shareBox.y + shareBox.height).toBeLessThanOrEqual(addBox.y);
   await shots(person, "u07-event-visitor", 1440);
+  // A single event shows the visitor's own earlier answer after a reload too.
+  const one = `/api/workspaces/${tenant}/events/${crypto.randomUUID()}`;
+  await send("put", one, { version: 0, title: "Prayer breakfast", description: "", timeZone: "Europe/Bucharest", capacity: null, joinUrl: null, location: null,
+    startsAt: new Date(start).toISOString(), endsAt: new Date(start + 3_600_000).toISOString() });
+  await send("patch", one, { action: "publish", version: 1 });
+  await send("put", `${one}/public-page`, { listed: true, online: false, showLocation: false });
+  await person.goto(`/@${handle}/events/${(await (await page.request.get(`${one}/public-page`)).json()).slug as string}`);
+  await person.getByRole("button", { name: "Not going" }).click();
+  await expect(person.getByRole("button", { name: "Not going" })).toHaveAttribute("aria-pressed", "true");
+  await person.reload();
+  await expect(person.getByRole("button", { name: "Not going" })).toHaveAttribute("aria-pressed", "true");
   await context.close();
 
   for (const width of [390, 1440]) {

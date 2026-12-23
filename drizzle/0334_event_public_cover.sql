@@ -23,4 +23,28 @@ BEGIN
   RETURN result;
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.event_public_cover(text, text) FROM PUBLIC;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION public.event_public_cover(text, text) TO harvest_app;
+GRANT EXECUTE ON FUNCTION public.event_public_cover(text, text) TO harvest_app;--> statement-breakpoint
+-- The reader's own earlier answer, now for a single event too (0328 answered for repeating events only). Owner, grants and access rules stay.
+CREATE OR REPLACE FUNCTION public.event_public_answers(p_handle text, p_slug text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE actor text := nullif(current_setting('app.user_id', true), ''); prior jsonb; prior_events text := coalesce(current_setting('app.events_tenant', true), '');
+  page public.bio_pages; root uuid; result jsonb := '[]';
+BEGIN
+  IF actor IS NULL OR p_slug !~ '^[a-z0-9]+(-[a-z0-9]+)*$' OR public.valid_bio_handle(p_handle) IS NOT TRUE THEN RETURN result; END IF;
+  prior := public.bio_scope_clear(true);
+  PERFORM set_config('app.bio_handle', p_handle, true);
+  SELECT * INTO page FROM public.bio_pages WHERE handle = p_handle AND status = 'published';
+  IF FOUND THEN
+    PERFORM set_config('app.events_tenant', page.tenant_id::text, true);
+    SELECT e.series_root INTO root FROM public.event_public_pages p JOIN public.events e ON e.tenant_id = p.tenant_id AND e.id = p.event_id
+      WHERE p.tenant_id = page.tenant_id AND p.slug = p_slug AND p.listed;
+    SELECT coalesce(jsonb_agg(jsonb_build_object('slug', p.slug, 'state', r.state) ORDER BY e.starts_at, p.slug), '[]'::jsonb) INTO result
+      FROM public.events e JOIN public.event_public_pages p ON p.tenant_id = e.tenant_id AND p.event_id = e.id AND p.listed
+      JOIN public.event_rsvps r ON r.tenant_id = e.tenant_id AND r.event_id = e.id AND r.user_id = actor
+      WHERE e.tenant_id = page.tenant_id AND e.status = 'published' AND e.ends_at > clock_timestamp()
+        -- A single event has no series: only its own date.
+        AND (e.series_root = root OR (root IS NULL AND p.slug = p_slug));
+  END IF;
+  PERFORM public.bio_scope_restore(prior); PERFORM set_config('app.events_tenant', prior_events, true);
+  RETURN result;
+END $$;

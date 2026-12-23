@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
 import { emptyBioDefinition } from "../../src/lib/link-in-bio";
 import { getBioPage, saveBioDraft, transitionBioPage } from "../../src/server/link-in-bio";
-import { getEventPublicPage, publicMinistryEvent, publicMinistryEvents, rsvpPublicEvent, setEventPublicPage } from "../../src/server/public-events";
+import { getEventPublicPage, publicAnswers, publicMinistryEvent, publicMinistryEvents, rsvpPublicEvent, setEventPublicPage } from "../../src/server/public-events";
 import { getEvent, saveEvent, transitionEvent } from "../../src/server/events";
 import { hasPublicEventCover, publicEventCoverResponse } from "../../src/server/public-event-cover";
 import type { StorageAdapter } from "../../src/server/storage/adapter";
@@ -196,6 +196,19 @@ describe("public ministry events", () => {
     const draft = await event("Draft lunch", {}, false);
     const dpage = await setEventPublicPage(db(), people.owner, people.tenant, draft, { listed: true, online: false, showLocation: false });
     expect(await status(rsvpPublicEvent(db(), people.outsider, handle, dpage.slug!, { state: "going" }))).toBe(404);
+  });
+
+  it("shows a signed-in person their own earlier answer on a single event, and nobody else's", async () => {
+    const id = await event("Answered once");
+    const page = await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: true, online: false, showLocation: false });
+    await rsvpPublicEvent(db(), people.viewer, handle, page.slug!, { state: "going" });
+    expect(await publicAnswers(db(), people.viewer, handle, page.slug!)).toEqual([{ slug: page.slug, state: "going" }]);
+    expect(await publicAnswers(db(), people.admin, handle, page.slug!)).toEqual([]);
+    await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: false, online: false, showLocation: false });
+    expect(await publicAnswers(db(), people.viewer, handle, page.slug!)).toEqual([]);
+    await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: true, online: false, showLocation: false });
+    await transitionEvent(db(), people.owner, people.tenant, id, { action: "cancel", version: (await getEvent(db(), people.owner, people.tenant, id) as { version: number }).version });
+    expect(await publicAnswers(db(), people.viewer, handle, page.slug!)).toEqual([]);
   });
 
   it("returns nothing once the page is unpublished", async () => {

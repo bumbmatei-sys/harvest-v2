@@ -32,8 +32,8 @@ export function PublicRsvp({ handle, slug, signedIn, signInHref, repeats = false
     setKnown("ready");
   }), [address, slug]);
   useEffect(() => {
-    if (signedIn && repeats) void read();
-  }, [read, signedIn, repeats]);
+    if (signedIn) void read();
+  }, [read, signedIn]);
   const docked = dock ? "max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-20 max-lg:mx-auto max-lg:max-w-[520px] max-lg:bg-background max-lg:px-4 max-lg:pt-3 max-lg:pb-[calc(12px+env(safe-area-inset-bottom))]" : "";
   if (!signedIn) return <div className={docked}><Button asChild variant="outline" className="min-h-11 w-full"><a href={signInHref}>{t("signInRsvp")}</a></Button></div>;
   async function answer(state: Answer) {
@@ -51,7 +51,7 @@ export function PublicRsvp({ handle, slug, signedIn, signInHref, repeats = false
     // The blue button already says it: the sentence is for screen readers.
     else { setAnswered(state); setShownByButton(true); setMessage(t("rsvpSaved", { answer: t(state === "going" ? "rsvpGoing" : "rsvpNotGoing") })); }
     // What is stored now, for the next "all dates": full dates kept their old answer and unanswered ones have one.
-    if (repeats && result.ok) await read();
+    if (result.ok) await read();
     setBusy(false);
   }
   return <div className="grid gap-2" data-public-rsvp>
