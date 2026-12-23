@@ -166,6 +166,8 @@ test("from an empty ministry a form is added without leaving the builder, publis
   // There is no form yet, so it opens straight into making one, filled in.
   await expect(page.locator('[data-form-chooser="new"]')).toContainText("Name, Email, Message");
   await shot(page, "8-new-form");
+  // Nothing in the drawer runs off the side.
+  expect(await page.locator("[data-builder-choose]").evaluate((drawer) => [...drawer.querySelectorAll("label")].every((label) => label.getBoundingClientRect().right <= innerWidth - 8))).toBe(true);
   await page.getByRole("button", { name: "Add to page" }).click();
   await expect(builder.locator("[data-builder-block]")).toContainText(["Not published yet"]);
   await expect(builder.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();

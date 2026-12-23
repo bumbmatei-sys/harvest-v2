@@ -36,10 +36,10 @@ export function FormChooser({ tenantId, published, drafts, canCreate, onPick }: 
   }
 
   if (creating && canCreate) return <div className="flex flex-col gap-3" data-form-chooser="new">
-    <RadioGroup value={starter} onValueChange={(value) => setStarter(value as typeof starter)} aria-label={t("starter")} className="grid gap-2">
-      {starters.map((id) => <Label key={id} htmlFor={`starter-${id}`} className="flex min-h-14 items-center gap-3 rounded-xl border px-3 py-2 font-normal">
+    <RadioGroup value={starter} onValueChange={(value) => setStarter(value as typeof starter)} aria-label={t("starter")} className="grid grid-cols-[minmax(0,1fr)] gap-2">
+      {starters.map((id) => <Label key={id} htmlFor={`starter-${id}`} className="flex min-h-14 min-w-0 items-center gap-3 rounded-xl border px-3 py-2 font-normal">
         <RadioGroupItem id={`starter-${id}`} value={id} className={tapArea.box} />
-        <span className="min-w-0"><span className="block text-sm font-medium">{forms(`${id}.name`)}</span>
+        <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{forms(`${id}.name`)}</span>
           <span className="block truncate text-xs text-muted-foreground">{templates[id].map((question) => forms(`${id}.q.${question.key}` as never)).join(", ")}</span></span>
       </Label>)}
     </RadioGroup>
