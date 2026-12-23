@@ -17991,6 +17991,8 @@
     "emptyFiltered": "Nothing here"
   },
   "QuickCreate": {
+    "choosePicture": "Choose a picture",
+    "pictureTypes": "JPG, PNG or WebP",
     "documentTitle": "New document",
     "createDocument": "Create document",
     "documentKind": "Type",

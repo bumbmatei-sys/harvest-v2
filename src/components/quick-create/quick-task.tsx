@@ -60,7 +60,7 @@ export function QuickTask({ kind, tenantId, person: preset, onClose }: { kind: "
   }
   return <QuickSheet formId={kind} title={follow ? t("followUpTitle") : t("reminderTitle")} submitLabel={follow ? t("scheduleFollowUp") : t("saveReminder")} busyLabel={tasks("saving")} busy={busy} submitDisabled={me === null} error={error} onClose={onClose} onSubmit={(form) => void submit(form)}>
     {follow && <QuickField id="qt-person" label={t("person")}>
-      <div className="flex h-12 items-center gap-2 rounded-[12px] border bg-[var(--hv-field)] px-3">
+      <div data-form-row="" className="flex h-12 items-center gap-2 rounded-[12px] border px-3">
         <UserRound className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
         <span id="qt-person" className={person ? "min-w-0 flex-1 truncate text-sm" : "text-muted-foreground min-w-0 flex-1 truncate text-sm"}>{person?.label ?? t("noPerson")}</span>
         <RecordPicker endpoint={`/api/workspaces/${tenantId}/contacts`} toItem={(row) => ({ id: String(row.id), label: String(row.name) })} exclude={person ? [person.id] : []} title={t("choosePersonTitle")}

@@ -16,8 +16,8 @@ import { useFormLayout } from "@/hooks/use-form-layout";
  * error above it. Every quick-create form is this shell over its own fields and its own existing service call; nothing else is drawn here.
  * On desktop it is never a bottom sheet (founder, 22 Dec 2026): the shared dialog, or the right side sheet for the longer forms, with the same fields and validation.
  */
-/** The new form look (founder's reference): small muted labels over soft grey 48px fields. Every short drawer uses it, with QuickField. */
-export const quickFormClass = "flex flex-col gap-[15px] pt-1 pb-2 [&_input]:h-12 [&_select]:h-12 [&_input]:rounded-[12px] [&_select]:rounded-[12px] [&_textarea]:rounded-[12px] [&_input]:bg-[var(--hv-field)] [&_select]:bg-[var(--hv-field)] [&_textarea]:bg-[var(--hv-field)] [&_textarea]:min-h-24";
+/** A quick form's layout. Its fields, choices and button take the shared form look of every drawer and dialog (globals.css, `data-form-look`). */
+export const quickFormClass = "flex flex-col gap-[15px] pt-1 pb-2 [&_input]:h-12 [&_select]:h-12";
 
 export function QuickSheet({ long = false, context, secondary, title, submitLabel, busyLabel, busy, error, onClose, onSubmit, children, formId, submitDisabled }: {
   /** A longer form: on desktop it opens at the right side instead of in the dialog. */ long?: boolean;
@@ -33,7 +33,7 @@ export function QuickSheet({ long = false, context, secondary, title, submitLabe
         {context && <p data-quick-context="" className="text-muted-foreground text-xs">{context}</p>}
         {children}
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-        <Button type="submit" size="lg" className="h-12 w-full rounded-[13px] bg-foreground text-sm font-semibold text-background hover:bg-foreground/90 disabled:opacity-40" disabled={busy || submitDisabled}>{busy ? busyLabel : submitLabel}</Button>
+        <Button type="submit" size="lg" className="h-12 w-full bg-foreground text-sm font-semibold text-background hover:bg-foreground/90 disabled:opacity-40" disabled={busy || submitDisabled}>{busy ? busyLabel : submitLabel}</Button>
         {secondary}
       </form>;
   if (desktop && long) return <Sheet open onOpenChange={change}>

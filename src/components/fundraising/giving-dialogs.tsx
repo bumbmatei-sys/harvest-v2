@@ -541,7 +541,7 @@ function PersonField({ tenantId, value, onChange, optional = true }: { tenantId:
         <span className="text-muted-foreground font-normal">{f("optional")}</span></>}
       </FieldLabel>
       <input type="hidden" name="contactId" value={value?.id ?? ""} />
-      <div role="group" aria-labelledby={id} className="flex min-h-11 items-center gap-2 rounded-md border px-3 lg:min-h-9">
+      <div role="group" aria-labelledby={id} data-form-row="" className="flex min-h-11 items-center gap-2 rounded-md border px-3 lg:min-h-9">
         <UserRound className="text-muted-foreground size-4" aria-hidden="true" />
         <span className={cn("min-w-0 flex-1 truncate text-sm", !value && "text-muted-foreground")} data-gift-person="">{value?.label ?? t("noPerson")}</span>
         <RecordPicker endpoint={`/api/workspaces/${tenantId}/contacts`} toItem={(row) => ({ id: String(row.id), label: String(row.name) })} exclude={value ? [value.id] : []}
