@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm";
+import { withoutAmounts } from "../lib/discover-ui";
 import { z } from "zod";
 import type { Database } from "../db/client";
 import { message } from "../i18n/messages";
@@ -70,7 +71,7 @@ export async function publicCreatorPage(db: Database, rawTenant: string, query: 
     select public.creator_listings(${parsedTenant.data}::uuid, ${type ?? null}, ${after?.at ?? null}::timestamptz, ${after?.id ?? null}::uuid, ${limit}) as data`);
   const profile = await profileOrNull(db, parsedTenant.data);
   if (!data && !profile) throw missing();
-  const items = data ? await withCatalogCovers(db, await withCommunityPictures(db, data.items)) : [];
+  const items = data ? withoutAmounts(await withCatalogCovers(db, await withCommunityPictures(db, data.items))) : [];
   return {
     name: profileName(profile) ?? data?.hostName ?? null,
     profile,
@@ -103,7 +104,8 @@ export async function publicAuthorPage(db: Database, rawTenant: string, rawAutho
   const named = page.items.find(item => item.author)?.author
     ?? (await publicCatalogDirectory(db, tenant.data, { author: author.data, limit: 1 })).items[0]?.author;
   if (!named) throw missing();
-  return { author: named, items: page.items, next: page.next };
+  // Selling is closed: the author page's data carries no price.
+  return { author: named, items: page.items.map((item) => item.paid ? { ...item, price: null, priceLabel: "" } : item), next: page.next };
 }
 
 const moreLimit = z.coerce.number().int().min(1).max(12).default(6);
@@ -123,5 +125,5 @@ export async function moreFromCreator(db: Database, rawSlug: string, query: unkn
   const { rows: [{ data }] } = await db.execute<{ data: { items: DiscoverCard[] } | null }>(sql`
     select public.catalog_more_from_creator(${slug.data}, ${parsed.data.limit}) as data`);
   if (!data) throw missing();
-  return data;
+  return { ...data, items: withoutAmounts(data.items) };
 }

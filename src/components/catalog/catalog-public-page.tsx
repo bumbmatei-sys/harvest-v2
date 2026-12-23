@@ -72,18 +72,22 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
   const content = session ? await getCatalogContent(getDb(), session.user.id, slug).catch(missing) : null;
   const here = publicPath(kind, slug), signIn = `/sign-in?personal=1&next=${encodeURIComponent(here)}`;
   const shown = displayPrice(landing.price), photoSrc = `/api/catalog/${slug}/photo`;
-  const paid = shown !== null, price = shown?.price ?? t("free"), oldPrice = shown?.oldPrice ?? null, saleEndsAt = shown?.saleEndsAt ?? null;
+  // Selling is closed: a priced item says so, and nothing of its price, old price or sale reaches the page or the browser.
+  const paid = shown !== null, price = paid ? (await getTranslations("CardPrice"))("closed") : t("free");
+  if (paid) landing.price = null;
   const featured = landing.reviews.find((review) => review.body) ?? null;
   const p = await getTranslations("CatalogPhone");
   // Someone who has it is not offered it again: the page's two buttons continue the course or go to the files.
   const done = content && kind === "course" ? progressOf(slug, content.lessons, content.completed ?? []) : null;
-  const cta = done ? p(done.started ? "continue" : "open") : content ? t("download") : landing.cta.label || l(paid ? "seeOptions" : "getIt");
+  // No button that leads nowhere: a priced item the person does not have offers none.
+  const closed = paid && !content;
+  const cta = done ? p(done.started ? "continue" : "open") : content ? t("download") : closed ? null : landing.cta.label || l("getIt");
   const ctaHref = done ? done.href : content ? "#catalog-files" : "#buy";
   const action = content
     ? kind === "course"
       ? <CourseProgress slug={slug} lessons={content.lessons} completed={content.completed ?? []} />
       : <p className="text-sm text-muted-foreground">{t("owned")}</p>
-    : <EnrolButton slug={slug} kind={kind} signedIn={Boolean(session)} signInHref={signIn} />;
+    : closed ? null : <EnrolButton slug={slug} kind={kind} signedIn={Boolean(session)} signInHref={signIn} />;
   const mine = Boolean(content) && kind === "course";
   const brand = (await getTranslations("Invitations"))("personalBrand");
   const reviewForm = landing.viewer.canReview || landing.viewer.review ? <ReviewForm slug={slug} initial={landing.viewer.review} signInHref={null} /> : !session ? <ReviewForm slug={slug} initial={null} signInHref={signIn} /> : undefined;
@@ -97,7 +101,7 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
       {/* On wide screens the box takes no height in the grid (so the text rows keep their own height) and stays in view while the text scrolls. */}
       <aside className="min-w-0 lg:relative lg:col-start-2 lg:row-span-6 lg:row-start-1">
         <div className="lg:absolute lg:inset-0"><div className="lg:sticky lg:top-6">
-          <LandingBuyBox title={landing.title} price={price} oldPrice={oldPrice} saleEndsAt={saleEndsAt} paid={paid && !content} action={action} featured={featured}
+          <LandingBuyBox title={landing.title} price={price} action={action} featured={featured}
             included={landing.included} host={landing.host} />
         </div></div>
       </aside>
@@ -110,7 +114,7 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
         photoSrc={landing.about.photo ? photoSrc : null} host={landing.host} /></div>}
       {landing.faq.length > 0 && <div className="min-w-0"><LandingFaq faqs={landing.faq} /></div>}
     </div>
-    <LandingCta quote={landing.cta.quote || landing.title} priceLine={content ? t(kind === "course" ? "enrolled" : "owned") : oldPrice ? l("cta.sale", { price, old: oldPrice }) : price} label={cta} href={ctaHref} />
+    <LandingCta quote={landing.cta.quote || landing.title} priceLine={content ? t(kind === "course" ? "enrolled" : "owned") : price} label={cta} href={ctaHref} />
   </div>;
   // In the ministry app the title block leads (founder, 6 Dec 2026); the ministry's name is in its "By" line.
   if (base) return <div className="min-w-0" data-catalog-ministry="">{page}</div>;
@@ -139,15 +143,15 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
   const data: PhoneProductData = { kind, slug, title: landing.title, intro: landing.subtitle || landing.summary, host: landing.host,
     author: landing.shownAuthor ?? null,
     creatorHref: landing.shownAuthor ? authorPagePath(kind, slug) : landing.author ? `/creators/${landing.author.tenantId}` : null, coverSrc: item.hasCover ? publicCoverSrc(slug) : null,
-    price, oldPrice, priceNote: paid ? (content ? "" : l("buy.checkoutSoon")) : "", included: landing.included, faq: landing.faq, reviews: landing.reviews, rating: landing.rating,
+    price, included: landing.included, faq: landing.faq, reviews: landing.reviews, rating: landing.rating,
     stats: [...(landing.stats.modules > 0 ? [l("meta.modules", { count: landing.stats.modules })] : []), ...(landing.stats.lessons > 0 ? [l("meta.lessons", { count: landing.stats.lessons })] : []),
       ...(landing.stats.files > 0 ? [l("meta.files", { count: landing.stats.files })] : [])] };
   // The footer keeps the page's existing access step: a course the person has continues, a download they have lists its files above, a free item enrols or
-  // gets (or signs in first), and a priced item keeps its turned-off Buy now (checkout stays off).
+  // gets (or signs in first), and a priced item offers nothing while selling is closed (no switched-off button).
   const phoneAction = done
     ? <Button asChild className="min-h-11 w-full"><Link href={done.href}><BookOpen aria-hidden="true" />{p(done.started ? "continue" : "open")}</Link></Button>
     : content ? <p className="text-sm text-muted-foreground">{t("owned")}</p>
-      : paid ? <Button type="button" className="min-h-11 w-full" disabled>{l("buy.buy")}</Button>
+      : paid ? null
         : <EnrolButton slug={slug} kind={kind} signedIn={Boolean(session)} signInHref={signIn} />;
   const lead = done ? <div className="space-y-1.5"><p className="text-sm font-medium tabular-nums">{t("percentComplete", { percent: done.percent })}</p>
     <Progress value={done.percent} aria-label={t("percentComplete", { percent: done.percent })} /></div> : undefined;
@@ -157,7 +161,7 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
       <DownloadList slug={slug} files={content.files} /></section> : undefined} />;
   return <DiscoverFrame signedIn={Boolean(session)} tab={mine ? "library" : "discover"} brand={brand} pageHeader={<LandingNav host={landing.host} signInHref={session ? null : signIn} />}
     headerClassName="max-lg:hidden" mainClassName="pt-1 pb-0 lg:py-16" footerClassName="max-lg:hidden"
-    footer={<div className="flex flex-wrap items-center justify-between gap-3"><p className="font-medium text-foreground">{l("footer.creator", { host: landing.host })}</p><p>{l(paid ? "footer.soldBy" : "byHost", { host: landing.host })}</p></div>}>
+    footer={<div className="flex flex-wrap items-center justify-between gap-3"><p className="font-medium text-foreground">{l("footer.creator", { host: landing.host })}</p><p>{l("byHost", { host: landing.host })}</p></div>}>
     <ViewportSwitch phone={phone} desktop={page} />
   </DiscoverFrame>;
 }

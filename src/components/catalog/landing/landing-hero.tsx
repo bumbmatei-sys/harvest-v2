@@ -48,7 +48,7 @@ export function LandingNav({ host, signInHref }: { host: string; signInHref: str
  * Hero: rating line, big title, subtitle, the meta line ("By X" (the author, linked to their author page, when they have one) · N modules · N files · N people have it · N reviews"), a sale pill with a live countdown, the primary
  * button to the buy box and the gallery (cover, then the about photo; the course or download art when there is no image).
  */
-export function LandingHero({ landing, kind, cta, ctaHref = "#buy", images = [], compact = false }: { landing: PublicLanding; kind: CatalogKind; cta: string; /** Where the primary button goes: the buy box, or for someone who has it, the lessons or files. */ ctaHref?: string; /** Published image routes in order: the cover, then the about photo, each only when set. */ images?: string[];
+export function LandingHero({ landing, kind, cta, ctaHref = "#buy", images = [], compact = false }: { landing: PublicLanding; kind: CatalogKind; /** Null where there is nothing to do: no button. */ cta: string | null; /** Where the primary button goes: the buy box, or for someone who has it, the lessons or files. */ ctaHref?: string; /** Published image routes in order: the cover, then the about photo, each only when set. */ images?: string[];
   /**
    * Inside the ministry app (founder, 6 Dec 2026): the title block comes first, left-aligned beside a smaller gallery (a stacked, width-capped cover on
    * phones), instead of the centred hero over a full-width image. The same pieces in the same order.
@@ -96,11 +96,11 @@ export function LandingHero({ landing, kind, cta, ctaHref = "#buy", images = [],
         {landing.price?.saleEndsAt && <Badge variant="destructive" className="mt-6 gap-2 px-3 py-1 text-sm dark:bg-destructive">
           {t("salePill")}<SaleCountdown endsAt={landing.price.saleEndsAt} />
         </Badge>}
-        <div className={cn("flex items-center gap-3", compact ? "mt-6" : "mt-10 mb-12")}>
+        {cta && <div className={cn("flex items-center gap-3", compact ? "mt-6" : "mt-10 mb-12")}>
           <Button size="lg" className="min-h-11 rounded-full md:h-12" asChild>
             <Link href={ctaHref}>{cta}</Link>
           </Button>
-        </div>
+        </div>}
         </div>
         <LandingGallery images={images} kind={kind} seed={landing.slug} className={compact ? "w-full max-w-sm lg:max-w-none" : "w-full max-w-4xl"} />
       </div>

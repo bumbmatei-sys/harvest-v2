@@ -72,3 +72,8 @@ export type OwnListing = {
   type: DiscoverType; id: string; name: string; published: boolean; optIn: boolean; optInManagedBy: "community_settings" | "listing";
   category: string | null; language: string | null; review: { state: ReviewState; reason: string | null }; listed: boolean; version: number;
 };
+
+/** While paid selling is closed no amount leaves the server with a listing (the price sorts still run in the database). */
+export function withoutAmounts<T extends { free: boolean; priceCents?: number | null; currency?: string | null }>(items: T[]): T[] {
+  return items.map((item) => item.free ? item : { ...item, priceCents: null, currency: null });
+}

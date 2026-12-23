@@ -22,7 +22,7 @@ const pageSize = 6;
 
 export type PhoneProductData = {
   kind: CatalogKind; slug: string; title: string; intro: string; host: string; creatorHref: string | null; /** The chosen author, shown instead of the ministry. */ author?: { name: string; line: string | null; photoSrc: string | null } | null; coverSrc: string | null;
-  price: string; oldPrice: string | null; priceNote: string; included: string[]; stats: string[];
+  price: string; included: string[]; stats: string[];
   faq: PublicLanding["faq"]; reviews: LandingReview[]; rating: PublicLanding["rating"];
 };
 
@@ -62,7 +62,6 @@ export function PhoneProductPage({ data, body, files, action, lead, reviewForm }
         {data.rating.average !== null && <div className="flex items-center gap-2 text-xs text-muted-foreground"><Stars value={data.rating.average} />
           <span>{l("meta.ratingLine", { average: data.rating.average.toFixed(1), count: data.rating.count })}</span></div>}
         <p className="flex flex-wrap items-baseline gap-x-2" data-catalog-phone-price="">
-          {data.oldPrice && <span className="text-sm text-muted-foreground tabular-nums line-through"><span className="sr-only">{l("buy.was")} </span>{data.oldPrice}</span>}
           <span className="text-xl font-semibold tabular-nums">{data.price}</span>
         </p>
       </div>
@@ -98,15 +97,14 @@ export function PhoneProductPage({ data, body, files, action, lead, reviewForm }
       </div>}
     </div>
 
-    <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden" data-catalog-phone-footer="">
+    {action && <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden" data-catalog-phone-footer="">
       <div className="flex items-center gap-4">
         <div className="min-w-0 shrink-0 basis-[38%]" data-catalog-phone-lead="">{lead ?? <>
           <p className="truncate text-lg leading-tight font-semibold tabular-nums">{data.price}</p>
-          {data.priceNote && <p className="truncate text-xs text-muted-foreground">{data.priceNote}</p>}
         </>}</div>
         <div className="min-w-0 flex-1 [&_[data-slot=button]]:rounded-full">{action}</div>
       </div>
-    </div>
+    </div>}
   </div>;
 }
 
