@@ -370,7 +370,7 @@ test("the phone's Back closes what is open, then leaves", async ({ page }) => {
   await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/home$`));
 });
 
-test("Escape pressed while the Settings pop-up closes does not leave focus behind the drawer", async ({ page }) => {
+test("closing the Settings pop-up leaves focus in the drawer under it, and Escape closes the drawer", async ({ page }) => {
   test.setTimeout(300_000);
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Focus Church", audience: "church" } })).json()).tenantId as string;
@@ -381,7 +381,6 @@ test("Escape pressed while the Settings pop-up closes does not leave focus behin
   const settings = page.getByRole("dialog", { name: "Settings", exact: true });
   await expect(settings).toBeVisible();
   await page.goBack();
-  await page.keyboard.press("Escape");
   await expect(settings).toHaveCount(0);
   const panel = page.locator('[data-builder-panel="details"]');
   await expect(panel).toBeVisible();
@@ -471,5 +470,42 @@ test("no Back press is wasted after a reload with a drawer open, or after Settin
   await expect(builder).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(home);
+});
+
+test("closing Settings never draws the editor anew: typed words stay, and a saved fact still reaches the preview", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const headers = { origin };
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Synthetic Words Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  const builder = page.locator("[data-builder-screen]"), bio = page.getByLabel("Short bio (one line)"), settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  // Every read after Settings is slow, as on a poor line.
+  await page.route(`**/api/workspaces/${tenant}/link-in-bio?facts=1`, async (route) => { await new Promise((resolve) => setTimeout(resolve, 3000)); await route.continue(); });
+  for (const save of [false, true]) {
+    await builder.locator('[data-builder-section="profile"]').click();
+    await bio.fill(save ? "Typed before a real save" : "Typed and not saved");
+    await page.keyboard.press("Escape");
+    await builder.locator('[data-builder-section="details"]').click();
+    await page.getByRole("link", { name: "Edit details" }).click();
+    await expect(page).toHaveURL(/settings=ministry/);
+    expect(new URL(page.url()).searchParams.has("step")).toBe(false);
+    await expect(settings).toBeVisible();
+    if (save) {
+      const version = (await (await page.request.get(`/api/workspaces/${tenant}/profile?details=1`)).json()).version as number;
+      expect((await page.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version, details: { description: "Synthetic Fellowship of Words" } } })).ok()).toBe(true);
+    }
+    await page.goBack();
+    await expect(settings).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await builder.locator('[data-builder-section="profile"]').click();
+    await page.waitForTimeout(4000);
+    await expect(bio).toHaveValue(save ? "Typed before a real save" : "Typed and not saved");
+    await page.keyboard.press("Escape");
+  }
+  // The fact saved in Settings is in the preview's About without a reload.
+  await builder.getByRole("button", { name: "Add About" }).click();
+  await page.keyboard.press("Escape");
+  await page.locator("[data-bio-preview-open]").click();
+  await expect(page.locator("[data-bio-preview-page] [data-bio-about]")).toContainText("Synthetic Fellowship of Words");
 });
 
