@@ -85,7 +85,7 @@ export type NavEntry = {
   /** The desktop sidebar's label when it differs from the registry label (the top row "Home" for the Home dashboard). */
   sidebarLabel?: NavLabelKey;
 };
-export type NavFeature = "communities" | "catalog" | "readingPlans" | "events" | "social" | "office" | "newsletter" | "newsletterAutomations" | "docs" | "linkInBio" | "blog" | "discover" | "giving" | "fundraising" | "churchReferrals" | "organizationsOff" | "pipelinesOff" | "ministers" | "churchRequests";
+export type NavFeature = "communities" | "livestream" | "catalog" | "readingPlans" | "events" | "social" | "office" | "newsletter" | "newsletterAutomations" | "docs" | "linkInBio" | "blog" | "discover" | "giving" | "fundraising" | "churchReferrals" | "organizationsOff" | "pipelinesOff" | "ministers" | "churchRequests";
 export type NavItem = { id: string; label: NavLabelKey; icon: LucideIcon; href: string; active: boolean };
 /** A `pinned` group is rendered without a header, above the other groups (Discover). */
 export type NavGroup = { id: NavGroupId; label: NavLabelKey; icon?: LucideIcon; pinned?: boolean; items: NavItem[] };
@@ -154,7 +154,8 @@ export const navEntries: readonly NavEntry[] = [
   { id: "volunteersTeams", area: "volunteers", group: "workspace", mode: "operations", label: "volunteersTeams", icon: UsersRound, path: "/volunteers?tab=teams", match: (pathname) => /\/volunteers\?(?:.*&)?tab=teams(?:&|$)/.test(pathname), permission: "volunteers:manage", phoneOnly: true, unifiedOnly: true },
   { id: "volunteersRequests", area: "volunteers", group: "workspace", mode: "operations", label: "volunteersRequests", icon: ArrowLeftRight, path: "/volunteers?tab=requests", match: (pathname) => /\/volunteers\?(?:.*&)?tab=requests(?:&|$)/.test(pathname), permission: "volunteers:manage", phoneOnly: true, unifiedOnly: true },
   { id: "volunteersAvailability", area: "volunteers", group: "workspace", mode: "operations", label: "volunteersAvailability", icon: CalendarX2, path: "/volunteers?tab=availability", match: (pathname) => /\/volunteers\?(?:.*&)?tab=availability(?:&|$)/.test(pathname), permission: "volunteers:manage", phoneOnly: true, unifiedOnly: true },
-  { id: "livestream", group: "workspace", mode: "operations", status: "planned", label: "livestream", icon: Radio, path: "/livestream", match: under("/livestream") },
+  // Across the ministry's communities the person manages; hidden unless the server reports Live enabled (never in production).
+  { id: "livestream", group: "workspace", mode: "operations", label: "livestream", icon: Radio, path: "/livestream", match: under("/livestream"), permission: "communities:manage", feature: "livestream" },
   { id: "campaigns", area: "campaigns", group: "workspace", mode: "operations", label: "campaigns", icon: Flag, path: "/campaigns", match: under("/campaigns") },
   // HC-13: the follow-up queue. Owners, admins and members open it (a member sees only the cases assigned to them); viewers never see a dead link.
   { id: "followUp", group: "connect", legacyGroup: "workspace", mode: "operations", label: "followUp", icon: HeartHandshake, path: "/connect/follow-up", match: has("/connect/follow-up"), permission: "followup:work" },

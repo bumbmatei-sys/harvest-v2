@@ -24,3 +24,9 @@ export function fromLocalInput(value: string): string | null {
   const date = new Date(value);
   return value && !Number.isNaN(date.getTime()) ? date.toISOString() : null;
 }
+
+/** A community address from its name, with a few random characters so two "Youth" communities never collide. */
+export function createSlug(name: string, suffix = Math.random().toString(36).slice(2, 8)): string {
+  const base = name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+  return `${base || "community"}-${suffix}`;
+}

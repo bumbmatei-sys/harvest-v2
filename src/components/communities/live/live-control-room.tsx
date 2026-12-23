@@ -1,48 +1,60 @@
+/** Harvest-owned composition of the shared builder header, phone drawer, chips, avatar and installed shadcn parts (design approved 23 Dec 2026). No new kit code. */
 "use client";
 
 import Link from "next/link";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
-import { ArrowLeft, CircleAlert, MessageSquareWarning, RadioTower } from "lucide-react";
-import { ConfirmDialog } from "@/components/confirm-dialog";
-import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
-import { EmptyState } from "@/components/empty-state";
+import { Check, CircleAlert, Ellipsis, RadioTower, Trash2, X } from "lucide-react";
+import { BuilderHeader, builderMainButton } from "@/components/builder/builder-phone";
+import { LessonVideoPlayer } from "@/components/catalog/lesson-video";
 import { LivePrayerQueue } from "@/components/communities/live/live-prayer-queue";
-import { LiveStatCard } from "@/components/communities/live/live-stat-card";
-import { liveTone } from "@/components/communities/live/live-stream";
-import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
-import { StatusBadge } from "@/components/status-badge";
+import { ConfirmDialog } from "@/components/confirm-dialog";
+import { EmptyState } from "@/components/empty-state";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import UserAvatar from "@/components/user-avatar";
 import { useCrmRequest } from "@/components/crm/request";
 import { usePolling } from "@/hooks/use-polling";
-import type { LiveState } from "@/lib/community-live";
+import { liveEmbedUrl, type LiveState } from "@/lib/community-live";
 import { liveControlActions } from "@/lib/community-live-view";
+import { cn } from "@/lib/utils";
 
 export type ControlEvent = { id: string; title: string; state: LiveState; version: number; scheduledStart: string; scheduledEnd: string | null;
   startedAt: string | null; endedAt: string | null; commentsMode: "open" | "held" | "off"; autoCloseDue: boolean; viewerCount?: number };
 type StaffComment = { id: string; seq: string; rev: string } & ({ state: "removed" } | { state: "visible" | "held" | "hidden"; body: string; authorName: string | null; mine: boolean; createdAt: string; pinnedAt: string | null });
 type ReportSummary = { commentId: string; rev: string; state: "visible" | "held" | "hidden"; count: number; reasons: string[]; firstReportedAt: string };
 export type ControlRoom = { communityId: string; canManage: boolean; activeEvent: ControlEvent | null; selectedEvent: ControlEvent | null; schedule: ControlEvent[];
-  queues: { heldCount: number; reportedCommentCount: number; held: StaffComment[]; reports: ReportSummary[] } };
+  queues: { prayerCount: number; heldCount: number; reportedCommentCount: number; held: StaffComment[]; reports: ReportSummary[] } };
 type Decision = "approve" | "hide" | "delete" | "dismiss";
+type Video = { videoId: string; cover: string | null };
+
+const card = "overflow-hidden rounded-2xl border bg-card shadow-soft";
+const round = "size-11 shrink-0 rounded-full";
 
 /**
- * The host control room (L5): pick a stream, start or end it (owners and admins; an ended stream is never started again), the viewer count (owners and
- * admins only, from the members' heartbeats), the auto-close flag, and the held comments and reports queues on the shared DataTable, with the prayer
- * request queue where prayer collection is on. Stat figures reuse the stat-card17 card. Polls the room every few seconds while visible.
+ * The host control room (L5): the figures (watching, to approve, prayers), the held comments, the prayer requests and the reports, with Go live or End
+ * livestream under them (owners and admins; an ended stream is never started again). On a desktop the video preview is on the left and the queue on the
+ * right. Polls the room every few seconds while visible.
  */
-export function LiveControlRoom({ slug, initial, prayer, memberHref }: { slug: string; initial: ControlRoom; prayer: boolean; memberHref: string }) {
-  const t = useTranslations("CommunityLive.control"), states = useTranslations("CommunityLive.states"), format = useFormatter(), request = useCrmRequest(), router = useRouter();
+export function LiveControlRoom({ slug, initial, prayer, video, backHref, watchHref }: { slug: string; initial: ControlRoom; prayer: boolean; video: Video | null; backHref: string; watchHref: string }) {
+  const t = useTranslations("CommunityLive.control"), states = useTranslations("CommunityLive.states"), common = useTranslations("ComponentsAppShell"), format = useFormatter(), request = useCrmRequest(), router = useRouter();
   const [room, setRoom] = useState(initial), [error, setError] = useState(""), [busy, setBusy] = useState("");
   const [bodies, setBodies] = useState<Map<string, StaffComment>>(() => new Map());
-  const [tab, setTab] = useState("stream"), [prayerCount, setPrayerCount] = useState<number | null>(null);
+  const [tab, setTab] = useState("comments"), [menu, setMenu] = useState(false), [now, setNow] = useState<number | null>(null);
   const cursor = useRef("0");
   const event = room.selectedEvent ?? room.activeEvent;
   const endpoint = event ? `/api/communities/${slug}/live/control-room/${event.id}` : null;
+
+  // The running time starts counting after the first paint, so the server's and the browser's clocks never disagree in the markup.
+  useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const first = setTimeout(tick, 0), timer = setInterval(tick, 30_000);
+    return () => { clearTimeout(first); clearInterval(timer); };
+  }, []);
 
   const merge = useCallback((items: StaffComment[]) => setBodies((current) => {
     const next = new Map(current);
@@ -66,9 +78,10 @@ export function LiveControlRoom({ slug, initial, prayer, memberHref }: { slug: s
     },
     onStop: () => router.refresh(),
   });
+  const onPrayerCount = useCallback((count: number) => setRoom((current) => current.queues.prayerCount === count ? current : { ...current, queues: { ...current.queues, prayerCount: count } }), []);
 
-  if (!event) return <div className="space-y-4">
-    <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
+  if (!event) return <div className="mx-auto flex w-full max-w-xl flex-col gap-4 p-4 lg:p-6" data-phone-fullscreen="">
+    <BuilderHeader title={t("title")} backHref={backHref} />
     <EmptyState icon={RadioTower} title={t("noEvents")} />
   </div>;
 
@@ -93,96 +106,85 @@ export function LiveControlRoom({ slug, initial, prayer, memberHref }: { slug: s
   }
 
   const actions = room.canManage ? liveControlActions(event.state) : [];
-  const select = (id: string) => router.push(`?event=${id}`);
-  const decisionButtons = (id: string, rev: string, options: Decision[]) => <div className="flex flex-wrap justify-end gap-2">
-    {options.map((action) => <Button key={action} variant={action === "delete" ? "ghost" : "outline"} className="min-h-11 lg:min-h-8" disabled={busy === id}
-      onClick={() => void decide(id, rev, action)}>{t(`decisions.${action}`)}</Button>)}
-  </div>;
+  const minutes = event.state === "live" && event.startedAt && now !== null ? Math.max(0, Math.floor((now - Date.parse(event.startedAt)) / 60_000)) : null;
+  const subtitle = minutes !== null ? t("liveFor", { count: minutes }) : event.state === "scheduled" ? format.dateTime(new Date(event.scheduledStart), { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : states(event.state);
   const text = (id: string) => { const item = bodies.get(id) ?? room.queues.held.find((entry) => entry.id === id); return item && item.state !== "removed" ? item : null; };
-
-  const heldColumns: DataTableColumn[] = [
-    { id: "comment", header: t("columns.comment"), card: "title" },
-    { id: "author", header: t("columns.author") },
-    { id: "time", header: t("columns.time"), showFrom: "@lg" },
-    { id: "actions", header: t("columns.actions"), srOnlyHeader: true, card: "actions", align: "end" },
-  ];
-  const heldRows: DataTableRow[] = room.queues.held.filter((item): item is Extract<StaffComment, { body: string }> => item.state !== "removed").map((item) => ({ id: item.id, label: t("heldRow"), cells: {
-    comment: <p className="max-w-prose whitespace-pre-wrap break-words">{item.body}</p>,
-    author: item.authorName || t("member"),
-    time: <time dateTime={item.createdAt}>{format.dateTime(new Date(item.createdAt), { timeStyle: "short" })}</time>,
-    actions: decisionButtons(item.id, item.rev, ["approve", "hide", "delete"]),
-  } }));
-  const reportColumns: DataTableColumn[] = [
-    { id: "comment", header: t("columns.comment"), card: "title" },
-    { id: "reports", header: t("columns.reports") },
-    { id: "state", header: t("columns.state"), showFrom: "@lg" },
-    { id: "actions", header: t("columns.actions"), srOnlyHeader: true, card: "actions", align: "end" },
-  ];
-  const reportRows: DataTableRow[] = room.queues.reports.map((item) => {
-    const comment = text(item.commentId);
-    return { id: item.commentId, label: t("reportRow"), cells: {
-      comment: <p className="max-w-prose whitespace-pre-wrap break-words">{comment ? <><span className="font-medium">{t("by", { name: comment.authorName || t("member") })} </span>{comment.body}</> : t("loadingComment")}</p>,
-      reports: t("reportCount", { count: item.count }),
-      state: <StatusBadge tone={item.state === "visible" ? "neutral" : "warning"} label={t(`commentStates.${item.state}`)} />,
-      actions: decisionButtons(item.commentId, item.rev, item.state === "visible" ? ["hide", "delete", "dismiss"] : ["delete", "dismiss"]),
-    } };
-  });
-
-  return <div className="min-w-0 space-y-4 lg:space-y-6" data-phone-fullscreen="" data-live-control={event.state}>
-    <div className="phone-header-curve phone-header-pin lg:hidden"><PhoneDetailHeader title={t("title")} backLabel={t("back")} onBack={() => router.push(memberHref)} /></div>
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <div className="min-w-0 space-y-1">
-        <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
-        <p className="flex flex-wrap items-center gap-2 text-sm"><span className="font-medium break-words">{event.title}</span><StatusBadge tone={liveTone[event.state]} label={states(event.state)} dot /></p>
+  const figure = (id: string, value: number, label: string) => <div className={cn(card, "p-3.5")} data-live-figure={id}><p className="text-2xl font-bold tabular-nums">{format.number(value)}</p><p className="truncate text-xs text-muted-foreground">{label}</p></div>;
+  const decisionButton = (id: string, rev: string, action: Decision, label: string, icon: React.ReactNode, tone: string) =>
+    <button type="button" className={cn(round, "grid place-items-center outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50 [&_svg]:size-5", tone)} aria-label={label} data-live-decide={action} disabled={busy === id} onClick={() => void decide(id, rev, action)}>{icon}</button>;
+  const commentCard = (id: string, name: string, when: string | null, body: string, note: string | null, buttons: React.ReactNode) =>
+    <li key={id} className={cn(card, "flex items-center gap-3 p-3.5")} data-live-queue-item="">
+      <UserAvatar name={name} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-xs text-muted-foreground">{[name, when, note].filter(Boolean).join(" · ")}</p>
+        <p className="text-[15px] break-words whitespace-pre-wrap">{body}</p>
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        {room.schedule.length > 1 && <Select value={event.id} onValueChange={select}>
-          <SelectTrigger className="min-h-11 w-full sm:w-64" aria-label={t("pickStream")}><SelectValue /></SelectTrigger>
-          <SelectContent>{room.schedule.map((item) => <SelectItem key={item.id} value={item.id} className="min-h-11">{item.title}</SelectItem>)}</SelectContent>
-        </Select>}
-        <Button asChild variant="outline" className="min-h-11 max-lg:hidden"><Link href={memberHref} prefetch={false}><ArrowLeft aria-hidden="true" />{t("back")}</Link></Button>
-      </div>
+      {buttons}
+    </li>;
+  const no = "bg-[var(--hv-field)] text-foreground", yes = "bg-[var(--hv-tile-green)] text-[var(--hv-tile-fg)]";
+  const held = room.queues.held.filter((item): item is Extract<StaffComment, { body: string }> => item.state !== "removed");
+  const toApprove = room.queues.heldCount, reported = room.queues.reportedCommentCount;
+
+  const more = <PhoneRoundButton label={t("more")} onClick={() => setMenu(true)} data-live-menu=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton>;
+  return <div className="mx-auto flex w-full max-w-xl min-w-0 flex-col gap-4 p-4 pb-28 lg:max-w-6xl lg:p-6" data-phone-fullscreen="" data-live-control={event.state}>
+    <div className="contents lg:hidden"><BuilderHeader title={event.title} savedNote={subtitle} backHref={backHref} menu={more} /></div>
+    <div className="hidden items-center justify-between gap-3 lg:flex">
+      <div className="min-w-0"><h1 className="truncate text-2xl font-bold tracking-tight">{event.title}</h1><p className="text-sm text-muted-foreground">{subtitle}</p></div>
+      {more}
     </div>
     {event.autoCloseDue && <Alert data-live-autoclose=""><CircleAlert aria-hidden="true" /><AlertTitle>{t("autoCloseTitle")}</AlertTitle><AlertDescription>{t("autoCloseBody")}</AlertDescription></Alert>}
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
 
-    <Tabs value={tab} onValueChange={setTab} className="min-w-0 gap-4">
-      <TabsList aria-label={t("sections")} className="max-w-full overflow-x-auto">
-        <TabsTrigger value="stream" className="min-h-11 lg:min-h-0">{t("tabs.stream")}</TabsTrigger>
-        <TabsTrigger value="comments" className="min-h-11 lg:min-h-0">{t("tabs.comments", { count: room.queues.heldCount + room.queues.reportedCommentCount })}</TabsTrigger>
-        {prayer && <TabsTrigger value="prayer" className="min-h-11 lg:min-h-0">{t("tabs.prayer")}</TabsTrigger>}
-      </TabsList>
-      <TabsContent value="stream" className="min-w-0 space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {room.canManage && event.viewerCount !== undefined && <LiveStatCard id="viewers" title={t("stats.viewers")} value={format.number(event.viewerCount)} unit={t("stats.viewersUnit", { count: event.viewerCount })} />}
-          <LiveStatCard id="held" title={t("stats.held")} value={format.number(room.queues.heldCount)} unit={t("stats.commentsUnit", { count: room.queues.heldCount })} />
-          <LiveStatCard id="reports" title={t("stats.reports")} value={format.number(room.queues.reportedCommentCount)} unit={t("stats.commentsUnit", { count: room.queues.reportedCommentCount })} />
-          {prayer && prayerCount !== null && <LiveStatCard id="prayer" title={t("stats.prayer")} value={format.number(prayerCount)} unit={t("stats.prayerUnit", { count: prayerCount })} />}
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] lg:items-start lg:gap-6">
+      {video && <div className="max-lg:hidden" data-live-preview=""><LessonVideoPlayer key={event.id} video={{ provider: "youtube", id: video.videoId }} embedSrc={liveEmbedUrl(video.videoId)} title={event.title} poster={video.cover ?? undefined} /></div>}
+      <div className="flex min-w-0 flex-col gap-4">
+        <div className="grid grid-cols-3 gap-2.5">
+          {figure("viewers", event.viewerCount ?? 0, t("figures.watching"))}
+          {figure("held", toApprove, t("figures.toApprove"))}
+          {prayer ? figure("prayer", room.queues.prayerCount, t("figures.prayers", { count: room.queues.prayerCount })) : figure("reports", reported, t("figures.reported"))}
         </div>
-        <dl className="grid gap-3 text-sm sm:grid-cols-3">
-          <div><dt className="text-muted-foreground">{t("scheduled")}</dt><dd className="font-medium"><time dateTime={event.scheduledStart}>{format.dateTime(new Date(event.scheduledStart), { dateStyle: "medium", timeStyle: "short" })}</time></dd></div>
-          {event.startedAt && <div><dt className="text-muted-foreground">{t("started")}</dt><dd className="font-medium"><time dateTime={event.startedAt}>{format.dateTime(new Date(event.startedAt), { dateStyle: "medium", timeStyle: "short" })}</time></dd></div>}
-          <div><dt className="text-muted-foreground">{t("commentsMode")}</dt><dd className="font-medium">{t(`modes.${event.commentsMode}`)}</dd></div>
-        </dl>
-        {actions.length > 0 && <div className="flex flex-wrap gap-2">
-          {actions.map((action) => <ConfirmDialog key={action} tone={action === "end" ? "destructive" : "neutral"}
-            trigger={<Button variant={action === "end" ? "destructive" : "default"} className="min-h-11" disabled={busy !== ""}>{t(`lifecycle.${action}`)}</Button>}
-            title={t(`confirm.${action}.title`)} description={t(`confirm.${action}.body`)} confirmLabel={t(`lifecycle.${action}`)} cancelLabel={t("cancel")} onConfirm={() => lifecycle(action)} />)}
-        </div>}
-      </TabsContent>
-      <TabsContent value="comments" className="min-w-0 space-y-6">
-        <section className="space-y-3" aria-labelledby="live-held-title">
-          <h2 id="live-held-title" className="text-base font-semibold">{t("heldTitle")}</h2>
-          <DataTable label={t("heldTitle")} columns={heldColumns} rows={heldRows} empty={<EmptyState icon={MessageSquareWarning} title={t("heldEmpty")} />} />
-        </section>
-        <section className="space-y-3" aria-labelledby="live-reports-title">
-          <h2 id="live-reports-title" className="text-base font-semibold">{t("reportsTitle")}</h2>
-          <DataTable label={t("reportsTitle")} columns={reportColumns} rows={reportRows} empty={<EmptyState icon={MessageSquareWarning} title={t("reportsEmpty")} />} />
-        </section>
-      </TabsContent>
-      {prayer && <TabsContent value="prayer" className="min-w-0">
-        {tab === "prayer" && <LivePrayerQueue slug={slug} eventId={event.id} onCount={setPrayerCount} />}
-      </TabsContent>}
-    </Tabs>
+        <Tabs value={tab} onValueChange={setTab} className="min-w-0 gap-3">
+          <TabsList aria-label={t("sections")} className="h-auto! w-full [&_[role=tab]]:min-h-11 [&_[role=tab]]:flex-1">
+            <TabsTrigger value="comments">{t("tabs.comments", { count: toApprove })}</TabsTrigger>
+            {prayer && <TabsTrigger value="prayer">{t("tabs.prayer", { count: room.queues.prayerCount })}</TabsTrigger>}
+            <TabsTrigger value="reported">{t("tabs.reported", { count: reported })}</TabsTrigger>
+          </TabsList>
+          <TabsContent value="comments">
+            {held.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">{t("heldEmpty")}</p> : <ul className="flex flex-col gap-2.5" aria-label={t("heldTitle")}>
+              {held.map((item) => { const name = item.authorName || t("member"); return commentCard(item.id, name, format.dateTime(new Date(item.createdAt), { timeStyle: "short" }), item.body, null, <>
+                {decisionButton(item.id, item.rev, "hide", t("hideNamed", { name }), <X aria-hidden="true" />, no)}
+                {decisionButton(item.id, item.rev, "approve", t("approveNamed", { name }), <Check aria-hidden="true" />, yes)}
+              </>); })}
+            </ul>}
+          </TabsContent>
+          {prayer && <TabsContent value="prayer">{tab === "prayer" && <LivePrayerQueue slug={slug} eventId={event.id} onCount={onPrayerCount} />}</TabsContent>}
+          <TabsContent value="reported">
+            {room.queues.reports.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">{t("reportsEmpty")}</p> : <ul className="flex flex-col gap-2.5" aria-label={t("reportsTitle")}>
+              {room.queues.reports.map((item) => {
+                const comment = text(item.commentId), name = comment?.authorName || t("member");
+                return commentCard(item.commentId, name, null, comment?.body ?? t("loadingComment"), t("reportCount", { count: item.count }), <>
+                  {item.state === "visible" ? decisionButton(item.commentId, item.rev, "hide", t("hideNamed", { name }), <X aria-hidden="true" />, no)
+                    : decisionButton(item.commentId, item.rev, "delete", t("deleteNamed", { name }), <Trash2 aria-hidden="true" />, no)}
+                  {decisionButton(item.commentId, item.rev, "dismiss", t("keepNamed", { name }), <Check aria-hidden="true" />, yes)}
+                </>);
+              })}
+            </ul>}
+          </TabsContent>
+        </Tabs>
+      </div>
+    </div>
+
+    {actions.length > 0 && <div className="fixed inset-x-0 bottom-0 z-20 flex flex-col gap-2 bg-[linear-gradient(transparent,var(--background)_34%)] px-4 pt-4 pb-[calc(16px+env(safe-area-inset-bottom))] lg:static lg:items-end lg:bg-none lg:p-0">
+      {actions.map((action) => <ConfirmDialog key={action} tone={action === "end" ? "destructive" : "neutral"}
+        trigger={<Button type="button" variant={action === "end" ? "destructive" : "default"} className={cn(builderMainButton, "lg:w-72")} disabled={busy !== ""} data-live-action={action}>{t(`lifecycle.${action}`)}</Button>}
+        title={t(`confirm.${action}.title`)} description={t(`confirm.${action}.body`)} confirmLabel={t(`lifecycle.${action}`)} cancelLabel={t("cancel")} onConfirm={() => lifecycle(action)} />)}
+    </div>}
+
+    <PhoneSheet open={menu} onOpenChange={setMenu}>
+      <PhoneSheetContent title={t("title")} closeLabel={common("phoneBack")} className="overflow-y-auto">
+        <Link href={watchHref} prefetch={false} className={phoneSheetOption}>{t("watch")}</Link>
+        {room.schedule.filter((item) => item.id !== event.id).map((item) => <Link key={item.id} href={`?event=${item.id}`} prefetch={false} onClick={() => setMenu(false)} className={phoneSheetOption}><span className="min-w-0 truncate">{item.title}</span></Link>)}
+      </PhoneSheetContent>
+    </PhoneSheet>
   </div>;
 }

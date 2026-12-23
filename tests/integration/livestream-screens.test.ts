@@ -1,0 +1,60 @@
+vi.mock("server-only", () => ({}));
+
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
+
+import { listLiveEvents, saveLiveEvent } from "../../src/server/community-live";
+import { listMinistryLive } from "../../src/server/community-live-ministry";
+import { createCommunity } from "../../src/server/communities";
+import { eventFeed, readEventNotices } from "../../src/server/event-notices";
+import { testDatabase } from "../database";
+import { noNetwork, seedPeople } from "./social-layer-fixture";
+
+// Livestream screens (0327): the set-up settings, the in-app reminder before the start, and a stream past its limit ending on a manager's read.
+let f: Awaited<ReturnType<typeof testDatabase>>, people: Awaited<ReturnType<typeof seedPeople>>, circle: string;
+const slug = "live-screens-circle";
+const soon = (minutes: number) => new Date(Date.now() + minutes * 60_000).toISOString();
+const stream = (over: Record<string, unknown> = {}) => ({ title: "Sunday worship", videoUrl: "https://youtu.be/dQw4w9WgXcQ", scheduledStart: soon(10), scheduledEnd: null, state: "scheduled", commentsMode: "held", version: 0,
+  options: { coverFileId: null, prayersEnabled: false, reminderMinutes: 15 }, ...over });
+const reminders = async (user: string) => (await eventFeed(f.db, user)).filter((item) => item.kind === "live_reminder");
+
+beforeAll(async () => {
+  noNetwork();
+  vi.stubEnv("HARVEST_COMMUNITIES", "enabled");
+  f = await testDatabase({ migrationOwner: true });
+  people = await seedPeople(f, "lvsc");
+  circle = (await createCommunity(f.db, people.owner, people.tenant, { name: "Live circle", slug })).id;
+  await f.admin.query("update communities set status='published' where id=$1", [circle]);
+  await f.admin.query("insert into community_memberships (tenant_id,community_id,user_id,status) values ($1,$2,$3,'active')", [people.tenant, circle, people.member]);
+  await f.admin.query("insert into entitlements (tenant_id,id,user_id,resource_type,resource_id,source) values ($1,gen_random_uuid(),$2,'community',$3,'admin_grant')", [people.tenant, people.member, circle]);
+}, 240_000);
+afterAll(async () => { vi.unstubAllEnvs(); vi.restoreAllMocks(); await f?.close(); });
+
+it("saves the set-up settings and reminds each member once before the start, not after a cancel or a moved start", async () => {
+  const saved = await saveLiveEvent(f.db, people.owner, slug, null, stream()) as { id: string; prayers_enabled: boolean; reminder_minutes: number };
+  expect([saved.prayers_enabled, saved.reminder_minutes]).toEqual([false, 15]);
+  const [mine] = await reminders(people.member);
+  expect(mine).toMatchObject({ subject: "Sunday worship", unread: true, href: `/communities/${slug}/live?event=${saved.id}` });
+  expect(await reminders(people.member)).toHaveLength(1);
+  await readEventNotices(f.db, people.member, "all");
+  expect((await reminders(people.member)).map((item) => item.unread)).toEqual([false]);
+  expect(await reminders(people.outsider)).toEqual([]);
+
+  // Moved well ahead: the old reminder is no longer true, and the new time is not due yet.
+  const move = (version: number, over: Record<string, unknown>) => saveLiveEvent(f.db, people.owner, slug, saved.id, stream({ version, ...over }));
+  const moved = await move(1, { scheduledStart: soon(3000) }) as { version: number };
+  expect(await reminders(people.member)).toEqual([]);
+  const back = await move(moved.version, { scheduledStart: soon(5) }) as { version: number };
+  expect((await reminders(people.member)).map((item) => item.unread)).toEqual([true]);
+  await move(back.version, { scheduledStart: soon(5), state: "cancelled" });
+  expect(await reminders(people.member)).toEqual([]);
+});
+
+it("ends a stream past its limit when the ministry's Livestream page is read", async () => {
+  const made = await saveLiveEvent(f.db, people.owner, slug, null, stream({ title: "Long night", options: undefined })) as { id: string };
+  await saveLiveEvent(f.db, people.owner, slug, made.id, stream({ title: "Long night", state: "live", version: 1, options: undefined }));
+  await f.admin.query("update community_live_events set started_at = now() - interval '13 hours' where id=$1", [made.id]);
+  const page = await listMinistryLive(f.db, people.owner, people.tenant);
+  expect(page.communities.map((item) => item.slug)).toEqual([slug]);
+  expect(page.events.find((item) => item.id === made.id)?.state).toBe("ended");
+  expect((await listLiveEvents(f.db, people.member, slug, made.id))[0].state).toBe("ended");
+});

@@ -1,0 +1,18 @@
+/** Harvest-owned: a livestream's cover picture, or a plain panel without one, with its LIVE mark. No kit code. */
+import { Radio } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { cn } from "@/lib/utils";
+
+export const liveCoverSrc = (slug: string, eventId: string, fileId: string) => `/api/communities/${slug}/live/${eventId}/cover?v=${fileId}`;
+
+export function LiveCover({ src, live, className, children }: { src: string | null; live?: boolean; className?: string; children?: React.ReactNode }) {
+  const t = useTranslations("Livestream");
+  return <div data-live-cover="" className={cn("relative aspect-video w-full overflow-hidden rounded-[18px] bg-[var(--hv-field)]", className)}>
+    {src ? /* A signed, short-lived address: next/image cannot cache it. */
+      /* eslint-disable-next-line @next/next/no-img-element */
+      <img src={src} alt="" className="absolute inset-0 size-full object-cover" />
+      : <Radio aria-hidden="true" className="absolute inset-0 m-auto size-10 text-muted-foreground" />}
+    {live && <span className="absolute start-2.5 top-2.5 rounded-lg bg-destructive px-2 py-0.5 text-xs font-bold text-destructive-foreground">{t("live")}</span>}
+    {children}
+  </div>;
+}

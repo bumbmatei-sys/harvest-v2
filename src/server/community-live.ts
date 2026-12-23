@@ -15,7 +15,7 @@ export type LiveEventRecord = {
   id: string; community_id: string; title: string; provider_video_id: string;
   scheduled_start: string; scheduled_end: string | null; state: typeof liveStates[number];
   comments_mode: typeof liveCommentsModes[number]; started_at: string | null; ended_at: string | null;
-  donation_link?: string;
+  donation_link?: string; cover_file_id: string | null; prayers_enabled: boolean; reminder_minutes: number | null;
   version: number; created_at: string; updated_at: string;
 };
 
@@ -31,6 +31,8 @@ export const liveEventInput = z.object({
   state: z.enum(liveStates).default("draft"), commentsMode: z.enum(liveCommentsModes).default("held"),
   version: z.number().int().min(0),
   notesDocId: z.uuid().nullable().optional(),
+  // The set-up screen's own settings (0327), saved in the same transaction when sent.
+  options: z.strictObject({ coverFileId: z.uuid().nullable(), prayersEnabled: z.boolean(), reminderMinutes: z.union([z.literal(15), z.literal(60), z.literal(1440)]).nullable() }).optional(),
 }).strict().refine((v) => !v.scheduledEnd || new Date(v.scheduledEnd) > new Date(v.scheduledStart));
 function dbCode(error: unknown): string | undefined {
   const e = error as { code?: string; cause?: { code?: string } }; return e?.cause?.code ?? e?.code;
@@ -47,6 +49,11 @@ export async function saveLiveEvent(db: Database, userId: string, slug: string, 
       if (input.notesDocId !== undefined) {
         requireDocsEnabled();
         await liveNotesTx(tx, parsed, event.id, "select", input.notesDocId);
+      }
+      if (input.options) {
+        const { rows: [{ saved }] } = await tx.execute<{ saved: LiveEventRecord }>(sql`select public.community_live_options(
+          ${parsed},${event.id}::uuid,${input.options.coverFileId}::uuid,${input.options.prayersEnabled},${input.options.reminderMinutes}::integer) as saved`);
+        return saved;
       }
       return event;
     });
@@ -66,6 +73,13 @@ export function listLiveEvents(db: Database, userId: string, slug: string, event
     return rows;
   });
 }
+/** A short-lived address for a livestream's cover, for whoever may see that stream; null when it has none. */
+export function liveCoverFile(db: Database, userId: string, slug: string, eventId: string) {
+  enabled(); const parsed = communitySlug.parse(slug), id = z.uuid().parse(eventId);
+  return withUser(db, userId, async (tx) => (await tx.execute<{ file: { key: string; name: string; mime: "image/jpeg" | "image/png" | "image/webp" } | null }>(
+    sql`select public.community_live_cover(${parsed}, ${id}::uuid) as file`)).rows[0].file);
+}
+/** Ends a stream past its limit. There is no scheduler: every list read calls this first. */
 export function autoCloseLiveEvents(db: Database, userId: string, slug: string) {
   enabled(); return withUser(db,userId,async (tx) => (await tx.execute<{ closed: number }>(sql`select public.community_live_auto_close(${communitySlug.parse(slug)}) as closed`)).rows[0].closed);
 }

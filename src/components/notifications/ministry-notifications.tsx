@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { AlarmClock, AtSign, Building2, CalendarDays, Clock, Ellipsis, FileText, Gift, ListChecks, Send, Share2, UserCheck, UserX } from "lucide-react";
+import { AlarmClock, AtSign, Building2, CalendarDays, Clock, Ellipsis, FileText, Gift, ListChecks, Radio, Send, Share2, UserCheck, UserX } from "lucide-react";
 import { useTaskNotifications } from "@/hooks/use-task-notifications";
 import type { DockApp } from "@/components/phone-nav/app-dock";
 import { Button } from "@/components/ui/button";
@@ -15,6 +15,7 @@ import { useMinistryFeed } from "./use-ministry-feed";
 function look(item: FeedItem): { icon: DockApp["icon"]; tone: DockApp["tone"] } {
   if (item.kind === "task_overdue") return { icon: AlarmClock, tone: "rose" };
   if (item.kind === "task_due") return { icon: Clock, tone: "orange" };
+  if (item.kind === "live_reminder") return { icon: Radio, tone: "rose" };
   if (item.kind === "serving_accepted") return { icon: UserCheck, tone: "green" };
   if (item.kind === "serving_declined" || item.kind === "serving_unavailable") return { icon: UserX, tone: "rose" };
   const bySource = { task: { icon: ListChecks, tone: "violet" }, giving: { icon: Gift, tone: "green" }, roster: { icon: CalendarDays, tone: "orange" }, ownership: { icon: Building2, tone: "violet" },
