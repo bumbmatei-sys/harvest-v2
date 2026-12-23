@@ -4,7 +4,7 @@
  * sign-in as /sign-in), the profile, and for a ministry its type, first goal, name and plan. The ministry is created at the plan step through the usual route.
  * What was typed stays in this tab's session storage, so Back and a reload keep it.
  */
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { Calendar, Camera, Check, ChevronLeft, ChevronRight, Globe, HandCoins, Heart, Church, MessageSquare, Mic, LayoutGrid, UsersRound, Video, type LucideIcon } from "lucide-react";
 
@@ -21,6 +21,7 @@ import { useRequest } from "@/hooks/use-request";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { goalIds, goalShots, ministrySlides, ministrySteps, personalSlides, RESEND_SECONDS, typeAudience, typeIds, typeShots, validEmail, type GoalId, type Step, type TypeId } from "@/lib/first-run";
 import { cn } from "@/lib/utils";
 import { PhoneShot, shotFiles } from "./phone-shot";
@@ -68,6 +69,8 @@ export function FirstRun({ start, email: knownEmail = "", name: knownName = "", 
   const [code, setCode] = useState(""), [invalid, setInvalid] = useState(false), [resendAt, setResendAt] = useState(0), [now, setNow] = useState(() => Date.now());
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [logo, setLogo] = useState<File | null>(null), [plan, setPlan] = useState<PlanId | null>(null);
   const [address, setAddress] = useState<{ open: boolean; available: boolean; handle: string } | null>(null);
+  const logoUrl = useMemo(() => logo ? URL.createObjectURL(logo) : "", [logo]);
+  useEffect(() => () => { if (logoUrl) URL.revokeObjectURL(logoUrl); }, [logoUrl]);
   const sending = useRef(false), codeRef = useRef<HTMLInputElement>(null);
   const handle = kept.handle ?? suggestHandle(org);
 
@@ -266,12 +269,15 @@ export function FirstRun({ start, email: knownEmail = "", name: knownName = "", 
       screen = <form className="ob-form" onSubmit={(event: FormEvent) => { event.preventDefault(); go("plan"); }}>
         <Top back={() => go("goal")} {...dots("name")} />
         <h1>{t("name.title")}</h1>
-        <label className="ob-avatar ob-logo"><span aria-hidden="true">{initials(org)}</span><span className="ob-camera"><Camera aria-hidden="true" /></span>
+        <label className="ob-avatar ob-logo">{logoUrl
+            // eslint-disable-next-line @next/next/no-img-element -- a local preview of the picture just chosen, not yet uploaded.
+            ? <img className="ob-preview" src={logoUrl} alt="" />
+            : <span aria-hidden="true">{initials(org)}</span>}<span className="ob-camera"><Camera aria-hidden="true" /></span>
           <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label={t("name.logo")} onChange={(event) => setLogo(event.target.files?.[0] ?? null)} /></label>
-        {logo && <p className="ob-small" role="status">{t("name.logoChosen", { file: logo.name })}</p>}
         <Field id="ob-org" label={t("name.name")}><Input id="ob-org" maxLength={100} value={org} autoComplete="organization" onChange={(event) => keep({ org: event.target.value })} /></Field>
-        {address?.open !== false && <Field id="ob-handle" label={t("name.address")}><Input id="ob-handle" maxLength={30} autoCapitalize="off" spellCheck={false} value={handle} onChange={(event) => keep({ handle: event.target.value.toLowerCase() })} />
-          <span className={cn("ob-small", checked && !checked.available && "text-destructive")} role="status">{!handle || !checked ? "" : checked.available ? <><Check aria-hidden="true" className="inline size-3.5" /> {t("name.free")}</> : t("name.taken")}</span></Field>}
+        {address?.open !== false && <Field id="ob-handle" label={t("name.address")}><InputGroup className="ob-address"><InputGroupAddon><InputGroupText>{t("name.prefix", { site: window.location.host })}</InputGroupText></InputGroupAddon>
+            <InputGroupInput id="ob-handle" maxLength={30} autoCapitalize="off" spellCheck={false} value={handle} onChange={(event) => keep({ handle: event.target.value.toLowerCase() })} /></InputGroup>
+          <span className={cn("ob-small", checked && (checked.available ? "ob-ok" : "text-destructive"))} role="status">{!handle || !checked ? "" : checked.available ? <><Check aria-hidden="true" className="inline size-3.5" /> {t("name.free")}</> : t("name.taken")}</span></Field>}
         <div className="ob-foot"><Main disabled={!org.trim() || Boolean(handle) && address?.open === true && !(checked?.available)}>{t("continue")}</Main></div></form>;
       break;
     }
@@ -286,7 +292,7 @@ export function FirstRun({ start, email: knownEmail = "", name: knownName = "", 
         <Problem error={error} />
         <div className="ob-foot"><Main type="button" disabled={busy} onClick={() => void createMinistry()}>{t("plan.start")}</Main></div>
         <PhoneSheet open={plan !== null} onOpenChange={(open) => { if (!open) setPlan(null); }}>
-          {plan && <PhoneSheetContent title={plans(`names.${plan}`)} closeLabel={t("plan.close")} className="mx-auto max-w-md">
+          {plan && <PhoneSheetContent fit title={plans(`names.${plan}`)} closeLabel={t("plan.close")} className="mx-auto max-w-md">
             <p className="ob-badge">{plans("comingSoon")}</p><ul className="ob-ticks">{lines(plan).map((line) => <li key={line}><Check aria-hidden="true" />{line}</li>)}</ul>
           </PhoneSheetContent>}
         </PhoneSheet></>;

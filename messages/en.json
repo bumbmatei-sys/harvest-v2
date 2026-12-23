@@ -957,7 +957,7 @@
     "names": {
       "free": "Free",
       "starter": "Starter",
-      "pro": "Pro",
+      "pro": "Professional",
       "organization": "Organization"
     },
     "current": "Current plan",
@@ -17631,9 +17631,9 @@
       "title": "Name your ministry",
       "name": "Name",
       "logo": "Add your logo",
-      "logoChosen": "Logo: {file}",
       "address": "Your address",
-      "free": "This name is free",
+      "prefix": "{site}/@",
+      "free": "This address is free",
       "taken": "This address cannot be used. Try another."
     },
     "plan": {

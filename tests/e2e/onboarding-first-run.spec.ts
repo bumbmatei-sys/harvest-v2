@@ -63,6 +63,19 @@ async function verify(page: Page, email: string, pictures?: string) {
   await expect(page.getByRole("heading", { name: "Tell us who you are" })).toBeVisible();
 }
 
+/** On a computer the pictured phone stays whole and inside the left side, at every screen width, 700 high. */
+async function wholePhone(page: Page) {
+  const size = page.viewportSize()!;
+  for (const width of [1024, 1280, 1440, 1920]) {
+    await page.setViewportSize({ width, height: 700 });
+    await expect.poll(async () => {
+      const [phone, side] = await Promise.all([page.locator(".ob-phone").boundingBox(), page.locator(".ob-picture").boundingBox()]);
+      return Boolean(phone && side && phone.x >= side.x && phone.y >= side.y && phone.x + phone.width <= side.x + side.width && phone.y + phone.height <= side.y + side.height && side.y + side.height <= 700);
+    }, `phone inside the left side at ${width}`).toBe(true);
+  }
+  await page.setViewportSize(size);
+}
+
 test("a person: welcome, the five pages, code, profile, then Home; back and reload keep what was typed", async ({ browser }) => {
   test.setTimeout(600_000);
   await mkdir(shots, { recursive: true });
@@ -105,6 +118,7 @@ test("a ministry: eight pages, profile, type, goal, name with logo and free addr
     await page.getByRole("button", { name: /For my ministry/ }).click();
     for (let index = 1; index <= 8; index++) {
       await expect(page.locator("[data-onboarding='tour'] h1")).toBeVisible();
+      if (index === 1) await wholePhone(page);
       await shot(page, `tour-ministry-${index}`);
       await page.getByRole("button", { name: "Next", exact: true }).click();
     }
@@ -128,8 +142,9 @@ test("a ministry: eight pages, profile, type, goal, name with logo and free addr
     await expect(page.getByText("This address cannot be used.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
     await page.getByLabel("Your address").fill(handle);
-    await expect(page.getByText("This name is free")).toBeVisible();
+    await expect(page.getByText("This address is free")).toBeVisible();
     await page.getByLabel("Add your logo").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: await sharp({ create: { width: 64, height: 64, channels: 3, background: "#2563eb" } }).png().toBuffer() });
+    await expect(page.locator(".ob-logo img")).toBeVisible();
     await shot(page, "name");
     // Back and forward again keep what was typed.
     await page.getByRole("button", { name: "Back" }).click();

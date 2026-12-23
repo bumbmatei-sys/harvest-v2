@@ -53,6 +53,7 @@
 .ob-field label { color: var(--muted-foreground); font-size: .8125rem; font-weight: 600; padding: 0 4px; }
 .ob .ob-field input, .ob .ob-field select { min-height: 52px; font-size: 1rem; border-radius: 15px; background: var(--card); }
 .ob-small { font-size: .8125rem; color: var(--muted-foreground); }
+.ob .ob-small.ob-ok { color: var(--category-green-ink); }
 .ob-alert { color: var(--destructive) !important; font-size: .875rem; }
 .ob-code { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
 .ob-code > span { display: grid; place-items: center; height: 60px; font-size: 1.5rem; font-weight: 700; background: var(--card); border: 2px solid transparent; border-radius: 15px; box-shadow: var(--shadow-soft); }
@@ -64,6 +65,9 @@
 .ob-avatar { display: grid; place-items: center; align-self: center; width: 104px; height: 104px; margin: 6px 0; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-size: 2.2rem; font-weight: 700; position: relative; }
 .ob-logo { border-radius: 28px; cursor: pointer; }
 .ob-logo:focus-within { outline: 2px solid var(--ring); outline-offset: 3px; }
+.ob-preview { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.ob .ob-address { min-height: 52px; border-radius: 15px; background: var(--card); }
+.ob .ob-field .ob-address input { min-height: 50px; background: transparent; padding-inline-start: 0; }
 .ob-camera { position: absolute; right: -10px; bottom: -8px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; background: var(--card); color: var(--foreground); box-shadow: var(--shadow-soft); }
 .ob-camera svg { width: 19px; height: 19px; }
 .ob-free { border-color: var(--primary); border-width: 2px; }
@@ -79,6 +83,9 @@
 .ob-plans button > svg { width: 18px; height: 18px; color: var(--muted-foreground); }
 .ob-ask { display: contents; }
 .ob-pair { display: flex; flex-direction: column; gap: 12px; }
+/* Dark: the pictured steps sit on the same ground as the others, so Back stays visible. */
+.dark .ob-screen.ob-pictured, .dark .ob-pictured .ob-picture { background: var(--background); }
+.dark .ob-pictured .ob-copy { border-top: 1px solid var(--border); }
 /* Computer: the phone on the left, whole, and the step beside it. */
 @media (min-width: 1024px) {
   .ob-app { max-width: none; display: flex; justify-content: center; background: var(--background); }
@@ -90,7 +97,8 @@
   .ob-pictured .ob-shot { height: 100%; object-fit: cover; object-position: top; }
   .ob-pictured .ob-top { grid-column: 2; grid-row: 1; align-self: end; width: min(440px, 90%); justify-self: center; }
   .ob-pictured .ob-copy { grid-column: 2; grid-row: 2; width: min(440px, 90%); justify-self: center; }
-  .ob-foot { position: static; }
+  .ob-form { flex: 0 0 auto; }
+  .ob-foot { position: static; margin-top: 0; }
   [data-onboarding="welcome"] .ob-screen { max-width: 1180px; justify-content: flex-start; padding: 28px 32px; gap: 20px; }
   .ob-ask { display: block; text-align: center; margin-top: 3vh; }
   .ob-ask h1 { font-size: 2.6rem; margin-bottom: 12px; }
