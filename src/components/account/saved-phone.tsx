@@ -19,6 +19,7 @@ import { SheetPanel, ToolGroup, ToolRow, ToolRows, ToolScreen, sheetPrimary, she
 import { phoneAppPresentation } from "@/lib/phone-apps";
 import { savedVerseTiles, type SavedVerse } from "@/lib/saved-verses";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
+import { SettingsList } from "@/components/settings/settings-list";
 import { SavedPostList, type useSavedPosts } from "@/components/account/saved-community-posts";
 
 export type SavedPinType = "note" | "prayer" | "reminder";
@@ -46,7 +47,7 @@ type Entry = { key: string; kind: Kind; title: string; detail: string; text?: st
  * Saved, at every width: the search, a chip per kind the person has saved, the lesson to continue, then every bookmark in one list. A row opens a sheet (a dialog on desktop)
  * with the item, a way to open it and Remove from Saved (the existing pins and saves routes; nothing is removed from the item itself).
  */
-export function SavedPhone({ verses = [], items, more, pins, resume, discoverOpen, posts }: { verses?: readonly SavedVerse[]; items: readonly DiscoverRowItem[]; more: boolean; pins: readonly SavedPin[]; resume: SavedResume | null; discoverOpen: boolean; posts: ReturnType<typeof useSavedPosts> }) {
+export function SavedPhone({ verses = [], items, more, pins, resume, discoverOpen, posts, notes = false }: { verses?: readonly SavedVerse[]; items: readonly DiscoverRowItem[]; more: boolean; pins: readonly SavedPin[]; resume: SavedResume | null; discoverOpen: boolean; posts: ReturnType<typeof useSavedPosts>; /** The Notes screen is open here. */ notes?: boolean }) {
   const t = useTranslations("AccountScreens.saved"), hrefOf = useListingHref();
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set()), [filter, setFilter] = useState<Kind | "all" | "post">("all"), [query, setQuery] = useState("");
   const [open, setOpen] = useState<string | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState(false);
@@ -119,6 +120,8 @@ export function SavedPhone({ verses = [], items, more, pins, resume, discoverOpe
           </ToolGroup></>}
           {(active === "all" || active === "post") && <SavedPostList posts={posts} wanted={wanted} title={active === "post" || postsOnly ? heading : t("chips.post")} />}
         </>}
+      {/* Desktop: the phone's ••• sheet is not there, so the notes keep their link; only over everything. */}
+      {notes && active === "all" && <div className="max-lg:hidden"><SettingsList groups={[{ id: "other", label: t("other"), rows: [{ id: "notes", kind: "link", icon: NotebookPen, label: t("notes"), href: "/account/notes" }] }]} /></div>}
     </ToolScreen>
     <ResponsivePanel name="data-saved-detail" title={current ? t(`kind.${current.kind}`) : ""} open={!!current} onOpenChange={(value) => { if (!value && !busy) setOpen(null); }}>
       {current &&

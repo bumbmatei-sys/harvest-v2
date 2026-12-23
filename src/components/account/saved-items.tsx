@@ -1,8 +1,5 @@
-/** Saved (FA-4): one screen at every width (SavedPhone), with the notes link added on desktop. Reuse only, no kit code in this file. Notes: docs/ui-sources.md. */
+/** Saved (FA-4): one screen at every width (SavedPhone). Reuse only, no kit code in this file. Notes: docs/ui-sources.md. */
 "use client";
-import { useTranslations } from "next-intl";
-import { NotebookPen } from "lucide-react";
-import { SettingsList } from "@/components/settings/settings-list";
 import { SavedPhone, type SavedPin, type SavedResume } from "@/components/account/saved-phone";
 import type { DiscoverRowItem } from "@/components/discover/discover-rows";
 import type { SavedVerse } from "@/lib/saved-verses";
@@ -31,11 +28,8 @@ export function SavedItems({
   discoverOpen?: boolean;
   resume?: SavedResume | null;
 }) {
-  const t = useTranslations("AccountScreens.saved");
   const posts = useSavedPosts(initialPosts);
-  return <div className="min-w-0 space-y-5" data-saved-items="">
-    <SavedPhone verses={verses} items={items} more={more} pins={pins} resume={resume} discoverOpen={discoverOpen} posts={posts} />
-    {/* Desktop: the phone's ••• sheet is not there, so the notes keep their link. */}
-    {notes && <div className="max-lg:hidden"><SettingsList groups={[{ id: "other", label: t("other"), rows: [{ id: "notes", kind: "link", icon: NotebookPen, label: t("notes"), href: "/account/notes" }] }]} /></div>}
+  return <div className="min-w-0" data-saved-items="">
+    <SavedPhone verses={verses} items={items} more={more} pins={pins} resume={resume} discoverOpen={discoverOpen} posts={posts} notes={notes} />
   </div>;
 }

@@ -25,7 +25,7 @@ export type VerseListItem = {
   id: string; href: string; title: string; icon?: React.ReactNode;
   /** The verse text or the reflection, two lines at most. */ text?: string; snippet?: BibleSnippet;
   date?: string; badges?: readonly string[];
-  /** Phones: the personal tools' coloured tile in place of the plain icon, with an optional colour dot (a highlight's). */ tile?: { icon: LucideIcon; tone: PhoneTone; dot?: string };
+  /** The personal tools' coloured tile in place of the plain icon, with an optional colour dot (a highlight's). */ tile?: { icon: LucideIcon; tone: PhoneTone; dot?: string };
 };
 
 /** The text with the matched words marked. */
@@ -77,8 +77,8 @@ export function VerseList({ label, items, flat = false }: { label: string; items
   return <ul aria-label={label} className={cn("divide-y overflow-hidden rounded-xl border bg-card shadow-soft", flat && "max-lg:divide-[var(--hv-row-line,var(--border))] max-lg:rounded-none max-lg:border-0 max-lg:bg-transparent max-lg:shadow-none")} data-verse-list="">
     {items.map((item) => (
       <li key={item.id} className={cn("relative flex items-start gap-3 px-4 py-3 hover:bg-accent/40", flat && "max-lg:px-0")} data-verse-row="">
-        {item.icon && <span aria-hidden="true" className={cn("mt-0.5 shrink-0 text-muted-foreground [&_svg]:size-[18px]", item.tile && "max-lg:hidden")}>{item.icon}</span>}
-        {item.tile && <span aria-hidden="true" className="relative shrink-0 lg:hidden"><AppTile app={item.tile} />{item.tile.dot && <span className={cn("absolute -end-0.5 -bottom-0.5 size-2.5 rounded-full border border-background", item.tile.dot)} />}</span>}
+        {item.icon && !item.tile && <span aria-hidden="true" className="mt-0.5 shrink-0 text-muted-foreground [&_svg]:size-[18px]">{item.icon}</span>}
+        {item.tile && <span aria-hidden="true" className="relative shrink-0"><AppTile app={item.tile} />{item.tile.dot && <span className={cn("absolute -end-0.5 -bottom-0.5 size-2.5 rounded-full border border-background", item.tile.dot)} />}</span>}
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <Link href={item.href} prefetch={false}
             className={cn(

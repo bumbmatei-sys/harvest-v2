@@ -53,6 +53,7 @@ test("reading plan editor: write, pick passages, send for review, withdraw inste
   await page.locator('[data-plan-day="1"]').click();
   await page.getByRole("button", { name: "Add passage" }).click();
   await expect(page.locator("[data-book-picker]")).toBeVisible();
+  await expect(page.locator('[data-book="JHN"]')).toBeVisible();
   await audit(page, "plan-admin-books", '[data-slot="phone-sheet"]');
   await page.locator('[data-book="JHN"]').click();
   await page.getByRole("button", { name: "John 1", exact: true }).click();
