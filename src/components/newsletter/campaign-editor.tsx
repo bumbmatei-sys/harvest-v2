@@ -57,7 +57,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     const stored = isEmailDocument(campaign.content) ? withBrand(campaign.content as EmailDocument) : null;
     return {
     // A new email is stored with its name ("Draft") as the subject, which the server needs: on the screen that is no subject yet.
-    name: campaign.name, subject: campaign.subject === campaign.name && [e("draft"), d("name")].includes(campaign.subject) ? "" : campaign.subject, preheader: campaign.preheader ?? "",
+    name: campaign.name, subject: [e("draft"), d("name")].includes(campaign.subject) ? "" : campaign.subject, preheader: campaign.preheader ?? "",
     // An email saved before the ministry set its mailing address starts with the one from Sender; autosave stores it.
     doc: stored ? (stored.brand.address.trim() || !brandKit.kit.address.trim() ? stored : { ...stored, brand: { ...stored.brand, address: brandKit.kit.address } }) : blankDocument(brandKit.kit),
     listIds: campaign.selection.listIds, segmentIds: campaign.selection.segmentIds, senderId: campaign.senderId, replyToId: campaign.replyToId,
@@ -76,7 +76,10 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const [save, setSave] = useState<Save>("saved"), [announcement, setAnnouncement] = useState(""), [kitVersion, setKitVersion] = useState(brandKit.version), [kitSaving, setKitSaving] = useState(false);
   const [pendingTemplate, setPendingTemplate] = useState<TemplateId | "blank" | null>(null);
   const version = useRef(campaign.version);
-  const [savedJson, setSavedJson] = useState(() => JSON.stringify(isEmailDocument(campaign.content) ? { ...initial, doc: campaign.content } : initial));
+  // Compared in the form it is shown in, so only opening writes nothing and never gets in a colleague's way.
+  const [savedJson, setSavedJson] = useState(() => JSON.stringify(initial));
+  // What was filled in on screen (brand details, the mailing address) is stored with the first change, or before a test or a review reads it.
+  const filledIn = useRef(JSON.stringify(initial.doc) !== JSON.stringify(campaign.content));
   const dirty = JSON.stringify(draft) !== savedJson;
   const parsed = useMemo(() => emailDocumentSchema.safeParse(draft.doc), [draft.doc]);
   const valid = parsed.success && draft.name.trim().length > 0;
@@ -89,15 +92,15 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const changeBrand = useCallback((patch: Partial<BrandKit>, key?: string) => change((x) => ({ ...x, doc: { ...x.doc, brand: { ...x.doc.brand, ...patch } } }), key ? `brand-${key}` : undefined), [change]);
 
   const saved = useRef(savedJson);
-  const persist = async (value: Draft): Promise<AutosaveResult> => {
+  const persist = async (value: Draft, always = false): Promise<AutosaveResult> => {
     const body = JSON.stringify(value);
-    if (body === saved.current) return true;
+    if (body === saved.current && !always) return true;
     if (save === "conflict" || locked || !valid) return false;
     setSave("saving");
     const result = await request<{ version: number }>(`/api/workspaces/${tenantId}/newsletter/campaigns/${campaign.id}`, { method: "PATCH", body: {
       name: value.name.trim(), subject: value.subject.trim() || e("draft"), preheader: value.preheader.trim() || null, senderId: value.senderId, replyToId: value.replyToId,
       selection: { listIds: value.listIds, segmentIds: value.segmentIds }, content: value.doc, version: version.current } });
-    if (result.ok) { version.current = result.data.version; setDispatch((x) => ({ ...x, state: "draft", version: result.data.version })); saved.current = body; setSavedJson(body); setSave("saved"); return true; }
+    if (result.ok) { version.current = result.data.version; setDispatch((x) => ({ ...x, state: "draft", version: result.data.version })); saved.current = body; filledIn.current = false; setSavedJson(body); setSave("saved"); return true; }
     setSave(result.status === 409 ? "conflict" : "error"); return result.status === 0 ? "retry" : false;
   };
   const canAutosave = valid && !locked && save !== "conflict";
@@ -109,18 +112,24 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     return cancel;
   }, [draft, canAutosave, schedule, cancel]);
 
+  const lockedRef = useRef(locked);
+  useEffect(() => { lockedRef.current = locked; }, [locked]);
   useEffect(() => {
     function keys(event: KeyboardEvent) {
-      const target = event.target as HTMLElement | null;
-      if (target?.closest("input, textarea, select, [contenteditable=true]")) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (lockedRef.current || target?.closest("input, textarea, select, [contenteditable=true]")) return;
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") return;
       event.preventDefault(); setHistory((h) => event.shiftKey ? redo(h) : undo(h));
     }
     window.addEventListener("keydown", keys); return () => window.removeEventListener("keydown", keys);
   }, []);
 
+  async function storeAll() {
+    if (!await flush()) return false;
+    return filledIn.current ? await persist(draft, true) === true : true;
+  }
   async function sendTest() {
-    if (dirty && valid && !locked) await flush();
+    if (valid && !locked) await storeAll();
     const result = await request(`/api/workspaces/${tenantId}/newsletter/campaigns/${campaign.id}/test-sink`, { method: "POST", body: {} });
     setTestResult({ ok: result.ok, at: Date.now() });
     if (result.ok) notify.success(e("testSent")); else notify.error(e("testFailed"));
@@ -141,7 +150,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const status = shown === "saving" ? e("saving") : shown === "saved" ? e("saved") : shown === "conflict" ? e("conflict") : shown === "invalid" ? e("fixFields") : e("saveFailed");
   /** Saves pending edits before the server review, which reads the stored revision. */
   async function beforeReview() {
-    return valid && await flush();
+    return valid && await storeAll();
   }
   const changeDispatch = (next: Partial<Dispatch>) => setDispatch((x) => { const merged = { ...x, ...next }; version.current = merged.version; return merged; });
   // Leaving with something still unsaved asks first.
@@ -163,7 +172,11 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
       return [...list.slice(0, at), block, ...list.slice(at)]; });
     setSelected(block.id); setPanel(null); setAddView("tiles"); setAnnouncement(e("added", { label: types(block.type) }));
     // Once the drawer has gone and the page can scroll again.
-    setTimeout(() => document.querySelector<HTMLElement>(`[data-email-canvas] [data-block="${block.id}"]`)?.scrollIntoView({ block: "center" }), 350);
+    setTimeout(() => {
+      const added = document.querySelector<HTMLElement>(`[data-email-canvas] [data-block="${block.id}"]`);
+      added?.scrollIntoView({ block: "center" });
+      if (block.type === "text") added?.querySelector<HTMLElement>("[contenteditable=true]")?.focus({ preventScroll: true });
+    }, 350);
   }
   function removePart(id: string) {
     const label = name(id);
@@ -213,7 +226,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     <DropdownMenuTrigger asChild><PhoneRoundButton label={r("more")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
     <DropdownMenuContent align="end" className="w-56">
       <DropdownMenuItem className="min-h-11" disabled={locked} onSelect={() => setPanel("rename")}><Pencil aria-hidden="true" />{r("rename")}</DropdownMenuItem>
-      {phone && <><DropdownMenuItem className="min-h-11" disabled={!history.past.length} onSelect={() => setHistory(undo)}><Undo2 aria-hidden="true" />{e("undo")}</DropdownMenuItem>
+      {phone && !locked && <><DropdownMenuItem className="min-h-11" disabled={!history.past.length} onSelect={() => setHistory(undo)}><Undo2 aria-hidden="true" />{e("undo")}</DropdownMenuItem>
         <DropdownMenuItem className="min-h-11" disabled={!history.future.length} onSelect={() => setHistory(redo)}><Redo2 aria-hidden="true" />{e("redo")}</DropdownMenuItem>
         <DropdownMenuItem className="min-h-11" disabled={locked} onSelect={() => setPanel("templates")}><LayoutTemplate aria-hidden="true" />{e("templates")}</DropdownMenuItem></>}
       <DropdownMenuItem className="min-h-11" onSelect={() => setPanel("reader")}><Eye aria-hidden="true" />{r("seeAs", { name: t("preview.firstName") })}</DropdownMenuItem>
@@ -228,8 +241,8 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
       : <header className="flex items-center gap-3">
         <PhoneRoundButton asChild label={e("back")}><Link href={back}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Link></PhoneRoundButton>
         <div className="min-w-0 flex-1"><h1 className="truncate text-xl font-semibold">{draft.name || d("name")}</h1><p className="text-[13px] text-muted-foreground has-[[data-save-status]:empty]:[&_[data-dot]]:hidden">{r("title")}<span aria-hidden="true" data-dot="" className="mx-1.5 inline-block size-1 rounded-full bg-current align-middle" />{statusLine}</p></div>
-        <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" disabled={!history.past.length} aria-label={e("undo")} onClick={() => setHistory(undo)}><Undo2 aria-hidden="true" /></Button>
-        <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" disabled={!history.future.length} aria-label={e("redo")} onClick={() => setHistory(redo)}><Redo2 aria-hidden="true" /></Button>
+        {!locked && <><Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" disabled={!history.past.length} aria-label={e("undo")} onClick={() => setHistory(undo)}><Undo2 aria-hidden="true" /></Button>
+        <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" disabled={!history.future.length} aria-label={e("redo")} onClick={() => setHistory(redo)}><Redo2 aria-hidden="true" /></Button></>}
         {menu}
         <Button type="button" variant="outline" className="min-h-11 rounded-full" onClick={() => void sendTest()}><Send aria-hidden="true" />{e("sendTest")}</Button>
         {!locked && <Button type="button" className="min-h-11 rounded-full px-6" onClick={() => setPanel("send")} data-next>{r("next")}</Button>}

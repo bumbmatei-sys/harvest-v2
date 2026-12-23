@@ -158,6 +158,10 @@ test("the subject is kept as typed, an existing event keeps its own time, and th
   }
   await page.keyboard.press("Escape");
 
+  // A new text part takes the cursor.
+  await page.getByRole("button", { name: /^Text$/ }).click();
+  await expect(page.locator('[data-email-canvas] li[data-chosen] [contenteditable=true]')).toBeFocused();
+
   await page.getByRole("button", { name: /^Event$/ }).click();
   await page.locator("[data-event-choice]").filter({ hasText: "Harvest supper" }).click();
   const expected = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Europe/Bucharest" }).format(starts);
@@ -196,7 +200,8 @@ test("on a phone, Back closes the drawer on top and never leaves the editor", as
   const page = await context.newPage();
   const { url } = await draft(page);
   await page.goto(url);
-  await saved(page);
+  // Opening saves nothing now, so wait for the screen to take taps.
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   const drawers = page.locator("[data-editor-drawer], [data-sender-drawer]"), top = (name: string) => page.locator(name === "sender" ? "[data-sender-drawer]" : `[data-editor-drawer=${name}]`);
   const still = async () => { await expect(page).toHaveURL(new RegExp(url.replace(/[/]/g, "\\/"))); await expect(page.locator("[data-email-canvas]")).toBeVisible(); };
   /** Back closes what is named; `under` is the drawer it was opened from, if any. */
@@ -223,7 +228,9 @@ test("on a phone, Back closes the drawer on top and never leaves the editor", as
   await page.locator("[data-add-open]").click();
   await page.locator('[data-editor-drawer="add"] [data-editor-row="design"]').click(); await back("design");
   await more(/^Rename/); await back("rename");
-  await more(/^See it as/); await back("reader");
+  await more(/^See it as/);
+  await expect(page.locator("[data-email-preview] [aria-pressed=true]")).toHaveText("Mobile");
+  await back("reader");
   await more(/^Templates/); await back("templates");
   await page.locator("[data-add-cover]").click(); await back("cover");
   await part(page, "quote").click({ position: { x: 4, y: 4 } });
@@ -235,6 +242,45 @@ test("on a phone, Back closes the drawer on top and never leaves the editor", as
     await back(name, "send"); await back("send");
   }
   await context.close();
+});
+
+test("opening a draft writes nothing, so a colleague can go on writing it", async ({ page }) => {
+  test.setTimeout(300_000);
+  const { tenant } = await draft(page);
+  const api = `/api/workspaces/${tenant}/newsletter/campaigns`;
+  // Written before the ministry had a mailing address: the editor shows the one it has now.
+  const added = await page.request.put(`/api/workspaces/${tenant}/newsletter/mailing-address`, { headers: { origin }, data: { address: "100 Main Street, Springfield" } });
+  expect(added.status(), await added.text()).toBeLessThan(300);
+  const made = await page.request.post(api, { headers: { origin }, data: { name: "Old letter", subject: "Old letter", preheader: null, selection: { listIds: [], segmentIds: [] }, content: templateDocument("weekly-update", { ...defaultBrand, address: "" }) } });
+  expect(made.status(), await made.text()).toBeLessThan(300);
+  const id = (await made.json()).id as string;
+  const version = async () => ((await (await page.request.get(`${api}/${id}`)).json()) as { version: number }).version;
+  const before = await version();
+  let writes = 0;
+  page.on("request", (request) => { if (request.method() === "PATCH" && request.url().endsWith(id)) writes++; });
+  await page.goto(`/workspaces/${tenant}/newsletter/campaigns/${id}`);
+  await expect(page.locator("[data-email-canvas]")).toBeVisible();
+  await page.waitForTimeout(4000);
+  expect(writes).toBe(0);
+  expect(await version()).toBe(before);
+});
+
+test("a renamed blank newsletter still has no subject", async ({ page }) => {
+  test.setTimeout(300_000);
+  const { tenant } = await draft(page);
+  await page.goto(`/workspaces/${tenant}/newsletter/campaigns`);
+  await page.getByRole("button", { name: "New campaign" }).click();
+  const blank = page.locator('[role="dialog"] [data-template="blank"]').getByRole("button", { name: "Use Blank" });
+  if (await blank.count()) await blank.click();
+  await expect(page.locator("[data-email-canvas]")).toBeVisible();
+  await page.getByRole("button", { name: "More options" }).click();
+  await page.getByRole("menuitem", { name: /^Rename/ }).click();
+  await page.locator("#nl-name").fill("Autumn letter");
+  await saved(page);
+  await page.reload();
+  await expect(page.locator('[data-editor-row="mail"]')).toContainText("Add a subject");
+  await page.locator('[data-editor-row="mail"]').click();
+  await expect(page.locator("#nl-subject")).toHaveValue("");
 });
 
 test("pictures: the editor, a chosen text, Add, Next and a new empty newsletter", async ({ page }) => {

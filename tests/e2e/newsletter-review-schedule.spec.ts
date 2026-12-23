@@ -128,6 +128,17 @@ test("newsletter review: checklist, schedule, change time and cancel with sendin
   await expect(page.locator('[data-dispatch-state="scheduled"]')).toBeVisible();
   await expect(page.locator('[data-scheduled="time"]')).toHaveText("9:00 AM");
   await expect(page.locator('[data-scheduled="zone"]')).toHaveText(zone);
+  // A scheduled email is fixed: neither the keyboard nor the phone menu can undo or redo it.
+  await page.locator("body").click({ position: { x: 2, y: 2 } });
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(page.locator('[data-editor-row="audience"]')).toContainText("Weekly list");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "More options" }).click();
+  await expect(page.getByRole("menuitem", { name: "Rename" })).toBeVisible();
+  for (const name of ["Undo", "Redo"]) await expect(page.getByRole("menuitem", { name })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1280, height: 900 });
   const scheduled = await (await page.request.get(`${api}/campaigns/${campaignId}`, { timeout: 120_000 })).json();
   expect(scheduled).toMatchObject({ state: "scheduled", timezone: zone });
   // A scheduled email is frozen: the status stands above the email, which says why it cannot change.
