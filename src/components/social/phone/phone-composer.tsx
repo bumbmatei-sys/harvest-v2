@@ -1,8 +1,10 @@
 "use client";
 import Link from "next/link";
+import { AppTile } from "@/components/phone-nav/app-dock";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ThreadHelp } from "@/components/social/thread-help";
 import { useEffect, useState } from "react";
-import { CalendarClock, Eye, FileText, Laugh, ListPlus, MoreHorizontal, Settings2, SlidersHorizontal, UserCog, X, ChevronDown } from "lucide-react";
+import {ArrowLeft, ChevronDown, ChevronRight, Clock3, Eye, FileText, Laugh, ListPlus, MoreHorizontal, Settings2, SlidersHorizontal, UserCog } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -58,7 +60,7 @@ export function PhoneComposer(props: PhoneComposerProps) {
   const { tenantId, state, setState, selected } = props;
   const t = useTranslations("SocialPublish.phone"), composer = useTranslations("SocialPublish.composer"), d = useTranslations("SocialPublish.destination"), reason = useReason();
   const [tab, setTab] = useState("shared"), [view, setView] = useState<"compose" | "settings">("compose");
-  const [accountsOpen, setAccountsOpen] = useState(false), [scheduleOpen, setScheduleOpen] = useState(false), [previewOpen, setPreviewOpen] = useState(false), [moreOpen, setMoreOpen] = useState(false);
+  const [accountsOpen, setAccountsOpen] = useState(false), [scheduleOpen, setScheduleOpen] = useState(false), [previewing, setPreviewing] = useState(false), [previewOpen, setPreviewOpen] = useState(false), [moreOpen, setMoreOpen] = useState(false);
   const current = selected.find((connection) => connection.id === tab) ?? null;
   // Threads (M17): the post being edited on the open tab; the footer counter follows it.
   const [activePart, setActivePart] = useState(0), [focusToken, setFocusToken] = useState(0);
@@ -103,7 +105,7 @@ export function PhoneComposer(props: PhoneComposerProps) {
   const own = current ? hasOwnText(state, current.platform) : false;
   return <div className="fixed inset-0 z-40 flex flex-col bg-background" data-testid="phone-composer" data-tab={current ? current.platform : "shared"}>
     <header className="flex min-h-14 shrink-0 items-center gap-2 px-4 pt-[calc(0.5rem+env(safe-area-inset-top))]">
-      <Button asChild variant="secondary" size="icon-responsive" className="rounded-full"><Link href={`/workspaces/${tenantId}/social/planner`} prefetch={false} aria-label={t("close")}><X aria-hidden="true" /></Link></Button>
+      <Button asChild variant="secondary" size="icon-responsive" className="rounded-full"><Link href={`/workspaces/${tenantId}/social/planner`} prefetch={false} aria-label={t("close")}><ArrowLeft aria-hidden="true" className="rtl:rotate-180" /></Link></Button>
       {/* "New post" and More at the far right; a wrapper margin, since the phone shell hides the h1 visually and any plain spacer just before it. */}
       <div className="ml-auto flex items-center gap-2">
         <h1 className="text-sm text-muted-foreground">{props.editing ? t("editPost") : t("newPost")}</h1>
@@ -118,10 +120,14 @@ export function PhoneComposer(props: PhoneComposerProps) {
         </DropdownMenu>
       </div>
     </header>
-    <div className="shrink-0 px-4 pt-3">
+    <ToggleGroup type="single" value={previewing ? "preview" : "write"} onValueChange={(value) => { if (value) setPreviewing(value === "preview"); }} aria-label={t("writeOrPreview")} className="mx-auto shrink-0 rounded-full bg-muted p-1">
+      {(["write", "preview"] as const).map((value) => <ToggleGroupItem key={value} value={value} className="min-h-11 min-w-28 rounded-full data-[state=on]:bg-card data-[state=on]:shadow-sm">{t(value)}</ToggleGroupItem>)}
+    </ToggleGroup>
+    {previewing && <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3" data-testid="phone-preview"><ComposerPreview state={state} connections={props.connections} previews={props.previews} /></div>}
+    <div className={cn("shrink-0 px-4 pt-3", previewing && "hidden")}>
       <PhoneChips tenantId={tenantId} connections={selected} value={current ? current.id : "shared"} onValueChange={openTab} ownText={(connection) => hasOwnText(state, connection.platform)} reasonFor={props.reasonFor} />
     </div>
-    <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-3" data-testid="phone-body">
+    <div className={cn("flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-3", previewing && "hidden")} data-testid="phone-body">
       {props.error && <Alert variant="destructive" role="alert" className="mb-3"><AlertDescription>{props.error}</AlertDescription></Alert>}
       {props.notice}
       {props.results}
@@ -193,14 +199,18 @@ export function PhoneComposer(props: PhoneComposerProps) {
           <Indicator><SlidersHorizontal aria-hidden="true" className="size-5" />{settingsOn && <IndicatorBadge dot tone="secondary" size="sm" data-testid="settings-dot" />}</Indicator>
         </Button>
         <span className="ml-auto pr-1 text-sm whitespace-nowrap tabular-nums text-muted-foreground" data-testid="phone-counter">{counter}</span>
-        {/* Schedule (founder, 11 Dec): the primary action as a compact icon at the end of the toolbar, opening the same schedule sheet. */}
-        <Button type="button" size="icon-responsive" className="rounded-full" aria-label={t("schedule")} data-testid="phone-schedule" aria-disabled={props.busy || undefined}
-          onClick={() => { if (!props.busy) setScheduleOpen(true); }}><CalendarClock aria-hidden="true" className="size-5" /></Button>
       </div>
       <div className="flex min-h-11 items-center justify-between gap-2">
         <span className="flex items-center gap-2 text-xs text-muted-foreground">{props.editing && <StatusBadge tone="neutral" label={composer("draft")} />}{t("kept")}</span>
         <Button type="button" variant="ghost" size="responsive" aria-disabled={props.busy || undefined} onClick={() => { if (!props.busy) props.onSaveDraft(); }}>{composer("saveDraft")}</Button>
       </div>
+      <button type="button" onClick={() => setScheduleOpen(true)} data-testid="when-row" className="flex min-h-14 w-full items-center gap-3 rounded-[18px] border border-border/60 bg-card px-3 text-start shadow-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        <AppTile app={{ icon: Clock3, tone: "violet" }} className="size-8" />
+        <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{composer("when")}</span><span className="block truncate text-xs text-muted-foreground">{props.onDay ?? props.schedules.find((item) => item.id === props.schedule)?.name ?? composer(props.schedules.length ? "nextSlot" : "chooseATime")}</span></span>
+        <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground rtl:rotate-180" />
+      </button>
+      <Button type="button" className="mt-2 h-12 w-full rounded-full text-[15px] font-semibold" data-testid="phone-schedule" aria-disabled={props.busy || undefined}
+        onClick={() => { if (!props.busy) setScheduleOpen(true); }}>{t("schedule")}</Button>
     </div>
     <PhoneAccountSheet open={accountsOpen} onOpenChange={setAccountsOpen} tenantId={tenantId} connections={props.connections} selected={state.connectionIds} onToggle={props.onToggle}
       type={state.type} onType={(type) => setState((value) => ({ ...value, type }))} typeSupported={props.typeSupported} reasonFor={props.reasonFor} />

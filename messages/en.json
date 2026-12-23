@@ -5970,7 +5970,9 @@
       "threadPost": "Post {index} of {total} · {platform}",
       "threadMove": "Move {label}",
       "threadRemove": "Remove {label}",
-      "threadCounter": "{part} · {count}"
+      "threadCounter": "{part} · {count}",
+      "write": "Write",
+      "writeOrPreview": "Write or preview"
     },
     "thread": {
       "tooLong": "Too long for {platform}: {over} over",
