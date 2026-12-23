@@ -810,3 +810,12 @@ export const personalToolScreenShadcnSources = {
   files: ["src/components/personal/tool-screen.tsx", "src/components/account/saved-phone.tsx", "src/components/prayer/prayer-screen.tsx", "src/components/churches/churches-screen.tsx", "src/components/calendar/personal-calendar.tsx", "src/components/notes/note-editor.tsx", "src/components/notes/notes-list.tsx"],
   pieces: { search: "ui/input-group", more: "PhoneMoreSheet", group: "ui/collapsible", rows: "AppTile over a plain list", sheet: "PhoneSheet over ui/sheet", resume: "ui/card", visit: "ui/field + ui/input", chips: "ChipRow" },
 } as const;
+
+/** The calm landscape cover, copied from the approved community drawings (docs/design/reference/communities, 23 Dec 2026): no kit item. */
+export const calmCoverReference = {
+  item: "community drawings",
+  registry: "founder-mockup",
+  approvedBy: "founder",
+  approvedOn: "2026-12-23",
+  files: ["src/components/cards/calm-cover.tsx"],
+} as const;

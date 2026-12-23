@@ -457,6 +457,8 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 @media (max-width: 1023.98px) {
   [data-slot="card"]:has([data-ministry-details]) > [data-slot="card-header"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
+/* The calm cover is a picture: the same in every palette, a little dimmed in the dark. */
+:is([data-theme="dark"], .dark) [data-calm-cover] { filter: brightness(0.84) saturate(0.92); }
 /* A 44px touch height around the 26px switch (the library rounds to 43). */
 .lg-switch::before { top: -10px; bottom: -10px; }
 
