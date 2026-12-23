@@ -1,14 +1,30 @@
-import { paper, gold } from "./shared";
+import { Shadow } from "./shared";
 
-/** A lighthouse sending light both ways; the lamp is gold. */
-export function AdAwareness() {
+/** Be known: a little piece of the app (the approved reference, shape for shape). */
+export function AdAwareness({ id }: { id: string }) {
   return <>
-    <path d="M24 92 q6 -4 12 0 t12 0 t12 0 t12 0 t12 0 t12 0" />
-    <path d="M50 88 L54 48 H66 L70 88 Z" style={paper} />
-    <path d="M52 72 H68 M51.2 80 H68.8" />
-    <path d="M50 38 L60 29 L70 38 Z" style={paper} />
-    <rect x="52" y="38" width="16" height="10" rx="1.5" style={paper} />
-    <rect x="55.5" y="40.5" width="9" height="5" rx="1" style={gold} />
-    <path d="M46 40 L28 34 M46 46 L28 52 M74 40 L92 34 M74 46 L92 52" />
+    <defs>
+      <Shadow id={`${id}-s`} />
+    </defs>
+    <rect x="10" y="18" width="140" height="116" rx="28" fill="var(--pic-2563eb)" style={{ opacity: "var(--pic-tile)" }} />
+    <rect x="50" y="26" width="60" height="18" rx="9" fill="var(--pic-card)" opacity="0.55" />
+    <g filter={`url(#${id}-s)`}>
+      <rect x="42" y="34" width="76" height="92" rx="9" fill="var(--pic-card)" />
+    </g>
+    <circle cx="53" cy="45" r="6" fill="var(--pic-2563eb)" />
+    <clipPath id={`${id}-a530450`}>
+      <circle cx="53" cy="45" r="6" />
+    </clipPath>
+    <g clipPath={`url(#${id}-a530450)`}>
+      <circle cx="53" cy="43.92" r="2.16" fill="var(--pic-fff)" />
+      <ellipse cx="53" cy="50.1" rx="4.08" ry="3.3" fill="var(--pic-fff)" />
+    </g>
+    <rect x="63" y="43" width="28" height="4" rx="2.0" fill="var(--pic-muted)" />
+    <rect x="49" y="56" width="62" height="42" rx="5" fill="var(--pic-2563eb)" />
+    <path d="M58 82 a22 22 0 0 1 44 0Z" fill="var(--pic-white-25)" />
+    <path d="M66 82 a14 14 0 0 1 28 0Z" fill="var(--pic-white-40)" />
+    <circle cx="80" cy="79" r="5" fill="var(--pic-fff)" />
+    <rect x="49" y="105" width="30" height="4" rx="2.0" fill="var(--pic-line)" />
+    <rect x="85" y="103" width="26" height="9" rx="4.5" fill="var(--pic-ef4444)" />
   </>;
 }

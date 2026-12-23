@@ -1,6 +1,7 @@
 "use client";
 import { requestError } from "@/i18n/errors";
 import { useTranslations, useFormatter } from "next-intl";
+import { printableDay } from "@/lib/calendar-day";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarIcon, Plus } from "lucide-react";
@@ -60,7 +61,7 @@ export function ConsentForm({ tenantId, contactId, preset, trigger, statuses }: 
         <div className="grid grid-cols-2 gap-4"><Field className="gap-2"><FieldLabel htmlFor="consent-purpose">{t("purpose")}</FieldLabel><Select name="purpose" defaultValue={preset?.purpose ?? "marketing"}><SelectTrigger id="consent-purpose" className="w-full"><SelectValue /></SelectTrigger><SelectContent>{consentPurposes.map((purpose) => <SelectItem key={purpose} value={purpose}>{labels(purpose as ConsentLabel)}</SelectItem>)}</SelectContent></Select></Field><Field className="gap-2"><FieldLabel htmlFor="consent-version">{t("wordingVersion")}</FieldLabel><Select name="noticeVersion" defaultValue="notice-v1"><SelectTrigger id="consent-version" className="w-full"><SelectValue /></SelectTrigger><SelectContent>{consentNoticeVersions.map((version) => <SelectItem key={version} value={version}>{labels(version as ConsentLabel)}</SelectItem>)}</SelectContent></Select></Field></div>
         <div className="grid grid-cols-[minmax(0,1fr)_120px] gap-4">
           <Field className="gap-2"><FieldLabel htmlFor="consent-date">{t("consentDateUTC")}</FieldLabel>
-            <Popover open={pickerOpen} onOpenChange={setPickerOpen}><PopoverTrigger asChild><Button id="consent-date" data-date={date ? dateKey(date) : undefined} type="button" variant="outline" className="justify-start font-normal"><CalendarIcon aria-hidden="true" />{date ? format.dateTime(date, "calendarDate") : t("chooseDate")}</Button></PopoverTrigger>
+            <Popover open={pickerOpen} onOpenChange={setPickerOpen}><PopoverTrigger asChild><Button id="consent-date" data-date={date ? dateKey(date) : undefined} type="button" variant="outline" className="justify-start font-normal"><CalendarIcon aria-hidden="true" />{date ? format.dateTime(printableDay(date), "calendarDate") : t("chooseDate")}</Button></PopoverTrigger>
               <PopoverContent aria-label={t("chooseConsentDate")} className="w-auto p-0" align="start"><Calendar mode="single" selected={date} defaultMonth={date} disabled={(day) => dateKey(day) > maximum.toISOString().slice(0, 10)} onSelect={(day) => { setDate(day); if (day) setPickerOpen(false); }} autoFocus /></PopoverContent>
             </Popover>
           </Field>

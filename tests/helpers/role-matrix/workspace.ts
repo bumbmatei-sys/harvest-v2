@@ -128,6 +128,9 @@ export const workspaceCases = areaCases<Awaited<ReturnType<typeof seedWorkspace>
     prepare: () => ({ body: { favorites: ["tasks", "docs"] } }),
   },
   { path: "/home-layout", method: "DELETE", ...membership, tables: [homeLayouts] },
+  // The one notifications list: any member reads and marks their own; each source checks its own right.
+  { path: "/notifications", method: "GET", ...membership },
+  { path: "/notifications", method: "POST", ...membership, tables: [crmNotifications], prepare: () => ({ body: { all: true } }) },
   { path: "/notifications/preferences", method: "GET", ...membership },
   {
     path: "/notifications/preferences", method: "PUT", ...membership, tables: [notificationAreaPreferences],

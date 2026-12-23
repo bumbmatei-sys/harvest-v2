@@ -3,7 +3,7 @@
 
 import * as React from "react";
 import { useTranslations } from "next-intl";
-import { AppWindowIcon, CheckIcon, EllipsisIcon, ExternalLinkIcon, PlusIcon, XIcon } from "lucide-react";
+import { AppWindowIcon, CheckIcon, EllipsisIcon, ExternalLinkIcon, MaximizeIcon, MinimizeIcon, PlusIcon, XIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -23,6 +23,7 @@ import { BrowserBlockedCard } from "./blocked-card";
 import { BookmarksMenu } from "./bookmarks-menu";
 import { BrowserTabStrip, TabFavicon, type BrowserTabView } from "./browser-tabs";
 import { BrowserNavButtons } from "./nav-buttons";
+import { useBackLayer } from "@/hooks/use-back-layer";
 
 /** How long a frame may take before the screen offers to open the site in a new tab instead. */
 export const browserLoadTimeout = 8_000;
@@ -50,8 +51,12 @@ export function OfficeBrowser({ tenantId, appOrigin, initialBookmarks, noticeDis
   const [busy, setBusy] = React.useState(false);
 
   const fill = useFillScreen(), phone = useIsMobile();
+  const [blocked, setBlocked] = React.useState<string | null>(null);
   const current = tabs.find((tab) => tab.id === active) ?? tabs[0];
   const address = addressOf(current);
+  // A site that cannot be shown (never loads, or Harvest's own address) has nothing to fill the screen with.
+  const shows = address !== null && address !== blocked && framable(address, appOrigin);
+  const full = useFullScreen(shows);
   const bookmark = address ? bookmarks.find((item) => item.url === address) : undefined;
   const views: BrowserTabView[] = tabs.map((tab) => { const at = addressOf(tab); return { id: tab.id, address: at, title: at ? browserHost(at) : t("newTabTitle") }; });
 
@@ -133,7 +138,9 @@ export function OfficeBrowser({ tenantId, appOrigin, initialBookmarks, noticeDis
       <DropdownMenuContent align="end" className="w-52" sheetTitle={t("title")}>
         {address ? <DropdownMenuItem asChild><a href={address} target="_blank" rel="noopener noreferrer" data-testid="browser-more-open"><ExternalLinkIcon aria-hidden="true" />{t("openInNewTab")}</a></DropdownMenuItem>
           : <DropdownMenuItem disabled><ExternalLinkIcon aria-hidden="true" />{t("openInNewTab")}</DropdownMenuItem>}
-        <DropdownMenuSeparator />
+        {phone && <DropdownMenuItem disabled={!shows} onSelect={full.enter} data-testid="browser-more-fullscreen"><MaximizeIcon aria-hidden="true" />{t("fullScreen")}</DropdownMenuItem>}
+        {/* On a phone the sheet's rows are evenly spaced. */}
+        {!phone && <DropdownMenuSeparator />}
         <DropdownMenuItem disabled={tabs.length >= browserTabsMax} onSelect={openTab}><PlusIcon aria-hidden="true" />{t("newTab")}</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => closeTab(current.id)} data-testid="browser-more-close"><XIcon aria-hidden="true" />{t("closeCurrentTab")}</DropdownMenuItem>
       </DropdownMenuContent>
@@ -182,9 +189,15 @@ export function OfficeBrowser({ tenantId, appOrigin, initialBookmarks, noticeDis
         {tabs.map((tab) => {
           const at = addressOf(tab);
           return (
-            <TabsContent key={tab.id} value={tab.id} forceMount className="min-h-0 flex-1 overflow-hidden max-lg:-mx-4 data-[state=inactive]:hidden" data-testid="browser-content">
-              {at ? <BrowserFrame key={`${tab.index}:${tab.reload}:${at}`} address={at} appOrigin={appOrigin} />
+            // Full screen lifts the open tab over the whole screen by its class alone: the frame stays mounted, so the site neither reloads nor loses its place.
+            <TabsContent key={tab.id} value={tab.id} forceMount data-testid="browser-content" data-full={full.on && tab.id === current.id ? "" : undefined}
+              className={cn("min-h-0 flex-1 overflow-hidden data-[state=inactive]:hidden", full.on && tab.id === current.id
+                ? "bg-background fixed inset-0 z-[100] pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]" : "max-lg:-mx-4")}>
+              {at ? <BrowserFrame key={`${tab.index}:${tab.reload}:${at}`} address={at} appOrigin={appOrigin} onBlocked={setBlocked} />
                 : <div className="flex h-full items-center justify-center overflow-y-auto max-lg:pb-[var(--phone-dock-space,6rem)]"><EmptyState icon={AppWindowIcon} title={t("startTitle")} description={t("startHint")} headingLevel={2} className="border-0" /></div>}
+              {full.on && tab.id === current.id && <div className="absolute right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(1rem+env(safe-area-inset-bottom))]"><Button type="button" variant="outline" size="icon" aria-label={t("exitFullScreen")} onClick={full.leave} data-testid="browser-exit-fullscreen"
+                className="bg-background/70 shadow-soft size-11 rounded-full backdrop-blur">
+                <MinimizeIcon aria-hidden="true" /></Button></div>}
             </TabsContent>
           );
         })}
@@ -209,6 +222,33 @@ export function OfficeBrowser({ tenantId, appOrigin, initialBookmarks, noticeDis
       </PhoneDrawer>
     </div>
   );
+}
+
+/**
+ * Full screen for the open site. It joins the shared Back handling, so the phone's Back button leaves full screen before anything else and the step
+ * left behind by the menu or by the button is not walked twice. Leaving by the button or by the system's own exit only switches it off: the site's
+ * own links add steps to the same history, so going back would move the site instead. Where the phone can hide its system bars it does (an iPhone
+ * cannot: the site fills the app's window).
+ */
+function useFullScreen(shows: boolean) {
+  const [on, setOn] = React.useState(false);
+  if (on && !shows) setOn(false);
+  useBackLayer({ open: on && shows, onOpenChange: setOn });
+  // Leaving the system's full screen (Android's Back does this first) leaves ours too.
+  React.useEffect(() => {
+    const system = () => { if (!document.fullscreenElement) setOn(false); };
+    document.addEventListener("fullscreenchange", system);
+    return () => document.removeEventListener("fullscreenchange", system);
+  }, []);
+  React.useEffect(() => {
+    if (!on) return;
+    return () => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); };
+  }, [on]);
+  const enter = () => {
+    setOn(true);
+    void document.documentElement.requestFullscreen?.({ navigationUI: "hide" }).catch(() => undefined);
+  };
+  return { on: on && shows, enter, leave: () => setOn(false) };
 }
 
 /** The tab switcher opens at the open tab. */
@@ -240,7 +280,7 @@ function useFillScreen() {
  * One site in a sandboxed frame (scripts, forms, pop-ups and its own origin, only for the address the person entered; no referrer). The blocked card
  * replaces it when the frame reports an error or no load event arrives within `browserLoadTimeout`.
  */
-function BrowserFrame({ address, appOrigin }: { address: string; appOrigin: string }) {
+function BrowserFrame({ address, appOrigin, onBlocked }: { address: string; appOrigin: string; onBlocked: (address: string | null) => void }) {
   const t = useTranslations("OfficeBrowser");
   const [state, setState] = React.useState<"loading" | "loaded" | "blocked">("loading");
   React.useEffect(() => {
@@ -250,6 +290,7 @@ function BrowserFrame({ address, appOrigin }: { address: string; appOrigin: stri
   }, [address, appOrigin]);
   // Harvest's own origin (the configured app origin, from the server) is never framed (it could lift the sandbox): the card offers it in a new tab.
   const own = !framable(address, appOrigin);
+  React.useEffect(() => { if (state === "blocked") onBlocked(address); else if (state === "loaded") onBlocked(null); }, [state, address, onBlocked]);
   if (state === "blocked" || own) return <div className="flex h-full items-center justify-center overflow-y-auto max-lg:pb-[var(--phone-dock-space,6rem)]" data-reason={own ? "same-origin" : "not-loaded"}><BrowserBlockedCard address={address} title={t("blockedTitle")} description={t("blockedBody")} openLabel={t("openInNewTab")} /></div>;
   return (
       <iframe

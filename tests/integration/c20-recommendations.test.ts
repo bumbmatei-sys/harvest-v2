@@ -131,10 +131,11 @@ async function saveAndPublish(l: { id: string; publicCode: string }, definition:
   return writeLanding(f.db, "r-owner", a, campaign, l.id, { expectedRevision: saved.revision, expectedCode: l.publicCode }, true);
 }
 
-it("offers only the ministry's own published, listed communities and keeps the choice in the immutable snapshot", async () => {
+it("offers only the ministry's own drafts and published, listed communities and keeps the choice in the immutable snapshot", async () => {
   const l = await link();
   const editable = await getLanding(f.db, "r-member", a, campaign, l.id);
-  expect(editable.communities.map(c => c.name)).toEqual(["Bible study", "Pending group", "Prayer circle"]);
+  expect(editable.communities.map(c => c.name)).toEqual(["Bible study", "Draft group", "Pending group", "Prayer circle"]);
+  expect(editable.communities.filter(c => !c.live).map(c => c.name)).toEqual(["Draft group"]);
   // Another ministry's community, a hidden one and a malformed id are refused at save.
   for (const communityId of [worship, hiddenC, unlistedC]) await expect(writeLanding(f.db, "r-member", a, campaign, l.id, { definition: { ...baseDefinition, communityId }, expectedRevision: 0, expectedCode: l.publicCode })).rejects.toMatchObject({ status: 400 });
   await expect(writeLanding(f.db, "r-member", a, campaign, l.id, { definition: { ...baseDefinition, communityId: "not-a-uuid" }, expectedRevision: 0, expectedCode: l.publicCode })).rejects.toThrow();

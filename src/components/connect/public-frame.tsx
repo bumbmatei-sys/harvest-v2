@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Illustration } from "@/components/illustration/illustration";
 import { HarvestLogo } from "@/components/brand/harvest-logo";
+import { FollowSystemTheme } from "@/components/theme-controls";
 
 export async function PublicFrame({ children,personal=false,externalOffers=false,notice=true,header,footer,footerClassName,mainClassName,headerClassName,after,wide=false,surfaceClassName }: {
   /** Replaces the page's background and text colour (the Bible reader's reading themes). */ surfaceClassName?:string;
@@ -28,6 +29,7 @@ export async function PublicFrame({ children,personal=false,externalOffers=false
     <main id="main-content" tabIndex={-1} className={`mx-auto ${wide?"":"max-w-6xl"} px-4 outline-none lg:px-6 ${mainClassName??"py-10 sm:py-16"}`}>{children}</main>
     {(notice||footer)&&<footer className={`mx-auto max-w-6xl border-t px-4 py-6 text-sm text-muted-foreground lg:px-6 ${footerClassName??""}`}>{footer??<p>{externalOffers?landing("offersNotice"):t("freeNotice")}</p>}</footer>}
     {after}
+    {personal&&<FollowSystemTheme />}
   </div>;
 }
 

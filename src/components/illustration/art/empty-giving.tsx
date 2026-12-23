@@ -1,12 +1,21 @@
-import { paper, tint, gold } from "./shared";
+import { Shadow } from "./shared";
 
-/** A jar with a lid and slot; a gold coin about to drop in. */
-export function EmptyGiving() {
+/** Giving: a little piece of the app (the approved reference, shape for shape). */
+export function EmptyGiving({ id }: { id: string }) {
   return <>
-    <path d="M44 46 H76 V50 C82 54 84 59 84 66 V84 a6 6 0 0 1 -6 6 H42 a6 6 0 0 1 -6 -6 V66 C36 59 38 54 44 50 Z" style={paper} />
-    <path d="M38 74 C48 70 54 78 64 74 S78 70 82 73 V84 a5 5 0 0 1 -5 5 H43 a5 5 0 0 1 -5 -5 Z" style={tint} />
-    <rect x="41" y="39" width="38" height="8" rx="3" style={paper} />
-    <path d="M53 43 H67" />
-    <circle cx="60" cy="25" r="7" style={gold} />
+    <defs>
+      <Shadow id={`${id}-s`} />
+    </defs>
+    <rect x="10" y="18" width="140" height="116" rx="28" fill="var(--pic-e11d48)" style={{ opacity: "var(--pic-tile)" }} />
+    <rect x="42" y="34" width="76" height="18" rx="9" fill="var(--pic-card)" opacity="0.55" />
+    <g filter={`url(#${id}-s)`}>
+      <path d="M34 44 Q34 40 38 40 H122 Q126 40 126 44 V112 l-7.700 -5 l-7.600 5 l-7.700 -5 l-7.600 5 l-7.700 -5 l-7.700 5 l-7.700 -5 l-7.600 5 l-7.700 -5 l-7.600 5 l-7.700 -5 l-7.700 5Z" fill="var(--pic-card)" />
+    </g>
+    <circle cx="80" cy="58" r="11" fill="var(--pic-ef4444)" />
+    <path transform="translate(80 59) scale(0.62)" d="M0 9 C-14 0 -10 -10 -4.5 -10 C-1.5 -10 0 -7.5 0 -6 C0 -7.5 1.5 -10 4.5 -10 C10 -10 14 0 0 9Z" fill="var(--pic-fff)" />
+    <rect x="60" y="76" width="40" height="5" rx="2.5" fill="var(--pic-muted)" />
+    <path d="M44 88 H116" stroke="var(--pic-line)" strokeWidth="2" fill="none" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="1 5" />
+    <rect x="44" y="95" width="26" height="4" rx="2.0" fill="var(--pic-line)" />
+    <rect x="98" y="95" width="18" height="4" rx="2.0" fill="var(--pic-muted)" />
   </>;
 }

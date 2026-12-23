@@ -35,6 +35,11 @@ if (process.env.CF07_PREPARE_STAGING === "1" && (!process.env.CI || process.env.
     throw new Error("CF07_STAGING_REAL_EMAIL_FROM must be a sender on the onboarded domain");
   }
   const senders = [...new Set([...(emailProvider === "cloudflare" ? [parseSender(emailFrom).email] : []), ...(realFrom ? [parseSender(realFrom).email] : [])])];
+  // The street map (docs/plans/street-map-tiles.md): optional. The bucket is private and bound only once a file is named, so a deploy never
+  // depends on it while the map is off.
+  const mapFile = process.env.CF07_STAGING_MAP_FILE;
+  if (mapFile) setting("CF07_STAGING_MAP_FILE", /^streets-\d{4}-\d{2}\.pmtiles$/);
+  const mapBucket = mapFile ? setting("CF07_STAGING_MAP_BUCKET", /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/) : "";
   const config = {
     name, main: "worker/app-worker.mjs",
     // The OpenNext server handler is its own module, loaded by the first page request (scripts/cf-split-server.mjs).
@@ -62,7 +67,8 @@ if (process.env.CF07_PREPARE_STAGING === "1" && (!process.env.CI || process.env.
       HARVEST_COMMUNITY_LIVE_CONTROL_ROOM: "enabled", HARVEST_DOCS_PUBLIC: "synthetic",
     },
     hyperdrive: [{ binding: "APP_HYPERDRIVE", id: hyperdrive }],
-    r2_buckets: [{ binding: "FILES", bucket_name: setting("CF07_STAGING_BUCKET", /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/) }],
+    r2_buckets: [{ binding: "FILES", bucket_name: setting("CF07_STAGING_BUCKET", /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/) },
+      ...(mapBucket ? [{ binding: "MAP_TILES", bucket_name: mapBucket }] : [])],
     // Cloudflare Email Service, restricted to the staging sender addresses; declared only when one of them uses it. No
     // destination list here: the allowed recipients are the Worker secret, checked in the app (src/server/email.ts).
     ...(senders.length ? { send_email: [{ name: "SEND_EMAIL", allowed_sender_addresses: senders }] } : {}),

@@ -1,6 +1,6 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/mail/components/mail.tsx (three panes, one pane at a time on phones); code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -15,9 +15,15 @@ export function ListToggleSlot() { return <>{useContext(ToggleContext)}</>; }
 
 /** List pane collapse state. The toggle is one button that stays where it is, so focus stays on it. */
 export function useCollapsibleList() {
-  const [listOpen, setListOpen] = useState(true), toggleRef = useRef<HTMLButtonElement>(null), toggled = useRef(false);
-  // Moving between the empty pane and a conversation's header redraws the button: focus follows it after a toggle.
-  useEffect(() => { if (toggled.current) { toggled.current = false; toggleRef.current?.focus(); } }, [listOpen]);
+  const [listOpen, setListOpen] = useState(true), button = useRef<HTMLButtonElement | null>(null), held = useRef(false), toggled = useRef(false);
+  // Moving between the empty pane and a conversation's header redraws the button: focus follows it after a toggle, and when a conversation that was
+  // still loading replaces the header under it.
+  const toggleRef = useCallback((next: HTMLButtonElement | null) => {
+    if (next) { button.current = next; if (held.current) { held.current = false; next.focus(); } return; }
+    if (button.current && document.activeElement === button.current) { held.current = true; queueMicrotask(() => { held.current = false; }); }
+    button.current = null;
+  }, []);
+  useEffect(() => { if (toggled.current) { toggled.current = false; button.current?.focus(); } }, [listOpen]);
   const toggleList = (open: boolean) => { toggled.current = true; setListOpen(open); };
   return { listOpen, toggleList, toggleRef };
 }
