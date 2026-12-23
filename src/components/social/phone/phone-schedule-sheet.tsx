@@ -16,7 +16,6 @@ import { Sheet } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import type { Schedule, Target } from "@/lib/social/api";
 import { browserTimeZone, instantFrom, timeZones } from "@/lib/social/time";
-import { cn } from "@/lib/utils";
 
 const pad = (value: number) => String(value).padStart(2, "0");
 const dayKey = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;

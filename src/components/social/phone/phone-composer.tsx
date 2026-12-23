@@ -17,7 +17,6 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
-import { StatusBadge } from "@/components/status-badge";
 import { SettingsLink } from "@/components/settings/settings-link";
 import { ComposerPreview } from "@/components/social/composer-preview";
 import { DestinationCard } from "@/components/social/destination-card";
