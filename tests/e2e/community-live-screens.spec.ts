@@ -1,6 +1,5 @@
 import { mkdir } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import { crc32, deflateSync } from "node:zlib";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as baseExpect, test, type Browser, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
@@ -16,21 +15,6 @@ const expect = baseExpect.configure({ timeout: 30000 });
 const shots = process.env.LIVE_SHOTS ?? "audit-shots/livestream";
 const sizes = [["phone", 390, 844], ["desktop", 1440, 900]] as const;
 const videoHost = /youtube|youtu\.be|ytimg|googlevideo/;
-
-/** A 16:9 gradient, so the cover decodes in the browser. */
-function png(width = 320, height = 180) {
-  const raw = Buffer.alloc((width * 3 + 1) * height);
-  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
-    const at = y * (width * 3 + 1) + 1 + x * 3;
-    raw[at] = 40 + (x * 160 / width); raw[at + 1] = 30 + (y * 60 / height); raw[at + 2] = 90;
-  }
-  const chunk = (type: string, data: Buffer) => {
-    const out = Buffer.alloc(12 + data.length); out.writeUInt32BE(data.length, 0); out.write(type, 4, "ascii"); data.copy(out, 8);
-    out.writeUInt32BE(crc32(Buffer.concat([Buffer.from(type, "ascii"), data])), 8 + data.length); return out;
-  };
-  const header = Buffer.alloc(13); header.writeUInt32BE(width, 0); header.writeUInt32BE(height, 4); header[8] = 8; header[9] = 2;
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", header), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
-}
 
 /** Phone and desktop, light and dark: axe, no sideways scroll, 44px targets on the phone, and a picture. Leaves the phone size. */
 async function shoot(page: Page, name: string, prepare?: () => Promise<void>, touch = "body") {
@@ -125,7 +109,9 @@ test("Livestream: set up, watch, comment, pray, run the control room and end", a
     await shoot(page, "set-up");
     // A cover of its own: uploaded, saved with the stream and served to who may see it.
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.locator('input[type="file"]').setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: png() });
+    // The picture uploaded here is the calm landscape itself, as drawn when there is none.
+    const landscape = await page.locator("[data-live-cover]").first().screenshot({ style: "[data-live-cover] { border-radius: 0 !important } [data-live-cover] > div { visibility: hidden }" });
+    await page.locator('input[type="file"]').setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: landscape });
     await expect(page.locator("[data-live-cover] img").first()).toBeVisible();
     await page.locator("[data-live-save]").click();
     await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/livestream$`));
@@ -148,6 +134,16 @@ test("Livestream: set up, watch, comment, pray, run the control room and end", a
     await page.getByRole("alertdialog").getByRole("button", { name: "Go live", exact: true }).click();
     await expect(page.locator("[data-live-control]")).toHaveAttribute("data-live-control", "live");
 
+    // Typed words are asked about before they are lost, and cancelling is not offered once live.
+    await page.goto(`/workspaces/${tenant}/livestream/${event.id}?community=${slug}`);
+    await page.getByRole("textbox", { name: "Title", exact: true }).fill("Half typed");
+    await page.getByRole("link", { name: "Back", exact: true }).click();
+    await expect(page.getByRole("alertdialog", { name: "Leave without saving?" })).toBeVisible();
+    await page.getByRole("button", { name: "Stay", exact: true }).click();
+    await expect(page.getByRole("textbox", { name: "Title", exact: true })).toHaveValue("Half typed");
+    await page.goto(`/communities/${slug}/live/control-room?event=${event.id}`);
+    await page.getByRole("alertdialog").getByRole("button", { name: "Leave", exact: true }).click({ timeout: 3000 }).catch(() => undefined);
+
     // The member watches: nothing is requested from the video host before play.
     const m = member.page, hosts: string[] = [];
     m.on("request", (request) => { if (videoHost.test(new URL(request.url()).hostname)) hosts.push(request.url()); });
@@ -161,6 +157,9 @@ test("Livestream: set up, watch, comment, pray, run the control room and end", a
     await composer.fill("Greetings from Cluj!");
     await composer.press("Enter");
     await expect(m.locator('[data-live-comment="held"]')).toContainText("Greetings from Cluj!");
+    // On a phone the field sits at the bottom of the screen.
+    const box = (await m.locator("[data-live-comments] [data-cp-pill]").boundingBox())!;
+    expect(844 - (box.y + box.height)).toBeLessThanOrEqual(24);
 
     // Prayer: both switches start off; the drawer says who reads it and for how long.
     const prayer = m.locator("[data-live-prayer-sheet]"), request = "Please pray for my mother, she has surgery on Tuesday.";
@@ -176,7 +175,11 @@ test("Livestream: set up, watch, comment, pray, run the control room and end", a
     await m.reload();
     await openPrayer();
     await prayer.getByRole("switch", { name: /Share on the prayer wall/ }).click();
-    await prayer.getByRole("button", { name: "Send prayer request" }).click();
+    const consent = prayer.getByRole("checkbox", { name: "The leaders may read this request" }), send = prayer.getByRole("button", { name: "Send prayer request" });
+    await expect(consent).not.toBeChecked();
+    await expect(send).toBeDisabled();
+    await consent.click();
+    await send.click();
     await expect(prayer.getByText("Thank you. Your request was sent.")).toBeVisible();
 
     // The leader approves the comment and publishes the prayer.

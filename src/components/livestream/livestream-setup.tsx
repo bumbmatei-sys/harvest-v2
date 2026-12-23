@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useRequest } from "@/hooks/use-request";
+import { navigationBlocked, useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { parseLiveVideoUrl, type liveCommentsModes, type LiveState } from "@/lib/community-live";
 import { fromZonedInput, toZonedInput } from "@/lib/zoned-input";
 import { coverAccept, uploadEventCover } from "@/lib/event-cover";
@@ -44,6 +45,9 @@ export function LivestreamSetup({ tenantId, community, event, giveUrl, notes, no
   const [preview, setPreview] = useState<string | null>(null), file = useRef<HTMLInputElement>(null);
   const wide = useMediaQuery("(min-width: 1024px)");
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+  const [baseline, setBaseline] = useState(() => JSON.stringify(draft));
+  const { destination, setDestination, leave } = useUnsavedChangesGuard(JSON.stringify(draft) !== baseline || uploading);
+  const go = (href: string) => { if (!navigationBlocked(href)) router.push(href); };
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => { setError(""); setDraft((current) => ({ ...current, [key]: value })); };
   const started = saved !== null && !["draft", "scheduled"].includes(saved.state);
@@ -87,6 +91,20 @@ export function LivestreamSetup({ tenantId, community, event, giveUrl, notes, no
       if (!publish.ok) { setBusy(false); setError(publish.error); return; }
     }
     setBusy(false);
+    setBaseline(JSON.stringify(draft));
+    router.push(back);
+    router.refresh();
+  }
+
+  /** Cancelling only cancels: the stream as it is stored, whatever is half typed here. */
+  async function cancelStream() {
+    if (!saved) return;
+    setBusy(true); setError("");
+    const result = await request<SetupEvent>(`/api/communities/${community.slug}/live/${saved.id}`, { method: "PUT", body: { title: saved.title, videoUrl: `https://youtu.be/${saved.provider_video_id}`,
+      scheduledStart: saved.scheduled_start, scheduledEnd: saved.scheduled_end, state: "cancelled", commentsMode: saved.comments_mode, version: saved.version } });
+    setBusy(false);
+    if (!result.ok) return result.error;
+    setBaseline(JSON.stringify(draft));
     router.push(back);
     router.refresh();
   }
@@ -115,10 +133,10 @@ export function LivestreamSetup({ tenantId, community, event, giveUrl, notes, no
     ...(draft.giveUrl !== "" ? [{ id: "give", icon: Gift, label: t("previewGive") }] : [])];
   const submit = (className: string) => <Button type="button" data-round="" className={className} disabled={busy || uploading} onClick={() => void save(state === "draft" ? "scheduled" : state)} data-live-save="">{primary}</Button>;
   return <div className="mx-auto flex w-full max-w-xl min-w-0 flex-col gap-4 pb-28 lg:max-w-6xl lg:p-6" data-phone-fullscreen="" data-builder-screen="" data-live-setup={state}>
-    <div className="contents lg:hidden"><BuilderHeader title={saved ? saved.title : t("newStream")} savedNote={states(state)} backHref={back} onPreview={watch ? () => router.push(watch) : undefined} menu={menu} /></div>
+    <div className="contents lg:hidden"><BuilderHeader title={saved ? saved.title : t("newStream")} savedNote={states(state)} backHref={back} onPreview={watch ? () => go(watch) : undefined} menu={menu} /></div>
     <div className="hidden items-center gap-3 lg:flex">
       <PhoneRoundButton asChild label={t("back")}><Link href={back}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Link></PhoneRoundButton>
-      <div className="min-w-0 flex-1"><h1 className="truncate text-2xl font-bold tracking-tight">{saved ? saved.title : t("newStream")}</h1><p className="text-sm text-muted-foreground">{states(state)}</p></div>
+      <div className="min-w-0 flex-1"><h1 className="truncate text-2xl font-bold tracking-tight">{t("title")}</h1><p className="text-sm text-muted-foreground">{states(state)}</p></div>
       {watch && <PhoneRoundButton asChild label={t("preview")}><Link href={watch} prefetch={false}><Eye aria-hidden="true" className="size-5" /></Link></PhoneRoundButton>}
       {menu}
       {!cancelled && wide && submit("h-11 rounded-full px-6 text-[15px] font-semibold")}
@@ -172,7 +190,7 @@ export function LivestreamSetup({ tenantId, community, event, giveUrl, notes, no
       {panel && <PhoneSheetContent fit title={t(`panels.${panel}`)} closeLabel={common("phoneBack")} className="overflow-y-auto" data-live-panel={panel}>
         {panel === "menu" ? <div className="flex flex-col">
           {state === "draft" && <button type="button" className={phoneSheetOption} disabled={busy} onClick={() => { setPanel(null); void save("draft"); }}><Save aria-hidden="true" />{t("saveDraft")}</button>}
-          {saved && controlRoom && !cancelled && <button type="button" className={phoneSheetOption} onClick={() => router.push(`/communities/${community.slug}/live/control-room?event=${saved.id}`)}><RadioTower aria-hidden="true" />{t("openControlRoom")}</button>}
+          {saved && controlRoom && !cancelled && <button type="button" className={phoneSheetOption} onClick={() => { setPanel(null); go(`/communities/${community.slug}/live/control-room?event=${saved.id}`); }}><RadioTower aria-hidden="true" />{t("openControlRoom")}</button>}
           {saved && (state === "draft" || state === "scheduled") && <button type="button" className={`${phoneSheetOption} text-destructive`} onClick={() => { setPanel(null); setConfirming(true); }}><Trash2 aria-hidden="true" />{t("cancelStream")}</button>}
         </div> : <form className={"flex flex-col gap-4 " + builderFields} onSubmit={(e) => { e.preventDefault(); setPanel(null); }}>
           {panel === "video" && <Label className="flex flex-col items-stretch gap-2">{t("videoLink")}<Input type="url" inputMode="url" value={draft.videoUrl} maxLength={2048} onChange={(e) => set("videoUrl", e.target.value.trim())} /></Label>}
@@ -188,7 +206,8 @@ export function LivestreamSetup({ tenantId, community, event, giveUrl, notes, no
         </form>}
       </PhoneSheetContent>}
     </PhoneSheet>
-    <ConfirmDialog open={confirming} onOpenChange={setConfirming} tone="destructive" title={t("cancelTitle")} description={t("cancelBody")} confirmLabel={t("cancelStream")} cancelLabel={t("keep")} onConfirm={() => save("cancelled")} />
-    {notesOn && <LiveNotesPicker tenantId={tenantId} open={picking} chosen={draft.notes?.id ?? null} onOpenChange={setPicking} onChoose={async (doc) => { set("notes", doc); }} />}
+    <ConfirmDialog open={confirming} onOpenChange={setConfirming} tone="destructive" title={t("cancelTitle")} description={t("cancelBody")} confirmLabel={t("cancelStream")} cancelLabel={t("keep")} onConfirm={cancelStream} />
+    <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
+    {notesOn && <LiveNotesPicker tenantId={tenantId} open={picking} chosen={draft.notes?.id ?? null} onOpenChange={setPicking} allowNone onChoose={async (doc) => { set("notes", doc); }} />}
   </div>;
 }

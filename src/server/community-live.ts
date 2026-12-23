@@ -50,6 +50,8 @@ export async function saveLiveEvent(db: Database, userId: string, slug: string, 
       if (input.notesDocId !== undefined) {
         requireDocsEnabled();
         await liveNotesTx(tx, parsed, event.id, "select", input.notesDocId);
+        // No document means members read nothing: the published copy goes with it.
+        if (input.notesDocId === null) await liveNotesTx(tx, parsed, event.id, "unpublish", null);
       }
       if (input.options) {
         const { rows: [{ saved }] } = await tx.execute<{ saved: LiveEventRecord }>(sql`select public.community_live_options(

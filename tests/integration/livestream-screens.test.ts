@@ -2,9 +2,10 @@ vi.mock("server-only", () => ({}));
 
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
-import { listLiveEvents, liveTimeZone, saveLiveEvent } from "../../src/server/community-live";
+import { listLiveEvents, liveTimeZone, publishLiveNotes, readLiveNotes, saveLiveEvent } from "../../src/server/community-live";
 import { listMinistryLive } from "../../src/server/community-live-ministry";
 import { createCommunity } from "../../src/server/communities";
+import { createDoc } from "../../src/server/docs";
 import { eventFeed, readEventNotices } from "../../src/server/event-notices";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
@@ -20,6 +21,7 @@ const reminders = async (user: string) => (await eventFeed(f.db, user)).filter((
 beforeAll(async () => {
   noNetwork();
   vi.stubEnv("HARVEST_COMMUNITIES", "enabled");
+  vi.stubEnv("HARVEST_DOCS", "enabled");
   f = await testDatabase({ migrationOwner: true });
   people = await seedPeople(f, "lvsc");
   circle = (await createCommunity(f.db, people.owner, people.tenant, { name: "Live circle", slug })).id;
@@ -63,4 +65,13 @@ it("shows the ministry's time zone to whoever may see the livestreams, and UTC t
   await f.admin.query("update workspaces set time_zone='Europe/Bucharest' where tenant_id=$1", [people.tenant]);
   expect(await liveTimeZone(f.db, people.member, slug)).toBe("Europe/Bucharest");
   expect(await liveTimeZone(f.db, people.outsider, slug)).toBe("UTC");
+});
+
+it("takes published sermon notes back: saving without a document leaves a member nothing to read", async () => {
+  const doc = await createDoc(f.db, people.owner, people.tenant, { title: "Sunday notes" }) as { id: string };
+  const made = await saveLiveEvent(f.db, people.owner, slug, null, stream({ title: "With notes", notesDocId: doc.id, options: undefined })) as { id: string };
+  await publishLiveNotes(f.db, people.owner, slug, made.id, { action: "publish" });
+  await expect(readLiveNotes(f.db, people.member, slug, made.id)).resolves.toBeTruthy();
+  await saveLiveEvent(f.db, people.owner, slug, made.id, stream({ title: "With notes", version: 1, notesDocId: null, options: undefined }));
+  await expect(readLiveNotes(f.db, people.member, slug, made.id)).rejects.toMatchObject({ status: 404 });
 });

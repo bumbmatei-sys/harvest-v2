@@ -16104,7 +16104,8 @@
       "sending": "Sending…",
       "sent": "Thank you. Your request was sent.",
       "close": "Close",
-      "slowDown": "You've sent several requests. Try again in a minute."
+      "slowDown": "You've sent several requests. Try again in a minute.",
+      "consent": "The leaders may read this request"
     },
     "wall": {
       "title": "Prayer wall",
@@ -16214,7 +16215,8 @@
         "failed": "Documents could not be loaded.",
         "untitled": "Untitled document",
         "pick": "Pick one document.",
-        "use": "Use as notes"
+        "use": "Use as notes",
+        "none": "No notes"
       }
     },
     "more": "More",
@@ -18594,6 +18596,10 @@
     "previewGive": "Give",
     "previewComment": "Add a comment",
     "previewNoComments": "Comments are off",
-    "pastEmpty": "Past livestreams show here"
+    "pastEmpty": "Past livestreams show here",
+    "leaveTitle": "Leave without saving?",
+    "leaveBody": "What you changed here will be lost.",
+    "stay": "Stay",
+    "leave": "Leave"
   }
 }

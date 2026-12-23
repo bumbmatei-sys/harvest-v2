@@ -76,7 +76,7 @@ export function LiveStream({ slug, community, event, others, notes, pageHref, co
     ? <PhoneRoundButton label={t("more")} onClick={() => setSheet("more")} data-live-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton> : undefined;
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-4 p-4 lg:gap-6 lg:p-6" data-phone-fullscreen="" data-live-stream={state}>
+    <div className="mx-auto flex w-full max-w-7xl min-w-0 flex-col gap-4 p-4 max-lg:h-dvh max-lg:min-h-[42rem] max-lg:pb-0 lg:gap-6 lg:p-6" data-phone-fullscreen="" data-live-stream={state}>
       <div className="contents lg:hidden"><BuilderHeader title={event.title} savedNote={community} onBack={() => router.push(backHref)} menu={more} /></div>
       <div className="hidden items-center justify-between gap-3 lg:flex">
         <div className="min-w-0">
@@ -86,7 +86,7 @@ export function LiveStream({ slug, community, event, others, notes, pageHref, co
         {more}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-3 lg:gap-6">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 lg:grid lg:flex-none lg:grid-cols-3 lg:gap-6">
         <div className="min-w-0 space-y-3 lg:col-span-2">
           {state === "cancelled" ? <EmptyState icon={RadioTower} title={t("cancelled")} />
             : <div className="relative">
@@ -103,13 +103,13 @@ export function LiveStream({ slug, community, event, others, notes, pageHref, co
           </div>}
         </div>
 
-        <Tabs value={shown} onValueChange={(value) => setTab(value as "comments" | "wall")} className="min-w-0 gap-3 lg:col-span-1">
+        <Tabs value={shown} onValueChange={(value) => setTab(value as "comments" | "wall")} className="min-h-0 min-w-0 flex-1 gap-3 lg:col-span-1 lg:flex-none">
           {wall && <TabsList aria-label={t("panels")} className="h-auto! w-full [&_[role=tab]]:min-h-11 [&_[role=tab]]:flex-1">
             <TabsTrigger value="comments">{t("comments.title")}</TabsTrigger>
             <TabsTrigger value="wall">{t("wall.title")}</TabsTrigger>
           </TabsList>}
           {/* Comments stay mounted so the poll and what is typed survive a look at the wall. */}
-          <TabsContent value="comments" forceMount className="min-w-0 data-[state=inactive]:hidden">{commentsView}</TabsContent>
+          <TabsContent value="comments" forceMount className="flex min-h-0 min-w-0 flex-col data-[state=inactive]:hidden">{commentsView}</TabsContent>
           {wall && <TabsContent value="wall" className="min-w-0"><LivePrayerWall slug={slug} eventId={event.id} /></TabsContent>}
         </Tabs>
       </div>
