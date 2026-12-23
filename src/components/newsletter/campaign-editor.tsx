@@ -1,4 +1,5 @@
 "use client";
+import { flushSync } from "react-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -168,7 +169,22 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const patchPart = (id: string, patch: Record<string, unknown>, key?: string) => changeBlocks((list) => list.map((x) => x.id === id ? { ...x, ...patch } as EmailBlock : x), key);
   const partIndex = (id: string) => draft.doc.blocks.findIndex((block) => block.id === id);
   const name = (id: string) => { const block = draft.doc.blocks.find((x) => x.id === id); return block ? types(block.type) : ""; };
+  /** A new text part is waiting for the cursor, so the closing drawer must not take it back. */
+  const taking = useRef(false);
   function addPart(block: EmailBlock) {
+    // A phone opens its keyboard only for a focus made inside the tap, and the writing box is not there yet: a box nobody sees takes the cursor now
+    // and hands it, with anything already typed, to the writing box.
+    let holder: HTMLTextAreaElement | null = null;
+    if (block.type === "text") {
+      taking.current = true;
+      // The drawer lets the cursor go only once it is closing.
+      flushSync(() => setPanel(null));
+      holder = document.createElement("textarea");
+      holder.setAttribute("aria-hidden", "true"); holder.setAttribute("data-cursor-holder", "");
+      holder.style.cssText = "position:fixed;top:50%;left:0;width:1px;height:1px;opacity:0;font-size:16px";
+      document.body.append(holder);
+      holder.focus({ preventScroll: true });
+    }
     // After the chosen part; with none chosen, above the sign-off.
     changeBlocks((list) => { const chosen = list.findIndex((x) => x.id === selected), foot = list.findIndex((x) => x.type === "footer"), at = chosen >= 0 ? chosen + 1 : foot >= 0 ? foot : list.length;
       return [...list.slice(0, at), block, ...list.slice(at)]; });
@@ -179,7 +195,9 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
       added?.scrollIntoView({ block: "center" });
       // The writing box is loaded the first time it is needed, so wait for it.
       const take = (left: number) => { const box = added?.querySelector<HTMLElement>("[contenteditable=true]");
-        if (box) box.focus({ preventScroll: true }); else if (left) setTimeout(() => take(left - 1), 200); };
+        if (!box && left) return void setTimeout(() => take(left - 1), 200);
+        if (box) { box.focus({ preventScroll: true }); if (holder?.value) document.execCommand("insertText", false, holder.value); }
+        holder?.remove(); taking.current = false; };
       if (block.type === "text") take(50);
     }, 350);
   }
@@ -276,7 +294,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
 
     <div role="status" aria-live="polite" className="sr-only">{announcement}</div>
     <PhoneSheet open={simple !== null} onOpenChange={(open) => { if (!open) closePanel(); }}>
-      {simple && <PhoneSheetContent fit title={titles[simple]} closeLabel={app("phoneBack")} className="overflow-y-auto" data-editor-drawer={simple}>
+      {simple && <PhoneSheetContent fit title={titles[simple]} closeLabel={app("phoneBack")} className="overflow-y-auto" data-editor-drawer={simple} onCloseAutoFocus={(event) => { if (taking.current) event.preventDefault(); }}>
         <div className={cn("flex flex-col gap-4 [&_[data-slot=native-select-wrapper]]:w-full", builderFields)}>
           {simple === "audience" && <AudienceFields tenantId={tenantId} lists={lists} groups={groups} listIds={draft.listIds} segmentIds={draft.segmentIds} onSelection={(listIds, segmentIds) => change((x) => ({ ...x, listIds, segmentIds }), "selection")} />}
           {simple === "mail" && <>

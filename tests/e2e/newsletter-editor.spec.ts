@@ -102,6 +102,17 @@ test("on a phone: tall buttons, tools above the part, a merge tag that goes as o
   await expect.poll(body).toContain("Hello ");
   await saved(page);
 
+  // Add, Text: the cursor is taken inside the tap (an iPhone opens its keyboard only then), and words typed at once land in the new part.
+  await page.locator("[data-add-open]").click();
+  await page.locator("[data-add=text]").click();
+  expect(await page.evaluate(() => { const at = document.activeElement as HTMLElement; return at.tagName === "TEXTAREA" || at.isContentEditable; })).toBe(true);
+  await page.keyboard.type("Bring");
+  await expect.poll(async () => JSON.stringify((await stored()).content), { timeout: 30_000 }).toContain("Bring");
+  await expect(page.locator("[data-cursor-holder]")).toHaveCount(0);
+  await saved(page);
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
   // A long press on a part drags it; Undo puts it back.
   await page.keyboard.press("Escape");
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
