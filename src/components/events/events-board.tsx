@@ -65,7 +65,7 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
         { id: "all", label: t("all"), active: filter === "all" && !recent, onSelect: () => { setRecent(false); if (filter !== "all") router.push(base); } },
         { id: "recent", label: t("recent"), active: recent, onSelect: () => setRecent(true) },
         // The filter picked from •••, so it is visible; All clears it.
-        ...(filter === "all" ? [] : [{ id: filter, label: t(`filters.${filter}`), active: true, onSelect: () => router.push(base) }]),
+        ...(filter === "all" ? [] : [{ id: filter, label: t(`filters.${filter}`), active: true, removable: true, onSelect: () => router.push(base) }]),
       ] : eventsFilters.map((value) => ({ id: value, label: t(`filters.${value}`), active: filter === value, href: value === "upcoming" ? base : `${base}?filter=${value}` }))} /></div>}
     {view === "list" && <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: events.length })}</span></p>}
   </div>;

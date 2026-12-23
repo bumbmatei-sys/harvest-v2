@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { chipLook, chipLookOn } from "@/components/ui/chip-look";
 import { cn } from "@/lib/utils";
 
-export type Chip = { id: string; label: string; active: boolean; count?: number; href?: string; onSelect?: () => void; testId?: string; /** A small icon before the label (the People Starred chip's star). */ icon?: React.ComponentType<{ "aria-hidden"?: boolean; className?: string }> };
+export type Chip = { id: string; label: string; active: boolean; count?: number; href?: string; onSelect?: () => void; /** A chip that stands for something switched on, where a tap switches it off again. */ removable?: boolean; testId?: string; /** A small icon before the label (the People Starred chip's star). */ icon?: React.ComponentType<{ "aria-hidden"?: boolean; className?: string }> };
 
 /**
  * A labelled row of filter chips (type, category or price). Chips with an `href` are links (the page URL is the state); the others are toggle buttons. The row scrolls
@@ -55,6 +55,9 @@ export function ChipRow({ label, chips, className, labelHidden = false, fadeEnd 
   );
 }
 
+/** What a tap on a button chip does: the chosen chip of a choice does nothing again (tabs never did), unless the tap switches it off. */
+export const chipTap = (chip: Pick<Chip, "active" | "onSelect" | "removable">) => (chip.active && !chip.removable ? undefined : chip.onSelect);
+
 /**
  * One filter chip, the look every chip row shares (ChipRow here, and PillRow's page and step rows): separate pills with a hairline border, a soft grey
  * fill on the open one. A chip with an `href` is a link, else a button. `current` says what an open button is (`step`); without it the button is a toggle.
@@ -68,5 +71,5 @@ export function FilterChip({ chip, current, scroll, className, ...props }: { chi
       <Link href={chip.href} scroll={scroll} prefetch={false} aria-current={chip.active ? "page" : undefined}>{inner}</Link>
     </Button>
     : <Button type="button" variant={chip.active ? "secondary" : "outline"} size="responsive" aria-pressed={current ? undefined : chip.active} aria-current={current && chip.active ? current : undefined}
-      onClick={chip.onSelect} data-chip="" data-testid={chip.testId} className={look} {...props}>{inner}</Button>;
+      onClick={chipTap(chip)} data-chip="" data-testid={chip.testId} className={look} {...props}>{inner}</Button>;
 }

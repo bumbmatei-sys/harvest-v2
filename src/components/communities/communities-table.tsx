@@ -36,7 +36,7 @@ function CommunitiesPhoneHead({ views, query, onQuery, count, add, unified, view
   const t = useTranslations("CommunitiesPage"), v = useTranslations("ViewPills");
   // The unified phone (founder's navigation reference): All and Recent (joined rows carry no edit time); Joined shows as a chip that returns to Created.
   const tool = useToolChips<never>({ view, onView, recent: views.active === "created", filters: [], filter: null, onFilter: () => {} });
-  const unifiedChips = views.active === "joined" ? [...tool.chips, { id: "joined", label: v("joined"), icon: X, active: true, testId: "tool-filter", href: views.created }] : tool.chips;
+  const unifiedChips = views.active === "joined" ? [...tool.chips, { id: "joined", label: v("joined"), icon: X, active: true, removable: true, testId: "tool-filter", href: views.created }] : tool.chips;
   const viewActions = ([
     { id: "created", label: v("created"), icon: PenLine, href: views.created, checked: views.active === "created" },
     { id: "joined", label: v("joined"), icon: UsersRound, href: views.joined, checked: views.active === "joined" },
