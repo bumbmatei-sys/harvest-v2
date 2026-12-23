@@ -8,6 +8,7 @@ import { IconRailSidebar, type RailItem } from "@/components/shell/icon-rail";
 import { freeRail, type FreeRailId } from "@/lib/navigation";
 import { AccountMenu } from "@/components/account-menu";
 import { usePersonalViewer, type PersonalViewer } from "@/components/account/personal-settings";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { useMyMinistries } from "@/components/phone-nav/use-my-ministries";
 
 /**
@@ -20,8 +21,10 @@ export function FreeMemberShell({ tab, children }: { tab: FreeRailId; children: 
   const label = (item: RailItem) => nav(freeRail.find((def) => def.id === item.id)!.label);
   // The profile button is the account menu (switch ministry, Settings, Help, sign out), as in the ministry app.
   const viewer = usePersonalViewer();
+  // The rail exists from 1024px: below that its menu is not drawn, so a phone does not load the ministry list for it.
+  const wide = useMediaQuery("(min-width: 1024px)");
   return <SidebarProvider open persist={false} className="min-h-dvh max-lg:[&_[data-slot=sidebar]]:hidden" style={{ "--sidebar-width": "calc(var(--spacing) * 20)" } as React.CSSProperties}>
-    <IconRailSidebar variant="inset" items={rail(false)} endItems={viewer ? rail(true).filter((item) => item.id !== "profile") : rail(true)} endSlot={viewer && <FreeRailAccount viewer={viewer} />} isActive={(item) => item.id === tab} label={label} home={{ href: "/account/welcome", label: t("home") }}
+    <IconRailSidebar variant="inset" items={rail(false)} endItems={viewer ? rail(true).filter((item) => item.id !== "profile") : rail(true)} endSlot={viewer && wide && <FreeRailAccount viewer={viewer} />} isActive={(item) => item.id === tab} label={label} home={{ href: "/account/welcome", label: t("home") }}
       labels={{ navigation: t("navigation"), endNavigation: t("account"), comingSoon: t("comingSoon"), soon: (name) => t("soon", { name }), many: "99+", badge: () => "" }} />
     <SidebarInset className="min-w-0 max-lg:overflow-x-clip lg:overflow-hidden">{children}</SidebarInset>
   </SidebarProvider>;
