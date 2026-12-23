@@ -256,7 +256,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
     </DropdownMenuContent></DropdownMenu>;
   const backButton = <PhoneRoundButton label={t("back")} onClick={() => void back()}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></PhoneRoundButton>;
 
-  const visitor = <VisitorEvent cover={<CoverArt url={data?.coverFileId ? cover.url : null} onError={cover.failed} className="h-44" />} title={fields.title.trim() || events("untitled")}
+  const visitor = (framed: boolean) => <VisitorEvent framed={framed} cover={<CoverArt url={data?.coverFileId ? cover.url : null} onError={cover.failed} className="h-44" />} title={fields.title.trim() || events("untitled")}
     ministry={ministry} startsAt={starts} endsAt={ends} timeZone={zone} place={page.online ? t("online") : !fields.location.trim() ? null : page.listed && page.showLocation ? fields.location.trim() : t("shownToMembers")}
     description={fields.description} repeats={fields.repeat ? repeatTitle : undefined}
     dates={tiles.map((date, index) => ({ key: date.key, startsAt: date.at, cancelled: date.cancelled, current: series ? date.key === eventId : index === 0 }))}>
@@ -306,7 +306,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
     </div> },
     linked: { title: t("linked"), body: data && <LinkedRecords tenantId={tenantId} record={{ kind: "event", id: data.id }} drafts={false} /> },
     posts: { title: t("posts"), body: data && <SourceDrafts tenantId={tenantId} source="event" sourceId={data.id} /> },
-    preview: { title: events("preview"), body: <div className="overflow-hidden rounded-[20px] border border-border bg-background">{visitor}</div> },
+    preview: { title: events("preview"), body: <div className="overflow-hidden rounded-[20px] border border-border bg-background">{visitor(false)}</div> },
   };
   const open = panel ? panels[panel] : null;
 
@@ -350,7 +350,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
         </ul>}
       </div>
       <aside aria-label={events("preview")} className="hidden justify-center rounded-[18px] bg-muted p-6 lg:flex">
-        <div className="sticky top-24 h-fit w-full max-w-[344px] overflow-hidden rounded-[32px] border border-border bg-background shadow-soft" data-event-live-preview="">{visitor}</div>
+        <div className="sticky top-24 h-fit w-full max-w-[344px]" data-event-live-preview="">{visitor(true)}</div>
       </aside>
     </div>
     <div className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-2 gap-2 bg-[linear-gradient(transparent,var(--background)_34%)] px-4 pt-4 pb-[calc(16px+env(safe-area-inset-bottom))] lg:hidden">{previewButton}{primary}</div>
