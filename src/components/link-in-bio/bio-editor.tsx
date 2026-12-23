@@ -16,7 +16,6 @@ import { BioPictureHeader } from "@/components/link-in-bio/builder/bio-picture-h
 import { FormChooser } from "@/components/link-in-bio/builder/form-chooser";
 import { builderLooks, blockSummary } from "@/components/link-in-bio/builder/block-looks";
 import { PhoneDrawer } from "@/components/phone-drawer";
-import { notify } from "@/lib/toast";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneStatPair } from "@/components/social/phone/phone-stat-pair";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -133,7 +132,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   const [step, setStep] = useState<Step>("profile"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [stale, setStale] = useState(false);
   const [coverBusy, setCoverBusy] = useState(false), [confirmUnpublish, setConfirmUnpublish] = useState(false), [touched, setTouched] = useState(false);
   // Phones get the one-screen builder (docs/design/page-builder.md); wider screens keep the step editor.
-  const phone = useIsMobile(), [publishOpen, setPublishOpen] = useState(false), [previewOpen, setPreviewOpen] = useState(false), [opened] = useState(() => Date.now());
+  const phone = useIsMobile(), [publishOpen, setPublishOpen] = useState(false), [shareOpen, setShareOpen] = useState(false), [previewOpen, setPreviewOpen] = useState(false), [opened] = useState(() => Date.now());
   const [handleState, setHandleState] = useState<{ value: string; problem: HandleProblem | "taken" | null; checking: boolean; failed?: boolean }>({ value: initial.handle, problem: null, checking: false });
   const dirty = !same(fields, saved), published = data.status === "published";
   // The address is permanent after the first publication, also while the page is unpublished: the server (handleLocked, migration 0256) says so, the field follows it.
@@ -390,11 +389,6 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
             {bioSchemes.map((s) => <option key={s} value={s}>{t(`design.schemes.${s}`)}</option>)}</NativeSelect></Field>
         <p className="text-sm text-muted-foreground">{t("design.brandNote")}</p>
   </>;
-  async function share() {
-    const url = `${origin}${bioPath(data.handle)}`;
-    if (navigator.share) await navigator.share({ url }).catch(() => undefined);
-    else await navigator.clipboard.writeText(url).then(() => notify.success(t("builder.copied")), () => undefined);
-  }
   const handleField = <Field data-invalid={handleProblemNow ? true : undefined}><FieldLabel htmlFor="bio-handle">{t("publishing.handle")}</FieldLabel>
           <div className="flex min-h-11 items-stretch rounded-md border border-input has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50">
             <span className="flex items-center whitespace-nowrap rounded-l-md bg-muted px-3 text-sm text-muted-foreground" data-testid="bio-prefix">{base}{bioPath("")}</span>
@@ -493,7 +487,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
           <DropdownMenuContent align="end" className="w-56" sheetTitle={title}>
             <DropdownMenuItem asChild className="min-h-11"><Link href={messagesHref}><Inbox aria-hidden="true" />{data.newMessages ? t("messagesNew", { count: data.newMessages }) : t("messages")}</Link></DropdownMenuItem>
             <DropdownMenuItem className="min-h-11" onSelect={() => setPublishOpen(true)}><Link2 aria-hidden="true" />{t("builder.address")}</DropdownMenuItem>
-            {published && <DropdownMenuItem className="min-h-11" onSelect={() => void share()}><Share2 aria-hidden="true" />{t("share")}</DropdownMenuItem>}
+            {published && <DropdownMenuItem className="min-h-11" onSelect={() => setShareOpen(true)}><Share2 aria-hidden="true" />{t("share")}</DropdownMenuItem>}
             {published && <DropdownMenuItem asChild className="min-h-11"><a href={path} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{t("openPage")}</a></DropdownMenuItem>}
             {published && <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => setConfirmUnpublish(true)}><EyeOff aria-hidden="true" />{t("unpublish")}</DropdownMenuItem>}
           </DropdownMenuContent></DropdownMenu>}
@@ -503,7 +497,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
         </>}
         header={(open) => <BioPictureHeader tenantId={tenantId} endpoint={endpoint} version={data.version} showCover={definition.cover} name={shown.name} bio={shown.bio}
           cover={{ fileId: data.coverFileId, src: coverSrc, failed: banner.failed, onChange: bannerChanged }} photo={{ fileId: data.photoFileId, src: photoSrc, failed: photo.failed, onChange: photoChanged }}
-          onEdit={() => open("profile")} onShowCover={() => setDefinition({ cover: true })} onBusyChange={setCoverBusy} />}
+          fromProfile={{ cover: settings.cover !== null, photo: settings.logo !== null }} onEdit={() => open("profile")} onShowCover={() => setDefinition({ cover: true })} onBusyChange={setCoverBusy} />}
         rows={{ title: t("builder.content"), items: builderBlocks, fields: fieldsFor, onClosed: visit,
           onMove: (id, by) => setFields((previous) => { const list = previous.definition.blocks, index = list.findIndex((block) => block.id === id); return { ...previous, definition: { ...previous.definition, blocks: moveItem(list, index, index + by) } }; }),
           onToggle: (id) => setFields((previous) => ({ ...previous, definition: { ...previous.definition, blocks: previous.definition.blocks.map((block) => block.id === id ? { ...block, hidden: !block.hidden } : block) } })),
@@ -528,7 +522,10 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
             {waitingForms.length > 0 && <p className="text-sm" data-builder-also="">{t(!choices.formsCanPublish ? "formChooser.staysOff" : !choices.canCreateForms ? "formChooser.needsRights" : "formChooser.alsoPublishes", { names: waitingForms.map(label).join(", ") })}</p>}
             <div className="flex min-w-0 flex-wrap items-center gap-2"><span className="min-w-0 break-all text-sm font-medium" dir="ltr" data-builder-address="">{address}</span>{published && <CopyButton value={`${origin}${bioPath(data.handle)}`} label={t("copyLink")} />}</div>
             {visibilityField}
+            {published && <div className="flex flex-wrap items-center gap-2"><Button asChild variant="outline" className="min-h-11"><a href={path} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{t("openPage")}</a></Button>
+              <div><BioShare title={t("share")} handle={data.handle} preview={false} shareUrl={`${origin}${bioPath(data.handle)}`} /></div></div>}
           </> }} />
+      {published && <BioShare title={t("share")} handle={data.handle} preview={false} shareUrl={`${origin}${bioPath(data.handle)}`} controlled={{ open: shareOpen, onOpenChange: setShareOpen }} />}
       {/* Truly full screen on phones (founder, 11 Dec 2026): the public page edge to edge under the drawer's 44px back arrow, no phone frame. */}
       <PhoneDrawer open={previewOpen} onOpenChange={setPreviewOpen} title={t("preview")} size="full" bodyClassName="flex flex-col p-0" data-bio-preview-drawer="">
         <div data-theme={forced} className={cn("flex flex-1 flex-col", forced === "dark" ? "dark" : undefined)}>

@@ -11138,8 +11138,7 @@
       "profileSection": "Name and icons",
       "numbers": "Views and clicks",
       "fix": "Fix {label}",
-      "address": "Page address",
-      "copied": "Address copied"
+      "address": "Page address"
     }
   },
   "NewsletterAutomations": {
