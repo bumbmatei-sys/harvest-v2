@@ -25,6 +25,8 @@ function snapshot() {
 /** For pages outside the ministry shell: the same listener, so "System" follows the device while the page is open (a Day or Night choice stays). */
 export function FollowSystemTheme() {
   useSyncExternalStore(subscribe, () => 0, () => 0);
+  // The device may have switched while the page was still loading, before anything listened for it.
+  useLayoutEffect(() => { applyTheme(); }, []);
   return null;
 }
 export function WorkspaceTheme({ brandTheme }: { brandTheme: BrandTheme }) {
