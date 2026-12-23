@@ -1,5 +1,6 @@
 "use client";
 import { createContext, useContext } from "react";
+import { zonedIsoDate } from "@/lib/time-zone";
 
 const Zone = createContext("UTC");
 
@@ -11,3 +12,5 @@ export function MinistryTimeZoneProvider({ timeZone, clockLocale = "en-US", chil
 }
 export const useClockLocale = () => useContext(Clock);
 export const useMinistryTimeZone = () => useContext(Zone);
+/** "Today" (YYYY-MM-DD) for the ministry's own records: its time zone's day, not the device's or UTC's. */
+export const useMinistryToday = () => zonedIsoDate(new Date(), useContext(Zone));

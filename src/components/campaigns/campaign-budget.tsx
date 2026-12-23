@@ -18,8 +18,8 @@ import { StatusBadge } from "@/components/status-badge";
 import { useRequest } from "@/hooks/use-request";
 import { budgetCategories, spentPercent, type BudgetCategory, type BudgetExpense, type BudgetLine, type CampaignBudgetView } from "@/lib/campaign-budget";
 import { centsText, formatCents, parseCents } from "@/lib/fundraising";
+import { useMinistryToday } from "@/components/crm/ministry-time-zone";
 
-const today = () => new Date().toISOString().slice(0, 10);
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim() || null;
 /** Planned amounts may be zero; everything else goes through the fundraising cents parser. */
 const plannedCents = (value: string) => /^0+(?:\.0{1,2})?$/.test(value.trim()) ? "0" : parseCents(value);
@@ -74,6 +74,7 @@ function CategoryField({ options, defaultValue }: { options: readonly BudgetCate
  * Shared components only (Card, DataTable, Dialog, Field, Progress, EmptyState, StatusBadge, ConfirmDialog); theme tokens; 44px targets on phones.
  */
 export function CampaignBudget({ tenantId, campaignId, initial, raisedCents = null, ledgerHref = null }: { tenantId: string; campaignId: string; initial: CampaignBudgetView; /** Where Record gift and Record expense open (the Finance project budget tab), for owners and admins. */ ledgerHref?: string | null; /** Funds raised by the campaign's fundraiser (owners and admins with Giving), a fourth figure beside planned, spent and remaining. */ raisedCents?: string | null }) {
+  const today = useMinistryToday();
   const t = useTranslations("CampaignBudget"), locale = useLocale(), format = useFormatter(), request = useRequest();
   const [view, setView] = useState(initial), [error, setError] = useState("");
   const endpoint = `/api/workspaces/${tenantId}/campaigns/${campaignId}/budget`;
@@ -118,7 +119,7 @@ export function CampaignBudget({ tenantId, campaignId, initial, raisedCents = nu
     }}>
     <div className="grid gap-4 sm:grid-cols-2">
       <InputField name="amount" label={t("amount")} defaultValue={expense ? centsText(expense.amountCents) : undefined} required money />
-      <InputField name="spentOn" type="date" label={t("date")} defaultValue={expense?.spentOn ?? today()} required />
+      <InputField name="spentOn" type="date" label={t("date")} defaultValue={expense?.spentOn ?? today} required />
     </div>
     <CategoryField options={budgetCategories} defaultValue={expense?.category} />
     <InputField name="description" label={t("description")} max={200} defaultValue={expense?.description} required />

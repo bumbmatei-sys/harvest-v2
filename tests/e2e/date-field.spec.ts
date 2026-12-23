@@ -111,7 +111,7 @@ for (const [width, height] of [[390, 844], [320, 640], [1440, 900]] as const) {
 }
 
 // A calendar day has no time zone: what is chosen is what is shown, saved and shown again, east and west of Greenwich.
-for (const zone of ["Europe/Bucharest", "America/Los_Angeles"]) {
+for (const zone of ["Europe/Bucharest", "America/Los_Angeles", "Pacific/Auckland"]) {
   test.describe(`in ${zone}`, () => {
     test.use({ timezoneId: zone, viewport: { width: 1440, height: 900 } });
     test("a day reads the same everywhere it is shown", async ({ page }) => {
