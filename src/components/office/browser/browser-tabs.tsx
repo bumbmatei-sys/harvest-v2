@@ -25,7 +25,7 @@ export function TabFavicon({ address, className }: { address: string | null; cla
 }
 
 /**
- * The tab strip: tabs8's pill tabs (primary fill on the open tab) in a sideways-scrolling area, each with the site's icon, its host and a close mark,
+ * The tab strip: tabs8's pill tabs (the shared chip look: a soft grey fill on the open tab) in a sideways-scrolling area, each with the site's icon, its host and a close mark,
  * then the + button. The close mark is not a separate control inside the tab (a tab holds no nested button); keyboard users close a tab with Delete
  * or Ctrl/Cmd+W, and the More menu has Close tab.
  */
@@ -52,7 +52,7 @@ export function BrowserTabStrip({ tabs, active, max, onClose, onNew }: { tabs: B
               <Badge
                 asChild
                 variant="secondary"
-                className="ms-1.5 size-5 min-w-5 rounded-full bg-transparent p-0"
+                className="bg-primary/15 ms-1.5 size-5 min-w-5 rounded-full p-0"
               >
                 <span aria-hidden="true" data-testid="browser-tab-close" title={t("closeTab", { title: tab.title })}
                   onMouseDown={(event) => { event.stopPropagation(); event.preventDefault(); }}
