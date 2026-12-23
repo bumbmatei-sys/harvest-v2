@@ -127,6 +127,21 @@ test("the next step from a person, an event, a project, a form and a gift", asyn
   await expect(sheet).toContainText("Synthetic Donor");
   await pictures(page, "next-step-gift-thanks", [390, 1440]);
   await page.keyboard.press("Escape");
+  // On a phone only Download stays on the page; the next steps, Print and the footer are in the round menu.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator("[data-receipt-pdf]")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Print" }).filter({ visible: true })).toHaveCount(0);
+  await menu.click();
+  await expect(page.getByRole("menuitem", { name: "Print" })).toBeVisible();
+  await page.screenshot({ path: `${shots}/next-step-gift-menu-390.png`, animations: "disabled" });
+  await page.keyboard.press("Escape");
+  await page.goto(`${root}/campaigns/${project}`);
+  await page.locator("[data-project-options]").click();
+  await expect(page.locator('[data-project-next="addEvent"]')).toBeVisible();
+  await page.screenshot({ path: `${shots}/next-step-project-menu-390.png`, animations: "disabled" });
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${root}/giving/gifts/${gift}/receipt`);
   await menu.click();
   await page.getByRole("menuitem", { name: "Open donor" }).click();
   await expect(page).toHaveURL(new RegExp(`people/${person}\\?from=`));

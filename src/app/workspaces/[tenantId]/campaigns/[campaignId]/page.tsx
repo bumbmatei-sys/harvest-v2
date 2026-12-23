@@ -11,6 +11,7 @@ import { getWorkspace } from "@/server/workspaces";
 import { getCampaignReport } from "@/server/campaign-report";
 import { CampaignReport } from "@/components/campaigns/campaign-report";
 import { NextStep } from "@/components/next-step/next-step";
+import type { NextStepAction } from "@/lib/next-step";
 import { eventsEnabled } from "@/server/events-mode";
 import { AccessError, can } from "@/server/permissions";
 import { getChecklist } from "@/server/campaign-checklist";
@@ -159,13 +160,14 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
   };
   const tabs = projectTabIds.filter((id) => panels[id]).map((id) => ({ id, label: project(`tabs.${id}`) }));
   const percent = allTasks.length ? Math.round((tasksDone / allTasks.length) * 100) : 0;
-  return <div className="space-y-4">
-    <Button variant="link" asChild className="h-auto min-h-11 px-0 text-muted-foreground max-lg:hidden lg:min-h-0"><Link href={`/workspaces/${tenantId}/campaigns`}><ArrowLeft className="size-4" aria-hidden="true" />{t("backToCampaigns")}</Link></Button>
-    {!archived && workspace && <div className="flex justify-end"><NextStep tenantId={tenantId} actions={[
+  const nextSteps: NextStepAction[] = !archived && workspace ? [
       ...eventsEnabled() && can(workspace.role, "communities:manage") && can(workspace.role, "campaigns:write") ? [{ label: "addEvent" as const, kind: "event" as const, project: { id: campaignId, name: campaign.name } }] : [],
       ...fundraisingEnabled() && can(workspace.role, "fundraising:manage") ? [{ label: "addFundraiser" as const, kind: "fundraiser" as const, project: { id: campaignId, name: campaign.name } }] : [],
-    ]} /></div>}
-    <ProjectOptions tenantId={tenantId} campaignId={campaignId} status={campaign.status} canChangeStatus={canActivate} teamEnabled={team !== null} backHref={`/workspaces/${tenantId}/campaigns`} />
+  ] : [];
+  return <div className="space-y-4">
+    <Button variant="link" asChild className="h-auto min-h-11 px-0 text-muted-foreground max-lg:hidden lg:min-h-0"><Link href={`/workspaces/${tenantId}/campaigns`}><ArrowLeft className="size-4" aria-hidden="true" />{t("backToCampaigns")}</Link></Button>
+    {nextSteps.length > 0 && <div className="flex justify-end max-lg:hidden"><NextStep tenantId={tenantId} actions={nextSteps} /></div>}
+    <ProjectOptions next={nextSteps} tenantId={tenantId} campaignId={campaignId} status={campaign.status} canChangeStatus={canActivate} teamEnabled={team !== null} backHref={`/workspaces/${tenantId}/campaigns`} />
     <ProjectSummaryCard name={campaign.name} type={t(`types.${campaign.type}`)} status={t(`statuses.${campaign.status}`)} activeLabel={t("statuses.active")} done={tasksDone} total={allTasks.length}
       progressLabel={project("tasksProgressLong", { done: tasksDone, total: allTasks.length, percent })} people={teamPeople.slice(0, 4).map((person) => person.name || initials(null))}
       moreLabel={teamPeople.length > 4 ? project("morePeople", { count: teamPeople.length - 4 }) : null} viewTeamLabel={project("viewTeam")} teamEnabled={team !== null} />

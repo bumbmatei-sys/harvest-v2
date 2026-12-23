@@ -8,7 +8,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { NextStep } from "@/components/next-step/next-step";
+import { NextStep, NextStepForm, NextStepItems } from "@/components/next-step/next-step";
+import type { NextStepAction } from "@/lib/next-step";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -60,7 +61,7 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
   hostedAvailable: boolean;
 }) {
   const t = useTranslations("CrmForms"), tb = useTranslations("CrmForms.bar");
-  const next = useTranslations("NextStep");
+  const next = useTranslations("NextStep"), [stepping, setStepping] = useState<NextStepAction | null>(null);
   const request = useCrmRequest();
   const [history, setHistory] = useState(() => startHistory(initial)), form = history.present;
   const signup = Boolean(newsletter);
@@ -177,6 +178,7 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
       </>}
       <DropdownMenu open={moreOpen} onOpenChange={setMoreOpen}><DropdownMenuTrigger asChild><PhoneRoundButton label={tb("more")} data-form-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
+          {canAddTask && <NextStepItems actions={[{ label: "followUpTask", kind: "reminder", what: next("what.followUp", { name: form.title }) }]} onPick={setStepping} />}
           {published && available ? <DropdownMenuItem asChild className="min-h-11"><a href={publicPath(publication?.slug ?? "")} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{tb("open")}</a></DropdownMenuItem>
             : <DropdownMenuItem className="min-h-11" onSelect={unavailable}><ExternalLink aria-hidden="true" />{tb("open")}</DropdownMenuItem>}
           <DropdownMenuItem className="min-h-11" disabled={!published || !available} onSelect={() => void copyLink()}><Copy aria-hidden="true" />{tb("copyLink")}</DropdownMenuItem>
@@ -187,6 +189,7 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
         // With the Draft label gone, the live and unchanged state shows here; it opens More.
         : mobile && <Button type="button" variant="outline" className="min-h-11 rounded-full px-3" onClick={() => setMoreOpen(true)} data-published-phone="">{tb("published")}</Button>}
     </div></ShellHeaderPortal>
+    {stepping && <NextStepForm tenantId={tenantId} action={stepping} onClose={() => setStepping(null)} />}
     {save === "conflict" && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("errors.conflict")}<Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("errors.reload")}</Button></AlertDescription></Alert>}
     {save === "rejected" && <Alert variant="destructive" role="alert"><AlertDescription>{t("errors.tooLarge")}</AlertDescription></Alert>}
     {save === "error" && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("errors.saveFailed")}<Button type="button" variant="outline" className="min-h-11" onClick={() => void flush()}>{t("errors.retry")}</Button></AlertDescription></Alert>}

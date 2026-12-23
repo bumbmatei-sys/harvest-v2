@@ -3,7 +3,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { ChevronRight, Ellipsis } from "lucide-react";
+import { ChevronRight, Ellipsis, Plus } from "lucide-react";
+import { NextStepForm } from "@/components/next-step/next-step";
+import type { NextStepAction } from "@/lib/next-step";
 import { openProjectTab } from "@/components/campaigns/project-tabs";
 import { ShellHeaderPortal } from "@/components/shell-header-slot";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -17,9 +19,10 @@ import { useRequest } from "@/hooks/use-request";
  * View team and Back to projects. Changing status only flips the campaign's state; nothing is published or sent, and a project without its place, dates
  * and time zone is refused with the server's message.
  */
-export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, teamEnabled, backHref }: {
-  tenantId: string; campaignId: string; status: "draft" | "active"; canChangeStatus: boolean; teamEnabled: boolean; backHref: string;
+export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, teamEnabled, backHref, next = [] }: {
+  tenantId: string; campaignId: string; status: "draft" | "active"; canChangeStatus: boolean; teamEnabled: boolean; backHref: string; /** "Next step" entries, shown first on a phone. */ next?: NextStepAction[];
 }) {
+  const n = useTranslations("NextStep"), [stepping, setStepping] = useState<NextStepAction | null>(null);
   const t = useTranslations("CampaignProject"), c = useTranslations("Campaigns"), a = useTranslations("CampaignWizard.activate"), request = useRequest(), router = useRouter();
   const [open, setOpen] = useState(false), [step, setStep] = useState<"menu" | "status">("menu"), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   async function choose(next: "draft" | "active") {
@@ -36,6 +39,8 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
       <SheetContent fit side="bottom" className="max-h-[85dvh] gap-3 overflow-y-auto rounded-t-2xl pb-6" data-project-sheet="">
         <SheetHeader><SheetTitle>{step === "menu" ? t("options") : t("statusSheet")}</SheetTitle><SheetDescription className="sr-only">{t("options")}</SheetDescription></SheetHeader>
         {step === "menu" ? <ItemGroup className="px-2">
+          {next.map((action) => !("href" in action) && <div key={action.label} role="listitem" className="lg:hidden"><Item size="sm" asChild><button type="button" className="min-h-11 w-full text-start" data-project-next={action.label} onClick={() => { setOpen(false); setStepping(action); }}>
+            <ItemContent><ItemTitle>{n(`actions.${action.label}`)}</ItemTitle></ItemContent><ItemActions><Plus className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions></button></Item></div>)}
           {canChangeStatus && <div role="listitem"><Item size="sm" asChild><button type="button" className="w-full text-start" onClick={() => setStep("status")}>
             <ItemContent><ItemTitle>{t("changeStatus")}</ItemTitle><ItemDescription>{c(`statuses.${status}`)}</ItemDescription></ItemContent><ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions></button></Item></div>}
           {teamEnabled && <div role="listitem"><Item size="sm" asChild><button type="button" className="w-full text-start" onClick={() => { setOpen(false); openProjectTab("team"); }}>
@@ -48,5 +53,6 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
         </div>}
       </SheetContent>
     </Sheet>
+    {stepping && <NextStepForm tenantId={tenantId} action={stepping} onClose={() => setStepping(null)} />}
   </>;
 }

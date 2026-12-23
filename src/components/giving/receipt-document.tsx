@@ -11,6 +11,9 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { NextStep } from "@/components/next-step/next-step";
+import type { NextStepAction } from "@/lib/next-step";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ReceiptDonorCard } from "./receipt-donor-card";
 import {
@@ -35,10 +38,10 @@ export type ReceiptSection = { number: string; currency: string; totalCents: str
  * date, the ministry's name and address, method and reference) beside the summary card (one total per currency), then the lines table and the donor
  * card, then the ministry's message and editable footer. Print hides everything but the document (globals.css `[data-print-document]`).
  */
-export function ReceiptDocument({ kind, title, date, ministry, donorName, sections, message, footer, pdfHref, back, footerHref, names, extra }: {
+export function ReceiptDocument({ kind, title, date, ministry, donorName, sections, message, footer, pdfHref, back, footerHref, names, next }: {
   kind: "receipt" | "statement"; title: string; date: string | null; ministry: ReceiptMinistry; donorName: string | null; sections: ReceiptSection[];
   message: string; footer: string; pdfHref: string; back: { href: string; label: string }; footerHref: string | null;
-  names: GivingNames; /** Actions that belong to this gift, beside Print. */ extra?: React.ReactNode;
+  names: GivingNames; /** What usually follows this gift. On a phone these, Print and the footer sit in the round menu. */ next?: { tenantId: string; actions: NextStepAction[] };
 }) {
   const t = useTranslations("ManualGiving"), format = useFormatter(), locale = useLocale();
   const destination = (entry: GivingEntry) => givingDestination(entry, names) ?? t("general");
@@ -57,14 +60,17 @@ export function ReceiptDocument({ kind, title, date, ministry, donorName, sectio
           </Link>
         </Button>
         <div className="flex flex-wrap gap-2 max-lg:w-full max-lg:[&>*]:min-h-11 max-lg:[&>*]:flex-1">
-          {extra}
-          {footerHref && <Button asChild variant="ghost">
+          {next && <NextStep tenantId={next.tenantId} actions={next.actions} phone={{ more: <>
+            {footerHref && <DropdownMenuItem asChild className="min-h-11"><Link href={footerHref}><Pencil aria-hidden="true" />{t("receipt.editFooter")}</Link></DropdownMenuItem>}
+            <DropdownMenuItem className="min-h-11" onSelect={() => window.print()}><Printer aria-hidden="true" />{t("receipt.print")}</DropdownMenuItem>
+          </> }} />}
+          {footerHref && <Button asChild variant="ghost" className={next && "max-lg:hidden"}>
             <Link href={footerHref}>
               <Pencil />
               {t("receipt.editFooter")}
             </Link>
           </Button>}
-          <Button variant="outline" type="button" onClick={() => window.print()}>
+          <Button variant="outline" type="button" className={next && "max-lg:hidden"} onClick={() => window.print()}>
             <Printer />
             {t("receipt.print")}
           </Button>

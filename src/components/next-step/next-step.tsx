@@ -3,8 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { CalendarPlus, Clock, DollarSign, PiggyBank, Plus, UserRound, UsersRound, type LucideIcon } from "lucide-react";
+import { CalendarPlus, Clock, DollarSign, Ellipsis, PiggyBank, Plus, UserRound, UsersRound, type LucideIcon } from "lucide-react";
 
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { ShellHeaderPortal } from "@/components/shell-header-slot";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { QuickEvent } from "@/components/quick-create/quick-event";
@@ -28,26 +30,33 @@ export function NextStepForm({ tenantId, action, onClose }: { tenantId: string; 
   return null;
 }
 
+/** The chosen actions as menu entries: in the "Next step" menu, or first in a page's own ••• on a phone. */
+export function NextStepItems({ actions, onPick }: { actions: NextStepAction[]; onPick: (action: NextStepAction) => void }) {
+  const t = useTranslations("NextStep");
+  return actions.map((action) => {
+    const Icon = icons[action.kind], label = t(`actions.${action.label}`);
+    return "href" in action
+      ? <DropdownMenuItem key={action.label} asChild className="min-h-11"><Link href={action.href} prefetch={false}><Icon aria-hidden="true" />{label}</Link></DropdownMenuItem>
+      : <DropdownMenuItem key={action.label} className="min-h-11" onSelect={() => onPick(action)}><Icon aria-hidden="true" />{label}</DropdownMenuItem>;
+  });
+}
+
 /**
  * "Next step" on a record (workflows PRD, contextual actions): the things that usually follow from it. A form opens over the page and closing it leaves
  * you where you were; a link carries `?from=` so the other screen can bring you back. The page passes only what this member may do.
+ * `phone` gives a page without its own ••• menu one in the phone's top bar, instead of the button; `phone.more` adds the page's other entries to it.
  */
-export function NextStep({ tenantId, actions, className }: { tenantId: string; actions: NextStepAction[]; className?: string }) {
+export function NextStep({ tenantId, actions, className, phone }: { tenantId: string; actions: NextStepAction[]; className?: string; phone?: { more?: React.ReactNode } }) {
   const t = useTranslations("NextStep");
   const [open, setOpen] = useState<NextStepAction | null>(null);
   if (!actions.length) return null;
+  const menu = (trigger: React.ReactNode, more?: React.ReactNode) => <DropdownMenu>
+    <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+    <DropdownMenuContent align="end" className="w-56" sheetTitle={t("button")}><NextStepItems actions={actions} onPick={setOpen} />{more}</DropdownMenuContent>
+  </DropdownMenu>;
   return <>
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild><Button type="button" variant="outline" className={cn("min-h-11", className)} data-next-step=""><Plus aria-hidden="true" />{t("button")}</Button></DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        {actions.map((action) => {
-          const Icon = icons[action.kind], label = t(`actions.${action.label}`);
-          return "href" in action
-            ? <DropdownMenuItem key={action.label} asChild className="min-h-11"><Link href={action.href} prefetch={false}><Icon aria-hidden="true" />{label}</Link></DropdownMenuItem>
-            : <DropdownMenuItem key={action.label} className="min-h-11" onSelect={() => setOpen(action)}><Icon aria-hidden="true" />{label}</DropdownMenuItem>;
-        })}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    {menu(<Button type="button" variant="outline" className={cn("min-h-11", phone && "max-lg:hidden", className)} data-next-step=""><Plus aria-hidden="true" />{t("button")}</Button>)}
+    {phone && <ShellHeaderPortal><div className="ms-auto lg:hidden">{menu(<PhoneRoundButton label={t("button")} data-next-step=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton>, phone.more)}</div></ShellHeaderPortal>}
     {open && <NextStepForm tenantId={tenantId} action={open} onClose={() => setOpen(null)} />}
   </>;
 }
