@@ -38,6 +38,34 @@ test("opening a draft and tapping its parts leaves the sent email as it was", as
   expect(sent((await stored()).content)).toBe(before);
 });
 
+test("words typed while the writing box is slow to load stay in the new part, and the subject keeps its own", async ({ page }) => {
+  test.setTimeout(300_000);
+  const { url, stored } = await draft(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(url);
+  const words = async () => (await stored()).content.blocks.filter((block) => block.type === "text").map((block) => JSON.stringify(block));
+  // The writing box is fetched the first time it is needed: hold that back.
+  let release = () => {};
+  const held = new Promise<void>((done) => { release = done; });
+  await expect(page.locator("[data-hydrated=true]")).toBeAttached();
+  await page.locator("[data-add-open]").click();
+  await expect(page.locator("[data-add=text]")).toBeVisible();
+  await page.route(/\/_next\/static\//, async (route) => { await held; await route.continue(); });
+  await page.locator("[data-add=text]").click();
+  await page.keyboard.type("Bring a friend");
+  await page.locator('[data-editor-row="mail"]').click();
+  const subject = page.locator("#nl-subject");
+  await subject.click();
+  await subject.press("End");
+  await page.keyboard.type(" at seven");
+  release();
+  await expect.poll(async () => (await words()).join(), { timeout: 30_000 }).toContain("Bring a friend");
+  await expect(page.locator("[data-cursor-holder]")).toHaveCount(0);
+  await expect(subject).toHaveValue("Youth night this Saturday at seven");
+  await expect(subject).toBeFocused();
+  expect((await words()).join()).not.toContain("at seven");
+});
+
 test("typing during a slow save is kept, and a deleted part comes back with Undo", async ({ page }) => {
   test.setTimeout(300_000);
   const { url, stored } = await draft(page);
@@ -109,6 +137,8 @@ test("on a phone: tall buttons, tools above the part, a merge tag that goes as o
   await page.keyboard.type("Bring");
   await expect.poll(async () => JSON.stringify((await stored()).content), { timeout: 30_000 }).toContain("Bring");
   await expect(page.locator("[data-cursor-holder]")).toHaveCount(0);
+  await page.keyboard.type(" a friend");
+  await expect.poll(async () => JSON.stringify((await stored()).content), { timeout: 30_000 }).toContain("Bring a friend");
   await saved(page);
   await page.keyboard.press("Escape");
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());

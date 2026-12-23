@@ -29,7 +29,7 @@ import { AddParts, type AddView } from "@/components/newsletter/editor/add-drawe
 import { SenderDrawer } from "@/components/newsletter/editor/sender-drawer";
 import { TemplatePicker } from "@/components/newsletter/template-picker";
 import { useCrmRequest } from "@/components/crm/request";
-import { emailDocumentSchema, httpsUrl, isEmailDocument, moveBlock, newId, withBrand, type BrandKit, type EmailBlock, type EmailDocument } from "@/lib/email/blocks";
+import { emailDocumentSchema, httpsUrl, isEmailDocument, moveBlock, newId, richParagraphs, withBrand, type BrandKit, type EmailBlock, type EmailDocument } from "@/lib/email/blocks";
 import { inboxCheck } from "@/lib/email/inbox-check";
 import { blankDocument, templateDocument, type TemplateId } from "@/lib/email/templates";
 import { commit, redo, startHistory, undo } from "@/lib/crm-forms";
@@ -189,15 +189,29 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     changeBlocks((list) => { const chosen = list.findIndex((x) => x.id === selected), foot = list.findIndex((x) => x.type === "footer"), at = chosen >= 0 ? chosen + 1 : foot >= 0 ? foot : list.length;
       return [...list.slice(0, at), block, ...list.slice(at)]; });
     setSelected(block.id); setPanel(null); setAddView("tiles"); setAnnouncement(e("added", { label: types(block.type) }));
+    // Words typed while the writing box loads go into this part itself, never into whatever has the cursor by then.
+    let handed = false;
+    const hand = () => {
+      if (handed || !holder) return;
+      handed = true; taking.current = false;
+      const words = holder.value;
+      holder.remove();
+      if (words) patchPart(block.id, { doc: richParagraphs(...words.split("\n")) });
+    };
+    // Moving on (to the subject, say) hands the words over at once, and the cursor stays where the person put it.
+    holder?.addEventListener("blur", hand);
     // Once the drawer has gone and the page can scroll again.
     setTimeout(() => {
       const added = document.querySelector<HTMLElement>(`[data-email-canvas] [data-block="${block.id}"]`);
-      added?.scrollIntoView({ block: "center" });
+      if (!handed) added?.scrollIntoView({ block: "center" });
       // The writing box is loaded the first time it is needed, so wait for it.
-      const take = (left: number) => { const box = added?.querySelector<HTMLElement>("[contenteditable=true]");
+      const take = (left: number) => { if (handed) return;
+        const box = added?.querySelector<HTMLElement & { editor?: { state: { doc: { content: { size: number } } }; commands: { setTextSelection: (at: number) => void }; view: { focus: () => void } } }>("[contenteditable=true]");
         if (!box && left) return void setTimeout(() => take(left - 1), 200);
-        if (box) { box.focus({ preventScroll: true }); if (holder?.value) document.execCommand("insertText", false, holder.value); }
-        holder?.remove(); taking.current = false; };
+        const mine = document.activeElement === holder;
+        flushSync(hand);
+        // The cursor goes on only from the unseen box, to the end of what was typed.
+        if (mine && box?.editor) { box.editor.commands.setTextSelection(box.editor.state.doc.content.size); box.editor.view.focus(); } };
       if (block.type === "text") take(50);
     }, 350);
   }
