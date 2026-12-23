@@ -340,6 +340,18 @@ async function nextPosition(tx: Transaction, tenantId: string, stageId: string) 
   return max + 1;
 }
 
+/** Deals whose name matches, across every pipeline that is not archived: the global search. Read only (no default pipeline is made). */
+export function searchDealsByName(db: Database, userId: string, workspace: string, search: string, limit: number) {
+  const q = z.string().trim().min(1).max(100).parse(search);
+  return withTenant(db, userId, uuidInput.parse(workspace), "opportunities:read", async (tx, tenantId) => {
+    const stageIds = (await loadPipelines(tx, tenantId, false)).flatMap((pipeline) => pipeline.stages.map((stage) => stage.id));
+    if (!stageIds.length) return { rows: [] };
+    return { rows: await tx.select({ id: opportunities.id, name: opportunities.name }).from(opportunities)
+      .where(and(eq(opportunities.tenantId, tenantId), isNull(opportunities.archivedAt), inArray(opportunities.stageId, stageIds), ilike(opportunities.name, likePattern(q))))
+      .orderBy(desc(opportunities.updatedAt), desc(opportunities.id)).limit(limit) };
+  });
+}
+
 export function createDeal(db: Database, userId: string, workspace: string, data: DealInput) {
   const parsed = dealInput.safeParse(data);
   if (!parsed.success) throw parsed.error.issues.some((issue) => issue.message === "RELATION_REQUIRED") ? new AccessError(400, message("Errors.linkADealToAPersonOrCompany")) : invalidDeal();
