@@ -2,6 +2,7 @@
 "use client";
 import { useCategoryName } from "./use-category-name";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { printableDay } from "@/lib/calendar-day";
 import { Ellipsis, Pencil, Trash2 } from "lucide-react";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
@@ -57,7 +58,7 @@ function EntryBody({ entry, title, campaign, state }: { entry: LedgerEntry; titl
   const t = useTranslations("Ledger"), format = useFormatter(), locale = useLocale(), categoryName = useCategoryName();
   const signed = signedCents(entry), incoming = BigInt(signed) > 0n, Icon = ledgerIcon[entry.kind];
   const details = [
-    { key: "date", label: t("fields.date"), value: format.dateTime(dayDate(entry.date), { dateStyle: "long" }) },
+    { key: "date", label: t("fields.date"), value: format.dateTime(printableDay(dayDate(entry.date)), { dateStyle: "long" }) },
     { key: "type", label: t("fields.type"), value: t(`types.${entry.type}`) },
     ...(entry.kind === "expense" ? [{ key: "category", label: t("fields.category"), value: categoryName(entry.category) }] : []),
     { key: "campaign", label: t("campaign"), value: campaign ?? t("none") },

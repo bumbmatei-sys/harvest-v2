@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { printableDay } from "@/lib/calendar-day";
 import {
   CalendarClock,
   CalendarX,
@@ -108,7 +109,7 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
 
   const donor = (schedule: RecurrenceSchedule) => schedule.contactId ? names[schedule.contactId] ?? t("recurring.notNamed") : schedule.supporterName ?? t("recurring.notNamed");
   const getStatus = (schedule: RecurrenceSchedule): Status => summary.get(schedule.id)!.expected.length ? "expected" : recurrenceActive(schedule, today) ? "settled" : "ended";
-  const day = (value: string) => format.dateTime(dayDate(value), { dateStyle: "medium" });
+  const day = (value: string) => format.dateTime(printableDay(dayDate(value)), { dateStyle: "medium" });
   const record = (schedule: RecurrenceSchedule, due: RecurrenceOccurrence | null) => setRecording({
     person: schedule.contactId ? { id: schedule.contactId, label: donor(schedule) } : null, supporterName: schedule.supporterName,
     amountCents: schedule.amountCents, currency: schedule.currency, giftDate: due?.dueOn,

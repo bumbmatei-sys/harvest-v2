@@ -1,6 +1,7 @@
 "use client";
 import { useId, useRef, useState } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { printableDay } from "@/lib/calendar-day";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
@@ -118,7 +119,7 @@ export function TransactionDetail({ row, projectName, currency, other, onEdit, o
     {row.reference && <Line label={t("detail.reference")} value={row.reference} />}
     <Line label={t("detail.project")} value={projectName} />
     <Line label={expense ? t("detail.description") : t("detail.donor")} value={row.name || (expense ? t("symbols.empty") : t("anonymous"))} />
-    <Line label={t("detail.date")} value={format.dateTime(dayDate(row.date), { dateStyle: "long" })} />
+    <Line label={t("detail.date")} value={format.dateTime(printableDay(dayDate(row.date)), { dateStyle: "long" })} />
     <Line label={expense ? t("detail.category") : t("detail.method")} value={(expense ? t(`categories.${row.detail}`) : row.detail) || t("symbols.empty")} />
     <Line label={t("detail.amount")} value={wholeMoney(row.amountCents, currency, locale)} />
     {expense && <>

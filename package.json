@@ -12,6 +12,7 @@
     "lint": "eslint . --max-warnings=0 && tsx scripts/check-source.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --project unit",
+    "test:zones": "TZ=Europe/Bucharest vitest run --project unit calendar-day && TZ=America/Los_Angeles vitest run --project unit calendar-day",
     "test:rls": "vitest run --project integration",
     "rehearse:u01": "tsx scripts/rehearse-u01.ts",
     "test:e2e": "playwright test",
