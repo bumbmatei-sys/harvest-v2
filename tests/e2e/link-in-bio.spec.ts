@@ -245,9 +245,11 @@ test("editor, public page, click counts, Message me and messages", async ({ page
   await expect(page.locator("[data-bio-message]")).toContainText("Could someone call me about baptism?", { timeout: 90_000 });
   await expect(page.locator("[data-bio-message]")).toContainText("ana@example.test");
   await audit(page, "messages", "[data-bio-messages]");
-  await page.getByRole("button", { name: "Mark handled" }).click();
+  await page.getByRole("button", { name: /^More actions for/ }).first().click();
+  await page.getByRole("menuitem", { name: "Mark handled" }).click();
   await expect(page.getByText("Handled", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await page.getByRole("button", { name: /^More actions for/ }).first().click();
+  await page.getByRole("menuitem", { name: "Delete" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByText("No messages yet")).toBeVisible();
 

@@ -10495,7 +10495,7 @@
     "pageTitle": "Your page",
     "typeLabel": "Your page",
     "back": "Home",
-    "stepsLabel": "Link in bio steps",
+    "stepsLabel": "Your page steps",
     "preview": "Preview",
     "previewHeading": "Page preview",
     "details": {
@@ -10760,13 +10760,13 @@
     },
     "inbox": {
       "title": "Messages",
-      "back": "Back to link in bio",
+      "back": "Your page",
       "empty": "No messages yet",
       "emptyBody": "Messages sent from your page appear here for 90 days.",
       "off": "Message me is not available in this environment, so no new messages arrive.",
       "from": "From {name}",
       "received": "Received {when}",
-      "expires": "Removed {when}",
+      "expires": "Will be removed on {when}",
       "new": "New",
       "handled": "Handled",
       "markHandled": "Mark handled",
@@ -10780,7 +10780,8 @@
       "newPerson": "New person",
       "knownPerson": "Existing person",
       "retention": "Kept for 90 days, then removed.",
-      "loadError": "Messages could not be loaded."
+      "loadError": "Messages could not be loaded.",
+      "more": "More actions for {name}"
     },
     "public": {
       "photoAlt": "{name}",
@@ -10859,7 +10860,7 @@
       "shareClose": "Close"
     },
     "mode": {
-      "unavailable": "Link in bio is not available in this environment."
+      "unavailable": "Your page is not available in this environment."
     },
     "publishing": {
       "heading": "Publish",
@@ -13218,7 +13219,7 @@
       "reason": "Reason",
       "note": "Details",
       "page": "Page",
-      "pageRef": "Link in bio {ref}",
+      "pageRef": "Your page {ref}",
       "reported": "Reported",
       "giving": "Giving details",
       "actions": "Actions",
