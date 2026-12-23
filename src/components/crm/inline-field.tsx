@@ -58,7 +58,7 @@ export function InlineField({ field, label, icon, value, type = "text", multilin
   // Phone record pages (M4, prototype `.pm-kv`): a 44px row with the label left, the value right and a hairline under it.
   return <div data-record-row="" data-record-field={field} className={cn("group/field grid items-center gap-x-3", hideLabel ? "grid-cols-1" : "grid-cols-[minmax(0,auto)_minmax(0,1fr)]",
     // An email is too long to share a phone row with its label and two buttons: the label sits above it and it keeps to one line.
-    type === "email" && "phone-page:grid-cols-1 phone-page:[&_label]:min-h-0 phone-page:[&_label]:pt-2")}>
+    type === "email" && !empty && "phone-page:grid-cols-1 phone-page:[&_label]:min-h-0 phone-page:[&_label]:pt-2")}>
     <label htmlFor={editing ? id : undefined} title={description || undefined} className={cn("flex min-h-8 items-center gap-2 text-xs text-muted-foreground [&_svg]:size-3.5 [&_svg]:shrink-0 phone-page:min-h-11 phone-page:[&_svg]:hidden", hideLabel && "sr-only")}>{icon}<span className="truncate">{label}</span>{required && <span aria-hidden="true" className="text-destructive">{t("requiredMark")}</span>}</label>
     {/* The values end on one line at the card's right edge (their own padding is pulled out). */}
     <div className={cn("min-w-0", !editing && (hideLabel ? "-mx-2" : "-mr-2"), !editing && type === "email" && "phone-page:-ml-2")}>

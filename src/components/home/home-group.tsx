@@ -11,13 +11,13 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
  * The Home's collapsible group (the founder's navigation reference, UI rework R2): a 44px header (chevron and name, an optional + at the end) over a
  * list that folds away. Shared by the ministry and the personal Home. The open state is the caller's, so the page can remember it per person.
  */
-export function HomeGroup({ id, title, open, onOpenChange, action, children }: { id: string; title: string; open: boolean; onOpenChange: (open: boolean) => void;
-  action?: { label: string; href?: string; onClick?: () => void }; children: React.ReactNode }) {
+export function HomeGroup({ id, title, open, onOpenChange, action, className, children }: { id: string; title: string; open: boolean; onOpenChange: (open: boolean) => void;
+  action?: { label: string; href?: string; onClick?: () => void }; className?: string; children: React.ReactNode }) {
   const headId = `home-group-${id}`;
   const button = "-me-[13px] text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 flex size-11 items-center justify-center rounded-xl outline-none focus-visible:ring-[3px]";
   return (
     <Collapsible open={open} onOpenChange={onOpenChange} asChild>
-      <section data-home-group={id} aria-labelledby={headId} className="-mx-4 border-t border-[var(--hv-row-line)] px-[15px] py-1.5">
+      <section data-home-group={id} aria-labelledby={headId} className={cn("-mx-4 border-t border-[var(--hv-row-line)] px-[15px] py-1.5", className)}>
         <div className="flex min-h-11 items-center gap-1.5">
           <h2 id={headId} className="flex min-w-0 flex-1">
             <CollapsibleTrigger className="text-muted-foreground flex min-h-11 flex-1 items-center gap-1.5 text-start text-[13px] font-[550] outline-none focus-visible:underline">

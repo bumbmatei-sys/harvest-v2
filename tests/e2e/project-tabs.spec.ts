@@ -20,6 +20,8 @@ async function member(browser: Browser, name: string) {
   const email = await signIn(page, `${name}-${randomUUID()}@example.test`);
   return { context, page, email };
 }
+/** "Tools" under the project's •••: a row of the phone's drawer, an item of the menu from 1024px. */
+const toolsEntry = (page: Page) => page.getByRole("button", { name: "Tools" }).or(page.getByRole("menuitem", { name: "Tools" }));
 async function colorMode(page: Page, mode: "light" | "dark") {
   await page.evaluate((value) => localStorage.setItem("harvest-color-mode", value), mode);
   await page.reload();
@@ -153,7 +155,8 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
       await expect(page.locator("[data-project-sheet]")).toContainText("Assigned tasks");
       await page.keyboard.press("Escape");
       await page.getByRole("button", { name: "Project options" }).click();
-      await page.getByRole("button", { name: "View team" }).click();
+      // A menu from 1024px, a sheet below it.
+      await page.getByRole("menuitem", { name: "View team" }).or(page.getByRole("button", { name: "View team" })).click();
       await expect(tabs.getByRole("tab", { name: "Team", exact: true })).toHaveAttribute("aria-selected", "true");
       await expect(page.locator("[data-project-sheet]")).toHaveCount(0);
       // Arrow keys move between tabs (the shared Tabs), and the open tab follows the address after mount.
@@ -193,20 +196,27 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
         await expect(who.page.locator("[data-project-metrics] [data-metric=tasks]")).toContainText("2 of 4");
         await expect(who.page.getByRole("button", { name: /Activate|Return to draft/ })).toHaveCount(canManage && size.width >= 1024 ? 1 : 0);
         await who.page.getByRole("button", { name: "Project options" }).click();
-        await expect(who.page.getByRole("button", { name: "Change status" })).toHaveCount(canManage ? 1 : 0);
-        await expect(who.page.getByRole("link", { name: "Back to projects" }).last()).toBeVisible();
+        // From 1024px a menu (the status choices under their label); below it, a sheet with a Change status row.
+        if (size.width >= 1024) {
+          const menu = who.page.locator("[data-project-menu]");
+          await expect(menu.getByRole("menuitem", { name: "Back to projects" })).toBeVisible();
+          await expect(menu.getByText("Change status")).toHaveCount(canManage ? 1 : 0);
+        } else {
+          await expect(who.page.getByRole("button", { name: "Change status" })).toHaveCount(canManage ? 1 : 0);
+          await expect(who.page.getByRole("link", { name: "Back to projects" }).last()).toBeVisible();
+        }
         await who.page.keyboard.press("Escape");
       }
     }
     // The tools decide what the screen shows: an owner turns Budget off and back on from the header's menu; a member is not offered the choice.
     await plain.page.goto(url);
     await plain.page.getByRole("button", { name: "Project options" }).click();
-    await expect(plain.page.getByRole("button", { name: "Tools" })).toHaveCount(0);
+    await expect(toolsEntry(plain.page)).toHaveCount(0);
     await plain.page.keyboard.press("Escape");
     // A tool that already holds something cannot be hidden: the budget has lines, so its switch is locked and says why.
     await page.goto(url);
     await page.getByRole("button", { name: "Project options" }).click();
-    await page.getByRole("button", { name: "Tools" }).click();
+    await toolsEntry(page).click();
     const sheet = page.locator("[data-project-sheet]");
     await expect(sheet.getByRole("switch", { name: "Budget", exact: true })).toBeDisabled();
     await expect(sheet.getByText("Has data, stays shown").first()).toBeVisible();
@@ -228,7 +238,7 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
       const tabs = page.getByRole("tablist", { name: "Project sections" });
       const budgetTool = async (on: boolean) => {
         await page.getByRole("button", { name: "Project options" }).click();
-        await page.getByRole("button", { name: "Tools" }).click();
+        await toolsEntry(page).click();
         const toggle = sheet.getByRole("switch", { name: "Budget", exact: true });
         await expect(toggle).toHaveAttribute("aria-checked", String(!on));
         await toggle.click();

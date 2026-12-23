@@ -8,7 +8,7 @@ import { fileKey, publicFilePath } from "../../src/lib/files";
 import { S3Storage } from "../../src/server/storage/s3";
 import { withTenant } from "../../src/server/tenancy";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
-import { confirmUpload, createUpload, fileDownload, listFiles, publicDownload } from "../../src/server/files/service";
+import { confirmUpload, createUpload, fileDownload, filePicture, listFiles, publicDownload } from "../../src/server/files/service";
 vi.mock("server-only", () => ({}));
 let fixture: Awaited<ReturnType<typeof testDatabase>>;
 let mock: Awaited<ReturnType<typeof storageMock>>;
@@ -64,6 +64,9 @@ describe("files: PostgreSQL forced RLS and membership authorization", () => {
     try {
       await expect(createUpload(fixture.db, storage, "alice", tenantB, input)).rejects.toMatchObject({ status: 403 });
       await expect(fileDownload(fixture.db, storage, "alice", tenantB, foreign.file.id)).rejects.toMatchObject({ status: 403 });
+      // The address that hands a picture's bytes to the page has the download's rights and serves ready pictures only.
+      await expect(filePicture(fixture.db, storage, "alice", tenantB, foreign.file.id)).rejects.toMatchObject({ status: 403 });
+      await expect(filePicture(fixture.db, storage, "alice", tenantA, foreign.file.id)).rejects.toMatchObject({ status: 404 });
       await expect(fileDownload(fixture.db, storage, "alice", tenantA, foreign.file.id)).rejects.toMatchObject({ status: 404 });
       await expect(confirmUpload(fixture.db, storage, "alice", tenantA, foreign.file.id)).rejects.toMatchObject({ status: 404 });
       await putMember(fixture.db, "bob", tenantB, "files-alice@example.test", "member");

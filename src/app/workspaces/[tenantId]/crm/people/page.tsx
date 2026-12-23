@@ -46,6 +46,6 @@ export default async function PeoplePage({ params, searchParams }: { params: Pro
     emptyImport={can(workspace.role, "crm:import") ? <Button size="responsive" variant="outline" asChild><Link href={`/workspaces/${tenantId}/crm/imports?entity=person`}><Upload aria-hidden="true" />{t("importSpreadsheet")}</Link></Button> : undefined}
     create={<ContactForm tenantId={tenantId} />} viewOnly={writable ? null : t("viewOnlyPeople")} notice={notice} state={list.state} viewId={viewId} query={query}
     parts={parts} related={list.related} views={parts.summaries} current={parts.summaries.find((view) => view.id === current.id)!} modified={modified} writable={writable} rows={rows}
-    sourceAccess={can(workspace.role, "contacts:sources_read")} peopleTags={list.tags} followUps={can(workspace.role, "followup:work")}
+    sourceAccess={can(workspace.role, "contacts:sources_read")} peopleTags={list.tags} peopleKinds={list.kindsPresent} followUps={can(workspace.role, "followup:work")}
     copy={{ searchLabel: t("searchPeople"), searchPlaceholder: t("searchPeoplePlaceholder", { organizations: workspace.peopleOrganizations ? "on" : "off" }), noMatch: t("noMatchingPeople"), pageEmpty: t("noPeopleOnThisPage"), emptyTitle: t("everyConnectionStartsSomewhere"), emptyDescription: t("addYourFirstPerson"), pages: t("peoplePages"), privacy: t("privacyNote") }} />;
 }

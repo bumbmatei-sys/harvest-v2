@@ -63,23 +63,28 @@ test("ministry Home body: quick cards, groups, real task completion, Customize H
   // A group folds and opens again.
   const pinned = body.locator('[data-home-group="pinned"]');
   await pinned.getByRole("button", { name: "Pinned" }).click();
-  await expect(pinned.getByText("Nothing pinned yet")).toBeHidden();
+  await expect(pinned.getByText("Pin people and projects from their ••• menu")).toBeHidden();
+  // Opening again is the last of these two saves: once it is answered, nothing is waiting.
+  const opened = page.waitForResponse((response) => response.request().method() === "PUT" && (response.request().postData() ?? "").includes('"collapsedGroups":[]') && response.ok());
   await pinned.getByRole("button", { name: "Pinned" }).click();
-  await expect(pinned.getByText("Nothing pinned yet")).toBeVisible();
+  await opened;
+  await expect(pinned.getByText("Pin people and projects from their ••• menu")).toBeVisible();
   // Folded groups are saved per person: fold Pinned, reload, it stays folded.
-  const saved = () => page.waitForResponse((response) => /\/home-layout\/favorites$/.test(response.url()) && response.request().method() === "PUT" && response.ok());
-  await Promise.all([saved(), pinned.getByRole("button", { name: "Pinned" }).click()]);
-  await expect(pinned.getByText("Nothing pinned yet")).toBeHidden();
+  // Saves go one at a time, so wait for the one that carries the fold, not for an earlier tap's answer.
+  const saved = (part: string) => page.waitForResponse((response) => /\/home-layout\/favorites$/.test(response.url()) && response.request().method() === "PUT" && response.ok()
+    && (response.request().postData() ?? "").includes(part));
+  await Promise.all([saved('"collapsedGroups":["pinned"]'), pinned.getByRole("button", { name: "Pinned" }).click()]);
+  await expect(pinned.getByText("Pin people and projects from their ••• menu")).toBeHidden();
   await page.reload();
-  await expect(body.locator('[data-home-group="pinned"]').getByText("Nothing pinned yet")).toBeHidden();
+  await expect(body.locator('[data-home-group="pinned"]').getByText("Pin people and projects from their ••• menu")).toBeHidden();
   await body.locator('[data-home-group="pinned"]').getByRole("button", { name: "Pinned" }).click();
-  await expect(body.locator('[data-home-group="pinned"]').getByText("Nothing pinned yet")).toBeVisible();
+  await expect(body.locator('[data-home-group="pinned"]').getByText("Pin people and projects from their ••• menu")).toBeVisible();
 
   // Customize Home picks the favorites.
   await body.getByRole("button", { name: "Customize Home" }).last().click();
   const sheet = page.getByRole("dialog", { name: "Customize Home" });
   await expect(sheet).toBeVisible();
-  await Promise.all([saved(), sheet.locator('[data-home-customize-app="people"]').click()]);
+  await Promise.all([saved('"favorites":'), sheet.locator('[data-home-customize-app="people"]').click()]);
   await sheet.getByRole("button", { name: "Done" }).click();
   await expect(body.locator("[data-home-favorite]")).toHaveText(["Calendar", "Giving", "Communities"]);
   // The choice is saved per person: it is still there after a reload.

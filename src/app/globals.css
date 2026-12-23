@@ -165,7 +165,7 @@
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"]:has(:is([data-slot="input-group"], [data-slot="input"][type="search"]))::before {
     inset: 0; border-radius: 13px; border-color: var(--hv-search-line); background: var(--hv-search); box-shadow: var(--hv-search-shadow); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"]:has(:focus-visible)::before { border-color: var(--hv-search-focus); box-shadow: 0 0 0 3px var(--hv-search-ring); }
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] :is([data-slot="input-group"], [data-slot="input"][type="search"]) { border-radius: 13px; height: 45px; font-size: 15px; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] :is([data-slot="input-group"], [data-slot="input"][type="search"]) { border-radius: 13px; height: 45px; font-size: 16px; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] input::placeholder { color: var(--hv-search-ph); }
   /* The filter button inside the field and the ••• beside it are plain icons (no circle), 35px wide visually and 44px to tap. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="chips-end"], [data-phone-slot="actions"]) [data-round]::before { border-color: transparent; background: transparent; box-shadow: none; }
@@ -173,6 +173,8 @@
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] [data-round]::before { inset: 0; border-radius: 13px; background: var(--secondary); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="chips-end"], [data-phone-slot="actions"]) [data-round][data-active="true"]::before { border-color: transparent; background: var(--hv-filter-on); }
   /* The list as the reference's card: white, radius 15, the rows divided, a 40px tinted initial, 15px name and 12px caption. */
+  /* The People list's selection bar pins under the header band (the pinned search and its curve), never over it. */
+  [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-selection-bar] { top: calc(var(--phone-list-top, 0px) + 73px); z-index: 4; }
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] { background: transparent; border-radius: 0; }
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] > li { padding: 0; border-color: var(--hv-row-line); }
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] [data-slot="avatar"] { width: 32px; height: 32px; border: 0; background: var(--hv-initial-bg); }
@@ -247,6 +249,11 @@
   /* A search with no ••• beside it runs to the right gutter; actions nested in a screen's own row (Calendar's title row) are not beside it. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not(:has(> [data-phone-slot="actions"], > [data-phone-flat] > [data-phone-slot="actions"], > [data-phone-flat] > [data-phone-flat] > [data-phone-slot="actions"])) [data-phone-slot="lead"] { grid-column: 1 / -1; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="lead"], [data-phone-slot="actions"], [data-phone-slot="chips-end"]) { position: sticky; top: calc(var(--phone-list-top, 0px) + 16px); z-index: 6; }
+  /* One header band height (founder's mockup): a tool screen's search sits as close under its title as Home's does, 6px above where the lines above put it. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:has([data-phone-slot="lead"]) :is([data-phone-slot="lead"], [data-phone-slot="actions"], [data-phone-slot="chips-end"]) { margin-top: -6px; top: calc(var(--phone-list-top, 0px) + 10px); }
+  /* Search fields on a phone: 16px text everywhere (under 16px an iPhone zooms the page in) and one gap between the icon and the words. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] input[type="search"] { font-size: 16px; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] [data-slot="input"][type="search"] { padding-left: 40px; }
   :root:not([data-theme="dark"]) :is(.phone-header-curve, [data-unified-phone] [data-phone-list-head]) { --hv-search-fill: var(--card); }
   /* The search: a filled field with no border and a 20px icon. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"]:has(:is([data-slot="input-group"], [data-slot="input"][type="search"]))::before { border-color: transparent; box-shadow: none; background: var(--hv-search-fill, var(--muted)); }
@@ -316,11 +323,11 @@
   /* No helper paragraph under the title on a phone; it stays for screen readers. */
   [data-phone-form] [data-slot="dialog-description"] { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 }
-/* EditorShell below lg (WCAG 2.4.11 Focus Not Obscured): the shared step bar (EditorStepBar: sticky at 0.5rem, about 3.75rem tall) and the
-   StickySaveBar (sticky at 0.5rem from the bottom, about 4.5rem tall) would cover a field that keyboard focus scrolls to an edge, so the scroll
-   container keeps that room clear. One rule for every editor, keyed to the shell's own bar; never per screen. */
+/* EditorShell below lg (WCAG 2.4.11 Focus Not Obscured): the StickySaveBar (sticky at 0.5rem from the bottom, about 4.5rem tall) would cover a field
+   that keyboard focus scrolls to the edge, so the scroll container keeps that room clear. One rule for every editor, keyed to the shell; never per screen.
+   The step circles at the top scroll away with the page. */
 @media (max-width: 1023.98px) {
-  :is(html, #main-content):has([data-editor-hosted] > [data-slot="editor-step-bar"]) { scroll-padding-top: 5rem; scroll-padding-bottom: 5.5rem; }
+  :is(html, #main-content):has([data-editor-hosted] > [data-editor-phone-steps]) { scroll-padding-bottom: 5.5rem; }
 }
 body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-ui), Arial, Helvetica, sans-serif; font-size: 14px; }
 @layer base { * { border-color: var(--border); } }
@@ -346,6 +353,12 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip][data-variant="secondary"]::before { background: color-mix(in srgb, var(--foreground) 10%, transparent); border-color: var(--border); box-shadow: none; }
   :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip]:hover::before { background: color-mix(in srgb, var(--foreground) 6%, transparent); }
 }
+/* Keyboard focus on a phone: the compact buttons, filter chips, ••• and the People star draw their own box-shadow (or none), which takes the ring
+   away, so it is an outline on what is drawn. */
+@media (max-width: 1023.98px) {
+  :where([data-density="compact"]) [data-button]:focus-visible::before { outline: 2px solid var(--ring) !important; outline-offset: 1px; }
+  [data-phone-list-head] [data-chip]:focus-visible, [data-phone-more]:focus-visible { outline: 2px solid var(--ring) !important; outline-offset: 1px; }
+}
 [data-slot="sidebar-menu-button"][data-active="true"] { background: var(--sidebar-accent); }
 [data-quiet-focus]:focus-visible { box-shadow: none !important; outline: none !important; }
 /* The ministry menu's highlights are a softer tone of the accent: the open page's row, and the switcher while hovered or open (founder, 22 Dec 2026). */
@@ -354,6 +367,8 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 [data-slot="button"] { transition-duration: 150ms; transition-timing-function: cubic-bezier(.4,0,.2,1); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 /* The phone dock without its pill row (a section with one page, founder 11 Dec 2026): the content keeps only the tab bar's height free. */
+/* Phones, writing: the keyboard row takes the bottom edge, so the Save and Discard bar waits until the keyboard is closed. */
+@media (max-width: 1023px) { body:has([data-docs-keyboard-bar]) [data-slot="sticky-save-bar"] { display: none; } }
 :root:has([data-phone-dock]:not([data-dock-row])) { --phone-dock-space: 6rem; }
 /* The unified dock's content space: the reference's main keeps 110px free at the bottom. */
 :root:has([data-phone-dock][data-unified-dock]) { --phone-dock-space: 110px; }
@@ -457,3 +472,38 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 }
 /* A 44px touch height around the 26px switch (the library rounds to 43). */
 .lg-switch::before { top: -10px; bottom: -10px; }
+
+/* The gliding glass selection (ui/glass-selection.tsx). While it is drawn (`data-glass-on`), it carries the chosen item's fill, so the item itself draws
+   none, and the items lie above it. */
+[data-glass-on] > :not([data-glass-selection], .absolute) { position: relative; z-index: 1; }
+[data-glass-on][data-glass-on] :is([data-chip], [data-slot="toggle-group-item"]):is([aria-current]:not([aria-current="false"]), [aria-pressed="true"], [aria-checked="true"], [data-state="on"]),
+[data-glass-on][data-glass-on] :is([data-chip], [data-slot="toggle-group-item"]):is([aria-current]:not([aria-current="false"]), [aria-pressed="true"], [aria-checked="true"], [data-state="on"])::before { background: transparent !important; }
+[data-glass-on] [data-slot="tabs-trigger"][data-state="active"] [data-slot="tabs-trigger-pill"] { background: transparent !important; }
+[data-glass-on] > [data-dock-chosen] { background-image: none !important; }
+/* Never the keyboard ring, which is a box-shadow. */
+[data-glass-on] > [data-dock-chosen]:not(:focus-visible) { box-shadow: none !important; }
+/* The ring on the chosen bar item takes the pill's own text colour: the theme's ring colour is too close to the pill (3:1 needed, dark above all). */
+[data-phone-tabs] > [data-dock-chosen]:focus-visible { --tw-ring-color: var(--hv-dock-active-fg); }
+/* In dark the material would lift the bar and the round + to grey: keep the lit edge and the gliding selection, and the mockup's near-black fill. */
+:is([data-theme="dark"], .dark) [data-glass-rim] .lg-glass { background-color: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+[data-glass-on][data-glass-on] :is([aria-current]:not([aria-current="false"]), [data-state="on"]) [data-glass-target] { background: transparent !important; box-shadow: none !important; }
+/* While a tapped link's page loads, its item reads as chosen and the one being left reads as not. */
+[data-glass-moving][data-glass-moving] > [data-dock-chosen]:not([data-glass-pending]) { color: var(--hv-dock-icon) !important; }
+[data-glass-moving] > [data-dock-chosen]:not([data-glass-pending]) svg { filter: none !important; }
+[data-glass-moving][data-glass-moving] > [data-phone-tab][data-glass-pending] { color: var(--hv-dock-active-fg) !important; }
+[data-glass-moving] > [data-phone-tab][data-glass-pending] svg:first-child { filter: var(--hv-dock-icon-glow) !important; }
+[data-glass-moving][data-glass-moving] [data-community-tab]:not([data-glass-pending]) { color: var(--control-muted) !important; }
+[data-glass-moving][data-glass-moving] [data-community-tab][data-glass-pending] { color: var(--control-fg) !important; }
+
+/* Buttons as light glass (founder, 22 Dec 2026): each keeps its own colour and size; a lit top edge, and on the see-through ones a soft frost of what is
+   behind. Text links, ghost buttons and list rows stay plain. The real Glisse material is kept for the bars, switchers and round + (it costs more). 
+   The edge is a background image, never a box-shadow: these rules are unlayered and would take the focus ring and the buttons' own shadows with them. */
+@media (prefers-reduced-motion: no-preference) and (prefers-reduced-transparency: no-preference) {
+  /* A compact button (44px target) draws its pill on ::before, so the glass goes there; elsewhere on the button itself. */
+  :where(:not([data-density="compact"] *)):where([data-button]:not([data-chip], .h-auto)):is([data-variant="default"], [data-variant="destructive"], [data-variant="secondary"], [data-variant="outline"]) { background-image: linear-gradient(to bottom, var(--hv-tile-glint, transparent) 0 1px, transparent 1px calc(100% - 1px), color-mix(in srgb, var(--foreground) 6%, transparent) calc(100% - 1px)); }
+  :where(:not([data-density="compact"] *)):where([data-button]:not([data-chip], .h-auto)):is([data-variant="secondary"], [data-variant="outline"]) { -webkit-backdrop-filter: blur(8px) saturate(1.4); backdrop-filter: blur(8px) saturate(1.4); }
+  [data-density="compact"] [data-button]:is([data-variant="default"], [data-variant="destructive"], [data-variant="secondary"], [data-variant="outline"]):not([data-chip], .h-auto, [data-round])::before { background-image: linear-gradient(to bottom, var(--hv-tile-glint, transparent) 0 1px, transparent 1px); }
+  /* Joined header buttons: the light glass on each segment, both halves one piece with their thin gap. CSS, not the library's material: that one
+     bends what is inside a button (the avatar) and cannot follow the segments' two corner sizes. */
+  :root[data-phone-curve] .phone-header-curve .phone-actions > * { background: color-mix(in srgb, var(--hv-segment) 80%, transparent) !important; background-image: linear-gradient(to bottom, var(--hv-tile-glint, transparent) 0 1px, transparent 1px calc(100% - 1px), color-mix(in srgb, var(--foreground) 6%, transparent) calc(100% - 1px)) !important; outline: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent); outline-offset: -1px; -webkit-backdrop-filter: blur(8px) saturate(1.4); backdrop-filter: blur(8px) saturate(1.4); }
+}

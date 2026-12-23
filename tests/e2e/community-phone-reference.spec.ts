@@ -124,7 +124,7 @@ test("community phone screens, stage 1: list, header, bar, Overview, About and s
     await ruth.getByRole("button", { name: /^Activity/ }).click();
     const activity = ruth.getByRole("dialog", { name: "Activity" });
     await expect(activity).toBeVisible();
-    await expect(activity.getByText("You are all caught up.")).toBeVisible();
+    await expect(activity.getByText("You are all caught up")).toBeVisible();
     await audit(ruth, "activity-sheet");
     await ruth.keyboard.press("Escape");
     await header.getByRole("button", { name: "Search", exact: true }).click();

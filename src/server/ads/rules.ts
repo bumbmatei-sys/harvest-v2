@@ -87,7 +87,9 @@ export async function runRules(db: Database, user: string, workspace: string, ad
   const plan = await withAds(db, user, workspace, deps, async (tx, tenant) => {
     await loadAccount(tx, tenant, adAccountId);
     const rules = await tx.select().from(adsRules).where(and(eq(adsRules.tenantId, tenant), eq(adsRules.adAccountId, recordId(adAccountId)), eq(adsRules.enabled, true)));
-    return Promise.all(rules.map(async rule => ({ rule, found: rule.action === "notify" ? await matches(tx, tenant, rule, today) : [] })));
+    const planned: { rule: (typeof rules)[number]; found: Awaited<ReturnType<typeof matches>> }[] = [];
+    for (const rule of rules) planned.push({ rule, found: rule.action === "notify" ? await matches(tx, tenant, rule, today) : [] });
+    return planned;
   });
   const log: { ruleId: string; level: string; id: string; outcome: "triggered"; detail: Record<string, unknown> }[] = [];
   for (const { rule, found } of plan) for (const f of found) log.push({ ruleId: rule.id, level: rule.level, id: f.id, outcome: "triggered", detail: { action: "notify" } });
