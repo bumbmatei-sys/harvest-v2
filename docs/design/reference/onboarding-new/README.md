@@ -4,7 +4,7 @@ Approved by the founder on 23 December 2026. Synthetic data only. Every file has
 
 ## Screens
 1. **Welcome:** `welcome.html` (phone) and `desktop-welcome-*`. The founder chose this version over later ones: keep it exactly, pictures included.
-2. **Tour:** `tour-personal-*` (5 pages) or `ministry-final/tour-*` (8 pages: home, person, finances, social planner, public page, products, community, browser; the founder asked for a tour as varied as the app, not only contact and messages). Skip on every page.
+2. **Tour:** `personal-final/tour-*` (5 pages) or `ministry-final/tour-*` (8 pages: home, person, finances, social planner, public page, products, community, browser; the founder asked for a tour as varied as the app, not only contact and messages). Skip on every page.
 3. **Email code**, then **profile** (`code-profile-name-home-*`). Name is needed, city is optional.
 4. **Ministry type** (`ministry-final/roles-goals-*`), can be skipped.
 5. **First goal** (`ministry-final/roles-goals-*`), can be skipped.
@@ -17,7 +17,7 @@ Personal accounts go from profile to their Home. Invited people never see steps 
 ## Pictures (final, founder, 23 December, evening)
 The founder rejected app screenshots and drawn phone screens for the ministry, and approved new pictures: "these are perfect, don't change them".
 - **Ministry tour (8 pages), ministry type (6) and first goal (4):** `ministry-final/`. Calm landscape over the whole top, one picture per section, rounded white sheet with title, line and blue button. One to one: positions, colors, words, sizes. `draw.cjs` holds every number.
-- **Personal tour (5 pages):** `tour-personal-*`, also approved, unchanged.
+- **Personal tour (5 pages):** `personal-final/`, approved the same evening ("these are perfect, go with these ones"): scripture card with marking colors, church cards, prayer conversation, course stack, serving stack. Same frame and rules as the ministry tour; `personal-final/draw.cjs` holds every number (the later `S.bible`, `S.church`, `S.together`, `S.serve` count).
 - **Welcome:** `welcome.html`, unchanged.
 - Never screenshots of the app, and no other pictures without the founder's yes.
 - Build them as code (SVG components) with the landscape of `<CalmCover>`; extra palettes rose, night, lake and clay are in `draw.cjs`. Decorative (`aria-hidden`); fixed size so nothing jumps. The picture follows the choice with a soft fade; no movement when the person asked for less motion.
