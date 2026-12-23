@@ -1,4 +1,4 @@
-import { Activity, AlarmClock, AppWindow, ArrowLeftRight, BadgeDollarSign, Banknote, BookOpen, Bookmark, Bot, Briefcase, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock, CalendarDays, CalendarX2, ChartColumn, ChartLine, ChartNoAxesColumn, ChartNoAxesCombined, Church, CircleCheck, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Coins, Columns3, Compass, Contact, ContactRound, FileSpreadsheet, FileText, FileUp, Flag, Gift, Globe, GraduationCap, HandCoins, Handshake, HeartHandshake, History, Kanban, KeyRound, Landmark, LayoutDashboard, GalleryVerticalEnd, LayoutTemplate, Library, Link2, ListChecks, Mail, MailPlus, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, NotebookPen, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ReceiptText, Repeat, ScanQrCode, ScrollText, Send, Settings, Share2, Sheet, ShieldCheck, ShoppingBag, SlidersHorizontal, Sparkles, Target, TextCursorInput, TicketPercent, UserCheck, UserCog, UserPlus, UserRound, UserRoundCheck, UserRoundPlus, UserRoundSearch, Users, UsersRound, Wallet, Waypoints, Workflow, Zap, type LucideIcon, MessageCircleQuestion, Megaphone } from "lucide-react";
+import { Activity, AlarmClock, AppWindow, ArrowLeftRight, BadgeDollarSign, Banknote, BookOpen, BookOpenCheck, Bookmark, Bot, Briefcase, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock, CalendarDays, CalendarX2, ChartColumn, ChartLine, ChartNoAxesColumn, ChartNoAxesCombined, Church, CircleCheck, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Coins, Columns3, Compass, Contact, ContactRound, FileSpreadsheet, FileText, FileUp, Flag, Gift, Globe, GraduationCap, HandCoins, Handshake, HeartHandshake, History, Kanban, KeyRound, Landmark, LayoutDashboard, LayoutTemplate, Library, Link2, ListChecks, Mail, MailPlus, MessageCircleQuestion, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, NotebookPen, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ReceiptText, Repeat, ScanQrCode, ScrollText, Send, Settings, Share2, Sheet, ShieldCheck, ShoppingBag, SlidersHorizontal, Sparkles, Target, TextCursorInput, TicketPercent, UserCheck, UserCog, UserPlus, UserRound, UserRoundCheck, UserRoundPlus, UserRoundSearch, Users, UsersRound, Wallet, Waypoints, Workflow, Zap, type LucideIcon, GalleryVerticalEnd, Megaphone } from "lucide-react";
 import { HomeIcon } from "./phone-icons";
 import type { Audience } from "./audience";
 import { can, type Permission } from "./permissions";
@@ -10,7 +10,7 @@ export type NavLabelKey = "communities" | "crm" | "workspace" | "settings" | "pe
   | "office" | "forms" | "mail" | "calendar" | "browser" | "documents" | "spreadsheets" | "giving" | "volunteers" | "livestream" | "churchProfile"
   | "connect" | "qrAndLinks" | "responses" | "events" | "ministers" | "churchRequests" | "navRequests"
   | "publishing" | "community" | "commerce" | "chat" | "composer" | "planner" | "socialAccounts" | "socialAnalytics" | "inbox" | "autoDm" | "articles" | "website" | "linkInBio" | "newsletter" | "discover" | "products" | "assistant"
-  | "overview" | "donations" | "fundraising" | "pledges" | "donors" | "funds" | "givingPage" | "waysToGive" | "ledger" | "ledgerBudget" | "gifts" | "recurringGifts" | "givingImport" | "receiptSettings" | "ads" | "live" | "courses" | "coaching" | "coupons" | "newsletterCampaigns" | "newsletterAutomations" | "audience" | "signupForms" | "newsletterAnalytics" | "newsletterSender" | "websiteBuilder" | "ministryPage" | "referrals"
+  | "overview" | "donations" | "fundraising" | "pledges" | "donors" | "funds" | "givingPage" | "waysToGive" | "ledger" | "ledgerBudget" | "gifts" | "recurringGifts" | "givingImport" | "receiptSettings" | "ads" | "live" | "courses" | "coaching" | "coupons" | "newsletterCampaigns" | "newsletterAutomations" | "audience" | "signupForms" | "newsletterAnalytics" | "newsletterSender" | "readingPlans" | "websiteBuilder" | "ministryPage" | "referrals"
   | "modeOperations" | "modePublic" | "modeAssistant"
   | "volunteersRota" | "volunteersTeams" | "volunteersRequests" | "volunteersAvailability"
   | "phoneHome" | "phonePublish" | "phoneScheduled" | "phoneStore" | "phoneSocial" | "phoneSelling" | "phoneDashboard" | "phoneActivity" | "phoneYourAccess" | "phoneAnalytics"
@@ -85,7 +85,7 @@ export type NavEntry = {
   /** The desktop sidebar's label when it differs from the registry label (the top row "Home" for the Home dashboard). */
   sidebarLabel?: NavLabelKey;
 };
-export type NavFeature = "communities" | "catalog" | "events" | "social" | "office" | "newsletter" | "newsletterAutomations" | "docs" | "linkInBio" | "blog" | "discover" | "giving" | "fundraising" | "churchReferrals" | "ministers" | "organizationsOff" | "pipelinesOff" | "churchRequests";
+export type NavFeature = "communities" | "catalog" | "readingPlans" | "events" | "social" | "office" | "newsletter" | "newsletterAutomations" | "docs" | "linkInBio" | "blog" | "discover" | "giving" | "fundraising" | "churchReferrals" | "organizationsOff" | "pipelinesOff" | "ministers" | "churchRequests";
 export type NavItem = { id: string; label: NavLabelKey; icon: LucideIcon; href: string; active: boolean };
 /** A `pinned` group is rendered without a header, above the other groups (Discover). */
 export type NavGroup = { id: NavGroupId; label: NavLabelKey; icon?: LucideIcon; pinned?: boolean; items: NavItem[] };
@@ -224,6 +224,8 @@ export const navEntries: readonly NavEntry[] = [
   // Public > Courses and products (their own group: sold or given outside a community too).
   // Free courses and downloads: live only where the catalogue server is (feature "catalog"; off in production with it). Every role can read the list; the server gates authoring.
   { id: "courses", area: "catalog", group: "commerce", mode: "public", label: "courses", icon: BookOpen, path: "/courses", match: under("/courses"), feature: "catalog" },
+  // Reading plans for the free app's Bible (U04-06): written here, approved by Harvest staff. Hidden where the Bible screens are off.
+  { id: "readingPlans", area: "catalog", group: "commerce", mode: "public", label: "readingPlans", icon: BookOpenCheck, path: "/reading-plans", match: under("/reading-plans"), permission: "catalog:manage", feature: "readingPlans" },
   { id: "products", area: "catalog", group: "commerce", mode: "public", label: "products", icon: Package, path: "/products", match: under("/products"), feature: "catalog" },
   { id: "coaching", group: "commerce", mode: "public", status: "planned", label: "coaching", icon: CalendarClock, path: "/coaching", match: under("/coaching") },
   { id: "coupons", group: "commerce", mode: "public", status: "planned", label: "coupons", icon: TicketPercent, path: "/coupons", match: under("/coupons") },
@@ -556,8 +558,8 @@ export const freeTabs: readonly { id: FreeTabId; label: NavLabelKey; icon: Lucid
     { id: "resources", label: "phoneResources", icon: Package, href: "/account/resources" },
   ] }] },
   { id: "bible", label: "phoneBible", icon: BookOpen, sections: [{ id: "scripture", label: "phoneScripture", pages: [
-    // Bible reader screens (founder, 12 Dec 2026): Read is public (the text is not personal); Saved verses need a signed-in person. Plans waits for its own PR.
-    { id: "read", label: "phoneRead", icon: BookOpen, href: "/bible" }, { id: "plans", label: "phonePlans", icon: CalendarDays, href: null }, { id: "bookmarks", label: "phoneBookmarks", icon: Bookmark, href: "/account/bible/saved" },
+    // Bible reader screens (founder, 12 Dec 2026): Read is public (the text is not personal); Saved verses need a signed-in person. Plans lists approved reading plans.
+    { id: "read", label: "phoneRead", icon: BookOpen, href: "/bible" }, { id: "plans", label: "phonePlans", icon: CalendarDays, href: "/bible/plans" }, { id: "bookmarks", label: "phoneBookmarks", icon: Bookmark, href: "/account/bible/saved" },
   ] }] },
   { id: "events", label: "events", icon: CalendarCheck, sections: [{ id: "gatherings", label: "phoneGatherings", pages: [
     { id: "upcoming", label: "phoneUpcoming", icon: CalendarCheck, href: "/account/events" }, { id: "going", label: "phoneGoing", icon: CircleCheck, href: "/account/events?view=going" },

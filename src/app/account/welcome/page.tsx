@@ -16,7 +16,7 @@ import { landingFor } from "@/server/landing";
 import { listMyLearning } from "@/server/free-catalog";
 import { pageSession } from "@/server/page-session";
 import { safeSourcePath } from "@/server/connect-invitations";
-import { personalHomeRows } from "@/lib/personal-home";
+import { personalHomeRows, personalItemHref } from "@/lib/personal-home";
 import { unreadCount } from "@/server/community-notifications";
 import { discoverGateOpen, discoverRouteDeps } from "@/server/discover/gate";
 import { searchDiscover } from "@/server/discover/public";
@@ -133,7 +133,7 @@ async function personalHome({userId,name,title,extras,hasExtras,phone}:{userId:s
   const pins=catalog?await listPersonalPins(db,userId).catch(()=>[]):[];
   const discovered=discoverGateOpen()?await searchDiscover(db,new URLSearchParams({saved:"1"}),discoverRouteDeps(),userId).then((page)=>page.items).catch(()=>[]):[];
   const pinHref={note:"/account/notes",prayer:"/account/prayer",reminder:"/account/calendar"} as const;
-  const saved=[...pins.map((pin)=>({key:`pin-${pin.id}`,href:pinHref[pin.itemType as keyof typeof pinHref],title:pin.title||b("untitled"),subtitle:b(`savedPin.${pin.itemType as keyof typeof pinHref}`)})),
+  const saved=[...pins.map((pin)=>({key:`pin-${pin.id}`,href:pin.itemType==="note"?pinHref.note:personalItemHref(pin.itemType as "prayer"|"reminder",pin.itemId,pin.dueOn),title:pin.title||b("untitled"),subtitle:b(`savedPin.${pin.itemType as keyof typeof pinHref}`)})),
     ...discovered.map((item)=>({key:`${item.type}-${item.id}`,href:publicHref(item),title:item.name,subtitle:kinds(item.type)}))].slice(0,2);
   const events=next===undefined?undefined:(await personalEventList(db,userId,"upcoming",now).catch(()=>[])??[]).slice(0,2),format=await getFormatter();
   const initials=(name:string)=>name.split(/\s+/).filter(Boolean).map((part)=>part[0]).join("").slice(0,2).toLocaleUpperCase();

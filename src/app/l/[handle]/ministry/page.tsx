@@ -3,6 +3,7 @@ import { bioLink } from "@/lib/site-address";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getDb } from "@/db/client";
+import { churchDirectoryListingEnabled } from "@/server/church-directory";
 import { isBrandTheme } from "@/lib/theme-registry";
 import { getPublicBio } from "@/server/link-in-bio";
 import { bioGivingMethods } from "@/server/ways-to-give";
@@ -33,5 +34,5 @@ export default async function MinistryPublicPage({ params }: Props) {
   // Light or dark follows the visitor's device unless the owner fixed it, as on the link in bio page. Only validated values are written.
   const brand = view.brandTheme && isBrandTheme(view.brandTheme) ? view.brandTheme : "original";
   const script = `(function(){var d=document.documentElement,s=${JSON.stringify(view.scheme)},m=s==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):s;d.dataset.brandTheme=${JSON.stringify(brand)};d.dataset.theme=m;d.classList.toggle('dark',m==='dark')})()`;
-  return <><script dangerouslySetInnerHTML={{ __html: script }} /><MinistryPage model={model} /></>;
+  return <><script dangerouslySetInnerHTML={{ __html: script }} /><MinistryPage model={model} followOpen={churchDirectoryListingEnabled()} /></>;
 }

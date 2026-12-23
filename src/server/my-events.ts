@@ -1,0 +1,59 @@
+import "server-only";
+import { sql } from "drizzle-orm";
+import { z } from "zod";
+import type { Database } from "../db/client";
+import { message } from "../i18n/messages";
+import { eventCalendarFile } from "../lib/event-calendar";
+import { communityReplay } from "./community-extras";
+import { checkinScreenEnabled, eventsEnabled } from "./events-mode";
+import { AccessError } from "./permissions";
+import { withUser } from "./tenancy";
+
+type Row = {
+  tenantId: string; eventId: string; title: string; description: string; startsAt: string; endsAt: string; updatedAt: string; version: number;
+  timeZone: string; status: "published" | "cancelled"; location: string | null; rsvp: "going" | "maybe" | "waitlisted"; reminderMinutes: number | null;
+  hostName: string | null; communitySlug: string | null; publicPath: string | null;
+};
+export type MyEvent = Row & {
+  calendarPath: string;
+  /** The check-in pass, only for a community registration that is going to an event not yet over. */
+  passPath: string | null;
+  /** When the person asked to be reminded. Nothing is sent; screens may show it. */
+  remindAt: string | null;
+  replay: Awaited<ReturnType<typeof communityReplay>> extends { replay: infer R } | null ? R | null : never;
+};
+
+async function myRows(db: Database, userId: string) {
+  return withUser(db, userId, async (tx) => (await tx.execute<{ events: Row[] }>(sql`select public.my_events() as events`)).rows[0].events);
+}
+
+/** A person's own event registrations in every ministry: the ones they still have access to. `undefined` when Events are off. */
+export async function listMyEvents(db: Database, userId: string, now = Date.now()): Promise<MyEvent[] | undefined> {
+  if (!eventsEnabled()) return undefined;
+  const rows = await myRows(db, userId), checkins = checkinScreenEnabled(process.env);
+  return Promise.all(rows.map(async (row) => {
+    const ended = Date.parse(row.endsAt) <= now, published = row.status === "published";
+    let replay: MyEvent["replay"] = null;
+    if (ended && published && row.communitySlug) {
+      try { replay = (await communityReplay(db, userId, row.communitySlug, row.eventId) as { replay: MyEvent["replay"] } | null)?.replay ?? null; } catch { /* no replay for this person */ }
+    }
+    return {
+      ...row, replay,
+      calendarPath: `/api/account/events/${row.tenantId}/${row.eventId}/calendar`,
+      passPath: checkins && published && !ended && row.communitySlug && row.rsvp === "going" ? `/api/workspaces/${row.tenantId}/events/${row.eventId}/pass` : null,
+      remindAt: published && !ended && row.reminderMinutes ? new Date(Date.parse(row.startsAt) - row.reminderMinutes * 60_000).toISOString() : null,
+    };
+  }));
+}
+
+/** The calendar file for one of the person's own registrations, with the same facts they can see in the list. */
+export async function myEventCalendarFile(db: Database, userId: string, tenantId: string, eventId: string) {
+  const ids = z.tuple([z.uuid(), z.uuid()]).safeParse([tenantId, eventId]);
+  const row = eventsEnabled() && ids.success ? (await myRows(db, userId)).find((item) => item.tenantId === ids.data[0] && item.eventId === ids.data[1]) : undefined;
+  if (!row) throw new AccessError(404, message("Errors.communityNotFound"));
+  return new Response(eventCalendarFile({ ...row, id: row.eventId }, row.tenantId), { headers: {
+    "Content-Type": "text/calendar; charset=utf-8",
+    "Content-Disposition": `attachment; filename="event-${row.eventId}.ics"`,
+    "Cache-Control": "private, no-store",
+  } });
+}

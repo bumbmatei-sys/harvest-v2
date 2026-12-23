@@ -152,7 +152,7 @@ test("a half-written reflection, which is not in a form, is asked about too", as
   await sheet.locator("[data-verse-reflect]").tap();
   await sheet.locator("[data-reflection-input]").fill("Synthetic kept reflection");
   await sheet.getByRole("button", { name: "Save", exact: true }).tap();
-  await sheet.getByRole("button", { name: "Delete reflection" }).tap();
+  await sheet.getByRole("button", { name: "Delete note" }).tap();
   await expect(sheet.locator("[data-reflection-text]")).toHaveCount(0);
   await sheet.locator("[data-sheet-dismiss]").tap();
   await expect(question).toHaveCount(0);
