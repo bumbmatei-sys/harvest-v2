@@ -40,20 +40,20 @@ export function BuilderChoices<T extends string>({ chips, id, label, value, onCh
 export function BuilderHeader({ onRetry, title, savedNote, status, backHref, onBack, onPreview, menu }: { title: string; savedNote?: string; status?: ReactNode; backHref?: string; onBack?: () => void; /** Saving failed: offered beside the note. */ onRetry?: () => void; onPreview?: () => void; menu?: ReactNode }) {
   const t = useTranslations("Builder");
   const arrow = <ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" />;
-  return <header className="phone-header-curve sticky top-0 z-20 -mx-4 -mt-4 flex items-center gap-2.5 bg-background px-3.5 pt-3 pb-3">
-    {backHref ? <PhoneRoundButton asChild label={t("back")}><Link href={backHref}>{arrow}</Link></PhoneRoundButton> : <PhoneRoundButton label={t("back")} onClick={onBack}>{arrow}</PhoneRoundButton>}
-    {/* The empty box keeps the title in the middle: two buttons on the right, one on the left. */}
-    {(onPreview && menu) && <span aria-hidden="true" className="w-8 shrink-0 max-[359px]:hidden" />}
-    <div className="min-w-0 flex-1 text-center">
+  // Equal sides around the middle: the title is in the middle of the screen whenever it fits, with any buttons or none; only a long one moves or is cut.
+  return <header className="phone-header-curve sticky top-0 z-20 -mx-4 -mt-4 grid grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-x-2.5 bg-background px-3.5 pt-3 pb-3">
+    <div className="flex justify-start">
+    {backHref ? <PhoneRoundButton asChild label={t("back")}><Link href={backHref}>{arrow}</Link></PhoneRoundButton> : <PhoneRoundButton label={t("back")} onClick={onBack}>{arrow}</PhoneRoundButton>}</div>
+    <div className="min-w-0 text-center">
       {/* The list shell hides every h1 on a phone, so the title people see sits beside the one screen readers read. */}
       <h1 className="sr-only">{title}</h1>
       <div aria-hidden="true" data-builder-title="" className="truncate text-base leading-tight font-semibold">{title}</div>
       <p data-phone-keep="" className="flex items-center justify-center gap-1.5 truncate text-xs text-muted-foreground">{status}<span role="status" className="truncate">{savedNote}</span>{onRetry && <button type="button" onClick={onRetry} data-builder-retry="" className="relative font-semibold text-foreground underline underline-offset-2 after:absolute after:-inset-3.5">{t("retry")}</button>}</p>
     </div>
-    {(onPreview || menu) && <PhoneHeaderActions>
+    <div className="flex justify-end">{(onPreview || menu) && <PhoneHeaderActions>
       {onPreview && <PhoneRoundButton label={t("preview")} onClick={onPreview} data-bio-preview-open=""><Eye aria-hidden="true" className="size-5" /></PhoneRoundButton>}
       {menu}
-    </PhoneHeaderActions>}
+    </PhoneHeaderActions>}</div>
   </header>;
 }
 
