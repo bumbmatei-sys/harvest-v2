@@ -406,6 +406,10 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   /* A group's name lines up with the rows under it, which have no side padding. */
   [data-sheet-menu]:not([data-account-menu]) [data-slot="dropdown-menu-label"] { padding-inline: 0; }
   [data-sheet-menu] [role="separator"] { margin: 6px 0; background: var(--hv-line); }
+  /* The separator is the one line there: the row before it drops its own. */
+  [data-sheet-menu]:not([data-account-menu]) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]):has(+ [role="separator"]) { border-bottom-width: 0; }
+  /* The Office browser's address error sits under its field, inside the header band: only the field is drawn as the search pill. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-browser-lead][data-phone-slot="lead"]::before { bottom: auto !important; height: 45px; }
   [data-sheet-menu][data-account-menu] [data-account-identity] { display: none; }
   [data-sheet-menu][data-account-menu] { padding-inline: 0; }
   [data-sheet-menu][data-account-menu] > [data-sheet-title] { padding-inline: 20px; }

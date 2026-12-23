@@ -15,6 +15,7 @@ import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-
 import { sheetPrimary } from "@/components/personal/tool-screen";
 import { browserApi, BrowserApiError, browserHost, browserTabsMax, framable, type Bookmark } from "@/lib/office/browser";
 import { notify } from "@/lib/toast";
+import { DrawerClose } from "./drawer-close";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { AddressBar } from "./address-bar";
@@ -129,11 +130,9 @@ export function OfficeBrowser({ tenantId, appOrigin, initialBookmarks, noticeDis
           <EllipsisIcon aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-52">
-        <DropdownMenuItem disabled={!address} asChild={Boolean(address)}>
-          {address ? <a href={address} target="_blank" rel="noopener noreferrer" data-testid="browser-more-open"><ExternalLinkIcon aria-hidden="true" />{t("openInNewTab")}</a>
-            : <span><ExternalLinkIcon aria-hidden="true" />{t("openInNewTab")}</span>}
-        </DropdownMenuItem>
+      <DropdownMenuContent align="end" className="w-52" sheetTitle={t("title")}>
+        {address ? <DropdownMenuItem asChild><a href={address} target="_blank" rel="noopener noreferrer" data-testid="browser-more-open"><ExternalLinkIcon aria-hidden="true" />{t("openInNewTab")}</a></DropdownMenuItem>
+          : <DropdownMenuItem disabled><ExternalLinkIcon aria-hidden="true" />{t("openInNewTab")}</DropdownMenuItem>}
         <DropdownMenuSeparator />
         <DropdownMenuItem disabled={tabs.length >= browserTabsMax} onSelect={openTab}><PlusIcon aria-hidden="true" />{t("newTab")}</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => closeTab(current.id)} data-testid="browser-more-close"><XIcon aria-hidden="true" />{t("closeCurrentTab")}</DropdownMenuItem>
@@ -149,10 +148,10 @@ export function OfficeBrowser({ tenantId, appOrigin, initialBookmarks, noticeDis
       <Tabs value={current.id} onValueChange={setActive} className="min-h-0 min-w-0 flex-1 gap-0">
         <PhoneListHead className="flex flex-col lg:gap-2 lg:border-b lg:px-3 lg:pb-2" data-testid="browser-band">
           <div className="max-lg:hidden">
-            <BrowserTabStrip tabs={views} max={browserTabsMax} onClose={closeTab} onNew={openTab} />
+            <BrowserTabStrip tabs={views} active={current.id} max={browserTabsMax} onClose={closeTab} onNew={openTab} />
           </div>
           <div {...phoneListFlat} className="flex min-w-0 items-start gap-2" data-testid="browser-toolbar">
-            <div {...phoneListSlot("lead")} className="relative min-w-0 flex-1 lg:order-2">
+            <div {...phoneListSlot("lead")} data-browser-lead="" className="relative min-w-0 flex-1 lg:order-2">
               <AddressBar address={address} bookmarked={Boolean(bookmark)} busy={busy} onLoad={load} onToggleBookmark={() => void toggleBookmark()} />
             </div>
             <div data-browser-bar="" className="flex items-center gap-2 max-lg:justify-between max-lg:py-2 lg:contents">
@@ -190,11 +189,11 @@ export function OfficeBrowser({ tenantId, appOrigin, initialBookmarks, noticeDis
           );
         })}
       </Tabs>
-      <PhoneDrawer open={switcher} onOpenChange={setSwitcher} title={t("tabSwitcher")} className="h-[80dvh] max-h-[80dvh]" data-testid="browser-tab-switcher"
+      <PhoneDrawer open={switcher} onOpenChange={setSwitcher} title={t("tabSwitcher")} trailing={<DrawerClose onClose={() => setSwitcher(false)} />} className="h-[80dvh] max-h-[80dvh]" data-testid="browser-tab-switcher"
         footer={<Button type="button" className={sheetPrimary} data-testid="browser-switcher-new" onClick={() => { openTab(); setSwitcher(false); }} disabled={tabs.length >= browserTabsMax}><PlusIcon aria-hidden="true" />{t("newTab")}</Button>}>
         <ul className="divide-y" aria-label={t("tabs")}>
           {views.map((tab) => (
-            <li key={tab.id} className={cn("flex items-center gap-1 pe-2", tab.id === current.id && "bg-accent")} data-testid="browser-switcher-tab">
+            <li key={tab.id} ref={tab.id === current.id ? showOpenTab : undefined} className={cn("flex items-center gap-1 pe-2", tab.id === current.id && "bg-accent")} data-testid="browser-switcher-tab">
               <button type="button" className="flex min-h-14 min-w-0 flex-1 items-center gap-3 px-4 text-start" aria-current={tab.id === current.id ? "page" : undefined}
                 onClick={() => { setActive(tab.id); setSwitcher(false); }}>
                 <div className="bg-muted flex size-9 shrink-0 items-center justify-center rounded-full border"><TabFavicon address={tab.address} /></div>
@@ -211,6 +210,9 @@ export function OfficeBrowser({ tenantId, appOrigin, initialBookmarks, noticeDis
     </div>
   );
 }
+
+/** The tab switcher opens at the open tab. */
+const showOpenTab = (row: HTMLLIElement | null) => row?.scrollIntoView({ block: "nearest" });
 
 /** Sizes the screen to what is left: to the foot of the sheet, or on phones to the foot of the screen (the dock floats over it). */
 function useFillScreen() {

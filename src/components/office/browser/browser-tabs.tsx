@@ -29,11 +29,13 @@ export function TabFavicon({ address, className }: { address: string | null; cla
  * then the + button. The close mark is not a separate control inside the tab (a tab holds no nested button); keyboard users close a tab with Delete
  * or Ctrl/Cmd+W, and the More menu has Close tab.
  */
-export function BrowserTabStrip({ tabs, max, onClose, onNew }: { tabs: BrowserTabView[]; max: number; onClose: (id: string) => void; onNew: () => void }) {
+export function BrowserTabStrip({ tabs, active, max, onClose, onNew }: { tabs: BrowserTabView[]; /** The open tab, kept in view. */ active: string; max: number; onClose: (id: string) => void; onNew: () => void }) {
   const t = useTranslations("OfficeBrowser");
   const full = tabs.length >= max;
+  const strip = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => { strip.current?.querySelector('[data-testid="browser-tab"][data-state="active"]')?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [active, tabs.length]);
   return (
-    <div className="flex min-w-0 items-center gap-1" data-testid="browser-tab-strip">
+    <div ref={strip} className="flex min-w-0 items-center gap-1" data-testid="browser-tab-strip">
       <ScrollArea className="min-w-0">
         <TabsList aria-label={t("tabs")} className="text-foreground">
           {tabs.map((tab) => (
@@ -43,7 +45,7 @@ export function BrowserTabStrip({ tabs, max, onClose, onNew }: { tabs: BrowserTa
               data-testid="browser-tab"
               title={tab.title}
               onKeyDown={(event) => { if (event.key === "Delete") { event.preventDefault(); onClose(tab.id); } }}
-              className="text-muted-foreground data-[state=active]:bg-secondary data-[state=active]:text-secondary-foreground dark:data-[state=active]:bg-secondary h-9 max-w-56 rounded-[10px] border-0 data-[state=active]:shadow-none after:hidden"
+              className="max-w-56"
             >
               <TabFavicon address={tab.address} className="-ms-0.5 me-1.5" />
               <span className="min-w-0 truncate">{tab.title}</span>

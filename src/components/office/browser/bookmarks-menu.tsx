@@ -20,6 +20,7 @@ import { PhoneDrawer } from "@/components/phone-drawer";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { bookmarkTitleMax, browserHost, type Bookmark } from "@/lib/office/browser";
 import { TabFavicon } from "./browser-tabs";
+import { DrawerClose } from "./drawer-close";
 
 /**
  * The person's bookmarks: dashboard-dropdown2's popover (heading with a count badge, divided rows, empty state) with one row per bookmark (the site's
@@ -63,7 +64,7 @@ export function BookmarksMenu({ bookmarks, onOpen, onRename, onRemove, triggerCl
   // Phones: the shared drawer, like the tab switcher.
   if (phone) return <>
     {trigger}
-    <PhoneDrawer open={open} onOpenChange={change} title={t("bookmarks")} className="h-[80dvh] max-h-[80dvh]" data-testid="browser-bookmarks-menu">{list}</PhoneDrawer>
+    <PhoneDrawer open={open} onOpenChange={change} title={t("bookmarks")} trailing={<DrawerClose onClose={() => change(false)} />} className="h-[80dvh] max-h-[80dvh]" data-testid="browser-bookmarks-menu">{list}</PhoneDrawer>
   </>;
   return (
     <Popover open={open} onOpenChange={change}>
