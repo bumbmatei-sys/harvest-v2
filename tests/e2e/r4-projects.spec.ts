@@ -50,7 +50,7 @@ test("Projects on phones: cards with progress, chips, Drafts behind •••", 
   const chips = main.getByRole("navigation", { name: "Show campaigns" });
   await expect(chips.getByRole("button")).toHaveText(["All", "Active"]);
   await expect(chips.getByRole("link", { name: "Completed" })).toBeVisible();
-  await expect(main.locator("[data-phone-count]")).toHaveText("2 campaigns");
+  await expect(main.locator("[data-phone-count]")).toHaveText("2 projects");
   await audit(page, "projects");
   await cards.first().getByRole("link").click();
   await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]+$/);

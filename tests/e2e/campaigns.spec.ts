@@ -96,7 +96,7 @@ test("CW-01: private list, API create, draft dashboard and two-tenant denials", 
   expect((await list.json()).campaigns).toHaveLength(1);
   expect((await page.request.get(`${api}?page=0`)).status()).toBe(400);
   await page.reload();
-  await expect(page.getByRole("list", { name: "Campaigns", exact: true }).getByRole("link")).toHaveCount(1);
+  await expect(page.getByRole("list", { name: "Projects", exact: true }).getByRole("link")).toHaveCount(1);
   await capture(page, "list-desktop");
   await page.getByRole("link", { name: /Synthetic Bangkok Outreach/ }).click();
   await expect(page).toHaveURL(`${origin}${root}/${campaign.id}`);
@@ -113,7 +113,7 @@ test("CW-01: private list, API create, draft dashboard and two-tenant denials", 
   // Phones go back with the shell top bar's back button (Harvest Mobile M6); the in-page link is desktop only.
   await expect(page.getByRole("link", { name: "Back to projects" })).toBeHidden();
   await page.locator("[data-phone-back]").click();
-  await expect(page.getByRole("heading", { name: "Campaigns", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Projects", exact: true })).toBeVisible();
   await capture(page, "list-mobile");
 
   const otherContext = await browser.newContext(), other = await otherContext.newPage();
