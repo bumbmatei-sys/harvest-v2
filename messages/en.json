@@ -7330,20 +7330,20 @@
       "outgoing": "Sent requests"
     },
     "roles": {
-      "incoming": "Wants to see your active project count",
+      "incoming": "Wants to see your outreach project count",
       "outgoing": "Waiting for their owner",
-      "parent": "Shares its project count with you",
-      "child": "Sees your project count"
+      "parent": "Shares its outreach project count with you",
+      "child": "Sees your outreach project count"
     },
     "outreach": {
-      "description": "Active projects",
-      "active": "{count, plural, one {project} other {projects}}",
+      "description": "Active outreach projects",
+      "active": "{count, plural, one {outreach project} other {outreach projects}}",
       "failed": "Not available right now"
     },
     "confirm": {
       "keep": "Keep",
       "acceptTitle": "Link with {name}?",
-      "acceptBody": "{name} will see how many active projects your ministry has. No contacts or other details are shared.",
+      "acceptBody": "{name} will see how many active outreach projects your ministry has. No contacts or other details are shared.",
       "declineTitle": "Decline this request?",
       "declineBody": "{name} won't be linked. They can ask again later.",
       "decline": "Decline",
@@ -7351,7 +7351,7 @@
       "cancelBody": "Your request to {name} will be withdrawn.",
       "cancel": "Cancel request",
       "unlinkTitle": "Unlink {name}?",
-      "unlinkBody": "The project count stops being shared straight away.",
+      "unlinkBody": "The outreach project count stops being shared straight away.",
       "unlink": "Unlink"
     },
     "done": {
@@ -7362,7 +7362,7 @@
     },
     "link": {
       "title": "Link a church",
-      "description": "Their owner sees your ministry's public name and decides. Once linked, you see their active project count.",
+      "description": "Their owner sees your ministry's public name and decides. Once linked, you see their active outreach project count.",
       "search": "Search churches",
       "noMatch": "No church matches.",
       "unavailable": "The church directory isn't open yet.",
@@ -10099,7 +10099,7 @@
       "working": "Activating…",
       "back": "Return to draft",
       "backTitle": "Return to draft?",
-      "backBody": "The project goes back to draft. Nothing is published or sent.",
+      "backBody": "The project goes back to Planning. Nothing is published or sent.",
       "backConfirm": "Return to draft",
       "cancel": "Cancel",
       "notReady": "Add the place, dates and time zone before activating.",
