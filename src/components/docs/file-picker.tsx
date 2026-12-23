@@ -35,9 +35,8 @@ export function FilePicker({ open, onOpenChange, tenantId, title, imagesOnly = f
     const mine = opening.current;
     let chosen: File;
     try {
-      const link = await request<{ url: string }>(`/api/workspaces/${tenantId}/files/${file.id}/download`, { method: "GET" });
-      if (!link.ok) throw new Error();
-      const response = await fetch(link.data.url);
+      // Our own address: the storage does not let a page read from it.
+      const response = await fetch(`/api/workspaces/${tenantId}/files/${file.id}/picture`, { cache: "no-store" });
       if (!response.ok) throw new Error();
       const bytes = new Uint8Array(await response.arrayBuffer());
       if (mine !== opening.current) { setBusy(false); return; }

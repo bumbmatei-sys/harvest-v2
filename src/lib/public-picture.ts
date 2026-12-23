@@ -32,7 +32,31 @@ export async function withoutHiddenData(file: File): Promise<File> {
   } finally { bitmap.close(); }
 }
 
-/** Whether a stored picture still carries notes a camera or editor wrote (EXIF, XMP, comments, text chunks). Unknown layouts count as carrying them. */
+/**
+ * The tags a picture carries that say nothing about who, where, when or with what: how to turn it, its resolution, size and colour space. A browser writes
+ * such a block itself. Any other tag counts as a note.
+ */
+const harmlessTags = new Set([0x0100, 0x0101, 0x0102, 0x0106, 0x0112, 0x0115, 0x011a, 0x011b, 0x011c, 0x0128, 0x0213, 0x8769, 0x9000, 0x9101, 0xa000, 0xa001, 0xa002, 0xa003, 0xa406]);
+/** An EXIF block (TIFF layout) holding nothing but harmless tags. Anything unreadable is not plain. */
+function plainExif(block: Uint8Array): boolean {
+  if (block[0] === 0x45 && block[1] === 0x78) block = block.subarray(6); // "Exif\0\0"
+  const view = new DataView(block.buffer, block.byteOffset, block.byteLength);
+  const little = block[0] === 0x49 && block[1] === 0x49;
+  if (!little && !(block[0] === 0x4d && block[1] === 0x4d)) return false;
+  const table = (at: number, depth: number): boolean => {
+    const count = view.getUint16(at, little);
+    for (let index = 0; index < count; index += 1) {
+      const entry = at + 2 + index * 12, tag = view.getUint16(entry, little);
+      if (!harmlessTags.has(tag)) return false;
+      if (tag === 0x8769 && (depth > 0 || !table(view.getUint32(entry + 8, little), depth + 1))) return false;
+    }
+    // A second table holds a small copy of the picture, which may show what was cut away.
+    return depth > 0 || view.getUint32(at + 2 + count * 12, little) === 0;
+  };
+  try { return view.getUint16(2, little) === 42 && table(view.getUint32(4, little), 0); } catch { return false; }
+}
+
+/** Whether a stored picture still carries notes a camera or editor wrote (place, maker, time, XMP, comments, text chunks). Unknown layouts count as carrying them. */
 export function hasHiddenData(bytes: Uint8Array): boolean {
   const word = (at: number, length: number) => String.fromCharCode(...bytes.subarray(at, at + length));
   const long = (at: number, little: boolean) => new DataView(bytes.buffer, bytes.byteOffset).getUint32(at, little);
@@ -42,19 +66,23 @@ export function hasHiddenData(bytes: Uint8Array): boolean {
       const marker = bytes[at + 1];
       // From the start of the scan on there is only picture data.
       if (marker === 0xda) return false;
-      if (marker === 0xfe || marker === 0xe1 || marker === 0xed) return true;
-      at += 2 + ((bytes[at + 2] << 8) | bytes[at + 3]);
+      const length = (bytes[at + 2] << 8) | bytes[at + 3];
+      if (marker === 0xfe || marker === 0xed || (marker === 0xe1 && !(word(at + 4, 4) === "Exif" && plainExif(bytes.subarray(at + 4, at + 2 + length))))) return true;
+      at += 2 + length;
     }
     return true;
   }
   if (word(1, 3) === "PNG") {
-    for (let at = 8; at + 12 <= bytes.length; at += 12 + long(at, false)) if (["eXIf", "tEXt", "iTXt", "zTXt", "tIME"].includes(word(at + 4, 4))) return true;
+    for (let at = 8; at + 12 <= bytes.length; at += 12 + long(at, false)) {
+      const name = word(at + 4, 4);
+      if (["tEXt", "iTXt", "zTXt", "tIME"].includes(name) || (name === "eXIf" && !plainExif(bytes.subarray(at + 8, at + 8 + long(at, false))))) return true;
+    }
     return false;
   }
   if (word(0, 4) === "RIFF" && word(8, 4) === "WEBP") {
     for (let at = 12; at + 8 <= bytes.length;) {
-      if (["EXIF", "XMP "].includes(word(at, 4))) return true;
       const size = long(at + 4, true);
+      if (word(at, 4) === "XMP " || (word(at, 4) === "EXIF" && !plainExif(bytes.subarray(at + 8, at + 8 + size)))) return true;
       at += 8 + size + (size % 2);
     }
     return false;
