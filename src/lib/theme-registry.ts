@@ -3230,3 +3230,6 @@ export const CALM_COVERS = {
   sand: { sky: ["#a9998c", "#e0c8aa", "#f7e2c0"], light: "#fff4de", land: [["#bfa18a", "#e0c9b0"], ["#a58468", "#c4a68a"], ["#826248", "#a18269"], ["#5b4132", "#422e23"]] },
   green: { sky: ["#7c9a95", "#bdcdbe", "#eef0d8"], light: "#fbfbe6", land: [["#93a894", "#c4ceba"], ["#68866f", "#92a78d"], ["#416250", "#658068"], ["#29463a", "#1a3129"]] },
 } as const;
+
+/** Words on a picture: the shade under them and their own colour. The same in every palette and in light and dark, as the picture under them is. */
+export const ON_PICTURE = { shade: "#000000b8", text: "#ffffff" } as const;
