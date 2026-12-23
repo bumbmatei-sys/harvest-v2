@@ -30,6 +30,7 @@ export function EntryStatus({ entry }: { entry: PlannerEntry }) {
 /** The attached picture, small; a video or a file that cannot be shown leaves no hole. */
 export function EntryPicture({ tenantId, fileId, className }: { tenantId: string; fileId: string | null; className: string }) {
   const file = useFileUrl(tenantId, fileId);
+  // eslint-disable-next-line @next/next/no-img-element -- a short signed file link from the server, not optimisable
   return file.url ? <img src={file.url} alt="" className={className} onError={(event) => { event.currentTarget.style.display = "none"; }} /> : null;
 }
 

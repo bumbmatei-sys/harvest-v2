@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { joinParts } from "@/lib/social/join";
 import { CountLine } from "@/components/social/count-line";
 import { nearLimit, overBy } from "@/lib/social/counts";
@@ -125,10 +126,10 @@ export function PhoneComposer(props: PhoneComposerProps) {
         </DropdownMenu>
       </div>
     </header>
-    <div role="radiogroup" aria-label={t("writeOrPreview")} className="mx-auto flex shrink-0 rounded-full bg-muted p-1">
-      {(["write", "preview"] as const).map((value) => <button key={value} type="button" role="radio" aria-checked={previewing === (value === "preview")} onClick={() => setPreviewing(value === "preview")}
-        className="min-h-11 min-w-28 rounded-full px-4 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-checked:bg-card aria-checked:shadow-sm">{t(value)}</button>)}
-    </div>
+    <ToggleGroup type="single" value={previewing ? "preview" : "write"} aria-label={t("writeOrPreview")} className="mx-auto shrink-0"
+      onValueChange={(value) => { if (value) setPreviewing(value === "preview"); }}>
+      {(["write", "preview"] as const).map((value) => <ToggleGroupItem key={value} value={value} className="min-h-11 min-w-28 px-4">{t(value)}</ToggleGroupItem>)}
+    </ToggleGroup>
     {previewing && <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3" data-testid="phone-preview"><ComposerPreview state={state} connections={props.connections} previews={props.previews} /></div>}
     <div className={cn("shrink-0 px-4 pt-3", previewing && "hidden")}>
       <PhoneChips tenantId={tenantId} connections={selected} value={current ? current.id : "shared"} onValueChange={openTab} ownText={(connection) => hasOwnText(state, connection.platform)} reasonFor={props.reasonFor} />
