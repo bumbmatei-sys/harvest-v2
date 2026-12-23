@@ -1,4 +1,5 @@
 "use client";
+import { discoverTypeOrder } from "@/lib/discover-taxonomy";
 import Link from "next/link";
 import { useId, useState } from "react";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
@@ -78,7 +79,7 @@ export function LandingEditor({ initial, endpoint, backHref, manifest, community
                 {starterResources.map(({ id }) => <NativeSelectOption key={id} value={id}>{resources(`resources.${id}.title`)}</NativeSelectOption>)}
               </NativeSelect></Field> : <FieldGroup>
                 <Field><FieldLabel htmlFor={`${cardId}-category`}>{t("category")}</FieldLabel><NativeSelect id={`${cardId}-category`} value={card.category} onChange={e => update(index, { ...card, category: e.target.value as typeof card.category, price: e.target.value === "community" ? "free" : card.price })} className="min-h-11">
-                  {(["community", "course", "product"] as const).map(type => <NativeSelectOption key={type} value={type}>{t(type)}</NativeSelectOption>)}
+                  {discoverTypeOrder.map(type => <NativeSelectOption key={type} value={type}>{t(type)}</NativeSelectOption>)}
                 </NativeSelect></Field>
                 <Field><FieldLabel htmlFor={`${cardId}-title`}>{t("cardTitle")}</FieldLabel><Input id={`${cardId}-title`} placeholder={t("cardTitlePlaceholder")} value={card.title} onChange={e => update(index, { ...card, title: e.target.value })} required maxLength={120} className="min-h-11" /></Field>
                 <Field><FieldLabel htmlFor={`${cardId}-description`}>{t("cardDescription")}</FieldLabel><Textarea id={`${cardId}-description`} placeholder={t("cardDescriptionPlaceholder")} value={card.description} onChange={e => update(index, { ...card, description: e.target.value })} maxLength={300} /></Field>

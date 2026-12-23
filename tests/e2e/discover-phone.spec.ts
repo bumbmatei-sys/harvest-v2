@@ -99,6 +99,14 @@ test("Discover on a phone: every section with real rows, chips, ••• and se
     await page.goto("/discover");
     const discover = page.locator("[data-discover-phone]:visible"), chips = discover.getByRole("navigation", { name: "Type" });
     await expect(page.locator("[data-phone-header-row] [data-phone-destination]")).toHaveText("Discover");
+    // The title menu lists the chips' order, with no second way to All.
+    await page.locator("[data-phone-header-row] [data-phone-destination]").click();
+    const menu = page.getByRole("dialog");
+    await expect(menu).toBeVisible();
+    const rowsOf = (await menu.getByRole("link").allInnerTexts()).map((text) => text.trim()).filter(Boolean);
+    expect(rowsOf).toEqual(["All", "Courses", "Communities", "Products", "Events"]);
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
     await expect(chips.getByRole("link")).toHaveText(["All", "Courses", "Communities", "Products", "Events"]);
     const eventCards = discover.locator('[data-discover-row="events"]').filter({ hasText: "Sunday gathering" });
     for (const id of ["course", "community"]) await expect(discover.locator(`[data-discover-row="${id}"]`).first()).toBeVisible();

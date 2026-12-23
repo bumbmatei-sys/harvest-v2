@@ -29,7 +29,8 @@ describe("Compact phone projection", () => {
       const result = resolveFreePhoneNavigation({ tab, signedIn });
       const model = resolveCompactPhone({ mode: "personal", ...result });
       const actual = groups(model).flatMap(group => group.pages);
-      expect(actual.map(item => item.href).sort()).toEqual(items(result.search).map(item => item.href).sort());
+      // Home's own "Discover" link to communities is left to Discover's Communities row.
+      expect(actual.map(item => item.href).sort()).toEqual(items(result.search).filter(item => item.id !== "discoverCommunities").map(item => item.href).sort());
       // Plans is a built page now (reading plans), with its own address.
       // It shows whenever the Bible tab's pages do.
       expect(actual.filter(item => item.id === "plans").map(item => item.href)).toEqual(items(result.search).filter(item => item.id === "plans").map(() => "/bible/plans"));

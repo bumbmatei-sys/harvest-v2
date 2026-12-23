@@ -3,7 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Compass, ExternalLink } from "lucide-react";
-import { discoverTypes, type DiscoverType } from "@/lib/discover-taxonomy";
+import { discoverTypeOrder, type DiscoverType } from "@/lib/discover-taxonomy";
 import { languageName, reviewTone, type DiscoverCategory, type OwnListing } from "@/lib/discover-ui";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
@@ -20,7 +20,7 @@ type Tab = "all" | DiscoverType;
  */
 export function MyListings({ tenantId, initial, canEdit }: { tenantId: string; initial: OwnListing[]; canEdit: boolean }) {
   const t = useTranslations("DiscoverScreens"), [items, setItems] = useState(initial), [tab, setTab] = useState<Tab>("all"), [open, setOpen] = useState<OwnListing | null>(null);
-  const counts = { all: items.length, ...Object.fromEntries(discoverTypes.map((type) => [type, items.filter((item) => item.type === type).length])) } as Record<Tab, number>;
+  const counts = { all: items.length, ...Object.fromEntries(discoverTypeOrder.map((type) => [type, items.filter((item) => item.type === type).length])) } as Record<Tab, number>;
   const visible = tab === "all" ? items : items.filter((item) => item.type === tab);
   const columns: DataTableColumn[] = [
     { id: "name", header: t("owner.name"), card: "title" },
@@ -41,7 +41,7 @@ export function MyListings({ tenantId, initial, canEdit }: { tenantId: string; i
   const current = open ? items.find((item) => item.type === open.type && item.id === open.id) ?? open : null;
   return <>
     <DataTable label={t("owner.tableLabel")} columns={columns} rows={rows}
-      tabs={{ label: t("owner.tabsLabel"), value: tab, onValueChange: (value) => setTab(value as Tab), items: (["all", ...discoverTypes] as const).map((value) => ({ value, label: t(`owner.tabs.${value}`), count: counts[value] })) }}
+      tabs={{ label: t("owner.tabsLabel"), value: tab, onValueChange: (value) => setTab(value as Tab), items: (["all", ...discoverTypeOrder] as const).map((value) => ({ value, label: t(`owner.tabs.${value}`), count: counts[value] })) }}
       empty={<EmptyState icon={Compass} size="compact" title={items.length === 0 ? t("owner.emptyTitle") : t("owner.emptyTab")} description={items.length === 0 ? t("owner.emptyBody") : undefined} />} />
     <Sheet open={current !== null} onOpenChange={(next) => { if (!next) setOpen(null); }}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
