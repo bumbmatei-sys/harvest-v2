@@ -26,5 +26,5 @@ export default async function EditEventPage({ params, searchParams }: Props) {
   const list = `/workspaces/${tenantId}/events`, intent = (await searchParams)?.do;
   return <EventBuilder tenantId={tenantId} ministry={{ name: workspace.name, logoUrl: null }} eventId={eventId} initial={event} initialFields={fieldsOf(event, link?.url ?? "")} initialPage={page}
     listHref={list} rosterHref={`${list}/${eventId}/roster`} teamHref={`${list}/${eventId}`}
-    intent={intent === "cancel" || intent === "end" || intent === "share" ? intent : undefined} />;
+    intent={intent === "cancel" || intent === "end" ? intent : undefined} />;
 }

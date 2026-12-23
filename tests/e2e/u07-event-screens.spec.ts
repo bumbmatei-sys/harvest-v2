@@ -184,13 +184,6 @@ test("the team's page, and a visitor answers one date", async ({ page, browser }
     if (width === 1440) expect(edit.y).toBeLessThan(200); else expect(edit.y).toBeGreaterThan(700);
     await shots(page, "u07-event-team", width);
   }
-  // Nobody has answered the second date yet: its guests page offers to share it.
-  const dates = (await (await page.request.get(`${url}/series`)).json()).series.dates as { id: string }[];
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`/workspaces/${tenant}/events/${dates[1].id}/roster`);
-  await expect(page.getByRole("button", { name: "Share event" })).toBeVisible();
-  await shots(page, "u07-event-guests-empty", 390);
-  await page.goto(`/workspaces/${tenant}/events/${id}`);
   await page.locator("[data-event-edit]").filter({ visible: true }).click();
   await expect(page.locator("[data-event-builder] #event-title")).toHaveValue("Sunday gathering");
 });
