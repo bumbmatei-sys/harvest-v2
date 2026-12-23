@@ -574,7 +574,7 @@ export const freeRail: readonly FreeRailItem[] = [
   // The calendar and the events are one entry with the chips All and Events.
   { id: "calendar", label: "phoneApps.calendar", icon: Calendar, href: "/account/calendar", also: ["/account/events"] },
   { id: "prayer", label: "phoneApps.prayer", icon: HandHeart, href: "/account/prayer", gate: "tools" },
-  { id: "churches", label: "phoneApps.churches", icon: Church, href: "/account/churches", gate: "churches" },
+  { id: "churches", label: "phoneApps.churches", icon: Church, href: "/account/churches", also: ["/account/ministers"], gate: "churches" },
   { id: "communities", label: "communities", icon: MessagesSquare, href: "/account/communities", gate: "communities" },
   { id: "serving", label: "phoneApps.serving", icon: HeartHandshake, href: "/account/serving", gate: "serving" },
   // Saved and Settings are rows on the profile page.
