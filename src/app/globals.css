@@ -494,3 +494,12 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
      bends what is inside a button (the avatar) and cannot follow the segments' two corner sizes. */
   :root[data-phone-curve] .phone-header-curve .phone-actions > * { background: color-mix(in srgb, var(--hv-segment) 80%, transparent) !important; background-image: linear-gradient(to bottom, var(--hv-tile-glint, transparent) 0 1px, transparent 1px calc(100% - 1px), color-mix(in srgb, var(--foreground) 6%, transparent) calc(100% - 1px)) !important; outline: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent); outline-offset: -1px; -webkit-backdrop-filter: blur(8px) saturate(1.4); backdrop-filter: blur(8px) saturate(1.4); }
 }
+
+/* Connect's Chats / Communities on phones: one header band with the title above and the search below, the same height on both (founder, 23 Dec 2026). */
+@media (max-width: 1023.98px) {
+  [data-phone-views] { position: relative; z-index: 6; margin: -16px -16px 0 !important; padding: 0 16px 8px; height: 60px; background: var(--hv-header); }
+  [data-phone-views] + * { margin-top: 0 !important; }
+  /* The same outline for the unselected chip on either view: the band is grey under both. */
+  [data-phone-views] .compact-chips.compact-chips.compact-chips [data-chip]:not([aria-current="page"]) { border-color: var(--border); }
+}
+

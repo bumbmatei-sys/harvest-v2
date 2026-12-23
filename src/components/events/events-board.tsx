@@ -12,6 +12,7 @@ import { format } from "date-fns";
 import { getAllEventsForDay, openingHour } from "@/lib/calendar-days";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { EmptyState } from "@/components/empty-state";
+import { ListSearch } from "@/components/list-search";
 import { CardsEmptyState } from "@/components/cards-empty-state";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
@@ -116,13 +117,22 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
       {events.length === 0 && <p className="text-sm text-muted-foreground">{t(view === "week" ? "emptyWeek" : "emptyDay")}</p>}
     </div>;
   };
+  // Desktop: the phone's search and Upcoming / Drafts / Past, with the same words, on one row (the views stay above it).
+  const listFilters = phone && !phone.menu && view === "list" && <div className="flex flex-wrap items-center gap-3 max-lg:hidden" data-events-desktop-filters="">
+    <ChipRow label={t("filtersLabel")} labelHidden className="mx-0 px-0" chips={eventsFilters.map((value) => ({ id: value, label: t(`filters.${value}`), active: filter === value || (filter === "all" && value === "upcoming"), href: value === "upcoming" ? base : `${base}?filter=${value}` }))} />
+    <ListSearch className="ms-auto w-72" value={query} onChange={setQuery} label={t("search")} placeholder={t("searchPlaceholder")} />
+  </div>;
+  const noneOfFilter = filter === "drafts" ? "emptyDrafts" : filter === "past" ? "emptyPast" : needle ? "noMatch" : null;
+  const desktopEmpty = noneOfFilter ? <EmptyState illustration="emptyEvents" solid title={t(noneOfFilter)} />
+    : <EmptyState illustration="emptyEvents" solid title={t(manage ? "emptyManage" : "emptyUpcoming")} description={t("emptyListHint")} action={emptyAction} />;
   return <div {...(phone ? phoneListFlat : {})} className="min-w-0 space-y-4">
     {phoneHead}
     {switcher}
+    {listFilters}
     {view === "list" ? (events.length === 0
       ? phone ? (phoneList ? <div className="hidden phone-list:block">{phoneEmpty}</div>
-        : <div className="phone-list:hidden"><EmptyState illustration="emptyEvents" solid title={t(manage ? "emptyManage" : "emptyUpcoming")} description={t("emptyListHint")} action={emptyAction} /></div>)
-        : <EmptyState illustration="emptyEvents" solid title={t(manage ? "emptyManage" : "emptyUpcoming")} description={t("emptyListHint")} action={emptyAction} />
+        : <div className="phone-list:hidden">{desktopEmpty}</div>)
+        : desktopEmpty
       : useUnifiedRows ? <EventsPhoneRows events={events} detail={detail} now={now} label={t("title")} />
       : <div className="space-y-6">{days.map((group) => <section key={group.key} aria-labelledby={`day-${group.key}`} className="space-y-2">
           <h2 id={`day-${group.key}`} className="text-sm font-medium text-muted-foreground">{formatLongDay(group.events[0].startsAt, group.events[0].timeZone, locale)}</h2>

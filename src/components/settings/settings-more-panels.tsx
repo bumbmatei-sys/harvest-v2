@@ -6,7 +6,7 @@ import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-shee
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { phoneSettingsQuery } from "@/lib/settings-sections";
-import { Ban, BellRing, Bookmark, Clock, Flag, Globe, HeartHandshake, History, Link2, MessageCircle, PenLine, RotateCcw, Send, Smartphone, Building2, CircleHelp, Database, Download, KeyRound, LogOut, Mail, Receipt, ShieldCheck, Trash2, Upload, User, UsersRound } from "lucide-react";
+import { Ban, BellRing, Bookmark, Clock, Flag, Globe, HandHeart, History, Link2, MessageCircle, PenLine, RotateCcw, Send, Smartphone, Building2, CircleHelp, Database, Download, KeyRound, LogOut, Mail, Receipt, ShieldCheck, Trash2, Upload, User, UsersRound } from "lucide-react";
 import { useDownloadMyData } from "@/components/download-my-data";
 import { NotificationSwitches } from "@/components/settings/settings-notifications";
 import { SettingsList, type SettingsListGroup, type SettingsListRow } from "@/components/settings/settings-list";
@@ -50,7 +50,7 @@ export function PrivacyPanel({ shell, onOpen }: { shell: SettingsShell; onOpen: 
   const t = useTranslations("SettingsDialog.panels"), list = useTranslations("SettingsDialog.screens"), soon = useSoonRows();
   const permissions: SettingsListRow[] = [
     ...(shell.settings.rights ? [{ id: "rights", kind: "link" as const, icon: ShieldCheck, label: t("responsePreferences"), href: "/connect/rights" }] : soon(ShieldCheck, ["responsePreferences"])),
-    ...soon(HeartHandshake, ["servingDirectory"]), ...soon(Ban, ["blocked"]), ...soon(Link2, ["connectedApps"]),
+    ...soon(HandHeart, ["servingDirectory"]), ...soon(Ban, ["blocked"]), ...soon(Link2, ["connectedApps"]),
   ];
   return <div className="max-w-xl">
     <SettingsList groups={[

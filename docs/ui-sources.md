@@ -2165,3 +2165,10 @@ No new kit item. `src/components/docs/file-picker.tsx` gets the installed shadcn
 ## Pictures leave the device without the camera's notes (U05, 23 December 2026)
 
 `src/lib/public-picture.ts` re-encodes on the device; used by every picture upload that can become public. No visual change.
+
+## Library and Prayer icons (founder, 23 December 2026)
+
+Library is Hugeicons `LibraryBigIcon` (was `Books01Icon`), Prayer is Hugeicons `HeartHandshakeIcon` (was `HandPrayerIcon`), both from the package
+already used by `src/lib/phone-icons.tsx`; colours are unchanged. So no two tools share an icon, the registry's lucide icons for Serving is now
+`HandHeart` and for Follow-up `Clock`, matching `ServingIcon` and `FollowUpIcon`.
+

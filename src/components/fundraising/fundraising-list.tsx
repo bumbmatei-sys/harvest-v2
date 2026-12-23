@@ -72,6 +72,7 @@ import { EmptyState } from "@/components/empty-state";
 import { StatusBadge as SharedStatusBadge } from "@/components/status-badge";
 import { FundraisingFormDialog } from "@/components/fundraising/giving-dialogs";
 import { ChipRow } from "@/components/discover/discover-chips";
+import { ToolViewChips } from "@/components/phone-nav/tool-view-chips";
 import { FundraiserCard } from "@/components/fundraising/fundraiser-card";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { recordChevron, recordDetail, recordRow, recordTile, recordTitle } from "@/components/phone-nav/record-row";
@@ -149,8 +150,8 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
         field.toLowerCase().includes(needle),
       )),
     );
-    return unifiedPhone && recent ? listed.sort((x, y) => y.updatedAt.localeCompare(x.updatedAt)) : listed;
-  }, [initialRows, query, statusFilter, unifiedPhone, recent]);
+    return recent ? listed.sort((x, y) => y.updatedAt.localeCompare(x.updatedAt)) : listed;
+  }, [initialRows, query, statusFilter, recent]);
   const showRaised = initialRows.some((row) => row.totals);
   const hasFilters = query !== "" || statusFilter.length > 0;
 
@@ -316,6 +317,8 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
             </div>
           ))}
         </dl>
+
+        <ToolViewChips view={recent ? "recent" : "all"} onView={(next) => setRecent(next === "recent")} label={t("filterByStatus")} className="px-4 lg:px-0" />
 
         <div className="flex flex-wrap items-center gap-2 px-4 lg:px-0">
           <InputGroup className="w-full max-lg:min-h-11 sm:w-64">

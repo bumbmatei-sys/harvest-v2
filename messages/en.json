@@ -4452,17 +4452,21 @@
     "apps": "Apps",
     "views": {
       "library": "Library views",
-      "calendar": "Calendar views"
+      "calendar": "Calendar views",
+      "connect": "Connect views"
     },
     "pageTitle": {
       "library": "Library",
-      "calendar": "Calendar"
+      "calendar": "Calendar",
+      "connect": "Connect"
     },
     "view": {
       "courses": "Courses",
       "resources": "Resources",
       "all": "All",
-      "events": "Events"
+      "events": "Events",
+      "chats": "Chats",
+      "communities": "Communities"
     }
   },
   "CommunityShelf": {
@@ -8860,7 +8864,9 @@
     "blockedTitle": "This site can't be shown here",
     "blockedBody": "Some sites refuse to open inside Harvest. You can still open it in a new tab.",
     "notice": "Some sites refuse to open inside Harvest and open in a new tab instead.",
-    "dismissNotice": "Dismiss"
+    "dismissNotice": "Dismiss",
+    "fullScreen": "Full screen",
+    "exitFullScreen": "Exit full screen"
   },
   "Docs": {
     "driveImport": {
@@ -18076,7 +18082,7 @@
       "all": "All",
       "direct": "Direct",
       "unread": "Unread",
-      "community": "Community"
+      "community": "Groups"
     },
     "direct": "Message",
     "community": "Community",

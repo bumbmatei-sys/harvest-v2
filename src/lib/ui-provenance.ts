@@ -790,6 +790,8 @@ export const iconProvenance = {
   file: "src/lib/phone-icons.tsx",
   approvedBy: "founder",
   approvedOn: "2026-12-22",
+  /** Founder's later choices: Library is LibraryBigIcon, Prayer is HeartHandshakeIcon (both from the same package). */
+  updatedOn: "2026-12-23",
   packages: [{ name: "@hugeicons/core-free-icons", version: "4.5.1", license: "MIT" }, { name: "@hugeicons/react", version: "1.1.11", license: "MIT" }],
   attribution: 'Home icon: "home-smile-linear" from Solar by 480 Design, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), stroke adjusted.',
 } as const;

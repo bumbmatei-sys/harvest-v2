@@ -1,4 +1,4 @@
-import { Activity, AlarmClock, AppWindow, ArrowLeftRight, BadgeDollarSign, Banknote, BookOpen, BookOpenCheck, Bookmark, Bot, Briefcase, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock, CalendarDays, CalendarX2, ChartColumn, ChartLine, ChartNoAxesColumn, ChartNoAxesCombined, Church, CircleCheck, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Coins, Columns3, Compass, Contact, ContactRound, FileSpreadsheet, FileText, FileUp, Flag, GalleryVerticalEnd, Gift, Globe, GraduationCap, HandCoins, HandHeart, Handshake, HeartHandshake, History, Kanban, KeyRound, Landmark, LayoutDashboard, LayoutTemplate, Library, Link2, ListChecks, Mail, MailPlus, Megaphone, MessageCircleQuestion, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, NotebookPen, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ReceiptText, Repeat, ScanQrCode, ScrollText, Send, Settings, Share2, Sheet, ShieldCheck, ShoppingBag, SlidersHorizontal, Sparkles, Target, TextCursorInput, TicketPercent, UserCheck, UserCog, UserPlus, UserRound, UserRoundCheck, UserRoundPlus, UserRoundSearch, Users, UsersRound, Wallet, Waypoints, Workflow, Zap, type LucideIcon } from "lucide-react";
+import { Activity, Clock, AlarmClock, AppWindow, ArrowLeftRight, BadgeDollarSign, Banknote, BookOpen, BookOpenCheck, Bookmark, Bot, Briefcase, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock, CalendarDays, CalendarX2, ChartColumn, ChartLine, ChartNoAxesColumn, ChartNoAxesCombined, Church, CircleCheck, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Coins, Columns3, Compass, Contact, ContactRound, FileSpreadsheet, FileText, FileUp, Flag, GalleryVerticalEnd, Gift, Globe, GraduationCap, HandCoins, HandHeart, Handshake, HeartHandshake, History, Kanban, KeyRound, Landmark, LayoutDashboard, LayoutTemplate, Library, Link2, ListChecks, Mail, MailPlus, Megaphone, MessageCircleQuestion, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, NotebookPen, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ReceiptText, Repeat, ScanQrCode, ScrollText, Send, Settings, Share2, Sheet, ShieldCheck, ShoppingBag, SlidersHorizontal, Sparkles, Target, TextCursorInput, TicketPercent, UserCheck, UserCog, UserPlus, UserRound, UserRoundCheck, UserRoundPlus, UserRoundSearch, Users, UsersRound, Wallet, Waypoints, Workflow, Zap, type LucideIcon } from "lucide-react";
 import { HomeIcon } from "./phone-icons";
 import type { Audience } from "./audience";
 import { can, type Permission } from "./permissions";
@@ -157,7 +157,7 @@ export const navEntries: readonly NavEntry[] = [
   { id: "livestream", group: "workspace", mode: "operations", status: "planned", label: "livestream", icon: Radio, path: "/livestream", match: under("/livestream") },
   { id: "campaigns", area: "campaigns", group: "workspace", mode: "operations", label: "campaigns", icon: Flag, path: "/campaigns", match: under("/campaigns") },
   // HC-13: the follow-up queue. Owners, admins and members open it (a member sees only the cases assigned to them); viewers never see a dead link.
-  { id: "followUp", group: "connect", legacyGroup: "workspace", mode: "operations", label: "followUp", icon: HeartHandshake, path: "/connect/follow-up", match: has("/connect/follow-up"), permission: "followup:work" },
+  { id: "followUp", group: "connect", legacyGroup: "workspace", mode: "operations", label: "followUp", icon: Clock, path: "/connect/follow-up", match: has("/connect/follow-up"), permission: "followup:work" },
   // HC-18: referrals between linked churches (received by liaisons, sent by referral staff); only while synthetic referrals are on (never in production).
   { id: "referrals", area: "connect", group: "connect", mode: "operations", label: "referrals", icon: Waypoints, path: "/connect/referrals", match: under("/connect/referrals"), permission: "followup:work", feature: "churchReferrals" },
   // C14: owners and admins; hidden unless the server reports Events enabled (never in production).
@@ -422,7 +422,7 @@ export const phoneCreateKinds: readonly PhoneCreateKind[] = [
 export const phoneOnlyCreateKinds: readonly PhoneCreateKind[] = [
   { id: "gift", group: "giving", label: "createGift", icon: Coins, entryId: "gifts", path: "/giving/gifts", permission: "giving:record", quick: "gift" },
   { id: "note", group: "office", label: "createNote", icon: NotebookPen, entryId: "documents", path: "/docs", intent: "document", permission: "docs:write", quick: "note" },
-  { id: "followUp", group: "people", label: "createFollowUp", icon: HeartHandshake, entryId: "tasks", path: "/crm/tasks", permission: "tasks:write", quick: "followUp" },
+  { id: "followUp", group: "people", label: "createFollowUp", icon: Clock, entryId: "tasks", path: "/crm/tasks", permission: "tasks:write", quick: "followUp" },
   { id: "reminder", group: "office", label: "createReminder", icon: AlarmClock, entryId: "tasks", path: "/crm/tasks", permission: "tasks:write", quick: "reminder" },
   { id: "invite", group: "people", label: "createInvite", icon: UserPlus, entryId: "people", path: "/crm/people", permission: "members:write", quick: "invite" },
   { id: "qr", group: "people", label: "createQr", icon: QrCode, entryId: "connectLinks", path: "/connect/links", permission: "campaigns:write", quick: "qr" },
@@ -579,17 +579,17 @@ export const freeRail: readonly FreeRailItem[] = [
   // Phones reach Activity through Home's page pills; desktop has no pills, so it has its own entry.
   { id: "activity", label: "phoneActivity", icon: Activity, href: "/account/activity" },
   { id: "discover", label: "discover", icon: Compass, href: "/discover" },
-  { id: "connect", label: "phoneApps.connect", icon: MessageSquareText, href: "/account/connect", gate: "connect" },
+  // Chats and Communities are one entry with two chips (founder, 23 Dec 2026).
+  { id: "connect", label: "phoneApps.connect", icon: MessageSquareText, href: "/account/connect", also: ["/account/communities"], gate: "connect" },
   { id: "bible", label: "phoneBible", icon: BookOpen, href: "/bible" },
   // Courses and resources are one entry with two chips (founder, 22 Dec 2026); /account/library opens the right one.
   { id: "library", label: "phoneLibrary", icon: Library, href: "/account/library", also: ["/account/learning", "/account/resources"], gate: "tools" },
   { id: "notes", label: "phoneApps.notes", icon: NotebookPen, href: "/account/notes", gate: "tools" },
   // The calendar and the events are one entry with the chips All and Events.
   { id: "calendar", label: "phoneApps.calendar", icon: Calendar, href: "/account/calendar", also: ["/account/events"] },
-  { id: "prayer", label: "phoneApps.prayer", icon: HandHeart, href: "/account/prayer", gate: "tools" },
+  { id: "prayer", label: "phoneApps.prayer", icon: HeartHandshake, href: "/account/prayer", gate: "tools" },
   { id: "churches", label: "phoneApps.churches", icon: Church, href: "/account/churches", also: ["/account/ministers"], gate: "churches" },
-  { id: "communities", label: "communities", icon: MessagesSquare, href: "/account/communities", gate: "communities" },
-  { id: "serving", label: "phoneApps.serving", icon: HeartHandshake, href: "/account/serving", gate: "serving" },
+  { id: "serving", label: "phoneApps.serving", icon: HandHeart, href: "/account/serving", gate: "serving" },
   // Saved and Settings are rows on the profile page.
   { id: "profile", label: "profile", icon: UserRound, href: "/account/profile", also: ["/account/saved", "/account/preferences"], end: true },
 ];

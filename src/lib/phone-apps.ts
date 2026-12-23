@@ -102,10 +102,12 @@ export const shownFavorites = (ids: readonly string[]) => [...new Set(ids.map((i
  */
 export function personalApps(model: { fixed: readonly CompactGroup[]; tools: readonly CompactGroup[] }, pathname: string, gates: PersonalAppGates = closedPersonalApps): { fixed: PhoneApp[]; apps: PhoneApp[] } {
   const fixed = appsFromGroups(model.fixed, personalAppIds);
-  if (gates.connect) fixed.push({ id: "connect", label: "connect", ...presentation.connect, href: "/account/connect", active: under(pathname, "/account/connect"), pinnable: false });
+  if (gates.connect) fixed.push({ id: "connect", label: "connect", ...presentation.connect, href: "/account/connect", active: under(pathname, "/account/connect") || under(pathname, "/account/communities"), pinnable: false });
   // One Library tile for courses and resources (founder): the Learning tile is folded into it; /account/library opens the courses when there are any.
   const tools = appsFromGroups(model.tools, personalAppIds).filter((app) => app.id !== "learning" && (app.id !== "communities" || gates.communities) && (gates.tools || !personalTools.includes(app.id)))
     .map((app) => (app.id === "library" ? { ...app, href: "/account/library", active: under(pathname, "/account/library", "/account/learning", "/account/resources") } : app))
+    // With Connect open, /account/communities lights Connect, not a second place.
+    .map((app) => app.id === "communities" && gates.connect ? { ...app, active: false } : app)
   const order = (id: string) => { const index = (personalAppIds as readonly string[]).indexOf(id); return index < 0 ? personalAppIds.length : index; };
   return { fixed, apps: [...tools, ...personalExtraApps(pathname, gates)].sort((a, b) => order(a.id) - order(b.id)) };
 }
