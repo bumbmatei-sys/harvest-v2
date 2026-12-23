@@ -517,14 +517,14 @@ test("teams and tools: invitations by member and by email are pending until acce
     await expect(heading(page, "Campaign Features")).toBeVisible();
     await expect(page.getByText("Which tools would you like to enable?")).toBeVisible();
     await expect(page.getByRole("switch")).toHaveCount(18);
-    await expect(page.getByRole("switch", { name: "Enable Tasks & Kanban Boards" })).toBeChecked();
-    await expect(page.getByRole("switch", { name: "Enable AI Campaign Copilot" })).toBeDisabled();
-    await expect(page.getByRole("switch", { name: "Enable AI Campaign Copilot" })).not.toBeChecked();
+    await expect(page.getByRole("switch", { name: "Enable Tasks" })).toBeChecked();
+    await expect(page.getByRole("switch", { name: "Enable AI copilot" })).toBeDisabled();
+    await expect(page.getByRole("switch", { name: "Enable AI copilot" })).not.toBeChecked();
     await expect(page.getByText("Coming later")).toBeVisible();
     await expect(page.getByText("Recommended")).toHaveCount(17);
     await shoot(page, "step-5-tools");
     await expectAccessible(page);
-    await autosaved(page, async () => { await page.getByRole("switch", { name: "Enable Communications" }).click(); });
+    await autosaved(page, async () => { await page.getByRole("switch", { name: "Enable Messages" }).click(); });
     expect((await (await page.request.get(`${api}/${draft.id}`)).json()).modules).not.toContain("communications");
     // Steps 6 and 7 are not available yet, so Next goes straight to the review.
     await expect(page.getByRole("button", { name: "Next", exact: true })).toBeVisible();
@@ -715,18 +715,18 @@ test("step 7: six options, all off, dependent ones blocked with a reason, tool h
   await expect(page.getByRole("switch", { name: "Enable Community Discovery" })).not.toBeChecked();
   await autosaved(page, async () => { await page.getByRole("switch", { name: "Enable Public Campaign Registration" }).click(); });
   // Registration is on but its tool is off: a hint and a link to the tools step.
-  await expect(page.getByText("Needs Registration Forms in Campaign Features.")).toBeVisible();
+  await expect(page.getByText("Needs Registration forms in Campaign Features.")).toBeVisible();
   await shoot(page, "step-7-connect-tool-hint");
   await page.getByRole("button", { name: "Go to Campaign Features" }).click();
   await expect(heading(page, "Campaign Features")).toBeVisible();
   await hydrated(page);
-  await autosaved(page, async () => { await page.getByRole("switch", { name: "Enable Registration Forms" }).click(); });
+  await autosaved(page, async () => { await page.getByRole("switch", { name: "Enable Registration forms" }).click(); });
   await page.reload();
   await hydrated(page);
   await page.getByRole("group", { name: /^Editing/ }).getByRole("button", { name: /Registration & Follow-Up/ }).click();
   await expect(page.getByRole("switch", { name: "Enable Evangelistic Response Form" })).toBeChecked();
   await expect(page.getByRole("switch", { name: "Enable Public Campaign Registration" })).toBeChecked();
-  await expect(page.getByText("Needs Registration Forms in Campaign Features.")).toHaveCount(0);
+  await expect(page.getByText("Needs Registration forms in Campaign Features.")).toHaveCount(0);
   // Review lists the choices; Finish adds one unpublished source, and the dashboard and the links screen show it.
   await page.getByRole("group", { name: /^Editing/ }).getByRole("button", { name: /Review & Create/ }).click();
   await expect(page.getByRole("heading", { name: "Registration & Follow-Up", level: 3 })).toBeVisible();
@@ -810,7 +810,7 @@ test("step 6: exactly five fields, fundraising gates the goal and online donatio
   await autosaved(page, async () => { await page.getByLabel("Preferred Currency").selectOption("EUR"); });
   await autosaved(page, async () => { await page.getByRole("radio", { name: "Yes" }).first().click(); });
   await expect(page.getByLabel("Fundraising Goal (optional)")).toBeEnabled();
-  await expect(page.getByText("Fundraising needs Fundraising & Donations turned on in Campaign Features.")).toBeVisible();
+  await expect(page.getByText("Fundraising needs Fundraising turned on in Campaign Features.")).toBeVisible();
   await shoot(page, "step-6-budget-tool-hint");
   await autosaved(page, async () => { await page.getByLabel("Fundraising Goal (optional)").fill("50000"); });
   await autosaved(page, async () => { await page.getByRole("radio", { name: "Yes" }).last().click(); });
@@ -826,7 +826,7 @@ test("step 6: exactly five fields, fundraising gates the goal and online donatio
   await page.getByRole("button", { name: "Go to Campaign Features" }).click();
   await expect(heading(page, "Campaign Features")).toBeVisible();
   await hydrated(page);
-  await autosaved(page, async () => { await page.getByRole("switch", { name: "Enable Fundraising & Donations" }).click(); });
+  await autosaved(page, async () => { await page.getByRole("switch", { name: "Enable Fundraising" }).click(); });
   await page.getByRole("group", { name: /^Editing/ }).getByRole("button", { name: /Review & Create/ }).click();
   await expect(page.getByRole("heading", { name: "Budget & Fundraising", level: 3 })).toBeVisible();
   await expect(page.getByText("€12,000.50")).toBeVisible();

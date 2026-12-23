@@ -12,7 +12,8 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { moduleKeys, pageTools } from "@/lib/campaign-wizard";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { useRequest } from "@/hooks/use-request";
 
 /**
@@ -34,6 +35,7 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
     if (result.ok) { setOpen(false); router.refresh(); return; }
     setError(result.error);
   }
+  const show = () => { setStep("menu"); setError(""); setOpen(true); };
   async function choose(next: "draft" | "active") {
     if (next === status) { setOpen(false); return; }
     setBusy(true); setError("");
@@ -43,11 +45,14 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
     setError(result.status === 409 && result.details?.issues ? a("notReady") : result.error);
   }
   return <>
-    <ShellHeaderPortal><Button type="button" variant="ghost" size="icon" className="ms-auto size-11 rounded-full lg:size-9" aria-label={t("options")} data-project-options="" onClick={() => { setStep("menu"); setError(""); setOpen(true); }}><Ellipsis aria-hidden="true" /></Button></ShellHeaderPortal>
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetContent fit side="bottom" className="max-h-[85dvh] gap-3 overflow-y-auto rounded-t-2xl pb-6" data-project-sheet="">
-        <SheetHeader><SheetTitle>{t(step === "menu" ? "options" : step === "tools" ? "tools" : "statusSheet")}</SheetTitle><SheetDescription className="sr-only">{t("options")}</SheetDescription></SheetHeader>
-        {step === "menu" ? <ItemGroup className="px-2">
+    {/* A phone uses the shared round header button, so the header keeps its height when the button arrives. */}
+    <ShellHeaderPortal><div className="ms-auto flex shrink-0">
+      <PhoneRoundButton label={t("options")} data-project-options="" className="lg:hidden" onClick={show}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton>
+      <Button type="button" variant="ghost" size="icon" className="size-9 rounded-full max-lg:hidden" aria-label={t("options")} onClick={show}><Ellipsis aria-hidden="true" /></Button>
+    </div></ShellHeaderPortal>
+    <PhoneSheet open={open} onOpenChange={setOpen}>
+      <PhoneSheetContent fit title={t(step === "menu" ? "options" : step === "tools" ? "tools" : "statusSheet")} closeLabel={t("close")} className="overflow-y-auto" data-project-sheet="">
+        {step === "menu" ? <ItemGroup>
           {canChangeStatus && <div role="listitem"><Item size="sm" asChild><button type="button" className="w-full text-start" onClick={() => setStep("status")}>
             <ItemContent><ItemTitle>{t("changeStatus")}</ItemTitle><ItemDescription>{c(`statuses.${status}`)}</ItemDescription></ItemContent><ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions></button></Item></div>}
           {canChangeTools && <div role="listitem"><Item size="sm" asChild><button type="button" className="w-full text-start" onClick={() => { setChosen(tools ?? [...moduleKeys]); setStep("tools"); }}>
@@ -56,17 +61,17 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
             <ItemContent><ItemTitle>{t("viewTeam")}</ItemTitle><ItemDescription>{t("viewTeamHint")}</ItemDescription></ItemContent><ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions></button></Item></div>}
           <div role="listitem"><Item size="sm" asChild><Link href={backHref}>
             <ItemContent><ItemTitle>{t("backToProjects")}</ItemTitle><ItemDescription>{t("backHint")}</ItemDescription></ItemContent><ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions></Link></Item></div>
-        </ItemGroup> : step === "tools" ? <div className="space-y-2 px-4">
+        </ItemGroup> : step === "tools" ? <div className="space-y-2">
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
           <div className="divide-y">{pageTools.map((key) => { const held = usedTools.includes(key);
             return <Label key={key} className="flex min-h-11 items-center justify-between gap-3 py-1 text-sm font-normal"><span>{m(key)}{held && <span className="block text-xs text-muted-foreground">{t("toolHasData")}</span>}</span>
               <Switch aria-label={m(key)} checked={held || chosen.includes(key)} disabled={busy || held} onCheckedChange={(on) => setChosen((list) => on ? [...list, key] : list.filter((item) => item !== key))} /></Label>; })}</div>
           <Button type="button" className="min-h-11 w-full" disabled={busy} onClick={() => void saveTools()}>{t("toolsSave")}</Button>
-        </div> : <div className="space-y-2 px-4">
+        </div> : <div className="space-y-2">
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
           {(["draft", "active"] as const).map((value) => <Button key={value} type="button" variant={value === status ? "default" : "outline"} className="min-h-11 w-full" disabled={busy} aria-pressed={value === status} onClick={() => void choose(value)}>{c(`statuses.${value}`)}</Button>)}
         </div>}
-      </SheetContent>
-    </Sheet>
+      </PhoneSheetContent>
+    </PhoneSheet>
   </>;
 }
