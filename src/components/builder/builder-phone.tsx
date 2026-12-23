@@ -167,7 +167,7 @@ export function BuilderPhone({ onRetry, title, status, savedNote, backHref, menu
             <ol aria-label={rows.title}>{items.map((row) => <Row key={row.id} row={row} onOpen={() => rows.onOpen ? rows.onOpen(row.id) : setEditing(row.id)} onMenu={rows.onOpen ? undefined : () => setMenuFor(row.id)} />)}</ol>
           </SortableContext>
         </DndContext>
-        {add.inline && <button type="button" disabled={Boolean(add.full)} onClick={() => setAdding(true)} data-builder-add="" className="flex min-h-13 w-full items-center gap-3 border-t border-[var(--hv-row-line)] px-4 text-start text-sm font-semibold text-[var(--hv-blue)] outline-none first:border-t-0 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 disabled:opacity-45"><Plus aria-hidden="true" className="size-5" />{add.label}</button>}
+        {add.inline && <button type="button" disabled={Boolean(add.full)} onClick={() => setAdding(true)} data-builder-add="" className="flex min-h-13 w-full items-center gap-3 border-t border-[var(--hv-row-line)] px-4 text-start text-sm font-semibold text-[var(--hv-blue)] dark:text-[color-mix(in_srgb,var(--hv-blue)_55%,var(--foreground))] outline-none first:border-t-0 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 disabled:opacity-45"><Plus aria-hidden="true" className="size-5" />{add.label}</button>}
       </div>}
       {add.suggested.length > 0 && <ul className={card} data-builder-suggested="">
         {add.suggested.map((option) => <li key={option.key} className="flex min-h-14 items-center gap-3 border-b border-[var(--hv-row-line)] ps-3 pe-2 last:border-b-0">
@@ -190,8 +190,9 @@ export function BuilderPhone({ onRetry, title, status, savedNote, backHref, menu
       </button>
     </li>)}</ul>
 
-    <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-background px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
-      <Button type="button" className={builderMainButton} disabled={publish.disabled} onClick={() => publish.onOpenChange(true)} data-builder-publish="">{publish.label}</Button>
+    {/* No bar behind it: the page fades out under the button. */}
+    <div className="fixed inset-x-0 bottom-0 z-20 bg-[linear-gradient(transparent,var(--background)_34%)] px-4 pt-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
+      <Button type="button" className={cn(builderMainButton, "h-[50px]")} disabled={publish.disabled} onClick={() => publish.onOpenChange(true)} data-builder-publish="">{publish.label}</Button>
     </div>
 
     <PhoneSheet open={Boolean(current)} onOpenChange={(open) => { if (!open) close(); }}>
@@ -211,10 +212,11 @@ export function BuilderPhone({ onRetry, title, status, savedNote, backHref, menu
 
     <PhoneSheet open={adding} onOpenChange={setAdding}>
       <PhoneSheetContent title={add.label} closeLabel={app("phoneBack")} className="h-[80dvh] overflow-y-auto" data-builder-add-drawer="">
-        <div className="relative mb-3">
+        {/* A search box only where there is something to search through. */}
+        {add.options.length > 8 && <div className="relative mb-3">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={add.searchLabel} placeholder={add.searchLabel} className="min-h-11 rounded-[13px] ps-10" />
-        </div>
+        </div>}
         {groups.map((group) => <section key={group} className="mb-3">
           <h3 className="mb-2 text-xs font-medium text-muted-foreground">{group}</h3>
           {/* Three to a row; a last row with one or two tiles stretches, so there are no holes. */}
