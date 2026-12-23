@@ -17,7 +17,7 @@ export function DraftsPanel({ tenantId, drafts, connections, draggable, onSchedu
   onSchedule?: (draft: DraftSummary) => void; onDuplicate: (draft: DraftSummary) => void;
 }) {
   const t = useTranslations("SocialPublish.drafts"), locale = useLocale();
-  if (drafts.length === 0) return <EmptyState icon={FileText} title={t("empty")} size="compact" />;
+  if (drafts.length === 0) return <EmptyState icon={FileText} title={t("empty")} size="compact" action={<Button asChild size="responsive"><Link href={`/workspaces/${tenantId}/social/compose`} prefetch={false}><PenLine aria-hidden="true" />{t("write")}</Link></Button>} />;
   const names = (draft: DraftSummary) => draft.connectionIds.flatMap((id) => { const connection = connections.find((item) => item.id === id); return connection ? [platformLabels[connection.platform]] : []; });
   return <ul className="m-0 list-none space-y-2 p-0" data-testid="drafts-list">
     {drafts.map((draft) => <li key={draft.id} data-testid="draft-item" draggable={draggable} className="space-y-2 rounded-lg border bg-card p-3"

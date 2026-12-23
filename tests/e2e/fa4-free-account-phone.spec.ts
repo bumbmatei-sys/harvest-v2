@@ -131,6 +131,11 @@ test("free app account screens on phones: profile, preferences, appearance, noti
     await expect(settings.locator(`[data-settings-row="${id}"]`), id).toBeVisible();
   await expect(settings.locator('[data-settings-row="delete-account"]')).toHaveAttribute("href", "/account/delete");
   await audit(member, "settings");
+  // Nothing of the old Preferences list is lost: Free resources is in Help.
+  await settings.locator('[data-settings-row="help"]').click();
+  await expect(settings.getByRole("link", { name: /^Free resources/ })).toHaveAttribute("href", "/resources/start");
+  await settings.getByTestId("settings-back-bar").getByRole("button").first().click();
+  await expect(member).toHaveURL(/[?&]settings=home/);
   // Appearance opens inside the pop-up and Back returns to the list.
   await settings.locator('[data-settings-row="appearance"]').click();
   await expect(member).toHaveURL(/[?&]settings=appearance/);

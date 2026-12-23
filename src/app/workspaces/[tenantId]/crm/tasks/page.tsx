@@ -5,7 +5,7 @@ import { ListChecks } from "lucide-react";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
-import { listTasks, taskBucketCounts } from "@/server/crm-tasks";
+import { listTasks, taskBucketCounts, getTask } from "@/server/crm-tasks";
 import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
 import { parseTaskQuery, taskQuery, taskQueryParams } from "@/lib/crm-tasks";
@@ -41,6 +41,9 @@ export default async function TasksPage({ params, searchParams }: { params: Prom
     if (error instanceof AccessError && error.status === 400) return listTasks(db, session.user.id, tenantId, taskQuery.parse({})).then((data) => ({ ...data, notice: true }));
     throw error;
   });
+  // One task by its address (a notification opens exactly it). One the member may not read, or that is gone, opens nothing.
+  const asked = uuidInput.safeParse((await searchParams).task);
+  const linked = asked.success ? await getTask(db, session.user.id, tenantId, asked.data).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; }) : null;
   const counts = await taskBucketCounts(db, session.user.id, tenantId, query).catch(() => undefined);
   const writable = can(workspace.role, "tasks:write"), base = `/workspaces/${tenantId}/crm/tasks`;
   const filtered = query.assignee !== "me" || query.status !== "open" || !!query.due || !!query.related || !!query.q;
@@ -53,6 +56,10 @@ export default async function TasksPage({ params, searchParams }: { params: Prom
       <div {...phoneListSlot("actions")} className="flex shrink-0 items-center"><TaskMoreSheet title={t("tasks")} query={query} members={result.members} currentUserId={session.user.id} />
         {writable && <TaskDialog tenantId={tenantId} members={result.members} currentUserId={session.user.id} phoneTrigger />}</div>
     </div>
+    {linked && writable && <TaskDialog key={linked.id} tenantId={tenantId} members={result.members} currentUserId={session.user.id} deepLink task={{ id: linked.id, version: linked.version, title: linked.title, body: linked.body, priority: linked.priority, dueAt: linked.dueAt, assigneeUserId: linked.assigneeUserId,
+      contact: linked.contactId ? { id: linked.contactId, label: linked.contactName ?? t("unavailableRecord") } : null,
+      company: linked.companyId ? { id: linked.companyId, label: linked.companyName ?? t("unavailableRecord") } : null,
+      deal: linked.opportunityId ? { id: linked.opportunityId, label: linked.dealName ?? t("unavailableRecord") } : null }} />}
     {(!parsed.success || "notice" in result) && <Alert variant="destructive"><AlertDescription>{t("invalidFiltersNotice")}</AlertDescription></Alert>}
     {!writable && <Alert><AlertDescription>{t("viewOnlyTasks")}</AlertDescription></Alert>}
     <TaskToolbar query={query} members={result.members} currentUserId={session.user.id} counts={counts} />

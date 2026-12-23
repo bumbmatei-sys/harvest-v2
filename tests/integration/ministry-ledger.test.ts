@@ -168,6 +168,17 @@ it("searches the whole ledger on the server: rows and count narrow, totals do no
   await expect(listMinistryLedger(db, member, tenant, { q: "hall" })).rejects.toMatchObject({ status: 403 });
 });
 
+it("orders Recent by when an entry was recorded, over the whole ledger", async () => {
+  const db = fixture.db;
+  await expense({ note: "Dated long ago, written last", amountCents: "100", date: "2020-01-05" });
+  const byDay = await listMinistryLedger(db, owner, tenant, { limit: "1" });
+  const recent = await listMinistryLedger(db, owner, tenant, { sort: "recorded", limit: "1" });
+  expect(recent.entries).toMatchObject([{ note: "Dated long ago, written last" }]);
+  expect(byDay.entries[0]!.note).not.toBe("Dated long ago, written last");
+  expect(recent.count).toBe(byDay.count);
+  await expect(listMinistryLedger(db, owner, tenant, { sort: "amount" })).rejects.toThrow();
+});
+
 it("enforces role and ministry isolation at the routes, service, and PostgreSQL policy", async () => {
   const id = (await expense()).id;
   await expense({}, outsider, other);

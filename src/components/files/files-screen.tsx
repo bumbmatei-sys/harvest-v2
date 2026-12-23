@@ -20,6 +20,7 @@ import { FolderCards, type FolderCard } from "@/components/files/folder-cards";
 import { FilesTable, useFilesPhoneView } from "@/components/files/files-table";
 import { SourceFilter } from "@/components/files/source-filter";
 import { ChipRow } from "@/components/discover/discover-chips";
+import { ViewToggle } from "@/components/discover/catalog-view-bar";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { useToolChips } from "@/components/phone-nav/tool-chips";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
@@ -175,7 +176,7 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled, initial
     </div>;
   });
 
-  const noneYet = <EmptyState illustration="emptyFiles" title={h("noFilesYet")} description={canUpload ? t("uploadYourFirstFile") : h("filesUploadedByWorkspaceMembersWillAppearHere")}
+  const noneYet = <EmptyState illustration="emptyFiles" className="border-0" title={h("noFilesYet")} description={canUpload ? t("uploadYourFirstFile") : h("filesUploadedByWorkspaceMembersWillAppearHere")}
     action={canUpload ? <EarlyTap><Button type="button" className="min-h-11 lg:hidden" onClick={() => setUploadOpen(true)}><Upload aria-hidden="true" />{t("upload.open")}</Button></EarlyTap> : undefined} />;
   const tableProps = { marked, busyId, onOpenFolder: openFolder, onHarvestAction: (entry: FileEntry, action: "download" | "confirm") => void harvestAction(entry, action), onPreview: (entry: FileEntry) => void preview(entry) };
 
@@ -209,11 +210,12 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled, initial
         <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} maxLength={300} aria-label={t("search")} placeholder={unifiedPhone ? t("phoneSearch") : t("searchPlaceholder")} className="h-11 ps-10 lg:h-9 lg:ps-9" data-testid="files-search" />
       </div>
-      <div {...phoneListSlot("chips")} className="hidden phone-list:block"><ChipRow label={t("views")} labelHidden className="mx-0 px-0" chips={flatPhone ? [...tool.chips, ...(nav ? [{ id: "folder", label: nav.path.at(-1)?.name ?? nav.source.name, icon: X, active: true, removable: true, testId: "tool-filter",
+      <div {...phoneListSlot("chips")} className="flex min-w-0 items-center gap-3 phone-list:block"><ChipRow label={t("views")} labelHidden className="mx-0 px-0" chips={flatPhone ? [...tool.chips, ...(nav ? [{ id: "folder", label: nav.path.at(-1)?.name ?? nav.source.name, icon: X, active: true, removable: true, testId: "tool-filter",
         // One level up from a nested folder, else back to the list.
         onSelect: () => nav.path.length > 1 ? setNav({ source: nav.source, path: nav.path.slice(0, -1) }) : home() }] : [])] : [
         { id: "home", label: t("recent"), active: !explorer, onSelect: home },
-        { id: "all", label: t("allFiles"), active: explorer && !nav && !search, onSelect: () => { setNav(null); setQuery(""); setBrowseAll(true); } }]} /></div>
+        { id: "all", label: t("allFiles"), active: explorer && !nav && !search, onSelect: () => { setNav(null); setQuery(""); setBrowseAll(true); } }]} />
+        {!flatPhone && <ViewToggle view={phoneView} onView={setPhoneView} label={t("detail.view")} listLabel={t("detail.list")} gridLabel={t("detail.grid")} className="phone-list:hidden" />}</div>
       {drives.length > 0 && <div {...phoneListSlot("filters")}><SourceFilter sources={sources} selection={selection} onToggle={toggle} onAll={() => { setSelection(none); home(); }} /></div>}
       <p data-phone-count {...phoneListSlot("count")} className="hidden text-muted-foreground phone-list:block"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: explorer ? explorerEntries.length : harvestFiles.length })}</span></p>
     </div>

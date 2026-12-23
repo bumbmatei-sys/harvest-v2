@@ -60,6 +60,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run ${{ matrix.check }}
+      # A calendar day must read the same east and west of Greenwich; the runners are on UTC, which hides a shift.
+      - run: npm run test:zones
+        if: ${{ matrix.check == 'test' }}
         env:
           # The type check inside `next build` needs more than Node's default 4 GB (22 Dec 2026: 4.0 GB on ui-rework, 4.7 GB with U05).
           NODE_OPTIONS: --max-old-space-size=8192
@@ -89,11 +92,20 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - name: New migrations rise above the base branch
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --depth=1 origin "$BASE_REF"
+          npx tsx scripts/check-journal-order.ts FETCH_HEAD
       - name: Apply and replay migrations
         run: |
           npm run db:migrate
           npm run db:migrate
       - run: npm run test:rls
+      # U01-01: the access and privacy rehearsal, on a fresh database of the same server (under a minute).
+      - run: npx vitest run --project rehearsal
 
   browser_earlier_menu:
     # Production still runs the earlier menus until the founder enables HARVEST_UNIFIED_NAV there, so the specs that describe them run with the switch off:

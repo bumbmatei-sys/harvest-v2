@@ -13,7 +13,7 @@ import { drainJobs } from "../../src/server/jobs/service";
 import { enqueueJob } from "../../src/server/jobs/outbox";
 import { FakeProvider } from "../../src/server/social/fake-provider";
 import type { InboxEntry, InboxListQuery } from "../../src/server/social/inbox-contract";
-import { bulkInboxItems, createInboxFollowUp, getInboxHours, listSavedInboxReplies, mutateInboxItem, mutateInboxLabel, mutateInboxNote,
+import { bulkInboxItems, createInboxFollowUp, inboxBulk, getInboxHours, listSavedInboxReplies, mutateInboxItem, mutateInboxLabel, mutateInboxNote,
   mutateSavedInboxReply, saveInboxHours } from "../../src/server/social/inbox-metadata";
 import { inboxSidebar, listInbox, listInboxNotes, readInboxConversation, searchInboxMetadata } from "../../src/server/social/inbox-read";
 import { checkInboxReply, getInboxReply, submitInboxReply } from "../../src/server/social/inbox-reply";
@@ -190,6 +190,23 @@ it("marks read per reader, applies local metadata and returns ordered bulk parti
   expect((await searchInboxMetadata(f.db, people.owner, people.tenant, { note: providerBody }, deps)).items).toEqual([]);
   expect((await side(people.admin)).folders.assigned).toBe(1);
   expect((await side()).folders.assigned).toBe(0);
+});
+
+it("marks everything unread for this person in one press, past the 25 of a batch, moving no version and nobody else's marks", async () => {
+  const unreadFor = async (user: string) => (await side(user)).folders.unread;
+  // Every conversation of the ministry, not only the ones a page has loaded.
+  const before = await unreadFor(people.owner), others = await unreadFor(people.admin);
+  expect(before).toBeGreaterThan(0);
+  const versions = async () => (await f.admin.query("select id, version from social_inbox_items where tenant_id = $1 order by id", [people.tenant])).rows;
+  const was = await versions();
+  const { ids } = await inboxBulk(f.db, people.owner, people.tenant, { all: true, change: { action: "read", value: true } }, deps) as { ids: string[] };
+  expect(ids).toHaveLength(before);
+  expect(await unreadFor(people.owner)).toBe(0);
+  expect(await unreadFor(people.admin)).toBe(others);
+  expect(await versions()).toEqual(was);
+  await inboxBulk(f.db, people.owner, people.tenant, { ids, change: { action: "read", value: false } }, deps);
+  expect(await unreadFor(people.owner)).toBe(before);
+  await expect(inboxBulk(f.db, people.viewer, people.tenant, { all: true, change: { action: "read", value: true } }, deps)).rejects.toMatchObject({ status: 404 });
 });
 
 it("enforces FORCE RLS and worker/app grants under the restricted migration owner", async () => {

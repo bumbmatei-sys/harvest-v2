@@ -36,6 +36,8 @@ export type PersonalActivityRow =
   | { kind: "community"; key: string; title: string; href: string }
   /** The person's own items (`listPersonalActivity`): no title is read, so the screen names them by kind. */
   | { kind: "ownNote" | "prayer" | "reminder" | "church"; key: string; href: string; at: string }
+  /** An event the person is going to whose reminder time has passed (`dueEventReminders`). */
+  | { kind: "eventReminder"; key: string; title: string; href: string; at: string; startsAt: string; timeZone: string }
   /** New public things from followed ministries, and replies to the person (`followedActivity`). */
   | { kind: "feedPost" | "feedEvent" | "feedCourse" | "feedReply"; key: string; title: string; from: string; href: string; at: string; unread: boolean };
 
@@ -43,7 +45,8 @@ export type PersonalActivityRow =
  * The person's activity from reads that already exist (no feed table): their lesson notes and course progress newest first by their own dates,
  * then the communities they belong to (a membership has no date in these reads), filtered by category. The feed comes already filtered by the same category.
  */
-export function personalActivity({ notes, courses, communities, own = [], feed = [] }: {
+export function personalActivity({ notes, courses, communities, own = [], feed = [], reminders = [] }: {
+  reminders?: readonly { key: string; title: string; href: string; at: string; startsAt: string; timeZone: string }[];
   notes: readonly { lessonId: string; updatedAt: string; lesson: string | null; course: { slug: string; title: string } | null }[];
   courses: readonly { slug: string; title: string; completed: number; lastActivity: string; nextLesson: string | null }[];
   communities: readonly { slug: string; name: string }[];
@@ -58,6 +61,7 @@ export function personalActivity({ notes, courses, communities, own = [], feed =
   // A followed church is part of Ministries; the person's own notes, prayers and reminders show under All.
   for (const item of own) if (kind === "all" || (kind === "ministries" && item.type === "church"))
     dated.push({ kind: item.type === "note" ? "ownNote" : item.type, key: `${item.type}-${item.id}`, href: item.href, at: item.occurredAt });
+  if (kind === "all") for (const item of reminders) dated.push({ kind: "eventReminder", ...item, key: `event-reminder-${item.key}` });
   const feedKind = { post: "feedPost", event: "feedEvent", course: "feedCourse", reply: "feedReply" } as const;
   for (const item of feed) dated.push({ kind: feedKind[item.type], key: item.key, title: item.title, from: item.from, href: item.href, at: item.at, unread: item.unread });
   dated.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));

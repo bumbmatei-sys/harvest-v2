@@ -44,7 +44,7 @@ test("personal Create: the + lists real actions, and Prayer and Reminder save", 
   await openCreate(page);
   const rows = sheet(page).locator("[data-create-kind]");
   // Note, Prayer, Reminder; no community to message in yet. No search or descriptions (missing-screens reference).
-  await expect(rows).toHaveText(["Note", "Prayer", "Reminder"]);
+  await expect(rows).toHaveText(["Note", "Prayer", "Reminder", "Personal event"]);
   await expect(sheet(page).getByRole("combobox")).toHaveCount(0);
   await audit(page, "personal-create");
   await page.keyboard.press("Escape");
@@ -82,7 +82,7 @@ test("personal Create: the + lists real actions, and Prayer and Reminder save", 
   const openDay = await page.locator('[data-calendar-week] [aria-pressed="true"]').getAttribute("data-day");
   await openCreate(page);
   await rows.first().click();
-  await expect(sheet(page).getByLabel("Date")).toHaveValue(openDay!);
+  await expect(sheet(page).getByLabel("Date")).toHaveAttribute("data-date-field", openDay!);
   await sheet(page).getByLabel("Remind me to").fill("Call the welcome team");
   await audit(page, "personal-create-reminder");
   await sheet(page).getByRole("button", { name: "Save reminder" }).click();
@@ -96,6 +96,24 @@ test("personal Create: the + lists real actions, and Prayer and Reminder save", 
   await audit(page, "personal-reminder-edit");
   await sheet(page).getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByTestId("calendar-row").filter({ hasText: "Call the prayer team" })).toBeVisible();
+
+  // "Personal event" opens the calendar's own new-event form, and the address forgets the request.
+  await page.goto("/account/calendar");
+  await openCreate(page);
+  await sheet(page).getByRole("option", { name: "Personal event" }).click();
+  await expect(page.locator("[data-calendar-form]")).toBeVisible();
+  await expect(page).toHaveURL(/\/account\/calendar$/);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-calendar-form]")).toHaveCount(0);
+  // Asking again on the same screen opens it again, every time.
+  for (let again = 0; again < 2; again++) {
+    await openCreate(page);
+    await sheet(page).getByRole("option", { name: "Personal event" }).click();
+    await expect(page.locator("[data-calendar-form]")).toBeVisible();
+    await expect(page).toHaveURL(/\/account\/calendar$/);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("[data-calendar-form]")).toHaveCount(0);
+  }
 
   // Activity rows open the prayer or the reminder itself.
   await page.goto("/account/activity");
@@ -149,7 +167,7 @@ test("personal Create with a community: New message (people load) and Post in th
     await member.goto("/account/welcome");
     await openCreate(member);
     const rows = sheet(member).locator("[data-create-kind]");
-    await expect(rows).toHaveText(["Note", "New message", "Prayer", "Reminder", "Post in Discipleship"]);
+    await expect(rows).toHaveText(["Note", "New message", "Prayer", "Reminder", "Personal event", "Post in Discipleship"]);
     await audit(member, "personal-create-community");
     await rows.filter({ hasText: "New message" }).click();
     await expect(sheet(member)).toContainText("Personal · Direct message");

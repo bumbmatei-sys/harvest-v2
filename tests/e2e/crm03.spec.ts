@@ -95,11 +95,11 @@ test("CRM-03: custom fields, saved views, filters, columns and keyboard grid edi
   await expect(page.getByRole("heading", { name: "Synthetic Ada Mensah" })).toBeVisible();
   await page.getByLabel("Volunteer tier").selectOption("core");
   await expect(page.getByLabel("Volunteer tier")).toHaveValue("core");
-  await page.getByRole("button", { name: "Edit Home group: Empty" }).click();
+  await page.getByRole("button", { name: "Edit Home group: Add" }).click();
   await page.getByRole("textbox", { name: "Home group" }).fill("Northside");
   await page.getByRole("textbox", { name: "Home group" }).press("Enter");
   await expect(page.getByRole("button", { name: "Edit Home group: Northside" })).toBeVisible();
-  await page.getByRole("button", { name: "Edit Years serving: Empty" }).click();
+  await page.getByRole("button", { name: "Edit Years serving: Add" }).click();
   await page.getByRole("spinbutton", { name: "Years serving" }).fill("7");
   await page.getByRole("spinbutton", { name: "Years serving" }).press("Enter");
   await expect(page.getByRole("button", { name: "Edit Years serving: 7" })).toBeVisible();

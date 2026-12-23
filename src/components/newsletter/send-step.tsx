@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { FormSection } from "@/components/form-section";
+import { NewListRow } from "@/components/newsletter/new-list";
 import { ScheduleTimePicker } from "@/components/newsletter/schedule-time-picker";
 import { useCrmRequest } from "@/components/crm/request";
 import type { InboxCheck } from "@/lib/email/inbox-check";
@@ -60,7 +61,7 @@ export function SendStep({ tenantId, lists, groups, senders, listIds, segmentIds
   return <div className="space-y-6" data-send-step>
     <FormSection title={t("who")}>
       <fieldset className="space-y-1"><legend className="mb-1 text-sm font-medium">{t("lists")}</legend>
-        {lists.length === 0 && <p className="text-sm text-muted-foreground">{t("noLists")}</p>}
+        <NewListRow tenantId={tenantId} onCreated={(id) => onSelection([...listIds, id], segmentIds)} />
         {lists.map((l) => <Label key={l.id} className="flex min-h-11 items-center gap-3 font-normal"><Checkbox checked={listIds.includes(l.id)} onCheckedChange={(v) => toggleList(l.id, v === true)} />{l.name}</Label>)}</fieldset>
       {groups.length > 0 && <fieldset className="space-y-1"><legend className="mb-1 text-sm font-medium">{t("groups")}</legend>
         {groups.map((g) => { const allowed = lists.some((l) => listIds.includes(l.id) && l.audienceId === g.audienceId);

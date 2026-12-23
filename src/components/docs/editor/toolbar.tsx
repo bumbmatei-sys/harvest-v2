@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Toggle } from "@/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { docColors, docHighlights, safeDocHref } from "@/lib/docs";
+import { docColors, docHighlights, docLinkTarget } from "@/lib/docs";
 import { colorKeys } from "@/components/docs/editor/slash-items";
 import { cn } from "@/lib/utils";
 
@@ -54,7 +54,7 @@ export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, o
     level: firstBlockLevel(e),
     align: aligns.find((a) => e.isActive({ textAlign: a.id }))?.id ?? "left", color: (e.getAttributes("textStyle").color as string | undefined) ?? "", highlight: (e.getAttributes("highlight").color as string | undefined) ?? "",
   }) });
-  const [href, setHref] = useState(""), [linkOpen, setLinkOpen] = useState(false);
+  const [href, setHref] = useState(""), [linkOpen, setLinkOpen] = useState(false), [linkRefused, setLinkRefused] = useState(false);
   const run = () => editor.chain().focus();
   /** A list or quote on an empty line keeps the marks chosen for what is typed next (Bold, then a list, stays bold). */
   const block = (command: (chain: ReturnType<typeof run>) => ReturnType<typeof run>) => {
@@ -65,8 +65,10 @@ export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, o
   };
   const AlignIcon = aligns.find((a) => a.id === s.align)?.icon ?? AlignLeft;
   function applyLink() {
-    const safe = safeDocHref(href.trim()) ?? safeDocHref(`https://${href.trim()}`);
-    if (safe) {
+    const safe = docLinkTarget(href);
+    // A refused address stays in the box, so nothing typed is lost.
+    if (!safe) { setLinkRefused(true); return; }
+    {
       // With nothing selected and no link under the cursor, the address itself becomes the linked text.
       if (editor.state.selection.empty && !editor.isActive("link")) run().insertContent({ type: "text", text: href.trim(), marks: [{ type: "link", attrs: { href: safe } }] }).run();
       else run().extendMarkRange("link").setLink({ href: safe }).run();
@@ -97,15 +99,18 @@ export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, o
   /** Link or unlink, the same control in both rows. */
   const link = s.link
     ? <Tool label={t("unlink")}><Toggle size="sm" className={cn(target, pressedLook)} pressed aria-label={t("unlink")} onPressedChange={() => run().unsetLink().run()}><Unlink aria-hidden="true" /></Toggle></Tool>
-    : <Popover open={linkOpen} onOpenChange={setLinkOpen}><Tool label={t("link")} shortcut="Ctrl+K"><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className={target} aria-label={t("link")}><LinkIcon aria-hidden="true" /></Button></PopoverTrigger></Tool>
+    : <Popover open={linkOpen} onOpenChange={(open) => { setLinkOpen(open); setLinkRefused(false); }}><Tool label={t("link")} shortcut="Ctrl+K"><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className={target} aria-label={t("link")}><LinkIcon aria-hidden="true" /></Button></PopoverTrigger></Tool>
       <PopoverContent className="w-80 max-w-[calc(100vw-2rem)] space-y-2" collisionPadding={16} data-docs-link="" onCloseAutoFocus={(e) => { e.preventDefault(); editor.commands.focus(); }}>
-        <Input className="min-h-11" value={href} placeholder={t("linkPlaceholder")} aria-label={t("linkAddress")} onChange={(e) => setHref(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); applyLink(); } }} />
+        <Input className="min-h-11" value={href} placeholder={t("linkPlaceholder")} aria-label={t("linkAddress")} aria-invalid={linkRefused || undefined} onChange={(e) => { setHref(e.target.value); setLinkRefused(false); }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); applyLink(); } }} />
+        {linkRefused && <p role="alert" className="text-destructive text-sm">{t("linkRefused")}</p>}
         <Button type="button" className="min-h-11 w-full" disabled={!href.trim()} onClick={applyLink}>{t("addLink")}</Button></PopoverContent></Popover>;
   const keep = (e: React.MouseEvent<HTMLElement>) => { if (e.currentTarget.contains(e.target as Node) && !(e.target as HTMLElement).closest("input")) e.preventDefault(); };
   if (variant === "keyboard") {
     const item = s.task ? "taskItem" : "listItem";
     return <TooltipProvider delayDuration={400}>
-      <ToolbarPrimitive.Root aria-label={t("label")} data-docs-toolbar="keyboard" className="flex items-center gap-0.5 overflow-x-auto px-1 py-0.5 [scrollbar-width:none]" onMouseDown={keep}>
+      <ToolbarPrimitive.Root aria-label={t("label")} data-docs-toolbar="keyboard" className="flex items-center px-1 py-0.5" onMouseDown={keep}>
+        {/* Close stays at the right end; the rest of the row scrolls beside it. */}
+        <div data-docs-keyboard-scroll className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto py-0.5 [scrollbar-width:none]">
         {button(t("insert"), Plus, () => onPlus?.())}
         <Sep />
         {textStyle}
@@ -121,7 +126,8 @@ export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, o
         <Sep />
         {button(t("undo"), Undo2, () => run().undo().run(), !s.undo)}
         {button(t("redo"), Redo2, () => run().redo().run(), !s.redo)}
-        <span className="ms-auto" />
+        </div>
+        <Sep />
         {button(t("closeKeyboard"), X, () => { editor.commands.blur(); onClose?.(); })}
       </ToolbarPrimitive.Root>
     </TooltipProvider>;

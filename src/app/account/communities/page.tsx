@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PageChips } from "@/components/shell/page-chips";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
@@ -69,26 +70,28 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
   const row = (key: string, name: string, extra: React.ReactNode, action: React.ReactNode) => <li key={key} className="flex flex-wrap items-center justify-between gap-3 py-3">
     <div className="flex min-w-0 flex-wrap items-center gap-2"><span className="font-medium break-words">{name}</span>{extra}</div><div className="w-full sm:w-auto">{action}</div></li>;
   // Phone (Harvest Mobile free app, default since 4 Dec 2026): the free app's top bar and dock on its Home tab, as on Discover and Coming soon.
-  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "home", page: "yours", signedIn: true, name: session.user.name, returnTo: "/account/communities", title: p("title"), create: await freeCreateOptions(getDb(), session.user.id) };
+  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "home", page: "yours", signedIn: true, name: session.user.name, returnTo: "/account/communities", title: personalAppGates().connect ? (await getTranslations("FreeShell"))("pageTitle.connect") : p("title"), create: await freeCreateOptions(getDb(), session.user.id) };
   const brand = (await getTranslations("Invitations"))("personalBrand");
   // Desktop: the free app's rail with Communities current.
-  return <DiscoverFrame signedIn tab="communities" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
+  return <DiscoverFrame signedIn tab="connect" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={cn(freePhoneHeaderClass(phone.unified), toolHeaderClass)}
     mainClassName={`pt-4 pb-10 lg:py-16 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
+    {personalAppGates().connect && <PageChips pair="connect" current="communities" phone />}
     <div data-phone-shell="list" data-density="compact" data-unified-phone={phone.unified ? "" : undefined} className="[--phone-list-top:calc(env(safe-area-inset-top)+57px)]"><PhoneListHead className="space-y-6" data-my-communities="">
       <div className="flex flex-wrap items-center justify-between gap-3 max-lg:contents">
-        <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
+        <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{personalAppGates().connect ? (await getTranslations("FreeShell"))("pageTitle.connect") : t("title")}</h1>
+        {personalAppGates().connect && <div className="ms-auto"><PageChips pair="connect" current="communities" /></div>}
         {!nothing && <Button asChild variant="outline" className="min-h-11 max-lg:hidden"><Link href="/discover" prefetch={false}>{t("discover")}</Link></Button>}
       </div>
       <form role="search" aria-label={p("search")} action="/account/communities" method="get" className="lg:hidden" {...phoneListSlot("lead")}>
         {show !== "all" && <input type="hidden" name="show" value={show} />}
-        <InputGroup className="min-h-11 w-full"><InputGroupAddon><Search /></InputGroupAddon>
-          <InputGroupInput type="search" name="q" defaultValue={q} maxLength={80} enterKeyHint="search" className="min-h-11" placeholder={p("searchPlaceholder")} aria-label={p("search")} /></InputGroup>
+        <InputGroup className="h-11 w-full rounded-[12px]"><InputGroupAddon><Search /></InputGroupAddon>
+          <InputGroupInput type="search" name="q" defaultValue={q} maxLength={80} enterKeyHint="search" className="h-11" placeholder={p("searchPlaceholder")} aria-label={p("search")} /></InputGroup>
       </form>
-      <div className="flex justify-end lg:hidden" {...phoneListSlot("actions")}><PhoneMoreSheet title={t("title")} actions={[{ id: "discover", label: t("discover"), href: "/discover?type=community" }]} /></div>
+      <div className="flex justify-end lg:hidden" {...phoneListSlot("actions")}><PhoneMoreSheet title={(await getTranslations("ComponentsAppShell"))("communities")} actions={[{ id: "discover", label: t("discover"), href: "/discover?type=community" }]} /></div>
       <div className="lg:hidden" {...phoneListSlot("chips")}><ChipRow label={p("chipsLabel")} labelHidden className="mx-0 px-0"
         chips={shows.filter((value) => value !== "removed" || bans.length > 0).map((value) => ({ id: value, label: p(`chips.${value}`), active: show === value, href: href(value) }))} /></div>
-      {!nothing && <p data-phone-count className="pb-3 text-xs text-muted-foreground lg:hidden">{p("count", { count })}</p>}
+      {!nothing && count > 0 && <p data-phone-count className="pb-3 text-xs text-muted-foreground lg:hidden">{p("count", { count })}</p>}
       {count === 0 && <MyCommunitiesPhoneEmpty searched={!!q} />}
       {/* Phones: the reference's plain rows. A member count shows from 5 members, as in Discover; below that a community that is not listed says it is private. */}
       {(show === "all" || show === "joined") && joined.length > 0 && <MyCommunitiesRows label={t("joined")} rows={await Promise.all(joined.map(async (c) => {
@@ -104,7 +107,7 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
         action={<Button asChild className="min-h-11"><Link href="/discover?type=community" prefetch={false}>{p("explore")}</Link></Button>} />
       : <div className="grid gap-6 lg:grid-cols-2">
         {section(t("joined"), t("joinedEmpty"), joined.map((c) => row(c.slug, c.name, null,
-          <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto"><Link href={`/communities/${c.slug}/forum`} prefetch={false}>{t("open")}</Link></Button>)), "max-lg:hidden")}
+          <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto"><Link href={`/communities/${c.slug}/forum`} prefetch={false} aria-label={t("openNamed", { name: c.name })}>{t("open")}</Link></Button>)), "max-lg:hidden")}
         {section(t("invited"), t("invitedEmpty"), invited.map((invite) => row(invite.inviteId, invite.name,
           <StatusBadge tone="pending" label={t("expires", { date: new Date(invite.expiresAt) })} />,
           <JoinDialog slug={invite.slug} name={invite.name} rules={invite.rulesList} rulesVersion={invite.rulesVersion} questions={invite.joinQuestions}
@@ -126,7 +129,7 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
           {c.appeal?.reply && <p className="text-sm break-words"><span className="font-medium">{t("hostReply")} </span>{c.appeal.reply}</p>}
         </li>), phoneHidden("removed"))}
         {section(t("hosted"), t("hostedEmpty"), hosted.map((c) => row(c.id, c.name, <StatusBadge tone={hostedTone(c.status)} label={t(`status.${c.status}`)} />,
-          <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto"><Link href={`/workspaces/${c.tenantId}/communities/${c.id}/edit`} prefetch={false}>{t("manage")}</Link></Button>)), "max-lg:hidden")}
+          <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto"><Link href={`/workspaces/${c.tenantId}/communities/${c.id}/edit`} prefetch={false} aria-label={t("manageNamed", { name: c.name })}>{t("manage")}</Link></Button>)), "max-lg:hidden")}
       </div>}
     </PhoneListHead></div>
   </DiscoverFrame>;

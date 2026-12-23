@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { printableDay } from "@/lib/calendar-day";
 import { Check, FileUp, Trash2, Upload, UserRoundPen } from "lucide-react";
 import { useRequest } from "@/hooks/use-request";
 import { requestError, sharedMessage } from "@/i18n/errors";
@@ -143,7 +144,7 @@ export function StatementImport({ tenantId, initial }: { tenantId: string; initi
         {row.reference && <span className="text-muted-foreground truncate text-xs">{row.reference}</span>}
         <span className="text-muted-foreground truncate text-xs @md:hidden">{row.suggestion.kind === "new_gift" ? t("import.matches.new_gift") : t(`import.matches.${row.suggestion.kind}`, { name: row.suggestion.name ?? t("import.unnamed") })}</span>
       </div>,
-      date: <span className="text-muted-foreground tabular-nums">{format.dateTime(dayDate(row.giftDate), { dateStyle: "medium" })}</span>,
+      date: <span className="text-muted-foreground tabular-nums">{format.dateTime(printableDay(dayDate(row.giftDate)), { dateStyle: "medium" })}</span>,
       amount: <span className="text-success font-medium tabular-nums">{formatCents(row.amountCents, row.currency, locale)}</span>,
       match: match(row),
       actions: <div className="flex justify-end gap-1">
