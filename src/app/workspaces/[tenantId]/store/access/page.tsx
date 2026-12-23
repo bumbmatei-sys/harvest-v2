@@ -57,7 +57,7 @@ export default async function StoreAccessPage({ params, searchParams }: { params
     <StoreTabs tenantId={tenantId} path="/store/access" />
     <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
     <div {...phoneListSlot("chips")}><ChipRow label={t("chipsLabel")} labelHidden className="mx-0 px-0" chips={shows.map((value) => ({ id: value, label: t(`chips.${value}`), active: show === value, href: href(value) }))} /></div>
-    <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground">{t("count", { count })}</p>
+    {count > 0 && <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground">{t("count", { count })}</p>}
     {count === 0
       ? <EmptyState illustration={show === "communities" ? "emptyCommunity" : "emptyCourses"} title={show === "all" ? t("empty") : t("emptyKind", { kind: t(`chips.${show}`).toLowerCase() })} headingLevel={2}
         action={<Button asChild className="min-h-11"><Link href={`/workspaces/${tenantId}/discover`} prefetch={false}>{t("explore")}</Link></Button>} />

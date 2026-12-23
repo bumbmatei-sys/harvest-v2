@@ -25,6 +25,9 @@ test("desktop Store pages offer the phone's Store list as chips", async ({ page 
   await chips(page).getByRole("link", { name: "Your access", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${root}/store/access$`));
   await expect(chips(page).getByRole("link", { name: "Your access", exact: true })).toHaveAttribute("aria-current", "page");
+  // Manage stays the open destination in the sidebar, and an empty list has no "0 items" above it.
+  await expect(page.locator("[data-unified-nav]").getByRole("link", { name: "Products", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.locator("[data-store-access] [data-phone-count]")).toHaveCount(0);
   await settleForAxe(page);
   expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);
   await page.screenshot({ path: `${shots}/store-tabs-1440-light.png`, animations: "disabled" });
