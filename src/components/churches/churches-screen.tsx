@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { ChevronDown, Church, List, LocateFixed, Search } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -111,7 +111,9 @@ async function nearby(ask: Ask, from: unknown = null): Promise<Found | null> {
 export function ChurchesScreen({ initial, others = [], switcher }: { initial: ChurchRow[]; /** Followed ministries that are not directory churches: shown under Following. */ others?: FollowedMinistry[]; /** The Churches / Ministers chips, when both directories are open. */ switcher?: React.ReactNode }) {
   const asked = useMyRequests(), requests = useTranslations("Requests"), offers = useTranslations("Accessibility");
   const t = useTranslations("MyChurches"), shell = useTranslations("ComponentsAppShell"), settings = useApplicationSettings("churches"), locale = useLocale(), router = useRouter();
-  const [filter, setFilter] = useState<"all" | "following" | "requests">("all"), [text, setText] = useState("");
+  // The chosen chip is the address (`?show=`), so the chips are links that work before the page's scripts have loaded.
+  const shownAs = useSearchParams().get("show"), filter = shownAs === "following" || shownAs === "requests" ? shownAs : "all";
+  const [text, setText] = useState("");
   const [listOpen, setListOpen] = useState(false), [failed, setFailed] = useState(false);
   const [position, setPosition] = useState<Position | null>(null), [close, setClose] = useState<Nearby[]>([]);
   const [locating, setLocating] = useState(false), [problem, setProblem] = useState(false);
@@ -201,7 +203,8 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
     setSearching(false);
     if (!found) { notify.error(t("areaFailed")); return; }
     good.current = { ...good.current, within: null, area: found };
-    setInArea(found); setLooked(null); setFilter("all");
+    setInArea(found); setLooked(null);
+    if (filter !== "all") router.replace("/account/churches", { scroll: false });
     // The list is a drawer on a phone; beside the map it is already in view.
     setListOpen(window.matchMedia("(max-width: 1023px)").matches);
   }
@@ -245,7 +248,7 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
     else if (fromList.current) setListOpen(true);
     setFiltering(open);
   }
-  const chips = (["all", "following", ...(asked.requests.length ? ["requests" as const] : [])] as const).map((id) => ({ id, label: id === "requests" ? requests("title") : t(`chips.${id}`), active: view === id, onSelect: () => setFilter(id) }));
+  const chips = (["all", "following", ...(asked.requests.length ? ["requests" as const] : [])] as const).map((id) => ({ id, label: id === "requests" ? requests("title") : t(`chips.${id}`), active: view === id, href: id === "all" ? "/account/churches" : `/account/churches?show=${id}` }));
   const filterChip = { id: "filters", label: narrowedBy ? t("filtersActive", { count: narrowedBy }) : t("filters"), active: narrowedBy > 0, opener: true, onSelect: () => filtersOpen(true) };
   const search = (className: string) => <InputGroup className={cn("h-11 rounded-[12px]", className)}>
     <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>

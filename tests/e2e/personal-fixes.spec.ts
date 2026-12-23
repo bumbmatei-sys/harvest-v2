@@ -57,3 +57,19 @@ test("Profile opens a ministry, and an RSVP is quiet until answered", async ({ p
   await expect(page.locator("[data-calendar-form]")).toBeVisible();
   await page.screenshot({ path: `${shots}/event-form-390.png` });
 });
+
+test("the Churches chips work before the page's scripts run", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const context = await browser.newContext({ baseURL: origin, javaScriptEnabled: false, viewport: { width: 390, height: 844 } }), page = await context.newPage();
+  try {
+    await signIn(page);
+    await page.goto("/account/churches");
+    const chips = page.getByRole("navigation", { name: "Church filters" });
+    await chips.getByRole("link", { name: "Following" }).click();
+    await expect(page).toHaveURL(/show=following/);
+    await expect(chips.getByRole("link", { name: "Following" })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByText("You are not following any church").filter({ visible: true }).first()).toBeVisible();
+    await chips.getByRole("link", { name: "All" }).click();
+    await expect(page).toHaveURL(/\/account\/churches$/);
+  } finally { await context.close(); }
+});
