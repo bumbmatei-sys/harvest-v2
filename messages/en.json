@@ -17924,6 +17924,7 @@
     "noImages": "No uploaded images yet.",
     "noFiles": "No uploaded files yet.",
     "openStorage": "Open Harvest Storage",
+    "unreadable": "This picture could not be opened. Use a JPEG, PNG or WebP picture.",
     "upload": "Upload a picture",
     "uploading": "Uploading…",
     "wrongPicture": "Use a JPEG, PNG or WebP picture."

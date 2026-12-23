@@ -1,13 +1,15 @@
 "use client";
+import { withoutHiddenData } from "@/lib/public-picture";
 // Client side of a member upload: hash, request an upload slot, PUT the bytes, then confirm (server verifies and scans).
 export type UploadedFile = { id: string; name: string; mime: string; size: number; status: string; kind: "cover" | "attachment" };
 export type UploadError = "type" | "size" | "failed" | "unverified";
 
-export async function uploadCommunityFile(slug: string, file: File, kind: "cover" | "attachment"): Promise<{ ok: true; file: UploadedFile } | { ok: false; error: UploadError }> {
+export async function uploadCommunityFile(slug: string, chosen: File, kind: "cover" | "attachment"): Promise<{ ok: true; file: UploadedFile } | { ok: false; error: UploadError }> {
   const allowed = kind === "cover" ? ["image/jpeg", "image/png", "image/webp"] : ["image/jpeg", "image/png", "image/webp", "application/pdf", "text/plain"];
-  if (!allowed.includes(file.type)) return { ok: false, error: "type" };
-  if (file.size < 1 || file.size > 10 * 1024 * 1024) return { ok: false, error: "size" };
+  if (!allowed.includes(chosen.type)) return { ok: false, error: "type" };
+  if (chosen.size < 1 || chosen.size > 10 * 1024 * 1024) return { ok: false, error: "size" };
   try {
+    const file = await withoutHiddenData(chosen);
     const bytes = await file.arrayBuffer();
     const checksum = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), (b) => b.toString(16).padStart(2, "0")).join("");
     const created = await fetch(`/api/communities/${slug}/files`, { method: "POST", headers: { "Content-Type": "application/json" },

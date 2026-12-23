@@ -2156,3 +2156,7 @@ No new kit item. The text block reuses the About card in `bio-facts.tsx` and the
 ## Published landing pages in Publish > Pages (U05-06, 23 December 2026)
 
 No new visual piece: more rows of the same `ToolRows` list (giving pages, upcoming event pages, QR landing pages), each opening its own editors.
+
+## Pictures leave the device without the camera's notes (U05, 23 December 2026)
+
+`src/lib/public-picture.ts` re-encodes on the device; used by every picture upload that can become public. No visual change.
