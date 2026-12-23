@@ -42,8 +42,6 @@ export default async function TasksPage({ params, searchParams }: { params: Prom
     throw error;
   });
   const counts = await taskBucketCounts(db, session.user.id, tenantId, query).catch(() => undefined);
-  // What a task can be linked to, as the ministry's People features have it.
-  const links = workspace.peopleOrganizations ? workspace.peoplePipelines ? "all" : "organizations" : workspace.peoplePipelines ? "cards" : "people";
   const writable = can(workspace.role, "tasks:write"), base = `/workspaces/${tenantId}/crm/tasks`;
   const filtered = query.assignee !== "me" || query.status !== "open" || !!query.due || !!query.related || !!query.q;
   // Phone list (founder, 5 Dec 2026): PhoneListHead puts the search with the round add button first, then the chips, then the count line.

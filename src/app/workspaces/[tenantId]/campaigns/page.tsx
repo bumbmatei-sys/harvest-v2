@@ -14,7 +14,6 @@ import { campaignPage } from "@/lib/campaigns";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { ChipRow } from "@/components/discover/discover-chips";
 import { CampaignPhoneList } from "@/components/campaigns/campaign-phone-list";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
@@ -27,7 +26,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function CampaignsPage({ params, searchParams }: {
   params: Promise<{ tenantId: string }>; searchParams: Promise<{ page?: string; status?: string }>;
 }) {
-  const t = await getTranslations("Campaigns"), project = await getTranslations("CampaignProject"), wizard = await getTranslations("CampaignWizard"), session = await pageSession(), { tenantId } = await params;
+  const t = await getTranslations("Campaigns"), wizard = await getTranslations("CampaignWizard"), session = await pageSession(), { tenantId } = await params;
   if (!uuidInput.safeParse(tenantId).success) notFound();
   const query = await searchParams, completed = query.status === "completed", planning = query.status === "planning", archived = query.status === "archived";
   const page = campaignPage.safeParse(query.page);
