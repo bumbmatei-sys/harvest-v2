@@ -133,13 +133,15 @@ it("does not treat a collaborator's grants as an owner or admin, and keeps an in
 it("answers the menu with the open number alone, to the same owner or admin only", async () => {
   const counted = "iq-counted";
   await f.db.insert(users).values({ id: counted, name: counted, email: `${counted}@example.invalid` });
-  const before = (await churchInquiryCount(f.db, pastor, church)).open;
+  const before = (await churchInquiryCount(f.db, pastor, church)).open!;
   expect(await contact(counted, church, true)).toBe("sent");
   const answer = await churchInquiryCount(f.db, pastor, church);
   expect(answer).toEqual({ open: before + 1 });
   expect(JSON.stringify(answer)).not.toMatch(/iq-|example\.invalid|May I visit/);
-  await expect(churchInquiryCount(f.db, member, church)).rejects.toThrow();
-  await expect(churchInquiryCount(f.db, other, church)).rejects.toThrow();
+  // A member and a church with no listing get the same "no list", not an error; another ministry's owner is refused by the workspace check.
+  expect(await churchInquiryCount(f.db, member, church)).toEqual({ open: null });
+  expect(await churchInquiryCount(f.db, other, unverified)).toEqual({ open: null });
+  await expect(churchInquiryCount(f.db, other, church)).rejects.toMatchObject({ status: 403 });
   await run(counted, sql`select public.account_delete('DELETE') as v`);
 });
 

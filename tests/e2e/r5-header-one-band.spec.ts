@@ -42,7 +42,7 @@ test("Header band: lists draw one curve and nothing between the title and the se
     "/account/notes", "/account/prayer", "/account/saved", "/account/churches", "/account/calendar", "/account/connect", "/discover", "/account/communities"]) {
     const response = await page.goto(url);
     expect(response?.ok(), url).toBe(true);
-    await page.waitForLoadState("networkidle");
+    await page.waitForLoadState("networkidle").catch((error: Error) => { throw new Error(`${url} never went quiet: ${error.message}`); });
     await settleForAxe(page);
     const state = await measure(page);
     seen.push(`${url.replace(root, "")} curves=${state.curves} gap=${state.gap} band=${state.banded}`);

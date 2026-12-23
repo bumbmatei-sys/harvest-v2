@@ -365,7 +365,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   const paneSwitches = useMemo(() => ({ assistant }), [assistant]);
   const workspace = workspaces.find((item) => item.tenantId === selected);
   // "Requests" appears only for an owner or admin of a ministry that receives them; the number is the list's own open ones.
-  const openRequests = useRequestCount(selected, serverFeatures.includes("churchRequests") && (workspace?.role === "owner" || workspace?.role === "admin"), pathname);
+  const openRequests = useRequestCount(selected, serverFeatures.includes("churchRequests") && (workspace?.role === "owner" || workspace?.role === "admin"));
   const features = useMemo(() => openRequests === null ? serverFeatures.filter((feature) => feature !== "churchRequests") : serverFeatures, [serverFeatures, openRequests]);
   // Check-ins waiting on this device belong to one ministry: opening another ministry deletes them (founder decision, 9 Dec 2026).
   useEffect(() => { if (selected) void clearCheckInsForOtherMinistry(selected); }, [selected]);
