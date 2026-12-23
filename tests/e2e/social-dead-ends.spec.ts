@@ -14,7 +14,7 @@ test("Auto-DM and ads lead to a new post and back with nothing lost, the schedul
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   releaseAfter(tenant);
-  const root = `/workspaces/${tenant}/social`, api = `/api/workspaces/${tenant}/social`;
+  const root = `/workspaces/${tenant}/social`;
 
   // No account: the way to connect opens over the screen, and the screen picks the account up when it closes.
   await page.goto(`${root}/auto-dm`);
