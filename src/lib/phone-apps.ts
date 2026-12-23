@@ -91,7 +91,9 @@ export type PersonalAppId = typeof personalAppIds[number];
 export const personalGroupIds = ["favorites", "continueLearning", "myCommunities", "upcomingEvents", "recentlySaved"] as const;
 export type PersonalGroupId = typeof personalGroupIds[number];
 /** What a person pins before choosing: the reference's first tools that have a screen. */
-export const defaultPersonalFavorites: readonly PersonalAppId[] = ["bible", "learning", "notes", "prayer"];
+export const defaultPersonalFavorites: readonly PersonalAppId[] = ["bible", "library", "notes", "prayer"];
+/** Saved pins as they are drawn now: a pin of the folded-in Learning tile is the Library tile, once. `learning` stays a known id so it is still accepted. */
+export const shownFavorites = (ids: readonly string[]) => [...new Set(ids.map((id) => (id === "learning" ? "library" : id)))];
 
 /**
  * The personal dock and grid (navigation reference: Home, Discover, Connect and the grid of Bible, Library, Learning, Notes, Saved, Events, Serving, Prayer,
@@ -101,7 +103,9 @@ export const defaultPersonalFavorites: readonly PersonalAppId[] = ["bible", "lea
 export function personalApps(model: { fixed: readonly CompactGroup[]; tools: readonly CompactGroup[] }, pathname: string, gates: PersonalAppGates = closedPersonalApps): { fixed: PhoneApp[]; apps: PhoneApp[] } {
   const fixed = appsFromGroups(model.fixed, personalAppIds);
   if (gates.connect) fixed.push({ id: "connect", label: "connect", ...presentation.connect, href: "/account/connect", active: under(pathname, "/account/connect"), pinnable: false });
-  const tools = appsFromGroups(model.tools, personalAppIds).filter((app) => (app.id !== "communities" || gates.communities) && (gates.tools || !personalTools.includes(app.id)))
+  // One Library tile for courses and resources (founder): the Learning tile is folded into it; /account/library opens the courses when there are any.
+  const tools = appsFromGroups(model.tools, personalAppIds).filter((app) => app.id !== "learning" && (app.id !== "communities" || gates.communities) && (gates.tools || !personalTools.includes(app.id)))
+    .map((app) => (app.id === "library" ? { ...app, href: "/account/library", active: under(pathname, "/account/library", "/account/learning", "/account/resources") } : app))
   const order = (id: string) => { const index = (personalAppIds as readonly string[]).indexOf(id); return index < 0 ? personalAppIds.length : index; };
   return { fixed, apps: [...tools, ...personalExtraApps(pathname, gates)].sort((a, b) => order(a.id) - order(b.id)) };
 }

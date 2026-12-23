@@ -5092,6 +5092,7 @@
     }
   },
   "Events": {
+    "addNote": "Add a note",
     "title": "Events",
     "upcoming": "Upcoming events",
     "calendar": "Calendar",

@@ -59,7 +59,7 @@ export default async function PersonalActivityPage({ searchParams }: { searchPar
     const name = ministryName.get(row.key);
     return name ? t("followedNamed", { name }) : t("followedGone");
   };
-  return <DiscoverFrame signedIn tab="home" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
+  return <DiscoverFrame signedIn tab="activity" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={freePhoneHeaderClass(phone.unified)}
     mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div className="space-y-4" data-personal-activity="">

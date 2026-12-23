@@ -3,7 +3,9 @@ import { eventCalendarLink } from "@/lib/site-address";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, NotebookPen } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { getDb } from "@/db/client";
 import { forumContext } from "@/server/community-forum";
 import { getEvent } from "@/server/events";
@@ -41,7 +43,8 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         {ended && <EventReplay slug={ctx.slug} eventId={event.id} title={event.title} initial={replay} canEdit={ctx.canModerate} />}
         {event.description && <div className="space-y-1"><h3 className="text-base font-semibold">{t("about")}</h3><p className="whitespace-pre-line break-words">{event.description}</p></div>}
       </div>
-      <div className="min-w-0"><EventActions tenantId={ctx.tenantId} initial={event} now={now} calendarHref={eventCalendarLink(ctx.tenantId, event.id)} passes={eventCheckInEnabled()} /></div>
+      <div className="min-w-0 space-y-3"><EventActions tenantId={ctx.tenantId} initial={event} now={now} calendarHref={eventCalendarLink(ctx.tenantId, event.id)} passes={eventCheckInEnabled()} />
+        {freeCatalogEnabled() && <Button asChild variant="outline" className="min-h-11 w-full"><Link href={`/account/notes/new?event=${event.id}`} prefetch={false} data-event-note=""><NotebookPen aria-hidden="true" />{t("addNote")}</Link></Button>}</div>
     </div>
   </article>;
 }

@@ -69,3 +69,10 @@ export async function personalEventList(db: Database, userId: string, view: Pers
   if (view === "past") return all.filter(({ event }) => Date.parse(event.endsAt) <= now).sort((a, b) => start(b) - start(a));
   return all.filter(({ event }) => Date.parse(event.endsAt) > now && (view === "upcoming" || event.rsvp === "going")).sort((a, b) => start(a) - start(b));
 }
+
+/** The event a note was written about, while the person can still see it: its title and page. Null once it is gone or out of the 99 days either side. */
+export async function noteEventSource(db: Database, userId: string, eventId: string, now = Date.now()): Promise<{ title: string; href: string } | null> {
+  const range = { from: new Date(now - 99 * 86_400_000).toISOString(), to: new Date(now + 99 * 86_400_000).toISOString() };
+  const found = (await listPersonalEventsWithMine(db, userId, range).catch(() => undefined))?.find(({ event }) => event.id === eventId);
+  return found?.href ? { title: found.event.title, href: found.href } : null;
+}

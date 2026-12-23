@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Compass, GraduationCap } from "lucide-react";
+import { Compass, GraduationCap, Package } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { PersonalRowList } from "@/components/personal/personal-row-list";
@@ -18,7 +18,7 @@ const coursePage = (slug: string) => `/courses/${encodeURIComponent(slug)}/learn
  * the subtitle, a chevron) that opens the course. Only the person's own courses are shown.
  */
 export function MyLearningPhone({ courses }: { courses: MyCourse[] }) {
-  const t = useTranslations("MyLearning"), p = useTranslations("MyLearning.phone");
+  const t = useTranslations("MyLearning"), p = useTranslations("MyLearning.phone"), nav = useTranslations("ComponentsAppShell");
   const [filter, setFilter] = useState<Filter>("all");
   const chip = (id: Filter, label: string) => ({ id, label, active: filter === id, onSelect: () => setFilter(id) });
   const rows = courses.filter((course) => filter === "all" || (filter === "recent" ? recent(course) : courseState(course) === filter)).map((course) => {
@@ -27,7 +27,8 @@ export function MyLearningPhone({ courses }: { courses: MyCourse[] }) {
   });
   return <div data-learning-phone="">
     <PersonalRowList app="learning" title={t("title")} rows={rows} placeholder={p("searchPlaceholder")} searchLabel={p("search")}
-      more={[{ id: "explore", label: t("explore"), icon: Compass, href: "/discover?type=course" }]}
+      // One Library tile covers courses and resources, so each names the other in its menu.
+      more={[{ id: "resources", label: nav("phoneResources"), icon: Package, href: "/account/resources" }, { id: "explore", label: t("explore"), icon: Compass, href: "/discover?type=course" }]}
       chips={{ label: p("filters"), chips: [chip("all", p("all")), chip("recent", p("recent")), chip("inProgress", t("inProgress")), chip("completed", t("completed"))] }}
       empty={courses.length === 0 ? <EmptyState icon={GraduationCap} size="compact" title={t("empty")} headingLevel={2} action={<Button asChild className="min-h-11"><Link href="/discover?type=course">{t("explore")}</Link></Button>} />
         : <EmptyState icon={GraduationCap} title={p("noMatch")} headingLevel={2} size="compact" />} noMatch={<EmptyState icon={GraduationCap} title={p("noMatch")} headingLevel={2} size="compact" />} />
