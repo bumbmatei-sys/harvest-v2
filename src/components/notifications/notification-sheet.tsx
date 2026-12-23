@@ -1,4 +1,4 @@
-/** Harvest-owned composition, no kit code of its own: the shared PhoneSheet (a centred dialog from 1024px), the app tiles and the founder's navigation reference's notification rows. Started on claude/match-2-notifications. Notes: docs/ui-sources.md. */
+/** Harvest-owned composition, no kit code of its own: the shared PhoneSheet on phones, the shared Sheet from the right from 1024px, the app tiles and the founder's navigation reference's notification rows. Started on claude/match-2-notifications. Notes: docs/ui-sources.md. */
 "use client";
 import Link from "next/link";
 import { useFormatter, useNow, useTranslations } from "next-intl";
@@ -6,10 +6,13 @@ import { CheckCheck, ChevronRight } from "lucide-react";
 import { AppTile, type DockApp } from "@/components/phone-nav/app-dock";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 export type NotificationRow = {
   id: string; title: string; /** What happened; the time follows it. */ detail: string; createdAt: string; unread: boolean; href: string;
   icon: DockApp["icon"]; tone: DockApp["tone"]; /** Called as the row is opened (marking it read). */ onOpen?: () => void;
+  /** A recurring gift's due date, when the row is about one not recorded yet. */ givingDue?: string;
 };
 
 /** The rows grouped by day (Today, Yesterday, then the date), newest first: the sheet's list and the personal Notifications page. */
@@ -27,7 +30,7 @@ export function NotificationDays({ rows, onPick }: { rows: readonly Notification
       <h3 className="pt-3 pb-1 text-xs font-medium text-muted-foreground" suppressHydrationWarning>{heading(group.rows[0].createdAt)}</h3>
       <ul data-notification-rows="">
         {group.rows.map((row) => <li key={row.id}>
-          <Link href={row.href} prefetch={false} onClick={() => { row.onOpen?.(); onPick?.(); }} data-unread={row.unread ? "" : undefined}
+          <Link href={row.href} prefetch={false} onClick={() => { row.onOpen?.(); onPick?.(); }} data-unread={row.unread ? "" : undefined} data-giving-reminder={row.givingDue}
             className="flex min-h-14 items-center gap-[11px] py-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset">
             <AppTile app={row} className="size-[37px] rounded-[11px]" />
             <span className="min-w-0 flex-1">
@@ -55,8 +58,8 @@ export function NotificationSheet({ open, onOpenChange, rows, unread, onMarkAll,
   /** The app's own controls beside the count. */ tools?: React.ReactNode; top?: React.ReactNode; empty: string;
 }) {
   const t = useTranslations("Notifications");
-  return <PhoneSheet open={open} onOpenChange={onOpenChange}>
-    <PhoneSheetContent title={t("title")} closeLabel={t("close")} className="h-[80dvh]" data-phone-notifications-page="">
+  const narrow = useIsMobile();
+  const body = <>
       <div className="flex min-h-11 shrink-0 items-center gap-1">
         <p className="min-w-0 flex-1 text-xs text-muted-foreground" role="status" data-phone-count="">{rows ? t("unreadCount", { count: unread }) : onRetry ? null : t("loading")}</p>
         {unread > 0 && <Button type="button" variant="ghost" className="min-h-11 px-2 text-xs font-normal text-muted-foreground" onClick={onMarkAll}><CheckCheck aria-hidden="true" />{t("markAll")}</Button>}
@@ -69,6 +72,18 @@ export function NotificationSheet({ open, onOpenChange, rows, unread, onMarkAll,
         {rows && rows.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground" data-notifications-empty="">{empty}</p>}
         <NotificationDays rows={rows ?? []} onPick={() => onOpenChange(false)} />
       </div>
+  </>;
+  // From 1024px the list is scanned beside the page, so it is a full-height panel from the right over an undimmed page: a recorded exception to
+  // "sheets are centred dialogs from 1024px" (orchestrator, 23 Dec 2026). Esc and a click outside close it.
+  if (!narrow) return <Sheet open={open} onOpenChange={onOpenChange}>
+    <SheetContent side="right" aria-describedby={undefined} overlayClassName="bg-transparent" className="w-[420px] gap-2 px-5 pt-4 pb-4 sm:max-w-[420px]" data-phone-notifications-page="">
+      <SheetTitle className="flex min-h-11 items-center text-base">{t("title")}</SheetTitle>
+      {body}
+    </SheetContent>
+  </Sheet>;
+  return <PhoneSheet open={open} onOpenChange={onOpenChange}>
+    <PhoneSheetContent title={t("title")} closeLabel={t("close")} className="h-[80dvh]" data-phone-notifications-page="">
+      {body}
     </PhoneSheetContent>
   </PhoneSheet>;
 }

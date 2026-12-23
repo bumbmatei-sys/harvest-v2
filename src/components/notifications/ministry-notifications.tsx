@@ -34,7 +34,7 @@ export function useMinistryBell(tenantId: string, open: boolean, onOpenChange: (
   const overdue = reminders.data?.overdue ?? 0;
   const actor = (item: FeedItem) => item.actorName ?? t("someone");
   const rows: NotificationRow[] | null = feed.items && feed.items.map((item) => ({
-    id: `${item.source}-${item.id}`, createdAt: item.createdAt, unread: item.unread, href: item.href, onOpen: () => feed.read(item), ...look(item),
+    id: `${item.source}-${item.id}`, createdAt: item.createdAt, unread: item.unread, href: item.href, onOpen: () => feed.read(item), ...look(item), givingDue: item.source === "giving" ? item.subject ?? undefined : undefined,
     title: item.source === "giving" ? t("titles.giving") : item.subject ?? t(`titles.${item.source as "ownership" | "social" | "referral" | "roster"}`),
     detail: t(`kinds.${item.kind}`, { actor: actor(item), date: item.subject ?? "" }),
   }));
@@ -50,7 +50,7 @@ export function useMinistryBell(tenantId: string, open: boolean, onOpenChange: (
   </DropdownMenu> : undefined;
   const sheet = <NotificationSheet open={open} onOpenChange={onOpenChange} rows={rows} unread={feed.unread} onMarkAll={() => void feed.readAll()} error={feed.error || reminders.error}
     onRetry={feed.error && !feed.items ? () => void feed.load() : undefined} tools={tools} empty={t("empty")}
-    top={overdue > 0 && <Link href={`/workspaces/${tenantId}/crm/tasks?due=overdue`} onClick={() => onOpenChange(false)} data-overdue-link="" className="flex min-h-12 items-center gap-2 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset">
+    top={overdue > (feed.items?.filter((item) => item.kind === "task_overdue").length ?? overdue) && <Link href={`/workspaces/${tenantId}/crm/tasks?due=overdue`} onClick={() => onOpenChange(false)} data-overdue-link="" className="flex min-h-12 items-center gap-2 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset">
       <AlarmClock aria-hidden="true" className="size-4 text-warning" />{tasks("youHaveOverdue", { count: overdue })}</Link>} />;
   return { unread: feed.unread, sheet, load: feed.load };
 }

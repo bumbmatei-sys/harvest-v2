@@ -157,11 +157,11 @@ test("CRM-05: follow-up task from a deal, my tasks, completion, notes and the un
   await page.goto(`${root}/crm/tasks`);
   await page.getByRole("button", { name: "Notifications, 1 unread" }).click();
   const popover = page.getByRole("dialog");
-  await expect(popover.getByText(/assigned you/)).toBeVisible();
+  await expect(popover.getByText(/^Assigned by /)).toBeVisible();
   await expect(popover.getByText("Synthetic prepare the welcome pack")).toBeVisible();
   await capture(page, "notifications-light");
-  await popover.getByRole("button", { name: "Mark all read" }).click();
-  await expect(popover.getByText("Unread")).toHaveCount(0);
+  await popover.getByRole("button", { name: "Mark all as read" }).click();
+  await expect(popover.getByText("Unread", { exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(page.getByRole("button", { name: "Notifications", exact: true })).toBeVisible();
   await expect(page.getByRole("list", { name: "Tasks" }).getByText("Synthetic prepare the welcome pack")).toBeVisible();
