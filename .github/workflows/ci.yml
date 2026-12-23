@@ -94,6 +94,8 @@ jobs:
           npm run db:migrate
           npm run db:migrate
       - run: npm run test:rls
+      # U01-01: the access and privacy rehearsal, on a fresh database of the same server (under a minute).
+      - run: npx vitest run --project rehearsal
 
   browser_earlier_menu:
     # Production still runs the earlier menus until the founder enables HARVEST_UNIFIED_NAV there, so the specs that describe them run with the switch off:

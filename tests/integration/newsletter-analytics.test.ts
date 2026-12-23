@@ -11,6 +11,7 @@ import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { periodRange } from "../../src/lib/newsletter-analytics";
 import { newsletterStatistics } from "../../src/server/newsletter-campaigns/statistics";
 import { testDatabase } from "../database";
+import { callAs } from "../helpers/definer-call";
 import { seedCampaign } from "../helpers/newsletter-analytics-seed";
 
 const owner = "ana-owner", admin = "ana-admin", member = "ana-member", viewer = "ana-viewer", other = "ana-other";
@@ -166,4 +167,16 @@ it("returns protected statistics by campaign and day to administrators", async (
   });
   await expect(newsletterStatistics(fixture.db, collaborator, tenant, { period: "7" }, now)).rejects.toMatchObject({ status: 404 });
   await expect(newsletterStatistics(fixture.db, other, elsewhere, { campaignId }, now)).rejects.toMatchObject({ status: 404 });
+});
+
+it("gives eligibility counts only to one's own ministry, never for another's campaign", async () => {
+  const campaign = await seedCampaign(client, { tenant, user: owner, name: "Isolation letter", days: [{ day: daysAgo(4), accepted: 8, delivered: 8 }] });
+  const ask = (user: string, current: string, asked: string) => callAs(fixture.db, { user, ministry: current },
+    sql`select * from public.newsletter_current_eligibility(${asked}::uuid, ${campaign}::uuid, ${daysAgo(30)}::date, ${daysAgo(0)}::date)`);
+  expect(await ask(owner, tenant, tenant)).toHaveLength(1);
+  // Another ministry asking about its own numbers with this campaign's id gets no row.
+  expect(await ask(other, elsewhere, elsewhere)).toEqual([]);
+  for (const [user, current, asked] of [[other, tenant, tenant], [other, elsewhere, tenant], [owner, tenant, elsewhere], [viewer, tenant, tenant]]) {
+    await expect(ask(user, current, asked)).rejects.toMatchObject({ cause: { code: "42501" } });
+  }
 });
