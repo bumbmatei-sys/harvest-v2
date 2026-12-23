@@ -12,7 +12,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { PersonLink } from "@/components/office/mail/person-link";
 import { MailMessage } from "@/components/office/mail/mail-message";
-import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { MailAvatar, MailStar } from "@/components/office/mail/mail-avatar";
 import { displayName, firstName, isSelf, parseSender } from "@/lib/office/mail-people";
@@ -26,13 +25,13 @@ type Load = { status: "loading" } | { status: "error" } | { status: "gone" } | {
  * The open conversation: its messages exactly as the mailbox returns them right now, stacked with the newest (and any unread) open and older ones
  * folded to a line. Read and star are the mailbox's own flags; the person link is Harvest's. A failure shows an error, never invented text.
  */
-export function MailThread({ tenantId, api, connectionId, threadRef, canReply, onBack, onMarker, onFlags, onReply, onDraft, onMove, onReconnect, revision = 0, draftsAvailable = false, phone = false }: {
+export function MailThread({ tenantId, api, connectionId, threadRef, canReply, onBack, onMarker, onFlags, onReply, onDraft, onMove, moveTo = [], onReconnect, revision = 0, draftsAvailable = false, phone = false }: {
   tenantId: string; api: MailApi; connectionId: string; threadRef: string; canReply: boolean;
   onBack: () => void; onMarker: (marker: Marker) => void; onFlags: (threadRef: string, flags: Flags) => void; onReply: (thread: ThreadDetail, message: Message, mode: ComposeMode) => void; onDraft: (draftRef: string) => void; onReconnect: () => void;
   /** Moves when something was sent or saved, so the conversation and its drafts are read again. */
   revision?: number; draftsAvailable?: boolean;
-  /** Archive and trash, where the mailbox can move conversations. */
-  onMove?: (threadRef: string, folder: Folder) => void;
+  /** Archive and trash: which of them this folder offers, and the move itself. */
+  onMove?: (threadRef: string, folder: Folder) => void; moveTo?: readonly Folder[];
   /** Phones: the full-screen conversation with the star and read actions in a More menu and Reply pinned at the bottom. */
   phone?: boolean;
 }) {
@@ -100,7 +99,7 @@ export function MailThread({ tenantId, api, connectionId, threadRef, canReply, o
   const top = phone ? <PhoneDetailHeader title={th("label")} backLabel={th("back")} onBack={onBack} /> : null;
   const skeleton = <div className="flex-1 space-y-4 p-4" role="status" aria-busy="true" aria-label={th("loading")} data-testid="thread-loading"><Skeleton className="h-6 w-1/2" /><Skeleton className="h-24 w-full" /><Skeleton className="h-24 w-full" /></div>;
   if (load.status === "loading") return top ? <div className="flex min-h-0 flex-1 flex-col">{top}{skeleton}</div> : skeleton;
-  const back = top ?? <div className="border-b p-2"><Button type="button" variant="ghost" size="icon-responsive" className="md:hidden" aria-label={th("back")} onClick={onBack} data-testid="thread-back"><ArrowLeft aria-hidden="true" /></Button></div>;
+  const back = top ?? <div className="border-b p-2"><Button type="button" variant="ghost" size="icon-responsive" className="xl:hidden" aria-label={th("back")} onClick={onBack} data-testid="thread-back"><ArrowLeft aria-hidden="true" /></Button></div>;
   if (load.status === "gone") return <div className="flex flex-1 flex-col">{back}<div className="p-4"><EmptyState icon={ShieldAlert} title={th("gone")} solid /></div></div>;
   if (load.status === "error") return <div className="flex flex-1 flex-col">{back}<div className="p-4"><Alert variant="destructive" role="alert" data-testid="thread-error"><AlertDescription className="flex flex-wrap items-center gap-2">{th("failed")}
     <Button type="button" variant="outline" size="responsive" onClick={() => { setLoad({ status: "loading" }); void read(); }}>{t("retry")}</Button></AlertDescription></Alert></div></div>;
@@ -137,15 +136,16 @@ export function MailThread({ tenantId, api, connectionId, threadRef, canReply, o
         {unread ? <MailCheck aria-hidden="true" /> : <MailOpen aria-hidden="true" />}{unread ? th("markRead") : th("markUnread")}</DropdownMenuItem>
     </DropdownMenuContent>
   </DropdownMenu>;
-  const moves = onMove ? [{ folder: "archive" as const, label: th("archive"), Icon: Archive }, { folder: "trash" as const, label: th("trash"), Icon: Trash2 }] : [];
+  const moves = onMove ? [{ folder: "archive" as const, label: th("archive"), Icon: Archive }, { folder: "trash" as const, label: th("trash"), Icon: Trash2 }].filter((move) => moveTo.includes(move.folder)) : [];
   const disabled = !canReply || !last;
 
+  const phoneRound = "size-[46px] rounded-full shadow-soft";
   if (phone) return <div className="flex min-h-0 flex-1 flex-col" data-testid="thread" data-thread={data.ref}>
-    <header className="flex shrink-0 items-center gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
-      <PhoneRoundButton label={th("back")} onClick={onBack} data-testid="phone-detail-back"><ArrowLeft aria-hidden="true" className="size-5" /></PhoneRoundButton>
+    <header data-density="comfortable" className="flex shrink-0 items-center gap-2 px-3.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
+      <Button type="button" variant="outline" size="icon" className={phoneRound} aria-label={th("back")} onClick={onBack} data-testid="phone-detail-back"><ArrowLeft aria-hidden="true" className="size-5" /></Button>
       <span className="flex-1" />
-      {moves.map(({ folder, label, Icon }) => <PhoneRoundButton key={folder} label={label} onClick={() => onMove!(data.ref, folder)} data-testid={folder}><Icon aria-hidden="true" className="size-5" /></PhoneRoundButton>)}
-      {moreMenu(<PhoneRoundButton label={th("actions")} disabled={busy} data-testid="thread-actions"><MoreHorizontal aria-hidden="true" className="size-5" /></PhoneRoundButton>)}
+      {moves.map(({ folder, label, Icon }) => <Button key={folder} type="button" variant="outline" size="icon" className={phoneRound} aria-label={label} onClick={() => onMove!(data.ref, folder)} data-testid={folder}><Icon aria-hidden="true" className="size-5" /></Button>)}
+      {moreMenu(<Button type="button" variant="outline" size="icon" className={phoneRound} aria-label={th("actions")} disabled={busy} data-testid="thread-actions"><MoreHorizontal aria-hidden="true" className="size-5" /></Button>)}
     </header>
     <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3.5 pb-4" data-testid="messages">
       <div className="space-y-3 px-1.5">{heading}{person}</div>
@@ -161,7 +161,7 @@ export function MailThread({ tenantId, api, connectionId, threadRef, canReply, o
   const round = "size-11 rounded-full shadow-soft";
   return <div className="flex min-h-0 flex-1 flex-col" data-testid="thread" data-thread={data.ref}>
     <header className="flex flex-wrap items-center gap-2 px-6 pt-4 pb-2">
-      <Button type="button" variant="outline" size="icon" className={cn(round, "md:hidden")} aria-label={th("back")} onClick={onBack} data-testid="thread-back"><ArrowLeft aria-hidden="true" /></Button>
+      <Button type="button" variant="outline" size="icon" className={cn(round, "xl:hidden")} aria-label={th("back")} onClick={onBack} data-testid="thread-back"><ArrowLeft aria-hidden="true" /></Button>
       <ListToggleSlot />
       {moves.map(({ folder, label, Icon }) => <Button key={folder} type="button" variant="outline" size="icon" className={round} aria-label={label} onClick={() => onMove!(data.ref, folder)} data-testid={folder}><Icon aria-hidden="true" /></Button>)}
       {moreMenu(<Button type="button" variant="outline" size="icon" className={round} aria-label={th("actions")} disabled={busy} data-testid="thread-actions"><MoreHorizontal aria-hidden="true" /></Button>)}

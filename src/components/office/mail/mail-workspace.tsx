@@ -3,7 +3,7 @@
 import { useThreadAddress } from "@/hooks/use-thread-address";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { MailOpen } from "lucide-react";
+import { MailOpen, CircleCheck, X } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useSidebar } from "@/components/ui/sidebar";
@@ -17,6 +17,7 @@ import { emptyView, MailList, type ListView } from "@/components/office/mail/mai
 import { MailThread } from "@/components/office/mail/mail-thread";
 import { PhoneMailList } from "@/components/office/mail/phone-mail-list";
 import { notify } from "@/lib/toast";
+import { Button } from "@/components/ui/button";
 import { publishDockAction } from "@/components/phone-nav/dock-action";
 import { displayName, parseSender, shortDate } from "@/lib/office/mail-people";
 import { previewText } from "@/lib/office/mail-text";
@@ -134,6 +135,9 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
   const closeComposer = useCallback(() => { dirty.current = false; setUnsaved(false); setComposer(null); }, []);
   // The open conversation stays underneath, so closing the composer returns to it.
   const openComposer = (seed: ComposeSeed) => guard(() => { dirty.current = false; setUnsaved(false); setComposer({ ...seed, key: ++keyCounter.current }); });
+  // "Draft saved" stands above the content for a few seconds, with its own close button.
+  const [kept, setKept] = useState(false);
+  useEffect(() => { if (!kept) return; const timer = setTimeout(() => setKept(false), 5000); return () => clearTimeout(timer); }, [kept]);
   // Moves after sending or saving, so the open conversation reads its messages and drafts again.
   const [revision, setRevision] = useState(0);
   const delivery = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -185,11 +189,15 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
   const self = folders.account?.address;
   const inbox = place.kind === "folder" && (place.ref ?? "inbox").toLowerCase() === "inbox";
   const unreadCount = folders.items.find((folder) => folder.ref.toLowerCase() === "inbox")?.count;
+  // Archive and trash are offered only where Undo can put the conversation back, and never into the folder that is open.
+  const here = place.kind === "folder" ? (place.ref ?? "inbox").toLowerCase() : "";
+  const moveFrom = (["inbox", "archive", "trash", "spam"] as const).find((folder) => folder === here);
   const canMove = connection.capabilities.updateThread === "available";
+  const moveTo = canMove && moveFrom ? (["archive", "trash"] as const).filter((folder) => folder !== moveFrom) : [];
 
   // Archive and trash take the conversation off this list at once; Undo moves it back where it was.
   async function move(ref: string, folder: Folder) {
-    const back = (place.kind === "folder" && place.ref ? place.ref.toLowerCase() : "inbox") as Folder;
+    if (!moveFrom) return;
     try {
       const result = await api.updateThread(connection.id, ref, { folderRef: folder });
       if (result.state !== "available") { notify.error(t("thread.markerFailed")); if (result.state === "reconnect_needed") onReconnect(); return; }
@@ -197,7 +205,10 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
       if (threadRef === ref) go({ thread: null });
       void loadFolders();
       notify.success(t(folder === "trash" ? "list.trashed" : "list.archived"), { duration: undoMilliseconds, action: { label: t("compose.undo"), onClick: () => {
-        void api.updateThread(connection.id, ref, { folderRef: back }).then(() => { void loadFirst(); void loadFolders(); }, () => notify.error(t("thread.markerFailed")));
+        void api.updateThread(connection.id, ref, { folderRef: moveFrom }).then((back) => {
+          if (back.state !== "available") { notify.error(t("thread.markerFailed")); if (back.state === "reconnect_needed") onReconnect(); return; }
+          void loadFirst(); void loadFolders();
+        }, () => notify.error(t("thread.markerFailed")));
       } } });
     } catch { notify.error(t("thread.markerFailed")); }
   }
@@ -227,15 +238,20 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
   const placeKey = place.kind === "drafts" ? "drafts" : `folder:${place.ref ?? ""}`;
   const discardDialog = <ConfirmDialog open={pending !== null} onOpenChange={(open) => { if (!open) setPending(null); }} tone="destructive" title={t("compose.discardTitle")} description={t("compose.discardBody")}
     confirmLabel={t("compose.discard")} cancelLabel={t("account.cancel")} onConfirm={() => { const action = pending; setPending(null); dirty.current = false; setUnsaved(false); action?.(); }} />;
-  const composerPane = composer && <MailComposer key={composer.key} tenantId={tenantId} canSend={canSend} onSent={onSent} api={api} connectionId={connection.id} seed={composer} onClose={closeComposer} onSaved={onSaved} onDeleted={onDeleted} onReconnect={onReconnect} onDirtyChange={(value) => { dirty.current = value; setUnsaved(value); }} phone={mobile} />;
+  const composerPane = composer && <MailComposer onKept={() => setKept(true)} key={composer.key} tenantId={tenantId} canSend={canSend} onSent={onSent} api={api} connectionId={connection.id} seed={composer} onClose={closeComposer} onSaved={onSaved} onDeleted={onDeleted} onReconnect={onReconnect} onDirtyChange={(value) => { dirty.current = value; setUnsaved(value); }} phone={mobile} />;
   const threadPane = threadRef && <MailThread key={threadRef} tenantId={tenantId} api={api} connectionId={connection.id} threadRef={threadRef} canReply={canReply} onBack={() => go({ thread: null })} onMarker={onMarker} onFlags={onFlags} onReconnect={onReconnect}
-    onMove={canMove ? (ref, folder) => void move(ref, folder) : undefined} onReply={answer} onDraft={selectDraft} revision={revision} draftsAvailable={draftsAvailable} phone={mobile} />;
+    moveTo={moveTo} onMove={(ref, folder) => void move(ref, folder)} onReply={answer} onDraft={selectDraft} revision={revision} draftsAvailable={draftsAvailable} phone={mobile} />;
+
+  const keptNotice = kept && <div role="status" className="mx-3 my-2 flex shrink-0 items-center gap-2 rounded-2xl border bg-card ps-4 pe-1 text-sm font-medium shadow-soft" data-testid="draft-kept">
+    <CircleCheck className="size-4 shrink-0 text-success" aria-hidden="true" /><span className="flex-1">{t("compose.saved")}</span>
+    <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("compose.close")} onClick={() => setKept(false)}><X aria-hidden="true" /></Button></div>;
 
   // Phones (below 1024px, Harvest Mobile M5): the prototype's list with the folders in a bottom sheet, then the open message or draft full screen over the page.
   if (mobile) return <div data-testid="mail">
     <h1 className="sr-only">{folderName}</h1>
     <div hidden={!!threadRef || !!composer}>
-      <PhoneMailList key={placeKey} self={self} unreadCount={unreadCount} inbox={inbox} onArchive={canMove && inbox ? (ref) => void move(ref, "archive") : undefined} onToggleRead={canMove ? (item) => void toggleRead(item) : undefined} mode={mode} threads={threads} drafts={draftList} search={search} folderName={folderName} onSearch={setSearch} onSelect={mode === "drafts" ? selectDraft : selectThread}
+      {!threadRef && !composer && keptNotice}
+      <PhoneMailList key={placeKey} self={self} unreadCount={unreadCount} inbox={inbox} onArchive={moveTo.includes("archive") && inbox ? (ref) => void move(ref, "archive") : undefined} onToggleRead={canMove ? (item) => void toggleRead(item) : undefined} mode={mode} threads={threads} drafts={draftList} search={search} folderName={folderName} onSearch={setSearch} onSelect={mode === "drafts" ? selectDraft : selectThread}
         onLoadMore={() => void loadMore()} onRetry={() => { (mode === "drafts" ? setDraftList : setThreads)(emptyView() as never); void loadFirst(); }} onCompose={() => openComposer({})} onFolderPane={() => setPaneOpen(true)} filter={filter} onFilter={chooseFilter} />
     </div>
     <Sheet open={paneOpen} onOpenChange={setPaneOpen}>
@@ -244,7 +260,7 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
         {filterPane}
       </SheetContent>
     </Sheet>
-    {(composerPane || threadPane) && <section className="fixed inset-0 z-50 flex flex-col bg-background" aria-label={t("thread.label")} data-testid="thread-pane">{composerPane || threadPane}</section>}
+    {(composerPane || threadPane) && <section className="fixed inset-0 z-50 flex flex-col bg-background" aria-label={t("thread.label")} data-testid="thread-pane">{!composer && keptNotice}{composerPane || threadPane}</section>}
     {discardDialog}
   </div>;
 
@@ -256,7 +272,7 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
         onSearch={setSearch} onSelect={mode === "drafts" ? selectDraft : selectThread} onLoadMore={() => void loadMore()} onRetry={() => { (mode === "drafts" ? setDraftList : setThreads)(emptyView() as never); void loadFirst(); }}
         onRefresh={refresh} onCompose={() => openComposer({})} onFolderPane={() => hosted ? setOpenMobile(true) : setPaneOpen(true)}
         hosted={hosted} folderName={folderName} filter={filter} onFilter={chooseFilter} />}
-      thread={composerPane || threadPane || <div className="flex flex-1 items-center justify-center p-6"><EmptyState size="compact" icon={MailOpen} title={t("thread.selectTitle")} description={t("thread.select")} /></div>} />
+      thread={composerPane || <>{keptNotice}{threadPane || <div className="flex flex-1 items-center justify-center p-6"><EmptyState size="compact" icon={MailOpen} title={t("thread.selectTitle")} description={t("thread.select")} /></div>}</>} />
     {discardDialog}
   </>;
 }

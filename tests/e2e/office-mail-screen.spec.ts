@@ -519,3 +519,115 @@ test("office mail: reply all, forward, send and undo where the mailbox can send 
   await expect(composer).toHaveCount(0);
   expect(sent.at(-1)?.input).toMatchObject({ content: { to: ["lee@example.test"], cc: ["kim@example.test"] } });
 });
+
+test("office mail: what the write screen misses is seen and focused, names are whole, round buttons are 46px, and every width has a way back (stubbed mailbox)", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const tenant = await ministry(page, "Hope Outreach"), mail = `/workspaces/${tenant}/mail`;
+  const message = { ref: "m1", subject: "Retreat", body: "Rooms are confirmed.", from: "Ruth Okafor <ruth.okafor@example.test>", fromName: "Ruth Okafor", to: ["me@example.test"] };
+  await stubOffice(page, {
+    get overview() { return overview({ ...conn(), capabilities: { ...caps, updateThread: "available" }, send: "available" }); },
+    handle: (action, input) => {
+      switch (action) {
+        case "folders": return { state: "available", data: { items: [{ ref: "inbox", name: "Inbox" }] } };
+        case "threads": return { state: "available", data: { items: [summary(1)], nextCursor: null } };
+        case "thread": return { state: "available", data: { ref: input.threadRef, self: "me@example.test", subject: "Retreat", messages: [message], marker: marker(String(input.threadRef)) } };
+        case "drafts": return { state: "available", data: { items: [] } };
+        default: return 404;
+      }
+    },
+  });
+  const composer = page.getByTestId("composer"), size = async (locator: ReturnType<Page["getByTestId"]>) => (await locator.boundingBox())!;
+
+  // Phone: 46px round buttons, the whole name in To, and each missing thing said above the bottom bar with the cursor put there.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(mail);
+  await page.getByTestId("row").first().click();
+  await expect(page.getByTestId("thread")).toBeVisible();
+  for (const id of ["phone-detail-back", "thread-actions", "archive", "trash"]) expect((await size(page.getByTestId(id))).height, id).toBe(46);
+  await page.getByTestId("reply").click();
+  expect((await size(composer.getByTestId("send"))).height).toBe(46);
+  expect((await size(composer.getByTestId("composer-close"))).width).toBe(46);
+  const name = composer.getByTestId("recipient").locator("span.truncate");
+  await expect(name).toHaveText("Ruth Okafor");
+  expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth), "the name is not cut").toBe(true);
+  const seen = async (text: string) => {
+    const error = composer.getByTestId("composer-error");
+    await expect(error).toContainText(text);
+    await expect(error).toBeInViewport({ ratio: 1 });
+    const tools = (await composer.getByRole("toolbar").boundingBox())!, box = (await error.boundingBox())!;
+    expect(box.y + box.height, "above the bottom bar").toBeLessThanOrEqual(tools.y);
+  };
+  await composer.getByTestId("send").click();
+  await seen("Write a message");
+  await expect(composer.getByRole("textbox", { name: "Message" })).toBeFocused();
+  await composer.locator("#mail-subject").fill("");
+  await composer.getByTestId("send").click();
+  await seen("Add a subject");
+  await expect(composer.locator("#mail-subject")).toBeFocused();
+  await composer.getByRole("button", { name: "Remove ruth.okafor@example.test" }).click();
+  await composer.getByTestId("send").click();
+  await seen("Add at least one recipient");
+  await expect(composer.getByLabel("To", { exact: true })).toBeFocused();
+
+  // Between 1024 and 1279 the list and the conversation take turns, so the conversation has a back arrow and no dead button.
+  await page.setViewportSize({ width: 1100, height: 800 });
+  await page.goto(mail);
+  await page.getByTestId("row").first().click();
+  await expect(page.getByTestId("thread")).toBeVisible();
+  await expect(page.getByTestId("list-pane")).toBeHidden();
+  await expect(page.getByTestId("list-collapse")).toBeHidden();
+  await page.getByTestId("thread-back").click();
+  await expect(page.getByTestId("list-pane")).toBeVisible();
+});
+
+test("office mail: a failed save never traps the writer, and archive and trash are offered only where Undo works (stubbed mailbox)", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const tenant = await ministry(page, "Hope Outreach"), mail = `/workspaces/${tenant}/mail`;
+  const state = { draft: 409 as 409 | "temporarily_unavailable", undo: "temporarily_unavailable" };
+  const moved: unknown[] = [];
+  await stubOffice(page, {
+    get overview() { return overview({ ...conn(), capabilities: { ...caps, updateThread: "available" } }); },
+    handle: (action, input) => {
+      switch (action) {
+        case "folders": return { state: "available", data: { items: [{ ref: "inbox", name: "Inbox" }, { ref: "sent", name: "Sent" }, { ref: "archive", name: "Archive" }] } };
+        case "threads": return { state: "available", data: { items: [summary(1)], nextCursor: null } };
+        case "thread": return { state: "available", data: { ref: input.threadRef, subject: "Retreat", messages: [{ ref: "m1", subject: "Retreat", body: "Hello", from: "Pat <pat@example.test>", to: ["me@example.test"] }], marker: marker(String(input.threadRef)) } };
+        case "drafts": return { state: "available", data: { items: [] } };
+        case "createDraft": return state.draft === 409 ? 409 : { state: state.draft };
+        case "updateThread": if (input.folderRef) { moved.push(input.folderRef); if (input.folderRef === "inbox") return { state: state.undo }; } return { state: "available", data: { ref: input.threadRef } };
+        default: return 404;
+      }
+    },
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(mail);
+  await page.getByTestId("row").first().click();
+  const composer = page.getByTestId("composer"), question = page.getByRole("alertdialog");
+  // A conflict and a lost connection both end in the discard question, so the composer can be left.
+  for (const failure of [409, "temporarily_unavailable"] as const) {
+    state.draft = failure;
+    await page.getByTestId("reply").first().click();
+    await composer.getByRole("textbox", { name: "Message" }).fill("Kept or discarded, never stuck.");
+    await composer.getByTestId("composer-close").click();
+    await expect(question).toBeVisible();
+    await question.getByRole("button", { name: "Discard" }).click();
+    await expect(composer).toHaveCount(0);
+  }
+  // Undo that the mailbox refuses is reported.
+  await page.getByTestId("archive").click();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("Could not save that change.")).toBeVisible();
+  expect(moved).toEqual(["archive", "inbox"]);
+  // Sent offers neither, and Archive does not offer itself.
+  await page.goto(`${mail}?folder=sent`);
+  await page.getByTestId("row").first().click();
+  await expect(page.getByTestId("thread")).toBeVisible();
+  await expect(page.getByTestId("archive")).toHaveCount(0);
+  await expect(page.getByTestId("trash")).toHaveCount(0);
+  await page.goto(`${mail}?folder=archive`);
+  await page.getByTestId("row").first().click();
+  await expect(page.getByTestId("trash")).toBeVisible();
+  await expect(page.getByTestId("archive")).toHaveCount(0);
+});

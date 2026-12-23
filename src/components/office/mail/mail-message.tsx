@@ -34,7 +34,7 @@ export function MailMessage({ message, self, names, open, onToggle }: { message:
     </div>
     {open && <div id={panel}>
       {/* Who it went to, on one line; it opens the full addresses. */}
-      <Button type="button" variant="ghost" className="-mt-5 ms-[54px] h-auto min-h-11 max-w-[calc(100%-54px)] justify-start gap-1 px-0 has-[>svg]:px-0 text-[13px] font-normal text-muted-foreground hover:bg-transparent lg:min-h-8" aria-expanded={details} onClick={() => setDetails(!details)} data-testid="message-details">
+      <Button type="button" variant="ghost" className="-mt-[26px] ms-[54px] h-auto min-h-11 max-w-[calc(100%-54px)] items-start justify-start gap-1 px-0 pt-0 has-[>svg]:px-0 text-[13px] font-normal text-muted-foreground hover:bg-transparent lg:min-h-8" aria-expanded={details} onClick={() => setDetails(!details)} data-testid="message-details">
         <span className="truncate">{people ? t("toNames", { people }) : t("details")}</span><ChevronDown className={details ? "rotate-180" : undefined} aria-hidden="true" /></Button>
       {details && <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 pb-2 text-xs" data-testid="message-recipients">
         <dt className="text-muted-foreground">{t("from")}</dt><dd className="break-words">{full([sender])}</dd>

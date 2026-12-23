@@ -67,9 +67,9 @@ export function PhoneMailList({ mode, threads, drafts, search, folderName, self,
           : <EmptyState icon={InboxIcon} title={t("list.empty")} solid />}</div>}
     {view.status === "ready" && (view.items.length > 0 || view.nextCursor) && <>
       {view.partial && <Alert role="status" data-testid="partial-notice"><TriangleAlert aria-hidden="true" /><AlertDescription>{t("list.partial")}</AlertDescription></Alert>}
-      <div className="-mx-4" data-testid="list">
-        {mode === "threads" ? byDay(threads.items).map((group) => <section key={group.key}>
-          <DayHeading day={group.day} date={group.date} />
+      <div className="-mx-4 -mt-2" data-testid="list">
+        {mode === "threads" ? byDay(threads.items).map((group, index) => <section key={group.key}>
+          <DayHeading day={group.day} date={group.date} first={index === 0} />
           <ul>{group.items.map((item) => <li key={item.ref}>
             <SwipeRow left={onArchive && { label: t("list.archive"), icon: <Archive className="size-5" />, run: () => onArchive(item.ref), className: "bg-success text-background" }}
               right={onToggleRead && { label: item.unread ? t("thread.markRead") : t("thread.markUnread"), icon: item.unread ? <MailOpen className="size-5" /> : <Mail className="size-5" />, run: () => onToggleRead(item), className: "bg-primary text-primary-foreground" }}>

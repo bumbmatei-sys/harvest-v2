@@ -28,10 +28,10 @@ export function byDay(items: ThreadSummary[]) {
   return groups;
 }
 
-export function DayHeading({ day, date }: { day: Day; date: Date | null }) {
+export function DayHeading({ day, date, first = false }: { day: Day; date: Date | null; /** The first heading sits close under the chips. */ first?: boolean }) {
   const t = useTranslations("OfficeMail.list"), format = useFormatter();
   if (day === "earlier" && !date) return null;
-  return <h3 className="px-4 pt-3 pb-1 text-[13px] font-semibold text-muted-foreground" data-testid="day-heading">{day === "earlier" ? format.dateTime(date!, shortDate(date!)) : t(day)}</h3>;
+  return <h3 className={cn("px-4 pb-1 text-[13px] font-semibold text-muted-foreground", first ? "pt-0" : "pt-3")} data-testid="day-heading">{day === "earlier" ? format.dateTime(date!, shortDate(date!)) : t(day)}</h3>;
 }
 
 export function MailRow({ item, self, selected = false, onSelect }: { item: ThreadSummary; self?: string; selected?: boolean; onSelect: () => void }) {

@@ -47,7 +47,7 @@ export function InboxFrame({ testId = "inbox", hosted, slot, filterPane, labels,
   /** The email layout: a 408px list, and between 1024px and 1279px the list or the conversation, never both squeezed. */
   mail?: boolean;
 }) {
-  const button = onToggleList && toggleLabels && <Button ref={toggleRef} type="button" variant="ghost" size="icon-responsive" className="shrink-0 max-md:hidden" aria-expanded={listOpen} aria-controls="inbox-list-pane"
+  const button = onToggleList && toggleLabels && <Button ref={toggleRef} type="button" variant="ghost" size="icon-responsive" className={mail ? "shrink-0 max-xl:hidden" : "shrink-0 max-md:hidden"} aria-expanded={listOpen} aria-controls="inbox-list-pane"
     aria-label={listOpen ? toggleLabels.hide : toggleLabels.show} onClick={() => onToggleList(!listOpen)} data-testid={listOpen ? "list-collapse" : "list-expand"}>{listOpen ? <PanelLeftClose aria-hidden="true" /> : <PanelLeftOpen aria-hidden="true" />}</Button>;
   return <ToggleContext.Provider value={button}>
     <div className={`flex flex-col overflow-hidden md:h-[calc(100dvh-11.5rem)] lg:-mt-4 lg:h-[calc(100dvh-6.5rem)] md:min-h-[32rem] md:flex-row ${mail ? "" : "rounded-xl border bg-card"}`} data-testid={testId}>

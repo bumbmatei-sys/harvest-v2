@@ -3225,3 +3225,5 @@ export const mailAvatarColors = ["#be123c", "#1d4ed8", "#047857", "#6d28d9", "#c
 export const mailAvatarInk = "#ffffff";
 /** The amber of a starred conversation. */
 export const mailStarColor = "#f59e0b";
+/** Email file tiles: solid, white letters. */
+export const mailFileColors = { PDF: "#dc2626", XLS: "#047857", DOC: "#1d4ed8", PPT: "#c2410c", IMG: "#6d28d9", ZIP: "#92400e", OTHER: "#475569" } as const;

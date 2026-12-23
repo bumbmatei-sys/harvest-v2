@@ -1,18 +1,24 @@
 /** Harvest-owned: the initials circle of the mail screens. Six clear colours; the same person always gets the same one, whether a screen knows their name or only their address. */
+import { createContext, useContext } from "react";
 import { Star } from "lucide-react";
-import { mailAvatarColors, mailAvatarInk, mailStarColor } from "@/lib/theme-registry";
+import { mailAvatarColors, mailAvatarInk, mailFileColors, mailStarColor } from "@/lib/theme-registry";
 import { initials, mailTone } from "@/lib/office/mail-people";
 import { cn } from "@/lib/utils";
 
-export function MailAvatar({ label, self = false, className }: { label: string; /** The mailbox's own owner ("You"): one letter. */ self?: boolean; className?: string }) {
-  return <span aria-hidden="true" data-mail-avatar={mailTone(label)} style={{ background: mailAvatarColors[mailTone(label) - 1], color: mailAvatarInk }} className={cn("grid size-11 shrink-0 place-items-center rounded-full text-[15px] font-semibold", className)}>{self ? label.slice(0, 1).toUpperCase() : initials(label)}</span>;
+export function MailAvatar({ label, self = false, className }: { label: string; /** The mailbox's own owner ("You"): their own initials. */ self?: boolean; className?: string }) {
+  const own = useContext(OwnName), who = self && own ? own : label;
+  return <span aria-hidden="true" data-mail-avatar={mailTone(who)} style={{ background: mailAvatarColors[mailTone(who) - 1], color: mailAvatarInk }} className={cn("grid size-11 shrink-0 place-items-center rounded-full text-[15px] font-semibold", className)}>{initials(who)}</span>;
 }
 
+/** The signed-in person's name, for their own initials. */
+export const OwnName = createContext("");
+
 const kinds: [RegExp, string][] = [[/pdf$/i, "PDF"], [/(sheet|excel|csv)/i, "XLS"], [/(word|document|msword)/i, "DOC"], [/^image\//i, "IMG"], [/(zip|compressed)/i, "ZIP"], [/(presentation|powerpoint)/i, "PPT"]];
-/** The small coloured tile naming a file's kind. */
+/** The small solid tile naming a file's kind. */
 export function FileKind({ name, mimeType, className }: { name: string; mimeType: string; className?: string }) {
   const kind = kinds.find(([pattern]) => pattern.test(mimeType))?.[1] ?? (name.includes(".") ? name.split(".").at(-1)!.slice(0, 3).toUpperCase() : "FILE");
-  return <span aria-hidden="true" data-file-kind={kind} className={cn("grid size-7 shrink-0 place-items-center rounded-md text-xs font-bold", className)}>{kind}</span>;
+  const color = mailFileColors[kind as keyof typeof mailFileColors] ?? mailFileColors.OTHER;
+  return <span aria-hidden="true" data-file-kind={kind} style={{ background: color, color: mailAvatarInk }} className={cn("grid size-7 shrink-0 place-items-center rounded-md text-xs font-bold", className)}>{kind}</span>;
 }
 
 /** The star of a conversation: amber when set, an outline when not (menus). */

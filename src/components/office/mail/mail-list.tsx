@@ -90,8 +90,8 @@ export function MailList({ mode, threads, drafts, search, selected, self, unread
       {view.status === "ready" && (view.items.length > 0 || view.nextCursor) && <>
         {view.partial && <Alert role="status" className="m-3 w-auto" data-testid="partial-notice"><TriangleAlert aria-hidden="true" /><AlertDescription>{t("list.partial")}</AlertDescription></Alert>}
         <div data-testid="list">
-          {mode === "threads" ? byDay(threads.items).map((group) => <section key={group.key}>
-            <DayHeading day={group.day} date={group.date} />
+          {mode === "threads" ? byDay(threads.items).map((group, index) => <section key={group.key}>
+            <DayHeading day={group.day} date={group.date} first={index === 0} />
             <ul>{group.items.map((item) => <li key={item.ref}><MailRow item={item} self={self} selected={selected === item.ref} onSelect={() => onSelect(item.ref)} /></li>)}</ul>
           </section>) : <ul>{drafts.items.map((item) => <li key={item.ref}><DraftRow item={item} selected={selected === item.ref} onSelect={() => onSelect(item.ref)} /></li>)}</ul>}
         </div>

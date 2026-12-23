@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
+import { MailAvatar } from "@/components/office/mail/mail-avatar";
 import { ProviderLogo } from "@/components/office/provider-logo";
 import { mailboxLabel, type NamedRef, type OfficeConnection } from "@/lib/office/mail";
 import { cn } from "@/lib/utils";
@@ -37,10 +38,15 @@ export function MailFolders({ view, place, onPlace, onRetry, onRefresh, onCompos
     <Button type="button" variant="ghost" className={cn(item, active && (phone ? "bg-muted font-semibold" : "bg-card font-semibold shadow-soft hover:bg-card"))} aria-current={active ? "true" : undefined} onClick={onClick} data-testid={testId}>
       <Icon className="size-5 shrink-0" aria-hidden="true" /><span className="min-w-0 truncate">{label}</span>{count(total)}</Button></li>;
   const drafts = draftsAvailable && row("drafts", place.kind === "drafts", () => onPlace({ kind: "drafts" }), FileText, t("folder.drafts"), view.draftCount, "folder-drafts");
-  const account = platform && <div className="flex min-h-12 items-center gap-3 px-2" data-testid="account-chip" data-health={connection.health}>
-    <span className={cn("grid shrink-0 place-items-center rounded-full border bg-card", phone ? "size-10" : "size-8")}><ProviderLogo platform={platform} className={phone ? "size-6" : "size-5"} label={mailboxLabel[platform]} /></span>
-    <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{name}</span>
-      {view.account?.address && <span className="block truncate text-[13px] text-muted-foreground" data-testid="account-address">{view.account.address}</span>}</span>
+  const mark = platform && <ProviderLogo platform={platform} className={phone ? "size-3.5" : "size-5"} label={mailboxLabel[platform]} />;
+  // The drawer shows the mailbox by its initials with the provider's mark on them; the narrow side list shows the mark, with the name whole beside it.
+  const account = platform && <div className={cn("flex min-h-12 items-center gap-3 px-2", !phone && "flex-wrap justify-end")} data-testid="account-chip" data-health={connection.health}>
+    <div className={cn("flex min-w-0 flex-1 items-center gap-3", !phone && "basis-full")}>
+      {phone ? <span className="relative shrink-0"><MailAvatar label={name} className="size-11 text-sm" /><span className="absolute -end-1 -bottom-1 grid size-5 place-items-center rounded-full border bg-card">{mark}</span></span>
+        : <span className="grid size-8 shrink-0 place-items-center rounded-full border bg-card">{mark}</span>}
+      <span className="min-w-0 flex-1"><span className="line-clamp-2 text-sm leading-tight font-semibold break-words" data-testid="account-name">{name}</span>
+        {view.account?.address && <span className="block text-[13px] break-all text-muted-foreground" data-testid="account-address">{view.account.address}</span>}</span>
+    </div>
     <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("refresh")} onClick={onRefresh} data-testid="refresh"><RotateCw aria-hidden="true" /></Button>
     <Popover>
       <PopoverTrigger asChild><Button type="button" variant="ghost" size="icon-responsive" aria-label={t("account.more")} data-testid="account-more"><Ellipsis aria-hidden="true" /></Button></PopoverTrigger>

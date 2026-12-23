@@ -16,8 +16,8 @@ type ContactRow = { name?: string; identifiers?: { kind: string; value: string }
  * One address line (To, Cc or Bcc): chosen addresses as chips, and suggestions from the addresses already in this conversation and from People. People are
  * searched with the CRM's own list endpoint, so only someone who may read People is offered anyone from it.
  */
-export function RecipientField({ tenantId, label, values, onChange, text, onText, known, inputRef, trailing }: {
-  tenantId: string; label: string; values: string[]; onChange: (values: string[]) => void; known: Person[];
+export function RecipientField({ tenantId, field, label, values, onChange, text, onText, known, inputRef, trailing }: {
+  tenantId: string; field: "to" | "cc" | "bcc"; label: string; values: string[]; onChange: (values: string[]) => void; known: Person[];
   /** The half-typed address, held by the composer so it counts as unsaved text. */
   text: string; onText: (text: string) => void;
   inputRef?: React.Ref<HTMLInputElement>; trailing?: React.ReactNode;
@@ -50,16 +50,16 @@ export function RecipientField({ tenantId, label, values, onChange, text, onText
     .slice(0, 6);
 
   return <div className="border-b focus-within:border-ring">
-    <div className="flex min-h-12 items-center gap-3">
-      <label htmlFor={id} className="w-16 shrink-0 self-start pt-3.5 text-sm text-muted-foreground">{label}</label>
+    <div className="flex min-h-12 items-center gap-2">
+      <label htmlFor={id} className="w-14 shrink-0 self-start pt-3.5 text-sm text-muted-foreground">{label}</label>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 py-1">
         {values.map((value) => { const name = known.find((person) => person.address.toLowerCase() === value.toLowerCase())?.name ?? names[value]; return <span key={value} title={value}
-          className={cn("inline-flex max-w-[calc(100%-3rem)] items-center gap-1.5 rounded-full bg-muted ps-1 text-[14.5px] font-medium", !validEmail(value) && "border border-destructive text-destructive")} data-testid="recipient" data-address={value}>
+          className={cn("inline-flex max-w-full items-center gap-1.5 rounded-full bg-muted ps-1 text-[14.5px] font-medium", !validEmail(value) && "border border-destructive text-destructive")} data-testid="recipient" data-address={value}>
           <MailAvatar label={name || value} className="size-[26px] text-xs" /><span className="truncate">{name || value}</span>
           <Button type="button" variant="ghost" size="icon-responsive" className="rounded-full" aria-label={t("removeRecipient", { person: value })} onClick={() => onChange(values.filter((item) => item !== value))}><X aria-hidden="true" /></Button>
         </span>; })}
-        <Input ref={inputRef} id={id} type="text" inputMode="email" autoComplete="off" value={text}
-          className={cn("h-11 flex-1", values.length ? "min-w-10" : "min-w-32", "rounded-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent")}
+        <Input ref={inputRef} id={id} data-recipient-input={field} type="text" inputMode="email" autoComplete="off" value={text}
+          className={cn("h-11 flex-1", values.length ? "min-w-4" : "min-w-32", "rounded-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent")}
           onFocus={() => setFocused(true)}
           onBlur={() => { setFocused(false); if (text.trim()) commit(split(text)); }}
           onChange={(event) => { const value = event.target.value; if (/[,;]/.test(value)) commit(split(value)); else onText(value); }}
