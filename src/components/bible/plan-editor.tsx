@@ -4,13 +4,14 @@
  * Notes: docs/ui-sources.md.
  */
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ArrowDown, ArrowUp, ChevronRight, Copy, Plus, Trash2, Undo2, X } from "lucide-react";
 import { BookPicker } from "@/components/bible/book-picker";
 import { planStatusKey } from "@/components/bible/plan-admin-list";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { EventCoverPicker } from "@/components/events/event-cover-picker";
 import { PhoneMoreSheet, type PhoneAction } from "@/components/phone-nav/phone-more-sheet";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { ShellHeaderPortal } from "@/components/shell-header-slot";
@@ -21,33 +22,49 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useRequest } from "@/hooks/use-request";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { BibleClientProvider } from "@/lib/bible/client";
 import { formatReference } from "@/lib/bible/reference";
+import { PLAN_TOPICS, type ReadingPlanContent } from "@/lib/reading-plan";
 
 type Passage = { book: string; chapter: number; verse?: number; endVerse?: number };
-type Day = { passages: Passage[]; note?: string };
-type Content = { title: string; description: string; days: Day[] };
+type Day = ReadingPlanContent["days"][number];
+type Content = ReadingPlanContent;
 type Status = keyof typeof planStatusKey;
 type Plan = { id: string; status: Status; version: number; reviewReason: string | null; draft: Content; published: Content | null; followers: number };
 type Saved = Omit<Plan, "followers">;
 
 const tone = { draft: "neutral", submitted: "info", approved: "success", rejected: "warning", suspended: "danger" } as const;
 const validVerses = ({ verse, endVerse }: Passage) => (verse === undefined || (verse >= 1 && verse <= 200)) && (endVerse === undefined || (verse !== undefined && endVerse >= verse && endVerse <= 200));
+/** A plan written before covers and topics has neither. */
+const complete = (draft: Content | undefined): Content => ({ cover: null, topics: [], title: "", description: "", days: [{ passages: [] }], ...draft });
+/** The devotional as the form shows it: an older day's short note is its text. */
+const devotionalOf = (day: Day) => ({ title: day.devotional?.title ?? "", text: day.devotional?.text ?? day.note ?? "" });
+const withDevotional = (day: Day, next: { title: string; text: string }): Day => ({ passages: day.passages, ...(next.title || next.text ? { devotional: next } : {}) });
 const number = (value: string) => value === "" ? undefined : Math.trunc(Number(value));
 
 export function PlanEditor({ tenantId, initial }: { tenantId: string; initial: Plan | null }) {
-  const t = useTranslations("ReadingPlanEditor"), request = useRequest(), router = useRouter();
+  const t = useTranslations("ReadingPlanEditor"), names = useTranslations("ReadingPlans"), request = useRequest(), router = useRouter();
   const list = `/workspaces/${tenantId}/reading-plans`, api = `/api/workspaces/${tenantId}/reading-plans`;
-  const [plan, setPlan] = useState<Saved | null>(initial), [content, setContent] = useState<Content>(initial?.draft ?? { title: "", description: "", days: [{ passages: [] }] });
+  const [plan, setPlan] = useState<Saved | null>(initial), [content, setContent] = useState<Content>(() => complete(initial?.draft));
   const [dirty, setDirty] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
   const [open, setOpen] = useState<number | null>(null), [picking, setPicking] = useState<number | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const { destination, setDestination, leave } = useUnsavedChangesGuard(dirty || busy);
+  const [deleting, setDeleting] = useState(false), [coverBusy, setCoverBusy] = useState(false);
+  const { destination, setDestination, leave } = useUnsavedChangesGuard(dirty || busy || coverBusy);
   const wide = useMediaQuery("(min-width: 1024px)");
   const followers = initial?.followers ?? 0;
+  const [cover, setCover] = useState<{ file: string; url: string } | null>(null);
+  const coverFile = content.cover, planId = plan?.id;
+  // The picture is a short-lived address the server hands out for the draft's file.
+  useEffect(() => {
+    if (!coverFile || !planId) return;
+    let stale = false;
+    void request<{ url: string }>(`${api}/${planId}/cover`, { method: "GET" }).then((result) => { if (!stale && result.ok) setCover({ file: coverFile, url: result.data.url }); });
+    return () => { stale = true; };
+  }, [api, coverFile, planId, request]);
   const suspended = plan?.status === "suspended";
   // Withdraw keeps the plan and everyone's progress; it exists once staff have it or have published it.
   const withdrawable = !!plan && !suspended && (plan.status === "submitted" || plan.published !== null);
@@ -62,9 +79,10 @@ export function PlanEditor({ tenantId, initial }: { tenantId: string; initial: P
   async function save(): Promise<Saved | null> {
     if (!content.title.trim() || content.days.some((day) => !day.passages.length)) { setError(t("incomplete")); return null; }
     if (content.days.some((day) => !day.passages.every(validVerses))) { setError(t("checkVerses")); return null; }
+    if (content.days.some((day) => day.devotional && !day.devotional.text.trim())) { setError(t("devotionalIncomplete")); return null; }
     const result = await request<Saved>(plan ? `${api}/${plan.id}` : api, { method: plan ? "PUT" : "POST", body: plan ? { ...content, version: plan.version } : content });
     if (!result.ok) { failed(result.status); return null; }
-    setPlan(result.data); setContent(result.data.draft); setDirty(false);
+    setPlan(result.data); setContent(complete(result.data.draft)); setDirty(false);
     return result.data;
   }
   async function run(work: () => Promise<void>) { setBusy(true); setError(""); setNotice(""); try { await work(); } finally { setBusy(false); } }
@@ -123,7 +141,10 @@ export function PlanEditor({ tenantId, initial }: { tenantId: string; initial: P
       </div></li>;
     })}</ul>}
     {value.passages.length < 10 && <Button type="button" variant="outline" className="h-11 w-full rounded-xl" onClick={() => { setPicking(index); setOpen(wide ? index : null); }}><Plus aria-hidden="true" />{t("addPassage")}</Button>}
-    <div className="space-y-1.5"><Label htmlFor="plan-note">{t("dayNote")}</Label><Textarea id="plan-note" maxLength={1000} rows={3} value={value.note ?? ""} onChange={(event) => setDay(index, { passages: value.passages, ...(event.target.value ? { note: event.target.value } : {}) })} /></div>
+    <div className="space-y-1.5"><Label htmlFor="plan-devotional-title">{t("devotionalTitle")}</Label><Input id="plan-devotional-title" className="h-11" maxLength={120} value={devotionalOf(value).title}
+      onChange={(event) => setDay(index, withDevotional(value, { ...devotionalOf(value), title: event.target.value }))} /></div>
+    <div className="space-y-1.5"><Label htmlFor="plan-devotional">{t("devotionalText")}</Label><Textarea id="plan-devotional" maxLength={8000} rows={6} value={devotionalOf(value).text}
+      onChange={(event) => setDay(index, withDevotional(value, { ...devotionalOf(value), text: event.target.value }))} /></div>
   </div>;
 
   return <div data-density="comfortable" className="mx-auto w-full max-w-2xl min-w-0 space-y-5 pb-6 lg:max-w-6xl" data-plan-editor="">
@@ -140,6 +161,22 @@ export function PlanEditor({ tenantId, initial }: { tenantId: string; initial: P
       <div className="min-w-0 space-y-5">
         <div className="space-y-1.5"><Label htmlFor="plan-title">{t("name")}</Label><Input id="plan-title" className="h-11" maxLength={120} value={content.title} onChange={(event) => change({ title: event.target.value })} /></div>
         <div className="space-y-1.5"><Label htmlFor="plan-description">{t("description")}</Label><Textarea id="plan-description" maxLength={1000} rows={3} value={content.description} onChange={(event) => change({ description: event.target.value })} /></div>
+
+        <div className="space-y-1.5">
+          <p className="text-sm font-medium" id="plan-topics">{t("topics")} <span className="text-xs font-normal text-muted-foreground">{t("topicsLimit")}</span></p>
+          <ToggleGroup type="multiple" variant="outline" spacing={2} aria-labelledby="plan-topics" className="w-full flex-wrap" value={content.topics}
+            onValueChange={(topics) => { if (topics.length <= 3) change({ topics: topics as Content["topics"] }); }}>
+            {PLAN_TOPICS.map((topic) => <ToggleGroupItem key={topic} value={topic} className="min-h-11 rounded-full px-4" disabled={content.topics.length >= 3 && !content.topics.includes(topic)}>{names(`topic.${topic}`)}</ToggleGroupItem>)}
+          </ToggleGroup>
+        </div>
+
+        <EventCoverPicker namespace="ReadingPlanEditor.cover" endpoint={`${api}/${plan?.id}`} saved={!!plan && !dirty} coverFileId={content.cover} version={plan?.version ?? 1}
+          url={cover && cover.file === content.cover ? cover.url : null} onUrlFailed={() => setCover(null)} onBusyChange={setCoverBusy} disabled={busy}
+          onChange={({ coverFileId, version }) => {
+            setContent((current) => ({ ...current, cover: coverFileId }));
+            setPlan((current) => current && { ...current, version, draft: { ...current.draft, cover: coverFileId } });
+            router.refresh();
+          }} />
 
         <section aria-labelledby="plan-days" className="space-y-2">
           <h2 id="plan-days" className="text-sm font-medium">{t("days")}</h2>

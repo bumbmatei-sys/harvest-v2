@@ -34,7 +34,7 @@ export function EventCoverPicker({ endpoint, saved, coverFileId, version, url, o
   /** Marks the control as a required field that is still empty. */
   invalid?: boolean;
   /** Message namespace of the labels (the same keys); Link in bio reuses this control for its profile photo, communities for their picture. */
-  namespace?: "Events.cover" | "LinkInBio.cover" | "LinkInBio.banner" | "CampaignWizard.cover" | "GivePage.cover" | "CommunityEditor.picture" | "CommunityEditor.cover";
+  namespace?: "Events.cover" | "LinkInBio.cover" | "LinkInBio.banner" | "CampaignWizard.cover" | "GivePage.cover" | "CommunityEditor.picture" | "CommunityEditor.cover" | "ReadingPlanEditor.cover";
 }) {
   const t = useTranslations(namespace), request = useCrmRequest(), inputId = useId();
   const [status, setStatus] = useState<Status>({ kind: "idle" });

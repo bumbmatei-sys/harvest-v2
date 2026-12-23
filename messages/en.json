@@ -18343,7 +18343,6 @@
     "removePassage": "Remove {reference}",
     "fromVerse": "From verse",
     "toVerse": "To verse",
-    "dayNote": "Note",
     "done": "Done",
     "close": "Close",
     "send": "Send for review",
@@ -18375,7 +18374,50 @@
     "statusSubmitted": "Waiting for review",
     "statusApproved": "Published",
     "statusRejected": "Changes needed",
-    "statusSuspended": "Suspended"
+    "statusSuspended": "Suspended",
+    "cover": {
+      "label": "Cover",
+      "alt": "Plan cover",
+      "drop": "Drop a cover image here",
+      "limits": "JPG, PNG or WebP, up to {mb} MB",
+      "select": "Select cover",
+      "replace": "Replace",
+      "remove": "Remove",
+      "saveFirst": "Save the plan to add a cover.",
+      "saved": "Cover updated.",
+      "removed": "Cover removed.",
+      "removeTitle": "Remove the cover?",
+      "removeBody": "Harvest will draw a cover from the title.",
+      "keep": "Keep cover",
+      "progressLabel": "Upload progress",
+      "cancel": "Cancel",
+      "scanning": "Waiting for the safety check.",
+      "checkAgain": "Check again",
+      "dismiss": "Dismiss",
+      "tryAgain": "Try again",
+      "chooseAnother": "Choose another",
+      "reload": "Reload",
+      "phases": {
+        "preparing": "Preparing",
+        "uploading": "Uploading",
+        "uploadingPercent": "Uploading {percent}%",
+        "verifying": "Checking the image"
+      },
+      "problems": {
+        "type": "Use a JPG, PNG or WebP image.",
+        "size": "The image must be larger than 0 and at most {mb} MB.",
+        "rejected": "This image was not accepted. Choose another.",
+        "interrupted": "The upload was interrupted. Try again.",
+        "failed": "The image could not be uploaded. Try again.",
+        "scan": "The image failed the safety check. Choose another.",
+        "stale": "This plan changed since you opened it. Reload, then try again."
+      }
+    },
+    "topics": "Topics",
+    "topicsLimit": "Up to three",
+    "devotionalTitle": "Devotional title",
+    "devotionalText": "Devotional",
+    "devotionalIncomplete": "A devotional with a title needs its text."
   },
   "ReadingPlanStaff": {
     "title": "Reading plan review",
@@ -18429,6 +18471,8 @@
     "failed": "That didn't work. Try again.",
     "reauthTitle": "Sign in again",
     "reauthBody": "Staff review needs a sign-in from the last 15 minutes.",
-    "reauthAction": "Sign in again"
+    "reauthAction": "Sign in again",
+    "coverAlt": "Cover of the plan",
+    "topicsLabel": "Topics"
   }
 }

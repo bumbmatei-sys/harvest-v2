@@ -50,6 +50,9 @@ test("reading plan editor: write, pick passages, send for review, withdraw inste
   await expect(page.getByRole("alert").filter({ hasText: "Add a name and a passage to every day." })).toBeVisible();
   await page.getByLabel("Name").fill("Walk with John");
   await page.getByLabel("Description").fill("A week in the Gospel of John.");
+  // Up to three topics; the fourth is not offered.
+  for (const topic of ["Hope", "Love", "Faith"]) await page.getByRole("button", { name: topic, exact: true }).click();
+  await expect(page.getByRole("button", { name: "Peace", exact: true })).toBeDisabled();
   await page.locator('[data-plan-day="1"]').click();
   await page.getByRole("button", { name: "Add passage" }).click();
   await expect(page.locator("[data-book-picker]")).toBeVisible();
@@ -59,13 +62,22 @@ test("reading plan editor: write, pick passages, send for review, withdraw inste
   await page.getByRole("button", { name: "John 1", exact: true }).click();
   await page.getByRole("group", { name: "John 1" }).getByLabel("From verse").fill("1");
   await page.getByRole("group", { name: "John 1" }).getByLabel("To verse").fill("14");
-  await page.getByLabel("Note").fill("Begin with the Word.");
+  await page.getByLabel("Devotional title").fill("The Word");
+  await page.getByLabel("Devotional", { exact: true }).fill("Begin with the Word.");
   await audit(page, "plan-admin-day", '[data-slot="phone-sheet"]');
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.locator('[data-plan-day="1"]')).toContainText("John 1:1");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page).not.toHaveURL(/\/new$/);
   await expect(page.getByText("Draft", { exact: true })).toBeVisible();
+  // A cover is uploaded, checked and put on the draft; readers see it only once the plan is approved.
+  const savedId = page.url().split("/").pop()!;
+  await expect(page.locator('input[type="file"]')).toBeEnabled();
+  await page.locator('input[type="file"]').setInputFiles({ name: "cover.png", mimeType: "image/png",
+    buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") });
+  await expect(page.getByTestId("cover-image")).toBeVisible();
+  expect((await page.request.get(`/api/reading-plans/${savedId}/cover`, { maxRedirects: 0 })).status()).toBe(404);
+  expect((await page.request.get(`/api/reading-plans/${savedId}/cover?draft=1`, { maxRedirects: 0 })).status()).toBe(302);
   await audit(page, "plan-admin-editor");
 
   await page.getByRole("button", { name: "Send for review" }).click();
