@@ -6955,7 +6955,8 @@
       "addLanguage": "Add a language",
       "chooseLanguage": "Choose",
       "removeLanguage": "Remove {language}",
-      "accessibility": "Accessibility"
+      "accessibility": "Accessibility",
+      "languageLimit": "Up to 10 languages"
     }
   },
   "SettingsDialog": {
@@ -13913,7 +13914,7 @@
     "closed": "This had no answer for 30 days, so it is closed",
     "travel": "Travel",
     "pay": "Pay",
-    "notSaid": "Not said",
+    "notSaid": "Not mentioned",
     "travelTerms": {
       "covered": "Travel covered",
       "not_covered": "Travel not covered",
@@ -17954,7 +17955,7 @@
     "radiusLabel": "Distance",
     "anyDistance": "Any distance",
     "filters": "Filters",
-    "filtersActive": "Filters ({count} on)",
+    "filtersActive": "Filters {count}",
     "denomination": "Denomination",
     "serviceDay": "Service day",
     "any": "Any",
@@ -17962,7 +17963,9 @@
     "done": "Done",
     "filterFailed": "Could not filter the churches",
     "language": "Language",
-    "accessibility": "Accessibility"
+    "accessibility": "Accessibility",
+    "openListFiltered": "List · {count, plural, one {# filter on} other {# filters on}}",
+    "showMore": "Show more"
   },
   "MyServing": {
     "title": "Serving",

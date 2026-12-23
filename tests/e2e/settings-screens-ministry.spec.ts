@@ -393,6 +393,14 @@ test("church profile: languages and access are on the church page only when tick
     await page.screenshot({ path: `${shots}/church-facts-page-1440-${scheme}.png`, animations: "disabled" });
     await page.setViewportSize({ width: 390, height: 844 });
   }
+  // Ten is the most: the list to add from gives way to a line saying so.
+  await open(page, tenant, "ministry/church");
+  await expect(content(page).getByText("Up to 10 languages")).toHaveCount(0);
+  for (const code of ["de", "es", "fr", "hu", "it", "nl", "pl", "pt"]) await content(page).getByLabel("Add a language").selectOption(code);
+  await expect(content(page).getByText("Up to 10 languages")).toBeVisible();
+  await expect(content(page).getByLabel("Add a language")).toHaveCount(0);
+  await expect.poll(async () => (await profile(page, tenant)).settings?.languages?.value?.length).toBe(10);
+  for (const name of ["German", "Spanish", "French", "Hungarian", "Italian", "Dutch", "Polish", "Portuguese"]) await content(page).getByRole("button", { name: `Remove ${name}` }).click();
   // Taking the last one away removes the fact, not "no".
   await open(page, tenant, "ministry/church");
   await content(page).getByRole("button", { name: "Remove Romanian" }).click();

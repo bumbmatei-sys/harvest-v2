@@ -23,6 +23,7 @@ export function ChurchFacts({ languages, accessibility, onLanguages, onAccessibi
         <span className="st-grow"><span className="st-title">{name(code)}</span></span>
         <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("removeLanguage", { language: name(code) })} onClick={() => onLanguages(languages.filter((item) => item !== code))}><X aria-hidden="true" /></Button>
       </div>)}
+      {languages.length >= 10 && <p className="st-note !m-0 px-3 py-3" role="status">{t("languageLimit")}</p>}
       {languages.length < 10 && <CardField label={t("addLanguage")}>{(id) => <NativeSelect id={id} value="" onChange={(event) => { if (event.target.value) onLanguages([...languages, event.target.value]); }}>
         <NativeSelectOption value="">{t("chooseLanguage")}</NativeSelectOption>
         {choices.map(([code, label]) => <NativeSelectOption key={code} value={code}>{label}</NativeSelectOption>)}
