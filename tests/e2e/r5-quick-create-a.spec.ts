@@ -77,7 +77,8 @@ test("Quick create: Record gift, Follow-up and Reminder open in place and save t
   // The next gift opens in the newest gift's currency.
   await openCreate(page, "gift");
   await expect(page.getByRole("dialog").getByLabel("Amount · RON")).toBeVisible();
-  await expect(page.getByRole("dialog").getByLabel("Currency")).toBeHidden();
+  // The currency stays in its place, already the ministry's: nothing moves when it arrives.
+  await expect(page.getByRole("dialog").getByLabel("Currency")).toHaveValue("RON");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toBeHidden();
 

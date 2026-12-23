@@ -10,7 +10,7 @@ test("phone header names the page; drafts and requests say one thing once", asyn
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Walk Church", audience: "church" } })).json()).tenantId as string;
   const root = `/workspaces/${tenant}`;
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const [path, name] of [["giving/gifts", "Gifts"], ["giving/recurring", "Recurring gifts"], ["giving/ways-to-give", "Ways to give"], ["connect/follow-up", "Follow-up"], ["crm/people", "People"]] as const) {
+  for (const [path, name] of [["giving/gifts", "Gifts"], ["giving/recurring", "Recurring gifts"], ["giving/ways-to-give", "Ways to give"], ["connect/follow-up", "Follow-up"], ["crm/people", "People"], ["giving/fundraising", "Fundraising"], ["volunteers", "Volunteers"]] as const) {
     await page.goto(`${root}/${path}`);
     await expect(page.locator("[data-phone-destination]"), path).toHaveText(name);
   }
@@ -45,10 +45,13 @@ test("a new gift or expense never shows a currency before the ministry's own is 
     const form = page.locator(`[data-quick-create="${kind}"]`);
     await expect(form.getByLabel("Currency")).toHaveValue("");
     await expect(form.getByRole("button", { name: save, exact: true })).toBeDisabled();
+    const place = async () => Math.round((await form.getByLabel("Currency").boundingBox())!.y);
+    const before = await place();
     release();
-    await expect(kind === "gift" ? form.getByLabel("Amount · EUR") : form.getByLabel("Currency")).toBeVisible();
-    if (kind === "expense") await expect(form.getByLabel("Currency")).toHaveValue("EUR");
+    await expect(form.getByLabel("Currency")).toHaveValue("EUR");
     await expect(form.getByRole("button", { name: save, exact: true })).toBeEnabled();
+    // Nothing moved when the currency arrived.
+    await expect.poll(place).toBe(before);
   }
   // A choice made while the answer is still on its way stays.
   await page.goto(`/workspaces/${tenant}/home`);

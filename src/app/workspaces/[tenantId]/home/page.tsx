@@ -8,6 +8,7 @@ import { pageSession } from "@/server/page-session";
 import { formatClock } from "@/lib/clock";
 import { clockLocale } from "@/server/clock-locale";
 import { ministryHomeOverview, type OverviewFocus, type OverviewTrend } from "@/server/home-overview";
+import { homeNotices } from "@/lib/home-notices";
 import { AccessError } from "@/server/permissions";
 import { homePageParts, workspaceHome, type WorkspaceHome } from "@/server/dashboard-data";
 import { getHomeLayout } from "@/server/home-layout";
@@ -100,9 +101,8 @@ export default async function MinistryHomePage({ params, searchParams }: { param
   // Nothing twice (founder): a task already listed in My work, open on this Home, is not repeated under Needs attention.
   const inMyWork = new Set(unified && body && !layout.hiddenGroups.includes("myWork") && !layout.collapsedGroups.includes("myWork")
     ? (home.focus ?? []).filter((row) => row.kind === "task").map((row) => row.id) : []);
-  const noticeItems = home.notifications?.items.filter((item) => !item.taskId || !inMyWork.has(item.taskId)) ?? [];
-  const repeated = (home.notifications?.items.filter((item) => item.unread).length ?? 0) - noticeItems.filter((item) => item.unread).length;
-  const notices = home.notifications && noticeItems.length > 0 ? { items: noticeItems, unread: Math.max(0, home.notifications.unread - repeated) } : null;
+  const shownNotices = home.notifications && homeNotices(home.notifications.items, home.notifications.unread, inMyWork);
+  const notices = shownNotices && shownNotices.items.length > 0 ? shownNotices : null;
   const communities = home.communities?.length ? home.communities : null;
   // Only a member who may read none of the sections gets the page-wide empty state; otherwise each section shows, empty or not.
   const empty = home.communities === undefined && figures.length === 0 && !home.notifications && home.focus === undefined && recent.length === 0;
