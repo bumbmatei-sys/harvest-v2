@@ -2070,3 +2070,5 @@ Harvest composition of the shadcn `Dialog` and right `Sheet`, no kit code: `Quic
 - "© OpenStreetMap contributors" (ODbL), also shown on every map.
 - "Town list from GeoNames, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)".
 - **Gate before public launch:** these credits must be visible on the app's "About Harvest" screen.
+
+**Project list on wide screens (U03, 23 Dec 2026).** No new kit item: `campaign-phone-list.tsx` (the `list-block22` card) now also serves wide screens, with the same search and status chips, the existing shared `ToggleGroup` to pick rows or cards, and the rows the desktop list had (shared `Item`), now with the progress bar.

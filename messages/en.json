@@ -2715,6 +2715,9 @@
   },
   "Campaigns": {
     "phoneEmptyTitle": "No projects yet",
+    "layout": "Layout",
+    "layoutList": "List",
+    "layoutCards": "Cards",
     "phoneTitle": "Projects",
     "title": "Campaigns",
     "pageTitle": "Campaigns · Harvest",

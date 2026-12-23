@@ -77,7 +77,7 @@ test("CW-01: private list, API create, draft dashboard and two-tenant denials", 
   const root = `/workspaces/${tenantId}/campaigns`, api = `/api${root}`;
   await page.goto(`/workspaces/${tenantId}/crm/people`);
   await openPage(page, "Campaigns", { section: "Projects" });
-  await expect(page.getByRole("heading", { name: "No campaigns yet" })).toBeVisible();
+  await expect(page.getByText("No projects yet", { exact: true }).filter({ visible: true })).toBeVisible();
   await capture(page, "empty-desktop");
   const data = { name: "Synthetic Bangkok Outreach 2027", type: "evangelistic_crusade", description: "A shared plan for our local outreach team.", mission: "Serve the city together.", country: "Thailand", cityRegion: "Bangkok", startDate: "2027-02-01", endDate: "2027-02-05", timeZone: "Asia/Bangkok", structure: "single" };
   const headers = { origin, "Idempotency-Key": "cw01-browser-create" };

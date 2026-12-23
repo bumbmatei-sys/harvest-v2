@@ -205,7 +205,15 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
     await expect(page.getByRole("searchbox", { name: "Search events" })).toBeHidden();
     await audit(page, "events-1440", false);
     await page.goto(`${root}/campaigns`);
-    await expect(page.locator("[data-campaigns-phone]")).toBeHidden();
+    // The same filters as the phone, and rows or cards.
+    const projects = page.locator("[data-campaigns-list]");
+    await expect(projects.getByRole("navigation", { name: "Show campaigns" }).getByRole("link", { name: "Planning" })).toBeVisible();
+    await expect(projects.locator('[data-campaign-row="Autumn Welcome"]')).toBeVisible();
+    await projects.getByRole("radio", { name: "Cards" }).click();
+    await expect(projects.locator('[data-campaign-card="Autumn Welcome"]')).toBeVisible();
+    await expect(projects.locator("[data-campaign-row]")).toHaveCount(0);
+    await audit(page, "campaigns-1440-cards", false);
+    await projects.getByRole("radio", { name: "List" }).click();
     await expect(page.getByRole("link", { name: "Drafts" })).toBeVisible();
     await expect(page.getByRole("link", { name: /Autumn Welcome/ })).toBeVisible();
     await audit(page, "campaigns-1440", false);
