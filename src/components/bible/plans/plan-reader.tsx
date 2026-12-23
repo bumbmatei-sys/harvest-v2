@@ -88,7 +88,8 @@ export function PlanReader({ plan, sample, startPart, signedIn }: { plan: Reader
     sent.current.add(part);
     const saved = await send<{ done: number[] }>(`/api/account/reading-plans/${plan.id}`, "PATCH", { day: plan.content.id ?? plan.day, part, read: true });
     if (!saved) { sent.current.delete(part); return; }
-    setRead((now) => [...new Set([...now, part])]); setDone(saved.done);
+    // One save per part, and the answers can arrive out of order. Reading only adds, so an older answer never takes a finished day back.
+    setRead((now) => [...new Set([...now, part])]); setDone((now) => [...new Set([...now, ...saved.done])]);
   }, [sample, send, plan.id, plan.day, plan.content.id]);
 
   /** Where the reading stands: which page, how far into it, and whether its end has been on screen. */

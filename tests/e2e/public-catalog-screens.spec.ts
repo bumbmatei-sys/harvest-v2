@@ -233,7 +233,9 @@ test("catalog pages, creator page and the access screen", async ({ page, browser
     await expect(rail.getByRole("link", { name: "Home" })).toBeVisible();
     await expect(rail.getByRole("link", { name: "Library" })).toHaveAttribute("href", "/account/library");
     await expect(rail.getByRole("link", { name: "Learning" })).toHaveCount(0);
-    await expect(rail.getByRole("link", { name: "Communities" })).toHaveAttribute("href", "/account/communities");
+    // Communities is Connect's second view, not a rail entry of its own.
+    await expect(rail.getByRole("link", { name: "Connect" })).toHaveAttribute("href", "/account/connect");
+    await expect(rail.getByRole("link", { name: "Communities" })).toHaveCount(0);
     // Bible is a live page since the Bible reader screens (12 Dec 2026) and Events since the free app layout (18 Dec 2026): no rail item is disabled any more.
     await expect(rail.getByRole("link", { name: "Bible" })).toHaveAttribute("href", "/bible");
     await expect(rail.getByRole("link", { name: "Calendar" })).toHaveAttribute("href", "/account/calendar");

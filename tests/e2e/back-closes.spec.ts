@@ -219,7 +219,7 @@ test("saves made while a form is open leave no dead Back presses", async ({ page
   await page.goto(`${root}/crm/tasks`);
   for (const title of ["First synthetic task", "Second synthetic task", "Third synthetic task"]) {
     await page.getByRole("button", { name: "Add task", exact: true }).first().click();
-    const dialog = page.getByRole("dialog").filter({ has: page.locator("#task-title") });
+    const dialog = page.getByRole("dialog").filter({ has: page.locator("#qn-task-title") });
     await dialog.getByLabel("Title", { exact: true }).fill(title);
     await dialog.getByRole("button", { name: "Create task", exact: true }).click();
     await expect(dialog).toHaveCount(0);

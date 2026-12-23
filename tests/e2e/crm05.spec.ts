@@ -1,4 +1,5 @@
 import { mkdir } from "node:fs/promises";
+import { pickDay } from "./helpers/date-field";
 import { randomUUID } from "node:crypto";
 import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -73,7 +74,7 @@ test("CRM-05: follow-up task from a deal, my tasks, completion, notes and the un
   await expect(dialog.getByText("Synthetic building fund")).toBeVisible();
   await dialog.getByLabel("Title").fill("Synthetic follow-up call");
   const [day, time] = tomorrowAtTen().split("T");
-  await dialog.getByLabel("Due date", { exact: true }).fill(day!);
+  await pickDay(dialog.getByLabel("Due date", { exact: true }), day!);
   await dialog.getByLabel("Time", { exact: true }).fill(time!);
   await dialog.getByRole("button", { name: "More details" }).click();
   await dialog.getByLabel("Priority").selectOption("high");

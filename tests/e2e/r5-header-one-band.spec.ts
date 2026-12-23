@@ -21,7 +21,10 @@ const measure = (page: Page) => page.evaluate(() => {
   const drawn = band !== null && band.content !== "none" && band.maskImage.includes("radial-gradient");
   const lead = head?.querySelector<HTMLElement>('[data-phone-slot="lead"]');
   // The band reaches 16px above the list head's box (not above the search: a 44px field centres half a pixel low beside a 45px button).
-  const gap = drawn && lead && titles[0] ? Math.round(head!.getBoundingClientRect().top - 16 - titles[0].getBoundingClientRect().bottom) : 0;
+  // Connect's Chats / Communities row (`data-phone-views`, founder 23 Dec) is part of the band, between the title and the search, until it scrolls away.
+  const views = [...document.querySelectorAll<HTMLElement>("[data-phone-views]")].find(shown)?.getBoundingClientRect();
+  const under = titles[0]?.getBoundingClientRect().bottom ?? 0, row = views && views.bottom > under ? views : undefined;
+  const gap = drawn && lead && titles[0] ? Math.round(Math.max(head!.getBoundingClientRect().top - 16 - (row?.bottom ?? under), row ? row.top - under : -Infinity)) : 0;
   // A count line that shows never sits on the band.
   const band_end = drawn && head ? Math.max(...[...head.querySelectorAll<HTMLElement>('[data-phone-slot="lead"], [data-phone-slot="actions"]')].map((el) => el.getBoundingClientRect().bottom)) + 16 : 0;
   const onBand = drawn ? [...document.querySelectorAll<HTMLElement>("[data-phone-count]")].filter((el) => shown(el) && el.getBoundingClientRect().width > 1 && getComputedStyle(el).clipPath === "none" && el.getBoundingClientRect().top < band_end).map((el) => el.textContent) : [];
