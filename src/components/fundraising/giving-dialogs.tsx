@@ -617,7 +617,7 @@ export function RecurrenceDialog({ endpoint, tenantId, trigger, open, onOpenChan
         <OptionField name="frequency" label={t("fields.frequency")} defaultValue="monthly"
           options={recurrenceFrequencies.map((value) => ({ value, label: t(`recurring.frequencies.${value}`) }))} />
         <DateField name="startsOn" label={t("fields.startsOn")} defaultValue={today()} />
-        <DateField name="endsOn" label={t("fields.endsOn")} optional={t("optional")} />
+        <DateField name="endsOn" label={t("fields.endsOn")} optional={f("optional")} />
       </FieldGroup>
     </FieldSet>
   </FormDialog>;
@@ -633,7 +633,7 @@ export function RecurrenceEndDialog({ endpoint, open, onOpenChange, endsOn, onSa
       onSaved(); return null;
     }}>
     <FieldGroup className="grid sm:grid-cols-2">
-      <DateField name="endsOn" label={t("fields.endsOn")} defaultValue={endsOn ?? undefined} optional={t("optional")} />
+      <DateField name="endsOn" label={t("fields.endsOn")} defaultValue={endsOn ?? undefined} optional={f("optional")} />
     </FieldGroup>
   </FormDialog>;
 }

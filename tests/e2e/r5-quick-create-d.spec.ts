@@ -1,4 +1,5 @@
 import { mkdir } from "node:fs/promises";
+import { pickDay } from "./helpers/date-field";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
@@ -48,7 +49,7 @@ test("Quick create: task, event, community, course and fundraiser drawers save d
 
   const task = await open("task");
   await task.getByLabel("Title").fill("Book the hall");
-  await task.getByLabel("Due date").fill("2030-05-02");
+  await pickDay(task.getByRole("button", { name: "Due date", exact: true }), new Date(Date.now() + 40 * 86_400_000).toISOString().slice(0, 10));
   await task.getByRole("button", { name: "More details" }).click();
   await task.getByLabel("Priority").selectOption("high");
   await task.getByLabel("Notes").fill("Ask about chairs.");
