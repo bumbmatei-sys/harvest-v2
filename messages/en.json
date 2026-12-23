@@ -9741,7 +9741,7 @@
       "changeTime": "Change time",
       "saveTime": "Save new time",
       "keepTime": "Keep current time",
-      "cancelSchedule": "Cancel schedule",
+      "cancelSchedule": "Cancel sending",
       "duplicate": "Duplicate as a new draft",
       "copyName": "{name} (copy)",
       "summary": "Summary",
@@ -9844,7 +9844,7 @@
       "scheduling": "Scheduling",
       "cancelTitle": "Cancel this schedule?",
       "cancelDescription": "The email leaves the queue. You can duplicate it later.",
-      "cancelConfirm": "Cancel schedule",
+      "cancelConfirm": "Cancel sending",
       "keepScheduled": "Keep it",
       "errors": {
         "IDENTITY_REQUIRED": "Choose a from and reply-to address.",
@@ -9871,9 +9871,10 @@
       "notReady": "Not ready",
       "statusPercent": "{percent}%",
       "saidYes": "{count, plural, one {# person said yes to emails} other {# people said yes to emails}}",
-      "scheduleFor": "Schedule for {count, plural, one {# person} other {# people}}",
       "offShort": "Sending is off: the email is queued and nobody receives it.",
-      "seeAs": "See it as {name}"
+      "seeAs": "See it as {name}",
+      "queueFor": "Queue for {count, plural, one {# person} other {# people}}",
+      "queue": "Queue"
     },
     "phone": {
       "more": "More actions",
@@ -9913,7 +9914,8 @@
       "leaveTitle": "Leave without saving?",
       "leaveBody": "Your last change is still being saved.",
       "leave": "Leave",
-      "stay": "Stay"
+      "stay": "Stay",
+      "startWithTemplate": "Start with a template"
     },
     "canvas": {
       "addPicture": "Add a picture",
@@ -9926,9 +9928,9 @@
       "lastPart": "An email needs at least one part.",
       "up": "Move up",
       "down": "Move down",
-      "copy": "Copy",
       "drag": "Drag {label}",
-      "addCover": "Add a cover picture"
+      "addCover": "Add a cover picture",
+      "duplicate": "Duplicate"
     },
     "add": {
       "text": "Text",

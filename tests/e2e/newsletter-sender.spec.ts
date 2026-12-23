@@ -56,10 +56,13 @@ test("sender: addresses, domain verification, mailing address, readiness and the
   const editorUrl = page.url();
   await page.locator("[data-next]").click();
   await expect(page.locator('[data-blocking="address"]')).toBeVisible();
-  await expect(page.locator('[data-blocking="sender"] a')).toHaveAttribute("href", base);
+  // Sender set-up opens in a drawer over the email, from what is missing and from the mail row.
+  await page.locator('[data-blocking="sender"]').getByRole("button").click();
+  await expect(page.locator("[data-sender-drawer]").getByRole("heading", { name: "Sender", exact: true }).first()).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.locator('[data-editor-row="mail"]').click();
-  await expect(page.locator('[data-editor-drawer="mail"] [data-sender-link]')).toHaveAttribute("href", base);
+  // Closing it lands on the mail drawer, where From and Reply-to are chosen.
+  await page.locator('[data-editor-drawer="mail"] [data-sender-setup]').click();
+  await expect(page.locator("[data-sender-drawer]")).toBeVisible();
 
   await page.goto(base);
   await expect(page.getByRole("heading", { name: "Sender", exact: true })).toBeVisible();

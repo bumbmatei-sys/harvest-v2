@@ -1,11 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { ScheduleTimePicker } from "@/components/newsletter/schedule-time-picker";
 import { useCrmRequest } from "@/components/crm/request";
 import { NewListRow } from "@/components/newsletter/new-list";
@@ -64,24 +63,21 @@ export function AudienceFields({ tenantId, lists, groups, listIds, segmentIds, o
 /** When it goes, in the ministry's time zone. */
 export function WhenFields({ when, onWhen, timeZone }: { when: When; onWhen: (when: When) => void; timeZone: string }) {
   const t = useTranslations("NewsletterCampaigns.send");
-  return <div className="space-y-3" data-when-fields="">
-    <RadioGroup value={when.mode} onValueChange={(v) => onWhen({ ...when, mode: v as "now" | "later" })} className="gap-1" aria-label={t("when")}>
-      <Label className="flex min-h-11 items-center gap-3 font-normal"><RadioGroupItem value="now" />{t("now")}</Label>
-      <Label className="flex min-h-11 items-center gap-3 font-normal"><RadioGroupItem value="later" />{t("pickTime")}</Label></RadioGroup>
-    {when.mode === "later" && <div className="space-y-2"><ScheduleTimePicker id="nl-at" legend={t("time")} timeLabel={t("timeOfDay")} describedBy="nl-at-zone" timeZone={timeZone} value={when.at} onChange={(at) => onWhen({ ...when, at })} />
-      <p id="nl-at-zone" className="text-sm text-muted-foreground" data-time-zone>{t("zone", { zone: timeZone })}</p></div>}
+  return <div className="space-y-2" data-when-fields="">
+    <ScheduleTimePicker id="nl-at" legend={t("time")} timeLabel={t("timeOfDay")} describedBy="nl-at-zone" timeZone={timeZone} value={when.at} onChange={(at) => onWhen({ mode: "later", at })} />
+    <p id="nl-at-zone" className="text-sm text-muted-foreground" data-time-zone>{t("zone", { zone: timeZone })}</p>
   </div>;
 }
 
 /** From and reply-to: only proven addresses; setting one up is its own page. */
-export function SenderFields({ tenantId, senders, senderId, replyToId, onIdentity }: {
-  tenantId: string; senders: SenderOption[]; senderId: string | null; replyToId: string | null; onIdentity: (key: "senderId" | "replyToId", id: string | null) => void;
+export function SenderFields({ senders, senderId, replyToId, onIdentity, onSetUp }: {
+  onSetUp: () => void; senders: SenderOption[]; senderId: string | null; replyToId: string | null; onIdentity: (key: "senderId" | "replyToId", id: string | null) => void;
 }) {
   const t = useTranslations("NewsletterCampaigns.send");
   return <div className="space-y-3">
     {(["senderId", "replyToId"] as const).map((key) => <div key={key} className="space-y-1"><Label htmlFor={`nl-${key}`}>{t(key === "senderId" ? "from" : "replyTo")}</Label>
       <NativeSelect id={`nl-${key}`} className="w-full" value={(key === "senderId" ? senderId : replyToId) ?? ""} onChange={(e) => onIdentity(key, e.target.value || null)}>
         <NativeSelectOption value="">{t("noSender")}</NativeSelectOption>{senders.map((s) => <NativeSelectOption key={s.id} value={s.id}>{s.displayName ? t("senderOption", { name: s.displayName, address: s.address }) : s.address}</NativeSelectOption>)}</NativeSelect></div>)}
-    {senders.length === 0 && <p className="text-sm"><Link href={`/workspaces/${tenantId}/newsletter/sender`} className="inline-flex min-h-11 items-center underline underline-offset-4" data-sender-link>{t("setUpSender")}</Link></p>}
+    <Button type="button" variant="outline" className="min-h-11 w-full" onClick={onSetUp} data-sender-setup="">{t("setUpSender")}</Button>
   </div>;
 }

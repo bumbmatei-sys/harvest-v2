@@ -174,19 +174,18 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
   await page.keyboard.press("Escape");
   await page.locator("[data-next]").click();
   await page.locator('[data-blocking="time"]').getByRole("button").click();
-  await page.getByRole("radio", { name: "Pick a time" }).check();
   await expect(page.locator("[data-schedule-picker]").first()).toBeVisible();
   await expect(page.locator("[data-time-zone]")).toContainText("UTC");
   await page.keyboard.press("Escape");
   await expect(page.locator('[data-save-status="saved"]')).toBeAttached();
   await shoot(page, "send", async () => { await page.locator("[data-next]").click(); });
 
-  // The campaign is in the list; search and sort work, and the saved draft reloads with its content.
+  // It was never renamed by hand, so it is listed under its subject. The campaign is in the list; search and sort work, and the saved draft reloads with its content.
   await page.goto(`/workspaces/${tenant}/newsletter/campaigns`);
-  await expect(page.getByRole("link", { name: "Weekly update" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Grace news this week" })).toBeVisible();
   await page.getByRole("searchbox", { name: "Search campaigns" }).fill("zzz");
   await expect(page.getByText("No campaigns match your search.")).toBeVisible();
-  await page.getByRole("searchbox", { name: "Search campaigns" }).fill("weekly");
+  await page.getByRole("searchbox", { name: "Search campaigns" }).fill("grace");
   await page.getByLabel("Sort").selectOption("status");
   await page.goto(editorUrl);
   await expect(row(page, "mail")).toContainText("Grace news this week");

@@ -100,7 +100,6 @@ test("newsletter review: checklist, schedule, change time and cancel with sendin
   await page.locator("#nl-replyToId").selectOption({ label: "replies@review.example.test" });
   await page.keyboard.press("Escape");
   await page.locator('[data-editor-row="when"]').click();
-  await page.getByRole("radio", { name: "Pick a time" }).check();
   await expect(page.locator("[data-time-zone]")).toContainText(zone);
   await pick(page, "nl-at", "Time", tomorrowAt("09:00"));
   await page.keyboard.press("Escape");
@@ -113,7 +112,7 @@ test("newsletter review: checklist, schedule, change time and cancel with sendin
   await expect(page.locator('[data-editor-row="send-audience"]')).toContainText("Weekly list");
   await expect(page.locator('[data-editor-row="send-audience"]')).toContainText("1 person said yes to emails");
   await expect(page.locator('[data-editor-row="send-when"]')).toContainText("9:00 AM");
-  await expect(page.locator("[data-schedule-button]")).toHaveText("Schedule for 1 person");
+  await expect(page.locator("[data-schedule-button]")).toHaveText("Queue for 1 person");
   await page.locator('[data-editor-row="send-test"]').click();
   await expect(page.locator('[data-editor-row="send-test"]')).toContainText("Test sent to the test inbox");
   const drawer = async () => { if (!(await page.locator("[data-send-panel=send]").count())) await page.locator("[data-next]").click(); await expect(page.locator("[data-send-panel=send]")).toBeVisible(); };
@@ -145,8 +144,8 @@ test("newsletter review: checklist, schedule, change time and cancel with sendin
   await page.getByRole("button", { name: "Save new time" }).click();
   await expect(page.locator('[data-scheduled="time"]')).toHaveText("6:30 PM");
   expect((await (await page.request.get(`${api}/campaigns/${campaignId}`, { timeout: 120_000 })).json()).version).toBe(scheduled.version + 1);
-  await page.getByRole("button", { name: "Cancel schedule" }).click();
-  await page.getByRole("alertdialog", { name: "Cancel this schedule?" }).getByRole("button", { name: "Cancel schedule" }).click();
+  await page.getByRole("button", { name: "Cancel sending" }).click();
+  await page.getByRole("alertdialog", { name: "Cancel this schedule?" }).getByRole("button", { name: "Cancel sending" }).click();
   await expect(page.locator('[data-dispatch-state="cancelled"]')).toBeVisible();
   await shoot(page, "cancelled");
   await page.getByRole("button", { name: "Duplicate as a new draft" }).click();

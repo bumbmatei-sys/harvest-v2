@@ -48,11 +48,11 @@ function Picture({ tenantId, url, fileId, alt, empty, onTap, className }: { tena
 }
 
 /** One part in the list, which can be dragged by the grip in its toolbar. */
-function Part({ id, gripLabel, children, className, ...props }: Omit<React.ComponentProps<"li">, "children" | "id"> & { id: string; gripLabel: string; children: (grip: ReactNode) => ReactNode }) {
+function Part({ id, gripLabel, hold, children, className, ...props }: Omit<React.ComponentProps<"li">, "children" | "id"> & { id: string; gripLabel: string; /** The whole part is the handle, after a long press. */ hold: boolean; children: (grip: ReactNode) => ReactNode }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id });
   const grip = <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={gripLabel}
     className="grid size-11 touch-none place-items-center rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><GripVertical aria-hidden="true" className="size-4" /></button>;
-  return <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} data-block={id} className={cn(className, isDragging && "z-20 opacity-80")} {...props}>{children(grip)}</li>;
+  return <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} data-block={id} className={cn(className, isDragging && "z-20 opacity-80")} {...(hold ? { onTouchStart: listeners?.onTouchStart as React.TouchEventHandler<HTMLLIElement> } : {})} {...props}>{children(grip)}</li>;
 }
 
 export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, onSelect, onPatch, onRemove, onOpenPart, onPicture, onReorder, disabled, grip }: {
@@ -116,7 +116,7 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
     <DndContext id="email-parts" sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}><SortableContext items={ids} strategy={verticalListSortingStrategy}>
     <ol aria-label={t("parts", { count: doc.blocks.length })} className="flex flex-col gap-1 p-3 sm:p-4">
       {doc.blocks.map((block) => { const chosen = selected === block.id;
-        return <Part key={block.id} id={block.id} gripLabel={t("drag", { label: types(block.type) })} data-block-type={block.type} data-chosen={chosen || undefined} aria-label={types(block.type)}
+        return <Part key={block.id} id={block.id} hold={!grip && !disabled} gripLabel={t("drag", { label: types(block.type) })} data-block-type={block.type} data-chosen={chosen || undefined} aria-label={types(block.type)}
           onFocusCapture={() => onSelect(block.id)} onClick={() => onSelect(block.id)}
           className={cn("relative rounded-xl border-2 border-transparent px-2 py-1.5", chosen && "border-[var(--hv-blue)]")}>
           {(handle) => <>{chosen && !disabled && <div role="toolbar" aria-label={t("toolbar", { label: types(block.type) })} data-canvas-toolbar=""

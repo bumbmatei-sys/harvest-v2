@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ArrowDown, ArrowLeft, ArrowUp, Clock, Copy, Ellipsis, Eye, LayoutTemplate, Mail, Monitor, Palette, Pencil, Plus, Redo2, Send, Smartphone, Undo2, Users } from "lucide-react";
 import { useAutosave, type AutosaveResult } from "@/hooks/use-autosave";
@@ -24,6 +25,7 @@ import { AudienceFields, SenderFields, WhenFields, useRecipientEstimate, type Li
 import { EditorRow, SendPanel, type Dispatch, type Place, type TestResult } from "@/components/newsletter/editor/send-panel";
 import { COVER, EmailCanvas } from "@/components/newsletter/editor/canvas";
 import { AddParts } from "@/components/newsletter/editor/add-drawer";
+import { SenderDrawer } from "@/components/newsletter/editor/sender-drawer";
 import { TemplatePicker } from "@/components/newsletter/template-picker";
 import { useCrmRequest } from "@/components/crm/request";
 import { emailDocumentSchema, isEmailDocument, moveBlock, newId, withBrand, type BrandKit, type EmailBlock, type EmailDocument } from "@/lib/email/blocks";
@@ -38,7 +40,7 @@ export type CampaignData = { id: string; name: string; state: string; version: n
   content: unknown; selection: { listIds: string[]; segmentIds: string[] }; scheduledAt?: string | null; timezone?: string | null; frozenAt?: string | null };
 type Draft = { name: string; subject: string; preheader: string; doc: EmailDocument; listIds: string[]; segmentIds: string[]; senderId: string | null; replyToId: string | null };
 type Save = "saved" | "saving" | "error" | "conflict";
-type Panel = null | "audience" | "mail" | "when" | "add" | "design" | "templates" | "send" | "reader" | "rename" | { part: string } | { picture: string };
+type Panel = null | "audience" | "mail" | "when" | "add" | "design" | "templates" | "send" | "reader" | "rename" | "sender" | { part: string } | { picture: string };
 const AUTOSAVE_MS = 1200;
 const copyKeys = ["title", "heading", "text", "button", "cite", "date", "time", "location", "caption", "leftHeading", "leftText", "rightHeading", "rightText", "linkOne", "linkTwo", "note"] as const;
 
@@ -49,7 +51,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
 }) {
   const t = useTranslations("NewsletterCampaigns"), e = useTranslations("NewsletterCampaigns.editor"), d = useTranslations("NewsletterCampaigns.defaults"), request = useCrmRequest();
   const r = useTranslations("NewsletterCampaigns.one"), c = useTranslations("NewsletterCampaigns.canvas"), types = useTranslations("NewsletterCampaigns.blocks"), app = useTranslations("ComponentsAppShell");
-  const phone = useMediaQuery("(max-width: 1023.98px)");
+  const phone = useMediaQuery("(max-width: 1023.98px)"), router = useRouter();
   const initial = useMemo<Draft>(() => {
     // A stored email can lack some or all of its brand details (an old send): the gaps take the plain defaults, never a crash.
     const stored = isEmailDocument(campaign.content) ? withBrand(campaign.content as EmailDocument) : null;
@@ -197,7 +199,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
 
   const part = panel && typeof panel === "object" && "part" in panel ? draft.doc.blocks.find((block) => block.id === panel.part) : undefined;
   const titles = { audience: r("audience"), mail: r("mail"), when: r("when"), add: r("add"), send: r("send"), design: t("design.title"), rename: r("rename") } as const;
-  const simple = typeof panel === "string" && panel !== "templates" && panel !== "reader" ? panel : null;
+  const simple = typeof panel === "string" && panel !== "templates" && panel !== "reader" && panel !== "sender" ? panel : null;
 
   return <div data-newsletter-editor data-builder-screen={phone ? "" : undefined} className={cn("min-w-0", phone ? "flex flex-col gap-3 pb-28" : "flex flex-col gap-4")} data-editable={!locked}>
     {phone ? <BuilderHeader title={r("title")} savedNote="" status={statusLine} backHref={back} menu={menu} />
@@ -211,6 +213,8 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
         {!locked && <Button type="button" className="min-h-11 rounded-full px-6" onClick={() => setPanel("send")} data-next>{r("next")}</Button>}
       </header>}
     {notices}
+    {!locked && !history.past.length && campaign.version === 1 && draft.doc.blocks.every((block) => block.type === "header" || block.type === "text" || block.type === "footer") && draft.doc.blocks.length <= 3
+      && <div className={card} data-start-template=""><EditorRow id="start-template" icon={LayoutTemplate} tone="teal" title={r("startWithTemplate")} onClick={() => setPanel("templates")} /></div>}
     {phone ? <>{rows}{canvas}
       {!locked && <div className="fixed inset-x-0 bottom-0 z-20 flex gap-3 bg-[linear-gradient(transparent,var(--background)_34%)] px-4 pt-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
         <Button type="button" variant="outline" className={cn(builderMainButton, "h-[50px] flex-1 bg-card")} onClick={() => setPanel("add")} data-add-open><Plus aria-hidden="true" />{r("add")}</Button>
@@ -236,9 +240,11 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
         <div className={cn("flex flex-col gap-4", builderFields)}>
           {simple === "audience" && <AudienceFields tenantId={tenantId} lists={lists} groups={groups} listIds={draft.listIds} segmentIds={draft.segmentIds} onSelection={(listIds, segmentIds) => change((x) => ({ ...x, listIds, segmentIds }), "selection")} />}
           {simple === "mail" && <>
-            <div className="space-y-2"><Label htmlFor="nl-subject">{e("subject")}</Label><Input id="nl-subject" maxLength={150} aria-invalid={!draft.subject.trim() || undefined} value={draft.subject} onChange={(ev) => change((x) => ({ ...x, subject: ev.target.value }), "subject")} /></div>
+            <div className="space-y-2"><Label htmlFor="nl-subject">{e("subject")}</Label><Input id="nl-subject" maxLength={150} aria-invalid={!draft.subject.trim() || undefined} value={draft.subject} onChange={(ev) => change((x) => ({ ...x, subject: ev.target.value,
+              // Until it is renamed by hand, the name follows the subject.
+              name: x.name === x.subject.trim() || x.name === d("name") ? ev.target.value.slice(0, 100) || d("name") : x.name }), "subject")} /></div>
             <div className="space-y-2"><Label htmlFor="nl-preheader">{e("previewText")}</Label><Input id="nl-preheader" maxLength={200} value={draft.preheader} onChange={(ev) => change((x) => ({ ...x, preheader: ev.target.value }), "preheader")} /></div>
-            <SenderFields tenantId={tenantId} senders={senders} senderId={draft.senderId} replyToId={draft.replyToId} onIdentity={(key, id) => change((x) => ({ ...x, [key]: id }))} /></>}
+            <SenderFields onSetUp={() => setPanel("sender")} senders={senders} senderId={draft.senderId} replyToId={draft.replyToId} onIdentity={(key, id) => change((x) => ({ ...x, [key]: id }))} /></>}
           {simple === "when" && <WhenFields when={when} onWhen={setWhen} timeZone={timeZone} />}
           {simple === "rename" && <div className="space-y-2"><Label htmlFor="nl-name">{e("name")}</Label><Input id="nl-name" maxLength={100} value={draft.name} onChange={(ev) => change((x) => ({ ...x, name: ev.target.value }), "name")} /></div>}
           {simple === "add" && <><AddParts origin={origin} tenantId={tenantId} copy={copy} onAdd={addPart} />
@@ -255,7 +261,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
           <div className="grid grid-cols-3 gap-2">
             <Button type="button" variant="outline" className="min-h-11" disabled={partIndex(part.id) === 0} onClick={() => movePart(part.id, -1)}><ArrowUp aria-hidden="true" />{c("up")}</Button>
             <Button type="button" variant="outline" className="min-h-11" disabled={partIndex(part.id) === draft.doc.blocks.length - 1} onClick={() => movePart(part.id, 1)}><ArrowDown aria-hidden="true" />{c("down")}</Button>
-            <Button type="button" variant="outline" className="min-h-11" onClick={() => copyPart(part.id)}><Copy aria-hidden="true" />{c("copy")}</Button>
+            <Button type="button" variant="outline" className="min-h-11" onClick={() => copyPart(part.id)}><Copy aria-hidden="true" />{c("duplicate")}</Button>
           </div>
         </div></PhoneSheetContent>}
     </PhoneSheet>
@@ -265,6 +271,8 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
         <ImagePicker tenantId={tenantId} id="nl-cover" label={e("coverTitle")} fileId={draft.doc.cover?.fileId} url={draft.doc.cover?.imageUrl ?? ""} alt={draft.doc.cover?.alt ?? ""} decorative={draft.doc.cover?.decorative} requireAlt={false} onChange={changeCover} />
       </PhoneSheetContent>
     </PhoneSheet>
+
+    <SenderDrawer tenantId={tenantId} open={panel === "sender"} onClose={() => { setPanel("mail"); router.refresh(); }} />
 
     <Dialog open={panel === "templates"} onOpenChange={(open) => !open && setPanel(null)}><DialogContent className="max-h-[90dvh] w-full overflow-y-auto sm:max-w-5xl"><DialogHeader><DialogTitle>{t("pickTemplate")}</DialogTitle></DialogHeader>
       <TemplatePicker brand={draft.doc.brand} ministryName={ministryName} onPick={setPendingTemplate} /></DialogContent></Dialog>
