@@ -26,7 +26,8 @@ export const metadata = { robots: { index: false, follow: false }, referrer: "no
  */
 export default async function PersonalProfile() {
   const session = await pageSession("personal"), profile = await getAccountProfile(getDb(), session.user.id), t = await getTranslations("Invitations");
-  const authorChoices = await listMyAuthorChoices(getDb(), session.user.id);
+  // One failing read must not take the profile page down: the list says so and offers another try.
+  const authorChoices = await listMyAuthorChoices(getDb(), session.user.id).catch(() => null);
   const screens = await getTranslations("AccountScreens"), nav = await getTranslations("ComponentsAppShell");
   return <DiscoverFrame signedIn tab="profile" titleAligned brand={t("personalBrand")} headerClassName="max-lg:hidden" mainClassName="pt-0 pb-[calc(2rem+env(safe-area-inset-bottom))] sm:pb-16 lg:py-16">
     <div className="mx-auto max-w-xl space-y-6 max-lg:space-y-5 lg:max-w-2xl" data-account-screen="profile">

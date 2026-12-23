@@ -12,7 +12,7 @@ const authorRoles = ["owner", "admin"];
 const isAuthor = and(eq(workspaceMembers.tenantId, workspaceAuthors.tenantId), eq(workspaceMembers.userId, workspaceAuthors.userId), inArray(workspaceMembers.roleId, authorRoles));
 
 /** Who a course or product can show as its author. Being shown is each person's own choice (off by default); staff only choose among those. */
-export type AuthorChoices = { chosen: string | null; own: { userId: string; name: string; shown: boolean; line: string }; authors: { userId: string; name: string; line: string }[] };
+export type AuthorChoices = { chosen: string | null; own: { userId: string; name: string; shown: boolean; line: string; /** Their role can be shown; others are not offered the switch. */ eligible: boolean }; authors: { userId: string; name: string; line: string }[] };
 export type PublicAuthor = { name: string; line: string | null; bio: string | null; photo: string | null };
 
 const ownInput = z.object({ shown: z.boolean(), line: z.string().trim().max(60) }).strict();
@@ -31,9 +31,10 @@ export async function getItemAuthor(db: Database, user: string, tenant: string, 
     const rows = await tx.select({ userId: workspaceAuthors.userId, name: users.name, shown: workspaceAuthors.shown, line: workspaceAuthors.line }).from(workspaceAuthors)
       .innerJoin(users, eq(users.id, workspaceAuthors.userId)).innerJoin(workspaceMembers, isAuthor).where(eq(workspaceAuthors.tenantId, scope)).orderBy(asc(users.name), asc(users.id));
     const mine = rows.find((row) => row.userId === user);
+    const [role] = await tx.select({ id: workspaceMembers.roleId }).from(workspaceMembers).where(and(eq(workspaceMembers.tenantId, scope), eq(workspaceMembers.userId, user)));
     const authors = rows.filter((row) => row.shown && row.name.trim()).map((row) => ({ userId: row.userId, name: row.name, line: row.line ?? "" }));
     return { chosen: authors.some((row) => row.userId === found.chosen) ? found.chosen : null,
-      own: { userId: user, name: me?.name ?? "", shown: mine?.shown ?? false, line: mine?.line ?? "" }, authors };
+      own: { userId: user, name: me?.name ?? "", shown: mine?.shown ?? false, line: mine?.line ?? "", eligible: authorRoles.includes(role?.id ?? "") }, authors };
   });
 }
 

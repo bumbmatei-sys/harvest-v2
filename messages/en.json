@@ -4475,7 +4475,7 @@
     "openNamed": "Open {name}",
     "details": "Details",
     "detailsNamed": "Details for {name}",
-    "enrolNamed": "Enrol for free: {name}",
+    "enrolNamed": "Start for free: {name}",
     "getNamed": "Get for free: {name}",
     "noCourses": "No published courses",
     "noProducts": "No published products",
@@ -11425,7 +11425,7 @@
     "untitled": "Untitled",
     "free": "Free",
     "by": "By {host}",
-    "previewEnrol": "Enrol for free",
+    "previewEnrol": "Start for free",
     "previewGet": "Get for free",
     "coursesLabel": "Courses",
     "productsLabel": "Products",
@@ -13081,9 +13081,9 @@
       "course": "Course",
       "download": "Download"
     },
-    "signInEnrol": "Sign in to enrol",
+    "signInEnrol": "Start for free",
     "signInGet": "Sign in to get it",
-    "enrol": "Enrol for free",
+    "enrol": "Start for free",
     "get": "Get for free",
     "enrolled": "You are enrolled.",
     "owned": "You have this download.",
@@ -18868,7 +18868,6 @@
     "free": "Free",
     "closedTitle": "Not open yet",
     "closed": "Paid courses are not open yet.",
-    "start": "Start for free",
     "about": "About this course",
     "lessons": "Lessons",
     "video": "Video",
@@ -18889,7 +18888,7 @@
     "videoMinutes": "Video, {count} min",
     "textMinutes": "Text, {count} min",
     "shareAuthor": "Share this page",
-    "authorItems": "Courses and resources",
-    "resource": "Resource"
+    "authorCourses": "Courses",
+    "authorProducts": "Products"
   }
 }

@@ -50,7 +50,6 @@ test("a course's author: own switch, byline, author page", async ({ browser }) =
   const panel = page.locator("[data-author-panel]");
   await panel.getByRole("switch", { name: "Show me as an author" }).click();
   await panel.getByLabel("Your line (optional)").fill("Pastor");
-  await panel.getByRole("button", { name: "Save" }).click();
   await panel.getByRole("button", { name: /Pastor/ }).click();
   await expect(panel.getByRole("button", { name: /Pastor/ })).toHaveAttribute("aria-pressed", "true");
   expect((await new AxeBuilder({ page }).withTags(axeTags).analyze()).violations).toEqual([]);

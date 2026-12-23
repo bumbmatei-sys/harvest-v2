@@ -122,7 +122,7 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
     const start = done
       ? <Button asChild className="min-h-12 w-full rounded-full"><Link href={done.href}>{t(done.started ? "continue" : "start")}</Link></Button>
       : paid ? <p className="py-2 text-center text-sm text-muted-foreground" role="note">{cp("closed")}</p>
-        : <div className="[&_[data-slot=button]]:min-h-12 [&_[data-slot=button]]:rounded-full"><EnrolButton slug={slug} kind="course" signedIn={Boolean(session)} signInHref={signIn} label={cp("start")} /></div>;
+        : <div className="[&_[data-slot=button]]:min-h-12 [&_[data-slot=button]]:rounded-full"><EnrolButton slug={slug} kind="course" signedIn={Boolean(session)} signInHref={signIn} /></div>;
     const course = <CoursePage slug={slug} landing={landing} lessons={outline} hasCover={Boolean(item.hasCover)} price={paid ? "closed" : "free"} more={others?.items ?? []}
       link={`${appOrigin()}${here}`} backHref={base ?? "/discover"} reviewForm={reviewForm} action={start}
       progress={done ? <div className="space-y-2" data-course-progress=""><p className="text-sm text-muted-foreground">{t("enrolled")}</p>

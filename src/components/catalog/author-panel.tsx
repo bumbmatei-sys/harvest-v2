@@ -1,7 +1,7 @@
 /** Harvest-owned: who a course or product shows as its author. No kit code; installed shadcn Avatar, Button, Input and Switch. */
 "use client";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Check } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -42,6 +42,17 @@ export function AuthorPanel({ author, ministry, editable }: { author: ItemAuthor
   const t = useTranslations("Catalog.author");
   const { data, busy, error, failed, retry, save } = author;
   const [line, setLine] = useState<string | null>(null);
+  // The line saves itself, like the switch: shortly after typing stops, or at once on leaving the field.
+  const pending = useRef<ReturnType<typeof setTimeout>>(undefined);
+  function saveLine(value: string) {
+    clearTimeout(pending.current);
+    if (data?.own.shown && value.trim() !== data.own.line) void save({ own: { shown: true, line: value.trim() } });
+  }
+  function typed(value: string) {
+    setLine(value);
+    clearTimeout(pending.current);
+    pending.current = setTimeout(() => saveLine(value), 800);
+  }
   if (!data) return failed
     ? <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("loadFailed")}
       <Button type="button" variant="outline" className="min-h-11" onClick={retry}>{t("retry")}</Button></AlertDescription></Alert>
@@ -57,15 +68,14 @@ export function AuthorPanel({ author, ministry, editable }: { author: ItemAuthor
         {data.chosen === row.userId && <Check aria-hidden="true" className="size-4 shrink-0 text-primary" />}
       </button></li>)}</ul>
     {/* The person's own choice: nobody is shown until they switch it on themselves. */}
-    <div className="flex flex-col gap-3 rounded-xl border p-3">
+    {data.own.eligible && <div className="flex flex-col gap-3 rounded-xl border p-3">
       <div className="flex min-h-11 items-center gap-3"><span className="flex-1 text-sm font-medium">{t("showMe")}</span>
         <Switch aria-label={t("showMe")} checked={data.own.shown} disabled={!editable || busy || (!data.own.shown && !data.own.name.trim())} onCheckedChange={(shown) => void save({ own: { shown, line: line ?? data.own.line } })} /></div>
       <p className="text-xs text-muted-foreground">{t("showNote")}</p>
       {/* A page needs a name; the way to add one is right here. */}
       {!data.own.name.trim() && <Button asChild variant="outline" className="min-h-11"><Link href="/account/profile">{t("addName")}</Link></Button>}
       {data.own.shown && <Field><FieldLabel htmlFor="author-line">{t("line")}</FieldLabel>
-        <div className="flex gap-2"><Input id="author-line" className="min-h-11" maxLength={60} value={line ?? data.own.line} disabled={!editable} placeholder={t("linePlaceholder")} onChange={(event) => setLine(event.target.value)} />
-          <Button type="button" variant="outline" className="min-h-11" disabled={!editable || busy || line === null || line.trim() === data.own.line} onClick={() => void save({ own: { shown: true, line: (line ?? "").trim() } })}>{t("save")}</Button></div></Field>}
-    </div>
+        <Input id="author-line" className="min-h-11" maxLength={60} value={line ?? data.own.line} disabled={!editable} placeholder={t("linePlaceholder")} onChange={(event) => typed(event.target.value)} onBlur={(event) => saveLine(event.target.value)} /></Field>}
+    </div>}
   </div>;
 }

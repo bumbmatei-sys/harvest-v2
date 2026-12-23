@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { mkdirSync } from "node:fs";
+import sharp from "sharp";
 import { expect, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 
@@ -17,7 +18,10 @@ test("a course page: facts, lessons without ids, teacher, one free action; a pri
     expect(response.status(), `${method} ${path}`).toBeLessThan(300);
     return (await response.json()) as { id: string; tenantId: string; version: number };
   };
-  await send("put", "/api/account/profile", { name: "Anna Meyer", locale: null, cityRegion: null });
+  await send("put", "/api/account/profile", { name: "Anna Meyer", locale: null, cityRegion: null, bio: "I lead the small groups at Grace Church and have taught new members for eight years." });
+  // A portrait-like picture and a short bio, so the author page reads like a person's.
+  const portrait = await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><rect width="400" height="400" fill="#b9d3c8"/><circle cx="200" cy="165" r="85" fill="#8a5a44"/><circle cx="200" cy="180" r="62" fill="#e8b794"/><path d="M70 400c10-110 70-150 130-150s120 40 130 150Z" fill="#2f4858"/></svg>')).webp().toBuffer();
+  expect((await page.request.put("/api/account/photo", { headers: { origin, "content-type": "image/webp" }, data: portrait })).status()).toBeLessThan(300);
   const { tenantId } = await send("post", "/api/workspaces", { name: "Grace Church", audience: "church" });
   const api = `/api/workspaces/${tenantId}`;
   const body = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Synthetic lesson." }] }] };
@@ -28,6 +32,12 @@ test("a course page: facts, lessons without ids, teacher, one free action; a pri
   await send("put", `${api}/catalog/${course.id}/author`, { own: { shown: true, line: "Teacher at Grace Church" } });
   const me = (await (await page.request.get("/api/auth/get-session")).json()).user.id as string;
   await send("put", `${api}/catalog/${course.id}/author`, { authorUserId: me });
+  // Two more courses and a download by the same author.
+  for (const [n, title] of [["pray", "Praying together"], ["family", "First year of marriage"]] as const) {
+    const more = await send("post", `${api}/catalog`, { kind: "course", slug: `${n}-${suffix}`, title, summary: "A short course for small groups.", visibility: "public", lessons: [{ title: "One", body, published: true }] });
+    await send("put", `${api}/catalog/${more.id}/state`, { version: more.version, state: "published" });
+    await send("put", `${api}/catalog/${more.id}/author`, { authorUserId: me });
+  }
 
   const errors: string[] = [];
   for (const [width, height, scheme] of [[390, 844, "light"], [390, 844, "dark"], [1440, 900, "light"], [1440, 900, "dark"]] as const) {
@@ -59,6 +69,15 @@ test("a course page: facts, lessons without ids, teacher, one free action; a pri
     await anon.evaluate(() => document.fonts.ready);
     await anon.screenshot({ path: `${shots}/course-${width}-${scheme}.png` });
     await anon.screenshot({ path: `${shots}/course-${width}-${scheme}-full.png`, fullPage: true });
+    await anon.goto(`/courses/${slug}/author`);
+    await expect(anon.getByRole("heading", { name: "Anna Meyer", level: 1 })).toBeVisible();
+    await expect(anon.locator("[data-author-item]")).toHaveCount(3);
+    // The person's own photo, not initials.
+    await expect(anon.locator('[data-author-page] header img[src*="author-photo"]')).toBeVisible();
+    await expect(anon.getByRole("heading", { name: "Courses", level: 2 })).toBeVisible();
+    await expect(anon.getByRole("heading", { name: "Products", level: 2 })).toHaveCount(0);
+    if (width === 390) expect(await anon.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    await anon.screenshot({ path: `${shots}/author-${width}-${scheme}.png` });
     await context.close();
   }
   expect(errors).toEqual([]);

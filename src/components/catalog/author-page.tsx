@@ -21,7 +21,7 @@ export async function AuthorByItem({ slug, kind }: { slug: string; kind: Catalog
   const page = await publicAuthorWithItems(getDb(), slug, session?.user.id).catch(() => null);
   if (!page) notFound();
   const { author } = page;
-  const items: AuthorCard[] = page.items.map((item) => ({ href: publicPath(item.kind, item.slug), slug: item.slug, title: item.title, kind: item.kind, cover: item.hasCover ? publicCoverSrc(item.slug) : null }));
+  const items: AuthorCard[] = page.items.map((item) => ({ href: publicPath(item.kind, item.slug), slug: item.slug, title: item.title, summary: item.summary, kind: item.kind, cover: item.hasCover ? publicCoverSrc(item.slug) : null }));
   return <DiscoverFrame {...frame}>
     <AuthorProfile name={author.name} line={author.line} bio={author.bio} photo={author.photo ? `/api/catalog/${slug}/author-photo?v=${author.photo.slice(0, 8)}` : null}
       link={`${catalogLink(kind, slug)}/author`} backHref={publicPath(kind, slug)} items={items} />

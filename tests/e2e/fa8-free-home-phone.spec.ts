@@ -135,10 +135,8 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
     await expect(learning).toContainText("Pick up where you left off");
     await expect(learning.getByRole("link", { name: "Walking with God" })).toHaveAttribute("href", `/courses/${courseSlug}/learn?lesson=${lessons[1].id}`);
     await expect(learning.getByText("1 of 3 lessons completed")).toBeVisible();
-    // No cover: the course initial on a tile tinted in the series colours, never a grey box.
-    const tile = learning.locator("[data-continue-tile]");
-    await expect(tile).toHaveText("W");
-    await expect(tile).toHaveClass(/bg-accent-(sage|blue|violet|sand)-soft/);
+    // No cover: the shared calm landscape, as everywhere else.
+    await expect(learning.locator("[data-calm-cover]")).toHaveCount(1);
     await expect(home.locator("[data-home-block=learning]").getByRole("link", { name: "See all" })).toHaveAttribute("href", "/account/learning");
     // Notifications: the announcement.
     await expect(home.locator("[data-personal-notifications] a").first()).toContainText("Youth Group");
