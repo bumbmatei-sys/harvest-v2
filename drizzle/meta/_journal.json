@@ -1919,6 +1919,13 @@
       "when": 1797966401000,
       "tag": "0288_church_listing",
       "breakpoints": true
+    },
+    {
+      "idx": 314,
+      "version": "7",
+      "when": 1798011272841,
+      "tag": "0314_events_search",
+      "breakpoints": true
     }
   ]
 }

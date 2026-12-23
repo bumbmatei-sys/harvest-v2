@@ -6,7 +6,7 @@ import { createCampaign } from "../../src/server/campaigns";
 import { createContact } from "../../src/server/contacts";
 import { createDeal, listPipelines } from "../../src/server/crm-deals";
 import { createCrmForm } from "../../src/server/crm-forms";
-import { saveEvent, transitionEvent } from "../../src/server/events";
+import { saveEvent, searchEvents, transitionEvent } from "../../src/server/events";
 import { searchWorkspaceRecords } from "../../src/server/phone-search";
 
 // Global search: projects, events, deals and forms join people and docs, each only for someone who may open it.
@@ -45,4 +45,15 @@ it("finds a project, an event, a deal and a form by name, and keeps the form fro
   // Deals follow the Pipelines switch, as their menus do.
   await updateWorkspacePeopleFeatures(f.db, "ws-owner", tenant, { pipelines: false });
   expect(await found("ws-owner")).toEqual(["event", "form", "project"]);
+});
+
+it("finds events of any date for those who may open them, and nothing for anyone else", async () => {
+  const day = 86_400_000, at = (days: number) => new Date(Date.now() + days * day).toISOString();
+  for (const [title, days] of [["Harvest supper long ago", -500], ["Harvest supper far ahead", 500]] as const)
+    await saveEvent(f.db, "ws-owner", tenant, crypto.randomUUID(), { version: 0, title, timeZone: "Europe/Bucharest", startsAt: at(days), endsAt: at(days + 0.1) });
+  // Upcoming first, then past.
+  expect((await searchEvents(f.db, "ws-owner", tenant, "harvest supper")).map((event) => event.title)).toEqual(["Harvest supper far ahead", "Harvest supper long ago"]);
+  expect(await searchEvents(f.db, "ws-viewer", tenant, "harvest supper")).toEqual([]);
+  expect(await searchEvents(f.db, "ws-outsider", tenant, "harvest supper")).toEqual([]);
+  expect(await searchEvents(f.db, "ws-outsider", other, "harvest supper")).toEqual([]);
 });

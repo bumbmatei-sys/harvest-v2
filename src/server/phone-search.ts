@@ -12,7 +12,7 @@ import { listFiles } from "@/server/files/service";
 import { searchCampaignsByName } from "@/server/campaigns";
 import { searchDealsByName } from "@/server/crm-deals";
 import { listCrmForms } from "@/server/crm-forms";
-import { listEvents } from "@/server/events";
+import { searchEvents } from "@/server/events";
 import { taskQuery } from "@/lib/crm-tasks";
 
 export const PHONE_SEARCH_CAP = 5;
@@ -25,18 +25,6 @@ export const phoneSearchKinds: readonly PhoneSearchKind[] = ["person", "organiza
  * function; a source this person may not read (403/404) simply contributes nothing, and nothing here widens what any module already returns. Other modules
  * (giving, communities ...) are not searched: the phone sheet lists their apps from the navigation model instead.
  */
-/**
- * Events have no name query, only the list for at most 100 days and 100 events at a time (`events_operate`): search reads the last 100 days and the next 200,
- * so an older or a later event is not found.
- */
-async function searchEvents(db: Database, user: string, tenantId: string, q: string) {
-  const span = 100 * 86_400_000, start = Date.now() - span;
-  const lists = await Promise.all([0, 1, 2].map((index) => listEvents(db, user, tenantId,
-    { from: new Date(start + index * span).toISOString(), to: new Date(start + (index + 1) * span).toISOString() })));
-  const wanted = q.toLocaleLowerCase();
-  return [...new Map(lists.flat().map((event) => [event.id, event])).values()].filter((event) => event.title.toLocaleLowerCase().includes(wanted)).slice(0, PHONE_SEARCH_CAP);
-}
-
 export async function searchWorkspaceRecords(db: Database, user: string, tenantId: string, raw: string): Promise<PhoneSearchHit[]> {
   const q = raw.trim().slice(0, 100);
   if (q.length < 2) return [];
