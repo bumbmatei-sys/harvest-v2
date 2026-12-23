@@ -1,6 +1,7 @@
 // New post keeps what was written: a failed save says so, leaving keeps a draft and asks only when that fails, and another draft starts with no Undo.
 // On a phone: the preview is the post alone, Schedule is 48px and asks for an account only when pressed, and the header buttons are the shared ones.
 // Fake provider only; nothing is sent.
+import { deflateSync } from "node:zlib";
 import { expect as base, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
@@ -8,6 +9,15 @@ import { releaseSocialConnectionsAfterEach } from "./helpers/social-accounts";
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30000, reducedMotion: "reduce" });
 const releaseAfter = releaseSocialConnectionsAfterEach();
+const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+const crc32 = (buf: Buffer) => { let c = 0xffffffff; for (const byte of buf) c = crcTable[(c ^ byte) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+const chunk = (type: string, data: Buffer) => { const head = Buffer.alloc(4); head.writeUInt32BE(data.length); const body = Buffer.concat([Buffer.from(type), data]); const tail = Buffer.alloc(4); tail.writeUInt32BE(crc32(body)); return Buffer.concat([head, body, tail]); };
+function png(width: number, height: number, from: [number, number, number], to: [number, number, number]) {
+  const rows: Buffer[] = [];
+  for (let y = 0; y < height; y++) { const row = Buffer.alloc(1 + width * 3); for (let x = 0; x < width; x++) { const t = (x / width + y / height) / 2; for (let i = 0; i < 3; i++) row[1 + x * 3 + i] = Math.round(from[i] + (to[i] - from[i]) * t); } rows.push(row); }
+  const header = Buffer.alloc(13); header.writeUInt32BE(width, 0); header.writeUInt32BE(height, 4); header[8] = 8; header[9] = 2;
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", header), chunk("IDAT", deflateSync(Buffer.concat(rows))), chunk("IEND", Buffer.alloc(0))]);
+}
 const draftsRoute = "**/api/workspaces/*/social/drafts";
 
 async function ministry(page: Page) {
@@ -177,4 +187,25 @@ test("a draft reopens with everything written, also what the switched-on account
   await expect(ring(page, "facebook")).toHaveAttribute("aria-checked", "true");
   await page.getByTestId("composer-preview").getByRole("radio", { name: "Facebook", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Text for Facebook" })).toHaveValue("Only Facebook reads this.");
+});
+
+test("on a computer: a draft is not typed into before it is there, and each thread post takes its own picture and comment", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const tenant = await both(page), compose = `/workspaces/${tenant}/social/compose`;
+  const connections = (await (await page.request.get(`/api/workspaces/${tenant}/social/connections`)).json()).connections as { id: string }[];
+  const id = (await (await page.request.post(`/api/workspaces/${tenant}/social/drafts`, { headers: { origin }, data: { type: "post", content: "Advent week one", thread: ["Week two"], media: [], connectionIds: connections.map((item) => item.id), variants: {} } })).json()).draft.id as string;
+  let release = () => undefined as void;
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(`**/api/workspaces/${tenant}/social/drafts/${id}`, async (route) => { await held; await route.fallback(); });
+  await page.goto(`${compose}?draft=${id}`);
+  await expect(page.locator('[aria-busy="true"]').first()).toBeVisible();
+  await expect(page.getByTestId("composer")).toHaveCount(0);
+  release();
+  const parts = page.getByTestId("phone-thread-part");
+  await expect(parts.nth(1).getByRole("textbox")).toHaveValue("Week two");
+  // A picture on the second post: it sits at that post, not with the first one's.
+  await parts.nth(1).getByTestId("thread-part-file").setInputFiles({ name: "choir.jpg", mimeType: "image/png", buffer: png(96, 96, [233, 196, 106], [38, 70, 83]) });
+  await expect(parts.nth(1).getByTestId("phone-media-item")).toHaveCount(1);
+  await expect(page.getByTestId("media-item")).toHaveCount(0);
 });

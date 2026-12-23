@@ -76,17 +76,19 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   const stateRef = useRef(state);
   useEffect(() => { stateRef.current = state; });
 
+  // Which stored draft is on screen: until it is, nothing can be typed that loading it would replace.
+  const [shownDraft, setShownDraft] = useState<string | null>(null);
   // Load a stored draft once its connections are known.
   const loaded = useRef<string | null>(null);
   useEffect(() => {
     if (!initialDraftId || data.state !== "ready" || loaded.current === initialDraftId) return;
     loaded.current = initialDraftId;
     void api.draft(initialDraftId).then(({ draft: stored }) => {
-      if (stored.status !== "draft") { setError(t("notEditable")); return; }
+      if (stored.status !== "draft") { setError(t("notEditable")); setShownDraft(initialDraftId); return; }
       const restored = stateFromDocument(stored.document, data.connections);
       setState(restored); setAutoDm({ ...emptyComposerAutoDm(), ...stored.document.kept?.autoDm }); setDraft({ id: stored.id, version: stored.version }); draftRef.current = { id: stored.id, version: stored.version };
-      setSavedText(JSON.stringify(buildDocument(restored, data.connections, stored.document.kept?.autoDm))); setSaveFailed(false); setOpened((value) => value + 1); setDraftsOpen(false);
-    }).catch(() => setError(t("draftMissing")));
+      setSavedText(JSON.stringify(buildDocument(restored, data.connections, stored.document.kept?.autoDm))); setSaveFailed(false); setOpened((value) => value + 1); setDraftsOpen(false); setShownDraft(initialDraftId);
+    }).catch(() => { setError(t("draftMissing")); setShownDraft(initialDraftId); });
   }, [api, data.connections, data.state, initialDraftId, t]);
 
   const selected = data.connections.filter((connection) => state.connectionIds.includes(connection.id));
@@ -155,7 +157,8 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
 
   const postFor = (deliveries: readonly Delivery[]) => (deliveries.find((delivery) => delivery.connectionId === backAccount()) ?? deliveries[0])?.id ?? null;
 
-  const shownPreviews = document.connectionIds.length === 0 ? [] : previews;
+  // While the text is checked again, what the last check said about its length is not repeated: the count on screen is already current.
+  const shownPreviews = document.connectionIds.length === 0 ? [] : previewing ? previews.map((preview) => ({ ...preview, errors: preview.errors.filter((code) => code !== "CHARACTER_LIMIT_EXCEEDED" && code !== "TEXT_BYTE_LIMIT_EXCEEDED") })) : previews;
   const issues = shownPreviews.flatMap((preview) => preview.errors.map((code) => ({ id: preview.account.id, platform: preview.account.platform, code })));
   const autoDmBlocked = !autoDmReady(autoDm) && selected.some((connection) => supportsAutoDm(connection.platform));
   const blocked = uploading(state) || selected.length === 0 || (!state.content.trim() && rootAttachments(state).length === 0) || previewing || issues.length > 0 || autoDmBlocked;
@@ -254,7 +257,8 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   }; });
   useEffect(() => { if (leavingTo) void keep.current(); }, [leavingTo]);
   const tz = browserTimeZone();
-  if (data.state === "loading") return <div className="space-y-4" aria-busy="true"><Skeleton className="h-16 w-full" /><Skeleton className="h-64 w-full" /></div>;
+  const loadingDraft = !!initialDraftId && shownDraft !== initialDraftId && data.state === "ready" && data.connections.length > 0;
+  if (data.state === "loading" || loadingDraft) return <div className="space-y-4" aria-busy="true"><Skeleton className="h-16 w-full" /><Skeleton className="h-64 w-full" /></div>;
   const frame = (body: React.ReactNode) => <div className="min-w-0 space-y-4"><SocialHeader tenantId={tenantId} active="compose" zone={tz} />{body}</div>;
   if (data.state === "unavailable") return frame(<EmptyState icon={ShieldAlert} title={t("unavailableTitle")} description={t("unavailable")} solid />);
   if (data.state === "error") return frame(<Alert variant="destructive" role="alert"><AlertDescription>{t("loadFailed")} <Button type="button" variant="link" onClick={data.reload}>{t("retry")}</Button></AlertDescription></Alert>);

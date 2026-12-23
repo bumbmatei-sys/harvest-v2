@@ -1,4 +1,5 @@
 "use client";
+import { ButtonGroup } from "@/components/ui/button-group";
 import { ChipRow } from "@/components/discover/discover-chips";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -369,10 +370,12 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
       {approvals.length > 0 && <Button type="button" variant="secondary" size="responsive" className="rounded-full" onClick={() => setWaitingOpen(true)}>{t("waitingCount", { count: approvals.length })}</Button>}
       <Button type="button" variant="secondary" size="responsive" className="rounded-full" aria-expanded={draftsOpen} onClick={() => setDraftsOpen((open) => !open)}>{t("draftsCount")}<span className="tabular-nums" data-testid="draft-count">{data.drafts.length}</span></Button>
       <ChipRow label={t("viewMode")} labelHidden className="mx-0 px-0" chips={viewModes} />
-      <Popover><PopoverTrigger asChild><Button type="button" variant={filtered ? "secondary" : "ghost"} size="icon-responsive" aria-label={t("filter")}><ListFilter aria-hidden="true" /></Button></PopoverTrigger>
+      <ButtonGroup>
+      <Popover><PopoverTrigger asChild><Button type="button" variant={filtered ? "default" : "outline"} size="icon-responsive" aria-label={t("filter")}><ListFilter aria-hidden="true" /></Button></PopoverTrigger>
         <PopoverContent align="end" className="w-64">{filterFields}</PopoverContent></Popover>
-      <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon-responsive" aria-label={t("more")}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
+      <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="outline" size="icon-responsive" aria-label={t("more")}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-52">{moreItems}</DropdownMenuContent></DropdownMenu>
+      </ButtonGroup>
       {newPost}
     </div>
   </header>;
@@ -383,7 +386,7 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
           <section aria-live="polite" aria-labelledby="planner-day" className="space-y-2"><h2 id="planner-day" className="text-sm font-medium text-muted-foreground">{selectedDay ? format(selectedDay, "EEEE, MMMM d") : t("selectDay")}</h2>
             {selectedDay && (dayItems.length + blogDay(selectedDay).length === 0 ? <p className="text-sm text-muted-foreground">{t("emptyDay")}</p> : <ul className="m-0 list-none space-y-2 p-0">{dayRows(dayItems, selectedDay)}</ul>)}</section></>
           : phone ? (items === null && !failed ? <Skeleton className="h-64 w-full" /> : agenda)
-          : <div className="overflow-hidden rounded-xl border bg-card"><div tabIndex={0} role="region" aria-label={t("calendarScroll")} className="max-h-[42rem] overflow-y-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><WeekView currentDate={weekStart} events={events} label={t("weekGrid")} overlap={{ moreText: (count) => t("overlapMore", { count }), moreLabel: (count) => t("overlapLabel", { count }), title: t("overlapTitle"), renderRow: overlapRow }} hourHeight={104} renderChip={weekChip} onEventSelect={(event) => { const copy = copyById.get(event.id); if (copy) { router.push(`/workspaces/${tenantId}/blog/${copy.postId}`); return; } const article = articleById.get(event.id); if (article) { router.push(`/workspaces/${tenantId}/blog/${article.id}`); return; } const item = byId.get(event.id); if (item) setDetail(item); }} onDropAt={dropAt} openAt={openAt} /></div></div>}
+          : <div className="overflow-hidden rounded-xl border bg-card"><div tabIndex={0} role="region" aria-label={t("calendarScroll")} className="max-h-[42rem] overflow-y-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><WeekView currentDate={weekStart} events={events} label={t("weekGrid")} overlap={{ moreText: (count) => t("overlapMore", { count }), moreLabel: (count) => t("overlapLabel", { count }), title: t("overlapTitle"), renderRow: overlapRow }} hourHeight={104} dayHead="stacked" renderChip={weekChip} onEventSelect={(event) => { const copy = copyById.get(event.id); if (copy) { router.push(`/workspaces/${tenantId}/blog/${copy.postId}`); return; } const article = articleById.get(event.id); if (article) { router.push(`/workspaces/${tenantId}/blog/${article.id}`); return; } const item = byId.get(event.id); if (item) setDetail(item); }} onDropAt={dropAt} openAt={openAt} /></div></div>}
   </div>
     {beside && <aside aria-label={t("draftsTitle")} className="min-w-0 space-y-2 rounded-xl border bg-muted/30 p-3"><h2 className="text-sm font-semibold">{t("draftsTitle")}</h2>{drafts}</aside>}
   </div>;

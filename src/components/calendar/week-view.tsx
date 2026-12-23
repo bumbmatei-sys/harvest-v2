@@ -50,6 +50,8 @@ interface WeekViewProps {
   overlap: { moreLabel: (count: number) => string; moreText: (count: number) => string; title: string; renderRow: (event: CalendarEvent) => React.ReactNode };
   /** Hour (0-23) to show first, just below the sticky day header, by scrolling the nearest scrolling ancestor once the grid is in the page. Omit to leave the scroll alone. */
   openAt?: number;
+  /** "stacked": the day name above its number, today in a filled circle (the planner). */
+  dayHead?: "line" | "stacked";
   /** Height of one hour in pixels, for blocks that carry more than a line or two. */
   hourHeight?: number;
 }
@@ -74,7 +76,8 @@ interface PositionedEvent {
   group?: CalendarEvent[];
 }
 
-export function WeekView({ currentDate, events, onEventSelect, renderChip, onDropAt, label, overlap, mode = "week", allDay, zoneLabel, openAt, hourHeight = WeekCellsHeight }: WeekViewProps) {
+export function WeekView({
+  dayHead = "line", currentDate, events, onEventSelect, renderChip, onDropAt, label, overlap, mode = "week", allDay, zoneLabel, openAt, hourHeight = WeekCellsHeight }: WeekViewProps) {
   // "Today" and the viewer's GMT offset are only known in the browser (the server runs in its own zone): both apply after hydration, so the server
   // render and the first client render are the same.
   const hydrated = useHydrated();
@@ -233,10 +236,12 @@ export function WeekView({ currentDate, events, onEventSelect, renderChip, onDro
             key={day.toString()}
             className="data-today:text-foreground text-muted-foreground py-2 text-center text-sm data-today:font-medium"
             data-today={(hydrated && isToday(day)) || undefined}>
-            <span className="sm:hidden" aria-hidden="true">
+            {dayHead === "stacked" ? <span className="flex flex-col items-center gap-0.5"><span className="text-xs">{format(day, "EEE")}</span>
+              <span className={cn("grid size-8 place-items-center rounded-full text-base font-semibold text-foreground", hydrated && isToday(day) && "bg-primary text-primary-foreground")}>{format(day, "d")}</span></span>
+              : <><span className="sm:hidden" aria-hidden="true">
               {format(day, "E")[0]} {format(day, "d")}
             </span>
-            <span className="max-sm:hidden">{format(day, "EEE dd")}</span>
+            <span className="max-sm:hidden">{format(day, "EEE dd")}</span></>}
           </div>
         ))}
       </div>

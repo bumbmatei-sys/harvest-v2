@@ -110,7 +110,7 @@ export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFa
               : <Textarea id="post-text" aria-label={platform ? own("textFor", { platform: platformLabels[platform] }) : t("text")} placeholder={t("placeholder")}
                 value={platform ? destinationText(state, platform) : state.content}
                 onChange={(event) => { const text = event.target.value; change((value) => platform ? editPlatformText(value, platform, text) : { ...value, content: text }); }}
-                className="min-h-32 resize-y border-0 bg-transparent px-0 text-base shadow-none focus-visible:ring-0 dark:bg-transparent" />}
+                className="min-h-32 resize-none border-0 bg-transparent px-0 text-base shadow-none focus-visible:ring-0 dark:bg-transparent" />}
           </MediaStrip>
           {threadOn && parts.length < maxThreadParts && <PhoneThreadAdd onAdd={() => change((value) => addThreadPart(value, platform))} />}
           {!platform && <ThreadHelp state={state} platforms={chosen} onChange={(next) => change(() => next)} onOpenNetwork={openNetwork} />}
