@@ -203,7 +203,8 @@ test("on a small phone search and filters stay at 80%, and a long short-menu scr
   await page.getByRole("banner").getByRole("button", { name: "Search" }).tap();
   expect(Math.round((await still(sheet)).height)).toBe(512);
   await page.goto(`/workspaces/${workspace.tenantId}/crm/people`);
-  await page.locator("[data-phone-more]").tap();
+  // While the page streams in, React holds a hidden copy of the list head for a moment: tap the button that is on screen.
+  await page.locator("[data-phone-more]").filter({ visible: true }).tap();
   expect((await still(sheet)).height).toBeLessThanOrEqual(512);
 });
 

@@ -61,7 +61,8 @@ test("Appearance offers Day/Night/System and the 13 themes, applies them at once
   await page.getByTestId("appearance-theme-meridian-blue").click();
   await expect(page.locator("html")).toHaveAttribute("data-brand-theme", "meridian-blue");
   await expect(page.locator("body")).toHaveCSS("background-color", rgb(themeRegistry["meridian-blue"].light["--surface"]));
-  await page.getByRole("button", { name: "Ministry default" }).click();
+  // There is no ministry-wide default theme to go back to (founder decision, 13 Dec 2026): picking Original returns to it.
+  await page.getByTestId("appearance-theme-original").click();
   await expect(page.locator("html")).toHaveAttribute("data-brand-theme", "original");
 
   // Section accent utilities resolve to the active theme's tokens.
@@ -110,7 +111,7 @@ test("Appearance offers Day/Night/System and the 13 themes, applies them at once
     await expect(dialog.getByRole("heading", { name: "Appearance", level: 2 })).toBeVisible();
     await expect(dialog.getByRole("radiogroup", { name: "Themes" }).getByRole("radio")).toHaveCount(13);
     await expect(dialog.getByRole("radiogroup", { name: "Color mode" }).getByRole("radio")).toHaveCount(3);
-    // The ministry theme is not offered in the Settings pop-up (Settings rework, Dec 2026); the /appearance page still has it.
+    // There is no ministry theme control (founder decision, 13 Dec 2026); /appearance opens this same section.
     await expect(dialog.getByRole("combobox", { name: "Ministry theme" })).toHaveCount(0);
     await settleForAxe(page);
     await axe(page, `settings appearance ${mode}`);

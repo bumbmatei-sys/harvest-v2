@@ -11864,6 +11864,7 @@
       }
     },
     "panel": {
+      "close": "Close",
       "description": "Change the name, delivery and budget.",
       "name": "Name",
       "saveName": "Save name",
@@ -12450,6 +12451,7 @@
       }
     },
     "rules": {
+      "close": "Close",
       "title": "Ad rules",
       "subtitle": "Rules flag what matches. They never turn ads off or change budgets.",
       "back": "Ads overview",
