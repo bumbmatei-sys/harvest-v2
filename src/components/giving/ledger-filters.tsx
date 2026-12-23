@@ -51,7 +51,7 @@ export function LedgerFilterButton({ filters, categories, campaigns, onChange }:
   </Popover>;
   return <PhoneSheet open={open} onOpenChange={openChange}>
     <PhoneSheetTrigger asChild>{trigger}</PhoneSheetTrigger>
-    <PhoneSheetContent title={t("filters")} closeLabel={shell("phoneBack")} data-ledger-filter-sheet="">
+    <PhoneSheetContent title={t("filters")} closeLabel={shell("phoneBack")} data-ledger-filter-sheet="" data-sheet-tall="">
       {fields}
       <div className="pt-4">{done}</div>
     </PhoneSheetContent>

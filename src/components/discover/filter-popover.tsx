@@ -38,7 +38,7 @@ export function FilterPopover({ filters, onChange, active = false }: { filters: 
   </Popover>;
   return <Sheet open={open} onOpenChange={openChange}>
     <SheetTrigger asChild>{trigger}</SheetTrigger>
-    <SheetContent side="bottom" className="rounded-t-[25px]" aria-describedby={undefined} data-discover-filter-sheet="">
+    <SheetContent side="bottom" className="rounded-t-[25px]" aria-describedby={undefined} data-discover-filter-sheet="" data-sheet-tall="">
       <SheetHeader><SheetTitle className="text-[17px]">{t("phone.sheetTitle")}</SheetTitle></SheetHeader>
       <div className="px-4">{fields}</div>
       <div className="p-4 pt-0">{done}</div>

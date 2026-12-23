@@ -34,7 +34,7 @@ export function DealPhoneFilters({ query, stages, members, navigate }: { query: 
     }))} />
     <Sheet open={open} onOpenChange={(next) => { if (next) setDraft(query); setOpen(next); }}>
       <SheetTrigger asChild><PhoneRoundButton label={t("phoneFilters")} data-deal-filters="" data-active={filtered || undefined}><SlidersHorizontal aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></SheetTrigger>
-      <SheetContent side="bottom" className="max-h-[90dvh] overflow-y-auto rounded-t-[25px]" aria-describedby={undefined} data-deal-filter-sheet="">
+      <SheetContent side="bottom" className="max-h-[90dvh] overflow-y-auto rounded-t-[25px]" aria-describedby={undefined} data-deal-filter-sheet="" data-sheet-tall="">
         <SheetHeader><SheetTitle className="text-[17px]">{t("phoneFilters")}</SheetTitle></SheetHeader>
         <form id={id} className="space-y-4 px-4 [&_[data-slot=native-select-wrapper]]:w-full" onSubmit={(event) => { event.preventDefault(); setOpen(false); navigate({ ...draft, q: draft.q.trim(), min: draft.min.trim(), max: draft.max.trim() }); }}>
           <Field><FieldLabel htmlFor={`${id}-mode`}>{t("viewMode")}</FieldLabel>
