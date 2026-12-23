@@ -9,7 +9,6 @@ import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import { ListToggleSlot } from "@/components/inbox/inbox-frame";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { RichTextEditor } from "@/components/rich-text/lazy-rich-text-editor";
 import { RecipientField, type Person } from "@/components/office/mail/recipient-field";
@@ -187,7 +186,7 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
   const top = <header data-density="comfortable" className="flex shrink-0 items-center gap-3 px-3.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 lg:pt-4">
     <Button type="button" variant="outline" size="icon" className="size-[46px] rounded-full shadow-soft" aria-label={c("close")} disabled={locked} onClick={close} data-testid="composer-close"><X aria-hidden="true" /></Button>
     <h2 className="min-w-0 flex-1 truncate text-center text-[17px] font-semibold">{heading}</h2>
-    {phone ? sendButton : <span className="grid size-[46px] place-items-center"><ListToggleSlot /></span>}
+    {phone ? sendButton : <span className="size-[46px]" aria-hidden="true" />}
   </header>;
   const skeleton = <div className="flex-1 space-y-4 p-4" role="status" aria-busy="true" aria-label={c("loading")}><Skeleton className="h-9 w-full" /><Skeleton className="h-9 w-full" /><Skeleton className="h-40 w-full" /></div>;
   if (loading === "loading") return <div className="flex min-h-0 flex-1 flex-col">{top}{skeleton}</div>;

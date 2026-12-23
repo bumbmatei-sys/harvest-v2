@@ -615,6 +615,20 @@ test("office mail: a failed save never traps the writer, and archive and trash a
     await question.getByRole("button", { name: "Discard" }).click();
     await expect(composer).toHaveCount(0);
   }
+  // Unsaved text follows the window across 1024px, in the shape of the size it is now.
+  await page.getByTestId("reply").first().click();
+  await composer.getByRole("textbox", { name: "Message" }).fill("Typed on a wide window.");
+  await composer.getByLabel("To", { exact: true }).fill("lee@exa");
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: width < 1024 ? 844 : 900 });
+    await expect(composer.getByRole("textbox", { name: "Message" })).toHaveText("Typed on a wide window.");
+    const send = () => composer.getByTestId("send").boundingBox();
+    if (width < 1024) await expect.poll(async () => (await send())!.y).toBeLessThan(100);
+    else await expect.poll(async () => (await send())!.y).toBeGreaterThan(600);
+  }
+  await composer.getByTestId("composer-close").click();
+  await question.getByRole("button", { name: "Discard" }).click();
+  await expect(composer).toHaveCount(0);
   // Undo that the mailbox refuses is reported.
   await page.getByTestId("archive").click();
   await page.getByRole("button", { name: "Undo" }).click();

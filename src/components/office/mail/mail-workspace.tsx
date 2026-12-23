@@ -1,6 +1,7 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/mail/components/mail.tsx (three panes, one pane at a time on phones); code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
 import { useThreadAddress } from "@/hooks/use-thread-address";
+import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { MailOpen, CircleCheck, X } from "lucide-react";
@@ -51,10 +52,15 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
   const [search, setSearch] = useState(""), [paneOpen, setPaneOpen] = useState(false), [filter, setFilter] = useState<ListFilter>("all");
   const asked = useMemo(() => ({ ...(filter === "unread" && { unread: true }), ...(filter === "starred" && { starred: true }), ...(filter === "files" && { files: true }) }), [filter]);
   const [composer, setComposer] = useState<(ComposeSeed & { key: number }) | null>(null), [pending, setPending] = useState<(() => void) | null>(null);
-  // The phone and desktop layouts are different trees, so crossing 1024px (a tablet turning) remounts an open composer. The layout waits while the
-  // composer has unsaved changes; a saved draft reopens from the mailbox (onSaved points the composer at it).
-  const [unsaved, setUnsaved] = useState(false), [mobile, setMobile] = useState(small);
-  if (mobile !== small && !(composer && unsaved)) setMobile(small);
+  // The phone and desktop layouts are different trees. The composer is drawn into one element of its own that either layout takes in, so crossing
+  // 1024px (a tablet turning, a window narrowing) changes its shape at once and keeps everything typed.
+  const mobile = small;
+  const [composerHost] = useState(() => {
+    if (typeof document === "undefined") return null;
+    const node = document.createElement("div");
+    node.className = "flex min-h-0 flex-1 flex-col";
+    return node;
+  });
   const dirty = useRef(false), keyCounter = useRef(0), run = useRef(0), abort = useRef<AbortController | null>(null);
   const markerRevision = useRef(0);
   const savedMarkers = useRef(new Map<string, { revision: number; marker: Marker }>());
@@ -132,9 +138,9 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
 
   // Leaving an unsaved composer asks first; every path that replaces the right pane goes through here.
   const guard = useCallback((action: () => void) => { if (composer && dirty.current) setPending(() => action); else action(); }, [composer]);
-  const closeComposer = useCallback(() => { dirty.current = false; setUnsaved(false); setComposer(null); }, []);
+  const closeComposer = useCallback(() => { dirty.current = false; setComposer(null); }, []);
   // The open conversation stays underneath, so closing the composer returns to it.
-  const openComposer = (seed: ComposeSeed) => guard(() => { dirty.current = false; setUnsaved(false); setComposer({ ...seed, key: ++keyCounter.current }); });
+  const openComposer = (seed: ComposeSeed) => guard(() => { dirty.current = false; setComposer({ ...seed, key: ++keyCounter.current }); });
   // "Draft saved" stands above the content for a few seconds, with its own close button.
   const [kept, setKept] = useState(false);
   useEffect(() => { if (!kept) return; const timer = setTimeout(() => setKept(false), 5000); return () => clearTimeout(timer); }, [kept]);
@@ -143,7 +149,7 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
   const delivery = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(delivery.current), []);
   const selectThread = (ref: string) => guard(() => { closeComposer(); go({ thread: ref }); });
-  const selectDraft = (ref: string) => guard(() => { dirty.current = false; setUnsaved(false); setComposer({ draftRef: ref, key: ++keyCounter.current }); go({ thread: null }); });
+  const selectDraft = (ref: string) => guard(() => { dirty.current = false; setComposer({ draftRef: ref, key: ++keyCounter.current }); go({ thread: null }); });
   const choosePlace = (next: Place) => guard(() => {
     closeComposer(); setSearch(""); setFilter("all");
     go(next.kind === "drafts" ? { view: "drafts", folder: null, thread: null } : { view: null, folder: next.ref, thread: null });
@@ -237,8 +243,10 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
   const filterPane = <MailFolders view={folders} place={place} onPlace={choosePlace} onRetry={() => { setFolders({ status: "loading", items: [] }); void loadFolders(); }} onRefresh={() => { refresh(); setPaneOpen(false); }} onCompose={mobile ? undefined : () => openComposer({})} connection={connection} draftsAvailable={draftsAvailable} disconnect={disconnect} phone={mobile} />;
   const placeKey = place.kind === "drafts" ? "drafts" : `folder:${place.ref ?? ""}`;
   const discardDialog = <ConfirmDialog open={pending !== null} onOpenChange={(open) => { if (!open) setPending(null); }} tone="destructive" title={t("compose.discardTitle")} description={t("compose.discardBody")}
-    confirmLabel={t("compose.discard")} cancelLabel={t("account.cancel")} onConfirm={() => { const action = pending; setPending(null); dirty.current = false; setUnsaved(false); action?.(); }} />;
-  const composerPane = composer && <MailComposer onKept={() => setKept(true)} key={composer.key} tenantId={tenantId} canSend={canSend} onSent={onSent} api={api} connectionId={connection.id} seed={composer} onClose={closeComposer} onSaved={onSaved} onDeleted={onDeleted} onReconnect={onReconnect} onDirtyChange={(value) => { dirty.current = value; setUnsaved(value); }} phone={mobile} />;
+    confirmLabel={t("compose.discard")} cancelLabel={t("account.cancel")} onConfirm={() => { const action = pending; setPending(null); dirty.current = false; action?.(); }} />;
+  // Where the open layout holds the composer.
+  const composerPane = composer && <div className="contents" ref={(node) => { if (node && composerHost && composerHost.parentNode !== node) node.appendChild(composerHost); }} />;
+  const composing = composer && composerHost && createPortal(<MailComposer onKept={() => setKept(true)} key={composer.key} tenantId={tenantId} canSend={canSend} onSent={onSent} api={api} connectionId={connection.id} seed={composer} onClose={closeComposer} onSaved={onSaved} onDeleted={onDeleted} onReconnect={onReconnect} onDirtyChange={(value) => { dirty.current = value; }} phone={mobile} />, composerHost);
   const threadPane = threadRef && <MailThread key={threadRef} tenantId={tenantId} api={api} connectionId={connection.id} threadRef={threadRef} canReply={canReply} onBack={() => go({ thread: null })} onMarker={onMarker} onFlags={onFlags} onReconnect={onReconnect}
     moveTo={moveTo} onMove={(ref, folder) => void move(ref, folder)} onReply={answer} onDraft={selectDraft} revision={revision} draftsAvailable={draftsAvailable} phone={mobile} />;
 
@@ -247,7 +255,7 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
     <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("compose.close")} onClick={() => setKept(false)}><X aria-hidden="true" /></Button></div>;
 
   // Phones (below 1024px, Harvest Mobile M5): the prototype's list with the folders in a bottom sheet, then the open message or draft full screen over the page.
-  if (mobile) return <div data-testid="mail">
+  if (mobile) return <><div data-testid="mail">
     <h1 className="sr-only">{folderName}</h1>
     <div hidden={!!threadRef || !!composer}>
       {!threadRef && !composer && keptNotice}
@@ -262,17 +270,17 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
     </Sheet>
     {(composerPane || threadPane) && <section className="fixed inset-0 z-50 flex flex-col bg-background" aria-label={t("thread.label")} data-testid="thread-pane">{!composer && keptNotice}{composerPane || threadPane}</section>}
     {discardDialog}
-  </div>;
+  </div>{composing}</>;
 
-  return <>
+  return <><>
     <InboxFrame mail testId="mail" title={t("title")} titleAlways toggleRow="items-center p-2 md:px-3" hosted={hosted} slot={slot} filterPane={filterPane} labels={{ filters: t("folders"), filtersDescription: t("foldersDescription"), thread: t("thread.label") }}
       paneOpen={paneOpen} onPaneOpenChange={setPaneOpen} selected={!!threadRef || !!composer} listOpen={listOpen}
-      toggleRef={toggleRef} onToggleList={hosted ? toggleList : undefined} toggleLabels={{ show: t("list.expand"), hide: t("list.collapse") }} headerless={!threadRef && !composer}
+      toggleRef={toggleRef} onToggleList={hosted ? toggleList : undefined} toggleLabels={{ show: t("list.expand"), hide: t("list.collapse") }} headerless={!threadRef || !!composer}
       list={<MailList key={placeKey} self={self} unreadCount={unreadCount} mode={mode} threads={threads} drafts={draftList} search={search} selected={selectedId}
         onSearch={setSearch} onSelect={mode === "drafts" ? selectDraft : selectThread} onLoadMore={() => void loadMore()} onRetry={() => { (mode === "drafts" ? setDraftList : setThreads)(emptyView() as never); void loadFirst(); }}
         onRefresh={refresh} onCompose={() => openComposer({})} onFolderPane={() => hosted ? setOpenMobile(true) : setPaneOpen(true)}
         hosted={hosted} folderName={folderName} filter={filter} onFilter={chooseFilter} />}
       thread={composerPane || <>{keptNotice}{threadPane || <div className="flex flex-1 items-center justify-center p-6"><EmptyState size="compact" icon={MailOpen} title={t("thread.selectTitle")} description={t("thread.select")} /></div>}</>} />
     {discardDialog}
-  </>;
+  </>{composing}</>;
 }
