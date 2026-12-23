@@ -7,6 +7,7 @@ import { createCampaign } from "../../src/server/campaigns";
 import { createContact, eraseContact } from "../../src/server/contacts";
 import { exportDonorYear, exportGifts } from "../../src/server/giving-export";
 import { parseCsv } from "../../src/lib/csv";
+import { centsText } from "../../src/lib/fundraising";
 import { changeMemberAccess } from "../../src/server/access";
 import { exportContactForRequest } from "../../src/server/crm-rights-export";
 import { createRightsRequest, updateRightsRequest } from "../../src/server/crm-rights-requests";
@@ -224,7 +225,7 @@ it("exports the gifts on screen and one row per donor for a year, for owners and
     ["2024-05-01", "Anonymous", "", "7.00", "USD", "", "", "", "", "", "Recorded"],
     ["2024-05-01", "Typed Name", "", "9.00", "USD", "", "", "", "", "", "Refunded"],
   ]));
-  expect(listed.rows.filter((row) => row[1] === "Typed Name").map((row) => row[3]).sort()).toEqual(["'-9.00", "9.00"]);
+  expect(listed.rows.filter((row) => row[1] === "Typed Name").map((row) => row[3]).sort()).toEqual(["-9.00", "9.00"]);
 
   // The year list counts as the statements do: the refund is dated today, so 2024 still holds the gift and the refund shows in this year.
   const year = await rows(await exportDonorYear(db, owner, tenant, { year: "2024" }));
@@ -235,7 +236,7 @@ it("exports the gifts on screen and one row per donor for a year, for owners and
     ["Typed Name", "", "1", "", "9.00"],
   ]);
   const now = await rows(await exportDonorYear(db, owner, tenant, { year: String(new Date().getUTCFullYear()) }));
-  expect(now.rows).toContainEqual(expect.arrayContaining(["Typed Name", "0", "'-9.00"]));
+  expect(now.rows).toContainEqual(expect.arrayContaining(["Typed Name", "0", "-9.00"]));
   for (const actor of [member, viewer, outsider]) {
     await expect(exportGifts(db, actor, tenant, {})).rejects.toMatchObject({ status: 403 });
     await expect(exportDonorYear(db, actor, tenant, { year: "2024" })).rejects.toMatchObject({ status: 403 });
@@ -254,5 +255,33 @@ it("exports the gifts on screen and one row per donor for a year, for owners and
   expect((await rows(await exportGifts(db, owner, tenant, { q: "export-donor@example.invalid" }))).rows.map((row) => row[1])).toEqual(["'=Export Donor", "'=Export Donor"]);
   // The phone's Recent view orders by when a gift was recorded, and so does its file.
   const recent = await rows(await exportGifts(db, owner, tenant, { q: "Export marker", sort: "recent" }));
-  expect(recent.rows.map((row) => row[3])).toEqual(["'-9.00", "9.00", "7.00", "3.00", "12.50"]);
+  expect(recent.rows.map((row) => row[3])).toEqual(["-9.00", "9.00", "7.00", "3.00", "12.50"]);
+});
+
+it("gives a donor's year row the same gifts and totals as their yearly statement", async () => {
+  const { db } = fixture, { owner, tenant } = people;
+  const person = await createContact(db, owner, tenant, { name: "Statement Match" }) as { id: string };
+  const year = new Date().getUTCFullYear(), today = new Date().toISOString().slice(0, 10);
+  const gift = (values: object) => general({ fundName: "Statement match", contactId: person.id, giftDate: today, ...values });
+  // Refunded within the year, refunded in a later year (a gift of last year, its refund dated today), and two currencies.
+  const within = await gift({ amountCents: "900" });
+  await correctGeneralGift(db, owner, tenant, within.id, refund, randomUUID());
+  const later = await gift({ amountCents: "400", giftDate: `${year - 1}-12-01` });
+  await correctGeneralGift(db, owner, tenant, later.id, refund, randomUUID());
+  await gift({ amountCents: "2000" });
+  await gift({ amountCents: "350", currency: "EUR" });
+  await gift({ amountCents: "100", giftDate: `${year - 1}-06-01` });
+
+  for (const [calendar, gifts] of [[year, 2], [year - 1, 2]] as const) {
+    const parsed = parseCsv(await exportDonorYear(db, owner, tenant, { year: String(calendar) }));
+    if (!parsed.ok) throw new Error(parsed.error);
+    const row = parsed.rows.find((cells) => cells[0] === "Statement Match")!;
+    const { statements } = await yearlyGivingStatement(db, owner, tenant, person.id, calendar);
+    const totals = Object.fromEntries(parsed.headers.slice(3).map((header, index) => [header.replace("Total ", ""), row[3 + index]]).filter(([, value]) => value !== ""));
+    expect(totals).toEqual(Object.fromEntries(statements.map((statement) => [statement.currency, centsText(statement.amountCents)])));
+    const entries = statements.flatMap((statement) => statement.entries);
+    const undone = new Set(entries.map((entry) => entry.correctionOf));
+    expect(entries.filter((entry) => entry.kind === "gift" && !undone.has(entry.id))).toHaveLength(gifts);
+    expect(Number(row[2])).toBe(gifts);
+  }
 });
