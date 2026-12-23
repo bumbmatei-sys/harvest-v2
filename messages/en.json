@@ -2948,7 +2948,7 @@
     "responsesNotice": "Response forms aren't available yet. Published links show the welcome page and free resources only.",
     "create": "New link",
     "createTitle": "New QR link",
-    "label": "Internal name",
+    "label": "Name",
     "publicTitle": "Public title",
     "publicTitleHelp": "Shown on the public page. Don't include personal details.",
     "locale": "Language",
@@ -2956,7 +2956,7 @@
       "en": "English"
     },
     "form": "Response form",
-    "resourcesOnly": "None: welcome and resources only",
+    "resourcesOnly": "No form",
     "formOption": "{name} (version {version})",
     "cancel": "Cancel",
     "createSubmit": "Create draft",
@@ -6355,7 +6355,10 @@
       "change": "Change project",
       "remove": "Remove link",
       "search": "Search projects",
-      "none": "No projects found"
+      "none": "No projects found",
+      "new": "New project",
+      "newName": "Project name",
+      "create": "Create project"
     },
     "person": {
       "title": "Link a person",
@@ -6363,7 +6366,10 @@
       "open": "Open person",
       "choose": "Choose person",
       "change": "Choose someone else",
-      "remove": "Remove link"
+      "remove": "Remove link",
+      "new": "New person",
+      "newName": "Name",
+      "create": "Add person"
     },
     "task": {
       "title": "New task",
@@ -8345,7 +8351,12 @@
         "labels": "Labels",
         "labelPlaceholder": "Add a label",
         "addLabel": "Add",
-        "removeLabel": "Remove label {label}"
+        "removeLabel": "Remove label {label}",
+        "searchOwner": "Search staff",
+        "noOwnerMatch": "No staff match.",
+        "invite": "Invite member",
+        "inviteHint": "Invited people appear here once they accept.",
+        "staffOnly": "Only staff can own a response."
       },
       "submission": {
         "title": "Submission settings",
@@ -10016,7 +10027,11 @@
     "renameGroup": "Rename group",
     "groupInUse": "This group is used by an email that is ready or sending.",
     "deleteGroupBody": "The group disappears from emails. The saved filter stays in People.",
-    "groupStale": "This group's filter changed in People, so it can't be changed here. Create it again."
+    "groupStale": "This group's filter changed in People, so it can't be changed here. Create it again.",
+    "newPerson": "New person",
+    "personName": "Name",
+    "createPerson": "Add person",
+    "savedNotAdded": "{name} is saved in People but not on this list."
   },
   "NewsletterSender": {
     "pageTitle": "Sender",

@@ -1,4 +1,6 @@
 "use client";
+import { NameSheet } from "@/components/quick-create/name-sheet";
+import { notify } from "@/lib/toast";
 import { NewListDialog } from "@/components/newsletter/new-list";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
@@ -44,16 +46,26 @@ export function SaveGroupButton({ tenantId }: { tenantId: string }) {
 export function AddToListButton({ tenantId, listId }: { tenantId: string; listId: string }) {
   const t = useTranslations("NewsletterAudience");
   const router = useRouter(), request = useRequest();
-  return <RecordPicker endpoint={`/api/workspaces/${tenantId}/contacts`} toItem={(row) => ({ id: String(row.id), label: String(row.name) })}
-    title={t("addPeople")} placeholder={t("searchPeople")} emptyLabel={t("noPeopleFound")}
+  const [newName, setNewName] = useState<string | null>(null);
+  async function add(id: string) {
+    const result = await request<{ outcomes: Record<string, string> }>(`/api/workspaces/${tenantId}/newsletter/audience/lists/${listId}/people`, { method: "POST", body: { contactIds: [id] } });
+    if (!result.ok) return result.error;
+    const outcome = result.data.outcomes[id];
+    if (outcome === "added" || outcome === "already") { router.refresh(); return null; }
+    return outcome === "needs_consent" ? t("needsConsent") : outcome === "opted_out" ? t("optedOut") : outcome === "suppressed" ? t("suppressedPerson") : t("personUnavailable");
+  }
+  // A new person has given no consent yet: they are saved in People, and the list says why they were not added.
+  async function createPerson(name: string) {
+    const made = await request<{ id: string }>(`/api/workspaces/${tenantId}/contacts`, { method: "POST", body: { name } });
+    if (!made.ok) return made.error;
+    const refused = await add(made.data.id);
+    if (refused) notify.info(t("savedNotAdded", { name }), { description: refused });
+  }
+  return <><RecordPicker endpoint={`/api/workspaces/${tenantId}/contacts`} toItem={(row) => ({ id: String(row.id), label: String(row.name) })}
+    title={t("addPeople")} placeholder={t("searchPeople")} emptyLabel={t("noPeopleFound")} createNew={{ label: t("newPerson"), onSelect: setNewName }}
     trigger={<Button variant="outline" className="min-h-11 lg:min-h-9"><UserPlus aria-hidden="true" />{t("addPeople")}</Button>}
-    onSelect={async (item) => {
-      const result = await request<{ outcomes: Record<string, string> }>(`/api/workspaces/${tenantId}/newsletter/audience/lists/${listId}/people`, { method: "POST", body: { contactIds: [item.id] } });
-      if (!result.ok) return result.error;
-      const outcome = result.data.outcomes[item.id];
-      if (outcome === "added" || outcome === "already") { router.refresh(); return null; }
-      return outcome === "needs_consent" ? t("needsConsent") : outcome === "opted_out" ? t("optedOut") : outcome === "suppressed" ? t("suppressedPerson") : t("personUnavailable");
-    }} />;
+    onSelect={(item) => add(item.id)} />
+    <NameSheet open={newName !== null} onOpenChange={(open) => !open && setNewName(null)} title={t("newPerson")} label={t("personName")} initial={newName ?? ""} maxLength={200} submitLabel={t("createPerson")} onSubmit={createPerson} /></>;
 }
 
 /** Creates a list and opens it. */

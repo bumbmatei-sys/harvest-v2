@@ -73,21 +73,24 @@ test("phone new link: the drawer makes a project from its picker and keeps the t
   await page.goto(`/workspaces/${tenant}/connect/links`);
   await page.locator("[data-list-add]").first().evaluate((button) => (button as HTMLElement).click());
   const drawer = page.locator('[data-slot=phone-sheet][data-quick-create="link"]');
-  await drawer.getByLabel("Internal name").fill("Foyer poster");
+  await drawer.getByLabel("Name", { exact: true }).fill("Foyer poster");
   await expect(drawer.getByLabel("Public title")).toBeHidden();
   await shots(page, "new-qr-link");
   await drawer.getByRole("button", { name: "More details" }).click();
   await shots(page, "new-qr-link-more");
   await drawer.getByRole("button", { name: "More details" }).click();
+  const height = (await drawer.boundingBox())!.height;
   await drawer.getByRole("combobox", { name: "Project" }).click();
   await shots(page, "new-qr-link-project-picker");
+  // The drawer keeps its own height while the list is open.
+  expect(Math.abs((await drawer.boundingBox())!.height - height)).toBeLessThan(2);
   await page.locator("[data-create-new]").click();
   const named = page.getByRole("dialog", { name: "New project" });
   await named.getByLabel("Project name").fill("Autumn outreach");
   await named.getByRole("button", { name: "Create project" }).click();
   await expect(named).toHaveCount(0);
   await expect(drawer.getByRole("combobox", { name: "Project" })).toContainText("Autumn outreach");
-  await expect(drawer.getByLabel("Internal name")).toHaveValue("Foyer poster");
+  await expect(drawer.getByLabel("Name", { exact: true })).toHaveValue("Foyer poster");
   await drawer.getByRole("button", { name: "Create draft" }).click();
   await expect(drawer).toHaveCount(0);
   await expect(page.locator("[data-link-row]")).toHaveCount(1);

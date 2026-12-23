@@ -2,6 +2,8 @@
 import { NewListRow } from "@/components/newsletter/new-list";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { SearchableSelect } from "@/components/searchable-select";
+import { InviteDialog } from "@/components/settings/members/invite-dialog";
 import { ChevronDown, Columns2, Moon, Rows3, Square, Sun, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -44,14 +46,16 @@ function Segmented<T extends string>({ label, value, options, onChange }: { labe
 const layoutIcon = { one: Rows3, two: Columns2, paged: Square } as const;
 
 /** The Settings sidebar: collapsible sections for what happens after submitting, submission options, layout, colours and the default view. */
-export function FormSettingsPanel({ form, destinations, members, onSettings, onDestination, newsletter, endPage }: {
-  form: FormDefinition; destinations: Destination[]; members: Member[]; onSettings: Update; onDestination: (value: string) => void;
+export function FormSettingsPanel({ form, destinations, members, invite, onSettings, onDestination, newsletter, endPage }: {
+  form: FormDefinition; destinations: Destination[]; members: Member[];
+  /** Set for someone who may invite staff. */ invite?: { tenantId: string; owner: boolean } | null; onSettings: Update; onDestination: (value: string) => void;
   /** Phones: the end screen is edited here; desktop keeps it on Build. */
   endPage?: { title: string; fields: React.ReactNode };
   /** A newsletter sign-up form: its lists, wording and name questions replace the CRM destination, owner, labels and hidden-field settings. */
   newsletter?: { tenantId: string; lists: ListChoice[]; onChange: (fn: (form: FormDefinition) => FormDefinition, key?: string) => void };
 }) {
   const t = useTranslations("CrmForms.settings"), s = form.settings;
+  const [inviting, setInviting] = useState(false);
   const [open, setOpen] = useState<Record<string, boolean>>({ after: true, submission: true, layout: true, colors: true, view: true, end: true, lists: true, names: true, consent: true });
   const tn = useTranslations("CrmForms.newsletter");
   const [label, setLabel] = useState("");
@@ -84,8 +88,13 @@ export function FormSettingsPanel({ form, destinations, members, onSettings, onD
         <NativeSelect id="set-destination" className="w-full max-lg:min-h-11" value={destValue} onChange={(e) => onDestination(e.target.value)}>
           <NativeSelectOption value="">{t("after.notSet")}</NativeSelectOption>{destinations.map((d) => <NativeSelectOption key={d.value} value={d.value}>{d.label}</NativeSelectOption>)}</NativeSelect></Row>
       <Row label={t("after.owner")} htmlFor="set-owner">
-        <NativeSelect id="set-owner" className="w-full max-lg:min-h-11" value={s.ownerId ?? ""} onChange={(e) => onSettings((x) => ({ ...x, ownerId: e.target.value || null }))}>
-          <NativeSelectOption value="">{t("after.noOwner")}</NativeSelectOption>{members.map((m) => <NativeSelectOption key={m.id} value={m.id}>{m.name}</NativeSelectOption>)}</NativeSelect></Row>
+        <div className="min-w-0 space-y-1">
+          <SearchableSelect id="set-owner" ariaLabel={t("after.owner")} className="w-full" value={s.ownerId ?? undefined} onChange={(value) => onSettings((x) => ({ ...x, ownerId: value ?? null }))}
+            options={members.map((m) => ({ value: m.id, label: m.name }))} allLabel={t("after.noOwner")} placeholder={t("after.noOwner")} searchLabel={t("after.searchOwner")} emptyLabel={t("after.noOwnerMatch")}
+            createNew={invite ? { label: t("after.invite"), onSelect: () => setInviting(true) } : undefined} />
+          <p className="text-xs text-muted-foreground">{t(invite ? "after.inviteHint" : "after.staffOnly")}</p>
+          {invite && <InviteDialog tenantId={invite.tenantId} open={inviting} owner={invite.owner} onOpenChange={setInviting} onInvited={() => setInviting(false)} />}
+        </div></Row>
       <Row label={t("after.labels")} htmlFor="set-label">
         <div className="space-y-2"><div className="flex gap-2"><Input id="set-label" className="min-h-11" value={label} maxLength={formLimits.labelLength} placeholder={t("after.labelPlaceholder")} onChange={(e) => setLabel(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addLabel(); } }} />
           <Button type="button" variant="outline" className="min-h-11" onClick={addLabel}>{t("after.addLabel")}</Button></div>

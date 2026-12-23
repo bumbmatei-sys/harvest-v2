@@ -51,11 +51,11 @@ function destinationOf(value: string): FormDestination | null {
  * Drafts autosave. Publish, Unpublish, Copy link and Open call the server's publication endpoint; where the server does not serve hosted
  * forms (production) the controls say so. Editing a published form saves a new draft; the live version stays until the next Publish.
  */
-export function FormEditor({ origin, tenantId, formId, initial, revision, destinations, members, responseCount, publication: initialPublication, unpublishedChanges, hostedAvailable, ministryName, newsletter, initialTab, pinned }: { origin: string;
+export function FormEditor({ origin, tenantId, formId, initial, revision, destinations, members, invite, responseCount, publication: initialPublication, unpublishedChanges, hostedAvailable, ministryName, newsletter, initialTab, pinned }: { origin: string;
   /** Given on the forms screen: whether this form is pinned to Home (offers Pin to Home in •••). */ pinned?: boolean;
   /** Present for a newsletter sign-up form: the same builder with the sign-up settings, a share panel and the counts. */
   newsletter?: NewsletterEditorData; initialTab?: Tab;
-  ministryName?: string; tenantId: string; formId: string; initial: FormDefinition; revision: number; destinations: Destination[]; members: Member[];
+  ministryName?: string; tenantId: string; formId: string; initial: FormDefinition; revision: number; destinations: Destination[]; members: Member[]; invite?: { tenantId: string; owner: boolean } | null;
   responseCount: number; publication: Publication | null; unpublishedChanges: boolean;
   /** False when this environment does not serve hosted forms (production); the controls then say so instead of acting. */
   hostedAvailable: boolean;
@@ -230,7 +230,7 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
     <TabsContent value="settings" className="min-w-0"><div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div inert className="min-w-0 max-lg:hidden" aria-hidden="true"><PublicForm form={form} ministryName={ministryName} idPrefix="settings-preview" /></div>
       <div className="min-w-0 space-y-3">
-        <FormSettingsPanel form={form} destinations={destinations} members={members} onSettings={changeSettings} onDestination={destinationChange} newsletter={newsletter ? { tenantId, lists: newsletter.lists, onChange: change } : undefined} endPage={mobile ? { title: t("pages.end"), fields: endFields } : undefined} />
+        <FormSettingsPanel form={form} destinations={destinations} members={members} invite={invite} onSettings={changeSettings} onDestination={destinationChange} newsletter={newsletter ? { tenantId, lists: newsletter.lists, onChange: change } : undefined} endPage={mobile ? { title: t("pages.end"), fields: endFields } : undefined} />
         <LinkedRecords tenantId={tenantId} record={{ kind: "form", id: formId }} />
       </div>
     </div></TabsContent>

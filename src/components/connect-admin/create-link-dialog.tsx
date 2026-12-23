@@ -72,7 +72,7 @@ export function CreateLinkDialog({ endpoint, formVersions, campaigns, canNewForm
   return <>
     <Button type="button" className={cn("min-h-11", phoneTrigger && "max-lg:hidden")} onClick={start}><Plus aria-hidden="true" />{t("create")}</Button>
     {phoneTrigger && <PhoneRoundButton label={t("create")} className="lg:hidden" data-list-add onClick={start}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
-    {open && <QuickSheet formId="link" title={t("createTitle")} submitLabel={t("createSubmit")} busyLabel={t("creating")} busy={busy} error={error}
+    {open && <QuickSheet fit formId="link" title={t("createTitle")} submitLabel={t("createSubmit")} busyLabel={t("creating")} busy={busy} error={error}
       submitDisabled={projects !== undefined && !campaignId} onClose={close} onSubmit={(form) => void submit(form)}>
       <QuickField id={`${id}-label`} label={t("label")}><Input id={`${id}-label`} name="label" maxLength={80} autoComplete="off" /></QuickField>
       {projects && <QuickField id={`${id}-campaign`} label={ministry("campaign")}>
