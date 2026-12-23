@@ -2,7 +2,7 @@
 
 A checklist for the release, not an approval. Merging into `main`, every production migration run and the deploy each need the founder's approval.
 
-Written 22 December 2026; measured again on 23 December 2026 on package 2 (pull request #889, `7e2d4270`: migrations up to `0318`). What joins after that is not in the numbers below: repeat the marked checks on the final commit.
+Written 22 December 2026; measured again on 23 December 2026 on package 2 (pull request #889, measured at `7e2d4270`, merged into `ui-rework` as `f86851d7`: migrations up to `0318`). What joins after that is not in the numbers below: repeat the marked checks on the final commit.
 
 ## First: which migration is the database at?
 
@@ -15,7 +15,9 @@ Before migrating, create a Neon restore point (`docs/setup/cloudflare-production
 1. Run the database migrations. The production deploy workflow (`.github/workflows/cf-production.yml`) does not run them; they are a separate approved job.
 2. Then deploy the code.
 
-`main` ends at migration `0256`. Package 2 adds 46, from `0259` to `0318`. After it come, **in this order**, `0321` (#898), `0328` (#891), `0329` (#900) and `0325` (#901). The order is that of `when` in `drizzle/meta/_journal.json`, not of the number: a migration whose `when` is earlier than the last one applied is skipped without an error.
+`main` ends at migration `0256`. Package 2 adds 46, from `0259` to `0318`. Later packages add more; read them from the end of `drizzle/meta/_journal.json`.
+
+The order is that of `when` in the journal, not of the number: a migration whose `when` is earlier than the last one applied is skipped without an error. **Rule for every package:** just before it merges, its migrations get an `idx` and a `when` above the last entry of `ui-rework`, and never a time in the future. Prove it on a database at the previous `ui-rework` head: after the run, every new migration must have been applied.
 
 ### The old code on the new database
 
@@ -42,7 +44,7 @@ Measured on 23 December on a local database at `main`'s state with 50,000 people
 
 - all 46 migrations: 0.6 seconds together (the slowest, `0277`, 0.09 seconds). An empty database, all 294: 2.9 seconds;
 - closed for reading and writing until the end: `audit_logs`, `workspaces`, `workspace_members`, `user_profiles`, `contacts`, `companies`, `opportunities`, `crm_pipelines`, `communities`, `community_memberships`, `community_member_invite_referrals`, `community_view_presence`, `campaigns`, `campaign_drafts`, `events`, `event_public_pages`, `event_rsvps`, `volunteers` and the volunteer tables, `ministry_profiles`, `ministry_profile_fields`, `ministry_locations`, `church_directory_entries`, `home_layouts`, `bio_pages`, `blog_settings`, `newsletter_subscribers`, `social_inbox_items`, `social_inbox_notes`;
-- closed for writing until the end: about 70 more, among them `users`, `accounts` and `sessions` (`0282` puts its deletion guard on them).
+- closed for writing until the end: 59 more, among them `users`, `accounts` and `sessions` (`0282` puts its deletion guard on them).
 
 No table or column is removed. The run waits for any long transaction that uses one of these tables, and everyone else then waits behind it: check that none is open first.
 
@@ -59,7 +61,7 @@ Run at a quiet time.
 
 - [ ] The mailbox behind `SUPPORT_EMAIL` is read. The address is set (`CF08_PRODUCTION_SUPPORT_EMAIL` in `cloudflare/production.json`); the email-change notice (#819) sends people to it.
 - [ ] `cloudflare/production.json` still holds placeholders for `CF08_PRODUCTION_HYPERDRIVE_ID` and `CF08_PRODUCTION_EMAIL_FROM`. The step that writes the production config refuses placeholders, so both need real values first.
-- [ ] `HARVEST_PEOPLE_FEATURES=all` is for staging only; the production code refuses it.
+- [ ] `HARVEST_PEOPLE_FEATURES=all` is for staging only. The step that writes the production settings refuses it (`scripts/cf-prepare-production.ts`); the app itself does not check, so make sure it was not added by hand to the production Worker.
 - [ ] No `HARVEST_*` switch was added by hand to the production Worker. The committed production settings hold none (`docs/setup/switches.md`).
 
 ## Changes that alter existing data
@@ -86,10 +88,10 @@ It also needs forced row security, and a place in "Download my data" or a record
 
 ## What is open in production without a sign-in
 
-Tried on 23 December: a production build with `HARVEST_ENV=production` and no switch set, on synthetic data. Requested without a session: every page and address outside the ministry area. Inside it (`/workspaces/…`, `/api/workspaces/…`) only two pages were tried; both ask for a sign-in, and the role tests cover the rest (`docs/acceptance/launch-gate-roles.md`).
+Tried on 23 December: a production build with `HARVEST_ENV=production` and no switch set, on synthetic data. Requested without a session: every page and address outside the ministry area (`/workspaces/…` and `/api/workspaces/…`, which the role tests cover: `docs/acceptance/launch-gate-roles.md`).
 
 - Open: the sign-in and welcome pages, the start pages for invitations and shared resources, three newsletter pages whose actions are off, `GET /api/health` (yes or no only), the Bible text, a ministry's profile once that ministry has published it, and files that were made public.
-- Everything else sends the visitor to sign-in, or answers "not found" or "not signed in": Discover, communities, courses, link in bio, giving, forms, the blog, churches, ministers, reading plans.
+- Everything else that was requested sends the visitor to sign-in, or answers "not found" or "not signed in": Discover, communities, courses, link in bio, giving, forms, the blog, churches, ministers, reading plans.
 - Nothing sends, takes a payment or collects answers by itself. Sign-in codes, and the code for changing an account's email address, go out when a person asks for them.
 
 ## Cloudflare
@@ -106,6 +108,6 @@ Package 2 at `7e2d4270`, `scripts/cf-check-startup.mjs`:
 
 - [ ] The migration run, empty and from `main`'s state, and the list of locks.
 - [ ] `main`'s integration tests on the final migrations.
-- [ ] Every address without a sign-in in a production build.
+- [ ] Every address without a sign-in in a production build, the ministry area included.
 - [ ] The Cloudflare sizes.
 - [ ] The migration-owner upgrade tests ran in CI.
