@@ -205,10 +205,6 @@ export async function replayJournal(client: PoolClient, database: string, batche
           return done(channelMessage + await changed(sql`update community_dm_messages set deleted_at = now(), deleted_by = author_id, purge_after = now() + interval '30 days'
             where id = ${subject}::uuid and deleted_at is null`));
         }
-        case "own_note_deleted":
-          return done(await changed(sql`delete from personal_notes where user_id = ${scope} and id = ${subject}::uuid`));
-        case "own_prayer_deleted":
-          return done(await changed(sql`delete from personal_prayers where user_id = ${scope} and id = ${subject}::uuid`));
         // Invitations to serve (0289). Until its tables exist, refuse rather than pass over them.
         case "serving_ended":
           if (!await exists("volunteer_invitations")) return { blocked: "unknown_kind" };
@@ -216,11 +212,18 @@ export async function replayJournal(client: PoolClient, database: string, batche
         case "invite_blocked":
           if (!await exists("volunteer_invite_blocks")) return { blocked: "unknown_kind" };
           return done(await changed(sql`insert into volunteer_invite_blocks (tenant_id, account_id) values (${tenant}::uuid, ${subject}) on conflict (tenant_id, account_id) do nothing`));
-        default:
-          return { blocked: "unknown_kind" };
+        default: {
+          const item = own.get(kind);
+          if (!item) return { blocked: "unknown_kind" };
+          return done(await changed(sql`delete from ${sql.identifier(item.table)} where ${sql.identifier(item.person)}::text = ${scope} and ${sql.identifier(item.key)}::text = ${subject}`));
+        }
       }
     }
 
+    // The own-item kinds, as restore_journal_own() registered them on their tables.
+    const own = new Map((await all<{ table: string; args: string }>(sql`select c.relname as table, encode(t.tgargs, 'escape') as args from pg_trigger t
+      join pg_proc p on p.oid = t.tgfoid join pg_class c on c.oid = t.tgrelid where p.proname = 'restore_journal_trigger' and t.tgnargs = 3`))
+      .map(({ table, args }) => { const [kind, person, key] = args.split("\\000"); return [kind, { table, person, key }] as const; }));
     const fileKeys: string[] = [];
     const result: ReplayResult = { applied: {}, absent: {}, blocked: {}, fileKeys };
     const count = (into: Record<string, number>, name: string) => { into[name] = (into[name] ?? 0) + 1; };

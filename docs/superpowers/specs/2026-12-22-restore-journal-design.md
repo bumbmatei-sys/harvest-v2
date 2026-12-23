@@ -38,6 +38,10 @@ All approved by the founder on 22 December 2026 ([pack §4a](../../decisions/hc-
 | `community_member_removed`, `community_member_banned` | community, account | removal, ban |
 | `own_message_deleted`, `own_note_deleted`, `own_prayer_deleted`, `own_form_deleted`, `own_bio_message_deleted` | the row, plus its community or account | a person deleting their own item; message and prayer kinds split per table when built |
 
+**Adding an own-item kind** is one line in the migration that brings the table: `SELECT public.restore_journal_own('public.<table>', 'own_<thing>_deleted'[, '<person column>', '<id column>']);`. Replay reads the registration from the table's trigger.
+
+**Not recorded yet** (a person can delete these on `ui-rework` today, and a restore would bring them back): a home church, a followed church, a minister profile, a Discover save, a personal reminder, a pin, a note folder, a lesson note, serving availability. Saved posts and follows (#857) and the serving invitations (#852) bring more.
+
 **Address blocks are replayed from ids, not hashes.** Replay looks up the person's address in the copy, makes the block record the way the live path does (`newsletter_suppression_digests`, the community feedback hash) and sets the subscriber flag or subscription state. When the person or address is not in the copy, the mail provider's list covers it (replay step 7). Every block Harvest makes itself (unsubscribe, staff block, community email off) has an internal id; no address or hash is stored.
 
 **Automatic-DM opt-outs: nothing to record yet, and a gap.** A STOP reply is matched and that one job skipped; nothing lasting is stored. It must be stored before automatic DMs are switched on (a blocking item in the activation register), and then adds a kind here.

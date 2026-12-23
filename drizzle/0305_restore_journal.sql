@@ -7,9 +7,10 @@ CREATE TABLE public.restore_journal (
   kind text NOT NULL CONSTRAINT restore_journal_kind CHECK (kind IN ('contact_erased','contact_merged','account_deleted','consent_withdrawn',
     'connect_response_erased','connect_response_withdrawn','referral_withdrawn','referral_erased','contact_restricted','newsletter_list_unsubscribed',
     'newsletter_blocked','community_email_blocked','community_email_off','ministry_member_removed','community_member_removed','community_member_banned',
-    'own_message_deleted','own_note_deleted','own_prayer_deleted',
     -- Written by the invitations-to-serve migration (0289) once its tables exist.
-    'serving_ended','invite_blocked')),
+    'serving_ended','invite_blocked')
+    -- A person deleting their own item: registered one line at a time with restore_journal_own().
+    OR kind ~ '^own_[a-z_]+_deleted$'),
   tenant_id uuid,
   scope_id text,
   subject_id text NOT NULL,
@@ -81,8 +82,10 @@ BEGIN
   WHEN 'community_member_removed' THEN PERFORM public.restore_journal_add(kind, NEW.tenant_id, NEW.community_id::text, NEW.user_id);
   WHEN 'community_member_banned' THEN PERFORM public.restore_journal_add(kind, NEW.tenant_id, NEW.community_id::text, NEW.user_id);
   WHEN 'own_message_deleted' THEN PERFORM public.restore_journal_add(kind, NEW.tenant_id, NEW.community_id::text, NEW.id::text);
-  WHEN 'own_note_deleted' THEN PERFORM public.restore_journal_add(kind, NULL, OLD.user_id, OLD.id::text);
-  WHEN 'own_prayer_deleted' THEN PERFORM public.restore_journal_add(kind, NULL, OLD.user_id, OLD.id::text);
+  ELSE
+    -- A row registered with restore_journal_own(): the person's column and the row's own key column.
+    IF TG_NARGS <> 3 THEN RAISE EXCEPTION 'restore journal: unknown kind %', kind; END IF;
+    PERFORM public.restore_journal_add(kind, NULL, pg_catalog.to_jsonb(OLD) ->> TG_ARGV[1], pg_catalog.to_jsonb(OLD) ->> TG_ARGV[2]);
   END CASE;
   RETURN NULL;
 END $$;--> statement-breakpoint
@@ -117,8 +120,20 @@ CREATE TRIGGER restore_journal AFTER UPDATE OF deleted_at ON public.community_me
   WHEN (OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL AND NEW.deleted_by = NEW.author_id) EXECUTE FUNCTION public.restore_journal_trigger('own_message_deleted');--> statement-breakpoint
 CREATE TRIGGER restore_journal AFTER UPDATE OF deleted_at ON public.community_dm_messages FOR EACH ROW
   WHEN (OLD.deleted_at IS NULL AND NEW.deleted_at IS NOT NULL AND NEW.deleted_by = NEW.author_id) EXECUTE FUNCTION public.restore_journal_trigger('own_message_deleted');--> statement-breakpoint
-CREATE TRIGGER restore_journal AFTER DELETE ON public.personal_notes FOR EACH ROW EXECUTE FUNCTION public.restore_journal_trigger('own_note_deleted');--> statement-breakpoint
-CREATE TRIGGER restore_journal AFTER DELETE ON public.personal_prayers FOR EACH ROW EXECUTE FUNCTION public.restore_journal_trigger('own_prayer_deleted');--> statement-breakpoint
+-- A new kind of "I deleted this" is one call in the migration that brings it. Replay reads the same registration from the trigger, so nothing
+-- else changes. p_person holds the account, p_key tells that person's rows apart; both are ids.
+CREATE FUNCTION public.restore_journal_own(p_table regclass, p_kind text, p_person text DEFAULT 'user_id', p_key text DEFAULT 'id') RETURNS void
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  IF p_kind !~ '^own_[a-z_]+_deleted$' THEN RAISE EXCEPTION 'restore journal: kind % is not an own-item kind', p_kind; END IF;
+  IF (SELECT count(*) FROM pg_catalog.pg_attribute WHERE attrelid = p_table AND attname IN (p_person, p_key) AND NOT attisdropped) <> 2 THEN
+    RAISE EXCEPTION 'restore journal: % has no % or %', p_table, p_person, p_key;
+  END IF;
+  EXECUTE pg_catalog.format('CREATE TRIGGER restore_journal AFTER DELETE ON %s FOR EACH ROW EXECUTE FUNCTION public.restore_journal_trigger(%L, %L, %L)', p_table, p_kind, p_person, p_key);
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.restore_journal_own(regclass,text,text,text) FROM PUBLIC, harvest_app;--> statement-breakpoint
+SELECT public.restore_journal_own('public.personal_notes', 'own_note_deleted');--> statement-breakpoint
+SELECT public.restore_journal_own('public.personal_prayers', 'own_prayer_deleted');--> statement-breakpoint
 -- A merge erases its source: say so for that one call.
 DO $patch$
 DECLARE signature constant text := 'public.merge_contacts_before_nl02(uuid,uuid,uuid)'; definition text;

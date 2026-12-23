@@ -93,6 +93,16 @@ it("records a person deleting their own note and prayer, and their account", asy
   expect(await written()).toContainEqual(row("account_deleted", { subject_id: member }));
 });
 
+it("takes a new kind of own item with one line, which replay reads back from the table", async () => {
+  await f.admin.query("select public.restore_journal_own('public.personal_reminders', 'own_reminder_deleted')");
+  const item = "33333333-3333-4333-8333-333333333333";
+  await f.admin.query("insert into personal_reminders (user_id, id, title, due_on) values ($1, $2, 'Synthetic', '2026-12-24')", [owner, item]);
+  await written();
+  await f.admin.query("delete from personal_reminders where user_id = $1", [owner]);
+  expect(await written()).toEqual([row("own_reminder_deleted", { scope_id: owner, subject_id: item })]);
+  await expect(f.admin.query("select public.restore_journal_own('public.personal_reminders', 'reminder_removed')")).rejects.toThrow("not an own-item kind");
+});
+
 it("holds no name, address or text, and the application cannot read or write it", async () => {
   const all = JSON.stringify((await f.admin.query("select * from restore_journal")).rows);
   expect(all).not.toContain("Synthetic");
