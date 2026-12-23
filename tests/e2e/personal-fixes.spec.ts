@@ -52,12 +52,20 @@ test("Profile opens a ministry, and an RSVP is quiet until answered", async ({ p
   await expect(not).toHaveAttribute("data-variant", "outline");
   await page.screenshot({ path: `${shots}/rsvp-390.png` });
 
-  // Before its scripts run, the same page takes no tap on an answer, and the calendar draws no add at all.
+  // A tap on an answer made before the page is ready is kept, and counts once it is.
+  let release = () => {};
+  const gate = new Promise<void>((done) => { release = done; });
+  await page.route("**/_next/static/**/*.js*", async (route) => { await gate; await route.continue(); });
+  await page.goto(`/communities/${slug}/events/${eventId}`, { waitUntil: "commit" });
+  await not.click();
+  release();
+  await expect(not).toHaveAttribute("aria-pressed", "true");
+  await page.unroute("**/_next/static/**/*.js*");
+
+  // Before its scripts run, the calendar draws no add at all.
   const bare = await page.context().browser()!.newContext({ baseURL: origin, javaScriptEnabled: false, storageState: await page.context().storageState(), viewport: { width: 390, height: 844 } });
   try {
     const early = await bare.newPage();
-    await early.goto(`/communities/${slug}/events/${eventId}`);
-    await expect(early.getByRole("group", { name: "Your response" }).getByRole("button", { name: "Not going" })).toBeDisabled();
     await early.goto("/account/calendar");
     await expect(early.getByRole("button", { name: "New event" })).toHaveCount(0);
   } finally { await bare.close(); }
