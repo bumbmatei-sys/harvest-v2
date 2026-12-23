@@ -22,7 +22,7 @@ export function MoneySheet({ open, onOpenChange, title, children, onCloseAutoFoc
   const phone = useFormLayout(open, useMediaQuery("(max-width: 1023.98px)"));
   if (phone && backLabel) return <Sheet open={open} onOpenChange={onOpenChange}>
     <SheetContent side="right" showCloseButton={false} aria-describedby={undefined} onCloseAutoFocus={onCloseAutoFocus} data-money-sheet=""
-      className="w-full gap-0 sm:max-w-md [background:var(--money-card)] [color:var(--money-text)]">
+      className="bg-background w-full gap-0 sm:max-w-md [color:var(--money-text)]">
       <SheetTitle className="sr-only">{title}</SheetTitle>
       <div className="phone-header-curve relative z-10"><PhoneDetailHeader title={title} backLabel={backLabel} onBack={() => onOpenChange(false)} /></div>
       <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-4">{children}</div>
