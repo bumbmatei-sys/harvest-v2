@@ -56,7 +56,7 @@ export function ReceiptDocument({ kind, title, date, ministry, donorName, sectio
             <ChevronLeft />
           </Link>
         </Button>
-        <div className="flex flex-wrap gap-2 max-lg:w-full max-lg:[&>*]:min-h-11 max-lg:[&>*]:flex-1">
+        <div className="flex flex-wrap gap-2 max-lg:w-full max-lg:[&>*]:min-h-11 max-lg:[&>*]:flex-auto">
           {footerHref && <Button asChild variant="ghost">
             <Link href={footerHref}>
               <Pencil />
