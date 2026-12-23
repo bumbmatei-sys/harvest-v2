@@ -33,6 +33,12 @@ export const publicReadLimits = {
   blog: 120,
   /** Creator and author pages and "More from this creator" under a course or product share one budget. */
   "creator-page": 60,
+  "ministry-profile": 60,
+  /** A list of ministries or a map loads many pictures, and many people can share one address. */
+  "ministry-picture": 600,
+  /** Also the pictures inside emails, which mail providers fetch for many readers from few addresses. */
+  "public-file": 1200,
+  health: 60,
 } as const;
 export type PublicReadScope = keyof typeof publicReadLimits;
 export type PublicReadCharge = RateLimitCharge;
