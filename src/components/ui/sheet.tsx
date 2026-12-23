@@ -1,4 +1,5 @@
 "use client"
+import { useLayeredOpen } from "@/hooks/use-back-layer";
 import { useTranslations } from "next-intl";
 
 import * as React from "react"
@@ -9,7 +10,8 @@ import { XIcon } from "lucide-react"
 import { Dialog as SheetPrimitive } from "radix-ui"
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />
+  const layered = useLayeredOpen(props)
+  return <SheetPrimitive.Root data-slot="sheet" {...props} {...layered} />
 }
 
 function SheetTrigger({

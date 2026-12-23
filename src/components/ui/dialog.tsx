@@ -1,4 +1,5 @@
 "use client"
+import { useLayeredOpen } from "@/hooks/use-back-layer";
 import { useTranslations } from "next-intl";
 
 import * as React from "react"
@@ -11,7 +12,8 @@ import { Button } from "@/components/ui/button"
 function Dialog({
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+  const layered = useLayeredOpen(props)
+  return <DialogPrimitive.Root data-slot="dialog" {...props} {...layered} />
 }
 
 function DialogTrigger({

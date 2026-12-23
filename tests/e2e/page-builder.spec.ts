@@ -390,3 +390,86 @@ test("Escape pressed while the Settings pop-up closes does not leave focus behin
   await expect(panel).toHaveCount(0);
 });
 
+
+test("Back closes every drawer in the builder, one at a time, wherever it comes from", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Layers Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/home`);
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  const builder = page.locator("[data-builder-screen]"), open = page.locator('[role="dialog"][data-state="open"]');
+  const back = async (left: number) => { await page.goBack(); await expect(open).toHaveCount(left); await expect(builder).toBeVisible(); };
+
+  // The photo: from the picture itself and from the Publish list.
+  await builder.locator('[data-image-slot="circle"]').getByRole("button", { name: "Add photo" }).click();
+  await expect(open).toHaveCount(1);
+  await back(0);
+  await page.locator("[data-builder-publish]").click();
+  await page.locator("[data-builder-problems]").getByRole("button", { name: "Add a profile photo" }).click();
+  await expect(open).toContainText("Upload a picture");
+  await back(0);
+  // The cover, and a drawer on top of a drawer: Files over the picture's menu.
+  await builder.locator('[data-image-slot="cover"]').getByRole("button", { name: "Add cover" }).click();
+  await expect(open).toHaveCount(1);
+  await back(0);
+  await builder.locator('[data-image-slot="cover"]').getByRole("button", { name: "Add cover" }).click();
+  await page.getByRole("button", { name: "Choose from Files" }).click();
+  await expect(open).toContainText("Upload a picture");
+  await expect(open).toHaveCount(1);
+  await back(0);
+  await page.locator("[data-builder-add]").click();
+  await page.locator('[data-builder-tile="form"]').click();
+  await expect(page.locator("[data-form-chooser]")).toBeVisible();
+  await back(0);
+  await builder.locator("[data-bio-more]").click();
+  await back(0);
+  // A picture inside a block: the block's drawer, then the Files picker over it.
+  await page.locator("[data-builder-add]").click();
+  await page.locator('[data-builder-tile="gallery"]').click();
+  const block = page.locator("[data-builder-drawer]");
+  await expect(block).toBeVisible();
+  await back(0);
+  // Focus goes back to what opened a drawer.
+  await builder.locator('[data-builder-section="design"]').click();
+  await page.keyboard.press("Escape");
+  await expect(builder.locator('[data-builder-section="design"]')).toBeFocused();
+  await page.locator("[data-builder-publish]").click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-builder-publish]")).toBeFocused();
+  // Nothing open: Back leaves.
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/home$`));
+});
+
+test("no Back press is wasted after a reload with a drawer open, or after Settings from a drawer", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Entry Church", audience: "church" } })).json()).tenantId as string;
+  const home = new RegExp(`/workspaces/${tenant}/home$`), builder = page.locator("[data-builder-screen]");
+  await page.goto(`/workspaces/${tenant}/home`);
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  await builder.locator('[data-builder-section="design"]').click();
+  await expect(page.locator('[data-builder-panel="design"]')).toBeVisible();
+  await page.reload();
+  await expect(builder).toBeVisible();
+  await page.waitForTimeout(500);
+  await page.goBack();
+  await expect(page).toHaveURL(home);
+
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  await builder.locator('[data-builder-section="details"]').click();
+  await page.getByRole("link", { name: "Edit details" }).click();
+  await expect(page).toHaveURL(/settings=ministry/);
+  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  await expect(settings).toBeVisible();
+  await page.goBack();
+  await expect(settings).toHaveCount(0);
+  const panel = page.locator('[data-builder-panel="details"]');
+  await expect(panel).toBeVisible();
+  await page.goBack();
+  await expect(panel).toHaveCount(0);
+  await expect(builder).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(home);
+});
+

@@ -1,5 +1,6 @@
 "use client"
 
+import { useLayeredOpen } from "@/hooks/use-back-layer";
 import * as React from "react"
 import { useTranslations } from "next-intl"
 import { cn } from "@/lib/utils"
@@ -10,7 +11,8 @@ import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui"
 function DropdownMenu({
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
-  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} />
+  const layered = useLayeredOpen(props)
+  return <DropdownMenuPrimitive.Root data-slot="dropdown-menu" {...props} {...layered} />
 }
 
 function DropdownMenuPortal({
