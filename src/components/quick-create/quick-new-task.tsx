@@ -39,7 +39,7 @@ export function QuickNewTask({ tenantId, onClose }: { tenantId: string; onClose:
       <QuickField id="qn-task-date" label={t("due")}><Input id="qn-task-date" name="date" type="date" /></QuickField>
       <QuickField id="qn-task-time" label={t("time")}><Input id="qn-task-time" name="time" type="time" /></QuickField>
     </div>
-    <QuickField id="qn-task-owner" label={t("assignedTo")}>
+    <QuickField id="qn-task-owner" label={t("assignedTo")} optional={t("optional")}>
       <NativeSelect id="qn-task-owner" name="owner" value={owner ?? me ?? ""} onChange={(event) => setOwner(event.target.value)} className="w-full">
         <NativeSelectOption value="">{tasks("unassigned")}</NativeSelectOption>
         {me && <NativeSelectOption value={me}>{t("me")}</NativeSelectOption>}
