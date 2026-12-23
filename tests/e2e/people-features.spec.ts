@@ -57,7 +57,8 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     // Forms offer no organization while the feature is off.
     await page.goto(`/workspaces/${tenant}/crm/tasks`);
     await page.locator("main [data-list-add], main button:has-text('Add task')").first().evaluate((button) => (button as HTMLElement).click());
-    const form = page.getByRole("dialog").filter({ has: page.locator("#task-title") });
+    const form = page.locator('[data-quick-create="task"]');
+    await form.getByRole("button", { name: "More details" }).click();
     await expect(form.getByRole("button", { name: "Choose Person" })).toBeVisible();
     await expect(form.getByRole("button", { name: "Choose Organization" })).toHaveCount(0);
     await page.keyboard.press("Escape");
