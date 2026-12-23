@@ -1,0 +1,52 @@
+import { randomUUID } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import AxeBuilder from "@axe-core/playwright";
+import { expect as check, test, type Page } from "./helpers/test";
+import { signIn, origin } from "./helpers/session";
+import { settleForAxe } from "./helpers/settle";
+
+// The one-time welcome card on a new person's Home: one line, three ways to start, closed for good on the account. Pictures go to audit-shots; never committed.
+const expect = check.configure({ timeout: 30_000 });
+test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
+const shots = process.env.HARVEST_SHOTS_DIR ?? "audit-shots";
+const card = (page: Page) => page.locator("[data-home-welcome]:visible");
+
+async function audit(page: Page, width: 390 | 1440) {
+  mkdirSync(shots, { recursive: true });
+  for (const theme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+    await page.evaluate((value) => { const html = document.documentElement; html.dataset.theme = value; html.classList.toggle("dark", value === "dark"); }, theme);
+    await settleForAxe(page);
+    expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`), `${width} ${theme}`).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width} ${theme} sideways scroll`).toBe(true);
+    if (width === 390 || theme === "light") await page.screenshot({ path: `${shots}/welcome-card-${width}-${theme}.png`, animations: "disabled" });
+  }
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.evaluate(() => { const html = document.documentElement; html.dataset.theme = "light"; html.classList.remove("dark"); });
+}
+
+test("a new person's Home has a welcome card that closes for good", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page, `welcome-card-${randomUUID()}@example.invalid`);
+  expect((await page.request.post("/api/account/onboarding", { headers: { origin }, data: { action: "save", name: "Grace Member", locale: null, cityRegion: null } })).ok()).toBe(true);
+
+  await page.goto("/account/welcome");
+  await expect(card(page)).toBeVisible();
+  for (const name of ["Find a church", "Read the Bible", "Discover"]) await expect(card(page).getByRole("link", { name, exact: true }), name).toBeVisible();
+  await audit(page, 390);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.reload();
+  await expect(card(page)).toBeVisible();
+  await audit(page, 1440);
+
+  const saved = page.waitForResponse((response) => response.url().endsWith("/api/account/home-prefs") && response.request().method() === "PUT");
+  await card(page).getByRole("button", { name: "Close welcome" }).click();
+  expect((await saved).ok()).toBe(true);
+  await expect(page.locator("[data-home-welcome]")).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator("[data-personal-home]")).toBeVisible();
+  await expect(page.locator("[data-home-welcome]")).toHaveCount(0);
+  // It stays closed whatever else the Home saves.
+  expect((await page.request.put("/api/account/home-prefs", { headers: { origin }, data: { collapsedGroups: ["favorites"] } })).ok()).toBe(true);
+  expect((await (await page.request.get("/api/account/home-prefs")).json()).welcomeClosed).toBe(true);
+});

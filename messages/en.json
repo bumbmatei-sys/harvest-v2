@@ -15515,6 +15515,10 @@
       "findChurch": "Find a church",
       "yourServing": "Your serving",
       "yourServingNext": "Your serving: {line}",
+      "welcomeLine": "Welcome to Harvest. Here is where to start.",
+      "readBible": "Read the Bible",
+      "welcomeDiscover": "Discover",
+      "closeWelcome": "Close welcome",
       "servingLine": "{team} · {day} · {time}",
       "servingNow": "{team} · Now",
       "progressShort": "{done} of {total}"

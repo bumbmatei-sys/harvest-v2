@@ -7,7 +7,7 @@ import type { MinistryAppId, PersonalAppId, PersonalGroupId } from "@/lib/phone-
  * A save carries only what changed and the server keeps the rest. A failed save leaves the screen as the person set it and rejects, so the caller can say so.
  */
 export type MinistryPrefs = { favorites?: MinistryAppId[]; collapsedGroups?: HomeGroupId[] };
-export type PersonalPrefs = { favorites?: PersonalAppId[]; collapsedGroups?: PersonalGroupId[] };
+export type PersonalPrefs = { favorites?: PersonalAppId[]; collapsedGroups?: PersonalGroupId[]; welcomeClosed?: true };
 
 async function put(url: string, body: object) {
   const response = await fetch(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

@@ -38,6 +38,8 @@ export const userProfiles = pgTable("user_profiles", {
   // 0263: the personal app's Home favorites (null = the defaults) and the Home groups the person collapsed. Lists match src/lib/phone-apps.ts.
   personalFavorites: text("personal_favorites").array(),
   personalCollapsedGroups: text("personal_collapsed_groups").array().notNull().default(sql`'{}'::text[]`),
+  // 0319: when the person closed the one-time welcome card on the personal Home; profiles that existed before it are marked closed.
+  personalWelcomeClosedAt: timestamp("personal_welcome_closed_at", { withTimezone: true }),
   onboardingCompletedAt: timestamp("onboarding_completed_at", { withTimezone: true }),
   onboardingSkippedAt: timestamp("onboarding_skipped_at", { withTimezone: true }),
   communityCalendarHash: text("community_calendar_hash"),
