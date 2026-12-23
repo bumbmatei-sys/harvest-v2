@@ -30,3 +30,10 @@ export function forgetOpenItem() {
   url.searchParams.delete("open"); url.searchParams.delete("day");
   window.history.replaceState(null, "", url.pathname + url.search);
 }
+/** Drops `new` from the address once its form is open, so a reload does not open it again. */
+export function forgetNewItem() {
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has("new")) return;
+  url.searchParams.delete("new");
+  window.history.replaceState(null, "", url.pathname + url.search);
+}

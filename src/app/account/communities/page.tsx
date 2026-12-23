@@ -84,7 +84,7 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
         <InputGroup className="min-h-11 w-full"><InputGroupAddon><Search /></InputGroupAddon>
           <InputGroupInput type="search" name="q" defaultValue={q} maxLength={80} enterKeyHint="search" className="min-h-11" placeholder={p("searchPlaceholder")} aria-label={p("search")} /></InputGroup>
       </form>
-      <div className="flex justify-end lg:hidden" {...phoneListSlot("actions")}><PhoneMoreSheet title={t("title")} actions={[{ id: "discover", label: t("discover"), href: "/discover?type=community" }]} /></div>
+      <div className="flex justify-end lg:hidden" {...phoneListSlot("actions")}><PhoneMoreSheet title={(await getTranslations("ComponentsAppShell"))("communities")} actions={[{ id: "discover", label: t("discover"), href: "/discover?type=community" }]} /></div>
       <div className="lg:hidden" {...phoneListSlot("chips")}><ChipRow label={p("chipsLabel")} labelHidden className="mx-0 px-0"
         chips={shows.filter((value) => value !== "removed" || bans.length > 0).map((value) => ({ id: value, label: p(`chips.${value}`), active: show === value, href: href(value) }))} /></div>
       <p data-phone-count className="pb-3 text-xs text-muted-foreground lg:hidden">{p("count", { count })}</p>

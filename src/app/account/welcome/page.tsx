@@ -24,7 +24,7 @@ import { publicHref } from "@/lib/discover-ui";
 import { PersonalHomeBody, type PersonalGroup } from "@/components/home/personal-home-body";
 import { resolveFreePhoneNavigation } from "@/lib/navigation";
 import { resolveCompactPhone } from "@/lib/compact-phone-navigation";
-import { defaultPersonalFavorites, personalApps } from "@/lib/phone-apps";
+import { defaultPersonalFavorites, personalApps, shownFavorites, type PersonalAppId } from "@/lib/phone-apps";
 import { getPersonalHome } from "@/server/personal-home";
 import { HomeLine, HomeTile } from "@/components/home/home-group";
 import { avatarTone } from "@/lib/avatar-tone";
@@ -152,7 +152,7 @@ async function personalHome({userId,name,title,extras,hasExtras,phone}:{userId:s
   const {nav,search}=resolveFreePhoneNavigation({tab:phone.tab,page:phone.page,signedIn:phone.signedIn,discover:phone.discover,create:phone.create,unified:phone.unified});
   const model=resolveCompactPhone({mode:"personal",nav,search});
   const dock=personalApps(model,"/account/welcome",phone.apps),apps=[...dock.fixed,...dock.apps].filter((app)=>app.pinnable&&app.href).map((app)=>({id:app.id,label:shell(`phoneApps.${app.label}`),href:app.href!}));
-  const favorites=(prefs.favorites??[...defaultPersonalFavorites]).filter((id)=>apps.some((app)=>app.id===id));
+  const favorites=shownFavorites(prefs.favorites??defaultPersonalFavorites).filter((id):id is PersonalAppId=>apps.some((app)=>app.id===id));
   const kept=blocks.filter((block)=>block.id==="extras");
   kept.unshift({id:"home-body",on:"phone",node:<PersonalHomeBody owner={userId} verse={verse} groups={groups} favorites={favorites} collapsed={prefs.collapsedGroups} apps={apps}/>});
   if(churchDirectoryListingEnabled())kept.unshift({id:"church",on:"phone",node:<HomeChurchLink church={await homeChurch(db,userId).catch(()=>null)}/>});

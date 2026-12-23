@@ -59,7 +59,7 @@ describe("personal dock and grid", () => {
   it("keeps the reference's grid order, and pins only ids the profile accepts", () => {
     const { fixed, apps } = personal("/account/welcome");
     expect(apps.map((app) => app.id)).toEqual(personalAppIds.filter((id) => apps.some((app) => app.id === id)));
-    expect(apps.map((app) => app.id)).toEqual(["bible", "library", "learning", "notes", "saved", "events", "serving", "prayer", "churches", "communities", "calendar", "settings"]);
+    expect(apps.map((app) => app.id)).toEqual(["bible", "library", "notes", "saved", "events", "serving", "prayer", "churches", "communities", "calendar", "settings"]);
     for (const app of [...fixed, ...apps].filter((item) => item.pinnable)) expect(personalAppIds as readonly string[]).toContain(app.id);
     expect(fixed.find((app) => app.id === "connect")?.pinnable).toBe(false);
   });

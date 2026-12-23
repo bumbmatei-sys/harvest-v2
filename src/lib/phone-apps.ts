@@ -1,6 +1,6 @@
 import {
   BibleIcon, CalendarIcon, ChurchesIcon, CommunitiesIcon, ConnectIcon, CoursesIcon, DiscoverIcon, DocsIcon, EventsIcon, ExpenseIcon, FilesIcon, FinanceIcon, FollowUpIcon, FormsIcon,
-  GivingIcon, GridIcon, HomeIcon, InboxMark, InviteIcon, LearningIcon, LibraryIcon, NewsletterIcon, NotesIcon, OrganizationIcon, PeopleIcon, PersonAddIcon, PipelineIcon, PrayerIcon, ProjectsIcon, QrIcon, ReadingPlansIcon, ReminderIcon,
+  BellIcon, GivingIcon, GridIcon, HomeIcon, InboxMark, InviteIcon, LearningIcon, LibraryIcon, NewsletterIcon, NotesIcon, OrganizationIcon, PeopleIcon, PersonAddIcon, PipelineIcon, PrayerIcon, ProjectsIcon, QrIcon, ReadingPlansIcon, ReminderIcon,
   ReportsIcon, SavedIcon, ServingIcon, SettingsIcon, SocialIcon, StoreIcon, TaskAddIcon, TasksIcon, WebsiteIcon, type AppIcon,
 } from "./phone-icons";
 import type { CompactGroup } from "./compact-phone-navigation";
@@ -47,7 +47,7 @@ const presentation: Record<string, { icon: AppIcon; tone: PhoneTone }> = {
   more: { icon: GridIcon, tone: "slate" }, page: { icon: WebsiteIcon, tone: "indigo" },
 };
 const personalExtraPresentation: Record<string, { icon: AppIcon; tone: PhoneTone }> = {
-  saved: { icon: SavedIcon, tone: "violet" }, serving: { icon: ServingIcon, tone: "rose" }, prayer: { icon: PrayerIcon, tone: "fuchsia" }, churches: { icon: ChurchesIcon, tone: "teal" },
+  saved: { icon: SavedIcon, tone: "violet" }, reminder: { icon: BellIcon, tone: "violet" }, serving: { icon: ServingIcon, tone: "rose" }, prayer: { icon: PrayerIcon, tone: "fuchsia" }, churches: { icon: ChurchesIcon, tone: "teal" },
   settings: { icon: SettingsIcon, tone: "slate" },
 };
 /** The icon and tile tone of an app id (the grid's and the Home's one drawing; an unknown id is drawn as More). */
@@ -91,7 +91,9 @@ export type PersonalAppId = typeof personalAppIds[number];
 export const personalGroupIds = ["favorites", "continueLearning", "myCommunities", "upcomingEvents", "recentlySaved"] as const;
 export type PersonalGroupId = typeof personalGroupIds[number];
 /** What a person pins before choosing: the reference's first tools that have a screen. */
-export const defaultPersonalFavorites: readonly PersonalAppId[] = ["bible", "learning", "notes", "prayer"];
+export const defaultPersonalFavorites: readonly PersonalAppId[] = ["bible", "library", "notes", "prayer"];
+/** Saved pins as they are drawn now: a pin of the folded-in Learning tile is the Library tile, once. `learning` stays a known id so it is still accepted. */
+export const shownFavorites = (ids: readonly string[]) => [...new Set(ids.map((id) => (id === "learning" ? "library" : id)))];
 
 /**
  * The personal dock and grid (navigation reference: Home, Discover, Connect and the grid of Bible, Library, Learning, Notes, Saved, Events, Serving, Prayer,
@@ -101,7 +103,9 @@ export const defaultPersonalFavorites: readonly PersonalAppId[] = ["bible", "lea
 export function personalApps(model: { fixed: readonly CompactGroup[]; tools: readonly CompactGroup[] }, pathname: string, gates: PersonalAppGates = closedPersonalApps): { fixed: PhoneApp[]; apps: PhoneApp[] } {
   const fixed = appsFromGroups(model.fixed, personalAppIds);
   if (gates.connect) fixed.push({ id: "connect", label: "connect", ...presentation.connect, href: "/account/connect", active: under(pathname, "/account/connect"), pinnable: false });
-  const tools = appsFromGroups(model.tools, personalAppIds).filter((app) => (app.id !== "communities" || gates.communities) && (gates.tools || !personalTools.includes(app.id)))
+  // One Library tile for courses and resources (founder): the Learning tile is folded into it; /account/library opens the courses when there are any.
+  const tools = appsFromGroups(model.tools, personalAppIds).filter((app) => app.id !== "learning" && (app.id !== "communities" || gates.communities) && (gates.tools || !personalTools.includes(app.id)))
+    .map((app) => (app.id === "library" ? { ...app, href: "/account/library", active: under(pathname, "/account/library", "/account/learning", "/account/resources") } : app))
   const order = (id: string) => { const index = (personalAppIds as readonly string[]).indexOf(id); return index < 0 ? personalAppIds.length : index; };
   return { fixed, apps: [...tools, ...personalExtraApps(pathname, gates)].sort((a, b) => order(a.id) - order(b.id)) };
 }

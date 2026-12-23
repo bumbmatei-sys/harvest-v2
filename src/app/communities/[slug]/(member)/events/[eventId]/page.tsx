@@ -3,7 +3,9 @@ import { eventCalendarLink } from "@/lib/site-address";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, NotebookPen } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { getDb } from "@/db/client";
 import { forumContext } from "@/server/community-forum";
 import { getEvent } from "@/server/events";
@@ -16,6 +18,7 @@ import { EventBadges } from "@/components/events/event-card";
 import { EventActions } from "@/components/events/event-actions";
 import { eventCheckInEnabled } from "@/lib/event-checkin/flag";
 import { eventPhase, formatLongDay, formatTimeRange, type EventItem } from "@/lib/event-view";
+import { withMemberRsvpWays } from "@/server/personal-rsvp";
 
 // C14: one event. Anything the viewer may not see (a draft, a missing id, another ministry's event) is the same 404.
 export default async function EventPage({ params }: { params: Promise<{ slug: string; eventId: string }> }) {
@@ -23,7 +26,8 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
   const session = await pageSession("personal"), { slug, eventId } = await params;
   const ctx = await forumContext(getDb(), session.user.id, slug);
   if (!ctx) redirect(`/communities/${encodeURIComponent(slug)}`);
-  const event = await orNotFound(getEvent(getDb(), session.user.id, ctx.tenantId, eventId)) as EventItem;
+  const found = await orNotFound(getEvent(getDb(), session.user.id, ctx.tenantId, eventId)) as EventItem;
+  const [{ event, way }] = await withMemberRsvpWays(getDb(), session.user.id, ctx.tenantId, [found]);
   const t = await getTranslations("Events"), locale = await getLocale(), now = serverNow();
   // M20 (Eden 22): a past event's replay and recap; hosts add them. The read answers null before the event ends or when there is none.
   const ended = eventPhase(event, now) === "ended";
@@ -41,7 +45,8 @@ export default async function EventPage({ params }: { params: Promise<{ slug: st
         {ended && <EventReplay slug={ctx.slug} eventId={event.id} title={event.title} initial={replay} canEdit={ctx.canModerate} />}
         {event.description && <div className="space-y-1"><h3 className="text-base font-semibold">{t("about")}</h3><p className="whitespace-pre-line break-words">{event.description}</p></div>}
       </div>
-      <div className="min-w-0"><EventActions tenantId={ctx.tenantId} initial={event} now={now} calendarHref={eventCalendarLink(ctx.tenantId, event.id)} passes={eventCheckInEnabled()} /></div>
+      <div className="min-w-0 space-y-3"><EventActions tenantId={ctx.tenantId} initial={event} way={way} now={now} calendarHref={eventCalendarLink(ctx.tenantId, event.id)} passes={eventCheckInEnabled()} />
+        {freeCatalogEnabled() && <Button asChild variant="outline" className="min-h-11 w-full"><Link href={`/account/notes/new?event=${event.id}`} prefetch={false} data-event-note=""><NotebookPen aria-hidden="true" />{t("addNote")}</Link></Button>}</div>
     </div>
   </article>;
 }

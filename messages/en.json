@@ -489,7 +489,8 @@
     "churchRequests": "Requests",
     "navRequests": "Requests",
     "navRequestsCount": "Requests ({count})",
-    "readingPlans": "Reading plans"
+    "readingPlans": "Reading plans",
+    "createPersonalEvent": "Personal event"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -5094,6 +5095,7 @@
   "Events": {
     "duplicate": "Duplicate",
     "loadOlder": "Load older",
+    "addNote": "Add a note",
     "title": "Events",
     "upcoming": "Upcoming events",
     "calendar": "Calendar",
@@ -6594,14 +6596,17 @@
     "newEventTitle": "Personal event",
     "eventName": "Event name",
     "addToCalendar": "Add to calendar",
-    "timeOptional": "Time (optional)",
     "remove": "Remove from calendar",
     "removeTitle": "Remove from calendar?",
     "removeDescription": "It is removed from your calendar.",
     "private": "Only you can see this.",
     "saveChanges": "Save changes",
     "editReminder": "Edit reminder",
-    "locationOptional": "Location (optional)"
+    "location": "Location",
+    "rsvp": {
+      "maybe": "Maybe",
+      "waitlisted": "Waitlisted"
+    }
   },
   "SettingsScreens": {
     "personal": {
@@ -15405,7 +15410,8 @@
       "feedCourse": "Course · {from} · {date}",
       "feedReply": "Reply in {from} · {date}",
       "followedNamed": "Followed {name}",
-      "followedGone": "Followed ministry · No longer available"
+      "followedGone": "Followed ministry · No longer available",
+      "eventReminder": "Reminder · starts {when}"
     }
   },
   "ComponentsPhoneDrawer": {
@@ -17672,6 +17678,7 @@
     "title": "Chats",
     "newChat": "New chat",
     "chipsLabel": "Chat filters",
+    "search": "Search chats",
     "chips": {
       "all": "All",
       "direct": "Direct",

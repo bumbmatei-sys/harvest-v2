@@ -22,6 +22,11 @@ function snapshot() {
   const { brandOverride, theme, modeOverride, brandTheme } = document.documentElement.dataset;
   return `${isBrandTheme(brandOverride) ? brandOverride : "default"}|${theme ?? "light"}|${isModePreference(modeOverride) ? modeOverride : "system"}|${isBrandTheme(brandTheme) ? brandTheme : DEFAULT_BRAND_THEME}`;
 }
+/** For pages outside the ministry shell: the same listener, so "System" follows the device while the page is open (a Day or Night choice stays). */
+export function FollowSystemTheme() {
+  useSyncExternalStore(subscribe, () => 0, () => 0);
+  return null;
+}
 export function WorkspaceTheme({ brandTheme }: { brandTheme: BrandTheme }) {
   useLayoutEffect(() => { applyTheme(brandTheme); }, [brandTheme]);
   return null;

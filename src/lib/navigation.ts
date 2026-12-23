@@ -14,7 +14,7 @@ export type NavLabelKey = "communities" | "crm" | "workspace" | "settings" | "pe
   | "modeOperations" | "modePublic" | "modeAssistant"
   | "volunteersRota" | "volunteersTeams" | "volunteersRequests" | "volunteersAvailability"
   | "phoneHome" | "phonePublish" | "phoneScheduled" | "phoneStore" | "phoneSocial" | "phoneSelling" | "phoneDashboard" | "phoneActivity" | "phoneYourAccess" | "phoneAnalytics"
-  | "createGift" | "createNote" | "createMessage" | "createFollowUp" | "createReminder" | "createPrayer" | "createNewMessage" | "createPersonal" | "createInvite" | "createQr" | "createTask" | "createDocument" | "createUpload" | "createEvent" | "createCampaign" | "createPerson" | "createOrganization" | "createPipeline" | "createForm" | "createFundraiser" | "createExpense"
+  | "createGift" | "createNote" | "createMessage" | "createFollowUp" | "createReminder" | "createPersonalEvent" | "createPrayer" | "createNewMessage" | "createPersonal" | "createInvite" | "createQr" | "createTask" | "createDocument" | "createUpload" | "createEvent" | "createCampaign" | "createPerson" | "createOrganization" | "createPipeline" | "createForm" | "createFundraiser" | "createExpense"
   | "createSocialPost" | "createNewsletter" | "createAutomation" | "createArticle" | "createLinkInBio" | "createAdCampaign" | "createAutoDm" | "createCourse" | "createDigitalProduct" | "createCommunity"
   // Free (personal) app phone menu (M2, prototype freeNavs).
   | "phoneAll" | "phoneLibrary" | "phoneBible" | "phoneYourLibrary" | "phoneScripture" | "phoneGatherings" | "phoneYours" | "phoneLearning" | "phoneNotes"
@@ -568,10 +568,12 @@ export const freeTabs: readonly { id: FreeTabId; label: NavLabelKey; icon: Lucid
  * The desktop rail of the signed-in member shell (founder, 5 Dec 2026): the free app's tabs plus My communities, with the profile pinned at the bottom. A
  * `null` href has no page yet and is shown disabled (coming soon), never invented. Search and Activity have no desktop page and are left out.
  */
-export type FreeRailId = FreeTabId | "communities" | "profile";
+export type FreeRailId = FreeTabId | "communities" | "activity" | "profile";
 export type FreeRailItem = { id: FreeRailId; label: NavLabelKey; icon: LucideIcon; href: string | null; /** Pinned to the bottom of the rail. */ end?: true };
 export const freeRail: readonly FreeRailItem[] = [
   { id: "home", label: "phoneHome", icon: HomeIcon, href: "/account/welcome" },
+  // Phones reach Activity through Home's page pills; desktop has no pills, so it has its own entry.
+  { id: "activity", label: "phoneActivity", icon: Activity, href: "/account/activity" },
   { id: "discover", label: "discover", icon: Compass, href: "/discover" },
   { id: "library", label: "phoneLibrary", icon: Library, href: "/account/learning" },
   { id: "bible", label: "phoneBible", icon: BookOpen, href: "/bible" },
@@ -636,7 +638,7 @@ export function freeCreateEligible(tab: Pick<PhoneTab, "id"> | null, section: Ph
 export type FreeCreateOptions = { communities: readonly { slug: string; name: string; categoryId: string }[]; /** Communities where a private message can start. */ message?: readonly { slug: string; name: string }[] };
 /**
  * The personal + sheet's own rows (missing-screens reference, Personal → Create), in its order, each a form over an existing service: a private note, a private
- * message to a member of one of the person's communities (only when there is one), a private prayer and a personal reminder. Personal event and Bookmark have
+ * message to a member of one of the person's communities (only when there is one), a private prayer, a personal reminder and a personal event (the calendar's form). Bookmark has
  * nothing to save to yet.
  */
 export function personalCreateGroup(message: FreeCreateOptions["message"] = []): PhoneCreateGroup {
@@ -645,6 +647,8 @@ export function personalCreateGroup(message: FreeCreateOptions["message"] = []):
     ...(message.length ? [{ id: "newMessage", label: "createNewMessage" as const, icon: MessageSquareText, href: "/account/connect", active: false, tone: 0 as const, quick: { kind: "message" as const, tenantId: "", communities: message } }] : []),
     { id: "prayer", label: "createPrayer", icon: HeartHandshake, href: "/account/prayer", active: false, tone: 2, quick: { kind: "prayer", tenantId: "" } },
     { id: "personalReminder", label: "createReminder", icon: AlarmClock, href: "/account/calendar", active: false, tone: 1, quick: { kind: "myReminder", tenantId: "" } },
+    // The calendar's own "New event" form.
+    { id: "personalEvent", label: "createPersonalEvent", icon: CalendarDays, href: "/account/calendar?new=1", active: false, tone: 0 },
   ];
   return { id: "personal", label: "createPersonal", items };
 }

@@ -1,9 +1,10 @@
 /** Harvest-owned composition of the Docs editor surface (the one editor: toolbar, phone keyboard row, insert drawer, Markdown shortcuts) with shadcn parts and the phone sheet; no new kit code. Notes: docs/ui-sources.md. */
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { ArrowLeft, Ellipsis, Folder, Pin, PinOff, Trash2 } from "lucide-react";
+import { ArrowLeft, CalendarDays, Ellipsis, Folder, Pin, PinOff, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -29,15 +30,16 @@ type Status = "idle" | "unsaved" | "saving" | "saved" | "failed" | "stale" | "to
 type Fields = { title: string; body: string; pinned: boolean; folderId: string | null };
 const matches = (row: Fields, sent: Fields) => row.title === sent.title && row.body === sent.body && row.pinned === sent.pinned && row.folderId === sent.folderId;
 
-export function NoteEditor({ note, folders }: { note: EditableNote | null; folders: { id: string; name: string }[] }) {
+export function NoteEditor({ note, folders, source = null }: { note: EditableNote | null; folders: { id: string; name: string }[];
+  /** The event this note is about, shown as a link back; a new note keeps it (and starts with its name). */ source?: { id: string; title: string; href: string } | null }) {
   const t = useTranslations("MyNotes.editor"), shell = useTranslations("ComponentsAppShell"), router = useRouter();
-  const [title, setTitle] = useState(note?.title ?? ""), [pinned, setPinned] = useState(note?.pinned ?? false), [folderId, setFolderId] = useState(note?.folderId ?? null);
+  const [title, setTitle] = useState(note?.title ?? source?.title ?? ""), [pinned, setPinned] = useState(note?.pinned ?? false), [folderId, setFolderId] = useState(note?.folderId ?? null);
   const [status, setStatus] = useState<Status>("idle"), [more, setMore] = useState(false), [savedId, setSavedId] = useState(note?.id ?? null);
   // Text handed over by another screen ("Open full editor") is read once, from this tab only.
   const [content, setContent] = useState<DocContent | null>(() => (note ? noteToDoc(note.body) : null));
   const [unsaved, setUnsaved] = useState(false), [noFiles, setNoFiles] = useState(false);
   const surface = useRef<SurfaceHandle | null>(null);
-  const data = useRef({ id: note?.id ?? null, version: note?.version ?? 0, title: note?.title ?? "", body: note?.body ?? "", pinned: note?.pinned ?? false, folderId: note?.folderId ?? null });
+  const data = useRef({ id: note?.id ?? null, version: note?.version ?? 0, title: note?.title ?? source?.title ?? "", body: note?.body ?? "", pinned: note?.pinned ?? false, folderId: note?.folderId ?? null });
   const dirty = useRef(false), timer = useRef<number | undefined>(undefined), longest = useRef<number | undefined>(undefined), running = useRef<Promise<boolean> | null>(null), removed = useRef(false), conflicted = useRef(false);
   const read = useRef<(() => DocContent) | null>(null);
   // A new note's ID is chosen here, so a lost answer cannot make a second note; a lost save is recognised by what was sent.
@@ -57,7 +59,7 @@ export function NoteEditor({ note, folders }: { note: EditableNote | null; folde
   const save = useCallback(async (fields: Fields): Promise<"saved" | "failed" | "stale"> => {
     const now = data.current;
     chosen.current ??= crypto.randomUUID();
-    const response = await write(now.id ? { action: "save", id: now.id, version: now.version, ...fields } : { action: "note", id: chosen.current, ...fields });
+    const response = await write(now.id ? { action: "save", id: now.id, version: now.version, ...fields } : { action: "note", id: chosen.current, ...fields, ...(source ? { source: { kind: "event", id: source.id } } : {}) });
     let row: (Fields & { id: string; version: number }) | undefined;
     if (response?.ok) row = await response.json();
     else if (response?.status === 409 && now.id) {
@@ -73,7 +75,7 @@ export function NoteEditor({ note, folders }: { note: EditableNote | null; folde
     // An earlier send got there first: what changed since still has to go.
     if (!matches(row, fields)) dirty.current = true;
     return "saved";
-  }, [write]);
+  }, [write, source]);
   /** Saves what changed, one request at a time; true when nothing is left unsaved. */
   const flush = useCallback(async function run(): Promise<boolean> {
     window.clearTimeout(timer.current); window.clearTimeout(longest.current); longest.current = undefined;
@@ -219,6 +221,8 @@ export function NoteEditor({ note, folders }: { note: EditableNote | null; folde
         <Button type="button" variant="outline" className="h-11" onClick={() => { removed.current = true; setUnsaved(false); window.setTimeout(() => window.location.reload()); }}>{t("useOther")}</Button>
       </div>
     </div>}
+    {source && <p className="mx-auto w-full max-w-3xl px-4 sm:ps-14"><Link href={source.href} prefetch={false} data-note-source="" className="inline-flex min-h-11 max-w-full items-center gap-2 text-sm font-medium underline-offset-4 hover:underline">
+      <CalendarDays aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /><span className="truncate">{source.title}</span></Link></p>}
     {content && <DocEditorSurface content={content} readOnly={false} showToolbar basic pasteHtml={notePasteHtml} onPasteFiles={() => setNoFiles(true)} handleRef={surface} label={t("body")} mentions={false} slashExclude={excluded}
       mentionSource={async () => []} onNewPage={() => {}} onInsert={() => {}} onOutline={() => {}} onStats={() => {}}
       onChange={(reader) => { read.current = reader; changed(); }} bodyClassName="mx-auto w-full max-w-3xl px-4 pb-24"

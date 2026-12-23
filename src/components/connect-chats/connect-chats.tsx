@@ -10,7 +10,7 @@ import DmNewMessageDialog from "@/components/communities/chat/dm-new-message-dia
 import { ChipRow } from "@/components/discover/discover-chips";
 import { EmptyState } from "@/components/empty-state";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
-import { PhoneListHead, phoneListSlot } from "@/components/phone-nav/phone-list-head";
+import { ToolScreen } from "@/components/personal/tool-screen";
 import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { avatarTone } from "@/lib/avatar-tone";
 import { memberInitials } from "@/lib/community-members";
@@ -25,19 +25,22 @@ type Filter = "all" | "direct" | "unread" | "community";
  */
 export function ConnectChats({ rows, communities }: { rows: HarvestRow[]; communities: { slug: string; name: string }[] }) {
   const t = useTranslations("MyConnect"), shell = useTranslations("ComponentsAppShell"), format = useFormatter(), router = useRouter();
-  const [filter, setFilter] = useState<Filter>("all"), [picking, setPicking] = useState(false), [slug, setSlug] = useState<string | null>(null);
-  const shown = rows.filter((row) => filter === "all" || (filter === "direct" ? row.kind === "dm" : filter === "unread" ? row.unread > 0 : row.kind === "channel"));
+  const [filter, setFilter] = useState<Filter>("all"), [query, setQuery] = useState(""), [picking, setPicking] = useState(false), [slug, setSlug] = useState<string | null>(null);
+  const needle = query.trim().toLocaleLowerCase();
+  const shown = rows.filter((row) => (filter === "all" || (filter === "direct" ? row.kind === "dm" : filter === "unread" ? row.unread > 0 : row.kind === "channel"))
+    && (!needle || `${row.title} ${row.preview ?? ""} ${row.communityName}`.toLocaleLowerCase().includes(needle)));
   const chips = (["all", "direct", "unread", "community"] as const).map((id) => ({ id, label: t(`chips.${id}`), active: filter === id, onSelect: () => setFilter(id) }));
   const when = (at: string | null) => { if (!at) return null; const date = new Date(at); return format.dateTime(date, new Date().toDateString() === date.toDateString() ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" }); };
   const startChat = () => { if (communities.length === 1) setSlug(communities[0].slug); else setPicking(true); };
+  const newChat = communities.length > 0 && <PhoneRoundButton label={t("newChat")} onClick={startChat}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>;
   return <div className="space-y-4">
-    <PhoneListHead className="flex min-w-0 flex-col gap-3">
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
-        {communities.length > 0 && <PhoneRoundButton label={t("newChat")} data-list-add {...phoneListSlot("actions")} onClick={startChat}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
-      </div>
-      <div {...phoneListSlot("chips")}><ChipRow label={t("chipsLabel")} labelHidden chips={chips} className="mx-0 px-0" /></div>
-    </PhoneListHead>
+    {/* Desktop: the page name with the new-chat button. Phones: the personal tool screen's search, new chat and chips. */}
+    <div className="flex items-center justify-between gap-3 max-lg:sr-only">
+      <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
+      <div className="max-lg:hidden">{newChat}</div>
+    </div>
+    <ToolScreen search={{ value: query, onChange: setQuery, label: t("search"), placeholder: t("search") }} moreTitle={t("title")} trailing={newChat || undefined}>
+    <ChipRow label={t("chipsLabel")} labelHidden chips={chips} className="mx-0 px-0" />
     {shown.length === 0 ? <EmptyState icon={MessageCircle} title={t(rows.length === 0 ? "empty" : "emptyFiltered")} description={rows.length === 0 ? t("emptyDescription") : undefined} />
       : <ul aria-label={t("title")} className="flex flex-col">{shown.map((row) => {
         const unread = row.unread > 0, title = row.title || t("formerMember"), time = when(row.at);
@@ -52,6 +55,7 @@ export function ConnectChats({ rows, communities }: { rows: HarvestRow[]; commun
               : <span className="text-muted-foreground text-xs" data-testid="row-caption">{t(row.kind === "dm" ? "direct" : "community")}</span>}
           </span>} />;
       })}</ul>}
+    </ToolScreen>
 
     <PhoneSheet open={picking} onOpenChange={setPicking}>
       <PhoneSheetContent title={t("pickCommunity")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-connect-picker>

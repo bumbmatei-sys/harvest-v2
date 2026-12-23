@@ -44,7 +44,7 @@ test("personal Create: the + lists real actions, and Prayer and Reminder save", 
   await openCreate(page);
   const rows = sheet(page).locator("[data-create-kind]");
   // Note, Prayer, Reminder; no community to message in yet. No search or descriptions (missing-screens reference).
-  await expect(rows).toHaveText(["Note", "Prayer", "Reminder"]);
+  await expect(rows).toHaveText(["Note", "Prayer", "Reminder", "Personal event"]);
   await expect(sheet(page).getByRole("combobox")).toHaveCount(0);
   await audit(page, "personal-create");
   await page.keyboard.press("Escape");
@@ -97,6 +97,14 @@ test("personal Create: the + lists real actions, and Prayer and Reminder save", 
   await sheet(page).getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByTestId("calendar-row").filter({ hasText: "Call the prayer team" })).toBeVisible();
 
+  // "Personal event" opens the calendar's own new-event form, and the address forgets the request.
+  await page.goto("/account/calendar");
+  await openCreate(page);
+  await sheet(page).getByRole("option", { name: "Personal event" }).click();
+  await expect(page.locator("[data-calendar-form]")).toBeVisible();
+  await expect(page).toHaveURL(/\/account\/calendar$/);
+  await page.keyboard.press("Escape");
+
   // Activity rows open the prayer or the reminder itself.
   await page.goto("/account/activity");
   await expect(page.locator("[data-phone-header-row] [data-phone-destination]")).toHaveText("Personal");
@@ -148,7 +156,7 @@ test("personal Create with a community: New message (people load) and Post in th
     await member.goto("/account/welcome");
     await openCreate(member);
     const rows = sheet(member).locator("[data-create-kind]");
-    await expect(rows).toHaveText(["Note", "New message", "Prayer", "Reminder", "Post in Discipleship"]);
+    await expect(rows).toHaveText(["Note", "New message", "Prayer", "Reminder", "Personal event", "Post in Discipleship"]);
     await audit(member, "personal-create-community");
     await rows.filter({ hasText: "New message" }).click();
     await expect(sheet(member)).toContainText("Personal · Direct message");
