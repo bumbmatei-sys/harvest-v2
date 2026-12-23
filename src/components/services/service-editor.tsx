@@ -107,14 +107,14 @@ export function ServiceEditor({ tenantId, service, roles }: { tenantId: string; 
 
   const position = editing ? draft.parts.findIndex((part) => part.key === editing.part.key) : -1;
   const savedNote = autosave.saving ? t("saving") : dirty ? "" : t("saved");
-  const subtitle = [time.day(draft.startsAt, { day: "numeric", month: "long" }), savedNote].filter(Boolean).join(", ");
+  const date = <span className="shrink-0">{time.day(draft.startsAt, { day: "numeric", month: "long" })}</span>;
   const more = <PhoneRoundButton label={t("more")} onClick={() => setPanel("menu")} data-service-menu=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton>;
   const addButton = <button type="button" onClick={add} disabled={draft.parts.length >= 100} data-service-add="" className="flex min-h-13 w-full items-center gap-3 border-t border-[var(--hv-row-line)] px-4 text-start text-sm font-semibold text-[var(--hv-blue)] outline-none first:border-t-0 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 disabled:opacity-45 dark:text-[color-mix(in_srgb,var(--hv-blue)_55%,var(--foreground))]"><Plus aria-hidden="true" className="size-5" />{t("addPart")}</button>;
 
   return <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-3 pb-10 lg:p-6" data-phone-fullscreen="" data-builder-screen="" data-service-editor="">
-    <div className="contents lg:hidden"><BuilderHeader title={draft.title} savedNote={subtitle} backHref={base} menu={more} onRetry={autosave.failed ? autosave.retry : undefined} /></div>
+    <div className="contents lg:hidden"><BuilderHeader title={draft.title} status={date} savedNote={savedNote} backHref={base} menu={more} onRetry={autosave.failed ? autosave.retry : undefined} /></div>
     <div className="hidden items-center justify-between gap-3 lg:flex">
-      <div className="min-w-0"><h1 className="truncate text-2xl font-bold tracking-tight">{draft.title}</h1><p className="text-sm text-muted-foreground" role="status">{subtitle}</p></div>
+      <div className="min-w-0"><h1 className="truncate text-2xl font-bold tracking-tight">{draft.title}</h1><p className="flex gap-3 text-sm text-muted-foreground">{date}<span role="status">{savedNote}</span></p></div>
       {more}
     </div>
     {conflict ? <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 text-sm"><span>{t("changedElsewhere")}</span><Button type="button" data-round="" className="min-h-11" onClick={() => window.location.reload()}>{t("reload")}</Button></div>
@@ -130,14 +130,14 @@ export function ServiceEditor({ tenantId, service, roles }: { tenantId: string; 
     </div>
 
     <PhoneSheet open={Boolean(editing)} onOpenChange={(open) => { if (!open) { if (editing?.fresh) setEditing(null); else keep(); } }}>
-      {editing && <PhoneSheetContent fit title={editing.fresh ? t("addPart") : t("editPart")} closeLabel={common("phoneBack")} className="overflow-y-auto" data-service-part-drawer="">
-        <form className={cn("flex flex-col gap-4 pt-1", builderFields)} onSubmit={(event) => { event.preventDefault(); keep(); }}>
+      {editing && <PhoneSheetContent fit title={editing.fresh ? t("addPart") : t("editPart")} closeLabel={common("phoneBack")} className="max-h-[94dvh] overflow-y-auto" data-service-part-drawer="">
+        <form className={cn("flex flex-col gap-2.5 pt-1 [&_[data-slot=label]]:gap-1.5", builderFields)} onSubmit={(event) => { event.preventDefault(); keep(); }}>
           <div role="radiogroup" aria-label={t("kind")} className="grid grid-cols-5 gap-1.5">
             {partKinds.map((kind) => <button key={kind} type="button" role="radio" aria-checked={editing.part.kind === kind} onClick={() => change({ kind })}
-              className="flex min-h-20 flex-col items-center justify-center gap-1.5 rounded-2xl text-xs font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-checked:bg-selected">
+              className="flex min-h-[68px] flex-col items-center justify-center gap-1 rounded-2xl text-xs font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-checked:bg-selected">
               <AppTile app={partLook[kind]} className="size-9" />{t(`kinds.${kind}`)}</button>)}
           </div>
-          <Input value={editing.part.title} maxLength={120} aria-label={t("partTitle")} placeholder={t("partTitle")} onChange={(event) => change({ title: event.target.value })} />
+          <Label className="flex flex-col items-stretch gap-2">{t("partTitle")}<Input value={editing.part.title} maxLength={120} onChange={(event) => change({ title: event.target.value })} /></Label>
           <div className="flex items-center justify-between gap-3">
             <span id="service-minutes" className="text-sm font-medium">{t("minutesLabel")}</span>
             <span className="flex items-center gap-2">
@@ -147,19 +147,21 @@ export function ServiceEditor({ tenantId, service, roles }: { tenantId: string; 
             </span>
           </div>
           <Label className="flex flex-col items-stretch gap-2">{t("who")}<Input value={editing.part.who} maxLength={120} onChange={(event) => change({ who: event.target.value })} /></Label>
-          {roles.length > 0 && <Label className="flex flex-col items-stretch gap-2">{t("team")}<NativeSelect value={editing.part.roleId ?? ""} onChange={(event) => change({ roleId: event.target.value || null })}>
-            <NativeSelectOption value="">{t("noTeam")}</NativeSelectOption>{roles.map((role) => <NativeSelectOption key={role.id} value={role.id}>{role.name}</NativeSelectOption>)}
-          </NativeSelect></Label>}
-          {editing.part.kind === "song" && <Label className="flex flex-col items-stretch gap-2">{t("songKey")}<Input value={editing.part.songKey ?? ""} maxLength={8} onChange={(event) => change({ songKey: event.target.value })} /></Label>}
-          <Label className="flex flex-col items-stretch gap-2">{t("note")}<Textarea rows={3} className="min-h-24 resize-none" value={editing.part.note} maxLength={2000} onChange={(event) => change({ note: event.target.value })} /></Label>
+          {(roles.length > 0 || editing.part.kind === "song") && <div className="flex gap-3">
+            {roles.length > 0 && <Label className="flex min-w-0 flex-1 flex-col items-stretch gap-2 [&>div]:w-full">{t("team")}<NativeSelect value={editing.part.roleId ?? ""} onChange={(event) => change({ roleId: event.target.value || null })}>
+              <NativeSelectOption value="">{t("noTeam")}</NativeSelectOption>{roles.map((role) => <NativeSelectOption key={role.id} value={role.id}>{role.name}</NativeSelectOption>)}
+            </NativeSelect></Label>}
+            {editing.part.kind === "song" && <Label className={cn("flex flex-col items-stretch gap-2", roles.length > 0 ? "w-24" : "flex-1")}>{t("songKey")}<Input value={editing.part.songKey ?? ""} maxLength={8} onChange={(event) => change({ songKey: event.target.value })} /></Label>}
+          </div>}
+          <Label className="flex flex-col items-stretch gap-2">{t("note")}<Textarea rows={2} className="min-h-16 resize-none" value={editing.part.note} maxLength={2000} onChange={(event) => change({ note: event.target.value })} /></Label>
           <Label className="flex min-h-11 items-center justify-between gap-3">{t("teamCanSee")}<Switch checked={editing.part.noteShared} onCheckedChange={(noteShared) => change({ noteShared })} /></Label>
-          {/* Stays in view however long the drawer is. */}
-          <div className="sticky bottom-0 -mb-2 flex flex-col gap-2 bg-[var(--hv-sheet)] pt-2 pb-2">
-            {!editing.fresh && <div className="grid grid-cols-3 gap-2" data-service-part-actions="">
-              <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2" disabled={position <= 0} onClick={() => { move(position, position - 1); setEditing(null); }}><ArrowUp aria-hidden="true" />{t("moveUp")}</Button>
-              <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2" disabled={position === draft.parts.length - 1} onClick={() => { move(position, position + 1); setEditing(null); }}><ArrowDown aria-hidden="true" />{t("moveDown")}</Button>
-              <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2 text-destructive" onClick={() => remove(editing.part)}><Trash2 aria-hidden="true" />{t("removePart")}</Button>
-            </div>}
+          {!editing.fresh && <div className="grid grid-cols-3 gap-2" data-service-part-actions="">
+            <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2" disabled={position <= 0} onClick={() => { move(position, position - 1); setEditing(null); }}><ArrowUp aria-hidden="true" />{t("moveUp")}</Button>
+            <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2" disabled={position === draft.parts.length - 1} onClick={() => { move(position, position + 1); setEditing(null); }}><ArrowDown aria-hidden="true" />{t("moveDown")}</Button>
+            <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2 text-destructive" onClick={() => remove(editing.part)}><Trash2 aria-hidden="true" />{t("removePart")}</Button>
+          </div>}
+          {/* Only the main button stays in view; everything else scrolls above it. */}
+          <div className="sticky bottom-0 -mb-2 bg-[var(--hv-sheet)] pt-1 pb-2">
             <Button type="submit" data-round="" className={builderMainButton} disabled={!editing.part.title.trim()}>{editing.fresh ? t("addToService") : t("done")}</Button>
           </div>
         </form>
