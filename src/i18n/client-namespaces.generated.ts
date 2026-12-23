@@ -31,7 +31,7 @@ export const scopeNamespaces = {
   "sign-in": ["AppSignInPage"],
   "subscribe": ["CrmForms.field","CrmForms.public","NewsletterForms.hosted"],
   "welcome": ["Onboarding"],
-  "workspaces/[tenantId]/appearance": ["ComponentsAppearanceForm","ComponentsAppearancePanel"],
+  "workspaces/[tenantId]/appearance": [],
   "workspaces/[tenantId]/blog": ["Blog","ComponentsDataTable"],
   "workspaces/[tenantId]/browser": ["OfficeBrowser"],
   "workspaces/[tenantId]/calendar": ["Calendar","Events","MinistryCalendar","Office","OfficeCalendar","OfficeMail.person","SocialPublish.planner","Volunteers.availability"],

@@ -1,7 +1,8 @@
 /** Derived from Shadcn UI Kit item list-block22 (premium), registry retrieved 2026-12-01, approved 2026-12-01 (campaign dashboard) and again 2026-12-10 (phone batch 2, M6 Ministry): the project card (title, a line under it, a status badge with a dot in the card action, the Progress row with its percentage, and a footer line with the due date). Kit layout and markup, rewritten for Harvest data; local changes: docs/ui-sources.md. */
 "use client";
 
-import { useMemo, useState } from "react";
+import { useRemembered } from "@/hooks/use-remembered";
+import { useMemo } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ChevronRight, Flag, Search } from "lucide-react";
@@ -31,7 +32,7 @@ type ChipId = (typeof chips)[number];
  */
 export function CampaignPhoneList({ rows, root, total, completed = false, planning = false }: { rows: CampaignPhoneRow[]; root: string; total: number; /** The Completed view (archived or ended campaigns), a page of its own: `?status=completed`. */ completed?: boolean; /** The Planning view from the ••• sheet (`?status=planning`), a page of its own too. */ planning?: boolean }) {
   const t = useTranslations("Campaigns");
-  const [query, setQuery] = useState(""), [view, setView] = useState<ChipId>("all");
+  const [query, setQuery] = useRemembered<string>("search", ""), [view, setView] = useRemembered<ChipId>("view", "all", chips);
   const needle = query.trim().toLowerCase();
   const visible = useMemo(() => rows.filter((row) => (completed || view === "all" || row.status === view) && (!needle || row.name.toLowerCase().includes(needle))), [rows, view, needle, completed]);
 

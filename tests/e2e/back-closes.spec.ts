@@ -42,3 +42,35 @@ for (const [width, height] of [[390, 844], [1280, 900]] as const) {
     await expect(page).toHaveURL(/\/campaigns$/);
   });
 }
+
+test("a list comes back as it was left, and the old Appearance address opens Settings", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(page, `return-${randomUUID()}@example.invalid`);
+  const post = async (url: string, data: unknown) => {
+    const response = await page.request.post(url, { headers: { origin }, data });
+    expect(response.ok(), url).toBe(true);
+    return response.json() as Promise<{ id: string; tenantId: string }>;
+  };
+  const tenant = (await post("/api/workspaces", { name: "Synthetic Return Church", audience: "church" })).tenantId;
+  const root = `/workspaces/${tenant}`;
+  const person = (await post(`/api/workspaces/${tenant}/contacts`, { name: "Synthetic helper" })).id;
+
+  // A search typed on a list is still there after going elsewhere and coming back.
+  await page.goto(`${root}/connect/links`);
+  const search = page.getByRole("searchbox").first();
+  await search.fill("winter");
+  await page.goto(`${root}/home`);
+  await page.goto(`${root}/connect/links`);
+  await expect(search).toHaveValue("winter");
+
+  // "All people" returns to the filtered list, not the bare one.
+  await page.goto(`${root}/crm/people?q=synthetic`);
+  await expect(page.getByRole("link", { name: "Synthetic helper" }).first()).toBeVisible();
+  await page.goto(`${root}/crm/people/${person}`);
+  await expect(page.getByRole("link", { name: "All people" })).toHaveAttribute("href", `${root}/crm/people?q=synthetic`);
+
+  await page.goto(`${root}/appearance`);
+  await expect(page).toHaveURL(/settings=appearance/);
+  await expect(page.getByRole("dialog")).toBeVisible();
+});

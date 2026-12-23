@@ -1,4 +1,5 @@
 "use client";
+import { useRemembered } from "@/hooks/use-remembered";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -48,7 +49,7 @@ function usePrefs(tenantId: string) {
 export function FormsList({ tenantId, forms, destinationLabels, backHref, backLabel }: { tenantId: string; forms: FormSummary[]; destinationLabels: Record<string, string>; backHref: string; backLabel: string }) {
   const t = useTranslations("CrmForms"), tt = useTranslations("CrmForms.templates"), format = useFormatter(), router = useRouter(), request = useCrmRequest();
   const { prefs, favorite, opened } = usePrefs(tenantId), phone = useIsMobile(), unified = useUnifiedPhone();
-  const [query, setQuery] = useState(""), [sort, setSort] = useState<SortKey>("edited"), [error, setError] = useState(""), [show, setShow] = useState<Show>("all"), [view, setView] = useState<ToolView>("all");
+  const [query, setQuery] = useRemembered<string>("search", ""), [sort, setSort] = useRemembered<SortKey>("sort", "edited", ["opened", "edited", "name", "created"]), [error, setError] = useState(""), [show, setShow] = useRemembered<Show>("show", "all", ["all", "published", "draft"]), [view, setView] = useRemembered<ToolView>("view", "all", ["all", "recent", "favorites"]);
   const tb = useTranslations("CrmForms.bar"), tp = useTranslations("CrmForms.phone");
   const base = `/workspaces/${tenantId}/crm/forms`;
   const { hosted, slot } = useContextualSidebar({ title: t("forms"), back: { href: backHref, label: backLabel }, label: t("sidebar.label") });

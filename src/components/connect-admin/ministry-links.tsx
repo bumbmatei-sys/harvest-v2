@@ -1,5 +1,6 @@
 /** Harvest-owned composition of approved kit-derived parts (M4b, approved 10 Dec 2026): rows in the list-block29 layout (the `Item` parts as in ways-to-give-manager.tsx), StatusBadge (badge1), PhoneListHead (tables12 search, product-list5 ChipRow, button-group15 round button) and the shared DataTable on desktop. No new kit code. Notes: docs/ui-sources.md. */
 "use client";
+import { useRemembered } from "@/hooks/use-remembered";
 import { usePhoneList } from "@/hooks/use-phone-list";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -32,7 +33,7 @@ export function MinistryLinks({ tenantId, origin, chip, initial, total, nextCurs
 }) {
   const t = useTranslations("ConnectMinistry"), links = useTranslations("ConnectLinks"), format = useFormatter(), request = useRequest();
   const [rows, setRows] = useState(initial), [cursor, setCursor] = useState(nextCursor), [loading, setLoading] = useState(false), [error, setError] = useState("");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useRemembered<string>("search", "");
   const base = `/workspaces/${tenantId}/connect/links`;
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();

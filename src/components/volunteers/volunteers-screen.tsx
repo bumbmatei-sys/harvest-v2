@@ -1,5 +1,6 @@
 /** Harvest-owned composition, no kit code of its own: the CRM list header, the shared PillRow (scroll-shadow11) for the views and PhoneListHead on a phone. Each view names its own kit item. Notes: docs/ui-sources.md. */
 "use client";
+import { useRemembered } from "@/hooks/use-remembered";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -37,7 +38,7 @@ export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roste
 }) {
   const t = useTranslations("Volunteers"), shell = useTranslations("ComponentsAppShell"), format = useFormatter(), request = useRequest(), router = useRouter();
   const base = `/workspaces/${tenantId}/volunteers`, api = `/api/workspaces/${tenantId}/volunteers`;
-  const [query, setQuery] = useState(""), [view, setView] = useState<"list" | "week">("list");
+  const [query, setQuery] = useRemembered<string>("search", ""), [view, setView] = useRemembered<"list" | "week">("view", "list", ["list", "week"]);
   const [creating, setCreating] = useState<"shift" | "role" | null>(null), [editing, setEditing] = useState<RosterSlot | null>(null);
 
   const act: RosterAct = async (body) => {
