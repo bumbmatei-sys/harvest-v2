@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { CalendarPlus, Video } from "lucide-react";
+import { CalendarPlus, Check, Video } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -52,9 +52,10 @@ export function EventActions({ tenantId, initial, now, calendarHref, passes = fa
     if (result.ok) setLink(result.data.url); else { setLink(null); setError(t("joinUnavailable")); }
   }
 
-  const choice = (state: EventState, label: string, primary = false) => <Button type="button" variant={event.rsvp === state ? "default" : primary ? "default" : "outline"} className="min-h-11 flex-1 sm:flex-none"
+  // Quiet until answered; the chosen answer is filled and ticked. Only claiming a held seat calls for attention before that.
+  const choice = (state: EventState, label: string, primary = false) => <Button type="button" variant={event.rsvp === state || primary ? "default" : "outline"} className="min-h-11 flex-1 sm:flex-none"
     aria-pressed={event.rsvp === state} aria-disabled={busy !== null || undefined} onClick={() => { if (busy === null && event.rsvp !== state) void respond(state); }}>
-    {busy === state && <Spinner decorative size="sm" />}{label}</Button>;
+    {busy === state ? <Spinner decorative size="sm" /> : event.rsvp === state && <Check aria-hidden="true" />}{label}</Button>;
 
   return <div className="space-y-4">
     {phase === "cancelled" && <Alert role="status"><AlertDescription>{t("cancelledNotice")}</AlertDescription></Alert>}
@@ -67,7 +68,7 @@ export function EventActions({ tenantId, initial, now, calendarHref, passes = fa
           {event.canClaimSeat && choice("going", t("claimSeat"), true)}
           {choice("not_going", t("leaveWaitlist"))}
         </> : <>
-          {full && before && event.rsvp !== "going" ? choice("waitlisted", t("joinWaitlist"), true) : choice("going", t("going"), true)}
+          {full && before && event.rsvp !== "going" ? choice("waitlisted", t("joinWaitlist")) : choice("going", t("going"))}
           {choice("not_going", t("notGoing"))}
         </>}
       </div>
