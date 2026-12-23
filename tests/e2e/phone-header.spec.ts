@@ -189,8 +189,8 @@ test("phone header measurements, unread dots and the page pickers on Money and S
   await mkdir(dir, { recursive: true });
   await page.setViewportSize({ width: 390, height: 844 });
   // Synthetic unread state: three notices for the bell and unread messages for the dock's Inbox (fetched after hydration).
-  await page.route("**/api/workspaces/*/crm/notifications", (route) => route.request().method() === "GET"
-    ? route.fulfill({ json: { items: [], unread: 3, overdue: 0, preferences: { due: true, overdue: true } } }) : route.continue());
+  await page.route("**/api/workspaces/*/notifications", (route) => route.request().method() === "GET"
+    ? route.fulfill({ json: { items: [], unread: 3 } }) : route.continue());
   await page.route("**/api/workspaces/*/home/unread", (route) => route.fulfill({ json: { unread: true } }));
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;

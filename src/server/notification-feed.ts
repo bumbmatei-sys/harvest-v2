@@ -42,12 +42,14 @@ export async function ministryFeed(db: Database, user: string, workspace: string
   const tenant = z.uuid().parse(workspace), root = `/workspaces/${tenant}`;
   // Membership first: someone outside the ministry is refused, not shown an empty list.
   await withTenant(db, user, tenant, "workspace:read", async () => undefined);
+  // The task list is the newest twenty; its own count covers the older unread ones, so the bell stays right.
+  let olderTasks = 0;
   const lists = await Promise.all([
-    orNone(async () => (await listTaskNotices(db, user, tenant)).items.map((item): FeedItem => {
+    orNone(async () => { const tasks = await listTaskNotices(db, user, tenant); olderTasks = Math.max(0, tasks.unread - tasks.items.filter((item) => !item.readAt).length); return tasks.items.map((item): FeedItem => {
       const giving = "givingReminder" in item ? item.givingReminder : undefined;
       return { source: giving ? "giving" : "task", id: item.id, kind: giving ? "giving_reminder" : item.kind, subject: giving ? giving.dueOn : item.taskTitle, actorName: item.actorName,
         createdAt: item.createdAt.toISOString(), unread: !item.readAt, href: giving ? `${root}/giving/recurring` : `${root}/crm/tasks?assignee=me&status=all&task=${item.taskId}` };
-    })),
+    }); }),
     orNone(async () => (await rosterNotices(db, user, tenant)).map((row): FeedItem => ({ source: "roster", id: row.id, kind: row.kind, subject: row.shift ?? row.team, actorName: row.actor,
       createdAt: row.createdAt.toISOString(), unread: !row.readAt, href: row.kind === "serving_unavailable" ? `${root}/volunteers?tab=requests` : `${root}/volunteers` }))),
     orNone(async () => (await listOwnershipNotifications(db, user, tenant)).items.map((item): FeedItem => ({ source: "ownership", id: item.id, kind: item.kind, subject: null, actorName: null,
@@ -60,7 +62,7 @@ export async function ministryFeed(db: Database, user: string, workspace: string
       source: "referral", id: item.id, kind: item.kind, subject: null, actorName: null, createdAt: new Date(item.createdAt).toISOString(), unread: !item.readAt, href: `${root}/connect/referrals/${item.referralId}` }))),
   ]);
   const items = newestFirst(lists.flat());
-  return { items, unread: items.filter((item) => item.unread).length };
+  return { items, unread: items.filter((item) => item.unread).length + olderTasks };
 }
 
 /** Marks one notice, or everything listed, read through its own source. Each call checks the person's right again. */
@@ -71,7 +73,7 @@ export async function readMinistryFeed(db: Database, user: string, workspace: st
   const of = (source: FeedItem["source"]) => targets.filter((item) => item.source === source).map((item) => item.id);
   const uuids = (ids: string[]) => ids.filter((value) => z.uuid().safeParse(value).success);
   const tasks = [...of("task"), ...of("giving")];
-  if (tasks.length) await markTaskNotices(db, user, tenant, "all" in input ? "all" : tasks);
+  if (tasks.length || "all" in input) await markTaskNotices(db, user, tenant, "all" in input ? "all" : tasks).catch((error: unknown) => { if (!(error instanceof AccessError)) throw error; });
   const roster = uuids(of("roster"));
   if (roster.length) await withTenant(db, user, tenant, "workspace:read", (tx, id) => tx.update(crmNotifications).set({ readAt: new Date() })
     .where(and(eq(crmNotifications.tenantId, id), eq(crmNotifications.recipientUserId, user), inArray(crmNotifications.kind, [...rosterNoticeKinds]), inArray(crmNotifications.id, roster), isNull(crmNotifications.readAt))));
