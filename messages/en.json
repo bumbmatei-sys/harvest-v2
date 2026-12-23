@@ -5312,6 +5312,8 @@
       "changed": "Changed",
       "going": "{count} going",
       "newDates": "New dates",
+      "showAll": "Show all dates",
+      "impactPeople": "{count, plural, one {# person answered.} other {# people answered.}}",
       "count": "{count, plural, one {# date} other {# dates}}",
       "change": "Change how it repeats",
       "changeHow": "End this series, then duplicate this event with the new repeat.",
@@ -17226,6 +17228,7 @@
   "PublicMinistry": {
     "repeats": "{frequency, select, weekly {Every week} biweekly {Every two weeks} other {Every month}}",
     "allDates": "Answer for all dates",
+    "showAllDates": "Show all dates",
     "dateCancelled": "{date}, cancelled",
     "rsvpSomeFull": "{count, plural, one {# is full.} other {# are full.}}",
     "rsvpGoingDates": "Going to {count, plural, one {# date} other {# dates}}.",

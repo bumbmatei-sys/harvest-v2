@@ -166,13 +166,16 @@ export function weekTitle(first: Date, last: Date, locale: string, hydrated: boo
   return `${first.getFullYear() === last.getFullYear() ? short.format(first) : format.format(first)} – ${format.format(last)}`;
 }
 
-/** One row for a repeating event, its first date in the order given: a weekly gathering does not fill a list. Calendar views show every date. */
-export function onePerSeries<T extends Pick<EventItem, "series">>(events: readonly T[]): T[] {
-  const seen = new Set<string>();
-  return events.filter((event) => {
-    if (!event.series) return true;
-    if (seen.has(event.series.root)) return false;
-    seen.add(event.series.root);
-    return true;
-  });
+/**
+ * One row for a repeating event, so a weekly gathering does not fill a list. The row stands on its first date, in the order given, that is not cancelled;
+ * only a series with nothing else left shows a cancelled one. Calendar views show every date.
+ */
+export function onePerSeries<T extends Pick<EventItem, "series" | "status">>(events: readonly T[]): T[] {
+  const chosen = new Map<string, T>();
+  for (const event of events) {
+    if (!event.series) continue;
+    const held = chosen.get(event.series.root);
+    if (!held || (held.status === "cancelled" && event.status !== "cancelled")) chosen.set(event.series.root, event);
+  }
+  return events.filter((event) => !event.series || chosen.get(event.series.root) === event);
 }

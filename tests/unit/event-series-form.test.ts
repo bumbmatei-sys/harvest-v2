@@ -26,7 +26,17 @@ describe("the plain list of a ministry's events", () => {
   it("shows a repeating event once, at its first date in the list", async () => {
     const { onePerSeries } = await import("@/lib/event-view");
     const series = { ...event.series!, root: "r", dates: 3 };
-    const rows = [{ id: "1", series }, { id: "2", series: null }, { id: "3", series: { ...series, id: "other half" } }];
+    const rows = [{ id: "1", status: "published" as const, series }, { id: "2", status: "published" as const, series: null }, { id: "3", status: "published" as const, series: { ...series, id: "other half" } }];
     expect(onePerSeries(rows).map((row) => row.id)).toEqual(["1", "2"]);
+  });
+});
+
+describe("a series whose next date is cancelled", () => {
+  it("stands on the next date that runs, and on a cancelled one only when none does", async () => {
+    const { onePerSeries } = await import("@/lib/event-view");
+    const series = { ...event.series!, root: "r" };
+    const dates = [{ id: "cancelled", status: "cancelled" as const, series }, { id: "next", status: "published" as const, series }, { id: "later", status: "published" as const, series }];
+    expect(onePerSeries(dates).map((row) => row.id)).toEqual(["next"]);
+    expect(onePerSeries(dates.slice(0, 1)).map((row) => row.id)).toEqual(["cancelled"]);
   });
 });

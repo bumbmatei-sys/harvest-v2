@@ -50,6 +50,9 @@ for (const width of [390, 1440]) {
     const save = page.getByRole("button", { name: "Save", exact: true });
     await save.click();
     const dates = main.locator("[data-series-dates] li");
+    // The next few dates; the rest on request.
+    await expect(dates).toHaveCount(4);
+    await main.getByRole("button", { name: "Show all dates" }).click();
     await expect(dates).toHaveCount(5);
     await expect(main.locator("#event-repeat")).toBeDisabled();
     await shots(page, "u07-repeat-schedule", width);
@@ -65,6 +68,18 @@ for (const width of [390, 1440]) {
     await sheet.getByRole("button", { name: "Save changes" }).click();
     await expect(sheet).toHaveCount(0);
     await expect(dates.filter({ hasText: /11:00/ })).toHaveCount(5);
+
+    // "End series" is about the dates to come: one date is not offered, and nothing is cancelled by looking.
+    if (width === 390) {
+      await page.locator("[data-event-phone-actions] button").click();
+      await page.getByRole("menuitem", { name: "Change how it repeats" }).click();
+    } else await page.getByRole("button", { name: "Change how it repeats" }).click();
+    await page.getByRole("button", { name: "End series" }).click();
+    await expect(sheet.getByRole("radio")).toHaveCount(2);
+    await expect(sheet.getByRole("radio", { name: "This and following dates" })).toBeChecked();
+    await shots(page, "u07-repeat-end", width);
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
 
     await page.goto(`/workspaces/${tenant}/events`);
     // The plain list has one row for the series, with how many dates are to come.
@@ -124,10 +139,15 @@ test("journey: staff runs a weekly gathering, a visitor answers all dates", asyn
   await person.getByRole("button", { name: "Going", exact: true }).click();
   await expect(person.getByRole("status").filter({ hasText: "Going" })).toBeVisible();
   await shots(person, "u07-journey-person", 390);
+  // Another date, answered through "all dates", shows that answer when opened.
+  await person.getByRole("navigation", { name: "Other dates" }).getByRole("link").first().click();
+  await expect(person.getByRole("button", { name: "Going", exact: true })).toHaveAttribute("aria-pressed", "true");
   await context.close();
 
   await page.goto(`${url.replace("/api", "")}?step=schedule`);
   const dates = page.locator("main [data-series-dates] li");
+  await expect(dates).toHaveCount(4);
+  await page.getByRole("button", { name: "Show all dates" }).click();
   await expect(dates.filter({ hasText: "1 going" })).toHaveCount(4);
   await expect(dates.filter({ hasText: "Cancelled" })).toHaveCount(1);
   await shots(page, "u07-journey-staff", 1440);

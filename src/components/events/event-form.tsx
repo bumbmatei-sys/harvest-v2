@@ -53,7 +53,7 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
   const [step, setStep] = useState<EventStep>("details"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [stale, setStale] = useState(false);
   const [touched, setTouched] = useState(false), [confirmCancel, setConfirmCancel] = useState(false), [coverBusy, setCoverBusy] = useState(false);
   const endpoint = `/api/workspaces/${tenantId}/events/${eventId}`;
-  const [ask, setAsk] = useState<"save" | "publish" | "cancel" | null>(null), [revision, setRevision] = useState(0);
+  const [ask, setAsk] = useState<"save" | "publish" | "cancel" | "end" | null>(null), [revision, setRevision] = useState(0);
   const cancelled = data?.status === "cancelled", dirty = !same(fields, saved), series = data?.series ?? null;
   const problems = fieldProblems(fields), shown = (problem: FieldProblem) => touched && problems.includes(problem);
   const { destination, setDestination, leave } = useUnsavedChangesGuard(dirty || busy || coverBusy);
@@ -70,10 +70,11 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
   /** The end date goes with a change to several dates only when it was edited; empty means no end. */
   const endChange = () => (series && fields.until !== (series.until ?? "") ? { until: fields.until || null } : {});
   /** What a change to more than one date would do, before it is made. */
-  async function impactOf(action: "save" | "publish" | "cancel", scope: SeriesScope): Promise<SeriesImpact | null> {
+  async function impactOf(action: "save" | "publish" | "cancel" | "end", scope: SeriesScope): Promise<SeriesImpact | null> {
+    const cancelling = action === "cancel" || action === "end";
     const body = saveBody(fields);
-    if (!data || (action !== "cancel" && !body)) return null;
-    const result = await request<{ impact: SeriesImpact }>(`${endpoint}/series`, action === "cancel"
+    if (!data || (!cancelling && !body)) return null;
+    const result = await request<{ impact: SeriesImpact }>(`${endpoint}/series`, cancelling
       ? { method: "PATCH", body: { action: "cancel", scope, version: data.version, preview: true } }
       : { method: "PUT", body: { version: data.version, scope, ...body!, ...endChange(), preview: true } });
     if (!result.ok) { setAsk(null); fail(result); return null; }
@@ -246,11 +247,11 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
     {!cancelled && <StickySaveBar guard={false} dirty={dirty || (!data && touched)} busy={busy && dirty} onSave={() => start("save")} onDiscard={() => { setFields(saved); setError(""); setNotice(""); setTouched(false); }} saveLabel={t("saveDraft")} savingLabel={t("saving")} />}
     <ConfirmDialog tone="destructive" open={confirmCancel} onOpenChange={setConfirmCancel} title={t("cancelTitle")} description={t("cancelBody")} cancelLabel={t("keepEvent")} confirmLabel={t("cancelEvent")} onConfirm={() => cancel()} />
     <ConfirmDialog tone="neutral" open={repeatHelp} onOpenChange={setRepeatHelp} title={t("repeat.change")} description={t("repeat.changeHow")} cancelLabel={t("repeat.close")}
-      confirmLabel={t("repeat.endSeries")} onConfirm={() => { setRepeatHelp(false); setAsk("cancel"); }} />
-    <SeriesScopeSheet open={ask !== null} title={ask === "cancel" ? t("repeat.cancelTitle") : t("repeat.saveTitle")} confirm={ask === "cancel" ? t("repeat.cancel") : t("repeat.save")}
-      destructive={ask === "cancel"} one={ask === "cancel" || !series || fields.until === (series.until ?? "")} onClose={() => setAsk(null)}
+      confirmLabel={t("repeat.endSeries")} onConfirm={() => { setRepeatHelp(false); setAsk("end"); }} />
+    <SeriesScopeSheet open={ask !== null} title={ask === "cancel" || ask === "end" ? t("repeat.cancelTitle") : t("repeat.saveTitle")} confirm={ask === "cancel" || ask === "end" ? t("repeat.cancel") : t("repeat.save")}
+      destructive={ask === "cancel" || ask === "end"} one={ask === "cancel" || (ask !== "end" && (!series || fields.until === (series.until ?? "")))} onClose={() => setAsk(null)}
       onPreview={(scope) => impactOf(ask ?? "save", scope)}
-      onConfirm={(scope) => { const action = ask; setAsk(null); if (action === "cancel") void cancel(scope); else if (action) void run(action, scope); }} />
+      onConfirm={(scope) => { const action = ask; setAsk(null); if (action === "cancel" || action === "end") void cancel(scope); else if (action) void run(action, scope); }} />
     <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
   </EditorShell>;
 }

@@ -293,15 +293,18 @@ BEGIN
     RETURN jsonb_build_object('outcome', 'ok', 'data', jsonb_build_object('event', public.events_project(pivot, actor, moment), 'created', '[]'::jsonb, 'changed', changed));
   END IF;
 
-  IF scope IS NULL OR scope NOT IN ('following', 'all') OR expected IS NULL THEN RETURN invalid; END IF;
   preview := coalesce((p_input->>'preview')::boolean, false);
+  -- One date is only asked about here (who answered it); it is cancelled on its own, as any event.
+  IF scope IS NULL OR expected IS NULL OR NOT (scope IN ('following', 'all') OR (scope = 'one' AND p_action = 'cancel' AND preview)) THEN RETURN invalid; END IF;
 
   IF p_action = 'cancel' THEN
     IF pivot.version <> expected AND NOT (pivot.status = 'cancelled' AND pivot.version = expected + 1) THEN RETURN stale; END IF;
     SELECT coalesce(array_agg(e.id ORDER BY e.series_date, e.id), '{}') INTO cancelled FROM public.events e WHERE e.tenant_id = p_tenant
-      AND e.series_id = series.id AND e.status <> 'cancelled' AND e.ends_at > moment AND (scope = 'all' OR e.series_date >= pivot.series_date);
+      AND e.series_id = series.id AND e.status <> 'cancelled' AND e.ends_at > moment
+      AND (scope = 'all' OR (scope = 'following' AND e.series_date >= pivot.series_date) OR e.id = p_event);
     IF preview THEN
       RETURN jsonb_build_object('outcome', 'ok', 'data', jsonb_build_object('changes', '[]'::jsonb, 'cancels', to_jsonb(cancelled), 'keeps', 0, 'moves', '[]'::jsonb,
+        'people', (SELECT count(DISTINCT r.user_id) FROM public.event_rsvps r WHERE r.tenant_id = p_tenant AND r.event_id = ANY (cancelled) AND r.state <> 'not_going'),
         'answered', (SELECT count(DISTINCT r.event_id) FROM public.event_rsvps r WHERE r.tenant_id = p_tenant AND r.event_id = ANY (cancelled) AND r.state <> 'not_going')));
     END IF;
     FOR item IN SELECT * FROM public.events e WHERE e.tenant_id = p_tenant AND e.id = ANY (cancelled) ORDER BY e.series_date, e.id LOOP

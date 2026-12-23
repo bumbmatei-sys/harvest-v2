@@ -115,7 +115,8 @@ export const eventRepeatInput = z.object({ frequency: z.enum(seriesFrequencies),
 export const eventSeriesSaveInput = eventSaveInput.safeExtend({ scope, until: until.optional(), preview: z.boolean().optional() });
 const eventSeriesAction = z.discriminatedUnion("action", [
   z.object({ action: z.literal("publish"), version: version.min(1) }).strict(),
-  z.object({ action: z.literal("cancel"), version: version.min(1), scope, preview: z.boolean().optional() }).strict(),
+  // "one" only asks who answered that date: a single date is cancelled as any event is.
+  z.object({ action: z.literal("cancel"), version: version.min(1), scope: z.enum(["one", "following", "all"]), preview: z.boolean().optional() }).strict(),
   z.object({ action: z.literal("extend") }).strict(),
   z.object({ action: z.literal("rsvp"), state: z.enum(["going", "maybe", "not_going"]) }).strict(),
 ]);
@@ -125,6 +126,8 @@ export type SeriesInfo = { id: string; frequency: SeriesFrequency; until: string
   dates: { id: string; startsAt: string; timeZone: string; status: "draft" | "published" | "cancelled"; changed: boolean; going: number }[] };
 /** What a change to several dates would do, before it is made: ids that change, ids that are cancelled, how many are left alone and how many have answers or people serving. */
 export type SeriesImpact = { changes: string[]; cancels: string[]; keeps: number; answered: number; serving: number;
+  /** People who answered the dates being cancelled. */
+  people?: number;
   /** The dates that move to another day, shown before they are saved. */
   moves: { id: string; from: string; to: string; timeZone: string }[] };
 type SeriesChange = { event: EventRecord; created: string[]; changed?: number };
