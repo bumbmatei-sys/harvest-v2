@@ -1,9 +1,11 @@
 import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { test } from "./helpers/test";
+import { expect, test } from "./helpers/test";
 
-// Pictures of the ministry Home on desktop with the demo ministry (synthetic), written to audit-shots/ and never committed.
-import { signIn } from "./helpers/session";
+// Pictures of the ministry Home with the demo ministry (synthetic): desktop at 1280 and 1440, Customize Home open, Pin to Home on a person and a project,
+// and the phone; written to audit-shots/ and never committed.
+import { origin, signIn } from "./helpers/session";
 
 const read = (suffix: string) => readFileSync(`${process.env.HARVEST_E2E_MAILBOX}${suffix}`, "utf8");
 test("home picture", async ({ page }) => {
@@ -23,5 +25,27 @@ test("home picture", async ({ page }) => {
     await page.setViewportSize({ width, height: Math.min(height, 2400) });
     await page.waitForTimeout(800);
     await page.screenshot({ path: `audit-shots/home-desktop-${width}-${mode}.png` });
+  }
+  // Customize open, then Pin to Home from a person and from a project (desktop 1440 and phone, light).
+  const people = await (await page.request.get(`/api/workspaces/${tenant}/contacts`)).json() as { rows: { id: string }[] };
+  const project = await (await page.request.post(`/api/workspaces/${tenant}/campaigns`, { headers: { origin, "Idempotency-Key": randomUUID() }, data: { name: "Spring outreach", type: "local_outreach" }, timeout: 120_000 })).json() as { id: string };
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  for (const [name, size] of [["1440", { width: 1440, height: 900 }], ["phone", { width: 390, height: 844 }]] as const) {
+    await page.setViewportSize(size);
+    const open = async (trigger: string, target: string) => expect(async () => {
+      if (!(await page.locator(target).first().isVisible())) await page.locator(`${trigger}:visible`).first().click();
+      await expect(page.locator(target).first()).toBeVisible({ timeout: 3_000 });
+    }).toPass({ timeout: 60_000 });
+    const shot = async (picture: string) => { await page.waitForTimeout(800); await page.screenshot({ path: `audit-shots/home-${picture}-${name}.png` }); };
+    await page.goto(`/workspaces/${tenant}/home`, { timeout: 120_000 });
+    if (name === "phone") { await page.waitForTimeout(3000); await shot("top"); await page.locator("[data-home-customize]").scrollIntoViewIfNeeded(); }
+    await open(name === "phone" ? "[data-home-customize]" : "[data-home-customize-button]", "[data-home-reset]");
+    await shot("customize");
+    await page.goto(`/workspaces/${tenant}/crm/people/${people.rows[0].id}`, { timeout: 120_000 });
+    await open("[data-record-more]", "[data-pin-home]");
+    await shot("pin-person");
+    await page.goto(`/workspaces/${tenant}/campaigns/${project.id}`, { timeout: 120_000 });
+    await open("[data-project-options]", "[data-pin-home]");
+    await shot("pin-project");
   }
 });

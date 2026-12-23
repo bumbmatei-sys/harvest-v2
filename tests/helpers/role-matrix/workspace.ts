@@ -4,6 +4,7 @@ import {
   crmNotifications, homeLayouts, homePins, ministryLocations, ministryProfileFields, ministryProfiles, notificationAreaPreferences,
   users, workspaceInvitations, workspaceMemberAccess, workspaceMembers, workspaceOwnershipOffers, workspaces,
 } from "@/db/schema";
+import { createContact } from "@/server/contacts";
 import { inviteMember } from "@/server/access";
 import { ownershipTransfer } from "@/server/ownership-transfer";
 import { saveMinistryProfile } from "@/server/ministry-profile";
@@ -104,9 +105,9 @@ export const workspaceCases = areaCases<Awaited<ReturnType<typeof seedWorkspace>
   // Pin to Home: pinning reads the record (a person needs the right to read people); unpinning your own needs only membership.
   {
     path: "/home-pins", method: "PUT", staff: writers, grants: ["crm", "view", "manage"], denied: 403, tables: [homePins],
-    prepare: (_, records) => ({ body: { kind: "person", id: records.own.contact.id } }),
+    prepare: async ({ db, people }) => ({ body: { kind: "person", id: (await createContact(db, people.owner, people.tenant, { name: "Synthetic pinned" })).id } }),
   },
-  { path: "/home-pins", method: "DELETE", ...membership, tables: [homePins], prepare: (_, records) => ({ body: { kind: "person", id: records.own.contact.id } }) },
+  { path: "/home-pins", method: "DELETE", ...membership, tables: [homePins], prepare: () => ({ body: { kind: "person", id: randomUUID() } }) },
   { path: "/home-layout", method: "GET", ...membership },
   {
     path: "/home-layout", method: "PUT", ...membership, tables: [homeLayouts],

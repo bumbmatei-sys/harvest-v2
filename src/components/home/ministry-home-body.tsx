@@ -40,6 +40,12 @@ export function wideGroups(shown: readonly HomeGroupId[]): ReadonlySet<HomeGroup
   return wide;
 }
 
+/** Runs each send after the one before it has settled. */
+function oneAtATime() {
+  let tail: Promise<unknown> = Promise.resolve();
+  return (send: () => Promise<void>) => { const next = tail.then(send); tail = next.catch(() => {}); return next; };
+}
+
 const quickIcons = { tasks: TaskAddIcon, followUps: PeopleIcon, messages: ConnectIcon, events: CalendarIcon } as const;
 const quickTone: Record<QuickCard["id"], PhoneTone> = { tasks: "violet", followUps: "blue", messages: "green", events: "orange" };
 
@@ -61,8 +67,8 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
   const [done, setDone] = React.useState<readonly string[]>([]), [failed, setFailed] = React.useState(false), [customizeSheet, setCustomizing] = React.useState(false), [askClosed, setAskClosed] = React.useState(false), [notSaved, setNotSaved] = React.useState(false);
   const customizeAsked = useCustomizeHomeRequest(() => setCustomizing(true)), customizing = customizeSheet || (customizeAsked && !askClosed);
   // One save at a time, in the order made: quick taps (a section moved twice) must not reach the server out of order and keep an older choice.
-  const queue = React.useRef<Promise<unknown>>(Promise.resolve());
-  const inTurn = (send: () => Promise<void>) => { setNotSaved(false); queue.current = queue.current.then(send).catch(() => setNotSaved(true)); };
+  const [queued] = React.useState(oneAtATime);
+  const inTurn = (send: () => Promise<void>) => { setNotSaved(false); queued(send).catch(() => setNotSaved(true)); };
   const save = (next: MinistryPrefs) => inTurn(() => saveMinistryHomePrefs(tenantId, next));
   const open = (id: HomeGroupId) => !collapsed.includes(id);
   const toggle = (id: HomeGroupId, show: boolean) => {
