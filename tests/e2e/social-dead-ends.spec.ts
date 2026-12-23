@@ -42,13 +42,14 @@ test("Auto-DM and ads lead to a new post and back with nothing lost, the schedul
   // Writing it: the account is already picked; the picker makes a schedule; after scheduling the rule has the post.
   await page.getByRole("button", { name: "New post" }).click();
   await page.getByLabel("Post text").fill("Prayer night is on Friday.");
-  await page.getByRole("button", { name: "Schedule", exact: true }).click();
+  await page.getByTestId("when-row").click();
   await page.getByRole("radio", { name: "Next free slot" }).click();
   await page.getByRole("button", { name: "New schedule" }).click();
   await page.getByLabel("Name", { exact: true }).fill("Weekly");
   await page.getByRole("dialog").last().getByRole("button", { name: "Save", exact: false }).click();
   await expect(page.getByRole("dialog").getByRole("combobox", { name: "Schedule" })).toHaveValue(/.+/);
-  await page.getByRole("dialog").getByRole("button", { name: "Schedule", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Set time" }).click();
+  await page.getByTestId("composer-header").getByRole("button", { name: "Schedule", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${root}/auto-dm/new\\?post=`));
   await expect(page.getByLabel("Rule name")).toHaveValue("Prayer night guide");
   await expect(page.getByTestId("step-trigger").getByRole("combobox", { name: "A Harvest post" })).toHaveValue(/[0-9a-f-]{36}/);

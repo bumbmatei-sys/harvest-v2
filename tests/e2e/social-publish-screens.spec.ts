@@ -196,7 +196,11 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
 
   // ---- Composer: rings -----------------------------------------------------------------------------------------------
   await page.goto(`${base}/compose`);
-  await expect(page.getByRole("heading", { name: "Planner", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "New post", level: 1 })).toBeVisible();
+  const options = async () => { const toggle = page.getByTestId("composer").getByRole("button", { name: "Post options" }); if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click(); };
+  const menuItem = async (name: string) => { await page.getByRole("button", { name: "More actions" }).click(); return page.getByRole("menuitem", { name }); };
+  const choose = async (name: string) => (await menuItem(name)).click();
+  await options();
   await expect(page.getByTestId("type-note")).toContainText("Article: connect a blog to use this.");
   await expect(page.getByRole("radio", { name: "Article" })).toBeDisabled();
   const ring = (platform: string) => page.locator(`button[data-platform="${platform}"]`);
@@ -238,7 +242,8 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   await expect(ring("twitter")).toHaveAttribute("data-tone", "over");
   await expect(ring("instagram")).toHaveAttribute("data-tone", "ok");
   await expect(page.getByTestId("blocked-reason")).toContainText(/Fix \d+ issues?/);
-  await expect(page.getByRole("button", { name: "Publish now" })).toHaveAttribute("aria-disabled", "true");
+  await expect(await menuItem("Publish now")).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Escape");
   await ring("twitter").hover();
   await expect(popup("twitter")).toContainText("Over by 10");
   await snap(page, "composer-over-limit-1280-light");
@@ -259,35 +264,42 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   await page.getByRole("button", { name: "Move photo-square.jpg later" }).click();
   await expect(page.getByTestId("media-item").first()).toContainText("photo-wide.jpg");
   const cardOf = (platform: string) => page.locator(`[data-testid="destination-card"][data-platform="${platform}"]`);
-  const ensureOpen = async (platform: string) => { const trigger = cardOf(platform).getByRole("button").first(); if ((await trigger.getAttribute("aria-expanded")) !== "true") await trigger.click(); };
-  // Accepted and rejected media live in each platform's panel; opening it is part of the check.
-  const status = (platform: string) => { const card = cardOf(platform); return card; };
-  for (const platform of ["instagram", "twitter"]) await ensureOpen(platform);
+  const ensureOpen = async (platform: string) => { await page.getByTestId("composer-preview").getByRole("radio", { name: platformLabels[platform as keyof typeof platformLabels], exact: true }).click(); await expect(cardOf(platform)).toBeVisible(); };
+  // Accepted and rejected media live in each network's panel, under its preview tab; opening it is part of the check.
+  const status = (platform: string) => cardOf(platform);
+  await ensureOpen("instagram");
   await expect(status("instagram").locator('[data-media-state="accepted"]')).toHaveCount(2);
   await expect(page.getByTestId("blocked-reason")).toHaveCount(0);
+  await ensureOpen("twitter");
   await expect(status("twitter").locator('[data-media-state="accepted"]')).toHaveCount(2);
+  await page.getByRole("radio", { name: "All", exact: true }).click();
   await page.getByTestId("media-input").setInputFiles([file("sermon-vertical.mp4", "video/mp4", 5000)]);
   await expect(page.getByTestId("media-item")).toHaveCount(3);
   // Images and a video together: X rejects the mix with a reason, Instagram accepts it, Bluesky takes at most four items.
+  await ensureOpen("twitter");
   await expect(status("twitter").locator('[data-media-state="rejected"]').first()).toContainText("Images and videos cannot be mixed here.");
-  await expect(status("instagram").locator('[data-media-state="accepted"]')).toHaveCount(3);
   await expect(status("twitter")).toContainText("3 / 4 items");
+  await ensureOpen("instagram");
+  await expect(status("instagram").locator('[data-media-state="accepted"]')).toHaveCount(3);
   await expect(page.getByTestId("blocked-reason")).toContainText("Fix");
   await snap(page, "composer-media-rejected-1280-light");
   await tapTargets(page, '[data-testid="media-item"] button');
-  await audit(page, "composer-media", { restore: async () => { await rebuild(sunday, ["photo-square.jpg", "photo-wide.jpg", "sermon-vertical.mp4"]); await ensureOpen("instagram"); await ensureOpen("twitter"); } });
+  await audit(page, "composer-media", { restore: async () => { await rebuild(sunday, ["photo-square.jpg", "photo-wide.jpg", "sermon-vertical.mp4"]); await ensureOpen("instagram"); } });
   // A file type that is not allowed never uploads.
   await page.getByTestId("media-input").setInputFiles([file("notes.exe", "application/x-msdownload", 100)]);
   await expect(page.getByText("This file type cannot be attached.")).toBeVisible();
   await page.getByRole("button", { name: "Dismiss" }).click();
   // Take the video off X: the mix is gone and the post is clean there. Dropping it from the post's other accounts is the person's call.
   await page.getByRole("button", { name: "Remove sermon-vertical.mp4" }).click();
+  await ensureOpen("twitter");
   await expect(status("twitter").locator('[data-media-state="accepted"]')).toHaveCount(2);
   await expect(page.getByTestId("blocked-reason")).toHaveCount(0);
 
   // ---- Each platform and options ----------------------------------------------------------------------------------------
   const row = (name: string) => page.getByTestId("option-row").filter({ hasText: name });
   const setOptions = async () => {
+    await page.getByTestId("composer-preview").getByRole("radio", { name: "All", exact: true }).click();
+    await options();
     await row("First comment").getByRole("switch").click();
     await row("First comment").getByRole("textbox").fill("Directions are in our bio.");
     await row("Auto repost").getByRole("switch").click();
@@ -298,8 +310,8 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
     await expect(cardOf("instagram").getByLabel("Include photo-wide.jpg")).toBeChecked();
     await expect(cardOf("instagram").getByRole("radio", { name: "Reel" })).toBeVisible();
     await ensureOpen("twitter");
-    await cardOf("twitter").getByLabel("Custom text for X").click();
-    await cardOf("twitter").getByRole("textbox", { name: "Text for X" }).fill("Worship Sunday 10am. All welcome.");
+    await page.getByTestId("version-line").getByRole("button", { name: "Write its own text" }).click();
+    await page.getByRole("textbox", { name: "Text for X" }).fill("Worship Sunday 10am. All welcome.");
     await expect(cardOf("twitter")).toContainText("About 33 of 280".replace(" of ", " / "));
     await expect(ring("twitter")).toContainText("About 33 / 280");
   };
@@ -310,7 +322,7 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   await audit(page, "composer-options", { restore: async () => { await rebuild(sunday, ["photo-square.jpg", "photo-wide.jpg"]); await setOptions(); } });
 
   // Save a draft (it stays in the drafts panel) and reopen it.
-  await page.getByRole("button", { name: "Save draft" }).click();
+  await choose("Save draft");
   await expect(page.getByTestId("composer-notice")).toContainText("Draft saved.");
   await expect(page.getByTestId("draft-count")).toHaveText("1");
   const draftId = ((await (await page.request.get(`${api}/drafts`)).json()).drafts[0].id) as string;
@@ -321,7 +333,7 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   await expect(ring("twitter")).toHaveAttribute("aria-checked", "true");
 
   // ---- Publish now: review step, then per-destination results ----------------------------------------------------------------
-  const openReview = async () => { await page.getByRole("button", { name: "Publish now" }).click(); await expect(page.getByTestId("review-dialog")).toBeVisible(); };
+  const openReview = async () => { await choose("Publish now"); await expect(page.getByTestId("review-dialog")).toBeVisible(); };
   await overlayShots(page, "publish-review", async () => { await page.goto(`${base}/compose?draft=${draftId}`); await expect(page.getByLabel("Post text")).toHaveValue(sunday); },
     openReview, async () => { await page.getByTestId("review-dialog").getByRole("button", { name: "Back" }).click(); }, desktopOnly);
   await page.goto(`${base}/compose?draft=${draftId}`);
@@ -350,18 +362,20 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   const local = (date: Date) => date.toISOString().slice(0, 16);
   await ring("twitter").click(); await ring("bluesky").click();
   await page.getByLabel("Post text").fill("Midweek prayer meeting, Wednesday 7pm.");
-  await page.getByRole("button", { name: "Schedule", exact: true }).click();
+  await page.getByTestId("when-row").click();
   const scheduleDialog = page.getByRole("dialog", { name: "Schedule post" });
   await scheduleDialog.getByLabel("Time zone").selectOption("UTC");
   await scheduleDialog.getByLabel("Date and time").fill(local(future));
   await snap(page, "schedule-dialog-1280-light");
-  await scheduleDialog.getByRole("button", { name: "Schedule", exact: true }).click();
+  await scheduleDialog.getByRole("button", { name: "Set time" }).click();
+  await page.getByTestId("composer-header").getByRole("button", { name: "Schedule", exact: true }).click();
   await expect(page.getByTestId("composer-notice")).toContainText("Post scheduled.");
   await ring("twitter").click(); await ring("bluesky").click();
   await page.getByLabel("Post text").fill("Youth night this Friday!");
-  await page.getByRole("button", { name: "Schedule", exact: true }).click();
+  await page.getByTestId("when-row").click();
   await scheduleDialog.getByRole("radio", { name: "Next free slot" }).click();
-  await scheduleDialog.getByRole("button", { name: "Schedule", exact: true }).click();
+  await scheduleDialog.getByRole("button", { name: "Set time" }).click();
+  await page.getByTestId("composer-header").getByRole("button", { name: "Schedule", exact: true }).click();
   await expect(page.getByTestId("composer-notice")).toContainText("Post scheduled.");
 
   // ---- Queue ----------------------------------------------------------------------------------------------------------------------

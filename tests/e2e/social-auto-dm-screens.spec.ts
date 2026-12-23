@@ -221,6 +221,7 @@ test("social auto-dm: empty states, rules, editor, review, test mode, activity, 
   await page.goto(`/workspaces/${tenant}/social/compose`);
   await page.locator('button[data-platform="facebook"]').click();
   await page.getByLabel("Post text").fill("Prayer night is Wednesday at 7. Comment PRAYER and we will send the details.");
+  await page.getByRole("button", { name: "Post options" }).click();
   const row = page.getByTestId("option-row").filter({ hasText: "Auto-DM people who comment a keyword" });
   await expect(row).toHaveAttribute("data-state", "off");
   await row.getByRole("switch").click();
@@ -230,8 +231,7 @@ test("social auto-dm: empty states, rules, editor, review, test mode, activity, 
   await row.getByLabel("Reply", { exact: true }).fill("Wednesday 7pm in the main hall. Doors open at 6:30.");
   await row.getByRole("checkbox").check();
   await expect(page.getByTestId("blocked-reason")).toHaveCount(0, { timeout: 15_000 });
-  await page.getByRole("button", { name: "More ways to schedule" }).click();
-  await page.getByRole("menuitem", { name: "Next free slot" }).click();
+  await page.getByTestId("composer-header").getByRole("button", { name: "Schedule", exact: true }).click();
   await expect(page.getByText("Auto-DM rule created. It is off.")).toBeVisible();
   const created = ((await (await page.request.get(`${api}/auto-dm`)).json()).rules as { id: string; postId: string | null; name: string; enabled: boolean }[]).find((item) => item.postId);
   expect(created?.name).toBe("Comment keyword: prayer"); expect(created?.enabled).toBe(false);

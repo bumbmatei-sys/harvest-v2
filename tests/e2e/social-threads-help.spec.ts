@@ -45,7 +45,8 @@ test("split into a thread on a computer: both networks get the right words", asy
   for (const platform of ["twitter", "facebook"]) await page.locator(`button[data-platform="${platform}"]`).click();
   await page.getByLabel("Post text").fill(long);
   await splitAndChoose(page, page.getByTestId("composer"));
-  await page.getByRole("button", { name: "Save draft" }).click();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Save draft" }).click();
   await expect(page.getByTestId("composer-notice")).toContainText("Draft saved.");
   const drafts = (await (await page.request.get(`/api/workspaces/${tenant}/social/drafts?limit=5`)).json()).drafts as { id: string }[];
   const saved = (await (await page.request.get(`/api/workspaces/${tenant}/social/drafts/${drafts[0].id}`)).json()).draft.document as { content: string; thread: string[]; variants: { facebook: { content: string } } };

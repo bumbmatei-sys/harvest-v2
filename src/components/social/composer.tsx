@@ -1,43 +1,32 @@
 "use client";
 import Link from "next/link";
-import { PhoneThread, PhoneThreadAdd } from "@/components/social/phone/phone-thread";
-import { ThreadHelp } from "@/components/social/thread-help";
-import { addThreadPart, setThreadParts, threadOffered, threadPartCount, threadParts } from "@/lib/social/phone-composer";
-import { maxThreadParts } from "@/lib/social/platforms";
+import { DesktopComposer } from "@/components/social/desktop-composer";
+import { formatWhen } from "@/lib/social/time";
+import { joinParts } from "@/lib/social/join";
 import { backHref, parseBack, readWork } from "@/lib/social/compose-return";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CalendarClock, ChevronDown, Laugh, Save, Send, ShieldAlert } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { ShieldAlert } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Textarea } from "@/components/ui/textarea";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { EmptyState } from "@/components/empty-state";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { StatusBadge } from "@/components/status-badge";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { socialApi, SocialApiError, type Delivery, type DestinationPreview, type Target } from "@/lib/social/api";
 import { autoDmApi } from "@/lib/social/auto-dm-api";
 import { autoDmReady, commentRuleFor, emptyComposerAutoDm, supportsAutoDm, type ComposerAutoDm } from "@/lib/social/auto-dm-composer";
-import { buildDocument, destinationOf, emptyComposer, mediaMode, ringFor, stateFromDocument, uploading, type Attachment, type ComposerState, type DestinationState } from "@/lib/social/composer-state";
+import { buildDocument, emptyComposer, mediaMode, stateFromDocument, uploading, type Attachment, type ComposerState, type DestinationState } from "@/lib/social/composer-state";
 import { mediaKind } from "@/lib/social/media";
 import { acceptsMime, PutError, uploadMedia } from "@/lib/social/media-upload";
 import { notify } from "@/lib/toast";
-import { ComposerPreview } from "@/components/social/composer-preview";
 import { DeliveryResults } from "@/components/social/delivery-results";
-import { DestinationCard } from "@/components/social/destination-card";
 import { DraftsPanel } from "@/components/social/drafts-panel";
-import { MediaStrip } from "@/components/social/media-strip";
-import { ConnectCircle, PlatformRing } from "@/components/social/platform-ring";
 import { SettingsLink } from "@/components/settings/settings-link";
-import { OptionRows } from "@/components/social/option-rows";
 import { ReviewDialog } from "@/components/social/review-dialog";
 import { ScheduleDialog } from "@/components/social/schedule-dialog";
 import { ScheduleManager } from "@/components/social/schedule-manager";
-import { SocialHeader, SocialToolbar } from "@/components/social/social-nav";
+import { SocialHeader } from "@/components/social/social-nav";
 import { useReason } from "@/components/social/use-reason";
 import { useAutoDmReason } from "@/components/social/auto-dm/use-auto-dm";
 import { useSocialData } from "@/components/social/use-social-data";
@@ -49,18 +38,17 @@ import { browserTimeZone } from "@/lib/social/time";
 const emoji = ["🙏", "✝️", "❤️", "🙌", "😊", "🎉", "📖", "🕊️", "🌟", "🔥", "👏", "💛", "☀️", "🌿", "🎶", "📣", "📅", "📍", "✨", "😇", "🤝", "💬", "🙂", "😍"];
 
 export function Composer({ tenantId, initialDraftId, ministryName = null, initialText = "" }: { tenantId: string; initialDraftId: string | null; ministryName?: string | null; initialText?: string }) {
-  const threadText = useTranslations("SocialPublish.thread");
-  const t = useTranslations("SocialPublish.composer"), reason = useReason(), autoReason = useAutoDmReason(), router = useRouter(), params = useSearchParams();
+  const locale = useLocale(), t = useTranslations("SocialPublish.composer"), reason = useReason(), autoReason = useAutoDmReason(), router = useRouter(), params = useSearchParams();
   const data = useSocialData(tenantId), api = useMemo(() => socialApi(tenantId), [tenantId]), phone = useIsMobile();
   const [state, setState] = useState<ComposerState>(() => { // opened for an Auto-DM rule: its account is already picked
     const from = parseBack(params.get("back")), account = from?.kind === "rule" && !initialDraftId ? readWork<{ connectionId?: string }>(tenantId, from)?.connectionId : null;
     return { ...emptyComposer(), content: initialText, ...(account ? { connectionIds: [account] } : {}) };
   }), [draft, setDraft] = useState<{ id: string; version: number } | null>(null);
   const [previews, setPreviews] = useState<DestinationPreview[]>([]), [previewing, setPreviewing] = useState(false);
-  const [open, setOpen] = useState<Record<string, boolean>>({}), [busy, setBusy] = useState<"" | "save" | "schedule" | "publish">("");
+  const [busy, setBusy] = useState<"" | "save" | "schedule" | "publish">("");
   const [error, setError] = useState(""), [notice, setNotice] = useState<{ kind: "saved" | "scheduled"; id?: string } | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false), [manageOpen, setManageOpen] = useState(false), [draftsOpen, setDraftsOpen] = useState(false);
-  const [manageNew, setManageNew] = useState(false);
+  const [manageNew, setManageNew] = useState(false), [asking, setAsking] = useState<"when" | "schedule">("schedule"), [savedText, setSavedText] = useState("");
   const newSchedule = () => { setManageNew(true); setManageOpen(true); };
   const [review, setReview] = useState<{ token: string; expiresAt: string; destinations: DestinationPreview[]; version: number } | null>(null);
   const [result, setResult] = useState<{ id: string; version: number; deliveries: Delivery[] } | null>(null), [retrying, setRetrying] = useState<string | null>(null);
@@ -70,6 +58,8 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   const backAccount = () => back?.kind === "rule" ? readWork<{ connectionId?: string }>(tenantId, back)?.connectionId ?? null : null;
   // "Write for this day" in the planner: the day is already chosen when the time is asked for.
   const on = params.get("on"), onDay = on && /^\d{4}-\d{2}-\d{2}$/.test(on) && !Number.isNaN(Date.parse(`${on}T09:00`)) ? on : null;
+  // The computer's When row: a chosen time, or (null) the next free slot of the chosen schedule.
+  const [whenTarget, setWhenTarget] = useState<Target | null>(() => onDay ? { kind: "time", scheduledFor: new Date(`${onDay}T09:00`).toISOString(), timezone: browserTimeZone() } : null);
   const autoDmRef = useRef(autoDm);
   useEffect(() => { autoDmRef.current = autoDm; });
   const controllers = useRef(new Map<string, AbortController>());
@@ -144,7 +134,6 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   });
   const setDestination = (platform: keyof ComposerState["destinations"], next: DestinationState) => setState((current) => ({ ...current, destinations: { ...current.destinations, [platform]: next } }));
   const toggle = (id: string) => setState((current) => ({ ...current, connectionIds: current.connectionIds.includes(id) ? current.connectionIds.filter((entry) => entry !== id) : [...current.connectionIds, id] }));
-  const insertEmoji = (value: string) => setState((current) => ({ ...current, content: current.content + value }));
 
   const postFor = (deliveries: readonly Delivery[]) => (deliveries.find((delivery) => delivery.connectionId === backAccount()) ?? deliveries[0])?.id ?? null;
 
@@ -155,8 +144,10 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   const blockedText = uploading(state) ? t("blockedUploading") : selected.length === 0 ? t("blockedNoAccount") : !state.content.trim() && state.attachments.length === 0 ? t("blockedEmpty") : previewing ? t("blockedChecking")
     : issues.length ? t("blockedIssues", { count: issues.length }) : autoDmBlocked ? t("blockedAutoDm") : "";
 
+  const writtenNow = JSON.stringify(buildDocument(state, data.connections));
   async function persist() {
     const body = buildDocument(stateRef.current, data.connections);
+    setSavedText(JSON.stringify(body));
     if (!draft) { const created = await api.saveDraft(body); setDraft({ id: created.draft.id, version: created.draft.version }); return { id: created.draft.id, version: created.draft.version }; }
     const saved = await api.change(draft.id, { action: "save", version: draft.version, document: body });
     setDraft({ id: saved.draft.id, version: saved.draft.version }); return { id: saved.draft.id, version: saved.draft.version };
@@ -178,7 +169,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
     }
     setAutoDm(emptyComposerAutoDm());
   }
-  const reset = () => { setState(emptyComposer(state.type)); setDraft(null); setPreviews([]); data.reload(); if (initialDraftId) router.replace(`/workspaces/${tenantId}/social/compose`); };
+  const reset = () => { setWhenTarget(null); setState(emptyComposer(state.type)); setDraft(null); setPreviews([]); data.reload(); if (initialDraftId) router.replace(`/workspaces/${tenantId}/social/compose`); };
   async function doSchedule(target: Target) {
     await run("schedule", async () => { const saved = await persist(); const done = await api.change(saved.id, { action: "schedule", version: saved.version, target }); void createAutoDmRules(done.draft.destinations); reset(); setNotice({ kind: "scheduled", id: done.draft.id });
       notify.success(t("scheduledToast")); if (back) router.push(backHref(tenantId, back, postFor(done.draft.destinations))); });
@@ -213,7 +204,6 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   }
 
   const tz = browserTimeZone();
-  const toolbarProps = { schedules: data.schedules, schedule, onSchedule: setSchedule, onManage: () => setManageOpen(true), draftCount: data.drafts.length, onDrafts: () => setDraftsOpen(true) };
   if (data.state === "loading") return <div className="space-y-4" aria-busy="true"><Skeleton className="h-16 w-full" /><Skeleton className="h-64 w-full" /></div>;
   const frame = (body: React.ReactNode) => <div className="min-w-0 space-y-4"><SocialHeader tenantId={tenantId} active="compose" zone={tz} />{body}</div>;
   if (data.state === "unavailable") return frame(<EmptyState icon={ShieldAlert} title={t("unavailableTitle")} description={t("unavailable")} solid />);
@@ -222,18 +212,6 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
 
   const typeSupported = (type: ComposerState["type"]) => data.connections.some((connection) => connection.availability === "available" && connection.capabilities.postTypes[type] !== "unavailable");
   const off = blocked || busy !== "";
-  const actions = <>
-    <Button type="button" variant="outline" size="responsive" aria-disabled={busy !== "" || undefined} onClick={saveDraft}><Save aria-hidden="true" />{t("saveDraft")}</Button>
-    <div className="inline-flex" role="group" aria-label={t("schedule")}>
-      <Button type="button" variant="outline" size="responsive" className="rounded-r-none" aria-disabled={off || undefined} onClick={() => { if (!off) setScheduleOpen(true); }}><CalendarClock aria-hidden="true" />{t("schedule")}</Button>
-      <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="outline" size="icon-responsive" className="-ml-px rounded-l-none" aria-label={t("scheduleMore")} aria-disabled={off || undefined}><ChevronDown aria-hidden="true" /></Button></DropdownMenuTrigger>
-        <DropdownMenuContent align="end"><DropdownMenuItem disabled={off} className="min-h-11 lg:min-h-8" onSelect={() => setScheduleOpen(true)}>{t("pickTime")}</DropdownMenuItem>
-          <DropdownMenuItem disabled={off} className="min-h-11 lg:min-h-8" onSelect={() => void doSchedule({ kind: "next", ...(schedule ? { scheduleId: schedule } : {}) })}>{t("nextSlot")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
-    </div>
-    <Button type="button" size="responsive" aria-disabled={off || undefined} onClick={() => { if (!off) startPublish(); }}><Send aria-hidden="true" />{t("publishNow")}</Button>
-  </>;
-  const chosenPlatforms = selected.map((connection) => connection.platform);
-  const tiktok = selected.find((connection) => connection.platform === "tiktok");
   const mode = mediaMode(state.attachments.filter((item) => item.phase === "ready"));
   // Shared by both layouts: the review step, the schedule manager and the drafts list.
   const overlays = <>
@@ -270,57 +248,23 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
       onToggle={toggle} onSaveDraft={saveDraft} onPublishNow={startPublish} onConfirmSchedule={doSchedule} typeSupported={typeSupported} reasonFor={reasonFor} onDestination={setDestination} />
     {overlays}
   </>;
-  return <div className="min-w-0 space-y-4">
-    <SocialHeader tenantId={tenantId} active="compose" zone={tz} />
-    <SocialToolbar {...toolbarProps}>{draft && <StatusBadge tone="neutral" label={t("draft")} />}{actions}</SocialToolbar>
-    {blockedText && <p role="status" className="text-sm text-muted-foreground" data-testid="blocked-reason">{blockedText}</p>}
-    {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-    {noticeView}
-    {resultsView}
-    <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
-      <section className="min-w-0 space-y-4 rounded-xl border bg-card p-4" aria-label={t("title")} data-testid="composer">
-        <div className="space-y-1">
-          <ToggleGroup type="single" variant="outline" value={state.type} aria-label={t("postType")} onValueChange={(value) => { if (value) setState((current) => ({ ...current, type: value as ComposerState["type"] })); }}>
-            <ToggleGroupItem value="post" className="min-h-11 px-4 lg:min-h-9">{t("types.post")}</ToggleGroupItem>
-            <ToggleGroupItem value="article" disabled className="min-h-11 px-4 lg:min-h-9">{t("types.article")}</ToggleGroupItem>
-            <ToggleGroupItem value="story" disabled={!typeSupported("story")} className="min-h-11 px-4 lg:min-h-9">{t("types.story")}</ToggleGroupItem>
-          </ToggleGroup>
-          <p className="text-xs text-muted-foreground" data-testid="type-note">{t("articleNote")}{!typeSupported("story") && ` ${t("storyNote")}`}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t("postTo")}>
-          <span className="mr-1 text-sm font-medium" id="post-to">{t("postTo")}</span>
-          {data.connections.map((connection) => {
-            const name = connection.displayName ?? platformLabels[connection.platform];
-            const disabledReason = reasonFor(connection);
-            return <PlatformRing key={connection.id} platform={connection.platform} accountName={name} count={ringFor(state, connection.platform)} selected={state.connectionIds.includes(connection.id)} disabledReason={disabledReason} onToggle={() => toggle(connection.id)} />;
-          })}
-          <ConnectCircle href={`/workspaces/${tenantId}/social/accounts`} label={t("connectAnother")} />
-        </div>
-        <MediaStrip attachments={state.attachments} onFiles={addFiles} onMove={moveAttachment} onRemove={removeAttachment} onCancel={removeAttachment} onAlt={(key, altText) => patchAttachment(key, { altText })}
-          toolbar={<Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon-responsive" aria-label={t("emoji")}><Laugh aria-hidden="true" /></Button></PopoverTrigger>
-            <PopoverContent className="w-64"><div className="grid grid-cols-6 gap-1" role="group" aria-label={t("emoji")}>{emoji.map((value) => <button key={value} type="button" onClick={() => insertEmoji(value)} className="min-h-11 rounded-md text-xl outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-9">{value}</button>)}</div></PopoverContent></Popover>}>
-          {state.thread.length > 0 && state.type === "post" ? <PhoneThread parts={threadParts(state, null)} onChange={(parts) => setState((current) => setThreadParts(current, null, parts))}
-            label={(index, total) => threadText("part", { index: index + 1, total })} placeholder={() => t("placeholder")}
-            count={(text) => threadPartCount(text, chosenPlatforms, state.type, "none")} />
-          : <Textarea id="post-text" aria-label={t("text")} placeholder={t("placeholder")} value={state.content} onChange={(event) => setState((current) => ({ ...current, content: event.target.value }))}
-            className="min-h-32 resize-y border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent" />}
-        </MediaStrip>
-        {threadOffered(state.type, chosenPlatforms) && threadParts(state, null).length < maxThreadParts && <PhoneThreadAdd onAdd={() => setState((current) => addThreadPart(current, null))} />}
-        <ThreadHelp state={state} platforms={chosenPlatforms} onChange={(next) => setState(next)} onOpenNetwork={(platform) => { const target = selected.find((connection) => connection.platform === platform); if (target) setOpen((current) => ({ ...current, [target.id]: true })); }} />
-        <OptionRows tenantId={tenantId} autoDm={autoDm} onAutoDm={setAutoDm} connections={selected} type={state.type} mode={mode} shared={state.shared} onShared={(shared) => setState((current) => ({ ...current, shared }))}
-          tiktok={tiktok ? destinationOf(state, "tiktok").options : undefined} onTiktok={(patch) => setDestination("tiktok", { ...destinationOf(state, "tiktok"), options: { ...destinationOf(state, "tiktok").options, ...patch } })} />
-      </section>
-      <aside className="min-w-0 space-y-4" aria-label={t("preview")}>
-        <ComposerPreview state={state} connections={data.connections} previews={shownPreviews} />
-        <section className="space-y-2" aria-labelledby="each-platform"><h2 id="each-platform" className="text-sm font-semibold">{t("eachPlatform")}</h2>
-          {selected.length === 0 ? <p className="rounded-lg border border-dashed p-3 text-sm text-muted-foreground">{t("noneSelected")}</p> : <div className="space-y-2">
-            {selected.map((connection) => <DestinationCard key={connection.id} connection={connection} type={state.type} state={destinationOf(state, connection.platform)} count={ringFor(state, connection.platform)}
-              attachments={state.attachments} preview={shownPreviews.find((item) => item.account.id === connection.id)} open={open[connection.id] ?? false}
-              onOpenChange={(value) => setOpen((current) => ({ ...current, [connection.id]: value }))} onChange={(next) => setDestination(connection.platform, next)} />)}</div>}
-        </section>
-      </aside>
-    </div>
-    <ScheduleDialog key={String(scheduleOpen)} open={scheduleOpen} onOpenChange={setScheduleOpen} title={t("scheduleTitle")} confirmLabel={t("scheduleConfirm")} initialIso={onDay ? new Date(`${onDay}T09:00`).toISOString() : undefined} onNew={newSchedule} schedules={data.schedules} scheduleId={schedule || undefined} onConfirm={doSchedule} />
+  const when = whenTarget?.kind === "time" ? formatWhen(whenTarget.scheduledFor, whenTarget.timezone, locale)
+      : whenTarget || data.schedules.length ? joinParts([t("nextSlot"), data.schedules.find((item) => item.id === schedule)?.name ?? ""], ", ") : t("chooseATime");
+  // Schedule does what the When row says; with nothing to go by yet it asks first.
+  const scheduleNow = () => {
+    if (whenTarget) void doSchedule(whenTarget).catch(() => undefined);
+    else if (data.schedules.length) void doSchedule({ kind: "next", ...(schedule ? { scheduleId: schedule } : {}) }).catch(() => undefined);
+    else { setAsking("schedule"); setScheduleOpen(true); }
+  };
+  return <>
+    <DesktopComposer tenantId={tenantId} editing={draft !== null} saved={draft !== null && savedText === writtenNow} connections={data.connections} state={state} setState={setState} selected={selected} mode={mode} previews={shownPreviews}
+      autoDm={autoDm} onAutoDm={setAutoDm} blockedText={blockedText} off={off} busy={busy !== ""} error={error} notice={noticeView} results={resultsView} emoji={emoji} when={when}
+      onWhen={() => { setAsking("when"); setScheduleOpen(true); }} onSchedule={scheduleNow} onSaveDraft={saveDraft} onPublishNow={startPublish} onDrafts={() => setDraftsOpen(true)} draftCount={data.drafts.length}
+      onManage={() => setManageOpen(true)} onToggle={toggle} reasonFor={reasonFor} typeSupported={typeSupported} onDestination={setDestination}
+      onFiles={addFiles} onMove={moveAttachment} onRemove={removeAttachment} onAlt={(key, altText) => patchAttachment(key, { altText })} />
+    <ScheduleDialog key={String(scheduleOpen)} open={scheduleOpen} onOpenChange={setScheduleOpen} title={t("scheduleTitle")} confirmLabel={asking === "when" ? t("setTime") : t("scheduleConfirm")}
+      initialIso={whenTarget?.kind === "time" ? whenTarget.scheduledFor : undefined} onNew={newSchedule} schedules={data.schedules} scheduleId={schedule || undefined}
+      onConfirm={async (target) => { if (asking === "schedule") { await doSchedule(target); return; } setWhenTarget(target); if (target.kind === "next") setSchedule(target.scheduleId ?? ""); }} />
     {overlays}
-  </div>;
+  </>;
 }

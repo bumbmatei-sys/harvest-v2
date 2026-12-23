@@ -2169,7 +2169,7 @@
     "noTasksYet": "No tasks yet",
     "noTasksYetHelp": "Add a follow-up for your team.",
     "noTasksYetViewer": "Tasks your team adds will appear here",
-        "noMatchingTasks": "No matching tasks",
+    "noMatchingTasks": "No matching tasks",
     "noMatchingTasksHelp": "Try another search or reset the filters.",
     "nothingAssignedToYou": "Nothing assigned to you",
     "nothingAssignedToYouHelp": "Open tasks assigned to you will appear here.",
@@ -5457,7 +5457,22 @@
         "ruleLink": "Back to the rule",
         "ad": "Writing a post to boost.",
         "adLink": "Back to the ad"
-      }
+      },
+      "newPost": "New post",
+      "editPost": "Edit post",
+      "savedState": "Saved",
+      "unsavedState": "Not saved yet",
+      "toPlanner": "Back to the planner",
+      "undo": "Undo",
+      "redo": "Redo",
+      "moreActions": "More actions",
+      "manageSchedules": "Posting schedules",
+      "accountsPage": "Social accounts",
+      "firstComment": "First comment",
+      "options": "Post options",
+      "when": "When",
+      "setTime": "Set time",
+      "chooseATime": "Choose a time"
     },
     "destination": {
       "unavailableOn": "Not available on {platform}",
@@ -5973,6 +5988,14 @@
       "everything": "Everything as one post",
       "tooLongWhole": "Everything would be too long for {platform}.",
       "choice": "What {platform} gets"
+    },
+    "version": {
+      "same": "Same as the others",
+      "own": "Own version for {platform}",
+      "writeOwn": "Write its own text",
+      "useShared": "Use the shared text again",
+      "usingShared": "Using the shared text.",
+      "textFor": "Text for {platform}"
     }
   },
   "SocialAutoDm": {
@@ -15536,7 +15559,11 @@
       "percent": "{value}%",
       "noProjectTasks": "No tasks yet",
       "document": "Document",
-      "pinKinds": { "person": "Person", "project": "Project", "form": "Form" }
+      "pinKinds": {
+        "person": "Person",
+        "project": "Project",
+        "form": "Form"
+      }
     },
     "savedDraft": "Saved draft",
     "listing": {
