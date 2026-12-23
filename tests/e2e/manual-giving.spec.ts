@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Browser, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
@@ -124,6 +124,18 @@ test("gifts: record, correct and refund a general gift; receipt and statement wi
   await expect(table.getByRole("row").filter({ hasText: "+€25.00" })).toContainText("Reversed");
   await audit(page, "gifts-1440", false);
 
+  // Export: the list as searched, and a year by donor.
+  await page.locator("[data-gifts-export]").click();
+  await expect(page.getByRole("menuitem", { name: `Donor totals ${new Date().getUTCFullYear()}` })).toBeVisible();
+  await page.screenshot({ path: `${dir}/gifts-1440-export-light.png` });
+  const downloading = page.waitForEvent("download");
+  await page.getByRole("menuitem", { name: "Export gifts" }).click();
+  const file = await downloading;
+  expect(file.suggestedFilename()).toBe("gifts.csv");
+  const saved = await readFile(await file.path(), "utf8");
+  expect(saved).toContain("Date,Donor,Email,Amount,Currency");
+  expect(saved).toContain("Ana Popescu");
+
   // The detail sheet: a reversed gift keeps only its receipt.
   await table.getByRole("row").filter({ hasText: "+$60.00" }).getByRole("button", { name: "Gift", exact: true }).click();
   const sheet = page.locator("[data-ledger-entry]");
@@ -187,6 +199,12 @@ test("gifts: record, correct and refund a general gift; receipt and statement wi
   await expect(phone.locator("[data-ledger-phone-rows]")).toBeVisible();
   await expect(phone.locator("[data-phone-count]")).toHaveText("6 gifts");
   await audit(phone, "gifts-390", true);
+  if (await phone.locator("[data-phone-more]:visible").count()) {
+    await phone.locator("[data-phone-more]:visible").click();
+    await expect(phone.getByRole("link", { name: "Export gifts" })).toHaveAttribute("href", /\/giving\/gifts\/export$/);
+    await audit(phone, "gifts-390-export", true);
+    await phone.keyboard.press("Escape");
+  }
   await phone.locator("[data-ledger-row]").filter({ hasText: "+$60.00" }).click();
   await expect(phone.getByTestId("phone-detail-header")).toBeVisible();
   await phone.getByRole("button", { name: "Entry actions" }).click();

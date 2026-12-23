@@ -8,6 +8,7 @@ import { uuidInput } from "../lib/contact-input";
 import { loadLiveContact } from "./contacts";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
+import { identifierSearch } from "./crm-identifiers";
 
 export function requireGivingContactAccess(access: string) {
   if (!can(access, "contacts:read")) throw new AccessError(403, message("Errors.workspaceAccessDenied"));
@@ -25,6 +26,18 @@ export const giftWasReversed = sql`exists (
   select 1 from public.giving_ledger_entries r
   where (r.tenant_id, r.correction_of) = (g.tenant_id, g.id) and r.kind = 'reversal'
 )`;
+
+/**
+ * A ledger search condition on who gave: the donor's name, or their whole email address or its domain (addresses are sealed, so no part of one can
+ * match). Only for a reader of donors and contacts: for anyone else a gift is never found by its donor.
+ */
+export async function giftDonorSearch(tenant: string, q: string) {
+  const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
+  const address = q.includes("@") ? await identifierSearch(tenant, sql`c.id`, q) : undefined;
+  return sql`id in (select g.id from public.giving_ledger_entries g ${giftAttribution}
+    left join public.contacts c on c.tenant_id = g.tenant_id and c.id = ${giftContact} and c.erased_at is null
+    where g.tenant_id = ${tenant} and (coalesce(c.name, ${supporterName}) ilike ${like} ${address ? sql`or ${address}` : sql.empty()}))`;
+}
 
 export type GivingEntry = {
   id: string;

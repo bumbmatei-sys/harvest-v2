@@ -30,6 +30,12 @@ describe("CSV writing is formula-safe", () => {
     expect(csvCell("=HYPERLINK(\"http://x\",\"y\")")).toBe("\"'=HYPERLINK(\"\"http://x\"\",\"\"y\"\")\"");
     expect(csvLine(["a,b", 3, null, true])).toBe("\"a,b\",3,,true\r\n");
   });
+  it("keeps plain negative numbers as numbers and still guards anything more than a number", () => {
+    for (const number of ["-9.00", "-9", "-0.50", "12.50"]) expect(csvCell(number)).toBe(number);
+    expect(csvCell(-3)).toBe("-3");
+    for (const risky of ["-1+cmd", "-1.2.3", "- 9", " -9", "-9\n", "-.5", "-9,00", "+9", "-", "-1e5", "=-9"]) expect(formulaSafe(risky)).toBe(`'${risky}`);
+  });
+
   it("round-trips: import strips only the guard Harvest's export added", () => {
     expect(stripFormulaGuard("'=SUM(A1)")).toBe("=SUM(A1)");
     expect(stripFormulaGuard("'tis the season")).toBe("'tis the season");
