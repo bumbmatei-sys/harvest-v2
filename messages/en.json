@@ -1859,7 +1859,7 @@
     "noDate": "No date",
     "dealPages": "Journey card pages",
     "newDeal": "Add journey card",
-    "newDealDescription": "Track a gift, partnership or sale through your pipeline. Link it to an organization, a person or both.",
+    "newDealDescription": "Track a gift or partnership through your pipeline. Link it to an organization, a person or both.",
     "dealName": "Journey card name",
     "amountUsd": "Amount (USD)",
     "amountPlaceholder": "0.00",
@@ -1935,7 +1935,6 @@
     "moveStageUp": "Move {stage} up",
     "moveStageDown": "Move {stage} down",
     "stagesOf": "Stages of {pipeline}",
-    "stageKey": "Key",
     "stageKind": "Type",
     "stageKinds": {
       "open": "Open",
@@ -1949,7 +1948,7 @@
       "warning": "Warning",
       "destructive": "Alert"
     },
-    "stageDialogHelp": "Open stages count toward the pipeline value. Completed and Stopped close a journey card.",
+    "stageDialogHelp": "Completed and Stopped close a journey card.",
     "pipelineDialogHelp": "New pipelines start with the standard stages, which you can rename and reorder.",
     "stageName": "Stage name",
     "pipelineName": "Pipeline name",
@@ -2128,7 +2127,7 @@
     "taskList": "Tasks",
     "taskPages": "Task pages",
     "noTasksYet": "No tasks yet",
-    "noTasksYetHelp": "Add a follow-up here or from a {links, select, all {person, organization or deal} organizations {person or organization} cards {person or deal} other {person}}.",
+    "noTasksYetHelp": "Add a follow-up here or from a {links, select, all {person, organization or journey card} organizations {person or organization} cards {person or journey card} other {person}}.",
     "noTasksYetViewer": "Tasks your team adds will appear here.",
     "noMatchingTasks": "No matching tasks",
     "noMatchingTasksHelp": "Try another search or reset the filters.",
@@ -2233,7 +2232,7 @@
     },
     "empty": {
       "title": "Nothing to report in this period",
-      "description": "Figures appear here as {pipelines, select, off {tasks and contacts} other {deals, tasks and contacts}} are added."
+      "description": "Figures appear here as {pipelines, select, off {tasks and contacts} other {journey cards, tasks and contacts}} are added."
     },
     "error": {
       "message": "The report could not be loaded.",

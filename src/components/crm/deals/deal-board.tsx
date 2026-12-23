@@ -69,9 +69,7 @@ export function DealBoard({ tenantId, stages, deals, totals, writable, today }: 
   const columns: KanbanColumn[] = stages.map((stage) => {
     const cards = items.filter((item) => item.stageId === stage.id), loaded = deals.filter((item) => item.stageId === stage.id);
     const count = (totals[stage.id]?.count ?? 0) + cards.length - loaded.length;
-    const sum = (totals[stage.id]?.amount ?? 0) + cards.reduce((value, item) => value + Number(item.amount ?? 0), 0) - loaded.reduce((value, item) => value + Number(item.amount ?? 0), 0);
-    return { id: stage.id, title: stage.name, count, label: t("stageColumn", { stage: stage.name, count }), empty: t("noDealsInStage"), marker: <StageDot color={stage.color} />,
-      meta: sum > 0 ? money(sum) : null };
+    return { id: stage.id, title: stage.name, count, label: t("stageColumn", { stage: stage.name, count }), empty: t("noDealsInStage"), marker: <StageDot color={stage.color} /> };
   });
   const cards = items.map((deal) => ({ ...deal, column: deal.stageId, label: t("dealCardLabel", { deal: deal.name, stage: stageOf(deal.stageId)?.name ?? "" }) }));
   return <div className="space-y-2">

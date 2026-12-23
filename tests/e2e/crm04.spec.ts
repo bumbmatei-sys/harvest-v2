@@ -206,6 +206,8 @@ test("CRM-04: pipelines, deals, board moves, list, deal detail, related deals, s
   await expect(page.getByRole("region", { name: "Journey cards board" }).getByRole("heading")).toHaveText(["New", "Contacted", "Proposal", "Qualified", "Completed", "Stopped"]);
 
   // Responsive: tablet with the sidebar expanded, and a phone. The board scrolls inside itself only.
+  // With two pipelines the switcher joins the one row (stage chips, needs attention, filter); nothing wraps to a second line.
+  expect((await api(page, "post", `${apiRoot}/crm/pipelines`, { name: "Partners" })).status).toBe(201);
   for (const viewport of [{ width: 320, height: 800 }, { width: 390, height: 844 }, { width: 768, height: 900 }, { width: 1024, height: 900 }, { width: 1440, height: 1000 }]) {
     await page.setViewportSize(viewport);
     await page.context().addCookies([{ name: "sidebar_state", value: "true", url: origin }]);
@@ -214,6 +216,17 @@ test("CRM-04: pipelines, deals, board moves, list, deal detail, related deals, s
     if (viewport.width >= 1024) await expect(page.locator('[data-slot="sidebar"][data-state="expanded"]')).toBeVisible();
     expect((await expectBoardShell(page)).boardScrolls).toBe(true);
     await capture(page, `board-${viewport.width}-light`);
+    const row = page.getByRole("navigation", { name: "Filter by stage" }), filter = page.getByRole("button", { name: "Filter journey cards" });
+    const middles = await Promise.all([row.getByRole("button").first(), row.getByRole("button").last(), filter, page.getByRole("button", { name: "Pipeline", exact: true })]
+      .map((locator) => locator.evaluate((node) => { const box = node.getBoundingClientRect(); return Math.round((box.top + box.height / 2) / 10); })));
+    expect(Math.max(...middles) - Math.min(...middles), `one row at ${viewport.width}`).toBeLessThanOrEqual(1);
+    // From 1024px the filters are a dialog in the middle, not a drawer across the screen.
+    await filter.click();
+    const sheet = page.getByRole("dialog", { name: "Filter journey cards" });
+    await expect(sheet.getByRole("button", { name: "Show journey cards" })).toBeVisible();
+    if (viewport.width >= 1024) await expect.poll(async () => (await sheet.boundingBox())!.width).toBeLessThanOrEqual(450);
+    await page.keyboard.press("Escape");
+    await expect(sheet).toHaveCount(0);
     await page.goto(`${root}/crm/pipelines?mode=list`);
     await expect(page.getByRole("table", { name: "Journey cards" })).toBeVisible();
     await expectFullWidthShell(page);
