@@ -1,5 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
+import { recordGeneralGift } from "../../src/server/fundraising";
+import { changeMemberAccess } from "../../src/server/access";
 import { sql } from "drizzle-orm";
 import { users } from "../../src/db/schema";
 import { insertCampaign } from "../../src/server/campaigns";
@@ -10,14 +13,14 @@ import { createWorkspace } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
 
 // U07: a project report is drafted, reviewed and finished; its figures come from the project's records and money raised is for owners and admins.
-const owner = "report-owner", member = "report-member", viewer = "report-viewer", outsider = "report-outsider";
+const manager = "report-manager", owner = "report-owner", member = "report-member", viewer = "report-viewer", outsider = "report-outsider";
 let f: Awaited<ReturnType<typeof testDatabase>>, tenant: string, project: string;
 
 beforeAll(async () => {
   f = await testDatabase({ migrationOwner: true });
-  await f.db.insert(users).values([owner, member, viewer, outsider].map((id) => ({ id, name: id, email: `${id}@example.invalid` })));
+  await f.db.insert(users).values([manager, owner, member, viewer, outsider].map((id) => ({ id, name: id, email: `${id}@example.invalid` })));
   tenant = (await createWorkspace(f.db, owner, "Report fixture", "ministry_nonprofit")).tenantId;
-  await f.admin.query("insert into workspace_members (tenant_id, user_id, role_id) values ($1,$2,'member'), ($1,$3,'viewer')", [tenant, member, viewer]);
+  await f.admin.query("insert into workspace_members (tenant_id, user_id, role_id) values ($1,$2,'member'), ($1,$3,'viewer'), ($1,$4,'member')", [tenant, member, viewer, manager]);
   project = (await withTenant(f.db, owner, tenant, "campaigns:write", (tx, id) => insertCampaign(tx, owner, id, { name: "Report project", type: "custom_project" }, "report-project"))).id;
   await createCampaignTask(f.db, owner, tenant, project, { title: "Done thing", board: "general", status: "done" });
   await createCampaignTask(f.db, owner, tenant, project, { title: "Open thing", board: "general", status: "todo" });
@@ -38,7 +41,7 @@ it("goes from draft through review to a finished version that keeps its figures"
   await expect(changeCampaignReport(f.db, member, tenant, project, { action: "save", revision: 2, summary: "Changed" })).rejects.toMatchObject({ status: 409 });
   const done = await changeCampaignReport(f.db, owner, tenant, project, { action: "finish", revision: 2 });
   expect(done.open).toBeNull();
-  expect(done.finished).toMatchObject([{ version: 1, status: "finished", summary: "What happened.", figures: { tasks: { done: 1, total: 2 } }, raised: { raisedCents: "0" } }]);
+  expect(done.finished).toMatchObject([{ version: 1, status: "finished", summary: "What happened.", figures: { tasks: { done: 1, total: 2 } }, raised: [] }]);
   await createCampaignTask(f.db, owner, tenant, project, { title: "Later thing", board: "general", status: "todo" });
   const seen = await getCampaignReport(f.db, viewer, tenant, project);
   expect(seen.finished[0]).toMatchObject({ figures: { tasks: { total: 2 } }, raised: null });
@@ -47,6 +50,23 @@ it("goes from draft through review to a finished version that keeps its figures"
   expect(direct.rows).toEqual([]);
   const money = await withTenant(f.db, member, tenant, "campaigns:read", (tx) => tx.execute(sql`select * from campaign_report_money`));
   expect(money.rows).toEqual([]);
-  expect((await changeCampaignReport(f.db, owner, tenant, project, { action: "start" })).open).toMatchObject({ version: 2, figures: { tasks: { total: 3 } } });
+  // Reopening starts the next version in review and keeps the finished one.
+  await expect(changeCampaignReport(f.db, member, tenant, project, { action: "revise" })).rejects.toMatchObject({ status: 403 });
+  const again = await changeCampaignReport(f.db, owner, tenant, project, { action: "revise" });
+  expect(again.open).toMatchObject({ version: 2, status: "review", summary: "What happened.", figures: { tasks: { total: 3 } } });
+  expect(again.finished).toMatchObject([{ version: 1 }]);
   await expect(getCampaignReport(f.db, outsider, tenant, project)).rejects.toMatchObject({ status: 403 });
+});
+
+// Money is counted from all of the ministry's records, whoever finishes, one line per currency.
+it("counts every currency for a finisher without Giving rights, and shows the amounts only to those who have them", async () => {
+  const raising = (await withTenant(f.db, owner, tenant, "campaigns:write", (tx, id) => insertCampaign(tx, owner, id, { name: "Raising project", type: "custom_project" }, "raising-project"))).id;
+  for (const [currency, amountCents] of [["EUR", "12300"], ["GBP", "500"]]) await recordGeneralGift(f.db, owner, tenant,
+    { amountCents, currency, campaignId: raising, giftDate: new Date().toISOString().slice(0, 10), confirmed: true }, randomUUID());
+  await changeMemberAccess(f.db, owner, tenant, { userId: manager, role: "collaborator", grants: { campaigns: "manage" } });
+  await changeCampaignReport(f.db, owner, tenant, raising, { action: "start" });
+  await changeCampaignReport(f.db, owner, tenant, raising, { action: "submit", revision: 1, summary: "Raised." });
+  const done = await changeCampaignReport(f.db, manager, tenant, raising, { action: "finish", revision: 2 });
+  expect(done.finished[0].raised).toBeNull();
+  expect((await getCampaignReport(f.db, owner, tenant, raising)).finished[0].raised).toEqual([{ currency: "EUR", raisedCents: "12300" }, { currency: "GBP", raisedCents: "500" }]);
 });

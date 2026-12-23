@@ -39,6 +39,8 @@ test("the next step from a person, an event, a project, a form and a gift", asyn
   const api = `/api/workspaces/${tenant}`, root = `/workspaces/${tenant}`;
   const person = (await post(`${api}/contacts`, { name: "Synthetic Donor" })).id;
   const project = (await post(`${api}/campaigns`, { name: "Harbour outreach", type: "conference" }, { "Idempotency-Key": randomUUID() })).id;
+  // Twenty newer projects: the first one is no longer in the list the quick forms load.
+  for (let n = 1; n <= 21; n++) await post(`${api}/campaigns`, { name: `Newer project ${n}`, type: "conference" }, { "Idempotency-Key": randomUUID() });
   const form = (await post(`${api}/crm/forms`, { template: "prayer", destination: { type: "people" } })).id;
   const event = randomUUID(), startsAt = new Date(Date.now() + 7 * 86_400_000), endsAt = new Date(startsAt.getTime() + 3_600_000);
   expect((await page.request.put(`${api}/events/${event}`, { headers: { origin }, data: { version: 0, title: "Harbour evening", timeZone: "UTC", startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() } })).ok()).toBe(true);
@@ -73,6 +75,9 @@ test("the next step from a person, an event, a project, a form and a gift", asyn
   await page.getByRole("menuitem", { name: "Add event" }).click();
   await expect(sheet.getByLabel("Project")).toHaveValue(project);
   await pictures(page, "next-step-project-event", [390, 1440]);
+  await sheet.getByLabel("Name").fill("Quay supper");
+  await sheet.getByRole("button", { name: "Save draft" }).click();
+  await expect.poll(async () => ((await (await page.request.get(`${api}/campaigns/${project}/events`)).json()) as { events: { title: string }[] }).events.map((found) => found.title)).toContain("Quay supper");
   await page.keyboard.press("Escape");
 
   // The project's report: drafted, sent to review and finished, with that day's figures.
@@ -87,7 +92,7 @@ test("the next step from a person, an event, a project, a form and a gift", asyn
   await report.getByRole("button", { name: "Finish report" }).click();
   await expect(report.locator('[data-report-finished="1"]')).toContainText("We met on the quay");
   await pictures(page, "project-report-finished", [390, 1440]);
-  await expect(report.getByRole("button", { name: "Start a new version" })).toBeVisible();
+  await expect(report.getByRole("button", { name: "Reopen" })).toBeVisible();
 
   // Template preview: the wizard's last step lists what the project type starts with, each one unticked or kept.
   const draft = (await post(`${api}/campaigns/drafts`, { type: "conference" }, { "Idempotency-Key": randomUUID() })).id;

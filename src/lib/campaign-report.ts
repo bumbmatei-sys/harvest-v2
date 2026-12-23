@@ -13,13 +13,14 @@ export type ReportStatus = "draft" | "review" | "finished";
 export type ReportView = {
   id: string; version: number; status: ReportStatus; summary: string; revision: number; finishedAt: string | null; finishedByName: string | null;
   figures: ReportFigures;
-  /** Money raised, for those who may see gifts. */
-  raised: { currency: string; raisedCents: string } | null;
+  /** Money raised, one line per currency with gifts; null for a reader who may not see gifts (the gifts are still in the report). */
+  raised: { currency: string; raisedCents: string }[] | null;
 };
 export type CampaignReportView = { open: ReportView | null; finished: ReportView[]; write: boolean; finish: boolean };
 
 export const reportAction = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("start") }),
+  z.strictObject({ action: z.literal("revise") }),
   z.strictObject({ action: z.enum(["save", "submit", "reopen", "finish"]), revision: z.number().int().min(1), summary: z.string().trim().max(5000).optional() }),
 ]);
 /** Counts of people are shown only from five up (zero is nothing to hide). */

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { QuickEvent } from "@/components/quick-create/quick-event";
 import { QuickFundraiser } from "@/components/quick-create/quick-fundraiser";
+import { quickKey } from "@/components/quick-create/project-field";
 import { QuickGift } from "@/components/quick-create/quick-gift";
 import { QuickResume } from "@/components/quick-create/quick-resume";
 import { QuickTask } from "@/components/quick-create/quick-task";
@@ -22,8 +23,8 @@ export function NextStepForm({ tenantId, action, onClose }: { tenantId: string; 
   const t = useTranslations("QuickCreate");
   if (action.kind === "followUp" || action.kind === "reminder") return <QuickTask kind={action.kind} tenantId={tenantId} person={action.kind === "followUp" ? action.person : undefined} what={action.what} how={action.kind === "followUp" ? action.how : undefined} onClose={onClose} />;
   if (action.kind === "gift") return <QuickGift tenantId={tenantId} person={action.person} onClose={onClose} />;
-  if (action.kind === "event") return <QuickResume draftKey={`${tenantId}:event`} title={t("eventTitle")} onClose={onClose}><QuickEvent tenantId={tenantId} canLinkProject={action.project !== undefined} project={action.project} onClose={onClose} /></QuickResume>;
-  if (action.kind === "fundraiser") return <QuickResume draftKey={`${tenantId}:fundraiser`} title={t("fundraiserTitle")} onClose={onClose}><QuickFundraiser tenantId={tenantId} project={action.project} onClose={onClose} /></QuickResume>;
+  if (action.kind === "event") return <QuickResume draftKey={quickKey(tenantId, "event", action.project)} title={t("eventTitle")} onClose={onClose}><QuickEvent tenantId={tenantId} canLinkProject={action.project !== undefined} project={action.project} onClose={onClose} /></QuickResume>;
+  if (action.kind === "fundraiser") return <QuickResume draftKey={quickKey(tenantId, "fundraiser", action.project)} title={t("fundraiserTitle")} onClose={onClose}><QuickFundraiser tenantId={tenantId} project={action.project} onClose={onClose} /></QuickResume>;
   return null;
 }
 

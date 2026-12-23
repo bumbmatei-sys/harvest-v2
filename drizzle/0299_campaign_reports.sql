@@ -3,7 +3,7 @@ CREATE TABLE "campaign_report_money" (
 	"report_id" uuid NOT NULL,
 	"currency" text NOT NULL,
 	"raised_cents" bigint NOT NULL,
-	CONSTRAINT "campaign_report_money_tenant_id_report_id_pk" PRIMARY KEY("tenant_id","report_id")
+	CONSTRAINT "campaign_report_money_tenant_id_report_id_currency_pk" PRIMARY KEY("tenant_id","report_id","currency")
 );
 --> statement-breakpoint
 CREATE TABLE "campaign_reports" (
@@ -32,7 +32,7 @@ ALTER TABLE "campaign_reports" ADD CONSTRAINT "campaign_reports_tenant_id_campai
 CREATE UNIQUE INDEX "campaign_reports_open" ON "campaign_reports" USING btree ("tenant_id","campaign_id") WHERE "campaign_reports"."status" <> 'finished';
 --> statement-breakpoint
 -- Anyone who may read projects reads reports; owners, admins and members draft them; only an owner or admin finishes one, and a finished report
--- can't be changed. Money raised is its own table, for owners and admins only.
+-- can't be changed. Money raised is its own table, one row per currency: whoever finishes writes it, only those who may see gifts read it.
 ALTER TABLE public.campaign_reports ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE public.campaign_reports FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE public.campaign_report_money ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -61,8 +61,9 @@ CREATE POLICY campaign_report_money_read ON public.campaign_report_money FOR SEL
       AND public.access_role(m.tenant_id, m.user_id, 'giving', m.role_id) IN ('owner', 'admin')));--> statement-breakpoint
 CREATE POLICY campaign_report_money_create ON public.campaign_report_money FOR INSERT TO harvest_app
   WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid
+    AND EXISTS (SELECT 1 FROM public.campaign_reports r WHERE r.tenant_id = campaign_report_money.tenant_id AND r.id = campaign_report_money.report_id AND r.status = 'review')
     AND EXISTS (SELECT 1 FROM public.workspace_members m WHERE m.tenant_id = campaign_report_money.tenant_id AND m.user_id = nullif(current_setting('app.user_id', true), '')
-      AND public.access_role(m.tenant_id, m.user_id, 'giving', m.role_id) IN ('owner', 'admin')));--> statement-breakpoint
+      AND public.access_role(m.tenant_id, m.user_id, 'campaigns', m.role_id) IN ('owner', 'admin')));--> statement-breakpoint
 -- The accounts behind a report: in "Download my data", and detached on account deletion (as campaign links, 0295).
 DO $$
 DECLARE definition text; patched text;

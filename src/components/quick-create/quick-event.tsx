@@ -2,11 +2,11 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { useRequest } from "@/hooks/use-request";
 import { fromLocalInput } from "@/lib/event-view";
 import { QuickField, QuickMore, QuickSheet } from "./quick-form";
+import { ProjectField, quickKey, type Preset } from "./project-field";
 import { OpenEditorButton, useDraftSave } from "./use-draft-save";
 
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -22,12 +22,12 @@ const dayAfter = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + 86
  * Event: a draft through `PUT .../events/{id}` (version 0), the id made here so a retry is the same event. A place is stored as the location and an https
  * address as the online link. A project (campaign) is linked after the create. Nothing is published.
  */
-export function QuickEvent({ tenantId, canLinkProject, project: presetProject, onClose }: { tenantId: string; /** "Next step" on a project chooses it already. */ project?: string; /** Linking an event to a project needs campaigns:write. */ canLinkProject: boolean; onClose: () => void }) {
+export function QuickEvent({ tenantId, canLinkProject, project: presetProject, onClose }: { tenantId: string; /** "Next step" on a project chooses it already. */ project?: Preset; /** Linking an event to a project needs campaigns:write. */ canLinkProject: boolean; onClose: () => void }) {
   const t = useTranslations("QuickCreate"), request = useRequest();
   const base = `/api/workspaces/${tenantId}`;
   const [id] = useState(() => crypto.randomUUID()), [slot] = useState(nextSlot), [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
   const typed = useRef<Values>({});
-  const state = useDraftSave({ resumeKey: `${tenantId}:event`, listUrl: `/workspaces/${tenantId}/events`, editorUrl: (event) => `/workspaces/${tenantId}/events/${event}`, keyed: true, onClose });
+  const state = useDraftSave({ resumeKey: quickKey(tenantId, "event", presetProject), listUrl: `/workspaces/${tenantId}/events`, editorUrl: (event) => `/workspaces/${tenantId}/events/${event}`, keyed: true, onClose });
   useEffect(() => {
     let live = true;
     void request<{ campaigns: { id: string; name: string }[] }>(`${base}/campaigns`, { method: "GET" }).then((result) => { if (live && result.ok) setProjects(result.data.campaigns); });
@@ -55,6 +55,7 @@ export function QuickEvent({ tenantId, canLinkProject, project: presetProject, o
     secondary={state.draft ? null : <OpenEditorButton busy={state.busy} onOpen={(form) => submit(form, true)} />}>
     <fieldset disabled={state.draft !== null} className="contents">
       <QuickField id="qe-title" label={t("name")}><Input id="qe-title" name="title" required maxLength={120} autoComplete="off" /></QuickField>
+      {presetProject && <ProjectField id="qe-project" projects={projects} preset={presetProject} />}
       <QuickField id="qe-date" label={t("date")}><Input id="qe-date" name="date" type="date" required defaultValue={slot.date} /></QuickField>
       <div className="grid grid-cols-2 gap-[10px]">
         <QuickField id="qe-start" label={t("starts")}><Input id="qe-start" name="start" type="time" required defaultValue={slot.start} /></QuickField>
@@ -62,11 +63,9 @@ export function QuickEvent({ tenantId, canLinkProject, project: presetProject, o
       </div>
       <QuickField id="qe-place" label={t("place")}><Input id="qe-place" name="place" maxLength={240} autoComplete="off" /></QuickField>
       <QuickField id="qe-description" label={t("shortDescription")}><Textarea id="qe-description" name="description" maxLength={4000} /></QuickField>
-      <QuickMore defaultOpen={presetProject !== undefined}>
+      <QuickMore>
         <QuickField id="qe-capacity" label={t("capacity")}><Input id="qe-capacity" name="capacity" type="number" min={1} step={1} inputMode="numeric" /></QuickField>
-        {canLinkProject && projects.length > 0 && <QuickField id="qe-project" label={t("project")}><NativeSelect id="qe-project" name="project" defaultValue={presetProject ?? ""} key={projects.length} className="w-full">
-          <NativeSelectOption value="">{t("noProject")}</NativeSelectOption>{projects.map((project) => <NativeSelectOption key={project.id} value={project.id}>{project.name}</NativeSelectOption>)}
-        </NativeSelect></QuickField>}
+        {canLinkProject && !presetProject && <ProjectField id="qe-project" projects={projects} />}
       </QuickMore>
     </fieldset>
     {state.link}

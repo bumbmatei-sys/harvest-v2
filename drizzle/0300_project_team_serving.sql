@@ -43,3 +43,15 @@ BEGIN
   body := replace(body, '''name'', r.name)', '''name'', public.serving_team_name(r.campaign_id, r.name))');
   EXECUTE replace(body, '''team'', r.name', '''team'', public.serving_team_name(r.campaign_id, r.name)');
 END $$;
+--> statement-breakpoint
+-- Add the new flag exactly once to each reset function, found by name so the latest body is the one changed.
+DO $$ DECLARE fn text; def text; marker constant text := '''app.events_tenant''';
+BEGIN
+  FOREACH fn IN ARRAY ARRAY['public.blog_scope_clear()', 'public.account_self_reset()', 'public.community_definer_reset()'] LOOP
+    def := pg_get_functiondef(fn::regprocedure);
+    IF length(def) - length(replace(def, marker, '')) <> length(marker) OR position('app.serving_team_names' IN def) > 0 THEN
+      RAISE EXCEPTION 'serving team names: unexpected body of %', fn;
+    END IF;
+    EXECUTE replace(def, marker, marker || ',''app.serving_team_names''');
+  END LOOP;
+END $$;

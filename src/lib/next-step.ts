@@ -4,8 +4,8 @@ export type NextStepAction = { label: NextStepLabel } & (
   | { kind: "followUp"; person: { id: string; label: string }; what?: string; how?: "call" | "message" | "meet" }
   | { kind: "reminder"; what?: string }
   | { kind: "gift"; person: { id: string; label: string } }
-  | { kind: "event"; project?: string }
-  | { kind: "fundraiser"; project?: string }
+  | { kind: "event"; project?: { id: string; name: string } }
+  | { kind: "fundraiser"; project?: { id: string; name: string } }
   | { kind: "volunteers" | "person"; href: string }
 );
 

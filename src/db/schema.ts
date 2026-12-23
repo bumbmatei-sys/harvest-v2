@@ -6172,7 +6172,7 @@ export const campaignReports = pgTable("campaign_reports", {
 
 export const campaignReportMoney = pgTable("campaign_report_money", {
   tenantId: uuid("tenant_id").notNull(), reportId: uuid("report_id").notNull(), currency: text("currency").notNull(), raisedCents: bigint("raised_cents", { mode: "bigint" }).notNull(),
-}, (t) => [primaryKey({ columns: [t.tenantId, t.reportId] }),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.reportId, t.currency] }),
   foreignKey({ columns: [t.tenantId, t.reportId], foreignColumns: [campaignReports.tenantId, campaignReports.id] }).onDelete("cascade"),
 ]);
 

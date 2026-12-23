@@ -18580,10 +18580,9 @@
     "summary": "What happened",
     "save": "Save draft",
     "submit": "Send to review",
-    "reopen": "Back to draft",
+    "reopen": "Reopen",
     "finish": "Finish report",
     "start": "Start the report",
-    "newVersion": "Start a new version",
     "none": "No report yet",
     "finishedOn": "Finished {date} by {name}",
     "someone": "someone",
@@ -18597,6 +18596,13 @@
     "spent": "Spent",
     "raised": "Raised",
     "of": "{done} of {total}",
-    "fewerThanFive": "Fewer than 5"
+    "fewerThanFive": "Fewer than 5",
+    "sendBack": "Send back",
+    "giftsIncluded": "Gifts are included in the report",
+    "figuresUnavailable": "The figures can't be read right now. Nothing was saved.",
+    "leaveTitle": "Leave without saving?",
+    "leaveBody": "What you wrote has not been saved.",
+    "stay": "Stay",
+    "leave": "Leave"
   }
 }

@@ -9513,11 +9513,12 @@
         }
       },
       "compositePrimaryKeys": {
-        "campaign_report_money_tenant_id_report_id_pk": {
-          "name": "campaign_report_money_tenant_id_report_id_pk",
+        "campaign_report_money_tenant_id_report_id_currency_pk": {
+          "name": "campaign_report_money_tenant_id_report_id_currency_pk",
           "columns": [
             "tenant_id",
-            "report_id"
+            "report_id",
+            "currency"
           ]
         }
       },
