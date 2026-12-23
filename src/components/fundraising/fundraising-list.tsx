@@ -22,7 +22,9 @@ import {
   MoreHorizontal,
   Plus,
   Search,
+ Info,
 } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 import { cn } from "@/lib/utils";
 import { useCreateIntent } from "@/hooks/use-create-intent";
@@ -32,7 +34,6 @@ import {
   Card,
   CardAction,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -295,10 +296,9 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
     </div>
     <Card className="w-full phone-list:hidden lg:gap-4 lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:py-0 lg:shadow-none lg:ring-0" data-fundraising-desktop="">
       <CardHeader className="max-sm:flex max-sm:flex-col lg:px-0">
-        <CardTitle><h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1></CardTitle>
-        <CardDescription>
-          {t("recordOnly")}
-        </CardDescription>
+        <CardTitle><h1 className="flex items-center gap-1.5 text-page-title font-semibold tracking-tight">{t("title")}
+          <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11 text-muted-foreground" aria-label={t("about")}><Info aria-hidden="true" /></Button></PopoverTrigger>
+            <PopoverContent align="start" className="w-72 text-sm font-normal tracking-normal text-muted-foreground" data-testid="fundraising-about">{t("recordOnly")}</PopoverContent></Popover></h1></CardTitle>
         {create && <CardAction className="flex items-center gap-2">
           {create}
         </CardAction>}

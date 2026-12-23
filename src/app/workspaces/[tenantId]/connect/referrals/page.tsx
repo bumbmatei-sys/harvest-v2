@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { Waypoints } from "lucide-react";
 import { ZodError } from "zod";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
@@ -51,7 +50,7 @@ export default async function ReferralsPage({ params, searchParams }: { params: 
     : undefined;
   return <div className="space-y-6" data-referrals-page="">
     <div className="flex flex-wrap items-end justify-between gap-3">
-      <div><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground"><Waypoints className="size-3.5" aria-hidden="true" />{t("area")}</div>
+      <div>
         <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1></div>
       {outbox && <ReferChurchButton tenantId={tenantId} />}
     </div>

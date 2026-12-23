@@ -9,7 +9,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { Download, Eye, FileText, HandCoins, MoreHorizontal, PencilLine, PiggyBank, Plus, Search, TriangleAlert, Undo2 } from "lucide-react";
+import { Download, Eye, FileText, MoreHorizontal, PencilLine, PiggyBank, Plus, Search, TriangleAlert, Undo2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRequest } from "@/hooks/use-request";
 import { useCreateIntent } from "@/hooks/use-create-intent";
@@ -43,7 +43,7 @@ type State = "recorded" | "reversed";
 export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
   tenantId: string; initial: LedgerPage; campaigns: { id: string; name: string }[]; fundraising: { id: string; title: string }[];
 }) {
-  const t = useTranslations("ManualGiving"), l = useTranslations("Ledger"), g = useTranslations("ComponentsAppShell");
+  const t = useTranslations("ManualGiving"), l = useTranslations("Ledger");
   const format = useFormatter(), locale = useLocale(), request = useRequest(), router = useRouter();
   const ledger = `/api/workspaces/${tenantId}/giving/ledger`, giving = `/api/workspaces/${tenantId}/giving`;
   const [page, setPage] = useState(initial), [state, setState] = useState<"ready" | "loading" | "error">("ready"), [more, setMore] = useState(false);
@@ -176,7 +176,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
 
   return <PhoneListHead className="min-w-0 space-y-4" data-gifts-screen="">
     <div {...phoneListFlat} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 max-lg:flex-nowrap lg:items-end">
-      <div {...phoneListFlat} className="min-w-0"><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground max-lg:hidden"><HandCoins className="size-3.5" aria-hidden="true" />{g("giving")}</div>
+      <div {...phoneListFlat} className="min-w-0">
         <h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("title")}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(page.count, "integer")}</Badge></h1>
         <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count })}</span></p></div>
       <div data-density="compact" data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1 lg:gap-2">

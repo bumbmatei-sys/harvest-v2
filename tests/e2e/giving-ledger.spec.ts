@@ -149,7 +149,9 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
   await expect(bars).toContainText("Rent");
   await expect(usd).toContainText("$800.00");
   await expect(usd.locator("div").first()).toContainText("$0.00");
+  await page.locator("[data-ledger-more]").click();
   const href = await page.locator("[data-ledger-export]").getAttribute("href");
+  await page.keyboard.press("Escape");
   expect(href).toContain("type=expense");
   expect(href).toContain("category=Rent");
   const csv = await page.request.get(href!);
@@ -275,8 +277,11 @@ test("finance on a wide screen: income and no project still shows the balance an
   await expect(page.getByRole("link", { name: "Record gift" })).toHaveAttribute("href", `/workspaces/${tenant}/giving/gifts?create=gift`);
   await expect(page.locator("main [data-phone-more]")).toBeHidden();
   // No project yet: nothing to view by project.
+  // Two buttons in the header; the rest sits under •••.
+  await page.locator("[data-ledger-more]").click();
   await expect(page.locator("[data-ledger-projects]")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "New project" })).toHaveAttribute("href", `/workspaces/${tenant}/campaigns/new`);
+  await expect(page.getByRole("menuitem", { name: "New project" })).toHaveAttribute("href", `/workspaces/${tenant}/campaigns/new`);
+  await page.keyboard.press("Escape");
   await audit(page, "finance-no-project-1440", false);
   // A budget category reads by its name, never its code: the table, the chart, and the phone's rows.
   expect((await post(page, `/api/workspaces/${tenant}/giving/ledger/expenses`, { amountCents: "4000", currency: "EUR", date: "2026-11-22", category: "travel_transport" }, { "Idempotency-Key": randomUUID() })).ok()).toBe(true);
@@ -322,6 +327,7 @@ test("finance on a wide screen: income and no project still shows the balance an
   await page.goto(`/workspaces/${tenant}/giving/ledger`);
   expect((await post(page, `/api/workspaces/${tenant}/campaigns`, { name: "Winter outreach", type: "conference" }, { "Idempotency-Key": randomUUID() })).status()).toBe(201);
   await page.reload();
+  await page.locator("[data-ledger-more]").click();
   await page.locator("[data-ledger-projects]").click();
   await expect(page.locator("[data-money-screen]")).toBeVisible();
 });
@@ -335,8 +341,10 @@ test("finance on a wide screen: an empty ministry shows its ledger, not a projec
   await page.goto(`/workspaces/${tenant}/giving/ledger`);
   await expect(page.getByText("No entries yet").locator("visible=true")).toBeVisible();
   await expect(page.locator("[data-money-screen]")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "New project" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Record gift" })).toBeVisible();
+  await page.locator("[data-ledger-more]").click();
+  await expect(page.getByRole("menuitem", { name: "New project" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await audit(page, "finance-empty-1280", false);
 });
 

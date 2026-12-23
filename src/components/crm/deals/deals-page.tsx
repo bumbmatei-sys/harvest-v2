@@ -53,7 +53,7 @@ export async function DealsPage({ tenantId, pipelineId, searchParams }: { tenant
         (no search on this page) with the round add button on its right, the stage chips and the filter sheet (DealToolbar), the count line, then
         the open and weighted values as a pair of figure cards. */}
     <div {...phoneListFlat} className="flex flex-wrap items-end justify-between gap-3 phone-list:flex-nowrap phone-list:items-start">
-      <div {...phoneListFlat} className="min-w-0"><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground"><Kanban className="size-3.5" aria-hidden="true" />{t("crm")}</div>
+      <div {...phoneListFlat} className="min-w-0">
         <h1 className="flex flex-wrap items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("pipelines")}
           {pipeline && <Badge variant="secondary" className="rounded-md tabular-nums">{format.number(result.total, "integer")}</Badge>}</h1>
         {pipeline && <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden">{t("phoneDealCount", { count: result.total })}</p>}

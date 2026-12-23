@@ -95,7 +95,7 @@ const statusTone: Record<Status, "danger" | "success" | "neutral"> = {
 export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
   tenantId: string; list: RecurrenceList; names: Record<string, string>; campaigns: { id: string; name: string }[]; today: string;
 }) {
-  const t = useTranslations("ManualGiving"), g = useTranslations("ComponentsAppShell"), format = useFormatter(), locale = useLocale();
+  const t = useTranslations("ManualGiving"), format = useFormatter(), locale = useLocale();
   const router = useRouter(), request = useRequest(), unifiedPhone = useUnifiedPhone(), firstPaint = useFirstPaint();
   const [query, setQuery] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<Status[]>([]);
@@ -240,7 +240,7 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
       </div>
       <Card className={`w-full phone-list:gap-0 phone-list:border-0 phone-list:bg-transparent phone-list:py-0 phone-list:shadow-none lg:gap-4 lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:py-0 lg:shadow-none lg:ring-0 ${firstPaint}`}>
         <CardHeader className="max-sm:flex max-sm:flex-col phone-list:p-0 lg:px-0">
-          <div className="mb-0.5 flex items-center gap-2 text-xs text-muted-foreground max-lg:hidden"><HandCoins className="size-3.5" aria-hidden="true" />{g("giving")}</div>
+
           <CardTitle><h1 className="text-page-title font-semibold tracking-tight">{t("recurring.title")}</h1></CardTitle>
           <CardAction className="flex items-center gap-2 phone-list:hidden">
             {add}

@@ -26,7 +26,7 @@ export default async function PipelineSettingsPage({ params }: { params: Promise
   if (!result) return <AccessState />;
   const [workspace, pipelines] = result, writable = can(workspace.role, "crm:pipelines_write");
   return <div className="space-y-4">
-    <div><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground"><Kanban className="size-3.5" aria-hidden="true" />{t("crm")}</div>
+    <div>
       <h1 className="text-page-title font-semibold tracking-tight">{t("pipelineSettings")}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{t("pipelineSettingsDescription")}</p></div>
     {!writable && <Alert><AlertDescription>{t("viewOnlyPipelineSettings")}</AlertDescription></Alert>}

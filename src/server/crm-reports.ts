@@ -55,18 +55,19 @@ export function getCrmReport(db: Database, userId: string, workspace: string, pe
         and ${own(sql`o.owner_user_id`)}
       group by 1, 2`)).rows.map((row) => ({ ...row, leaf: "n" }));
     // Completed: one event per completion (audit), so a task reopened and completed again counts again. Archived tasks are excluded.
-    const completedCells = (await tx.execute<{ region: number; n: number }>(sql`
-      select ${regionOf(sql`a.created_at`, bounded)} as region, count(*)::int as n
+    const completedCells = (await tx.execute<{ region: number; n: number; others: number }>(sql`
+      select ${regionOf(sql`a.created_at`, bounded)} as region, count(*)::int as n, (count(*) filter (where t.assignee_user_id is distinct from ${userId}))::int as others
       from public.audit_logs a join public.crm_tasks t on t.tenant_id = a.tenant_id and t.id::text = a.target_id
       where a.tenant_id = ${tenantId}::uuid and a.action = 'task.complete' and t.archived_at is null
         and a.created_at >= ${first.toISOString()}::timestamptz and a.created_at < ${now.toISOString()}::timestamptz and ${own(sql`t.assignee_user_id`)}
-      group by 1`)).rows.map((row) => ({ region: row.region, key: "completed", leaf: "n", n: row.n }));
+      group by 1`)).rows.map((row) => ({ region: row.region, key: "completed", leaf: "n", n: row.n, others: row.others }));
     // Overdue: a live snapshot of open tasks past due right now (single region 0).
-    const openCells = (await tx.execute<{ key: string; n: number }>(sql`
-      select case when t.due_at is not null and t.due_at < ${now.toISOString()}::timestamptz then 'overdue' else 'onTime' end as key, count(*)::int as n
+    const openCells = (await tx.execute<{ key: string; n: number; others: number }>(sql`
+      select case when t.due_at is not null and t.due_at < ${now.toISOString()}::timestamptz then 'overdue' else 'onTime' end as key, count(*)::int as n,
+        (count(*) filter (where t.assignee_user_id is distinct from ${userId}))::int as others
       from public.crm_tasks t where t.tenant_id = ${tenantId}::uuid and t.status <> 'done' and t.archived_at is null and ${own(sql`t.assignee_user_id`)}
         and not exists (select 1 from public.campaigns pc where pc.tenant_id = t.tenant_id and pc.id = t.campaign_id and pc.archived_at is not null)
-      group by 1`)).rows.map((row) => ({ region: 0, key: row.key, leaf: "n", n: row.n }));
+      group by 1`)).rows.map((row) => ({ region: 0, key: row.key, leaf: "n", n: row.n, others: row.others }));
 
     const stageKinds = ["won", "open", "lost"], dealRows = toRows(dealCells, stageKinds), dealRelease = releaseRows(regions, dealRows);
     const dealTotal = dealRows.reduce((total, row) => total + leafTotal(regions, row, "n"), 0);
@@ -75,13 +76,15 @@ export function getCrmReport(db: Database, userId: string, workspace: string, pe
     const completedRows = toRows(completedCells, ["completed"]), completedRelease = releaseRows(regions, completedRows);
     const openRows = toRows(openCells, ["overdue", "onTime"]), openRelease = releaseRows([0], openRows);
     const openTotal = openRows.reduce((total, row) => total + leafTotal([0], row, "n"), 0);
+    // "Fewer than 5" protects facts about other people. A figure made only of the reader's own tasks is shown as it is.
+    const ownCompleted = completedCells.every((cell) => cell.others === 0), ownOpen = openCells.every((cell) => cell.others === 0);
     const report: CrmReport = {
       period, scope: ministry ? "ministry" : "own", timeZone, generatedAt: now.toISOString(), minimumGroup: 5,
       window: { start: window.start.toISOString(), end: window.end.toISOString() },
       deals: { created, won, open: shownDeal("open"), lost: shownDeal("lost"), conversionPercent: created !== null && won !== null ? percent(won, created) : null },
       tasks: {
-        completed: completedRelease.totalShown ? leafTotal(regions, completedRows[0]!, "n") : null, open: openRelease.totalShown ? openTotal : null,
-        overdue: openRelease.hidden.has("overdue") ? null : leafTotal([0], openRows[0]!, "n"), onTime: openRelease.hidden.has("onTime") ? null : leafTotal([0], openRows[1]!, "n"),
+        completed: ownCompleted || completedRelease.totalShown ? leafTotal(regions, completedRows[0]!, "n") : null, open: ownOpen || openRelease.totalShown ? openTotal : null,
+        overdue: !ownOpen && openRelease.hidden.has("overdue") ? null : leafTotal([0], openRows[0]!, "n"), onTime: !ownOpen && openRelease.hidden.has("onTime") ? null : leafTotal([0], openRows[1]!, "n"),
       },
     };
     if (!ministry) return report;

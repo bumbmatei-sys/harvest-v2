@@ -149,11 +149,12 @@ describe("follow-up tasks", () => {
   });
   it("withholds a total whose region holds fewer than five completions", async () => {
     expect((await report("owner", "thisMonth")).tasks.completed).toBeNull();
-    expect((await report("member-a", "thisMonth")).tasks.completed).toBeNull();
+    // A member's report counts only their own tasks, and nobody's own figure is withheld from them.
+    expect((await report("member-a", "thisMonth")).tasks.completed).toBe(10);
   });
   it("shows a live overdue snapshot and hides the pair when a complementary cell is needed", async () => {
     expect((await report("owner", "last30")).tasks).toMatchObject({ overdue: 8, onTime: 6, open: 14 });
-    expect((await report("member-a", "last30")).tasks).toMatchObject({ overdue: null, onTime: null, open: 7 });
+    expect((await report("member-a", "last30")).tasks).toMatchObject({ overdue: 5, onTime: 2, open: 7 });
     expect((await report("member-a2", "last30")).tasks).toMatchObject({ overdue: 0, onTime: 0, open: 0 });
   });
 });

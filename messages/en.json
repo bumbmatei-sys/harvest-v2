@@ -13528,6 +13528,7 @@
     "resetFilters": "Reset filters"
   },
   "Fundraising": {
+    "about": "About these figures",
     "phoneRaised": "{amount} raised",
     "phoneKind": "Fundraiser",
     "chipAll": "All",
