@@ -61,7 +61,7 @@ function VerseCard({ verse }: { verse: VerseOfTheDay }) {
       <div className="-mb-2.5 flex items-center justify-between">
         <Link href={verse.href} prefetch={false} className="flex min-h-11 items-center gap-1 rounded-lg text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{reference}<ChevronRight aria-hidden="true" className="size-[13px] rtl:rotate-180" /></Link>
         <button type="button" disabled={!ready} aria-pressed={bookmark !== null} aria-label={bookmark ? t("unsaveVerse") : t("saveVerse")} onClick={() => void toggle()}
-          className={cn("-me-[13px] flex size-11 items-center justify-center rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", bookmark && "text-primary")}>
+          className={cn("-me-3 flex size-11 items-center justify-center rounded-xl outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", bookmark && "text-primary")}>
           <Bookmark aria-hidden="true" className="size-5" fill={bookmark ? "currentColor" : "none"} /></button>
       </div>
       {failed && <p role="alert" className="text-destructive text-sm">{t("couldNotSave")}</p>}

@@ -10,6 +10,8 @@ const reads = vi.hoisted(() => ({ db: vi.fn((): unknown => { throw new Error("RE
 vi.mock("@/db/client", () => ({ getDb: reads.db }));
 vi.mock("@/server/personal-activity", () => ({ listPersonalActivity: reads.activity }));
 vi.mock("@/server/free-create", () => ({ freeCreateOptions: async () => undefined }));
+// What followed ministries and communities posted is not one of the closed tools.
+vi.mock("@/server/followed-feed", () => ({ followedActivity: async () => ({ items: [] }) }));
 vi.mock("@/server/http", async (original) => ({ ...(await original<typeof import("@/server/http")>()), verifiedUser: async () => "person", verifyOrigin: () => {} }));
 vi.mock("next-intl/server", () => ({ getTranslations: async () => (key: string) => key, getLocale: async () => "en", getFormatter: async () => ({}) }));
 

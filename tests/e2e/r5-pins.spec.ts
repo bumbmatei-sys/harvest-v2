@@ -53,7 +53,7 @@ test("Saved pins: filter, search, link, rollback on failed unpin, and unpin", as
   const screen = page.locator("[data-saved-phone]"), rows = screen.locator("[data-saved-row]");
   await expect(page.locator("[data-free-phone-header] [data-phone-destination]")).toHaveText("Saved");
   await expect(rows).toHaveCount(3);
-  await expect(screen.getByRole("button", { name: "Bookmarks · 3" })).toBeVisible();
+  await expect(screen.getByRole("button", { name: "Saved · 3" })).toBeVisible();
   await audit(page, "saved");
 
   // Each row opens its sheet, which links to the item's real screen (a prayer or reminder opens that very item).
@@ -73,6 +73,7 @@ test("Saved pins: filter, search, link, rollback on failed unpin, and unpin", as
     await expect(rows).toHaveCount(1);
     await expect(screen.locator(`[data-saved-row="${kind}"]`)).toContainText(title);
   }
+  await expect(screen.getByRole("button", { name: "Reminders · 1" })).toBeVisible();
   await chips.getByRole("button", { name: "All" }).click();
   await expect(rows).toHaveCount(3);
 
@@ -110,33 +111,44 @@ test("Saved pins: filter, search, link, rollback on failed unpin, and unpin", as
   await page.reload();
   await expect(page.locator("[data-saved-phone] [data-saved-row]")).toHaveCount(2);
 
-  // Desktop (1280px) keeps the pinned list: filter, search, and one unpin failing while another one succeeds.
+  // Desktop (1280px) has the phone's search and chips; a row opens a dialog, not a drawer.
   await page.setViewportSize({ width: 1280, height: 800 });
-  const desktop = page.locator("[data-saved-desktop] [data-saved-pins]"), pinned = desktop.locator("[data-pin-row]");
-  await expect(pinned).toHaveCount(2);
-  const filters = desktop.getByRole("navigation", { name: "Filter pinned items" });
-  await filters.getByRole("button", { name: "Prayers" }).click();
-  await expect(pinned).toHaveCount(1);
-  await filters.getByRole("button", { name: "All" }).click();
-  await desktop.getByRole("searchbox", { name: "Search pinned items" }).fill("mentor");
-  await expect(pinned).toHaveCount(1);
-  await desktop.getByRole("searchbox", { name: "Search pinned items" }).fill("");
-  let release = () => {};
-  const held = new Promise<void>((resolve) => { release = resolve; });
-  await page.route("**/api/account/pins", async (route) => {
-    const request = route.request();
-    if (request.method() !== "DELETE" || !request.postData()?.includes("prayer")) return route.continue();
-    await held;
-    return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "fail" }) });
-  });
-  await desktop.locator('[data-pin-row="prayer"] [data-unpin-button]').click();
-  await Promise.all([
-    page.waitForResponse((res) => res.url().endsWith("/api/account/pins") && res.request().method() === "DELETE" && res.ok()),
-    desktop.locator('[data-pin-row="reminder"] [data-unpin-button]').click(),
-  ]);
-  release();
-  await expect(desktop.locator("[data-pins-error]")).toBeVisible();
-  await expect(pinned).toHaveCount(1);
-  await expect(desktop.locator('[data-pin-row="prayer"]')).toBeVisible();
-  await page.unroute("**/api/account/pins");
+  await expect(rows).toHaveCount(2);
+  await chips.getByRole("button", { name: "Prayers" }).click();
+  await expect(rows).toHaveCount(1);
+  await expect(screen.getByRole("heading", { name: "Prayers · 1" }).filter({ visible: true })).toBeVisible();
+  // The notes link belongs to All only.
+  await expect(screen.getByRole("link", { name: "Your notes" })).toHaveCount(0);
+  await chips.getByRole("button", { name: "All" }).click();
+  await screen.locator("[data-desktop-search]").getByRole("searchbox").fill("mentor");
+  await expect(rows).toHaveCount(1);
+  await screen.locator("[data-desktop-search]").getByRole("searchbox").fill("");
+  await expect(rows).toHaveCount(2);
+  await screen.locator('[data-saved-row="prayer"]').click();
+  await expect(sheet).toBeVisible();
+  await expect(page.locator('[data-slot="phone-sheet"]')).toHaveCount(0);
+  await audit(page, "saved-desktop-dialog", "[data-saved-detail]");
+  await sheet.getByRole("button", { name: "Remove from Saved" }).click();
+  await expect(rows).toHaveCount(1);
+  // Each pin kind (note above, prayer, reminder) is removed from here; nothing else can be pinned.
+  await screen.locator('[data-saved-row="reminder"]').click();
+  await sheet.getByRole("button", { name: "Remove from Saved" }).click();
+  await expect(rows).toHaveCount(0);
+  expect(((await (await page.request.get("/api/account/pins")).json()) as { pins?: unknown[] }).pins ?? []).toEqual([]);
+
+  // A verse saved in the Bible is on Saved too: the same record, under its own chip.
+  const verse = await page.request.post("/api/account/bible/saved", { headers: { origin }, data: { kind: "highlight", version: "KJV", range: { book: "JHN", chapter: 3, verse: 16 }, color: "sage" } });
+  expect(verse.ok()).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  const phone = page.locator("[data-saved-phone]");
+  await phone.getByRole("navigation", { name: "Saved filters" }).getByRole("button", { name: "Highlights" }).click();
+  await expect(phone.locator("[data-saved-row]")).toHaveCount(1);
+  await expect(phone.locator('[data-saved-row="highlight"]')).toContainText("John 3:16");
+  await phone.locator('[data-saved-row="highlight"]').click();
+  const verseSheet = page.locator("[data-saved-detail]");
+  await expect(verseSheet.getByRole("link", { name: "Open" })).toHaveAttribute("href", "/bible?v=KJV&ref=JHN.3&verse=16");
+  await verseSheet.getByRole("button", { name: "Remove from Saved" }).click();
+  await expect(verseSheet).toBeHidden();
+  expect(((await (await page.request.get("/api/account/bible/saved")).json()) as { saved: unknown[] }).saved).toEqual([]);
 });

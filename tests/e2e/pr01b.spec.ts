@@ -468,7 +468,9 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   await expect(page.getByRole("link", { name: "Page 1", exact: true })).toHaveAttribute("aria-current", "page");
   await page.goto(detail);
   await page.getByRole("button", { name: "Erase contact", exact: true }).click();
+  await expect(page.getByText("Messages stay on the social platform.", { exact: false })).toBeVisible();
   await capture(page, "contact-erasure-dialog-terracotta-dark");
+  await page.screenshot({ path: "audit-shots/contact-erasure-dialog.png" });
   await page.getByRole("button", { name: "Erase personal data", exact: true }).click();
   await expect(page).toHaveURL(`${origin}${base}`);
   await expect(page.getByRole("heading", { name: /^People/, level: 1 })).toBeVisible();

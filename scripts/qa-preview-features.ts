@@ -46,7 +46,7 @@ export async function preparePreviewPoints(db: Database, church: Church) {
   }
 }
 
-async function seedVolunteerRoster(db: Database, { owner, member, admin, tenant }: Church) {
+async function seedVolunteerRoster(db: Database, { owner, member, tenant }: Church) {
   const roster = await getVolunteerRoster(db, owner, tenant, { from: "2026-01-01", to: "2099-12-31" });
   const welcome = "QA Preview Welcome Team";
   const role = roster.roles.find((row) => row.name === welcome) ?? await changeVolunteerRoster(db, owner, tenant, {
@@ -62,10 +62,10 @@ async function seedVolunteerRoster(db: Database, { owner, member, admin, tenant 
     });
     if (index !== 0) continue;
     if (!roster.assignments.some((row) => row.slotId === slot.id && row.userId === member)) {
-      await changeVolunteerRoster(db, member, tenant, { action: "signup", slotId: slot.id });
+      await changeVolunteerRoster(db, owner, tenant, { action: "assign", slotId: slot.id, userId: member });
     }
     if (!roster.requests.some((row) => row.slotId === slot.id)) {
-      await changeVolunteerRoster(db, member, tenant, { action: "swap", slotId: slot.id, replacementUserId: admin });
+      await changeVolunteerRoster(db, member, tenant, { action: "decline", slotId: slot.id });
     }
   }
 }

@@ -304,6 +304,7 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
   { ...row("/profile/images/[field]", "GET", { staff: writers, denied: 404 }, 302), prepare: () => ({ params: { field: "logo" } }) } as MatrixCase<Records>,
   { ...row("/link-in-bio/publication", "POST", p("bio:manage", 403), 200, undefined, [bioPages]),
     prepare: async (fixture: MatrixFixture) => ({ body: { action: "unpublish", version: await bioVersion(fixture) } }) } as MatrixCase<Records>,
+  row("/link-in-bio/visibility", "PUT", p("bio:manage", 403), 200, { visibility: "unlisted" }, [bioPages]),
   // Newsletter
   row("/newsletter/images", "POST", p("newsletter:campaigns", 404), 200, { name: "matrix.png", mime: "image/png", size: 12, checksum: "a".repeat(64) }),
   row("/newsletter/images/suggest", "POST", p("newsletter:campaigns", 404), 400, { videoUrl: "https://video.example.invalid/x" }),
@@ -316,6 +317,10 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
   // Rights requests
   row("/rights-requests", "PATCH", p("connect:privacy", 403), 404, { id: randomUUID(), version: 1, verification: "pending", outcome: null }),
   // Volunteers
-  row("/volunteers", "GET", p("volunteers:read", 404), 200, undefined, [auditLogs], new URLSearchParams({ from: "2026-12-01", to: "2026-12-31" })),
+  // Founder decision 22 Dec 2026: the roster and serving invitations are for the people who assign others (volunteers:manage).
+  row("/volunteers/invitations", "GET", p("volunteers:manage", 404), 200, undefined, [auditLogs], new URLSearchParams({ roleId: "00000000-0000-4000-8000-000000000001" })),
+  row("/volunteers/invitations", "POST", p("volunteers:manage", 404), 400),
+  row("/volunteers/invitations", "PUT", p("volunteers:manage", 404), 400),
+  row("/volunteers", "GET", p("volunteers:manage", 404), 200, undefined, [auditLogs], new URLSearchParams({ from: "2026-12-01", to: "2026-12-31" })),
   row("/volunteers", "POST", p("volunteers:participate", 404), 200, { action: "availability", date: "2026-12-20", unavailable: true }),
 ];

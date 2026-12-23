@@ -50,7 +50,7 @@ function useDebounced(value: string, ms: number) {
  * carries a small source mark and a name that includes its source. Home shows the folder cards, recent files and the Harvest storage overview; opening a folder, searching or
  * "all files" switches to the list view with breadcrumbs. Everything that leaves the ministry (provider downloads, sharing, uploads, deletes) is hard-off and absent.
  */
-export function FilesScreen({ tenantId, files, canUpload, officeEnabled }: { tenantId: string; files: readonly (Omit<HarvestFile, "createdAt"> & { createdAt: string | Date })[]; canUpload: boolean; officeEnabled: boolean }) {
+export function FilesScreen({ tenantId, files, canUpload, officeEnabled, initialSearch = "" }: { initialSearch?: string; tenantId: string; files: readonly (Omit<HarvestFile, "createdAt"> & { createdAt: string | Date })[]; canUpload: boolean; officeEnabled: boolean }) {
   const t = useTranslations("FilesScreen");
   const notice = useTranslations("Office");
   const h = useTranslations("ComponentsFilesFileList");
@@ -71,7 +71,7 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled }: { ten
   const sources = useMemo(() => [harvestSource, ...drives], [drives]);
 
   const [selection, setSelection] = useState<Selection>(none);
-  const [query, setQuery] = useState(""), search = useDebounced(query.trim(), 300);
+  const [query, setQuery] = useState(initialSearch), search = useDebounced(query.trim(), 300);
   const [nav, setNav] = useState<Nav | null>(null), [browseAll, setBrowseAll] = useState(false);
   const shown = shownSources(sources, selection), marked = showMarks(shown);
   const harvestShown = shown.some((source) => source.kind === "harvest");

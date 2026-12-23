@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import type { BioChoices } from "@/server/link-in-bio";
 import { tapArea } from "@/lib/tap-area";
 
-type NewBlock = Extract<BioBlock, { type: "catalog" | "files" | "form" | "video" | "contact" | "location" | "live" | "testimonials" | "gallery" | "share" | "countdown" }>;
+type NewBlock = Extract<BioBlock, { type: "catalog" | "files" | "form" | "video" | "contact" | "location" | "live" | "testimonials" | "gallery" | "share" | "countdown" | "about" | "services" | "locations" | "contacts" }>;
 
 /** The editor fields of the block types added by the link in bio rework (PR 2). The older types keep their fields in the editor itself. */
 export function BioBlockFields({ block, patch, choices, issue, endpoint, galleryUrls }: { block: NewBlock; patch: (change: Record<string, unknown>) => void; choices: BioChoices; issue?: "url" | "required";
@@ -81,6 +81,8 @@ export function BioBlockFields({ block, patch, choices, issue, endpoint, gallery
         <Input id={id("cw")} type="tel" inputMode="tel" className="min-h-11" maxLength={bioLimits.phone} value={block.whatsapp} aria-invalid={Boolean(issue) || undefined} onChange={(e) => patch({ whatsapp: e.target.value })} />
         {issue && <FieldError>{t("contactProblem")}</FieldError>}</Field>
     </>;
+    case "about": case "services": case "locations": case "contacts": return <Field><FieldLabel htmlFor={id("ft")}>{t("factsTitle")}</FieldLabel>
+      <Input id={id("ft")} className="min-h-11" maxLength={bioLimits.messageTitle} value={block.title} onChange={(e) => patch({ title: e.target.value })} /></Field>;
     case "location": return <>
       <Field><FieldLabel htmlFor={id("ln")}>{t("locationName")}</FieldLabel>
         <Input id={id("ln")} className="min-h-11" maxLength={bioLimits.label} value={block.label} onChange={(e) => patch({ label: e.target.value })} /></Field>

@@ -10,4 +10,4 @@ const publicOrigin = () => { try { return marketingOrigin(); } catch { return ""
 // `?peek=1` answers only the handle and creates nothing; the owner read itself creates the page the first time the editor is opened.
 export const GET = bioRoute<Params>(async ({ db, user, params, request }) => new URL(request.url).searchParams.get("peek") === "1"
   ? peekBioHandle(db, user, params.tenantId) : { ...(await getBioPage(db, user, params.tenantId)), publicOrigin: publicOrigin() }, false);
-export const PUT = bioRoute<Params>(({ db, user, params, body }) => saveBioDraft(db, user, params.tenantId, body), true);
+export const PUT = bioRoute<Params>(async ({ db, user, params, body }) => ({ ...(await saveBioDraft(db, user, params.tenantId, body)), publicOrigin: publicOrigin() }), true);

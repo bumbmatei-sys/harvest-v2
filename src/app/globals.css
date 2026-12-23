@@ -260,15 +260,16 @@
   /* The count is for screen readers only on this phone, so it reserves no room beside the chips and draws no fade. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="count"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; padding: 0; background: none; margin: 0; }
   /* The chips: 31px, radius 20, 13px; the open one on a grey fill, the others with no border or fill. */
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip]::before { display: none; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip]::before, .compact-chips.compact-chips.compact-chips [data-chip]::before { display: none; }
   /* The chip row scrolls sideways (so it clips vertically): its padding holds the 44px tap area of the 31px chips. */
   [data-unified-phone] nav:has(> [data-chip]) { padding-block: 7px; margin-block: -7px; }
-  [data-unified-phone] [data-chip] { position: relative; }
+  nav.compact-chips { padding-block: 7px; }
+  [data-unified-phone] [data-chip], .compact-chips [data-chip] { position: relative; }
   /* -8px: the extension is measured inside the 1px border, so 31px + 14px would leave a 43px target. */
-  [data-unified-phone] [data-chip]::after { content: ""; position: absolute; inset: -8px 0; }
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip] { height: 31px; border-radius: 30px; padding: 0 12px; font-size: 12px; font-weight: 500; border: 1px solid var(--hv-chip-line); background: transparent; color: var(--hv-chip); box-shadow: none; }
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][aria-current="page"], [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][aria-pressed="true"], [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][data-active="true"] { background: var(--hv-chip-active); color: var(--foreground); }
-  [data-unified-phone] nav:has(> [data-chip]) { column-gap: 7px; }
+  [data-unified-phone] [data-chip]::after, .compact-chips [data-chip]::after { content: ""; position: absolute; inset: -8px 0; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip], .compact-chips.compact-chips.compact-chips [data-chip] { height: 31px; border-radius: 30px; padding: 0 12px; font-size: 12px; font-weight: 500; border: 1px solid var(--hv-chip-line); background: transparent; color: var(--hv-chip); box-shadow: none; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][aria-current="page"], [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][aria-pressed="true"], [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][data-active="true"], .compact-chips.compact-chips.compact-chips [data-chip][aria-current="page"], .compact-chips.compact-chips.compact-chips [data-chip][aria-pressed="true"], .compact-chips.compact-chips.compact-chips [data-chip][data-active="true"] { background: var(--hv-chip-active); color: var(--foreground); }
+  [data-unified-phone] nav:has(> [data-chip]), nav.compact-chips { column-gap: 7px; }
   /* Discover's five chips fit at 390: a little narrower, never under 44px wide. */
   [data-discover-phone][data-discover-phone][data-discover-phone] [data-phone-list-head] [data-chip] { min-width: 44px; padding-inline: 9px; }
   [data-discover-phone][data-discover-phone] [data-phone-list-head] nav:has(> [data-chip]) { column-gap: 5px; }
@@ -435,6 +436,11 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   [data-app-frame="page"] [data-slot="sidebar-inset"] > div:only-child { flex: 1 0 auto; }
   [data-app-frame="page"]::after { content: ""; position: fixed; z-index: 30; top: 10px; right: 10px; bottom: 10px; left: var(--sidebar-width); border-radius: 20px;
     box-shadow: 0 0 0 20px var(--hv-header); clip-path: inset(-20px -20px -20px 0); pointer-events: none; }
+}
+
+/* Page editor, Ministry details on phones: the step box already names the step, so the card's own heading stays for screen readers only. */
+@media (max-width: 1023.98px) {
+  [data-slot="card"]:has([data-ministry-details]) > [data-slot="card-header"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 /* A 44px touch height around the 26px switch (the library rounds to 43). */
 .lg-switch::before { top: -10px; bottom: -10px; }

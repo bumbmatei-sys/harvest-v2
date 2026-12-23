@@ -37,7 +37,7 @@ function PlanRow({ tenantId, onOpen }: { tenantId: string; onOpen: () => void })
   const ready = state.status === "ready" ? state.usage : null;
   const contacts = ready?.meters.contacts, limit = contacts && contacts.limit !== "unlimited" ? (contacts.limit as number) : null;
   const percent = contacts && limit ? Math.min(100, Math.round((contacts.used / limit) * 100)) : 0;
-  return <DropdownMenuItem className={cn(row, "flex-col items-stretch gap-0")} onSelect={onOpen} data-plan-usage="">
+  return <DropdownMenuItem className={cn(row, "flex-col items-stretch gap-0")} onSelect={onOpen} aria-label={state.status === "loading" ? t("planLoading") : undefined} data-plan-usage="">
     {state.status === "loading" && <Skeleton className="h-4 w-40" />}
     {state.status === "error" && <span className="truncate text-muted-foreground">{plans("menu.unavailable")}</span>}
     {ready && contacts && <>

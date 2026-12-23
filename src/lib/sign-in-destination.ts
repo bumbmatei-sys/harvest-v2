@@ -4,15 +4,18 @@ import { personalHomePath } from "./ministry-landing";
 export const discoverReturn=/^\/(?:discover|platform\/discover)(?:\?[a-z0-9=&%_.+-]{0,200})?$/i;
 export const communityReturn=/^(?:\/communities\/[a-z0-9](?:[a-z0-9-]{1,46}[a-z0-9])(?:\?(?:invite=[a-f0-9]{64}|qr=(?:[a-f0-9]{32}|[0-9A-HJKMNP-TV-Z]{12})))?|\/campaign-invitations\/[A-Za-z0-9_-]{43})$/;
 // A free course or download page (and a course's lessons) may also be a return path: the learner signs in and lands where they started.
-// The account deletion screen asks for a fresh sign-in and returns there.
-export const accountReturn=/^\/account\/delete$/;
+// The account deletion screen asks for a fresh sign-in and returns there; a serving invitation mail opens the Serving page, which only shows.
+export const accountReturn=/^\/account\/(?:delete|serving)$/;
 // A ministry invitation returns to its fixed page; the token waits in this tab's session storage, never in the address.
 export const invitationReturn=/^\/invitations\/accept$/;
 export const catalogReturn=/^\/(?:courses|products)\/[a-z0-9][a-z0-9-]{1,58}[a-z0-9](?:\/learn)?$/;
 
-/** A safe `next` path: an invitation, a community, Discover, a catalogue page or account deletion. Anything else is ignored. */
+// The Bible: the reader (optionally at one passage), saved verses, the plans and one plan. Exact shapes only.
+export const bibleReturn=/^\/(?:bible(?:\?(?:v=[A-Z0-9]{2,12}&)?ref=[1-3]?[A-Z]{2,3}\.\d{1,3}(?:&verse=\d{1,3})?)?|bible\/plans(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?|account\/bible\/saved)$/;
+
+/** A safe `next` path: an invitation, a community, Discover, a catalogue page, account deletion or the Bible. Anything else is ignored. */
 export function isSafeSignInReturn(next: string) {
-  return communityReturn.test(next) || discoverReturn.test(next) || catalogReturn.test(next) || accountReturn.test(next) || invitationReturn.test(next);
+  return communityReturn.test(next) || discoverReturn.test(next) || catalogReturn.test(next) || accountReturn.test(next) || invitationReturn.test(next) || bibleReturn.test(next);
 }
 
 /**
