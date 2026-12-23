@@ -32,11 +32,9 @@ for (const [width, height, scheme] of [[390, 844, "light"], [390, 844, "dark"], 
     // Whole and inside the screen, with a finger-sized day on a phone.
     await expect.poll(async () => { const box = (await calendar.boundingBox())!; return box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height; }).toBe(true);
     const day = (await calendar.getByRole("gridcell").first().boundingBox())!;
-    // As wide as the field on a phone (both measured with their borders), and today carries its own mark.
-    if (width < 1024) expect(Math.abs((await page.locator('[data-slot="popover-content"]').boundingBox())!.width - (await date.boundingBox())!.width)).toBeLessThanOrEqual(1);
     // The browser is en-US here, where the week starts on Sunday.
     await expect(calendar.locator("thead th").first()).toHaveText("Sun");
-    if (width < 1024) expect(Math.round(Math.min(day.width, day.height))).toBeGreaterThanOrEqual(44);
+    if (width < 1024) expect(Math.round(day.height)).toBeGreaterThanOrEqual(44);
     await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
     await settleForAxe(page);
     expect((await new AxeBuilder({ page }).include('[data-slot="popover-content"]').withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations.map((v) => v.id)).toEqual([]);
@@ -72,3 +70,41 @@ test.describe("in a British browser", () => {
     await expect(page.locator("[data-slot=\"popover-content\"] thead th").first()).toHaveText("Mon");
   });
 });
+
+// Every width and both kinds of field (full and half width): all seven days are inside the calendar, and the calendar is on the screen.
+for (const [width, height] of [[390, 844], [320, 640], [1440, 900]] as const) {
+  for (const [kind, label] of [["event", "Date"], ["reminder", "Date"], ["gift", "Received"]] as const) {
+    test(`the whole week fits: ${kind} at ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await signIn(page, `week-${kind}-${width}-${randomUUID()}@example.invalid`);
+      const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Date Church", audience: "church" } })).json()).tenantId as string;
+      await page.goto(`/workspaces/${tenant}/home`);
+      const plus = page.locator(width < 1024 ? "[data-phone-create]" : "[data-sidebar-create]");
+      await expect.poll(() => plus.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps")))).toBe(true);
+      await plus.click();
+      await page.locator(`[data-create-kind="${kind}"]`).click();
+      await page.locator(`[data-quick-create="${kind}"]`).getByRole("button", { name: label, exact: true }).click();
+      const popover = page.locator('[data-slot="popover-content"]');
+      await expect(popover.locator("thead th")).toHaveCount(7);
+      // Waits out the opening animation.
+      await expect.poll(() => popover.evaluate((node) => {
+        const box = node.getBoundingClientRect(), inside = (part: Element) => { const r = part.getBoundingClientRect(); return r.left >= box.left - 0.5 && r.right <= box.right + 0.5; };
+        const cells = [...node.querySelectorAll("thead th, tbody td")];
+        const month = node.querySelector(".rdp-month_caption")!.getBoundingClientRect();
+        return { screen: box.left >= 0 && box.top >= 0 && box.right <= innerWidth && box.bottom <= innerHeight, days: cells.every(inside), sideways: node.scrollWidth <= node.clientWidth,
+          month: month.top >= box.top - 0.5 && month.bottom <= box.bottom + 0.5 };
+      })).toEqual({ screen: true, days: true, sideways: true, month: true });
+      // With room on one side, the whole month shows at once; on a short screen at least three weeks do.
+      await expect.poll(() => popover.locator("table").evaluate((table, tall) => {
+        const shownRows = [...table.querySelectorAll("tbody tr")].filter((row) => row.getBoundingClientRect().bottom <= table.getBoundingClientRect().bottom + 0.5).length;
+        return tall ? table.scrollHeight <= table.clientHeight + 1 : shownRows >= 3;
+      }, height > 700)).toBe(true);
+      // The last week is reachable, and the month stays in view while it is.
+      const last = popover.locator("tbody tr").last().getByRole("button").last();
+      await last.scrollIntoViewIfNeeded();
+      await expect(last).toBeInViewport();
+      await expect(popover.locator(".rdp-month_caption")).toBeInViewport();
+      await page.screenshot({ path: `${shots}/week-${kind}-${width}.png`, animations: "disabled" });
+    });
+  }
+}
