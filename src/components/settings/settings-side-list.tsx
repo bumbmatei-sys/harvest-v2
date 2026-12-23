@@ -11,6 +11,14 @@ import type { SettingsContext, SettingsSection } from "@/lib/settings-sections";
 import { cn } from "@/lib/utils";
 
 /** The key a row of the list opens, or null for a row that leaves the pop-up or acts at once. */
+/** A plain click on a link that leaves the pop-up goes through the unsaved-changes question first; a new tab or window does not leave. */
+export function followLink(href: string, onFollow: (href: string) => void) {
+  return (event: React.MouseEvent) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault(); onFollow(href);
+  };
+}
+
 export const rowKey = (row: { id: string; soon?: true; open?: string; href?: string; run?: () => void }) => row.soon ? `help/soon/${row.id}` : row.open ?? null;
 
 const line = "flex min-h-11 w-full items-center gap-2 rounded-md px-3 text-start text-sm font-medium outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50 md:min-h-9";
@@ -22,7 +30,7 @@ const on = "bg-sidebar-accent text-sidebar-accent-foreground";
  * The desktop side list: the phone Settings list's own rows, grouped and in its order, so nothing is one level deeper on a wide screen. The arrow keys,
  * Home and End move between the rows that open here and open them, with one tab stop for the whole list.
  */
-export function SettingsSideList({ sections, view, shell, current, onSelect }: { sections: readonly SettingsSection[]; view: SettingsContext; shell: SettingsShell; /** `section`, `section/screen` or `help/soon/<id>`. */ current: string | null; onSelect: (key: string) => void }) {
+export function SettingsSideList({ sections, view, shell, current, onSelect, onFollow }: { sections: readonly SettingsSection[]; view: SettingsContext; shell: SettingsShell; /** `section`, `section/screen` or `help/soon/<id>`. */ current: string | null; onSelect: (key: string) => void; onFollow: (href: string) => void }) {
   const t = useTranslations("SettingsDialog");
   const root = useRootRows({ sections, view, shell, hints: false }), list = useRef<HTMLElement>(null), [leaving, setLeaving] = useState(false);
   // A church also has its profile here, under Ministry details; on a phone it is a row inside that screen.
@@ -51,7 +59,7 @@ export function SettingsSideList({ sections, view, shell, current, onSelect }: {
             const key = rowKey(row), inside = <><row.icon className="size-4 shrink-0" aria-hidden="true" /><span className="min-w-0 truncate">{row.id === "locations" ? t("rootRows.locationsShort") : row.label}</span></>;
             return <li key={row.id}>
               {key !== null ? <button type="button" data-section={key} tabIndex={key === stop ? 0 : -1} aria-current={key === marked ? "page" : undefined} onClick={() => onSelect(key)} className={cn(line, key === marked ? on : quiet)}>{inside}</button>
-                : "href" in row ? <Link href={row.href} prefetch={false} className={cn(line, quiet)}>{inside}</Link>
+                : "href" in row ? <Link href={row.href} prefetch={false} onClick={followLink(row.href, onFollow)} className={cn(line, quiet)}>{inside}</Link>
                   : <button type="button" disabled={shell.signingOut} onClick={() => setLeaving(true)} className={cn(line, quiet)}>{inside}</button>}
             </li>;
           })}

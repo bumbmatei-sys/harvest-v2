@@ -1,5 +1,6 @@
 /** Layout and behaviour modelled on bumbmatei-sys/chat-app (Shadcn UI Kit, premium, founder-supplied 19 Nov 2026): components/settings-dialog.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
+import { useRouter } from "next/navigation";
 import { useCallback, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -50,7 +51,10 @@ type Props = {
  */
 export function SettingsDialog({ open, section, screen, item, home, sections, shell, onSection, onClose, onCloseAutoFocus }: Props) {
   const t = useTranslations("SettingsDialog"), headingId = `${useId()}-heading`, phone = useMediaQuery(phoneSettingsQuery), wide = useMediaQuery("(min-width: 1024px)");
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(""), router = useRouter();
+  // A closed pop-up forgets what was searched for.
+  if (!open && query) setQuery("");
+  const follow = (href: string) => guard(() => router.push(href));
   const list = phone && home, detail = phone && !home;
   // Full-screen headers say what the root row says.
   // The Coming soon screen is one screen for every such row: its title is the row's, and back returns to the list.
@@ -71,7 +75,7 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
   // The flag lives in a ref as well as state: a panel reports it from an effect, so a key press right after typing (Escape) must still see the edit, not last render's value.
   const dirtyRef = useRef(false), [pending, setPending] = useState<(() => void) | null>(null);
   const setDirty = useCallback((next: boolean) => { dirtyRef.current = next; }, []);
-  const guard = useCallback((proceed: () => void) => { if (dirtyRef.current) setPending(() => proceed); else proceed(); }, []);
+  const guard = useCallback((proceed: () => void) => { if (dirtyRef.current) setPending(() => proceed); else proceed(); }, [setPending]);
   // On a wide screen choosing a view opens its first section, so the list and the content always belong together.
   const listed = (view === "ministry" ? ministryRows : personalRows).flatMap((group) => group.rows).map(rowKey);
   function showView(next: SettingsContext) {
@@ -93,8 +97,8 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
             {!wide && <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 md:size-9" aria-label={t("search.open")} onClick={() => setSearching(true)}><Search aria-hidden="true" className="size-4" /></Button>}
           </div>
           {wide && <div className="px-3 pt-3"><Input type="search" className="min-h-11" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("search.placeholder")} aria-label={t("search.placeholder")} autoComplete="off" data-settings-side-search="" /></div>}
-          {wide && query.trim() ? <SettingsSideResults query={query} sections={sections} shell={shell} onSelect={(next) => guard(() => { setQuery(""); onSection(next); })} /> : <SettingsSideList sections={sections} view={view} shell={shell} current={section && (soon ? `help/soon/${soon}` : screen ? `${section}/${screen}` : section)}
-            onSelect={(next) => guard(() => onSection(next))} />}
+          {wide && query.trim() ? <SettingsSideResults query={query} sections={sections} shell={shell} onSelect={(next) => guard(() => { setQuery(""); onSection(next); })} onFollow={follow} /> : <SettingsSideList sections={sections} view={view} shell={shell} current={section && (soon ? `help/soon/${soon}` : screen ? `${section}/${screen}` : section)}
+            onSelect={(next) => guard(() => onSection(next))} onFollow={follow} />}
         </div>}
       {list && <SettingsHeader title={t("title")} onBack={() => guard(onClose)} backLabel={t("home.close")} closeIcon onSearch={() => setSearching(true)} searchLabel={t("search.open")} testId="settings-top-bar" />}
       {list && <div className="min-h-0 min-w-0 flex-1 overflow-y-auto"><SettingsHome sections={sections} shell={shell} view={view} onView={setChosen} onSection={(next) => { setRootKey(next); onSection(next); }} /></div>}

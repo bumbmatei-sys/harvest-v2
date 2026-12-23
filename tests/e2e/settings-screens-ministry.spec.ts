@@ -399,3 +399,30 @@ for (const [width, height] of [[1280, 800], [1440, 900]] as const) {
     });
   }
 }
+
+test("desktop: a link that leaves the pop-up from the search asks first, and closing forgets the search", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const tenant = await ministry(page);
+  await open(page, tenant, "ministry");
+  await content(page).getByLabel("Website").fill("http://exa");
+  await expect(content(page).getByText("Not saved yet")).toBeVisible();
+  const ask = page.getByRole("alertdialog", { name: "Discard your changes?" });
+  const search = dialog(page).locator("[data-settings-side-search]");
+  await search.fill("delete");
+  await dialog(page).locator("[data-settings-results]").getByRole("link", { name: "Delete account" }).click();
+  await expect(ask).toBeVisible();
+  await expect(page).toHaveURL(/settings=ministry/);
+  await ask.getByRole("button", { name: /Discard/ }).click();
+  await expect(page).toHaveURL(/\/account\/delete/);
+  await page.goBack();
+  await expect(dialog(page)).toBeVisible();
+  await expect(search).toHaveValue("");
+});
+
+test("desktop: a side-list link goes straight there when nothing is unsaved", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const tenant = await ministry(page);
+  await open(page, tenant, "account");
+  await dialog(page).getByRole("link", { name: "Delete account" }).click();
+  await expect(page).toHaveURL(/\/account\/delete/);
+});

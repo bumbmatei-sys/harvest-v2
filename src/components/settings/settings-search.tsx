@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { SettingsList, type SettingsListRow } from "@/components/settings/settings-list";
 import { useRootRows } from "@/components/settings/settings-home";
+import { followLink } from "@/components/settings/settings-side-list";
 import type { SettingsShell } from "@/components/settings/settings-host";
 import type { NavFeature } from "@/lib/navigation";
 import { settingsModules } from "@/components/settings/settings-modules";
@@ -49,7 +50,7 @@ export function SettingsSearch({ open, onOpenChange, sections, role, audience, f
 }
 
 /** From 1024px the search sits over the side list: its results take the sections' place. */
-export function SettingsSideResults({ query, sections, shell, onSelect }: { query: string; sections: readonly SettingsSection[]; shell: SettingsShell; onSelect: (key: string) => void }) {
+export function SettingsSideResults({ query, sections, shell, onSelect, onFollow }: { query: string; sections: readonly SettingsSection[]; shell: SettingsShell; onSelect: (key: string) => void; onFollow: (href: string) => void }) {
   const t = useTranslations("SettingsDialog");
   const entries = useSectionEntries({ sections, role: shell.role, audience: shell.audience, features: shell.features });
   const ministry = useRootRows({ sections, view: "ministry", shell, hints: false }), personal = useRootRows({ sections, view: "personal", shell, hints: false });
@@ -63,7 +64,7 @@ export function SettingsSideResults({ query, sections, shell, onSelect }: { quer
   return <ul aria-label={t("search.results")} data-settings-results="" className="m-0 flex min-h-0 list-none flex-col gap-1 overflow-y-auto px-3 py-3">
     {found.map((entry) => <li key={entry.key}><button type="button" className={line} onClick={() => onSelect(entry.key)}><entry.icon className="size-4 shrink-0" aria-hidden="true" /><span className="min-w-0 truncate">{entry.name}</span></button></li>)}
     {extra.map((row) => { const inside = <><row.icon className="size-4 shrink-0" aria-hidden="true" /><span className="min-w-0 truncate">{row.label}</span></>;
-      return <li key={row.id}>{"href" in row ? <Link href={row.href} prefetch={false} className={line}>{inside}</Link>
+      return <li key={row.id}>{"href" in row ? <Link href={row.href} prefetch={false} onClick={followLink(row.href, onFollow)} className={line}>{inside}</Link>
         : <button type="button" className={line} onClick={() => onSelect("soon" in row ? `help/soon/${row.id}` : "open" in row ? row.open : settingsHome)}>{inside}</button>}</li>; })}
   </ul>;
 }
