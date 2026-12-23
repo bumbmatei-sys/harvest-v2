@@ -4,7 +4,7 @@ import "@/components/docs/docs-prose.css";
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, Copy, Ellipsis, Eye, FileText, Link2, ListOrdered, Paperclip, Play, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, BookOpen, ChevronRight, Copy, Ellipsis, Eye, FileText, Link2, ListOrdered, Paperclip, Play, Plus, Trash2, X } from "lucide-react";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneHeaderActions } from "@/components/phone-nav/header-actions";
@@ -18,7 +18,7 @@ import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { fileSize, maxLessonAttachments, maxScripture, outlinePoints, validOutline, type CatalogFile, type LessonForm } from "@/lib/catalog";
+import { fileSize, sizeSymbol, maxLessonAttachments, maxScripture, outlinePoints, validOutline, type CatalogFile, type LessonForm } from "@/lib/catalog";
 import { parseVideoLink } from "@/lib/lesson-video";
 import type { DocContent } from "@/lib/docs";
 import type { RichDoc } from "@/lib/rich-text";
@@ -39,7 +39,7 @@ function Setting({ icon: Icon, tone, title, meta, onClick, children }: { icon: t
   const body = <><AppTile app={{ icon: Icon, tone }} className="size-9" /><span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{title}</span>
     {meta && <span className="block truncate text-xs text-muted-foreground">{meta}</span>}</span></>;
   return <li className="flex min-h-15 items-center gap-3 border-b border-[var(--hv-row-line)] last:border-b-0">
-    {onClick ? <button type="button" onClick={onClick} className="flex min-h-15 min-w-0 flex-1 items-center gap-3 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{body}</button> : body}
+    {onClick ? <button type="button" onClick={onClick} className="flex min-h-15 min-w-0 flex-1 items-center gap-3 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{body}<ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" /></button> : body}
     {children}
   </li>;
 }
@@ -51,7 +51,7 @@ export function LessonScreen({ tenantId, lesson, number, word, video: videoLesso
   const showVideo = videoLesson || lesson.videoUrl !== "" || linking;
   const byId = new Map(files.map((file) => [file.id, file]));
   const chosen = lesson.attachmentFileIds.map((id) => byId.get(id)).filter((file): file is CatalogFile => Boolean(file));
-  const size = (file: CatalogFile) => { const { value, unit } = fileSize(file.size); return format.number(value, { style: "unit", unit, unitDisplay: "short" }); };
+  const size = (file: CatalogFile) => { const { value, unit } = fileSize(file.size); return `${format.number(value)} ${sizeSymbol[unit]}`; };
   // A lesson with no title yet reads as new, and is not saved until it has one.
   const untitled = lesson.title.trim() === "";
   const header = untitled ? t("new", { label: word.toLocaleLowerCase() }) : t("header", { label: word, number }), titleLabel = t("title", { label: word });
@@ -84,7 +84,7 @@ export function LessonScreen({ tenantId, lesson, number, word, video: videoLesso
     {showVideo && <div data-lesson-video="">
       {video && !linking ? <div className="[&_iframe]:size-full [&>div]:rounded-2xl" data-lesson-preview=""><LessonVideoPlayer key={lesson.videoUrl} video={video} title={lesson.title} opened /></div>
         : <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-2xl bg-[color-mix(in_srgb,var(--hv-tile-rose)_18%,var(--card))] p-4">
-          <span aria-hidden="true" className="flex size-14 items-center justify-center rounded-full bg-[var(--hv-tile-rose)] text-white"><Play className="size-6 translate-x-0.5" /></span>
+          <AppTile app={{ icon: Play, tone: "rose" }} className="size-14 rounded-full" />
           <span className="text-sm font-semibold">{t("addVideo")}</span>
           {askingLink && !linking && <Button type="button" variant="secondary" className="min-h-11 rounded-full bg-card shadow-soft" disabled={disabled} onClick={() => setLinking(true)}>{t("pasteLink")}</Button>}
           {linking && <Field data-invalid={badVideo || undefined} className="w-full">
@@ -102,7 +102,7 @@ export function LessonScreen({ tenantId, lesson, number, word, video: videoLesso
       className="field-sizing-content min-h-11 w-full resize-none rounded-md bg-transparent px-1 text-[27px] leading-tight font-bold tracking-tight outline-none placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
       onChange={(event) => patch({ title: event.target.value.replace(/\n/g, " ") })} />
 
-    <div className="[&_.docs-prose]:!min-h-24 [&_[data-docs-scroll]>div>div]:!mt-0 [&_[data-docs-keyboard-bar]]:!inset-x-3 [&_[data-docs-keyboard-bar]]:mb-3 [&_[data-docs-keyboard-bar]]:overflow-hidden [&_[data-docs-keyboard-bar]]:rounded-full [&_[data-docs-keyboard-bar]]:border" data-lesson-writing="">
+    <div className="[&_.docs-prose]:!min-h-24 [&_[data-docs-scroll]>div>div]:!mt-0 [&_[data-docs-keyboard-bar]]:!inset-x-3 [&_[data-docs-keyboard-bar]]:mb-3 [&_[data-docs-keyboard-bar]]:overflow-hidden [&_[data-docs-keyboard-bar]]:rounded-full [&_[data-docs-keyboard-bar]]:border [&_[data-docs-toolbar=keyboard]]:pe-8 [&_[data-docs-toolbar=keyboard]]:[mask-image:linear-gradient(to_right,black_calc(100%_-_32px),transparent)]" data-lesson-writing="">
       <LessonTextEditor value={lesson.body as DocContent} label={t("write")} placeholder={t("write")} disabled={disabled} flush onChange={(body) => patch({ body: body as unknown as RichDoc })} />
     </div>
 

@@ -13,6 +13,6 @@ export default function LessonTextEditor({ value, label, disabled, onChange, flu
   const surface = useRef<SurfaceHandle | null>(null);
   return <div className={flush ? undefined : "rounded-md border"} data-lesson-text="">
     <DocEditorSurface content={value} readOnly={disabled} showToolbar={!disabled} handleRef={surface} label={label} bodyClassName={flush ? "w-full px-1" : "min-h-48 w-full px-4 pb-6 pt-2"} placeholder={placeholder}
-      slashExclude={excluded} mentions={false} onChange={(read) => onChange(read())} onNewPage={() => {}} onInsert={() => {}} mentionSource={async () => []} onOutline={() => {}} onStats={() => {}} />
+      slashExclude={excluded} mentions={false} noMedia onChange={(read) => onChange(read())} onNewPage={() => {}} onInsert={() => {}} mentionSource={async () => []} onOutline={() => {}} onStats={() => {}} />
   </div>;
 }

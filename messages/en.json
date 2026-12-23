@@ -11489,7 +11489,13 @@
         "of": "of {limit}",
         "share": "{percent}% of memberships",
         "withheld": "Fewer than 5",
-        "withheldNote": "Small counts are not shown"
+        "withheldNote": "Small counts are not shown",
+        "short": {
+          "public": "Public",
+          "unlisted": "Link only",
+          "community": "Members",
+          "draft": "Draft"
+        }
       },
       "checklist": "Before you publish",
       "checks": {
@@ -11726,7 +11732,9 @@
       "whoCanJoin": "Who can join",
       "linked": "Linked projects",
       "progress": "Learner progress",
-      "publishCourse": "Publish course"
+      "publishCourse": "Publish course",
+      "saved": "Saved",
+      "addSection": "Add {label}"
     },
     "lessonScreen": {
       "header": "{label} {number}",

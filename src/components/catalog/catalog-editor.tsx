@@ -244,7 +244,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     const lesson = form.lessons[lessonAt], structure = { levels: form.levels, sections: form.sections, lessons: form.lessons };
     return <>
       <LessonScreen key={lesson.key} tenantId={tenantId} lesson={lesson} number={lessonAt + 1} word={form.labels.lesson.trim() || shared("structure.defaults.lesson")} video={lesson.videoUrl.trim() !== "" || videoLessons.has(lesson.key)}
-        disabled={!editable} savedNote={autosave.saving ? t("saving") : !dirty ? t("saved") : found.includes("lessonTitle") ? t("problems.lessonTitle") : ""} files={files} onFiles={setFiles} alerts={alerts}
+        disabled={!editable} savedNote={autosave.saving ? t("saving") : !dirty ? shared("builder.saved") : found.includes("lessonTitle") ? t("problems.lessonTitle") : ""} files={files} onFiles={setFiles} alerts={alerts}
         patch={(change) => patchLesson(lesson.key, change)} onBack={() => setOpenLesson(null)}
         canUp={canMoveLesson(structure, lesson.key, -1)} canDown={canMoveLesson(structure, lesson.key, 1)} onMove={(by) => setStructure(moveLesson(structure, lesson.key, by))}
         onDuplicate={() => {
@@ -264,8 +264,8 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
       setStructure={setStructure} onOpenLesson={setOpenLesson} onVideoLesson={(key) => setVideoLessons((keys) => new Set(keys).add(key))}
       structure={kind === "course" ? <LessonListEditor value={form} onChange={setStructure} onLabels={(next) => set("labels", next)} disabled={!editable} problems={attempted} tenantId={tenantId} files={files} onFiles={setFiles} /> : undefined}
       linked={kind === "course" ? <LinkedRecords tenantId={tenantId} record={{ kind: "course", id: item.id }} /> : undefined}
-      progress={kind === "course" && progress ? <ProgressSummaryCard summary={progress} /> : undefined} item={item} form={form} files={files} editable={editable} dirty={dirty} saving={autosave.saving} busy={busy} host={host} backHref={listHref} status={status} alerts={alerts}
-      accessLabel={t(`access.choices.${choiceOf(form.visibility)}`)}
+      progress={kind === "course" && progress ? <ProgressSummaryCard summary={progress} /> : undefined} item={item} form={form} files={files} editable={editable} dirty={dirty} saving={autosave.saving} busy={busy} backHref={listHref} status={status} alerts={alerts}
+      accessLabel={t(`access.short.${choiceOf(form.visibility)}`)} shareLink={shareLink}
       problems={checklist.filter((check) => !check.done).map((check) => ({ key: check.id, text: t(`checks.${check.id}`), at: stepOfCheck(check.id) === "details" ? "details" as const : "files" as const }))}
       set={set} onTitle={(value) => { set("title", value); if (follows && state === "draft") set("slug", nextAddress(form.slug, value, true)); }} onAddress={(value) => { setFollows(false); set("slug", value); }} onFiles={setFiles}
       settle={autosave.settle} onCoverBusy={setCoverBusy} version={() => version.current}

@@ -143,6 +143,8 @@ export function publishChecklist(kind: CatalogKind, form: CatalogForm, files: re
 /** Any visibility can be published (founder, 26 Nov): a hidden item is then seen only through the community shelves that show it. */
 export const stepOfCheck = (id: CheckId): EditorStepId => (id === "title" || id === "address" ? "details" : "content");
 
+/** A short file size: "45 B", "3 KB", "1.2 MB". The symbols are the same in every language; the number is formatted by the caller. */
+export const sizeSymbol = { byte: "B", kilobyte: "KB", megabyte: "MB" } as const;
 /** A file size as a number and an Intl unit, for `format.number(value, { style: "unit", unit })`. */
 export function fileSize(size: number): { value: number; unit: "byte" | "kilobyte" | "megabyte" } {
   if (size < 1024) return { value: size, unit: "byte" };

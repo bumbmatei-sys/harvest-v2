@@ -2,7 +2,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { Ellipsis, ExternalLink, Eye, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, FolderOpen, Globe, Link2, Megaphone, Pencil, Save, Undo2, Upload, Users, Archive, Type, ListTree, Play, TextQuote, TrendingUp, Link as LinkIcon, type LucideIcon } from "lucide-react";
+import { Ellipsis, ExternalLink, Eye, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, FolderOpen, Globe, Megaphone, Pencil, Save, Undo2, Upload, Users, Archive, Type, ListTree, Play, TextQuote, TrendingUp, Link as LinkIcon, type LucideIcon } from "lucide-react";
 import { BuilderPhone, type BuilderProblem, type BuilderSection } from "@/components/builder/builder-phone";
 import { ImageSlot } from "@/components/image-slot";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
@@ -16,8 +16,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useRequest } from "@/hooks/use-request";
 import { coverMimes } from "@/lib/forum";
-import { editorCoverSrc, fileSize, maxFiles, move, newLesson, publicPath, type CatalogFile, type CatalogForm, type CatalogItem, type CatalogKind, type CourseStructure, type LessonForm } from "@/lib/catalog";
-import { addLesson, canMoveLesson, maxCourseLessons, moveLesson, showsStructure } from "@/lib/course-structure";
+import { editorCoverSrc, fileSize, sizeSymbol, maxFiles, move, newLesson, publicPath, type CatalogFile, type CatalogForm, type CatalogItem, type CatalogKind, type CourseStructure, type LessonForm } from "@/lib/catalog";
+import { addLesson, addSection, canMoveLesson, maxCourseLessons, maxSections, moveLesson, partKey, showsStructure } from "@/lib/course-structure";
 import type { PhoneTone } from "@/lib/phone-apps";
 
 /** A file's tile: its icon and colour by what it is. */
@@ -47,8 +47,8 @@ export function readingMinutes(body: unknown) {
 }
 
 export type CatalogBuilderProps = {
-  kind: CatalogKind; tenantId: string; item: CatalogItem; form: CatalogForm; files: CatalogFile[]; editable: boolean; dirty: boolean; saving: boolean; busy: boolean; host: string;
-  backHref: string; status: React.ReactNode; alerts: React.ReactNode; accessLabel: string; problems: { key: string; text: string; at: "details" | "files" }[];
+  kind: CatalogKind; tenantId: string; item: CatalogItem; form: CatalogForm; files: CatalogFile[]; editable: boolean; dirty: boolean; saving: boolean; busy: boolean;
+  backHref: string; status: React.ReactNode; alerts: React.ReactNode; accessLabel: string; /** The address people would open. */ shareLink: string; problems: { key: string; text: string; at: "details" | "files" }[];
   set: <K extends keyof CatalogForm>(key: K, value: CatalogForm[K]) => void; onTitle: (title: string) => void; onAddress: (slug: string) => void; onFiles: (files: CatalogFile[]) => void;
   onCover: (coverFileId: string | null, version: number) => void;
   /** A running autosave is waited for, none starts while a cover saves, and the cover sends the newest version. */
@@ -60,15 +60,16 @@ export type CatalogBuilderProps = {
 };
 
 export function CatalogBuilderPhone(props: CatalogBuilderProps) {
-  const { kind, tenantId, item, form, files, editable, dirty, saving, busy, host, set, onFiles } = props;
+  const { kind, tenantId, item, form, files, editable, dirty, saving, busy, set, onFiles } = props;
   const course = kind === "course", l = useTranslations("Catalog.lessons"), s = useTranslations("Catalog.structure");
   const t = useTranslations("Catalog.editor"), b = useTranslations("Catalog.builder"), shared = useTranslations("Catalog"), format = useFormatter(), request = useRequest();
-  const [publishing, setPublishing] = useState(false), [previewing, setPreviewing] = useState(false), [coverGone, setCoverGone] = useState(false), [uploadError, setUploadError] = useState("");
+  const address = `${props.shareLink ? new URL(props.shareLink).host : ""}${publicPath(kind, form.slug)}`;
+  const [library, setLibrary] = useState(false), [publishing, setPublishing] = useState(false), [previewing, setPreviewing] = useState(false), [coverGone, setCoverGone] = useState(false), [uploadError, setUploadError] = useState("");
   const input = useRef<HTMLInputElement>(null), replacing = useRef<string | null>(null), previous = useRef<string | null>(null), chosen = useRef(form.fileIds);
   useEffect(() => { chosen.current = form.fileIds; }, [form.fileIds]);
   const published = item.state === "published";
   const byId = new Map(files.map((file) => [file.id, file]));
-  const size = (file: CatalogFile) => { const { value, unit } = fileSize(file.size); return format.number(value, { style: "unit", unit, unitDisplay: "short" }); };
+  const size = (file: CatalogFile) => { const { value, unit } = fileSize(file.size); return `${format.number(value)} ${sizeSymbol[unit]}`; };
 
   async function refresh() {
     const list = await request<CatalogFile[]>(`/api/workspaces/${tenantId}/files?for=catalog`, { method: "GET" });
@@ -144,10 +145,9 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
         <Textarea id="product-summary" rows={4} value={form.summary} maxLength={2000} disabled={!editable} onChange={(event) => set("summary", event.target.value)} /></Field>
       <Field><FieldLabel htmlFor="product-address">{t("fields.address")}</FieldLabel>
         <Input id="product-address" className="min-h-11" dir="ltr" value={form.slug} maxLength={60} readOnly={!editable || published} onChange={(event) => props.onAddress(event.target.value.toLowerCase())} />
-        <p className="text-xs break-all text-muted-foreground">{host}{publicPath(kind, form.slug)}</p></Field>
+        <p className="text-xs break-all text-muted-foreground">{address}</p></Field>
     </> },
-    ...(course ? [{ id: "structure", title: b("structure"), icon: ListTree, tone: "indigo" as PhoneTone, body: props.structure }]
-      : [{ id: "library", title: b("fromFiles"), icon: FolderOpen, tone: "gold" as PhoneTone, body: props.library }]),
+    ...(course ? [{ id: "structure", title: b("structure"), icon: ListTree, tone: "indigo" as PhoneTone, body: props.structure }] : []),
     { id: "sales", title: t("steps.sales"), icon: Megaphone, tone: "fuchsia", body: props.sales },
     { id: "access", title: course ? b("whoCanJoin") : t("steps.access"), meta: props.accessLabel, icon: Users, tone: "green", body: props.access },
     ...(published ? [{ id: "discover", title: b("discover"), icon: Globe, tone: "teal" as PhoneTone, body: props.discover }] : []),
@@ -164,7 +164,7 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
     </DropdownMenuContent></DropdownMenu>;
 
   return <>
-    <BuilderPhone title={b(course ? "courseTitle" : "productTitle")} status={props.status} savedNote={saving ? t("saving") : !dirty ? t("saved") : course && form.lessons.some((lesson) => !lesson.title.trim()) ? t("problems.lessonTitle") : ""} backHref={props.backHref} menu={menu} onPreview={() => setPreviewing(true)}
+    <BuilderPhone title={b(course ? "courseTitle" : "productTitle")} status={props.status} savedNote={saving ? t("saving") : !dirty ? b("saved") : course && form.lessons.some((lesson) => !lesson.title.trim()) ? t("problems.lessonTitle") : ""} backHref={props.backHref} menu={menu} onPreview={() => setPreviewing(true)}
       alerts={<>{props.alerts}{uploadError && <Alert variant="destructive" role="alert"><AlertDescription>{uploadError}</AlertDescription></Alert>}</>}
       header={(open) => <section className="flex flex-col gap-1" aria-label={b("header")} data-builder-header="">
         <ImageSlot shape="cover" label={b("cover")} tenantId={tenantId} disabled={!editable} url={item.coverFileId && !coverGone ? editorCoverSrc(tenantId, item.id, item.coverFileId) : null}
@@ -180,22 +180,29 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
           {editable && <Button type="button" variant="outline" className="min-h-11" onClick={() => pick(id)}><Upload aria-hidden="true" />{b("replace")}</Button>}
         </>,
         onMove: (id, by) => { if (course) { moveBy(id, by); return; } const at = chosen.current.indexOf(id); set("fileIds", move(chosen.current, at, at + by)); },
-        onToggle: (id) => { if (course) props.setStructure?.({ ...structureOf(), lessons: form.lessons.map((lesson) => (lesson.key === id ? { ...lesson, published: !lesson.published } : lesson)) }); },
+        onToggle: course ? (id) => props.setStructure?.({ ...structureOf(), lessons: form.lessons.map((lesson) => (lesson.key === id ? { ...lesson, published: !lesson.published } : lesson)) }) : undefined,
         onRemove: (id) => {
           if (course) { const before = structureOf(); props.setStructure?.({ ...before, lessons: before.lessons.filter((lesson) => lesson.key !== id) }); return () => props.setStructure?.(before); }
           const before = chosen.current; set("fileIds", before.filter((other) => other !== id)); return () => set("fileIds", before);
         } }}
       add={course ? { label: b("addLesson", { label: lessonWord }), searchLabel: b("search"), suggested: [], full: form.lessons.length >= maxCourseLessons ? b("fullLessons", { max: maxCourseLessons }) : undefined,
+        secondary: editable && form.sections.length < maxSections ? { label: b("addSection", { label: form.labels.section.trim() || s("words.section") }), onClick: () => {
+          props.setStructure?.(addSection(structureOf(), { key: partKey("section"), title: "", level: form.levels[form.levels.length - 1]?.key ?? null }));
+          requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-builder-section="structure"]')?.click());
+        } } : undefined,
         options: [{ key: "video", group: b("lessons"), name: b("videoLesson", { label: lessonWord }), icon: Play, tone: "rose", disabled: editable ? undefined : t("readOnly"), add: () => addOne(true) },
           { key: "text", group: b("lessons"), name: b("textLesson", { label: lessonWord }), icon: TextQuote, tone: "blue", disabled: editable ? undefined : t("readOnly"), add: () => addOne(false) }] }
         : { label: b("addFile"), searchLabel: b("search"), suggested: [], full: form.fileIds.length >= maxFiles ? b("full", { max: maxFiles }) : undefined,
         options: [{ key: "upload", group: b("files"), name: b("upload"), icon: Upload, tone: "blue", disabled: editable ? undefined : t("readOnly"), add: () => { pick(null); return ""; } },
-          { key: "link", group: b("files"), name: b("fromFiles"), icon: Link2, tone: "gold", add: () => { requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-builder-section="library"]')?.click()); return ""; } }] }}
+          { key: "link", group: b("files"), name: b("fromFiles"), icon: FolderOpen, tone: "gold", add: () => { setLibrary(true); return ""; } }] }}
       sections={sections}
       publish={{ label: published ? b("published") : course ? b("publishCourse") : t("publish"), title: b("publishTitle"), disabled: !editable || busy || published, open: publishing, onOpenChange: setPublishing, problems,
-        body: <p className="text-sm break-all text-muted-foreground">{host}{publicPath(kind, form.slug)}</p>,
+        body: <p className="text-sm break-all text-muted-foreground">{address}</p>,
         onConfirm: () => { setPublishing(false); props.onPublish(); } }} />
     <input ref={input} type="file" className="sr-only" tabIndex={-1} aria-label={shared("files.chooseFile")} onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} />
+    <PhoneSheet open={library} onOpenChange={setLibrary}>
+      <PhoneSheetContent title={b("fromFiles")} closeLabel={b("close")} className="h-[85dvh] overflow-y-auto">{props.library}</PhoneSheetContent>
+    </PhoneSheet>
     <PhoneSheet open={previewing} onOpenChange={setPreviewing}>
       <PhoneSheetContent title={t("preview")} closeLabel={b("close")} className="h-[92dvh] overflow-y-auto"><div className="flex items-center gap-2 pb-2 text-xs text-muted-foreground"><Eye aria-hidden="true" className="size-4" />{b("previewNote")}</div>{props.preview}</PhoneSheetContent>
     </PhoneSheet>

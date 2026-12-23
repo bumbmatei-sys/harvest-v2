@@ -34,7 +34,7 @@ test("phone: a PDF product is made and published in one screen", async ({ page }
   await page.locator('[data-builder-tile="upload"]').click();
   await (await chooser).setFiles({ name: "Prayer guide.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n") });
   await expect(screen.locator("[data-builder-block]")).toHaveCount(1);
-  await expect(screen.getByText("Saved.", { exact: true })).toBeVisible();
+  await expect(screen.getByText("Saved", { exact: true })).toBeVisible();
   await shot("filled");
   await page.reload();
   await expect(screen.locator("[data-builder-block]")).toContainText("Prayer guide.pdf");

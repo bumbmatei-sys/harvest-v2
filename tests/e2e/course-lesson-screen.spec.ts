@@ -32,6 +32,7 @@ test("phone: course, video lesson and text lesson", async ({ page }) => {
   const lesson = page.locator("[data-lesson-screen]");
   const addLesson = async (tile: string) => { await page.locator("[data-builder-add]").click(); await page.locator(`[data-builder-tile="${tile}"]`).click(); await expect(lesson).toBeVisible(); };
   await addLesson("video");
+  await expect(lesson.getByRole("textbox", { name: "Write the lesson" })).toBeVisible();
   await shot("new-video");
   await lesson.getByLabel("Lesson title").fill("Why we gather");
   await lesson.getByRole("button", { name: "Paste a link" }).click();
@@ -41,7 +42,8 @@ test("phone: course, video lesson and text lesson", async ({ page }) => {
   await writing.click();
   await page.keyboard.type("Church is not a building. It is people who need each other.");
   await lesson.getByRole("switch", { name: "Visible to learners" }).click();
-  await expect(lesson.getByRole("status")).toContainText("Saved.");
+  // The first save compiles the route on the dev server (several seconds there; about 0.1 s after).
+  await expect(lesson.getByRole("status")).toHaveText("Saved", { timeout: 60_000 });
   await shot("video");
   await lesson.locator("[data-lesson-back]").click();
 
@@ -50,7 +52,8 @@ test("phone: course, video lesson and text lesson", async ({ page }) => {
   await writing.click();
   await page.keyboard.type("Open the passage and read it aloud. Let one person read, and everyone else listen.");
   await shot("text");
-  await expect(lesson.getByRole("status")).toContainText("Saved.");
+  // The first save compiles the route on the dev server (several seconds there; about 0.1 s after).
+  await expect(lesson.getByRole("status")).toHaveText("Saved", { timeout: 60_000 });
   await lesson.locator("[data-lesson-back]").click();
   await expect(screen.locator("[data-builder-block]")).toHaveCount(2);
   await expect.poll(() => screen.locator('[data-image-slot="cover"] img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
