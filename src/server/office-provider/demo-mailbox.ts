@@ -4,7 +4,9 @@ import type { MailMessage } from "../mail/port";
  * The synthetic demo mailbox (about 25 conversations) the in-memory provider shows in development and tests. Every person, address and word here is made
  * up and uses reserved example domains; nothing is ever sent anywhere.
  */
-const me = "recipient@example.test";
+/** The demo mailbox's own address. */
+export const demoAddress = "recipient@example.test";
+const me = demoAddress;
 type Mail = { from: string; name: string; text?: string; html?: string; hours: number; cc?: string[]; attachments?: { name: string; mimeType: string; size: number }[]; to?: string[] };
 type Talk = { ref: string; subject: string; folder?: string; unread?: boolean; starred?: boolean; mails: Mail[] };
 

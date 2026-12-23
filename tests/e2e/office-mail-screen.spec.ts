@@ -5,8 +5,9 @@ import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
-// Office Mail screens against the real Office routes with the non-production fake provider (synthetic sample mailbox only). Sending is hard-off, so the composer
-// is exercised up to its disabled Send; the test asserts that no review or send request is ever made. Failure, partial and paging states are answered by the
+// Office Mail screens against the real Office routes with the non-production fake provider (synthetic sample mailbox only). This production build keeps sending off,
+// so against the real routes the composer is exercised up to its disabled Send and no review or send request is made. The send, reply all, forward and undo screens
+// run against stubbed answers; the server side of sending is covered by tests/integration/office-connections.test.ts. Failure, partial and paging states are answered by the
 // test through route interception, with a stub connection.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
@@ -214,10 +215,11 @@ test("office mail: connect, list, search, thread, markers, person link, drafts, 
   await page.getByTestId("reply").click();
   const composer = page.getByTestId("composer");
   await expect(composer).toBeVisible();
-  await expect(composer.locator("#mail-to")).toHaveValue("sender@example.test");
+  await expect(composer.getByTestId("recipient")).toHaveText(["sender@example.test"]);
   await expect(composer.locator("#mail-subject")).toHaveValue(`Re: ${subject}`);
-  await expect(composer.locator("#mail-body")).toBeFocused();
-  await composer.locator("#mail-body").fill("Yes, the agenda works for me.");
+  const message = composer.getByRole("textbox", { name: "Message" });
+  await expect(message).toBeFocused();
+  await message.fill("Yes, the agenda works for me.");
   await expect(page.getByTestId("send")).toBeDisabled();
   await expect(page.getByTestId("send")).toHaveAccessibleDescription(/Sending is not available yet/);
   await page.getByTestId("save-draft").click();
@@ -236,13 +238,15 @@ test("office mail: connect, list, search, thread, markers, person link, drafts, 
   await page.setViewportSize({ width: 1280, height: 900 });
   // The layout keeps the phone composer while it has unsaved text, so wait for the desktop composer before typing into it.
   await expect(page.getByTestId("composer-close")).toBeVisible();
-  await composer.locator("#mail-to").fill("not-an-address");
+  await composer.getByLabel("To", { exact: true }).fill("not-an-address");
   await page.getByTestId("save-draft").click();
   await expect(page.getByTestId("composer-error")).toContainText("valid email");
-  await composer.locator("#mail-to").fill("sender@example.test");
+  await composer.getByRole("button", { name: "Remove not-an-address" }).click();
   await page.getByTestId("composer-close").click();
   await page.getByRole("button", { name: "Discard" }).click();
   await expect(composer).toHaveCount(0);
+  // The saved answer stays with its conversation.
+  await expect(page.getByTestId("thread-draft")).toContainText("Yes, the agenda works for me.");
 
   const pane2 = await folderPane(page);
   await pane2.getByTestId("folder-drafts").click(); await closeFolderPane(page);
@@ -251,8 +255,9 @@ test("office mail: connect, list, search, thread, markers, person link, drafts, 
   await expect(draftRows.first()).toContainText(`Re: ${subject}`);
   await draftRows.first().click();
   await expect(page.getByTestId("composer")).toBeVisible();
-  await expect(page.locator("#mail-body")).toHaveValue("Yes, the agenda works for me.");
-  await page.locator("#mail-body").fill("Yes, the agenda works. See you tomorrow.");
+  const draftBody = page.getByTestId("composer").getByRole("textbox", { name: "Message" });
+  await expect(draftBody).toHaveText("Yes, the agenda works for me.");
+  await draftBody.fill("Yes, the agenda works. See you tomorrow.");
   await page.getByTestId("save-draft").click();
   await expect(page.getByTestId("save-draft")).toBeEnabled();
   await expect(draftRows).toHaveCount(1);
@@ -260,7 +265,7 @@ test("office mail: connect, list, search, thread, markers, person link, drafts, 
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await expect(page.getByTestId("list-empty")).toContainText("No drafts");
   await pressHidden(page.getByTestId("compose-new"));
-  await expect(page.locator("#mail-to")).toBeFocused();
+  await expect(page.getByTestId("composer").getByLabel("To", { exact: true })).toBeFocused();
   await page.getByTestId("composer-close").click();
   await expect(page.getByTestId("composer")).toHaveCount(0);
   expect(actions.filter((action) => ["reviewMail", "sendMail", "createEvent", "updateEvent", "deleteEvent"].includes(action))).toEqual([]);
@@ -401,9 +406,10 @@ test("office mail: paging, partial page, failures, drafts conflict, reconnect an
   const drawer = await folderPane(page);
   await drawer.getByTestId("folder-drafts").click(); await closeFolderPane(page);
   await page.getByTestId("draft-row").click();
-  await expect(page.locator("#mail-body")).toHaveValue("Hello");
+  const stubBody = page.getByTestId("composer").getByRole("textbox", { name: "Message" });
+  await expect(stubBody).toHaveText("Hello");
   state.draftConflict = true;
-  await page.locator("#mail-body").fill("Hello again");
+  await stubBody.fill("Hello again");
   await page.getByTestId("save-draft").click();
   await expect(page.getByTestId("save-conflict")).toBeVisible();
 
@@ -425,4 +431,65 @@ test("office mail: paging, partial page, failures, drafts conflict, reconnect an
   await expect(page.getByTestId("check-again")).toBeVisible();
   await expect(connect.getByTestId("disconnect")).toBeVisible();
   await audit(page, "attention", async () => { await expect(connect).toBeVisible(); });
+});
+
+test("office mail: reply all, forward, send and undo where the mailbox can send (stubbed mailbox)", async ({ page }) => {
+  test.setTimeout(600_000);
+  await mkdir(shots, { recursive: true });
+  await signIn(page);
+  const tenant = await ministry(page, "Hope Outreach"), mail = `/workspaces/${tenant}/mail`;
+  const sent: { action: string; input: Record<string, unknown> }[] = [];
+  const message = { ref: "m1", subject: "Retreat", body: "Rooms are confirmed.", from: "Pat <pat@example.test>", fromName: "Pat", to: ["me@example.test", "sam@example.test"], cc: ["kim@example.test"],
+    attachments: [{ ref: "f1", name: "Rooms.pdf", mimeType: "application/pdf", size: 2048 }] };
+  await stubOffice(page, {
+    get overview() { return overview({ ...conn(), capabilities: { ...caps, updateThread: "available" }, send: "available" }); },
+    handle: (action, input) => {
+      switch (action) {
+        case "folders": return { state: "available", data: { items: [{ ref: "inbox", name: "Inbox" }] } };
+        case "threads": return { state: "available", data: { items: [summary(1)], nextCursor: null } };
+        case "thread": return { state: "available", data: { ref: input.threadRef, self: "me@example.test", subject: "Retreat", messages: [message], marker: marker(String(input.threadRef)) } };
+        case "drafts": return { state: "available", data: { items: [] } };
+        case "draft": return { state: "available", data: { ref: "d9", version: "v1", subject: "Re: Retreat", to: ["pat@example.test"], body: "Thank you." } };
+        case "reviewMail": return { state: "available", data: { reviewToken: "22222222-2222-4222-8222-222222222222" } };
+        case "sendMail": sent.push({ action, input }); return { state: "available", data: { ref: "s1", threadRef: "t1", pending: true } };
+        case "cancelSend": sent.push({ action, input }); return { state: "available", data: { draftRef: "d9" } };
+        default: return 404;
+      }
+    },
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(mail);
+  await page.getByTestId("row").first().click();
+  const composer = page.getByTestId("composer"), chips = composer.getByTestId("recipient");
+
+  // Reply all leaves out the mailbox's own address.
+  await page.getByTestId("reply-all").click();
+  await expect(chips).toHaveText(["pat@example.test", "sam@example.test", "kim@example.test"]);
+  await composer.getByTestId("composer-close").click();
+
+  // Forward keeps the files and needs a recipient.
+  await page.getByTestId("forward").click();
+  await expect(composer.locator("#mail-subject")).toHaveValue("Fwd: Retreat");
+  await expect(composer.getByTestId("compose-attachment")).toContainText("Rooms.pdf");
+  await composer.getByTestId("send").click();
+  await expect(composer.getByTestId("composer-error")).toContainText("recipient");
+  await composer.getByLabel("To", { exact: true }).fill("lee@example.test");
+  await composer.getByLabel("To", { exact: true }).press("Enter");
+  await composer.getByRole("button", { name: "Cc, Bcc" }).click();
+  await composer.getByLabel("Bcc", { exact: true }).fill("ana@example.test,");
+  await audit(page, "compose-forward", async () => { await expect(composer).toBeVisible(); }, async () => {
+    // The conversation is still open after the reload (it is in the address).
+    await page.getByTestId("forward").click();
+    await composer.getByLabel("To", { exact: true }).fill("lee@example.test,");
+  });
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await composer.getByTestId("send").click();
+  await expect(composer).toHaveCount(0);
+  expect(sent[0].input).toMatchObject({ content: { to: ["lee@example.test"], subject: "Fwd: Retreat", mode: "forward", messageRef: "m1", attachments: [{ sourceRef: "f1" }], sendAt: expect.any(String) } });
+
+  // Undo takes the message back and reopens it as a draft.
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(composer).toBeVisible();
+  await expect(chips).toHaveText(["pat@example.test"]);
+  expect(sent.at(-1)).toEqual({ action: "cancelSend", input: { scheduledRef: "s1" } });
 });

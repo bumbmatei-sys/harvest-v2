@@ -1,21 +1,24 @@
+import { previewText } from "../../lib/office/mail-text";
 import { FakeStore } from "../office-provider/fake-store";
 import { OfficeProviderError, type Credential, type Query } from "../office-provider/types";
-import type { MailProvider, MailMessage, MailDraft, MailWrite } from "./port";
+import type { MailProvider, MailMessage, MailDraft, MailWrite, OutgoingMail } from "./port";
 export class FakeMailProvider extends FakeStore implements MailProvider {
   private messages = new Map<string, MailMessage>();
   private drafts = new Map<string, MailDraft>();
   private usage = new Map<string, number>();
+  private outbox = new Map<string, { account: string; at: number; message: MailMessage }>();
   constructor(accounts?: readonly string[], private readonly dailyLimit = 100, private readonly now = () => new Date("2026-11-16T12:00:00Z")) { super(accounts); }
   /** Conversations of a folder, newest first, matched and filtered as the mailbox would; a conversation is unread or starred when any of its messages is. */
   async listThreads(c: Credential, q: Query & { folderRef?: string; unread?: boolean; starred?: boolean }) {
     this.authorize(c, q.accountRef);
+    this.deliverDue();
     const all = this.entries(this.messages, q.accountRef), search = q.search?.toLowerCase();
     const refs = new Set(all.filter((m) => (!q.folderRef || m.labelRefs.includes(q.folderRef)) && (!search || `${m.subject} ${m.body} ${m.html ?? ""} ${m.from} ${m.fromName ?? ""}`.toLowerCase().includes(search))).map((m) => m.threadRef));
     const threads = [...refs].map((ref) => {
       const messages = all.filter((m) => m.threadRef === ref).sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""));
       const last = messages.at(-1)!;
       return {
-        ref, subject: messages[0].subject, snippet: (last.body || (last.html ?? "").replace(/<\/?(?:p|div|br|h[1-6]|li|tr|td|table|blockquote)\b[^>]*>/gi, " ").replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim().slice(0, 140),
+        ref, subject: messages[0].subject, snippet: previewText(last.body, last.html).slice(0, 140),
         from: [...new Set(messages.map((m) => m.fromName || m.from))], latestMessageReceivedAt: last.date ?? null, messageCount: messages.length,
         unread: messages.some((m) => m.unread), starred: messages.some((m) => m.starred), hasAttachment: messages.some((m) => (m.attachments?.length ?? 0) > 0),
       };
@@ -33,7 +36,29 @@ export class FakeMailProvider extends FakeStore implements MailProvider {
       if (change.starred !== undefined) m.starred = change.starred;
     }
   }
-  async listMessages(c: Credential, q: Query & { threadRef: string }) { this.authorize(c, q.accountRef); return this.page(this.entries(this.messages, q.accountRef).filter(m => m.threadRef === q.threadRef && (!q.search || `${m.subject} ${m.body}`.includes(q.search))).sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "")), q); }
+  async listMessages(c: Credential, q: Query & { threadRef: string }) { this.authorize(c, q.accountRef); this.deliverDue(); return this.page(this.entries(this.messages, q.accountRef).filter(m => m.threadRef === q.threadRef && (!q.search || `${m.subject} ${m.body}`.includes(q.search))).sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "")), q); }
+  /** Puts a written message into Sent: at once, or once `at` has passed (the fake has no worker, so it delivers when the mailbox is next read). */
+  deliver(c: Credential, accountRef: string, mail: OutgoingMail, idempotencyKey: string, at?: Date) {
+    this.authorize(c, accountRef);
+    return this.once(accountRef, "deliver", idempotencyKey, mail, () => {
+      const ref = this.id("message"), now = this.now().getTime(), due = at && at.getTime() > now ? at.getTime() : now;
+      const message: MailMessage = { ...structuredClone(mail), ref, threadRef: mail.threadRef ?? this.id("thread"), labelRefs: ["sent"], date: new Date(due).toISOString() };
+      this.outbox.set(this.key(accountRef, ref), { account: accountRef, at: due, message });
+      this.deliverDue();
+      return { ref, threadRef: message.threadRef, pending: due > now };
+    });
+  }
+  /** Takes a waiting message back. Once delivered there is nothing to take. */
+  withdraw(c: Credential, accountRef: string, ref: string) {
+    this.authorize(c, accountRef);
+    this.deliverDue();
+    this.get(this.outbox, accountRef, ref);
+    this.outbox.delete(this.key(accountRef, ref));
+  }
+  private deliverDue() {
+    const now = this.now().getTime();
+    for (const [key, item] of this.outbox) if (item.at <= now) { this.messages.set(key, item.message); this.outbox.delete(key); }
+  }
   findMessage(c: Credential, accountRef: string, messageRef: string) {
     this.authorize(c, accountRef);
     return structuredClone(this.get(this.messages, accountRef, messageRef));

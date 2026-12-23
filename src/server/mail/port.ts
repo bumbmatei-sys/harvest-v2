@@ -4,6 +4,8 @@ export type MailAttachment = { ref: string; name: string; mimeType: string; size
 export type MailMessage = { ref: string; threadRef: string; subject: string; body: string; from: string; to: string[]; labelRefs: string[];
   fromName?: string; cc?: string[]; bcc?: string[]; date?: string; html?: string; attachments?: MailAttachment[]; unread?: boolean; starred?: boolean };
 export type MailDraft = { ref: string; to: string[]; subject: string; body: string };
+/** A message ready to leave: text, HTML and files already resolved. */
+export type OutgoingMail = Pick<MailMessage, "from" | "fromName" | "subject" | "body" | "to" | "cc" | "bcc" | "html" | "attachments"> & { threadRef?: string };
 export type MailLabel = { ref: string; name: string };
 export type MailWrite = { accountRef: string; idempotencyKey: string; to: string[]; subject: string; body: string; scheduledFor?: string };
 export type SendCap = { dailyLimit: number; used: number; remaining: number; resetsAt: string };

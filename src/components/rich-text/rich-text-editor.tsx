@@ -14,10 +14,10 @@ import { cn } from "@/lib/utils";
  * Shared Harvest rich-text editor (Tiptap). Only the allow-listed formats are available: headings 2–3, bold, italic,
  * strike, lists, quotes and links. Output is JSON; the server sanitizes it again before saving.
  */
-export function RichTextEditor({ value, onChange, label, disabled = false }: { value: RichDoc | null; onChange: (doc: RichDoc) => void; label: string; disabled?: boolean }) {
+export function RichTextEditor({ value, onChange, label, disabled = false, autoFocus = false }: { value: RichDoc | null; onChange: (doc: RichDoc) => void; label: string; disabled?: boolean; autoFocus?: boolean }) {
   const t = useTranslations("RichText");
   const editor = useEditor({
-    immediatelyRender: false, editable: !disabled,
+    immediatelyRender: false, editable: !disabled, autofocus: autoFocus && "start",
     extensions: [StarterKit.configure({
       code: false, codeBlock: false, horizontalRule: false, heading: { levels: [2, 3] },
       link: { openOnClick: false, autolink: true, defaultProtocol: "https", protocols: ["http", "https", "mailto"],

@@ -14,6 +14,7 @@ type Options = {
   body?: object;
   headers?: Record<string, string>;
 };
+import { composed } from "./mail-compose";
 import { safeMailHtml } from "./mail-html";
 const api = "https://zernio.com/api/v1";
 const segment = encodeURIComponent;
@@ -213,7 +214,11 @@ export class ZernioOfficeAdapter implements OfficeProvider {
       case "createDraft":
       case "updateDraft": {
         const { content } = request.input;
-        const body = { accountId, to: content.to.map(email => ({ email })), subject: content.subject, text: content.body };
+        // Files and the reply or forward link are not wired for the real provider yet: refuse rather than drop them.
+        if (content.attachments?.length || content.mode === "forward") return { state: "unavailable" };
+        const addresses = (list: string[] = []) => list.map(email => ({ email }));
+        const body = { accountId, to: addresses(content.to), ...(content.cc?.length && { cc: addresses(content.cc) }), ...(content.bcc?.length && { bcc: addresses(content.bcc) }),
+          subject: content.subject, text: composed(content).body };
         const payload = request.action === "createDraft"
           ? await this.call(credential, "/email/drafts", { body, method: "POST", headers: { "Idempotency-Key": request.input.requestId } })
           : await this.call(credential, `/email/drafts/${segment(request.input.draftRef)}`, { body, method: "PATCH", headers: { "If-Match": request.input.version } });

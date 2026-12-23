@@ -2,7 +2,7 @@
 "use client";
 import { ListToggleSlot } from "@/components/inbox/inbox-frame";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, MailCheck, MailOpen, MoreHorizontal, Reply, ShieldAlert, Star } from "lucide-react";
+import { ArrowLeft, FileText, Forward, MailCheck, MailOpen, MoreHorizontal, Reply, ReplyAll, ShieldAlert, Star } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -13,7 +13,7 @@ import { PersonLink } from "@/components/office/mail/person-link";
 import { MailMessage } from "@/components/office/mail/mail-message";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
-import { OfficeApiError, type Flags, type MailApi, type Marker, type Message, type ThreadDetail } from "@/lib/office/mail";
+import { OfficeApiError, replyRecipients, type ComposeMode, type Draft, type Flags, type MailApi, type Marker, type Message, type ThreadDetail } from "@/lib/office/mail";
 import { notify } from "@/lib/toast";
 
 type Load = { status: "loading" } | { status: "error" } | { status: "gone" } | { status: "ready"; data: ThreadDetail };
@@ -22,9 +22,11 @@ type Load = { status: "loading" } | { status: "error" } | { status: "gone" } | {
  * The open conversation: its messages exactly as the mailbox returns them right now, stacked with the newest (and any unread) open and older ones
  * folded to a line. Read and star are the mailbox's own flags; the person link is Harvest's. A failure shows an error, never invented text.
  */
-export function MailThread({ tenantId, api, connectionId, threadRef, canReply, onBack, onMarker, onFlags, onReply, onReconnect, phone = false }: {
+export function MailThread({ tenantId, api, connectionId, threadRef, canReply, onBack, onMarker, onFlags, onReply, onDraft, onReconnect, revision = 0, draftsAvailable = false, phone = false }: {
   tenantId: string; api: MailApi; connectionId: string; threadRef: string; canReply: boolean;
-  onBack: () => void; onMarker: (marker: Marker) => void; onFlags: (threadRef: string, flags: Flags) => void; onReply: (thread: ThreadDetail, message: Message) => void; onReconnect: () => void;
+  onBack: () => void; onMarker: (marker: Marker) => void; onFlags: (threadRef: string, flags: Flags) => void; onReply: (thread: ThreadDetail, message: Message, mode: ComposeMode) => void; onDraft: (draftRef: string) => void; onReconnect: () => void;
+  /** Moves when something was sent or saved, so the conversation and its drafts are read again. */
+  revision?: number; draftsAvailable?: boolean;
   /** Phones: the full-screen conversation with the star and read actions in a More menu and Reply pinned at the bottom. */
   phone?: boolean;
 }) {
@@ -47,7 +49,16 @@ export function MailThread({ tenantId, api, connectionId, threadRef, canReply, o
       setLoad({ status: error instanceof OfficeApiError && error.unavailable ? "gone" : "error" });
     }
   }, [api, connectionId, threadRef, onReconnect]);
-  useEffect(() => { void Promise.resolve().then(read); const current = run; return () => { current.current++; }; }, [read]);
+  useEffect(() => { void Promise.resolve().then(read); const current = run; return () => { current.current++; }; }, [read, revision]);
+
+  // Unsent answers belong to their conversation: they are listed under it until sent or deleted.
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+  useEffect(() => {
+    if (!draftsAvailable) return;
+    const controller = new AbortController();
+    api.drafts(connectionId, undefined, controller.signal).then((result) => { if (result.state === "available") setDrafts(result.data.items.filter((draft) => draft.threadRef === threadRef)); }, () => undefined);
+    return () => controller.abort();
+  }, [api, connectionId, threadRef, draftsAvailable, revision]);
 
   const flag = useCallback(async (flags: Flags) => {
     setBusy(true);
@@ -96,7 +107,18 @@ export function MailThread({ tenantId, api, connectionId, threadRef, canReply, o
     const open = toggled[message.ref] ?? index >= data.messages.length - arrived;
     return <MailMessage key={message.ref} message={message} open={open} onToggle={() => setToggled((current) => ({ ...current, [message.ref]: !open }))} />;
   })}</div>;
-  const reply = (className?: string) => <Button type="button" size="responsive" className={className} disabled={!canReply || !last} onClick={() => last && onReply(data, last)} data-testid="reply"><Reply aria-hidden="true" />{th("reply")}</Button>;
+  const more = !!last && (() => { const all = replyRecipients(last, "replyAll", data.self); return all.to.length + all.cc.length > 1; })();
+  const answer = (mode: ComposeMode, Icon: typeof Reply, label: string, testId: string, className?: string, variant: "default" | "outline" = "outline") =>
+    <Button type="button" variant={variant} size="responsive" className={className} disabled={!canReply || !last} onClick={() => last && onReply(data, last, mode)} data-testid={testId}><Icon aria-hidden="true" />{label}</Button>;
+  const actions = (className?: string) => <>
+    {answer("reply", Reply, th("reply"), "reply", className, "default")}
+    {more && answer("replyAll", ReplyAll, th("replyAll"), "reply-all", className)}
+    {answer("forward", Forward, th("forward"), "forward", className)}
+  </>;
+  const unsent = drafts.length > 0 && <ul className="space-y-2 border-t py-3" data-testid="thread-drafts">{drafts.map((draft) => <li key={draft.ref}>
+    <Button type="button" variant="outline" size="responsive" className="w-full justify-start gap-2 font-normal" onClick={() => onDraft(draft.ref)} data-testid="thread-draft">
+      <FileText aria-hidden="true" /><span className="shrink-0 font-medium text-destructive">{th("draft")}</span><span className="truncate text-muted-foreground">{draft.body || draft.subject}</span>
+    </Button></li>)}</ul>;
 
   if (phone) return <div className="flex min-h-0 flex-1 flex-col" data-testid="thread" data-thread={data.ref}>
     <PhoneDetailHeader title={th("label")} backLabel={th("back")} onBack={onBack} action={<DropdownMenu modal={false}>
@@ -114,8 +136,9 @@ export function MailThread({ tenantId, api, connectionId, threadRef, canReply, o
         {starred && <Star className="mt-1.5 size-4 shrink-0 fill-current text-warning" role="img" aria-label={t("list.starred")} data-testid="starred-marker" />}</h2>
       <div className="flex flex-wrap items-center gap-2 py-2">{person}</div>
       {messages}
+      {unsent}
     </div>
-    <div className="shrink-0 border-t px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">{reply("w-full rounded-full")}</div>
+    <div className="flex shrink-0 gap-2 border-t px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">{actions("min-w-0 flex-1 rounded-full px-2")}</div>
   </div>;
   return <div className="flex min-h-0 flex-1 flex-col" data-testid="thread" data-thread={data.ref}>
     <header className="flex flex-wrap items-center gap-2 border-b p-2 md:px-3">
@@ -126,9 +149,9 @@ export function MailThread({ tenantId, api, connectionId, threadRef, canReply, o
         <Star className={starred ? "fill-current text-warning" : undefined} aria-hidden="true" /></Button>
       <Button type="button" variant="outline" size="icon-responsive" disabled={busy} aria-label={unread ? th("markRead") : th("markUnread")} onClick={() => void flag({ unread: !unread })} data-testid="read-toggle">
         {unread ? <MailCheck aria-hidden="true" /> : <MailOpen aria-hidden="true" />}</Button>
-      {reply()}
     </header>
     <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">{person}</div>
-    <div className="min-h-0 flex-1 overflow-y-auto px-3 md:px-4" data-testid="messages">{messages}</div>
+    <div className="min-h-0 flex-1 overflow-y-auto px-3 md:px-4" data-testid="messages">{messages}{unsent}
+      <div className="flex flex-wrap gap-2 border-t py-3">{actions()}</div></div>
   </div>;
 }

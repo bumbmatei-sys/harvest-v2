@@ -5,6 +5,7 @@ import { ChevronDown, Paperclip } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { MailBody } from "@/components/office/mail/mail-body";
+import { previewText } from "@/lib/office/mail-text";
 import { avatarTone } from "@/lib/avatar-tone";
 import { memberInitials } from "@/lib/community-members";
 import { fileSize, type Message } from "@/lib/office/mail";
@@ -16,7 +17,7 @@ export function MailMessage({ message, open, onToggle }: { message: Message; ope
   const panel = useId();
   const name = message.fromName || message.from;
   const when = message.date && Number.isFinite(Date.parse(message.date)) ? format.dateTime(new Date(message.date), { dateStyle: "medium", timeStyle: "short" }) : null;
-  const snippet = (message.body || message.html?.replace(/<[^>]*>/g, " ") || "").replace(/\s+/g, " ").trim();
+  const snippet = previewText(message.body, message.html);
   return <article className="py-3" data-testid="message" data-open={open}>
     <button type="button" onClick={onToggle} aria-expanded={open} aria-controls={panel} className="flex min-h-11 w-full items-center gap-3 rounded-md text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
       <Avatar className="size-9 shrink-0" aria-hidden="true" data-avatar-tone={avatarTone(message.from)}><AvatarFallback className="text-xs">{memberInitials(name)}</AvatarFallback></Avatar>

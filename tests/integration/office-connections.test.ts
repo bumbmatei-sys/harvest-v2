@@ -6,6 +6,7 @@ import { noNetwork, seedPeople } from "./social-layer-fixture";
 import { listOfficeConnections, type OfficeDeps } from "../../src/server/office-provider/connections";
 import { FakeOfficeProvider } from "../../src/server/office-provider/fake-provider";
 import { grant, type OfficeAccount, type OfficePlatform } from "../../src/server/office-provider/port";
+import { demoMailbox } from "../../src/server/office-provider/demo-mailbox";
 import { OfficeMailReview } from "../../src/server/office-provider/review";
 import { runOffice } from "../../src/server/office-provider/service";
 import type { ConnectionKind } from "../../src/server/office-provider/types";
@@ -305,6 +306,54 @@ it("requires an unexpired one-shot review bound to the exact message, even for t
   expect(sender).toHaveBeenCalledTimes(1);
   const audit = JSON.stringify((await f.admin.query("select * from audit_logs where action like 'office.%'")).rows);
   for (const sensitive of [reviewToken, expired, content.body, content.subject, address]) expect(audit).not.toContain(sensitive);
+});
+
+it("delivers into the demo mailbox with reply, forward, files and undo, only where a sender is injected", async () => {
+  const sending: OfficeDeps = { ...deps, demoOutbox: true };
+  const { id } = await connect("mail", "microsoft", people.owner);
+  const view = async (with_: OfficeDeps) => (await listOfficeConnections(f.db, people.owner, people.tenant, with_)).connections.find((row) => row.id === id);
+  expect(await view(deps)).toMatchObject({ send: "disabled" });
+  expect(await view(sending)).toMatchObject({ send: "available" });
+  const { rows: [stored] } = await f.admin.query("select external_account_ref, profile_ref from office_connections where id=$1", [id]);
+  provider.seed(credential, { ref: stored.external_account_ref, profileRef: stored.profile_ref, platform: "microsoft", kind: "mail" }, { messages: demoMailbox(time) });
+  type Out = { state: string; data: Record<string, unknown> };
+  const call = async (action: string, input: object) => await run(action, input, id, people.owner, people.tenant, sending) as unknown as Out;
+  const send = async (content: object) => {
+    const review = await call("reviewMail", { content });
+    return (await call("sendMail", { content, reviewToken: review.data.reviewToken })).data as { ref: string; threadRef: string; pending: boolean };
+  };
+  type Thread = { messages: { ref: string; from: string; to: string[]; cc?: string[]; body: string; html?: string; attachments?: { ref: string; name: string }[] }[] };
+  const thread = async (threadRef: string) => (await call("thread", { threadRef })).data as Thread;
+  const source = (await thread("youth-retreat")).messages.at(-1)!;
+
+  // A reply stays in its conversation, is formatted from the allow-listed document and carries the earlier message quoted.
+  const doc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "<script>x</script> yes", marks: [{ type: "bold" }] }] }] };
+  const reply = await send({ to: ["ruth.okafor@example.test"], cc: ["daniel.ionescu@example.test"], subject: "Re: retreat", body: "ignored", doc, mode: "reply", messageRef: source.ref });
+  expect(reply).toMatchObject({ threadRef: "youth-retreat", pending: false });
+  const answered = (await thread("youth-retreat")).messages.at(-1)!;
+  expect(answered).toMatchObject({ from: "recipient@example.test", cc: ["daniel.ionescu@example.test"] });
+  expect(answered.html).toContain("&lt;script&gt;x&lt;/script&gt; yes");
+  expect(answered.html).not.toContain("<script");
+  expect(answered.body).toContain("> ");
+
+  // A forward starts its own conversation and keeps only the files that message has.
+  const forwarded = await send({ to: ["lee@example.test"], subject: "Fwd: retreat", body: "", mode: "forward", messageRef: source.ref, attachments: [{ sourceRef: source.attachments![0].ref }] });
+  expect(forwarded.threadRef).not.toBe("youth-retreat");
+  expect((await thread(forwarded.threadRef)).messages[0].attachments).toMatchObject([{ name: source.attachments![0].name }]);
+  await expect(send({ to: ["lee@example.test"], subject: "Bad", body: "x", mode: "forward", messageRef: source.ref, attachments: [{ sourceRef: "not-there" }] })).rejects.toBeTruthy();
+
+  // Undo: the waiting message is withdrawn, becomes a draft again and never arrives; once delivered it cannot be taken back.
+  const waiting = await send({ to: ["lee@example.test"], subject: "Waiting", body: "Not yet", sendAt: new Date(time.getTime() + 10_000).toISOString() });
+  expect(waiting.pending).toBe(true);
+  await expect(thread(waiting.threadRef)).rejects.toMatchObject({ status: 404 });
+  const taken = await call("cancelSend", { scheduledRef: waiting.ref });
+  expect((await call("draft", { draftRef: taken.data.draftRef })).data).toMatchObject({ subject: "Waiting", to: ["lee@example.test"] });
+  const late = await send({ to: ["lee@example.test"], subject: "Gone", body: "Sent", sendAt: new Date(time.getTime() + 10_000).toISOString() });
+  time = new Date(time.getTime() + 11_000);
+  expect((await thread(late.threadRef)).messages).toHaveLength(1);
+  await expect(call("cancelSend", { scheduledRef: late.ref })).rejects.toMatchObject({ status: 404 });
+  expect(await run("cancelSend", { scheduledRef: late.ref }, id, people.owner)).toEqual({ state: "disabled" });
+  await run("disconnect", {}, id, people.owner);
 });
 
 it("refreshes reconnect-needed health and removes personal references on disconnect", async () => {

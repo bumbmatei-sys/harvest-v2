@@ -6,3 +6,7 @@ First slice of `docs/design/email-app.md`. No new kit item: Harvest-owned layout
 - Conversation: messages stacked, older ones folded, To, Cc and From on request, quoted text folded, attachments listed.
 - HTML mail is rebuilt from an allow list on the server and drawn in a sandboxed frame without scripts; remote pictures wait for "Show pictures".
 - The demo mailbox is synthetic (25 conversations). Sending stays off.
+
+## Writing (second slice)
+
+No new kit item. `recipient-field.tsx` is built from the shared `Badge`, `Button` and `Input`; the composer uses the shared `RichTextEditor` (with a new `autoFocus` option), `PhoneDetailHeader` and `ConfirmDialog`.

@@ -1,44 +1,66 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/mail/components/mail-display.tsx (reply composer under the thread); code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, Save, Send, Trash2, X } from "lucide-react";
+import { ArrowLeft, Paperclip, Save, Send, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Field, FieldError, FieldLabel } from "@/components/ui/field";
+import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
-import { OfficeApiError, parseRecipients, validEmail, type Draft, type MailApi } from "@/lib/office/mail";
+import { RichTextEditor } from "@/components/rich-text/lazy-rich-text-editor";
+import { RecipientField, type Person } from "@/components/office/mail/recipient-field";
+import { plainText, sanitizeRichText, type RichDoc } from "@/lib/rich-text";
+import { fileSize, maxAttachmentData, OfficeApiError, undoMilliseconds, validEmail, type ComposeMode, type Draft, type DraftContent, type MailApi, type OutgoingAttachment, type Sent } from "@/lib/office/mail";
 import { notify } from "@/lib/toast";
 
+/** A file in the composer: kept from the forwarded message, or added from the device. */
+export type ComposeFile = { name: string; size: number; value: OutgoingAttachment };
 /** What the composer opens with. A `draftRef` without text loads the saved draft first (some mailboxes list drafts without bodies). */
-export type ComposeSeed = { draftRef?: string; to?: string[]; subject?: string; body?: string; reply?: boolean };
-type Status = "idle" | "saving" | "saved" | "failed" | "conflict";
+export type ComposeSeed = { draftRef?: string; to?: string[]; cc?: string[]; bcc?: string[]; subject?: string; body?: string; doc?: unknown; mode?: ComposeMode; messageRef?: string; files?: ComposeFile[]; known?: Person[] };
+type Status = "idle" | "saving" | "saved" | "failed" | "conflict" | "sending" | "sendFailed";
+
+/** The editor's document for plain text: one paragraph per line. */
+const textDoc = (text: string): RichDoc => ({ type: "doc", content: text.split("\n").map((line) => line ? { type: "paragraph", content: [{ type: "text", text: line }] } : { type: "paragraph" }) });
+const draftFiles = (draft: Draft): ComposeFile[] => (draft.attachments ?? []).map((value) => "data" in value
+  ? { name: value.name, size: Math.floor(value.data.length * 3 / 4), value } : { name: value.sourceRef, size: 0, value });
+const base64 = (file: File) => new Promise<string>((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+  reader.onerror = () => reject(reader.error);
+  reader.readAsDataURL(file);
+});
 
 /**
- * Compose and reply drafts. A draft lives in the connected mailbox and is saved only by an explicit action, with the provider's version as the guard, so two
- * tabs cannot silently overwrite each other. Sending is hard-off in Harvest: the control stays visible but disabled with a short notice, and nothing here
- * ever calls a send route.
+ * Write, reply, reply all and forward. A draft lives in the connected mailbox and is saved only by an explicit action, with the provider's version as the
+ * guard, so two tabs cannot silently overwrite each other. Where the mailbox cannot send yet, Send stays visible but disabled with a short notice; where it
+ * can, a sent message waits a few seconds in the mailbox so it can be taken back.
  */
-export function MailComposer({ api, connectionId, seed, onClose, onSaved, onDeleted, onReconnect, onDirtyChange, phone = false }: {
-  api: MailApi; connectionId: string; seed: ComposeSeed; onClose: () => void; onSaved: (draft: Draft) => void; onDeleted: (ref: string) => void; onReconnect: () => void;
+export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClose, onSaved, onDeleted, onSent, onReconnect, onDirtyChange, phone = false }: {
+  tenantId: string; api: MailApi; connectionId: string; seed: ComposeSeed; canSend: boolean; onClose: () => void; onSaved: (draft: Draft) => void; onDeleted: (ref: string) => void;
+  onSent: (sent: Sent) => void; onReconnect: () => void;
   /** Tells the page whether leaving would lose text, so it can ask before replacing this pane. */
   onDirtyChange: (dirty: boolean) => void;
-  /** Phones (Harvest Mobile M5): the prototype's full-screen New message with Send (still off) in the top bar and one-line To and Subject fields. */
+  /** Phones: full screen, with Send in the top bar. */
   phone?: boolean;
 }) {
   const t = useTranslations("OfficeMail"), c = useTranslations("OfficeMail.compose");
   const [needsLoad] = useState(() => !!seed.draftRef && seed.body === undefined);
   const [loading, setLoading] = useState<"loading" | "failed" | "ready">(needsLoad ? "loading" : "ready");
-  const [to, setTo] = useState((seed.to ?? []).join(", ")), [subject, setSubject] = useState(seed.subject ?? ""), [body, setBody] = useState(seed.body ?? "");
+  const [to, setTo] = useState(seed.to ?? []), [cc, setCc] = useState(seed.cc ?? []), [bcc, setBcc] = useState(seed.bcc ?? []);
+  const [typing, setTyping] = useState({ to: "", cc: "", bcc: "" });
+  const [copies, setCopies] = useState(Boolean(seed.cc?.length || seed.bcc?.length));
+  const [subject, setSubject] = useState(seed.subject ?? "");
+  const [doc, setDoc] = useState<RichDoc | null>(() => sanitizeRichText(seed.doc) ?? (seed.body ? textDoc(seed.body) : null));
+  const [files, setFiles] = useState<ComposeFile[]>(seed.files ?? []);
+  const [link, setLink] = useState<{ mode?: ComposeMode; messageRef?: string }>({ mode: seed.mode, messageRef: seed.messageRef });
   const [ref, setRef] = useState(seed.draftRef ?? null), [version, setVersion] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>("idle"), [error, setError] = useState<string | null>(null), [dirty, setDirty] = useState(false), [discard, setDiscard] = useState(false);
   // One request id per composer, so a retried first save can never create a second draft.
-  const requestId = useRef<string>(crypto.randomUUID()), first = useRef<HTMLInputElement>(null), text = useRef<HTMLTextAreaElement>(null);
+  const requestId = useRef<string>(crypto.randomUUID()), first = useRef<HTMLInputElement>(null), picker = useRef<HTMLInputElement>(null) ;
 
   useEffect(() => {
     if (!needsLoad || !seed.draftRef) return;
@@ -46,23 +68,35 @@ export function MailComposer({ api, connectionId, seed, onClose, onSaved, onDele
     api.draft(connectionId, seed.draftRef, controller.signal).then((result) => {
       if (result.state === "reconnect_needed") return onReconnect();
       if (result.state !== "available") return setLoading("failed");
-      setTo(result.data.to.join(", ")); setSubject(result.data.subject); setBody(result.data.body); setVersion(result.data.version ?? null); setLoading("ready");
+      const draft = result.data;
+      setTo(draft.to); setCc(draft.cc ?? []); setBcc(draft.bcc ?? []); setCopies(Boolean(draft.cc?.length || draft.bcc?.length)); setSubject(draft.subject);
+      setDoc(sanitizeRichText(draft.doc) ?? (draft.body ? textDoc(draft.body) : null)); setFiles(draftFiles(draft)); setLink({ mode: draft.mode, messageRef: draft.messageRef });
+      setVersion(draft.version ?? null); setLoading("ready");
     }, (failure: unknown) => { if (!(failure instanceof DOMException && failure.name === "AbortError")) setLoading("failed"); });
     return () => controller.abort();
   }, [api, connectionId, needsLoad, seed.draftRef, onReconnect]);
-  useEffect(() => { if (loading === "ready") (seed.reply ? text : first).current?.focus(); }, [loading, seed.reply]);
+  // A new message starts in To; a reply starts in the text.
+  const answering = seed.mode === "reply" || seed.mode === "replyAll";
+  useEffect(() => { if (loading === "ready" && !answering) first.current?.focus(); }, [loading, answering]);
 
   useEffect(() => { onDirtyChange(dirty); }, [dirty, onDirtyChange]);
-  const edit = <T,>(set: (value: T) => void) => (value: T) => { set(value); setDirty(true); if (status !== "saving") setStatus("idle"); setError(null); };
+  const edit = <T,>(set: (value: T) => void) => (value: T) => { set(value); setDirty(true); if (status !== "saving" && status !== "sending") setStatus("idle"); setError(null); };
+
+  const text = doc ? plainText(doc) : "";
+  const content = (): DraftContent => ({ to, subject, body: text, ...(cc.length && { cc }), ...(bcc.length && { bcc }), ...(doc && text && { doc }), ...(link.mode && { mode: link.mode }),
+    ...(link.messageRef && { messageRef: link.messageRef }), ...(files.length && { attachments: files.map((file) => file.value) }) });
+  const empty = !to.length && !cc.length && !bcc.length && !typing.to.trim() && !typing.cc.trim() && !typing.bcc.trim() && !subject.trim() && !text.trim() && !files.length;
+  const recipientsProblem = () => {
+    if ([to, cc, bcc].some((list) => list.length > 20)) return c("recipientsMax");
+    return [...to, ...cc, ...bcc].some((value) => !validEmail(value)) ? c("recipientsInvalid") : null;
+  };
 
   async function save() {
-    const recipients = parseRecipients(to);
-    if (recipients.length > 20) return setError(c("recipientsMax"));
-    if (recipients.some((value) => !validEmail(value))) return setError(c("recipientsInvalid"));
+    const problem = recipientsProblem();
+    if (problem) return setError(problem);
     setStatus("saving"); setError(null);
-    const content = { to: recipients, subject, body };
     try {
-      const result = ref && version ? await api.updateDraft(connectionId, ref, version, content) : ref ? await api.draft(connectionId, ref).then((current) => current.state === "available" && current.data.version ? api.updateDraft(connectionId, ref, current.data.version, content) : current) : await api.createDraft(connectionId, content, requestId.current);
+      const result = ref && version ? await api.updateDraft(connectionId, ref, version, content()) : ref ? await api.draft(connectionId, ref).then((current) => current.state === "available" && current.data.version ? api.updateDraft(connectionId, ref, current.data.version, content()) : current) : await api.createDraft(connectionId, content(), requestId.current);
       if (result.state === "reconnect_needed") return onReconnect();
       if (result.state !== "available") { setStatus("failed"); return; }
       const saved = result.data as Draft;
@@ -70,70 +104,94 @@ export function MailComposer({ api, connectionId, seed, onClose, onSaved, onDele
     } catch (failure) { setStatus(failure instanceof OfficeApiError && failure.conflict ? "conflict" : "failed"); }
   }
 
+  async function send() {
+    const problem = recipientsProblem() ?? (!to.length ? c("needRecipient") : !subject.trim() ? c("needSubject") : !text.trim() && !files.length && link.mode !== "forward" ? c("needBody") : null);
+    if (problem) return setError(problem);
+    setStatus("sending"); setError(null);
+    try {
+      const outgoing = { ...content(), sendAt: new Date(Date.now() + undoMilliseconds).toISOString() };
+      const review = await api.reviewMail(connectionId, outgoing);
+      if (review.state === "reconnect_needed") return onReconnect();
+      if (review.state !== "available") return setStatus("sendFailed");
+      const result = await api.sendMail(connectionId, outgoing, review.data.reviewToken);
+      if (result.state === "reconnect_needed") return onReconnect();
+      if (result.state !== "available") return setStatus("sendFailed");
+      // The saved draft has become the message; taking the message back makes a draft again.
+      if (ref) { await api.deleteDraft(connectionId, ref).catch(() => undefined); onDeleted(ref); }
+      setDirty(false); onSent(result.data);
+    } catch { setStatus("sendFailed"); }
+  }
+
+  async function attach(list: FileList | null) {
+    const added = await Promise.all(Array.from(list ?? []).map(async (file) => ({ name: file.name.slice(0, 200) || "file", size: file.size, value: { name: file.name.slice(0, 200) || "file", mimeType: /^[\w.+-]+\/[\w.+-]+$/.test(file.type) ? file.type : "application/octet-stream", data: await base64(file) } })));
+    const next = [...files, ...added];
+    if (next.length > 10 || next.reduce((total, file) => total + ("data" in file.value ? file.value.data.length : 0), 0) > maxAttachmentData) return setError(c("attachmentsTooLarge"));
+    edit(setFiles)(next);
+  }
+
   async function remove() {
     if (!ref) return;
     const result = await api.deleteDraft(connectionId, ref);
     if (result.state !== "available") throw new OfficeApiError(0);
-    notify.success(c("deleted")); onDeleted(ref);
+    notify.success(c("deleted")); onDeleted(ref); onClose();
   }
 
   const close = () => { if (dirty) setDiscard(true); else onClose(); };
   const back = <Button type="button" variant="ghost" size="icon-responsive" className="md:hidden" aria-label={t("thread.back")} onClick={close}><ArrowLeft aria-hidden="true" /></Button>;
-  const heading = seed.reply ? c("replyTitle") : c("title");
-  const top = phone ? <PhoneDetailHeader title={heading} backLabel={t("thread.back")} onBack={close}
-    action={<Button type="button" size="responsive" className="rounded-full" disabled aria-describedby="send-off" data-testid="send"><Send aria-hidden="true" />{c("send")}</Button>} /> : null;
+  const heading = link.mode === "forward" ? c("forwardTitle") : link.mode === "replyAll" ? c("replyAllTitle") : link.mode === "reply" ? c("replyTitle") : c("title");
+  const sendLabel = status === "sending" ? c("sending") : c("send");
+  const sendButton = (className?: string) => <Button type="button" size="responsive" className={className} disabled={!canSend || status === "sending"} aria-describedby={canSend ? undefined : "send-off"} onClick={() => void send()} data-testid="send">
+    {status === "sending" ? <Spinner /> : <Send aria-hidden="true" />}{sendLabel}</Button>;
+  const top = phone ? <PhoneDetailHeader title={heading} backLabel={t("thread.back")} onBack={close} action={sendButton("rounded-full")} /> : null;
   const skeleton = <div className="flex-1 space-y-4 p-4" role="status" aria-busy="true" aria-label={c("loading")}><Skeleton className="h-9 w-full" /><Skeleton className="h-9 w-full" /><Skeleton className="h-40 w-full" /></div>;
   if (loading === "loading") return top ? <div className="flex min-h-0 flex-1 flex-col">{top}{skeleton}</div> : skeleton;
   if (loading === "failed") return <div className="flex flex-1 flex-col">{top ?? <div className="border-b p-2">{back}</div>}<div className="p-4"><Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-2">{c("loadFailed")}<Button type="button" variant="outline" size="responsive" onClick={onClose}>{c("close")}</Button></AlertDescription></Alert></div></div>;
 
+  const known = seed.known ?? [];
+  const toggle = !copies && <Button type="button" variant="ghost" size="responsive" className="shrink-0 text-muted-foreground" onClick={() => setCopies(true)} data-testid="show-copies">{c("showCcBcc")}</Button>;
+  const type = (key: keyof typeof typing) => (value: string) => edit(setTyping)({ ...typing, [key]: value });
+  const fields = <div>
+    <RecipientField tenantId={tenantId} label={c("to")} values={to} onChange={edit(setTo)} text={typing.to} onText={type("to")} known={known} inputRef={first} trailing={toggle} />
+    {copies && <>
+      <RecipientField tenantId={tenantId} label={c("cc")} values={cc} onChange={edit(setCc)} text={typing.cc} onText={type("cc")} known={known} />
+      <RecipientField tenantId={tenantId} label={c("bcc")} values={bcc} onChange={edit(setBcc)} text={typing.bcc} onText={type("bcc")} known={known} />
+    </>}
+    <div className="flex min-h-12 items-center gap-3 border-b focus-within:border-ring"><label htmlFor="mail-subject" className="w-16 shrink-0 text-sm text-muted-foreground">{c("subject")}</label>
+      <Input id="mail-subject" type="text" maxLength={500} value={subject} onChange={(event) => edit(setSubject)(event.target.value)} className="h-11 min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent" /></div>
+    <div className="py-3"><RichTextEditor value={doc} label={c("body")} autoFocus={answering} onChange={edit(setDoc)} /></div>
+    {files.length > 0 && <ul className="flex flex-wrap gap-2 pb-3" aria-label={t("thread.attachments")}>{files.map((file, index) => <li key={`${file.name}-${index}`} className="flex max-w-full items-center gap-1 rounded-lg border ps-3 text-sm" data-testid="compose-attachment">
+      <Paperclip className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="truncate">{file.name}</span>{file.size > 0 && <span className="shrink-0 text-xs text-muted-foreground">{fileSize(file.size)}</span>}
+      <Button type="button" variant="ghost" size="icon-responsive" aria-label={c("removeAttachment", { name: file.name })} onClick={() => edit(setFiles)(files.filter((_, at) => at !== index))}><X aria-hidden="true" /></Button></li>)}</ul>}
+  </div>;
   const notices = <>
     {error && <FieldError role="alert" data-testid="composer-error">{error}</FieldError>}
     {status === "failed" && <Alert variant="destructive" role="alert" data-testid="save-failed"><AlertDescription>{c("saveFailed")}</AlertDescription></Alert>}
+    {status === "sendFailed" && <Alert variant="destructive" role="alert" data-testid="send-failed"><AlertDescription>{c("sendFailed")}</AlertDescription></Alert>}
     {status === "conflict" && <Alert variant="destructive" role="alert" data-testid="save-conflict"><AlertDescription>{c("conflict")}</AlertDescription></Alert>}
   </>;
-  const saveButton = <Button type="submit" size="responsive" className={phone ? "rounded-full" : undefined} disabled={status === "saving" || (!to.trim() && !subject.trim() && !body.trim())} data-testid="save-draft">{status === "saving" ? <Spinner /> : <Save aria-hidden="true" />}{status === "saving" ? c("saving") : c("save")}</Button>;
+  const saveButton = <Button type="submit" size="responsive" variant={canSend ? "outline" : "default"} className={phone ? "rounded-full" : undefined} disabled={status === "saving" || status === "sending" || empty} data-testid="save-draft">{status === "saving" ? <Spinner /> : <Save aria-hidden="true" />}{status === "saving" ? c("saving") : c("save")}</Button>;
+  // Files go straight to the mailbox with the message, so they can only be added where it can send.
+  const attachButton = canSend && <>
+    <input ref={picker} type="file" multiple className="sr-only" tabIndex={-1} aria-hidden="true" data-testid="attach-input" onChange={(event) => { void attach(event.target.files); event.target.value = ""; }} />
+    <Button type="button" variant="ghost" size="icon-responsive" aria-label={c("attach")} onClick={() => picker.current?.click()}><Paperclip aria-hidden="true" /></Button></>;
   const deleteButton = ref && <ConfirmDialog tone="destructive" title={c("deleteTitle")} description={c("deleteBody")} confirmLabel={c("deleteConfirm")} cancelLabel={t("account.cancel")} failedLabel={c("deleteFailed")} onConfirm={remove}
-    trigger={<Button type="button" variant="ghost" size="responsive" className="ml-auto" data-testid="delete-draft"><Trash2 aria-hidden="true" />{c("delete")}</Button>} />;
+    trigger={<Button type="button" variant="ghost" size="responsive" className="ms-auto" data-testid="delete-draft"><Trash2 aria-hidden="true" />{c("delete")}</Button>} />;
+  const sendOff = !canSend && <p id="send-off" className="text-xs text-muted-foreground" data-testid="send-off">{c("sendOff")}</p>;
   const discardDialog = <ConfirmDialog open={discard} onOpenChange={setDiscard} tone="destructive" title={c("discardTitle")} description={c("discardBody")} confirmLabel={c("discard")} cancelLabel={t("account.cancel")} onConfirm={() => { setDiscard(false); onClose(); }} />;
-  // One line per field on phones (prototype .of-compose-line): the label on the left, a borderless field, a rule under the row that takes the focus colour.
-  const line = "flex min-h-12 items-center gap-3 border-b focus-within:border-ring";
-  const bare = "h-11 min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 shadow-none focus-visible:ring-0 dark:bg-transparent";
-  if (phone) return <form className="flex min-h-0 flex-1 flex-col" onSubmit={(event) => { event.preventDefault(); void save(); }} data-testid="composer" aria-label={heading}>
-    {top}
-    <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-      <div className={line}><label htmlFor="mail-to" className="w-16 shrink-0 text-sm text-muted-foreground">{c("to")}</label>
-        <Input ref={first} id="mail-to" type="text" inputMode="email" autoComplete="off" value={to} onChange={(event) => edit(setTo)(event.target.value)} className={bare} /></div>
-      <div className={line}><label htmlFor="mail-subject" className="w-16 shrink-0 text-sm text-muted-foreground">{c("subject")}</label>
-        <Input id="mail-subject" type="text" maxLength={500} value={subject} onChange={(event) => edit(setSubject)(event.target.value)} className={bare} /></div>
-      <label htmlFor="mail-body" className="sr-only">{c("body")}</label>
-      <Textarea ref={text} id="mail-body" maxLength={20000} value={body} onChange={(event) => edit(setBody)(event.target.value)} placeholder={c("body")}
-        className="min-h-64 resize-none rounded-none border-0 bg-transparent px-0 py-4 shadow-none focus-visible:ring-0 dark:bg-transparent" />
-      <div className="space-y-2">{notices}</div>
-    </div>
-    <footer className="shrink-0 space-y-2 border-t px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
-      <p id="send-off" className="text-xs text-muted-foreground" data-testid="send-off">{c("sendOff")}</p>
-      <div className="flex items-center gap-2">{saveButton}{deleteButton}</div>
-    </footer>
-    {discardDialog}
-  </form>;
 
   return <form className="flex min-h-0 flex-1 flex-col" onSubmit={(event) => { event.preventDefault(); void save(); }} data-testid="composer" aria-label={heading}>
-    <header className="flex items-center gap-2 border-b p-2 md:px-3">
+    {top ?? <header className="flex items-center gap-2 border-b p-2 md:px-3">
       {back}
       <h2 className="min-w-0 flex-1 truncate text-base font-semibold">{heading}</h2>
       <Button type="button" variant="ghost" size="icon-responsive" className="max-md:hidden" aria-label={c("close")} onClick={close} data-testid="composer-close"><X aria-hidden="true" /></Button>
-    </header>
-    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 md:p-4">
-      <Field><FieldLabel htmlFor="mail-to">{c("to")}</FieldLabel><Input ref={first} id="mail-to" type="text" inputMode="email" autoComplete="off" value={to} onChange={(event) => edit(setTo)(event.target.value)} className="min-h-11 lg:min-h-9" /></Field>
-      <Field><FieldLabel htmlFor="mail-subject">{c("subject")}</FieldLabel><Input id="mail-subject" type="text" maxLength={500} value={subject} onChange={(event) => edit(setSubject)(event.target.value)} className="min-h-11 lg:min-h-9" /></Field>
-      <Field><FieldLabel htmlFor="mail-body">{c("body")}</FieldLabel><Textarea ref={text} id="mail-body" maxLength={20000} value={body} onChange={(event) => edit(setBody)(event.target.value)} className="min-h-48" /></Field>
-      {notices}
-    </div>
-    <footer className="space-y-2 border-t p-3">
-      <p id="send-off" className="text-xs text-muted-foreground" data-testid="send-off">{c("sendOff")}</p>
+    </header>}
+    <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">{fields}<div className="space-y-2">{notices}</div></div>
+    <footer className={phone ? "shrink-0 space-y-2 border-t px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]" : "space-y-2 border-t p-3"}>
+      {sendOff}
       <div className="flex flex-wrap items-center gap-2">
+        {!phone && sendButton()}
         {saveButton}
-        <Button type="button" variant="outline" size="responsive" disabled aria-describedby="send-off" data-testid="send"><Send aria-hidden="true" />{c("send")}</Button>
+        {attachButton}
         {deleteButton}
       </div>
     </footer>

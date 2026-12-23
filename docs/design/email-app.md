@@ -17,7 +17,7 @@ From a message a person can link it to a person, a project or a task.
 ## Rules
 
 - **Message HTML** is cleaned on the server (an allow list: no scripts, forms, frames, event handlers or `javascript:` links) and drawn in a sandboxed frame without scripts. Remote pictures are blocked until **Show pictures**, for that message only.
-- **Sending** works only against the in-memory demo mailbox, in development and tests. In a production-like build Send stays visible and says it is not available yet.
+- **Sending** works only against the in-memory demo mailbox, under `next dev` and in tests. In every production build, staging included, Send stays visible and says it is not available yet.
 - **Undo send and Send later** use the provider's scheduled send: the message is scheduled a few seconds (or later) ahead and Undo cancels it. It is never held in Harvest.
 - **Read and star** are the mailbox's own flags, so other mail apps agree. Harvest keeps only the person, project and task links.
 
