@@ -17,7 +17,7 @@ import type { EventState } from "@/lib/event-view";
 export type PhoneEvent = { id: string; title: string; description: string; month: string; day: string; date: string; time: string; location: string | null; going: number | null; capacity: number | null;
   /** The list line: "Sunday · 11:00". */ when: string;
   rsvp: EventState | null; rsvpVersion: number; full: boolean; canClaimSeat: boolean; open: boolean;
-  /** The free app lists events of several communities: each row then names its own ministry and community (otherwise the screen's). */ tenantId?: string; slug?: string };
+  /** The free app lists events of several communities: each row then names its own ministry and community (otherwise the screen's). */ tenantId?: string; slug?: string; /** The event's page when it is not under a community (a public registration). */ href?: string };
 
 function Info({ icon, children }: { icon: "clock" | "map" | "people" | "calendar"; children: React.ReactNode }) { return <div className="cp-info"><Ic name={icon} />{children}</div>; }
 
@@ -83,7 +83,7 @@ export function EventsScreen({ tenantId, slug, events, menu, bare = false, empty
         {current.capacity !== null && count(current) !== null && <Info icon="people">{t("attending", { count: count(current) ?? 0, places: current.capacity })}</Info>}
         {current.description && <div className="cp-rule"><h3 className="cp-h3">{t("about")}</h3><p className="cp-p">{current.description}</p></div>}
         {action(current, "cp-full")}
-        <Link href={`/communities/${encodeURIComponent(current.slug ?? slug ?? "")}/events/${current.id}`} prefetch={false} className="cp-btn cp-secondary cp-full">{t("fullPage")}</Link>
+        {(current.href || current.slug || slug) && <Link href={current.href ?? `/communities/${encodeURIComponent(current.slug || slug || "")}/events/${current.id}`} prefetch={false} className="cp-btn cp-secondary cp-full">{t("fullPage")}</Link>}
       </>}
     </PhoneSheet>
   </>;

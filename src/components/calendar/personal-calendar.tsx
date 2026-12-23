@@ -68,10 +68,10 @@ export function PersonalCalendar({ openReminder, startDay, clocks = "en-US", sta
   const data = loaded === null ? null : loaded === "error" ? "error" : loaded.data;
 
   const items = useMemo<CalendarItem[]>(() => data && data !== "error" ? sortItems([
-    ...data.events.map((event): CalendarItem => ({ key: `event:${event.id}`, kind: "event", title: event.title, day: localDay(event.startsAt), time: localTime(event.startsAt), place: event.location, href: event.href })),
+    ...data.events.map((event): CalendarItem => ({ key: `event:${event.id}`, kind: "event", title: event.title, day: localDay(event.startsAt), time: localTime(event.startsAt), place: [event.rsvp === "going" ? null : t(`rsvp.${event.rsvp}`), event.location].filter(Boolean).join(" · ") || null, href: event.href })),
     ...data.prayers.map((prayer): CalendarItem => ({ key: `prayer:${prayer.id}`, kind: "prayer", title: prayer.title, day: prayer.day, time: null, place: null, href: "/account/prayer" })),
     ...data.reminders.map((reminder): CalendarItem => ({ key: `reminder:${reminder.id}`, kind: "reminder", title: reminder.title, day: reminder.dueOn, time: reminder.dueTime, place: reminder.location, id: reminder.id, version: reminder.version, done: !!reminder.doneAt })),
-  ]) : [], [data]);
+  ]) : [], [data, t]);
   if (!day || !today) return <div className="space-y-4" aria-busy="true"><Skeleton className="h-10 w-full" /><Skeleton className="h-16 w-full" /><Skeleton className="h-40 w-full" /></div>;
 
   const wanted = query.trim().toLocaleLowerCase();

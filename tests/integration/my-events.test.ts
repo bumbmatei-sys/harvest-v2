@@ -6,7 +6,9 @@ import { createCommunity } from "../../src/server/communities";
 import { communityReplay } from "../../src/server/community-extras";
 import { rsvpEvent, saveEvent, setEventPlacement, transitionEvent } from "../../src/server/events";
 import { getBioPage, saveBioDraft, transitionBioPage } from "../../src/server/link-in-bio";
-import { listMyEvents, myEventCalendarFile } from "../../src/server/my-events";
+import { dueEventReminders, listMyEvents, myEventCalendarFile } from "../../src/server/my-events";
+import { personalCalendar } from "../../src/server/personal-calendar";
+import { personalEventList } from "../../src/server/personal-events";
 import { rsvpPublicEvent, setEventPublicPage } from "../../src/server/public-events";
 import { withUser } from "../../src/server/tenancy";
 import { testDatabase } from "../database";
@@ -118,6 +120,29 @@ describe("my events", () => {
     await rsvpPublicEvent(f.db, people.outsider, handle, slug, { state: "going" });
     await f.admin.query("update events set starts_at=now()-interval '101 days', ends_at=now()-interval '100 days' where id=$1", [id]);
     expect(await item(people.outsider, id)).toBeUndefined();
+  });
+
+  it("shows a registration in Events and Calendar, and its reminder once due, also without joining a community", async () => {
+    const soon = await event("Soon supper", { startsAt: when(30), endsAt: when(90) }), soonSlug = await listed(soon);
+    await rsvpPublicEvent(f.db, people.outsider, handle, soonSlug, { state: "going" });
+    // A member's "maybe" through their community: listed with that answer, and no reminder.
+    const later = await event("Later supper", { startsAt: when(40), endsAt: when(90) });
+    await setEventPlacement(f.db, people.owner, people.tenant, later, circle, true);
+    await rsvpEvent(f.db, people.member, people.tenant, later, { state: "maybe", expectedVersion: 0 });
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    const calendar = await personalCalendar(f.db, people.outsider, { from: day(-2), to: day(5) });
+    expect(calendar.events.find((row) => row.id === soon)).toMatchObject({ rsvp: "going", href: `/l/${handle}/events/${soonSlug}` });
+    const theirs = await personalCalendar(f.db, people.member, { from: day(-2), to: day(5) });
+    expect(theirs.events.find((row) => row.id === later)).toMatchObject({ rsvp: "maybe", href: `/communities/my-events-circle/events/${later}` });
+    expect(theirs.events.filter((row) => row.id === later)).toHaveLength(1);
+    const tab = async (view: "upcoming" | "going") => (await personalEventList(f.db, people.outsider, view, Date.now()))!.map((row) => row.event.id);
+    expect(await tab("upcoming")).toContain(soon);
+    expect(await tab("going")).toContain(soon);
+    // Only the event whose reminder time (an hour before) has passed, and only for a "going" answer.
+    const due = (await dueEventReminders(f.db, people.outsider)).map((row) => row.title);
+    expect(due).toContain("Soon supper");
+    expect((await dueEventReminders(f.db, people.member)).map((row) => row.title)).not.toContain("Later supper");
+    expect(await dueEventReminders(f.db, people.viewer)).toEqual([]);
   });
 
   it("opens no direct read of registrations to the app role", async () => {

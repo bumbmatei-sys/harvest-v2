@@ -35,7 +35,11 @@ export default async function PersonalEventsPage({ searchParams }: { searchParam
   const t = await getTranslations("PersonalHome.events"), brand = (await getTranslations("Invitations"))("personalBrand");
   const [events, create] = await Promise.all([personalEventList(db, session.user.id, view, now), freeCreateOptions(db, session.user.id)]);
   if (events === undefined) notFound();
-  const locale = await getLocale(), clocks = await clockLocale(session.user.id), rows = events.map(({ event, slug, tenantId }) => ({ ...toPhoneEvents([event], now, locale, clocks)[0], tenantId, slug }));
+  const locale = await getLocale(), clocks = await clockLocale(session.user.id), rows = events.map(({ event, slug, tenantId, href, member }) => {
+    const row = { ...toPhoneEvents([event], now, locale, clocks)[0], tenantId, slug, href: href ?? undefined };
+    // A public registration is changed on its own page, not from this list.
+    return member ? row : { ...row, open: false };
+  });
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "events", page: view, signedIn: true, name: session.user.name, returnTo: "/account/events", create };
   // Upcoming, Going and Past: the same page addresses on a phone and on desktop.
   const views = personalEventViews.map((id) => ({ id, label: t(`view.${id}`), active: id === view, href: id === "upcoming" ? "/account/events" : `/account/events?view=${id}` }));
@@ -47,9 +51,9 @@ export default async function PersonalEventsPage({ searchParams }: { searchParam
     <div className="space-y-4 max-lg:hidden" data-personal-events-desktop={view}>
       <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
       <ChipRow label={t("views")} labelHidden className="mx-0 px-0" chips={views} />
-      {events.length ? <ul className="space-y-3">{events.map(({ event, slug, tenantId }) => <li key={`${slug}:${event.id}`}>
-        <EventCard event={event} clocks={clocks} now={now} href={`/communities/${encodeURIComponent(slug)}/events/${event.id}`} className="rounded-2xl shadow-soft" tile="calendar" />
-        {view !== "past" && <InlineRsvp tenantId={tenantId} event={event} />}
+      {events.length ? <ul className="space-y-3">{events.map(({ event, tenantId, href, member }) => <li key={`${tenantId}:${event.id}`}>
+        <EventCard event={event} clocks={clocks} now={now} href={href ?? undefined} className="rounded-2xl shadow-soft" tile="calendar" />
+        {view !== "past" && member && <InlineRsvp tenantId={tenantId} event={event} />}
       </li>)}</ul> : <EmptyState illustration="emptyFiles" size="compact" title={t(`${view}Empty`)} />}
     </div>
   </DiscoverFrame>;

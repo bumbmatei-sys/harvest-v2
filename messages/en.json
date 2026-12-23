@@ -6601,7 +6601,11 @@
     "private": "Only you can see this.",
     "saveChanges": "Save changes",
     "editReminder": "Edit reminder",
-    "locationOptional": "Location (optional)"
+    "locationOptional": "Location (optional)",
+    "rsvp": {
+      "maybe": "Maybe",
+      "waitlisted": "Waitlisted"
+    }
   },
   "SettingsScreens": {
     "personal": {
@@ -15390,7 +15394,8 @@
       "feedCourse": "Course · {from} · {date}",
       "feedReply": "Reply in {from} · {date}",
       "followedNamed": "Followed {name}",
-      "followedGone": "Followed ministry · No longer available"
+      "followedGone": "Followed ministry · No longer available",
+      "eventReminder": "Reminder · starts {when}"
     }
   },
   "ComponentsPhoneDrawer": {

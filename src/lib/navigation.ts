@@ -568,10 +568,12 @@ export const freeTabs: readonly { id: FreeTabId; label: NavLabelKey; icon: Lucid
  * The desktop rail of the signed-in member shell (founder, 5 Dec 2026): the free app's tabs plus My communities, with the profile pinned at the bottom. A
  * `null` href has no page yet and is shown disabled (coming soon), never invented. Search and Activity have no desktop page and are left out.
  */
-export type FreeRailId = FreeTabId | "communities" | "profile";
+export type FreeRailId = FreeTabId | "communities" | "activity" | "profile";
 export type FreeRailItem = { id: FreeRailId; label: NavLabelKey; icon: LucideIcon; href: string | null; /** Pinned to the bottom of the rail. */ end?: true };
 export const freeRail: readonly FreeRailItem[] = [
   { id: "home", label: "phoneHome", icon: HomeIcon, href: "/account/welcome" },
+  // Phones reach Activity through Home's page pills; desktop has no pills, so it has its own entry.
+  { id: "activity", label: "phoneActivity", icon: Activity, href: "/account/activity" },
   { id: "discover", label: "discover", icon: Compass, href: "/discover" },
   { id: "library", label: "phoneLibrary", icon: Library, href: "/account/learning" },
   { id: "bible", label: "phoneBible", icon: BookOpen, href: "/bible" },

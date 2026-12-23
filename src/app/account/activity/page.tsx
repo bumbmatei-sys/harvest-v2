@@ -10,6 +10,7 @@ import { followedActivity } from "@/server/followed-feed";
 import { freeCreateOptions } from "@/server/free-create";
 import { pageSession } from "@/server/page-session";
 import { listPersonalActivity } from "@/server/personal-activity";
+import { dueEventReminders } from "@/server/my-events";
 import { getFormatter } from "next-intl/server";
 import { parseActivityKind, personalActivity, personalActivityKinds, type PersonalActivityRow } from "@/lib/personal-home";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
@@ -28,7 +29,7 @@ export const metadata = { robots: { index: false, follow: false } };
 
 /** Each kind wears its app's tile colour, as on the other personal lists. */
 const apps = { note: "notes", ownNote: "notes", course: "learning", community: "communities", church: "churches", prayer: "prayer", reminder: "calendar",
-  feedPost: "churches", feedEvent: "calendar", feedCourse: "learning", feedReply: "communities" } as const;
+  eventReminder: "events", feedPost: "churches", feedEvent: "calendar", feedCourse: "learning", feedReply: "communities" } as const;
 
 /**
  * Home > Overview > Activity on the free app (FA-8; prototype "Your activity"): the person's own lesson notes, course progress, notes, prayers,
@@ -40,15 +41,17 @@ export default async function PersonalActivityPage({ searchParams }: { searchPar
   const session = await pageSession("personal"), db = getDb(), kind = parseActivityKind((await searchParams).kind);
   const t = await getTranslations("PersonalHome.activity"), brand = (await getTranslations("Invitations"))("personalBrand");
   const catalog = freeCatalogEnabled();
-  const [own, notes, courses, communities, create, feed, followed] = await Promise.all([catalog ? listPersonalActivity(db, session.user.id) : [], catalog ? listMyNotes(db, session.user.id) : [], catalog ? listMyLearning(db, session.user.id) : [],
-    communitiesEnabled() ? joinedCommunities(db, session.user.id) : [], freeCreateOptions(db, session.user.id), followedActivity(db, session.user.id, kind), churchDirectoryListingEnabled() ? followedMinistries(db, session.user.id) : []]);
+  const [own, notes, courses, communities, create, feed, followed, reminders] = await Promise.all([catalog ? listPersonalActivity(db, session.user.id) : [], catalog ? listMyNotes(db, session.user.id) : [], catalog ? listMyLearning(db, session.user.id) : [],
+    communitiesEnabled() ? joinedCommunities(db, session.user.id) : [], freeCreateOptions(db, session.user.id), followedActivity(db, session.user.id, kind), churchDirectoryListingEnabled() ? followedMinistries(db, session.user.id) : [],
+    dueEventReminders(db, session.user.id).catch(() => [])]);
   // A follow row names the ministry; one whose page is gone says so. A followed church links to the directory, so it is left out while the directory is off.
   const ministryName = new Map(followed.map((ministry) => [`church-${ministry.tenantId}`, ministry.name]));
-  const rows = personalActivity({ notes, courses, communities, own: churchDirectoryListingEnabled() ? own : own.filter((item) => item.type !== "church"), feed: feed.items }, kind), format = await getFormatter();
+  const rows = personalActivity({ notes, courses, communities, own: churchDirectoryListingEnabled() ? own : own.filter((item) => item.type !== "church"), feed: feed.items, reminders }, kind), format = await getFormatter();
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "home", page: "activity", signedIn: true, name: session.user.name, returnTo: "/account/activity", create };
   const on = (at: string) => format.dateTime(new Date(at), { day: "numeric", month: "short" });
   const meta = (row: PersonalActivityRow) => row.kind === "note" ? (row.course ? t("noteIn", { course: row.course }) : t("note"))
     : row.kind === "course" ? t("lessons", { count: row.completed }) : row.kind === "community" ? t("member")
+    : row.kind === "eventReminder" ? t("eventReminder", { when: format.dateTime(new Date(row.startsAt), { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", timeZone: row.timeZone }) })
     : "from" in row ? t(row.kind, { from: row.from, date: on(row.at) }) : on(row.at);
   const title = (row: PersonalActivityRow) => {
     if ("title" in row) return row.title || t("untitled");
