@@ -25,7 +25,7 @@ export function TabFavicon({ address, className }: { address: string | null; cla
 }
 
 /**
- * The tab strip: tabs8's pill tabs (primary fill on the open tab) in a sideways-scrolling area, each with the site's icon, its host and a close mark,
+ * The tab strip: tabs8's pill tabs (the shared chip look: a soft grey fill on the open tab) in a sideways-scrolling area, each with the site's icon, its host and a close mark,
  * then the + button. The close mark is not a separate control inside the tab (a tab holds no nested button); keyboard users close a tab with Delete
  * or Ctrl/Cmd+W, and the More menu has Close tab.
  */
@@ -43,14 +43,14 @@ export function BrowserTabStrip({ tabs, max, onClose, onNew }: { tabs: BrowserTa
               data-testid="browser-tab"
               title={tab.title}
               onKeyDown={(event) => { if (event.key === "Delete") { event.preventDefault(); onClose(tab.id); } }}
-              className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground dark:data-[state=active]:text-primary-foreground rounded-full data-[state=active]:shadow-none [&>span]:after:hidden max-w-56"
+              className="max-w-56"
             >
               <TabFavicon address={tab.address} className="-ms-0.5 me-1.5" />
               <span className="min-w-0 truncate">{tab.title}</span>
               <Badge
                 asChild
                 variant="secondary"
-                className="bg-primary/15 in-data-[state=active]:bg-muted/20 in-data-[state=active]:text-primary-foreground ms-1.5 size-5 min-w-5 rounded-full p-0"
+                className="bg-primary/15 ms-1.5 size-5 min-w-5 rounded-full p-0"
               >
                 <span aria-hidden="true" data-testid="browser-tab-close" title={t("closeTab", { title: tab.title })}
                   onMouseDown={(event) => { event.stopPropagation(); event.preventDefault(); }}
