@@ -6,6 +6,7 @@ import { CalendarPlus, Check, Video } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { useCrmRequest } from "@/components/crm/request";
 import { PassButton } from "@/components/events/check-in/pass-dialog";
 import { eventPhase, mayAskForJoinLink, type EventItem, type EventState } from "@/lib/event-view";
@@ -19,6 +20,8 @@ type RsvpResult = { outcome: "ok"; event: EventItem } | { outcome: "full" };
  */
 export function EventActions({ tenantId, initial, now, calendarHref, passes = false }: { tenantId: string; initial: EventItem; now: number; calendarHref: string; passes?: boolean }) {
   const t = useTranslations("Events"), request = useCrmRequest(), router = useRouter();
+  // The server draws the answers before anything listens for them: they take no tap until they work (and look no different meanwhile).
+  const ready = useHydrated();
   const [event, setEvent] = useState(initial), [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState(""), [stale, setStale] = useState(false), [notice, setNotice] = useState("");
   const [link, setLink] = useState<string | null>(null);
@@ -42,7 +45,7 @@ export function EventActions({ tenantId, initial, now, calendarHref, passes = fa
   }
 
   // Quiet until answered; the chosen answer is filled and ticked. Only claiming a held seat calls for attention before that.
-  const choice = (state: EventState, label: string, primary = false) => <Button type="button" variant={event.rsvp === state || primary ? "default" : "outline"} className="min-h-11 flex-1 sm:flex-none"
+  const choice = (state: EventState, label: string, primary = false) => <Button type="button" variant={event.rsvp === state || primary ? "default" : "outline"} className="min-h-11 flex-1 disabled:opacity-100 sm:flex-none" disabled={!ready}
     aria-pressed={event.rsvp === state} aria-disabled={busy !== null || undefined} onClick={() => { if (busy === null && event.rsvp !== state) void respond(state); }}>
     {busy === state ? <Spinner decorative size="sm" /> : event.rsvp === state && <Check aria-hidden="true" />}{label}</Button>;
 

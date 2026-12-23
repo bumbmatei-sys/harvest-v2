@@ -38,7 +38,7 @@ export default async function PersonalProfile() {
       <div className="flex flex-col items-center gap-1 text-center lg:hidden" data-account-profile-card="">
         <Avatar aria-hidden="true" className="mb-2 size-20"><AvatarFallback className="bg-accent-sage-soft text-accent-sage text-2xl font-semibold">{memberInitials(profile.name || profile.email)}</AvatarFallback></Avatar>
         {profile.name && <p className="max-w-full truncate text-base font-semibold">{profile.name}</p>}
-        <p className="max-w-full truncate text-sm text-muted-foreground">{profile.email}</p>
+        <p className="max-w-full text-sm text-muted-foreground [overflow-wrap:anywhere]">{profile.email}</p>
       </div>
       <p className="max-lg:hidden">{profile.email}</p>
       {/* Desktop: what left the rail (founder, 22 Dec 2026). The phone has these in its account menu. */}
