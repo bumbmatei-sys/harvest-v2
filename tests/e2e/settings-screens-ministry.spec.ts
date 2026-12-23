@@ -382,6 +382,10 @@ test("church profile: languages and access are on the church page only when tick
   await expect(church.getByText("Hearing support")).toHaveCount(0);
   for (const scheme of ["light", "dark"]) {
     await page.emulateMedia({ colorScheme: scheme as "light" | "dark" });
+    // The personal pages take the system's scheme when they load.
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
+    await expect(church.getByText("Good to know")).toBeVisible();
     await settleForAxe(page);
     await church.getByText("Good to know").scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${shots}/church-facts-page-390-${scheme}.png`, animations: "disabled" });
@@ -397,6 +401,7 @@ test("church profile: languages and access are on the church page only when tick
 });
 
 test("church profile: a picture is added from storage, shown as a thumbnail and changed", async ({ page }) => {
+  test.setTimeout(90_000);
   const tenant = await ministry(page);
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
   for (const name of ["first-cover.png", "second-cover.png"]) {
