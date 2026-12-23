@@ -121,6 +121,7 @@ test("ads manager: accounts, three-level table, filters, switches, columns, edit
   await panel.getByRole("checkbox").check();
   await panel.getByRole("button", { name: "Save budget" }).click();
   await expect(panel.getByLabel("Daily budget")).toHaveValue("30");
+  await expect(page.getByTestId("ads-page")).toHaveAttribute("inert", "");
   await audit(page, "edit-panel");
   await panel.getByRole("button", { name: "Remove", exact: true }).click();
   await expect(page.getByRole("alertdialog")).toContainText("cannot be undone");

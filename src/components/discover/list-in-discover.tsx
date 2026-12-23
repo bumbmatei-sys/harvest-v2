@@ -40,7 +40,7 @@ export function useOwnListing(tenantId: string, type: DiscoverType, id: string, 
 
 /**
  * The "List in Discover" card: a switch, the review status, the category and the language. A community's switch is its own setting (saved with the community), so the parent passes it in
- * (`community`); a course or product switch is the listing's opt-in and saves here. Changing a public field sends an approved listing back to review, which the card says.
+ * (`community`); a course or product switch is the listing's opt-in and saves here. Changing a public field sends an approved listing back to review, which the card says once it is approved.
  */
 export function ListInDiscover({ tenantId, type, id, canEdit, initial, community, managedAt, onChanged }: {
   tenantId: string; type: DiscoverType; id: string; canEdit: boolean; initial?: OwnListing;
@@ -62,7 +62,8 @@ export function ListInDiscover({ tenantId, type, id, canEdit, initial, community
     <div className="flex flex-row items-center justify-between gap-4">
       <div className="min-w-0 space-y-0.5">
         <label htmlFor={switchId} className="text-base font-medium">{t("card.switch")}</label>
-        <p className="text-sm text-muted-foreground">{t("card.material")}{optIn ? ` ${t("card.optOut")}` : ""}</p>
+        {/* What changes send back to review only matters once the listing is approved. */}
+        {(state === "approved" || optIn) && <p className="text-sm text-muted-foreground">{[state === "approved" && t("card.material"), optIn && t("card.optOut")].filter(Boolean).join(" ")}</p>}
       </div>
       <Switch id={switchId} checked={optIn && eligible} disabled={!canEdit || !eligible || Boolean(managedAt) || (!community && !listing)} aria-describedby={`${switchId}-state`}
         onCheckedChange={(value) => { if (community) community.onOptInChange(value); else void apply({ optIn: value }); }} />

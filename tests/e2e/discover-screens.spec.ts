@@ -104,7 +104,8 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   await page.getByRole("button", { name: "Manage Foundations of Prayer" }).click();
   const panel = page.getByRole("dialog");
   await expect(panel.getByText("List in Discover", { exact: true })).toBeVisible();
-  await expect(panel.getByText(/sends an approved listing back to review/)).toBeVisible();
+  // Not listed yet: nothing about going back to review.
+  await expect(panel.getByText(/back to review/)).toHaveCount(0);
   await panel.getByLabel("Category").selectOption("prayer");
   await expect(panel.getByRole("status")).toHaveText("Saved");
   await panel.getByLabel("Language").selectOption("en");

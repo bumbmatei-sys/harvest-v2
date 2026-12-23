@@ -89,6 +89,9 @@ export const versionInput = z.object({ version: z.number().int().min(1) }).stric
 export const createDraftInput = z.object({ type: z.enum(campaignTypes).nullish().transform((value) => value ?? null) }).strict();
 export const draftClientKey = z.string().min(1).max(200).regex(/^[A-Za-z0-9._:-]+$/);
 export const campaignStatusInput = z.object({ status: z.enum(["draft", "active"]) }).strict();
+export const campaignArchiveInput = z.object({ archived: z.boolean() }).strict();
+/** Advisory lock key: archiving takes it exclusively, task writes of that project take it shared. */
+export const campaignArchiveLock = (campaignId: string) => `campaign-archive:${campaignId}`;
 
 export type DraftSnapshot = {
   type: typeof campaignTypes[number] | null; name: string | null; country: string | null; cityRegion: string | null;

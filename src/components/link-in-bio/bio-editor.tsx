@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { tapArea } from "@/lib/tap-area";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
+import { useSearchParams } from "next/navigation";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
@@ -124,11 +125,21 @@ function useGalleryUrls(endpoint: string, ids: string[]) {
   return urls;
 }
 
-export function BioEditor({ viewer, origin, tenantId, initial, choices, ministryName, brandTheme, base, messagesHref, canEditDetails, facts, settings, settingsLive, audience }: { /** The person editing: what the device keeps for them is theirs. */ viewer: string; origin: string;
+export function BioEditor({ viewer, origin, tenantId, initial, choices, ministryName, brandTheme, base, messagesHref, canEditDetails, facts: initialFacts, settings: initialSettings, settingsLive: initialSettingsLive, audience }: { /** The person editing: what the device keeps for them is theirs. */ viewer: string; origin: string;
   tenantId: string; initial: BioOwnerView; choices: BioChoices; ministryName: string; brandTheme: string | null; base: string; messagesHref: string; canEditDetails: boolean; facts: BioFacts | null; settings: BioSettingsIdentity; settingsLive: boolean; audience: Audience | null;
 }) {
   const t = useTranslations("LinkInBio"), request = useCrmRequest(), hosted = useEditorHosted();
   const endpoint = `/api/workspaces/${tenantId}/link-in-bio`;
+  // What the page takes from Settings, read again when the Settings pop-up closes. Only these values change: the editor and what was typed stay.
+  const [profile, setProfile] = useState({ facts: initialFacts, settings: initialSettings, settingsLive: initialSettingsLive });
+  const { facts, settings, settingsLive } = profile;
+  const inSettings = useSearchParams().has("settings"), wasInSettings = useRef(false);
+  useEffect(() => {
+    if (inSettings) { wasInSettings.current = true; return; }
+    if (!wasInSettings.current) return;
+    wasInSettings.current = false;
+    void request<typeof profile>(`${endpoint}?facts=1`, { method: "GET" }).then((result) => { if (result.ok) setProfile(result.data); });
+  }, [inSettings, request, endpoint]);
   // The blocks filled from Settings also read its public links, which the header identity carries.
   const blockFacts = useMemo(() => facts && { ...facts, socials: settings.socials }, [facts, settings.socials]);
   const initialFields: Fields = { handle: initial.handle, definition: followSettings(initial.draft, settings) };
@@ -510,8 +521,9 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
       <Button type="button" variant="outline" className="h-12 w-full rounded-full" onClick={() => void copyText(`${origin}${bioPath(data.handle)}`).then((result) => { if (result !== "failed") notify.success(t("builder.copied")); })}><Copy aria-hidden="true" />{t("copyLink")}</Button>
       <div className="w-full [&_[data-bio-share]]:h-12 [&_[data-bio-share]]:rounded-full"><BioShare title={t("share")} handle={data.handle} preview={false} shareUrl={`${origin}${bioPath(data.handle)}`} /></div>
     </div>;
+    // Everything that opens on this screen (preview, pictures, share, confirmations) closes on Back, one at a time.
     return <>
-      <BuilderPhone overlay={{ open: previewOpen, close: () => setPreviewOpen(false) }} title={title} status={status} savedNote={autosave.saving ? t("saving") : contentDirty ? t("builder.notSaved") : blocked ? t("builder.savedRest") : t("builder.saved")} onRetry={autosave.failed && !stale ? autosave.retry : undefined}
+      <BuilderPhone title={title} status={status} savedNote={autosave.saving ? t("saving") : contentDirty ? t("builder.notSaved") : blocked ? t("builder.savedRest") : t("builder.saved")} onRetry={autosave.failed && !stale ? autosave.retry : undefined}
         backHref={`/workspaces/${tenantId}/home`} onPreview={() => setPreviewOpen(true)}
         menu={<DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("phone.more")} data-bio-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56" sheetTitle={title}>
@@ -586,7 +598,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
       {step === "profile" && <BioProfileStep definition={definition} setDefinition={setDefinition} endpoint={endpoint} version={data.version} onBusyChange={setCoverBusy} touched={touched} issues={issues} settings={settings}
         cover={{ fileId: data.coverFileId, url: banner.url, failed: banner.failed, onChange: bannerChanged }} photo={{ fileId: data.photoFileId, url: photo.url, failed: photo.failed, onChange: photoChanged }} />}
 
-      {step === "details" && <MinistryDetailsStep tenantId={tenantId} canEdit={canEditDetails} />}
+      {step === "details" && <MinistryDetailsStep tenantId={tenantId} canEdit={canEditDetails} stepped />}
 
       {step === "content" && <div className="space-y-6">
         <FormSection title={<span className="text-base font-semibold">{t("tabsEditor.heading")}</span>}>

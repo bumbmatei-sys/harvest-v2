@@ -92,6 +92,8 @@ export function runClaimedJob(db: Database, user: string, workspace: string, cla
       await tx.update(jobs).set({ status, lastError: error instanceof JobFailure ? error.code : "HANDLER_FAILED",
         scheduledFor: sql`now() + ${backoffMs(job.runAttempts)} * interval '1 millisecond'`, updatedAt: sql`now()`, ...unlocked,
       }).where(and(eq(jobs.tenantId, tenantId), eq(jobs.id, job.id), eq(jobs.lockToken, job.lockToken!)));
+      // U01-12: the kind and a fixed code only; never the payload or the error's message.
+      console.error("job_failed", { kind: job.kind, status, code: error instanceof JobFailure ? error.code : "HANDLER_FAILED" });
       return { status };
     }
     await tx.update(jobs).set({ status: "succeeded", lastError: null, updatedAt: sql`now()`, ...unlocked })
@@ -107,6 +109,7 @@ export async function drainJobs(db: Database, user: string, workspace: string, w
     if (error instanceof AccessError || error instanceof z.ZodError) throw error;
     // Flush has its own transaction. Already queued work can still progress.
     flushFailed = true;
+    console.error("outbox_flush_failed");
   }
   const results = [];
   for (let i = 0; i < limit; i++) {

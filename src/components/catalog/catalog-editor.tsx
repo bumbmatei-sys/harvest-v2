@@ -201,12 +201,13 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
           disabled={!editable} problems={attempted} tenantId={tenantId} files={files} onFiles={setFiles} />
         : <CatalogFilePicker tenantId={tenantId} value={form.fileIds} onChange={(next) => set("fileIds", next)} files={files} onFiles={setFiles} disabled={!editable} />)}
       {step === "access" && <>
-        <AccessStats stats={accessStats} ofLabel={(limit) => t("access.of", { limit })} shareLabel={(percent) => t("access.share", { percent })} />
         <Card><CardHeader><CardTitle><h3 className="text-base font-semibold">{t("access.title")}</h3></CardTitle></CardHeader>
           <CardContent className="flex flex-wrap items-center justify-between gap-3">
             <p className="flex min-w-0 items-center gap-2 break-words" data-access-summary=""><Users className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />{t(`access.choices.${choiceOf(form.visibility)}`)}</p>
             <Button type="button" variant="outline" className="min-h-11 lg:min-h-9" onClick={() => setAccessOpen(true)}>{t(editable ? "access.change" : "access.view")}</Button>
           </CardContent></Card>
+        {/* The figures about communities only once one is chosen. */}
+        {shownIds.length > 0 && <AccessStats stats={accessStats} ofLabel={(limit) => t("access.of", { limit })} shareLabel={(percent) => t("access.share", { percent })} />}
         <AccessDialog open={accessOpen} onOpenChange={setAccessOpen} value={choiceOf(form.visibility)} canDraft={editable && state === "published"} disabled={!editable}
           communities={communities.map((community) => ({ ...community, members: memberCounts[community.id] }))} linked={new Set(shelves)} busy={shelfBusy}
           shelvesReady={state === "published" && !!item} linkReady={state === "published" && !!item && form.visibility !== "hidden"} link={shareLink}
@@ -216,13 +217,14 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
       {step === "sales" && (item && sales
         ? <SalesPageEditor tenantId={tenantId} itemId={item.id} initial={sales.landing} reviews={sales.reviews} images={sales.images} disabled={!editable} />
         : <Alert><AlertDescription>{t("sales.needsItem")}</AlertDescription></Alert>)}
-      {step === "publish" && progress && <ProgressSummaryCard summary={progress} />}
       {step === "publish" && <ul className="space-y-2" aria-label={t("checklist")}>
         {checklist.map((check) => <li key={check.id} className="flex min-h-11 flex-wrap items-center gap-3 rounded-md border px-3">
           {check.done ? <CircleCheck className="size-4 text-success" aria-hidden="true" /> : <Circle className="size-4 text-muted-foreground" aria-hidden="true" />}
           <span className="flex-1">{t(`checks.${check.id}`)}</span><span className="sr-only">{t(check.done ? "checkDone" : "checkOpen")}</span>
           {!check.done && <Button type="button" variant="outline" size="sm" className="min-h-11 lg:min-h-8" onClick={() => setStep(stepOfCheck(check.id))}>{t("goToStep", { step: label(stepOfCheck(check.id)) })}</Button>}</li>)}
       </ul>}
+      {/* Nobody can have progressed before the course is open to join. */}
+      {step === "publish" && progress && state === "published" && <ProgressSummaryCard summary={progress} />}
       {step === "publish" && item && <ListInDiscover key={`${state}:${item.visibility}`} tenantId={tenantId} type={kind === "course" ? "course" : "product"} id={item.id} canEdit={editable} />}
     </WizardLayout>
     {phonePublish}

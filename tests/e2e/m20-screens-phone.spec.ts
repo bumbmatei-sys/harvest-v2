@@ -153,9 +153,9 @@ test("M20 screens: invite links, calendar sync and support for members and hosts
     await phone.getByRole("alertdialog", { name: "Turn off calendar sync?" }).getByRole("button", { name: "Turn off" }).click();
     await expect(phone.getByRole("button", { name: "Get calendar link" })).toBeVisible();
     expect(((await (await phone.request.get("/api/account/community-calendar")).json()) as { active: boolean }).active).toBe(false);
-    // Preferences lists it too.
+    // Settings lists it too.
     await phone.goto("/account/preferences");
-    await expect(phone.locator("[data-settings-row=calendar]")).toHaveAttribute("href", "/account/preferences/calendar");
+    await expect(phone.getByRole("dialog", { name: "Settings", exact: true }).locator("[data-settings-row=calendar]")).toBeVisible();
     // Desktop: a Calendar sync button beside the Events heading opens the same screen.
     await owner.page.goto(`${root}/events`);
     await expect(owner.page.locator("[data-events-sync-desktop]")).toBeVisible();

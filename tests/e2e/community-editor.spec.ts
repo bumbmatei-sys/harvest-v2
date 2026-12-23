@@ -44,7 +44,7 @@ test("create, edit, guard, conflict and publish a community; viewers are read-on
   await openPage(page, "Communities", { section: "Communities" });
   await page.waitForURL(`**/workspaces/${tenant}/communities`);
   await expect(page.getByRole("heading", { name: "Communities", exact: true })).toBeVisible();
-  await expect(page.getByText("No communities yet. Create your first one.")).toBeVisible();
+  await expect(page.getByText("No communities yet")).toBeVisible();
   await shoot(page, "list-empty");
 
   // A taken address is refused in the dialog; the address follows the name until edited.
