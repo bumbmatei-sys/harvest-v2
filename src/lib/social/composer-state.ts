@@ -107,7 +107,7 @@ export function buildOptions(connection: Caps, type: DraftType, shared: SharedOp
  * The draft for the server. The rule: it holds everything the person wrote, also what the chosen accounts will not receive (a thread with no thread
  * network on, a switched-off network's own words, an option that is off). Leaving out happens only when sending, on the server, per destination.
  */
-export function buildDocument(state: ComposerState, connections: readonly (Caps & { id: string })[], autoDm?: { on: boolean; keyword: string; reply: string }): ComposerInput {
+export function buildDocument(state: ComposerState, connections: readonly (Caps & { id: string })[], autoDm?: { on: boolean; keyword: string; reply: string }, when?: NonNullable<ComposerInput["kept"]>["when"]): ComposerInput {
   const media = (items: readonly Attachment[]) => items.flatMap(item => item.fileId ? [{ fileId: item.fileId, ...(item.altText.trim() ? { altText: item.altText.trim() } : {}) }] : []);
   const chosen = connections.filter(connection => state.connectionIds.includes(connection.id));
   const platforms = [...new Set(chosen.map(connection => connection.platform))];
@@ -126,17 +126,17 @@ export function buildDocument(state: ComposerState, connections: readonly (Caps 
     else if (options || whole.wholeThread) variants[platform] = { mode: "same", ...whole, ...(options ? { options } : {}) };
   }
   const thread = state.thread.length ? { thread: posts(state.thread) } : {};
-  const kept = keptFrom(state, written, autoDm);
+  const kept = keptFrom(state, written, autoDm, when);
   return { type: state.type, content: state.content, ...thread, media: media(state.attachments.filter(item => item.phase === "ready" && !item.inPart)), connectionIds: state.connectionIds, variants, ...(kept ? { kept } : {}) };
 }
-function keptFrom(state: ComposerState, written: readonly SocialPlatform[], autoDm?: { on: boolean; keyword: string; reply: string }): ComposerInput["kept"] {
+function keptFrom(state: ComposerState, written: readonly SocialPlatform[], autoDm?: { on: boolean; keyword: string; reply: string }, when?: NonNullable<ComposerInput["kept"]>["when"]): ComposerInput["kept"] {
   const destinations = written.flatMap(platform => {
     const { title, subreddit, boardId, channelId, format, tiktokPrivacy, firstComment } = destinationOf(state, platform).options;
     return title || subreddit || boardId || channelId || format || tiktokPrivacy || firstComment ? [[platform, { title, subreddit, boardId, channelId, format, tiktokPrivacy, firstComment }] as const] : [];
   });
   const shared = JSON.stringify(state.shared) !== JSON.stringify(emptyShared()), dm = !!autoDm && (autoDm.on || !!autoDm.keyword || !!autoDm.reply);
-  if (!shared && !destinations.length && !dm) return undefined;
-  return { ...(shared ? { shared: state.shared } : {}), ...(destinations.length ? { destinations: Object.fromEntries(destinations) } : {}),
+  if (!shared && !destinations.length && !dm && !when) return undefined;
+  return { ...(when ? { when } : {}), ...(shared ? { shared: state.shared } : {}), ...(destinations.length ? { destinations: Object.fromEntries(destinations) } : {}),
     ...(dm ? { autoDm: { on: autoDm!.on, keyword: autoDm!.keyword, reply: autoDm!.reply } } : {}) };
 }
 

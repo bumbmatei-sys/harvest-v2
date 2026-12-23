@@ -1,10 +1,11 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Settings2, Share2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { SettingsList, type SettingsListRow } from "@/components/settings/settings-list";
 import { AccountsBoard } from "@/components/social/accounts-board";
+import { announceAccountsChanged } from "@/components/social/accounts-changed";
 import { PlatformLogo } from "@/components/social/platform-logo";
 import { useSocialData } from "@/components/social/use-social-data";
 import { socialApi, SocialApiError } from "@/lib/social/api";
@@ -23,6 +24,8 @@ export function SocialNetworks({ tenantId, testCredential, inbox, platform, onOp
   const t = useTranslations("SettingsDialog"), accounts = useTranslations("SocialPublish.accounts");
   const data = useSocialData(tenantId);
   const [linking, setLinking] = useState<SocialPlatform | null>(null);
+  // The page behind the pop-up shows a newly connected account without a reload: said after linking, and again when this screen closes.
+  useEffect(() => announceAccountsChanged, []);
   if (platform && isSocialPlatform(platform)) return <div className="max-w-xl" data-settings-screen={`connections/social/${platform}`}><AccountsBoard tenantId={tenantId} testConnect={false} testCredential="" platform={platform} embedded /></div>;
   // Loading, unavailable and failed states are the accounts board's own; it is the same data.
   if (data.state !== "ready") return <AccountsBoard tenantId={tenantId} testConnect={false} testCredential="" embedded />;
@@ -35,7 +38,7 @@ export function SocialNetworks({ tenantId, testCredential, inbox, platform, onOp
   });
   async function link(): Promise<string | void> {
     if (!linking || testCredential === undefined) return;
-    try { await socialApi(tenantId).link({ provider: "fake", credential: testCredential, accountRef: `test-${linking}` }); data.reload(); setLinking(null); }
+    try { await socialApi(tenantId).link({ provider: "fake", credential: testCredential, accountRef: `test-${linking}` }); data.reload(); setLinking(null); announceAccountsChanged(); }
     catch (cause) { return cause instanceof SocialApiError && cause.conflict ? accounts("alreadyLinked") : accounts("addFailed"); }
   }
   return <div className="flex max-w-xl flex-col gap-5">

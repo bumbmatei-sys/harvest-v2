@@ -15,7 +15,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Sheet } from "@/components/ui/sheet";
 import { Spinner } from "@/components/ui/spinner";
 import type { Schedule, Target } from "@/lib/social/api";
-import { browserTimeZone, instantFrom, timeZones } from "@/lib/social/time";
+import { browserTimeZone, instantFrom, localValue, timeZones } from "@/lib/social/time";
 
 const pad = (value: number) => String(value).padStart(2, "0");
 const dayKey = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -24,14 +24,16 @@ const dayKey = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)
  * "Schedule post" (prototype open-schedule, Eden 16): the posting schedule menu, two radio rows (the schedule's next free slot, or a day on the kit's
  * bordered calendar with a time and time zone), the zone when it is not this device's, Save as draft and Publish now (through the existing review step), and Confirm.
  */
-export function PhoneScheduleSheet({ open, onOpenChange, schedules, scheduleId, onScheduleId, onManage, onNew, onDay, blocked, onConfirm, onSaveDraft, onPublishNow }: {
+export function PhoneScheduleSheet({ open, onOpenChange, schedules, scheduleId, onScheduleId, onManage, onNew, onDay, picked, blocked, onConfirm, onSaveDraft, onPublishNow }: {
   open: boolean; onOpenChange: (open: boolean) => void; schedules: readonly Schedule[]; scheduleId: string; onScheduleId: (id: string) => void; onManage: () => void; onNew: () => void; onDay?: string | null;
+  /** A time kept with the draft: shown chosen, used only when Schedule is pressed. */ picked?: { scheduledFor: string } | null;
   blocked: boolean; onConfirm: (target: Target) => Promise<void>; onSaveDraft: () => void; onPublishNow: () => void;
 }) {
   const t = useTranslations("SocialPublish.phone"), s = useTranslations("SocialPublish.schedule");
-  const [mode, setMode] = React.useState<"next" | "time">(onDay ? "time" : "next");
+  const [mode, setMode] = React.useState<"next" | "time">(onDay || picked ? "time" : "next");
+  const [start] = React.useState(() => picked ? localValue(picked.scheduledFor, browserTimeZone()).split("T") : null);
   const [zone, setZone] = React.useState(browserTimeZone), zones = React.useMemo(() => timeZones(browserTimeZone()), []);
-  const [date, setDate] = React.useState<Date | undefined>(() => onDay ? new Date(`${onDay}T00:00`) : undefined), [time, setTime] = React.useState(onDay ? "09:00" : "");
+  const [date, setDate] = React.useState<Date | undefined>(() => start ? new Date(`${start[0]}T00:00`) : onDay ? new Date(`${onDay}T00:00`) : undefined), [time, setTime] = React.useState(start ? start[1].slice(0, 5) : onDay ? "09:00" : "");
   const [busy, setBusy] = React.useState(false), [error, setError] = React.useState("");
   const [today] = React.useState(() => dayKey(new Date()));
   // One schedule is simply "the schedule": "Any schedule" is only offered when there is a choice.

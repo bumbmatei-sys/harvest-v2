@@ -47,7 +47,7 @@ export type PhoneComposerProps = {
   state: ComposerState; setState: (update: (current: ComposerState) => ComposerState) => void; selected: readonly ConnectionView[]; mode: "none" | "image" | "video";
   previews: readonly DestinationPreview[]; autoDm: ComposerAutoDm; onAutoDm: (next: ComposerAutoDm) => void;
   blockedText: string; off: boolean; busy: boolean; error: string; notice: React.ReactNode; results: React.ReactNode;
-  /** The text on screen is the stored draft. */ saved?: boolean; saveFailed: boolean; onTried: () => void; schedule: string; onSchedule: (id: string) => void; onManage: () => void; onNewSchedule: () => void; /** The day "Write for this day" asked for (yyyy-MM-dd). */ onDay?: string | null; onDrafts: () => void;
+  /** The text on screen is the stored draft. */ saved?: boolean; saveFailed: boolean; onTried: () => void; schedule: string; onSchedule: (id: string) => void; onManage: () => void; onNewSchedule: () => void; /** The day "Write for this day" asked for (yyyy-MM-dd). */ onDay?: string | null; onDrafts: () => void; /** A time kept with the draft, not yet used. */ picked: { scheduledFor: string; timezone: string; label: string; passed: boolean } | null;
   onFiles: (files: File[], inPart?: boolean) => string[]; onMove: (from: number, to: number) => void; onRemove: (key: string) => void; onAlt: (key: string, text: string) => void;
   onToggle: (id: string) => void; onSaveDraft: () => void; onPublishNow: () => void; onConfirmSchedule: (target: Target) => Promise<void>;
   typeSupported: (type: ComposerState["type"]) => boolean; reasonFor: (connection: ConnectionView) => string | undefined;
@@ -203,7 +203,7 @@ export function PhoneComposer(props: PhoneComposerProps) {
       <div className="py-3">
       <button type="button" onClick={() => setScheduleOpen(true)} data-testid="when-row" className="flex min-h-14 w-full items-center gap-3 rounded-[18px] border border-border/60 bg-card px-3 text-start shadow-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
         <AppTile app={{ icon: Clock3, tone: "violet" }} className="size-8" />
-        <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{composer("when")}</span><span className="block truncate text-xs text-muted-foreground">{props.onDay ?? props.schedules.find((item) => item.id === props.schedule)?.name ?? composer(props.schedules.length ? "nextSlot" : "chooseATime")}</span></span>
+        <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{composer("when")}</span><span className="block truncate text-xs text-muted-foreground">{props.picked?.label ?? props.onDay ?? props.schedules.find((item) => item.id === props.schedule)?.name ?? composer(props.schedules.length ? "nextSlot" : "chooseATime")}</span></span>
         <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground rtl:rotate-180" />
       </button>
       </div>
@@ -219,7 +219,7 @@ export function PhoneComposer(props: PhoneComposerProps) {
     <PhoneAccountSheet open={accountsOpen} onOpenChange={setAccountsOpen} tenantId={tenantId} connections={props.connections} selected={state.connectionIds} onToggle={props.onToggle}
       type={state.type} onType={(type) => setState((value) => ({ ...value, type }))} typeSupported={props.typeSupported} reasonFor={props.reasonFor} />
     <PhoneScheduleSheet key={String(scheduleOpen)} open={scheduleOpen} onOpenChange={setScheduleOpen} schedules={props.schedules} scheduleId={props.schedule} onScheduleId={props.onSchedule}
-      onManage={() => { setScheduleOpen(false); props.onManage(); }} onNew={() => { setScheduleOpen(false); props.onNewSchedule(); }} onDay={props.onDay} blocked={props.off} onConfirm={props.onConfirmSchedule} onSaveDraft={props.onSaveDraft} onPublishNow={props.onPublishNow} />
+      onManage={() => { setScheduleOpen(false); props.onManage(); }} onNew={() => { setScheduleOpen(false); props.onNewSchedule(); }} onDay={props.onDay} picked={props.picked && !props.picked.passed ? props.picked : null} blocked={props.off} onConfirm={props.onConfirmSchedule} onSaveDraft={props.onSaveDraft} onPublishNow={props.onPublishNow} />
     <Sheet open={previewOpen} onOpenChange={setPreviewOpen}><SheetContent side="bottom" className="rounded-t-[25px]" aria-describedby={undefined}>
       <SheetHeader><SheetTitle className="text-[17px]">{t("preview")}</SheetTitle></SheetHeader>
       <div className="px-4 pb-4"><ComposerPreview state={state} connections={props.connections} previews={props.previews} /></div>

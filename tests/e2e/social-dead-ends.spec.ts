@@ -21,7 +21,10 @@ test("Auto-DM and ads lead to a new post and back with nothing lost, the schedul
   await page.getByRole("main").getByRole("link", { name: "Social accounts" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(new URL(page.url()).pathname).toBe(`${root}/auto-dm`);
-  expect((await page.request.post(`${api}/connections`, { headers: { origin }, data: { provider: "fake", credential: "harvest-test-credential", accountRef: "test-facebook" } })).status()).toBe(201);
+  // Connected there, as a person would.
+  await page.getByRole("dialog").getByRole("button", { name: "Facebook Connect" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: /^Facebook Connected/ })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("link", { name: "New rule" }).first()).toBeVisible();
 

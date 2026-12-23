@@ -86,12 +86,19 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
     void api.draft(initialDraftId).then(({ draft: stored }) => {
       if (stored.status !== "draft") { setError(t("notEditable")); setShownDraft(initialDraftId); return; }
       const restored = stateFromDocument(stored.document, data.connections);
-      setState(restored); setAutoDm({ ...emptyComposerAutoDm(), ...stored.document.kept?.autoDm }); setDraft({ id: stored.id, version: stored.version }); draftRef.current = { id: stored.id, version: stored.version };
-      setSavedText(JSON.stringify(buildDocument(restored, data.connections, stored.document.kept?.autoDm))); setSaveFailed(false); setOpened((value) => value + 1); setDraftsOpen(false); setShownDraft(initialDraftId);
+      setState(restored); setAutoDm({ ...emptyComposerAutoDm(), ...stored.document.kept?.autoDm });
+      if (stored.document.kept?.when) setWhenTarget({ kind: "time", ...stored.document.kept.when }); setDraft({ id: stored.id, version: stored.version }); draftRef.current = { id: stored.id, version: stored.version };
+      setSavedText(JSON.stringify(buildDocument(restored, data.connections, stored.document.kept?.autoDm, stored.document.kept?.when))); setSaveFailed(false); setOpened((value) => value + 1); setDraftsOpen(false); setShownDraft(initialDraftId);
     }).catch(() => { setError(t("draftMissing")); setShownDraft(initialDraftId); });
   }, [api, data.connections, data.state, initialDraftId, t]);
 
   const selected = data.connections.filter((connection) => state.connectionIds.includes(connection.id));
+  // A picked time is kept with the draft. It never schedules by itself.
+  const pickedTime = whenTarget?.kind === "time" ? { scheduledFor: whenTarget.scheduledFor, timezone: whenTarget.timezone } : undefined;
+  const pickedRef = useRef(pickedTime);
+  useEffect(() => { pickedRef.current = pickedTime; });
+  const [now] = useState(() => Date.now());
+  const passed = !!pickedTime && Date.parse(pickedTime.scheduledFor) <= now;
   const document = useMemo(() => buildDocument(state, data.connections, autoDm), [state, data.connections, autoDm]);
   const documentKey = JSON.stringify(document);
   useEffect(() => {
@@ -171,13 +178,13 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   const blockedText = uploading(state) ? t("blockedUploading") : selected.length === 0 ? (tried ? t("blockedNoAccount") : "") : !state.content.trim() && rootAttachments(state).length === 0 ? t("blockedEmpty") : previewing ? (slowCheck ? t("blockedChecking") : "")
     : issues.length ? t("blockedIssues", { count: issues.length }) : autoDmBlocked ? t("blockedAutoDm") : "";
 
-  const writtenNow = JSON.stringify(buildDocument(state, data.connections, autoDm));
+  const writtenNow = JSON.stringify(buildDocument(state, data.connections, autoDm, pickedTime));
   // Judged by what is on the screen, never by what happened before (a published result may still be showing): choosing accounts alone is not writing.
   const trimmed = (value: unknown) => JSON.stringify(value, (_key, entry) => typeof entry === "string" ? entry.trim() : entry); // spaces alone are not writing
   const hasWriting = state.attachments.length > 0 || trimmed(buildDocument({ ...state, connectionIds: [] }, data.connections, autoDm)) !== trimmed(buildDocument(emptyComposer(state.type), []));
   const unsaved = draft ? writtenNow !== savedText : hasWriting;
   async function store() {
-    const body = buildDocument(stateRef.current, data.connections, autoDmRef.current), held = draftRef.current;
+    const body = buildDocument(stateRef.current, data.connections, autoDmRef.current, pickedRef.current), held = draftRef.current;
     try {
       const answer = held ? await api.change(held.id, { action: "save", version: held.version, document: body }) : await api.saveDraft(body);
       const next = { id: answer.draft.id, version: answer.draft.version };
@@ -297,7 +304,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   const reasonFor = (connection: (typeof data.connections)[number]) => connection.availability === "unavailable" ? t("accountNeedsAttention") : connection.capabilities.postTypes[state.type] === "unavailable" ? t("typeUnsupported", { platform: platformLabels[connection.platform] }) : undefined;
   // Below 1024px the composer is the full-screen phone layout (Harvest Mobile M7); same state, checks and server calls.
   if (phone) return <>
-    <PhoneComposer key={opened} tenantId={tenantId} ministryName={ministryName} editing={draft !== null} saved={draft !== null && savedText === writtenNow} saveFailed={saveFailed} onTried={() => setTried(true)} emoji={emoji} connections={data.connections} schedules={data.schedules} draftCount={data.drafts.length}
+    <PhoneComposer key={opened} picked={pickedTime ? { ...pickedTime, label: joinParts([formatWhen(pickedTime.scheduledFor, pickedTime.timezone, locale), passed ? t("timePassed") : ""], ". "), passed } : null} tenantId={tenantId} ministryName={ministryName} editing={draft !== null} saved={draft !== null && savedText === writtenNow} saveFailed={saveFailed} onTried={() => setTried(true)} emoji={emoji} connections={data.connections} schedules={data.schedules} draftCount={data.drafts.length}
       state={state} setState={setState} selected={selected} mode={mode} previews={shownPreviews} autoDm={autoDm} onAutoDm={setAutoDm}
       blockedText={blockedText} off={off} busy={busy !== ""} error={error} notice={noticeView} results={resultsView}
       schedule={schedule} onSchedule={setSchedule} onManage={() => setManageOpen(true)} onDrafts={() => setDraftsOpen(true)} onNewSchedule={newSchedule} onDay={onDay}
@@ -305,11 +312,13 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
       onToggle={toggle} onSaveDraft={saveDraft} onPublishNow={startPublish} onConfirmSchedule={doSchedule} typeSupported={typeSupported} reasonFor={reasonFor} onDestination={setDestination} />
     {overlays}
   </>;
-  const when = whenTarget?.kind === "time" ? formatWhen(whenTarget.scheduledFor, whenTarget.timezone, locale)
+  const when = whenTarget?.kind === "time" ? joinParts([formatWhen(whenTarget.scheduledFor, whenTarget.timezone, locale), passed ? t("timePassed") : ""], ". ")
       : whenTarget || data.schedules.length ? joinParts([t("nextSlot"), data.schedules.find((item) => item.id === schedule)?.name ?? ""], ", ") : t("chooseATime");
   // Schedule does what the When row says; with nothing to go by yet it asks first.
   const scheduleNow = () => {
-    if (whenTarget) void doSchedule(whenTarget).catch(() => undefined);
+    // A time that has gone by is asked for again.
+    if (passed) { setAsking("schedule"); setScheduleOpen(true); }
+    else if (whenTarget) void doSchedule(whenTarget).catch(() => undefined);
     else if (data.schedules.length) void doSchedule({ kind: "next", ...(schedule ? { scheduleId: schedule } : {}) }).catch(() => undefined);
     else { setAsking("schedule"); setScheduleOpen(true); }
   };

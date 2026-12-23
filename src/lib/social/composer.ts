@@ -59,6 +59,8 @@ const kept = z.object({
     tiktokPrivacy: z.enum(["", "PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "FOLLOWER_OF_CREATOR", "SELF_ONLY"]), firstComment: storedText(8000).nullable().optional(),
   }).strict()).optional(),
   autoDm: z.object({ on: z.boolean(), keyword: storedText(500), reply: storedText(10_000) }).strict().optional(),
+  /** A time picked on the When row and not yet used: shown again, and only ever used when the person presses Schedule. */
+  when: z.object({ scheduledFor: z.iso.datetime({ offset: true }), timezone: storedText(100) }).strict().optional(),
 }).strict();
 export const composerInput = z.object({
   type: z.enum(draftTypes),

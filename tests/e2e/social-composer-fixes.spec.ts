@@ -210,3 +210,23 @@ test("on a computer: a draft is not typed into before it is there, and each thre
   await expect(parts.nth(1).getByTestId("phone-media-item")).toHaveCount(1);
   await expect(page.getByTestId("media-item")).toHaveCount(0);
 });
+
+test("on a computer: a picked time is kept with the draft, shown again, and never used by itself", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const tenant = await ministry(page), compose = `/workspaces/${tenant}/social/compose`;
+  const soon = new Date(Date.now() + 3 * 86_400_000).toISOString(), past = new Date(Date.now() - 86_400_000).toISOString();
+  const connection = (await (await page.request.get(`/api/workspaces/${tenant}/social/connections`)).json()).connections[0].id as string;
+  const make = async (scheduledFor: string) => (await (await page.request.post(`/api/workspaces/${tenant}/social/drafts`, { headers: { origin }, data: { type: "post", content: "Sunday at nine.", media: [], connectionIds: [connection], variants: {}, kept: { when: { scheduledFor, timezone: "UTC" } } } })).json()).draft.id as string;
+  const ahead = await make(soon), gone = await make(past);
+  await page.goto(`${compose}?draft=${ahead}`);
+  await expect(page.getByTestId("when-row")).not.toContainText("Choose a time");
+  await expect(page.getByTestId("when-row")).not.toContainText("has passed");
+  // Opening it scheduled nothing.
+  expect((await (await page.request.get(`/api/workspaces/${tenant}/social/drafts/${ahead}`)).json()).draft).toMatchObject({ status: "draft", destinations: [] });
+  await page.goto(`${compose}?draft=${gone}`);
+  await expect(page.getByTestId("when-row")).toContainText("That time has passed");
+  // Schedule asks again instead of using the old time.
+  await page.getByTestId("composer-header").getByRole("button", { name: "Schedule" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+});

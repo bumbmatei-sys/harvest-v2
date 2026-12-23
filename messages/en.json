@@ -5473,7 +5473,8 @@
       "setTime": "Set time",
       "chooseATime": "Choose a time",
       "saveFailed": "Couldn't save",
-      "tryAgain": "Try again"
+      "tryAgain": "Try again",
+      "timePassed": "That time has passed"
     },
     "destination": {
       "unavailableOn": "Not available on {platform}",
