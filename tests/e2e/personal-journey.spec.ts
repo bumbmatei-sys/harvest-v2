@@ -159,7 +159,8 @@ for (const [size, width, height] of [["390", 390, 844], ["1440", 1440, 900]] as 
     // Read the Bible with the church's plan.
     await person.goto("/bible/plans");
     await hydrated(person);
-    await person.getByRole("link", { name: new RegExp(plan) }).click();
+    // The plan is listed in more than one section of the page: open the first that shows.
+    await person.getByRole("link", { name: new RegExp(plan) }).filter({ visible: true }).first().click();
     await person.getByRole("button", { name: "Follow this plan" }).click();
     const day = person.getByRole("button", { name: "Day 1 read" });
     await day.click();

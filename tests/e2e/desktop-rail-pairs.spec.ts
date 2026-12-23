@@ -24,9 +24,11 @@ test("desktop rail: two entries with chips, and Saved on the profile", async ({ 
   await expect(page).toHaveURL(/\/account\/events$/);
   await current("Calendar");
 
-  // Ten entries fit at 1440x900: nothing to scroll.
+  // The entries stand apart, so the list may scroll (founder, 23 Dec 2026); Profile and Sign out stay in view under it.
   await expect(rail.getByRole("link")).not.toHaveCount(0);
-  await expect(page.locator('[data-slot="sidebar-content"] [data-scroll-fade]')).not.toHaveAttribute("data-fade-end", "true");
+  const sidebar = page.locator('[data-slot="sidebar"]');
+  await expect(sidebar.getByRole("link", { name: "Profile", exact: true })).toBeInViewport();
+  await expect(sidebar.getByRole("button", { name: "Sign out" })).toBeInViewport();
 
   // Communities is Connect's second view, not an entry of its own.
   await expect(rail.getByRole("link", { name: "Communities" })).toHaveCount(0);

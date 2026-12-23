@@ -111,7 +111,8 @@ test("M13 on phones: my communities with chat and private messages; desktop unch
     await ruth.goto("/account/communities");
     await expect(ruth.getByRole("heading", { level: 1, name: "Connect" })).toBeVisible();
     await expect(ruth.getByRole("link", { name: "Discover", exact: true }).first()).toBeVisible();
-    await expect(ruth.getByRole("link", { name: "Open", exact: true })).toBeVisible();
+    // Each card's link reads "Open" and is named with its community.
+    await expect(ruth.getByRole("link", { name: /^Open / }).first()).toBeVisible();
     await expect(ruth.getByRole("search", { name: "Search communities" })).toBeHidden();
     await expect(ruth.locator("[data-joined-cards]")).toBeHidden();
     await audit(ruth, "desktop-1440-communities", false);

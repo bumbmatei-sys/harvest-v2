@@ -63,8 +63,12 @@ test("personal grid: Connect, Saved, Prayer, Churches, My communities and Calend
     await expect(page).toHaveURL(new RegExp(`${path}$`));
     expect((await page.request.get(path)).status(), name).toBe(200);
     // Every one of these screens draws the personal dock and marks its own tile as open.
+    // With Connect open, /account/communities is Connect's second view: the dock lights Connect, not a second place (founder, 23 Dec 2026).
+    if (name === "Communities") await expect(dock(page).getByRole("link", { name: "Connect" })).toHaveAttribute("aria-current", "page");
     await openGrid(page);
-    await expect(grid(page).getByRole("link", { name, exact: true })).toHaveAttribute("aria-current", "page");
+    const open = expect(grid(page).getByRole("link", { name, exact: true }));
+    if (name === "Communities") await open.not.toHaveAttribute("aria-current", "page");
+    else await open.toHaveAttribute("aria-current", "page");
     await page.keyboard.press("Escape");
   }
 
