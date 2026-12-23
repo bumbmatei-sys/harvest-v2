@@ -62,10 +62,8 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   const patched = await (await page.request.patch(`${endpoint}/${community.id}`, { headers, data: { version: community.version, visibility: "listed", allowOpen: true } })).json();
   expect((await page.request.post(`${endpoint}/${community.id}/publish`, { headers, data: { version: patched.version, published: true } })).ok()).toBe(true);
   await page.goto(`/communities/${slug}`);
-  await page.getByRole("button", { name: "Join", exact: true }).click();
-  const join = page.getByRole("dialog", { name: /^Join / });
-  await join.getByLabel("I confirm I am 18 or older").click();
-  await join.getByRole("button", { name: "Join", exact: true }).click();
+  // Whoever created the community is already in it: the public page offers the way in, not Join (joining has its own spec).
+  await page.getByRole("link", { name: "Open", exact: true }).click();
   await expect(page.getByRole("link", { name: "Members", exact: true })).toBeVisible();
 
   // ---- Sidebar regroup: no Settings group, no settings rows, every built route still reachable ----------------------------------------------
@@ -112,7 +110,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await expect(page).toHaveURL(/[?&]settings=ministry/);
   await expect(dialog(page).getByRole("tab", { name: "Ministry" })).toHaveAttribute("aria-selected", "true");
   // The side list is the phone list's own rows: the ministry's first, the person's under Personal.
-  expect(await sections(page).getByRole("button").allInnerTexts()).toEqual(["Ministry details", "Church profile", "Public identity", "Branding", "Locations", "Members and access", "Invitations", "Ownership", "General preferences", "Module setup", "Connections", "Financial preferences", "Payment connections", "Church network", "Referrals", "Plan and usage", "Billing", "Data management", "Activity and audit history", "Danger zone"]);
+  expect(await sections(page).getByRole("button").allInnerTexts()).toEqual(["Ministry details", "Church profile", "Public identity", "Branding", "Locations", "Members and access", "Invitations", "Ownership", "General preferences", "Module setup", "Connections", "Financial preferences", "Payment connections", "Church network", "Referrals", "Plan and usage", "Billing", "Data management", "Activity and audit history", "Danger zone", "Appearance"]);
   await sectionReady(page, "Ministry details");
   await dialog(page).getByRole("tab", { name: "Personal" }).click();
   await expect(page).toHaveURL(/[?&]settings=profile/);
@@ -228,7 +226,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
     await other.page.goto(`${base}/crm/people?settings=connections`); await ready(other.page);
     await expect(dialog(other.page)).toBeVisible();
     const names = await sections(other.page).getByRole("button").allInnerTexts();
-    expect(names, role).toEqual(role === "admin" ? ["Ministry details", "Church profile", "Public identity", "Branding", "Locations", "Members and access", "Invitations", "Ownership", "General preferences", "Module setup", "Connections", "Financial preferences", "Payment connections", "Referrals", "Data management", "Activity and audit history"] : PERSONAL);
+    expect(names, role).toEqual(role === "admin" ? ["Ministry details", "Church profile", "Public identity", "Branding", "Locations", "Members and access", "Invitations", "Ownership", "General preferences", "Module setup", "Connections", "Financial preferences", "Payment connections", "Referrals", "Data management", "Activity and audit history", "Appearance"] : PERSONAL);
     // The non-production test credential travels only to staff: a member's page payload never carries it.
     expect((await other.page.content()).includes("harvest-test-credential"), `${role} payload carries the test credential`).toBe(role === "admin");
     if (role !== "admin") await expect(section(other.page, "Profile"), `${role} deep link falls back`).toHaveAttribute("aria-current", "page");

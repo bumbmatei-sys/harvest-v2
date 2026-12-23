@@ -40,6 +40,9 @@ async function checkPhone(page: Page, name: string, ready: () => Promise<void>, 
 async function shot(page: Page, name: string) { await settleForAxe(page); await page.screenshot({ path: `${dir}/m7b-${name}.png`, animations: "disabled" }); }
 const ministry = async (page: Page) => (await (await post(page, "/api/workspaces", { name: "Grace Community Church", audience: "church" })).json()).tenantId as string;
 
+// The unified menu keeps the state behind ••• (a chip while it is on); the earlier menu has it as chips.
+const filterWith = async (page: Page, name: string) => { if (!unifiedNavOn) return page.getByRole("button", { name, exact: true }).click(); await page.locator("[data-phone-more]:visible").click(); await page.getByRole("button", { name: `Filter: ${name}` }).click(); };
+
 test("phone Newsletter: dashboard, campaigns and automations follow the prototype; desktop unchanged", async ({ page }) => {
   test.setTimeout(1_200_000);
   await mkdir(dir, { recursive: true });
@@ -78,10 +81,12 @@ test("phone Newsletter: dashboard, campaigns and automations follow the prototyp
   await expect(page.locator("[data-phone-count]")).toHaveText("2 campaigns");
   await expect(page.locator("#nl-templates")).toBeHidden();
   await checkPhone(page, "newsletter-campaigns", campaignsReady);
-  await page.getByRole("button", { name: "Sent", exact: true }).click();
+  await filterWith(page, "Sent");
   await expect(rows).toHaveCount(0);
-  await page.getByRole("button", { name: "Draft", exact: true }).click();
+  if (unifiedNavOn) await page.getByTestId("tool-filter").click();
+  await filterWith(page, "Draft");
   await expect(rows).toHaveCount(2);
+  if (unifiedNavOn) await page.getByTestId("tool-filter").click();
   await page.locator(unifiedNavOn ? "[data-phone-more]:visible" : "[data-campaigns-more]").click();
   await expect(page.getByRole(unifiedNavOn ? "button" : "menuitemradio", { name: /status/i })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -181,9 +186,10 @@ test("phone Link in bio and Articles follow the prototype; desktop unchanged", a
   await blogReady();
   await expect(page.locator("[data-phone-count]")).toHaveText("2 articles");
   await checkPhone(page, "articles", blogReady);
-  await page.getByRole("button", { name: "Published", exact: true }).click();
+  await filterWith(page, "Published");
   await expect(articles).toHaveCount(0);
-  await page.getByRole("button", { name: "All", exact: true }).click();
+  if (unifiedNavOn) await page.getByTestId("tool-filter").click();
+  else await page.getByRole("button", { name: "All", exact: true }).click();
   if (unifiedNavOn) { await page.locator("[data-phone-more]:visible").click(); await page.getByRole("button", { name: "Blog settings" }).click(); }
   else { await page.locator("[data-blog-more]").click(); await page.getByRole("menuitem", { name: "Blog settings" }).click(); }
   const settings = page.getByRole("dialog");

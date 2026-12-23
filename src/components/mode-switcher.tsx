@@ -2,7 +2,8 @@
 import { useTranslations } from "next-intl";
 import { LayoutDashboard, Megaphone, Sparkles, type LucideIcon } from "lucide-react";
 import { navModes, type NavMode } from "@/lib/navigation";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs } from "@/components/ui/tabs";
+import { SegmentedTabsList as TabsList, SegmentedTabsTrigger as TabsTrigger } from "@/components/ui/segmented-tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useSidebar } from "@/components/ui/sidebar";
 
@@ -24,11 +25,11 @@ export function ModeSwitcher(props: { modes: readonly NavMode[]; active: NavMode
 export function ModeSwitcherView({ modes, active, controls, onSelect, rail, tooltips }: { modes: readonly NavMode[]; active: NavMode; controls?: string; onSelect: (mode: NavMode) => void; rail: boolean; tooltips: boolean }) {
   const t = useTranslations("ComponentsAppShell");
   return <Tabs value={active} onValueChange={(value) => onSelect(value as NavMode)} orientation={rail ? "vertical" : "horizontal"} className="shrink-0 gap-0">
-    <TabsList aria-label={t("modeSwitcher")} data-mode-switcher className="inline-flex h-auto w-auto gap-0.5 rounded-lg bg-muted p-0.5 group-data-[orientation=horizontal]/tabs:h-auto group-data-[orientation=vertical]/tabs:w-auto group-data-[collapsible=icon]:flex-col">
+    <TabsList aria-label={t("modeSwitcher")} data-mode-switcher className="inline-flex h-auto w-auto gap-0.5 group-data-[orientation=horizontal]/tabs:h-auto group-data-[orientation=vertical]/tabs:w-auto group-data-[collapsible=icon]:flex-col">
       {modes.map((mode) => {
         const Icon = icons[mode], label = t(labelKeys[mode]), shortcut = navModes.indexOf(mode) + 1;
         const trigger = <TabsTrigger value={mode} aria-label={label} aria-controls={controls} aria-keyshortcuts={`Control+Alt+${shortcut} Meta+Alt+${shortcut}`} data-mode={mode}
-          className="h-auto size-11 min-w-0 flex-none rounded-md p-0 text-sidebar-foreground/70 hover:text-sidebar-accent-foreground aria-selected:border-border aria-selected:bg-card aria-selected:text-foreground aria-selected:shadow-sm dark:aria-selected:border-border dark:aria-selected:bg-card lg:size-7 group-data-[collapsible=icon]:size-7 [&_svg:not([class*='size-'])]:size-4">
+          className="h-auto size-11 min-w-0 flex-none rounded-full p-0 text-sidebar-foreground/70 hover:text-sidebar-accent-foreground aria-selected:text-foreground lg:size-7 group-data-[collapsible=icon]:size-7 [&_svg:not([class*='size-'])]:size-4">
           <Icon aria-hidden="true" className="stroke-[1.7]" />
         </TabsTrigger>;
         return <Tooltip key={mode} open={tooltips ? undefined : false}><TooltipTrigger asChild>{trigger}</TooltipTrigger>

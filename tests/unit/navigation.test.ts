@@ -8,8 +8,8 @@ const tenantId = "00000000-0000-4000-8000-000000000001";
 const root = `/workspaces/${tenantId}`;
 const shape = (role?: string) => resolveNavigation({ tenantId, role, pathname: root }).map((group) => [group.id, group.items.map((item) => item.id)]);
 // The Settings group left the sidebar (20 Nov): its entries stay in the registry for routes and breadcrumbs, and the Settings pop-up links to them.
-// Volunteers (5 Dec 2026) opens for owners, admins and members (the roster API's read rule) and sits before Campaigns.
-const writers = [["crm", ["people", "companies", "pipelines", "tasks", "crmReports", "imports"]], ["workspace", ["volunteers", "campaigns", "followUp", "files"]]];
+// Volunteers opens only for the people who assign others to serve (founder, 22 Dec 2026), so a member's sidebar has no Volunteers.
+const writers = [["crm", ["people", "companies", "pipelines", "tasks", "crmReports", "imports"]], ["workspace", ["campaigns", "followUp", "files"]]];
 // Forms sits directly above Imports (founder, 21 Nov).
 const withForms = ["people", "companies", "pipelines", "tasks", "crmReports", "crmForms", "imports"];
 const settingsIds = ["socialAccounts", "crmFields", "pipelineSettings", "appearance", "ministrySettings"];
@@ -108,7 +108,7 @@ describe("three-mode registry (slice 1)", () => {
   it("reserves not-yet-built modules as planned", () => {
     const planned = navEntries.filter((entry) => entry.status === "planned").map((entry) => entry.id);
     expect(planned).toEqual(expect.arrayContaining(["website", "coaching", "coupons", "live", "assistant", "forms", "spreadsheets", "givingOverview", "donations", "pledges", "donors", "funds", "givingPage", "livestream"]));
-    expect(navEntries.filter((entry) => entry.status !== "planned" && !entry.phoneOnly).map((entry) => entry.id)).toEqual(["people", "companies", "pipelines", "crmReports", "crmForms", "imports", "connectLinks", "responses", "mail", "calendar", "browser", "tasks", "documents", "churchProfile", "ministers", "volunteers", "campaigns", "followUp", "referrals", "events", "files", "fundraising", "ledger", "ledgerBudget", "gifts", "recurringGifts", "givingImport", "receiptSettings", "waysToGive", "discoverBrowse", "discover", "churchRequests", "planner", "inbox", "autoDm", "ads", "socialAnalytics", "newsletterAnalytics", "newsletterCampaigns", "newsletterAutomations", "newsletterAudience", "signupForms", "newsletterSender", "publishPages", "linkInBio", "articles", "communities", "courses", "products", "socialAccounts", "crmFields", "pipelineSettings", "appearance", "ministrySettings", "homeOverview", "homeActivity"]);
+    expect(navEntries.filter((entry) => entry.status !== "planned" && !entry.phoneOnly && !entry.unifiedOnly).map((entry) => entry.id)).toEqual(["people", "companies", "pipelines", "crmReports", "crmForms", "imports", "connectLinks", "responses", "mail", "calendar", "browser", "tasks", "documents", "churchProfile", "ministers", "volunteers", "campaigns", "followUp", "referrals", "events", "files", "fundraising", "ledger", "ledgerBudget", "gifts", "recurringGifts", "givingImport", "receiptSettings", "waysToGive", "discoverBrowse", "discover", "churchRequests", "planner", "inbox", "autoDm", "ads", "socialAnalytics", "newsletterAnalytics", "newsletterCampaigns", "newsletterAutomations", "newsletterAudience", "signupForms", "newsletterSender", "publishPages", "linkInBio", "articles", "communities", "courses", "readingPlans", "products", "socialAccounts", "crmFields", "pipelineSettings", "appearance", "ministrySettings", "homeOverview", "homeActivity"]);
   });
   it("never renders, links or labels a planned entry", () => {
     const plannedIds = new Set(navEntries.filter((entry) => entry.status === "planned").map((entry) => entry.id));
@@ -205,7 +205,7 @@ describe("sidebar icons", () => {
     const seen = new Map<unknown, string>();
     // Phone-only pages never reach the sidebar (the phone Publish page shares the Publish tab's paper plane, as in the prototype; the Home overview (M3) has no sidebar row).
     // An entry kept for the phone screens only (`screen: "phone"`, the phone's Discover listings page) shares the icon of its desktop twin, never a desktop sidebar.
-    for (const entry of navEntries.filter((item) => !item.phoneOnly && item.screen !== "phone" && item.group !== "home")) {
+    for (const entry of navEntries.filter((item) => !item.phoneOnly && !item.unifiedOnly && item.screen !== "phone" && item.group !== "home")) {
       expect(seen.get(entry.icon), `${entry.id} reuses the icon of ${seen.get(entry.icon)}`).toBeUndefined();
       seen.set(entry.icon, `row ${entry.id}`);
     }
@@ -232,14 +232,14 @@ describe("approved sidebar structure (20 Nov)", () => {
     expect(groupsByMode.public.filter((group) => group.pinned).map((group) => group.id)).toEqual(["discover"]);
   });
   it("lists the planned rows of every group in the approved order", () => {
-    const rows = (group: string) => navEntries.filter((entry) => entry.group === group && !entry.phoneOnly).map((entry) => entry.id);
+    const rows = (group: string) => navEntries.filter((entry) => entry.group === group && !entry.phoneOnly && !entry.unifiedOnly).map((entry) => entry.id);
     expect(rows("office")).toEqual(["mail", "calendar", "browser", "tasks", "documents", "spreadsheets", "files"]);
     expect(rows("giving")).toEqual(["givingOverview", "donations", "fundraising", "ledger", "ledgerBudget", "gifts", "recurringGifts", "givingImport", "receiptSettings", "pledges", "donors", "funds", "givingPage", "waysToGive"]);
     expect(rows("publishing")).toEqual(["churchRequests", "planner", "inbox", "autoDm", "ads", "socialAnalytics"]);
     expect(rows("newsletter")).toEqual(["newsletterAnalytics", "newsletterCampaigns", "newsletterAutomations", "newsletterAudience", "signupForms", "newsletterSender"]);
     expect(rows("website")).toEqual(["publishPages", "linkInBio", "articles", "website"]);
     expect(rows("community")).toEqual(["communities", "live"]);
-    expect(rows("commerce")).toEqual(["courses", "products", "coaching", "coupons"]);
+    expect(rows("commerce")).toEqual(["courses", "readingPlans", "products", "coaching", "coupons"]);
   });
   it("keeps the CRM Campaigns entry off the newsletter routes", () => {
     const campaigns = navEntries.find((entry) => entry.id === "campaigns")!, audience = navEntries.find((entry) => entry.id === "newsletterAudience")!;

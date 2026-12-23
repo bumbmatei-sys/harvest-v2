@@ -100,6 +100,20 @@ test("public identity: the address shows /@handle, can be changed before publica
   await expect(content(page).getByLabel("Handle", { exact: true })).toHaveValue(next);
 });
 
+// A new address typed just before leaving is still saved: neither the pause before saving nor the check may lose it.
+for (const leave of ["reload", "back"] as const) test(`public identity: a handle typed just before ${leave === "reload" ? "reloading" : "going back"} is saved`, async ({ page }) => {
+  const tenant = await ministry(page);
+  await open(page, tenant, "ministry");
+  await open(page, tenant, "ministry/public");
+  const handle = content(page).getByLabel("Handle", { exact: true });
+  await expect(handle).toBeEnabled();
+  const next = `leave-${Date.now().toString(36)}`.slice(0, 30);
+  await handle.fill(next);
+  if (leave === "reload") await page.reload();
+  else await page.getByTestId("settings-back-bar").getByRole("button").first().click();
+  await expect.poll(async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).json()).handle).toBe(next);
+});
+
 async function addLocation(page: Page, name: string, city: string) {
   await content(page).getByRole("button", { name: "Add location" }).click();
   await expect(page.getByTestId("settings-back-bar").getByRole("heading", { name: "Location details" })).toBeVisible();
@@ -409,7 +423,8 @@ test("church profile: languages and access are on the church page only when tick
 });
 
 test("church profile: a picture is added from storage, shown as a thumbnail and changed", async ({ page }) => {
-  test.setTimeout(90_000);
+  // Its own poll allows 60 s, more than the default limit of the whole test.
+  test.setTimeout(120_000);
   const tenant = await ministry(page);
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
   for (const name of ["first-cover.png", "second-cover.png"]) {
@@ -432,10 +447,32 @@ test("church profile: a picture is added from storage, shown as a thumbnail and 
   await expect.poll(async () => (await profile(page, tenant)).settings?.cover?.value).not.toBe(first);
   await audit(page, "church-profile-cover", "light");
 
+  // A logo too: Your page follows both pictures.
+  await open(page, tenant, "ministry/church");
+  const logo = content(page).locator('[data-church-picture="logo"]');
+  await logo.getByRole("button").first().click();
+  await page.getByRole("button", { name: "first-cover.png" }).click();
+  await expect(logo.locator("img")).toBeVisible();
+  await expect.poll(async () => (await profile(page, tenant)).settings?.logo?.visibility).toBe("public");
+
+  // On a desktop each followed picture keeps its 64px and "Use another" stays inside its row.
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  const pictures = page.locator("[data-bio-from-profile]").filter({ has: page.locator("img") });
+  for (const [width, height] of [[1024, 800], [1280, 800], [1440, 900]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(pictures).toHaveCount(2);
+    for (const row of await pictures.all()) {
+      await expect.poll(async () => Math.round((await row.locator("img").boundingBox())!.width)).toBe(64);
+      const outer = (await row.boundingBox())!, button = (await row.getByRole("button", { name: "Use another" }).boundingBox())!;
+      expect(button.x + button.width).toBeLessThanOrEqual(outer.x + outer.width + 1);
+    }
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+
   // Your page follows that cover; after a real upload of its own, "Use ministry profile" goes back to following.
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
   await page.locator("[data-bio-edit]").click();
-  const followed = page.locator("[data-bio-from-profile]").filter({ has: page.locator("img") });
+  const followed = page.locator("[data-bio-from-profile]").filter({ has: page.locator("img:not(.rounded-full)") });
   await expect(followed).toHaveCount(1);
   await followed.getByRole("button", { name: "Use another" }).click();
   await page.locator('[data-testid="cover-input"]').first().setInputFiles({ name: "own.png", mimeType: "image/png", buffer: png });
@@ -444,6 +481,24 @@ test("church profile: a picture is added from storage, shown as a thumbnail and 
   await back.click();
   await expect(followed).toHaveCount(1);
   await expect.poll(async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).json()).coverFileId as string | null).toBeNull();
+});
+
+test("Your page: the followed name and short bio keep a readable width on a desktop", async ({ page }) => {
+  const tenant = await ministry(page);
+  const bio = "A church that serves its city. Sundays at ten, and everyone is welcome to come.";
+  await open(page, tenant, "ministry");
+  await content(page).getByLabel("Description").fill(bio);
+  await expect.poll(async () => (await profile(page, tenant)).settings?.description?.value).toBe(bio);
+  await open(page, tenant, "ministry/public");
+  await content(page).getByRole("switch", { name: "Show ministry description" }).click();
+  await expect.poll(async () => (await profile(page, tenant)).settings?.description?.visibility).toBe("public");
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  const followed = page.locator("[data-bio-followed-bio]");
+  for (const [width, height] of [[1280, 800], [1440, 900]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(followed).toHaveText(bio);
+    await expect.poll(async () => (await followed.boundingBox())!.width).toBeGreaterThan(220);
+  }
 });
 
 for (const [width, height] of [[1280, 800], [1440, 900]] as const) {

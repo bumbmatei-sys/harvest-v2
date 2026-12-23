@@ -3,12 +3,17 @@ import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { Church, List, LocateFixed, Search } from "lucide-react";
+import { ChevronDown, Church, List, LocateFixed, Search } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { AppTile } from "@/components/phone-nav/app-dock";
+import { ResponsivePanel } from "@/components/responsive-panel";
+import { request } from "@/hooks/use-request";
+import type { FollowedMinistry } from "@/server/follows";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { ChipRow } from "@/components/discover/discover-chips";
@@ -17,11 +22,10 @@ import { RequestCard } from "@/components/inquiries/request-card";
 import { EmptyState } from "@/components/empty-state";
 import { useMapStyle } from "@/components/map/use-map-style";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
-import { ResponsivePanel } from "@/components/responsive-panel";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { useApplicationSettings } from "@/components/personal/application-settings";
-import { ToolRow, ToolRows, ToolScreen } from "@/components/personal/tool-screen";
+import { SheetPanel, ToolRow, ToolRows, ToolScreen, sheetPrimary, sheetSecondary } from "@/components/personal/tool-screen";
 import { hasStreets } from "@/lib/map-style";
 import { languageName } from "@/lib/discover-ui";
 import { languageCodes } from "@/lib/language-codes";
@@ -33,6 +37,13 @@ import type { Box, Narrowed, Position } from "./churches-map";
 const ChurchesMap = dynamic(() => import("./churches-map"), { ssr: false });
 const tile = { icon: Church, tone: "teal" as const };
 const world: Box = { west: -180, south: -90, east: 180, north: 90 };
+/** A ministry's own public picture (its page photo), the church tile while there is none or it does not load. */
+function MinistryPicture({ handle, className }: { handle: string; className: string }) {
+  return <Avatar className={`${className} after:hidden`}>
+    <AvatarImage src={`/@${encodeURIComponent(handle)}/photo`} alt="" className="rounded-[inherit] object-cover" />
+    <AvatarFallback className="rounded-[inherit] bg-transparent"><AppTile app={tile} className={className} /></AvatarFallback>
+  </Avatar>;
+}
 /** Nearby pages read for distances: the closest 80 churches with a pin. */
 const pages = 4;
 
@@ -97,7 +108,7 @@ async function nearby(ask: Ask, from: unknown = null): Promise<Found | null> {
  * the church's picture, name, denomination and, once the person shares where they are, the distance; it opens the church's page. Without a street map
  * the list is the whole screen.
  */
-export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /** The Churches / Ministers chips, when both directories are open. */ switcher?: React.ReactNode }) {
+export function ChurchesScreen({ initial, others = [], switcher }: { initial: ChurchRow[]; /** Followed ministries that are not directory churches: shown under Following. */ others?: FollowedMinistry[]; /** The Churches / Ministers chips, when both directories are open. */ switcher?: React.ReactNode }) {
   const asked = useMyRequests(), requests = useTranslations("Requests"), offers = useTranslations("Accessibility");
   const t = useTranslations("MyChurches"), shell = useTranslations("ComponentsAppShell"), settings = useApplicationSettings("churches"), locale = useLocale(), router = useRouter();
   const [filter, setFilter] = useState<"all" | "following" | "requests">("all"), [text, setText] = useState("");
@@ -109,7 +120,7 @@ export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /*
   const [looked, setLooked] = useState<Box | null>(null), [inArea, setInArea] = useState<Found | null>(null), [searching, setSearching] = useState(false);
   // The filters are asked of the database: the list then holds what it answers, and the map's marks the same.
   const [narrowed, setNarrowed] = useState<Narrowed>({}), [matched, setMatched] = useState<Found | null>(null), [more, setMore] = useState(false);
-  const [filtering, setFiltering] = useState(false), fromList = useRef(false), asking = useRef(0);
+  const [filtering, setFiltering] = useState(false), fromList = useRef(false), asking = useRef(0), chosen = useRef<Narrowed>({});
   const [placed, setPlaced] = useState<{ name: string; points: Spot[] } | null>(null);
   const style = useMapStyle();
   const map = !!style && hasStreets(style) && !failed;
@@ -133,10 +144,11 @@ export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /*
     ministryId: church.ministryId, name: church.name, following: false, denomination: typeof church.fields.tradition === "string" ? church.fields.tradition : "",
     places: church.locations.flatMap((location) => [location.city, location.region ?? ""]),
   }))];
-  // Every choice counts: a language and two kinds of access are three.
-  const narrowedBy = Object.values(narrowed).reduce<number>((count, value) => count + (Array.isArray(value) ? value.length : 1), 0) + (radius === null ? 0 : 1);
+  // Every choice in Filters counts: a language and two kinds of access are three. Distance has its own chip.
+  const narrowedBy = Object.values(narrowed).reduce<number>((count, value) => count + (Array.isArray(value) ? value.length : 1), 0);
+  const onList = narrowedBy + (radius === null ? 0 : 1), anyFilter = onList > 0;
   // With a filter on, or after an area search, the list holds what the database answered.
-  const held = inArea ?? (narrowedBy ? matched ?? { items: [], next: null } : null);
+  const held = inArea ?? (anyFilter ? matched ?? { items: [], next: null } : null);
   const within = held && new Set(held.items.map((church) => church.ministryId));
   const shown = all.filter((church) => (filter !== "following" || church.following)
     && (!within || within.has(church.ministryId))
@@ -146,20 +158,34 @@ export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /*
   const found = wanted && wanted === sought && placed?.name === sought
     ? placed.points.filter((point) => inList.has(point.ministryId)).map((point): [number, number] => [point.longitude, point.latitude]) : null;
   const open = (id: string) => router.push(`/account/churches/${id}`);
+  const [ministries, setMinistries] = useState(others), [openMinistry, setOpenMinistry] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  // Followed ministries have no place or profile facts, so a filter, a distance or an area leaves them out.
+  const followedShown = filter === "following" && !anyFilter && !inArea ? ministries.filter((ministry) => !wanted || (ministry.name ?? "").toLocaleLowerCase().includes(wanted)) : [];
+  const ministry = ministries.find((item) => item.tenantId === openMinistry) ?? null;
+  async function unfollow(tenantId: string) {
+    setBusy(true); setError("");
+    const result = await request("/api/account/churches", { method: "POST", body: { tenantId, follow: false } });
+    setBusy(false);
+    if (!result.ok) { setError(result.error); return; }
+    setMinistries((list) => list.filter((item) => item.tenantId !== tenantId)); setOpenMinistry(null);
+  }
 
-  function locate() {
+  /** Asks the browser where the person is; null when it cannot say. */
+  function locate(): Promise<Position | null> {
     setProblem(false);
-    if (!("geolocation" in navigator)) { setProblem(true); return; }
+    if (!("geolocation" in navigator)) { setProblem(true); return Promise.resolve(null); }
     setLocating(true);
-    navigator.geolocation.getCurrentPosition(
+    return new Promise((resolve) => navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         const point = { latitude: coarse(coords.latitude), longitude: coarse(coords.longitude) };
         setPosition(point);
         void nearby({ point, radiusKm: 20_000 }).then((found) => { setClose(found?.items ?? []); setLocating(false); });
+        resolve(point);
       },
-      () => { setLocating(false); setProblem(true); },
+      () => { setLocating(false); setProblem(true); resolve(null); },
       { timeout: 15_000 },
-    );
+    ));
   }
 
   // "Requests" is offered only once the person has sent one; withdrawing the last one goes back to all churches.
@@ -176,16 +202,22 @@ export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /*
     // The list is a drawer on a phone; beside the map it is already in view.
     setListOpen(window.matchMedia("(max-width: 1023px)").matches);
   }
-  async function narrow(next: Narrowed, within: number | null) {
+  async function narrow(next: Narrowed, within: number | null, from: Position | null = position) {
     const turn = ++asking.current;
-    setNarrowed(next); setRadius(within); setInArea(null); setMatched(null);
+    chosen.current = next; setNarrowed(next); setRadius(within); setInArea(null); setMatched(null);
     if (!Object.keys(next).length && within === null) return;
-    const answer = await nearby(within !== null && position ? { point: position, radiusKm: within, ...next } : { area: world, ...next, ...(position ? { point: position } : {}) });
+    const answer = await nearby(within !== null && from ? { point: from, radiusKm: within, ...next } : { area: world, ...next, ...(from ? { point: from } : {}) });
     if (turn !== asking.current) return;
-    if (!answer) { notify.error(t("filterFailed")); setNarrowed({}); setRadius(null); return; }
+    if (!answer) { notify.error(t("filterFailed")); chosen.current = {}; setNarrowed({}); setRadius(null); return; }
     setMatched(answer);
   }
   const pick = (next: Narrowed, within: number | null = radius) => void narrow(Object.fromEntries(Object.entries(next).filter(([, value]) => value !== undefined)), within);
+  // A distance needs to know where the person is: the same tap asks, and a refusal leaves the chip as it was.
+  async function pickDistance(within: number | null) {
+    const from = within === null || position ? position : await locate();
+    if (within !== null && !from) return;
+    void narrow(chosen.current, within, from);
+  }
   async function showMore() {
     const from = inArea ?? matched;
     if (!from?.next) return;
@@ -210,7 +242,7 @@ export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /*
     <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
     <InputGroupInput type="search" aria-label={t("search")} placeholder={t("searchPlaceholder")} value={text} maxLength={120} onChange={(event) => setText(event.target.value)} className="h-11" />
   </InputGroup>;
-  const locateButton = <button type="button" className="flex min-h-11 shrink-0 items-center gap-2 self-start rounded-md px-1 text-sm font-medium text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50" disabled={locating} onClick={locate}>
+  const locateButton = <button type="button" className="flex min-h-11 shrink-0 items-center gap-2 self-start rounded-md px-1 text-sm font-medium text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50" disabled={locating} onClick={() => void locate()}>
     {locating ? <Spinner /> : <LocateFixed aria-hidden="true" className="size-4" />}{t("useLocation")}</button>;
   const choices = view === "all" && inArea && <Button type="button" variant="outline" className="min-h-11" onClick={() => setInArea(null)}>{t("showAll")}</Button>;
   const searchHere = looked && <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full", onMap)} disabled={searching} onClick={() => void searchArea()}>
@@ -218,8 +250,8 @@ export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /*
   const problemNote = problem && <Alert variant="destructive" role="alert"><AlertDescription>{t("locationFailed")}</AlertDescription></Alert>;
   const rows = view === "requests"
     ? <ul className="space-y-3" data-my-requests="">{asked.requests.map((item) => <li key={item.id}><RequestCard request={item} title={initial.find((church) => church.ministryId === item.ministryId)?.name ?? requests("aChurch")} onWithdraw={asked.withdraw} /></li>)}</ul>
-    : narrowedBy > 0 && !inArea && matched === null ? <div aria-busy="true" className="flex justify-center py-6"><Spinner /></div>
-    : shown.length === 0 && !held?.next
+    : anyFilter && !inArea && matched === null ? <div aria-busy="true" className="flex justify-center py-6"><Spinner /></div>
+    : shown.length === 0 && followedShown.length === 0 && !held?.next
     ? <EmptyState icon={Church} size="compact" title={t(all.length === 0 ? "empty" : filter === "following" && !wanted && !inArea ? "emptyFollowing" : "emptyFiltered")} description={all.length === 0 ? t("emptyDescription") : undefined} />
     : <ToolRows label={t("title")}>{shown.map((church) => {
       const km = far.get(church.ministryId);
@@ -227,10 +259,25 @@ export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /*
         picture={<Avatar aria-hidden="true" className="size-10"><AvatarImage src={`/api/public/ministries/${church.ministryId}/profile/images/logo`} alt="" className="object-cover" /><AvatarFallback><Church className="size-5" /></AvatarFallback></Avatar>}
         data={{ "data-testid": "church-row", "data-following": church.following }}
         end={km == null ? <span /> : <span className="tabular-nums" data-church-distance="">{distance(km, locale)}</span>} />;
-    })}</ToolRows>;
+    })}
+      {followedShown.map((item) => <ToolRow key={item.tenantId} app={tile} picture={item.name !== null && item.handle ? <MinistryPicture handle={item.handle} className="size-10 rounded-full" /> : undefined}
+        title={item.name ?? t("noLongerPublic")} subtitle={item.handle ? t("handle", { handle: item.handle }) : t("noDetails")}
+        onOpen={() => { setError(""); setListOpen(false); setOpenMinistry(item.tenantId); }} data={{ "data-testid": "ministry-row", "data-following": true }} />)}
+    </ToolRows>;
   // Never a list cut short without saying so.
   const further = view !== "requests" && !!held?.next && <Button type="button" variant="outline" className="min-h-11" disabled={more} onClick={() => void showMore()}>{more && <Spinner />}{t("showMore")}</Button>;
-  const chipRow = <ChipRow label={t("chipsLabel")} labelHidden chips={[...chips, filterChip]} className="mx-0 px-0" />;
+  const distanceChip = <DropdownMenu>
+    <DropdownMenuTrigger asChild><Button type="button" variant={radius === null ? "outline" : "secondary"} size="responsive" data-chip="" data-church-distance-chip="" aria-label={radius === null ? undefined : t("distanceChosen", { distance: distance(radius, locale) })}
+      className={cn("shrink-0 rounded-full", radius !== null && "border border-border bg-foreground/10 text-foreground hover:bg-foreground/15")}>
+      {radius === null ? t("radiusLabel") : distance(radius, locale)}<ChevronDown aria-hidden="true" /></Button></DropdownMenuTrigger>
+    <DropdownMenuContent align="start">
+      <DropdownMenuRadioGroup value={radius === null ? "" : String(radius)} onValueChange={(value) => void pickDistance(Number(value) || null)}>
+        <DropdownMenuRadioItem value="" className="min-h-11">{t("anyDistance")}</DropdownMenuRadioItem>
+        {radii().map((km) => <DropdownMenuRadioItem key={km} value={String(km)} className="min-h-11" suppressHydrationWarning>{distance(km, locale)}</DropdownMenuRadioItem>)}
+      </DropdownMenuRadioGroup>
+    </DropdownMenuContent>
+  </DropdownMenu>;
+  const chipRow = <ChipRow label={t("chipsLabel")} labelHidden chips={[...chips, filterChip]} end={distanceChip} className="mx-0 px-0.5 py-1 -my-1 lg:flex-nowrap lg:gap-1" />;
   // Names come from the browser; the list is only read once the panel is open.
   const languages = filtering ? languageCodes.map((code) => [code, languageName(code, locale)] as const).sort((a, b) => a[1].localeCompare(b[1], locale)) : [];
   const day = (value: number) => new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, value)));
@@ -255,28 +302,23 @@ export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /*
         {map && <div className={cn("relative min-h-80 overflow-hidden rounded-2xl border lg:h-[calc(100dvh-7.625rem)]", switcher ? "h-[calc(100dvh-18.5rem)]" : "h-[calc(100dvh-15rem)]")} data-church-map-all="">
           <ChurchesMap style={style} position={position} only={wanted || filter === "following" || radius !== null ? new Set(shown.map((church) => church.ministryId)) : null} onOpen={open} onLook={setLooked} found={found} narrowed={narrowed} onError={() => setFailed(true)} />
           <div className="absolute inset-x-3 top-3 z-10 flex justify-between gap-2 lg:hidden">
-            <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full", onMap)} aria-label={narrowedBy ? t("openListFiltered", { count: narrowedBy }) : undefined} onClick={() => setListOpen(true)}><List aria-hidden="true" />{t("openList")}
-              {narrowedBy > 0 && <Badge aria-hidden="true" data-church-filter-count="" className="min-w-5 justify-center rounded-full px-1.5">{narrowedBy}</Badge>}</Button>
-            <Button type="button" variant="ghost" size="icon" className={cn("size-11 rounded-full", onMap)} aria-label={t("useLocation")} disabled={locating} onClick={locate}>
+            <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full", onMap)} aria-label={onList ? t("openListFiltered", { count: onList }) : undefined} onClick={() => setListOpen(true)}><List aria-hidden="true" />{t("openList")}
+              {onList > 0 && <Badge aria-hidden="true" data-church-filter-count="" className="min-w-5 justify-center rounded-full px-1.5">{onList}</Badge>}</Button>
+            <Button type="button" variant="ghost" size="icon" className={cn("size-11 rounded-full", onMap)} aria-label={t("useLocation")} disabled={locating} onClick={() => void locate()}>
               {locating ? <Spinner /> : <LocateFixed aria-hidden="true" />}</Button>
           </div>
           {searchHere && <div className="absolute inset-x-3 top-16 z-10 flex justify-center lg:top-3">{searchHere}</div>}
           {/* A search that matches nothing empties the map: say so, since the list is closed on a phone. */}
-          {(wanted !== "" || filter === "following" || matched !== null) && shown.length === 0 && !held?.next && <p role="status" data-church-none="" className="absolute inset-x-6 top-1/2 z-10 -translate-y-1/2 rounded-xl border bg-background px-4 py-3 text-center text-sm shadow-soft lg:hidden">{t(filter === "following" && !wanted ? "emptyFollowing" : "emptyFiltered")}</p>}
+          {(wanted !== "" || filter === "following" || matched !== null) && shown.length === 0 && followedShown.length === 0 && !held?.next && <p role="status" data-church-none="" className="absolute inset-x-6 top-1/2 z-10 -translate-y-1/2 rounded-xl border bg-background px-4 py-3 text-center text-sm shadow-soft lg:hidden">{t(filter === "following" && !wanted ? "emptyFollowing" : "emptyFiltered")}</p>}
         </div>}
       </div>
     </ToolScreen>
 
     <ResponsivePanel open={filtering} onOpenChange={filtersOpen} title={t("filters")} name="data-church-filters" footer={<div className="grid grid-cols-2 gap-3">
-      <Button type="button" variant="outline" className="min-h-11" disabled={!narrowedBy} onClick={() => pick({}, null)}>{t("reset")}</Button>
+      <Button type="button" variant="outline" className="min-h-11" disabled={!narrowedBy} onClick={() => pick({})}>{t("reset")}</Button>
       <Button type="button" className="min-h-11" onClick={() => filtersOpen(false)}>{t("done")}</Button>
     </div>}>
       <div className="flex flex-col gap-4">
-        {/* Distance has a place only once the person shared where they are. */}
-        {position && <Field><FieldLabel htmlFor="churches-distance">{t("radiusLabel")}</FieldLabel>
-          <NativeSelect id="churches-distance" className="min-h-11" value={radius === null ? "" : String(radius)} onChange={(event) => pick(narrowed, Number(event.target.value) || null)}>
-            <NativeSelectOption value="">{t("anyDistance")}</NativeSelectOption>{radii().map((km) => <NativeSelectOption key={km} value={String(km)} suppressHydrationWarning>{distance(km, locale)}</NativeSelectOption>)}
-          </NativeSelect></Field>}
         <Field><FieldLabel htmlFor="churches-denomination">{t("denomination")}</FieldLabel>
           <NativeSelect id="churches-denomination" className="min-h-11" value={narrowed.denomination ?? ""} onChange={(event) => pick({ ...narrowed, denomination: event.target.value || undefined })}>
             <NativeSelectOption value="">{t("any")}</NativeSelectOption>{denominations.map((value) => <NativeSelectOption key={value} value={value}>{value}</NativeSelectOption>)}
@@ -313,5 +355,17 @@ export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /*
         </div>
       </PhoneSheetContent>
     </PhoneSheet>
+    <ResponsivePanel open={!!ministry} onOpenChange={(next) => { if (!next) { setOpenMinistry(null); setError(""); } }} title={t("ministryTitle")} name="data-ministry-detail">
+      {/* The panel's own bottom padding is enough in the dialog. */}
+      {ministry && <div className="flex flex-col gap-3 lg:-mb-2">
+        <SheetPanel>
+          {ministry.name !== null && ministry.handle ? <MinistryPicture handle={ministry.handle} className="size-10 rounded-[12px]" /> : <AppTile app={tile} className="size-10 rounded-[12px] [&_svg]:size-6" />}
+          <h2 className="pt-1.5 text-[17px] font-semibold break-words">{ministry.name ?? t("noLongerPublic")}</h2>
+        </SheetPanel>
+        {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+        {ministry.handle && ministry.name !== null && <Button asChild className={sheetPrimary}><a href={`/@${encodeURIComponent(ministry.handle)}/ministry`}>{t("viewPage")}</a></Button>}
+        <Button type="button" variant="secondary" className={`${sheetSecondary} bg-foreground/10 hover:bg-foreground/15`} disabled={busy} onClick={() => void unfollow(ministry.tenantId)}>{t("unfollow")}</Button>
+      </div>}
+    </ResponsivePanel>
   </div>;
 }

@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAutosave, type AutosaveResult } from "@/hooks/use-autosave";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Check, ChevronDown, ChevronRight, CircleCheck, Copy, Ellipsis, ExternalLink, Loader2, Play, Redo2, Undo2, Upload } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, CircleAlert, CircleCheck, Copy, Ellipsis, ExternalLink, Eye, Loader2, Pencil, Play, Redo2, Share2, SlidersHorizontal, Undo2, Upload, Users } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -19,7 +19,10 @@ import { useCrmRequest } from "@/components/crm/request";
 import { PublicForm } from "@/components/forms/public-form";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { ShellHeaderPortal } from "@/components/shell-header-slot";
+import { PillRow } from "@/components/phone-nav/page-pills";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { BuildCanvas } from "@/components/crm/forms/build-canvas";
+import { LinkedRecords } from "@/components/campaigns/linked-records";
 import { FormSettingsPanel, type Destination, type Member } from "@/components/crm/forms/form-settings";
 import { commit, formIssues, formLimits, redo, startHistory, undo, type FormDefinition, type FormDestination, type FormSettings } from "@/lib/crm-forms";
 import { signupPath } from "@/lib/newsletter-signup";
@@ -72,6 +75,7 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
   const [available, setAvailable] = useState(hostedAvailable), [dialog, setDialog] = useState<"publish" | "unpublish" | null>(null);
   const [slug, setSlug] = useState(""), [acting, setActing] = useState(false), [actionError, setActionError] = useState("");
   const published = publication?.state === "published";
+  const mobile = useIsMobile(), [moreOpen, setMoreOpen] = useState(false);
 
   const change = useCallback((fn: (f: FormDefinition) => FormDefinition, key?: string) => { setSave((current) => current === "rejected" ? "saved" : current); setHistory((h) => commit(h, fn(h.present), Date.now(), key ?? null)); }, []);
   const changeSettings = useCallback((fn: (s: FormSettings) => FormSettings, key?: string) => change((f) => ({ ...f, settings: fn(f.settings) }), key), [change]);
@@ -137,10 +141,19 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
   const destinationChange = (value: string) => change((f) => ({ ...f, destination: destinationOf(value) }));
   const status = shown === "saving" ? tb("saving") : shown === "saved" ? tb("saved") : shown === "conflict" ? tb("conflictShort") : tb("saveFailed");
 
+  const views = signup ? ["build", "settings", "preview", "share", "signups"] as const : ["build", "settings", "preview"] as const;
+  const viewIcons = { build: Pencil, settings: SlidersHorizontal, preview: Eye, share: Share2, signups: Users };
+  const StatusIcon = shown === "saving" ? Loader2 : shown === "saved" ? Check : CircleAlert;
+  const endFields = <>
+    <Input aria-label={t("end.title")} className="h-auto min-h-12 border-0 border-b rounded-none px-0 text-3xl font-semibold shadow-none focus-visible:ring-0 md:text-3xl max-lg:bg-transparent max-lg:dark:bg-transparent" value={form.endTitle} maxLength={formLimits.title} onChange={(e) => change((f) => ({ ...f, endTitle: e.target.value }), "end-title")} />
+    <Textarea aria-label={t("end.body")} rows={4} className="min-h-0 resize-none border-0 border-b rounded-none px-0 shadow-none focus-visible:ring-0 max-lg:bg-transparent max-lg:dark:bg-transparent" value={form.endBody} maxLength={formLimits.description} onChange={(e) => change((f) => ({ ...f, endBody: e.target.value }), "end-body")} />
+    <Button type="button" variant="outline" className="min-h-11" onClick={() => change((f) => ({ ...f, endBody: `${f.endBody}${f.endBody && !f.endBody.endsWith(" ") ? " " : ""}{name}` }))}>{t("end.insertName")}</Button>
+  </>;
+
   return <div className="min-w-0 space-y-4" data-crm-form-editor>
-    {/* The page's name for screen readers; on a phone the top bar's pill names the kind ("Form", prototype). */}
-    <h1 className="sr-only" data-phone-heading={signup ? tb("signupKind") : tb("kind")}>{form.title}</h1>
-    <header className="flex flex-wrap items-center justify-between gap-3">
+    {/* The page's name for screen readers; the phone top bar has no title pill, its room goes to Saved, Undo and Redo (founder, 13 Dec). */}
+    <h1 className="sr-only" data-phone-untitled="">{form.title}</h1>
+    <header className="flex flex-wrap items-center justify-between gap-3 max-lg:hidden">
       <nav aria-label={t("breadcrumb")} className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground phone-page:hidden">
         <Link href={signup ? `/workspaces/${tenantId}/newsletter/forms` : `/workspaces/${tenantId}/crm/forms`} className="inline-flex min-h-11 items-center hover:underline">{signup ? t("newsletter.breadcrumb") : t("forms")}</Link><ChevronRight className="size-4" aria-hidden="true" /><span className="truncate font-medium text-foreground">{form.title}</span></nav>
       <div className="flex items-center gap-1">
@@ -150,9 +163,16 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
         <Button type="button" variant="ghost" size="icon" className="size-11" disabled={!history.future.length} aria-label={tb("redo")} onClick={() => setHistory(redo)}><Redo2 aria-hidden="true" /></Button>
       </div>
     </header>
-    {/* Phones (founder's prototype, Form builder): the shell's top bar holds More (open, copy link, unpublish) and the Publish pill; the desktop row above is hidden there. */}
-    <ShellHeaderPortal><div className="ms-auto flex shrink-0 items-center gap-1 lg:hidden" data-form-phone-bar="">
-      <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={tb("more")} data-form-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+    {/* Phones (founder, 13 Dec): the shell's top bar holds Saved, Undo, Redo, More (open, copy link, unpublish) and the Publish pill; the desktop rows are hidden there. */}
+    <ShellHeaderPortal><div className="ms-auto flex shrink-0 items-center lg:hidden" data-form-phone-bar="">
+      {mobile && <>
+        {/* A saved form says the word, where there is room for it; only trouble and saving draw an icon. */}
+        <span role="status" className={cn("inline-flex justify-center px-1 text-xs", shown === "error" || shown === "conflict" ? "text-destructive" : "text-muted-foreground")} data-phone-save-status={shown}>
+          {shown !== "saved" && <StatusIcon className={cn("size-4", shown === "saving" && "animate-spin")} aria-hidden="true" />}<span className={shown === "saved" ? "max-[389px]:sr-only" : "sr-only"}>{status}</span></span>
+        <PhoneRoundButton label={tb("undo")} disabled={!history.past.length} onClick={() => setHistory(undo)}><Undo2 aria-hidden="true" className="size-5" /></PhoneRoundButton>
+        <PhoneRoundButton label={tb("redo")} disabled={!history.future.length} onClick={() => setHistory(redo)}><Redo2 aria-hidden="true" className="size-5" /></PhoneRoundButton>
+      </>}
+      <DropdownMenu open={moreOpen} onOpenChange={setMoreOpen}><DropdownMenuTrigger asChild><PhoneRoundButton label={tb("more")} data-form-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
           {published && available ? <DropdownMenuItem asChild className="min-h-11"><a href={publicPath(publication?.slug ?? "")} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{tb("open")}</a></DropdownMenuItem>
             : <DropdownMenuItem className="min-h-11" onSelect={unavailable}><ExternalLink aria-hidden="true" />{tb("open")}</DropdownMenuItem>}
@@ -160,17 +180,23 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
           {published && <DropdownMenuItem className="min-h-11" disabled={acting} onSelect={() => openDialog("unpublish")}><Upload aria-hidden="true" className="rotate-180" />{tb("unpublish")}</DropdownMenuItem>}
         </DropdownMenuContent></DropdownMenu>
       {!available ? <Button type="button" variant="outline" className="min-h-11 rounded-full px-4" aria-disabled="true" onClick={unavailable} data-publish-phone="">{tb("publish")}</Button>
-        : (!published || pending) && <Button type="button" className="min-h-11 rounded-full px-4" disabled={!readyToPublish} onClick={() => openDialog("publish")} data-publish-phone="">{published ? tb("republish") : tb("publish")}</Button>}
+        : (!published || pending) ? <Button type="button" className="min-h-11 rounded-full px-3 max-[369px]:max-w-18 max-[369px]:px-2 max-[369px]:text-xs max-[369px]:leading-tight max-[369px]:whitespace-normal" disabled={!readyToPublish} onClick={() => openDialog("publish")} data-publish-phone="">{published ? tb("republish") : tb("publish")}</Button>
+        // With the Draft label gone, the live and unchanged state shows here; it opens More.
+        : mobile && <Button type="button" variant="outline" className="min-h-11 rounded-full px-3" onClick={() => setMoreOpen(true)} data-published-phone="">{tb("published")}</Button>}
     </div></ShellHeaderPortal>
     {save === "conflict" && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("errors.conflict")}<Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("errors.reload")}</Button></AlertDescription></Alert>}
     {save === "rejected" && <Alert variant="destructive" role="alert"><AlertDescription>{t("errors.tooLarge")}</AlertDescription></Alert>}
     {save === "error" && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("errors.saveFailed")}<Button type="button" variant="outline" className="min-h-11" onClick={() => void flush()}>{t("errors.retry")}</Button></AlertDescription></Alert>}
 
     <Tabs value={tab} onValueChange={(value) => setTab(value as Tab)} className="gap-4">
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-      <Badge variant="outline" className="h-8 rounded-md px-3 text-sm font-normal" data-responses>{signup ? tb("signupCount", { count: newsletter!.counts.total }) : tb("responses", { count: responseCount })}</Badge>
-      <Badge variant={published ? "default" : "secondary"} className="h-8 rounded-md px-3 text-sm font-normal" data-publication-state={publication?.state ?? "draft"}>{stateLabel}</Badge>
-      <TabsList className="order-last w-full sm:order-none sm:w-auto" aria-label={tb("views")}>{(signup ? ["build", "settings", "preview", "share", "signups"] as const : ["build", "settings", "preview"] as const).map((value) => <TabsTrigger key={value} value={value} className="flex-1 sm:flex-none sm:px-5">{tb(value)}</TabsTrigger>)}</TabsList>
+    <div className="sticky top-0 z-20 lg:hidden" data-form-views="">
+      <PillRow id="form-views" label={tb("views")} dock={false} scroll={false} className="w-fit max-w-full" items={views.map((value) => ({ id: value, label: tb(value), icon: viewIcons[value], active: tab === value, onSelect: () => setTab(value) }))} />
+    </div>
+    <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3 max-lg:hidden">
+      {/* The count is plain text, so it and the state do not read as two options to choose between. */}
+      <span className="text-sm text-muted-foreground" data-responses>{signup ? tb("signupCount", { count: newsletter!.counts.total }) : tb("responses", { count: responseCount })}</span>
+      <Badge variant={published ? "default" : "secondary"} className="h-6 px-2.5 text-xs font-normal" data-publication-state={publication?.state ?? "draft"}>{stateLabel}</Badge>
+      <TabsList className="order-last w-full sm:order-none sm:w-auto" aria-label={tb("views")}>{views.map((value) => <TabsTrigger key={value} value={value} className="flex-1 sm:flex-none sm:px-5">{tb(value)}</TabsTrigger>)}</TabsList>
       <div className="flex items-center gap-2 phone-page:hidden">
         {published && available
           ? <Button asChild variant="ghost" size="icon" className="size-11"><a href={publicPath(publication?.slug ?? "")} target="_blank" rel="noopener noreferrer" aria-label={tb("open")} data-open-form><ExternalLink aria-hidden="true" /></a></Button>
@@ -184,24 +210,23 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
     </div>
 
     <TabsContent value="build" className="min-w-0 space-y-4"><div className="grid min-w-0 gap-6 lg:grid-cols-[11rem_minmax(0,1fr)]">
-      <nav aria-label={t("pages.label")} className="flex gap-2 lg:sticky lg:top-4 lg:flex-col lg:self-start" data-page-rail>
+      <nav aria-label={t("pages.label")} className="flex gap-2 lg:sticky lg:top-4 lg:flex-col lg:self-start max-lg:hidden" data-page-rail>
         {(["start", "end"] as const).map((value) => <button key={value} type="button" aria-current={page === value ? "page" : undefined} onClick={() => setPage(value)}
           className={cn("flex min-h-11 items-center gap-3 rounded-md px-3 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50", page === value ? "font-medium text-foreground" : "text-muted-foreground hover:bg-accent/50")}>
           <span className={cn("hidden h-6 w-1 rounded-full lg:block", page === value ? "bg-foreground" : "bg-muted")} aria-hidden="true" />{value === "start" ? <Play className="size-4" aria-hidden="true" /> : <CircleCheck className="size-4" aria-hidden="true" />}{t(`pages.${value}`)}</button>)}</nav>
-      {page === "start"
+      {page === "start" || mobile
         ? <BuildCanvas form={form} change={change} selected={selected} setSelected={setSelected} notify={setLive} fixed={signup} />
-        : <div className="mx-auto w-full max-w-3xl space-y-4" data-end-page>
-          <Input aria-label={t("end.title")} className="h-auto min-h-12 border-0 border-b rounded-none px-0 text-3xl font-semibold shadow-none focus-visible:ring-0 md:text-3xl" value={form.endTitle} maxLength={formLimits.title} onChange={(e) => change((f) => ({ ...f, endTitle: e.target.value }), "end-title")} />
-          <Textarea aria-label={t("end.body")} rows={4} className="min-h-0 resize-none border-0 border-b rounded-none px-0 shadow-none focus-visible:ring-0" value={form.endBody} maxLength={formLimits.description} onChange={(e) => change((f) => ({ ...f, endBody: e.target.value }), "end-body")} />
-          <Button type="button" variant="outline" className="min-h-11" onClick={() => change((f) => ({ ...f, endBody: `${f.endBody}${f.endBody && !f.endBody.endsWith(" ") ? " " : ""}{name}` }))}>{t("end.insertName")}</Button>
-        </div>}
+        : <div className="mx-auto w-full max-w-3xl space-y-4" data-end-page>{endFields}</div>}
     </div>
     {issues.length > 0 && <ul className="mx-auto flex max-w-3xl flex-wrap gap-2" aria-label={t("issues.label")}>{issues.map((issue) => <li key={issue}><Badge variant="outline">{t(`issues.${issue}`)}</Badge></li>)}</ul>}
     </TabsContent>
 
     <TabsContent value="settings" className="min-w-0"><div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div inert className="min-w-0 max-lg:hidden" aria-hidden="true"><PublicForm form={form} ministryName={ministryName} idPrefix="settings-preview" /></div>
-      <FormSettingsPanel form={form} destinations={destinations} members={members} onSettings={changeSettings} onDestination={destinationChange} newsletter={newsletter ? { lists: newsletter.lists, onChange: change } : undefined} />
+      <div className="min-w-0 space-y-3">
+        <FormSettingsPanel form={form} destinations={destinations} members={members} onSettings={changeSettings} onDestination={destinationChange} newsletter={newsletter ? { lists: newsletter.lists, onChange: change } : undefined} endPage={mobile ? { title: t("pages.end"), fields: endFields } : undefined} />
+        <LinkedRecords tenantId={tenantId} record={{ kind: "form", id: formId }} />
+      </div>
     </div></TabsContent>
 
     <TabsContent value="preview"><div className="mx-auto w-full max-w-3xl" data-preview-tab><PublicForm form={form} ministryName={ministryName} idPrefix="preview" /></div></TabsContent>

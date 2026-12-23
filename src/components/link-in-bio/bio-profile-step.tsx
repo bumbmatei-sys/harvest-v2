@@ -15,6 +15,7 @@ import { EventCoverPicker, type CoverChange } from "@/components/events/event-co
 import { NetworkMark } from "@/components/link-in-bio/bio-icons";
 import { bioIconStyles, bioLimits, bioNetworks, bioPhotoAligns, type BioDefinition } from "@/lib/link-in-bio";
 import { tapArea } from "@/lib/tap-area";
+import { cn } from "@/lib/utils";
 import { useCrmRequest } from "@/components/crm/request";
 import { pictureMissing, type BioSettingsIdentity } from "@/lib/link-in-bio-settings";
 
@@ -33,13 +34,13 @@ function UseProfile({ onClick, busy }: { onClick: () => void; busy?: boolean }) 
 }
 
 /** "From your ministry profile": what the page follows, with the way to replace it for this page. */
-function FromProfile({ children, onUseAnother }: { children: ReactNode; onUseAnother: () => void }) {
+function FromProfile({ children, onUseAnother, stacked = false, picture = false }: { children: ReactNode; onUseAnother: () => void; stacked?: boolean; picture?: boolean }) {
   const t = useTranslations("LinkInBio.profile");
-  // One line on a desktop: the value shrinks and wraps inside its own space.
-  return <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap" data-bio-from-profile>
-    <div className="min-w-0 break-words">{children}</div>
+  // The row wraps where it is narrow. Text (stacked) takes the whole line; a picture keeps its own size, so neither is squeezed.
+  return <div className={cn("flex flex-wrap items-center", stacked ? "gap-x-2 gap-y-1" : "gap-3")} data-bio-from-profile>
+    <div className={cn("min-w-0 break-words", stacked && "sm:basis-full", picture && "shrink-0")}>{children}</div>
     <span className="shrink-0 text-sm text-muted-foreground">{t("fromProfile")}</span>
-    <Button type="button" variant="outline" className="min-h-11 shrink-0 sm:ms-auto" onClick={onUseAnother}>{t("useAnother")}</Button>
+    <Button type="button" variant="outline" className={cn("min-h-11 shrink-0", !stacked && "sm:ms-auto")} onClick={onUseAnother}>{t("useAnother")}</Button>
   </div>;
 }
 
@@ -79,14 +80,14 @@ export function BioProfileStep({ definition, setDefinition, endpoint, version, c
       <div className="divide-y" data-bio-profile>
         <ProfileRow title={t("profile.cover")}>
           <Label htmlFor="bio-cover-on" className="flex min-h-11 items-center gap-3 font-normal"><Switch id="bio-cover-on" className={tapArea.switch} checked={definition.cover} onCheckedChange={(on) => setDefinition({ cover: on })} />{t("profile.coverShow")}</Label>
-          {definition.cover && followsCover && <FromProfile onUseAnother={() => setOwn({ ...own, cover: true })}>
+          {definition.cover && followsCover && <FromProfile picture onUseAnother={() => setOwn({ ...own, cover: true })}>
             {/* eslint-disable-next-line @next/next/no-img-element -- the ministry's own private picture, served by its access-checked address */}
             <img src={settings.cover!} alt="" className="size-16 rounded-md border object-cover" /></FromProfile>}
           {definition.cover && !followsCover && <EventCoverPicker variant="square" namespace="LinkInBio.banner" endpoint={`${endpoint}/banner`} saved coverFileId={cover.fileId} version={version} url={cover.url} onUrlFailed={cover.failed} onChange={cover.onChange} onBusyChange={onBusyChange} />}
           {definition.cover && !followsCover && settings.cover !== null && <UseProfile busy={clearing} onClick={() => void takeProfilePicture("cover", cover)} />}
         </ProfileRow>
         <ProfileRow title={t("profile.photoRow")}>
-          {followsPhoto ? <FromProfile onUseAnother={() => setOwn({ ...own, photo: true })}>
+          {followsPhoto ? <FromProfile picture onUseAnother={() => setOwn({ ...own, photo: true })}>
             {/* eslint-disable-next-line @next/next/no-img-element -- the ministry's own private picture, served by its access-checked address */}
             <img src={settings.logo!} alt="" className="size-16 rounded-full border object-cover" /></FromProfile>
             : <EventCoverPicker variant="square" invalid={photoMissing} namespace="LinkInBio.cover" endpoint={`${endpoint}/photo`} saved coverFileId={photo.fileId} version={version} url={photo.url} onUrlFailed={photo.failed} onChange={photo.onChange} onBusyChange={onBusyChange} />}
@@ -99,14 +100,14 @@ export function BioProfileStep({ definition, setDefinition, endpoint, version, c
           </RadioGroup>
         </ProfileRow>
         <ProfileRow title={t("profile.name")} htmlFor={followsName ? undefined : "bio-name"}>
-          {followsName ? <FromProfile onUseAnother={() => setOwn({ ...own, name: true })}><span id="bio-name" className="break-words text-sm font-medium">{settings.name}</span></FromProfile>
+          {followsName ? <FromProfile stacked onUseAnother={() => setOwn({ ...own, name: true })}><span id="bio-name" className="break-words text-sm font-medium">{settings.name}</span></FromProfile>
             : <><Field data-invalid={nameMissing || undefined}>
               <Input id="bio-name" className="min-h-11" maxLength={bioLimits.name} placeholder={settings.name ?? undefined} value={definition.name} aria-invalid={nameMissing || undefined} onChange={(e) => setDefinition({ name: e.target.value })} />
               {nameMissing && <FieldError>{t("publishing.checkName")}</FieldError>}</Field>
               {settings.name !== null && <UseProfile onClick={() => { setOwn({ ...own, name: false }); setDefinition({ name: "" }); }} />}</>}
         </ProfileRow>
         <ProfileRow title={t("profile.bio")} htmlFor={followsBio ? undefined : "bio-bio"}>
-          {followsBio ? <FromProfile onUseAnother={() => setOwn({ ...own, bio: true })}><span className="text-sm font-medium" data-bio-followed-bio>{settings.bio}</span></FromProfile>
+          {followsBio ? <FromProfile stacked onUseAnother={() => setOwn({ ...own, bio: true })}><span className="text-sm font-medium" data-bio-followed-bio>{settings.bio}</span></FromProfile>
             : <><Input id="bio-bio" className="min-h-11" maxLength={bioLimits.bioLine} value={definition.bio} onChange={(e) => setDefinition({ bio: e.target.value.replace(/[\r\n]+/g, " ") })} />
               <p className="text-xs text-muted-foreground" aria-live="polite">{t("profile.bioCount", { count: definition.bio.length, max: bioLimits.bioLine })}</p>
               {settings.bio !== null && <UseProfile onClick={() => { setOwn({ ...own, bio: false }); setDefinition({ bio: "" }); }} />}</>}

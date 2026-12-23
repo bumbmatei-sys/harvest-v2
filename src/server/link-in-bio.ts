@@ -153,14 +153,10 @@ export async function getBioPage(db: Database, user: string, workspace: string):
   return withTenant(db, user, uuid.parse(workspace), "bio:manage", async (tx, tenantId) => {
     const [existing] = await tx.select().from(bioPages).where(eq(bioPages.tenantId, tenantId));
     if (existing) return project(tx, existing);
-    const { rows: [ministry] } = await tx.execute<{ name: string }>(sql`select name from workspaces where tenant_id = ${tenantId}`);
-    const name = ministry?.name ?? "";
-    // A new page stores no name while Settings has a public one to follow.
-    const followed = factText((await publicFacts(tx, tenantId)).get("name"));
-    const handle = await freeHandle(tx, tenantId, name);
+    const { handle, draft } = await newPage(tx, tenantId);
     try {
       await tx.execute(sql`savepoint bio_create`);
-      const [row] = await tx.insert(bioPages).values({ tenantId, handle, draft: emptyBioDefinition(followed ? "" : name), createdBy: user }).returning();
+      const [row] = await tx.insert(bioPages).values({ tenantId, handle, draft, createdBy: user }).returning();
       await tx.insert(auditLogs).values({ tenantId, actorId: user, action: "bio.create", targetId: row.id });
       return project(tx, row);
     } catch (error) {
@@ -170,7 +166,17 @@ export async function getBioPage(db: Database, user: string, workspace: string):
   });
 }
 
-const saveInput = z.object({ version: z.number().int().min(1).max(2147483646), handle: bioHandleSchema.optional(), definition: bioDefinitionSchema }).strict();
+/** What a ministry's first page starts with. It stores no name while Settings has a public one to follow. */
+async function newPage(tx: Transaction, tenantId: string) {
+  const { rows: [ministry] } = await tx.execute<{ name: string }>(sql`select name from workspaces where tenant_id = ${tenantId}`);
+  const name = ministry?.name ?? "";
+  const followed = factText((await publicFacts(tx, tenantId)).get("name"));
+  return { handle: await freeHandle(tx, tenantId, name), draft: emptyBioDefinition(followed ? "" : name) };
+}
+
+// Version 0 means "there is no page yet": the same save creates it, so a handle typed on a ministry without a page needs one request.
+const saveInput = z.object({ version: z.number().int().min(0).max(2147483646), handle: bioHandleSchema.optional(), definition: bioDefinitionSchema.optional() }).strict()
+  .refine((input) => input.version === 0 || input.definition !== undefined, { path: ["definition"] });
 
 /** Everything a block points at must belong to this ministry: a community that exists, a sign-up form that is currently published. */
 async function checkReferences(tx: Transaction, tenantId: string, definition: BioDefinition) {
@@ -198,19 +204,26 @@ export async function saveBioDraft(db: Database, user: string, workspace: string
   requireLinkInBioEnabled();
   const input = saveInput.parse(raw);
   return withTenant(db, user, uuid.parse(workspace), "bio:manage", async (tx, tenantId) => {
-    const [current] = await tx.select().from(bioPages).where(eq(bioPages.tenantId, tenantId)).for("update");
-    if (!current) throw new AccessError(404, message("Errors.thisViewIsNotAvailable"));
-    if (current.version !== input.version) throw stale();
+    let [current] = await tx.select().from(bioPages).where(eq(bioPages.tenantId, tenantId)).for("update");
+    if (!current && input.version === 0) {
+      // Created here, then saved below like any other page, so a taken handle leaves no page behind (the transaction rolls back).
+      const start = await newPage(tx, tenantId);
+      [current] = await tx.insert(bioPages).values({ tenantId, ...start, createdBy: user }).onConflictDoNothing().returning();
+      if (!current) throw stale();
+      await tx.insert(auditLogs).values({ tenantId, actorId: user, action: "bio.create", targetId: current.id });
+    } else if (!current) throw new AccessError(404, message("Errors.thisViewIsNotAvailable"));
+    else if (current.version !== input.version) throw stale();
+    const definition = input.definition ?? bioDefinitionSchema.parse(current.draft);
     const handle = input.handle ?? current.handle;
     if (handle !== current.handle) {
       if (current.handleLocked || current.status === "published") throw new AccessError(409, message("Errors.linkInBioHandleLocked"));
       const { rows: [row] } = await tx.execute<{ taken: boolean }>(sql`select public.bio_handle_taken(${handle}, ${tenantId}::uuid) as taken`);
       if (row.taken) throw new AccessError(409, message("Errors.linkInBioHandleTaken"), { reason: "handle_taken" });
     }
-    await checkReferences(tx, tenantId, input.definition);
+    await checkReferences(tx, tenantId, definition);
     try {
       await tx.execute(sql`savepoint bio_save`);
-      const [row] = await tx.update(bioPages).set({ handle, draft: input.definition, version: current.version + 1, updatedAt: new Date() }).where(and(eq(bioPages.tenantId, tenantId), eq(bioPages.version, current.version))).returning();
+      const [row] = await tx.update(bioPages).set({ handle, draft: definition, version: current.version + 1, updatedAt: new Date() }).where(and(eq(bioPages.tenantId, tenantId), eq(bioPages.version, current.version))).returning();
       if (!row) throw stale();
       await tx.insert(auditLogs).values({ tenantId, actorId: user, action: "bio.save", targetId: row.id, metadata: { version: String(row.version) } });
       return project(tx, row);

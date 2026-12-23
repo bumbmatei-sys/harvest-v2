@@ -25,7 +25,7 @@ export function EditorStepBar({ context, onStep, onPreview, className }: { conte
   const position = stepPosition(context.steps, context.current);
   if (!position) return null;
   const steps = editorStepViews(context.steps, context.current);
-  return <div data-slot="editor-step-bar" className={cn("sticky top-2 z-10 rounded-xl border bg-card shadow-sm lg:hidden", className)}>
+  return <div data-slot="editor-step-bar" className={cn("sticky top-0 z-10 rounded-xl border bg-card shadow-sm lg:hidden", className)}>
     <Sheet open={open} onOpenChange={setOpen}>
       <div className="flex items-center gap-1 pr-2">
         <SheetTrigger asChild>
@@ -43,7 +43,7 @@ export function EditorStepBar({ context, onStep, onPreview, className }: { conte
       <div aria-hidden="true" className="mx-4 mb-2 h-1.5 overflow-hidden rounded-full bg-muted">
         <div className="h-full rounded-full bg-[color:var(--accent-current,var(--primary))] transition-[width] duration-200 motion-reduce:transition-none" style={{ width: `${stepProgress(position.current - 1, position.total)}%` }} />
       </div>
-      <PhoneSheetContent title={t("allSteps")} closeLabel={t("closeSteps")} className="overflow-y-auto"
+      <PhoneSheetContent fit title={t("allSteps")} closeLabel={t("closeSteps")} className="overflow-y-auto"
         onCloseAutoFocus={(event) => { if (!picked.current) return; picked.current = false; event.preventDefault(); const heading = document.querySelector<HTMLElement>('[data-slot="wizard-heading"]'); scrollToTop(heading); heading?.focus({ preventScroll: true }); }}>
         <div className="space-y-2">
           <Button asChild variant="ghost" className="min-h-11 w-full justify-start"><Link href={context.back.href} aria-label={t("backTo", { label: context.back.label })}><ArrowLeft aria-hidden="true" />{context.back.label}</Link></Button>

@@ -1,3 +1,4 @@
+import { expectToolScreen } from "./helpers/tool-rows";
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Page } from "./helpers/test";
@@ -74,27 +75,42 @@ test("Social posts list on unified phone: search, chips, flat rows, actions behi
   await page.goto(`/workspaces/${tenant}/social/planner?view=queue`);
   const main = page.locator("main");
   await expect(main.getByTestId("phone-queue")).toBeVisible();
-  await expect(main.locator("[data-phone-rows] > li")).toHaveCount(2);
+  await expect(main.locator("[data-phone-rows] > [role=listitem]")).toHaveCount(2);
   await expect(main.locator("[data-phone-count]")).toHaveText("2 posts");
 
+  // The queue loads once and then stays quiet: its date range must not change on every render, or it refetches for ever.
+  let requests = 0;
+  const count = (request: import("@playwright/test").Request) => { if (request.url().includes("/social/planner?")) requests += 1; };
+  await page.waitForTimeout(1_500);
+  page.on("request", count);
+  await page.waitForTimeout(2_000);
+  page.off("request", count);
+  expect(requests).toBe(0);
+
   const chips = main.getByRole("navigation", { name: "Show posts" });
-  await expect(chips.getByRole("button")).toHaveText(["All", "Scheduled", "Drafts", "Sent"]);
+  await expect(chips.getByRole("button")).toHaveText(["All", "Recent"]);
 
   await audit(page, "social");
+  await expectToolScreen(page, "Social");
 
-  await chips.getByRole("button", { name: "Scheduled" }).click();
-  await expect(main.locator("[data-phone-rows] > li")).toHaveCount(1);
+  // The state filter sits behind •••, shows as a chip while it is on, and that chip clears it.
+  const filterBy = async (name: string) => { await main.locator("[data-phone-more]").click(); await page.getByRole("dialog").getByRole("button", { name: `Filter: ${name}` }).click(); };
+  await filterBy("Scheduled");
+  await expect(main.locator("[data-phone-rows] > [role=listitem]")).toHaveCount(1);
   await expect(main.getByText("Sunday welcome invitation at 10 AM.")).toBeVisible();
-
-  await chips.getByRole("button", { name: "Drafts" }).click();
-  await expect(main.locator("[data-phone-rows] > li")).toHaveCount(1);
+  await chips.getByTestId("tool-filter").click();
+  await filterBy("Drafts");
+  await expect(main.locator("[data-phone-rows] > [role=listitem]")).toHaveCount(1);
   await expect(main.getByText("Prayer night reminder, still a draft.")).toBeVisible();
-
-  await chips.getByRole("button", { name: "Sent" }).click();
-  await expect(main.locator("[data-phone-rows] > li")).toHaveCount(0);
-
+  await chips.getByTestId("tool-filter").click();
+  await filterBy("Sent");
+  await expect(main.locator("[data-phone-rows] > [role=listitem]")).toHaveCount(0);
+  await chips.getByTestId("tool-filter").click();
+  await chips.getByRole("button", { name: "Recent" }).click();
+  await expect(main.locator("[data-phone-rows] > [role=listitem]")).toHaveCount(2);
   await chips.getByRole("button", { name: "All" }).click();
-  const search = main.getByRole("searchbox", { name: "Search posts" });
+
+  const search = main.getByRole("searchbox", { name: "Search social…" });
   await search.fill("Sunday");
   await expect(main.locator("[data-phone-count]")).toHaveText("1 post");
   await expect(main.getByText("Sunday welcome invitation at 10 AM.")).toBeVisible();

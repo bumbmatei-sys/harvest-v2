@@ -61,6 +61,14 @@ const rsvp = (actor: string, id: string, state = "going", expectedVersion = 0) =
 const summary = (actor: string, id: string) => getEvent(fixture.db, actor, tenant, id);
 const missing = { status: 404 };
 
+it("says plainly that an ended event cannot be published, and keeps the version conflict's own words", async () => {
+  const id = randomUUID(), hour = 3_600_000;
+  await saveEvent(fixture.db, "event-owner", tenant, id, input({ startsAt: new Date(Date.now() - 2 * hour).toISOString(), endsAt: new Date(Date.now() - hour).toISOString() }));
+  await expect(transitionEvent(fixture.db, "event-owner", tenant, id, { action: "publish", version: 1 })).rejects.toMatchObject({ status: 400, message: "This event has already ended. Change the date to publish it." });
+  await expect(transitionEvent(fixture.db, "event-owner", tenant, id, { action: "publish", version: 7 })).rejects.toMatchObject({ status: 409, message: expect.stringContaining("changed since you opened it") });
+  expect((await getEvent(fixture.db, "event-owner", tenant, id)).status).toBe("draft");
+});
+
 it("forces RLS and grants no broad tenant or provider path", async () => {
   const id = await create();
   const rules = await fixture.admin.query(`select relname,relrowsecurity,relforcerowsecurity
