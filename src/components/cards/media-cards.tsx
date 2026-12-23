@@ -15,7 +15,7 @@ function Linked({ link, children }: { link?: CardLink; children: ReactNode }) {
 
 /** The one thing to notice (the next service, the latest story): words on the picture, and a small note in its corner. */
 export function FeatureCard({ seed, picture, title, line, note, link, level, className }: Common & { line?: ReactNode; note?: ReactNode }) {
-  return <Linked link={link}><Card className={cn("relative gap-0 overflow-hidden py-0", className)}>
+  return <Linked link={link}><Card className={cn("relative gap-0 overflow-hidden border-0 py-0", className)}>
     <CardPicture picture={picture} seed={seed} className="aspect-[15/8]" />
     {note && <span className="absolute start-3 top-3 rounded-lg bg-background/90 px-2.5 py-1 text-xs font-semibold">{note}</span>}
     {/* A shade under the words, so they read on any picture. */}
@@ -33,7 +33,7 @@ export function FeatureCard({ seed, picture, title, line, note, link, level, cla
  */
 export function MediaCard({ seed, picture, title, line, link, action, badge, mark, center, children, level, compact = false, className }: Common & { line?: ReactNode; action?: ReactNode; badge?: ReactNode; mark?: ReactNode; center?: ReactNode; children?: ReactNode; compact?: boolean }) {
   const stretched = action || center;
-  const card = <Card className={cn("relative h-full gap-0 overflow-hidden py-0", className)}>
+  const card = <Card className={cn("relative h-full gap-0 overflow-hidden border-0 py-0", className)}>
     <div className="relative">
       <CardPicture picture={picture} seed={seed} className={compact ? "aspect-[8/5]" : "aspect-[15/7]"} />
       {badge && <span className="absolute start-3 top-3">{badge}</span>}
@@ -58,7 +58,7 @@ export const fundraiserShownFrom = 5;
 /** A fundraiser: its picture, its name, and how far it has got once enough people have given. `amount` is the written sum ("€3,200 of €5,000"). */
 export function FundraiserCard({ seed, picture, title, link, action, supporters, percent, amount, amountLabel, level, className }: Common & { action?: ReactNode; supporters: number; percent: number; amount: ReactNode; /** Names the bar for screen readers. */ amountLabel: string }) {
   const shown = supporters >= fundraiserShownFrom;
-  return <Card className={cn("relative gap-0 overflow-hidden py-0", className)}>
+  return <Card className={cn("relative gap-0 overflow-hidden border-0 py-0", className)}>
     <CardPicture picture={picture} seed={seed} className="aspect-[3/1]" />
     <div className="space-y-3 px-4 py-3">
       <CardTitle link={link} level={level}>{title}</CardTitle>
