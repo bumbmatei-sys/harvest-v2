@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { ArrowLeft, CalendarDays, Eye, Camera, ChevronRight, Ellipsis, FileText, Gift, HeartHandshake, Link2, MessageSquare, Bell, RadioTower, Save, Trash2 } from "lucide-react";
 import { BuilderChoices, BuilderHeader, builderFields, builderMainButton } from "@/components/builder/builder-phone";
+import { PreviewCard } from "@/components/builder/preview-card";
 import { LiveNotesPicker, type NotesDoc } from "@/components/communities/live/live-notes-picker";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { AppTile } from "@/components/phone-nav/app-dock";
@@ -144,7 +145,7 @@ export function LivestreamSetup({ tenantId, community, event, giveUrl, notes, no
       {menu}
       {!cancelled && wide && submit("h-11 rounded-full px-6 text-[15px] font-semibold")}
     </div>
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-start lg:gap-8">
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start lg:gap-8">
     <div className="flex min-w-0 flex-col gap-4">
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     <LiveCover src={coverSrc} seed={saved?.id ?? community.id}>
@@ -174,14 +175,14 @@ export function LivestreamSetup({ tenantId, community, event, giveUrl, notes, no
 
     </div>
     {/* The computer's live preview of the watching page: what a member sees, from what is typed. */}
-    <aside aria-label={t("preview")} className="sticky top-4 hidden flex-col gap-3 rounded-2xl border bg-card p-4 shadow-soft lg:flex" data-live-preview-pane="">
-      <p className="text-xs font-medium text-muted-foreground">{t("preview")}</p>
-      <LiveCover src={coverSrc} seed={saved?.id ?? community.id} />
-      <div><p className="text-lg font-bold break-words">{draft.title || t("titleField")}</p><p className="truncate text-sm text-muted-foreground">{[community.name, startIso ? time.when(startIso) : ""].filter(Boolean).join(" · ")}</p></div>
-      <div className="flex gap-2" aria-hidden="true">
-        {chips.map((chip) => <span key={chip.id} className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-muted text-sm font-medium"><chip.icon className="size-4" />{chip.label}</span>)}
-      </div>
-      <p className="rounded-full border px-4 py-2.5 text-sm text-muted-foreground" aria-hidden="true">{draft.commentsMode === "off" ? t("previewNoComments") : t("previewComment")}</p>
+    <aside aria-label={t("preview")} className="sticky top-4 hidden justify-self-center lg:block" data-live-preview-pane="">
+      <PreviewCard className="lg:w-[344px]" cover={<LiveCover src={coverSrc} seed={saved?.id ?? community.id} className="rounded-none" />} chip={states(state)}>
+        <div className="min-w-0"><p className="text-lg font-bold break-words">{draft.title || t("titleField")}</p><p className="truncate text-sm text-muted-foreground">{[community.name, startIso ? time.when(startIso) : ""].filter(Boolean).join(" · ")}</p></div>
+        <div className="flex gap-2" aria-hidden="true">
+          {chips.map((chip) => <span key={chip.id} className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-muted text-sm font-medium"><chip.icon className="size-4" />{chip.label}</span>)}
+        </div>
+        <p className="mb-4 rounded-full border px-4 py-2.5 text-sm text-muted-foreground" aria-hidden="true">{draft.commentsMode === "off" ? t("previewNoComments") : t("previewComment")}</p>
+      </PreviewCard>
     </aside>
     </div>
 
