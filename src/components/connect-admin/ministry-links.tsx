@@ -57,7 +57,7 @@ export function MinistryLinks({ tenantId, origin, chip, initial, total, nextCurs
   const searchBox = (phone: boolean) => <div className="relative" {...(phone ? phoneListSlot("lead") : {})}>
     <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
     <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("searchLinks")} placeholder={t("searchLinks")}
-      className={phone ? "min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" : "min-h-11 ps-9 lg:min-h-9 lg:w-64"} /></div>;
+      className={phone ? "min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" : "min-h-11 ps-9 lg:min-h-9"} /></div>;
   const more = cursor ? <div className="flex justify-center"><Button type="button" variant="outline" className="min-h-11" disabled={loading} onClick={() => void loadMore()}>
     {loading && <Spinner decorative size="sm" />}{t("loadMore")}</Button></div> : undefined;
   const phoneList = usePhoneList();

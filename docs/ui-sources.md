@@ -2074,6 +2074,13 @@ No new kit item. Below 768px the organization's People list is the shared `Phone
 
 ## Page editor: Ministry details step (U05-02, 22 December 2026)
 
+No new kit item. Both list headers use the shared `PhoneMoreSheet`; on Follow-up it makes "Open cases" reachable with the unified menu, where the round button is hidden.
+No new kit item. Layout source: `docs/design/reference/navigation/nav-reference.html` (`peoplePage`, `person()`, `inbox()`). `src/components/crm/person-phone-actions.tsx` (new) is the person page's Schedule follow-up and Record gift rows: shadcn `ItemGroup`, `Item`, `ItemMedia`, `ItemContent`, `ItemTitle`, `ItemDescription` over the existing quick-create forms (`QuickTask`, `QuickGift`). People rows keep the existing star button (founder decision) and lose the chevron. Inbox rows stay the shared `ChatListRow`, now with a one-line preview and the reference's time column (time, Yesterday, weekday, date).
+
+## Create on desktop (founder, 22 Dec 2026)
+
+Harvest composition of the shadcn `Dialog` and right `Sheet`, no kit code: `QuickSheet` (src/components/quick-create/quick-form.tsx) uses them from 1024px, the phone sheet below. The desktop sidebar Create lists the same rows as the phone.
+
 No new kit code. `src/components/link-in-bio/ministry-details-step.tsx` composes shadcn `Item` and `Button` with the shared `StatusBadge` and `FormSection` inside the existing link-in-bio editor; facts are edited in the one Settings form. The publish step gained the visitors' existing share sheet (`BioShare`), and the shared `StickySaveBar` now sits above the phone dock.
 
 ## Page editor: About and Service times blocks, suggested sections (U05-03/04, 22 December 2026)

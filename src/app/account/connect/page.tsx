@@ -22,11 +22,11 @@ export default async function Connect() {
   const session = await pageSession("personal");
   const [chats, create] = await Promise.all([personalChats(getDb(), session.user.id), freeCreateOptions(getDb(), session.user.id)]);
   if (!chats) notFound();
-  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "home", page: "connect", signedIn: true, name: session.user.name, returnTo: "/account/connect", create };
+  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "home", page: "connect", signedIn: true, name: session.user.name, returnTo: "/account/connect", create, title: (await getTranslations("MyConnect"))("pageTitle") };
   const brand = (await getTranslations("Invitations"))("personalBrand");
   return <DiscoverFrame signedIn tab="home" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={freePhoneHeaderClass(phone.unified)}
-    mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
+    mainClassName={`pt-4 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <ConnectChats rows={chats.rows} communities={chats.canMessage} />
   </DiscoverFrame>;
 }
