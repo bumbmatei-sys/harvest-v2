@@ -5,8 +5,8 @@ import { discoverAdmin } from "./helpers/discover";
 import { origin, signIn } from "./helpers/session";
 import { blankMinisterProfile } from "../../src/lib/minister-profile";
 
-// U04-08: one person's whole way through the free app, with made-up data: find a church, connect with it, join its free course, continue the
-// course, then get an invitation to serve from that church and answer it. No email is sent. Screenshots go to audit-shots/.
+// U04-08: one person's whole way through the free app, with made-up data: find a church, connect with it, join its free community and course,
+// continue the course, then get an invitation to serve from that church and answer it. No email is sent. Screenshots go to audit-shots/.
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
 const expect = check.configure({ timeout: 30_000 });
 const shots = process.env.HARVEST_SHOTS_DIR ?? "audit-shots";
@@ -22,7 +22,7 @@ async function hydrated(page: Page) {
 }
 const body = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
 
-test("a person finds a church, connects, takes its free course and is invited to serve", async ({ page: person, browser }) => {
+test("a person finds a church, connects, joins its community and free course, and is invited to serve", async ({ page: person, browser }) => {
   test.setTimeout(600_000);
   const stamp = randomUUID().slice(0, 6), church = `Olive Tree Church ${stamp}`, slug = `first-steps-${stamp}`, name = `Ilie Journey ${stamp}`;
 
@@ -38,6 +38,12 @@ test("a person finds a church, connects, takes its free course and is invited to
   const course = await (await owner.request.post(`/api/workspaces/${tenant}/catalog`, { headers, data: { kind: "course", slug, title: "First steps of faith", summary: "Two short lessons.", visibility: "unlisted",
     sections: [{ title: "", lessons: [{ title: "Begin", published: true, body: body("Faith begins with trust.") }, { title: "Pray", published: true, body: body("Talk with God.") }] }] } })).json() as { id: string; version: number };
   expect((await owner.request.put(`/api/workspaces/${tenant}/catalog/${course.id}/state`, { headers, data: { version: course.version, state: "published" } })).status()).toBe(200);
+  // Its free community, open for anyone to join.
+  const communities = `/api/workspaces/${tenant}/communities`, circle = `olive-circle-${stamp}`;
+  const made = await (await owner.request.post(communities, { headers, data: { name: "Olive circle", slug: circle } })).json() as { id: string; version: number };
+  const opened = await owner.request.patch(`${communities}/${made.id}`, { headers, data: { version: made.version, allowOpen: true, visibility: "listed", rulesList: ["Be kind."] } });
+  expect(opened.ok(), await opened.text()).toBe(true);
+  expect((await owner.request.post(`${communities}/${made.id}/publish`, { headers, data: { version: (await opened.json()).version, published: true } })).status()).toBe(200);
   const admin = await discoverAdmin();
   try {
     await admin.q("update church_directory_entries set verified_at = now() where tenant_id = $1", [tenant]);
@@ -61,6 +67,18 @@ test("a person finds a church, connects, takes its free course and is invited to
     await profilePage.getByRole("button", { name: "Set as my home church" }).click();
     await expect(profilePage.getByText("Your home church")).toBeVisible();
     await shot(person, "1-home-church");
+
+    // Join the free community, after its rules.
+    await person.goto(`/communities/${circle}`);
+    await hydrated(person);
+    await person.getByRole("button", { name: "Join", exact: true }).click();
+    const dialog = person.getByRole("dialog", { name: "Join Olive circle" });
+    await dialog.getByLabel("I accept the community rules").click();
+    await dialog.getByLabel("I confirm I am 18 or older").click();
+    await dialog.getByRole("button", { name: "Join", exact: true }).click();
+    await expect(person).toHaveURL(new RegExp(`/communities/${circle}/forum$`));
+    await person.goto("/account/communities");
+    await expect(person.getByRole("link", { name: /Olive circle/ }).filter({ visible: true }).first()).toBeVisible();
 
     // Join the free course. The church page does not list courses yet, so the person arrives by the course's own link.
     await person.goto(`/courses/${slug}`);
