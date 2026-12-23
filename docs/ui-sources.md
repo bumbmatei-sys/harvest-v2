@@ -2179,3 +2179,4 @@ Library is Hugeicons `LibraryBigIcon` (was `Books01Icon`), Prayer is Hugeicons `
 already used by `src/lib/phone-icons.tsx`; colours are unchanged. So no two tools share an icon, the registry's lucide icons for Serving is now
 `HandHeart` and for Follow-up `Clock`, matching `ServingIcon` and `FollowUpIcon`.
 
+**Date field (23 Dec 2026, fixing queue).** `src/components/date-field.tsx` is the popover date picker of `form-layout8`, moved out of the giving dialogs so every form draws one date control. No new kit item. The time keeps the device's own picker in the quick-create soft look.

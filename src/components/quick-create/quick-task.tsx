@@ -13,6 +13,7 @@ import { instantToZoned } from "@/lib/crm-tasks";
 import { useMinistryTimeZone } from "@/components/crm/ministry-time-zone";
 import { authClient } from "@/lib/auth-client";
 import { notify } from "@/lib/toast";
+import { DatePicker } from "@/components/date-field";
 import { QuickField, QuickSheet } from "./quick-form";
 
 const methods = ["call", "message", "meet"] as const;
@@ -74,7 +75,7 @@ export function QuickTask({ kind, tenantId, person: preset, onClose }: { kind: "
     </QuickField>}
     <QuickField id="qt-title" label={follow ? t("whatToDiscuss") : t("remindMeTo")}><Input id="qt-title" name="title" required maxLength={150} autoComplete="off" /></QuickField>
     <div className="grid grid-cols-2 gap-3">
-      <QuickField id="qt-date" label={t("date")}><Input id="qt-date" name="date" type="date" required defaultValue={due.date} /></QuickField>
+      <QuickField id="qt-date" label={t("date")}><DatePicker id="qt-date" name="date" required defaultValue={due.date} /></QuickField>
       <QuickField id="qt-time" label={t("time")}><Input id="qt-time" name="time" type="time" required defaultValue={due.time} /></QuickField>
     </div>
     {follow && <QuickField id="qt-owner" label={t("assignedTo")}>

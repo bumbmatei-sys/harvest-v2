@@ -13,6 +13,7 @@ import { SubtaskFields, type Subtask } from "@/components/crm/tasks/task-subtask
 import { taskRepeats, type TaskRepeat } from "@/lib/crm-tasks";
 import { useRequest } from "@/hooks/use-request";
 import { authClient } from "@/lib/auth-client";
+import { DatePicker } from "@/components/date-field";
 import { QuickField, QuickMore, QuickSheet } from "./quick-form";
 import { useDraftSave } from "./use-draft-save";
 
@@ -74,7 +75,7 @@ export function QuickNewTask({ tenantId, links, onClose }: { tenantId: string; l
   return <QuickSheet long formId="task" title={t("taskTitle")} submitLabel={t("createTask")} busyLabel={tasks("saving")} busy={state.busy} submitDisabled={me === null || state.blocked} error={state.error} onClose={onClose} onSubmit={submit}>
     <QuickField id="qn-task-title" label={t("title")}><Input id="qn-task-title" name="title" required maxLength={200} autoComplete="off" /></QuickField>
     <div className="grid grid-cols-2 gap-[10px]">
-      <QuickField id="qn-task-date" label={t("due")}><Input id="qn-task-date" name="date" type="date" required={repeat !== "none"} /></QuickField>
+      <QuickField id="qn-task-date" label={t("due")}><DatePicker id="qn-task-date" name="date" required={repeat !== "none"} /></QuickField>
       <QuickField id="qn-task-time" label={t("time")}><Input id="qn-task-time" name="time" type="time" /></QuickField>
     </div>
     <QuickField id="qn-task-owner" label={t("assignedTo")}>
