@@ -24,7 +24,7 @@ import type { CommunityPhone } from "@/server/community-phone";
 
 export type SheetName = "menu" | "members" | "rules" | "invite" | "notifications" | "activity" | "search" | "manage" | `profile:${string}` | `product:${string}`;
 export type PhoneConfig = CommunityPhone & {
-  slug: string; name: string; base: string; chat: boolean; events: boolean; link?: string; invite: boolean; canLeave: boolean; canManage: boolean;
+  slug: string; name: string; base: string; chat: boolean; events: boolean; link?: string; invite: boolean; canLeave: boolean; canManage: boolean; canSetUp: boolean;
   back: { href: string; label: string }; chatBadge: number; messagesBadge: number; notifications?: { unread: number; prefs: NotificationPrefs };
 };
 type Context = PhoneConfig & { open: (sheet: SheetName) => void };
@@ -187,6 +187,7 @@ function Sheets({ phone, sheet, setSheet: setSheetRaw }: { phone: Context; sheet
       {prefs && <Row icon="bell" title={t("sheet.notifications")} desc={notificationsOn ? t("notifyOn") : t("notifyOff")} onClick={() => setSheet("notifications")} />}
       <Row icon="forum" title={x("answers")} onClick={() => go(`/communities/${encodeURIComponent(phone.slug)}/answers`)} />
       {phone.canManage && <Row icon="edit" title={t("manageProducts")} desc={t("hostControls")} onClick={() => setSheet("manage")} />}
+      {phone.canSetUp && <Row icon="edit" title={t("manageCommunity")} onClick={() => go(`/account/communities/manage/${encodeURIComponent(phone.slug)}`)} />}
       {phone.canLeave && <Row icon="close" title={x("leave")} onClick={() => { close(); setLeaving(true); }} trailing={<span />} />}
       <Row icon="back" title={phone.back.label} onClick={() => go(phone.back.href)} />
     </PhoneSheet>

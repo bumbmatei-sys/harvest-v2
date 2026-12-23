@@ -8,6 +8,7 @@ import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
 import { chargeRateLimit } from "./request-rate-limit";
 import { assertFreshSignIn } from "./platform/staff";
+import { lockAccount } from "./account-lock";
 import { withUser } from "./tenancy";
 
 /**
@@ -43,6 +44,8 @@ export async function requestEmailChange(db: Database, userId: string, signedInA
     if ((await chargeRateLimit(db, prefix, key, max, day, now.getTime(), sweep)).limited) throw new AccessError(429, message("Errors.emailChangeLimited"));
   }
   const prepared = await withUser(db, userId, async (tx) => {
+    // The account row first, the order account deletion takes: it removes the pending request too.
+    await lockAccount(tx, userId);
     const [me] = await tx.select({ email: users.email, locale: users.locale }).from(users).where(eq(users.id, userId));
     if (!me) throw new AccessError(404, message("Errors.accountNotFound"));
     if (me.email.toLowerCase() === email) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
@@ -64,6 +67,7 @@ export async function confirmEmailChange(db: Database, userId: string, signedInA
   const { email, code } = confirmInput.parse(raw);
   // A wrong code must keep its attempt count, so the refusal is thrown after the transaction commits, not inside it.
   const result = await withUser(db, userId, async (tx) => {
+    await lockAccount(tx, userId);
     const [pending] = await tx.select().from(emailChangeRequests).where(eq(emailChangeRequests.userId, userId)).for("update");
     if (!pending || pending.expiresAt <= now || pending.attempts >= ATTEMPTS) return null;
     const expected = Buffer.from(pending.codeHash, "hex"), given = Buffer.from(deps.hash(email, code), "hex");

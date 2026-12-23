@@ -5,6 +5,7 @@ import { discoverSaves } from "../../db/schema";
 import { discoverTypes, type DiscoverType } from "../../lib/discover";
 import { message } from "../../i18n/messages";
 import { AccessError } from "../permissions";
+import { requireAccount } from "../account-lock";
 import { withUser } from "../tenancy";
 import { invalid } from "./owner";
 import { assertDiscoverEnabled, type DiscoverDeps } from "./registry";
@@ -23,6 +24,7 @@ export async function setDiscoverSave(db: Database, user: string, raw: unknown, 
   if (!input.success) throw invalid("DISCOVER_INVALID_SAVE");
   const { type, id } = input.data;
   return withUser(db, user, async (tx) => {
+    await requireAccount(tx, user);
     if (!saved) {
       await tx.delete(discoverSaves).where(and(eq(discoverSaves.userId, user), eq(discoverSaves.resourceType, type), eq(discoverSaves.resourceId, id)));
       return { saved: false };
