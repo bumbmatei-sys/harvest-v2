@@ -113,6 +113,14 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
         expect(Math.abs(second!.y - first!.y)).toBeLessThan(2);
       }
       await expect(page.locator("[data-project-milestones]")).toContainText("Launch weekend");
+      if (size.width >= 1024) {
+        // At 1024, four cards in a row, a long figure name wraps and is never cut.
+        await page.setViewportSize({ width: 1024, height: size.height });
+        const cut = await metrics.locator("p span").evaluateAll((spans) => spans.filter((span) => span.scrollWidth > span.clientWidth).map((span) => span.textContent));
+        expect(cut).toEqual([]);
+        await page.screenshot({ path: `${shots}/${name}-overview-1024.png`, fullPage: true });
+        await page.setViewportSize({ width: size.width, height: size.height });
+      }
       await clean(page);
       await page.screenshot({ path: `${shots}/${name}-overview.png`, fullPage: true });
 

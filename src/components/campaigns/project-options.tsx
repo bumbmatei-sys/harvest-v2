@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { ChevronRight, Ellipsis } from "lucide-react";
+import { Check, ChevronRight, Ellipsis } from "lucide-react";
 import { openProjectTab } from "@/components/campaigns/project-tabs";
 import { ShellHeaderPortal } from "@/components/shell-header-slot";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -69,7 +69,8 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
           <Button type="button" className="min-h-11 w-full" disabled={busy} onClick={() => void saveTools()}>{t("toolsSave")}</Button>
         </div> : <div className="space-y-2">
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-          {(["draft", "active"] as const).map((value) => <Button key={value} type="button" variant={value === status ? "default" : "outline"} className="min-h-11 w-full" disabled={busy} aria-pressed={value === status} onClick={() => void choose(value)}>{c(`statuses.${value}`)}</Button>)}
+          {/* The chosen status is a soft fill with a check, not the primary action's blue. */}
+          {(["draft", "active"] as const).map((value) => <Button key={value} type="button" variant={value === status ? "secondary" : "outline"} className="min-h-11 w-full" disabled={busy} aria-pressed={value === status} onClick={() => void choose(value)}>{value === status && <Check aria-hidden="true" />}{c(`statuses.${value}`)}</Button>)}
         </div>}
       </PhoneSheetContent>
     </PhoneSheet>
