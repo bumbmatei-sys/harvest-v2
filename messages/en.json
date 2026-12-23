@@ -592,7 +592,7 @@
   },
   "ComponentsFilesFileList": {
     "couldNotOpenFilePleaseTryAgain": "Could not open file. Please try again.",
-    "noFilesYet": "No files yet.",
+    "noFilesYet": "No files yet",
     "filesUploadedByWorkspaceMembersWillAppearHere": "Files uploaded by ministry members will appear here.",
     "downloadValue": "Download {name}",
     "download": "Download",
@@ -674,7 +674,7 @@
     "searchResults": "Search results",
     "listLabel": "Files and folders",
     "noMatches": "Nothing matches your search.",
-    "emptyFolder": "This folder is empty.",
+    "emptyFolder": "This folder is empty",
     "uploadYourFirstFile": "Upload your first file.",
     "latest": "Latest {count} ministry files. Only ready files can be downloaded.",
     "readyOnly": "Only ready files can be downloaded.",

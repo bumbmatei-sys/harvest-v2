@@ -37,7 +37,7 @@ test("workspace upload → progress → verified file → private download; publ
   await page.goto(`/workspaces/${tenantId}/files`);
   await expect(page.getByRole("heading", { name: "Files", exact: true })).toBeVisible({ timeout: 30_000 });
   const base = `/api/workspaces/${tenantId}/files`;
-  await expect(page.getByText("No files yet.", { exact: false })).toBeVisible();
+  await expect(page.getByText("No files yet", { exact: false })).toBeVisible();
   await capture("01-empty");
   // The upload form lives in a dialog on the unified Files screen.
   const openUpload = async () => { await page.getByRole("button", { name: "Upload", exact: true }).click(); await expect(page.getByRole("dialog", { name: "Upload a file" })).toBeVisible(); };

@@ -111,7 +111,7 @@ test("files: Harvest alone, connect a drive, filter and marks, private connectio
 
   await page.goto(files);
   await expect(page.getByRole("heading", { name: "Files", exact: true })).toBeVisible();
-  await expect(page.getByText("No files yet.")).toBeVisible();
+  await expect(page.getByText("No files yet", { exact: true })).toBeVisible();
   // Harvest alone: no source chips, no marks, no folder cards for an empty library.
   await expect(page.getByTestId("source-filter")).toHaveCount(0);
   await expect(marks(page)).toHaveCount(0);
@@ -493,7 +493,7 @@ test("files: accessibility, no horizontal overflow and screenshots at 1280, 768 
   await signIn(page);
   const tenant = await ministry(page, "Grace Community Church"), files = `/workspaces/${tenant}/files`;
   await page.goto(files);
-  await audit(page, "empty", async () => { await expect(page.getByText("No files yet.")).toBeVisible(); });
+  await audit(page, "empty", async () => { await expect(page.getByText("No files yet", { exact: true })).toBeVisible(); });
   await upload(page, "welcome.txt", "text/plain", Buffer.from("Welcome to the ministry files\n"));
   await upload(page, "logo.png", "image/png", png);
   await audit(page, "harvest-only", async () => {
