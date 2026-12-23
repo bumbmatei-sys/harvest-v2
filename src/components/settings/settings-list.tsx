@@ -2,7 +2,9 @@
 "use client";
 import Link from "next/link";
 import { createContext, useContext, useId } from "react";
-import { ChevronRight, type LucideIcon } from "lucide-react";
+import { ChevronRight, Copy, type LucideIcon } from "lucide-react";
+import { useTranslations } from "next-intl";
+import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Item, ItemActions, ItemContent, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
@@ -11,13 +13,14 @@ import { Switch } from "@/components/ui/switch";
 /** Inside the Settings pop-up the lists draw as the founder's reference (settings.css); elsewhere they keep the shared kit look. */
 export const ReferenceChrome = createContext(false);
 
-type RowBase = { id: string; label: string; icon: LucideIcon; /** A destructive row keeps its chevron (a row that opens a confirmation, not one that acts at once). */ chevron?: boolean; /** No tile at all: the reference's Notifications switches are the label and the switch only. */ plain?: boolean; /** Replaces the icon tile (a person's avatar). */ leading?: React.ReactNode; /** Replaces the value text (a badge). */ valueNode?: React.ReactNode; /** A letter shown in the tile instead of the icon (a person's initial). */ initial?: string; /** A second, quieter line under the label (the reference's detail). */ detail?: string; /** Muted text before the chevron (the current choice, an email). */ value?: string; destructive?: boolean };
-/** A row that opens something (`onSelect`), follows a link (`href`), turns a setting on or off (`checked`), or only shows a value. */
+type RowBase = { id: string; label: string; icon: LucideIcon; /** A long label beside "Coming soon": closer spacing keeps it on one line. */ tight?: boolean; /** A destructive row keeps its chevron (a row that opens a confirmation, not one that acts at once). */ chevron?: boolean; /** No tile at all: the reference's Notifications switches are the label and the switch only. */ plain?: boolean; /** Replaces the icon tile (a person's avatar). */ leading?: React.ReactNode; /** Replaces the value text (a badge). */ valueNode?: React.ReactNode; /** A letter shown in the tile instead of the icon (a person's initial). */ initial?: string; /** A second, quieter line under the label (the reference's detail). */ detail?: string; /** Muted text before the chevron (the current choice, an email). */ value?: string; destructive?: boolean };
+/** A row that opens something (`onSelect`), follows a link (`href`), turns a setting on or off (`checked`), only shows a value, or shows a value to copy (an ID). */
 export type SettingsListRow = RowBase & (
   | { kind: "open"; onSelect: () => void; disabled?: boolean }
   | { kind: "link"; href: string }
   | { kind: "switch"; checked: boolean; onCheckedChange: (checked: boolean) => void; disabled?: boolean }
   | { kind: "value" }
+  | { kind: "copy"; value: string }
 );
 export type SettingsListGroup = { id: string; /** Extra content inside the card under the rows (the calendar link). Reference style only. */ footer?: React.ReactNode; /** The small muted heading; omit for an unlabelled card (Sign out). */ label?: string; rows: SettingsListRow[] };
 
@@ -46,10 +49,17 @@ function SwitchRow({ item }: { item: Extract<SettingsListRow, { kind: "switch" }
   </Item>;
 }
 
+/** A read-only value with a button that copies all of it (the value itself may be cut short to fit). */
+function CopyButton({ name, value }: { name: string; value: string }) {
+  const t = useTranslations("SettingsDialog.copyValue");
+  return <button type="button" className="st-round" aria-label={t("copy", { name })} onClick={() => { void navigator.clipboard.writeText(value).then(() => notify.success(t("copied")), () => notify.error(t("failed"))); }}>
+    <span className="st-round-face"><Copy aria-hidden="true" className="size-[18px]" /></span></button>;
+}
+
 function ListRow({ item }: { item: SettingsListRow }) {
   if (item.kind === "switch") return <SwitchRow item={item} />;
   const chevron = item.destructive ? undefined : <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />;
-  if (item.kind === "value") return <Item role="listitem" size="sm" variant="outline" className={row} data-settings-row={item.id}><RowInner item={item} /></Item>;
+  if (item.kind === "value" || item.kind === "copy") return <Item role="listitem" size="sm" variant="outline" className={row} data-settings-row={item.id}><RowInner item={item} end={item.kind === "copy" ? <CopyButton name={item.label} value={item.value} /> : undefined} /></Item>;
   return <div role="listitem" className="border-b last:border-b-0">
     <Item size="sm" variant="outline" className={cn(row, "border-0 hover:bg-muted/60")} asChild data-settings-row={item.id}>
       {item.kind === "link" ? <Link href={item.href} prefetch={false}><RowInner item={item} end={chevron} /></Link>
@@ -67,9 +77,10 @@ function ReferenceRow({ item }: { item: SettingsListRow }) {
   const tile = item.plain ? null : item.leading ?? <span className="st-tile">{item.initial ? <span aria-hidden="true">{item.initial}</span> : <item.icon className="size-[18px]" aria-hidden="true" />}</span>;
   const label = <span className="st-grow"><span data-slot="item-title" className={cn("st-title", item.destructive && "text-destructive")}>{item.label}</span>{item.detail && <span className="st-detail">{item.detail}</span>}</span>;
   const value = item.valueNode ? <span className="st-value" data-settings-value="">{item.valueNode}</span> : item.value ? <span className="st-value" data-settings-value="">{item.value}</span> : null;
-  const cls = (item.destructive ? "st-item st-danger" : "st-item") + (item.plain ? " st-plain" : "");
+  const cls = (item.destructive ? "st-item st-danger" : "st-item") + (item.plain ? " st-plain" : "") + (item.tight ? " st-tight" : "");
   if (item.kind === "switch") return <label htmlFor={id} className={`${cls} st-switch-row`} data-settings-row={item.id}>{tile}{label}{value}<Switch id={id} checked={item.checked} disabled={item.disabled} onCheckedChange={item.onCheckedChange} className="after:absolute after:inset-0 after:content-['']" /></label>;
   if (item.kind === "value") return <div className={cls} data-settings-row={item.id}>{tile}{label}{value}</div>;
+  if (item.kind === "copy") return <div className={cls} data-settings-row={item.id}>{tile}{label}{value}<CopyButton name={item.label} value={item.value} /></div>;
   const chevron = item.destructive && !item.chevron ? null : <span className="st-chev"><ChevronRight className="size-[17px] rtl:rotate-180" aria-hidden="true" /></span>;
   if (item.kind === "link") return <Link href={item.href} prefetch={false} className={cls} data-settings-row={item.id}>{tile}{label}{value}{chevron}</Link>;
   return <button type="button" className={cls} onClick={item.onSelect} disabled={item.disabled} data-settings-row={item.id}>{tile}{label}{value}{chevron}</button>;

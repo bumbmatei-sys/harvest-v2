@@ -190,7 +190,7 @@ test("CRM-04: pipelines, deals, board moves, list, deal detail, related deals, s
   // Pipeline settings: reorder a stage, and see it hold after a reload and on the board.
   // Pipeline settings left the sidebar: open it from the Settings pop-up's CRM section.
   await page.goto(`${root}/crm/people/${person}?settings=modules/crm`);
-  await page.getByRole("dialog", { name: "Settings", exact: true }).getByRole("link", { name: "Pipeline settings", exact: true }).click();
+  await page.getByRole("dialog", { name: "Settings", exact: true }).getByRole("link", { name: "Pipelines", exact: true }).click();
   await expect(page).toHaveURL(`${root}/crm/settings/pipelines`);
   const stages = page.getByRole("table", { name: "Stages of Pipeline" });
   await stages.getByRole("button", { name: "Move Proposal up" }).click();

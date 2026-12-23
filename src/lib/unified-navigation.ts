@@ -53,14 +53,14 @@ export const destinationDefs: readonly DestinationDef[] = [
     // Ads and Discover stay reachable here as contextual publishing tools (desktop's Discover is also the pinned shortcut).
     { id: "content", label: "navContent", pages: ["content", { id: "socialPublish", screen: "phone" }, "newsletterCampaigns", "articles", "ads", "newsletterSender", { id: "discover", screen: "phone" }] },
     { id: "calendar", label: "calendar", pages: ["planner"] },
-    { id: "pages", label: "navPages", // The Ministry page opens first; Link in bio is an editor that takes the sidebar over, reached from the page title's dropdown (the header stays).
-    pages: [{ id: "websiteHub", screen: "phone" }, "churchProfile", "linkInBio"] },
+    { id: "pages", label: "navPages", // The list of pages opens first (the Website screen on phones, the Ministry page where "Your page" is off); Your page is an editor that takes the sidebar over, reached from the page title's dropdown (the header stays).
+    pages: [{ id: "websiteHub", screen: "phone" }, "publishPages", "churchProfile", "linkInBio"] },
     { id: "analytics", label: "phoneAnalytics", pages: [{ id: "socialDashboard", screen: "phone", label: "navSocialDashboard" }, { id: "newsletterDashboard", screen: "phone", label: "navNewsletterDashboard" },
       { id: "socialAnalytics", label: "navSocialAnalytics" }, { id: "newsletterAnalytics", label: "navNewsletterAnalytics" }] },
   ] },
   { id: "manage", label: "navManage", icon: LayoutGrid, sections: [
     { id: "finance", label: "navFinance", toolsFrom: "givingImport", pages: ["fundraising", "ledger", "ledgerBudget", "gifts", "recurringGifts", "givingImport", "receiptSettings", "waysToGive"] },
-    { id: "products", label: "products", toolsFrom: "storeAccess", pages: [{ id: "storeDashboard", screen: "phone" }, "courses", "products", { id: "storeAccess", screen: "phone" }, { id: "storeAnalytics", screen: "phone" }] },
+    { id: "products", label: "products", toolsFrom: "storeAccess", pages: [{ id: "storeDashboard", screen: "phone" }, "courses", "readingPlans", "products", { id: "storeAccess", screen: "phone" }, { id: "storeAnalytics", screen: "phone" }] },
     { id: "files", label: "navFiles", pages: ["files", "documents", "browser"] },
     { id: "automations", label: "navAutomations", pages: ["autoDm", "newsletterAutomations"] },
     { id: "reports", label: "reports", screen: "desktop", pages: ["crmReports"] },

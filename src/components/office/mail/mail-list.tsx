@@ -39,7 +39,7 @@ export function MailList({ mode, threads, drafts, search, selected, onSearch, on
     <div className="space-y-3 border-b p-3">
       <div className="flex items-center gap-2">
         <Button type="button" variant="outline" size="icon-responsive" className={hosted ? "md:hidden" : "xl:hidden"} aria-label={t("list.filters")} onClick={onFolderPane}><ListFilter aria-hidden="true" /></Button>
-        <h1 className="min-w-0 flex-1 truncate text-lg font-semibold" data-testid="list-title">{folderName}</h1>
+        <h2 className="min-w-0 flex-1 truncate text-lg font-semibold" data-testid="list-title">{folderName}</h2>
         <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("refresh")} onClick={onRefresh} data-testid="refresh"><RotateCw aria-hidden="true" /></Button>
         <Button type="button" size="responsive" onClick={onCompose} data-testid="compose-new"><PenSquare aria-hidden="true" /><span className="max-sm:sr-only">{t("compose.new")}</span></Button>
       </div>
