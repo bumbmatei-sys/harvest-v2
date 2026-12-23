@@ -3,7 +3,7 @@ import { checkCapacity } from "./plans";
 import { message } from "../i18n/messages";
 import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, companies, contacts, crmNotes, crmNotificationPreferences, crmNotifications, crmTaskSubtasks, crmTasks, opportunities, taskProjects, users, workspaceMembers } from "../db/schema";
+import { auditLogs, companies, contacts, crmNotes, crmNotificationPreferences, notificationMutes, crmNotifications, crmTaskSubtasks, crmTasks, opportunities, taskProjects, users, workspaceMembers } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import {
   BOARD_COLUMN_LIMIT, BOARD_DONE_PAGE, CALENDAR_LIMIT, RELATED_TASKS_LIMIT, TASK_PAGE_SIZE, boardColumns, nextDueAt, noteInput, notePatch, subtaskList, taskInput, taskInputIn, taskMove, taskPatch, taskPatchIn,
@@ -703,14 +703,16 @@ export function listNotifications(db: Database, userId: string, workspace: strin
       return { ...row, actorName: actor ? actor.name || actor.email : null };
     });
     // The existing bell can render a due notice with a title. The giving payload identifies the schedule for API consumers.
-    const givingItems = giving.map((row) => ({
+    // 0335: the gift reminder is worked out on the read, so its switch is read here.
+    const quiet = giving.length > 0 && (await tx.select({ id: notificationMutes.id }).from(notificationMutes).where(and(eq(notificationMutes.userId, userId), eq(notificationMutes.tenantId, tenantId), eq(notificationMutes.kind, "giving_reminder")))).length > 0;
+    const givingItems = (quiet ? [] : giving).map((row) => ({
       id: row.id, kind: "task_due" as const, readAt: row.readAt, createdAt: row.createdAt, actorName: null,
       dueAt: new Date(row.dueOn), taskId: null, taskTitle: `Recurring gift expected (${row.dueOn})`,
       taskStatus: "open", taskArchived: null, actorUserId: null,
       givingReminder: { recurrenceId: row.recurrenceId, dueOn: row.dueOn },
     }));
     const items = [...taskItems, ...givingItems].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id.localeCompare(a.id)).slice(0, 20);
-    return { items, unread: unread + givingUnread, overdue, preferences };
+    return { items, unread: unread + (quiet ? 0 : givingUnread), overdue, preferences };
   });
 }
 /** Turn due or overdue notices on or off for the caller in this ministry (default on). */

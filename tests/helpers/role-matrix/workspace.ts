@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
 import {
-  crmNotifications, homeLayouts, ministryLocations, ministryProfileFields, ministryProfiles, notificationAreaPreferences,
+  crmNotifications, homeLayouts, ministryLocations, ministryProfileFields, ministryProfiles, notificationAreaPreferences, notificationMutes,
   users, workspaceInvitations, workspaceMemberAccess, workspaceMembers, workspaceOwnershipOffers, workspaces,
 } from "@/db/schema";
 import { inviteMember } from "@/server/access";
@@ -114,6 +114,8 @@ export const workspaceCases = areaCases<Awaited<ReturnType<typeof seedWorkspace>
   // The one notifications list: any member reads and marks their own; each source checks its own right.
   { path: "/notifications", method: "GET", ...membership },
   { path: "/notifications", method: "POST", ...membership, tables: [crmNotifications], prepare: () => ({ body: { all: true } }) },
+  { path: "/notifications/kinds", method: "GET", ...membership },
+  { path: "/notifications/kinds", method: "PUT", ...membership, tables: [notificationMutes], prepare: () => ({ body: { kind: "task_assigned", on: false } }) },
   { path: "/notifications/preferences", method: "GET", ...membership },
   {
     path: "/notifications/preferences", method: "PUT", ...membership, tables: [notificationAreaPreferences],

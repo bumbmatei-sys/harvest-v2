@@ -53,7 +53,7 @@ test("due and overdue notices appear once, can be switched off per kind, and pas
   }
   const dialog = page.getByRole("dialog", { name: "Notifications" });
   const openBell = async () => { await expect(page.getByRole("button", { name: /^Notifications, \d+ unread/ })).toBeVisible(); await page.getByRole("button", { name: /^Notifications/ }).click(); await expect(dialog).toBeVisible(); };
-  const reminder = async (name: string) => { await dialog.getByRole("button", { name: "Notification settings" }).click(); return page.getByRole("menuitemcheckbox", { name }); };
+  const reminder = async (name: string) => { await dialog.getByRole("button", { name: "Notification settings" }).click(); return page.getByRole("dialog", { name: "Notification settings" }).getByRole("switch", { name }); };
   for (const width of [1024, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     const ready = page.waitForResponse((response) => response.url().endsWith("/notifications") && response.request().method() === "GET");
@@ -72,6 +72,7 @@ test("due and overdue notices appear once, can be switched off per kind, and pas
       expect(result.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`), `${width} ${mode}`).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
       await expect(await reminder("Task due")).toBeChecked();
+      await expect(page.getByRole("dialog", { name: "Notification settings" })).toBeVisible();
       await page.keyboard.press("Escape");
       await page.keyboard.press("Escape");
       await expect(dialog).toBeHidden();

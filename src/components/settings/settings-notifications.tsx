@@ -2,6 +2,7 @@
 "use client";
 import { useTranslations } from "next-intl";
 import { BellRing, Briefcase, CalendarClock, HandHeart, ListChecks, MessagesSquare, Send, Settings } from "lucide-react";
+import { NoticeKindSwitches } from "@/components/notifications/notice-kind-switches";
 import { SettingsList, type SettingsListRow } from "@/components/settings/settings-list";
 import { useTaskNotifications, type TaskReminderKey } from "@/hooks/use-task-notifications";
 import { useNotificationAreas, type NotificationArea } from "@/hooks/use-notification-areas";
@@ -47,5 +48,9 @@ export function WithTaskReminders({ tenantId, areas, label, note, plain, extra }
 /** The notification switches the viewer's role and features allow: task reminders first where tasks are readable, then one switch per area. */
 export function NotificationSwitches({ tenantId, role, features, label, note, plain, extra }: { extra?: SettingsListRow[]; tenantId: string; role?: string; features: readonly NavFeature[]; label?: string; note?: string; plain?: boolean }) {
   const areas = notificationAreasFor({ role, features });
-  return showsTaskReminders({ hasMinistry: true, role }) ? <WithTaskReminders tenantId={tenantId} areas={areas} label={label} note={note} plain={plain} extra={extra} /> : <NotificationList tenantId={tenantId} areas={areas} label={label} note={note} plain={plain} extra={extra} />;
+  return <>
+    {showsTaskReminders({ hasMinistry: true, role }) ? <WithTaskReminders tenantId={tenantId} areas={areas} label={label} note={note} plain={plain} extra={extra} /> : <NotificationList tenantId={tenantId} areas={areas} label={label} note={note} plain={plain} extra={extra} />}
+    {/* 0335: one switch per kind, under the area switches. */}
+    <NoticeKindSwitches tenantId={tenantId} />
+  </>;
 }

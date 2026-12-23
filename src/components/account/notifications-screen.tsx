@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
  * read uses each community's own read route, as the community bell does.
  */
 export function NotificationsScreen({ initial, initialEvents = [] }: { initial: readonly PersonalNotice[]; /** Changes to events the person is registered for. */ initialEvents?: readonly FeedItem[] }) {
-  const t = useTranslations("AccountScreens.notifications");
+  const t = useTranslations("AccountScreens.notifications"), shared = useTranslations("Notifications");
   const [items, setItems] = useState(initial), [filter, setFilter] = useState<"all" | "unread">("all");
   const [busy, setBusy] = useState(false), [error, setError] = useState(false);
   const [events, setEvents] = useState(initialEvents), eventRowsOf = useEventRows();
@@ -61,12 +61,12 @@ export function NotificationsScreen({ initial, initialEvents = [] }: { initial: 
     <div className="flex min-h-11 items-center justify-between gap-3">
       <p className="text-xs text-muted-foreground" role="status" data-notifications-unread="">{t("unreadCount", { count: unread })}</p>
       <Button type="button" variant="ghost" className="min-h-11 px-2 text-xs font-normal text-muted-foreground" disabled={unread === 0 || busy} onClick={() => void markAllRead()}>
-        <CheckCheck aria-hidden="true" />{t("markAllRead")}
+        <CheckCheck aria-hidden="true" />{shared("markAll")}
       </Button>
     </div>
     {error && <p role="alert" className="text-xs text-destructive">{t("markFailed")}</p>}
     {shown.length + shownEvents.length > 0
       ? <div data-personal-notifications=""><NotificationDays rows={[...rowsOf(shown, markOne), ...eventRowsOf(shownEvents, markEvent)].toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))} /></div>
-      : <EmptyState icon={Bell} illustration="emptyList" size="compact" headingLevel={2} title={filter === "unread" ? t("noUnread") : t("empty")} />}
+      : <EmptyState icon={Bell} illustration="emptyList" size="compact" headingLevel={2} title={filter === "unread" ? t("noUnread") : shared("empty")} />}
   </div>;
 }

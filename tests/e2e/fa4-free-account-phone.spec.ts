@@ -148,7 +148,7 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await audit(member, "notifications");
   await screen.getByRole("button", { name: "Unread", exact: true }).click();
   await expect(screen.getByRole("button", { name: "Unread", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await screen.getByRole("button", { name: "Mark all read" }).click();
+  await screen.getByRole("button", { name: "Mark all as read" }).click();
   await expect(screen.locator("[data-notifications-unread]")).toHaveText("Nothing unread");
   await expect(screen.getByText("Nothing unread", { exact: true }).last()).toBeVisible();
   await screen.getByRole("button", { name: "All", exact: true }).click();

@@ -15217,9 +15217,13 @@
     "empty": "You're all caught up",
     "someone": "Someone",
     "settings": "Notification settings",
-    "reminders": "Reminders",
-    "allSettings": "All settings",
-    "titles": { "giving": "Recurring gift expected", "ownership": "Ministry ownership", "social": "Social post", "referral": "Church referral", "roster": "Serving" },
+    "titles": {
+      "giving": "Recurring gift expected",
+      "ownership": "Ministry ownership",
+      "social": "Social post",
+      "referral": "Church referral",
+      "roster": "Serving"
+    },
     "kinds": {
       "task_assigned": "Assigned by {actor}",
       "task_due": "Task due",
@@ -15245,6 +15249,42 @@
       "accepted": "Referral accepted",
       "declined": "Referral declined",
       "withdrawn": "Referral withdrawn"
+    },
+    "kindSettings": {
+      "alwaysOn": "Always on",
+      "groups": {
+        "tasks": "Tasks",
+        "volunteers": "Serving",
+        "documents": "Documents",
+        "social": "Social posts",
+        "referrals": "Church referrals",
+        "giving": "Giving",
+        "events": "Events",
+        "ownership": "Ministry ownership"
+      },
+      "kinds": {
+        "task_assigned": "Task assigned to you",
+        "task_due": "Task due",
+        "task_overdue": "Task overdue",
+        "giving_reminder": "Recurring gift not recorded",
+        "volunteer_reminder": "Shift reminder",
+        "serving_accepted": "Invitation accepted",
+        "serving_declined": "Invitation not accepted",
+        "serving_unavailable": "Someone can't serve",
+        "shifts": "Your shifts and requests",
+        "doc_mention": "Mentions",
+        "doc_reply": "Replies",
+        "doc_assigned": "Assigned to you",
+        "doc_shared": "Shared with you",
+        "social_requested": "Approval asked of you",
+        "social_decision": "Your post approved or not",
+        "referral_sent": "New referral",
+        "referral_withdrawn": "Referral withdrawn",
+        "referral_decision": "Your referral answered",
+        "ownership_transfer": "Ownership transfer",
+        "event_changed": "Time or place changed",
+        "live_reminder": "Livestream starting soon"
+      }
     }
   },
   "MinistryHome": {
@@ -16667,9 +16707,7 @@
       "all": "All",
       "unread": "Unread",
       "unreadCount": "{count, plural, =0 {Nothing unread} one {# unread} other {# unread}}",
-      "markAllRead": "Mark all read",
       "markFailed": "Some notifications could not be marked as read. Try again.",
-      "empty": "You are all caught up",
       "noUnread": "Nothing unread"
     },
     "saved": {
