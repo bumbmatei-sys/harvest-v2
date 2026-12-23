@@ -27,7 +27,9 @@ import { CatalogFilePicker } from "@/components/catalog/catalog-file-picker";
 import { ListInDiscover } from "@/components/discover/list-in-discover";
 import { CatalogPreview } from "@/components/catalog/catalog-preview";
 import { LessonListEditor } from "@/components/catalog/lesson-list-editor";
-import { ProductBuilderPhone } from "@/components/catalog/product-builder-phone";
+import { CatalogBuilderPhone } from "@/components/catalog/catalog-builder-phone";
+import { LessonScreen } from "@/components/catalog/lesson-screen";
+import { addLesson, canMoveLesson, maxCourseLessons, moveLesson, ordered } from "@/lib/course-structure";
 import { useAutosave } from "@/components/builder/use-autosave";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { ProgressSummaryCard } from "@/components/catalog/progress-summary";
@@ -37,7 +39,7 @@ import { useRequest } from "@/hooks/use-request";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import {
   addressFollowsTitle, blankForm, draftPayload, editorCoverSrc, editorSteps, formFromItem, nextAddress, problems, publicPath, publishChecklist, sameForm, stateTone, stepOfCheck,
-  type CatalogFile, type CatalogForm, type CatalogItem, type CatalogKind, type CatalogState, type EditorStepId,
+  type CatalogFile, type CatalogForm, type CourseStructure, type LessonForm, type CatalogItem, type CatalogKind, type CatalogState, type EditorStepId,
 } from "@/lib/catalog";
 
 type Shelf = { id: string; name: string };
@@ -73,8 +75,9 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const dirty = !sameForm(form, saved);
   const { destination, setDestination, leave } = useUnsavedChangesGuard(dirty || busy);
   const state: CatalogState = item?.state ?? "draft", editable = writable && state !== "archived";
-  // A saved product on a phone is edited in the shared builder, which saves as you go (drafts only; a published one is changed after Unpublish, as before).
-  const phone = useMediaQuery("(max-width: 1023.98px)"), builder = phone && kind === "download" && item !== null;
+  // A saved course or product on a phone is edited in the shared builder, which saves as you go (drafts only; a published one is changed after Unpublish, as before).
+  const phone = useMediaQuery("(max-width: 1023.98px)"), builder = phone && item !== null;
+  const [openLesson, setOpenLesson] = useState<string | null>(null), [videoLessons, setVideoLessons] = useState<ReadonlySet<string>>(() => new Set());
   // The cover saves by its own route and moves the version too: the two never run together, and both read the newest one here.
   const [coverBusy, setCoverBusy] = useState(false), version = useRef(initial?.version ?? 0);
   useEffect(() => { version.current = Math.max(version.current, item?.version ?? 0); }, [item?.version]);
@@ -84,7 +87,22 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     if (!result.ok) { fail(result); return false; }
     version.current = result.data.version;
     setItem((current) => current && { ...current, title: sent.title.trim(), slug: sent.slug, summary: sent.summary.trim(), visibility: sent.visibility, version: result.data.version });
-    setSaved(sent); setError("");
+    // New lessons, sections and levels get the ids the server gave them, matched by their place, so the next save updates them instead of adding again.
+    let kept = sent;
+    if (kind === "course" && [...sent.lessons, ...sent.sections, ...sent.levels].some((row) => !row.id)) {
+      const fresh = await request<CatalogItem>(`/api/workspaces/${tenantId}/catalog/${item.id}`, { method: "GET" });
+      if (!fresh.ok) { fail(fresh); return false; }
+      const synced = formFromItem(fresh.data);
+      const ids = new Map<string, string>();
+      for (const part of ["lessons", "sections", "levels"] as const) sent[part].forEach((row, at) => { const id = synced[part][at]?.id; if (!row.id && id) ids.set(row.key, id); });
+      const withIds = (value: CatalogForm): CatalogForm => ({ ...value,
+        lessons: value.lessons.map((row) => (row.id || !ids.has(row.key) ? row : { ...row, id: ids.get(row.key) })),
+        sections: value.sections.map((row) => (row.id || !ids.has(row.key) ? row : { ...row, id: ids.get(row.key) })),
+        levels: value.levels.map((row) => (row.id || !ids.has(row.key) ? row : { ...row, id: ids.get(row.key) })) });
+      kept = withIds(sent);
+      setForm(withIds);
+    }
+    setSaved(kept); setError("");
     return true;
   } });
   const found = problems(kind, form), checklist = useMemo(() => publishChecklist(kind, form, files), [kind, form, files]);
@@ -219,15 +237,41 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const salesPanel = item && sales ? <SalesPageEditor tenantId={tenantId} itemId={item.id} initial={sales.landing} reviews={sales.reviews} images={sales.images} disabled={!editable} />
     : <Alert><AlertDescription>{t("sales.needsItem")}</AlertDescription></Alert>;
 
+  const lessonAt = openLesson === null ? -1 : form.lessons.findIndex((lesson) => lesson.key === openLesson);
+  const setStructure = (next: CourseStructure) => { setNotice(""); setForm((current) => ({ ...current, ...next })); };
+  const patchLesson = (key: string, change: Partial<LessonForm>) => { setNotice(""); setForm((current) => ({ ...current, lessons: current.lessons.map((lesson) => (lesson.key === key ? { ...lesson, ...change } : lesson)) })); };
+  if (builder && item && lessonAt >= 0) {
+    const lesson = form.lessons[lessonAt], structure = { levels: form.levels, sections: form.sections, lessons: form.lessons };
+    return <>
+      <LessonScreen key={lesson.key} tenantId={tenantId} lesson={lesson} number={lessonAt + 1} word={form.labels.lesson.trim() || shared("structure.defaults.lesson")} video={lesson.videoUrl.trim() !== "" || videoLessons.has(lesson.key)}
+        disabled={!editable} savedNote={autosave.saving ? t("saving") : !dirty ? t("saved") : found.includes("lessonTitle") ? t("problems.lessonTitle") : ""} files={files} onFiles={setFiles} alerts={alerts}
+        patch={(change) => patchLesson(lesson.key, change)} onBack={() => setOpenLesson(null)}
+        canUp={canMoveLesson(structure, lesson.key, -1)} canDown={canMoveLesson(structure, lesson.key, 1)} onMove={(by) => setStructure(moveLesson(structure, lesson.key, by))}
+        onDuplicate={() => {
+          if (form.lessons.length >= maxCourseLessons) return;
+          const copy = { ...lesson, id: undefined, key: `${lesson.key}-copy-${form.lessons.length}`, title: lesson.title ? shared("lessonScreen.copy", { title: lesson.title }).slice(0, 120) : "", published: false };
+          const next = addLesson(structure, copy, lesson.section), lessons = next.lessons.filter((row) => row.key !== copy.key);
+          lessons.splice(lessons.findIndex((row) => row.key === lesson.key) + 1, 0, next.lessons.find((row) => row.key === copy.key)!);
+          setStructure(ordered({ ...next, lessons })); setOpenLesson(copy.key);
+        }}
+        onRemove={() => { setStructure({ ...structure, lessons: structure.lessons.filter((row) => row.key !== lesson.key) }); setOpenLesson(null); return () => setStructure(structure); }} />
+      <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
+    </>;
+  }
+
   if (builder && item) return <>
-    <ProductBuilderPhone tenantId={tenantId} item={item} form={form} files={files} editable={editable} dirty={dirty} saving={autosave.saving} busy={busy} host={host} backHref={listHref} status={status} alerts={alerts}
+    <CatalogBuilderPhone kind={kind} tenantId={tenantId}
+      setStructure={setStructure} onOpenLesson={setOpenLesson} onVideoLesson={(key) => setVideoLessons((keys) => new Set(keys).add(key))}
+      structure={kind === "course" ? <LessonListEditor value={form} onChange={setStructure} onLabels={(next) => set("labels", next)} disabled={!editable} problems={attempted} tenantId={tenantId} files={files} onFiles={setFiles} /> : undefined}
+      linked={kind === "course" ? <LinkedRecords tenantId={tenantId} record={{ kind: "course", id: item.id }} /> : undefined}
+      progress={kind === "course" && progress ? <ProgressSummaryCard summary={progress} /> : undefined} item={item} form={form} files={files} editable={editable} dirty={dirty} saving={autosave.saving} busy={busy} host={host} backHref={listHref} status={status} alerts={alerts}
       accessLabel={t(`access.choices.${choiceOf(form.visibility)}`)}
       problems={checklist.filter((check) => !check.done).map((check) => ({ key: check.id, text: t(`checks.${check.id}`), at: stepOfCheck(check.id) === "details" ? "details" as const : "files" as const }))}
       set={set} onTitle={(value) => { set("title", value); if (follows && state === "draft") set("slug", nextAddress(form.slug, value, true)); }} onAddress={(value) => { setFollows(false); set("slug", value); }} onFiles={setFiles}
       settle={autosave.settle} onCoverBusy={setCoverBusy} version={() => version.current}
       onCover={(coverFileId, next) => { version.current = next; setItem((current) => current && { ...current, coverFileId, version: next }); }}
       onSave={() => void run("save")} onPublish={() => void run("published")} onUnpublish={() => void run("draft")} onArchive={() => setArchiving(true)}
-      access={accessPanel} sales={salesPanel} discover={<ListInDiscover key={`${state}:${item.visibility}`} tenantId={tenantId} type="product" id={item.id} canEdit={editable} />}
+      access={accessPanel} sales={salesPanel} discover={<ListInDiscover key={`${state}:${item.visibility}`} tenantId={tenantId} type={kind === "course" ? "course" : "product"} id={item.id} canEdit={editable} />}
       library={<CatalogFilePicker tenantId={tenantId} value={form.fileIds} onChange={(next) => set("fileIds", next)} files={files} onFiles={setFiles} disabled={!editable} />}
       preview={<CatalogPreview kind={kind} title={form.title} summary={form.summary} slug={form.slug} host={host} coverSrc={item.coverFileId && writable ? editorCoverSrc(tenantId, item.id, item.coverFileId) : null} />} />
     <ConfirmDialog tone="destructive" open={archiving} onOpenChange={setArchiving} title={t("archiveTitle")} description={t("archiveBody")} cancelLabel={t("cancel")} confirmLabel={t("archive")}

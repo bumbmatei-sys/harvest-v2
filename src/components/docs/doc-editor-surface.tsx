@@ -29,7 +29,7 @@ export type SurfaceStats = ReturnType<typeof contentStats>;
  * (outline, statistics), a handle for the few commands the page needs. Replacing the engine means replacing this component, the folder `editor/`, and the content sanitiser
  * (`engine` and `schema_version` are stored with every page for that day). `theme` is passed for engines that need it; Tiptap follows the shell's colour tokens and ignores it.
  */
-export function DocEditorSurface({ content, readOnly, theme, showToolbar, focusBlock = false, bodyClassName, header, handleRef, onChange, onNewPage, onInsert, mentionSource, onOutline, onStats, extraExtensions = [], slashExclude, mentions = true, label, toolbarExtras, above, insertMedia = {}, basic = false, pasteHtml, onPasteFiles }: {
+export function DocEditorSurface({ content, readOnly, theme, showToolbar, focusBlock = false, bodyClassName, header, handleRef, onChange, onNewPage, onInsert, mentionSource, onOutline, onStats, extraExtensions = [], slashExclude, mentions = true, label, toolbarExtras, above, insertMedia = {}, basic = false, pasteHtml, onPasteFiles, placeholder }: {
   content: DocContent; readOnly: boolean; theme?: "light" | "dark"; showToolbar: boolean; focusBlock?: boolean; bodyClassName: string; header?: React.ReactNode; handleRef: RefObject<SurfaceHandle | null>;
   /** Called after every edit with a reader for the current content (read it only when saving). */
   onChange: (read: () => DocContent) => void;
@@ -40,6 +40,8 @@ export function DocEditorSurface({ content, readOnly, theme, showToolbar, focusB
   toolbarExtras?: readonly ToolbarExtra[]; above?: React.ReactNode;
   /** Phones: what the insert drawer's attachment and media items do in this editor (kinds left out are shown as Coming soon). */
   insertMedia?: Partial<Record<InsertMediaKind, () => void>>;
+  /** The empty page's hint, when the Docs one does not fit. */
+  placeholder?: string;
   /** Personal notes: only what Markdown keeps, and no files or media. */
   basic?: boolean;
   /** Rewrites pasted HTML to what the editor's owner can store. */
@@ -58,7 +60,7 @@ export function DocEditorSurface({ content, readOnly, theme, showToolbar, focusB
   const editor = useEditor({
     immediatelyRender: false, editable: !readOnly, content,
     // eslint-disable-next-line react-hooks/refs -- the callbacks run later, from editor events, never during render
-    extensions: [...docExtensions({ placeholder: t("placeholder"), summary: t("toggleSummary") }), ...extraExtensions, ...(mentions ? [MentionCommand.configure({ source: (q: string) => latest.current.mentionSource(q) })] : []), SlashCommand.configure({ actions: { newPage: (child) => latest.current.onNewPage(child), insert: (kind) => latest.current.onInsert(kind) }, labelOf: (item) => slashLabel(t, item), exclude: slashExclude, phone, openPhone: (range) => { slashRange.current = range; setInserting(true); } })],
+    extensions: [...docExtensions({ placeholder: placeholder ?? t("placeholder"), summary: t("toggleSummary") }), ...extraExtensions, ...(mentions ? [MentionCommand.configure({ source: (q: string) => latest.current.mentionSource(q) })] : []), SlashCommand.configure({ actions: { newPage: (child) => latest.current.onNewPage(child), insert: (kind) => latest.current.onInsert(kind) }, labelOf: (item) => slashLabel(t, item), exclude: slashExclude, phone, openPhone: (range) => { slashRange.current = range; setInserting(true); } })],
     editorProps: { attributes: { "aria-label": label ?? t("pageContent"), role: "textbox", "aria-multiline": "true", class: "docs-prose", ...(theme ? { "data-theme": theme } : {}) },
       ...(pasteHtml ? { transformPastedHTML: pasteHtml } : {}),
       ...(onPasteFiles ? { handlePaste: (_view, event: ClipboardEvent) => filesOnly(event.clipboardData, onPasteFiles), handleDrop: (_view, event: DragEvent) => filesOnly(event.dataTransfer, onPasteFiles) } : {}) },
