@@ -100,7 +100,7 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
         href: c.status === "published" && joined.some((item) => item.slug === c.slug) ? undefined : `/workspaces/${c.tenantId}/communities/${c.id}/edit` }))} />}
       <div className="grid gap-6 lg:grid-cols-2">
         {section(t("joined"), t("joinedEmpty"), joined.map((c) => row(c.slug, c.name, null,
-          <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto"><Link href={`/communities/${c.slug}/forum`} prefetch={false}>{t("open")}</Link></Button>)), "max-lg:hidden")}
+          <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto"><Link href={`/communities/${c.slug}/forum`} prefetch={false} aria-label={t("openNamed", { name: c.name })}>{t("open")}</Link></Button>)), "max-lg:hidden")}
         {section(t("invited"), t("invitedEmpty"), invited.map((invite) => row(invite.inviteId, invite.name,
           <StatusBadge tone="pending" label={t("expires", { date: new Date(invite.expiresAt) })} />,
           <JoinDialog slug={invite.slug} name={invite.name} rules={invite.rulesList} rulesVersion={invite.rulesVersion} questions={invite.joinQuestions}
@@ -122,7 +122,7 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
           {c.appeal?.reply && <p className="text-sm break-words"><span className="font-medium">{t("hostReply")} </span>{c.appeal.reply}</p>}
         </li>), phoneHidden("removed"))}
         {section(t("hosted"), t("hostedEmpty"), hosted.map((c) => row(c.id, c.name, <StatusBadge tone={hostedTone(c.status)} label={t(`status.${c.status}`)} />,
-          <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto"><Link href={`/workspaces/${c.tenantId}/communities/${c.id}/edit`} prefetch={false}>{t("manage")}</Link></Button>)), "max-lg:hidden")}
+          <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto"><Link href={`/workspaces/${c.tenantId}/communities/${c.id}/edit`} prefetch={false} aria-label={t("manageNamed", { name: c.name })}>{t("manage")}</Link></Button>)), "max-lg:hidden")}
       </div>
     </PhoneListHead></div>
   </DiscoverFrame>;
