@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { notify } from "@/lib/toast";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useCrmRequest } from "@/components/crm/request";
+import { VisitorForm } from "@/components/forms/hosted-form";
 import { PublicForm } from "@/components/forms/public-form";
 import { useHomePin } from "@/components/home/use-home-pin";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
@@ -228,14 +229,16 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
     </TabsContent>
 
     <TabsContent value="settings" className="min-w-0"><div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <div inert className="min-w-0 max-lg:hidden" aria-hidden="true"><PublicForm form={form} ministryName={ministryName} idPrefix="settings-preview" /></div>
+      <div inert className="min-w-0 max-lg:hidden" aria-hidden="true">{newsletter ? <PublicForm form={form} ministryName={ministryName} idPrefix="settings-preview" />
+        : <div className="mx-auto max-w-sm"><VisitorForm form={form} ministryName={ministryName ?? null} logoUrl={form.logoUrl} idPrefix="settings-preview" preview embedded /></div>}</div>
       <div className="min-w-0 space-y-3">
         <FormSettingsPanel form={form} destinations={destinations} members={members} onSettings={changeSettings} onDestination={destinationChange} newsletter={newsletter ? { lists: newsletter.lists, onChange: change } : undefined} endPage={mobile ? { title: t("pages.end"), fields: endFields } : undefined} />
         <LinkedRecords tenantId={tenantId} record={{ kind: "form", id: formId }} />
       </div>
     </div></TabsContent>
 
-    <TabsContent value="preview"><div className="mx-auto w-full max-w-3xl" data-preview-tab><PublicForm form={form} ministryName={ministryName} idPrefix="preview" /></div></TabsContent>
+    <TabsContent value="preview"><div className={cn("mx-auto w-full", newsletter ? "max-w-3xl" : "max-w-sm")} data-preview-tab>{newsletter ? <PublicForm form={form} ministryName={ministryName} idPrefix="preview" />
+      : <VisitorForm form={form} ministryName={ministryName ?? null} logoUrl={form.logoUrl} idPrefix="preview" preview embedded />}</div></TabsContent>
     {newsletter && <>
       <TabsContent value="share"><NewsletterSharePanel tenantId={tenantId} formId={formId} title={form.title} address={address} published={published && available} pending={pending} /></TabsContent>
       <TabsContent value="signups"><NewsletterSignupsPanel tenantId={tenantId} formId={formId} initial={newsletter.counts} /></TabsContent></>}

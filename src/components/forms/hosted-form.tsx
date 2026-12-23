@@ -28,11 +28,36 @@ const address = (slug: string) => `/api/f/${encodeURIComponent(slug)}`;
 const kinds: Record<string, "kindChurch" | "kindMinistry" | "kindMissionary"> = { church: "kindChurch", ministry_nonprofit: "kindMinistry", evangelist_missionary: "kindMissionary" };
 const mainButton = "h-13 w-full rounded-full text-base font-semibold";
 
-function Logo({ manifest, className }: { manifest: Manifest; className: string }) {
-  const src = manifest.ministry?.logo ? `/@${encodeURIComponent(manifest.ministry.handle)}/photo` : manifest.logoUrl;
+function Logo({ src, name, className }: { src: string; name: string; className: string }) {
   return src ? <img src={src} alt="" className={cn("rounded-full object-cover", className)} />
-    : <span aria-hidden="true" className={cn("grid place-items-center rounded-full font-semibold", className)} style={{ background: FORM_ART.logo, color: FORM_ART.tick }}>{initialsOf(manifest.ministryName ?? manifest.title)}</span>;
+    : <span aria-hidden="true" className={cn("grid place-items-center rounded-full font-semibold", className)} style={{ background: FORM_ART.logo, color: FORM_ART.tick }}>{initialsOf(name)}</span>;
 }
+const logoOf = (manifest: Manifest) => ({ src: manifest.ministry?.logo ? `/@${encodeURIComponent(manifest.ministry.handle)}/photo` : manifest.logoUrl, name: manifest.ministryName ?? manifest.title });
+
+/**
+ * The form screen itself: cover, logo, ministry, title and the questions in the shared form look. The visitor's page and the editor's preview are
+ * both this, so what the ministry sees is what a visitor gets. The page follows the device and draws its own background, so the form's theme and
+ * background choices are not applied.
+ */
+export function VisitorForm({ form, ministryName, logoUrl, idPrefix, preview, embedded, onSubmit, formKey }: {
+  form: FormDefinition; ministryName: string | null; logoUrl: string; idPrefix: string; preview: boolean; embedded?: boolean; onSubmit?: (answers: FormAnswers) => void | Promise<void>; formKey?: string;
+}) {
+  const shown: FormDefinition = { ...form, settings: { ...form.settings, theme: "light", background: "plain" } };
+  return <VisitorFrame screen="form" cover={form.cover} embedded={embedded} over={<Logo src={logoUrl} name={ministryName ?? form.title} className={cn("size-20 text-lg ring-4 ring-background", !embedded && "sm:ring-card")} />}>
+    <div className="flex flex-col gap-5" data-hosted-form="">
+      <header className="flex flex-col items-center gap-2 text-center">
+        {ministryName && <p className="text-sm font-medium text-muted-foreground">{ministryName}</p>}
+        <h1 className="text-2xl font-bold tracking-tight text-balance break-words">{recall(form.title, form, {})}</h1>
+        {form.description && <p className="text-sm whitespace-pre-line text-muted-foreground">{recall(form.description, form, {})}</p>}
+      </header>
+      {/* The shared form look; the ministry's own button colour, where it chose one, stays. */}
+      <div data-form-look="" {...(form.settings.buttonColor === "primary" ? {} : { "data-accent-action": "" })}>
+        <PublicForm key={formKey} form={shown} ministryName={ministryName} idPrefix={idPrefix} preview={preview} onSubmit={onSubmit} header={false} frameClassName="flex flex-col gap-4" />
+      </div>
+    </div>
+  </VisitorFrame>;
+}
+
 /** The heading of a finished screen takes focus, so a screen reader says it. */
 function Heading({ children }: { children: string }) {
   const ref = useRef<HTMLHeadingElement>(null);
@@ -62,12 +87,13 @@ function Thanks({ manifest, definition, answers, onAgain }: { manifest: Manifest
     <div role="status" data-form-done="" className="text-center">
       <Heading>{title}</Heading>{line && <Line>{line}</Line>}
       {manifest.ministryName && <div className="mt-6.5 flex items-center gap-3.5 rounded-[22px] bg-card px-4 py-3.5 text-left shadow-soft sm:bg-muted sm:shadow-none" data-form-ministry="">
-        <Logo manifest={manifest} className="size-12 shrink-0 text-base" />
+        <Logo {...logoOf(manifest)} className="size-12 shrink-0 text-base" />
         <span className="min-w-0"><span className="block break-words text-base font-semibold">{manifest.ministryName}</span>{sub && <span className="block text-sm text-muted-foreground">{sub}</span>}</span>
       </div>}
       {page && <Button asChild className={cn(mainButton, "mt-4 bg-foreground text-background hover:bg-foreground/90")}><a href={`/@${encodeURIComponent(page.handle)}`}>{t("visit")}</a></Button>}
-      <Button type="button" variant="ghost" onClick={onAgain}
-        className={cn(page ? "mt-2.5 h-13 w-full rounded-full bg-muted text-base font-semibold sm:h-11 sm:bg-transparent" : cn(mainButton, "mt-4 bg-foreground text-background hover:bg-foreground/90 hover:text-background"))}>{t("again")}</Button>
+      {/* The ministry's own "submit another response" switch. */}
+      {manifest.settings.showResubmit && <Button type="button" variant="ghost" onClick={onAgain}
+        className={cn(page ? "mt-2.5 h-13 w-full rounded-full bg-muted text-base font-semibold sm:h-11 sm:bg-transparent" : cn(mainButton, "mt-4 bg-foreground text-background hover:bg-foreground/90 hover:text-background"))}>{t("again")}</Button>}
     </div>
   </VisitorFrame>;
 }
@@ -106,10 +132,9 @@ export function HostedForm({ slug }: { slug: string }) {
   if (state === "loading") return <Loading />;
   if (state !== "ready" || !manifest) return <Closed busy={state === "busy"} />;
 
-  // The page follows the visitor's device, the form with it, and the drawing gives the background.
   const definition: FormDefinition = { kind: "crm-form-v1", revision: 1, updatedAt: "", title: manifest.title, description: manifest.description, cover: manifest.cover, logoUrl: manifest.logoUrl, destination: null,
     endTitle: manifest.endTitle, endBody: manifest.endBody, blocks: manifest.blocks.map((block) => ({ ...block, mapTo: null })),
-    settings: { ownerId: null, labels: [], landing: "build", ...manifest.settings, theme: "light", background: "plain" },
+    settings: { ownerId: null, labels: [], landing: "build", ...manifest.settings },
     ...(manifest.newsletter ? { newsletter: { listIds: [], ...manifest.newsletter } } : {}) };
 
   async function submit(answers: FormAnswers) {
@@ -120,19 +145,6 @@ export function HostedForm({ slug }: { slug: string }) {
 
   if (sent) return <Thanks manifest={manifest} definition={definition} answers={sent} onAgain={() => setSent(null)} />;
 
-  return <VisitorFrame screen="form" cover={manifest.cover} over={<Logo manifest={manifest} className="size-20 text-lg ring-4 ring-background sm:ring-card" />}>
-    <div className="flex flex-col gap-5" data-hosted-form="">
-      <header className="flex flex-col items-center gap-2 text-center">
-        {manifest.ministryName && <p className="text-sm font-medium text-muted-foreground">{manifest.ministryName}</p>}
-        <h1 className="text-2xl font-bold tracking-tight text-balance break-words">{recall(manifest.title, definition, {})}</h1>
-        {manifest.description && <p className="text-sm whitespace-pre-line text-muted-foreground">{recall(manifest.description, definition, {})}</p>}
-      </header>
-      {/* The shared form look; the ministry's own button colour, where it chose one, stays. */}
-      <div data-form-look="" {...(manifest.settings.buttonColor === "primary" ? {} : { "data-accent-action": "" })}>
-        {/* Keyed by the wording, so a changed wording starts again with the box unticked. */}
-        <PublicForm key={manifest.newsletter?.wordingVersion ?? "form"} form={definition} ministryName={manifest.ministryName} idPrefix="form" preview={false} onSubmit={submit} header={false}
-          frameClassName="flex flex-col gap-4" />
-      </div>
-    </div>
-  </VisitorFrame>;
+  // Keyed by the wording, so a changed wording starts again with the box unticked.
+  return <VisitorForm form={definition} ministryName={manifest.ministryName} logoUrl={logoOf(manifest).src} idPrefix="form" preview={false} onSubmit={submit} formKey={manifest.newsletter?.wordingVersion ?? "form"} />;
 }

@@ -15,7 +15,10 @@ test("a published form is a page a visitor can send, twice; then thank you; anyt
   const api = `/api/workspaces/${tenant}/crm/forms`;
   const { id } = await (await page.request.post(api, { headers, data: { template: "visitor", destination: { type: "people" } } })).json();
   const slug = `door-${Date.now().toString(36)}`;
-  const { definition } = await (await page.request.get(`${api}/${id}`)).json();
+  let { definition } = await (await page.request.get(`${api}/${id}`)).json();
+  definition.settings.showResubmit = true;
+  expect((await page.request.put(`${api}/${id}`, { headers, data: { definition, revision: definition.revision } })).ok()).toBe(true);
+  ({ definition } = await (await page.request.get(`${api}/${id}`)).json());
   expect((await page.request.post(`${api}/${id}/publication`, { headers, data: { action: "publish", slug, revision: definition.revision } })).ok()).toBe(true);
 
   const guest = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, reducedMotion: "reduce", colorScheme: "dark", extraHTTPHeaders: { "x-forwarded-for": "198.51.100.42" } });
@@ -71,6 +74,17 @@ test("a published form is a page a visitor can send, twice; then thank you; anyt
   await axe();
   await shot("thanks-page");
   await visitor.unroute(`**/api/f/${slug}`);
+
+  // With the switch off, no second response is offered.
+  ({ definition } = await (await page.request.get(`${api}/${id}`)).json());
+  definition.settings.showResubmit = false;
+  expect((await page.request.put(`${api}/${id}`, { headers, data: { definition, revision: definition.revision } })).ok()).toBe(true);
+  ({ definition } = await (await page.request.get(`${api}/${id}`)).json());
+  expect((await page.request.post(`${api}/${id}/publication`, { headers, data: { action: "publish", slug, revision: definition.revision } })).ok()).toBe(true);
+  await visitor.reload();
+  await send("Fourth Guest");
+  await expect(visitor.getByRole("heading", { name: "Thank you, Fourth" })).toBeVisible();
+  await expect(visitor.getByRole("button", { name: "Fill in again" })).toHaveCount(0);
 
   // Too many tries is one more line on the same screen.
   await visitor.route(`**/api/f/${slug}`, (route) => route.fulfill({ status: 429, json: { error: "rate_limited" } }));

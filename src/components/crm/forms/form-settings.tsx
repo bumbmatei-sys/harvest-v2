@@ -111,11 +111,12 @@ export function FormSettingsPanel({ form, destinations, members, onSettings, onD
       {s.layout === "paged" && <Row label={t("layout.startLabel")} htmlFor="set-start"><Input id="set-start" className="min-h-11" value={s.startLabel} maxLength={formLimits.button} onChange={(e) => onSettings((x) => ({ ...x, startLabel: e.target.value }), "start")} /></Row>}
     </Section>
     <Section id="colors" title={t("colors.title")} open={open.colors} onOpen={set("colors")}>
-      <Segmented label={t("colors.title")} value={s.theme} onChange={(theme) => onSettings((x) => ({ ...x, theme }))}
+      {/* The form's own page follows the visitor's device and draws its background; only a sign-up's separate address still uses these two. */}
+      {newsletter && <><Segmented label={t("colors.title")} value={s.theme} onChange={(theme) => onSettings((x) => ({ ...x, theme }))}
         options={[{ value: "light", label: t("colors.light"), icon: <Sun className="size-4" aria-hidden="true" /> }, { value: "dark", label: t("colors.dark"), icon: <Moon className="size-4" aria-hidden="true" /> }]} />
       <div role="radiogroup" aria-label={t("colors.background")} className="space-y-2"><p className="text-sm text-muted-foreground">{t("colors.background")}</p>
         <div className="flex flex-wrap gap-1">{backgroundIds.map((id) => <button key={id} type="button" role="radio" aria-checked={s.background === id} aria-label={t(`colors.backgrounds.${id}`)} onClick={() => onSettings((x) => ({ ...x, background: id }))}
-          className="flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><span className={cn("size-8 rounded-full border", backgroundClass[id], s.background === id && "ring-2 ring-primary ring-offset-2 ring-offset-card")} /></button>)}</div></div>
+          className="flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><span className={cn("size-8 rounded-full border", backgroundClass[id], s.background === id && "ring-2 ring-primary ring-offset-2 ring-offset-card")} /></button>)}</div></div></>}
       <div role="radiogroup" aria-label={t("colors.button")} className="space-y-2"><p className="text-sm text-muted-foreground">{t("colors.button")}</p>
         <div className="flex flex-wrap gap-1">{buttonColorIds.map((id) => <button key={id} type="button" role="radio" aria-checked={s.buttonColor === id} aria-label={t(`colors.buttons.${id}`)} onClick={() => onSettings((x) => ({ ...x, buttonColor: id }))}
           className="flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><span className={cn("size-8 rounded-full border", buttonClass[id].split(" ")[0], s.buttonColor === id && "ring-2 ring-primary ring-offset-2 ring-offset-card")} /></button>)}</div></div>
