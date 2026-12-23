@@ -36,7 +36,10 @@ export function PhonePageTitle({ pathname }: { pathname: string }) {
       if (!box.width) return;
       const before = box.left - all.left, after = all.right - box.right;
       // Centring never takes the room the words need: the title moves off centre first, and is cut only when it cannot fit at all.
-      const words = own.querySelector<HTMLElement>("[data-title-words]")?.scrollWidth ?? 0, spare = Math.max(0, box.width - words);
+      const words = own.querySelector("[data-title-words]"), range = document.createRange();
+      if (words) range.selectNodeContents(words);
+      // The text's own width, rounded up: scrollWidth rounds to the nearest pixel, and a third of a pixel short is already "…".
+      const spare = Math.max(0, box.width - (words ? Math.ceil(range.getBoundingClientRect().width) : 0));
       setInset({ left: Math.min(spare, Math.max(0, after - before)), right: Math.min(spare, Math.max(0, before - after)) });
     };
     measure();

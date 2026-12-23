@@ -468,7 +468,8 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
         {pills && dock?.tab && !unifiedPhone && <PhoneSectionPills tab={dock.tab} />}
         {phone && pills && unifiedPhone && selected && (compactActive === "home" ? <PhoneHomeSearchRow customizeHref={`/workspaces/${selected}/home`} tabs={phone.tabs} tenantId={selected} apps={searchApps} /> : null)}
         {phoneShell && !pills && <PhonePageTitle pathname={pathname} />}
-        <ShellHeaderSlot className={phoneShell ? "max-lg:empty:hidden" : undefined} />
+        {/* Beside a phone title the actions are only as wide as their buttons: the title has the rest of the bar. */}
+        <ShellHeaderSlot className={phoneShell ? cn("max-lg:empty:hidden", !pills && "max-lg:flex-none") : undefined} />
         {(header?.search || header?.actions || workspace) && <div className={cn("ml-auto flex min-w-0 items-center gap-2", phone && !header?.search && !header?.actions && "max-lg:hidden")}>
           {header?.search && <div role="search" aria-label={t("pageSearch")} data-shell-header-search className="min-w-0 max-w-64 flex-1">{header.search}</div>}
           {header?.actions && <div role="group" aria-label={t("pageActions")} data-shell-header-actions className="flex shrink-0 items-center gap-2">{header.actions}</div>}
