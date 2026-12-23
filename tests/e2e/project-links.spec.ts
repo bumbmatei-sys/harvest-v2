@@ -37,7 +37,9 @@ test("link records to a project and a project to a person, then remove and undo"
   const api = `/api/workspaces/${tenant}`, root = `/workspaces/${tenant}`;
   const project = (await post(`${api}/campaigns`, { name: "Winter outreach", type: "conference" }, { "Idempotency-Key": randomUUID() })).id;
   const person = (await post(`${api}/contacts`, { name: "Synthetic speaker" })).id;
-  await post(`${api}/docs`, { title: "Run sheet" });
+  const doc = (await post(`${api}/docs`, { title: "Run sheet" })).id;
+  const event = randomUUID(), startsAt = new Date(Date.now() + 7 * 86_400_000), endsAt = new Date(startsAt.getTime() + 3_600_000);
+  expect((await page.request.put(`${api}/events/${event}`, { headers: { origin }, data: { version: 0, title: "Volunteer evening", timeZone: "UTC", startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() } })).ok()).toBe(true);
 
   await page.goto(`${root}/campaigns/${project}`);
   const section = page.locator("[data-linked-records]");
@@ -62,7 +64,11 @@ test("link records to a project and a project to a person, then remove and undo"
     await expect(page.getByRole("dialog").getByRole("combobox").first()).toBeVisible();
     await settleForAxe(page);
     expect((await new AxeBuilder({ page }).include("[data-linked-add]").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations, `add ${width}`).toEqual([]);
-    await page.screenshot({ path: `audit-shots/links-add-${width}.png` });
+    for (const mode of ["light", "dark"] as const) {
+      await page.evaluate((value) => { document.documentElement.dataset.theme = value; document.documentElement.classList.toggle("dark", value === "dark"); }, mode);
+      await page.screenshot({ path: `audit-shots/links-add-${width}-${mode}.png` });
+    }
+    await page.evaluate(() => { document.documentElement.dataset.theme = "light"; document.documentElement.classList.remove("dark"); });
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
   }
@@ -78,4 +84,26 @@ test("link records to a project and a project to a person, then remove and undo"
   await page.getByRole("option", { name: "Winter outreach" }).click();
   await expect(section.getByRole("link", { name: "Winter outreach" })).toBeVisible();
   await pictures(page, "person");
+
+  // The same link from the event: add the project there, then read it from the document's menu.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`${root}/events/${event}`);
+  await section.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByRole("option", { name: "Winter outreach" }).click();
+  await expect(section.getByRole("link", { name: "Winter outreach" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await pictures(page, "event");
+
+  for (const [width, mode] of [[1280, "light"], [390, "dark"]] as const) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
+    await page.goto(`${root}/docs/${doc}`);
+    await page.getByRole("button", { name: "Doc settings" }).filter({ visible: true }).first().click();
+    await page.getByRole("button", { name: "Projects", exact: true }).click();
+    const card = page.locator("[data-doc-projects]");
+    await expect(card.getByRole("link", { name: "Winter outreach" })).toBeVisible();
+    await settleForAxe(page);
+    expect((await new AxeBuilder({ page }).include("[data-doc-projects] [data-linked-records]").withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations, `doc ${width}`).toEqual([]);
+    await page.screenshot({ path: `audit-shots/links-doc-${width}-${mode}.png` });
+  }
 });

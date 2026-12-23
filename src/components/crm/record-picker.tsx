@@ -2,7 +2,7 @@
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command";
+import { Command, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useCrmRequest } from "./request";
 
@@ -54,17 +54,20 @@ export function RecordPicker({ endpoint, toItem, exclude = [], trigger, title, p
     return () => { clearTimeout(first); clearTimeout(timer.current); };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per mount
   }, []);
+  const creating = Boolean(onCreate && createLabel && query.trim() && !exact);
+  const nothing = !visible.length && !creating;
   const list = <Command shouldFilter={false} label={title} className={inline ? "h-auto rounded-xl border" : undefined}>
     <CommandInput value={query} onValueChange={(value) => { setQuery(value); search(value); }} placeholder={placeholder} disabled={busy} />
-    <CommandList aria-busy={loading}>
+    {/* Said beside the list: a listbox may hold only options. */}
+    {nothing && <p role="status" className="px-3 py-6 text-center text-sm text-muted-foreground">{loading ? t("searching") : (!query.trim() && noneLabel) || emptyLabel}</p>}
+    <CommandList aria-busy={loading} className={nothing ? "hidden" : undefined}>
       {error && <p role="alert" className="px-3 py-2 text-xs text-destructive">{error}</p>}
-      {loading && !visible.length ? <p role="status" className="px-3 py-6 text-center text-sm text-muted-foreground">{t("searching")}</p> : <CommandEmpty>{(!query.trim() && noneLabel) || emptyLabel}</CommandEmpty>}
       {visible.length > 0 && <CommandGroup>
         {visible.map((item) => <CommandItem key={item.id} value={item.id} className={inline ? "min-h-11" : undefined} disabled={busy} onSelect={() => void run(() => onSelect(item))}>
           <span className="min-w-0 flex-1 truncate">{item.label}</span>{item.hint && <span className="ml-2 truncate text-xs text-muted-foreground">{item.hint}</span>}
         </CommandItem>)}
       </CommandGroup>}
-      {onCreate && createLabel && query.trim() && !exact && <><CommandSeparator /><CommandGroup>
+      {onCreate && createLabel && creating && <><CommandSeparator /><CommandGroup>
         <CommandItem value={`create:${query}`} disabled={busy} onSelect={() => void run(() => onCreate(query.trim()))}><Plus aria-hidden="true" />{createLabel(query.trim())}</CommandItem>
       </CommandGroup></>}
     </CommandList>

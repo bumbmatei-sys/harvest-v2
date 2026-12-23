@@ -310,7 +310,7 @@ test("volunteers: rota, teams, requests and availability; desktop and phone, lig
   await scheme(page, "light");
   await page.setViewportSize({ width: 1280, height: 900 });
   await invite.getByRole("checkbox").first().uncheck();
-  await invite.getByLabel("Or choose a member").selectOption("");
+  await invite.getByLabel("Member", { exact: true }).selectOption("");
   await invite.getByLabel("Email").fill("new.helper@example.invalid");
   const views = async (name: string) => {
     for (const width of [1440, 390]) {
