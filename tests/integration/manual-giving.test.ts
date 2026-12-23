@@ -243,4 +243,16 @@ it("exports the gifts on screen and one row per donor for a year, for owners and
   await expect(exportDonorYear(db, owner, tenant, { year: "24" })).rejects.toThrow();
   const audits = (await fixture.admin.query("select action from audit_logs where tenant_id = $1 and action in ('giving.gifts.export', 'giving.donors.export') order by action", [tenant])).rows;
   expect(audits.map((row) => row.action)).toEqual(["giving.donors.export", "giving.donors.export", "giving.gifts.export"]);
+
+  // Found by who gave, on screen and in the file: by name, typed name, whole address or its domain.
+  const found = async (q: string, user = owner) => (await listMinistryLedger(db, user, tenant, { type: "income", q })).entries.map((entry) => entry.id);
+  expect(await found("export donor")).toEqual(expect.arrayContaining([first.id]));
+  expect(await found("export-donor@example.invalid")).toEqual(expect.arrayContaining([first.id]));
+  expect(await found("@example.invalid")).toEqual(expect.arrayContaining([first.id]));
+  expect(await found("Typed Na")).toEqual(expect.arrayContaining([refunded.id]));
+  expect(await found("export-donor@example")).not.toContain(first.id);
+  expect((await rows(await exportGifts(db, owner, tenant, { q: "export-donor@example.invalid" }))).rows.map((row) => row[1])).toEqual(["'=Export Donor", "'=Export Donor"]);
+  // The phone's Recent view orders by when a gift was recorded, and so does its file.
+  const recent = await rows(await exportGifts(db, owner, tenant, { q: "Export marker", sort: "recent" }));
+  expect(recent.rows.map((row) => row[3])).toEqual(["'-9.00", "9.00", "7.00", "3.00", "12.50"]);
 });

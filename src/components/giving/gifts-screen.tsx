@@ -153,7 +153,9 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
 
   // Files for the books: the list as it is searched now, and one row per donor for a year.
   const year = new Date().getUTCFullYear();
-  const exports = [{ id: "gifts", label: t("export.gifts"), href: `${giving}/gifts/export${needle ? `?q=${encodeURIComponent(needle)}` : ""}` },
+  // The file follows the screen: its search, and the phone's Recent order.
+  const asShown = new URLSearchParams({ ...(needle ? { q: needle } : {}), ...(unified && recent ? { sort: "recent" } : {}) }).toString();
+  const exports = [{ id: "gifts", label: t("export.gifts"), href: `${giving}/gifts/export${asShown ? `?${asShown}` : ""}` },
     ...[year, year - 1, year - 2].map((value) => ({ id: `year-${value}`, label: t("export.year", { year: String(value) }), href: `${giving}/donor-year-export?year=${value}` }))];
   const exportMenu = <DropdownMenu>
     <DropdownMenuTrigger asChild><Button variant="outline" className="min-h-11 lg:min-h-9" data-gifts-export=""><Download aria-hidden="true" />{t("export.action")}</Button></DropdownMenuTrigger>

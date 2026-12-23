@@ -1,10 +1,11 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { campaigns, ministryExpenses } from "../db/schema";
 import { message } from "../i18n/messages";
 import { budgetCurrencyOf } from "../lib/campaign-budget";
 import { uuidInput } from "../lib/contact-input";
+import { can } from "../lib/permissions";
 import { budgetCategories, type BudgetCategory } from "../lib/campaign-budget";
 import { CSV_BOM, CSV_MAX_ROWS, csvLine } from "../lib/csv";
 import { centsInput, fundraisingCurrencies, idempotencyKeyInput, looksLikeAccountNumber, centsText } from "../lib/fundraising";
@@ -13,6 +14,7 @@ import { audit, changedFields } from "./audit";
 import { workFingerprint } from "./jobs/primitives";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
+import { giftDonorSearch } from "./giving-history";
 import { mayRead } from "./home-overview";
 
 const category = z.string().trim().min(1).max(80);
@@ -189,13 +191,14 @@ const ledgerOrder = sql`entry_date desc, entry_type, id`;
 const isBudgetCategory = (value: string): value is BudgetCategory => (budgetCategories as readonly string[]).includes(value);
 const categoryName = (value: string) => isBudgetCategory(value) ? message(`Money.categories.${value}`) : value;
 
-/** A ledger row the search text finds: note, category (also by its readable name), currency, amount, fundraiser, and the project's name for a reader of projects. */
-export function matches(tenantId: string, q: string, projects: boolean) {
+/** A ledger row the search text finds: note, category (also by its readable name), currency, amount, fundraiser, the project's name for a reader of projects, and `donor`. */
+export function matches(tenantId: string, q: string, projects: boolean, donor?: SQL) {
   const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
   const named = budgetCategories.filter((key) => categoryName(key).toLowerCase().includes(q.toLowerCase()));
   return sql`(note ilike ${like} or category ilike ${like} ${named.length ? sql`or category in (${sql.join(named.map((key) => sql`${key}`), sql`, `)})` : sql.empty()} or currency ilike ${like} or to_char(amount_cents / 100.0, 'FM999999999990.00') like ${like}
     or exists (select 1 from public.fundraising_campaigns f where f.tenant_id = ${tenantId} and f.id = "fundraisingId" and f.title ilike ${like})
-    ${projects ? sql`or exists (select 1 from public.campaigns c where c.tenant_id = ${tenantId} and c.id = "campaignId" and c.name ilike ${like})` : sql.empty()})`;
+    ${projects ? sql`or exists (select 1 from public.campaigns c where c.tenant_id = ${tenantId} and c.id = "campaignId" and c.name ilike ${like})` : sql.empty()}
+    ${donor ? sql`or ${donor}` : sql.empty()})`;
 }
 
 /** Months the chart covers: the filtered period, or the 12 months up to this one without a date filter; at most the latest 120 months. */
@@ -212,11 +215,13 @@ export function listMinistryLedger(db: Database, userId: string, workspace: stri
     const campaignFilter = filters.campaignId ? sql`and c.id = ${filters.campaignId}::uuid` : sql.empty();
     const budgetCategoryFilter = filters.category ? sql`and l.category = ${filters.category}` : sql.empty();
     const supportedCurrencies = sql.join(fundraisingCurrencies.map(currency => sql`${currency}`), sql`, `);
+    // Gifts are searched by who gave only by someone who may see that.
+    const donor = q && filters.type === "income" && can(access, "giving:read_donors") && can(access, "contacts:read") ? await giftDonorSearch(tenantId, q) : undefined;
     // One statement keeps the page, count, totals and chart figures on the same database snapshot. The chart figures count exactly what the
     // totals count (signed gifts and reversals as income, expenses unless voided), per currency, and are never added across currencies.
     const { rows: [page] } = await tx.execute<LedgerPage>(sql`
       with filtered as (${filteredLedger(tenantId, filters)}),
-      matched as (select * from filtered ${q ? sql`where ${matches(tenantId, q, mayRead(tenantId, access, "campaigns:read"))}` : sql.empty()}),
+      matched as (select * from filtered ${q ? sql`where ${matches(tenantId, q, mayRead(tenantId, access, "campaigns:read"), donor)}` : sql.empty()}),
       page as (select ${rowColumns}, entry_date, entry_type from matched order by ${ledgerOrder} limit ${limit} offset ${offset}),
       currency_totals as (
         select currency,

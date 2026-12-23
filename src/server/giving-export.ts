@@ -8,7 +8,7 @@ import { CSV_BOM, CSV_MAX_ROWS, csvLine } from "../lib/csv";
 import { centsText } from "../lib/fundraising";
 import { can } from "../lib/permissions";
 import { readIdentifiers } from "./crm-identifiers";
-import { giftAttribution, giftContact, requireGivingContactAccess, supporterName } from "./giving-history";
+import { giftAttribution, giftContact, giftDonorSearch, requireGivingContactAccess, supporterName } from "./giving-history";
 import { filteredLedger, matches } from "./ministry-ledger";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
@@ -16,7 +16,7 @@ import { withTenant } from "./tenancy";
 // Gift files for owners and admins: the Gifts list as filtered on screen, and one row per donor for a year. A gift without a name stays anonymous, as on
 // screen. Cells are formula-safe (csvLine), every download is audited, and e-mail addresses are opened for the file under the export purpose.
 
-const giftsInput = z.object({ q: z.string().trim().max(100).default("") }).strict();
+const giftsInput = z.object({ q: z.string().trim().max(100).default(""), sort: z.enum(["recent"]).optional() }).strict();
 const yearInput = z.object({ year: z.string().regex(/^(19|20)\d{2}$/).transform(Number) }).strict();
 
 const asDonorReader = <T>(db: Database, user: string, workspace: string, run: (tx: Transaction, tenant: string) => Promise<T>) =>
@@ -29,8 +29,8 @@ const asDonorReader = <T>(db: Database, user: string, workspace: string, run: (t
 type Gift = { id: string; kind: "gift" | "reversal"; date: string; currency: string; amountCents: string; method: string | null; reference: string | null;
   project: string | null; fundraiser: string | null; correctionOf: string | null; contactId: string | null; donor: string | null; reversed: boolean; reason: string | null };
 
-/** The gift entries named by `ids` (a subquery over the ledger's income rows), with their donor and readable names, newest first. */
-function gifts(tx: Transaction, tenant: string, ids: ReturnType<typeof sql>) {
+/** The gift entries named by `ids` (a subquery over the ledger's income rows), with their donor and readable names, newest first; `recent` orders by when they were recorded, as the phone's Recent view does. */
+function gifts(tx: Transaction, tenant: string, ids: ReturnType<typeof sql>, recent = false) {
   return tx.execute<Gift>(sql`
     select g.id, g.kind, g.gift_date::text as date, g.currency, g.amount_cents::text as "amountCents",
       coalesce(g.method_label, original.method_label) as method, coalesce(g.reference, original.reference) as reference,
@@ -45,7 +45,7 @@ function gifts(tx: Transaction, tenant: string, ids: ReturnType<typeof sql>) {
     left join public.giving_ledger_entries reversal on reversal.kind = 'reversal' and reversal.tenant_id = g.tenant_id and reversal.correction_of = g.id
     left join public.contacts c on c.tenant_id = g.tenant_id and c.id = ${giftContact} and c.erased_at is null
     where g.tenant_id = ${tenant} and g.id in (${ids})
-    order by g.gift_date desc, g.id
+    order by ${recent ? sql`g.confirmed_at desc` : sql`g.gift_date desc`}, g.id
     limit ${CSV_MAX_ROWS + 1}
   `);
 }
@@ -63,9 +63,10 @@ const column = (key: "date" | "donor" | "email" | "amount" | "currency" | "metho
 
 export function exportGifts(db: Database, user: string, workspace: string, raw: unknown) {
   return asDonorReader(db, user, workspace, async (tx, tenant) => {
-    const { q } = giftsInput.parse(raw);
+    const { q, sort } = giftsInput.parse(raw);
     // The same rows the Gifts screen lists: the ledger's income, narrowed by its own search.
-    const { rows } = await gifts(tx, tenant, sql`select id from (${filteredLedger(tenant, { type: "income" })}) listed ${q ? sql`where ${matches(tenant, q, true)}` : sql.empty()}`);
+    const donor = q ? await giftDonorSearch(tenant, q) : undefined;
+    const { rows } = await gifts(tx, tenant, sql`select id from (${filteredLedger(tenant, { type: "income" })}) listed ${q ? sql`where ${matches(tenant, q, true, donor)}` : sql.empty()}`, sort === "recent");
     if (rows.length > CSV_MAX_ROWS) throw tooMany();
     const addresses = await emails(tx, tenant, user, rows);
     const receipts = new Map((await tx.execute<{ id: string; number: string }>(sql`select entry_id::text as id, number::text as number from public.giving_receipt_numbers where tenant_id = ${tenant} and entry_id is not null`)).rows
