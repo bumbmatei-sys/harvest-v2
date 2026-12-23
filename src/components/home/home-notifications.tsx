@@ -1,9 +1,10 @@
 /** Derived from Shadcn UI Kit item dashboard-dropdown2 (premium), registry retrieved 2026-12-04, approved 2026-12-03 (Harvest Mobile M3). Kit code; local changes: docs/ui-sources.md. */
 "use client";
 
+import { churchListingHref } from "@/lib/church-listing-href";
 import * as React from "react";
 import Link from "next/link";
-import { AlarmClock, CheckCheck, ChevronRight, Clock, ListChecks, type LucideIcon } from "lucide-react";
+import { AlarmClock, CheckCheck, ChevronRight, Clock, ListChecks, type LucideIcon, Church } from "lucide-react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,7 @@ const icons = { task_assigned: ListChecks, task_due: Clock, task_overdue: AlarmC
  * The member's latest notifications on the phone Home: the kit's notification rows (icon, title, time and type, unread dot) in the prototype's
  * card, and "Mark all as read" under them. Reads and marks through the existing notification endpoint (the shell bell's), so both stay in step.
  */
-export function HomeNotifications({ tenantId, initial, sheets }: { tenantId: string; initial: { items: OverviewNotification[]; unread: number }; /** The unified phone: a tap opens a sheet (Open, Mark as read). */ sheets?: boolean }) {
+export function HomeNotifications({ tenantId, initial, sheets, listing }: { tenantId: string; initial: { items: OverviewNotification[]; unread: number }; /** The church listing waiting for its owner, first in the list. */ listing?: { hidden: boolean; since: string }; /** The unified phone: a tap opens a sheet (Open, Mark as read). */ sheets?: boolean }) {
   const t = useTranslations("MinistryHome");
   const request = useRequest();
   const [items, setItems] = React.useState(initial.items);
@@ -37,14 +38,17 @@ export function HomeNotifications({ tenantId, initial, sheets }: { tenantId: str
 
   return (
     <Card data-home-notifications className="gap-0 overflow-hidden rounded-2xl py-0 [[data-unified-phone]_&]:max-lg:rounded-[17px]">
+      {listing && <ul className={cn(items.length > 0 && "border-b")} data-home-listing={listing.hidden ? "hidden" : "due"}>
+        <NoticeRow href={churchListingHref(`/workspaces/${tenantId}`)} icon={Church} title={t(listing.hidden ? "listing.hidden" : "listing.due")} type={t("listing.type")} createdAt={listing.since} unread={false} />
+      </ul>}
       <NotificationRows tenantId={tenantId} items={items} sheets={sheets} />
       {error && <p role="alert" className="text-destructive border-t px-3.5 py-2 text-xs">{error}</p>}
-      <div className={cn("flex justify-end px-1.5 [[data-unified-phone]_&]:max-lg:hidden", items.length > 0 && "border-t")}>
+      {!(listing && unread === 0) && <div className={cn("flex justify-end px-1.5 [[data-unified-phone]_&]:max-lg:hidden", items.length > 0 && "border-t")}>
         <Button variant="ghost" onClick={() => void markAllRead()} disabled={unread === 0 || busy} className="text-muted-foreground text-xs font-normal">
           {unread > 0 && <CheckCheck aria-hidden="true" />}
           {unread > 0 ? t("markAllRead") : t("allCaughtUp")}
         </Button>
-      </div>
+      </div>}
     </Card>
   );
 }

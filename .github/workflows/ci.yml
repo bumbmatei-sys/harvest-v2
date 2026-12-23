@@ -39,6 +39,9 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 env:
   NEXT_TELEMETRY_DISABLED: '1'
+  # The type check inside `next build` needs more than Node's default 4 GB (22 Dec 2026: 4.0 GB on ui-rework, 4.7 GB with U05; out of memory on #856).
+  # Workflow-wide, so build, typecheck and every browser shard (scripts/e2e-server.ts builds too) get it.
+  NODE_OPTIONS: --max-old-space-size=8192
 jobs:
   quality:
     name: ${{ matrix.check }}
