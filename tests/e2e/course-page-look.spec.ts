@@ -73,11 +73,18 @@ test("a course page: facts, lessons without ids, teacher, one free action; a pri
     await expect(anon.getByRole("heading", { name: "Anna Meyer", level: 1 })).toBeVisible();
     await expect(anon.locator("[data-author-item]")).toHaveCount(3);
     // The person's own photo, not initials.
-    await expect(anon.locator('[data-author-page] header img[src*="author-photo"]')).toBeVisible();
+    await expect(anon.locator('[data-author-profile] img[src*="author-photo"]')).toBeVisible();
     await expect(anon.getByRole("heading", { name: "Courses", level: 2 })).toBeVisible();
     await expect(anon.getByRole("heading", { name: "Products", level: 2 })).toHaveCount(0);
     if (width === 390) expect(await anon.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await anon.screenshot({ path: `${shots}/author-${width}-${scheme}.png` });
+    if (width === 1440 && scheme === "light") for (const wide of [1024, 1920]) {
+      await anon.setViewportSize({ width: wide, height });
+      await anon.screenshot({ path: `${shots}/author-${wide}-light.png` });
+      await anon.goto(`/courses/${slug}`);
+      await anon.screenshot({ path: `${shots}/course-${wide}-light.png` });
+      await anon.goto(`/courses/${slug}/author`);
+    }
     await context.close();
   }
   expect(errors).toEqual([]);

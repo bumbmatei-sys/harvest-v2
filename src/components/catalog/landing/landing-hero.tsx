@@ -1,4 +1,5 @@
 /** Derived from Shadcn UI Kit item hero12 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (Product landing page). Local changes: docs/ui-sources.md. */
+import { noPhoto } from "@/components/catalog/course-page/no-photo";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { Dot } from "lucide-react";
@@ -26,7 +27,7 @@ export function LandingNav({ host, signInHref }: { host: string; signInHref: str
   return (
     <nav aria-label={t("creatorLabel")} className="flex w-full items-center justify-between gap-3">
       <p className="flex min-w-0 items-center gap-2">
-        <Avatar size="lg" aria-hidden="true"><AvatarFallback>{initials(host)}</AvatarFallback></Avatar>
+        <Avatar size="lg" aria-hidden="true"><AvatarFallback className={noPhoto}>{initials(host)}</AvatarFallback></Avatar>
         <span className="truncate text-lg font-bold">{host}</span>
       </p>
 

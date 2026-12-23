@@ -14,9 +14,9 @@ import type { OutlineLesson } from "@/server/catalog-landing";
 import type { DiscoverCard } from "@/server/discover/public";
 import { Stars } from "../landing/landing-review-card";
 import { HeroPictures } from "./hero-pictures";
+import { initials, noPhoto } from "./no-photo";
 import { CourseBackButton, CourseShareButton } from "./share-button";
 
-const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("");
 const card = "bg-card shadow-soft rounded-2xl";
 
 function Picture({ src, seed, className, cover }: { src: string | null; /** The course's address: it picks the landscape shown without a photo. */ seed: string; className: string; /** The course's own cover. */ cover?: boolean }) {
@@ -72,7 +72,7 @@ export async function CoursePage({ slug, landing, lessons, hasCover, price, more
       <div className="min-w-0 space-y-8">
         <header className="space-y-3">
           <div className="hidden items-center gap-3 lg:flex">
-            <Avatar aria-hidden="true" className="size-11"><AvatarFallback>{initials(landing.host)}</AvatarFallback></Avatar>
+            <Avatar aria-hidden="true" className="size-11"><AvatarFallback className={noPhoto}>{initials(landing.host)}</AvatarFallback></Avatar>
             <div><p className="text-sm font-semibold">{landing.host}</p><p className="text-xs text-muted-foreground">{t("course")}</p></div>
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-balance break-words lg:text-4xl">{landing.title}</h1>
@@ -99,7 +99,7 @@ export async function CoursePage({ slug, landing, lessons, hasCover, price, more
         {author && <section aria-labelledby="course-teacher">
           <Heading id="course-teacher">{t("teacher")}</Heading>
           <Link href={author.href} prefetch={false} className={`${card} flex min-h-16 items-center gap-3 p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50`} data-course-teacher="">
-            <Avatar aria-hidden="true" className="size-12">{author.photoSrc && <AvatarImage src={author.photoSrc} alt="" />}<AvatarFallback>{initials(author.name)}</AvatarFallback></Avatar>
+            <Avatar aria-hidden="true" className="size-12">{author.photoSrc && <AvatarImage src={author.photoSrc} alt="" />}<AvatarFallback className={noPhoto}>{initials(author.name)}</AvatarFallback></Avatar>
             <span className="min-w-0 flex-1"><span className="block truncate font-medium">{author.name}</span><span className="block truncate text-xs text-muted-foreground">{author.line || t("teacherAt", { name: landing.host })}</span></span>
             <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
           </Link>

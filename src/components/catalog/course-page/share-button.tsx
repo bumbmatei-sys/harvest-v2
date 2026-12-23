@@ -11,7 +11,7 @@ export function CourseShareButton({ link, title, label, round }: { link: string;
   return <>
     {round
       ? <Button type="button" variant="secondary" size="icon" data-round="" aria-label={label} className="shadow-soft size-11 rounded-full bg-card" onClick={() => setOpen(true)}><Share aria-hidden="true" /></Button>
-      : <Button type="button" variant="secondary" className="min-h-11 w-full rounded-full" onClick={() => setOpen(true)}><Share aria-hidden="true" />{label}</Button>}
+      : <Button type="button" variant="outline" className="shadow-soft min-h-11 w-full rounded-full bg-card" onClick={() => setOpen(true)}><Share aria-hidden="true" />{label}</Button>}
     <ShareLinkDialog open={open} onOpenChange={setOpen} link={link} title={title} />
   </>;
 }
