@@ -2164,3 +2164,8 @@ No new kit item. `src/components/image-slot.tsx` composes the installed shadcn `
 ## Pictures leave the device without the camera's notes (U05, 23 December 2026)
 
 `src/lib/public-picture.ts` re-encodes on the device; used by every picture upload that can become public. No visual change.
+
+## Page builder, phone (Harvest-owned, 23 Dec 2026)
+
+No new kit item. `src/components/link-in-bio/builder/` composes the shared phone drawer, round header buttons, colour tiles, `ImageSlot` and the installed shadcn parts
+(brief: `docs/design/page-builder.md`). Phones only; wider screens keep the step editor until the desktop layout is built.

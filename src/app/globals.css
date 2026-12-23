@@ -405,3 +405,8 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 }
 /* A 44px touch height around the 26px switch (the library rounds to 43). */
 .lg-switch::before { top: -10px; bottom: -10px; }
+
+/* The phone page builder is its own screen: no app header and no bottom bar over it (founder, 23 Dec 2026). */
+@media (max-width: 767px) {
+  :root:has([data-page-builder]) :is([data-phone-dock], [data-phone-dock-fade], [data-shell-header]) { display: none; }
+}

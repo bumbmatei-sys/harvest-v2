@@ -3,17 +3,19 @@ import Link from "next/link";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { tapArea } from "@/lib/tap-area";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
-import { Check, Circle, Ellipsis, EyeOff, ExternalLink, Eye, Inbox, LayoutList, Pencil, Plus, Landmark, Sparkles } from "lucide-react";
+import { ChartColumn, Check, Circle, Ellipsis, EyeOff, ExternalLink, Inbox, Palette, Plus, Landmark, Sparkles, UserRound } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { PageBuilderPhone, type BuilderAddOption } from "@/components/link-in-bio/builder/page-builder-phone";
+import { BioPictureHeader } from "@/components/link-in-bio/builder/bio-picture-header";
+import { builderLooks, blockSummary } from "@/components/link-in-bio/builder/block-looks";
 import { PhoneDrawer } from "@/components/phone-drawer";
-import { PhoneItemList } from "@/components/phone-nav/phone-item-list";
+import { notify } from "@/lib/toast";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
-import { BioCover, BioHeader } from "@/components/link-in-bio/bio-header";
 import { PhoneStatPair } from "@/components/social/phone/phone-stat-pair";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -127,8 +129,8 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   const [data, setData] = useState(initial), [saved, setSaved] = useState(initialFields), [fields, setFields] = useState(initialFields);
   const [step, setStep] = useState<Step>("profile"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [stale, setStale] = useState(false);
   const [coverBusy, setCoverBusy] = useState(false), [confirmUnpublish, setConfirmUnpublish] = useState(false), [touched, setTouched] = useState(false);
-  // Phones (prototype publish.js `bioList`): the page opens on its summary card; Edit opens the four-step editor (Done returns to the summary).
-  const phone = useIsMobile(), [editing, setEditing] = useState(false), [previewOpen, setPreviewOpen] = useState(false), [opened] = useState(() => Date.now());
+  // Phones get the one-screen builder (docs/design/page-builder.md); wider screens keep the step editor.
+  const phone = useIsMobile(), [publishOpen, setPublishOpen] = useState(false), [autosaving, setAutosaving] = useState(false), [previewOpen, setPreviewOpen] = useState(false), [opened] = useState(() => Date.now());
   const [handleState, setHandleState] = useState<{ value: string; problem: HandleProblem | "taken" | null; checking: boolean }>({ value: initial.handle, problem: null, checking: false });
   const dirty = !same(fields, saved), published = data.status === "published";
   // The address is permanent after the first publication, also while the page is unpublished: the server (handleLocked, migration 0256) says so, the field follows it.
@@ -170,20 +172,39 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   const handleProblemNow = fields.handle !== saved.handle ? (handleProblem(fields.handle) ?? (handleState.value === fields.handle ? handleState.problem : null)) : null;
 
   function fail(result: { status: number; error: string }) { setStale(result.status === 409); setError(result.error); }
+  // The phone builder saves by itself. One save at a time: a manual one waits for it and continues from the version it left.
+  const latest = useRef(data), inflight = useRef<Promise<void> | null>(null);
+  useEffect(() => { latest.current = data; }, [data]);
+  const contentDirty = !same({ ...fields, handle: saved.handle }, saved), blocked = Object.keys(issues).length > 0;
+  useEffect(() => {
+    if (!phone || !contentDirty || blocked || busy || coverBusy || stale || autosaving) return;
+    const wait = setTimeout(() => {
+      const sent = fields.definition;
+      setAutosaving(true);
+      inflight.current = (async () => {
+        // The address is saved when the person publishes, not while they are typing it.
+        const result = await request<BioOwnerView>(endpoint, { method: "PUT", body: { version: latest.current.version, handle: saved.handle, definition: sent } });
+        if (result.ok) { latest.current = result.data; setData(result.data); setSaved({ handle: result.data.handle, definition: sent }); setError(""); } else fail(result);
+        setAutosaving(false);
+      })();
+    }, 1200);
+    return () => clearTimeout(wait);
+  });
   async function save(): Promise<BioOwnerView | null> {
     setTouched(true);
+    await inflight.current;
     if (Object.keys(issues).length || handleProblemNow) { setError(t("publishing.checkFields")); return null; }
     // A stored copy of a Settings value is saved empty even when nothing else changed, so that it follows.
-    if (!dirty && JSON.stringify(followSettings(data.draft, settings)) === JSON.stringify(data.draft)) return data;
-    const result = await request<BioOwnerView>(endpoint, { method: "PUT", body: { version: data.version, handle: fields.handle, definition } });
+    if (!dirty && JSON.stringify(followSettings(latest.current.draft, settings)) === JSON.stringify(latest.current.draft)) return latest.current;
+    const result = await request<BioOwnerView>(endpoint, { method: "PUT", body: { version: latest.current.version, handle: fields.handle, definition } });
     if (!result.ok) { fail(result); return null; }
-    setData(result.data); const next = { handle: result.data.handle, definition: followSettings(result.data.draft, settings) }; setSaved(next); setFields(next);
+    latest.current = result.data; setData(result.data); const next = { handle: result.data.handle, definition: followSettings(result.data.draft, settings) }; setSaved(next); setFields(next);
     return result.data;
   }
   async function run(action: "save" | "publish" | "unpublish") {
     setBusy(true); setError(""); setNotice(""); setStale(false);
     if (action === "unpublish") {
-      const result = await request<BioOwnerView>(`${endpoint}/publication`, { method: "POST", body: { action, version: data.version } });
+      const result = await request<BioOwnerView>(`${endpoint}/publication`, { method: "POST", body: { action, version: latest.current.version } });
       if (result.ok) { setData(result.data); setNotice(t("unpublishedNotice")); } else fail(result);
       setConfirmUnpublish(false); setBusy(false); return;
     }
@@ -232,7 +253,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
     // Rework PR 3. A gallery is added empty-titled and is saved once it holds a picture (the schema needs at least one).
     { type: "gallery", make: (id) => ({ type: "gallery", id, hidden: false, tab: firstTab, title: "", fileIds: [] }) },
     { type: "share", make: (id) => ({ type: "share", id, hidden: false, tab: firstTab, title: t("blocks.share") }) },
-    { type: "countdown", make: (id) => ({ type: "countdown", id, hidden: false, tab: firstTab, title: "", at: new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 16) + ":00.000Z", url: "" }) },
+    { type: "countdown", make: (id) => ({ type: "countdown", id, hidden: false, tab: firstTab, title: "", at: new Date(opened + 7 * 86_400_000).toISOString().slice(0, 16) + ":00.000Z", url: "" }) },
   ];
 
   // U05-03: a starting layout per kind of ministry. It only adds what is missing, and everything it adds can be moved or removed.
@@ -261,12 +282,6 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   const status = <StatusBadge tone={published ? "success" : "pending"} label={t(`status.${phase}`)} dot />;
   const title = t("title");
   const actions = <>
-    {phone && <Button type="button" variant="outline" className="min-h-11 lg:hidden" onClick={() => setEditing(false)} data-bio-done>{t("phone.done")}</Button>}
-    {phone && <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("phone.more")} className="lg:hidden" data-bio-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56" sheetTitle={title}>
-        <DropdownMenuItem asChild className="min-h-11"><Link href={messagesHref}><Inbox aria-hidden="true" />{data.newMessages ? t("messagesNew", { count: data.newMessages }) : t("messages")}</Link></DropdownMenuItem>
-        {published && <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => setConfirmUnpublish(true)}><EyeOff aria-hidden="true" />{t("unpublish")}</DropdownMenuItem>}
-      </DropdownMenuContent></DropdownMenu>}
     <Button asChild variant="outline" className="min-h-11 max-lg:hidden"><Link href={messagesHref}><Inbox aria-hidden="true" />{data.newMessages ? t("messagesNew", { count: data.newMessages }) : t("messages")}</Link></Button>
     {published && <Button type="button" variant="outline" className="min-h-11 max-lg:hidden" disabled={busy} onClick={() => setConfirmUnpublish(true)}>{t("unpublish")}</Button>}
     <Button type="button" className="min-h-11" disabled={busy || (published && !dirty && !data.unpublishedChanges)} onClick={() => void run("publish")}>{published ? t("publishChanges") : t("publish")}</Button>
@@ -291,45 +306,160 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
 
   const invalid = (id: string) => (touched && issues[id]) || undefined;
 
-  // The phone summary (prototype `bioList`): the profile-block2 header of the page itself as its card, the address, status, Edit and Preview
-  // (the page preview in the phone drawer, drawer1 with dashboard-modal2's frame), then the content and messages rows (list-block13).
-  if (phone && !editing) {
-    const shown = definition.blocks.filter((block) => !block.hidden).length;
+  /** The fields of one block, drawn inside whatever holds them: a row of the step list, or the phone builder's drawer. */
+  function blockFields(block: BioBlock, bad: "url" | "required" | undefined, wrap: (fields: ReactNode) => ReactNode): ReactNode {
+    switch (block.type) {
+      case "link": return wrap(<>
+        <Field data-invalid={bad === "required" || undefined}><FieldLabel htmlFor={`l-${block.id}`}>{t("links.label")}</FieldLabel>
+          <Input id={`l-${block.id}`} className="min-h-11" maxLength={bioLimits.label} value={block.label} aria-invalid={bad === "required" || undefined} onChange={(e) => patchBlock(block.id, { label: e.target.value })} />{bad === "required" && <FieldError>{t("links.labelProblem")}</FieldError>}</Field>
+        <Field data-invalid={bad === "url" || undefined}><FieldLabel htmlFor={`u-${block.id}`}>{t("links.url")}</FieldLabel>
+          <Input id={`u-${block.id}`} type="url" inputMode="url" className="min-h-11" maxLength={bioLimits.url} value={block.url} aria-invalid={bad === "url" || undefined} onChange={(e) => patchBlock(block.id, { url: e.target.value })}
+            onBlur={(e) => { const found = pastedLink(e.target.value); if (found.url) patchBlock(block.id, { url: found.url, label: block.label || found.name, icon: block.icon ?? found.icon }); }} />{bad === "url" && <FieldError>{t("links.urlProblem")}</FieldError>}</Field>
+        <Field><FieldLabel htmlFor={`i-${block.id}`}>{t("links.icon")}</FieldLabel>
+          <NativeSelect id={`i-${block.id}`} className="min-h-11 w-full" value={block.icon ?? ""} onChange={(e) => patchBlock(block.id, { icon: e.target.value || null })}>
+            <option value="">{t("links.noIcon")}</option>{bioIcons.map((icon) => <option key={icon} value={icon}>{t(`icons.${icon}`)}</option>)}</NativeSelect></Field></>);
+      case "message": return wrap(<>
+        <Field><FieldLabel htmlFor={`m-${block.id}`}>{t("blocks.messageTitle")}</FieldLabel>
+          <Input id={`m-${block.id}`} className="min-h-11" maxLength={bioLimits.messageTitle} value={block.title} onChange={(e) => patchBlock(block.id, { title: e.target.value })} /></Field>
+        <p className="self-end text-sm text-muted-foreground">{data.messagesAvailable ? t("blocks.messageHint") : t("blocks.messageOff")}</p></>);
+      case "giving": return wrap(<>
+        <Field data-invalid={bad === "required" || undefined}><FieldLabel htmlFor={`g-${block.id}`}>{t("blocks.messageTitle")}</FieldLabel>
+          <Input id={`g-${block.id}`} className="min-h-11" maxLength={bioLimits.messageTitle} value={block.title} aria-invalid={bad === "required" || undefined} onChange={(e) => patchBlock(block.id, { title: e.target.value })} />{bad === "required" && <FieldError>{t("links.labelProblem")}</FieldError>}</Field>
+        <p className="flex flex-wrap items-center gap-2 self-end text-sm text-muted-foreground"><span>{t("blocks.givingCount", { count: choices.giving?.length ?? 0 })}</span>
+          <Link href={`/workspaces/${tenantId}/giving/ways-to-give`} className="inline-flex min-h-11 items-center font-medium text-foreground underline-offset-4 hover:underline">{t("blocks.givingManage")}</Link></p></>);
+      case "event": return wrap(<>
+        <Field data-invalid={bad === "required" || undefined}><FieldLabel htmlFor={`et-${block.id}`}>{t("blocks.eventTitle")}</FieldLabel>
+          <Input id={`et-${block.id}`} className="min-h-11" maxLength={bioLimits.eventTitle} value={block.title} aria-invalid={bad === "required" || undefined} onChange={(e) => patchBlock(block.id, { title: e.target.value })} /></Field>
+        <Field data-invalid={bad === "required" || undefined}><FieldLabel htmlFor={`ew-${block.id}`}>{t("blocks.eventWhen")}</FieldLabel>
+          <Input id={`ew-${block.id}`} className="min-h-11" maxLength={bioLimits.eventWhen} value={block.when} aria-invalid={bad === "required" || undefined} onChange={(e) => patchBlock(block.id, { when: e.target.value })} />{bad === "required" && <FieldError>{t("links.labelProblem")}</FieldError>}</Field>
+        <Field data-invalid={bad === "url" || undefined} className="sm:col-span-2"><FieldLabel htmlFor={`eu-${block.id}`}>{t("blocks.eventUrl")}</FieldLabel>
+          <Input id={`eu-${block.id}`} type="url" inputMode="url" className="min-h-11" maxLength={bioLimits.url} value={block.url} aria-invalid={bad === "url" || undefined} onChange={(e) => patchBlock(block.id, { url: e.target.value })} />{bad === "url" && <FieldError>{t("links.urlProblem")}</FieldError>}</Field></>);
+      case "community": { const c = choices.communities.find((x) => x.id === block.communityId); return wrap(<>
+        <Field><FieldLabel htmlFor={`c-${block.id}`}>{t("blocks.communityPick")}</FieldLabel>
+          <NativeSelect id={`c-${block.id}`} className="min-h-11 w-full" value={block.communityId} onChange={(e) => patchBlock(block.id, { communityId: e.target.value })}>
+            {choices.communities.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</NativeSelect></Field>
+        {c && c.status !== "published" && <p className="self-end text-sm text-muted-foreground">{t("blocks.communityDraft")}</p>}</>); }
+      case "newsletter": return wrap(<>
+        <Field><FieldLabel htmlFor={`n-${block.id}`}>{t("blocks.newsletterPick")}</FieldLabel>
+          <NativeSelect id={`n-${block.id}`} className="min-h-11 w-full" value={block.slug} onChange={(e) => patchBlock(block.id, { slug: e.target.value })}>
+            {!choices.signups.some((s) => s.slug === block.slug) && <option value={block.slug}>{block.slug}</option>}
+            {choices.signups.map((s) => <option key={s.slug} value={s.slug}>{s.title}</option>)}</NativeSelect></Field></>);
+      default: return wrap(<><BioBlockFields block={block} choices={choices} issue={bad} patch={(change) => patchBlock(block.id, change)} endpoint={endpoint} galleryUrls={galleryUrls} /></>);
+    }
+  }
+
+
+  const designFields = <>
+        <Field><FieldLabel htmlFor="bio-scheme">{t("design.scheme")}</FieldLabel>
+          <NativeSelect id="bio-scheme" className="min-h-11 w-full" value={definition.scheme} onChange={(e) => setDefinition({ scheme: e.target.value as BioDefinition["scheme"] })}>
+            {bioSchemes.map((s) => <option key={s} value={s}>{t(`design.schemes.${s}`)}</option>)}</NativeSelect></Field>
+        <p className="text-sm text-muted-foreground">{t("design.brandNote")}</p>
+  </>;
+  const publishFields = <>
+        <Field data-invalid={handleProblemNow ? true : undefined}><FieldLabel htmlFor="bio-handle">{t("publishing.handle")}</FieldLabel>
+          <div className="flex min-h-11 items-stretch rounded-md border border-input has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50">
+            <span className="flex items-center whitespace-nowrap rounded-l-md bg-muted px-3 text-sm text-muted-foreground" data-testid="bio-prefix">{base}{bioPath("")}</span>
+            <input id="bio-handle" className="min-h-11 min-w-0 flex-1 rounded-r-md bg-transparent px-3 text-base outline-none disabled:opacity-60" value={fields.handle} maxLength={30} disabled={locked}
+              aria-invalid={handleProblemNow ? true : undefined} aria-describedby="bio-handle-status" autoCapitalize="none" spellCheck={false}
+              onChange={(e) => { setNotice(""); setFields((previous) => ({ ...previous, handle: e.target.value.toLowerCase() })); }} />
+          </div>
+          <p id="bio-handle-status" className="text-sm" role="status">{locked ? <span className="text-muted-foreground">{t("publishing.handleLocked")}</span>
+            : handleProblemNow ? <span className="text-destructive">{t(`publishing.problems.${handleProblemNow}`)}</span>
+            : fields.handle !== saved.handle ? <span className="text-muted-foreground">{handleState.checking || handleState.value !== fields.handle ? t("publishing.handleChecking") : t("publishing.handleAvailable")}</span> : null}</p></Field>
+        <div className="space-y-2"><p className="text-sm font-medium">{t("publishing.visibility")}</p>
+          <RadioGroup value={data.visibility} disabled={busy} onValueChange={(value) => void setVisibility(value as BioOwnerView["visibility"])} className="grid gap-2 sm:grid-cols-2" aria-label={t("publishing.visibility")} data-bio-visibility>
+            {(["public", "unlisted"] as const).map((value) => <Label key={value} htmlFor={`bio-visibility-${value}`} className="flex min-h-11 items-center gap-3 rounded-md border px-3 py-2 font-normal">
+              <RadioGroupItem id={`bio-visibility-${value}`} value={value} className={tapArea.box} />{t(`publishing.visibilities.${value}`)}</Label>)}
+          </RadioGroup></div>
+        {published && <div className="flex flex-wrap items-center gap-2"><Button asChild variant="outline" className="min-h-11"><a href={path} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{t("openPage")}</a></Button>
+          <CopyButton value={`${origin}${bioPath(data.handle)}`} label={t("copyLink")} />
+          {/* The share sheet visitors see: the link, the device share and a QR code to download (13 Dec fix 5). */}
+          <div><BioShare title={t("share")} handle={data.handle} preview={false} shareUrl={`${origin}${bioPath(data.handle)}`} /></div></div>}
+        {!(published && !checklist.length && !Object.keys(issues).length) && <div className="space-y-2"><p className="text-sm font-medium">{t("publishing.checklist")}</p>
+          <ul className="space-y-1 text-sm text-muted-foreground" data-bio-checklist>
+            <li className="flex items-center gap-2">{checklist.includes("name") ? <Circle className="size-4" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}<span>{t("publishing.checkName")}</span></li>
+            <li className="flex items-center gap-2">{checklist.includes("photo") ? <Circle className="size-4" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}<span>{t("publishing.checkPhoto")}</span></li>
+            <li className="flex items-center gap-2">{checklist.includes("empty") ? <Circle className="size-4" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}<span>{t("publishing.checkBlock")}</span></li>
+            <li className="flex items-center gap-2">{Object.keys(issues).length ? <Circle className="size-4" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}<span>{t("publishing.checkFields")}</span></li>
+            <li className="flex items-center gap-2">{dirty ? <Circle className="size-4" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}<span>{t("publishing.checkSaved")}</span></li></ul></div>}
+  </>;
+
+  // The phone builder: the page's own header, its blocks, then the parts that open in a drawer (founder, 23 Dec; docs/design/page-builder.md).
+  if (phone) {
+    const builderBlocks = definition.blocks.map((block) => ({ id: block.id, label: label(block), hidden: block.hidden, problem: Boolean(touched && issues[block.id]),
+      summary: blockSummary(block, label(block), t(`blocks.${block.type}`)), ...builderLooks[block.type] }));
+    const option = (type: BioBlock["type"], name: string, make: (id: string) => BioBlock, disabled?: string): BuilderAddOption => ({ key: type, name, disabled, ...builderLooks[type],
+      add: () => { const id = newBlockId(ids()); addBlock(make(id)); return id; } });
+    const addOptions: BuilderAddOption[] = [
+      option("link", t("blocks.link"), (id) => ({ type: "link", id, hidden: false, tab: firstTab, label: "", url: "", icon: null })),
+      option("message", t("blocks.message"), (id) => suggestedBlock("message", id), hasMessage ? t("blocks.already") : undefined),
+      option("event", t("blocks.event"), (id) => ({ type: "event", id, hidden: false, tab: firstTab, title: "", when: "", url: "https://" })),
+      option("community", t("blocks.community"), (id) => suggestedBlock("community", id), choices.communities.length ? undefined : t("blocks.noCommunities")),
+      option("giving", t("blocks.giving"), (id) => suggestedBlock("giving", id), hasGiving ? t("blocks.already") : undefined),
+      option("newsletter", t("blocks.newsletter"), (id) => suggestedBlock("newsletter", id), choices.signups.length ? undefined : t("blocks.noSignups")),
+      ...newBlocks.map((item) => option(item.type, t(`blocks.${item.type}`), item.make, item.disabled ? t(`blocks.${item.disabled}`) : undefined)),
+    ];
+    const waiting = suggested.map((type) => ({ key: type, group: builderLooks[type].group, name: t(`blocks.${type}`), icon: builderLooks[type].icon, tone: builderLooks[type].tone,
+      add: () => { const id = newBlockId(ids()); addBlock(suggestedBlock(type, id)); return id; } }));
+    function removeBlock(id: string) {
+      const index = definition.blocks.findIndex((block) => block.id === id), block = definition.blocks[index];
+      if (!block) return;
+      setBlocks((list) => list.filter((item) => item.id !== id));
+      notify.success(t("builder.removed"), { action: { label: t("builder.undo"), onClick: () => setFields((previous) => previous.definition.blocks.some((item) => item.id === id) ? previous
+        : { ...previous, definition: { ...previous.definition, blocks: [...previous.definition.blocks.slice(0, index), block, ...previous.definition.blocks.slice(index)] } }) } });
+    }
+    const fieldsFor = (id: string) => {
+      const block = definition.blocks.find((item) => item.id === id);
+      if (!block) return null;
+      return blockFields(block, invalid(block.id), (inner) => <>{inner}
+        {tabOptions && <Field><FieldLabel htmlFor={`tab-${block.id}`}>{t("blocks.tab")}</FieldLabel>
+          <NativeSelect id={`tab-${block.id}`} className="min-h-11 w-full" value={block.tab} onChange={(e) => patchBlock(block.id, { tab: e.target.value as BioTabId })}>
+            {tabOptions.map((tab) => <option key={tab.id} value={tab.id}>{tab.name}</option>)}</NativeSelect></Field>}</>);
+    };
     // Page views (aggregate, per UTC day, last 30 days; #506): a day without a row had no views (0), a withheld small count is unknown (null).
     const viewed = new Map(data.pageViews.map((row) => [row.day, row.views]));
     const days = Array.from({ length: 30 }, (_, back) => new Date(opened - (29 - back) * 86_400_000).toISOString().slice(0, 10));
     const viewPoints = days.map((day) => { const value = viewed.has(day) ? viewed.get(day)! : 0; return { day, value, availability: value === null ? "unavailable" as const : "available" as const }; });
     const withheld = viewPoints.some((point) => point.value === null), views = viewPoints.reduce((sum, point) => sum + (point.value ?? 0), 0);
     const clicks = Object.values(data.clicks).reduce((sum, value) => sum + value, 0);
-    return <div className="flex min-w-0 flex-col gap-4" data-bio-summary>
-      <h1 className="sr-only">{title}</h1>
-      <section className="@container overflow-hidden rounded-2xl border bg-card shadow-soft" aria-label={t("phone.summary")}>
-        <BioCover cover={view.showCover ? coverSrc : null} />
-        <div className="px-4 pb-4"><BioHeader view={view} photo={photoSrc} preview Title="h2" /></div>
-        <div className="flex flex-col gap-3 border-t px-4 py-3">
-          <div className="flex min-w-0 items-center justify-between gap-2">
-            <span className="min-w-0 truncate text-sm text-muted-foreground" dir="ltr">{bioPath(fields.handle)}</span>{status}
-          </div>
-          {/* A phone button draws 6px inside its 44px: 6px between these two rows looks like the 18px of the card's other gaps. */}
-          <div className="flex flex-col gap-1.5">
-            {published && <BioShare title={t("share")} handle={data.handle} preview={false} shareUrl={`${origin}${bioPath(data.handle)}`} />}
-            <div className="grid grid-cols-2 gap-2">
-              <Button type="button" className="min-h-11" onClick={() => setEditing(true)} data-bio-edit><Pencil aria-hidden="true" />{t("phone.edit")}</Button>
-              <Button type="button" variant="outline" className="min-h-11" onClick={() => setPreviewOpen(true)} data-bio-preview-open><Eye aria-hidden="true" />{t("preview")}</Button>
-            </div>
-          </div>
-        </div>
-      </section>
-      <PhoneStatPair format={(value) => value.toLocaleString()} periodLabel={t("phone.period")} stats={[
-        { key: "views", label: t("phone.views"), reading: { value: views, availability: withheld ? "partial" : "available" }, delta: null, points: viewPoints, color: "var(--chart-1)", note: t("phone.last30") },
-        { key: "clicks", label: t("phone.clicks"), reading: { value: clicks, availability: "available" }, delta: null, points: [], color: "var(--chart-2)", note: t("phone.last30") },
-      ]} />
-      <PhoneItemList label={t("phone.more")} items={[
-        { id: "details", icon: <Landmark aria-hidden="true" />, title: t("steps.details"), onOpen: () => { setStep("details"); setEditing(true); } },
-        { id: "content", icon: <LayoutList aria-hidden="true" />, title: t("steps.content"), onOpen: () => { setStep("content"); setEditing(true); }, meta: t("phone.blocks", { count: shown }) },
-        { id: "messages", icon: <Inbox aria-hidden="true" />, title: t("messages"), href: messagesHref, meta: data.newMessages ? t("messagesNew", { count: data.newMessages }) : undefined },
-        ...(published ? [{ id: "open", icon: <ExternalLink aria-hidden="true" />, title: t("openPage"), href: path }] : []),
-      ]} />
+    const unsaved = dirty && !autosaving;
+    return <>
+      <PageBuilderPhone title={title} status={status} savedNote={autosaving ? t("saving") : unsaved ? (blocked ? t("builder.notSaved") : "") : t("builder.saved")}
+        backHref={`/workspaces/${tenantId}/home`} onPreview={() => setPreviewOpen(true)}
+        menu={<DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("phone.more")} data-bio-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56" sheetTitle={title}>
+            <DropdownMenuItem asChild className="min-h-11"><Link href={messagesHref}><Inbox aria-hidden="true" />{data.newMessages ? t("messagesNew", { count: data.newMessages }) : t("messages")}</Link></DropdownMenuItem>
+            {published && <DropdownMenuItem asChild className="min-h-11"><a href={path} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{t("openPage")}</a></DropdownMenuItem>}
+            {published && <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => setConfirmUnpublish(true)}><EyeOff aria-hidden="true" />{t("unpublish")}</DropdownMenuItem>}
+          </DropdownMenuContent></DropdownMenu>}
+        alerts={<>
+          {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{stale && <Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button>}</AlertDescription></Alert>}
+          {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
+        </>}
+        header={(open) => <BioPictureHeader tenantId={tenantId} endpoint={endpoint} version={data.version} showCover={definition.cover} name={shown.name} bio={shown.bio}
+          cover={{ fileId: data.coverFileId, src: coverSrc, failed: banner.failed, onChange: bannerChanged }} photo={{ fileId: data.photoFileId, src: photoSrc, failed: photo.failed, onChange: photoChanged }}
+          onEdit={() => open("profile")} onShowCover={() => setDefinition({ cover: true })} onBusyChange={setCoverBusy} />}
+        blocks={builderBlocks} sensors={sensors} onDragEnd={onDragEnd} fields={fieldsFor}
+        onMove={(id, by) => setBlocks((list) => { const index = list.findIndex((block) => block.id === id); return moveItem(list, index, index + by); })}
+        onToggle={(id) => setBlocks((list) => list.map((block) => block.id === id ? { ...block, hidden: !block.hidden } : block))}
+        onRemove={removeBlock} addOptions={addOptions} full={full} suggested={full ? [] : waiting}
+        sections={[
+          { id: "profile", title: t("builder.profileSection"), icon: UserRound, tone: "blue", body: <BioProfileStep pictures={false} definition={definition} setDefinition={setDefinition} endpoint={endpoint} version={data.version} onBusyChange={setCoverBusy} touched={touched} issues={issues} settings={settings}
+            cover={{ fileId: data.coverFileId, url: banner.url, failed: banner.failed, onChange: bannerChanged }} photo={{ fileId: data.photoFileId, url: photo.url, failed: photo.failed, onChange: photoChanged }} /> },
+          { id: "design", title: t("steps.design"), icon: Palette, tone: "violet", body: <>{designFields}<BioTabsEditor definition={definition} issues={touched ? issues : {}} onChange={setDefinition} tabName={tabName} /></> },
+          { id: "details", title: t("steps.details"), icon: Landmark, tone: "teal", body: <MinistryDetailsStep tenantId={tenantId} canEdit={canEditDetails} /> },
+          { id: "numbers", title: t("builder.numbers"), meta: t("phone.last30"), icon: ChartColumn, tone: "slate", body: <PhoneStatPair format={(value) => value.toLocaleString()} periodLabel={t("phone.period")} stats={[
+            { key: "views", label: t("phone.views"), reading: { value: views, availability: withheld ? "partial" : "available" }, delta: null, points: viewPoints, color: "var(--chart-1)", note: t("phone.last30") },
+            { key: "clicks", label: t("phone.clicks"), reading: { value: clicks, availability: "available" }, delta: null, points: [], color: "var(--chart-2)", note: t("phone.last30") },
+          ]} /> },
+        ]}
+        publish={{ label: published ? t("publishChanges") : t("publish"), disabled: busy || (published && !dirty && !data.unpublishedChanges), open: publishOpen, onOpenChange: (next) => { setTouched(next || touched); setPublishOpen(next); },
+          body: <>
+            {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+            {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
+            {publishFields}
+            <Button type="button" className="min-h-11" disabled={busy || (published && !dirty && !data.unpublishedChanges)} onClick={() => void run("publish")} data-builder-confirm="">{published ? t("publishChanges") : t("publish")}</Button>
+          </> }} />
       {/* Truly full screen on phones (founder, 11 Dec 2026): the public page edge to edge under the drawer's 44px back arrow, no phone frame. */}
       <PhoneDrawer open={previewOpen} onOpenChange={setPreviewOpen} title={t("preview")} size="full" bodyClassName="flex flex-col p-0" data-bio-preview-drawer="">
         <div data-theme={forced} className={cn("flex flex-1 flex-col", forced === "dark" ? "dark" : undefined)}>
@@ -338,7 +468,9 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
           </div>
         </div>
       </PhoneDrawer>
-    </div>;
+      <ConfirmDialog tone="destructive" open={confirmUnpublish} onOpenChange={setConfirmUnpublish} title={t("unpublishTitle")} description={t("unpublishBody")} cancelLabel={t("keepPublished")} confirmLabel={t("unpublish")} onConfirm={() => run("unpublish")} />
+      <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
+    </>;
   }
 
   return <EditorShell title={title} status={status} actions={actions} steps={stepList} current={step} onStep={(id) => setStep(id as Step)}
@@ -378,84 +510,15 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
                   const common = { block, index, count: definition.blocks.length, label: label(block), issue: issues[block.id], clicks: published ? (data.clicks[block.id] ?? 0) : undefined,
                     onMove: (by: number) => setBlocks((list) => moveItem(list, index, index + by)), onToggle: () => patchBlock(block.id, { hidden: !block.hidden }), onTab: (tab: BioTabId) => patchBlock(block.id, { tab }), tabs: tabOptions, onRemove: () => setBlocks((list) => list.filter((b) => b.id !== block.id)) };
                   const bad = invalid(block.id);
-                  switch (block.type) {
-                    case "link": return <BioBlockRow key={block.id} {...common}>
-                      <Field data-invalid={bad === "required" || undefined}><FieldLabel htmlFor={`l-${block.id}`}>{t("links.label")}</FieldLabel>
-                        <Input id={`l-${block.id}`} className="min-h-11" maxLength={bioLimits.label} value={block.label} aria-invalid={bad === "required" || undefined} onChange={(e) => patchBlock(block.id, { label: e.target.value })} />{bad === "required" && <FieldError>{t("links.labelProblem")}</FieldError>}</Field>
-                      <Field data-invalid={bad === "url" || undefined}><FieldLabel htmlFor={`u-${block.id}`}>{t("links.url")}</FieldLabel>
-                        <Input id={`u-${block.id}`} type="url" inputMode="url" className="min-h-11" maxLength={bioLimits.url} value={block.url} aria-invalid={bad === "url" || undefined} onChange={(e) => patchBlock(block.id, { url: e.target.value })}
-                          onBlur={(e) => { const found = pastedLink(e.target.value); if (found.url) patchBlock(block.id, { url: found.url, label: block.label || found.name, icon: block.icon ?? found.icon }); }} />{bad === "url" && <FieldError>{t("links.urlProblem")}</FieldError>}</Field>
-                      <Field><FieldLabel htmlFor={`i-${block.id}`}>{t("links.icon")}</FieldLabel>
-                        <NativeSelect id={`i-${block.id}`} className="min-h-11 w-full" value={block.icon ?? ""} onChange={(e) => patchBlock(block.id, { icon: e.target.value || null })}>
-                          <option value="">{t("links.noIcon")}</option>{bioIcons.map((icon) => <option key={icon} value={icon}>{t(`icons.${icon}`)}</option>)}</NativeSelect></Field></BioBlockRow>;
-                    case "message": return <BioBlockRow key={block.id} {...common}>
-                      <Field><FieldLabel htmlFor={`m-${block.id}`}>{t("blocks.messageTitle")}</FieldLabel>
-                        <Input id={`m-${block.id}`} className="min-h-11" maxLength={bioLimits.messageTitle} value={block.title} onChange={(e) => patchBlock(block.id, { title: e.target.value })} /></Field>
-                      <p className="self-end text-sm text-muted-foreground">{data.messagesAvailable ? t("blocks.messageHint") : t("blocks.messageOff")}</p></BioBlockRow>;
-                    case "giving": return <BioBlockRow key={block.id} {...common}>
-                      <Field data-invalid={bad === "required" || undefined}><FieldLabel htmlFor={`g-${block.id}`}>{t("blocks.messageTitle")}</FieldLabel>
-                        <Input id={`g-${block.id}`} className="min-h-11" maxLength={bioLimits.messageTitle} value={block.title} aria-invalid={bad === "required" || undefined} onChange={(e) => patchBlock(block.id, { title: e.target.value })} />{bad === "required" && <FieldError>{t("links.labelProblem")}</FieldError>}</Field>
-                      <p className="flex flex-wrap items-center gap-2 self-end text-sm text-muted-foreground"><span>{t("blocks.givingCount", { count: choices.giving?.length ?? 0 })}</span>
-                        <Link href={`/workspaces/${tenantId}/giving/ways-to-give`} className="inline-flex min-h-11 items-center font-medium text-foreground underline-offset-4 hover:underline">{t("blocks.givingManage")}</Link></p></BioBlockRow>;
-                    case "event": return <BioBlockRow key={block.id} {...common}>
-                      <Field data-invalid={bad === "required" || undefined}><FieldLabel htmlFor={`et-${block.id}`}>{t("blocks.eventTitle")}</FieldLabel>
-                        <Input id={`et-${block.id}`} className="min-h-11" maxLength={bioLimits.eventTitle} value={block.title} aria-invalid={bad === "required" || undefined} onChange={(e) => patchBlock(block.id, { title: e.target.value })} /></Field>
-                      <Field data-invalid={bad === "required" || undefined}><FieldLabel htmlFor={`ew-${block.id}`}>{t("blocks.eventWhen")}</FieldLabel>
-                        <Input id={`ew-${block.id}`} className="min-h-11" maxLength={bioLimits.eventWhen} value={block.when} aria-invalid={bad === "required" || undefined} onChange={(e) => patchBlock(block.id, { when: e.target.value })} />{bad === "required" && <FieldError>{t("links.labelProblem")}</FieldError>}</Field>
-                      <Field data-invalid={bad === "url" || undefined} className="sm:col-span-2"><FieldLabel htmlFor={`eu-${block.id}`}>{t("blocks.eventUrl")}</FieldLabel>
-                        <Input id={`eu-${block.id}`} type="url" inputMode="url" className="min-h-11" maxLength={bioLimits.url} value={block.url} aria-invalid={bad === "url" || undefined} onChange={(e) => patchBlock(block.id, { url: e.target.value })} />{bad === "url" && <FieldError>{t("links.urlProblem")}</FieldError>}</Field></BioBlockRow>;
-                    case "community": { const c = choices.communities.find((x) => x.id === block.communityId); return <BioBlockRow key={block.id} {...common}>
-                      <Field><FieldLabel htmlFor={`c-${block.id}`}>{t("blocks.communityPick")}</FieldLabel>
-                        <NativeSelect id={`c-${block.id}`} className="min-h-11 w-full" value={block.communityId} onChange={(e) => patchBlock(block.id, { communityId: e.target.value })}>
-                          {choices.communities.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</NativeSelect></Field>
-                      {c && c.status !== "published" && <p className="self-end text-sm text-muted-foreground">{t("blocks.communityDraft")}</p>}</BioBlockRow>; }
-                    case "newsletter": return <BioBlockRow key={block.id} {...common}>
-                      <Field><FieldLabel htmlFor={`n-${block.id}`}>{t("blocks.newsletterPick")}</FieldLabel>
-                        <NativeSelect id={`n-${block.id}`} className="min-h-11 w-full" value={block.slug} onChange={(e) => patchBlock(block.id, { slug: e.target.value })}>
-                          {!choices.signups.some((s) => s.slug === block.slug) && <option value={block.slug}>{block.slug}</option>}
-                          {choices.signups.map((s) => <option key={s.slug} value={s.slug}>{s.title}</option>)}</NativeSelect></Field></BioBlockRow>;
-                    default: return <BioBlockRow key={block.id} {...common}><BioBlockFields block={block} choices={choices} issue={bad} patch={(change) => patchBlock(block.id, change)} endpoint={endpoint} galleryUrls={galleryUrls} /></BioBlockRow>;
-                  }
+                  return blockFields(block, bad, (fields) => <BioBlockRow key={block.id} {...common}>{fields}</BioBlockRow>);
                 })}</ol>
               </SortableContext></DndContext>}
         </FormSection>
       </div>}
 
-      {step === "design" && <FormSection title={<span className="sr-only">{t("steps.design")}</span>}>
-        <Field><FieldLabel htmlFor="bio-scheme">{t("design.scheme")}</FieldLabel>
-          <NativeSelect id="bio-scheme" className="min-h-11 w-full" value={definition.scheme} onChange={(e) => setDefinition({ scheme: e.target.value as BioDefinition["scheme"] })}>
-            {bioSchemes.map((s) => <option key={s} value={s}>{t(`design.schemes.${s}`)}</option>)}</NativeSelect></Field>
-        <p className="text-sm text-muted-foreground">{t("design.brandNote")}</p>
-      </FormSection>}
+      {step === "design" && <FormSection title={<span className="sr-only">{t("steps.design")}</span>}>{designFields}</FormSection>}
 
-      {step === "publish" && <FormSection title={<span className="sr-only">{t("steps.publish")}</span>}>
-        <Field data-invalid={handleProblemNow ? true : undefined}><FieldLabel htmlFor="bio-handle">{t("publishing.handle")}</FieldLabel>
-          <div className="flex min-h-11 items-stretch rounded-md border border-input has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50">
-            <span className="flex items-center whitespace-nowrap rounded-l-md bg-muted px-3 text-sm text-muted-foreground" data-testid="bio-prefix">{base}{bioPath("")}</span>
-            <input id="bio-handle" className="min-h-11 min-w-0 flex-1 rounded-r-md bg-transparent px-3 text-base outline-none disabled:opacity-60" value={fields.handle} maxLength={30} disabled={locked}
-              aria-invalid={handleProblemNow ? true : undefined} aria-describedby="bio-handle-status" autoCapitalize="none" spellCheck={false}
-              onChange={(e) => { setNotice(""); setFields((previous) => ({ ...previous, handle: e.target.value.toLowerCase() })); }} />
-          </div>
-          <p id="bio-handle-status" className="text-sm" role="status">{locked ? <span className="text-muted-foreground">{t("publishing.handleLocked")}</span>
-            : handleProblemNow ? <span className="text-destructive">{t(`publishing.problems.${handleProblemNow}`)}</span>
-            : fields.handle !== saved.handle ? <span className="text-muted-foreground">{handleState.checking || handleState.value !== fields.handle ? t("publishing.handleChecking") : t("publishing.handleAvailable")}</span> : null}</p></Field>
-        <div className="space-y-2"><p className="text-sm font-medium">{t("publishing.visibility")}</p>
-          <RadioGroup value={data.visibility} disabled={busy} onValueChange={(value) => void setVisibility(value as BioOwnerView["visibility"])} className="grid gap-2 sm:grid-cols-2" aria-label={t("publishing.visibility")} data-bio-visibility>
-            {(["public", "unlisted"] as const).map((value) => <Label key={value} htmlFor={`bio-visibility-${value}`} className="flex min-h-11 items-center gap-3 rounded-md border px-3 py-2 font-normal">
-              <RadioGroupItem id={`bio-visibility-${value}`} value={value} className={tapArea.box} />{t(`publishing.visibilities.${value}`)}</Label>)}
-          </RadioGroup></div>
-        {published && <div className="flex flex-wrap items-center gap-2"><Button asChild variant="outline" className="min-h-11"><a href={path} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{t("openPage")}</a></Button>
-          <CopyButton value={`${origin}${bioPath(data.handle)}`} label={t("copyLink")} />
-          {/* The share sheet visitors see: the link, the device share and a QR code to download (13 Dec fix 5). */}
-          <div><BioShare title={t("share")} handle={data.handle} preview={false} shareUrl={`${origin}${bioPath(data.handle)}`} /></div></div>}
-        {!(published && !checklist.length && !Object.keys(issues).length) && <div className="space-y-2"><p className="text-sm font-medium">{t("publishing.checklist")}</p>
-          <ul className="space-y-1 text-sm text-muted-foreground" data-bio-checklist>
-            <li className="flex items-center gap-2">{checklist.includes("name") ? <Circle className="size-4" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}<span>{t("publishing.checkName")}</span></li>
-            <li className="flex items-center gap-2">{checklist.includes("photo") ? <Circle className="size-4" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}<span>{t("publishing.checkPhoto")}</span></li>
-            <li className="flex items-center gap-2">{checklist.includes("empty") ? <Circle className="size-4" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}<span>{t("publishing.checkBlock")}</span></li>
-            <li className="flex items-center gap-2">{Object.keys(issues).length ? <Circle className="size-4" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}<span>{t("publishing.checkFields")}</span></li>
-            <li className="flex items-center gap-2">{dirty ? <Circle className="size-4" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}<span>{t("publishing.checkSaved")}</span></li></ul></div>}
-      </FormSection>}
+      {step === "publish" && <FormSection title={<span className="sr-only">{t("steps.publish")}</span>}>{publishFields}</FormSection>}
     </WizardLayout>
     <StickySaveBar guard={false} dirty={dirty} busy={busy && dirty} onSave={() => void run("save")} onDiscard={() => { setFields(saved); setError(""); setNotice(""); setTouched(false); }} saveLabel={t("saveDraft")} savingLabel={t("saving")} />
     <ConfirmDialog tone="destructive" open={confirmUnpublish} onOpenChange={setConfirmUnpublish} title={t("unpublishTitle")} description={t("unpublishBody")} cancelLabel={t("keepPublished")} confirmLabel={t("unpublish")} onConfirm={() => run("unpublish")} />

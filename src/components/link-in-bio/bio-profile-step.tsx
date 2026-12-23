@@ -50,8 +50,8 @@ type Picture = { fileId: string | null; url: string | null; failed: () => void; 
  * The Profile step of the link in bio editor: cover on or off with a small square upload, the required profile photo and its position, name and the
  * one-line short bio, then the social and website icons in one style for the whole page. Uploads take effect at once (their own requests); text is saved with the draft.
  */
-export function BioProfileStep({ definition, setDefinition, endpoint, version, cover, photo, onBusyChange, touched, issues, settings }: {
-  definition: BioDefinition; setDefinition: (patch: Partial<BioDefinition>) => void; endpoint: string; version: number; cover: Picture; photo: Picture;
+export function BioProfileStep({ pictures = true, definition, setDefinition, endpoint, version, cover, photo, onBusyChange, touched, issues, settings }: {
+  /** Off in the phone builder, where the cover and photo are changed on the page itself. */ pictures?: boolean; definition: BioDefinition; setDefinition: (patch: Partial<BioDefinition>) => void; endpoint: string; version: number; cover: Picture; photo: Picture;
   onBusyChange: (busy: boolean) => void; touched: boolean; issues: Record<string, string>; settings: BioSettingsIdentity;
 }) {
   const t = useTranslations("LinkInBio");
@@ -78,6 +78,7 @@ export function BioProfileStep({ definition, setDefinition, endpoint, version, c
   return <>
     <FormSection title={<span className="sr-only">{t("steps.profile")}</span>}>
       <div className="divide-y" data-bio-profile>
+        {pictures && <>
         <ProfileRow title={t("profile.cover")}>
           <Label htmlFor="bio-cover-on" className="flex min-h-11 items-center gap-3 font-normal"><Switch id="bio-cover-on" className={tapArea.switch} checked={definition.cover} onCheckedChange={(on) => setDefinition({ cover: on })} />{t("profile.coverShow")}</Label>
           {definition.cover && followsCover && <FromProfile picture onUseAnother={() => setOwn({ ...own, cover: true })}>
@@ -99,6 +100,7 @@ export function BioProfileStep({ definition, setDefinition, endpoint, version, c
               <RadioGroupItem id={`bio-align-${value}`} value={value} className={tapArea.box} />{t(`profile.aligns.${value}`)}</Label>)}
           </RadioGroup>
         </ProfileRow>
+        </>}
         <ProfileRow title={t("profile.name")} htmlFor={followsName ? undefined : "bio-name"}>
           {followsName ? <FromProfile stacked onUseAnother={() => setOwn({ ...own, name: true })}><span id="bio-name" className="break-words text-sm font-medium">{settings.name}</span></FromProfile>
             : <><Field data-invalid={nameMissing || undefined}>

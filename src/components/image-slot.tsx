@@ -91,8 +91,10 @@ export function ImageSlot({ shape, url, label, tenantId, disabled = false, onFil
           <ImagePlus aria-hidden="true" className="size-5" />{shape === "cover" && title}</button></>}
       {busy && <div role="status" className="absolute inset-0 grid place-content-center justify-items-center gap-1 bg-background/85 text-xs font-medium"><Spinner size="sm" decorative />{progress! > 0 && progress! < 100 ? t("uploading", { percent: progress! }) : t("working")}</div>}
     </div>
-    {filled && <Button type="button" variant="secondary" size="icon" disabled={disabled || busy} onClick={() => setMenu(true)} aria-label={title} data-image-change=""
-      className={cn("absolute size-11 rounded-full border shadow-soft", shape === "cover" ? "end-2 bottom-2" : "-end-2 -bottom-2")}><Camera aria-hidden="true" className="size-5" /></Button>}
+    {/* The badge is placed by its own box: a phone button keeps itself `relative` for its 44px target. */}
+    {filled && <span className={cn("absolute", shape === "cover" ? "end-2 bottom-2" : "-end-2 -bottom-2")}>
+      <Button type="button" variant="secondary" size="icon" disabled={disabled || busy} onClick={() => setMenu(true)} aria-label={title} data-image-change="" className="size-11 rounded-full border shadow-soft"><Camera aria-hidden="true" className="size-5" /></Button>
+    </span>}
     <input ref={input} type="file" accept={coverAccept} className="sr-only" tabIndex={-1} aria-label={t("upload")} disabled={disabled || busy}
       onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; take(file); }} />
     {problem && <div role="alert" className={cn("mt-2 flex flex-wrap items-center gap-2 text-sm text-destructive", shape !== "cover" && "w-48")}>{problem.message}
