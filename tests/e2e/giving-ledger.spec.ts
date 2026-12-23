@@ -228,9 +228,8 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
     await phone.goto(`/workspaces/${tenant}/giving/ledger?create=expense`);
     await expect(phone.getByRole("dialog", { name: "Add expense" })).toBeVisible();
   } else {
-    // The earlier phone menu keeps the project ledger's Record expense sheet.
+    // With the earlier phone menu the project ledger opens its expense form itself: Create's row is "Expense".
     await phone.goto(`/workspaces/${tenant}/giving/ledger?create=expense`);
-    await phone.getByRole("dialog", { name: "Record" }).getByRole("button", { name: "Record expense" }).click();
     await expect(phone.getByRole("dialog", { name: "Record an expense" })).toBeVisible();
   }
   await phone.screenshot({ path: `${dir}/ledger-390-add-light.png` });
