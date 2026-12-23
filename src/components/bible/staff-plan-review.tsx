@@ -1,4 +1,4 @@
-/** Harvest-owned composition of the existing staff review parts (DataTable, EmptyState, ConfirmDialog, Sheet, Field), as the Discover staff review; no new kit items. Notes: docs/ui-sources/u04-rest.md. */
+/** Harvest-owned composition of the existing staff review parts (DataTable, EmptyState, ConfirmDialog, Sheet, Field), as the Discover staff review; no new kit items. Notes: docs/ui-sources/857.md. */
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
