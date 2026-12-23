@@ -396,6 +396,24 @@ test("church profile: a picture is added from storage, shown as a thumbnail and 
   await expect.poll(async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).json()).coverFileId as string | null).toBeNull();
 });
 
+test("Your page: the followed name and short bio keep a readable width on a desktop", async ({ page }) => {
+  const tenant = await ministry(page);
+  const bio = "A church that serves its city. Sundays at ten, and everyone is welcome to come.";
+  await open(page, tenant, "ministry");
+  await content(page).getByLabel("Description").fill(bio);
+  await expect.poll(async () => (await profile(page, tenant)).settings?.description?.value).toBe(bio);
+  await open(page, tenant, "ministry/public");
+  await content(page).getByRole("switch", { name: "Show ministry description" }).click();
+  await expect.poll(async () => (await profile(page, tenant)).settings?.description?.visibility).toBe("public");
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  const followed = page.locator("[data-bio-followed-bio]");
+  for (const [width, height] of [[1280, 800], [1440, 900]] as const) {
+    await page.setViewportSize({ width, height });
+    await expect(followed).toHaveText(bio);
+    await expect.poll(async () => (await followed.boundingBox())!.width).toBeGreaterThan(220);
+  }
+});
+
 for (const [width, height] of [[1280, 800], [1440, 900]] as const) {
   for (const scheme of ["light", "dark"] as const) {
     test(`church profile on desktop ${width} ${scheme}: centred form and the page preview`, async ({ page }) => {
