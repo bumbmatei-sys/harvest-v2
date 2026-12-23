@@ -26,8 +26,7 @@ export function CommunityProducts({ items }: { items: ShelfItem[] }) {
           {items.map((product) => (
             <li key={product.id} className="group relative min-w-0 space-y-4">
               <figure className="bg-muted text-muted-foreground flex aspect-video w-full items-center justify-center overflow-hidden rounded-md group-hover:opacity-75 md:aspect-3/4">
-                {product.hasCover ? <CatalogCover src={publicCoverSrc(product.slug)} kind={product.kind} className="size-full" />
-                  : <PackageOpen className="size-10" aria-hidden="true" />}
+                <CatalogCover src={product.hasCover ? publicCoverSrc(product.slug) : null} kind={product.kind} seed={product.slug} className="size-full" />
               </figure>
               <div className="flex justify-between gap-3">
                 <div className="min-w-0">

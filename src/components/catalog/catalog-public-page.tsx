@@ -132,11 +132,11 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
     if (base) return <div className="min-w-0" data-catalog-ministry="">{course}</div>;
     return <DiscoverFrame signedIn={Boolean(session)} tab={mine ? "library" : "discover"} brand={brand} pageHeader={<LandingNav host={landing.host} signInHref={session ? null : signIn} />}
       headerClassName="max-lg:hidden" mainClassName="pt-1 pb-0 lg:py-8" footerClassName="max-lg:hidden"
-      footer={<div className="flex flex-wrap items-center justify-between gap-3"><p className="font-medium text-foreground">{l("footer.creator", { host: landing.host })}</p><p>{l("footer.soldBy", { host: landing.host })}</p></div>}>
+      footer={<div className="flex flex-wrap items-center justify-between gap-3"><p className="font-medium text-foreground">{l("footer.creator", { host: landing.host })}</p><p>{l("byHost", { host: landing.host })}</p></div>}>
       {course}
     </DiscoverFrame>;
   }
-  const data: PhoneProductData = { kind, title: landing.title, intro: landing.subtitle || landing.summary, host: landing.host,
+  const data: PhoneProductData = { kind, slug, title: landing.title, intro: landing.subtitle || landing.summary, host: landing.host,
     author: landing.shownAuthor ?? null,
     creatorHref: landing.shownAuthor ? authorPagePath(kind, slug) : landing.author ? `/creators/${landing.author.tenantId}` : null, coverSrc: item.hasCover ? publicCoverSrc(slug) : null,
     price, oldPrice, priceNote: paid ? (content ? "" : l("buy.checkoutSoon")) : "", included: landing.included, faq: landing.faq, reviews: landing.reviews, rating: landing.rating,
@@ -157,7 +157,7 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
       <DownloadList slug={slug} files={content.files} /></section> : undefined} />;
   return <DiscoverFrame signedIn={Boolean(session)} tab={mine ? "library" : "discover"} brand={brand} pageHeader={<LandingNav host={landing.host} signInHref={session ? null : signIn} />}
     headerClassName="max-lg:hidden" mainClassName="pt-1 pb-0 lg:py-16" footerClassName="max-lg:hidden"
-    footer={<div className="flex flex-wrap items-center justify-between gap-3"><p className="font-medium text-foreground">{l("footer.creator", { host: landing.host })}</p><p>{l("footer.soldBy", { host: landing.host })}</p></div>}>
+    footer={<div className="flex flex-wrap items-center justify-between gap-3"><p className="font-medium text-foreground">{l("footer.creator", { host: landing.host })}</p><p>{l(paid ? "footer.soldBy" : "byHost", { host: landing.host })}</p></div>}>
     <ViewportSwitch phone={phone} desktop={page} />
   </DiscoverFrame>;
 }

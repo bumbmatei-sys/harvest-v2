@@ -4505,8 +4505,7 @@
   },
   "CardPrice": {
     "free": "Free",
-    "oldPrice": "Original price",
-    "saleEnds": "Sale ends {date}"
+    "closed": "Not open yet"
   },
   "ForumCategories": {
     "list": "Forum categories",
@@ -18888,6 +18887,9 @@
     "checkNotes": "Your own notes in every lesson",
     "checkDevices": "Continue on phone or computer",
     "videoMinutes": "Video, {count} min",
-    "textMinutes": "Text, {count} min"
+    "textMinutes": "Text, {count} min",
+    "shareAuthor": "Share this page",
+    "authorItems": "Courses and resources",
+    "resource": "Resource"
   }
 }

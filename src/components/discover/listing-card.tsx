@@ -1,6 +1,7 @@
 /** Derived from Shadcn UI Kit item product-cards8 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (Discover redesign, PR #338). Local changes: docs/ui-sources.md. */
 "use client";
 
+import { CalmCover } from "@/components/cards/calm-cover";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { BookOpen, Ellipsis, Eye, FileText, Flag, MessagesSquare } from "lucide-react";
@@ -37,7 +38,9 @@ export function ListingMark({ item, className }: { item: Pick<ListingCardItem, "
 }
 
 /** No cover in the data: a token gradient with a dot grid and a small category mark, never a photograph or an invented image. */
-export function ListingCoverFallback({ item }: { item: Pick<ListingCardItem, "type" | "category"> }) {
+export function ListingCoverFallback({ item }: { item: Pick<ListingCardItem, "type" | "category"> & { slug?: string; name?: string } }) {
+  // A course or product without a photo gets the shared calm landscape, the same one wherever it is shown.
+  if (item.type !== "community") return <CalmCover seed={item.slug || item.name || item.type} className="absolute inset-0" />;
   const Mark = item.category ? categoryIcons[item.category as DiscoverCategory] : typeIcons[item.type];
   return <div aria-hidden="true" className="absolute inset-0 bg-linear-to-br from-primary/20 via-primary/5 to-muted">
     <div className="absolute inset-0 bg-[radial-gradient(var(--border)_1px,transparent_1px)] bg-size-[14px_14px] opacity-70" />
@@ -156,7 +159,7 @@ export function ListingCard({ item, onQuickLook, onReport, status, action, cover
  * Something the viewer already has (Your access, Harvest Mobile M8; Eden 26): the product-cards8 card reduced to a wide cover, a square logo tile over
  * its lower edge, the name and one line. The whole card is the link that opens it; `children` adds a line under it (a course's progress).
  */
-export function ListingOwnedCard({ item, href, line, coverUrl, logoUrl, children, className }: { item: Pick<ListingCardItem, "type" | "name" | "category">; href: string; line: string;
+export function ListingOwnedCard({ item, href, line, coverUrl, logoUrl, children, className }: { item: Pick<ListingCardItem, "type" | "name" | "category"> & { slug?: string }; href: string; line: string;
   coverUrl?: string | null; logoUrl?: string | null; children?: React.ReactNode; className?: string }) {
   return (
     <Card data-slot="listing-owned-card" data-type={item.type} className={cn("relative gap-3 overflow-hidden py-4 pt-0", className)}>

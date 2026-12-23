@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { AlignLeft, Check, ChevronRight, Play } from "lucide-react";
-import { Landscape } from "@/components/brand/landscape";
+import { CalmCover } from "@/components/cards/calm-cover";
 import { LandingReviews } from "@/components/catalog/landing/landing-reviews";
 import { RichTextView } from "@/components/rich-text/rich-text-view";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -13,17 +13,18 @@ import { publicCoverSrc, publicPath } from "@/lib/catalog";
 import type { OutlineLesson } from "@/server/catalog-landing";
 import type { DiscoverCard } from "@/server/discover/public";
 import { Stars } from "../landing/landing-review-card";
+import { HeroPictures } from "./hero-pictures";
 import { CourseBackButton, CourseShareButton } from "./share-button";
 
 const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? "").join("");
 const card = "bg-card shadow-soft rounded-2xl";
 
-function Picture({ src, className, cover }: { src: string | null; className: string; /** The course's own cover. */ cover?: boolean }) {
+function Picture({ src, seed, className, cover }: { src: string | null; /** The course's address: it picks the landscape shown without a photo. */ seed: string; className: string; /** The course's own cover. */ cover?: boolean }) {
   return <div className={`relative overflow-hidden bg-muted ${className}`}>
     {src
       // eslint-disable-next-line @next/next/no-img-element -- a signed redirect from the server, not optimisable
       ? <img src={src} alt="" className="absolute inset-0 size-full object-cover" {...(cover ? { "data-catalog-cover-image": "" } : {})} />
-      : <Landscape kind={2} className="absolute inset-0 size-full" />}
+      : <CalmCover seed={seed} className="absolute inset-0" />}
   </div>;
 }
 
@@ -41,6 +42,7 @@ export type CoursePageProps = {
 export async function CoursePage({ slug, landing, lessons, hasCover, price, more, link, backHref, reviewForm, action, progress }: CoursePageProps) {
   const t = await getTranslations("CoursePage"), l = await getTranslations("CatalogLanding");
   const cover = hasCover ? publicCoverSrc(slug) : null, author = landing.shownAuthor ?? null;
+  const pictures = [...(cover ? [cover] : []), ...(landing.about.photo ? [`/api/catalog/${slug}/photo`] : [])];
   const minutes = lessons.length > 0 && lessons.every((lesson) => lesson.minutes !== null) ? lessons.reduce((sum, lesson) => sum + (lesson.minutes ?? 0), 0) : null;
   const rating = landing.rating.average;
   const facts = [
@@ -58,10 +60,10 @@ export async function CoursePage({ slug, landing, lessons, hasCover, price, more
   const about = landing.about;
   const hasAbout = Boolean(about.heading || about.body || about.photo);
 
-  return <div className="min-w-0 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-0" data-slot="catalog-landing" data-course-page="">
+  return <div className="min-w-0 pb-[calc(6.25rem+env(safe-area-inset-bottom))] lg:pb-0" data-slot="catalog-landing" data-course-page="">
     <div className="relative max-lg:-mx-4 max-lg:-mt-[calc(0.25rem+env(safe-area-inset-top))]">
-      <Picture cover src={cover} className="h-72 lg:h-80 lg:rounded-3xl" />
-      <div className="absolute inset-x-4 top-[calc(0.75rem+env(safe-area-inset-top))] flex justify-between lg:hidden">
+      {pictures.length > 1 ? <HeroPictures images={pictures} className="h-72 lg:h-80 lg:rounded-3xl" /> : <Picture cover seed={slug} src={cover} className="h-72 lg:h-80 lg:rounded-3xl" />}
+      <div className="absolute inset-x-4 top-[calc(0.75rem+env(safe-area-inset-top))] z-10 flex justify-between lg:hidden">
         <CourseBackButton label={t("back")} fallback={backHref} />
         <CourseShareButton round link={link} title={t("shareTitle")} label={t("share")} />
       </div>
@@ -103,7 +105,7 @@ export async function CoursePage({ slug, landing, lessons, hasCover, price, more
           </Link>
         </section>}
         {hasAbout && <section aria-labelledby="course-about" data-course-about="" className={`${card} space-y-3 p-4`}>
-          {about.photo && <Picture src={`/api/catalog/${slug}/photo`} className="aspect-4/3 rounded-xl" />}
+          {about.photo && pictures.length < 2 && <Picture seed={slug} src={`/api/catalog/${slug}/photo`} className="aspect-4/3 rounded-xl" />}
           <h2 id="course-about" className="text-lg font-semibold tracking-tight">{about.heading || landing.host}</h2>
           {about.body && <p className="text-sm whitespace-pre-line text-muted-foreground">{about.body}</p>}
         </section>}
@@ -126,7 +128,7 @@ export async function CoursePage({ slug, landing, lessons, hasCover, price, more
           <Heading id="course-more">{t("more", { name: landing.host })}</Heading>
           <ul className={`${card} divide-y px-3`} data-course-more="">
             {more.map((entry) => <li key={entry.id}><Link href={entry.type === "community" ? `/communities/${entry.slug}` : publicPath(entry.type === "course" ? "course" : "download", entry.slug)} prefetch={false} className="flex min-h-16 items-center gap-3 py-2.5 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-              <Picture src={entry.coverUrl ?? null} className="size-12 shrink-0 rounded-xl" />
+              <Picture seed={entry.slug} src={entry.coverUrl ?? null} className="size-12 shrink-0 rounded-xl" />
               <span className="min-w-0 flex-1 truncate text-sm font-medium">{entry.name}</span><ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
             </Link></li>)}
           </ul>
@@ -134,7 +136,7 @@ export async function CoursePage({ slug, landing, lessons, hasCover, price, more
       </div>
       <aside className="hidden lg:block">
         <div className={`${card} sticky top-6 -mt-40 overflow-hidden`} data-course-card="">
-          <Picture src={cover} className="h-40" />
+          <Picture seed={slug} src={cover} className="h-40" />
           <div className="space-y-4 p-5">
             <p className="text-2xl font-semibold">{price === "free" ? t("free") : t("closedTitle")}</p>
             <ul className="space-y-2">{checks.map((item) => <li key={item} className="flex items-start gap-2 text-sm"><Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />{item}</li>)}</ul>

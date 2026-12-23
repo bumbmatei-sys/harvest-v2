@@ -31,7 +31,7 @@ export function ReviewForm({ slug, initial, signInHref }: { slug: string; initia
   const [open, setOpen] = React.useState(false);
   const [rating, setRating] = React.useState(initial?.rating ?? 0), [body, setBody] = React.useState(initial?.body ?? "");
   const [busy, setBusy] = React.useState(false), [status, setStatus] = React.useState<"" | "saved" | "failed" | "notEligible">("");
-  if (signInHref) return <Button asChild variant="outline" className="min-h-11"><Link href={signInHref}>{t("signIn")}</Link></Button>;
+  if (signInHref) return <Button asChild variant="outline" className="min-h-11 rounded-full"><Link href={signInHref}>{t("signIn")}</Link></Button>;
   async function save() {
     setBusy(true); setStatus("");
     const result = await request<{ saved: true }>(`/api/catalog/${slug}/review`, { method: "PUT", body: { rating, body } });
@@ -44,7 +44,7 @@ export function ReviewForm({ slug, initial, signInHref }: { slug: string; initia
     <div className="space-y-2">
     <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (next) setStatus(""); }}>
       <DialogTrigger asChild>
-        <Button variant="outline" className="min-h-11">
+        <Button variant="outline" className="min-h-11 rounded-full">
           {initial ? <PencilIcon aria-hidden="true" /> : <CirclePlusIcon aria-hidden="true" />} {t(initial ? "edit" : "write")}
         </Button>
       </DialogTrigger>

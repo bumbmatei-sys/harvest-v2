@@ -101,7 +101,7 @@ export function LandingHero({ landing, kind, cta, ctaHref = "#buy", images = [],
           </Button>
         </div>
         </div>
-        <LandingGallery images={images} kind={kind} className={compact ? "w-full max-w-sm lg:max-w-none" : "w-full max-w-4xl"} />
+        <LandingGallery images={images} kind={kind} seed={landing.slug} className={compact ? "w-full max-w-sm lg:max-w-none" : "w-full max-w-4xl"} />
       </div>
     </div>
   );

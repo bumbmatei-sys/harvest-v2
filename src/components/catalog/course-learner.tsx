@@ -174,7 +174,7 @@ export function CourseLearner({ slug, title, lessons, currentId, view = "overvie
     <div className="mx-auto max-w-7xl space-y-4 lg:space-y-6">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <CatalogCover src={coverSrc} kind="course" className="size-11 shrink-0 rounded-lg border lg:size-12" />
+          <CatalogCover src={coverSrc} kind="course" seed={slug} className="size-11 shrink-0 rounded-lg border lg:size-12" />
           <div className="min-w-0">
             <p className="text-sm text-muted-foreground"><Link href={`/courses/${slug}`} className="underline-offset-4 hover:underline">{t("backToCourse")}</Link></p>
             <h1 className="text-xl font-bold tracking-tight break-words lg:text-2xl">{title}</h1>

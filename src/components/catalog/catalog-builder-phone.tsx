@@ -5,7 +5,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { Ellipsis, ExternalLink, Eye, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, FolderOpen, Globe, Megaphone, Pencil, Save, Undo2, Upload, Users, Archive, Type, ChevronRight, UserRound, ListTree, Play, AlignLeft, TrendingUp, Link as LinkIcon, type LucideIcon } from "lucide-react";
 import { BuilderPhone, type BuilderProblem, type BuilderSection } from "@/components/builder/builder-phone";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { Landscape } from "@/components/brand/landscape";
+import { CalmCover } from "@/components/cards/calm-cover";
 import { ImageSlot } from "@/components/image-slot";
 import { AuthorAvatar } from "@/components/catalog/author-panel";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
@@ -182,7 +182,7 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
         <ImageSlot ratio={2} pill shape="cover" label={b("cover")} tenantId={tenantId} disabled={!editable} url={item.coverFileId && !coverGone ? editorCoverSrc(tenantId, item.id, item.coverFileId) : null}
           onUrlFailed={() => setCoverGone(true)} onFile={coverFile} onRemove={item.coverFileId ? () => cover(null) : undefined} onUndo={() => cover(previous.current)}>
           {/* No picture yet: the shared calm landscape; the drawn house is never used. */}
-          <Landscape kind={2} className="absolute inset-0 size-full [&+button]:m-auto [&+button]:inset-0 [&+button]:h-fit [&+button]:w-fit [&+button]:rounded-full [&+button]:bg-background/85 [&+button]:px-4 [&+button]:py-2" />
+          <CalmCover seed={form.slug || kind} className="absolute inset-0 [&+button]:m-auto [&+button]:inset-0 [&+button]:h-fit [&+button]:w-fit [&+button]:rounded-full [&+button]:bg-background/85 [&+button]:px-4 [&+button]:py-2" />
         </ImageSlot>
         <button type="button" onClick={() => open("details")} data-builder-profile="" className="flex min-h-11 w-full flex-col items-start gap-1 rounded-lg px-1 pt-2 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
           <span className="flex max-w-full items-center gap-2 text-[27px] leading-tight font-bold tracking-tight"><span className="break-words">{form.title || b("addTitle")}</span><Pencil aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /></span>

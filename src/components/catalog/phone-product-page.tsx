@@ -21,7 +21,7 @@ const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2)
 const pageSize = 6;
 
 export type PhoneProductData = {
-  kind: CatalogKind; title: string; intro: string; host: string; creatorHref: string | null; /** The chosen author, shown instead of the ministry. */ author?: { name: string; line: string | null; photoSrc: string | null } | null; coverSrc: string | null;
+  kind: CatalogKind; slug: string; title: string; intro: string; host: string; creatorHref: string | null; /** The chosen author, shown instead of the ministry. */ author?: { name: string; line: string | null; photoSrc: string | null } | null; coverSrc: string | null;
   price: string; oldPrice: string | null; priceNote: string; included: string[]; stats: string[];
   faq: PublicLanding["faq"]; reviews: LandingReview[]; rating: PublicLanding["rating"];
 };
@@ -50,7 +50,7 @@ export function PhoneProductPage({ data, body, files, action, lead, reviewForm }
     <div className="phone-header-curve phone-header-pin"><PhoneDetailHeader title={t("title")} backLabel={t("back")} onBack={back} /></div>
     <div className="space-y-5 px-4 pt-2">
       <div className="relative aspect-[12/5] overflow-hidden rounded-2xl bg-muted" data-catalog-phone-cover="">
-        <CatalogCover src={data.coverSrc} kind={data.kind} className="absolute inset-0 size-full" />
+        <CatalogCover src={data.coverSrc} kind={data.kind} seed={data.slug} className="absolute inset-0 size-full" />
       </div>
       <div className="space-y-3">
         <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{t(`kinds.${data.kind}`)}</p>
