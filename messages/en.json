@@ -13947,7 +13947,9 @@
         "end": "Enter an end",
         "order": "End after the start",
         "needed": "Enter 1 to 500"
-      }
+      },
+      "startTime": "Start time",
+      "endTime": "End time"
     },
     "assign": {
       "title": "Assign people",

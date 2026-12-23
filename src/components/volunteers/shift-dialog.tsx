@@ -1,18 +1,13 @@
-/** Derived from Shadcn UI Kit item form-layout18 (premium), registry retrieved 2026-12-05, approved 2026-12-05 (ministry administration screens): the event form's FieldGroup (title, a start and end pair with a clock addon, a checkbox row, since removed with self sign-up) and its stacked-then-row footer. The kit's react-hook-form and time combobox are not used; the start and end are the Harvest event form's datetime-local fields. Kit layout and markup, rewritten for Harvest data; local changes: docs/ui-sources.md. */
+/** Derived from Shadcn UI Kit item form-layout18 (premium), registry retrieved 2026-12-05, approved 2026-12-05 (ministry administration screens): the event form's field order (title, team, a start and end pair, how many). It now sits in the shared quick sheet; the start and end are the shared date field with a time of day. Kit layout and markup, rewritten for Harvest data; local changes: docs/ui-sources.md. */
 "use client";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { ClockIcon } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { phoneFormDialog } from "@/lib/phone-form";
 import { blankShift, shiftBody, shiftDraft, shiftIssues, type RosterRole, type RosterSlot, type ShiftDraft, type ShiftIssue } from "@/lib/volunteer-roster-ui";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { DatePicker } from "@/components/date-field";
+import { QuickField, QuickSheet } from "@/components/quick-create/quick-form";
+import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import { Spinner } from "@/components/ui/spinner";
 import type { RosterAct } from "./volunteers-screen";
 
 /** Create or edit one shift: title, team, start and end in the ministry's time zone, and how many people. */
@@ -28,8 +23,7 @@ export function ShiftDialog({ open, onOpenChange, slot, roles, day, timeZone, ac
   // A role of the edited shift that is archived still shows, so the select never silently changes team.
   const options = slot && !roles.some((role) => role.id === slot.roleId) ? [...roles, { id: slot.roleId, name: t("noRole") }] : roles;
 
-  async function save(event: React.FormEvent) {
-    event.preventDefault();
+  async function save() {
     const body = shiftBody(draft, timeZone);
     if (!body) { setShown(shiftIssues(draft, timeZone)); return; }
     setBusy(true);
@@ -38,50 +32,27 @@ export function ShiftDialog({ open, onOpenChange, slot, roles, day, timeZone, ac
     if (ok) close(false);
   }
   const error = (key: ShiftIssue | undefined) => key ? <FieldError>{t(`form.issues.${key}`)}</FieldError> : null;
+  // The draft keeps "day T time"; the day and the time are two fields over it. An end with no day yet takes the start's day.
+  const part = (value: string) => { const [date = "", time = ""] = value.split("T"); return { date, time }; };
+  const starts = part(draft.startsAt), ends = part(draft.endsAt);
+  const when = (id: "start" | "end", label: string, timeLabel: string, value: { date: string; time: string }, invalid: boolean, change: (next: { date: string; time: string }) => void) => <div className="grid grid-cols-2 gap-[10px]">
+    <QuickField id={`shift-${id}`} label={label}><DatePicker id={`shift-${id}`} required value={value.date} onChange={(date) => change({ ...value, date })} /></QuickField>
+    <QuickField id={`shift-${id}-time`} label={timeLabel}><Input id={`shift-${id}-time`} type="time" value={value.time} aria-invalid={invalid ? true : undefined} onChange={(event) => change({ ...value, time: event.target.value })} /></QuickField>
+  </div>;
 
-  return <Dialog open={open} onOpenChange={close}>
-    <DialogContent data-phone-form className={cn("max-h-[90dvh] overflow-y-auto sm:max-w-lg", phoneFormDialog)} data-shift-dialog="">
-      <DialogHeader><DialogTitle>{slot ? t("form.editTitle") : t("form.newTitle")}</DialogTitle></DialogHeader>
-      <form onSubmit={(event) => void save(event)} noValidate className="space-y-6">
-        <FieldGroup className="gap-5">
-          <Field data-invalid={issue("title") ? true : undefined}>
-            <FieldLabel htmlFor="shift-title">{t("form.title")}</FieldLabel>
-            <Input id="shift-title" className="min-h-11 lg:min-h-9" maxLength={120} value={draft.title} aria-invalid={issue("title") ? true : undefined} onChange={(event) => set({ title: event.target.value })} />
-            {error(issue("title"))}
-          </Field>
-          <Field data-invalid={issue("role") ? true : undefined}>
-            <FieldLabel htmlFor="shift-role">{t("form.role")}</FieldLabel>
-            <NativeSelect id="shift-role" className="max-lg:min-h-11" value={draft.roleId} aria-invalid={issue("role") ? true : undefined} onChange={(event) => set({ roleId: event.target.value })}>
-              {!options.length && <NativeSelectOption value="">{t("form.noRoles")}</NativeSelectOption>}
-              {options.map((role) => <NativeSelectOption key={role.id} value={role.id}>{role.name}</NativeSelectOption>)}
-            </NativeSelect>
-            {error(issue("role"))}
-          </Field>
-          <div className="grid gap-5 sm:grid-cols-2">
-            <Field data-invalid={issue("start") ? true : undefined}>
-              <FieldLabel htmlFor="shift-start">{t("form.start")}</FieldLabel>
-              <InputGroup className="max-lg:min-h-11"><InputGroupAddon><ClockIcon aria-hidden="true" /></InputGroupAddon>
-                <InputGroupInput id="shift-start" type="datetime-local" className="max-lg:min-h-11" value={draft.startsAt} aria-invalid={issue("start") ? true : undefined} onChange={(event) => set({ startsAt: event.target.value })} /></InputGroup>
-              {error(issue("start"))}
-            </Field>
-            <Field data-invalid={issue("end", "order") ? true : undefined}>
-              <FieldLabel htmlFor="shift-end">{t("form.end")}</FieldLabel>
-              <InputGroup className="max-lg:min-h-11"><InputGroupAddon><ClockIcon aria-hidden="true" /></InputGroupAddon>
-                <InputGroupInput id="shift-end" type="datetime-local" className="max-lg:min-h-11" value={draft.endsAt} aria-invalid={issue("end", "order") ? true : undefined} onChange={(event) => set({ endsAt: event.target.value })} /></InputGroup>
-              {error(issue("end", "order"))}
-            </Field>
-          </div>
-          <Field data-invalid={issue("needed") ? true : undefined}>
-            <FieldLabel htmlFor="shift-needed">{t("form.needed")}</FieldLabel>
-            <Input id="shift-needed" type="number" inputMode="numeric" min={1} max={500} className="min-h-11 w-32 lg:min-h-9" value={draft.needed} aria-invalid={issue("needed") ? true : undefined} onChange={(event) => set({ needed: event.target.value })} />
-            {error(issue("needed"))}
-          </Field>
-        </FieldGroup>
-        <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button type="button" variant="outline" className="min-h-11 w-full sm:w-auto lg:min-h-9" disabled={busy} onClick={() => close(false)}>{t("form.cancel")}</Button>
-          <Button type="submit" className="min-h-11 w-full sm:w-auto lg:min-h-9" disabled={busy || !options.length}>{busy && <Spinner />}{busy ? t("form.saving") : t("form.save")}</Button>
-        </DialogFooter>
-      </form>
-    </DialogContent>
-  </Dialog>;
+  if (!open) return null;
+  return <QuickSheet formId="shift" title={slot ? t("form.editTitle") : t("form.newTitle")} submitLabel={t("form.save")} busyLabel={t("form.saving")} busy={busy} submitDisabled={!options.length} error="" onClose={() => close(false)} onSubmit={() => void save()}>
+    <div className="flex flex-col gap-[15px]" data-shift-dialog="">
+      <QuickField id="shift-title" label={t("form.title")}><Input id="shift-title" maxLength={120} value={draft.title} aria-invalid={issue("title") ? true : undefined} onChange={(event) => set({ title: event.target.value })} />{error(issue("title"))}</QuickField>
+      <QuickField id="shift-role" label={t("form.role")}><NativeSelect id="shift-role" className="w-full" value={draft.roleId} aria-invalid={issue("role") ? true : undefined} onChange={(event) => set({ roleId: event.target.value })}>
+        {!options.length && <NativeSelectOption value="">{t("form.noRoles")}</NativeSelectOption>}
+        {options.map((role) => <NativeSelectOption key={role.id} value={role.id}>{role.name}</NativeSelectOption>)}
+      </NativeSelect>{error(issue("role"))}</QuickField>
+      {when("start", t("form.start"), t("form.startTime"), starts, Boolean(issue("start")), (next) => set({ startsAt: `${next.date}T${next.time}`, ...(ends.date ? {} : { endsAt: `${next.date}T${ends.time}` }) }))}
+      {error(issue("start"))}
+      {when("end", t("form.end"), t("form.endTime"), ends, Boolean(issue("end", "order")), (next) => set({ endsAt: `${next.date}T${next.time}` }))}
+      {error(issue("end", "order"))}
+      <QuickField id="shift-needed" label={t("form.needed")}><Input id="shift-needed" type="number" inputMode="numeric" min={1} max={500} className="w-32" value={draft.needed} aria-invalid={issue("needed") ? true : undefined} onChange={(event) => set({ needed: event.target.value })} />{error(issue("needed"))}</QuickField>
+    </div>
+  </QuickSheet>;
 }
