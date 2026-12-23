@@ -1,4 +1,4 @@
-import { Activity, AlarmClock, AppWindow, ArrowLeftRight, BadgeDollarSign, Banknote, BookOpen, Bookmark, Bot, Briefcase, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock, CalendarDays, CalendarX2, ChartColumn, ChartLine, ChartNoAxesColumn, ChartNoAxesCombined, Church, CircleCheck, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Coins, Columns3, Compass, Contact, ContactRound, FileSpreadsheet, FileText, FileUp, Flag, Gift, Globe, GraduationCap, HandCoins, Handshake, HeartHandshake, History, Kanban, KeyRound, Landmark, LayoutDashboard, LayoutTemplate, Library, Link2, ListChecks, Mail, MailPlus, Megaphone, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, NotebookPen, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ReceiptText, Repeat, ScanQrCode, ScrollText, Send, Settings, Share2, Sheet, ShieldCheck, ShoppingBag, SlidersHorizontal, Sparkles, Target, TextCursorInput, TicketPercent, UserCheck, UserCog, UserPlus, UserRound, UserRoundCheck, UserRoundPlus, Users, UsersRound, Wallet, Waypoints, Workflow, Zap, type LucideIcon } from "lucide-react";
+import { Activity, AlarmClock, AppWindow, ArrowLeftRight, BadgeDollarSign, Banknote, BookOpen, Bookmark, Bot, Briefcase, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock, CalendarDays, CalendarX2, ChartColumn, ChartLine, ChartNoAxesColumn, ChartNoAxesCombined, Church, CircleCheck, ClipboardCheck, ClipboardList, ClipboardPen, Cloud, Coins, Columns3, Compass, Contact, ContactRound, FileSpreadsheet, FileText, FileUp, Flag, Gift, Globe, GraduationCap, HandCoins, Handshake, HeartHandshake, History, Kanban, KeyRound, Landmark, LayoutDashboard, LayoutTemplate, Library, Link2, ListChecks, Mail, MailPlus, Megaphone, MessageCircleReply, MessageSquareText, MessagesSquare, Newspaper, NotebookPen, Package, Palette, PiggyBank, Podcast, QrCode, Radio, ReceiptText, Repeat, ScanQrCode, ScrollText, Send, Settings, Share2, Sheet, ShieldCheck, ShoppingBag, SlidersHorizontal, Sparkles, Target, TextCursorInput, TicketPercent, UserCheck, UserCog, UserPlus, UserRound, UserRoundCheck, UserRoundPlus, Users, UsersRound, Wallet, Waypoints, Workflow, Zap, type LucideIcon, MessageCircleQuestion, UserRoundSearch } from "lucide-react";
 import { HomeIcon } from "./phone-icons";
 import type { Audience } from "./audience";
 import { can, type Permission } from "./permissions";
@@ -8,7 +8,7 @@ import type { DestinationId } from "./unified-navigation";
 /** Message keys in `ComponentsAppShell` that the sidebar and breadcrumb may show. */
 export type NavLabelKey = "communities" | "crm" | "workspace" | "settings" | "people" | "companies" | "pipelines" | "tasks" | "reports" | "imports" | "campaigns" | "followUp" | "files" | "crmFields" | "pipelineSettings" | "appearance" | "ministrySettings" | "profile"
   | "office" | "forms" | "mail" | "calendar" | "browser" | "documents" | "spreadsheets" | "giving" | "volunteers" | "livestream" | "churchProfile"
-  | "connect" | "qrAndLinks" | "responses" | "events"
+  | "connect" | "qrAndLinks" | "responses" | "events" | "ministers" | "churchRequests" | "navRequests"
   | "publishing" | "community" | "commerce" | "chat" | "composer" | "planner" | "socialAccounts" | "socialAnalytics" | "inbox" | "autoDm" | "articles" | "website" | "linkInBio" | "newsletter" | "discover" | "products" | "assistant"
   | "overview" | "donations" | "fundraising" | "pledges" | "donors" | "funds" | "givingPage" | "waysToGive" | "ledger" | "ledgerBudget" | "gifts" | "recurringGifts" | "givingImport" | "receiptSettings" | "ads" | "live" | "courses" | "coaching" | "coupons" | "newsletterCampaigns" | "newsletterAutomations" | "audience" | "signupForms" | "newsletterAnalytics" | "newsletterSender" | "websiteBuilder" | "ministryPage" | "referrals"
   | "modeOperations" | "modePublic" | "modeAssistant"
@@ -85,7 +85,7 @@ export type NavEntry = {
   /** The desktop sidebar's label when it differs from the registry label (the top row "Home" for the Home dashboard). */
   sidebarLabel?: NavLabelKey;
 };
-export type NavFeature = "communities" | "catalog" | "events" | "social" | "office" | "newsletter" | "newsletterAutomations" | "docs" | "linkInBio" | "blog" | "discover" | "giving" | "fundraising" | "churchReferrals" | "organizationsOff" | "pipelinesOff";
+export type NavFeature = "communities" | "catalog" | "events" | "social" | "office" | "newsletter" | "newsletterAutomations" | "docs" | "linkInBio" | "blog" | "discover" | "giving" | "fundraising" | "churchReferrals" | "organizationsOff" | "pipelinesOff" | "ministers" | "churchRequests";
 export type NavItem = { id: string; label: NavLabelKey; icon: LucideIcon; href: string; active: boolean };
 /** A `pinned` group is rendered without a header, above the other groups (Discover). */
 export type NavGroup = { id: NavGroupId; label: NavLabelKey; icon?: LucideIcon; pinned?: boolean; items: NavItem[] };
@@ -143,6 +143,8 @@ export const navEntries: readonly NavEntry[] = [
     // phoneRank after every other entry: Campaigns stays the phone Ministry section's landing page (and keeps its Create button); desktop order is unchanged.
     permission: "members:write", phoneRank: 2000 },
   // Volunteers (5 Dec 2026): the roster API's own read rule (owners, admins, members, and collaborators with a Volunteers grant); staff controls on the page follow volunteers:manage.
+  // U06: the ministers directory (public profiles; a verified church also sees "churches only" ones). Hidden unless the directory is open (never in production).
+  { id: "ministers", group: "workspace", mode: "operations", label: "ministers", icon: UserRoundSearch, path: "/ministers", match: under("/ministers"), permission: "contacts:read", feature: "ministers" },
   { id: "volunteers", area: "volunteers", group: "workspace", mode: "operations", label: "volunteers", icon: UserCheck, path: "/volunteers", match: (pathname) => under("/volunteers")(pathname.split("?")[0]) && !volunteerViews.test(pathname), permission: "volunteers:read",
     // phoneRank after Campaigns and Events: Campaigns stays the phone Ministry section's landing page (and keeps its Create button).
     phoneRank: 1999 },
@@ -187,6 +189,8 @@ export const navEntries: readonly NavEntry[] = [
   { id: "discover", group: "discover", mode: "public", label: "discover", icon: Compass, path: "/discover/manage", match: under("/discover/manage"), permission: "catalog:manage", feature: "discover", screen: "phone" },
   { id: "content", group: "publishing", mode: "public", label: "navContent", icon: Megaphone, path: "/content", match: under("/content"), permission: "social:schedule", unifiedOnly: true },
   { id: "socialPublish", group: "publishing", mode: "public", label: "phonePublish", icon: Send, path: "/social/publish", match: under("/social/publish"), permission: "social:schedule", feature: "social", phoneOnly: true, phoneRank: 1 },
+  // U06: contact and visit requests people sent this church (owners and admins). The shell shows the row only to a ministry that receives them.
+  { id: "churchRequests", group: "publishing", mode: "public", label: "churchRequests", icon: MessageCircleQuestion, path: "/requests", match: under("/requests"), permission: "members:write", feature: "churchRequests" },
   { id: "planner", group: "publishing", mode: "public", label: "planner", icon: CalendarDays, path: "/social/planner", match: (pathname) => under("/social/planner")(pathname) || under("/social/compose")(pathname), permission: "social:schedule", feature: "social", phoneLabel: "phoneScheduled", phoneRank: 2 },
   { id: "inbox", group: "publishing", mode: "public", label: "inbox", icon: MessageSquareText, path: "/social/inbox", match: under("/social/inbox"), permission: "social:inbox", feature: "social", exitTo: "planner", phoneRank: 4 },
   { id: "autoDm", group: "publishing", mode: "public", label: "autoDm", icon: MessageCircleReply, path: "/social/auto-dm", match: under("/social/auto-dm"), permission: "social:auto_dm", feature: "social", phoneRank: 5 },

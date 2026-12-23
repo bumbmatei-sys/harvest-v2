@@ -2,7 +2,8 @@
 import { useTranslations } from "next-intl";
 import { LayoutDashboard, Megaphone, Sparkles, type LucideIcon } from "lucide-react";
 import { navModes, type NavMode } from "@/lib/navigation";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs } from "@/components/ui/tabs";
+import { SegmentedTabsList as TabsList, SegmentedTabsTrigger as TabsTrigger } from "@/components/ui/segmented-tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useSidebar } from "@/components/ui/sidebar";
 

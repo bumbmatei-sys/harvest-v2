@@ -35,7 +35,7 @@ async function church(page: Page) {
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Synthetic Chapel", audience: "church" } })).json()).tenantId as string;
   const saved = await page.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version: 0, published: false, locations: [
-    { name: "Main hall", address1: "1 Example Road", city: "Exampleton", country: "Testland", primary: true, visibility: "public" },
+    { name: "Main hall", address1: "1 Example Road", city: "Valletta", country: "Malta", primary: true, visibility: "public" },
   ] } });
   expect(saved.ok()).toBe(true);
   return tenant;
@@ -53,11 +53,17 @@ async function openLocation(page: Page, tenant: string) {
   await expect(page.getByRole("button", { name: /^Map pin/ })).toBeVisible();
 }
 
+const save = (page: Page) => picker(page).getByRole("button", { name: "Save pin" });
+/** The middle of the map, where the fixed pin points. */
+async function tapBeside(page: Page, dx: number, dy: number) {
+  const box = (await picker(page).locator(".maplibregl-canvas").boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2 + dx, box.y + box.height / 2 + dy);
+}
+
 for (const scheme of ["light", "dark"] as const) {
-  test(`the owner places a pin by tap or typing, with no outside map service, ${scheme}`, async ({ page }) => {
-    // On a fresh dev server the first run compiles sign-in (about 6 s) and the Settings page (about 8 s) before anything is checked; the map
-    // itself loads in under 2 s. Measured 24 s locally, so the 30 s default is too tight for a cold CI runner.
-    test.setTimeout(90_000);
+  test(`the owner places a pin on the street map with no coordinates and no outside service, ${scheme}`, async ({ page }) => {
+    // On a fresh dev server the first run compiles sign-in (about 6 s) and the Settings page (about 8 s) before anything is checked.
+    test.setTimeout(120_000);
     await page.emulateMedia({ colorScheme: scheme });
     const outside: string[] = [];
     page.on("request", (request) => { const url = new URL(request.url()); if (url.protocol.startsWith("http") && url.origin !== new URL(origin).origin) outside.push(url.origin); });
@@ -70,7 +76,11 @@ for (const scheme of ["light", "dark"] as const) {
     await openLocation(page, tenant);
     await page.getByRole("button", { name: /^Map pin/ }).click();
     await expect(picker(page).locator("[data-map-loaded]")).toBeVisible();
-    await expect(picker(page).getByRole("button", { name: "Save pin" })).toBeDisabled();
+    // Opened on the town of the saved address, which is written on top; nothing is saved until the person places the pin.
+    await expect(picker(page).locator("[data-pin-address]")).toHaveText("1 Example Road, Valletta, Malta");
+    await expect(picker(page).locator("[data-center-pin]")).toBeVisible();
+    await expect(save(page)).toBeDisabled();
+    await expect(picker(page).locator("input")).toHaveCount(0);
     // A street map read by byte range from our own file, credited in words with no logo or library badge; the credit folds into (i).
     const attribution = picker(page).locator(".maplibregl-ctrl-attrib");
     await expect(attribution.getByRole("link", { name: "© OpenStreetMap contributors" })).toHaveAttribute("href", "https://www.openstreetmap.org/copyright");
@@ -81,36 +91,38 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(picker(page).locator(".maplibregl-ctrl-attrib-button")).toBeVisible();
     expect(tiles.length).toBeGreaterThan(0);
 
-    await picker(page).locator(".maplibregl-canvas").click();
-    await expect(picker(page).getByLabel("Latitude")).toHaveValue(/^-?\d+\.\d{5}$/);
-    await picker(page).getByLabel("Latitude").fill("35.899");
-    await picker(page).getByLabel("Longitude").fill("500");
-    await expect(picker(page).getByText("Enter both coordinates")).toBeVisible();
-    await expect(picker(page).getByRole("button", { name: "Save pin" })).toBeDisabled();
-    await picker(page).getByLabel("Longitude").fill("14.513");
-    for (const button of [picker(page).getByRole("button", { name: "Zoom in" }), picker(page).getByRole("button", { name: "Save pin" }), picker(page).getByRole("button", { name: "Use my location" })]) {
+    await tapBeside(page, 60, 40);
+    await expect(save(page)).toBeEnabled();
+    for (const button of [picker(page).getByRole("button", { name: "Zoom in" }), save(page), picker(page).getByRole("button", { name: "Use my location" })])
       expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    }
-    // The Settings look: back button and title, and the credit drawn in the theme.
     await expect(picker(page).getByRole("heading", { name: "Main hall" })).toBeVisible();
-    await expect(picker(page).getByRole("heading", { name: "Exact spot: your location or coordinates" })).toBeVisible();
     await expect(picker(page).getByRole("button", { name: "Back" })).toBeVisible();
-    const credit = await picker(page).locator(".maplibregl-ctrl-attrib").evaluate((element) => getComputedStyle(element).backgroundColor);
+    const credit = await attribution.evaluate((element) => getComputedStyle(element).backgroundColor);
     expect(credit === "rgb(255, 255, 255)").toBe(scheme === "light");
     await audit(page, "map-pin-picker", scheme);
+    // The same screen as a window on a wide display.
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(save(page)).toBeEnabled();
+    await page.screenshot({ path: `${shots}/map-pin-picker-1440-${scheme}.png`, animations: "disabled" });
+    await page.setViewportSize({ width: 390, height: 844 });
     expect(fonts.filter((status) => status !== 200)).toEqual([]);
-    await picker(page).getByRole("button", { name: "Save pin" }).click();
-    await expect.poll(() => pinOf(page, tenant)).toEqual([35.899, 14.513]);
+    // The tapped spot (south-east of the town's middle) is what gets saved, even when Save follows at once.
+    await tapBeside(page, 40, 20);
+    await save(page).click();
+    await expect.poll(async () => (await pinOf(page, tenant))[0]).not.toBeNull();
+    const [latitude, longitude] = await pinOf(page, tenant);
+    expect(latitude).toBeCloseTo(35.9, 1);
+    expect(longitude).toBeGreaterThan(14.5);
     await expect(page.getByRole("button", { name: /^Map pin/ })).toContainText("Placed");
     await audit(page, "map-pin-location", scheme);
 
     // A new address hides the pin until the owner saves it again.
     await page.getByLabel("City").fill("Elsewhere");
     await page.getByLabel("Street address").click();
-    await expect(page.getByRole("button", { name: /^Map pin/ })).toContainText("Check the pin");
+    await expect(page.getByRole("button", { name: /^Map pin/ })).toContainText("Check your map pin");
     await expect.poll(async () => (await profile(page, tenant)).locations[0].pinCheck).toBe(true);
     await page.getByRole("button", { name: /^Map pin/ }).click();
-    await picker(page).getByRole("button", { name: "Save pin" }).click();
+    await save(page).click();
     await expect.poll(async () => (await profile(page, tenant)).locations[0].pinCheck).toBe(false);
     await expect(page.getByRole("button", { name: /^Map pin/ })).toContainText("Placed");
 
@@ -126,29 +138,40 @@ test("a tile file that cannot be read shows no empty map to place a pin on", asy
   const tenant = await church(page);
   await page.route("**/map-dev/city.pmtiles", (route) => route.fulfill({ status: 404 }));
   await openLocation(page, tenant);
+  await page.evaluate(() => { navigator.geolocation.getCurrentPosition = (ok) => ok({ coords: { latitude: 35.89, longitude: 14.5 } } as GeolocationPosition); });
   await page.getByRole("button", { name: /^Map pin/ }).click();
   await expect(picker(page).getByText("The map is not available")).toBeVisible();
   await expect(picker(page).locator(".maplibregl-canvas")).toHaveCount(0);
-  // Typing the position still works.
-  await picker(page).getByLabel("Latitude").fill("35.9");
-  await picker(page).getByLabel("Longitude").fill("14.5");
-  await expect(picker(page).getByRole("button", { name: "Save pin" })).toBeEnabled();
+  await expect(picker(page).locator("[data-center-pin]")).toHaveCount(0);
+  await expect(save(page)).toBeDisabled();
+  // The device's own position is not a guess: it can still be saved.
+  await picker(page).getByRole("button", { name: "Use my location" }).click();
+  await save(page).click();
+  await expect.poll(() => pinOf(page, tenant)).toEqual([35.89, 14.5]);
 });
 
-test("the device position is asked for only on tap, and a refusal leaves typing and the map usable", async ({ page }) => {
+test("the device position is asked for only on tap: a refusal leaves the map usable, a position can be saved", async ({ page }) => {
+  test.setTimeout(90_000);
   const tenant = await church(page);
   await openLocation(page, tenant);
   await page.evaluate(() => {
     const state = window as unknown as { asked: number };
     state.asked = 0;
-    navigator.geolocation.getCurrentPosition = (_ok, fail) => { state.asked += 1; fail?.({ code: 1, message: "denied" } as GeolocationPositionError); };
+    navigator.geolocation.getCurrentPosition = (ok, fail) => {
+      state.asked += 1;
+      if (state.asked === 1) fail?.({ code: 1, message: "denied" } as GeolocationPositionError);
+      else ok({ coords: { latitude: 35.89, longitude: 14.5 } } as GeolocationPosition);
+    };
   });
   await page.getByRole("button", { name: /^Map pin/ }).click();
   await expect(picker(page).locator("[data-map-loaded]")).toBeVisible();
   expect(await page.evaluate(() => (window as unknown as { asked: number }).asked)).toBe(0);
   await picker(page).getByRole("button", { name: "Use my location" }).click();
   await expect(picker(page).getByText("Your location is not available")).toBeVisible();
-  await picker(page).getByLabel("Latitude").fill("10");
-  await picker(page).getByLabel("Longitude").fill("20");
-  await expect(picker(page).getByRole("button", { name: "Save pin" })).toBeEnabled();
+  await expect(save(page)).toBeDisabled();
+  await picker(page).getByRole("button", { name: "Use my location" }).click();
+  await expect(save(page)).toBeEnabled();
+  await page.waitForTimeout(400);
+  await save(page).click();
+  await expect.poll(() => pinOf(page, tenant)).toEqual([35.89, 14.5]);
 });
