@@ -225,7 +225,7 @@ test("social auto-dm: empty states, rules, editor, review, test mode, activity, 
   const row = page.getByTestId("option-row").filter({ hasText: "Auto-DM people who comment a keyword" });
   await expect(row).toHaveAttribute("data-state", "off");
   await row.getByRole("switch").click();
-  await page.getByRole("button", { name: "Schedule" }).first().click({ trial: true });
+  await expect(page.getByTestId("composer-header").getByRole("button", { name: "Schedule", exact: true })).toHaveAttribute("aria-disabled", "true");
   await expect(page.getByTestId("blocked-reason")).toContainText("Auto-DM needs a keyword");
   await row.getByLabel("Keyword", { exact: true }).fill("prayer");
   await row.getByLabel("Reply", { exact: true }).fill("Wednesday 7pm in the main hall. Doors open at 6:30.");

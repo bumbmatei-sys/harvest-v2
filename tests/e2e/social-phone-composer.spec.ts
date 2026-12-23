@@ -216,7 +216,7 @@ test("phone composer: accounts, tabs, own text, attachments, post settings and s
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`${base}/compose`);
-  await expect(page.getByRole("heading", { name: "Planner", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "New post", level: 1 })).toBeVisible();
   await expect(page.getByTestId("composer")).toBeVisible();
   await expect(page.getByTestId("phone-composer")).toHaveCount(0);
   expect(await page.locator("[data-shell-header]").evaluate((node) => (node as HTMLElement).inert)).toBe(false);
