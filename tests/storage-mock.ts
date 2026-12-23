@@ -36,8 +36,9 @@ function authorized(request: IncomingMessage, url: URL) {
 export async function storageMock() {
   const objects = new Map<string, { body: Buffer; mime: string; etag: string }>();
   const server = createServer(async (request, response) => {
-    response.setHeader("Access-Control-Allow-Origin", `http://127.0.0.1:${process.env.E2E_PORT ?? "3100"}`);
-    response.setHeader("Access-Control-Allow-Methods", "GET, HEAD, PUT, OPTIONS");
+    // Like the real storage (docs/setup/storage.md): a page may upload to it and nothing else. A browser fetch that reads from it gets no permission.
+    if (request.method === "PUT" || request.method === "OPTIONS") response.setHeader("Access-Control-Allow-Origin", `http://127.0.0.1:${process.env.E2E_PORT ?? "3100"}`);
+    response.setHeader("Access-Control-Allow-Methods", "PUT");
     // x-forwarded-for: the e2e sign-in helper sets it on every request of a browser context (a distinct address per test), including the direct upload to storage.
     response.setHeader("Access-Control-Allow-Headers", "content-type, if-none-match, x-forwarded-for");
     response.setHeader("Access-Control-Expose-Headers", "etag, content-type, content-length");

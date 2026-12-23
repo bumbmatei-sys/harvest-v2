@@ -34,8 +34,8 @@ test("the old Ministry page address opens Your page, and a ministry that is not 
   // Publish > Pages (U05-06): each page with its state, on a phone and on a desktop, light and dark.
   await mkdir("audit-shots", { recursive: true });
   await page.goto(`/workspaces/${tenant}/pages`);
-  await expect(page.locator('[data-publish-page="yourPage"]')).toContainText("Draft");
-  await expect(page.locator('[data-publish-page="profile"]')).toContainText("Ministry profile");
+  await expect(page.locator('[data-website-row="bio"]')).toContainText("Draft");
+  await expect(page.locator('[data-website-row="page"]')).toContainText("Ministry profile");
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     for (const mode of ["light", "dark"] as const) {
@@ -47,7 +47,7 @@ test("the old Ministry page address opens Your page, and a ministry that is not 
       await page.screenshot({ caret: "initial", path: `audit-shots/pages-list-${width}-${mode}.png` });
     }
   }
-  await page.locator('[data-publish-page="profile"]').click();
+  await page.locator('[data-website-row="page"] a').click();
   await expect(page).toHaveURL(/pages\?settings=ministry\/public/);
   await expect(page.getByRole("switch", { name: /Publish ministry profile/ })).toBeVisible();
 });
