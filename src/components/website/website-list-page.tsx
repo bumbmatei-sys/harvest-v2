@@ -36,9 +36,9 @@ export async function WebsiteListPage({ tenantId }: { tenantId: string }) {
   if (can(workspace.role, ministryPageManage)) rows.push(on
     ? { id: "page", title: pages(church ? "churchProfile" : "ministryProfile"), detail: "", href: `${root}/pages?settings=ministry/${church ? "church" : "public"}`, state: state(published) }
     : { id: "page", title: t("publicPage"), detail: published ? creatorLink(tenantId).replace(/^https?:\/\//, "") : "", href: `${root}/church-profile`, state: state(published) });
-  if (summary.journal) rows.push({ id: "journal", title: t("journal"), detail: t("articles", { count: summary.journal.articles }), href: `${root}/blog`, editedAt: summary.journal.editedAt });
+  if (summary.journal) rows.push({ id: "journal", title: t("journal"), detail: summary.journal.articles ? t("articles", { count: summary.journal.articles }) : "", href: `${root}/blog`, editedAt: summary.journal.editedAt });
   // Published landing pages: one row per kind, opening that kind's own editors.
   for (const [id, total, path] of [["givingPages", landing.giving, "giving/fundraising"], ["eventPages", landing.eventPages, "events"], ["qrPages", landing.landings, "connect/links"]] as const)
     if (total) rows.push({ id, title: t(id), detail: t("pageCount", { count: total }), href: `${root}/${path}` });
-  return <WebsiteHub title={on ? pages("title") : t("title")} rows={rows} publicPage={published ? `/creators/${encodeURIComponent(tenantId)}` : null} />;
+  return <WebsiteHub title={on ? pages("title") : t("title")} searchLabel={on ? t("searchPages") : t("search")} rows={rows} publicPage={published ? `/creators/${encodeURIComponent(tenantId)}` : null} />;
 }

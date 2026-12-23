@@ -2,7 +2,9 @@
 "use client";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { ChevronRight, Ellipsis, ExternalLink, Search } from "lucide-react";
+import { CalendarDays, ChevronRight, Church, Ellipsis, ExternalLink, Globe, HandCoins, Link2, Newspaper, QrCode, Search, type LucideIcon } from "lucide-react";
+import { AppTile } from "@/components/phone-nav/app-dock";
+import { phoneAppPresentation } from "@/lib/phone-apps";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { EmptyState } from "@/components/empty-state";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
@@ -17,7 +19,10 @@ import { Input } from "@/components/ui/input";
 
 export type WebsiteRow = { id: string; title: string; detail: string; href: string; editedAt?: string | null; state?: { label: string; tone: StatusTone } };
 
-export function WebsiteHub({ title, rows, publicPage }: { title: string; rows: readonly WebsiteRow[]; publicPage: string | null }) {
+/** Each row's own picture in the tool's colour. */
+const rowIcons: Record<string, LucideIcon> = { bio: Link2, page: Church, journal: Newspaper, givingPages: HandCoins, eventPages: CalendarDays, qrPages: QrCode };
+
+export function WebsiteHub({ title, searchLabel, rows, publicPage }: { title: string; searchLabel: string; rows: readonly WebsiteRow[]; publicPage: string | null }) {
   const t = useTranslations("WebsiteHub");
   const [query, setQuery] = useState("");
   const [view, setView] = useState<ToolView>("all");
@@ -35,14 +40,14 @@ export function WebsiteHub({ title, rows, publicPage }: { title: string; rows: r
     </div>
     <div {...phoneListSlot("lead")} className="relative min-w-0">
       <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-      <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="min-h-11 rounded-[13px] ps-10" />
+      <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={searchLabel} placeholder={searchLabel} className="min-h-11 rounded-[13px] ps-10" />
     </div>
     <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1 lg:hidden">
       <PhoneMoreSheet pin="website" title={t("title")} actions={actions} />
     </div>
     <div {...phoneListSlot("chips")}><ChipRow label={t("views")} labelHidden className="mx-0 px-0" chips={tool.chips} /></div>
     {shown.length
-      ? <ToolRows app="website" label={title} rows={shown.map((row) => ({ id: row.id, title: row.title, subtitle: [row.detail && <bdi key="detail">{row.detail}</bdi>], href: row.href, data: { "data-website-row": row.id },
+      ? <ToolRows app="website" label={title} rows={shown.map((row) => ({ id: row.id, title: row.title, subtitle: [row.detail && <bdi key="detail">{row.detail}</bdi>], href: row.href, media: <AppTile app={{ icon: rowIcons[row.id] ?? Globe, tone: phoneAppPresentation("website").tone }} className="size-6 rounded-[7px] [&>svg]:size-[15px]" />, data: { "data-website-row": row.id },
         end: row.state && <><StatusBadge tone={row.state.tone} label={row.state.label} dot /><ChevronRight aria-hidden="true" className="size-[15px] rtl:rotate-180" /></> }))} />
       : <EmptyState icon={Search} size="compact" title={t("noMatch")} />}
   </PhoneListHead>;

@@ -11153,6 +11153,7 @@
     }
   },
   "WebsiteHub": {
+    "searchPages": "Search pages…",
     "givingPages": "Giving pages",
     "eventPages": "Event pages",
     "qrPages": "QR landing pages",
@@ -17924,7 +17925,8 @@
     "noFiles": "No uploaded files yet.",
     "openStorage": "Open Harvest Storage",
     "upload": "Upload a picture",
-    "uploading": "Uploading…"
+    "uploading": "Uploading…",
+    "wrongPicture": "Use a JPEG, PNG or WebP picture."
   },
   "MyServing": {
     "title": "Serving",
