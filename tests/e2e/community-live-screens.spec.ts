@@ -207,3 +207,16 @@ test("Livestream: set up, watch, comment, pray, run the control room and end", a
     await outsider.context.close();
   }
 });
+
+test("Livestream: with no community yet, + makes one that stays a draft and opens at Publish", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, `live-new-${randomUUID()}@example.invalid`);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "New Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/livestream`);
+  await page.locator("[data-live-new]").click();
+  await page.getByLabel("Community name").fill("New Church family");
+  await page.getByRole("button", { name: "Create community", exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/communities/[0-9a-f-]+/edit\\?step=publish$`));
+  const listed = (await (await page.request.get(`/api/workspaces/${tenant}/communities`)).json()) as { status: string }[];
+  expect(listed.map((item) => item.status)).toEqual(["draft"]);
+});

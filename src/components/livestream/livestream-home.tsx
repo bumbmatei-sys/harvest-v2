@@ -42,14 +42,13 @@ export function LivestreamHome({ tenantId, communities, events, controlRoom }: {
     if (many) { setPicking(true); return; }
     router.push(setUp(communities[0]!.slug));
   }
-  /** A community made here is published at once, so its members can watch; one that cannot be published yet stays a draft and can still be set up. */
+  /** A community made here starts as a draft, as everywhere: nothing goes public without Publish, so its editor opens at that step. */
   async function create() {
     setBusy(true); setError("");
     const slug = createSlug(name);
-    const made = await request<{ id: string; version: number }>(`/api/workspaces/${tenantId}/communities`, { method: "POST", body: { name: name.trim(), slug } });
+    const made = await request<{ id: string }>(`/api/workspaces/${tenantId}/communities`, { method: "POST", body: { name: name.trim(), slug } });
     if (!made.ok) { setBusy(false); setError(made.error); return; }
-    await request(`/api/workspaces/${tenantId}/communities/${made.data.id}/publish`, { method: "POST", body: { version: made.data.version, published: true } });
-    router.push(setUp(slug));
+    router.push(`/workspaces/${tenantId}/communities/${made.data.id}/edit?step=publish`);
   }
   async function replay(event: MinistryLiveEvent) {
     setBusy(true); setError("");
@@ -123,7 +122,7 @@ export function LivestreamHome({ tenantId, communities, events, controlRoom }: {
           <p className="text-sm text-muted-foreground">{t("needsCommunity")}</p>
           <Label className="flex flex-col items-stretch gap-2">{t("communityName")}<Input value={name} maxLength={80} required onChange={(event) => setName(event.target.value)} /></Label>
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-          <Button type="submit" className={builderMainButton} disabled={busy || !name.trim()}>{t("createAndSetUp")}</Button>
+          <Button type="submit" className={builderMainButton} disabled={busy || !name.trim()}>{t("createCommunity")}</Button>
         </form>
       </PhoneSheetContent>
     </PhoneSheet>
