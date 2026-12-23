@@ -80,13 +80,41 @@ test("phone: untitled lessons, undo, duplicates, publishing and changes to a pub
   await saved(lesson);
   expect((await read()).lessons[0].title).toBe("Why we meet");
 
+  // What is typed while a save is on its way stays, and counts as not saved yet.
+  await page.route(`**/catalog/${id}`, async (route) => { if (route.request().method() === "PUT") await new Promise((done) => setTimeout(done, 2_500)); await route.continue(); });
+  await lesson.getByLabel("Lesson title").fill("While saving");
+  await lesson.locator("[data-lesson-save]").click();
+  await lesson.getByLabel("Lesson title").pressSequentially(" and more");
+  await expect.poll(async () => (await read()).lessons[0].title, { timeout: 30_000 }).toBe("While saving");
+  await expect(lesson.getByRole("status").first()).toHaveText("Not saved yet", { timeout: 30_000 });
+  await expect(lesson.getByLabel("Lesson title")).toHaveValue("While saving and more");
+  await page.unroute(`**/catalog/${id}`);
+  await lesson.locator("[data-lesson-save]").click();
+  await saved(lesson);
+  expect((await read()).lessons[0].title).toBe("While saving and more");
+
   // Removing from a published course asks first; nothing is deleted before the yes, and hiding keeps the lesson.
   await action("Remove");
   const dialog = page.getByRole("alertdialog");
   await expect(dialog).toContainText("progress");
   expect((await read()).lessons).toHaveLength(3);
   await dialog.getByRole("button", { name: "Hide it instead" }).click();
+  // Hiding the only visible lesson of a published course cannot be saved, and says why.
   await lesson.locator("[data-lesson-save]").click();
-  await expect.poll(async () => (await read()).lessons.map((row) => row.published), { timeout: 30_000 }).toContain(false);
+  await expect(page.getByRole("alert").filter({ hasText: "at least one lesson" })).toBeVisible();
+  expect((await read()).lessons.map((row) => row.published)).toContain(true);
   expect((await read()).lessons).toHaveLength(3);
+
+  // Published once in this visit and taken back to draft: removing still asks.
+  await back();
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Back to draft" }).click();
+  await expect.poll(async () => (await read()).state, { timeout: 30_000 }).toBe("draft");
+  // The hidden lesson is then saved with the draft.
+  await expect.poll(async () => (await read()).lessons.map((row) => row.published), { timeout: 30_000 }).toEqual([false, false, false]);
+  await open(1);
+  await action("Remove");
+  await expect(dialog).toContainText("progress");
+  expect((await read()).lessons).toHaveLength(3);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
 });

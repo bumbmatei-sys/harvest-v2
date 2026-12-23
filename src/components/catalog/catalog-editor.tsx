@@ -101,7 +101,10 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     return { ...value, lessons: kept(value.lessons, savedRef.current.lessons), sections: kept(value.sections, savedRef.current.sections), levels: kept(value.levels, savedRef.current.levels) };
   };
   // A course that was ever published or has learners loses their progress with a lesson: removing asks first, and nothing else deletes one.
-  const guarded = kind === "course" && (state === "published" || everPublished || (progress?.enrolled ?? null) !== 0 && progress !== null);
+  // Remembered for the whole visit: published and taken back to draft a moment ago still counts.
+  const [publishedOnce, setPublishedOnce] = useState(everPublished || state === "published");
+  if (state === "published" && !publishedOnce) setPublishedOnce(true);
+  const guarded = kind === "course" && (publishedOnce || (progress !== null && progress.enrolled !== 0));
   const [removing, setRemoving] = useState<{ key: string; then: () => void } | null>(null), agreed = useRef(new Set<string>());
   const unagreed = (value: CatalogForm) => { if (!guarded) return false; const here = new Set(value.lessons.map((lesson) => lesson.id)); return savedRef.current.lessons.some((lesson) => lesson.id && !here.has(lesson.id) && !agreed.current.has(lesson.id)); };
   /** Removes now for a course nobody can have progress in; otherwise asks and runs `then` after a yes. */
@@ -145,36 +148,62 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
 
   function fail(result: { status: number; error: string }) { setConflict(result.status === 409); setError(result.error); }
   /** Saves the draft: creates it (and opens its editor) or replaces it with the expected version. Returns the current item, or null on a failure. */
-  async function save(): Promise<CatalogItem | null> {
+  async function save(asDraft?: CatalogItem): Promise<CatalogItem | null> {
     setAttempted(true);
+    // `asDraft`: the item just taken back to draft, before the screen has caught up.
+    const target = asDraft ?? item;
     const now = revived(formRef.current), found = problems(kind, titled(now));
     if (unagreed(now)) return null;
     if (found.length) { setStep(contentProblems.includes(found[0]) ? "content" : "details"); setError(t(`problems.${found[0]}`)); return null; }
-    if (!item) {
+    if (!target) {
       const created = await request<Saved>(endpoint, { method: "POST", body: draftPayload(kind, now) });
       if (!created.ok) { fail(created); if (created.details?.reason === "address_unavailable") setStep("details"); return null; }
       setSaved(now); router.replace(`/workspaces/${tenantId}/products/${created.data.id}`);
       return null;
     }
-    if (sameForm(now, savedRef.current)) return { ...item, version: version.current };
-    const result = await request<Saved>(`${endpoint}/${item.id}`, { method: "PUT", body: { version: version.current, draft: draftPayload(kind, titled(now)), ...(builder && item.state === "published" ? { live: true } : {}) } });
+    if (sameForm(now, savedRef.current)) return { ...target, version: version.current };
+    const live = builder && target.state === "published";
+    // A published course keeps a lesson learners can see; say so instead of the server's plain refusal.
+    if (live && kind === "course" && !now.lessons.some((lesson) => lesson.published)) { setError(t("needsVisibleLesson")); return null; }
+    const result = await request<Saved>(`${endpoint}/${target.id}`, { method: "PUT", body: { version: version.current, draft: draftPayload(kind, titled(now)), ...(live ? { live: true } : {}) } });
     if (!result.ok) { fail(result); if (result.details?.reason === "address_unavailable") setStep("details"); return null; }
     version.current = result.data.version;
     // Re-read so a new lesson carries the id the server gave it.
-    const fresh = await request<CatalogItem>(`${endpoint}/${item.id}`, { method: "GET" });
+    const fresh = await request<CatalogItem>(`${endpoint}/${target.id}`, { method: "GET" });
     if (fresh.ok) {
       const synced = formFromItem(fresh.data);
-      formRef.current = synced; savedRef.current = synced;
-      setItem(fresh.data); setSaved(synced); setForm(synced); setShelves(fresh.data.communityIds ?? shelves);
+      // The fields stay open while this runs: whatever was typed since the save was asked for stays, and counts as not saved yet. It only gets the new ids.
+      const ids = new Map<string, string>();
+      for (const part of ["lessons", "sections", "levels"] as const) now[part].forEach((row, at) => { const id = synced[part][at]?.id; if (!row.id && id) ids.set(row.key, id); });
+      const withIds = (value: CatalogForm): CatalogForm => ({ ...value,
+        lessons: value.lessons.map((row) => (ids.has(row.key) ? { ...row, id: ids.get(row.key) } : row)),
+        sections: value.sections.map((row) => (ids.has(row.key) ? { ...row, id: ids.get(row.key) } : row)),
+        levels: value.levels.map((row) => (ids.has(row.key) ? { ...row, id: ids.get(row.key) } : row)) });
+      // The phone builder keeps its own keys (an open lesson stays open); the desktop editor takes the server's copy when nothing was typed meanwhile.
+      const untouched = !builder && sameForm(revived(formRef.current), now), kept = untouched ? synced : withIds(now);
+      formRef.current = untouched ? synced : withIds(formRef.current); savedRef.current = kept;
+      setItem(fresh.data); setSaved(kept); setForm((current) => (untouched ? synced : withIds(current))); setShelves(fresh.data.communityIds ?? shelves);
       return fresh.data;
     }
-    const next = { ...item, title: now.title.trim(), slug: now.slug, summary: now.summary.trim(), visibility: now.visibility, version: result.data.version };
+    const next = { ...target, title: now.title.trim(), slug: now.slug, summary: now.summary.trim(), visibility: now.visibility, version: result.data.version };
     savedRef.current = now; setItem(next); setSaved(now);
     return next;
   }
   async function run(action: "save" | CatalogState) {
     setBusy(true); setError(""); setNotice(""); setConflict(false);
     await autosave.settle();
+    // Phones: back to draft goes first, so changes a published item could not keep are then saved as a draft.
+    if (builder && action === "draft" && item?.state === "published") {
+      const moved = await request<Moved>(`${endpoint}/${item.id}/state`, { method: "PUT", body: { version: version.current, state: "draft" } });
+      if (moved.ok) {
+        version.current = moved.data.version;
+        const draft: CatalogItem = { ...item, state: "draft", version: moved.data.version };
+        setItem(draft);
+        await save(draft);
+      } else fail(moved);
+      setBusy(false);
+      return;
+    }
     const current = await save();
     if (current && action !== "save" && action !== current.state) {
       const moved = await request<Moved>(`${endpoint}/${current.id}/state`, { method: "PUT", body: { version: current.version, state: action } });

@@ -11599,7 +11599,8 @@
       "imagesTitle": "Images",
       "statusTitle": "Status",
       "detailsCardTitle": "{kind, select, course {Course details} other {Download details}}",
-      "moreActions": "More actions"
+      "moreActions": "More actions",
+      "needsVisibleLesson": "A published course needs at least one lesson that learners can see."
     },
     "lessons": {
       "published": "Published",
