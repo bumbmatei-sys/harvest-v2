@@ -40,7 +40,7 @@ export function PersonalHeaderRow({ home, title, pages = [], name, signedIn, ret
   </>;
   return <div data-phone-header-row="" className="flex w-full items-center gap-2.5 lg:hidden">
     {signedIn || picker
-      ? <EarlyTap><EarlyTap><button type="button" data-phone-identity="" onClick={() => setSheet(picker ? "pages" : "switcher")} aria-haspopup="dialog" className="relative flex min-h-11 min-w-0 max-w-[78%] items-center gap-2 rounded-[12px] text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{body}</button></EarlyTap></EarlyTap>
+      ? <EarlyTap><button type="button" data-phone-identity="" onClick={() => setSheet(picker ? "pages" : "switcher")} aria-haspopup="dialog" className="relative flex min-h-11 min-w-0 max-w-[78%] items-center gap-2 rounded-[12px] text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{body}</button></EarlyTap>
       : <div className="flex min-h-11 min-w-0 items-center gap-2">{body}</div>}
     <PhoneHeaderActions className="ms-auto">
       {signedIn && <Link href="/account/notifications" prefetch={false} aria-label={unread > 0 ? t("phoneNotificationsUnread", { count: unread }) : free("notifications")} data-phone-notifications="" className="relative grid size-11 place-items-center rounded-full text-[var(--hv-tab-active)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><NotificationsBell unread={unread > 0} /></Link>}

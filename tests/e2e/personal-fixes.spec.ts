@@ -62,6 +62,29 @@ test("Profile opens a ministry, and an RSVP is quiet until answered", async ({ p
   await expect(not).toHaveAttribute("aria-pressed", "true");
   await page.unroute("**/_next/static/**/*.js*");
 
+  // Giving up a seat at a full event is not replayed: the answer waits visibly until the page is ready.
+  const fullId = randomUUID(), fullUrl = `/api/workspaces/${tenant}/events/${fullId}`;
+  expect((await page.request.put(fullUrl, { headers, data: { version: 0, title: "Full supper", description: "", timeZone: "UTC", capacity: 1, reminderMinutes: null, joinUrl: null,
+    startsAt: new Date(start + 7_200_000).toISOString(), endsAt: new Date(start + 9_000_000).toISOString() } })).ok()).toBe(true);
+  expect((await page.request.patch(fullUrl, { headers, data: { action: "publish", version: 1 } })).ok()).toBe(true);
+  expect((await page.request.put(`${fullUrl}/communities/${community.id}`, { headers, data: {} })).ok()).toBe(true);
+  await page.goto(`/communities/${slug}/events/${fullId}`);
+  await going.click();
+  await expect(going).toHaveAttribute("aria-pressed", "true");
+  let open = () => {};
+  const held = new Promise<void>((done) => { open = done; });
+  await page.route("**/_next/static/**/*.js*", async (route) => { await held; await route.continue(); });
+  for (const path of [`/communities/${slug}/events/${fullId}`, "/account/events"]) {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(path, { waitUntil: "commit" });
+    const seat = (path === "/account/events" ? page.locator("li", { hasText: "Full supper" }) : page.locator("main")).getByRole("button", { name: "Not going" });
+    await expect(seat).toBeDisabled();
+    await expect(seat).toHaveAttribute("aria-busy", "true");
+  }
+  open();
+  await page.unrouteAll({ behavior: "wait" });
+  await page.setViewportSize({ width: 390, height: 844 });
+
   // Before its scripts run, the calendar draws no add at all.
   const bare = await page.context().browser()!.newContext({ baseURL: origin, javaScriptEnabled: false, storageState: await page.context().storageState(), viewport: { width: 390, height: 844 } });
   try {

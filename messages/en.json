@@ -18213,6 +18213,8 @@
     "searchPlaceholder": "Search prayer…"
   },
   "MyChurches": {
+    "mapFailed": "Couldn't load the map",
+    "mapRetry": "Try again",
     "title": "Churches",
     "listTitle": "All churches",
     "useLocation": "Use my location",

@@ -26,6 +26,7 @@ import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-
 import { SourcesDialog } from "@/components/files/sources-dialog";
 import { StorageOverview } from "@/components/files/storage-overview";
 import { UploadDialog } from "@/components/files/upload-dialog";
+import { EarlyTap } from "@/components/early-tap";
 import { useListings, type ListingRequest } from "@/components/files/use-listings";
 import { requestError } from "@/i18n/errors";
 import { filesApi, type DriveItem } from "@/lib/office/files";
@@ -174,7 +175,7 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled, initial
   });
 
   const noneYet = <EmptyState illustration="emptyFiles" title={h("noFilesYet")} description={canUpload ? t("uploadYourFirstFile") : h("filesUploadedByWorkspaceMembersWillAppearHere")}
-    action={canUpload ? <Button type="button" className="min-h-11 lg:hidden" onClick={() => setUploadOpen(true)}><Upload aria-hidden="true" />{t("upload.open")}</Button> : undefined} />;
+    action={canUpload ? <EarlyTap><Button type="button" className="min-h-11 lg:hidden" onClick={() => setUploadOpen(true)}><Upload aria-hidden="true" />{t("upload.open")}</Button></EarlyTap> : undefined} />;
   const tableProps = { marked, busyId, onOpenFolder: openFolder, onHarvestAction: (entry: FileEntry, action: "download" | "confirm") => void harvestAction(entry, action), onPreview: (entry: FileEntry) => void preview(entry) };
 
   // No breadcrumbs (U03-11): the list is named after where the person is, with one step back up (folder, then the drive's top, then Files).

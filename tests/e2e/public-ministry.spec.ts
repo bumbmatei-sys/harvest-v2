@@ -224,6 +224,8 @@ test("public ministry page", async ({ page, browser }) => {
   await me.goto("/account/churches");
   // Once the page is ready a chip only changes the address, so it answers at once, also with no connection.
   await me.waitForFunction(() => [...document.querySelectorAll("a[data-chip]")].some((chip) => Object.keys(chip).some((key) => key.startsWith("__reactProps"))));
+  // The map is still loading at first: the connection goes only once the page is quiet.
+  await me.waitForLoadState("networkidle");
   await me.context().setOffline(true);
   await me.getByRole("link", { name: "Following", exact: true }).click();
   await expect(me).toHaveURL(/show=following/);

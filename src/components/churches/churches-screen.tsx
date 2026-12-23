@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { MapBoundary } from "./map-boundary";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
@@ -36,7 +37,8 @@ import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { Box, Narrowed, Position } from "./churches-map";
 
-const ChurchesMap = dynamic(() => import("./churches-map"), { ssr: false });
+// A new loader each time: "Try again" after a failed download asks for the map afresh.
+const loadMap = () => dynamic(() => import("./churches-map"), { ssr: false });
 const tile = { icon: Church, tone: "teal" as const };
 const world: Box = { west: -180, south: -90, east: 180, north: 90 };
 /** A ministry's own public picture (its page photo), the church tile while there is none or it does not load. */
@@ -112,6 +114,7 @@ async function nearby(ask: Ask, from: unknown = null): Promise<Found | null> {
  */
 export function ChurchesScreen({ initial, others = [], switcher }: { initial: ChurchRow[]; /** Followed ministries that are not directory churches: shown under Following. */ others?: FollowedMinistry[]; /** The Churches / Ministers chips, when both directories are open. */ switcher?: React.ReactNode }) {
   const asked = useMyRequests(), requests = useTranslations("Requests"), offers = useTranslations("Accessibility");
+  const [ChurchesMap, setChurchesMap] = useState(() => loadMap());
   const t = useTranslations("MyChurches"), shell = useTranslations("ComponentsAppShell"), settings = useApplicationSettings("churches"), locale = useLocale(), router = useRouter();
   // The chosen chip is the address (`?show=`), so the chips are links that work before the page's scripts have loaded.
   const shownAs = useSearchParams().get("show"), filter = shownAs === "following" || shownAs === "requests" ? shownAs : "all";
@@ -321,7 +324,7 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
           {further}
         </div>
         {map && <div className={cn("relative min-h-80 overflow-hidden rounded-2xl border lg:h-[calc(100dvh-7.625rem)]", switcher ? "h-[calc(100dvh-18.5rem)]" : "h-[calc(100dvh-15rem)]")} data-church-map-all="">
-          {!style ? <Skeleton className="absolute inset-0" /> : <ChurchesMap style={style} position={position} only={wanted || filter === "following" || radius !== null ? new Set(shown.map((church) => church.ministryId)) : null} onOpen={open} onLook={setLooked} found={found} narrowed={narrowed} radiusKm={radius} onError={() => setFailed(true)} />}
+          {!style ? <Skeleton className="absolute inset-0" /> : <MapBoundary message={t("mapFailed")} retryLabel={t("mapRetry")} onRetry={() => setChurchesMap(() => loadMap())}><ChurchesMap style={style} position={position} only={wanted || filter === "following" || radius !== null ? new Set(shown.map((church) => church.ministryId)) : null} onOpen={open} onLook={setLooked} found={found} narrowed={narrowed} radiusKm={radius} onError={() => setFailed(true)} /></MapBoundary>}
           <div className="absolute inset-x-3 top-3 z-10 flex justify-between gap-2 lg:hidden">
             <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full", onMap)} aria-label={onList ? t("openListFiltered", { count: onList }) : undefined} onClick={() => setListOpen(true)}><List aria-hidden="true" />{t("openList")}
               {onList > 0 && <Badge aria-hidden="true" data-church-filter-count="" className="min-w-5 justify-center rounded-full px-1.5">{onList}</Badge>}</Button>

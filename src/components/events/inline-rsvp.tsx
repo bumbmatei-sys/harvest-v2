@@ -6,6 +6,7 @@ import { EarlyTap } from "@/components/early-tap";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useCrmRequest } from "@/components/crm/request";
+import { useHydrated } from "@/hooks/use-hydrated";
 import type { EventItem, EventState } from "@/lib/event-view";
 
 type RsvpResult = { outcome: "ok"; event: EventItem } | { outcome: "full" };
@@ -15,7 +16,7 @@ type RsvpResult = { outcome: "ok"; event: EventItem } | { outcome: "full" };
  * answered on the event page, which owns the waitlist rules, so this shows nothing then.
  */
 export function InlineRsvp({ tenantId, event }: { tenantId: string; event: EventItem }) {
-  const t = useTranslations("Events"), request = useCrmRequest(), router = useRouter();
+  const t = useTranslations("Events"), request = useCrmRequest(), router = useRouter(), ready = useHydrated();
   const [current, setCurrent] = useState(event), [busy, setBusy] = useState<EventState | null>(null), [error, setError] = useState("");
   if (current.capacity !== null && current.available === 0 && current.rsvp !== "going") return null;
   async function respond(state: EventState) {
@@ -26,9 +27,14 @@ export function InlineRsvp({ tenantId, event }: { tenantId: string; event: Event
     if (result.data.outcome === "full") { router.refresh(); return; }
     setCurrent(result.data.event); router.refresh();
   }
-  const choice = (state: EventState, label: string) => <EarlyTap key={state}><Button type="button" variant={current.rsvp === state ? "default" : "outline"} size="sm" className="min-h-11 rounded-full"
+  // Giving up a seat at a full event may not be undone, so that one is not replayed from an early tap: it waits visibly.
+  const choice = (state: EventState, label: string) => {
+    const leaving = state === "not_going" && current.rsvp === "going" && current.capacity !== null && current.available === 0;
+    const button = <Button type="button" variant={current.rsvp === state ? "default" : "outline"} size="sm" className="min-h-11 rounded-full" disabled={leaving && !ready} aria-busy={(leaving && !ready) || undefined}
     aria-pressed={current.rsvp === state} aria-disabled={busy !== null || undefined} onClick={() => { if (busy === null && current.rsvp !== state) void respond(state); }}>
-    {busy === state && <Spinner decorative size="sm" />}{label}</Button></EarlyTap>;
+    {(busy === state || (leaving && !ready)) && <Spinner decorative size="sm" />}{label}</Button>;
+    return leaving ? button : <EarlyTap key={state}>{button}</EarlyTap>;
+  };
   return <div role="group" aria-label={t("yourResponse")} className="flex flex-wrap justify-end gap-2 py-2 pe-3">
     {choice("going", t("going"))}{choice("not_going", t("notGoing"))}
     {error && <p role="alert" className="basis-full text-sm text-destructive">{error}</p>}
