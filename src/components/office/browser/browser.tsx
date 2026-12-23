@@ -138,7 +138,8 @@ export function OfficeBrowser({ tenantId, appOrigin, initialBookmarks, noticeDis
         {address ? <DropdownMenuItem asChild><a href={address} target="_blank" rel="noopener noreferrer" data-testid="browser-more-open"><ExternalLinkIcon aria-hidden="true" />{t("openInNewTab")}</a></DropdownMenuItem>
           : <DropdownMenuItem disabled><ExternalLinkIcon aria-hidden="true" />{t("openInNewTab")}</DropdownMenuItem>}
         {phone && <DropdownMenuItem disabled={!shows} onSelect={full.enter} data-testid="browser-more-fullscreen"><MaximizeIcon aria-hidden="true" />{t("fullScreen")}</DropdownMenuItem>}
-        <DropdownMenuSeparator />
+        {/* On a phone the sheet's rows are evenly spaced. */}
+        {!phone && <DropdownMenuSeparator />}
         <DropdownMenuItem disabled={tabs.length >= browserTabsMax} onSelect={openTab}><PlusIcon aria-hidden="true" />{t("newTab")}</DropdownMenuItem>
         <DropdownMenuItem onSelect={() => closeTab(current.id)} data-testid="browser-more-close"><XIcon aria-hidden="true" />{t("closeCurrentTab")}</DropdownMenuItem>
       </DropdownMenuContent>
