@@ -10703,7 +10703,7 @@
       "iconStyle": "Icon style",
       "iconStyles": {
         "outline": "Outline",
-        "color": "Colour"
+        "color": "Color"
       },
       "fromProfile": "From your ministry profile",
       "useAnother": "Use another",
@@ -10857,13 +10857,13 @@
     },
     "design": {
       "heading": "Design",
-      "scheme": "Colours",
+      "scheme": "Colors",
       "schemes": {
         "auto": "Match the visitor's device",
         "light": "Light",
         "dark": "Dark"
       },
-      "brandNote": "Uses your ministry's brand colours."
+      "brandNote": "Uses your ministry's brand colors."
     },
     "cover": {
       "label": "Photo",
@@ -11051,7 +11051,7 @@
       "saved": "Cover updated.",
       "removed": "Cover removed.",
       "removeTitle": "Remove the cover image?",
-      "removeBody": "The page will show a colour gradient instead.",
+      "removeBody": "The page will show a color gradient instead.",
       "keep": "Keep cover",
       "progressLabel": "Upload progress",
       "cancel": "Cancel",
@@ -11109,6 +11109,11 @@
       "last30": "Last 30 days",
       "period": "the previous period"
     },
+    "older": {
+      "title": "You have older unsaved text",
+      "use": "Use it",
+      "discard": "Discard"
+    },
     "formChooser": {
       "new": "New form",
       "list": "List",
@@ -11130,15 +11135,17 @@
       "content": "Content",
       "searchBlocks": "Search blocks",
       "publishTitle": "What visitors will see",
+      "live": "Your page is live",
+      "permanent": "You can’t change the address after publishing.",
+      "copied": "Link copied",
       "groups": {
-        "links": "Links",
         "content": "Content",
         "action": "Actions",
         "ministry": "Ministry"
       },
       "saved": "Saved",
       "notSaved": "Not saved yet",
-      "savedRest": "Saved, except what needs attention",
+      "savedRest": "Check marked items",
       "cover": "cover",
       "photo": "photo",
       "addName": "Add your name",

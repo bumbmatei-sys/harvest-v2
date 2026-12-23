@@ -7,6 +7,7 @@ import { useCrmRequest } from "@/components/crm/request";
 import type { CoverChange } from "@/components/events/event-cover-picker";
 import { ImageSlot } from "@/components/image-slot";
 import { confirmEventCover, uploadEventCover, coverMaxMb, type CoverUploadResult } from "@/lib/event-cover";
+import { cn } from "@/lib/utils";
 import { initialsOf } from "@/lib/public-ministry";
 
 type Picture = { fileId: string | null; src: string | null; failed: () => void; onChange: (change: CoverChange) => void };
@@ -54,13 +55,14 @@ export function BioPictureHeader({ tenantId, endpoint, version, cover, photo, sh
     {/* Only a picture uploaded for this page can be taken off it. Undo is kept by the toast from before the removal, so it still knows which one to put back. */}
     <div className="p-2 pb-0"><ImageSlot shape="cover" label={t("builder.cover")} tenantId={tenantId} url={showCover ? cover.src : null} onUrlFailed={cover.failed} onFile={(file, onProgress) => upload("banner", file, onProgress)} onLibrary={(id) => fromFiles("banner", id)}
       removeLabel={fromProfile.cover ? t("profile.useProfile") : undefined} onRemove={cover.fileId ? () => set("banner", null) : undefined} onUndo={() => set("banner", cover.fileId)} bytes={cover.fileId ? `${endpoint}/banner/picture` : undefined} /></div>
-    <div className="-mt-8 flex flex-col items-center gap-1 px-4 pb-3 text-center">
+    {/* The photo sits half over a cover picture; with no picture it sits below, clear of "Add cover". */}
+    <div className={cn("flex flex-col items-center gap-1 px-4 pb-3 text-center", showCover && cover.src ? "-mt-8" : "mt-3")}>
       <ImageSlot shape="circle" label={t("builder.photo")} tenantId={tenantId} url={photo.src} onUrlFailed={photo.failed} onFile={(file, onProgress) => upload("photo", file, onProgress)} onLibrary={(id) => fromFiles("photo", id)}
         removeLabel={fromProfile.photo ? t("profile.useProfile") : undefined} onRemove={photo.fileId ? () => set("photo", null) : undefined} onUndo={() => set("photo", photo.fileId)} bytes={photo.fileId ? `${endpoint}/photo/picture` : undefined}>
         <span aria-hidden="true" className="absolute inset-x-0 bottom-3 text-center text-xs font-medium text-muted-foreground">{initialsOf(name)}</span>
       </ImageSlot>
       <button type="button" onClick={onEdit} data-builder-profile="" className="mt-2 flex min-h-11 w-full flex-col items-center justify-center rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-        <span className="flex max-w-full items-center gap-2 text-base font-semibold"><span className="truncate">{name || t("builder.addName")}</span><Pencil aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /></span>
+        <span className="flex max-w-full items-center gap-2 text-base font-semibold"><span className="line-clamp-2 break-words">{name || t("builder.addName")}</span><Pencil aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /></span>
         <span className="line-clamp-2 text-sm text-muted-foreground">{bio || t("builder.addBio")}</span>
       </button>
     </div>

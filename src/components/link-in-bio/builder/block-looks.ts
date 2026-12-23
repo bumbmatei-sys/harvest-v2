@@ -3,9 +3,9 @@ import { AlignLeft, CalendarDays, CalendarClock, Clock, Contact, HandCoins, Imag
 import type { BioBlock } from "@/lib/link-in-bio";
 import type { PhoneTone } from "@/lib/phone-apps";
 
-export type BuilderGroup = "links" | "content" | "action" | "ministry";
+export type BuilderGroup = "content" | "action" | "ministry";
 export const builderLooks: Record<BioBlock["type"], { icon: LucideIcon; tone: PhoneTone; group: BuilderGroup }> = {
-  link: { icon: Link2, tone: "blue", group: "links" }, share: { icon: Share2, tone: "sky", group: "links" },
+  link: { icon: Link2, tone: "blue", group: "content" }, share: { icon: Share2, tone: "sky", group: "content" },
   text: { icon: AlignLeft, tone: "slate", group: "content" }, video: { icon: Play, tone: "rose", group: "content" }, gallery: { icon: Images, tone: "fuchsia", group: "content" },
   testimonials: { icon: Quote, tone: "violet", group: "content" }, catalog: { icon: ShoppingBag, tone: "orange", group: "content" }, files: { icon: FileDown, tone: "teal", group: "content" },
   message: { icon: MessageCircle, tone: "green", group: "action" }, giving: { icon: HandCoins, tone: "gold", group: "action" }, newsletter: { icon: Mail, tone: "indigo", group: "action" },

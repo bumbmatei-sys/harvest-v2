@@ -72,7 +72,8 @@ async function project(tx: Transaction, row: typeof bioPages.$inferSelect): Prom
   // Older drafts lack the fields added since (tab names, layout, cover switch, photo position, icon style): the schema's defaults fill them in.
   const draft = bioDefinitionSchema.safeParse(row.draft);
   return { id: row.id, handle: row.handle, visibility: row.visibility, handleLocked: row.handleLocked, status: row.status, version: row.version, draft: draft.success ? draft.data : row.draft, photoFileId: row.photoFileId, coverFileId: row.coverFileId, publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
-    unpublishedChanges: row.status === "published" && !sameDefinition(row.draft, row.published), messagesAvailable: bioMessagesKey() !== null,
+    // An archived form is left out of what goes live; on its own that is not a change still to publish.
+    unpublishedChanges: row.status === "published" && !sameDefinition(row.draft, row.published) && !sameDefinition(await withoutGoneForms(tx, row.tenantId, row.draft), row.published), messagesAvailable: bioMessagesKey() !== null,
     clicks: Object.fromEntries(counts.map((c) => [c.block, Number(c.clicks)])), pageViews: views.map(({ day, views }) => ({ day, views: suppressSmall(views) })), newMessages: Number(unread?.n ?? 0) };
 }
 
@@ -198,6 +199,14 @@ async function resolveForms(tx: Transaction, tenantId: string, definition: BioDe
     blocks.push(form?.slug && form.slug !== block.slug ? { ...block, slug: form.slug } : block);
   }
   return { definition: { ...definition, blocks }, gone };
+}
+
+async function withoutGoneForms(tx: Transaction, tenantId: string, stored: unknown) {
+  const draft = bioDefinitionSchema.safeParse(stored);
+  if (!draft.success) return stored;
+  const { gone } = await resolveForms(tx, tenantId, draft.data);
+  const raw = stored as { blocks: { id: string }[] };
+  return { ...raw, blocks: raw.blocks.filter((block) => !gone.includes(block.id)) };
 }
 
 async function checkReferences(tx: Transaction, tenantId: string, definition: BioDefinition) {

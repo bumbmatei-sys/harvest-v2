@@ -15,6 +15,7 @@ import { EventCoverPicker, type CoverChange } from "@/components/events/event-co
 import { NetworkMark } from "@/components/link-in-bio/bio-icons";
 import { bioIconStyles, bioLimits, bioNetworks, bioPhotoAligns, type BioDefinition } from "@/lib/link-in-bio";
 import { tapArea } from "@/lib/tap-area";
+import { withHttps } from "@/lib/link-paste";
 import { cn } from "@/lib/utils";
 import { useCrmRequest } from "@/components/crm/request";
 import { pictureMissing, type BioSettingsIdentity } from "@/lib/link-in-bio-settings";
@@ -127,7 +128,7 @@ export function BioProfileStep({ pictures = true, definition, setDefinition, end
           <NativeSelect id={`sn-${index}`} className="min-h-11 w-full" value={social.network} onChange={(e) => updateSocial(index, { network: e.target.value as typeof social.network })}>
             {bioNetworks.filter((n) => n === social.network || !taken.includes(n)).map((n) => <option key={n} value={n}>{t(`networks.${n}`)}</option>)}</NativeSelect></Field>
         <Field data-invalid={bad ? true : undefined}><FieldLabel htmlFor={`su-${index}`}>{t("links.socialUrl")}</FieldLabel>
-          <Input id={`su-${index}`} type="url" inputMode="url" className="min-h-11" maxLength={bioLimits.url} value={social.url} aria-invalid={bad ? true : undefined} onChange={(e) => updateSocial(index, { url: e.target.value })} />
+          <Input id={`su-${index}`} type="url" inputMode="url" className="min-h-11" maxLength={bioLimits.url} value={social.url} aria-invalid={bad ? true : undefined} onChange={(e) => updateSocial(index, { url: e.target.value })} onBlur={(e) => { if (e.target.value) updateSocial(index, { url: withHttps(e.target.value) }); }} />
           {bad && <FieldError>{t("links.urlProblem")}</FieldError>}</Field>
         <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("links.removeSocial", { network: t(`networks.${social.network}`) })} onClick={() => setDefinition({ socials: definition.socials.filter((_, i) => i !== index) })}><Trash2 aria-hidden="true" /></Button>
       </li>; })}</ul>

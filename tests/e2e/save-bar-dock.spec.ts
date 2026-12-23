@@ -116,7 +116,8 @@ test("page editor: ministry details, and the Save bar above the phone dock", asy
   await close();
   await page.locator("[data-builder-publish]").click();
   const unlisted = page.getByLabel("Unlisted: only people with the link");
-  await unlisted.click();
+  // The whole row is the choice.
+  await page.getByText("Unlisted: only people with the link").click();
   await expect(unlisted).toBeChecked();
   await shots(page, "page-publish", 390);
 });

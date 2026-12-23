@@ -29,3 +29,6 @@ export function pastedLink(text: string): PastedLink {
   if (/\.pdf$/i.test(address.pathname)) return { url: address.href, name: "PDF", icon: "book" };
   return { url: address.href, name: match?.name ?? host, icon: match?.icon ?? "globe" };
 }
+
+/** A link field left with an address that lacks https:// gets it; anything that is not an address stays as typed. */
+export const withHttps = (text: string) => pastedLink(text).url ?? text;

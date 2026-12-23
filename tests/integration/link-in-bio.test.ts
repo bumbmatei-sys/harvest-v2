@@ -754,7 +754,7 @@ describe("a form added in the builder goes live with the page, or not at all", (
     expect((await shownForms()).map((item) => "slug" in item && item.slug)).toEqual(["its-own-address"]);
     await fixture.admin.query("update forms set archived_at = now() where id = $1", [formId]);
     await saveBioDraft(db(), people.owner, people.tenant, { version: (await current()).version, definition: def([link("aaaaaaaa"), block]) });
-    await publish();
+    expect((await publish()).unpublishedChanges).toBe(false);
     expect(await shownForms()).toEqual([]);
     expect((await bioChoices(db(), people.owner, people.tenant)).goneForms).toContain(formId);
     const hidden = await addForm({ type: "people" }, "form0004");
