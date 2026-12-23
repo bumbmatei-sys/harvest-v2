@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import {goalIds, ministrySlides, ministrySteps, personalSlides, RESEND_SECONDS, typeAudience, typeIds, validEmail, type GoalId, type Step, type TypeId, goalPictures, personalPictures, tourPictures, typePictures } from "@/lib/first-run";
 import { cn } from "@/lib/utils";
+import { resumeSteps, type Resume } from "@/lib/onboarding-store";
 import { StepPicture, type Picture } from "./step-picture";
 import { goalTiles, tileIcon, typeTiles, type ArtIcon } from "./art";
 import "./onboarding.css";
@@ -31,6 +32,7 @@ import "./onboarding.css";
 type Props = {
   /** `welcome` for a visitor; `profile` for someone already signed in who has not finished their profile. */
   start: "welcome" | "profile";
+  /** The ministry answers left halfway (0336), from any device. */ resume?: Resume;
   email?: string; name?: string;
   /** Where a personal account goes after setup (a safe source path, else the free Home). */
   home?: string;
@@ -59,9 +61,12 @@ function Choice({ tile: [, icon, color], label, selected, onSelect }: { tile: re
 }
 const Main = ({ children, ...props }: React.ComponentProps<typeof Button>) => <Button type="submit" className="ob-main" {...props}>{children}</Button>;
 const Problem = ({ error }: { error: string }) => error ? <p role="alert" className="ob-alert">{error}</p> : null;
+const isResumeStep = (step: Step): step is Resume["step"] => (resumeSteps as readonly string[]).includes(step);
+/** Evangelist and missionary share one stored type; it resumes as the evangelist card. */
+const typeOfAudience = (audience: Resume["audience"]) => typeIds.find((id) => audience !== null && typeAudience[id] === audience) ?? null;
 const initials = (value: string) => value.trim().split(/\s+/).slice(0, 2).map((word) => word[0]?.toUpperCase() ?? "").join("");
 
-export function FirstRun({ start, email: knownEmail = "", name: knownName = "", home = personalHomePath, returnTo }: Props) {
+export function FirstRun({ start, email: knownEmail = "", name: knownName = "", home = personalHomePath, returnTo, resume }: Props) {
   const t = useTranslations("Onboarding"), plans = useTranslations("Plans"), request = useRequest();
   const [kept, setKept] = useState<Kept>({ step: start, work: false, slide: 0, email: knownEmail, name: knownName, city: "", type: null, goal: null, org: "", handle: null });
   const { step, work, slide, email, name, city, type, goal, org } = kept;
@@ -81,11 +86,20 @@ export function FirstRun({ start, email: knownEmail = "", name: knownName = "", 
     try { saved = JSON.parse(sessionStorage.getItem(stored) ?? "{}") as Partial<Kept>; } catch { /* A broken value starts over. */ }
     const before = ["welcome", "tour", "email", "verify"].includes(saved.step ?? "welcome");
     const step = start === "profile" ? (before ? "profile" : saved.step) : (before ? (saved.step === "verify" ? "email" : saved.step) : "welcome");
+    // Left halfway on another device or in a closed tab: go on where the stored answers stop.
+    if (resume && !saved.step) saved = { work: true, step: resume.step, type: typeOfAudience(resume.audience), goal: resume.goal, org: resume.ministryName ?? "" };
     // eslint-disable-next-line react-hooks/set-state-in-effect -- session storage exists only in the browser, after the first paint.
-    setKept((current) => ({ ...current, ...saved, step: step ?? current.step, email: saved.email || current.email, name: saved.name || current.name }));
+    setKept((current) => ({ ...current, ...saved, step: (resume && saved.work && saved.step === resume.step ? resume.step : step) ?? current.step, email: saved.email || current.email, name: saved.name || current.name }));
     setReady(true);
-  }, [start]);
+  }, [start, resume]);
   useEffect(() => { if (ready) sessionStorage.setItem(stored, JSON.stringify(kept)); }, [ready, kept]);
+  // The ministry questions are also kept on the server as they are answered, so they can be finished on another device.
+  useEffect(() => {
+    if (!ready || !signedIn || !work || !isResumeStep(step)) return;
+    const timer = setTimeout(() => void request("/api/account/onboarding/resume", { method: "PUT",
+      body: { audience: type ? typeAudience[type] : null, goal, ministryName: org.trim() || null, step } }), 400);
+    return () => clearTimeout(timer);
+  }, [ready, signedIn, work, step, type, goal, org, request]);
 
   const go = useCallback((to: Step) => { setError(""); keep({ step: to }); window.scrollTo(0, 0); }, [keep]);
   const slides = work ? ministrySlides : personalSlides;
@@ -164,7 +178,7 @@ export function FirstRun({ start, email: knownEmail = "", name: knownName = "", 
     sending.current = true; setBusy(true); setError("");
     try {
       const response = await fetch("/api/workspaces", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: org.trim(), audience: type ? typeAudience[type] : null, timeZone: browserTimeZone() ?? "UTC" }) });
+        body: JSON.stringify({ name: org.trim(), audience: type ? typeAudience[type] : null, timeZone: browserTimeZone() ?? "UTC", goal, setup: true }) });
       const created = response.ok ? await response.json() as { tenantId?: string } : null;
       if (!created?.tenantId) { setError(t("plan.createFailed")); sending.current = false; setBusy(false); return; }
       const tenant = created.tenantId;

@@ -1,3 +1,5 @@
+import { getResume } from "@/server/onboarding-resume";
+import { FinishSetupCard } from "@/components/home/finish-setup-card";
 import Link from "next/link";
 import { clockLocale } from "@/server/clock-locale";
 import { Bookmark } from "lucide-react";
@@ -85,16 +87,18 @@ export default async function Welcome({searchParams}:{searchParams:Promise<{from
  if(!phone)return <PersonalAccount><PublicFrame personal notice={false} {...frame}>{welcome}</PublicFrame></PersonalAccount>;
  const extras=<div className="flex flex-col gap-2">{profile.onboarding==="skipped"&&<Button asChild variant="outline" className="min-h-11 w-full lg:w-fit"><Link href={setupHref}>{setup("finishSetup")}</Link></Button>}{source!=="/resources/start"&&<Button asChild variant="outline" className="min-h-11 w-full lg:w-fit"><Link href={source} prefetch={false}>{t("return")}</Link></Button>}</div>;
  const hasExtras=profile.onboarding==="skipped"||source!=="/resources/start";
+ const unfinished=!owns&&await getResume(db,session.user.id)!==null;
  // The unified app: one Home for both widths, inside the member shell on desktop (founder, 22 Dec 2026: the desktop follows the phone).
  if(phone.unified){
   // What applies to this person only, as one row at the top on desktop (the phone keeps them in its account menu and at the end of Home).
   const applies=hasExtras||!owns?<>{profile.onboarding==="skipped"&&<Button asChild variant="outline" className="min-h-11"><Link href={setupHref}>{setup("finishSetup")}</Link></Button>}{source!=="/resources/start"&&<Button asChild variant="outline" className="min-h-11"><Link href={source} prefetch={false}>{t("return")}</Link></Button>}{!owns&&<Button asChild variant="ghost" className="min-h-11"><Link href="/workspaces/new" prefetch={false}>{start("startMinistry")}</Link></Button>}</>:null;
   return <DiscoverFrame signedIn tab="home" serves={Promise.resolve(serving!==null)} brand={t("personalBrand")} phoneHeader={<FreePhoneHeader {...phone}/>} headerClassName={freePhoneHeaderClass(phone.unified)}
    mainClassName={`pt-4 pb-10 lg:py-8 ${phoneDockPadding}`} after={<FreePhoneDock {...phone}/>}>
+   {unfinished&&<FinishSetupCard/>}
    {await personalHome({userId:session.user.id,name:profile.name,title:t("welcomeTitle"),extras,hasExtras,phone,serving,desktop:{applies}})}
   </DiscoverFrame>;
  }
- return <PersonalAccount><PublicFrame personal notice={false} {...frame}><div className="max-lg:hidden">{welcome}</div><div className="lg:hidden">{await personalHome({userId:session.user.id,name:profile.name,title:t("welcomeTitle"),extras,hasExtras,phone,serving})}</div></PublicFrame></PersonalAccount>;
+ return <PersonalAccount><PublicFrame personal notice={false} {...frame}><div className="max-lg:hidden">{welcome}</div>{unfinished&&<FinishSetupCard/>}<div className="lg:hidden">{await personalHome({userId:session.user.id,name:profile.name,title:t("welcomeTitle"),extras,hasExtras,phone,serving})}</div></PublicFrame></PersonalAccount>;
 }
 
 /** The home church row: its name and logo, or null ("Find a church"), also when the read fails. It opens the church's own page, else the churches screen. */

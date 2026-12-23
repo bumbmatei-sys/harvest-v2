@@ -34,6 +34,8 @@ import { HomeEmptyCard, HomeFocus, type FocusRow } from "@/components/home/home-
 import { HomeNotifications } from "@/components/home/home-notifications";
 import { HomeRecent, type RecentRow } from "@/components/home/home-recent";
 import { listRecentItems } from "@/server/recent-items";
+import { firstSteps } from "@/server/first-steps";
+import { FirstStepsCard } from "@/components/home/first-steps-card";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import type { TrendPoint } from "@/components/crm/reports/report-trend-card";
 import { listHomePins } from "@/server/home-pins";
@@ -72,6 +74,8 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
   const session = await pageSession(), { tenantId } = await params;
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
   const denied = (error: unknown) => { if (error instanceof AccessError) return null; throw error; };
+  const gettingStarted = await firstSteps(getDb(), session.user.id, tenantId).catch(() => null);
+  const firstCard = gettingStarted ? <FirstStepsCard tenantId={tenantId} steps={gettingStarted.steps} /> : null;
   const [home, recentItems, dash, workspace, savedLayout, body, pins] = await Promise.all([ministryHomeOverview(getDb(), session.user.id, tenantId).catch(denied),
     listRecentItems(getDb(), session.user.id, tenantId).catch(denied), workspaceHome(getDb(), session.user.id, tenantId, new Date(), homePageParts).catch(denied),
     getWorkspace(getDb(), session.user.id, tenantId).catch(denied), getHomeLayout(getDb(), session.user.id, tenantId).catch(denied),
@@ -164,7 +168,7 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
     const projects = body.projects?.map((project) => { const total = project.open + project.done;
       return { id: project.id, name: project.name, percent: total === 0 ? 0 : Math.round((project.done / total) * 100), href: `${root}/crm/tasks?project=${project.id}&assignee=all`,
         subtitle: total === 0 ? b("noProjectTasks") : b("projectTaskCount", { count: total }) }; }) ?? null;
-    homeBody = <MinistryHomeBody attention={home.listing && { title: t(home.listing.hidden ? "listing.hidden" : "listing.due"), subtitle: t("listing.type"), href: churchListingHref(root) }} tenantId={tenantId} quick={quickCards} apps={apps} favorites={favorites} collapsed={layout.collapsedGroups} order={homeGroupOrder(layout.groupOrder)} hidden={layout.hiddenGroups}
+    homeBody = <MinistryHomeBody first={firstCard} attention={home.listing && { title: t(home.listing.hidden ? "listing.hidden" : "listing.due"), subtitle: t("listing.type"), href: churchListingHref(root) }} tenantId={tenantId} quick={quickCards} apps={apps} favorites={favorites} collapsed={layout.collapsedGroups} order={homeGroupOrder(layout.groupOrder)} hidden={layout.hiddenGroups}
       defaults={defaultFavorites(workspace.audience).filter((id) => apps.some((app) => app.id === id))} work={work}
       projects={projects} recent={home.focus === undefined && recent.length === 0 ? null : recent.map((row) => ({ id: row.key, title: row.title, subtitle: row.meta, href: row.href }))}
       // One Pinned list: pinned records (read live with this member's rights), then documents pinned through their favourite.
@@ -253,5 +257,6 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
   </div> });
   // Desktop shows the same body above its charts; Recent is in it, so its desktop block steps aside.
   if (homeBody) placed = [{ id: "home-body", on: "both", label: t("pageTitle"), node: homeBody }, ...placed.filter((block) => block.id !== "recent")];
+  if (!homeBody && firstCard) placed.unshift({ id: "first-steps", on: "both", label: t("pageTitle"), node: firstCard });
   return <HomeDashboard title={t("pageTitle")} action={homeBody ? <CustomizeHomeButton label={(await getTranslations("MinistryHome.body"))("customizeHome")} /> : undefined} blocks={placed} />;
 }

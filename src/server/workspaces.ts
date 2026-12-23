@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { cache } from "react";
 import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, crmTasks, ministryProfileFields, users, workspaceMembers, workspaces } from "../db/schema";
+import { auditLogs, crmTasks, ministryProfileFields, users, workspaceMembers, workspaces, ministryFirstSteps, onboardingResume } from "../db/schema";
 import { withTenant, withUser } from "./tenancy";
 import { AccessError, type Role } from "./permissions";
 import { z } from "zod";
@@ -111,10 +111,22 @@ export async function refuseSecondOwnedMinistry(tx: Transaction, userId: string,
 }
 
 /** `timeZone` is the creator's browser zone sent by the client; anything that is not a valid IANA name becomes UTC. */
-export async function createWorkspace(db: Database, userId: string, name: string, audience: Audience | null = null, timeZone?: unknown) {
+export async function createWorkspace(db: Database, userId: string, name: string, audience: Audience | null = null, timeZone?: unknown,
+  /** Given by the app's own create route (0336): the ministry gets its "First steps"; `setup` is the first-run onboarding, which answers with the ministry just made instead of a second one. */
+  start?: { goal: "connect" | "events" | "giving" | "community" | null; setup?: boolean }) {
   const chosen = z.enum(audiences).nullable().parse(audience);
   return withUser(db, userId, async (tx) => {
-    await refuseSecondOwnedMinistry(tx, userId, message("Errors.oneOwnedMinistryPerAccount"));
+    // The unfinished answers are locked first, so two "create" requests run one after the other.
+    if (start) await tx.select({ userId: onboardingResume.userId }).from(onboardingResume).where(eq(onboardingResume.userId, userId)).for("update");
+    try { await refuseSecondOwnedMinistry(tx, userId, message("Errors.oneOwnedMinistryPerAccount")); }
+    catch (refusal) {
+      if (!start?.setup || !(refusal instanceof AccessError)) throw refusal;
+      const [member] = await tx.select({ tenantId: workspaceMembers.tenantId }).from(workspaceMembers).where(and(eq(workspaceMembers.userId, userId), eq(workspaceMembers.roleId, "owner"))).limit(1);
+      await tx.execute(sql`select set_config('app.tenant_id', ${member!.tenantId}, true)`);
+      const [made] = await tx.select().from(workspaces).where(eq(workspaces.tenantId, member!.tenantId));
+      await tx.delete(onboardingResume).where(eq(onboardingResume.userId, userId));
+      return made!;
+    }
     const tenantId = randomUUID();
     await tx.execute(sql`select set_config('app.tenant_id', ${tenantId}, true)`);
     const [workspace] = await tx.insert(workspaces).values({ tenantId, name, audience: chosen, timeZone: timeZoneOrDefault(timeZone), createdBy: userId,
@@ -123,6 +135,10 @@ export async function createWorkspace(db: Database, userId: string, name: string
       peopleOrganizations: process.env.HARVEST_PEOPLE_FEATURES === "all", peoplePipelines: process.env.HARVEST_PEOPLE_FEATURES === "all" || chosen !== "church" }).returning();
     await tx.execute(sql`insert into workspace_members (tenant_id, user_id, role_id) values (${tenantId}::uuid, ${userId}, 'owner')`);
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "workspace.create", targetId: tenantId });
+    if (start) {
+      await tx.insert(ministryFirstSteps).values({ tenantId, goal: start.goal });
+      await tx.delete(onboardingResume).where(eq(onboardingResume.userId, userId));
+    }
     return workspace;
   });
 }

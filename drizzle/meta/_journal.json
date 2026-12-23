@@ -2059,6 +2059,13 @@
       "when": 1798000000300,
       "tag": "0318_home_groups_pins",
       "breakpoints": true
+    },
+    {
+      "idx": 336,
+      "version": "7",
+      "when": 1798064115141,
+      "tag": "0336_onboarding",
+      "breakpoints": true
     }
   ]
 }
