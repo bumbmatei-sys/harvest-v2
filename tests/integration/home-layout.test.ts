@@ -27,13 +27,22 @@ const asApp = <T,>(user: string, tenant: string, run: (tx: Parameters<Parameters
 describe("Edit Home layouts (M19)", () => {
   it("starts at the default, saves, replaces and resets the person's own layout", async () => {
     expect(await getHomeLayout(f.db, people.member, people.tenant)).toEqual(defaultHomeLayout);
-    expect(await saveHomeLayout(f.db, people.member, people.tenant, layout)).toEqual({ ...layout, favorites: null, collapsedGroups: [] });
+    expect(await saveHomeLayout(f.db, people.member, people.tenant, layout)).toEqual({ ...layout, favorites: null, collapsedGroups: [], groupOrder: null, hiddenGroups: [] });
     const next = { ...layout, hidden: [], quick: ["course"] };
-    const saved = { ...next, favorites: null, collapsedGroups: [] };
+    const saved = { ...next, favorites: null, collapsedGroups: [], groupOrder: null, hiddenGroups: [] };
     expect(await saveHomeLayout(f.db, people.member, people.tenant, next)).toEqual(saved);
     expect(await getHomeLayout(f.db, people.member, people.tenant)).toEqual(saved);
     expect(await resetHomeLayout(f.db, people.member, people.tenant)).toEqual(defaultHomeLayout);
     expect(await getHomeLayout(f.db, people.member, people.tenant)).toEqual(defaultHomeLayout);
+  });
+
+  it("saves the order and the hidden groups on the person's own row, leaving the rest alone", async () => {
+    await saveHomeFavorites(f.db, people.member, people.tenant, { favorites: ["people"] });
+    await saveHomeFavorites(f.db, people.member, people.tenant, { groupOrder: ["pinned", "favorites", "myWork", "activeProjects", "recent"], hiddenGroups: ["recent"] });
+    expect(await getHomeLayout(f.db, people.member, people.tenant)).toMatchObject({ favorites: ["people"], groupOrder: ["pinned", "favorites", "myWork", "activeProjects", "recent"], hiddenGroups: ["recent"] });
+    await expect(saveHomeFavorites(f.db, people.member, people.tenant, { hiddenGroups: ["charts"] })).rejects.toBeInstanceOf(ZodError);
+    await expect(saveHomeFavorites(f.db, people.member, people.tenant, {})).rejects.toBeInstanceOf(ZodError);
+    await resetHomeLayout(f.db, people.member, people.tenant);
   });
 
   it("keeps favorites and collapsed groups apart from the block layout: a save without them leaves them as they are, and bad ids are refused", async () => {

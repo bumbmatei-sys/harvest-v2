@@ -591,6 +591,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/home` | GET | GET |
 | `/api/workspaces/[tenantId]/home-layout` | GET, PUT, DELETE | GET, PUT, DELETE |
 | `/api/workspaces/[tenantId]/home-layout/favorites` | PUT | PUT |
+| `/api/workspaces/[tenantId]/home-pins` | PUT, DELETE | PUT, DELETE |
 | `/api/workspaces/[tenantId]/home/activity` | GET | GET |
 | `/api/workspaces/[tenantId]/home/unread` | GET | GET |
 | `/api/workspaces/[tenantId]/inquiries` | GET | GET |

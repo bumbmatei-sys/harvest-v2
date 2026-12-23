@@ -3,11 +3,12 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Archive, ArchiveRestore, ArrowLeft, Check, ChevronRight, Ellipsis, UsersRound } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, Check, ChevronRight, Ellipsis, Pin, PinOff, UsersRound } from "lucide-react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { notify } from "@/lib/toast";
+import { useHomePin } from "@/components/home/use-home-pin";
 import { openProjectTab } from "@/components/campaigns/project-tabs";
 import { ShellHeaderPortal } from "@/components/shell-header-slot";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -21,12 +22,13 @@ import { useRequest } from "@/hooks/use-request";
  * View team, Archive or Restore (owners and admins) and Back to projects. Changing status only flips the campaign's state; nothing is published or sent, and a project without its place, dates
  * and time zone is refused with the server's message.
  */
-export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, canArchive, archived, teamEnabled, backHref }: {
-  tenantId: string; campaignId: string; status: "draft" | "active"; canChangeStatus: boolean; canArchive: boolean; archived: boolean; teamEnabled: boolean; backHref: string;
+export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, canArchive, archived, teamEnabled, backHref, pinned }: {
+  tenantId: string; campaignId: string; status: "draft" | "active"; canChangeStatus: boolean; canArchive: boolean; archived: boolean; teamEnabled: boolean; backHref: string; pinned: boolean;
 }) {
   const t = useTranslations("CampaignProject"), c = useTranslations("Campaigns"), a = useTranslations("CampaignWizard.activate"), request = useRequest(), router = useRouter();
   const [open, setOpen] = useState(false), [step, setStep] = useState<"menu" | "status" | "archive">("menu"), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   const desktop = useMediaQuery("(min-width: 1024px)");
+  const pin = useHomePin(tenantId, "project", campaignId, pinned);
   async function choose(next: "draft" | "active", fail: (message: string) => void = setError) {
     if (next === status) { setOpen(false); return; }
     setBusy(true); setError("");
@@ -52,6 +54,7 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
             {(["draft", "active"] as const).map((value) => <DropdownMenuItem key={value} disabled={busy} onSelect={() => void choose(value, fail)}><Check aria-hidden="true" className={value === status ? undefined : "invisible"} />{c(`statuses.${value}`)}</DropdownMenuItem>)}
             <DropdownMenuSeparator /></>}
           {teamEnabled && <DropdownMenuItem onSelect={() => openProjectTab("team")}><UsersRound aria-hidden="true" />{t("viewTeam")}</DropdownMenuItem>}
+          <DropdownMenuItem data-pin-home="" disabled={pin.busy} onSelect={() => pin.toggle()}>{pin.pinned ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />}{pin.label}</DropdownMenuItem>
           {canArchive && (archived
             ? <DropdownMenuItem disabled={busy} onSelect={() => void setArchived(false, fail)}><ArchiveRestore aria-hidden="true" />{t("restore")}</DropdownMenuItem>
             : <DropdownMenuItem onSelect={() => setConfirming(true)}><Archive aria-hidden="true" />{t("archive")}</DropdownMenuItem>)}
@@ -72,6 +75,8 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
             <ItemContent><ItemTitle>{t("changeStatus")}</ItemTitle><ItemDescription>{c(`statuses.${status}`)}</ItemDescription></ItemContent><ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions></button></Item></div>}
           {teamEnabled && <div role="listitem"><Item size="sm" asChild><button type="button" className="w-full text-start" onClick={() => { setOpen(false); openProjectTab("team"); }}>
             <ItemContent><ItemTitle>{t("viewTeam")}</ItemTitle><ItemDescription>{t("viewTeamHint")}</ItemDescription></ItemContent><ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions></button></Item></div>}
+          <div role="listitem"><Item size="sm" asChild><button type="button" className="w-full text-start" data-pin-home="" disabled={pin.busy} onClick={() => { setOpen(false); pin.toggle(); }}>
+            <ItemContent><ItemTitle>{pin.label}</ItemTitle></ItemContent></button></Item></div>
           {canArchive && <div role="listitem"><Item size="sm" asChild><button type="button" className="w-full text-start" disabled={busy} onClick={() => { setError(""); if (archived) void setArchived(false); else setStep("archive"); }}>
             <ItemContent><ItemTitle>{archived ? t("restore") : t("archive")}</ItemTitle><ItemDescription>{archived ? t("restoreHint") : t("archiveHint")}</ItemDescription></ItemContent><ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions></button></Item></div>}
           <div role="listitem"><Item size="sm" asChild><Link href={backHref}>

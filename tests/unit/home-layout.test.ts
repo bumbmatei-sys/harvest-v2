@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { phoneCreateKinds } from "@/lib/navigation";
 import { ministryAppIds } from "@/lib/phone-apps";
-import { homeGroupIds, maxFavorites, arrangeHomeBlocks, defaultHomeLayout, defaultBlockOrder, homeBlockIds, homeBlockOrder, homeLayoutInput, maxQuickActions, moveItem, quickActionIds, resolveQuickActions } from "@/lib/home-layout";
+import { homeGroupOrder, homeGroupIds, maxFavorites, arrangeHomeBlocks, defaultHomeLayout, defaultBlockOrder, homeBlockIds, homeBlockOrder, homeLayoutInput, maxQuickActions, moveItem, quickActionIds, resolveQuickActions } from "@/lib/home-layout";
 
 describe("Edit Home layout (M19)", () => {
   it("lists every + menu create kind as a quick action, in the same order, and the database checks the same lists", () => {
@@ -17,6 +17,15 @@ describe("Edit Home layout (M19)", () => {
     expect(sql).toContain(`ARRAY[${ministryAppIds.map((id) => `'${id}'`).join(",")}]::text[]`);
     expect(sql).toContain(`ARRAY[${homeGroupIds.map((id) => `'${id}'`).join(",")}]::text[]`);
     expect(maxFavorites).toBe(17);
+  });
+
+  it("keeps the group ids of the order and hidden checks (0318) equal to the list, and puts a group missing from a saved order back in its default place", () => {
+    const sql = readFileSync("drizzle/0318_home_groups_pins.sql", "utf8");
+    expect(sql.split(`ARRAY[${homeGroupIds.map((id) => `'${id}'`).join(",")}]::text[]`)).toHaveLength(3);
+    expect(homeGroupOrder(null)).toEqual([...homeGroupIds]);
+    expect(homeGroupOrder(["pinned", "favorites", "myWork", "recent"])).toEqual(["pinned", "favorites", "myWork", "activeProjects", "recent"]);
+    expect(homeGroupOrder(["recent", "gone", "recent"])).toEqual(["favorites", "myWork", "activeProjects", "recent", "pinned"]);
+    expect(homeGroupOrder(["pinned"])).toEqual(["favorites", "myWork", "activeProjects", "recent", "pinned"]);
   });
 
   it("accepts only a full block order, known hidden blocks and at most eight distinct actions", () => {
