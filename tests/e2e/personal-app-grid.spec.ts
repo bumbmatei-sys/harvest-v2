@@ -48,7 +48,7 @@ test("personal grid: Connect, Saved, Prayer, Churches, My communities and Calend
   // Phone rules: 44px tap targets and at least 12px text in the grid.
   for (const box of await grid(page).locator("a, button").evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(44);
   const sizes = await grid(page).locator("[data-app-label]").evaluateAll((nodes) => nodes.map((n) => parseFloat(getComputedStyle(n).fontSize)));
-  expect(sizes.length).toBe(11);
+  expect(sizes.length).toBe(10);
   for (const size of sizes) expect(size).toBeGreaterThanOrEqual(12);
   await shots(page, "personal-grid-390");
   await page.keyboard.press("Escape");

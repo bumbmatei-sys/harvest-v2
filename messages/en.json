@@ -490,10 +490,6 @@
     "createInvite": "Invite someone",
     "createQr": "QR code",
     "applicationSettings": "Application settings",
-    "ministers": "Ministers",
-    "churchRequests": "Requests",
-    "navRequests": "Requests",
-    "navRequestsCount": "Requests ({count})",
     "allMinistries": "All ministries",
     "readingPlans": "Reading plans",
     "createPersonalEvent": "Personal event"
@@ -6622,8 +6618,6 @@
     "removeTitle": "Remove from calendar?",
     "removeDescription": "It is removed from your calendar.",
     "private": "Only you can see this.",
-    "saveChanges": "Save changes",
-    "editReminder": "Edit reminder",
     "location": "Location",
     "locationOptional": "Location (optional)",
     "rsvp": {
@@ -17890,7 +17884,6 @@
     "title": "Chats",
     "newChat": "New chat",
     "chipsLabel": "Chat filters",
-    "search": "Search chats",
     "chips": {
       "all": "All",
       "direct": "Direct",
