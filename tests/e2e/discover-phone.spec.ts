@@ -4,6 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { Client } from "pg";
 import { expect as base, test, type Page } from "./helpers/test";
 import { discoverAdmin } from "./helpers/discover";
+import { publishHost } from "./helpers/public-events";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
@@ -80,6 +81,9 @@ test("Discover on a phone: every section with real rows, chips, ••• and se
     await db.connect();
     try { await db.query("insert into community_event_links(tenant_id,event_id,community_id) values ($1,$2,$3) on conflict do nothing", [tenant, eventId, communities[0].id]); } finally { await db.end(); }
     expect((await owner.request.patch(`/api/workspaces/${tenant}/events/${eventId}`, { headers, data: { action: "publish", version: 1 } })).ok()).toBe(true);
+    // Discover shows it because its public page is listed, on a published ministry page.
+    await publishHost(admin, owner, tenant, `disc-${suffix}`, `Grace Church ${suffix}`);
+    expect((await owner.request.put(`/api/workspaces/${tenant}/events/${eventId}/public-page`, { headers, data: { listed: true, online: false, showLocation: true } })).ok()).toBe(true);
     const volunteers = `/api/workspaces/${tenant}/volunteers`;
     const roleId = (await (await owner.request.post(volunteers, { headers, data: { action: "role", name: "Welcome team" } })).json()).id as string;
     expect((await owner.request.post(volunteers, { headers, data: { action: "slot", roleId, title: "Sunday welcome", needed: 3, open: true, startsAt: new Date(starts).toISOString(), endsAt: new Date(starts + 3_600_000).toISOString() } })).ok()).toBe(true);
@@ -95,8 +99,20 @@ test("Discover on a phone: every section with real rows, chips, ••• and se
     await page.goto("/discover");
     const discover = page.locator("[data-discover-phone]:visible"), chips = discover.getByRole("navigation", { name: "Type" });
     await expect(page.locator("[data-phone-header-row] [data-phone-destination]")).toHaveText("Discover");
+    // The title menu lists the chips' order, with no second way to All.
+    await page.locator("[data-phone-header-row] [data-phone-destination]").click();
+    const menu = page.getByRole("dialog");
+    await expect(menu).toBeVisible();
+    const rowsOf = (await menu.getByRole("link").allInnerTexts()).map((text) => text.trim()).filter(Boolean);
+    expect(rowsOf).toEqual(["All", "Courses", "Communities", "Products", "Events"]);
+    await page.keyboard.press("Escape");
+    await expect(menu).toHaveCount(0);
     await expect(chips.getByRole("link")).toHaveText(["All", "Courses", "Communities", "Products", "Events"]);
-    for (const id of ["course", "community", "events"]) await expect(discover.locator(`[data-discover-row="${id}"]`).first()).toBeVisible();
+    const eventCards = discover.locator('[data-discover-row="events"]').filter({ hasText: "Sunday gathering" });
+    for (const id of ["course", "community"]) await expect(discover.locator(`[data-discover-row="${id}"]`).first()).toBeVisible();
+    // Events of every ministry share the two places on All, so this one is found by searching for it below.
+    const anyEvent = discover.locator('[data-discover-row="events"]').first();
+    await expect(anyEvent).toBeVisible();
     // No church, serving or minister is part of Discover, and none of it is sent to the phone (the second church has no listings of its own).
     const sent = await (await page.request.get("/discover")).text();
     for (const secret of [owners[1].name, "Welcome team", "Sunday welcome", "/account/serving"]) expect(sent, secret).not.toContain(secret);
@@ -108,11 +124,9 @@ test("Discover on a phone: every section with real rows, chips, ••• and se
     await expect(discover.getByRole("link", { name: "View all courses" })).toBeVisible();
     const edges = await discover.evaluate((root) => {
       const x = (selector: string, side: "left" | "right") => Math.round(root.querySelector(selector)!.getBoundingClientRect()[side]);
-      return { heading: x('[data-home-group="discover-course"] h2 button', "left"), tile: x('[data-discover-row="course"] [data-slot="item-media"] > *', "left"),
-        bookmark: x('[data-discover-row="course"] [data-discover-save] svg', "right"), arrow: x('[data-discover-row="events"] [data-slot="item-actions"] svg', "right") };
+      return { heading: x('[data-home-group="discover-course"] h2 button', "left"), tile: x('[data-discover-row="course"] [data-slot="item-media"] > *', "left") };
     });
     expect(Math.abs(edges.tile - edges.heading), JSON.stringify(edges)).toBeLessThanOrEqual(1);
-    expect(Math.abs(edges.bookmark - edges.arrow), JSON.stringify(edges)).toBeLessThanOrEqual(3);
     // 14 to 16px between the chips and the first group's line.
     const gap = await discover.evaluate((root) => root.querySelector("[data-home-group]")!.getBoundingClientRect().top - root.querySelector("[data-phone-slot=chips] a")!.getBoundingClientRect().bottom);
     expect(gap).toBeGreaterThanOrEqual(13);
@@ -121,14 +135,17 @@ test("Discover on a phone: every section with real rows, chips, ••• and se
 
     // A chip shows its group alone.
     await chips.getByRole("link", { name: "Events" }).click();
-    await expect(page).toHaveURL(/section=events/);
-    await expect(discover.locator("[data-discover-row]")).toHaveCount(1);
+    await expect(page).toHaveURL(/type=event/);
+    await discover.getByRole("searchbox", { name: "Search events" }).fill(suffix);
+    await discover.getByRole("searchbox", { name: "Search events" }).press("Enter");
+    await expect(eventCards).toBeVisible();
+    await expect(discover.locator('[data-discover-row]:not([data-discover-row="events"])')).toHaveCount(0);
     await chips.getByRole("link", { name: "Courses" }).click();
     await expect(page).toHaveURL(/type=course/);
     await expect(discover.locator('[data-discover-row="course"]')).toHaveCount(3);
     await chips.getByRole("link", { name: "All" }).click();
     await expect(page).toHaveURL(/\/discover$/);
-    await expect(discover.locator('[data-discover-row="events"]')).toBeVisible();
+    await expect(anyEvent).toBeVisible();
 
     // ••• keeps Filters and Saved.
     await discover.locator("[data-phone-more]").click();
@@ -140,7 +157,7 @@ test("Discover on a phone: every section with real rows, chips, ••• and se
     await page.getByLabel("Price").selectOption("1");
     await page.getByRole("button", { name: "Show results" }).click();
     await expect(page).toHaveURL(/free=1/);
-    await expect(discover.locator('[data-discover-row="events"]')).toHaveCount(0);
+    await expect(discover.locator("[data-discover-events]")).toHaveCount(0);
     await discover.getByRole("button", { name: "Clear", exact: true }).click();
     await expect(page).not.toHaveURL(/free=1/);
 
@@ -149,8 +166,6 @@ test("Discover on a phone: every section with real rows, chips, ••• and se
     const stored = page.waitForResponse((response) => response.url().includes("/api/discover/saves") && response.request().method() !== "GET");
     await save.click();
     expect((await stored).ok()).toBe(true);
-    await chips.getByRole("link", { name: "Events" }).click();
-    await expect(page).toHaveURL(/section=events/);
     await discover.locator("[data-phone-more]").click();
     await page.getByRole("dialog", { name: "View options" }).getByRole("button", { name: "Show saved discoveries" }).click();
     await expect(page).toHaveURL(/saved=1/);
@@ -192,11 +207,11 @@ test("Discover on a phone: every section with real rows, chips, ••• and se
     await page.screenshot({ path: `${dir}/home-desktop-1440.png` });
     await page.setViewportSize({ width: 390, height: 844 });
 
-    // A visitor sees the public sections only.
+    // A visitor sees the public sections only, public events among them.
     const anon = await context.newPage();
     await anon.goto("/discover");
     const open = anon.locator("[data-discover-phone]:visible");
-    await expect(open.getByRole("navigation", { name: "Type" }).getByRole("link")).toHaveText(["All", "Courses", "Communities", "Products"]);
+    await expect(open.getByRole("navigation", { name: "Type" }).getByRole("link")).toHaveText(["All", "Courses", "Communities", "Products", "Events"]);
     await audit(anon, "discover-visitor");
   } finally { await context.close(); await admin.end(); }
 });

@@ -12593,11 +12593,25 @@
     "search": "Search",
     "clearSearch": "Clear search",
     "typesLabel": "Type",
+    "events": {
+      "shelf": "Upcoming events",
+      "seeAll": "See all",
+      "online": "Online",
+      "search": "Search events",
+      "when": "When",
+      "upcoming": "Upcoming",
+      "week": "This week",
+      "month": "This month",
+      "more": "More events",
+      "empty": "No events yet",
+      "noMatch": "No events match"
+    },
     "types": {
       "all": "All",
       "community": "Communities",
       "course": "Courses",
-      "product": "Products"
+      "product": "Products",
+      "event": "Events"
     },
     "typeNames": {
       "community": "Community",

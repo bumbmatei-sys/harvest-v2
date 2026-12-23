@@ -2584,7 +2584,7 @@ export const phoneChrome = {
     // The app dock and grid (founder's navigation reference, 19 Dec 2026): the mockup is the Original dark theme; these are its light twin on the same structure.
     "--hv-dock": "#fffffff0", "--hv-dock-line": "#dfe2e6", "--hv-dock-open": "#ffffff", 
     "--hv-dock-plus": "#ffffff", "--hv-dock-icon": "#5b6169", "--hv-slot": "#eef0f3", "--hv-fade": "#fafafb", "--hv-dock-shadow": "0 7px 26px #1720331f",
-    "--hv-tile-fg": "#ffffff", "--hv-tile-glint": "#ffffff30", "--hv-tile-blue": "#5a7ee6", "--hv-tile-violet": "#7a5de0", "--hv-tile-rose": "#d4617a", "--hv-tile-teal": "#2f9a96", "--hv-tile-orange": "#c47831", "--hv-tile-gold": "#b5862a", "--hv-tile-slate": "#7c8190", "--hv-tile-green": "#34a085", "--hv-tile-fuchsia": "#b24bbb", "--hv-tile-sky": "#2b88bd", "--hv-tile-lime": "#5b8f2a", "--hv-tile-indigo": "#5a5fd6",
+    "--hv-tile-fg": "#ffffff", "--hv-date-band": "#8a2a3a", "--hv-tile-glint": "#ffffff30", "--hv-tile-blue": "#5a7ee6", "--hv-tile-violet": "#7a5de0", "--hv-tile-rose": "#d4617a", "--hv-tile-teal": "#2f9a96", "--hv-tile-orange": "#c47831", "--hv-tile-gold": "#b5862a", "--hv-tile-slate": "#7c8190", "--hv-tile-green": "#34a085", "--hv-tile-fuchsia": "#b24bbb", "--hv-tile-sky": "#2b88bd", "--hv-tile-lime": "#5b8f2a", "--hv-tile-indigo": "#5a5fd6",
   },
   dark: {
     ...dockAccent,
@@ -2601,7 +2601,7 @@ export const phoneChrome = {
     
     "--hv-dock-plus": "var(--card)", "--hv-dock-icon": "var(--muted-foreground)", "--hv-slot": "var(--muted)",
     "--hv-fade": "var(--background)", "--hv-dot": "color-mix(in srgb, var(--primary) 80%, var(--foreground))", "--hv-dock-shadow": "0 7px 26px #00000070",
-    "--hv-tile-fg": "#ffffff", "--hv-tile-glint": "#ffffff30", "--hv-tile-blue": "#678af0", "--hv-tile-violet": "#8365e8", "--hv-tile-rose": "#df7088", "--hv-tile-teal": "#3d9d9b", "--hv-tile-orange": "#d08133", "--hv-tile-gold": "#c1892a", "--hv-tile-slate": "#797e8e", "--hv-tile-green": "#3aa489", "--hv-tile-fuchsia": "#c868d3", "--hv-tile-sky": "#3f95c9", "--hv-tile-lime": "#6f9f30", "--hv-tile-indigo": "#7479e6",
+    "--hv-tile-fg": "#ffffff", "--hv-date-band": "#8a2a3a", "--hv-tile-glint": "#ffffff30", "--hv-tile-blue": "#678af0", "--hv-tile-violet": "#8365e8", "--hv-tile-rose": "#df7088", "--hv-tile-teal": "#3d9d9b", "--hv-tile-orange": "#d08133", "--hv-tile-gold": "#c1892a", "--hv-tile-slate": "#797e8e", "--hv-tile-green": "#3aa489", "--hv-tile-fuchsia": "#c868d3", "--hv-tile-sky": "#3f95c9", "--hv-tile-lime": "#6f9f30", "--hv-tile-indigo": "#7479e6",
   },
 } as const;
 /** The Home's first quick card: a quiet gradient in the theme's colour, deeper in Day so the white text keeps its contrast; the tile colours are the shared `--hv-tile-*`. */
