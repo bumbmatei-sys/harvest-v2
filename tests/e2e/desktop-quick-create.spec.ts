@@ -39,7 +39,8 @@ for (const width of [1280, 1440]) {
       const create = page.locator("[data-sidebar-create]");
       await expect.poll(() => create.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps")))).toBe(true);
       await create.click();
-      await page.locator(`[data-create-kind="${kind}"]`).click();
+      // The Project row keeps its registry id.
+      await page.locator(`[data-create-kind="${kind === "project" ? "campaign" : kind}"]`).click();
       const form = page.locator(`[data-quick-create="${kind}"]`);
       await expect(form).toBeVisible();
       return form;
@@ -47,7 +48,7 @@ for (const width of [1280, 1440]) {
     // Where it sits: a long form touches the right edge and the full height; a short one is centred and clear of both.
     const place = async (form: ReturnType<Page["locator"]>) => { await page.waitForTimeout(400); const box = (await form.boundingBox())!; return { right: Math.round(width - box.x - box.width), height: Math.round(box.height), left: Math.round(box.x) }; };
 
-    for (const kind of ["gift", "event", "community", "task", "fundraiser"]) {
+    for (const kind of ["gift", "event", "community", "task", "fundraiser", "person", "expense", "project", "document"]) {
       const form = await open(kind);
       const at = await place(form);
       expect(at.right, kind).toBe(0);
@@ -71,10 +72,30 @@ for (const width of [1280, 1440]) {
     await expect(typed.getByLabel("Title")).toHaveValue("Typed before turning");
     // Same validation and the same save.
     const task = await open("task");
-    await task.getByRole("button", { name: "Save task" }).click();
+    await task.getByRole("button", { name: "Create task" }).click();
     await expect(task).toBeVisible();
     await task.getByLabel("Title").fill("Book the hall");
-    await task.getByRole("button", { name: "Save task" }).click();
+    await task.getByRole("button", { name: "Create task" }).click();
     await expect(task).toBeHidden();
+    // Person, Expense and Project save in place too.
+    const project = await open("project");
+    await project.getByLabel("Title").fill("Summer mission");
+    await project.getByRole("button", { name: "Create project" }).click();
+    await page.waitForURL(/\/campaigns\/[0-9a-f-]{36}$/);
+    const expense = await open("expense");
+    await expense.getByLabel("Amount").fill("12.50");
+    await expense.getByLabel("Category").fill("Printing");
+    await expense.getByRole("button", { name: "Add" }).click();
+    await expect(expense).toBeHidden();
+    const doc = await open("document");
+    await doc.getByLabel("Title").fill("Volunteer handbook");
+    await doc.getByLabel("Details").fill("Welcome to the team.");
+    await doc.getByRole("button", { name: "Create document" }).click();
+    await page.waitForURL(/\/docs\/[0-9a-f-]{36}$/);
+    await expect(page.getByText("Welcome to the team.")).toBeVisible();
+    const person = await open("person");
+    await person.getByLabel("Full name").fill("Synthetic Created Person");
+    await person.getByRole("button", { name: "Save person" }).click();
+    await page.waitForURL(/\/crm\/people\/[0-9a-f-]{36}$/);
   });
 }

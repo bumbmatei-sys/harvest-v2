@@ -18,7 +18,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import type { PhoneTone } from "@/lib/phone-apps";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
-import { BackLayers, useBackLayer } from "@/hooks/use-back-layer";
+import { useBackLayer } from "@/hooks/use-back-layer";
 
 /** The one round, full-width main button of the builder and its drawers. */
 export const builderMainButton = "h-12 w-full shrink-0 rounded-full text-[15px] font-semibold";
@@ -98,12 +98,12 @@ export type BuilderPhoneProps = {
   publish: { label: string; disabled: boolean; title: string; open: boolean; onOpenChange: (open: boolean) => void; problems: BuilderProblem[]; /** Set once it is live: shown instead of the checks and the button. */ done?: { title: string; body: ReactNode }; /** Fields that are part of publishing (the address). */ body: ReactNode; onConfirm: () => void };
 };
 
-/** Back closes the last drawer opened, whichever component drew it (see use-back-layer). */
+/** Every drawer here is the shared sheet or dialog, so Back closes it before it leaves (hooks/use-back-layer). The overlay is not, and joins itself. */
 export function BuilderPhone(props: BuilderPhoneProps) {
-  return <BackLayers>{props.overlay && <Overlay {...props.overlay} />}<Screen {...props} /></BackLayers>;
+  return <>{props.overlay && <Overlay {...props.overlay} />}<Screen {...props} /></>;
 }
 function Overlay({ open, close }: { open: boolean; close: () => void }) {
-  useBackLayer(open, close);
+  useBackLayer({ open, onOpenChange: (next) => { if (!next) close(); } });
   return null;
 }
 

@@ -1,19 +1,24 @@
 "use client"
-import { useLayeredOpen } from "@/hooks/use-back-layer";
 import { useTranslations } from "next-intl";
 
 import * as React from "react"
+import { useBackLayer } from "@/hooks/use-back-layer"
 import { cn } from "@/lib/utils"
 import { XIcon } from "lucide-react"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
 
+/** Back (browser or Android) closes it before it leaves the page; `backCloses={false}` for a surface that keeps its own history entry. */
 function Dialog({
+  open,
+  defaultOpen,
+  onOpenChange,
+  backCloses,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Root>) {
-  const layered = useLayeredOpen(props)
-  return <DialogPrimitive.Root data-slot="dialog" {...props} {...layered} />
+}: React.ComponentProps<typeof DialogPrimitive.Root> & { backCloses?: boolean }) {
+  const layer = useBackLayer({ open, defaultOpen, onOpenChange, backCloses })
+  return <DialogPrimitive.Root data-slot="dialog" {...props} {...layer} />
 }
 
 function DialogTrigger({

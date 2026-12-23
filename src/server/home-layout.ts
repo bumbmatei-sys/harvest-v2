@@ -16,7 +16,8 @@ const own = (tenant: string, user: string) => and(eq(homeLayouts.tenantId, tenan
 async function read(tx: Transaction, tenant: string, user: string): Promise<HomeLayout> {
   const [row] = await tx.select().from(homeLayouts).where(own(tenant, user));
   return row ? { order: row.blockOrder as HomeBlockId[], hidden: row.hiddenBlocks as HomeBlockId[], quick: row.quickActions as QuickActionId[],
-    favorites: row.favorites as MinistryAppId[] | null, collapsedGroups: row.collapsedGroups as HomeGroupId[] } : defaultHomeLayout;
+    favorites: row.favorites as MinistryAppId[] | null, collapsedGroups: row.collapsedGroups as HomeGroupId[],
+    groupOrder: row.groupOrder as HomeGroupId[] | null, hiddenGroups: row.hiddenGroups as HomeGroupId[] } : defaultHomeLayout;
 }
 
 export async function getHomeLayout(db: Database, user: string, workspace: string): Promise<HomeLayout> {
@@ -48,8 +49,9 @@ export async function resetHomeLayout(db: Database, user: string, workspace: str
  * made with the default layout, so the person's other choices stay "default" (later default changes still reach them).
  */
 export async function saveHomeFavorites(db: Database, user: string, workspace: string, body: unknown): Promise<HomeLayout> {
-  const { favorites, collapsedGroups } = favoritesInput.parse(body);
-  const set = { ...(favorites ? { favorites } : {}), ...(collapsedGroups ? { collapsedGroups } : {}), updatedAt: new Date() };
+  const { favorites, collapsedGroups, groupOrder, hiddenGroups } = favoritesInput.parse(body);
+  const set = { ...(favorites ? { favorites } : {}), ...(collapsedGroups ? { collapsedGroups } : {}), ...(groupOrder ? { groupOrder } : {}),
+    ...(hiddenGroups ? { hiddenGroups } : {}), updatedAt: new Date() };
   return withTenant(db, user, z.uuid().parse(workspace), "workspace:read", async (tx, tenant) => {
     await tx.insert(homeLayouts).values({ tenantId: tenant, userId: user, blockOrder: [...defaultBlockOrder], hiddenBlocks: [], quickActions: [...defaultQuickActions], ...set })
       .onConflictDoUpdate({ target: [homeLayouts.tenantId, homeLayouts.userId], set });

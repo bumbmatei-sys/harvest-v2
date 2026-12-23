@@ -85,7 +85,6 @@ it("uses canonical gifts and reversals, separates currencies, and totals the ful
   expect((await listMinistryLedger(db, owner, tenant, { fundraisingId: fundUsd })).entries).toMatchObject([{ kind: "gift", campaignId: null, amountCents: "300" }]);
 
   const filters = { ...period, type: "expense", category: "Supplies", campaignId: campaign };
-  const page = await listMinistryLedger(db, owner, tenant, filters);
   const response = await exportRoute(new Request(`https://example.invalid/ledger/export?${new URLSearchParams(filters)}`, {
     headers: { "x-test-user": admin },
   }), { params: Promise.resolve({ tenantId: tenant }) });
@@ -93,8 +92,11 @@ it("uses canonical gifts and reversals, separates currencies, and totals the ful
   expect(response.headers.get("cache-control")).toBe("private, no-store");
   expect(response.headers.get("content-disposition")).toContain("ministry-ledger.csv");
   const csv = parseCsv(await response.text());
+  const campaignName = (await fixture.admin.query("select name from campaigns where id = $1", [campaign])).rows[0].name as string;
+  expect(csv.ok && csv.headers).toEqual(["Date", "Type", "Entry", "Category", "Project", "Fundraiser", "Amount", "Currency", "Note", "Voided"]);
   expect(csv.ok && csv.rows).toEqual([
-    [page.entries[0].id, "expense", "expense", input.date, input.category, campaign, "", "", "EUR", "180", "'=synthetic note", "1", ""],
+    // Names in place of ids, and the amount as a decimal beside its currency.
+    [input.date, "Expense", "Expense", input.category, campaignName, "", "1.80", "EUR", "'=synthetic note", ""],
   ]);
   expect((await fixture.admin.query("select actor_id, metadata from audit_logs where tenant_id = $1 and action = 'giving.ledger.export'", [tenant])).rows)
     .toEqual([{ actor_id: admin, metadata: { count: 1 } }]);

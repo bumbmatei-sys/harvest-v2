@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PhoneDrawer } from "@/components/phone-drawer";
+import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useFormLayout } from "@/hooks/use-form-layout";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { cn } from "@/lib/utils";
@@ -14,9 +16,18 @@ import { centsText, parseCents } from "@/lib/fundraising";
 import { giftMethods, wholeMoney, raisedAfterGift, remainingAfterExpense, type MoneyTransaction } from "@/lib/money-screen";
 import { dayDate } from "@/lib/ministry-ledger";
 
-/** The mockup's sheet: a bottom sheet on a phone, a dialog beside the desktop shell. */
-export function MoneySheet({ open, onOpenChange, title, children, onCloseAutoFocus, busy }: { /** A save is running. */ busy?: boolean; open: boolean; onOpenChange: (open: boolean) => void; title: string; children: React.ReactNode; onCloseAutoFocus: (event: Event) => void }) {
+/** The mockup's sheet: a bottom sheet on a phone, a dialog beside the desktop shell. With `backLabel` (gift and expense details) the phone shows a full-screen
+ * detail view instead, with the curved header band and the round back button of the other detail pages. */
+export function MoneySheet({ open, onOpenChange, title, children, onCloseAutoFocus, busy, backLabel }: { /** A save is running. */ busy?: boolean; open: boolean; onOpenChange: (open: boolean) => void; title: string; children: React.ReactNode; onCloseAutoFocus: (event: Event) => void; backLabel?: string }) {
   const phone = useFormLayout(open, useMediaQuery("(max-width: 1023.98px)"));
+  if (phone && backLabel) return <Sheet open={open} onOpenChange={onOpenChange}>
+    <SheetContent side="right" showCloseButton={false} aria-describedby={undefined} onCloseAutoFocus={onCloseAutoFocus} data-money-sheet=""
+      className="bg-background w-full gap-0 sm:max-w-md [color:var(--money-text)]">
+      <SheetTitle className="sr-only">{title}</SheetTitle>
+      <div className="phone-header-curve relative z-10"><PhoneDetailHeader title={title} backLabel={backLabel} onBack={() => onOpenChange(false)} /></div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-4">{children}</div>
+    </SheetContent>
+  </Sheet>;
   if (phone) return <PhoneDrawer open={open} onOpenChange={onOpenChange} title={title} onCloseAutoFocus={onCloseAutoFocus} busy={busy} data-money-sheet="">{<div className="px-4 pb-6 pt-1 [&_[data-slot=native-select-wrapper]]:w-full">{children}</div>}</PhoneDrawer>;
   return <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent data-money-sheet="" onCloseAutoFocus={onCloseAutoFocus} className="max-h-[92dvh] max-w-[430px] [&_[data-slot=native-select-wrapper]]:w-full overflow-y-auto rounded-[22px] border-0 p-5 [background:var(--money-card)] [color:var(--money-text)]">

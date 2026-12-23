@@ -21,7 +21,7 @@ import { resolveCompactPhone } from "@/lib/compact-phone-navigation";
 import { appsFromGroups, defaultFavorites, ministryAppIds } from "@/lib/phone-apps";
 import { ministryHomeBody } from "@/server/home-body";
 import { MinistryHomeBody, type HomeApp, type QuickCard } from "@/components/home/ministry-home-body";
-import { arrangeHomeBlocks, defaultBlockOrder, defaultHomeLayout, homeBlockIds, resolveQuickActions, type HomeBlockId, type QuickActionId } from "@/lib/home-layout";
+import { arrangeHomeBlocks, defaultBlockOrder, defaultHomeLayout, homeBlockIds, resolveQuickActions, type HomeBlockId, type QuickActionId, homeGroupOrder } from "@/lib/home-layout";
 import { QuickActionTiles } from "@/components/home/quick-action-tiles";
 import { dayKey } from "@/lib/event-view";
 import { uuidInput } from "@/lib/contact-input";
@@ -37,6 +37,8 @@ import { listRecentItems } from "@/server/recent-items";
 import { savedDraft } from "@/server/first-run-draft";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import type { TrendPoint } from "@/components/crm/reports/report-trend-card";
+import { listHomePins } from "@/server/home-pins";
+import { CustomizeHomeButton } from "@/components/home/customize-home-button";
 import { HomeDashboard, type HomeBlock } from "@/components/home/home-dashboard";
 import { HomeGivingCard, type HomeGiving } from "@/components/home/home-giving-card";
 import { HomeKpiStrip, type HomeKpi } from "@/components/home/home-kpi-strip";
@@ -57,16 +59,25 @@ export async function generateMetadata(): Promise<Metadata> {
  * and one with nothing in it shows its heading over a short empty line (founder rule, 4 Dec 2026: never hide a section for being empty). From 1024px the page is the desktop Home dashboard (`HomeDashboard`): the KPI row, people and giving charts, the
  * member's open tasks, the next events and community activity, each also behind its module's own permission (`workspaceHome`).
  */
+/** A line needs two neighbouring weeks with a figure, one of them above zero: anything less leaves the chart an empty grid (small counts are withheld). */
+const drawsNothing = (points: readonly TrendPoint[], keys: readonly string[]) => !keys.some((key) => points.some((point, index) => {
+  const value = point.values[key], next = points[index + 1]?.values[key];
+  return value !== null && next !== null && next !== undefined && value + next > 0;
+}));
+
+const pinPaths = { person: "crm/people", project: "campaigns", form: "crm/forms" } as const;
+
 export default async function MinistryHomePage({ params, searchParams }: { params: Promise<{ tenantId: string }>; searchParams: Promise<{ saved?: string }> }) {
   const t = await getTranslations("MinistryHome");
   const format = await getFormatter();
   const session = await pageSession(), { tenantId } = await params;
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
   const denied = (error: unknown) => { if (error instanceof AccessError) return null; throw error; };
-  const [home, recentItems, dash, workspace, savedLayout, body] = await Promise.all([ministryHomeOverview(getDb(), session.user.id, tenantId).catch(denied),
+  const [home, recentItems, dash, workspace, savedLayout, body, pins] = await Promise.all([ministryHomeOverview(getDb(), session.user.id, tenantId).catch(denied),
     listRecentItems(getDb(), session.user.id, tenantId).catch(denied), workspaceHome(getDb(), session.user.id, tenantId, new Date(), homePageParts).catch(denied),
     getWorkspace(getDb(), session.user.id, tenantId).catch(denied), getHomeLayout(getDb(), session.user.id, tenantId).catch(denied),
-    unifiedNavEnabled() ? ministryHomeBody(getDb(), session.user.id, tenantId).catch(denied) : null]);
+    unifiedNavEnabled() ? ministryHomeBody(getDb(), session.user.id, tenantId).catch(denied) : null,
+    unifiedNavEnabled() ? listHomePins(getDb(), session.user.id, tenantId).catch(denied) : null]);
   if (!home || !workspace) return <AccessState />;
   const layout = savedLayout ?? defaultHomeLayout;
   const recent: RecentRow[] = (recentItems ?? []).map((item) => ({ key: `${item.kind}-${item.id}`, kind: item.kind, title: item.title.trim() || t("untitled"), meta: t(`recentKind.${item.kind}`), href: item.href }));
@@ -121,7 +132,7 @@ export default async function MinistryHomePage({ params, searchParams }: { param
   const eventRows: HomeListRow[] = (dash?.upcomingEvents ?? []).map((event) => ({ id: event.id, title: event.title, badge: d("event"),
     tone: dayKey(event.startsAt, event.timeZone) === dayKey(nowIso, event.timeZone) ? "today" : "later",
     when: `${format.dateTime(new Date(event.startsAt), { weekday: "short", month: "short", day: "numeric", timeZone: event.timeZone })}, ${clock(new Date(event.startsAt), event.timeZone)}`,
-    href: `${root}/events/${event.id}` }));
+    href: `${root}/events/${event.id}`, date: { month: format.dateTime(new Date(event.startsAt), { month: "short", timeZone: event.timeZone }), day: format.dateTime(new Date(event.startsAt), { day: "numeric", timeZone: event.timeZone }) } }));
   const people: TrendPoint[] = (home.contactsTrend ?? []).map((point) => ({ day: point.week, values: { people: point.value }, noData: point.value === null }));
   const activity: TrendPoint[] = (dash?.community?.posts ?? []).map((point, index) => ({ day: point.date,
     values: { posts: point.value, members: dash?.community?.newMembers[index]?.value ?? null } }));
@@ -156,15 +167,26 @@ export default async function MinistryHomePage({ params, searchParams }: { param
     const projects = body.projects?.map((project) => { const total = project.open + project.done;
       return { id: project.id, name: project.name, percent: total === 0 ? 0 : Math.round((project.done / total) * 100), href: `${root}/crm/tasks?project=${project.id}&assignee=all`,
         subtitle: total === 0 ? b("noProjectTasks") : b("projectTaskCount", { count: total }) }; }) ?? null;
-    homeBody = <MinistryHomeBody attention={home.listing && { title: t(home.listing.hidden ? "listing.hidden" : "listing.due"), subtitle: t("listing.type"), href: churchListingHref(root) }} tenantId={tenantId} quick={quickCards} apps={apps} favorites={favorites} collapsed={layout.collapsedGroups} work={work}
+    homeBody = <MinistryHomeBody attention={home.listing && { title: t(home.listing.hidden ? "listing.hidden" : "listing.due"), subtitle: t("listing.type"), href: churchListingHref(root) }} tenantId={tenantId} quick={quickCards} apps={apps} favorites={favorites} collapsed={layout.collapsedGroups} order={homeGroupOrder(layout.groupOrder)} hidden={layout.hiddenGroups}
+      defaults={defaultFavorites(workspace.audience).filter((id) => apps.some((app) => app.id === id))} work={work}
       projects={projects} recent={home.focus === undefined && recent.length === 0 ? null : recent.map((row) => ({ id: row.key, title: row.title, subtitle: row.meta, href: row.href }))}
       draft={saved ? <div data-home-saved-draft className="mb-2"><HomeRecent rows={[{ key: `saved-${saved.href}`, kind: saved.kind, title: saved.title, meta: t("savedDraft"), href: saved.href }]} /></div> : null}
-      pinned={body.pinned?.map((doc) => ({ id: doc.id, title: doc.title.trim() || t("untitled"), subtitle: b("document"), href: `${root}/docs/${doc.id}` })) ?? null} />;
+      // One Pinned list: pinned records (read live with this member's rights), then documents pinned through their favourite.
+      pinned={body.pinned === null && !pins?.length ? null : [
+        ...(pins ?? []).map((pin) => ({ id: pin.id, title: pin.title.trim() || t("untitled"), subtitle: b(`pinKinds.${pin.kind}`), href: `${root}/${pinPaths[pin.kind]}/${pin.id}` })),
+        ...(body.pinned ?? []).map((doc) => ({ id: doc.id, title: doc.title.trim() || t("untitled"), subtitle: b("document"), href: `${root}/docs/${doc.id}` }))]} />;
   }
 
+  // Desktop blocks beside one another once the new body is there (see the KPI row below).
+  const paired = homeBody !== null, attention = Boolean(home.notifications && (notices || home.listing));
+  // Needs attention has its heading outside its card on phones; beside a chart it stands in one card with the title inside, level with the others.
+  // The count sits by the title and "See all" at the end, in the words and size the other cards use; rows keep the card's 24px sides.
+  const headedCard = "lg:overflow-hidden lg:rounded-xl lg:border lg:bg-card lg:shadow-soft lg:[&>[data-slot=card]]:rounded-none lg:[&>[data-slot=card]]:border-0 lg:[&>[data-slot=card]]:bg-transparent lg:[&>[data-slot=card]]:shadow-none lg:[&>div:first-child]:mb-2 lg:[&>div:first-child]:justify-start lg:[&>div:first-child]:px-6 lg:[&>div:first-child]:pt-5 lg:[&_h2]:text-base lg:[&_h2]:font-semibold lg:[&_h2]:text-foreground lg:[&_[data-home-badge]]:order-1 lg:[&>div:first-child>a]:order-2 lg:[&>div:first-child>a]:ms-auto lg:[&>div:first-child>a]:me-0 lg:[&_[data-notification-rows]>li>*]:px-6 lg:[&>[data-slot=card]>div:last-child]:px-2";
+  // With the new body the charts stand in the left column and the lists in the right (from 1280; one column below that).
+  const column = (side: "main" | "side") => paired ? side : undefined;
   const blocks: HomeBlock[] = [];
   // An empty section shows on phones only; the desktop dashboard keeps its own blocks and empty states.
-  if (home.communities !== undefined) blocks.push({ id: "communities", on: communities ? "both" : "phone", labelledBy: "home-communities", node: <>
+  if (home.communities !== undefined) blocks.push({ id: "communities", on: communities ? "both" : "phone", className: paired ? `${headedCard} lg:[&>:last-child]:px-6 lg:[&>:last-child]:pb-5` : undefined, labelledBy: "home-communities", node: <>
     <BlockHeading id="home-communities" title={t("yourCommunities")} href={`${root}/communities`} seeAll={t("seeAll")} />
     {communities ? <CommunityShortcuts tenantId={tenantId} communities={communities} /> : <HomeEmptyCard id="communities" text={t("noCommunities")} />}
   </> });
@@ -180,7 +202,7 @@ export default async function MinistryHomePage({ params, searchParams }: { param
     <BlockHeading id="home-figures" title={t("analytics")} seeAll={t("seeAll")} />
     <HomeFigures figures={figures} />
   </> });
-  if (home.notifications) blocks.push({ id: "notifications", on: notices || home.listing ? "both" : "phone", span: 1, labelledBy: "home-notifications", node: <>
+  if (home.notifications) blocks.push({ id: "notifications", on: attention ? "both" : "phone", span: paired ? 3 : 1, order: paired ? "lg:order-6" : undefined, className: paired ? headedCard : undefined, column: attention ? column("side") : undefined, labelledBy: "home-notifications", node: <>
     <BlockHeading id="home-notifications" title={unified ? t("notifications") : t("notificationsEarlier")} href={`${root}/crm/tasks?assignee=me&status=all`} hideLinkOnPhone={unified} seeAll={t("seeAll")} badge={unified ? notices?.unread : undefined} />
     {notices || home.listing ? <HomeNotifications key={(notices?.items ?? []).map((item) => `${item.id}${item.unread}`).join()} tenantId={tenantId} initial={notices ?? { items: [], unread: 0 }} listing={home.listing} sheets={unified} /> : <HomeEmptyCard id="notifications" text={t("noNotifications")} />}
   </> });
@@ -203,17 +225,21 @@ export default async function MinistryHomePage({ params, searchParams }: { param
     <HomeRecent rows={recent} />
   </> });
   if (empty) blocks.push({ id: "empty", on: desktop ? "phone" : "both", node: <Empty className="mt-6 lg:mt-0"><EmptyHeader><EmptyMedia variant="icon"><LayoutDashboard aria-hidden="true" /></EmptyMedia><EmptyTitle>{t("empty")}</EmptyTitle></EmptyHeader></Empty> });
-  if (kpis.length > 0) blocks.push({ id: "kpis", on: "desktop", label: t("analytics"), node: <HomeKpiStrip metrics={kpis} label={t("analytics")} /> });
-  if (home.contacts !== undefined) blocks.push({ id: "people", on: "desktop", span: 2, label: d("peopleTitle"), node: <HomeTrendCard id="home-people" title={d("peopleTitle")}
+  // With the new body the counts and My work already show open tasks and events (founder, 23 Dec 2026: no repeats): no KPI strip and no task card.
+  // Contacts is then a figure inside the People chart (Giving already leads its own). Beside each chart sits one card; a chart with no partner goes across.
+  if (kpis.length > 0 && !paired) blocks.push({ id: "kpis", on: "desktop", label: t("analytics"), node: <HomeKpiStrip metrics={kpis} label={t("analytics")} /> });
+  if (home.contacts !== undefined) blocks.push({ id: "people", on: "desktop", span: paired ? 3 : 2, column: column("main"), label: d("peopleTitle"), node: <HomeTrendCard id="home-people" title={d("peopleTitle")}
     caption={d("peopleCaption")} points={people} empty={home.contacts === 0 ? d("noPeople") : undefined}
+    figures={paired ? [{ label: d("peopleStat"), value: format.number(home.contacts, "integer") }, { label: d("newStat"), value: `+${format.number(weekly(home.contactsTrend))}` }] : undefined}
     series={[{ key: "people", label: d("peopleAdded"), color: "var(--accent-sage)" }]} /> });
-  if (dash?.tasks) blocks.push({ id: "tasks", on: "desktop", span: 1, labelledBy: "home-tasks", node: <HomeListCard id="tasks" title={d("yourTasks")} rows={taskRows}
+  if (dash?.tasks && !paired) blocks.push({ id: "tasks", on: "desktop", span: 1, labelledBy: "home-tasks", node: <HomeListCard id="tasks" title={d("yourTasks")} rows={taskRows}
     empty={d("noTasks")} emptyIcon={ListChecks} seeAll={{ href: `${root}/crm/tasks?assignee=me`, label: t("seeAll") }} /> });
-  if (home.giving !== undefined) blocks.push({ id: "giving", on: "desktop", span: 2, label: t("giving"), node: <HomeGivingCard giving={giving} title={t("giving")} /> });
-  if (dash?.upcomingEvents) blocks.push({ id: "events", on: "desktop", span: 1, labelledBy: "home-events", node: <HomeListCard id="events" title={d("upcomingEvents")} rows={eventRows}
+  if (home.giving !== undefined) blocks.push({ id: "giving", on: "desktop", span: paired ? 3 : 2, column: column("main"), label: t("giving"), node: <HomeGivingCard giving={giving} title={t("giving")} /> });
+  if (dash?.upcomingEvents) blocks.push({ id: "events", on: "desktop", span: paired ? 3 : 1, order: paired ? "lg:order-4" : undefined, column: column("side"), labelledBy: "home-events", node: <HomeListCard id="events" title={d("upcomingEvents")} rows={eventRows}
     empty={d("noEvents")} emptyIcon={CalendarDays} seeAll={{ href: `${root}/events`, label: t("seeAll") }} /> });
-  if (dash?.community) blocks.push({ id: "community", on: "desktop", span: 2, label: d("communityTitle"), node: <HomeTrendCard id="home-community" title={d("communityTitle")}
-    caption={d("communityCaption")} points={activity} empty={activity.every((point) => point.values.posts === null && point.values.members === null) ? d("noCommunityActivity") : undefined}
+  // With nothing to draw the card is left out (the earlier Home keeps its line).
+  if (dash?.community && !(paired && drawsNothing(activity, ["posts", "members"]))) blocks.push({ id: "community", on: "desktop", span: paired ? 3 : 2, column: column("side"), label: d("communityTitle"), node: <HomeTrendCard id="home-community" title={d("communityTitle")}
+    caption={d("communityCaption")} points={activity} empty={drawsNothing(activity, ["posts", "members"]) ? d("noCommunityActivity") : undefined}
     series={[{ key: "posts", label: d("posts"), color: "var(--primary)" }, { key: "members", label: d("newMembers"), color: "var(--chart-2)" }]} /> });
   // Edit Home (M19): the person's order and hidden blocks apply on phones only; a hidden block that desktop also shows stays on desktop.
   const editable = (block: HomeBlock): block is HomeBlock & { id: HomeBlockId } => block.on !== "desktop" && (homeBlockIds as readonly string[]).includes(block.id);
@@ -231,6 +257,7 @@ export default async function MinistryHomePage({ params, searchParams }: { param
       <p className="text-muted-foreground text-sm [[data-unified-phone]_&]:max-lg:mt-[3px] [[data-unified-phone]_&]:max-lg:text-xs">{format.dateTime(new Date(), { weekday: "long", month: "long", day: "numeric", ...(unified ? { year: "numeric" } : {}), timeZone: home.timeZone })}</p>
     </div>
   </div> });
-  if (homeBody) placed.unshift({ id: "home-body", on: "phone", label: t("pageTitle"), node: homeBody });
-  return <HomeDashboard title={t("pageTitle")} blocks={placed} />;
+  // Desktop shows the same body above its charts; Recent and the saved draft are in it, so their desktop blocks step aside.
+  if (homeBody) placed = [{ id: "home-body", on: "both", label: t("pageTitle"), node: homeBody }, ...placed.filter((block) => block.id !== "recent" && block.id !== "saved-draft")];
+  return <HomeDashboard title={t("pageTitle")} action={homeBody ? <CustomizeHomeButton label={(await getTranslations("MinistryHome.body"))("customizeHome")} /> : undefined} blocks={placed} />;
 }

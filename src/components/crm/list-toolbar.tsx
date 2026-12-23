@@ -1,6 +1,7 @@
 /** Derived from Shadcn UI Kit item tables19 (premium), registry retrieved 2026-12-17, approved 2026-11-16 (People screen layout). Local changes: docs/ui-sources.md. */
 "use client";
 import { useTranslations } from "next-intl";
+import type { ContactKind } from "@/lib/contact-kinds";
 import { useRef, useState } from "react";
 import { ArrowDown, ArrowDownUp, ArrowUp, Check, Search, Star, X } from "lucide-react";
 import { valuelessOperands, type Filter, type ObjectType, type SourceRule } from "@/lib/crm-fields";
@@ -18,9 +19,9 @@ import { PhoneSheetClose, PhoneSheetCheck, phoneSheetOption } from "@/components
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { usePhoneList } from "@/hooks/use-phone-list";
 
-export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visibleColumns, related, views, currentView, modified, writable, searchLabel, searchPlaceholder, phoneSearchPlaceholder, sourceAccess = false, leading, peopleTags, followUps, phoneCount }: {
+export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visibleColumns, related, views, currentView, modified, writable, searchLabel, searchPlaceholder, phoneSearchPlaceholder, sourceAccess = false, leading, peopleTags, peopleKinds, followUps, phoneCount }: {
   tenantId: string; objectType: ObjectType; fields: FieldMeta[]; sorts: { value: string; label: string }[]; sourceAccess?: boolean; /** A lens (newsletter Audience) puts its actions on the view bar line, right aligned; its filter then sits beside the search and Sort and Columns stay right. */ leading?: React.ReactNode;
-  /** The People list (founder, 4 Dec 2026): the phone chip row shows All, these tags and Starred instead of the saved views. */ peopleTags?: readonly PeopleTag[]; /** R4: the People chips include Follow-ups (members who work follow-ups). */ followUps?: boolean;
+  /** The People list (founder, 4 Dec 2026): the phone chip row shows All, these tags and Starred instead of the saved views. */ peopleTags?: readonly PeopleTag[]; /** The kinds somebody has: each gets a chip. */ peopleKinds?: readonly ContactKind[]; /** R4: the People chips include Follow-ups (members who work follow-ups). */ followUps?: boolean;
   columns: { key: string; label: string }[]; visibleColumns: string[]; related: Record<string, string>;
   views: ViewSummary[]; currentView: ViewSummary; modified: boolean; writable: boolean; searchLabel: string; searchPlaceholder: string; /** A short placeholder for the phone list (founder, 3 Dec 2026). */ phoneSearchPlaceholder?: string;
   /** The phone count line ("40 people"), shown at the end of the chip row (People list, 17 Dec 2026). */ phoneCount?: React.ReactNode;
@@ -74,10 +75,10 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
     {leading ? <div className="flex flex-wrap items-center gap-2"><ViewMenu tenantId={tenantId} objectType={objectType} views={views} current={currentView} modified={modified} writable={writable} /><div className="ml-auto flex flex-wrap items-center gap-2">{leading}</div></div> : null}
     <div {...phoneListFlat} className="flex flex-wrap items-center gap-1 lg:gap-2">
       {/* Desktop (17 Dec 2026): the saved lists as tabs, then the list menu that saves, updates and deletes them. */}
-      {!leading && <ListTabs views={views} current={currentView} modified={modified} peopleTags={peopleTags} />}
+      {!leading && <ListTabs views={views} current={currentView} modified={modified} peopleTags={peopleTags} peopleKinds={peopleKinds} />}
       {!leading && <ViewMenu tenantId={tenantId} objectType={objectType} views={views} current={currentView} modified={modified} writable={writable} />}
       {/* Phone list: the search on top, then the views (or the People chips) and the filter button; sort sits in the More menu. */}
-      {!leading && <div {...phoneListSlot("chips")} className="hidden min-w-0 flex-1 phone-list:flex">{peopleTags ? <PeopleChips tags={peopleTags} followUps={followUps} className="mx-0 min-w-0 flex-1 px-0" />
+      {!leading && <div {...phoneListSlot("chips")} className="hidden min-w-0 flex-1 phone-list:flex">{peopleTags ? <PeopleChips tags={peopleTags} kinds={peopleKinds} followUps={followUps} className="mx-0 min-w-0 flex-1 px-0" />
         : <ViewChips views={views} current={currentView} className="mx-0 min-w-0 flex-1 px-0" />}</div>}
       <div {...phoneListFlat} className={leading ? "flex min-w-0 flex-1 basis-60 items-center gap-1 lg:gap-2" : "contents"}>
       {!searchShown && <Button type="button" variant="outline" size="icon-responsive" aria-label={searchLabel} aria-expanded={false} className="max-md:ms-auto md:hidden phone-list:hidden" onClick={() => { setSearchOpen(true); requestAnimationFrame(() => searchRef.current?.focus()); }}><Search aria-hidden="true" /></Button>}

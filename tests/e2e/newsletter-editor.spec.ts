@@ -184,6 +184,53 @@ test("an events list that cannot be read says so, with Try again", async ({ page
   await expect(page.locator("[data-load-failed]")).toHaveCount(0);
 });
 
+test("on a phone, Back closes the drawer on top and never leaves the editor", async ({ browser }) => {
+  test.setTimeout(400_000);
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: "reduce" });
+  const page = await context.newPage();
+  const { url } = await draft(page);
+  await page.goto(url);
+  await saved(page);
+  const drawers = page.locator("[data-editor-drawer], [data-sender-drawer]"), top = (name: string) => page.locator(name === "sender" ? "[data-sender-drawer]" : `[data-editor-drawer=${name}]`);
+  const still = async () => { await expect(page).toHaveURL(new RegExp(url.replace(/[/]/g, "\\/"))); await expect(page.locator("[data-email-canvas]")).toBeVisible(); };
+  /** Back closes what is named; `under` is the drawer it was opened from, if any. */
+  const back = async (name: string, under?: string) => {
+    await expect(top(name)).toBeVisible();
+    await page.goBack();
+    if (under) await expect(top(under)).toBeVisible(); else await expect(drawers).toHaveCount(0);
+    await still();
+  };
+  const more = async (item: RegExp) => { await page.getByRole("button", { name: "More options" }).click(); await page.getByRole("menuitem", { name: item }).click(); };
+
+  await page.locator('[data-editor-row="audience"]').click(); await back("audience");
+  await page.locator('[data-editor-row="mail"]').click(); await back("mail");
+  await page.locator('[data-editor-row="mail"]').click();
+  await page.locator("[data-sender-setup]").click(); await back("sender", "mail"); await back("mail");
+  await page.locator("[data-add-open]").click(); await back("add");
+  for (const view of ["event", "article", "more"]) {
+    await page.locator("[data-add-open]").click();
+    await page.locator(`[data-add=${view}]`).click();
+    await page.goBack();
+    await expect(page.locator("[data-add-tiles]")).toBeVisible();
+    await back("add");
+  }
+  await page.locator("[data-add-open]").click();
+  await page.locator('[data-editor-drawer="add"] [data-editor-row="design"]').click(); await back("design");
+  await more(/^Rename/); await back("rename");
+  await more(/^See it as/); await back("reader");
+  await more(/^Templates/); await back("templates");
+  await page.locator("[data-add-cover]").click(); await back("cover");
+  await part(page, "quote").click({ position: { x: 4, y: 4 } });
+  await page.getByRole("button", { name: "Quote or scripture: all options" }).click(); await back("part");
+  await page.locator("[data-next]").click(); await back("send");
+  for (const [row, name] of [["send-when", "when"], ["send-audience", "audience"], ["send-reader", "reader"]] as const) {
+    await page.locator("[data-next]").click();
+    await page.locator(`[data-editor-row="${row}"]`).click();
+    await back(name, "send"); await back("send");
+  }
+  await context.close();
+});
+
 test("pictures: the editor, a chosen text, Add, Next and a new empty newsletter", async ({ page }) => {
   test.setTimeout(400_000);
   const { tenant, url } = await draft(page);

@@ -128,7 +128,7 @@ export function updateImport(db: Database, userId: string, workspace: string, im
 }
 
 type PersonContext = {
-  byKey: Map<string, string>; names: Set<string>; records: Map<string, { notes: string; kinds: Set<string>; companies: Set<string> }>;
+  byKey: Map<string, string>; names: Set<string>; records: Map<string, { notes: string; labelled: boolean; kinds: Set<string>; companies: Set<string> }>;
   companyByDomain: Map<string, string>; companyByName: Map<string, string[]>;
 };
 /** Everything the person decisions need, read in a few set-based queries. */
@@ -143,9 +143,9 @@ async function personContext(tx: Transaction, tenantId: string, parsed: ReturnTy
     .where(and(eq(contactIdentifiers.tenantId, tenantId), inArray(contactIdentifiers.lookupHash, hashes))) : [];
   const byKey = new Map(identifiers.flatMap((item) => { const key = keyByHash.get(`${item.kind}:${item.hash}`); return key ? [[key, item.contactId] as const] : []; }));
   const ids = [...new Set(byKey.values())];
-  const records = new Map<string, { notes: string; kinds: Set<string>; companies: Set<string> }>();
+  const records = new Map<string, { notes: string; labelled: boolean; kinds: Set<string>; companies: Set<string> }>();
   if (ids.length) {
-    for (const row of await tx.select({ id: contacts.id, notes: contacts.notes }).from(contacts).where(and(eq(contacts.tenantId, tenantId), inArray(contacts.id, ids), isNull(contacts.erasedAt)))) records.set(row.id, { notes: row.notes, kinds: new Set(), companies: new Set() });
+    for (const row of await tx.select({ id: contacts.id, notes: contacts.notes, kinds: contacts.kinds }).from(contacts).where(and(eq(contacts.tenantId, tenantId), inArray(contacts.id, ids), isNull(contacts.erasedAt)))) records.set(row.id, { notes: row.notes, labelled: row.kinds.length > 0, kinds: new Set(), companies: new Set() });
     for (const row of await tx.select({ contactId: contactIdentifiers.contactId, kind: contactIdentifiers.kind }).from(contactIdentifiers).where(and(eq(contactIdentifiers.tenantId, tenantId), inArray(contactIdentifiers.contactId, ids)))) records.get(row.contactId)?.kinds.add(row.kind);
     for (const row of await tx.select({ contactId: contactCompanyLinks.contactId, companyId: contactCompanyLinks.companyId }).from(contactCompanyLinks).where(and(eq(contactCompanyLinks.tenantId, tenantId), inArray(contactCompanyLinks.contactId, ids)))) records.get(row.contactId)?.companies.add(row.companyId);
   }
@@ -174,7 +174,7 @@ function decidePerson(row: ReturnType<typeof parsePersonRow>, context: PersonCon
   if (onMatch === "skip" || !record) return { action: "skip", recordId, companyId, warning };
   const identifiers = (["email", "phone", "social"] as const).filter((kind) => value[kind] && !record.kinds.has(kind));
   const fill: CrmImportApplied = {
-    ...(value.notes && !record.notes ? { notes: true } : {}), ...(identifiers.length ? { identifiers } : {}),
+    ...(value.notes && !record.notes ? { notes: true } : {}), ...(value.kinds.length && !record.labelled ? { kinds: true } : {}), ...(identifiers.length ? { identifiers } : {}),
     ...(companyId && !record.companies.has(companyId) ? { companyId, linked: true } : {}),
   };
   return Object.keys(fill).length ? { action: "update", recordId, companyId, warning, fill } : { action: "skip", recordId, companyId, warning };

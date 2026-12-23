@@ -1,4 +1,5 @@
 "use client";
+import { QuickField, quickFormClass } from "@/components/quick-create/quick-form";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Check, ChevronRight, HeartHandshake, Plus, Search } from "lucide-react";
@@ -6,7 +7,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Progress } from "@/components/ui/progress";
@@ -121,9 +121,9 @@ export function PrayerScreen({ initial, open }: { initial: Row[]; /** A prayer t
 
     <ResponsivePanel name="data-prayer-form" title={t(editing ? "editPrayer" : "newPrayerTitle")} busy={busy} open={form !== null} onOpenChange={(open) => { if (!open && !busy) { setForm(null); setError(""); } }}>
       {form !== null &&
-        <form className="flex flex-col gap-4 pt-3 pb-2 [&_input]:h-11" onSubmit={(event) => { event.preventDefault(); void save(new FormData(event.currentTarget)); }}>
-          <Field className="gap-1.5"><FieldLabel htmlFor="pr-title">{t("prayerFor")}</FieldLabel><Input id="pr-title" name="title" required maxLength={200} autoComplete="off" defaultValue={editing?.title ?? ""} /></Field>
-          <Field className="gap-1.5"><FieldLabel htmlFor="pr-body">{t("details")}<span className="text-muted-foreground ms-1 text-xs font-normal">{t("optional")}</span></FieldLabel><Textarea id="pr-body" name="body" maxLength={5000} className="min-h-28" defaultValue={editing?.body ?? ""} /></Field>
+        <form className={quickFormClass} onSubmit={(event) => { event.preventDefault(); void save(new FormData(event.currentTarget)); }}>
+          <QuickField id="pr-title" label={t("prayerFor")}><Input id="pr-title" name="title" required maxLength={200} autoComplete="off" defaultValue={editing?.title ?? ""} /></QuickField>
+          <QuickField id="pr-body" label={t("details")} optional={t("optional")}><Textarea id="pr-body" name="body" maxLength={5000} className="min-h-28" defaultValue={editing?.body ?? ""} /></QuickField>
           <p className="text-muted-foreground text-xs">{t("onlyYou")}</p>
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
           <Button type="submit" disabled={busy} className={sheetPrimary}>{busy ? t("saving") : t("savePrayer")}</Button>

@@ -38,6 +38,14 @@ test("page editor: ministry details, and the Save bar above the phone dock", asy
   const builder = page.locator("[data-builder-screen]"), panel = (id: string) => page.locator(`[data-builder-panel="${id}"]`);
   const openSection = async (id: string) => { await builder.locator(`[data-builder-section="${id}"]`).click(); await expect(panel(id)).toBeVisible(); };
   const close = async () => { await page.keyboard.press("Escape"); await expect(page.locator("[data-builder-panel]")).toHaveCount(0); };
+  // On a phone the pop-up closes a level at a time: Back goes from the Ministry section to the Settings list, then to the page.
+  const leaveSettings = async () => {
+    await page.goBack();
+    await expect(page.locator("[data-settings-dialog][data-settings-view=list]")).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toHaveCount(0);
+    await expect(builder).toBeVisible();
+  };
   await openSection("details");
   await expect(page.locator('[data-detail="denomination"]')).toContainText("Baptist");
   await expect(page.locator('[data-detail="email"]')).toContainText("Hidden");
@@ -47,10 +55,7 @@ test("page editor: ministry details, and the Save bar above the phone dock", asy
   await page.getByRole("link", { name: "Edit details" }).click();
   await expect(page).toHaveURL(/settings=ministry/);
   await expect(page.getByRole("dialog").first()).toBeVisible();
-  await page.goBack();
-  await expect(builder).toBeVisible();
-  // The Settings pop-up is still the top layer while it closes: Escape would go to it.
-  await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toHaveCount(0);
+  await leaveSettings();
   if (!await panel("details").count()) await openSection("details");
   await expect(page.locator('[data-detail="denomination"]')).toBeVisible();
   await close();
@@ -63,10 +68,7 @@ test("page editor: ministry details, and the Save bar above the phone dock", asy
   await page.getByRole("link", { name: "Edit details" }).click();
   await expect(page).toHaveURL(/settings=ministry/);
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
-  await page.goBack();
-  await expect(builder).toBeVisible();
-  // The Settings pop-up is still the top layer while it closes: Escape would go to it.
-  await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toHaveCount(0);
+  await leaveSettings();
   if (await panel("details").count()) await close();
   await openSection("profile");
   await expect(page.getByLabel("Short bio (one line)")).toHaveValue("Unsaved line");

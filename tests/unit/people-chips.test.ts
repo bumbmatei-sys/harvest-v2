@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
-import { firstTag, followUpFilter, isChipFilter, peopleChips, personCaption, personTags, starredFilter, tagFilter } from "../../src/lib/people-chips";
+import { firstTag, followUpFilter, isChipFilter, kindFilter, peopleChips, personCaption, personTags, starredFilter, tagFilter } from "../../src/lib/people-chips";
 import { builtinFields } from "../../src/lib/crm-fields";
 import { rankTags } from "../../src/server/crm-stars";
 
@@ -90,5 +90,11 @@ describe("most used tags", () => {
   });
   it("keeps two by default", () => {
     expect(rankTags(fields as never, [{ fieldId: "f1", value: "partner", count: 1 }, { fieldId: "f1", value: "volunteer", count: 2 }, { fieldId: "f2", value: "music", count: 3 }])).toHaveLength(2);
+  });
+  it("adds Members, Visitors and Donors after the tags when the page asks for them", () => {
+    const chips = peopleChips([], { filters: [kindFilter("donor")], sources: [] }, { ...labels, kinds: { member: "Members", visitor: "Visitors", donor: "Donors" } });
+    expect(chips.map((chip) => chip.label).slice(1, 4)).toEqual(["Members", "Visitors", "Donors"]);
+    expect(chips.map((chip) => chip.active)).toEqual([false, false, false, true, false]);
+    expect(isChipFilter(kindFilter("member"), [])).toBe(true);
   });
 });
