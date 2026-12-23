@@ -48,37 +48,56 @@ test("free app Settings on a phone and the desktop account menu", async ({ page 
   await expect(settings(page).locator('a[href="/account/purchases"]')).toBeVisible();
   await audit(page, "free-settings", 390);
 
-  // Desktop: the rail's profile button is the account menu.
+  // Desktop: the rail's Profile page offers Settings, and that opens the same pop-up (it holds Help and the ministries too).
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/account/welcome");
+  await page.goto("/account/profile");
   await hydrated(page);
-  const rail = page.locator("[data-free-rail-account]");
-  await rail.getByRole("button", { name: "Account menu" }).click();
-  const menu = page.locator("[data-account-menu]");
-  await expect(menu.getByRole("menuitem", { name: /Personal app/ })).toBeVisible();
-  await expect(menu).toContainText("Personal account");
-  await audit(page, "free-account-menu", 1440);
-  await menu.getByRole("menuitem", { name: /^Help and support/ }).click();
-  await expect(page).toHaveURL(/[?&]settings=help/);
+  await page.locator("[data-profile-shortcuts]").getByRole("link", { name: "Settings", exact: true }).click();
+  await expect(settings(page).getByRole("navigation", { name: "Settings sections" })).toBeVisible();
+  await audit(page, "free-settings", 1440);
+  await settings(page).getByRole("navigation", { name: "Settings sections" }).getByRole("button", { name: "Help and support", exact: true }).click();
   await expect(settings(page).getByRole("heading", { name: "Help and support", level: 2 })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(settings(page)).toHaveCount(0);
-  await rail.getByRole("button", { name: "Account menu" }).click();
-  await menu.getByRole("menuitem", { name: /^Settings/ }).click();
-  await expect(settings(page).getByRole("navigation", { name: "Settings sections" })).toBeVisible();
-  await audit(page, "free-settings", 1440);
-  await page.keyboard.press("Escape");
 
-  // With a ministry, the menu switches to it, and the ministry's menu switches back and offers Help.
+  // With a ministry, Settings opens it, and the ministry's menu comes back to the personal app and offers Help.
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
-  await page.goto("/account/welcome");
+  await page.goto("/account/profile?settings=ministries");
   await hydrated(page);
-  await rail.getByRole("button", { name: "Account menu" }).click();
-  await menu.getByRole("menuitem", { name: /Grace Community Church/ }).click();
+  await settings(page).getByRole("button", { name: /Grace Community Church/ }).click();
+  await settings(page).getByRole("link", { name: "Open ministry" }).click();
   await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}`));
   await expect(page.locator("[data-hydrated=true]").first()).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Account menu" }).first().click();
+  const menu = page.locator("[data-account-menu]");
+  await expect(menu).toContainText("Personal account");
   await expect(menu.getByRole("menuitem", { name: /^Help and support/ })).toBeVisible();
   await menu.getByRole("menuitem", { name: /Personal app/ }).click();
   await expect(page).toHaveURL(/\/account\/welcome/);
+});
+
+test("free app: Home, account, Settings and Back lands on Home", async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page, `free-settings-back-${randomUUID()}@example.invalid`);
+  expect((await page.request.post("/api/account/onboarding", { headers: { origin }, data: { action: "save", name: "Grace Member", locale: null, cityRegion: null } })).ok()).toBe(true);
+  await page.goto("/account/welcome");
+  await hydrated(page);
+  await page.getByRole("button", { name: "Your account", exact: true }).click();
+  await page.getByRole("button", { name: /^Settings/ }).click();
+  await expect(settings(page)).toBeVisible();
+  await settings(page).locator('[data-settings-row="appearance"]').click();
+  await expect(page).toHaveURL(/settings=appearance/);
+  // The browser's Back steps out of the section, then out of Settings, onto Home.
+  await page.goBack();
+  await expect(page).toHaveURL(/settings=home/);
+  await page.goBack();
+  await expect(settings(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/account\/welcome$/);
+  // And so does the pop-up's own Close.
+  await page.getByRole("button", { name: "Your account", exact: true }).click();
+  await page.getByRole("button", { name: /^Settings/ }).click();
+  await settings(page).getByTestId("settings-top-bar").getByRole("button", { name: "Close", exact: true }).click();
+  await expect(settings(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/account\/welcome$/);
 });
