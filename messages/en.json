@@ -9114,7 +9114,13 @@
       "insert": "Insert",
       "indent": "Indent",
       "outdent": "Outdent",
-      "closeKeyboard": "Close keyboard"
+      "closeKeyboard": "Close keyboard",
+      "textShort": "Text",
+      "lists": "Lists",
+      "done": "Done",
+      "orderedList": "Numbered list",
+      "linkRefused": "Use an https, http or email link.",
+      "headingShort": "H{level}"
     },
     "pageTitleField": "Page title",
     "addAsNewPages": "Add as new pages",
@@ -10621,7 +10627,8 @@
     "shownDone": "Shown",
     "undo": "Undo",
     "noMatch": "Nothing matches",
-    "ready": "Ready to publish"
+    "ready": "Ready to publish",
+    "retry": "Try again"
   },
   "LinkInBio": {
     "title": "Your page",
@@ -10690,13 +10697,13 @@
       "photoRow": "Profile photo",
       "photoAlign": "Photo position",
       "aligns": {
-        "center": "Centre",
+        "center": "Center",
         "left": "Left"
       },
       "iconStyle": "Icon style",
       "iconStyles": {
         "outline": "Outline",
-        "color": "Colour"
+        "color": "Color"
       },
       "fromProfile": "From your ministry profile",
       "useAnother": "Use another",
@@ -10850,13 +10857,13 @@
     },
     "design": {
       "heading": "Design",
-      "scheme": "Colours",
+      "scheme": "Colors",
       "schemes": {
         "auto": "Match the visitor's device",
         "light": "Light",
         "dark": "Dark"
       },
-      "brandNote": "Uses your ministry's brand colours."
+      "brandNote": "Uses your ministry's brand colors."
     },
     "cover": {
       "label": "Photo",
@@ -11044,7 +11051,7 @@
       "saved": "Cover updated.",
       "removed": "Cover removed.",
       "removeTitle": "Remove the cover image?",
-      "removeBody": "The page will show a colour gradient instead.",
+      "removeBody": "The page will show a color gradient instead.",
       "keep": "Keep cover",
       "progressLabel": "Upload progress",
       "cancel": "Cancel",
@@ -11116,7 +11123,8 @@
       "notPublished": "Not published yet",
       "alsoPublishes": "Published with the page",
       "staysOff": "Stays off until forms are switched on",
-      "needsRights": "Stays off until someone with Forms rights publishes"
+      "needsRights": "Stays off until someone with Forms rights publishes",
+      "gone": "This form was archived and visitors don’t see it. Remove the block or add another."
     },
     "builder": {
       "content": "Content",
@@ -11130,7 +11138,7 @@
       },
       "saved": "Saved",
       "notSaved": "Not saved yet",
-      "savedRest": "Saved, except what needs attention",
+      "savedRest": "Needs a fix",
       "cover": "cover",
       "photo": "photo",
       "addName": "Add your name",
@@ -11138,7 +11146,15 @@
       "profileSection": "Name and icons",
       "numbers": "Views and clicks",
       "fix": "Fix {label}",
-      "address": "Page address"
+      "address": "Page address",
+      "live": "Your page is live",
+      "permanent": "You can’t change the address after publishing.",
+      "copied": "Link copied"
+    },
+    "older": {
+      "title": "You have older unsaved text",
+      "use": "Use it",
+      "discard": "Discard"
     }
   },
   "NewsletterAutomations": {
@@ -11584,7 +11600,8 @@
       "imagesTitle": "Images",
       "statusTitle": "Status",
       "detailsCardTitle": "{kind, select, course {Course details} other {Download details}}",
-      "moreActions": "More actions"
+      "moreActions": "More actions",
+      "needsVisibleLesson": "A published course needs at least one lesson that learners can see."
     },
     "lessons": {
       "published": "Published",
@@ -11599,7 +11616,8 @@
       "outline": "Outline",
       "outlinePlaceholder": "One point per line",
       "outlineInvalid": "Up to 30 points of 200 characters each.",
-      "addVideo": "Add a video"
+      "addVideo": "Add a video",
+      "linkRefused": "This link can't be used: {link}. Use an https, http or email link."
     },
     "structure": {
       "namesTitle": "Names",
@@ -11663,7 +11681,8 @@
         "preparing": "Preparing",
         "uploading": "Uploading",
         "verifying": "Checking the file"
-      }
+      },
+      "noneYet": "No files yet"
     },
     "cover": {
       "label": "Cover image",
@@ -11735,7 +11754,9 @@
       "saved": "Saved",
       "addSection": "Add {label}",
       "videoMinutes": "Video · {minutes} min",
-      "author": "Author"
+      "author": "Author",
+      "notSaved": "Not saved yet",
+      "saveChanges": "Save changes"
     },
     "lessonScreen": {
       "header": "{label} {number}",
@@ -11760,7 +11781,8 @@
       "new": "New {label}",
       "length": "Length",
       "lengthMinutes": "Minutes",
-      "minutes": "{minutes} min"
+      "minutes": "{minutes} min",
+      "placeholder": "Write something for your learners, or leave it empty."
     },
     "author": {
       "loading": "Loading authors",
@@ -11771,7 +11793,16 @@
       "showNote": "Your name, photo and short bio can then appear on courses and products.",
       "line": "Your line (optional)",
       "linePlaceholder": "Pastor",
-      "save": "Save"
+      "save": "Save",
+      "addName": "Add your name first"
+    },
+    "remove": {
+      "title": "Remove this lesson?",
+      "count": "{count} people's progress in it is removed too.",
+      "few": "A few people's progress in it is removed too.",
+      "none": "Learners' progress and notes in it are removed too.",
+      "confirm": "Remove",
+      "hide": "Hide it instead"
     }
   },
   "Ads": {

@@ -2,8 +2,9 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { Ellipsis, ExternalLink, Eye, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, FolderOpen, Globe, Megaphone, Pencil, Save, Undo2, Upload, Users, Archive, Type, ChevronRight, UserRound, ListTree, Play, TextQuote, TrendingUp, Link as LinkIcon, type LucideIcon } from "lucide-react";
+import { Ellipsis, ExternalLink, Eye, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, FolderOpen, Globe, Megaphone, Pencil, Save, Undo2, Upload, Users, Archive, Type, ChevronRight, UserRound, ListTree, Play, AlignLeft, TrendingUp, Link as LinkIcon, type LucideIcon } from "lucide-react";
 import { BuilderPhone, type BuilderProblem, type BuilderSection } from "@/components/builder/builder-phone";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { ImageSlot } from "@/components/image-slot";
 import { AuthorAvatar } from "@/components/catalog/author-panel";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
@@ -20,6 +21,15 @@ import { coverMimes } from "@/lib/forum";
 import { editorCoverSrc, fileSize, sizeSymbol, maxFiles, move, newLesson, publicPath, type CatalogFile, type CatalogForm, type CatalogItem, type CatalogKind, type CourseStructure, type LessonForm } from "@/lib/catalog";
 import { addLesson, addSection, canMoveLesson, maxCourseLessons, maxSections, moveLesson, partKey, showsStructure } from "@/lib/course-structure";
 import type { PhoneTone } from "@/lib/phone-apps";
+
+/** The drawing's solid play mark. */
+const SolidPlay = ((props) => <Play {...props} fill="currentColor" />) as LucideIcon;
+
+/** A lesson row opens its own screen; a publish problem opens the row's drawer, which hands over at once. */
+function Open({ id, onOpen }: { id: string; onOpen?: (id: string) => void }) {
+  useEffect(() => { onOpen?.(id); }, [id, onOpen]);
+  return null;
+}
 
 /** A file's tile: its icon and colour by what it is. */
 function looks(mime: string): { icon: LucideIcon; tone: PhoneTone } {
@@ -42,21 +52,22 @@ export function readingMinutes(body: unknown) {
 }
 
 export type CatalogBuilderProps = {
-  kind: CatalogKind; tenantId: string; item: CatalogItem; form: CatalogForm; files: CatalogFile[]; editable: boolean; dirty: boolean; saving: boolean; busy: boolean;
-  backHref: string; status: React.ReactNode; alerts: React.ReactNode; accessLabel: string; /** The address people would open. */ shareLink: string; problems: { key: string; text: string; at: "details" | "files" }[];
+  kind: CatalogKind; tenantId: string; item: CatalogItem; form: CatalogForm; files: CatalogFile[]; editable: boolean; dirty: boolean; /** "Saving…", "Not saved yet" or "Saved". */ savedNote: string; busy: boolean;
+  backHref: string; status: React.ReactNode; alerts: React.ReactNode; accessLabel: string; /** The address people would open. */ shareLink: string; problems: BuilderProblem[];
   set: <K extends keyof CatalogForm>(key: K, value: CatalogForm[K]) => void; onTitle: (title: string) => void; onAddress: (slug: string) => void; onFiles: (files: CatalogFile[]) => void;
   onCover: (coverFileId: string | null, version: number) => void;
   /** A running autosave is waited for, none starts while a cover saves, and the cover sends the newest version. */
   settle: () => Promise<void>; onCoverBusy: (busy: boolean) => void; version: () => number;
   onSave: () => void; onPublish: () => void; onUnpublish: () => void; onArchive: () => void;
   /** The bodies of the drawers the editor owns. */ access: ReactNode; sales: ReactNode; discover: ReactNode; preview: ReactNode; library?: ReactNode;
+  /** A course learners may have progress in: removing a lesson asks first. */ askRemove?: (key: string, then: () => void) => void;
   /** Courses: the structure and its setter, the lesson to open, and the extra drawers (sections and names, linked projects, learner progress). */
-  /** Who it shows as its author. */ author: ReactNode; authorRow: { name: string; line: string; userId: string | null }; setStructure?: (next: CourseStructure) => void; onOpenLesson?: (key: string) => void; onVideoLesson?: (key: string) => void; structure?: ReactNode; linked?: ReactNode; progress?: ReactNode;
+  /** Who it shows as its author. */ author: ReactNode; authorRow: { name: string; line: string; userId: string | null }; setStructure?: (next: CourseStructure) => void; /** Puts one removed lesson back where it was, leaving every other change. */ restoreLesson?: (lesson: LessonForm, at: number) => void; onOpenLesson?: (key: string) => void; onVideoLesson?: (key: string) => void; structure?: ReactNode; linked?: ReactNode; progress?: ReactNode;
 };
 
 export function CatalogBuilderPhone(props: CatalogBuilderProps) {
-  const { kind, tenantId, item, form, files, editable, dirty, saving, busy, set, onFiles } = props;
-  const course = kind === "course", l = useTranslations("Catalog.lessons"), s = useTranslations("Catalog.structure");
+  const { kind, tenantId, item, form, files, editable, dirty, busy, set, onFiles } = props;
+  const course = kind === "course", narrow = useMediaQuery("(max-width: 359px)"), l = useTranslations("Catalog.lessons"), s = useTranslations("Catalog.structure");
   const t = useTranslations("Catalog.editor"), b = useTranslations("Catalog.builder"), shared = useTranslations("Catalog"), format = useFormatter(), request = useRequest();
   const address = `${props.shareLink ? new URL(props.shareLink).host : ""}${publicPath(kind, form.slug)}`;
   const [library, setLibrary] = useState(false), [publishing, setPublishing] = useState(false), [previewing, setPreviewing] = useState(false), [coverGone, setCoverGone] = useState(false), [uploadError, setUploadError] = useState("");
@@ -112,8 +123,8 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
     return [where(lesson), type, lesson.published ? null : l("draft")].filter(Boolean).join(" · ");
   };
   const rows = course ? form.lessons.map((lesson, at) => ({
-    id: lesson.key, label: lesson.title.trim() || s("numbered", { label: lessonName, number: at + 1 }), summary: summary(lesson), hidden: false, problem: !lesson.title.trim(),
-    ...(lesson.videoUrl.trim() ? { icon: Play, tone: "rose" as PhoneTone } : { icon: TextQuote, tone: "blue" as PhoneTone }),
+    id: lesson.key, label: lesson.title.trim() || s("numbered", { label: lessonName, number: at + 1 }), summary: summary(lesson), hidden: false, problem: false,
+    ...(lesson.videoUrl.trim() ? { icon: SolidPlay, tone: "rose" as PhoneTone } : { icon: AlignLeft, tone: "blue" as PhoneTone }),
   })) : form.fileIds.map((id) => byId.get(id)).filter((file): file is CatalogFile => Boolean(file)).map((file) => ({
     id: file.id, label: file.name, summary: size(file), hidden: false, problem: file.status !== "ready", ...looks(file.mime),
   }));
@@ -133,10 +144,10 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
     for (let n = 0; n < Math.abs(by) && canMoveLesson(next, id, step); n += 1) next = moveLesson(next, id, step);
     props.setStructure?.(next);
   }
-  const problems: BuilderProblem[] = props.problems.map((problem) => ({ key: problem.key, text: problem.text, ...(problem.at === "details" ? { section: "details" } : { add: true }) }));
+  const problems = props.problems;
 
   const sections: BuilderSection[] = [
-    { id: "details", title: b("details"), meta: publicPath(kind, form.slug), icon: Type, tone: "blue", body: <>
+    { id: "details", title: b("details"), meta: narrow ? undefined : publicPath(kind, form.slug), icon: Type, tone: "blue", body: <>
       <Field><FieldLabel htmlFor="product-title">{t("fields.title")}</FieldLabel>
         <Input id="product-title" className="min-h-11" value={form.title} maxLength={120} disabled={!editable} onChange={(event) => props.onTitle(event.target.value)} /></Field>
       <Field><FieldLabel htmlFor="product-summary">{t("fields.summaryOptional")}</FieldLabel>
@@ -163,10 +174,10 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
     </DropdownMenuContent></DropdownMenu>;
 
   return <>
-    <BuilderPhone title={b(course ? "courseTitle" : "productTitle")} status={props.status} savedNote={saving ? t("saving") : !dirty ? b("saved") : course && form.lessons.some((lesson) => !lesson.title.trim()) ? t("problems.lessonTitle") : ""} backHref={props.backHref} menu={menu} onPreview={() => setPreviewing(true)}
+    <BuilderPhone overlay={{ open: previewing || library, close: () => { setPreviewing(false); setLibrary(false); } }} title={b(course ? "courseTitle" : "productTitle")} status={props.status} savedNote={props.savedNote} backHref={props.backHref} menu={menu} onPreview={() => setPreviewing(true)}
       alerts={<>{props.alerts}{uploadError && <Alert variant="destructive" role="alert"><AlertDescription>{uploadError}</AlertDescription></Alert>}</>}
       header={(open) => <section className="flex flex-col gap-1" aria-label={b("header")} data-builder-header="">
-        <ImageSlot shape="cover" label={b("cover")} tenantId={tenantId} disabled={!editable} url={item.coverFileId && !coverGone ? editorCoverSrc(tenantId, item.id, item.coverFileId) : null}
+        <ImageSlot ratio={2} pill shape="cover" label={b("cover")} tenantId={tenantId} disabled={!editable} url={item.coverFileId && !coverGone ? editorCoverSrc(tenantId, item.id, item.coverFileId) : null}
           onUrlFailed={() => setCoverGone(true)} onFile={coverFile} onRemove={item.coverFileId ? () => cover(null) : undefined} onUndo={() => cover(previous.current)} />
         <button type="button" onClick={() => open("details")} data-builder-profile="" className="flex min-h-11 w-full flex-col items-start gap-1 rounded-lg px-1 pt-2 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
           <span className="flex max-w-full items-center gap-2 text-[27px] leading-tight font-bold tracking-tight"><span className="break-words">{form.title || b("addTitle")}</span><Pencil aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /></span>
@@ -180,28 +191,33 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
       </section>}
       rows={{ title: course ? b("lessons") : b("files"), items: rows, onClosed: () => undefined,
         onOpen: course ? props.onOpenLesson : undefined,
-        fields: (id) => <>
+        fields: (id) => course ? <Open id={id} onOpen={props.onOpenLesson} /> : <>
           <p className="text-sm break-all">{byId.get(id)?.name}</p>
           {editable && <Button type="button" variant="outline" className="min-h-11" onClick={() => pick(id)}><Upload aria-hidden="true" />{b("replace")}</Button>}
         </>,
         onMove: (id, by) => { if (course) { moveBy(id, by); return; } const at = chosen.current.indexOf(id); set("fileIds", move(chosen.current, at, at + by)); },
         onToggle: course ? (id) => props.setStructure?.({ ...structureOf(), lessons: form.lessons.map((lesson) => (lesson.key === id ? { ...lesson, published: !lesson.published } : lesson)) }) : undefined,
         onRemove: (id) => {
-          if (course) { const before = structureOf(); props.setStructure?.({ ...before, lessons: before.lessons.filter((lesson) => lesson.key !== id) }); return () => props.setStructure?.(before); }
+          if (course) {
+            const before = structureOf(), remove = () => props.setStructure?.({ ...before, lessons: before.lessons.filter((lesson) => lesson.key !== id) });
+            if (props.askRemove) props.askRemove(id, remove); else remove();
+            return () => props.restoreLesson?.(before.lessons.find((lesson) => lesson.key === id)!, before.lessons.findIndex((lesson) => lesson.key === id));
+          }
           const before = chosen.current; set("fileIds", before.filter((other) => other !== id)); return () => set("fileIds", before);
         } }}
-      add={course ? { label: b("addLesson", { label: lessonWord }), searchLabel: b("search"), suggested: [], full: form.lessons.length >= maxCourseLessons ? b("fullLessons", { max: maxCourseLessons }) : undefined,
+      add={course ? { label: b("addLesson", { label: lessonWord }), searchLabel: b("search"), suggested: [], inline: true, full: form.lessons.length >= maxCourseLessons ? b("fullLessons", { max: maxCourseLessons }) : undefined,
         secondary: editable && form.sections.length < maxSections ? { label: b("addSection", { label: form.labels.section.trim() || s("words.section") }), onClick: () => {
           props.setStructure?.(addSection(structureOf(), { key: partKey("section"), title: "", level: form.levels[form.levels.length - 1]?.key ?? null }));
           requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-builder-section="structure"]')?.click());
         } } : undefined,
-        options: [{ key: "video", group: b("lessons"), name: b("videoLesson", { label: lessonWord }), icon: Play, tone: "rose", disabled: editable ? undefined : t("readOnly"), add: () => addOne(true) },
-          { key: "text", group: b("lessons"), name: b("textLesson", { label: lessonWord }), icon: TextQuote, tone: "blue", disabled: editable ? undefined : t("readOnly"), add: () => addOne(false) }] }
+        options: [{ key: "video", group: b("lessons"), name: b("videoLesson", { label: lessonWord }), icon: SolidPlay, tone: "rose", disabled: editable ? undefined : t("readOnly"), add: () => addOne(true) },
+          { key: "text", group: b("lessons"), name: b("textLesson", { label: lessonWord }), icon: AlignLeft, tone: "blue", disabled: editable ? undefined : t("readOnly"), add: () => addOne(false) }] }
         : { label: b("addFile"), searchLabel: b("search"), suggested: [], full: form.fileIds.length >= maxFiles ? b("full", { max: maxFiles }) : undefined,
         options: [{ key: "upload", group: b("files"), name: b("upload"), icon: Upload, tone: "blue", disabled: editable ? undefined : t("readOnly"), add: () => { pick(null); return ""; } },
           { key: "link", group: b("files"), name: b("fromFiles"), icon: FolderOpen, tone: "gold", add: () => { setLibrary(true); return ""; } }] }}
       sections={sections}
-      publish={{ label: published ? b("published") : course ? b("publishCourse") : t("publish"), title: b("publishTitle"), disabled: !editable || busy || published, open: publishing, onOpenChange: setPublishing, problems,
+      publish={{ label: published ? (dirty ? b("saveChanges") : b("published")) : course ? b("publishCourse") : t("publish"), title: b("publishTitle"), disabled: !editable || busy || (published && !dirty), open: publishing,
+        onOpenChange: (open) => { if (published) { if (open) props.onSave(); } else setPublishing(open); }, problems,
         body: <p className="text-sm break-all text-muted-foreground">{address}</p>,
         onConfirm: () => { setPublishing(false); props.onPublish(); } }} />
     <input ref={input} type="file" className="sr-only" tabIndex={-1} aria-label={shared("files.chooseFile")} onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} />

@@ -38,5 +38,5 @@ export default async function LinkInBioPage({ params }: { params: Promise<{ tena
   const identity = await ministryIdentity(db, user, tenantId).catch(() => null);
   const image = (field: "logo" | "cover") => identity?.settings[`${field}FileId`] ? `/api/workspaces/${tenantId}/profile/images/${field}` : null;
   const settings = { name: identity?.settings.name ?? null, bio: identity?.settings.bio ?? null, socials: identity?.settings.socials ?? [], hasLogo: identity?.hasLogo ?? false, logo: image("logo"), cover: image("cover") };
-  return <BioEditor origin={marketingOrigin()} tenantId={tenantId} initial={page} choices={choices} ministryName={workspace.name} brandTheme={workspace.brandTheme} base="" messagesHref={`/workspaces/${tenantId}/link-in-bio/messages`} canEditDetails={can(workspace.role, "settings:write")} facts={facts} settings={settings} settingsLive={settingsLive} audience={workspace.audience} />;
+  return <BioEditor viewer={user} origin={marketingOrigin()} tenantId={tenantId} initial={page} choices={choices} ministryName={workspace.name} brandTheme={workspace.brandTheme} base="" messagesHref={`/workspaces/${tenantId}/link-in-bio/messages`} canEditDetails={can(workspace.role, "settings:write")} facts={facts} settings={settings} settingsLive={settingsLive} audience={workspace.audience} />;
 }

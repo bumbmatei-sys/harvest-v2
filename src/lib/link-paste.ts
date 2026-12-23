@@ -29,3 +29,14 @@ export function pastedLink(text: string): PastedLink {
   if (/\.pdf$/i.test(address.pathname)) return { url: address.href, name: "PDF", icon: "book" };
   return { url: address.href, name: match?.name ?? host, icon: match?.icon ?? "globe" };
 }
+
+/** A link field left with an address that lacks https:// gets it; anything that is not an address stays as typed. */
+export const withHttps = (text: string) => pastedLink(text).url ?? text;
+
+/** A link left without a label goes out under the name of the site it points to; the field itself stays empty. */
+export function withLinkNames<D extends { blocks: { type: string }[] }>(definition: D): D {
+  const bare = (block: unknown) => block as { type: string; label: string; url: string };
+  const needs = definition.blocks.some((block) => block.type === "link" && !bare(block).label.trim() && pastedLink(bare(block).url).url);
+  return needs ? { ...definition, blocks: definition.blocks.map((block) => block.type === "link" && !bare(block).label.trim() && pastedLink(bare(block).url).url
+    ? { ...block, label: pastedLink(bare(block).url).name.slice(0, 80) } : block) } : definition;
+}

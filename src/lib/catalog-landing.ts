@@ -60,8 +60,8 @@ export type LandingReview = { name: string; rating: number; body: string; update
  * The ministry id is there only to build that link.
  */
 export type LandingAuthor = { tenantId: string; id: string; name: string };
-/** The line under the title: the author the ministry chose (with photo and line, a link only when they have an author page), else the creator with a public page. */
-export type ShownAuthor = { name: string; line: string | null; photoSrc: string | null; tenantId: string | null; id: string | null };
+/** The line under the title: the author the ministry chose (with photo, line and their author page), else the creator with a public page. */
+export type ShownAuthor = { name: string; line: string | null; photoSrc: string | null; /** Their author page. */ href: string };
 /** What public.catalog_landing returns for a public item. */
 export type PublicLanding = {
   slug: string; title: string; summary: string; kind: "course" | "download"; host: string; author: LandingAuthor | null; /** Set by the page when the ministry chose an author who is shown. */ shownAuthor?: ShownAuthor | null;

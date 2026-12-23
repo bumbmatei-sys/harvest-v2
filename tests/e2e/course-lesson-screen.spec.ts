@@ -52,7 +52,10 @@ test("phone: course, video lesson and text lesson", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(lesson.locator("[data-lesson-length]")).toHaveText("8 min");
   await expect(lesson.getByRole("status")).toHaveText("Saved", { timeout: 60_000 });
-  await lesson.getByRole("button", { name: "Back" }).click();
+  // The device's Back after adding from the drawer returns to the course in one step.
+  await page.goBack();
+  await expect(lesson).toHaveCount(0);
+  await expect(screen.locator("[data-builder-block]")).toHaveCount(1);
 
   await addLesson("text");
   await lesson.getByLabel("Lesson title").fill("Reading together");
@@ -64,6 +67,18 @@ test("phone: course, video lesson and text lesson", async ({ page }) => {
   await lesson.getByRole("button", { name: "Back" }).click();
   await expect(screen.locator("[data-builder-block]")).toHaveCount(2);
   await expect.poll(() => screen.locator('[data-image-slot="cover"] img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  // Drawn, not only touchable: the docked button is 50px high and filled.
+  expect(await screen.locator("[data-builder-publish]").evaluate((el) => [el.getBoundingClientRect().height, getComputedStyle(el).backgroundColor !== "rgba(0, 0, 0, 0)"])).toEqual([50, true]);
+  // What is typed is what is in the field: a suggested text never joins it.
+  await screen.locator("[data-builder-open]").nth(1).click();
+  await lesson.getByLabel("Lesson title").fill("");
+  await lesson.getByLabel("Lesson title").pressSequentially("Reading together");
+  await expect(lesson.getByLabel("Lesson title")).toHaveValue("Reading together");
+  await expect(lesson.getByRole("textbox", { name: "Write the lesson" })).toHaveText("Open the passage and read it aloud. Let one person read, and everyone else listen.");
+  // The device's Back closes the lesson, not the course.
+  await page.goBack();
+  await expect(screen.locator("[data-builder-block]")).toHaveCount(2);
+  await expect(lesson).toHaveCount(0);
   await shot("course");
 
   await page.reload();

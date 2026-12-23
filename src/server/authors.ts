@@ -9,7 +9,7 @@ import { withTenant, withUser } from "./tenancy";
 
 /** Who a course or product can show as its author. Being shown is each person's own choice (off by default); staff only choose among those. */
 export type AuthorChoices = { chosen: string | null; own: { userId: string; name: string; shown: boolean; line: string }; authors: { userId: string; name: string; line: string }[] };
-export type PublicAuthor = { name: string; line: string | null; bio: string | null; photo: string | null; page: { tenantId: string; id: string } | null };
+export type PublicAuthor = { name: string; line: string | null; bio: string | null; photo: string | null };
 
 const ownInput = z.object({ shown: z.boolean(), line: z.string().trim().max(60) }).strict();
 const changeInput = z.object({ authorUserId: z.string().min(1).max(200).nullable().optional(), own: ownInput.optional() }).strict();
@@ -27,7 +27,7 @@ export async function getItemAuthor(db: Database, user: string, tenant: string, 
     const rows = await tx.select({ userId: workspaceAuthors.userId, name: users.name, shown: workspaceAuthors.shown, line: workspaceAuthors.line }).from(workspaceAuthors)
       .innerJoin(users, eq(users.id, workspaceAuthors.userId)).where(eq(workspaceAuthors.tenantId, scope)).orderBy(asc(users.name), asc(users.id));
     const mine = rows.find((row) => row.userId === user);
-    const authors = rows.filter((row) => row.shown).map((row) => ({ userId: row.userId, name: row.name, line: row.line ?? "" }));
+    const authors = rows.filter((row) => row.shown && row.name.trim()).map((row) => ({ userId: row.userId, name: row.name, line: row.line ?? "" }));
     return { chosen: authors.some((row) => row.userId === found.chosen) ? found.chosen : null,
       own: { userId: user, name: me?.name ?? "", shown: mine?.shown ?? false, line: mine?.line ?? "" }, authors };
   });
@@ -69,4 +69,14 @@ export async function publicAuthorPhoto(db: Database, slug: string, user?: strin
   const query = sql`select mime, bytes from public.catalog_author_photo(${slug})`;
   const result = user ? await withUser(db, user, (tx) => tx.execute<{ mime: string; bytes: Buffer }>(query)) : await db.execute<{ mime: string; bytes: Buffer }>(query);
   return result.rows[0] ?? null;
+}
+
+export type AuthorItem = { slug: string; kind: "course" | "download"; title: string; summary: string; hasCover: boolean };
+/** The author an item shows, with their published and listed courses and products in that ministry; null when the item shows nobody. */
+export async function publicAuthorWithItems(db: Database, slug: string, user?: string) {
+  const author = await publicAuthor(db, slug, user);
+  if (!author) return null;
+  const query = sql`select public.catalog_author_items(${slug}) as data`;
+  const result = user ? await withUser(db, user, (tx) => tx.execute<{ data: AuthorItem[] | null }>(query)) : await db.execute<{ data: AuthorItem[] | null }>(query);
+  return { author, items: result.rows[0]?.data ?? [] };
 }

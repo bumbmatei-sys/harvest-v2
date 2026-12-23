@@ -18,6 +18,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import type { PhoneTone } from "@/lib/phone-apps";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { useBackCloses } from "@/components/builder/use-back-closes";
 
 /** The one round, full-width main button of the builder and its drawers. */
 export const builderMainButton = "h-12 w-full shrink-0 rounded-full text-[15px] font-semibold";
@@ -25,9 +26,9 @@ export const builderMainButton = "h-12 w-full shrink-0 rounded-full text-[15px] 
 export const builderFields = "[&_input:not([type=range]):not([type=search])]:h-12 [&_input:not([type=range]):not([type=search])]:rounded-[14px] [&_input:not([type=range]):not([type=search])]:border-0 [&_input:not([type=range]):not([type=search])]:bg-[var(--hv-field)] [&_select]:h-12 [&_select]:rounded-[14px] [&_select]:border-0 [&_select]:bg-[var(--hv-field)] [&_textarea]:rounded-[14px] [&_textarea]:border-0 [&_textarea]:bg-[var(--hv-field)]";
 
 /** One choice of a few, as rows in one card with a check mark at the chosen one. */
-export function BuilderChoices<T extends string>({ id, label, value, onChange, options, disabled }: { id: string; label: string; value: T; onChange: (value: T) => void; options: { value: T; label: string; hint?: string }[]; disabled?: boolean }) {
-  return <RadioGroup value={value} onValueChange={(next) => onChange(next as T)} disabled={disabled} aria-label={label} className="grid grid-cols-[minmax(0,1fr)] gap-0 overflow-hidden rounded-[18px] bg-[var(--hv-field)] px-3">
-    {options.map((option) => <Label key={option.value} htmlFor={`${id}-${option.value}`} className="relative flex min-h-14 min-w-0 items-center gap-3 border-b border-[var(--hv-row-line)] py-2 font-normal last:border-b-0 has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50">
+export function BuilderChoices<T extends string>({ chips, id, label, value, onChange, options, disabled }: { id: string; label: string; value: T; onChange: (value: T) => void; options: { value: T; label: string; hint?: string }[]; disabled?: boolean; /** Each choice its own soft chip instead of rows in one card. */ chips?: boolean }) {
+  return <RadioGroup value={value} onValueChange={(next) => onChange(next as T)} disabled={disabled} aria-label={label} className={cn("grid grid-cols-[minmax(0,1fr)]", chips ? "gap-2" : "gap-0 overflow-hidden rounded-[18px] bg-[var(--hv-field)] px-3")}>
+    {options.map((option) => <Label key={option.value} htmlFor={`${id}-${option.value}`} className={cn("relative flex min-w-0 items-center gap-3 py-2 font-normal has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50", chips ? "min-h-12 rounded-full bg-[var(--hv-field)] px-4" : "min-h-14 border-b border-[var(--hv-row-line)] last:border-b-0")}>
       <RadioGroupItem id={`${id}-${option.value}`} value={option.value} className="peer sr-only" />
       <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{option.label}</span>{option.hint && <span className="block truncate text-xs text-muted-foreground">{option.hint}</span>}</span>
       <Check aria-hidden="true" className={cn("size-5 shrink-0 text-[var(--hv-blue)]", value !== option.value && "invisible")} />
@@ -36,7 +37,7 @@ export function BuilderChoices<T extends string>({ id, label, value, onChange, o
 }
 
 /** The builder's header band, also used by a full screen of one row (a lesson): Back, the title and its save state in the middle, Preview and ••• joined. */
-export function BuilderHeader({ title, savedNote, status, backHref, onBack, onPreview, menu }: { title: string; savedNote?: string; status?: ReactNode; backHref?: string; onBack?: () => void; onPreview?: () => void; menu?: ReactNode }) {
+export function BuilderHeader({ onRetry, title, savedNote, status, backHref, onBack, onPreview, menu }: { title: string; savedNote?: string; status?: ReactNode; backHref?: string; onBack?: () => void; /** Saving failed: offered beside the note. */ onRetry?: () => void; onPreview?: () => void; menu?: ReactNode }) {
   const t = useTranslations("Builder");
   const arrow = <ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" />;
   return <header className="phone-header-curve sticky top-0 z-20 -mx-4 -mt-4 flex items-center gap-2.5 bg-background px-3.5 pt-3 pb-3">
@@ -47,7 +48,7 @@ export function BuilderHeader({ title, savedNote, status, backHref, onBack, onPr
       {/* The list shell hides every h1 on a phone, so the title people see sits beside the one screen readers read. */}
       <h1 className="sr-only">{title}</h1>
       <div aria-hidden="true" data-builder-title="" className="truncate text-base leading-tight font-semibold">{title}</div>
-      <p data-phone-keep="" className="flex items-center justify-center gap-1.5 truncate text-xs text-muted-foreground">{status}<span role="status" className="truncate">{savedNote}</span></p>
+      <p data-phone-keep="" className="flex flex-wrap items-center justify-center gap-x-1.5 text-center text-xs text-muted-foreground">{status}<span role="status" className="whitespace-nowrap">{savedNote}</span>{onRetry && <button type="button" onClick={onRetry} data-builder-retry="" className="relative font-semibold text-foreground underline underline-offset-2 after:absolute after:-inset-3.5">{t("retry")}</button>}</p>
     </div>
     {(onPreview || menu) && <PhoneHeaderActions>
       {onPreview && <PhoneRoundButton label={t("preview")} onClick={onPreview} data-bio-preview-open=""><Eye aria-hidden="true" className="size-5" /></PhoneRoundButton>}
@@ -62,7 +63,7 @@ export type BuilderAddOption = { key: string; group: string; name: string; icon:
   /** When set, tapping opens a drawer with this instead: pick one that exists or make one. `done` closes it and shows the new row. */ choose?: (done: (id: string) => void) => ReactNode };
 export type BuilderSection = { id: string; title: string; meta?: string; icon: LucideIcon; tone: PhoneTone; body: ReactNode };
 /** One thing that stops publishing, and where tapping it goes: a row's drawer, a section's drawer, the Add drawer, or (none) back to the page. */
-export type BuilderProblem = { key: string; text: string; row?: string; section?: string; add?: boolean };
+export type BuilderProblem = { key: string; text: string; row?: string; section?: string; add?: boolean; /** Anywhere else: called once the drawer is closed. */ go?: () => void };
 
 /** One row: its tile, name, a line of what is inside, a handle to drag and a menu that does the same without dragging. */
 function Row({ row, onOpen, onMenu }: { row: BuilderRow; onOpen: () => void; /** Absent: the row only opens, and ends in a chevron. */ onMenu?: () => void }) {
@@ -85,15 +86,16 @@ function Row({ row, onOpen, onMenu }: { row: BuilderRow; onOpen: () => void; /**
   </li>;
 }
 
-export function BuilderPhone({ title, status, savedNote, backHref, menu, onPreview, header, alerts, rows, add, sections, publish }: {
-  title: string; status?: ReactNode; /** "Saved", "Saving…" or nothing. */ savedNote: string; backHref: string;
+export function BuilderPhone({ overlay, onRetry, title, status, savedNote, backHref, menu, onPreview, header, alerts, rows, add, sections, publish }: {
+  /** Something of the editor's own open over the builder (its preview): the device's Back closes it. */ overlay?: { open: boolean; close: () => void };
+  title: string; status?: ReactNode; /** "Saved", "Saving…" or nothing. */ savedNote: string; onRetry?: () => void; backHref: string;
   /** The ••• button with its menu. */ menu: ReactNode; onPreview: () => void;
   /** What sits above the rows (the thing as it will look); `open` shows one of the sections' drawers. */ header: (open: (id: string) => void) => ReactNode; alerts: ReactNode;
   rows: { title: string; items: BuilderRow[]; /** The fields of one row, for its drawer. */ fields: (id: string) => ReactNode; /** Set when a row opens the editor's own full screen instead of the drawer. */ onOpen?: (id: string) => void; onClosed: (id: string) => void;
     onMove: (id: string, by: number) => void; /** Absent: the rows cannot be hidden. */ onToggle?: (id: string) => void; /** Removes the row and returns what puts it back. */ onRemove: (id: string) => () => void };
   add: { label: string; searchLabel: string; options: BuilderAddOption[]; /** Faint rows for what is usually here and is not yet. */ suggested: BuilderAddOption[]; /** Nothing more fits, said in this line. */ full?: string; /** Add is the last row inside the rows card ("Add lesson") instead of a button under it. */ inline?: boolean; /** A second button beside Add ("Add section"). */ secondary?: { label: string; onClick: () => void } };
   sections: BuilderSection[];
-  publish: { label: string; disabled: boolean; title: string; open: boolean; onOpenChange: (open: boolean) => void; problems: BuilderProblem[]; /** Fields that are part of publishing (the address). */ body: ReactNode; onConfirm: () => void };
+  publish: { label: string; disabled: boolean; title: string; open: boolean; onOpenChange: (open: boolean) => void; problems: BuilderProblem[]; /** Set once it is live: shown instead of the checks and the button. */ done?: { title: string; body: ReactNode }; /** Fields that are part of publishing (the address). */ body: ReactNode; onConfirm: () => void };
 }) {
   const t = useTranslations("Builder"), app = useTranslations("ComponentsAppShell");
   const [editing, setEditing] = useState<string | null>(null), [menuFor, setMenuFor] = useState<string | null>(null), [adding, setAdding] = useState(false);
@@ -149,12 +151,19 @@ export function BuilderPhone({ title, status, savedNote, backHref, menu, onPrevi
     if (problem.row) setEditing(problem.row);
     else if (problem.section) setSection(problem.section);
     else if (problem.add) setAdding(true);
+    else if (problem.go) setTimeout(problem.go, 350);
     else window.scrollTo({ top: 0 });
   }
+  useBackCloses(Boolean(current || chosen || adding || chooser || panel || publish.open || overlay?.open), () => {
+    if (overlay?.open) { overlay.close(); return; }
+    if (current) close();
+    setMenuFor(null); setAdding(false); setChoosing(null); setSection(null);
+    if (publish.open) publish.onOpenChange(false);
+  });
   const card = "overflow-hidden rounded-2xl border bg-card shadow-soft";
 
   return <div className="flex min-w-0 flex-col gap-4 pb-28" data-builder-screen="">
-    <BuilderHeader title={title} status={status} savedNote={savedNote} backHref={backHref} onPreview={onPreview} menu={menu} />
+    <BuilderHeader onRetry={onRetry} title={title} status={status} savedNote={savedNote} backHref={backHref} onPreview={onPreview} menu={menu} />
     {alerts}
     {header(setSection)}
 
@@ -166,17 +175,17 @@ export function BuilderPhone({ title, status, savedNote, backHref, menu, onPrevi
             <ol aria-label={rows.title}>{items.map((row) => <Row key={row.id} row={row} onOpen={() => rows.onOpen ? rows.onOpen(row.id) : setEditing(row.id)} onMenu={rows.onOpen ? undefined : () => setMenuFor(row.id)} />)}</ol>
           </SortableContext>
         </DndContext>
-        {add.inline && <button type="button" disabled={Boolean(add.full)} onClick={() => setAdding(true)} data-builder-add="" className="flex min-h-13 w-full items-center gap-3 border-t border-[var(--hv-row-line)] px-4 text-start text-sm font-semibold text-[var(--hv-blue)] outline-none first:border-t-0 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 disabled:opacity-45"><Plus aria-hidden="true" className="size-5" />{add.label}</button>}
+        {add.inline && <button type="button" disabled={Boolean(add.full)} onClick={() => setAdding(true)} data-builder-add="" className="flex min-h-13 w-full items-center gap-3 border-t border-[var(--hv-row-line)] px-4 text-start text-sm font-semibold text-[var(--hv-blue)] dark:text-[color-mix(in_srgb,var(--hv-blue)_55%,var(--foreground))] outline-none first:border-t-0 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 disabled:opacity-45"><Plus aria-hidden="true" className="size-5" />{add.label}</button>}
       </div>}
-      {add.suggested.length > 0 && <ul className="overflow-hidden rounded-2xl border border-dashed" data-builder-suggested="">
+      {add.suggested.length > 0 && <ul className={card} data-builder-suggested="">
         {add.suggested.map((option) => <li key={option.key} className="flex min-h-14 items-center gap-3 border-b border-[var(--hv-row-line)] ps-3 pe-2 last:border-b-0">
           <AppTile app={{ icon: option.icon, tone: option.tone }} className="size-8 opacity-50" />
           <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{option.name}</span>
           <Button type="button" variant="ghost" className="min-h-11" aria-label={t("addNamed", { name: option.name })} onClick={() => addOne(option)}><Plus aria-hidden="true" />{t("add")}</Button>
         </li>)}
       </ul>}
-      {!add.inline && <Button type="button" variant="outline" className="min-h-11 rounded-full" disabled={Boolean(add.full)} onClick={() => setAdding(true)} data-builder-add=""><Plus aria-hidden="true" />{add.label}</Button>}
-      {add.secondary && <Button type="button" variant="outline" className="min-h-11 rounded-xl" onClick={add.secondary.onClick} data-builder-add-secondary=""><Plus aria-hidden="true" />{add.secondary.label}</Button>}
+      {!add.inline && <Button type="button" variant="outline" className="min-h-11 rounded-full" disabled={Boolean(add.full)} onClick={() => setAdding(true)} data-builder-add="" data-round=""><Plus aria-hidden="true" />{add.label}</Button>}
+      {add.secondary && <Button type="button" variant="ghost" className="min-h-11 rounded-full text-muted-foreground" onClick={add.secondary.onClick} data-builder-add-secondary="" data-round=""><Plus aria-hidden="true" />{add.secondary.label}</Button>}
       {add.full && <p className="px-1 text-xs text-muted-foreground">{add.full}</p>}
     </section>
 
@@ -189,8 +198,9 @@ export function BuilderPhone({ title, status, savedNote, backHref, menu, onPrevi
       </button>
     </li>)}</ul>
 
-    <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-background px-4 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]">
-      <Button type="button" className={builderMainButton} disabled={publish.disabled} onClick={() => publish.onOpenChange(true)} data-builder-publish="">{publish.label}</Button>
+    {/* No bar behind it: the page fades out under the button. */}
+    <div className="fixed inset-x-0 bottom-0 z-20 bg-[linear-gradient(transparent,var(--background)_34%)] px-4 pt-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
+      <Button type="button" className={cn(builderMainButton, "h-[50px]")} disabled={publish.disabled} onClick={() => publish.onOpenChange(true)} data-builder-publish="" data-round="">{publish.label}</Button>
     </div>
 
     <PhoneSheet open={Boolean(current)} onOpenChange={(open) => { if (!open) close(); }}>
@@ -209,14 +219,16 @@ export function BuilderPhone({ title, status, savedNote, backHref, menu, onPrevi
     </PhoneSheet>
 
     <PhoneSheet open={adding} onOpenChange={setAdding}>
-      <PhoneSheetContent title={add.label} closeLabel={app("phoneBack")} className="h-[80dvh] overflow-y-auto" data-builder-add-drawer="">
-        <div className="relative mb-3">
+      <PhoneSheetContent fit={add.options.length <= 8} title={add.label} closeLabel={app("phoneBack")} className={cn("overflow-y-auto", add.options.length > 8 && "h-[80dvh]")} data-builder-add-drawer="">
+        {/* A search box only where there is something to search through. */}
+        {add.options.length > 8 && <div className="relative mb-3">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={add.searchLabel} placeholder={add.searchLabel} className="min-h-11 rounded-[13px] ps-10" />
-        </div>
+        </div>}
         {groups.map((group) => <section key={group} className="mb-3">
           <h3 className="mb-2 text-xs font-medium text-muted-foreground">{group}</h3>
-          <ul className="grid auto-rows-fr grid-cols-3 gap-2">{found.filter((option) => option.group === group).map((option) => <li key={option.key}>
+          {/* Three to a row; a last row with one or two tiles stretches, so there are no holes. */}
+          <ul className="grid auto-rows-fr grid-cols-6 gap-2 [&>li]:col-span-2 [&>li:nth-child(3n+1):last-child]:col-span-6 [&>li:nth-child(3n+1):nth-last-child(2)]:col-span-3 [&>li:nth-child(3n+2):last-child]:col-span-3">{found.filter((option) => option.group === group).map((option) => <li key={option.key}>
             <button type="button" disabled={Boolean(option.disabled)} onClick={() => addOne(option)} data-builder-tile={option.key}
               className="flex h-full min-h-24 w-full flex-col items-center justify-start gap-1.5 rounded-[18px] bg-[var(--hv-field)] p-2 pt-3 text-center text-xs font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45">
               <AppTile app={{ icon: option.icon, tone: option.tone }} className="size-8" />{option.name.replace(/-/g, "\u2011")}
@@ -238,8 +250,9 @@ export function BuilderPhone({ title, status, savedNote, backHref, menu, onPrevi
     </PhoneSheet>
 
     <PhoneSheet open={publish.open} onOpenChange={publish.onOpenChange}>
-      <PhoneSheetContent fit title={publish.title} closeLabel={app("phoneBack")} className="overflow-y-auto" data-builder-publish-drawer="">
+      <PhoneSheetContent fit title={publish.done?.title ?? publish.title} closeLabel={app("phoneBack")} className="overflow-y-auto" data-builder-publish-drawer="">
         <div className={cn("flex flex-col gap-4", builderFields)}>
+          {publish.done ? publish.done.body : <>
           {publish.body}
           {/* Only what still stops it; each line goes to the place that fixes it. */}
           {publish.problems.length > 0 ? <ul className="overflow-hidden rounded-xl border" data-builder-problems="">{publish.problems.map((problem) => <li key={problem.key} className="border-b border-[var(--hv-row-line)] last:border-b-0">
@@ -247,6 +260,7 @@ export function BuilderPhone({ title, status, savedNote, backHref, menu, onPrevi
               <span className="min-w-0 flex-1">{problem.text}</span><ChevronRight aria-hidden="true" className="size-4 text-muted-foreground rtl:rotate-180" /></button>
           </li>)}</ul> : <p className="flex items-center gap-2 text-sm" data-builder-ready=""><Check aria-hidden="true" className="size-4" />{t("ready")}</p>}
           <Button type="button" className={builderMainButton} disabled={publish.disabled || publish.problems.length > 0} onClick={publish.onConfirm} data-builder-confirm="">{publish.label}</Button>
+          </>}
         </div></PhoneSheetContent>
     </PhoneSheet>
   </div>;

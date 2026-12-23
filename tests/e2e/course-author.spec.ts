@@ -1,0 +1,64 @@
+import { randomUUID } from "node:crypto";
+import { mkdir } from "node:fs/promises";
+import sharp from "sharp";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "./helpers/test";
+import { settleForAxe } from "./helpers/settle";
+import { origin, signIn } from "./helpers/session";
+
+const axeTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
+// A person chooses to be shown, the course shows them, and their page lists their courses. Pictures, never committed.
+const shots = process.env.AUTHOR_SHOTS ?? "audit-shots/author";
+test("a course's author: own switch, byline, author page", async ({ browser }) => {
+  test.setTimeout(600_000);
+  await mkdir(shots, { recursive: true });
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, reducedMotion: "reduce" }), page = await context.newPage();
+  await signIn(page, `author-${randomUUID()}@example.invalid`);
+  expect((await page.request.put("/api/account/profile", { headers: { origin }, data: { name: "Anna Meyer", locale: null, cityRegion: null } })).status()).toBe(200);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const slug = `author-${randomUUID().slice(0, 8)}`;
+  const made = await (await page.request.post(`/api/workspaces/${tenant}/catalog`, { headers: { origin }, data: { kind: "course", slug, title: "Foundations of faith", summary: "Four short lessons for anyone new to church.", visibility: "listed",
+    lessons: [{ title: "Why we gather", body: { type: "doc", content: [{ type: "paragraph" }] }, published: true }] } })).json() as { id: string; version: number };
+  const cover = await sharp({ create: { width: 1200, height: 600, channels: 3, background: "#6c8a7b" } }).jpeg().toBuffer();
+  const shot = async (name: string) => {
+    for (const [width, height] of [[390, 844], [1440, 900]] as const) for (const scheme of ["light", "dark"] as const) {
+      await page.setViewportSize({ width, height });
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.evaluate((value) => { document.documentElement.dataset.theme = value; document.documentElement.classList.toggle("dark", value === "dark"); }, scheme);
+      await settleForAxe(page);
+      await page.screenshot({ path: `${shots}/${name}-${width}-${scheme}.png`, animations: "disabled" });
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+  };
+  await page.goto(`/workspaces/${tenant}/products/${made.id}`);
+  const screen = page.locator("[data-builder-screen]");
+  await expect(screen.locator("[data-builder-author]")).toContainText("Grace Community Church");
+  await screen.locator('[data-builder-header] input[type="file"]').setInputFiles({ name: "cover.jpg", mimeType: "image/jpeg", buffer: cover });
+  const use = page.getByRole("button", { name: "Use picture" });
+  if (await use.isVisible({ timeout: 5_000 }).catch(() => false)) await use.click();
+  await screen.locator("[data-builder-author]").click();
+  const panel = page.locator("[data-author-panel]");
+  await panel.getByRole("switch", { name: "Show me as an author" }).click();
+  await panel.getByLabel("Your line (optional)").fill("Pastor");
+  await panel.getByRole("button", { name: "Save" }).click();
+  await panel.getByRole("button", { name: /Pastor/ }).click();
+  await expect(panel.getByRole("button", { name: /Pastor/ })).toHaveAttribute("aria-pressed", "true");
+  expect((await new AxeBuilder({ page }).withTags(axeTags).analyze()).violations).toEqual([]);
+  await shot("choose");
+  await page.goBack();
+  await expect(screen.locator("[data-builder-author]")).toContainText("Pastor");
+  await shot("builder");
+  const read = await (await page.request.get(`/api/workspaces/${tenant}/catalog/${made.id}`)).json() as { version: number };
+  expect((await page.request.put(`/api/workspaces/${tenant}/catalog/${made.id}/state`, { headers: { origin }, data: { version: read.version, state: "published" } })).status()).toBe(200);
+  await page.goto(`/courses/${slug}`);
+  await expect(page.locator("[data-catalog-phone-creator]")).toContainText("Pastor");
+  await shot("course-page");
+  await page.locator("[data-catalog-phone-creator]").click();
+  await expect(page).toHaveURL(new RegExp(`/courses/${slug}/author$`));
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Anna Meyer");
+  await expect(page.getByRole("link", { name: /Foundations of faith/ }).first()).toBeVisible();
+  await settleForAxe(page);
+  expect((await new AxeBuilder({ page }).withTags(axeTags).analyze()).violations).toEqual([]);
+  await shot("author-page");
+  await context.close();
+});

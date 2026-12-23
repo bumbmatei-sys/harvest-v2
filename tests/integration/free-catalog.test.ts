@@ -207,3 +207,28 @@ it("preserves existing community grants when upgrading to the course and product
   expect((await f.admin.query("select catalog_item_id from entitlements where tenant_id=$1", [legacyTenant])).rows)
     .toEqual([{ catalog_item_id: null }]);
 });
+
+it("saves changes to a published course only as a deliberate live save, keeping its address and a published lesson", async () => {
+  const input = course("live-save");
+  const made = await createCatalogItem(f.db, owner, tenant, input);
+  await setCatalogState(f.db, owner, tenant, made.id, { version: made.version, state: "published" });
+  const read = await getCatalogDraft(f.db, owner, tenant, made.id) as { version: number; visibility: string; lessons: { id: string }[] };
+  const lessons = input.lessons.map((lesson, at) => ({ ...lesson, id: read.lessons[at].id }));
+  const draft = { ...input, lessons: [{ ...lessons[0], title: "Renamed" }, lessons[1]] };
+  await expect(updateCatalogItem(f.db, owner, tenant, made.id, { draft, version: read.version })).rejects.toMatchObject({ status: 409 });
+  await expect(updateCatalogItem(f.db, member, tenant, made.id, { draft, version: read.version, live: true })).rejects.toMatchObject(notFound);
+  await expect(updateCatalogItem(f.db, owner, tenant, made.id, { draft: { ...draft, slug: "another" }, version: read.version, live: true })).rejects.toMatchObject({ status: 400 });
+  await expect(updateCatalogItem(f.db, owner, tenant, made.id, { draft: { ...draft, lessons: draft.lessons.map((lesson) => ({ ...lesson, published: false })) }, version: read.version, live: true })).rejects.toMatchObject({ status: 400 });
+  await updateCatalogItem(f.db, owner, tenant, made.id, { draft, version: read.version, live: true });
+  expect(await getCatalogDraft(f.db, owner, tenant, made.id)).toMatchObject({ state: "published", visibility: read.visibility, lessons: [{ title: "Renamed" }, { title: "Draft lesson" }] });
+});
+
+it("keeps https, http and mail links in a lesson and refuses any other instead of dropping it", async () => {
+  const link = (href: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Read", marks: [{ type: "link", attrs: { href } }] }] }] });
+  const input = course("lesson-links"), one = (href: string) => ({ ...input, lessons: [{ title: "Links", body: link(href), published: true }] });
+  for (const href of ["javascript:alert(1)", "tel:123", "ftp://example.test/a"]) await expect(createCatalogItem(f.db, owner, tenant, one(href))).rejects.toThrow("Invalid lesson body");
+  for (const [at, href] of ["https://example.test/a", "http://example.test/a", "mailto:team@example.test"].entries()) {
+    const made = await createCatalogItem(f.db, owner, tenant, { ...one(href), slug: `lesson-links-${at}` });
+    expect(await getCatalogDraft(f.db, owner, tenant, made.id)).toMatchObject({ lessons: [{ body: link(href) }] });
+  }
+});

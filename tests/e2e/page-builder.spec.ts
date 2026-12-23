@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as check, test, type Page } from "./helpers/test";
@@ -43,6 +44,13 @@ test("a phone builds the page on one screen", async ({ page }) => {
   await expect(builder).toBeVisible();
   await expect(page.locator("[data-phone-dock]")).toBeHidden();
   await expect(page.locator("[data-builder-title]")).toBeVisible();
+  // The drawn buttons themselves, not their touch areas.
+  for (const button of ["[data-builder-publish]", "[data-builder-add]"]) {
+    const drawn = await page.locator(button).evaluate((element) => ({ height: element.getBoundingClientRect().height, size: parseFloat(getComputedStyle(element).fontSize), inset: getComputedStyle(element, "::before").content }));
+    expect(drawn.height, button).toBeGreaterThanOrEqual(44);
+    expect(drawn.size, button).toBeGreaterThanOrEqual(14);
+    expect(drawn.inset, button).toBe("none");
+  }
   await shot(page, "1-empty");
 
   const cover = builder.locator('[data-image-slot="cover"]'), photo = builder.locator('[data-image-slot="circle"]');
@@ -71,7 +79,9 @@ test("a phone builds the page on one screen", async ({ page }) => {
   const drawer = page.locator("[data-builder-drawer]");
   await drawer.getByLabel("Link (https)").fill("youtube.com/@openfields");
   await drawer.getByLabel("Link (https)").blur();
-  await expect(drawer.getByLabel("Label", { exact: true })).toHaveValue("YouTube");
+  // The site's name is only suggested, in grey.
+  await expect(drawer.getByLabel("Label", { exact: true })).toHaveValue("");
+  await expect(drawer.getByLabel("Label", { exact: true })).toHaveAttribute("placeholder", "YouTube");
   await shot(page, "5-block-drawer");
   await page.keyboard.press("Escape");
   await expect(builder.locator("[data-builder-block]")).toContainText(["YouTube"]);
@@ -132,7 +142,7 @@ test("one bad link does not stop the rest, survives a reload, and nothing typed 
   await drawer.getByRole("textbox", { name: "Text", exact: true }).fill("Saved beside a bad link.");
   await page.keyboard.press("Escape");
   await expect.poll(async () => (await stored()).map((block) => block.type)).toEqual(["text"]);
-  await expect(builder.getByRole("status").filter({ hasText: "Saved, except what needs attention" })).toBeVisible();
+  await expect(builder.getByRole("status").filter({ hasText: "Needs a fix" })).toBeVisible();
   await page.reload();
   await expect(builder.locator("[data-builder-block]")).toHaveCount(2);
   await expect(builder.locator("[data-builder-block]").first()).toContainText("Needs attention");
@@ -193,7 +203,12 @@ test("from an empty ministry a form is added without leaving the builder, publis
   await page.locator("[data-builder-publish]").click();
   await expect(page.locator("[data-builder-also] li")).toHaveText([/Contact.*Published with the page/, /Newsletter sign-up.*Published with the page/]);
   await shot(page, "9-publish-with-form");
+  // Said before the first publish, not after.
+  await expect(page.locator("[data-builder-permanent]")).toBeVisible();
   await page.locator("[data-builder-confirm]").click();
+  await expect(page.locator("[data-builder-live]")).toBeVisible();
+  await expect(page.locator('[data-builder-live] img')).toHaveJSProperty("complete", true);
+  await shot(page, "13-live");
   const endpoint = `/api/workspaces/${tenant}/link-in-bio`;
   await expect.poll(async () => (await (await page.request.get(endpoint)).json()).status).toBe("published");
   const handle = (await (await page.request.get(endpoint)).json()).handle as string;
@@ -210,3 +225,168 @@ test("from an empty ministry a form is added without leaving the builder, publis
   await expect(open.locator('[data-bio-block] input[type="email"]')).toBeVisible();
   await visitor.close();
 });
+
+test("publishing sends what is on screen, a failed save can be tried again, and stored pictures can be chosen and adjusted", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Stale Church", audience: "church" } })).json()).tenantId as string;
+  await page.context().setExtraHTTPHeaders({});
+  const endpoint = `/api/workspaces/${tenant}/link-in-bio`;
+  const read = async () => (await (await page.request.get(endpoint)).json()) as { status: string; handle: string; photoFileId: string | null; draft: { blocks: { type: string; body?: string }[] } };
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  const builder = page.locator("[data-builder-screen]"), drawer = page.locator("[data-builder-drawer]"), photo = builder.locator('[data-image-slot="circle"]');
+
+  // A picture from Files, then adjusted: both read it from our own address (the storage mock refuses a page's read, like the real storage).
+  const bytes = await picture(page, 600, 600), headers = { origin };
+  const created = await (await page.request.post(`/api/workspaces/${tenant}/files`, { headers, data: { name: "team.png", mime: "image/png", size: bytes.length, checksum: createHash("sha256").update(bytes).digest("hex"), visibility: "private" } })).json();
+  expect((await page.request.put(created.upload.url, { headers: created.upload.headers, data: bytes })).ok()).toBe(true);
+  expect((await page.request.post(`/api/workspaces/${tenant}/files/${created.file.id}/confirm`, { headers })).status()).toBe(200);
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  await photo.getByRole("button", { name: "Add photo" }).click();
+  await page.getByRole("button", { name: "Choose from Files" }).click();
+  await page.getByRole("button", { name: "team.png" }).click();
+  await expect(photo).toHaveAttribute("data-filled", "true", { timeout: 90_000 });
+  const first = (await read()).photoFileId;
+  await photo.locator("[data-image-change]").click();
+  await page.getByRole("button", { name: "Adjust", exact: true }).click();
+  await expect(page.locator("[data-image-adjust] img")).toBeVisible();
+  await page.getByRole("button", { name: "Use picture" }).click();
+  await expect.poll(async () => (await read()).photoFileId, { timeout: 90_000 }).not.toBe(first);
+
+  // Words typed back while a slow save of other words runs: Publish shows the words on screen.
+  await page.locator("[data-builder-add]").click();
+  await page.locator('[data-builder-tile="text"]').click();
+  const body = drawer.getByRole("textbox", { name: "Text", exact: true });
+  await body.fill("Old words.");
+  await expect.poll(async () => (await read()).draft.blocks.find((block) => block.type === "text")?.body).toBe("Old words.");
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  let waiting = false;
+  await page.route(`**${endpoint}`, async (route) => { if (route.request().method() === "PUT" && !waiting) { waiting = true; await held; } await route.continue(); });
+  await body.fill("Mistyped words.");
+  await expect.poll(() => waiting).toBe(true);
+  await body.fill("Old words.");
+  await page.keyboard.press("Escape");
+  await page.locator("[data-builder-publish]").click();
+  await page.locator("[data-builder-confirm]").click();
+  release();
+  await expect.poll(async () => (await read()).status, { timeout: 60_000 }).toBe("published");
+  await page.unroute(`**${endpoint}`);
+  const handle = (await read()).handle;
+  const shown = async () => (await page.request.get(`/@${handle}`)).text();
+  await expect.poll(shown).toContain("Old words.");
+  expect(await shown()).not.toContain("Mistyped words.");
+  await page.keyboard.press("Escape");
+
+  // No connection: the header says it is not saved and offers to try again; the words survive a reload of the device's copy.
+  await page.route(`**${endpoint}`, async (route) => { if (route.request().method() === "PUT") await route.abort(); else await route.continue(); });
+  await builder.locator("[data-builder-open]").last().click();
+  await body.fill("Written without a connection.");
+  await page.keyboard.press("Escape");
+  await expect(builder.locator("[data-builder-retry]")).toBeVisible();
+  await page.reload();
+  await builder.locator("[data-builder-open]").last().click();
+  await expect(body).toHaveValue("Written without a connection.");
+  await page.keyboard.press("Escape");
+  await page.unroute(`**${endpoint}`);
+  await expect.poll(async () => (await read()).draft.blocks.find((block) => block.type === "text")?.body, { timeout: 60_000 }).toBe("Written without a connection.");
+});
+
+test("text kept on the phone never replaces newer text by itself: the person is asked", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Older Church", audience: "church" } })).json()).tenantId as string;
+  const endpoint = `/api/workspaces/${tenant}/link-in-bio`;
+  const read = async () => (await (await page.request.get(endpoint)).json()) as { version: number; handle: string; draft: { blocks: { id: string; type: string; body?: string }[] } };
+  const builder = page.locator("[data-builder-screen]"), drawer = page.locator("[data-builder-drawer]"), older = page.locator("[data-older-text]");
+  const text = async () => (await read()).draft.blocks.find((block) => block.type === "text")?.body;
+  /** Another device stores its own version of the page. */
+  const elsewhere = async (change: (blocks: Awaited<ReturnType<typeof read>>["draft"]["blocks"]) => unknown) => { const now = await read();
+    expect((await page.request.put(endpoint, { headers: { origin }, data: { version: now.version, handle: now.handle, definition: { ...now.draft, blocks: change(now.draft.blocks) } } })).ok()).toBe(true); };
+  /** Types without the save getting through, then leaves. */
+  const typeAndClose = async (words: string) => {
+    await page.route(`**${endpoint}`, async (route) => { if (route.request().method() === "PUT") await route.abort(); else await route.continue(); });
+    await builder.locator("[data-builder-open]").first().click();
+    await drawer.getByRole("textbox", { name: "Text", exact: true }).fill(words);
+    await page.goto("about:blank");
+    await page.unroute(`**${endpoint}`);
+  };
+  const reopen = async () => { await page.goto(`/workspaces/${tenant}/link-in-bio`); await expect(builder).toBeVisible(); };
+
+  await reopen();
+  await page.locator("[data-builder-add]").click();
+  await page.locator('[data-builder-tile="text"]').click();
+  await drawer.getByRole("textbox", { name: "Text", exact: true }).fill("First words.");
+  await expect.poll(text).toBe("First words.");
+  await page.keyboard.press("Escape");
+
+  // Changed elsewhere.
+  await typeAndClose("Typed on the phone.");
+  await elsewhere((blocks) => blocks.map((block) => ({ ...block, body: "Changed elsewhere." })));
+  await reopen();
+  await expect(builder.locator("[data-builder-block]")).toContainText(["You have older unsaved text"]);
+  await page.waitForTimeout(3000);
+  expect(await text()).toBe("Changed elsewhere.");
+  await builder.locator("[data-builder-open]").first().click();
+  await older.getByRole("button", { name: "Use it" }).click();
+  await expect.poll(text).toBe("Typed on the phone.");
+  await page.keyboard.press("Escape");
+
+  // Deleted elsewhere: it does not come back unless asked for.
+  await typeAndClose("Written before it was deleted.");
+  await elsewhere(() => []);
+  await reopen();
+  await expect(older).toBeVisible();
+  await page.waitForTimeout(3000);
+  expect((await read()).draft.blocks).toEqual([]);
+  await older.getByRole("button", { name: "Discard" }).click();
+  await reopen();
+  await expect(older).toHaveCount(0);
+  await expect(builder.locator("[data-builder-block]")).toHaveCount(0);
+});
+
+test("the phone's Back closes what is open, then leaves", async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Back Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/home`);
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  const builder = page.locator("[data-builder-screen]"), preview = page.locator("[data-bio-preview-drawer]");
+  await page.locator("[data-bio-preview-open]").click();
+  await expect(preview).toBeVisible();
+  await page.goBack();
+  await expect(preview).toHaveCount(0);
+  await expect(builder).toBeVisible();
+  await builder.locator('[data-builder-section="design"]').click();
+  await expect(page.locator('[data-builder-panel="design"]')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator("[data-builder-panel]")).toHaveCount(0);
+  await expect(builder).toBeVisible();
+  // Closed on screen, its history entry goes with it: one Back leaves.
+  await page.locator("[data-builder-add]").click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-builder-add-drawer]")).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/home$`));
+});
+
+test("Escape pressed while the Settings pop-up closes does not leave focus behind the drawer", async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Focus Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  await page.locator('[data-builder-section="details"]').click();
+  await page.getByRole("link", { name: "Edit details" }).click();
+  await expect(page).toHaveURL(/settings=ministry/);
+  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  await expect(settings).toBeVisible();
+  await page.goBack();
+  await page.keyboard.press("Escape");
+  await expect(settings).toHaveCount(0);
+  const panel = page.locator('[data-builder-panel="details"]');
+  await expect(panel).toBeVisible();
+  await expect.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+});
+

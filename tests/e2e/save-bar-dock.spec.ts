@@ -49,6 +49,8 @@ test("page editor: ministry details, and the Save bar above the phone dock", asy
   await expect(page.getByRole("dialog").first()).toBeVisible();
   await page.goBack();
   await expect(builder).toBeVisible();
+  // The Settings pop-up is still the top layer while it closes: Escape would go to it.
+  await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toHaveCount(0);
   if (!await panel("details").count()) await openSection("details");
   await expect(page.locator('[data-detail="denomination"]')).toBeVisible();
   await close();
@@ -63,6 +65,8 @@ test("page editor: ministry details, and the Save bar above the phone dock", asy
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await page.goBack();
   await expect(builder).toBeVisible();
+  // The Settings pop-up is still the top layer while it closes: Escape would go to it.
+  await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toHaveCount(0);
   if (await panel("details").count()) await close();
   await openSection("profile");
   await expect(page.getByLabel("Short bio (one line)")).toHaveValue("Unsaved line");
@@ -116,7 +120,8 @@ test("page editor: ministry details, and the Save bar above the phone dock", asy
   await close();
   await page.locator("[data-builder-publish]").click();
   const unlisted = page.getByLabel("Unlisted: only people with the link");
-  await unlisted.click();
+  // The whole row is the choice.
+  await page.getByText("Unlisted: only people with the link").click();
   await expect(unlisted).toBeChecked();
   await shots(page, "page-publish", 390);
 });

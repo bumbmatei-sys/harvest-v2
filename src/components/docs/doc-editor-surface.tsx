@@ -29,7 +29,7 @@ export type SurfaceStats = ReturnType<typeof contentStats>;
  * (outline, statistics), a handle for the few commands the page needs. Replacing the engine means replacing this component, the folder `editor/`, and the content sanitiser
  * (`engine` and `schema_version` are stored with every page for that day). `theme` is passed for engines that need it; Tiptap follows the shell's colour tokens and ignores it.
  */
-export function DocEditorSurface({ content, readOnly, theme, showToolbar, focusBlock = false, bodyClassName, header, handleRef, onChange, onNewPage, onInsert, mentionSource, onOutline, onStats, extraExtensions = [], slashExclude, mentions = true, label, toolbarExtras, above, insertMedia = {}, basic = false, pasteHtml, onPasteFiles, placeholder, noMedia = false }: {
+export function DocEditorSurface({ content, readOnly, theme, showToolbar, focusBlock = false, bodyClassName, header, handleRef, onChange, onNewPage, onInsert, mentionSource, onOutline, onStats, extraExtensions = [], slashExclude, mentions = true, label, toolbarExtras, above, insertMedia = {}, basic = false, pasteHtml, onPasteFiles, placeholder, noMedia = false, shortBar = false, linkHref }: {
   content: DocContent; readOnly: boolean; theme?: "light" | "dark"; showToolbar: boolean; focusBlock?: boolean; bodyClassName: string; header?: React.ReactNode; handleRef: RefObject<SurfaceHandle | null>;
   /** Called after every edit with a reader for the current content (read it only when saving). */
   onChange: (read: () => DocContent) => void;
@@ -44,6 +44,10 @@ export function DocEditorSurface({ content, readOnly, theme, showToolbar, focusB
   placeholder?: string;
   /** No attachment or media rows in the phone insert drawer. */
   noMedia?: boolean;
+  /** The phone writing row in its short form (+, text style, bold, italic, lists, Done). */
+  shortBar?: boolean;
+  /** Which link addresses this text keeps (Docs: https only). Read once, when the editor is created. */
+  linkHref?: (value: unknown) => string | null;
   /** Personal notes: only what Markdown keeps, and no files or media. */
   basic?: boolean;
   /** Rewrites pasted HTML to what the editor's owner can store. */
@@ -62,7 +66,7 @@ export function DocEditorSurface({ content, readOnly, theme, showToolbar, focusB
   const editor = useEditor({
     immediatelyRender: false, editable: !readOnly, content,
     // eslint-disable-next-line react-hooks/refs -- the callbacks run later, from editor events, never during render
-    extensions: [...docExtensions({ placeholder: placeholder ?? t("placeholder"), summary: t("toggleSummary") }), ...extraExtensions, ...(mentions ? [MentionCommand.configure({ source: (q: string) => latest.current.mentionSource(q) })] : []), SlashCommand.configure({ actions: { newPage: (child) => latest.current.onNewPage(child), insert: (kind) => latest.current.onInsert(kind) }, labelOf: (item) => slashLabel(t, item), exclude: slashExclude, phone, openPhone: (range) => { slashRange.current = range; setInserting(true); } })],
+    extensions: [...docExtensions({ placeholder: placeholder ?? t("placeholder"), summary: t("toggleSummary") }, linkHref), ...extraExtensions, ...(mentions ? [MentionCommand.configure({ source: (q: string) => latest.current.mentionSource(q) })] : []), SlashCommand.configure({ actions: { newPage: (child) => latest.current.onNewPage(child), insert: (kind) => latest.current.onInsert(kind) }, labelOf: (item) => slashLabel(t, item), exclude: slashExclude, phone, openPhone: (range) => { slashRange.current = range; setInserting(true); } })],
     editorProps: { attributes: { "aria-label": label ?? t("pageContent"), role: "textbox", "aria-multiline": "true", class: "docs-prose", ...(theme ? { "data-theme": theme } : {}) },
       ...(pasteHtml ? { transformPastedHTML: pasteHtml } : {}),
       ...(onPasteFiles ? { handlePaste: (_view, event: ClipboardEvent) => filesOnly(event.clipboardData, onPasteFiles), handleDrop: (_view, event: DragEvent) => filesOnly(event.dataTransfer, onPasteFiles) } : {}) },
@@ -107,8 +111,8 @@ export function DocEditorSurface({ content, readOnly, theme, showToolbar, focusB
   }
   return <>
     {above}
-    {editor && showToolbar && <div className="shrink-0 border-b bg-card max-lg:hidden" data-docs-toolbar-bar><EditorToolbar editor={editor} extras={toolbarExtras} basic={basic} /></div>}
-    {editor && showToolbar && <KeyboardBar editor={editor} onPlus={() => { slashRange.current = null; setInserting(true); }} />}
+    {editor && showToolbar && <div className="shrink-0 border-b bg-card max-lg:hidden" data-docs-toolbar-bar><EditorToolbar editor={editor} extras={toolbarExtras} basic={basic} linkHref={linkHref} /></div>}
+    {editor && showToolbar && <KeyboardBar short={shortBar} editor={editor} onPlus={() => { slashRange.current = null; setInserting(true); }} />}
     {editor && showToolbar && <InsertDrawer open={inserting} onOpenChange={setInserting} onPick={pick} onMedia={insertMedia} exclude={slashExclude} noMedia={basic || noMedia} />}
     <div className="min-h-0 flex-1 overflow-y-auto" data-docs-scroll>
       <div className={bodyClassName}>

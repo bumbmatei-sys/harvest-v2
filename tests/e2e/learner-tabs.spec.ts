@@ -21,8 +21,8 @@ async function check(page: Page, name: string, width: number, scheme: string) {
 }
 /** The first lesson's text, Scripture and Outline (the first lesson opens by itself). */
 async function openLesson(page: Page) {
-  // Phones (M8): a lesson is a row that opens it full screen.
-  if (page.viewportSize()!.width < 1024) { await page.locator("[data-lesson-row]").first().click(); return; }
+  // Phones: a lesson row of the course builder opens the lesson's own screen.
+  if (page.viewportSize()!.width < 1024) { await page.locator("[data-builder-open]").first().click(); return; }
   const edit = page.locator("[data-lesson]").first().getByRole("button", { name: "Edit lesson" });
   if (await edit.isVisible()) await edit.click();
 }
@@ -132,9 +132,13 @@ test("lesson views, the About tab, Scripture and Outline in the editor, and the 
     ["my-learning", learner, "/account/learning", async () => { await expect(learner.locator("[data-slot=my-courses]:visible, [data-learning-phone]:visible").first()).toBeVisible(); }],
     ["my-notes", learner, "/account/notes", async () => { await expect(learner.viewportSize()!.width < 1024 ? learner.locator("[data-my-notes-phone]") : learner.getByRole("heading", { name: "My notes", level: 1 })).toBeVisible(); }],
     ["editor-lesson-fields", owner, editor, async () => {
-      await hydrated(owner); await openStep(owner, "Lessons");
+      await hydrated(owner);
+      const phone = owner.viewportSize()!.width < 1024;
+      if (!phone) await openStep(owner, "Lessons");
       await openLesson(owner);
-      await expect(owner.getByLabel("Outline")).toBeVisible();
+      // Phones: Outline is a row under the text that opens its field.
+      if (phone) await owner.locator("[data-lesson-settings]").getByRole("button", { name: /^Outline/ }).click();
+      await expect(owner.getByRole("textbox", { name: "Outline" })).toBeVisible();
     }],
   ];
   for (const scheme of ["light", "dark"] as const) for (const [width, height] of [[1280, 900], [390, 844]] as const) for (const [name, page, path, ready] of screens) {

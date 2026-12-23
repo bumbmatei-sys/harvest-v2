@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { ArrowDown, ArrowUp, BookOpen, ChevronRight, Clock, Copy, Ellipsis, Eye, FileText, Link2, ListOrdered, Paperclip, Play, Plus, Trash2, X } from "lucide-react";
-import { BuilderHeader } from "@/components/builder/builder-phone";
+import { BuilderHeader, builderMainButton } from "@/components/builder/builder-phone";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
@@ -20,7 +20,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { fileSize, sizeSymbol, maxLessonAttachments, maxScripture, outlinePoints, validOutline, type CatalogFile, type LessonForm } from "@/lib/catalog";
 import { parseVideoLink } from "@/lib/lesson-video";
-import type { DocContent } from "@/lib/docs";
+import { refusedLessonLink, type DocContent } from "@/lib/docs";
 import type { RichDoc } from "@/lib/rich-text";
 import type { PhoneTone } from "@/lib/phone-apps";
 import { notify } from "@/lib/toast";
@@ -28,11 +28,14 @@ import { notify } from "@/lib/toast";
 const LessonTextEditor = dynamic(() => import("@/components/catalog/lesson-text-editor"), { ssr: false, loading: () => <div className="min-h-32" aria-busy="true" /> });
 
 export type LessonScreenProps = {
-  tenantId: string; lesson: LessonForm; number: number; /** The course's word for a lesson. */ word: string; video: boolean; disabled: boolean; savedNote: string;
+  tenantId: string; /** A published course: the button that saves the changes. */ onSaveChanges: (() => void) | null; saveBusy: boolean; lesson: LessonForm; number: number; /** The course's word for a lesson. */ word: string; video: boolean; disabled: boolean; savedNote: string;
   files: CatalogFile[]; onFiles: (files: CatalogFile[]) => void; alerts: React.ReactNode;
   patch: (change: Partial<LessonForm>) => void; onBack: () => void;
-  onMove: (by: -1 | 1) => void; canUp: boolean; canDown: boolean; onDuplicate: () => void; /** Removes it and returns what puts it back. */ onRemove: () => () => void;
+  onMove: (by: -1 | 1) => void; canUp: boolean; canDown: boolean; onDuplicate: () => void; /** Removes it and returns what puts it back. */ onRemove: () => () => void; /** Set when removing loses people's progress: asks first instead. */ askRemove: (() => void) | null;
 };
+
+/** The drawing's solid play mark. */
+const SolidPlay = ((props) => <Play {...props} fill="currentColor" />) as typeof Play;
 
 /** A row of the settings card. */
 function Setting({ icon: Icon, tone, title, meta, onClick, children }: { icon: typeof BookOpen; tone: PhoneTone; title: string; meta?: string; onClick?: () => void; children?: React.ReactNode }) {
@@ -44,10 +47,10 @@ function Setting({ icon: Icon, tone, title, meta, onClick, children }: { icon: t
   </li>;
 }
 
-export function LessonScreen({ tenantId, lesson, number, word, video: videoLesson, disabled, savedNote, files, onFiles, alerts, patch, onBack, onMove, canUp, canDown, onDuplicate, onRemove }: LessonScreenProps) {
+export function LessonScreen({ onSaveChanges, saveBusy, tenantId, lesson, number, word, video: videoLesson, disabled, savedNote, files, onFiles, alerts, patch, onBack, onMove, canUp, canDown, onDuplicate, onRemove, askRemove }: LessonScreenProps) {
   const t = useTranslations("Catalog.lessonScreen"), l = useTranslations("Catalog.lessons"), a = useTranslations("Catalog.attachments"), b = useTranslations("Catalog.builder"), format = useFormatter();
   const [sheet, setSheet] = useState<"files" | "scripture" | "outline" | "preview" | "length" | null>(null), [linking, setLinking] = useState(false);
-  const video = parseVideoLink(lesson.videoUrl), badVideo = lesson.videoUrl.trim() !== "" && !video, badOutline = !validOutline(lesson.outline);
+  const badLink = refusedLessonLink(lesson.body), video = parseVideoLink(lesson.videoUrl), badVideo = lesson.videoUrl.trim() !== "" && !video, badOutline = !validOutline(lesson.outline);
   const showVideo = videoLesson || lesson.videoUrl !== "" || linking;
   const byId = new Map(files.map((file) => [file.id, file]));
   const chosen = lesson.attachmentFileIds.map((id) => byId.get(id)).filter((file): file is CatalogFile => Boolean(file));
@@ -56,10 +59,11 @@ export function LessonScreen({ tenantId, lesson, number, word, video: videoLesso
   const untitled = lesson.title.trim() === "";
   const header = untitled ? t("new", { label: word.toLocaleLowerCase() }) : t("header", { label: word, number }), titleLabel = t("title", { label: word });
   const card = "overflow-hidden rounded-2xl border bg-card px-3 shadow-soft";
-  const askingLink = linking || !video;
+  // A link that cannot be used stays in its field, to be corrected.
+  const entering = linking || badVideo, askingLink = entering || !video;
 
   return <div className="flex min-w-0 flex-col gap-4 pb-28" data-builder-screen="" data-lesson-screen="">
-    <BuilderHeader title={header} savedNote={untitled ? l("draft") : savedNote} onBack={onBack} onPreview={() => setSheet("preview")}
+    <BuilderHeader title={header} savedNote={savedNote} onBack={onBack} onPreview={() => setSheet("preview")}
       menu={!disabled ? <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("more")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52" sheetTitle={t("more")}>
             {video && <DropdownMenuItem className="min-h-11" onSelect={() => setLinking(true)}><Link2 aria-hidden="true" />{t("changeLink")}</DropdownMenuItem>}
@@ -68,34 +72,37 @@ export function LessonScreen({ tenantId, lesson, number, word, video: videoLesso
             <DropdownMenuItem className="min-h-11" disabled={!canUp} onSelect={() => onMove(-1)}><ArrowUp aria-hidden="true" />{t("moveUp")}</DropdownMenuItem>
             <DropdownMenuItem className="min-h-11" disabled={!canDown} onSelect={() => onMove(1)}><ArrowDown aria-hidden="true" />{t("moveDown")}</DropdownMenuItem>
             <DropdownMenuItem className="min-h-11" onSelect={onDuplicate}><Copy aria-hidden="true" />{t("duplicate")}</DropdownMenuItem>
-            <DropdownMenuItem variant="destructive" className="min-h-11" onSelect={() => { const undo = onRemove(); notify.success(t("removed"), { action: { label: t("undo"), onClick: undo } }); }}><Trash2 aria-hidden="true" />{t("remove")}</DropdownMenuItem>
+            <DropdownMenuItem variant="destructive" className="min-h-11" onSelect={() => { if (askRemove) { askRemove(); return; } const undo = onRemove(); notify.success(t("removed"), { action: { label: t("undo"), onClick: undo } }); }}><Trash2 aria-hidden="true" />{t("remove")}</DropdownMenuItem>
           </DropdownMenuContent></DropdownMenu> : undefined} />
     {alerts}
 
     {showVideo && <div data-lesson-video="">
-      {video && !linking ? <div className="relative [&_iframe]:size-full [&>div]:rounded-2xl" data-lesson-preview=""><LessonVideoPlayer key={lesson.videoUrl} video={video} title={lesson.title} opened />
+      {video && !entering ? <div className="relative [&_iframe]:size-full [&>div]:rounded-2xl" data-lesson-preview=""><LessonVideoPlayer key={lesson.videoUrl} video={video} title={lesson.title} opened />
           {lesson.durationMinutes ? <span className="pointer-events-none absolute end-2.5 bottom-2.5 rounded-lg bg-background/80 px-2 py-0.5 text-xs font-semibold" data-lesson-length="">{t("minutes", { minutes: lesson.durationMinutes })}</span> : null}</div>
         : <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-2xl bg-[color-mix(in_srgb,var(--hv-tile-rose)_18%,var(--card))] p-4">
-          <AppTile app={{ icon: Play, tone: "rose" }} className="size-14 rounded-full" />
+          <AppTile app={{ icon: SolidPlay, tone: "rose" }} className="size-14 rounded-full" />
           <span className="text-sm font-semibold">{t("addVideo")}</span>
-          {askingLink && !linking && <Button type="button" variant="secondary" className="min-h-11 rounded-full bg-card shadow-soft" disabled={disabled} onClick={() => setLinking(true)}>{t("pasteLink")}</Button>}
-          {linking && <Field data-invalid={badVideo || undefined} className="w-full">
+          {askingLink && !entering && <Button type="button" variant="secondary" className="min-h-11 rounded-full bg-card shadow-soft" disabled={disabled} onClick={() => setLinking(true)}>{t("pasteLink")}</Button>}
+          {entering && <Field data-invalid={badVideo || undefined} className="w-full">
             <FieldLabel htmlFor="lesson-video-link" className="sr-only">{l("video")}</FieldLabel>
-            <Input id="lesson-video-link" type="url" inputMode="url" dir="ltr" autoFocus className="min-h-11 bg-card" value={lesson.videoUrl} maxLength={2048} placeholder={l("videoPlaceholder")}
+            <Input id="lesson-video-link" type="url" inputMode="url" dir="ltr" autoFocus={linking} className="min-h-11 bg-card" value={lesson.videoUrl} maxLength={2048} placeholder={l("videoPlaceholder")}
               aria-invalid={badVideo || undefined} aria-describedby={badVideo ? "lesson-video-error" : undefined}
-              onChange={(event) => { patch({ videoUrl: event.target.value }); if (parseVideoLink(event.target.value)) setLinking(false); }} />
+              onChange={(event) => { setLinking(!parseVideoLink(event.target.value)); patch({ videoUrl: event.target.value }); }} />
             {badVideo && <FieldError id="lesson-video-error">{l("videoInvalid")}</FieldError>}
           </Field>}
         </div>}
-      {badVideo && !linking && <p className="mt-1 text-xs text-destructive">{l("videoInvalid")}</p>}
     </div>}
 
+    {/* The text sits right under its title, one page. */}
+    <div className="flex flex-col gap-1">
     <textarea aria-label={titleLabel} rows={1} value={lesson.title} maxLength={120} disabled={disabled} placeholder={titleLabel} data-lesson-title=""
       className="field-sizing-content min-h-11 w-full resize-none rounded-md bg-transparent px-1 text-[27px] leading-tight font-bold tracking-tight outline-none placeholder:text-muted-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
       onChange={(event) => patch({ title: event.target.value.replace(/\n/g, " ") })} />
 
-    <div className="[&_.docs-prose]:!min-h-24 [&_[data-docs-scroll]>div>div]:!mt-0 [&_[data-docs-keyboard-bar]]:!inset-x-3 [&_[data-docs-keyboard-bar]]:mb-3 [&_[data-docs-keyboard-bar]]:overflow-hidden [&_[data-docs-keyboard-bar]]:rounded-full [&_[data-docs-keyboard-bar]]:border [&_[data-docs-toolbar=keyboard]]:pe-8 [&_[data-docs-toolbar=keyboard]]:[mask-image:linear-gradient(to_right,black_calc(100%_-_32px),transparent)]" data-lesson-writing="">
-      <LessonTextEditor value={lesson.body as DocContent} label={t("write")} placeholder={t("write")} disabled={disabled} flush onChange={(body) => patch({ body: body as unknown as RichDoc })} />
+    <div className="[&_.docs-prose]:!min-h-24 [&_.docs-prose]:!text-[17px] [&_[data-docs-scroll]>div>div]:!mt-0 [&_[data-docs-keyboard-bar]]:!inset-x-3 [&_[data-docs-keyboard-bar]]:mb-3 [&_[data-docs-keyboard-bar]]:overflow-hidden [&_[data-docs-keyboard-bar]]:rounded-full [&_[data-docs-keyboard-bar]]:border [&_[data-docs-toolbar=keyboard]]:pe-8 [&_[data-docs-toolbar=keyboard]]:[mask-image:linear-gradient(to_right,black_calc(100%_-_32px),transparent)]" data-lesson-writing="">
+      {badLink !== null && <p role="alert" className="px-1 text-xs break-all text-destructive" data-lesson-bad-link="">{l("linkRefused", { link: badLink.slice(0, 120) })}</p>}
+      <LessonTextEditor value={lesson.body as DocContent} label={t("write")} placeholder={t("placeholder")} disabled={disabled} flush shortBar onChange={(body) => patch({ body: body as unknown as RichDoc })} />
+    </div>
     </div>
 
     <ul className={card} data-lesson-settings="">
@@ -112,6 +119,8 @@ export function LessonScreen({ tenantId, lesson, number, word, video: videoLesso
         className="flex min-h-13 w-full items-center gap-3 text-[15px] font-semibold text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45"><Plus aria-hidden="true" className="size-5" />{b("addFile")}</button></li>}
     </ul>
 
+    {onSaveChanges && <div className="fixed inset-x-0 bottom-0 z-20 px-4 pb-[calc(12px+env(safe-area-inset-bottom))]">
+      <Button type="button" className={builderMainButton} disabled={saveBusy} onClick={onSaveChanges} data-lesson-save="" data-round="">{b("saveChanges")}</Button></div>}
     <PhoneSheet open={sheet === "files"} onOpenChange={(open) => { if (!open) setSheet(null); }}>
       <PhoneSheetContent title={a("title")} closeLabel={b("close")} className="h-[85dvh] overflow-y-auto">
         <CatalogFilePicker tenantId={tenantId} value={lesson.attachmentFileIds} onChange={(next) => patch({ attachmentFileIds: next })} files={files} onFiles={onFiles} disabled={disabled}

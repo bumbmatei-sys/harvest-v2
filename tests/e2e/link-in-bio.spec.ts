@@ -97,13 +97,13 @@ test("editor, public page, click counts, Message me and messages", async ({ page
   await expect(page.locator("[data-bio-preview] [data-bio-photo]")).toBeVisible();
   await page.getByRole("radio", { name: "Left" }).click();
   await expect(page.locator("[data-bio-preview] [data-bio-align]")).toHaveAttribute("data-bio-align", "left");
-  await page.getByRole("radio", { name: "Centre" }).click();
+  await page.getByRole("radio", { name: "Center" }).click();
   await expect(page.locator("[data-bio-preview] [data-bio-align]")).toHaveAttribute("data-bio-align", "center");
   await expect(page.locator("[data-bio-preview]")).toContainText("Sundays at 10:00");
   // Social and website icons: one style for the page.
   await page.getByRole("button", { name: "Add social icon" }).click();
   await page.getByLabel("Profile link (https)").fill("https://example.org/grace");
-  await page.getByRole("radio", { name: "Colour" }).click();
+  await page.getByRole("radio", { name: "Color" }).click();
   await expect(page.locator("[data-bio-preview] [data-bio-socials]")).toHaveAttribute("data-bio-icon-style", "color");
   await expect(page.locator("[data-bio-preview] [data-bio-socials] [data-colored]")).toHaveCount(1);
 

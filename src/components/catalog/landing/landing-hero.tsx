@@ -58,8 +58,7 @@ export function LandingHero({ landing, kind, cta, images = [], compact = false }
     // The author's name links to their public author page when they have one; otherwise the ministry's name, as before.
     landing.shownAuthor ? <span key="author" className="inline-flex items-center gap-2" data-landing-author="">
       {landing.shownAuthor.photoSrc && <Avatar aria-hidden="true" className="size-7"><AvatarImage src={landing.shownAuthor.photoSrc} alt="" /></Avatar>}
-      {t.rich("byAuthor", { name: landing.shownAuthor.name, link: (chunks) => landing.shownAuthor!.tenantId && landing.shownAuthor!.id
-        ? <Link href={authorPath(landing.shownAuthor!.tenantId, landing.shownAuthor!.id)} className="inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:underline lg:min-h-0 lg:min-w-0">{chunks}</Link> : <span>{chunks}</span> })}
+      {t.rich("byAuthor", { name: landing.shownAuthor.name, link: (chunks) => <Link href={landing.shownAuthor!.href} className="inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:underline lg:min-h-0 lg:min-w-0">{chunks}</Link> })}
       {landing.shownAuthor.line && <span className="text-muted-foreground">{landing.shownAuthor.line}</span>}
     </span> : landing.author ? t.rich("byAuthor", { name: landing.author.name, link: (chunks) => <Link href={authorPath(landing.author!.tenantId, landing.author!.id)}
       className="inline-flex min-h-11 min-w-11 items-center underline-offset-4 hover:underline lg:min-h-0 lg:min-w-0">{chunks}</Link> }) : t("byHost", { host: landing.host }),

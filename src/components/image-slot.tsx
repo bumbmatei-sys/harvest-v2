@@ -24,12 +24,13 @@ type Problem = { message: string; retry?: () => void };
  * Upload, Choose from Files, Adjust and Remove (with Undo). A new file is moved and zoomed in its real shape first, and only the chosen part is
  * uploaded. Progress and failures show inside the picture; a desktop also takes a dropped file. Each action returns an error message or null.
  */
-export function ImageSlot({ shape, url, label, tenantId, disabled = false, onFile, onLibrary, onRemove, removeLabel, onUndo, onUrlFailed, children, className }: {
+export function ImageSlot({ shape, url, label, tenantId, disabled = false, onFile, onLibrary, onRemove, removeLabel, bytes, ratio, pill = false, onUndo, onUrlFailed, children, className }: {
   shape: ImageShape; url: string | null; /** What the picture is, lower case: "cover", "photo", "logo". */ label: string; tenantId: string; disabled?: boolean;
   onFile: (file: File, onProgress: (percent: number) => void) => Promise<string | null>;
   onLibrary?: (fileId: string) => Promise<string | null>;
-  onRemove?: () => Promise<string | null>; /** When taking it off means going back to another picture. */ removeLabel?: string; onUndo?: () => Promise<string | null>;
+  onRemove?: () => Promise<string | null>; /** When taking it off means going back to another picture. */ removeLabel?: string; /** Our own address for the stored picture's bytes; without it there is no Adjust (the storage cannot be read by a page). */ bytes?: string; onUndo?: () => Promise<string | null>;
   onUrlFailed?: () => void;
+  /** A cover's width over its height; 3 unless said (2 is about 176px on a phone). */ ratio?: number; /** The change button says what it does ("Change cover") instead of being a camera alone. */ pill?: boolean;
   /** What an empty shape shows behind its button (initials, a gradient). */
   children?: ReactNode; className?: string;
 }) {
@@ -56,7 +57,7 @@ export function ImageSlot({ shape, url, label, tenantId, disabled = false, onFil
   async function adjustStored() {
     setMenu(false); setProblem(null);
     try {
-      const response = await fetch(url!);
+      const response = await fetch(bytes!, { cache: "no-store" });
       if (!response.ok) throw new Error();
       const blob = await response.blob();
       setAdjust({ blob, name: label, src: URL.createObjectURL(blob) });
@@ -72,7 +73,7 @@ export function ImageSlot({ shape, url, label, tenantId, disabled = false, onFil
   const options = <div className="flex flex-col">
     <button type="button" className={phoneSheetOption} onClick={() => input.current?.click()}><Upload aria-hidden="true" />{t("upload")}</button>
     {onLibrary && <button type="button" className={phoneSheetOption} onClick={() => { setMenu(false); setLibrary(true); }}><FolderOpen aria-hidden="true" />{t("files")}</button>}
-    {filled && <button type="button" className={phoneSheetOption} onClick={() => void adjustStored()}><CropIcon aria-hidden="true" />{t("adjust")}</button>}
+    {filled && bytes && <button type="button" className={phoneSheetOption} onClick={() => void adjustStored()}><CropIcon aria-hidden="true" />{t("adjust")}</button>}
     {filled && onRemove && <button type="button" className={cn(phoneSheetOption, "text-destructive")} onClick={() => void remove()}><Trash2 aria-hidden="true" />{removeLabel ?? t("remove")}</button>}
   </div>;
   const title = t(filled ? "change" : "add", { label });
@@ -82,7 +83,7 @@ export function ImageSlot({ shape, url, label, tenantId, disabled = false, onFil
     onDragEnter={(event) => { event.preventDefault(); if (!disabled) setDragging(true); }} onDragOver={(event) => event.preventDefault()}
     onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false); }}
     onDrop={(event) => { event.preventDefault(); setDragging(false); take(event.dataTransfer.files?.[0]); }}>
-    <div className={cn("relative overflow-hidden bg-muted", shape === "cover" ? "aspect-[3/1] w-full" : "size-24", round ? "rounded-full ring-4 ring-background" : "rounded-xl", dragging && "outline-2 outline-ring")}>
+    <div style={shape === "cover" ? { aspectRatio: ratio ?? aspects.cover } : undefined} className={cn("relative overflow-hidden bg-muted", shape === "cover" ? "w-full" : "size-24", round ? "rounded-full ring-4 ring-background" : "rounded-xl", dragging && "outline-2 outline-ring")}>
       {filled
         // eslint-disable-next-line @next/next/no-img-element -- a signed redirect from the server, not optimisable
         ? <img src={url!} alt="" onError={onUrlFailed} className="size-full object-cover" />
@@ -93,7 +94,7 @@ export function ImageSlot({ shape, url, label, tenantId, disabled = false, onFil
     </div>
     {/* The badge is placed by its own box: a phone button keeps itself `relative` for its 44px target. */}
     {filled && <span className={cn("absolute", shape === "cover" ? "end-2 bottom-2" : "-end-2 -bottom-2")}>
-      <Button type="button" variant="secondary" size="icon" disabled={disabled || busy} onClick={() => setMenu(true)} aria-label={title} data-image-change="" className="size-11 rounded-full border shadow-soft"><Camera aria-hidden="true" className="size-5" /></Button>
+      <Button type="button" variant="secondary" size={pill ? "default" : "icon"} disabled={disabled || busy} onClick={() => setMenu(true)} aria-label={title} data-image-change="" {...(pill ? { "data-round": "" } : {})} className={cn("rounded-full border shadow-soft", pill ? "min-h-11 gap-2 px-4 text-sm font-medium" : "size-11")}><Camera aria-hidden="true" className="size-5" />{pill && title}</Button>
     </span>}
     <input ref={input} type="file" accept={coverAccept} className="sr-only" tabIndex={-1} aria-label={t("upload")} disabled={disabled || busy}
       onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; take(file); }} />
@@ -105,21 +106,21 @@ export function ImageSlot({ shape, url, label, tenantId, disabled = false, onFil
       : <Dialog open={menu} onOpenChange={setMenu}><DialogContent className="sm:max-w-xs" aria-describedby={undefined}><DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>{options}</DialogContent></Dialog>}
     {onLibrary && <FilePicker open={library} onOpenChange={setLibrary} tenantId={tenantId} imagesOnly title={title}
       onPick={async (file) => { setProblem(null); setProgress(100); const failed = await onLibrary(file.id); setProgress(null); return failed ?? undefined; }} />}
-    {adjust && <AdjustPicture key={adjust.src} picture={adjust} shape={shape} phone={phone} onCancel={() => setAdjust(null)}
+    {adjust && <AdjustPicture key={adjust.src} ratio={shape === "cover" ? ratio ?? aspects.cover : aspects[shape]} picture={adjust} shape={shape} phone={phone} onCancel={() => setAdjust(null)}
       onUse={async (crop) => {
         const chosen = adjust; setAdjust(null);
-        try { await send(await croppedFile(chosen.blob, chosen.name, aspects[shape], crop)); } catch { setProblem({ message: t("unreadable") }); }
+        try { await send(await croppedFile(chosen.blob, chosen.name, shape === "cover" ? ratio ?? aspects.cover : aspects[shape], crop)); } catch { setProblem({ message: t("unreadable") }); }
       }} />}
   </div>;
 }
 
 /** Move and zoom inside the real shape: drag the picture, or use the three sliders (a keyboard and a screen reader get the same). */
-function AdjustPicture({ picture, shape, phone, onCancel, onUse }: { picture: { src: string }; shape: ImageShape; phone: boolean; onCancel: () => void; onUse: (crop: Crop) => void }) {
+function AdjustPicture({ picture, shape, ratio, phone, onCancel, onUse }: { picture: { src: string }; ratio: number; shape: ImageShape; phone: boolean; onCancel: () => void; onUse: (crop: Crop) => void }) {
   const t = useTranslations("ImageSlot");
   const [crop, setCrop] = useState<Crop>(startCrop), [size, setSize] = useState<{ w: number; h: number } | null>(null);
   const drag = useRef<{ x: number; y: number; crop: Crop } | null>(null);
   const fingers = useRef(new Map<number, { x: number; y: number }>()), pinch = useRef<{ distance: number; zoom: number } | null>(null);
-  const rect = size ? cropRect(size.w, size.h, aspects[shape], crop) : null;
+  const rect = size ? cropRect(size.w, size.h, ratio, crop) : null;
   const clamp = (value: number) => Math.min(1, Math.max(-1, value));
   const apart = () => { const [a, b] = [...fingers.current.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
   function down(event: React.PointerEvent<HTMLDivElement>) {
@@ -144,7 +145,7 @@ function AdjustPicture({ picture, shape, phone, onCancel, onUse }: { picture: { 
     <input type="range" className="h-11 min-w-0 flex-1 accent-primary" min={min} max={max} step={0.01} value={crop[name]} onChange={(event) => setCrop((value) => ({ ...value, [name]: Number(event.target.value) }))} />
   </label>;
   const body = <div className="flex flex-col gap-3" data-image-adjust="">
-    <div className={cn("relative w-full touch-none overflow-hidden bg-muted select-none", shape === "cover" ? "aspect-[3/1] rounded-xl" : cn("mx-auto aspect-square max-w-64", shape === "circle" ? "rounded-full" : "rounded-xl"))}
+    <div style={shape === "cover" ? { aspectRatio: ratio } : undefined} className={cn("relative w-full touch-none overflow-hidden bg-muted select-none", shape === "cover" ? "rounded-xl" : cn("mx-auto aspect-square max-w-64", shape === "circle" ? "rounded-full" : "rounded-xl"))}
       onPointerDown={down}
       onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
       {/* eslint-disable-next-line @next/next/no-img-element -- the chosen file, still on the device */}

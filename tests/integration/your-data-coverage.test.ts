@@ -135,7 +135,8 @@ const reviewedNotExported = {
     bio_pages: "created_by",
     blog_posts: "scheduled_by updated_by",
     blog_settings: "created_by",
-    catalog_items: "created_by",
+    // author_user_id (0322) is which member an item shows; it means nothing without that person's own workspace_authors row, which is exported and deleted.
+    catalog_items: "author_user_id created_by",
     catalog_reviews: "hidden_by",
     doc_attachments: "attached_by",
     doc_comments: "assignee_id author_id resolved_by",

@@ -73,11 +73,9 @@ BEGIN
     JOIN public.workspace_members m ON m.tenant_id = a.tenant_id AND m.user_id = a.user_id
     JOIN public.users u ON u.id = a.user_id
     LEFT JOIN public.user_profiles p ON p.user_id = a.user_id
-    WHERE a.tenant_id = chosen_tenant AND a.user_id = chosen AND a.shown;
+    WHERE a.tenant_id = chosen_tenant AND a.user_id = chosen AND a.shown AND length(trim(u.name)) > 0;
   PERFORM set_config('app.author_read', '', true);
   PERFORM set_config('app.author_user', '', true);
-  -- Their public author page (0223), when they have one; the course page links to it.
-  IF result IS NOT NULL THEN result := result || jsonb_build_object('page', public.catalog_public_author(chosen_tenant, chosen)); END IF;
   RETURN result;
 END $$;
 --> statement-breakpoint
@@ -113,3 +111,25 @@ REVOKE ALL ON FUNCTION public.community_definer_reset() FROM PUBLIC, harvest_app
 --> statement-breakpoint
 -- No new rows for a deleted account (0282).
 SELECT public.account_guard_table('public.workspace_authors', 'user_id');
+--> statement-breakpoint
+-- The author's published, listed courses and products in the same ministry, for that author's page. Reached only through one item the viewer may
+-- already see and only while that item shows the author; no user id goes in or out.
+CREATE FUNCTION public.catalog_author_items(p_slug text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE chosen_tenant uuid; chosen text; result jsonb;
+BEGIN
+  IF public.catalog_author(p_slug) IS NULL THEN RETURN NULL; END IF;
+  PERFORM set_config('app.catalog_slug', p_slug, true);
+  SELECT i.tenant_id, i.author_user_id INTO chosen_tenant, chosen FROM public.catalog_items i WHERE i.slug = p_slug;
+  PERFORM set_config('app.catalog_slug', '', true);
+  PERFORM set_config('app.catalog_tenant', chosen_tenant::text, true);
+  SELECT coalesce(jsonb_agg(jsonb_build_object('slug', i.slug, 'kind', i.kind, 'title', i.title, 'summary', i.summary, 'hasCover', i.cover_file_id IS NOT NULL)
+    ORDER BY i.title), '[]'::jsonb) INTO result
+    FROM public.catalog_items i WHERE i.tenant_id = chosen_tenant AND i.author_user_id = chosen AND i.state = 'published' AND i.visibility IN ('listed', 'public');
+  PERFORM set_config('app.catalog_tenant', '', true);
+  RETURN result;
+END $$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.catalog_author_items(text) FROM PUBLIC;
+--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.catalog_author_items(text) TO harvest_app;

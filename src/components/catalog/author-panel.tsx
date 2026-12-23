@@ -1,6 +1,7 @@
 /** Harvest-owned: who a course or product shows as its author. No kit code; installed shadcn Avatar, Button, Input and Switch. */
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Check } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -15,12 +16,10 @@ import type { AuthorChoices } from "@/server/authors";
 export function useItemAuthor(tenantId: string, itemId: string | null) {
   const request = useRequest(), url = itemId ? `/api/workspaces/${tenantId}/catalog/${itemId}/author` : null;
   const [data, setData] = useState<AuthorChoices | null>(null), [error, setError] = useState(""), [busy, setBusy] = useState(false);
-  const load = useCallback(async () => {
+  useEffect(() => {
     if (!url) return;
-    const result = await request<AuthorChoices>(url, { method: "GET" });
-    if (result.ok) setData(result.data);
+    void request<AuthorChoices>(url, { method: "GET" }).then((result) => { if (result.ok) setData(result.data); });
   }, [request, url]);
-  useEffect(() => { void load(); }, [load]);
   async function save(change: { authorUserId?: string | null; own?: { shown: boolean; line: string } }) {
     if (!url) return;
     setBusy(true); setError("");
@@ -55,8 +54,10 @@ export function AuthorPanel({ author, ministry, editable }: { author: ItemAuthor
     {/* The person's own choice: nobody is shown until they switch it on themselves. */}
     <div className="flex flex-col gap-3 rounded-xl border p-3">
       <div className="flex min-h-11 items-center gap-3"><span className="flex-1 text-sm font-medium">{t("showMe")}</span>
-        <Switch aria-label={t("showMe")} checked={data.own.shown} disabled={!editable || busy} onCheckedChange={(shown) => void save({ own: { shown, line: line ?? data.own.line } })} /></div>
+        <Switch aria-label={t("showMe")} checked={data.own.shown} disabled={!editable || busy || (!data.own.shown && !data.own.name.trim())} onCheckedChange={(shown) => void save({ own: { shown, line: line ?? data.own.line } })} /></div>
       <p className="text-xs text-muted-foreground">{t("showNote")}</p>
+      {/* A page needs a name; the way to add one is right here. */}
+      {!data.own.name.trim() && <Button asChild variant="outline" className="min-h-11"><Link href="/account/profile">{t("addName")}</Link></Button>}
       {data.own.shown && <Field><FieldLabel htmlFor="author-line">{t("line")}</FieldLabel>
         <div className="flex gap-2"><Input id="author-line" className="min-h-11" maxLength={60} value={line ?? data.own.line} disabled={!editable} placeholder={t("linePlaceholder")} onChange={(event) => setLine(event.target.value)} />
           <Button type="button" variant="outline" className="min-h-11" disabled={!editable || busy || line === null || line.trim() === data.own.line} onClick={() => void save({ own: { shown: true, line: (line ?? "").trim() } })}>{t("save")}</Button></div></Field>}

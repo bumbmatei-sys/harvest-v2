@@ -4,7 +4,7 @@ import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { createCatalogItem, setCatalogState } from "../../src/server/free-catalog";
-import { getItemAuthor, publicAuthor, publicAuthorPhoto, setItemAuthor } from "../../src/server/authors";
+import { getItemAuthor, publicAuthor, publicAuthorPhoto, publicAuthorWithItems, setItemAuthor } from "../../src/server/authors";
 import { withTenant } from "../../src/server/tenancy";
 
 const [owner, admin, member, outsider] = ["author-owner", "author-admin", "author-member", "author-outsider"];
@@ -34,12 +34,20 @@ it("shows a person only by their own choice, to the public only for a published 
   // A draft shows nothing to the public.
   expect(await publicAuthor(f.db, slug)).toBeNull();
   await setCatalogState(f.db, owner, tenant, item, { version: 1, state: "published" });
-  expect(await publicAuthor(f.db, slug)).toEqual({ name: `Name ${admin}`, line: "Pastor", bio: null, photo: null, page: null });
+  expect(await publicAuthor(f.db, slug)).toEqual({ name: `Name ${admin}`, line: "Pastor", bio: null, photo: null });
   expect(await publicAuthorPhoto(f.db, slug)).toBeNull();
+  // The author's page lists only their published, listed items: this one is link-only, so it is not there.
+  expect((await publicAuthorWithItems(f.db, slug))?.items).toEqual([]);
+  const listed = await createCatalogItem(f.db, owner, tenant, { kind: "course", slug: "author-listed", title: "Listed course", visibility: "listed", lessons: [{ title: "One", body: { type: "doc", content: [{ type: "paragraph" }] }, published: true }] });
+  await setItemAuthor(f.db, owner, tenant, listed.id, { authorUserId: admin });
+  expect((await publicAuthorWithItems(f.db, slug))?.items).toEqual([]);
+  await setCatalogState(f.db, owner, tenant, listed.id, { version: 1, state: "published" });
+  expect((await publicAuthorWithItems(f.db, slug))?.items).toEqual([{ slug: "author-listed", kind: "course", title: "Listed course", summary: "", hasCover: false }]);
   // The app role cannot read the rows outside the ministry.
   expect((await f.db.execute(sql`select * from workspace_authors`)).rows).toEqual([]);
 
   await setItemAuthor(f.db, admin, tenant, item, { own: { shown: false, line: "Pastor" } });
   expect(await publicAuthor(f.db, slug)).toBeNull();
   expect((await getItemAuthor(f.db, owner, tenant, item)).chosen).toBeNull();
+  expect(await publicAuthorWithItems(f.db, slug)).toBeNull();
 });

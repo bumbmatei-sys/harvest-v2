@@ -64,7 +64,11 @@ function Host({ shell, returnRef }: { shell: SettingsShell; returnRef: React.Ref
   if (!opened && section === null) return null;
   return <SettingsDialog open={section !== null} section={section} screen={screen} item={detail} home={shown === settingsHome || (named !== null && section !== named)} sections={sections} shell={shell}
     onSection={setShown} onClose={() => setShown(null)}
-    onCloseAutoFocus={(event) => { const target = returnRef.current; returnRef.current = null; if (target?.isConnected) { event.preventDefault(); target.focus(); } }} />;
+    onCloseAutoFocus={(event) => {
+      const target = returnRef.current; returnRef.current = null; if (target?.isConnected) { event.preventDefault(); target.focus(); }
+      // A key pressed while the pop-up was closing can leave focus on the page with a drawer still open under it: focus goes back into that drawer.
+      setTimeout(() => { if (document.activeElement === document.body) [...document.querySelectorAll<HTMLElement>('[role="dialog"][data-state="open"]')].pop()?.focus(); }, 0);
+    }} />;
 }
 /** Provides the opener and renders the pop-up. The search-params reader sits in its own Suspense boundary so static pages still build. */
 export function SettingsProvider({ shell, children }: { shell: SettingsShell; children: ReactNode }) {
