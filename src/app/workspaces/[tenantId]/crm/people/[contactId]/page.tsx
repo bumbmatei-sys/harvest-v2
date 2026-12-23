@@ -6,6 +6,8 @@ import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { noteRecentOpen } from "@/server/recent-open";
 import { getWorkspace } from "@/server/workspaces";
+import { isHomePinned } from "@/server/home-pins";
+import { RecordPinMenu } from "@/components/crm/record-pin-menu";
 import { getContact } from "@/server/contacts";
 import { getTimeline } from "@/server/activity";
 import { getRecordCustomFields } from "@/server/crm-fields";
@@ -18,6 +20,7 @@ import { donorGivingHistory } from "@/server/giving-history";
 import { givingNames } from "@/server/giving-page-data";
 import { DonorGivingCard } from "@/components/giving/donor-giving-card";
 import { PersonStar } from "@/components/crm/person-star";
+import { PersonKinds } from "@/components/crm/kinds";
 import { starredAmong } from "@/server/crm-stars";
 import { withTenant } from "@/server/tenancy";
 import { AccessError, can } from "@/server/permissions";
@@ -78,6 +81,7 @@ export default async function PersonPage({ params }: { params: Promise<{ tenantI
   const value = (kind: "email" | "phone" | "social") => contact.identifiers.find((item) => item.kind === kind)?.value ?? "";
   const primary = contact.companies.find((item) => item.isPrimary);
   const starred = await withTenant(getDb(), session.user.id, tenantId, "contacts:read", async (tx, tenant) => (await starredAmong(tx, tenant, session.user.id, [contact.id])).has(contact.id));
+  const pinned = await isHomePinned(getDb(), session.user.id, tenantId, "person", contactId);
   noteRecentOpen(session.user.id, tenantId, "contact", contactId);
   // Phone (Harvest Mobile M4, prototype contactDetail): a centred profile, the Email, Call and Note buttons, then Overview, Activity and Consent
   // history as pill tabs over the same regions. Desktop keeps the side-by-side regions.
@@ -100,9 +104,10 @@ export default async function PersonPage({ params }: { params: Promise<{ tenantI
         <div className="flex items-center gap-1 max-lg:hidden">
           {/* The viewer's own star, as on the People list (wide screens; the phone stars from the list). */}
           <PersonStar tenantId={tenantId} contactId={contact.id} name={contact.name} starred={starred} className="max-lg:hidden" />
-          {can(workspace.role, "contacts:merge") && <MergeDialog tenantId={tenantId} contactId={contact.id} contactName={contact.name} headerMenu />}
+          {can(workspace.role, "contacts:merge") ? <MergeDialog tenantId={tenantId} contactId={contact.id} contactName={contact.name} headerMenu pinned={pinned} /> : null}
         </div>
       </RecordHeader>
+      {!can(workspace.role, "contacts:merge") && <RecordPinMenu tenantId={tenantId} kind="person" id={contact.id} pinned={pinned} />}
       <PhoneContactActions email={value("email")} phone={value("phone")} note={can(workspace.role, "notes:write")} />
       <PersonPhoneActions tenantId={tenantId} person={{ id: contact.id, label: contact.name }} followUp={can(workspace.role, "tasks:write")} gift={fundraisingEnabled() && can(workspace.role, "giving:record")} />
       <RecordPhoneTabBar label={t("recordSections")} tabs={tabs} />
@@ -115,7 +120,7 @@ export default async function PersonPage({ params }: { params: Promise<{ tenantI
       <RecordGrid
         profile={<>
           <Card className="gap-3"><CardHeader><CardTitle className="flex items-center gap-2 text-sm"><UserRound className="size-4 text-muted-foreground" aria-hidden="true" />{t("details")}</CardTitle></CardHeader>
-            <CardContent><ContactFields email={value("email")} phone={value("phone")} social={value("social")} icons={{ email: <Mail aria-hidden="true" />, phone: <Phone aria-hidden="true" />, social: <AtSign aria-hidden="true" /> }} /></CardContent></Card>
+            <CardContent className="space-y-4"><PersonKinds value={contact.kinds} /><ContactFields email={value("email")} phone={value("phone")} social={value("social")} icons={{ email: <Mail aria-hidden="true" />, phone: <Phone aria-hidden="true" />, social: <AtSign aria-hidden="true" /> }} /></CardContent></Card>
           {contact.sourceHistory && <Card className="gap-3"><CardHeader><CardTitle className="text-sm">{t("sourceHistory.title")}</CardTitle></CardHeader><CardContent>
             {contact.sourceHistory.length ? <ul className="space-y-3">{contact.sourceHistory.map(event => <li key={event.id} className="flex flex-wrap items-center justify-between gap-2 text-sm"><span>{t("sourceHistory.event", {source: t(`sourceHistory.${event.kind}`), outcome: t(`sourceHistory.${event.outcome}`)})}{event.revertedAt ? t("sourceHistory.revertedSuffix") : ""}{event.sourceLabel&&<span className="block text-xs text-muted-foreground">{event.sourceLabel}{event.entryRoute?t("sourceHistory.route",{route:t(`sourceHistory.${event.entryRoute}`)}):""}</span>}</span><time dateTime={event.occurredAt.toISOString()} className="text-xs text-muted-foreground">{format.dateTime(event.occurredAt, "date")}</time></li>)}</ul> : <p className="text-sm text-muted-foreground">{t("sourceHistory.unknown")}</p>}
             {contact.sourceHistoryHasMore && <p className="mt-3 text-xs text-muted-foreground">{t("sourceHistory.recentLimit")}</p>}

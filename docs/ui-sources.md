@@ -2164,3 +2164,11 @@ Library is Hugeicons `LibraryBigIcon` (was `Books01Icon`), Prayer is Hugeicons `
 already used by `src/lib/phone-icons.tsx`; colours are unchanged. So no two tools share an icon, the registry's lucide icons for Serving is now
 `HandHeart` and for Follow-up `Clock`, matching `ServingIcon` and `FollowUpIcon`.
 
+
+## Picture upload in the image picker (U05, 23 December 2026)
+
+No new kit item. `src/components/docs/file-picker.tsx` gets the installed shadcn `Button` and `Spinner` and reuses the shared upload (`uploadCatalogFile`), so a phone can add a picture where it chooses one.
+
+## Pictures leave the device without the camera's notes (U05, 23 December 2026)
+
+`src/lib/public-picture.ts` re-encodes on the device; used by every picture upload that can become public. No visual change.

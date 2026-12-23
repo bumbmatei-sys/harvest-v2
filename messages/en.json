@@ -45,10 +45,6 @@
     "resendCode": "Resend code",
     "changeEmail": "Change email"
   },
-  "AppWorkspacesAppearancePage": {
-    "appearance": "Appearance",
-    "makeThisWorkspaceFeelLikeYours": "Make this ministry feel like yours."
-  },
   "AppWorkspacesContactsPage": {
     "allContacts": "All contacts",
     "added": "Added",
@@ -359,6 +355,10 @@
     "phoneBack": "Back",
     "pinHome": "Pin to Home",
     "unpinHome": "Unpin from Home",
+    "pinnedToHome": "Pinned to Home",
+    "unpinnedFromHome": "Unpinned from Home",
+    "pinUndo": "Undo",
+    "pinFailed": "Could not change the pin. Try again.",
     "phoneActivity": "Activity",
     "volunteersRota": "Rota",
     "volunteersTeams": "Teams",
@@ -676,6 +676,7 @@
     "recent": "Recent files",
     "viewAll": "View all",
     "allFiles": "All files",
+    "up": "Back",
     "searchResults": "Search results",
     "listLabel": "Files and folders",
     "noMatches": "Nothing matches your search",
@@ -1050,6 +1051,7 @@
     "entitlementNotFound": "Access grant not found or already revoked.",
     "communityNotReady": "Finish the publish checklist first.",
     "requestOriginDenied": "Request origin denied.",
+    "homePinsFull": "You can pin up to 20 items to Home. Unpin one first.",
     "checkTheSuppliedDetails": "Check the supplied details.",
     "workspaceAccessDenied": "Ministry access denied.",
     "somethingWentWrongPleaseTryAgain": "Something went wrong. Please try again.",
@@ -1526,7 +1528,10 @@
       "recordedConsentGeneric": "recorded a consent decision",
       "madePrimaryForPerson": "made this the primary organization for <target></target>",
       "updatedRoleForPerson": "updated the role of <target></target>",
-      "mergedPerson": "merged another record into this person"
+      "mergedPerson": "merged another record into this person",
+      "kindsAdded": "marked as {kinds}",
+      "kindsRemoved": "removed {kinds}",
+      "kindsChanged": "marked as {added} and removed {removed}"
     },
     "loadingPeople": "Loading people",
     "loadingCompanies": "Loading organizations",
@@ -1763,7 +1768,28 @@
     "tagsColumn": "Tags",
     "importSpreadsheet": "Import spreadsheet",
     "noTags": "No tags",
-    "savedLists": "Saved lists"
+    "savedLists": "Saved lists",
+    "kindOfPerson": "Kind of person",
+    "selectPerson": "Select {name}",
+    "selectAllPeople": "Select everyone on this page",
+    "setKind": "Set kind",
+    "kindsUpdated": "{count, plural, one {# person updated} other {# people updated}}",
+    "kindChips": {
+      "member": "Members",
+      "visitor": "Visitors",
+      "donor": "Donors"
+    },
+    "kinds": {
+      "member": "Member",
+      "visitor": "Visitor",
+      "donor": "Donor"
+    }
+  },
+  "ListSelection": {
+    "select": "Select",
+    "selectedCount": "{count} selected",
+    "end": "Stop selecting",
+    "undo": "Undo"
   },
   "Deals": {
     "crm": "CRM",
@@ -2410,7 +2436,8 @@
       "duplicate_in_file": "An earlier row in this file has the same email, phone, handle or domain.",
       "matches_several_records": "Its email, phone or handle belong to different people. Nothing was merged.",
       "identifier_taken": "Its email, phone, handle or domain was taken by another record during the import.",
-      "changed_since_preview": "The record changed after the preview, so this row was not applied."
+      "changed_since_preview": "The record changed after the preview, so this row was not applied.",
+      "invalid_kind": "Kind of person must be Member, Visitor or Donor."
     },
     "rowWarnings": {
       "possible_duplicate_name": "A record with the same name exists. A new one will be created; merge them later if they are the same.",
@@ -2477,6 +2504,7 @@
       "notes": "Notes",
       "company": "Organization (name or domain)",
       "title": "Job title",
+      "kinds": "Kind of person",
       "domain": "Domain",
       "description": "Description"
     },
@@ -2610,7 +2638,8 @@
       "domain": "Domain",
       "description": "Description",
       "people": "People",
-      "sources": "Sources"
+      "sources": "Sources",
+      "kinds": "Kind of person"
     },
     "export": "Export",
     "exportTitle": "Export {list}",
@@ -6877,6 +6906,7 @@
       "handleGroup": "Ministry handle",
       "handle": "Handle",
       "handleHint": "3–30 characters · Letters, numbers and hyphens",
+      "handleUnchecked": "Couldn't check this address, so it isn't saved.",
       "copyAddress": "Copy public address",
       "copied": "Copied",
       "copyFailed": "Could not copy the address",
@@ -10641,7 +10671,7 @@
     "pageTitle": "Your page",
     "typeLabel": "Your page",
     "back": "Home",
-    "stepsLabel": "Link in bio steps",
+    "stepsLabel": "Your page steps",
     "preview": "Preview",
     "previewHeading": "Page preview",
     "details": {
@@ -10906,13 +10936,13 @@
     },
     "inbox": {
       "title": "Messages",
-      "back": "Back to link in bio",
+      "back": "Your page",
       "empty": "No messages yet",
       "emptyBody": "Messages sent from your page appear here for 90 days.",
       "off": "Message me is not available in this environment, so no new messages arrive.",
       "from": "From {name}",
       "received": "Received {when}",
-      "expires": "Removed {when}",
+      "expires": "Will be removed on {when}",
       "new": "New",
       "handled": "Handled",
       "markHandled": "Mark handled",
@@ -10926,7 +10956,8 @@
       "newPerson": "New person",
       "knownPerson": "Existing person",
       "retention": "Kept for 90 days, then removed.",
-      "loadError": "Messages could not be loaded."
+      "loadError": "Messages could not be loaded.",
+      "more": "More actions for {name}"
     },
     "public": {
       "photoAlt": "{name}",
@@ -11005,7 +11036,7 @@
       "shareClose": "Close"
     },
     "mode": {
-      "unavailable": "Link in bio is not available in this environment."
+      "unavailable": "Your page is not available in this environment."
     },
     "publishing": {
       "heading": "Publish",
@@ -11256,15 +11287,12 @@
     "title": "Website",
     "search": "Search website…",
     "publicPage": "Public ministry page",
-    "linkInBio": "Link in Bio",
     "journal": "Journal",
-    "published": "Published",
-    "draft": "Draft",
-    "notPublished": "Not published",
     "articles": "{count, plural, one {# article} other {# articles}}",
     "viewPage": "View public page",
     "views": "Website views",
-    "noMatch": "Nothing matches"
+    "noMatch": "Nothing matches",
+    "more": "More actions"
   },
   "ContentList": {
     "title": "Content",
@@ -13461,7 +13489,7 @@
       "reason": "Reason",
       "note": "Details",
       "page": "Page",
-      "pageRef": "Link in bio {ref}",
+      "pageRef": "Your page {ref}",
       "reported": "Reported",
       "giving": "Giving details",
       "actions": "Actions",
@@ -15259,7 +15287,8 @@
     "calendarName": "{ministry} social posts"
   },
   "MinistryHome": {
-    "pageTitle": "Overview",
+    "pageTitle": "Home",
+    "justNow": "Just now",
     "yourCommunities": "Your communities",
     "seeAll": "See all",
     "analytics": "Ministry analytics",
@@ -15379,6 +15408,8 @@
       "dueToday": "Due today",
       "dueOn": "Due {when}",
       "overdueOn": "Overdue since {when}",
+      "peopleStat": "People",
+      "newStat": "New",
       "peopleTitle": "People added",
       "peopleAdded": "People added",
       "peopleCaption": "People added each week",
@@ -15436,7 +15467,8 @@
       "recent": "Recent",
       "pinned": "Pinned",
       "customizeHome": "Customize Home",
-      "chooseFavorites": "Choose your favorite applications.",
+      "sections": "Sections",
+      "showSection": "Show {name}",
       "couldNotSavePrefs": "Could not save your Home choices. Try again.",
       "done": "Done",
       "close": "Close",
@@ -15447,14 +15479,15 @@
       "noWork": "Nothing due today",
       "noProjects": "No active projects",
       "noRecent": "Nothing opened yet",
-      "noPinned": "Nothing pinned yet",
+      "noPinned": "Pin people and projects from their ••• menu",
       "workToday": "Today",
       "workOverdue": "Overdue",
       "projectTasks": "{done} of {total} tasks done",
       "projectTaskCount": "{count, plural, one {# task} other {# tasks}}",
       "percent": "{value}%",
       "noProjectTasks": "No tasks yet",
-      "document": "Document"
+      "document": "Document",
+      "pinKinds": { "person": "Person", "project": "Project", "form": "Form" }
     },
     "savedDraft": "Saved draft",
     "listing": {
@@ -18234,6 +18267,15 @@
     "openListFiltered": "List · {count, plural, one {# filter on} other {# filters on}}",
     "showMore": "Show more"
   },
+  "FilePicker": {
+    "loading": "Loading…",
+    "noImages": "No uploaded images yet.",
+    "noFiles": "No uploaded files yet.",
+    "openStorage": "Open Harvest Storage",
+    "unreadable": "This picture could not be opened. Use a JPEG, PNG or WebP picture.",
+    "upload": "Upload a picture",
+    "uploading": "Uploading…"
+  },
   "MyServing": {
     "requestSent": "Request sent",
     "swapPending": "Waiting for your swap to be answered",
@@ -18387,12 +18429,6 @@
     "now": "New",
     "rejectTitle": "Reject {name}",
     "suspendTitle": "Suspend {name}"
-  },
-  "FilePicker": {
-    "loading": "Loading…",
-    "noImages": "No uploaded images yet.",
-    "noFiles": "No uploaded files yet.",
-    "openStorage": "Open Harvest Storage"
   },
   "PublishPages": {
     "title": "Pages",

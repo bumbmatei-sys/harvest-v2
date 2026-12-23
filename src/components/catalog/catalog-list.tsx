@@ -1,5 +1,6 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/pages/products/product-list.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
+import { useRemembered } from "@/hooks/use-remembered";
 import { usePhoneList } from "@/hooks/use-phone-list";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import Link from "next/link";
@@ -34,7 +35,7 @@ const pageSize = 50;
 export function CatalogList({ tenantId, kind, initial, canManage, add, start }: { tenantId: string; kind: KindFilter; initial: CatalogRow[]; canManage: boolean; /** The header's round add button. */ add?: React.ReactNode; /** The start steps, shown on phones while there is nothing to list. */ start?: React.ReactNode }) {
   const t = useTranslations("Catalog"), request = useRequest(), format = useFormatter(), phoneList = usePhoneList(), unifiedPhone = useUnifiedPhone();
   const [rows, setRows] = useState(initial), [more, setMore] = useState(initial.length === pageSize), [loading, setLoading] = useState(false), [error, setError] = useState("");
-  const [tab, setTab] = useState<KindFilter>(kind), [query, setQuery] = useState("");
+  const [tab, setTab] = useRemembered<KindFilter>("tab", kind, ["all", "course", "download"]), [query, setQuery] = useRemembered<string>("search", "");
   const phoneSearch = t(kind === "course" ? "phoneSearchCourses" : "phoneSearchStore");
   const root = `/workspaces/${tenantId}/products`;
   const newHref = kind === "all" ? `${root}/new` : `${root}/new/${kind}`;
@@ -45,7 +46,7 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start }: 
   }, [rows, tab, query]);
 
   // The unified phone (founder's navigation reference): All and Recent chips; in the Store the kind is a ••• filter.
-  const [view, setView] = useState<ToolView>("all");
+  const [view, setView] = useRemembered<ToolView>("view", "all", ["all", "recent", "favorites"]);
   const tool = useToolChips<CatalogKind>({ view, onView: setView, filter: kind === "all" && tab !== "all" ? tab : null, onFilter: (value) => setTab(value ?? "all"),
     filters: kind === "all" ? (["course", "download"] as const).map((value) => ({ id: value, label: t(`tabs.${value}`) })) : [] });
   // With more pages unloaded, the loaded rows cannot say what was edited last: Recent asks the server.

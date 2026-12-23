@@ -169,7 +169,7 @@ test("CRM-06: CSV import with mapping, preview and problem report; filtered expo
   const exportDownload = page.waitForEvent("download");
   await exportDialog.getByRole("link", { name: "Download CSV" }).click();
   const exported = lines(await text(await exportDownload));
-  expect(exported[0]).toBe("Name,Email,Phone,Social handle,Organization,Job title,Email marketing,Created,Updated,Notes");
+  expect(exported[0]).toBe("Name,Email,Phone,Social handle,Organization,Job title,Kind of person,Email marketing,Created,Updated,Notes");
   expect(exported.length - 1).toBe(listTotal);
   expect(exported.find((line) => line.startsWith("Synthetic Ruth Okafor"))).toContain("'+4915112340001");
   await page.keyboard.press("Escape");

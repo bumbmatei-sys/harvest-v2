@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
 import { emptyBioDefinition } from "../../src/lib/link-in-bio";
-import { getBioPage, saveBioDraft, transitionBioPage } from "../../src/server/link-in-bio";
+import { getBioPage, saveBioDraft, setBioVisibility, transitionBioPage } from "../../src/server/link-in-bio";
 import { setEventPublicPage } from "../../src/server/public-events";
 import { saveEvent, transitionEvent } from "../../src/server/events";
 import { withUser } from "../../src/server/tenancy";
@@ -98,6 +98,16 @@ it("pages by start and id and clamps the page size", async () => {
   expect([...first, ...second]).toEqual(all.slice(0, 4));
   expect(await search({ limit: 0 })).toHaveLength(1);
   expect((await search({ limit: 500 })).length).toBeLessThanOrEqual(50);
+});
+
+it("leaves out an Unlisted page, which is only for those with its link, and shows it again once Public", async () => {
+  expect(await titles({ q: "chapel supper" })).toEqual(["Chapel supper"]);
+  await setBioVisibility(db(), people.outsider, people.other, { visibility: "unlisted" });
+  expect(await titles({ q: "chapel supper" })).toEqual([]);
+  expect(await titles({ q: "hill chapel" })).toEqual([]);
+  expect(await titles()).not.toContain("Chapel supper");
+  await setBioVisibility(db(), people.outsider, people.other, { visibility: "public" });
+  expect(await titles({ q: "chapel supper" })).toEqual(["Chapel supper"]);
 });
 
 it("drops a ministry whose page is unpublished, and leaves no flag behind for the caller", async () => {

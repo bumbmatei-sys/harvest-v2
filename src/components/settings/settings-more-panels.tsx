@@ -1,7 +1,12 @@
 /** Reuse only: the shared SettingsList rows (list-block2 and list-block3, approved 2026-12-05), the shared ConfirmDialog behind Sign out everywhere and the existing screens each row opens. Settings layout restructure (founder reference docs/design/settings/settings-reference.html, 18 Dec 2026); no kit code of its own. Notes: docs/ui-sources.md. */
 "use client";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Ban, BellRing, Bookmark, Clock, Flag, Globe, HandHeart, History, Link2, MessageCircle, PenLine, RotateCcw, Send, Smartphone, Building2, CircleHelp, Database, Download, KeyRound, LogOut, Mail, Receipt, ShieldCheck, Trash2, Upload, User } from "lucide-react";
+import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { phoneSettingsQuery } from "@/lib/settings-sections";
+import { Ban, BellRing, Bookmark, Clock, Flag, Globe, HeartHandshake, History, Link2, MessageCircle, PenLine, RotateCcw, Send, Smartphone, Building2, CircleHelp, Database, Download, KeyRound, LogOut, Mail, Receipt, ShieldCheck, Trash2, Upload, User, UsersRound } from "lucide-react";
 import { useDownloadMyData } from "@/components/download-my-data";
 import { NotificationSwitches } from "@/components/settings/settings-notifications";
 import { SettingsList, type SettingsListGroup, type SettingsListRow } from "@/components/settings/settings-list";
@@ -19,13 +24,19 @@ const rows = (id: string, list: SettingsListRow[], label?: string): SettingsList
 /** Notifications: the switches of the open ministry (task reminders and one per area), then the community notices page. */
 export function NotificationsPanel({ shell }: { shell: SettingsShell }) {
   const t = useTranslations("SettingsDialog.panels"), soon = useSoonRows();
-  // Email frequency is chosen per community, on the person's own member page there; without a community there is nothing to choose yet.
-  const { communities = [], userId } = shell.settings;
-  const frequency: SettingsListRow[] = userId && communities.length
-    ? communities.map((community) => ({ id: `email-frequency-${community.slug}`, kind: "link", icon: Mail, label: t("emailFrequency"), detail: community.name, href: `/communities/${encodeURIComponent(community.slug)}/members/${encodeURIComponent(userId)}` }))
-    : soon(Mail, ["emailFrequency"]);
+  // Email frequency is chosen per community, on the person's own member page there; without a community there is nothing to choose yet. One row: with
+  // several communities it asks which one.
+  const { communities = [], userId } = shell.settings, [choosing, setChoosing] = useState(false), phone = useMediaQuery(phoneSettingsQuery), app = useTranslations("ComponentsAppShell");
+  const choices: SettingsListRow[] = userId ? communities.map((community) => ({ id: `email-frequency-${community.slug}`, kind: "link", icon: UsersRound, label: community.name, href: `/communities/${encodeURIComponent(community.slug)}/members/${encodeURIComponent(userId)}` })) : [];
+  const frequency: SettingsListRow[] = choices.length === 0 ? soon(Mail, ["emailFrequency"])
+    : choices.length === 1 ? [{ ...choices[0], id: "email-frequency", icon: Mail, label: t("emailFrequency"), detail: communities[0].name }]
+      : [{ id: "email-frequency", kind: "open", icon: Mail, label: t("emailFrequency"), onSelect: () => setChoosing(true) }];
+  const list = <SettingsList groups={[rows("communities", choices)]} />;
   return <div className="flex max-w-xl flex-col gap-5">
     <SettingsList groups={[rows("delivery", [...soon(Send, ["inApp", "emailNotices"]), ...frequency], t("delivery")), rows("activity", soon(MessageCircle, ["privateMessages", "communityActivity", "mentions", "eventReminders", "learningReminders", "invitationNotices"]), t("personalActivity"))]} />
+    {choices.length > 1 && (phone
+      ? <PhoneSheet open={choosing} onOpenChange={setChoosing}><PhoneSheetContent fit title={t("emailFrequency")} closeLabel={app("phoneBack")} className="overflow-y-auto" data-email-frequency="">{list}</PhoneSheetContent></PhoneSheet>
+      : <Dialog open={choosing} onOpenChange={setChoosing}><DialogContent className="max-h-[80dvh] overflow-y-auto sm:max-w-md" aria-describedby={undefined} data-email-frequency=""><DialogHeader><DialogTitle>{t("emailFrequency")}</DialogTitle></DialogHeader>{list}</DialogContent></Dialog>)}
     {shell.tenantId && <NotificationSwitches tenantId={shell.tenantId} role={shell.role} features={shell.features} label={shell.ministryName} note={t("ministryOnly")} plain extra={soon(BellRing, ["newContacts", "followUpReminders", "donations", "projectUpdates"])} />}
     <SettingsList groups={[
       rows("quiet", soon(Clock, ["quietHours"]), t("quietHours")),

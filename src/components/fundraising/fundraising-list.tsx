@@ -1,6 +1,7 @@
 /** Derived from Shadcn UI Kit item tables12 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (Giving screens). Kit code; local changes: docs/ui-sources.md. */
 "use client";
 
+import { useRemembered } from "@/hooks/use-remembered";
 import { usePhoneList } from "@/hooks/use-phone-list";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { useFirstPaint } from "@/hooks/use-first-paint";
@@ -82,6 +83,7 @@ import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { formatCents, fundraisingStatuses, progressPercent, type FundraisingRow, type FundraisingStatus } from "@/lib/fundraising";
 
 type Status = FundraisingStatus;
+const noStatuses: Status[] = [];
 
 const statusDot: Record<Status, string> = {
   draft: "bg-muted-foreground",
@@ -124,12 +126,12 @@ function StatusBadge({
  */
 export function FundraisingList({ tenantId, rows: initialRows, canManage, campaigns }: { tenantId: string; rows: FundraisingRow[]; canManage: boolean; campaigns: { id: string; name: string }[] }) {
   const t = useTranslations("Fundraising"), locale = useLocale(), router = useRouter();
-  const [query, setQuery] = React.useState(""), phoneList = usePhoneList();
+  const [query, setQuery] = useRemembered<string>("search", ""), phoneList = usePhoneList();
   const unifiedPhone = useUnifiedPhone();
   const firstPaint = useFirstPaint();
   const [creating, setCreating] = React.useState(false);
   useCreateIntent("fundraiser", () => setCreating(true), canManage);
-  const [statusFilter, setStatusFilter] = React.useState<Status[]>([]), [recent, setRecent] = React.useState(false);
+  const [statusFilter, setStatusFilter] = useRemembered<Status[]>("statuses", noStatuses), [recent, setRecent] = useRemembered<boolean>("recent", false);
   const root = `/workspaces/${tenantId}/giving/fundraising`, endpoint = `/api/workspaces/${tenantId}/fundraising`;
   const label = (status: Status) => t(`statuses.${status}`);
 

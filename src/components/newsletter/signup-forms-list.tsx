@@ -1,4 +1,5 @@
 "use client";
+import { useRemembered } from "@/hooks/use-remembered";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -32,7 +33,7 @@ const tones: Record<SignupFormSummary["status"], StatusTone> = { draft: "neutral
 /** The Sign-up forms list. A new form starts from the newsletter preset of the shared forms builder; everything else about editing happens there. */
 export function SignupFormsList({ origin, tenantId, forms, lists, hostedAvailable }: { origin: string; tenantId: string; forms: SignupFormSummary[]; lists: ListChoice[]; hostedAvailable: boolean }) {
   const t = useTranslations("NewsletterForms"), format = useFormatter(), router = useRouter(), request = useRequest();
-  const [query, setQuery] = useState(""), [error, setError] = useState(""), [creating, setCreating] = useState(false), [picked, setPicked] = useState<string[]>([]), [busy, setBusy] = useState(false);
+  const [query, setQuery] = useRemembered<string>("search", ""), [error, setError] = useState(""), [creating, setCreating] = useState(false), [picked, setPicked] = useState<string[]>([]), [busy, setBusy] = useState(false);
   const [archiving, setArchiving] = useState<SignupFormSummary | null>(null);
   const base = `/workspaces/${tenantId}/newsletter/forms`;
   const rows = useMemo(() => {

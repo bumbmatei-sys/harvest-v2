@@ -6,6 +6,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { chipLook, chipLookOn } from "@/components/ui/chip-look";
+import { GlassSelection } from "@/components/ui/glass-selection";
 import { cn } from "@/lib/utils";
 
 export type Chip = { id: string; label: string; active: boolean; /** A thin line before this chip: a second kind of choice in the same row. */ divider?: boolean; count?: number; href?: string; onSelect?: () => void; /** A chip that stands for something switched on, where a tap switches it off again. */ removable?: boolean; /** A chip that opens something (a filter panel): every tap opens it, also while it looks chosen. */ opener?: boolean; testId?: string; /** A small icon before the label (the People Starred chip's star). */ icon?: React.ComponentType<{ "aria-hidden"?: boolean; className?: string }> };
@@ -46,10 +47,11 @@ export function ChipRow({ label, chips, className, labelHidden = false, fadeEnd 
     <nav
       ref={ref}
       style={fadeEnd && more ? { maskImage: "linear-gradient(to right, currentcolor calc(100% - 24px), transparent)", WebkitMaskImage: "linear-gradient(to right, currentcolor calc(100% - 24px), transparent)" } : undefined}
-      className={cn("-mx-4 flex items-center gap-1 overflow-x-auto lg:gap-1.5 px-4 py-[3px] [scrollbar-width:none] lg:-mx-[3px] lg:flex-wrap lg:px-[3px] [&::-webkit-scrollbar]:hidden", className)}
+      className={cn("relative -mx-4 flex items-center gap-1 overflow-x-auto lg:gap-1.5 px-4 py-[3px] [scrollbar-width:none] lg:-mx-[3px] lg:flex-wrap lg:px-[3px] [&::-webkit-scrollbar]:hidden", className)}
       aria-label={label}
     >
       {!labelHidden && <span aria-hidden="true" className="text-muted-foreground me-1 shrink-0 text-xs">{label}</span>}
+      <GlassSelection className="bg-foreground/10" />
       {chips.map((chip) => <Fragment key={chip.id}>{chip.divider && <span aria-hidden="true" data-chip-divider="" className="bg-border mx-1 h-5 w-px shrink-0" />}<FilterChip chip={chip} /></Fragment>)}
       {end}
     </nav>

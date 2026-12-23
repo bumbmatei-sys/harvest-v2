@@ -1,4 +1,5 @@
 import { putFile, PutError } from "@/lib/put-file";
+import { withoutHiddenData } from "@/lib/public-picture";
 import { sha256Hex } from "@/lib/event-cover";
 import { newsletterImageMaxPixels, newsletterImageProblem } from "./image-limits";
 
@@ -32,10 +33,12 @@ export async function confirmNewsletterImage(tenantId: string, fileId: string): 
 }
 
 /** Check, hash, signed slot, direct PUT with progress, then server verification and scan. The server's limits stay authoritative. */
-export async function uploadNewsletterImage(tenantId: string, file: File, hooks: { onPhase: (phase: ImagePhase) => void; onProgress: (value: number) => void; signal?: AbortSignal }): Promise<ImageResult> {
-  const early = newsletterImageProblem(file) ?? ((await tooLarge(file)) ? "dimensions" : null);
+export async function uploadNewsletterImage(tenantId: string, chosen: File, hooks: { onPhase: (phase: ImagePhase) => void; onProgress: (value: number) => void; signal?: AbortSignal }): Promise<ImageResult> {
+  const early = newsletterImageProblem(chosen) ?? ((await tooLarge(chosen)) ? "dimensions" : null);
   if (early) return { ok: false, problem: early };
   hooks.onPhase("preparing");
+  let file: File;
+  try { file = await withoutHiddenData(chosen); } catch { return { ok: false, problem: "rejected" }; }
   let created: Response, bytes: ArrayBuffer;
   try {
     bytes = await file.arrayBuffer();

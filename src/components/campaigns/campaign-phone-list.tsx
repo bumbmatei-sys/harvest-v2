@@ -1,6 +1,7 @@
 /** Derived from Shadcn UI Kit item list-block22 (premium), registry retrieved 2026-12-01, approved 2026-12-01 (campaign dashboard) and again 2026-12-10 (phone batch 2, M6 Ministry): the project card (title, a line under it, a status badge with a dot in the card action, the Progress row with its percentage, and a footer line with the due date). Kit layout and markup, rewritten for Harvest data; local changes: docs/ui-sources.md. */
 "use client";
 
+import { useRemembered } from "@/hooks/use-remembered";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -43,7 +44,7 @@ const percentOf = (row: CampaignPhoneRow) => row.progress && row.progress.total 
  */
 export function CampaignPhoneList({ rows, root, total, completed = false, archived = false, planning = false }: { rows: CampaignPhoneRow[]; root: string; total: number; /** The Completed view (archived or ended campaigns), a page of its own: `?status=completed`. */ completed?: boolean; /** The Archived view, `?status=archived`. */ archived?: boolean; /** The Planning view (`?status=planning`), a page of its own too. */ planning?: boolean }) {
   const t = useTranslations("Campaigns"), project = useTranslations("CampaignProject");
-  const [query, setQuery] = useState(""), [view, setView] = useState<ChipId>("all");
+  const [query, setQuery] = useRemembered<string>("search", ""), [view, setView] = useRemembered<ChipId>("view", "all", chips);
   const needle = query.trim().toLowerCase();
   const desktop = useMediaQuery("(min-width: 1024px)"), [shape, setShape] = useState<z.infer<typeof layout>>("list");
   useEffect(() => { const saved = recallView(window.sessionStorage, "projects:layout", layout); if (saved) queueMicrotask(() => setShape(saved)); }, []);

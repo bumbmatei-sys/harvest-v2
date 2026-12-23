@@ -1,5 +1,6 @@
 /** Harvest-owned composition of shared pieces (PhoneListHead, ToolRows, ChipRow, PhoneSheet, DataTable, StatusBadge); no kit code of its own. Notes: docs/ui-sources.md. */
 "use client";
+import { useRemembered } from "@/hooks/use-remembered";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
@@ -30,7 +31,7 @@ const apps: Record<ContentSource, string> = { post: "social", email: "newsletter
 
 export function ContentList({ tenantId, initial }: { tenantId: string; initial: ContentPage }) {
   const t = useTranslations("ContentList"), format = useFormatter(), mobile = useIsMobile(), hydrated = useHydrated();
-  const [status, setStatus] = useState<ContentStatus>("all"), [query, setQuery] = useState(""), [search, setSearch] = useState("");
+  const [status, setStatus] = useRemembered<ContentStatus>("status", "all", contentStatuses), [query, setQuery] = useRemembered<string>("search", ""), [search, setSearch] = useState("");
   const [data, setData] = useState(initial), [busy, setBusy] = useState(false), [error, setError] = useState(false), [creating, setCreating] = useState(false), [attempt, setAttempt] = useState(0);
   const root = `/workspaces/${tenantId}`, served = useRef(true), asked = useRef(0);
   useEffect(() => { const timer = window.setTimeout(() => setSearch(query.trim()), 300); return () => window.clearTimeout(timer); }, [query]);
