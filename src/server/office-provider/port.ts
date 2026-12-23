@@ -36,7 +36,8 @@ const event = z.strictObject({
 });
 
 export const providerOperations = {
-  threads: z.strictObject({ ...page, folderRef: ref.optional(), search: text(300).min(1).optional() }),
+  threads: z.strictObject({ ...page, folderRef: ref.optional(), search: text(300).min(1).optional(), unread: z.boolean().optional(), starred: z.boolean().optional() }),
+  updateThread: z.strictObject({ threadRef: ref, unread: z.boolean().optional(), starred: z.boolean().optional() }).refine(value => value.unread !== undefined || value.starred !== undefined),
   thread: z.strictObject({ threadRef: ref }),
   folders: z.strictObject({}),
   labels: z.strictObject({}),
@@ -85,7 +86,7 @@ export type OfficeAction = keyof typeof officeActions;
 export type OfficeRequest = { [K in OfficeAction]: { action: K; input: z.infer<(typeof officeActions)[K]>; connectionId?: string } }[OfficeAction];
 
 export const operationKind: Record<Operation, ConnectionKind> = {
-  threads: "mail", thread: "mail", folders: "mail", labels: "mail", drafts: "mail", draft: "mail",
+  threads: "mail", thread: "mail", updateThread: "mail", folders: "mail", labels: "mail", drafts: "mail", draft: "mail",
   createDraft: "mail", updateDraft: "mail", deleteDraft: "mail",
   calendars: "calendar", events: "calendar", event: "calendar", freeBusy: "calendar", availability: "calendar",
   createEvent: "calendar", updateEvent: "calendar", deleteEvent: "calendar",
@@ -113,7 +114,11 @@ export interface OfficeProvider {
   perform(credential: Credential, account: OfficeAccount, request: ProviderRequest): Promise<OfficeResult>;
 }
 
-export type ThreadDetail = { ref: string; subject: string; messages: { ref: string; subject: string; body: string; from: string; to: string[]; date?: string; bodyUnavailable?: boolean }[] };
+export type MailFile = { ref: string; name: string; mimeType: string; size: number };
+/** `html` is only ever the rebuilt, safe form (`safeMailHtml`); a provider must never return the original. */
+export type ThreadMessage = { ref: string; subject: string; body: string; from: string; fromName?: string; to: string[]; cc?: string[]; date?: string; html?: string; remoteImages?: boolean;
+  attachments?: MailFile[]; bodyUnavailable?: boolean };
+export type ThreadDetail = { ref: string; subject: string; unread?: boolean; starred?: boolean; messages: ThreadMessage[] };
 export type EventDetail = { ref: string; calendarRef: string; version?: string; timezone?: string; title: string; description?: string; start: string; end: string; allDay?: boolean; attendees: string[]; meetingLink: string | null; meetingKind?: "meet" | "teams" };
 export type FileDetail = { ref: string; name: string; kind: "file" | "folder"; parentRef: string | null; mimeType: string | null; size: number | null; webUrl: string | null; modifiedAt?: string | null };
 /** A provider export of one file: documents as HTML, spreadsheets as CSV. */

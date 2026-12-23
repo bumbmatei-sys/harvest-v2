@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { FakeMailProvider } from "../mail/fake-provider";
 import { FakeStore } from "./fake-store";
+import { demoMailbox } from "./demo-mailbox";
+import { safeMailHtml } from "./mail-html";
 import {
   available, calendarWriteGrant, grant, type EventDetail, type FileDetail, type FileExport, type Health, type OfficeAccount, type OfficeProvider,
   type OfficeResult, type ProviderRequest, type SendContent,
@@ -115,7 +117,8 @@ export class FakeOfficeProvider implements OfficeProvider {
     if (!provider) throw missing();
     const { items } = await provider.listMessages(testCredential, { accountRef: account.ref, threadRef, limit: 100 });
     if (!items.length) throw missing();
-    return { ref: threadRef, subject: items[0].subject, messages: items.map(({ ref, subject, body, from, to }) => ({ ref, subject, body, from, to })) };
+    return { ref: threadRef, subject: items[0].subject, unread: items.some((m) => m.unread), starred: items.some((m) => m.starred),
+      messages: items.map(({ ref, subject, body, from, fromName, to, cc, date, html, attachments }) => ({ ref, subject, body, from, ...(fromName && { fromName }), to, ...(cc && { cc }), ...(date && { date }), ...(html && safeMailHtml(html)), ...(attachments?.length && { attachments }) })) };
   }
 
   async event(credential: Credential, account: OfficeAccount, eventRef: string, calendarRef?: string) {
@@ -156,7 +159,10 @@ export class FakeOfficeProvider implements OfficeProvider {
     switch (action) {
       case "threads": return available(await mailbox!.listThreads(testCredential, { ...input, accountRef: account.ref }));
       case "thread": return available(await this.thread(credential, account, input.threadRef));
-      case "folders": return available({ items: [{ ref: "inbox", name: "Inbox" }, { ref: "archive", name: "Archive" }] });
+      case "updateThread":
+        mailbox!.updateThread(testCredential, account.ref, input.threadRef, { unread: input.unread, starred: input.starred });
+        return available({ ref: input.threadRef });
+      case "folders": return available({ items: [{ ref: "inbox", name: "Inbox" }, { ref: "sent", name: "Sent" }, { ref: "archive", name: "Archive" }, { ref: "trash", name: "Trash" }, { ref: "spam", name: "Spam" }] });
       case "labels": return available({ items: [{ ref: "important", name: "Important" }] });
       case "drafts": return paged([...stored.drafts.values()].reverse(), input);
       case "draft": return available(structuredClone(getDraft(input.draftRef)));
@@ -264,10 +270,7 @@ export class FakeOfficeProvider implements OfficeProvider {
   }
 
   private seedDemo(credential: Credential, account: OfficeAccount) {
-    if (account.kind === "mail") this.seed(credential, account, { messages: [{
-      ref: "sample-message", threadRef: "sample-thread", subject: "Planning tomorrow’s meeting",
-      body: "Could we review the agenda before the meeting?", from: "sender@example.test", to: ["recipient@example.test"], labelRefs: ["inbox"],
-    }] });
+    if (account.kind === "mail") this.seed(credential, account, { messages: demoMailbox(this.now()) });
     if (account.kind === "calendar") {
       const window = sampleEventWindow(this.now());
       this.seed(credential, account, { events: [{

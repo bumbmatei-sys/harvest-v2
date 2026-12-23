@@ -202,7 +202,7 @@ it("passes mail and drafts through live, even after saved marker changes", async
   const read = await run("thread", { threadRef: mail.threadRef }, id);
   expect(read).toMatchObject({ state: "available", data: { subject: mailSubject, messages: [{ body: mailBody }], marker: { read: false, starred: false } } });
   expect(await run("threads", { search: mailBody, folderRef: "inbox" }, id)).toMatchObject({ data: { items: [{ ref: mail.threadRef }] } });
-  expect(await run("folders", {}, id)).toMatchObject({ data: { items: [{ ref: "inbox" }, { ref: "archive" }] } });
+  expect(await run("folders", {}, id)).toMatchObject({ data: { items: [{ ref: "inbox" }, { ref: "sent" }, { ref: "archive" }, { ref: "trash" }, { ref: "spam" }] } });
   expect(await run("labels", {}, id)).toMatchObject({ data: { items: [{ ref: "important" }] } });
   await expect(run("marker", { threadRef: mail.threadRef, contactId: otherContact }, id)).rejects.toMatchObject({ status: 404 });
   expect(await run("marker", { threadRef: mail.threadRef, read: true, contactId }, id)).toMatchObject({ data: { read: true, contactId } });
@@ -211,6 +211,14 @@ it("passes mail and drafts through live, even after saved marker changes", async
   expect(await run("thread", { threadRef: mail.threadRef }, id)).toMatchObject({
     data: { messages: [{ body: "changed-office-mail-body-canary" }], marker: { read: true, starred: true, contactId } },
   });
+  // Read and star are the mailbox's own flags; message HTML arrives only rebuilt from the allow list.
+  provider.seed(credential, account, { messages: [{ ...mail, unread: true, html: "<p onclick='x()'>Hi<script>x</script><img src='https://t.example/p.gif'></p>" }] });
+  expect(await run("threads", { unread: true }, id)).toMatchObject({ data: { items: [{ ref: mail.threadRef, unread: true, starred: false, messageCount: 1 }] } });
+  await run("updateThread", { threadRef: mail.threadRef, unread: false, starred: true }, id);
+  expect(await run("threads", { unread: true }, id)).toMatchObject({ data: { items: [] } });
+  expect(await run("threads", { starred: true }, id)).toMatchObject({ data: { items: [{ ref: mail.threadRef, unread: false, starred: true }] } });
+  expect(await run("thread", { threadRef: mail.threadRef }, id)).toMatchObject({ data: { messages: [{ html: '<p>Hi<img data-remote-src="https://t.example/p.gif" alt=""></p>', remoteImages: true }] } });
+  await expect(run("updateThread", { threadRef: "missing", unread: true }, id)).rejects.toMatchObject({ status: 404 });
   const content = { to: [address], subject: mailSubject, body: mailBody };
   const draft = await run("createDraft", { content, requestId: randomUUID() }, id);
   expect(draft).toMatchObject({ state: "available", data: content });

@@ -9,9 +9,15 @@ export type OfficeConnection = {
 };
 export type OfficeOverview = { notice: { key: string; version: number }; connections: OfficeConnection[] };
 export type Marker = { ref: string; read: boolean; starred: boolean; contactId: string | null };
-export type ThreadSummary = { ref: string; subject: string; snippet?: string; latestMessageReceivedAt?: string | null; latestMessageSentAt?: string | null; marker: Marker };
-export type Message = { ref: string; subject: string; body: string; from: string; to: string[]; date?: string; bodyUnavailable?: boolean };
-export type ThreadDetail = { ref: string; subject: string; messages: Message[]; marker: Marker };
+export type ThreadSummary = { ref: string; subject: string; snippet?: string; latestMessageReceivedAt?: string | null; latestMessageSentAt?: string | null; marker: Marker;
+  from?: string[]; messageCount?: number; unread?: boolean; starred?: boolean; hasAttachment?: boolean };
+/** Read and star are the mailbox's own flags. */
+export type Flags = { unread?: boolean; starred?: boolean };
+export type ListFilter = "all" | "unread" | "starred";
+export type Attachment = { ref: string; name: string; mimeType: string; size: number };
+export type Message = { ref: string; subject: string; body: string; from: string; fromName?: string; to: string[]; cc?: string[]; date?: string; html?: string; remoteImages?: boolean;
+  attachments?: Attachment[]; bodyUnavailable?: boolean };
+export type ThreadDetail = { ref: string; subject: string; unread?: boolean; starred?: boolean; messages: Message[]; marker: Marker };
 export type NamedRef = { ref: string; name: string };
 export type Draft = { ref: string; version?: string; subject: string; to: string[]; body: string };
 export type DraftContent = { to: string[]; subject: string; body: string };
@@ -54,7 +60,8 @@ export const mailApi = (tenantId: string) => {
     health: (connectionId: string) => call<{ state: string }>(tenantId, { method: "POST", body: { action: "health", connectionId, input: {} } }),
     disconnect: (connectionId: string) => call<{ state: string }>(tenantId, { method: "POST", body: { action: "disconnect", connectionId, input: {} } }),
     folders: (id: string, signal?: AbortSignal) => run<Page<NamedRef>>("folders", id, {}, signal),
-    threads: (id: string, input: { cursor?: string; folderRef?: string; search?: string; limit?: number }, signal?: AbortSignal) => run<Page<ThreadSummary>>("threads", id, input, signal),
+    threads: (id: string, input: { cursor?: string; folderRef?: string; search?: string; limit?: number; unread?: boolean; starred?: boolean }, signal?: AbortSignal) => run<Page<ThreadSummary>>("threads", id, input, signal),
+    updateThread: (id: string, threadRef: string, flags: Flags) => run<{ ref: string }>("updateThread", id, { threadRef, ...flags }),
     thread: (id: string, threadRef: string, signal?: AbortSignal) => run<ThreadDetail>("thread", id, { threadRef }, signal),
     marker: (id: string, input: { threadRef: string; read?: boolean; starred?: boolean; contactId?: string | null }) => run<Marker>("marker", id, input),
     drafts: (id: string, cursor?: string, signal?: AbortSignal) => run<Page<Draft>>("drafts", id, cursor ? { cursor } : {}, signal),
@@ -79,3 +86,5 @@ export const replySubject = (subject: string) => /^re:/i.test(subject.trim()) ? 
 /** Splits a recipient field on commas, semicolons and whitespace and drops empties. */
 export const parseRecipients = (text: string) => text.split(/[\s,;]+/).map((value) => value.trim()).filter(Boolean);
 export const validEmail = (value: string) => /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(value);
+/** "184 KB", "2.4 MB". */
+export const fileSize = (bytes: number) => bytes >= 1_000_000 ? `${(bytes / 1_000_000).toFixed(1)} MB` : bytes >= 1000 ? `${Math.round(bytes / 1000)} KB` : `${bytes} B`;

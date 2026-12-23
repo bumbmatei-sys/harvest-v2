@@ -6,8 +6,34 @@ export class FakeMailProvider extends FakeStore implements MailProvider {
   private drafts = new Map<string, MailDraft>();
   private usage = new Map<string, number>();
   constructor(accounts?: readonly string[], private readonly dailyLimit = 100, private readonly now = () => new Date("2026-11-16T12:00:00Z")) { super(accounts); }
-  async listThreads(c: Credential, q: Query & { folderRef?: string }) { this.authorize(c, q.accountRef); const threads = new Map<string, { ref: string; subject: string }>(); for (const m of this.entries(this.messages, q.accountRef)) if ((!q.folderRef || m.labelRefs.includes(q.folderRef)) && (!q.search || `${m.subject} ${m.body}`.toLowerCase().includes(q.search.toLowerCase()))) threads.set(m.threadRef, { ref: m.threadRef, subject: m.subject }); return this.page([...threads.values()], q); }
-  async listMessages(c: Credential, q: Query & { threadRef: string }) { this.authorize(c, q.accountRef); return this.page(this.entries(this.messages, q.accountRef).filter(m => m.threadRef === q.threadRef && (!q.search || `${m.subject} ${m.body}`.includes(q.search))), q); }
+  /** Conversations of a folder, newest first, matched and filtered as the mailbox would; a conversation is unread or starred when any of its messages is. */
+  async listThreads(c: Credential, q: Query & { folderRef?: string; unread?: boolean; starred?: boolean }) {
+    this.authorize(c, q.accountRef);
+    const all = this.entries(this.messages, q.accountRef), search = q.search?.toLowerCase();
+    const refs = new Set(all.filter((m) => (!q.folderRef || m.labelRefs.includes(q.folderRef)) && (!search || `${m.subject} ${m.body} ${m.html ?? ""} ${m.from} ${m.fromName ?? ""}`.toLowerCase().includes(search))).map((m) => m.threadRef));
+    const threads = [...refs].map((ref) => {
+      const messages = all.filter((m) => m.threadRef === ref).sort((a, b) => (a.date ?? "").localeCompare(b.date ?? ""));
+      const last = messages.at(-1)!;
+      return {
+        ref, subject: messages[0].subject, snippet: (last.body || (last.html ?? "").replace(/<\/?(?:p|div|br|h[1-6]|li|tr|td|table|blockquote)\b[^>]*>/gi, " ").replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim().slice(0, 140),
+        from: [...new Set(messages.map((m) => m.fromName || m.from))], latestMessageReceivedAt: last.date ?? null, messageCount: messages.length,
+        unread: messages.some((m) => m.unread), starred: messages.some((m) => m.starred), hasAttachment: messages.some((m) => (m.attachments?.length ?? 0) > 0),
+      };
+    }).filter((thread) => (q.unread === undefined || thread.unread === q.unread) && (q.starred === undefined || thread.starred === q.starred))
+      .sort((a, b) => (b.latestMessageReceivedAt ?? "").localeCompare(a.latestMessageReceivedAt ?? ""));
+    return this.page(threads, q);
+  }
+  /** Read and star are flags of the mailbox: they apply to every message of the conversation. */
+  updateThread(c: Credential, accountRef: string, threadRef: string, change: { unread?: boolean; starred?: boolean }) {
+    this.authorize(c, accountRef);
+    const found = [...this.messages].filter(([key, m]) => (JSON.parse(key) as string[])[0] === accountRef && m.threadRef === threadRef);
+    if (!found.length) throw new OfficeProviderError("NOT_FOUND");
+    for (const [, m] of found) {
+      if (change.unread !== undefined) m.unread = change.unread;
+      if (change.starred !== undefined) m.starred = change.starred;
+    }
+  }
+  async listMessages(c: Credential, q: Query & { threadRef: string }) { this.authorize(c, q.accountRef); return this.page(this.entries(this.messages, q.accountRef).filter(m => m.threadRef === q.threadRef && (!q.search || `${m.subject} ${m.body}`.includes(q.search))).sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "")), q); }
   findMessage(c: Credential, accountRef: string, messageRef: string) {
     this.authorize(c, accountRef);
     return structuredClone(this.get(this.messages, accountRef, messageRef));

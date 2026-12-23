@@ -75,18 +75,18 @@ async function check(page: Page, name: string, scope: Locator, shot = true, excl
 }
 
 // ---- Synthetic Office answers (one mailbox and one calendar connection; nothing reaches a provider) -------------------------------------------------
-const mailCaps = { threads: "available", thread: "available", folders: "available", labels: "available", drafts: "available", draft: "available", createDraft: "available", updateDraft: "available", deleteDraft: "available" };
+const mailCaps = { threads: "available", thread: "available", folders: "available", labels: "available", drafts: "available", draft: "available", createDraft: "available", updateThread: "available", updateDraft: "available", deleteDraft: "available" };
 const calendarCaps = { calendars: "available", events: "available", event: "available", freeBusy: "available", availability: "available", createEvent: "available", updateEvent: "available", deleteEvent: "available" };
 const mailConnection = { id: "11111111-1111-4111-8111-111111111111", kind: "mail", platform: "google", health: "healthy", grants: 1, noticeVersion: 1, capabilities: mailCaps, send: "disabled" };
 const calendarConnection = { id: "22222222-2222-4222-8222-222222222222", kind: "calendar", platform: "google", health: "healthy", grants: 2 | 8, noticeVersion: 1, capabilities: calendarCaps };
 const marker = (ref: string, extra = {}) => ({ ref, read: false, starred: false, contactId: null, ...extra });
 const today = new Date(), at = (days: number, hour: number, minute = 0) => { const d = new Date(today); d.setDate(d.getDate() + days); d.setHours(hour, minute, 0, 0); return d.toISOString(); };
 const threads = [
-  { ref: "t1", subject: "Sunday gathering final details", snippet: "The welcome team is ready for Sunday. Could you confirm the run of show and who will open in prayer?", latestMessageReceivedAt: at(0, 10, 42), marker: marker("t1", { starred: true }) },
-  { ref: "t2", subject: "A quick update from our prayer group", snippet: "We had a wonderful evening yesterday. Three new people joined and we would love to arrange another night.", latestMessageReceivedAt: at(0, 9, 18), marker: marker("t2") },
-  { ref: "t3", subject: "Partnership conversation", snippet: "Thank you for taking the time to meet with us. We would like to explore how we can support the winter outreach.", latestMessageReceivedAt: at(0, 8, 45), marker: marker("t3", { read: true }) },
-  { ref: "t4", subject: "November ministry report", snippet: "Attached is the summary for November, with attendance and the volunteer rota for December.", latestMessageReceivedAt: at(-1, 16, 5), marker: marker("t4", { read: true }) },
-  { ref: "t5", subject: "Volunteering with the food bank", snippet: "Hello, I saw the notice on Sunday and would like to help on Saturdays if there is room.", latestMessageReceivedAt: at(-2, 12, 30), marker: marker("t5", { read: true }) },
+  { ref: "t1", subject: "Sunday gathering final details", snippet: "The welcome team is ready for Sunday. Could you confirm the run of show and who will open in prayer?", latestMessageReceivedAt: at(0, 10, 42), unread: true, starred: true, marker: marker("t1") },
+  { ref: "t2", subject: "A quick update from our prayer group", snippet: "We had a wonderful evening yesterday. Three new people joined and we would love to arrange another night.", latestMessageReceivedAt: at(0, 9, 18), unread: true, marker: marker("t2") },
+  { ref: "t3", subject: "Partnership conversation", snippet: "Thank you for taking the time to meet with us. We would like to explore how we can support the winter outreach.", latestMessageReceivedAt: at(0, 8, 45), marker: marker("t3") },
+  { ref: "t4", subject: "November ministry report", snippet: "Attached is the summary for November, with attendance and the volunteer rota for December.", latestMessageReceivedAt: at(-1, 16, 5), marker: marker("t4") },
+  { ref: "t5", subject: "Volunteering with the food bank", snippet: "Hello, I saw the notice on Sunday and would like to help on Saturdays if there is room.", latestMessageReceivedAt: at(-2, 12, 30), marker: marker("t5") },
 ];
 const events = [
   { ref: "e1", calendarRef: "primary", title: "Team prayer", start: at(0, 9), end: at(0, 9, 30), attendees: [], meetingLink: null, createdHere: true, version: "v1", description: "Weekly prayer before the staff meeting." },
@@ -104,10 +104,11 @@ async function stubOffice(page: Page) {
     switch (action) {
       case "folders": return ok({ items: [{ ref: "inbox", name: "Inbox" }, { ref: "sent", name: "Sent" }, { ref: "archive", name: "Archive" }] });
       case "threads": return ok({ items: input.folderRef === "inbox" || !input.folderRef ? threads.filter((item) => !input.search || item.subject.toLowerCase().includes(String(input.search).toLowerCase())) : [], nextCursor: null });
-      case "thread": return ok({ ref: input.threadRef, subject: threads.find((item) => item.ref === input.threadRef)?.subject ?? "Thread", marker: { ...(threads.find((item) => item.ref === input.threadRef)?.marker ?? marker(String(input.threadRef))), read: true }, messages: [
+      case "thread": return ok({ ref: input.threadRef, subject: threads.find((item) => item.ref === input.threadRef)?.subject ?? "Thread", marker: threads.find((item) => item.ref === input.threadRef)?.marker ?? marker(String(input.threadRef)), unread: false, starred: Boolean(threads.find((item) => item.ref === input.threadRef)?.starred), messages: [
         { ref: "m1", subject: "", from: "Daniel Pop <daniel@example.invalid>", to: ["office@example.invalid"], date: at(-1, 16, 15), body: "Hi,\n\nThe team is preparing for Sunday. Please let me know if you would like to make any changes.\n\nThanks,\nDaniel" },
         { ref: "m2", subject: "", from: "office@example.invalid", to: ["daniel@example.invalid"], date: at(-1, 18, 12), body: "Thanks, Daniel. This is looking good. I will confirm the opening prayer tomorrow." },
       ] });
+      case "updateThread": return ok({ ref: input.threadRef });
       case "marker": return ok(marker(String(input.threadRef), input));
       case "drafts": return ok({ items: [{ ref: "d1", subject: "Rota for December", to: ["team@example.invalid"], body: "" }] });
       case "calendars": return ok({ items: [{ ref: "primary", name: "Personal", primary: true }, { ref: "ministry", name: "Ministry" }], defaultRef: "primary" });

@@ -3,36 +3,36 @@
 import { ListToggleSlot } from "@/components/inbox/inbox-frame";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, MailCheck, MailOpen, MoreHorizontal, Reply, ShieldAlert, Star } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { PersonLink } from "@/components/office/mail/person-link";
+import { MailMessage } from "@/components/office/mail/mail-message";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
-import { memberInitials } from "@/lib/community-members";
-import { OfficeApiError, type MailApi, type Marker, type Message, type ThreadDetail } from "@/lib/office/mail";
+import { OfficeApiError, type Flags, type MailApi, type Marker, type Message, type ThreadDetail } from "@/lib/office/mail";
 import { notify } from "@/lib/toast";
 
 type Load = { status: "loading" } | { status: "error" } | { status: "gone" } | { status: "ready"; data: ThreadDetail };
-type Change = { read?: boolean; starred?: boolean; contactId?: string | null };
 
 /**
- * The open thread: its messages exactly as the mailbox returns them right now (plain text, remote images never load, nothing stored by Harvest), with the
- * Harvest-only read and star markers, the explicit person link and the reply action. A failure shows an error, never invented text.
+ * The open conversation: its messages exactly as the mailbox returns them right now, stacked with the newest (and any unread) open and older ones
+ * folded to a line. Read and star are the mailbox's own flags; the person link is Harvest's. A failure shows an error, never invented text.
  */
-export function MailThread({ tenantId, api, connectionId, threadRef, canReply, onBack, onMarker, onReply, onReconnect, phone = false }: {
+export function MailThread({ tenantId, api, connectionId, threadRef, canReply, onBack, onMarker, onFlags, onReply, onReconnect, phone = false }: {
   tenantId: string; api: MailApi; connectionId: string; threadRef: string; canReply: boolean;
-  onBack: () => void; onMarker: (marker: Marker) => void; onReply: (thread: ThreadDetail, message: Message) => void; onReconnect: () => void;
-  /** Phones (Harvest Mobile M5): the prototype's full-screen message with the star and read actions in a More menu and Reply pinned at the bottom. */
+  onBack: () => void; onMarker: (marker: Marker) => void; onFlags: (threadRef: string, flags: Flags) => void; onReply: (thread: ThreadDetail, message: Message) => void; onReconnect: () => void;
+  /** Phones: the full-screen conversation with the star and read actions in a More menu and Reply pinned at the bottom. */
   phone?: boolean;
 }) {
   const t = useTranslations("OfficeMail"), th = useTranslations("OfficeMail.thread");
-  const [load, setLoad] = useState<Load>({ status: "loading" }), [busy, setBusy] = useState(false);
+  const [load, setLoad] = useState<Load>({ status: "loading" }), [busy, setBusy] = useState(false), [toggled, setToggled] = useState<Record<string, boolean>>({});
   const run = useRef(0), opened = useRef(false), title = useRef<HTMLHeadingElement>(null);
+  // How many messages at the end open on arrival, decided once from whether the conversation was unread then.
+  const [arrived, setArrived] = useState(1);
 
   const read = useCallback(async () => {
     const mine = ++run.current, controller = new AbortController();
@@ -49,25 +49,36 @@ export function MailThread({ tenantId, api, connectionId, threadRef, canReply, o
   }, [api, connectionId, threadRef, onReconnect]);
   useEffect(() => { void Promise.resolve().then(read); const current = run; return () => { current.current++; }; }, [read]);
 
-  const change = useCallback(async (fields: Change, quiet = false) => {
+  const flag = useCallback(async (flags: Flags) => {
     setBusy(true);
     try {
-      const result = await api.marker(connectionId, { threadRef, ...fields });
+      const result = await api.updateThread(connectionId, threadRef, flags);
+      if (result.state !== "available") { notify.error(th("markerFailed")); if (result.state === "reconnect_needed") onReconnect(); return; }
+      setLoad((current) => current.status === "ready" ? { status: "ready", data: { ...current.data, ...flags } } : current);
+      onFlags(threadRef, flags);
+    } catch { notify.error(th("markerFailed")); }
+    finally { setBusy(false); }
+  }, [api, connectionId, threadRef, onFlags, onReconnect, th]);
+
+  const link = useCallback(async (contactId: string | null) => {
+    setBusy(true);
+    try {
+      const result = await api.marker(connectionId, { threadRef, contactId });
       if (result.state !== "available") { notify.error(th("markerFailed")); return result.state === "reconnect_needed" ? onReconnect() : undefined; }
       setLoad((current) => current.status === "ready" ? { status: "ready", data: { ...current.data, marker: result.data } } : current);
       onMarker(result.data);
-      if (!quiet && fields.contactId !== undefined) notify.success(t(fields.contactId ? "person.linkedToast" : "person.unlinkedToast"));
+      notify.success(t(contactId ? "person.linkedToast" : "person.unlinkedToast"));
       return null;
     } catch { notify.error(th("markerFailed")); }
     finally { setBusy(false); }
   }, [api, connectionId, threadRef, onMarker, onReconnect, t, th]);
 
-  // Opening a thread reads it in Harvest. The mailbox's own read state is never touched.
+  // Opening a conversation reads it.
   useEffect(() => {
     if (load.status !== "ready" || opened.current) return;
     opened.current = true;
-    if (!load.data.marker.read) void Promise.resolve().then(() => change({ read: true }, true));
-  }, [load, change]);
+    if (load.data.unread) void Promise.resolve().then(() => { setArrived(2); return flag({ unread: false }); });
+  }, [load, flag]);
 
   const top = phone ? <PhoneDetailHeader title={th("label")} backLabel={th("back")} onBack={onBack} /> : null;
   const skeleton = <div className="flex-1 space-y-4 p-4" role="status" aria-busy="true" aria-label={th("loading")} data-testid="thread-loading"><Skeleton className="h-6 w-1/2" /><Skeleton className="h-24 w-full" /><Skeleton className="h-24 w-full" /></div>;
@@ -77,79 +88,47 @@ export function MailThread({ tenantId, api, connectionId, threadRef, canReply, o
   if (load.status === "error") return <div className="flex flex-1 flex-col">{back}<div className="p-4"><Alert variant="destructive" role="alert" data-testid="thread-error"><AlertDescription className="flex flex-wrap items-center gap-2">{th("failed")}
     <Button type="button" variant="outline" size="responsive" onClick={() => { setLoad({ status: "loading" }); void read(); }}>{t("retry")}</Button></AlertDescription></Alert></div></div>;
 
-  const { data } = load, marker = data.marker, last = data.messages.at(-1);
+  const { data } = load, marker = data.marker, last = data.messages.at(-1), unread = Boolean(data.unread), starred = Boolean(data.starred);
   const person = <PersonLink tenantId={tenantId} contactId={marker.contactId} busy={busy}
-    onLink={async (item) => { const done = await change({ contactId: item.id }); return done === null ? null : t("person.failed"); }}
-    onUnlink={() => void change({ contactId: null })} />;
+    onLink={async (item) => { const done = await link(item.id); return done === null ? null : t("person.failed"); }}
+    onUnlink={() => void link(null)} />;
+  const messages = <div className="divide-y" data-testid="message-list">{data.messages.map((message, index) => {
+    const open = toggled[message.ref] ?? index >= data.messages.length - arrived;
+    return <MailMessage key={message.ref} message={message} open={open} onToggle={() => setToggled((current) => ({ ...current, [message.ref]: !open }))} />;
+  })}</div>;
+  const reply = (className?: string) => <Button type="button" size="responsive" className={className} disabled={!canReply || !last} onClick={() => last && onReply(data, last)} data-testid="reply"><Reply aria-hidden="true" />{th("reply")}</Button>;
+
   if (phone) return <div className="flex min-h-0 flex-1 flex-col" data-testid="thread" data-thread={data.ref}>
     <PhoneDetailHeader title={th("label")} backLabel={th("back")} onBack={onBack} action={<DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild><PhoneRoundButton label={th("actions")} disabled={busy} data-testid="thread-actions"><MoreHorizontal aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuItem className="min-h-11" onSelect={() => void change({ starred: !marker.starred })} data-testid="star-toggle" data-pressed={marker.starred}>
-          <Star className={marker.starred ? "fill-current text-warning" : undefined} aria-hidden="true" />{marker.starred ? th("unstar") : th("star")}</DropdownMenuItem>
-        <DropdownMenuItem className="min-h-11" onSelect={() => void change({ read: !marker.read })} data-testid="read-toggle">
-          {marker.read ? <MailOpen aria-hidden="true" /> : <MailCheck aria-hidden="true" />}{marker.read ? th("markUnread") : th("markRead")}</DropdownMenuItem>
+      <DropdownMenuContent align="end" className="w-56" sheetTitle={th("actions")}>
+        <DropdownMenuItem className="min-h-11" onSelect={() => void flag({ starred: !starred })} data-testid="star-toggle" data-pressed={starred}>
+          <Star className={starred ? "fill-current text-warning" : undefined} aria-hidden="true" />{starred ? th("unstar") : th("star")}</DropdownMenuItem>
+        <DropdownMenuItem className="min-h-11" onSelect={() => void flag({ unread: !unread })} data-testid="read-toggle">
+          {unread ? <MailCheck aria-hidden="true" /> : <MailOpen aria-hidden="true" />}{unread ? th("markRead") : th("markUnread")}</DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>} />
     <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4" data-testid="messages">
       <h2 ref={title} tabIndex={-1} className="flex items-start gap-2 break-words pt-2 text-xl font-semibold tracking-tight outline-none" data-testid="thread-subject">
         <span className="min-w-0 flex-1">{data.subject || t("list.noSubject")}</span>
-        {marker.starred && <Star className="mt-1.5 size-4 shrink-0 fill-current text-warning" role="img" aria-label={t("list.starred")} data-testid="starred-marker" />}</h2>
+        {starred && <Star className="mt-1.5 size-4 shrink-0 fill-current text-warning" role="img" aria-label={t("list.starred")} data-testid="starred-marker" />}</h2>
       <div className="flex flex-wrap items-center gap-2 py-2">{person}</div>
-      <div className="divide-y">{data.messages.map((message) => <PhoneMessage key={message.ref} message={message} />)}</div>
+      {messages}
     </div>
-    <div className="shrink-0 border-t px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
-      <Button type="button" size="responsive" className="w-full rounded-full" disabled={!canReply || !last} onClick={() => last && onReply(data, last)} data-testid="reply"><Reply aria-hidden="true" />{th("reply")}</Button>
-    </div>
+    <div className="shrink-0 border-t px-4 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">{reply("w-full rounded-full")}</div>
   </div>;
   return <div className="flex min-h-0 flex-1 flex-col" data-testid="thread" data-thread={data.ref}>
     <header className="flex flex-wrap items-center gap-2 border-b p-2 md:px-3">
       <Button type="button" variant="ghost" size="icon-responsive" className="md:hidden" aria-label={th("back")} onClick={onBack} data-testid="thread-back"><ArrowLeft aria-hidden="true" /></Button>
       <ListToggleSlot />
       <h2 ref={title} tabIndex={-1} className="min-w-0 flex-1 basis-40 truncate text-base font-semibold outline-none" data-testid="thread-subject">{data.subject || t("list.noSubject")}</h2>
-      <Button type="button" variant="outline" size="icon-responsive" aria-pressed={marker.starred} disabled={busy} aria-label={marker.starred ? th("unstar") : th("star")} onClick={() => void change({ starred: !marker.starred })} data-testid="star-toggle">
-        <Star className={marker.starred ? "fill-current text-warning" : undefined} aria-hidden="true" /></Button>
-      <Button type="button" variant="outline" size="icon-responsive" disabled={busy} aria-label={marker.read ? th("markUnread") : th("markRead")} onClick={() => void change({ read: !marker.read })} data-testid="read-toggle">
-        {marker.read ? <MailOpen aria-hidden="true" /> : <MailCheck aria-hidden="true" />}</Button>
-      <Button type="button" size="responsive" disabled={!canReply || !last} onClick={() => last && onReply(data, last)} data-testid="reply"><Reply aria-hidden="true" />{th("reply")}</Button>
+      <Button type="button" variant="outline" size="icon-responsive" aria-pressed={starred} disabled={busy} aria-label={starred ? th("unstar") : th("star")} onClick={() => void flag({ starred: !starred })} data-testid="star-toggle">
+        <Star className={starred ? "fill-current text-warning" : undefined} aria-hidden="true" /></Button>
+      <Button type="button" variant="outline" size="icon-responsive" disabled={busy} aria-label={unread ? th("markRead") : th("markUnread")} onClick={() => void flag({ unread: !unread })} data-testid="read-toggle">
+        {unread ? <MailCheck aria-hidden="true" /> : <MailOpen aria-hidden="true" />}</Button>
+      {reply()}
     </header>
     <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2">{person}</div>
-    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 md:p-4" data-testid="messages">
-      {data.messages.map((message) => <MessageCard key={message.ref} message={message} />)}
-    </div>
+    <div className="min-h-0 flex-1 overflow-y-auto px-3 md:px-4" data-testid="messages">{messages}</div>
   </div>;
-}
-
-function MessageCard({ message }: { message: Message }) {
-  const th = useTranslations("OfficeMail.thread"), format = useFormatter();
-  const when = message.date && Number.isFinite(Date.parse(message.date)) ? format.dateTime(new Date(message.date), { dateStyle: "medium", timeStyle: "short" }) : null;
-  return <article className="rounded-lg border bg-card p-3" data-testid="message">
-    <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-sm">
-      <dt className="text-muted-foreground">{th("from")}</dt><dd className="min-w-0 break-words font-medium" data-testid="message-from">{message.from}</dd>
-      <dt className="text-muted-foreground">{th("to")}</dt><dd className="min-w-0 break-words">{message.to.join(", ")}</dd>
-    </dl>
-    {when && <time dateTime={message.date} className="mt-1 block text-xs text-muted-foreground">{when}</time>}
-    {message.bodyUnavailable
-      ? <p className="mt-3 text-sm text-muted-foreground" data-testid="body-unavailable">{th("noText")}</p>
-      : <p className="mt-3 whitespace-pre-wrap break-words text-sm" data-testid="message-body">{message.body}</p>}
-  </article>;
-}
-
-/** One message of the full-screen thread on phones (prototype: initials, sender, "To" line with the date, then the text; a rule between messages). */
-function PhoneMessage({ message }: { message: Message }) {
-  const th = useTranslations("OfficeMail.thread"), format = useFormatter();
-  const when = message.date && Number.isFinite(Date.parse(message.date)) ? format.dateTime(new Date(message.date), { dateStyle: "medium", timeStyle: "short" }) : null;
-  return <article className="py-4" data-testid="message">
-    <div className="flex items-start gap-3">
-      <Avatar className="size-9" aria-hidden="true"><AvatarFallback className="text-xs">{memberInitials(message.from.replace(/<[^>]*>/, "").trim() || message.from)}</AvatarFallback></Avatar>
-      <div className="min-w-0 flex-1">
-        <p className="break-words text-sm font-medium" data-testid="message-from">{message.from}</p>
-        <p className="break-words text-xs text-muted-foreground">{th("to")} {message.to.join(", ")}</p>
-        {when && <p className="text-xs text-muted-foreground"><time dateTime={message.date}>{when}</time></p>}
-      </div>
-    </div>
-    {message.bodyUnavailable
-      ? <p className="mt-3 text-sm text-muted-foreground" data-testid="body-unavailable">{th("noText")}</p>
-      : <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed" data-testid="message-body">{message.body}</p>}
-  </article>;
 }

@@ -1,7 +1,7 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/mail/components/mail-list.tsx and mail.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { FileText, Inbox as InboxIcon, Link2, ListFilter, PenSquare, RotateCw, Search, ShieldAlert, Star, TriangleAlert, X } from "lucide-react";
+import { FileText, Inbox as InboxIcon, Link2, Paperclip, ListFilter, PenSquare, RotateCw, Search, ShieldAlert, Star, TriangleAlert, X } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,8 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/empty-state";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { threadTime, type Draft, type ThreadSummary } from "@/lib/office/mail";
+import { threadTime, type Draft, type ListFilter as Filter, type ThreadSummary } from "@/lib/office/mail";
+import { ChipRow } from "@/components/discover/discover-chips";
 import { cn } from "@/lib/utils";
 
 export type ListView<T> = { status: "loading" | "ready" | "error" | "unavailable"; items: T[]; nextCursor: string | null; more: "idle" | "loading" | "error"; partial: boolean };
@@ -18,15 +19,21 @@ export const emptyView = <T,>(): ListView<T> => ({ status: "loading", items: [],
 type Props = {
   mode: "threads" | "drafts"; threads: ListView<ThreadSummary>; drafts: ListView<Draft>; search: string; selected: string | null;
   onSearch: (value: string) => void; onSelect: (ref: string) => void; onLoadMore: () => void; onRetry: () => void; onRefresh: () => void; onCompose: () => void;
-  onFolderPane: () => void; hosted: boolean; folderName: string;
+  onFolderPane: () => void; hosted: boolean; folderName: string; filter: Filter; onFilter: (value: Filter) => void;
 };
+
+/** All, Unread and Starred, asked of the mailbox (never filtered from the page shown). */
+export function MailFilters({ filter, onFilter, className }: { filter: Filter; onFilter: (value: Filter) => void; className?: string }) {
+  const t = useTranslations("OfficeMail.list");
+  return <ChipRow label={t("show")} labelHidden className={className} chips={(["all", "unread", "starred"] as const).map((id) => ({ id, label: t(`show_${id}`), active: filter === id, onSelect: () => onFilter(id) }))} />;
+}
 
 /**
  * The message list: search (debounced, sent to the mailbox's own search), one row per thread with the Harvest-only unread dot, star and person-link
  * markers, honest loading, empty, failure and partial states, and the Drafts view. Rows come straight from the mailbox page; nothing is filtered locally,
  * so a page is never presented as a complete result.
  */
-export function MailList({ mode, threads, drafts, search, selected, onSearch, onSelect, onLoadMore, onRetry, onRefresh, onCompose, onFolderPane, hosted, folderName }: Props) {
+export function MailList({ mode, threads, drafts, search, selected, onSearch, onSelect, onLoadMore, onRetry, onRefresh, onCompose, onFolderPane, hosted, folderName, filter, onFilter }: Props) {
   const t = useTranslations("OfficeMail"), [draft, setDraft] = useState(search);
   const view = mode === "drafts" ? drafts : threads, searching = search.trim().length > 0;
   // Typing searches after a pause; Enter searches at once. The cursor resets in the parent whenever the query changes.
@@ -50,6 +57,7 @@ export function MailList({ mode, threads, drafts, search, selected, onSearch, on
           {(draft || searching) && <InputGroupAddon align="inline-end"><Button type="button" variant="ghost" size="icon-responsive" className="-mr-2" aria-label={t("search.clear")} onClick={() => { setDraft(""); submit(""); }}><X aria-hidden="true" /></Button></InputGroupAddon>}
         </InputGroup>
       </form>}
+      {mode === "threads" && <MailFilters filter={filter} onFilter={onFilter} className="mx-0 px-0" />}
     </div>
 
     <div className="min-h-0 flex-1 md:overflow-y-auto" data-testid="list-scroll">
@@ -83,17 +91,19 @@ function Time({ value }: { value: string | null }) {
 }
 
 function ThreadRow({ item, selected, onSelect }: { item: ThreadSummary; selected: boolean; onSelect: () => void }) {
-  const t = useTranslations("OfficeMail"), unread = !item.marker.read;
+  const t = useTranslations("OfficeMail"), unread = Boolean(item.unread), subject = item.subject || t("list.noSubject"), from = item.from?.join(", ") || subject;
   return <button type="button" onClick={onSelect} aria-current={selected ? "true" : undefined} data-testid="row" data-unread={unread} data-selected={selected} className={cn(row, selected && "bg-accent/70")}>
     <span className="flex w-full items-center gap-2">
-      <span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "font-semibold" : "font-medium")}>
-        {unread && <span className="sr-only">{t("list.unread")} </span>}{item.subject || t("list.noSubject")}</span>
       {unread && <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" data-testid="unread-dot" />}
+      <span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "font-semibold" : "font-medium")}>{unread && <span className="sr-only">{t("list.unread")} </span>}{from}
+        {(item.messageCount ?? 1) > 1 && <span className="ms-1.5 text-xs font-normal text-muted-foreground" data-testid="message-count">{item.messageCount}</span>}</span>
+      {item.hasAttachment && <Paperclip className="size-3.5 shrink-0 text-muted-foreground" role="img" aria-label={t("list.attachment")} />}
       {item.marker.contactId && <Link2 className="size-3.5 shrink-0 text-muted-foreground" aria-label={t("list.linked")} data-testid="linked-marker" />}
-      {item.marker.starred && <Star className="size-3.5 shrink-0 fill-current text-warning" aria-label={t("list.starred")} data-testid="starred-marker" />}
+      {item.starred && <Star className="size-3.5 shrink-0 fill-current text-warning" aria-label={t("list.starred")} data-testid="starred-marker" />}
       <Time value={threadTime(item)} />
     </span>
-    {item.snippet && <span className="line-clamp-2 text-xs text-muted-foreground">{item.snippet}</span>}
+    <span className={cn("w-full truncate text-sm", unread && "font-semibold")} data-testid="row-subject">{subject}</span>
+    {item.snippet && <span className="line-clamp-1 text-xs text-muted-foreground">{item.snippet}</span>}
   </button>;
 }
 

@@ -1,7 +1,7 @@
 /** Harvest-owned: no kit code of its own. It composes approved kit-derived parts (the chat-app ChatListRow, the button-group15 PhoneRoundButton and the tables12 search InputGroup) in the shared PhoneListHead. Layout: the founder's harvest-mobile prototype (office.js mailbox()) under the phone list header rule of 5 Dec 2026; notes in docs/ui-sources.md. */
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Ellipsis, FileText, Inbox as InboxIcon, Link2, Plus, RotateCw, Search, ShieldAlert, Star, TriangleAlert, X } from "lucide-react";
+import { Ellipsis, FileText, Inbox as InboxIcon, Link2, Paperclip, Plus, RotateCw, Search, ShieldAlert, Star, TriangleAlert, X } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -15,13 +15,13 @@ import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneListHead, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { memberInitials } from "@/lib/community-members";
-import { threadTime, type Draft, type ThreadSummary } from "@/lib/office/mail";
+import { threadTime, type Draft, type ListFilter, type ThreadSummary } from "@/lib/office/mail";
 import { cn } from "@/lib/utils";
-import type { ListView } from "@/components/office/mail/mail-list";
+import { MailFilters, type ListView } from "@/components/office/mail/mail-list";
 
 type Props = {
   mode: "threads" | "drafts"; threads: ListView<ThreadSummary>; drafts: ListView<Draft>; search: string; folderName: string;
-  onSearch: (value: string) => void; onSelect: (ref: string) => void; onLoadMore: () => void; onRetry: () => void; onCompose: () => void; onFolderPane: () => void;
+  onSearch: (value: string) => void; onSelect: (ref: string) => void; onLoadMore: () => void; onRetry: () => void; onCompose: () => void; onFolderPane: () => void; filter: ListFilter; onFilter: (value: ListFilter) => void;
 };
 
 /**
@@ -29,7 +29,7 @@ type Props = {
  * folder sheet: folders, refresh, the mailbox) and new message buttons on its row, then the count line naming the open folder; then one chat row per thread (initials, subject and time, a two-line preview, and the Harvest-only person
  * link, star and unread markers). The search works exactly as on desktop (sent to the mailbox's own search after a pause, never filtered locally).
  */
-export function PhoneMailList({ mode, threads, drafts, search, folderName, onSearch, onSelect, onLoadMore, onRetry, onCompose, onFolderPane }: Props) {
+export function PhoneMailList({ mode, threads, drafts, search, folderName, onSearch, onSelect, onLoadMore, onRetry, onCompose, onFolderPane, filter, onFilter }: Props) {
   const t = useTranslations("OfficeMail"), format = useFormatter();
   const view = mode === "drafts" ? drafts : threads, searching = search.trim().length > 0;
   const [draft, setDraft] = useState(search);
@@ -58,6 +58,7 @@ export function PhoneMailList({ mode, threads, drafts, search, folderName, onSea
       <PhoneRoundButton label={t("folderPicker", { name: folderName })} aria-haspopup="dialog" onClick={onFolderPane} data-testid="phone-folder-picker"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton>
       <PhoneRoundButton label={t("compose.new")} onClick={onCompose} data-testid="compose-new" data-list-add=""><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
     </div>
+    {mode === "threads" && <div {...phoneListSlot("chips")} className="min-w-0"><MailFilters filter={filter} onFilter={onFilter} className="mx-0 px-0" /></div>}
     <p data-testid="list-title" className="font-medium text-foreground">{folderName}</p>
     <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">
       {view.status === "ready" && <>{t(mode === "drafts" ? "list.phoneCountDrafts" : "list.phoneCount", { count: loaded, more: view.nextCursor ? "more" : "all" })}</>}
@@ -74,15 +75,16 @@ export function PhoneMailList({ mode, threads, drafts, search, folderName, onSea
       {view.partial && <Alert role="status" data-testid="partial-notice"><TriangleAlert aria-hidden="true" /><AlertDescription>{t("list.partial")}</AlertDescription></Alert>}
       <ul className="flex flex-col divide-y" data-testid="list">
         {mode === "threads" ? threads.items.map((item) => {
-          const unread = !item.marker.read, subject = item.subject || t("list.noSubject");
+          const unread = Boolean(item.unread), subject = item.subject || t("list.noSubject"), from = item.from?.join(", ") || subject;
           return <ChatListRow key={item.ref} active={null} onSelect={() => onSelect(item.ref)} className="-mx-4 px-4 pe-4" buttonClassName="min-h-[4.5rem] items-start gap-3 px-0 py-3"
             nameClassName={cn("text-sm", unread ? "font-semibold" : "font-medium")} buttonProps={{ "data-testid": "row", "data-unread": unread }}
-            avatar={avatar(subject)} time={when(threadTime(item))}
-            name={<>{unread && <span className="sr-only">{t("list.unread")} </span>}{subject}</>}
-            preview={<span className="line-clamp-2 min-w-0 flex-1 text-[13px] leading-snug text-muted-foreground">{item.snippet ?? ""}</span>}
+            avatar={avatar(item.from?.[0] ?? subject)} time={when(threadTime(item))}
+            name={<>{unread && <span className="sr-only">{t("list.unread")} </span>}{from}{(item.messageCount ?? 1) > 1 && <span className="ms-1.5 text-xs font-normal text-muted-foreground" data-testid="message-count">{item.messageCount}</span>}</>}
+            preview={<span className="min-w-0 flex-1"><span className={cn("block truncate text-[13px] text-foreground", unread && "font-semibold")} data-testid="row-subject">{subject}</span><span className="block truncate text-[13px] leading-snug text-muted-foreground">{item.snippet ?? ""}</span></span>}
             trailing={<span className="ms-auto flex shrink-0 items-center gap-1.5 self-start pt-0.5">
               {item.marker.contactId && <Link2 className="size-3.5 text-muted-foreground" role="img" aria-label={t("list.linked")} data-testid="linked-marker" />}
-              {item.marker.starred && <Star className="size-3.5 fill-current text-warning" role="img" aria-label={t("list.starred")} data-testid="starred-marker" />}
+              {item.hasAttachment && <Paperclip className="size-3.5 text-muted-foreground" role="img" aria-label={t("list.attachment")} />}
+              {item.starred && <Star className="size-3.5 fill-current text-warning" role="img" aria-label={t("list.starred")} data-testid="starred-marker" />}
               {unread && <Badge className="size-2.5 min-w-0 rounded-full p-0" aria-hidden="true" data-testid="unread-dot" />}
             </span>} />;
         }) : drafts.items.map((item) => {

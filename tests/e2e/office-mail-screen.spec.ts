@@ -13,6 +13,8 @@ test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
 const shots = process.env.OFFICE_MAIL_SHOTS ?? "docs/screenshots/office-mail";
 const off = process.env.HARVEST_SHELL_MODES === "disabled";
 const subject = "Planning tomorrow’s meeting";
+/** Conversations in the synthetic demo inbox. */
+const inbox = 22;
 
 async function ministry(page: Page, name: string) {
   const response = await page.request.post("/api/workspaces", { headers: { origin }, data: { name, audience: "church" } });
@@ -113,7 +115,7 @@ test("office mail: connect, list, search, thread, markers, person link, drafts, 
   await page.goto(mail);
   await connectGmail(page);
   expect(actions).toEqual(expect.arrayContaining(["startConnect", "finishConnect"]));
-  await expect(rows).toHaveCount(1);
+  await expect(rows).toHaveCount(inbox);
   await expect(rows.first()).toContainText(subject);
   await expect(rows.first()).toHaveAttribute("data-unread", "true");
   const overview = await (await page.request.get(`${api}/office`)).json() as { connections: { id: string; kind: string; platform: string; health: string; send?: string }[] };
@@ -138,10 +140,10 @@ test("office mail: connect, list, search, thread, markers, person link, drafts, 
     expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(35);
     await expect(page.getByTestId("mail").getByTestId("folder-pane")).toHaveCount(0);
   }
-  await pane.getByTestId("folder-archive").click();
+  await pane.getByTestId("folder-trash").click();
   await expect(page.getByTestId("list-empty")).toBeVisible();
   await pane.getByTestId("folder-inbox").click();
-  await expect(rows).toHaveCount(1);
+  await expect(rows).toHaveCount(inbox);
   await closeFolderPane(page);
 
   // ---- Search goes to the mailbox; an empty result is explained and clears ---------------------------------------------------------------------------
@@ -149,24 +151,24 @@ test("office mail: connect, list, search, thread, markers, person link, drafts, 
   await search.fill("zzz-no-match"); await search.press("Enter");
   await expect(page.getByTestId("list-empty")).toContainText("No messages match");
   await page.getByTestId("list-empty").getByRole("button", { name: "Clear search" }).click();
-  await expect(rows).toHaveCount(1);
+  await expect(rows).toHaveCount(inbox);
   await search.fill("agenda");
   await expect(rows).toHaveCount(1);
   expect(page.url()).not.toContain("agenda");
   await search.fill("");
-  await expect(rows).toHaveCount(1);
+  await expect(rows).toHaveCount(inbox);
 
-  // ---- Open the thread by keyboard: read live, marked read in Harvest only -----------------------------------------------------------------------------
+  // ---- Open the thread by keyboard: read live, marked read in the mailbox -----------------------------------------------------------------------------
   await rows.first().focus(); await page.keyboard.press("Enter");
   const thread = page.getByTestId("thread");
   await expect(thread).toBeVisible();
   await expect(thread.getByTestId("thread-subject")).toHaveText(subject);
   await expect(thread.getByTestId("message-body")).toContainText("review the agenda");
-  await expect(thread.getByTestId("message-from")).toHaveText("sender@example.test");
+  await expect(thread.getByTestId("message-from")).toHaveText("Sam Sender");
   await expect(rows.first()).toHaveAttribute("data-unread", "false");
-  await expect.poll(async () => ((await (await page.request.post(`${api}/office`, { headers: { origin }, data: { action: "threads", connectionId: connection.id, input: {} } })).json()) as { data: { items: { marker: { read: boolean } }[] } }).data.items[0].marker.read).toBe(true);
+  await expect.poll(async () => ((await (await page.request.post(`${api}/office`, { headers: { origin }, data: { action: "threads", connectionId: connection.id, input: {} } })).json()) as { data: { items: { unread: boolean }[] } }).data.items[0].unread).toBe(false);
 
-  // ---- Star and read markers are stored and survive a reload -------------------------------------------------------------------------------------------
+  // ---- Star and read are the mailbox's flags and survive a reload -------------------------------------------------------------------------------------------
   await page.setViewportSize({ width: 1280, height: 900 });
   const star = thread.getByTestId("star-toggle");
   await expect(star).toHaveAttribute("aria-pressed", "false");
@@ -177,12 +179,12 @@ test("office mail: connect, list, search, thread, markers, person link, drafts, 
     const request = response.request();
     if (request.method() !== "POST" || new URL(request.url()).pathname !== `${api}/office`) return false;
     const data = request.postDataJSON();
-    return data.action === "marker" && data.input.read === false;
+    return data.action === "updateThread" && data.input.unread === true;
   });
   await thread.getByTestId("read-toggle").click();
   expect((await markedUnread).ok()).toBe(true);
   await expect(rows.first()).toHaveAttribute("data-unread", "true");
-  await expect.poll(async () => ((await (await page.request.post(`${api}/office`, { headers: { origin }, data: { action: "threads", connectionId: connection.id, input: {} } })).json()) as { data: { items: { marker: { read: boolean } }[] } }).data.items[0].marker.read).toBe(false);
+  await expect.poll(async () => ((await (await page.request.post(`${api}/office`, { headers: { origin }, data: { action: "threads", connectionId: connection.id, input: {} } })).json()) as { data: { items: { unread: boolean }[] } }).data.items[0].unread).toBe(true);
   await page.reload();
   await expect(page.getByTestId("thread").getByTestId("star-toggle")).toHaveAttribute("aria-pressed", "true");
   await expect(rows.first().getByTestId("starred-marker")).toBeVisible();

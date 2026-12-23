@@ -14,6 +14,7 @@ type Options = {
   body?: object;
   headers?: Record<string, string>;
 };
+import { safeMailHtml } from "./mail-html";
 const api = "https://zernio.com/api/v1";
 const segment = encodeURIComponent;
 const httpsUrl = z.url({ protocol: /^https$/ }).refine(url => {
@@ -29,10 +30,16 @@ const envelope = <T>(schema: z.ZodType<T>) => z.object({ data: schema });
 const address = z.object({ email: z.string() });
 const addresses = address.array().default([]);
 const subject = z.string().nullish().transform(value => value ?? "");
-const summary = z.object({ id: ref, subject, snippet: z.string().optional(), latestMessageReceivedAt: z.string().nullish(), latestMessageSentAt: z.string().nullish() })
+const summary = z.object({ id: ref, subject, snippet: z.string().optional(), latestMessageReceivedAt: z.string().nullish(), latestMessageSentAt: z.string().nullish(),
+  unread: z.boolean().optional(), starred: z.boolean().optional(), hasAttachment: z.boolean().optional(), messageCount: z.number().int().nonnegative().optional() })
   .transform(({ id, ...rest }) => ({ ref: id, ...rest }));
-const message = z.object({ id: ref, subject, text: z.string().nullish(), html: z.string().nullish(), contentNotRetained: z.boolean().optional(), from: address.nullish(), to: addresses, date: z.string().optional() })
-  .transform(value => ({ ref: value.id, subject: value.subject, body: value.text ?? "", from: value.from?.email ?? "", to: value.to.map(v => v.email), date: value.date, ...((value.contentNotRetained || (value.text == null && value.html)) && { bodyUnavailable: true }) }));
+const attachment = z.object({ id: ref, filename: z.string().max(500).nullish(), mimeType: z.string().max(200).nullish(), size: z.number().nonnegative().nullish() })
+  .transform(value => ({ ref: value.id, name: value.filename ?? "", mimeType: value.mimeType ?? "application/octet-stream", size: value.size ?? 0 }));
+const named_ = z.object({ email: z.string(), name: z.string().nullish() });
+const message = z.object({ id: ref, subject, text: z.string().nullish(), html: z.string().nullish(), contentNotRetained: z.boolean().optional(), from: named_.nullish(), to: addresses, cc: addresses, date: z.string().optional(), attachments: attachment.array().nullish() })
+  .transform(value => ({ ref: value.id, subject: value.subject, body: value.text ?? "", from: value.from?.email ?? "", ...(value.from?.name && { fromName: value.from.name }), to: value.to.map(v => v.email),
+    ...(value.cc.length && { cc: value.cc.map(v => v.email) }), date: value.date, ...(value.html && safeMailHtml(value.html)), ...(value.attachments?.length && { attachments: value.attachments }),
+    ...((value.contentNotRetained || (value.text == null && value.html == null)) && { bodyUnavailable: true }) }));
 const thread = z.object({ id: ref, accountId: ref.optional(), subject,
   messages: z.array(z.object({ id: ref, accountId: ref.optional(), threadId: ref.optional() }).loose()) });
 const draft = z.object({ id: ref, version: ref, to: addresses, subject, text: z.string().nullish() })
@@ -190,8 +197,13 @@ export class ZernioOfficeAdapter implements OfficeProvider {
 
     switch (request.action) {
       case "threads": {
-        const { folderRef, search, cursor, limit } = request.input;
-        return list(summary, await get("/email/threads", { folder: folderRef, searchQueryNative: search, cursor, limit }));
+        const { folderRef, search, cursor, limit, unread, starred } = request.input;
+        return list(summary, await get("/email/threads", { folder: folderRef, searchQueryNative: search, cursor, limit, unread: unread === undefined ? undefined : String(unread), starred: starred === undefined ? undefined : String(starred) }));
+      }
+      case "updateThread": {
+        const { threadRef, ...change } = request.input;
+        await this.call(credential, `/email/threads/${segment(threadRef)}`, { method: "PATCH", body: { accountId, ...change } });
+        return available({ ref: threadRef });
       }
       case "thread": return available(await this.thread(credential, account, request.input.threadRef));
       case "folders": return list(named, await get("/email/folders"));
