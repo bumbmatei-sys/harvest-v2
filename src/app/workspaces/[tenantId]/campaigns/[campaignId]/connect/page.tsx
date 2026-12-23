@@ -94,7 +94,8 @@ export default async function ConnectLinksPage({ params }: { params: Promise<{ t
         <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
         <p className="text-sm text-muted-foreground">{t("description")}</p>
       </div>
-      <div className="flex flex-wrap gap-2">{permissions.publish && syntheticIntakeEnabled() && <Button asChild variant="outline" className="min-h-11"><Link href={`${root}/forms`}>{intakeT("settingsLink")}</Link></Button>}{data.permissions.manage && <CreateLinkDialog endpoint={api} formVersions={data.formVersions} />}</div>
+      <div className="flex flex-wrap gap-2">{permissions.publish && syntheticIntakeEnabled() && <Button asChild variant="outline" className="min-h-11"><Link href={`${root}/forms`}>{intakeT("settingsLink")}</Link></Button>}{data.permissions.manage && <CreateLinkDialog endpoint={api} formVersions={data.formVersions}
+        newForm={syntheticIntakeEnabled() ? permissions.publish ? "allowed" : "no-right" : undefined} />}</div>
     </div>
     <Alert><Info aria-hidden="true" /><AlertDescription>{syntheticIntakeEnabled()?intakeT("adminNotice"):t("responsesNotice")}</AlertDescription></Alert>
     {!data.permissions.publish && <p className="text-sm text-muted-foreground">{t("viewerNote")}</p>}

@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId, useState, useRef } from "react";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useTranslations } from "next-intl";
 import { ArrowLeft, ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
@@ -20,6 +20,7 @@ import { campaignLanding, starterResources } from "@/lib/connect-public";
 import { sameLandingDefinition, landingDefinition, type LandingCard, type LandingDefinition } from "@/lib/connect-landing";
 import type { IntakeManifest } from "@/lib/connect-intake";
 import type { EditableLanding } from "@/server/connect-landing";
+import { useBackFromTab } from "@/hooks/use-back-from-tab";
 
 export function LandingEditor({ initial, endpoint, backHref, manifest, communityPicker = false }: { initial: EditableLanding; endpoint: string; backHref: string; manifest: IntakeManifest | null;
   /** C20: offer the "Recommended community" choice (communities are switched on). */
@@ -33,6 +34,15 @@ export function LandingEditor({ initial, endpoint, backHref, manifest, community
   const recommended = data.communities.find((c) => c.id === communityId);
   const dirty = !sameLandingDefinition(definition, data.definition);
   const { destination, setDestination, leave } = useUnsavedChangesGuard(dirty || busy !== null);
+  // "New community" opens in another tab; back here, read the list again and choose the one that became available.
+  const before = useRef<Set<string> | null>(null);
+  const leftForNewCommunity = useBackFromTab(async () => {
+    const result = await request<EditableLanding>(endpoint, { method: "GET" });
+    if (!result.ok || !before.current) return;
+    setData((current) => ({ ...current, communities: result.data.communities }));
+    const made = result.data.communities.find((c) => !before.current!.has(c.id));
+    if (made) { before.current = null; setCommunityId(made.id); }
+  });
   async function persist(publish: boolean) {
     setError(""); setNotice("");
     if (!publish && !landingDefinition.safeParse(definition).success) { setError(t("invalid")); return; }
@@ -99,7 +109,10 @@ export function LandingEditor({ initial, endpoint, backHref, manifest, community
               <NativeSelectOption value="">{t("noCommunity")}</NativeSelectOption>
               {communityId && !recommended && <NativeSelectOption value={communityId} disabled>{t("communityUnavailable")}</NativeSelectOption>}
               {data.communities.map((c) => <NativeSelectOption key={c.id} value={c.id}>{c.name}</NativeSelectOption>)}
-            </NativeSelect></Field>}
+            </NativeSelect>
+            <Button asChild variant="outline" className="min-h-11 self-start"><a href={`${backHref.split("/campaigns/")[0]}/communities`} target="_blank" rel="noopener" data-create-new=""
+              onClick={() => { before.current = new Set(data.communities.map((c) => c.id)); leftForNewCommunity(); }}><Plus aria-hidden="true" />{t("newCommunity")}</a></Button>
+            <FieldDescription>{t("newCommunityHelp")}</FieldDescription></Field>}
           <p className="text-sm text-muted-foreground">{t("publicationHelp")}</p>
           <div className="flex flex-wrap gap-3"><Button type="submit" disabled={!dirty} className="min-h-11">{t(busy === "save" ? "saving" : "save")}</Button>
             {data.permissions.publish && <Button type="button" variant="outline" className="min-h-11" disabled={dirty || data.revision === 0 || data.published?.revision === data.revision} onClick={() => void persist(true)}>{t(busy === "publish" ? "publishing" : "publish")}</Button>}

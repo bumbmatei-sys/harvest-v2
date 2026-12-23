@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
 import { listMinistryConnectLinks } from "@/server/connect-ministry";
+import { syntheticIntakeEnabled } from "@/server/connect-intake-mode";
 import { pageSession } from "@/server/page-session";
 import { AccessError } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
@@ -27,7 +28,8 @@ export default async function ConnectLinksListPage({ params, searchParams }: { p
     .catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!data) return <AccessState />;
   const create = data.permissions.manage
-    ? <CreateLinkDialog endpoint={{ tenantId }} campaigns={data.campaigns} formVersions={data.formVersions} phoneTrigger /> : undefined;
+    ? <CreateLinkDialog endpoint={{ tenantId }} campaigns={data.campaigns} formVersions={data.formVersions} phoneTrigger
+      newForm={syntheticIntakeEnabled() ? data.permissions.publish ? "allowed" : "no-right" : undefined} /> : undefined;
   return <PhoneListHead className="min-w-0 space-y-6">
     <div {...phoneListFlat} className="flex flex-wrap items-end justify-between gap-3">
       <div {...phoneListFlat} className="min-w-0">
