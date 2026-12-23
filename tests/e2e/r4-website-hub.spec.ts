@@ -48,9 +48,9 @@ test("Website on phones: the ministry page, Link in bio and the Journal, each op
   await audit(page, "website");
   await expectToolScreen(page, "Website");
 
-  await main.getByRole("searchbox", { name: "Search website…" }).fill("journal");
+  await main.getByRole("searchbox", { name: "Search pages…" }).fill("journal");
   await expect(rows).toHaveCount(1);
-  await main.getByRole("searchbox", { name: "Search website…" }).fill("");
+  await main.getByRole("searchbox", { name: "Search pages…" }).fill("");
 
   await page.goto(`${root}/site`);
   await main.locator('[data-website-row="page"] a').click();
