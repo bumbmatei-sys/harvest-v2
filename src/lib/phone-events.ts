@@ -1,9 +1,10 @@
 import type { PhoneEvent } from "@/components/communities/phone/events";
+import { formatClock } from "./clock";
 import { eventPhase, formatLongDay, type EventItem } from "./event-view";
 
 /** The community phone Events screen's rows from the member event list (shared by the community Events tab and the free app's Events tab). */
-export function toPhoneEvents(events: readonly EventItem[], now: number, locale: string): PhoneEvent[] {
-  const time = (value: string, timeZone: string) => new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hour12: false, timeZone }).format(new Date(value));
+export function toPhoneEvents(events: readonly EventItem[], now: number, locale: string, /** The person's clock convention (`clockLocale`). */ clocks: string): PhoneEvent[] {
+  const time = (value: string, timeZone: string) => formatClock(new Date(value), clocks, timeZone);
   // The list line: today and the next six calendar days where the event happens by weekday, otherwise day and month; the year only when it isn't this one.
   const when = (value: string, timeZone: string) => {
     const start = new Date(value), format = (options: Intl.DateTimeFormatOptions, date = start) => new Intl.DateTimeFormat(locale, { ...options, timeZone }).format(date);

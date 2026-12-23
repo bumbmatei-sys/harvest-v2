@@ -14205,7 +14205,19 @@
       "leaveBody": "Your latest changes aren't saved.",
       "stay": "Stay",
       "leave": "Leave"
-    }
+    },
+    "title": "My notes",
+    "empty": "No notes yet",
+    "emptyDescription": "Notes you write on lessons appear here.",
+    "unavailable": "Course no longer available",
+    "open": "Open lesson",
+    "updated": "Updated {date, date, medium}",
+    "choose": "No note open",
+    "chooseDescription": "Choose one on the left, or write a new one.",
+    "lessonNote": "Lesson note",
+    "emptyDesktopDescription": "Write one with New note.",
+    "folderPill": "Folder: {name}",
+    "emptyFolder": "No notes in this folder"
   },
   "Library": {
     "views": "Resource views",
@@ -16258,6 +16270,10 @@
     "verseLabel": "Verse",
     "bookmarked": "Bookmarked",
     "hasReflection": "Has a reflection",
+    "highlightVerse": "Highlight {reference}",
+    "highlightAVerse": "Highlight a verse",
+    "addNote": "Add a note",
+    "tapVerse": "Tap the verse you want.",
     "search": "Search the Bible",
     "more": "More",
     "fontsAndSettings": "Fonts & settings",

@@ -45,7 +45,7 @@ beforeAll(async () => {
 afterAll(async () => { await pool?.end(); await f?.close(); });
 
 let serial = 0;
-const deps = (codes: string[]): EmailChangeDeps => ({ hash: (email, code) => createHash("sha256").update(email + code).digest("hex"), send: async (_email, code) => { codes.push(code); }, notify: async () => {} });
+const deps = (codes: string[]): EmailChangeDeps => ({ hash: (email, code) => createHash("sha256").update(email + code).digest("hex"), send: async (_email, code) => { codes.push(code); }, notify: async () => undefined });
 async function person() {
   const id = `race-person-${++serial}`;
   await f.admin.query("insert into users(id,name,email,email_verified) values ($1,'Synthetic person',$2,true)", [id, `${id}@example.invalid`]);

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Bell, CalendarDays, Check, ChevronLeft, ChevronRight, Plus } from "lucide-react";
+import { Bell, CalendarDays, Check, ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { addDays, dayOf, isDay, reminderSavedEvent, localDay, localTime, sortItems, weekOf, windowAround, withinWindow, type CalendarItem } from "@/lib/personal-calendar";
 import { request } from "@/hooks/use-request";
@@ -19,6 +19,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type View = "day" | "week";
@@ -28,7 +29,7 @@ type View = "day" | "week";
  * Week, and that day's (or week's) items: the events the person is going to and their private reminders. A reminder opens a sheet to mark it done or delete it; the plus
  * adds one. Events read through each joined community's member event list; reminders are the person's own (`/api/account/reminders`, row-level security by user).
  */
-export function PersonalCalendar() {
+export function PersonalCalendar({ clocks = "en-US" }: { /** The person's clock convention (`clockLocale`). */ clocks?: string } = {}) {
   const t = useTranslations("MyCalendar"), shell = useTranslations("ComponentsAppShell"), locale = useLocale(), settings = useApplicationSettings("calendar");
   const [today, setToday] = useState<string | null>(null), [day, setDay] = useState<string | null>(null), [view, setView] = useState<View>("day");
   const [loaded, setLoaded] = useState<{ range: { from: string; to: string }; data: Loaded; stale: boolean } | "error" | null>(null);
@@ -72,6 +73,8 @@ export function PersonalCalendar() {
   const week = weekOf(day), shown = items.filter((item) => wanted ? `${item.title} ${item.place ?? ""}`.toLocaleLowerCase().includes(wanted) : view === "week" ? week.includes(item.day) : item.day === day);
   const open = items.find((item) => item.key === openKey) ?? null;
   const fmt = (value: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, options).format(new Date(`${value}T12:00:00`));
+  // An item's time (HH:MM) in the person's own clock.
+  const clock = (time: string | null) => time && new Intl.DateTimeFormat(clocks, { hour: "numeric", minute: "2-digit" }).format(new Date(`2000-01-01T${time}:00`));
   const move = (days: number) => setDay(days === 0 ? today : addDays(day, days));
   async function write(body: Record<string, unknown>) {
     setBusy(true); setError("");
@@ -91,7 +94,7 @@ export function PersonalCalendar() {
   const openNew = () => { setError(""); setAdding(true); };
   const groupTitle = wanted ? t("results") : view === "week" ? t("thisWeek") : fmt(day, { weekday: "short", month: "short", day: "numeric" });
   const rowOf = (item: CalendarItem) => {
-    const subtitle = [item.kind === "prayer" ? t("prayer") : null, fmt(item.day, { weekday: "short", month: "short", day: "numeric" }), item.time, item.place].filter(Boolean).join(" · ");
+    const subtitle = [item.kind === "prayer" ? t("prayer") : null, fmt(item.day, { weekday: "short", month: "short", day: "numeric" }), clock(item.time), item.place].filter(Boolean).join(" · ");
     const done = item.kind === "prayer" || !!item.done;
     return <ToolRow key={item.key} app={item.kind === "event" ? phoneAppPresentation("events") : item.kind === "prayer" ? phoneAppPresentation("prayer") : { icon: Bell, tone: "violet" }}
       title={item.title} titleClassName={item.done ? "line-through opacity-60" : undefined} subtitle={subtitle}
@@ -111,6 +114,11 @@ export function PersonalCalendar() {
           <PhoneRoundButton label={t("newEvent")} className="max-lg:hidden" onClick={openNew}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
         </div>
       </div>
+      {/* Desktop: the search the phone header offers. */}
+      <InputGroup className="h-11 max-lg:hidden" data-desktop-search="">
+        <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+        <InputGroupInput type="search" aria-label={t("search")} placeholder={t("searchPlaceholder")} value={query} onChange={(event) => setQuery(event.target.value)} />
+      </InputGroup>
       <div role="group" aria-label={t("weekLabel")} className="grid grid-cols-7 gap-1" data-calendar-week>
         {week.map((value) => {
           const has = items.some((item) => item.day === value), selected = value === day;
@@ -138,7 +146,7 @@ export function PersonalCalendar() {
     <PhoneSheet open={!!open} onOpenChange={(next) => { if (!next && !busy) { setOpenKey(null); setError(""); } }}>
       {open && <PhoneSheetContent title={open.title} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-calendar-detail>
         <div className="flex flex-col gap-3 pb-2">
-          <SheetPanel><p className="text-sm">{[fmt(open.day, { weekday: "long", month: "long", day: "numeric" }), open.time].filter(Boolean).join(" · ")}</p></SheetPanel>
+          <SheetPanel><p className="text-sm">{[fmt(open.day, { weekday: "long", month: "long", day: "numeric" }), clock(open.time)].filter(Boolean).join(" · ")}</p></SheetPanel>
           <p className="text-muted-foreground text-xs">{t("private")}</p>
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
           <Button type="button" disabled={busy} className={sheetPrimary}
