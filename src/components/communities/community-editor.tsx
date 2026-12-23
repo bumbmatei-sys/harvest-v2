@@ -42,7 +42,7 @@ import { Switch } from "@/components/ui/switch";
 import { MemberInviteSetting } from "@/components/communities/member-invite-setting";
 import { SupportAccessSwitch } from "@/components/communities/support-access-switch";
 import { SearchableSelect } from "@/components/searchable-select";
-import { NameDialog } from "@/components/docs/name-dialog";
+import { NameSheet } from "@/components/quick-create/name-sheet";
 import { forumLimits } from "@/lib/forum";
 import { cn } from "@/lib/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -280,7 +280,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
               onChange={(value) => set("introCategoryId", value ?? null)} options={allCategories.map((c) => ({ value: c.id, label: c.emoji ? `${c.emoji} ${c.name}` : c.name }))}
               allLabel={t("noIntroCategory")} placeholder={t("noIntroCategory")} searchLabel={t("searchCategories")} emptyLabel={t("noCategoryMatch")}
               createNew={writable ? { label: t("newCategory"), onSelect: (name) => setNewCategory(name) } : undefined} />
-            <NameDialog open={newCategory !== null} onOpenChange={(open) => !open && setNewCategory(null)} title={t("newCategory")} label={t("categoryName")}
+            <NameSheet open={newCategory !== null} onOpenChange={(open) => !open && setNewCategory(null)} title={t("newCategory")} label={t("categoryName")}
               initial={newCategory ?? ""} maxLength={forumLimits.categoryName} submitLabel={t("createCategory")} onSubmit={createCategory} /></Field>
         </CardContent></Card>}
       {step === "people" && !writable && <p className="text-sm text-muted-foreground">{t("membersManagersOnly")}</p>}

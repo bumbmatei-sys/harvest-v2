@@ -21,7 +21,7 @@ import { sameLandingDefinition, landingDefinition, type LandingCard, type Landin
 import type { IntakeManifest } from "@/lib/connect-intake";
 import type { EditableLanding } from "@/server/connect-landing";
 import { SearchableSelect } from "@/components/searchable-select";
-import { NameDialog } from "@/components/docs/name-dialog";
+import { NameSheet } from "@/components/quick-create/name-sheet";
 import { communitySlugPattern, suggestSlug } from "@/lib/community-editor";
 
 export function LandingEditor({ initial, endpoint, backHref, manifest, communityPicker = false }: { initial: EditableLanding; endpoint: string; backHref: string; manifest: IntakeManifest | null;
@@ -117,7 +117,7 @@ export function LandingEditor({ initial, endpoint, backHref, manifest, community
               searchLabel={t("searchCommunities")} emptyLabel={t("noCommunityMatch")} options={data.communities.map((c) => ({ value: c.id, label: c.name }))}
               createNew={data.permissions.newCommunity ? { label: t("newCommunity"), onSelect: (name) => setNewCommunity(name) } : undefined} />
             {recommended && !recommended.live && <FieldDescription>{t("communityNotPublic")}</FieldDescription>}
-            <NameDialog open={newCommunity !== null} onOpenChange={(open) => !open && setNewCommunity(null)} title={t("newCommunity")} label={t("communityName")}
+            <NameSheet open={newCommunity !== null} onOpenChange={(open) => !open && setNewCommunity(null)} title={t("newCommunity")} label={t("communityName")}
               initial={newCommunity ?? ""} submitLabel={t("createCommunity")} onSubmit={createCommunity} /></Field>}
           <p className="text-sm text-muted-foreground">{t("publicationHelp")}</p>
           <div className="flex flex-wrap gap-3"><Button type="submit" disabled={!dirty} className="min-h-11">{t(busy === "save" ? "saving" : "save")}</Button>

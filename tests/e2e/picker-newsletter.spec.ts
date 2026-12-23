@@ -65,3 +65,19 @@ test("sign-up form dialog, its settings and the send step: a list is made on the
   await newList(page, "Youth letter");
   await expect(page.locator("[data-send-step]").getByRole("checkbox", { name: "Youth letter" })).toBeChecked();
 });
+
+test("phone: an empty Automations page starts one in the bottom drawer, and an empty picker says nothing until a search fails", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const tenant = await ministry(page);
+  await page.goto(`/workspaces/${tenant}/newsletter/automations`);
+  await page.locator("[data-slot=empty]").getByRole("button", { name: "New automation" }).click();
+  const drawer = page.locator('[data-slot=phone-sheet][data-quick-create="automation"]');
+  await expect(drawer).toBeVisible();
+  await drawer.locator("#auto-list").click();
+  await expect(page.locator("[data-create-new]")).toBeVisible();
+  await expect(page.getByText("No lists yet.")).toHaveCount(0);
+  await expect(page.getByText("No match")).toHaveCount(0);
+  await page.getByRole("combobox", { name: "List" }).and(page.locator("input")).fill("zzz");
+  await expect(page.getByText("No match")).toBeVisible();
+});

@@ -29,7 +29,7 @@ export function QuickSheet({ long = false, context, secondary, title, submitLabe
   const wide = useMediaQuery("(min-width: 1024px)");
   const desktop = !useFormLayout(true, !wide);
   const change = (open: boolean) => { if (!open && !busy) onClose(); };
-  const body = <form className={quickFormClass} noValidate={false} onSubmit={(event) => { event.preventDefault(); onSubmit(new FormData(event.currentTarget)); }}>
+  const body = <form className={quickFormClass} noValidate={false} onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); onSubmit(new FormData(event.currentTarget)); }}>
         {context && <p data-quick-context="" className="text-muted-foreground text-xs">{context}</p>}
         {children}
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}

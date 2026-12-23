@@ -496,7 +496,8 @@
     "createQr": "QR code",
     "applicationSettings": "Application settings",
     "allMinistries": "All ministries",
-    "readingPlans": "Reading plans"
+    "readingPlans": "Reading plans",
+    "noMatch": "No match"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",

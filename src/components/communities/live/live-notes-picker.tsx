@@ -87,7 +87,7 @@ export function LiveNotesPicker({ tenantId, open, chosen, onOpenChange, onChoose
             {docs === null ? <div className="flex justify-center py-6" aria-busy="true"><Spinner /></div>
               : docs === "error" ? <p className="py-6 text-center text-sm text-muted-foreground" role="status">{t("failed")}</p>
                 : <>
-                  <CommandEmpty>{t("noMatch")}</CommandEmpty>
+                  {query.trim() && <CommandEmpty>{t("noMatch")}</CommandEmpty>}
                   <CommandGroup>
                     {docs.map((doc) => {
                       const on = selected ? selected.id === doc.id : chosen === doc.id;

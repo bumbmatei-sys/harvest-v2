@@ -10,7 +10,7 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { SearchableSelect } from "@/components/searchable-select";
-import { NameDialog } from "@/components/docs/name-dialog";
+import { NameSheet } from "@/components/quick-create/name-sheet";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { useRequest } from "@/hooks/use-request";
 import { locales } from "@/i18n/locale";
@@ -87,7 +87,7 @@ export function CreateLinkDialog({ endpoint, formVersions, campaigns, canNewForm
             <FieldDescription id={`${id}-form-help`}>{t("formHelp")}</FieldDescription></Field>
         </FieldGroup>
       </form>
-      <NameDialog open={newForm !== null} onOpenChange={(value) => !value && setNewForm(null)} title={t("newForm")} label={t("formName")}
+      <NameSheet open={newForm !== null} onOpenChange={(value) => !value && setNewForm(null)} title={t("newForm")} label={t("formName")}
         initial={newForm ?? ""} maxLength={200} submitLabel={t("createForm")} onSubmit={createForm} />
       <DialogFooter>
         <DialogClose asChild><Button type="button" variant="ghost" className="min-h-11" disabled={busy}>{t("cancel")}</Button></DialogClose>
