@@ -23,6 +23,7 @@ import { appsFromGroups, ministryAppIds } from "@/lib/phone-apps";
 import { userKey } from "@/lib/scroll-memory";
 import { MinistryPhoneDock } from "@/components/phone-nav/ministry-dock";
 import { PhoneNotifications } from "@/components/phone-nav/notifications-button";
+import { useRequestCount } from "@/components/inquiries/use-request-count";
 import { PhoneBackButton, PhonePageTitle, PhoneSearch, PhoneSectionPills, phoneDockPadding } from "@/components/phone-nav/phone-nav";
 import { ScrollMemory } from "@/components/scroll-memory";
 import { RouteSkeleton } from "@/components/route-skeleton";
@@ -334,7 +335,7 @@ function ModeNavigation({ selected, workspace, pathname, features, create, annou
  * The unified menu's sidebar (founder direction, 17 Dec 2026): Create, the Discover shortcut, then the five destinations with their sections. It replaces
  * the three-mode switcher and its per-mode groups; the editor and page-owned contextual sidebars still take the list over exactly as they did.
  */
-function UnifiedNavigationView({ nav, create, header, search, ministryName }: { nav: UnifiedNavigation; create: PhoneCreateGroup[]; ministryName?: string; header?: React.ReactNode; search?: React.ReactNode }) {
+function UnifiedNavigationView({ nav, create, header, search, ministryName, openRequests }: { nav: UnifiedNavigation; create: PhoneCreateGroup[]; ministryName?: string; openRequests: number; header?: React.ReactNode; search?: React.ReactNode }) {
   const t = useTranslations("ComponentsAppShell");
   const { editor, editing, portal, contextual } = useSidebarSwap(true);
   const entries = <nav id={modeNavId} aria-label={t("workspaceNavigation")} data-unified-nav="">
@@ -342,7 +343,7 @@ function UnifiedNavigationView({ nav, create, header, search, ministryName }: { 
     <SidebarCreate groups={create} ministryName={ministryName} />
     <div data-mode-entries="">
       <SidebarGroup className="px-[13px] py-0 group-data-[collapsible=icon]:mt-0 group-data-[collapsible=icon]:px-0"><SidebarMenu className="gap-0.5" data-sidebar-sections="">
-        {nav.destinations.map((destination) => <DestinationGroup key={destination.id} destination={destination} label={t(destination.label)} sections={destination.sections.map((section) => ({ id: section.id, label: t(section.label), href: section.href, active: section.active }))} />)}
+        {nav.destinations.map((destination) => <DestinationGroup key={destination.id} destination={destination} label={t(destination.label)} sections={destination.sections.map((section) => ({ id: section.id, label: section.id === "requests" && openRequests > 0 ? t("navRequestsCount", { count: openRequests }) : t(section.label), href: section.href, active: section.active }))} />)}
       </SidebarMenu></SidebarGroup>
     </div>
     {nav.discover && <SidebarGroup className="mt-3 px-[13px] py-0 group-data-[collapsible=icon]:mt-0 group-data-[collapsible=icon]:px-0"><SidebarMenu className="gap-px group-data-[collapsible=icon]:gap-0.5" data-sidebar-top="">
@@ -357,7 +358,7 @@ function UnifiedNavigationView({ nav, create, header, search, ministryName }: { 
 }
 /** The breadcrumb separator between the destination and the open page (a machine value, not copy). */
 const breadcrumbSlash = "/";
-export function AppShell({ children, workspaces, selected, email, name, brandTheme = "original", defaultOpen = true, features = [], header, modeSwitcher = false, unifiedNav = false, memoryUser, homeFavorites = null, messageCommunities = [], ministryLogo = null, phoneMenu = false, assistant = false, settings = {} }: {
+export function AppShell({ children, workspaces, selected, email, name, brandTheme = "original", defaultOpen = true, features: serverFeatures = [], header, modeSwitcher = false, unifiedNav = false, memoryUser, homeFavorites = null, messageCommunities = [], ministryLogo = null, phoneMenu = false, assistant = false, settings = {} }: {
   features?: readonly NavFeature[]; header?: AppShellHeaderSlots;
   /** What the Settings pop-up can offer beyond the account: set by pages that know (workspace layout, profile). */
   settings?: ShellSettings;
@@ -388,6 +389,9 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
   const [navigationContainer, setNavigationContainer] = useState<HTMLElement | null>(null);
   const paneSwitches = useMemo(() => ({ assistant }), [assistant]);
   const workspace = workspaces.find((item) => item.tenantId === selected);
+  // "Requests" appears only for an owner or admin of a ministry that receives them; the number is the list's own open ones.
+  const openRequests = useRequestCount(selected, serverFeatures.includes("churchRequests") && (workspace?.role === "owner" || workspace?.role === "admin"));
+  const features = useMemo(() => openRequests === null ? serverFeatures.filter((feature) => feature !== "churchRequests") : serverFeatures, [serverFeatures, openRequests]);
   // Check-ins waiting on this device belong to one ministry: opening another ministry deletes them (founder decision, 9 Dec 2026).
   useEffect(() => { if (selected) void clearCheckInsForOtherMinistry(selected); }, [selected]);
   // The email itself never shows in the row (screens are checked for it); without a name the row keeps the part before the @.
@@ -458,7 +462,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
             <span className="text-[17px] font-semibold text-sidebar-accent-foreground group-data-[collapsible=icon]:sr-only">{t("harvest")}</span>
           </Link></SidebarMenuButton></SidebarMenuItem></SidebarMenu>
         </SidebarHeader>}
-        {unified && selected ? <UnifiedNavigationView nav={unified} create={allCreate} ministryName={workspace?.name}
+        {unified && selected ? <UnifiedNavigationView openRequests={openRequests ?? 0} nav={unified} create={allCreate} ministryName={workspace?.name}
           header={<MinistryHeader ministries={pictured} selected={selected} name={workspace?.name ?? ""} logoUrl={ministryLogo} />}
           search={phone ? <DesktopSearch tabs={phone.tabs} tenantId={selected} apps={searchApps} /> : null} />
         : modeSwitcher && selected ? <ModeNavigation selected={selected} workspace={workspace} pathname={pathname} features={features} create={createGroups} announce={setAnnouncement} />
@@ -489,7 +493,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
         {phoneShell && !pills && <PhoneBackButton fallback={phone ? phone.section?.href ?? phone.tab?.href ?? `/workspaces/${selected}` : "/"} />}
         {phone && pills && !unifiedPhone && <div data-phone-account className="flex shrink-0 lg:hidden"><ShellAccountMenu phone email={email} name={displayName} workspaces={pictured} selected={selected} busy={busy} container={null} side="bottom" onSignOut={() => void signOut()} /></div>}
         {/* The prototype's one-row header (founder, 18 Dec 2026): the profile menu, the open destination as the title, the bell and search on the right; the section pills drop to their own plain row under it. */}
-        {phone && pills && unifiedPhone && workspace && selected && <PhoneHeaderRow home={compactActive === "home"} pages={compactPages.map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: t(page.label) }))} title={pathname.endsWith("/browser") ? t("phoneApps.browser") : compactActive ? t(`phoneApps.${compactActive}` as never) : ""} ministryName={workspace.name} ministries={pictured} selected={selected} tenantId={workspace.tenantId} name={displayName} email={email} busy={busy} onSignOut={() => void signOut()} />}
+        {phone && pills && unifiedPhone && workspace && selected && <PhoneHeaderRow home={compactActive === "home"} pages={compactPages.map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: page.id === "churchRequests" && openRequests ? t("navRequestsCount", { count: openRequests }) : t(page.label) }))} title={compactPages.some((page) => page.id === "churchRequests" && page.active) ? t("navRequests") : pathname.endsWith("/browser") ? t("phoneApps.browser") : compactActive ? t(`phoneApps.${compactActive}` as never) : ""} ministryName={workspace.name} ministries={pictured} selected={selected} tenantId={workspace.tenantId} name={displayName} email={email} busy={busy} onSignOut={() => void signOut()} />}
         <SidebarTrigger size="icon-responsive" className={cn("shrink-0", phoneShell && "max-lg:hidden")} />
         <Breadcrumb className={cn("min-w-0", phoneShell && "max-lg:hidden")}><BreadcrumbList className="flex-nowrap text-[13px]">
           {workspace && <><BreadcrumbItem className="min-w-0"><BreadcrumbLink asChild className="truncate"><IntentLink href={homeHref}>{workspace.name}</IntentLink></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /></>}

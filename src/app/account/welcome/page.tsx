@@ -96,10 +96,10 @@ export default async function Welcome({searchParams}:{searchParams:Promise<{from
  return <PublicFrame personal notice={false} {...frame}><div className="max-lg:hidden">{welcome}</div><div className="lg:hidden">{await personalHome({userId:session.user.id,name:profile.name,title:t("welcomeTitle"),extras,hasExtras,phone,serving})}</div></PublicFrame>;
 }
 
-/** The home church row: its name and logo, or null ("Find a church"), also when the read fails. It opens the churches screen until a church has its own page. */
+/** The home church row: its name and logo, or null ("Find a church"), also when the read fails. It opens the church's own page, else the churches screen. */
 async function myChurch(db:ReturnType<typeof getDb>,userId:string){
  const church=await homeChurch(db,userId).catch(()=>null);
- return church&&{name:church.name,href:"/account/churches",logoUrl:church.logo};
+ return church&&{name:church.name,href:`/account/churches/${church.id}`,logoUrl:church.logo};
 }
 
 /**

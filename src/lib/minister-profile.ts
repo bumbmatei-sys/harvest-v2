@@ -1,11 +1,12 @@
 import { z } from "zod";
+import { denominations } from "./ministry-profile";
 
 /** A person's opt-in minister profile (U06, PRD DIR-02). Coarse facts only: there is no field for a phone, email, address, pin or calendar. */
 export const ministerRoles = ["pastor", "evangelist", "missionary", "teacher", "worship_leader", "musician", "speaker", "worker", "volunteer"] as const;
 export const ministerVisibilities = ["hidden", "churches", "public"] as const;
 export const ministerAvailabilities = ["available", "limited", "not_accepting"] as const;
 export const ministerTerms = ["volunteer", "honorarium", "paid"] as const;
-export const ministerLimits = { displayName: 80, skills: 12, skill: 40, languages: 10, about: 1000, experience: 1500, region: 60 } as const;
+export const ministerLimits = { displayName: 80, skills: 12, skill: 40, languages: 10, about: 1000, experience: 1500, region: 60, denomination: 60 } as const;
 
 /** ISO 639-1 codes offered for languages; names come from the browser. */
 export const languageCodes = ("af am ar az be bg bn bs ca cs cy da de el en es et eu fa fi fil fr ga gl gu ha he hi hr ht hu hy id ig is it ja ka kk km kn ko ky lo lt lv mg mk ml mn mr ms mt my ne nl no " +
@@ -41,6 +42,9 @@ export const ministerProfileInput = z.strictObject({
   experience: prose(ministerLimits.experience),
   country: z.string().refine(code => countryCodes.includes(code)).nullable(),
   region: line(ministerLimits.region).nullable(),
+  // Optional, self-described, never preselected and never used for ranking: the same list churches choose from.
+  denomination: z.enum(denominations).nullable().default(null),
+  denominationOther: line(ministerLimits.denomination).nullable().default(null),
   travel: z.boolean(),
   online: z.boolean(),
   availability: z.enum(ministerAvailabilities),
@@ -68,9 +72,9 @@ export function listingProblems(input: MinisterProfileInput, today: string) {
   if (input.roles.length === 0) problems.push("roles");
   if (!input.displayName.trim()) problems.push("name");
   if (input.availability !== "not_accepting" && (input.availableUntil === null || input.availableUntil < today || input.availableUntil > dayAfter(today, availabilityDays))) problems.push("until");
-  if ([input.displayName, input.region ?? "", input.about, input.experience, ...input.skills].some(hasContact)) problems.push("contact");
+  if ([input.displayName, input.region ?? "", input.denominationOther ?? "", input.about, input.experience, ...input.skills].some(hasContact)) problems.push("contact");
   return problems;
 }
 
 export const blankMinisterProfile = (name: string): MinisterProfileInput => ({ displayName: hasContact(name) ? "" : name.slice(0, ministerLimits.displayName), showPhoto: false, roles: [], skills: [], languages: [],
-  about: "", experience: "", country: null, region: null, travel: false, online: false, availability: "not_accepting", availableUntil: null, terms: [], visibility: "hidden", paused: false, adult: false });
+  about: "", experience: "", country: null, region: null, denomination: null, denominationOther: null, travel: false, online: false, availability: "not_accepting", availableUntil: null, terms: [], visibility: "hidden", paused: false, adult: false });
