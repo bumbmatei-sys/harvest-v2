@@ -1,4 +1,5 @@
 import { accountMetrics, postMetrics, type AccountMetric, type AnalyticsStatus, type Metrics, type PostMetric } from "../lib/social/analytics";
+import type { ContactKind } from "../lib/contact-kinds";
 import { adNetworks, adGoals, adStatuses, leadStatuses as adLeadStatuses, type ResultMetrics } from "../lib/ads/ads";
 import type { AutoDmRule } from "../lib/social/auto-dm";
 import { socialUploadLimits } from "../lib/social/upload-limits";
@@ -505,6 +506,8 @@ export const contacts = pgTable("contacts", {
   // Initial routing for a person created from a hosted CRM form.
   formOwnerId: text("form_owner_id").references(() => users.id, { onDelete: "set null" }),
   formLabels: text("form_labels").array().notNull().default(sql`ARRAY[]::text[]`),
+  // Kind of person (member, visitor, donor): set by hand only; a label that says nothing about gifts.
+  kinds: text("kinds").array().$type<ContactKind[]>().notNull().default(sql`ARRAY[]::text[]`),
   // Display-name key for duplicate suggestions only; never an identity or merge key.
   normalizedName: text("normalized_name").notNull().generatedAlwaysAs(sql`lower(regexp_replace(btrim(name), '[[:space:]]+', ' ', 'g'))`),
   version: integer("version").notNull().default(1),
@@ -513,6 +516,7 @@ export const contacts = pgTable("contacts", {
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }), index("contacts_tenant_name_idx").on(t.tenantId, t.name, t.id),
   index("contacts_tenant_normalized_name_idx").on(t.tenantId, t.normalizedName), index("contacts_tenant_created_idx").on(t.tenantId, t.createdAt, t.id),
   check("contact_version", sql`${t.version} >= 1`),
+  check("contact_kinds", sql`${t.kinds} <@ ARRAY['member', 'visitor', 'donor']::text[] and cardinality(${t.kinds}) <= 3`),
   check("contact_name_length", sql`length(trim(${t.name})) between 1 and 100`), check("contact_notes_length", sql`length(${t.notes}) <= 5000`)]);
 // 0176, Art. 18: a CRM person marked restricted. While a row exists, mayContact refuses every purpose and channel. Who set it is in the
 // audit log (contact.restrict / contact.unrestrict), so no user id is stored here.
@@ -900,7 +904,7 @@ export const crmImportRowStatuses = ["pending", "ready", "done", "error", "skipp
 export const crmImportActions = ["create", "update", "skip", "error", "conflict"] as const;
 export type CrmImportStats = Partial<Record<"total" | "create" | "update" | "skip" | "error" | "conflict" | "created" | "updated" | "skipped" | "failed" | "removed" | "reverted" | "kept", number>>;
 /** What "Fill empty fields" changed on a matched record, so a rollback can revert exactly that. */
-export type CrmImportApplied = { notes?: boolean; description?: boolean; identifiers?: string[]; companyId?: string; linked?: boolean };
+export type CrmImportApplied = { notes?: boolean; kinds?: boolean; description?: boolean; identifiers?: string[]; companyId?: string; linked?: boolean };
 export const crmImports = pgTable("crm_imports", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId), id: uuid("id").notNull().defaultRandom(),
   entity: text("entity").$type<typeof crmImportEntities[number]>().notNull(),

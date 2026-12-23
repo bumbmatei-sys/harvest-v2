@@ -26,6 +26,7 @@ export function personRows({ t, format, tenantId, list, sourceAccess }: {
       phone: { text: phone ?? t("notProvided"), muted: true, edit: { kind: "tel", value: phone ?? "", target: "builtin", field: "phone", maxLength: 40 } },
       // Tags (People list, 17 Dec 2026): the first tag, with +N for the rest; the full list is the cell's tooltip.
       tags: tagCell(t, personTags(list.definitions, person.custom)),
+      kind: { text: person.kinds.length ? person.kinds.map((kind) => t(`kinds.${kind}`)).join(", ") : t("empty"), muted: person.kinds.length === 0 },
       marketing: { text: t(`marketing.${person.marketingEmail}`), badge: person.marketingEmail },
       ...(sourceAccess ? {source: {text: person.sourceKinds?.length ? person.sourceKinds.map(kind => t(`sourceHistory.${kind}`)).join(", ") : t("sourceHistory.unknown"), muted: true}} : {}),
       created: { text: format.dateTime(person.createdAt, "date"), muted: true },

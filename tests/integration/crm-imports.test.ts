@@ -339,15 +339,15 @@ describe("export", () => {
     }
     const member = await exportRecords(fixture.db, "member-a", tenant, "person");
     const memberLines = parseCsvRecords(member.body.replace(/^﻿/, "")) as string[][];
-    expect(memberLines[0]).toEqual(["Name", "Email", "Phone", "Social handle", "Organization", "Job title", "Email marketing", "Created", "Updated", "Ministry"]);
+    expect(memberLines[0]).toEqual(["Name", "Email", "Phone", "Social handle", "Organization", "Job title", "Kind of person", "Email marketing", "Created", "Updated", "Ministry"]);
     expect(member.body).toContain("'=SUM(A1:A9)");
     expect(member.body).toContain("'+4915177777777");
     expect(member.body).not.toContain("Private pastoral note");
     expect(member.body).not.toMatch(/erased-export|Erased contact|Synthetic Erased Export/);
     const linkedLine = memberLines.find((line) => line[0] === "Synthetic Linked")!;
-    expect(linkedLine.slice(4, 7)).toEqual(["Synthetic Export Chapel", "Deacon", "No decision"]);
-    expect(linkedLine[9]).toBe("Youth");
-    expect(memberLines.find((line) => line[0] === "Synthetic Unsubscribed")![6]).toBe("Unsubscribed");
+    expect(linkedLine.slice(4, 8)).toEqual(["Synthetic Export Chapel", "Deacon", "", "No decision"]);
+    expect(linkedLine[10]).toBe("Youth");
+    expect(memberLines.find((line) => line[0] === "Synthetic Unsubscribed")![7]).toBe("Unsubscribed");
     const owner = await exportRecords(fixture.db, "owner-a", tenant, "person");
     expect(owner.body).toContain("Private pastoral note");
     const companiesFile = await exportRecords(fixture.db, "member-a", tenant, "company", { q: "export" });

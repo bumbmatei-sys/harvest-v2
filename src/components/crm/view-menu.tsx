@@ -47,7 +47,7 @@ export function ViewChips({ views, current, className }: { views: ViewSummary[];
 export function PeopleChips({ tags, followUps = false, className }: { tags: readonly PeopleTag[]; followUps?: boolean; className?: string }) {
   const t = useTranslations("Crm");
   const { state, navigate } = useListState();
-  return <ChipRow label={t("phoneTags")} labelHidden fadeEnd className={className} chips={peopleChips(tags, state, { all: t("phoneAll"), starred: t("starred"), ...(followUps ? { followUps: t("followUps") } : {}) }).map((chip) => ({
+  return <ChipRow label={t("phoneTags")} labelHidden fadeEnd className={className} chips={peopleChips(tags, state, { all: t("phoneAll"), starred: t("starred"), kinds: { member: t("kindChips.member"), visitor: t("kindChips.visitor"), donor: t("kindChips.donor") }, ...(followUps ? { followUps: t("followUps") } : {}) }).map((chip) => ({
     id: chip.id, label: chip.label, active: chip.active, icon: chip.kind === "starred" ? Star : undefined, onSelect: () => navigate({ filters: chip.filter ? [chip.filter] : [], sources: [] }, { view: null }),
   }))} />;
 }
@@ -60,12 +60,15 @@ export function ListTabs({ views, current, modified, peopleTags, className }: { 
   const t = useTranslations("Crm");
   const { state, navigate } = useListState();
   const first = views.find((view) => view.kind === "system");
-  const starred = peopleTags ? peopleChips(peopleTags, state, { all: t("phoneAll"), starred: t("starred") }).find((chip) => chip.kind === "starred") : undefined;
+  const presets = peopleTags ? peopleChips(peopleTags, state, { all: t("phoneAll"), starred: t("starred"), kinds: { member: t("kindChips.member"), visitor: t("kindChips.visitor"), donor: t("kindChips.donor") } }) : [];
+  const starred = presets.find((chip) => chip.kind === "starred"), kinds = presets.filter((chip) => chip.kind === "personKind");
   const label = (view: ViewSummary) => (view.id === first?.id ? t("phoneAll") : view.kind === "system" ? t(`systemViews.${view.name}`) : view.name);
   // An edited saved list keeps its tab; filters or a search added to the default list (no saved list open) leave no tab selected.
-  const active = starred?.active ? "starred" : modified && current.id === first?.id ? "" : current.id;
+  const activeKind = kinds.find((chip) => chip.active);
+  const active = starred?.active ? "starred" : activeKind ? activeKind.id : modified && current.id === first?.id ? "" : current.id;
   const tabs = [...(first ? [{ id: first.id, label: label(first), onSelect: () => navigate(first.state, { view: first.id }) }] : []),
     ...(starred ? [{ id: "starred", label: starred.label, onSelect: () => navigate({ filters: starred.filter ? [starred.filter] : [], sources: [] }, { view: null }) }] : []),
+    ...kinds.map((chip) => ({ id: chip.id, label: chip.label, onSelect: () => navigate({ filters: chip.filter ? [chip.filter] : [], sources: [] }, { view: null }) })),
     // The ministry's own saved lists; the built-in lists stay in the list menu (they would crowd the row).
     ...views.filter((view) => view.kind !== "system" && view.id !== first?.id).map((view) => ({ id: view.id, label: label(view), onSelect: () => navigate(view.state, { view: view.id }) }))];
   // The kit's segment toggle (tables19): an outline ToggleGroup of joined small items; choosing the open one keeps it chosen.

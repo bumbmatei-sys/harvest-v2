@@ -10,7 +10,7 @@ type Format = Awaited<ReturnType<typeof getFormatter>>;
 
 export function builtinLabel(t: T, objectType: ObjectType, key: string) {
   const labels: Record<string, string> = objectType === "person"
-    ? { source: t("sourceHistory.column"), name: t("name"), email: t("email"), phone: t("phone"), company: t("company"), starred: t("starred"), follow_up: t("followUps"), tags: t("tagsColumn"), marketing: t("emailMarketing"), created: t("added"), updated: t("lastActivityColumn"),
+    ? { source: t("sourceHistory.column"), name: t("name"), email: t("email"), phone: t("phone"), company: t("company"), starred: t("starred"), follow_up: t("followUps"), tags: t("tagsColumn"), marketing: t("emailMarketing"), created: t("added"), updated: t("lastActivityColumn"), kind: t("kindOfPerson"),
       ...Object.fromEntries(permissionFields.map((key) => [key, t(`permissionFields.${key}`)])) }
     : { name: t("name"), domain: t("fields.domain"), people: t("people"), created: t("added"), updated: t("updatedColumn") };
   return labels[key] ?? key;
@@ -49,6 +49,7 @@ export function customCell(t: T, format: Format, tenantId: string, field: FieldD
 /** Consent states read as subscriptions for email marketing and newsletters, as permissions for follow-up. */
 function optionLabels(t: T, key: string, options: FieldDefinition["options"] | undefined) {
   if (key === "marketing" || key === "newsletter") return options?.map((option) => ({ value: option.value, label: t(`marketing.${option.value as "granted"}`) }));
+  if (key === "kind") return options?.map((option) => ({ value: option.value, label: t(`kinds.${option.value as "member"}`) }));
   if (key === "followup_email" || key === "followup_sms") return options?.map((option) => ({ value: option.value, label: t(`permission.${option.value as "granted"}`) }));
   return options;
 }

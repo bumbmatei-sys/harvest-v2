@@ -128,6 +128,10 @@ export const crmCases = areaCases<Records>("", [
     tables: [contactConsents, outboxEvents], prepare: (fixture, records) => ({ ...params(fixture, records), body: { ...consent, status: "withdrawn" } }),
   },
   {
+    path: "/contacts/kinds", method: "POST", ...write, tables: [contacts],
+    prepare: async (fixture, records) => ({ ...params(fixture, records), body: { ids: [(await newContact(fixture)).id], add: ["donor"] } }),
+  },
+  {
     path: contactPath + "/fields", method: "PATCH", ...write, tables: [contacts, crmFieldValues],
     prepare: customValue("person"),
   },

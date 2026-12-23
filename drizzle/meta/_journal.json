@@ -1926,6 +1926,13 @@
       "when": 1797991600000,
       "tag": "0286_public_addresses",
       "breakpoints": true
+    },
+    {
+      "idx": 315,
+      "version": "7",
+      "when": 1798007165110,
+      "tag": "0315_contact_kinds",
+      "breakpoints": true
     }
   ]
 }
