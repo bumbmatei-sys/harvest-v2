@@ -1,7 +1,7 @@
 /** Derived from Shadcn UI Kit item drawer2 (free), registry retrieved 2026-12-12, approved 2026-12-12 (Bible reader, approved 12 Dec with founder changes). Local changes: docs/ui-sources.md. */
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Bookmark, BookmarkMinus, Copy, NotebookPen, Share2, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,17 @@ export function VerseActions({ open, onOpenChange, version, chapterRef, verse, s
   const reflection = mine.find((item) => item.kind === "reflection");
   const [writing, setWriting] = useState(startWriting && signedIn), [draft, setDraft] = useState(reflection?.kind === "reflection" ? reflection.text : ""), [busy, setBusy] = useState(false);
   const reference = formatReference(range), text = verseText(verse);
+  // The translation's full name under a quoted verse, with its licence only where the app's own data says public domain.
+  const [translation, setTranslation] = useState("");
+  useEffect(() => {
+    let gone = false;
+    void client.listVersions().then((languages) => {
+      const found = languages.flatMap((language) => language.versions).find((item) => item.code === version);
+      if (found && !gone) setTranslation([found.name, /public domain/i.test(found.licence.name) ? found.licence.name : ""].filter(Boolean).join(" · "));
+    }).catch(() => undefined);
+    return () => { gone = true; };
+  }, [client, version]);
+  const quote = [`${text} ${reference} (${version})`, translation].filter(Boolean).join("\n");
   const link = () => new URL(readerHref(version, chapterRef, verse.number), shareBase || document.baseURI).toString();
 
   async function run(action: () => Promise<unknown>, done: string) {
@@ -45,7 +56,7 @@ export function VerseActions({ open, onOpenChange, version, chapterRef, verse, s
   }
   async function share() {
     const url = link();
-    if (typeof navigator.share === "function") { try { await navigator.share({ title: reference, url }); return; } catch { /* closed or unsupported: copy instead */ } }
+    if (typeof navigator.share === "function") { try { await navigator.share({ title: reference, text: quote, url }); return; } catch { /* closed or unsupported: copy instead */ } }
     await copy(url, t("linkCopied"));
   }
   const pick = (color: HighlightColor) => run(() => highlight?.kind === "highlight" && highlight.color === color ? client.personal.remove(highlight.id) : client.personal.setHighlight(version, range, color),
@@ -95,11 +106,11 @@ export function VerseActions({ open, onOpenChange, version, chapterRef, verse, s
               {bookmark ? <BookmarkMinus aria-hidden="true" /> : <Bookmark aria-hidden="true" />}{bookmark ? t("removeBookmark") : t("saveBookmark")}</Button>
             <Button type="button" variant="ghost" className={row} onClick={() => { setDraft(written); setWriting(true); }} data-verse-reflect=""><NotebookPen aria-hidden="true" />{reflection ? t("editReflection") : t("writeReflection")}</Button>
             {reflection && <Button type="button" variant="ghost" className={row} disabled={busy} onClick={() => run(() => client.personal.remove(reflection.id), t("reflectionDeleted"))}><Trash2 aria-hidden="true" />{t("deleteReflection")}</Button>}
-            <Button type="button" variant="ghost" className={row} onClick={() => copy(`${text} ${reference} (${version})`, t("copied"))} data-verse-copy=""><Copy aria-hidden="true" />{t("copy")}</Button>
+            <Button type="button" variant="ghost" className={row} onClick={() => copy(quote, t("copied"))} data-verse-copy=""><Copy aria-hidden="true" />{t("copy")}</Button>
             <Button type="button" variant="ghost" className={row} onClick={share} data-verse-share=""><Share2 aria-hidden="true" />{t("shareLink")}</Button>
           </div>
         </> : <div className="mt-4 divide-y border-y">
-          <Button type="button" variant="ghost" className={row} onClick={() => copy(`${text} ${reference} (${version})`, t("copied"))} data-verse-copy=""><Copy aria-hidden="true" />{t("copy")}</Button>
+          <Button type="button" variant="ghost" className={row} onClick={() => copy(quote, t("copied"))} data-verse-copy=""><Copy aria-hidden="true" />{t("copy")}</Button>
           <Button type="button" variant="ghost" className={row} onClick={share} data-verse-share=""><Share2 aria-hidden="true" />{t("shareLink")}</Button>
           <Button asChild variant="ghost" className={row}><Link href={`/sign-in?next=${encodeURIComponent(readerHref(version, chapterRef, verse.number))}`} prefetch={false}><Bookmark aria-hidden="true" />{t("signInToSave")}</Link></Button>
         </div>}
