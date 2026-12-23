@@ -1,3 +1,4 @@
+import { StoreTabs } from "@/components/store/store-tabs";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -53,6 +54,7 @@ export default async function StoreAccessPage({ params, searchParams }: { params
   const filesOf = (productId: string) => access.downloads.filter((file) => file.productId === productId).map((file) => ({ id: file.fileId, name: file.name }));
 
   return <PhoneListHead className="min-w-0 space-y-6" data-store-access="">
+    <StoreTabs tenantId={tenantId} path="/store/access" />
     <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
     <div {...phoneListSlot("chips")}><ChipRow label={t("chipsLabel")} labelHidden className="mx-0 px-0" chips={shows.map((value) => ({ id: value, label: t(`chips.${value}`), active: show === value, href: href(value) }))} /></div>
     <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground">{t("count", { count })}</p>
