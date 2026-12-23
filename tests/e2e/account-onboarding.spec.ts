@@ -45,7 +45,7 @@ test("a new account completes onboarding; another skips and can finish later", a
   await expect(page.getByRole("heading", { name: "Where would you like to start?", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Explore on my own", exact: true }).click();
   await expect(page).toHaveURL(/\/account\/welcome$/);
-  await expect(page.getByRole("heading", { name: "Welcome to Harvest", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Home", exact: true, level: 1 })).toBeVisible();
   await expect(page.getByRole("link", { name: "Finish setup", exact: true })).toHaveCount(0);
 
   // The profile page shows the saved values and keeps saving without changing onboarding status.
@@ -71,7 +71,7 @@ test("a new account completes onboarding; another skips and can finish later", a
     await expect(other).toHaveURL(/\/account\/onboarding$/);
     await other.getByRole("button", { name: "Skip", exact: true }).click();
     await other.getByRole("button", { name: "Explore on my own", exact: true }).click();
-    await expect(other.getByRole("heading", { name: "Welcome to Harvest", exact: true })).toBeVisible();
+    await expect(other.getByRole("heading", { name: "Home", exact: true, level: 1 })).toBeVisible();
     await shoot(other, "welcome-skipped");
     await other.getByRole("link", { name: "Finish setup", exact: true }).click();
     await expect(other).toHaveURL(/\/account\/onboarding$/);

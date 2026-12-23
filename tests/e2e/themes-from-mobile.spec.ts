@@ -15,7 +15,9 @@ test.use({ reducedMotion: "reduce" });
 async function look(page: Page, brand: BrandTheme | null, mode: "light" | "dark" | "system") {
   await page.evaluate(([b, m]) => { if (b) localStorage.setItem("harvest-brand-theme", b); else localStorage.removeItem("harvest-brand-theme"); localStorage.setItem("harvest-color-mode", m!); }, [brand, mode]);
   await page.reload();
-  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+  // /appearance is now the Settings pop-up over Home. Once it is up it hides the page's own heading from roles, so wait for the pop-up there.
+  const scope = new URL(page.url()).searchParams.has("settings") ? page.getByRole("dialog") : page;
+  await expect(scope.getByRole("heading").first()).toBeVisible();
   await settleForAxe(page);
 }
 async function axe(page: Page, name: string) {

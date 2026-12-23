@@ -11,7 +11,7 @@ import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { createCommunity } from "../../src/server/communities";
 import { withTenant } from "../../src/server/tenancy";
 import { dispatchOutbox } from "../../src/server/jobs/outbox";
-import { downloadEvent, eventJoinLink, eventReminderCandidates, eventRoster, getEvent, listEvents, rsvpEvent, saveEvent, setEventPlacement, transitionEvent } from "../../src/server/events";
+import { downloadEvent, eventJoinLink, eventReminderCandidates, eventRoster, getEvent, listComingEvents, listEvents, rsvpEvent, saveEvent, setEventPlacement, transitionEvent } from "../../src/server/events";
 
 const people = ["event-owner", "event-admin", "event-member", "event-viewer", "reader-a", "reader-b", "other-owner"];
 const url = "https://meeting.example.test/private";
@@ -326,4 +326,15 @@ it("preserves existing FIFO entries when closing the waitlist to new entries", a
   await rsvp("reader-a", id, "not_going", 1);
   expect(await rsvp("event-member", id)).toEqual({ outcome: "full" });
   expect(await rsvp("reader-b", id, "going", 1)).toMatchObject({ event: { rsvp: "going" } });
+});
+
+it("lists every coming event, however far ahead, once each", async () => {
+  const day = 24 * 60;
+  const far = await create({ times: { startsAt: when(400 * day), endsAt: when(400 * day + 60) } });
+  // Running across the first 99-day boundary, so it falls in two of the windows.
+  const across = await create({ times: { startsAt: when(98 * day), endsAt: when(100 * day) } });
+  const ids = (await listComingEvents(fixture.db, "event-owner", tenant, Date.now())).map((event) => event.id);
+  expect(ids.filter((id) => id === far)).toEqual([far]);
+  expect(ids.filter((id) => id === across)).toEqual([across]);
+  expect(await listComingEvents(fixture.db, "other-owner", tenant, Date.now())).toEqual([]);
 });

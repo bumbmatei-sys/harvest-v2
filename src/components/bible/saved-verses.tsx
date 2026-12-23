@@ -14,6 +14,7 @@ import { highlightSwatch } from "@/lib/bible/theme";
 import { savedVerseTiles } from "@/lib/saved-verses";
 import type { BibleSavedItem, BibleSavedKind, BibleVerse } from "@/lib/bible/types";
 import { cn } from "@/lib/utils";
+import { ReaderPills } from "./reader-toolbar";
 import { BibleLoadError } from "./load-error";
 import { VerseList, VerseListEmpty, VerseSearch } from "./verse-list";
 
@@ -48,6 +49,7 @@ export function SavedVerses() {
     ...kinds.map((kind) => ({ id: kind, label: t(`kinds.${kind}`), active: filter === kind, onSelect: () => setFilter(kind) }))];
   // Phones: the personal tools' header band with the search; the page's name is the title row above it.
   return <ToolScreen search={{ value: query, onChange: setQuery, label: t("searchSaved"), placeholder: t("searchSaved") }} moreTitle={t("savedVerses")} data-saved-verses="">
+    <ReaderPills signedIn page="bookmarks" />
     <div className="space-y-1 max-lg:sr-only">
       <h1 className="text-page-title font-semibold tracking-tight">{t("savedVerses")}</h1>
       {items && <p className="text-sm text-muted-foreground" data-saved-count="">{t("savedCount", { count: items.length })}</p>}

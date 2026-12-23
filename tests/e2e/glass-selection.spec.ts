@@ -162,7 +162,7 @@ test("buttons keep their focus ring with motion on: dialog buttons and both halv
   await page.goto(`/workspaces/${tenant}/crm/tasks`);
   await page.getByRole("button", { name: "Add task" }).filter({ visible: true }).first().click();
   const dialog = page.getByRole("dialog");
-  for (const name of ["Cancel", "Create task"]) {
+  for (const name of ["More details", "Create task"]) {
     await tabTo(dialog.getByRole("button", { name }));
     await expect.poll(ring, { message: name }).toMatch(/0px 0px 0px 3px/);
   }

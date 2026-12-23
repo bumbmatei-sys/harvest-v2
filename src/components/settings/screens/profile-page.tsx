@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { HeartHandshake, ImageUp, Lock, Trash2, UsersRound } from "lucide-react";
+import { HandHeart, ImageUp, Lock, Trash2, UsersRound } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { SavedStatus } from "@/components/settings/saved-status";
 import UserAvatar from "@/components/user-avatar";
@@ -69,7 +69,7 @@ export function ProfilePage({ communities, onOpen }: { communities: number | nul
     <SavedStatus state={saving} />
     <SettingsList groups={[{ id: "other", label: t("otherProfiles"), rows: [
       ...(communities !== null && communities > 0 ? [{ id: "communities", kind: "open" as const, icon: UsersRound, label: list("profile/communities"), value: String(communities), onSelect: () => onOpen("profile/communities") }] : []),
-      ...soon(HeartHandshake, ["servingProfile"]),
+      ...soon(HandHeart, ["servingProfile"]),
     ] }]} />
     <p className="st-note"><Lock aria-hidden="true" className="size-[15px]" />{t("separate")}</p>
   </div>;

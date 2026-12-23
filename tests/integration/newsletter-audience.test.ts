@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, expect, it } from "vitest";
+import { sql } from "drizzle-orm";
+import { callAs } from "../helpers/definer-call";
 import { users } from "../../src/db/schema";
 import { createContact, eraseContact, recordConsent } from "../../src/server/contacts";
 import { mergeContacts } from "../../src/server/crm-merge";
@@ -203,4 +205,15 @@ it("cleans up on erase and merge, and keeps the columns an ordinary restricted o
   expect(column.rows).toEqual([{ data_type: "timestamp with time zone", is_nullable: "YES" }]);
   const segment = await fixture.admin.query("select is_nullable from information_schema.columns where table_name='newsletter_segments' and column_name='archived_at'");
   expect(segment.rows).toEqual([{ is_nullable: "YES" }]);
+});
+
+it("answers the address block question only for one's own ministry, with the newsletter permission", async () => {
+  const list = await createAudienceList(fixture.db, owner, tenant, { name: "Isolation" });
+  const settings = { "app.nl_suppression_keys": JSON.stringify(["1".repeat(64)]) };
+  const ask = (user: string, current: string, asked: string) => callAs<{ block: string | null }>(fixture.db, { user, ministry: current, settings },
+    sql`select public.newsletter_address_block(${asked}::uuid, 'someone@example.test', ${list.id}::uuid) as block`);
+  expect(await ask(owner, tenant, tenant)).toEqual([{ block: null }]);
+  for (const [user, current, asked] of [[other, tenant, tenant], [other, elsewhere, tenant], [owner, tenant, elsewhere], [viewer, tenant, tenant]]) {
+    await expect(ask(user, current, asked)).rejects.toMatchObject({ cause: { code: "42501" } });
+  }
 });

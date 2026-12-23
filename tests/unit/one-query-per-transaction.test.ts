@@ -40,4 +40,5 @@ it("finds two queries started together on one transaction", () => {
 
 it("nothing in the app does that", () => {
   expect(sources("src").flatMap((file) => together(file, readFileSync(file, "utf8")))).toEqual([]);
-});
+  // It reads and parses the whole source tree, which takes longer than the usual limit on a busy runner.
+}, 60_000);

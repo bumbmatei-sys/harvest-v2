@@ -22,10 +22,13 @@ type Slot = { day: number; time: string };
 const postable = socialPlatforms.filter((platform) => platformCapabilities[platform].postTypes.post !== "unavailable");
 
 /** Create, change or archive posting schedules: the ministry default, or one per platform, each a set of weekly slots in one time zone. */
-export function ScheduleManager({ tenantId, open, onOpenChange, schedules, onChanged, startNew = false }: {
+export function ScheduleManager({ tenantId, open, onOpenChange, schedules, onChanged, startNew = false, closeOnSave = false, onCreated }: {
   tenantId: string; open: boolean; onOpenChange: (open: boolean) => void; schedules: readonly Schedule[]; onChanged: () => void;
   /** Open straight on the new schedule form (the phone schedule menu's "New schedule"); remount with a key to apply. */
   startNew?: boolean;
+  /** Close after saving, for a manager opened from a picker that is waiting for the new schedule. */
+  closeOnSave?: boolean;
+  onCreated?: (id: string) => void;
 }) {
   const t = useTranslations("SocialPublish.schedules"), api = socialApi(tenantId), phone = useIsMobile();
   const days = [0, 1, 2, 3, 4, 5, 6], taken = new Set(schedules.map((item) => item.platform ?? ""));
@@ -46,8 +49,9 @@ export function ScheduleManager({ tenantId, open, onOpenChange, schedules, onCha
     event.preventDefault(); setBusy(true); setError("");
     try {
       const body = { name, timezone: zone, slots: phone ? rowsToSlots(rows) : slots, natural };
-      if (editing === "new") await api.createSchedule({ ...body, platform: platform || null }); else if (editing) await api.updateSchedule(editing.id, { ...body, version: editing.version });
+      if (editing === "new") onCreated?.((await api.createSchedule({ ...body, platform: platform || null })).schedule.id); else if (editing) await api.updateSchedule(editing.id, { ...body, version: editing.version });
       setEditing(null); onChanged();
+      if (closeOnSave) onOpenChange(false);
     } catch (cause) { setError(explain(cause)); } finally { setBusy(false); }
   }
   async function archive(item: Schedule) {

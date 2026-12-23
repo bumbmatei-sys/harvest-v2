@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
+import { printableDay } from "@/lib/calendar-day";
 import { Archive, ArchiveRestore, CalendarClock, ChevronRight, Ellipsis, FolderOpen, Pencil, Search, UserMinus, UsersRound } from "lucide-react";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { dayDate, stopDate, teamPeople, volunteerName, type RosterRole, type RosterVolunteer } from "@/lib/volunteer-roster-ui";
@@ -112,7 +113,7 @@ export function TeamsView({ context, query, onClearSearch, onCreate }: { context
               <CalendarClock aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
               <dt className="text-muted-foreground">{t("teams.next")}</dt>
               <dd className="ms-auto min-w-0 truncate text-end font-medium tabular-nums">{next
-                ? t("teams.nextAt", { day: format.dateTime(dayDate(next.serviceDate), { weekday: "short", day: "numeric", month: "short" }), time: format.dateTime(new Date(next.startsAt), { hour: "numeric", minute: "2-digit", timeZone: context.timeZone }) })
+                ? t("teams.nextAt", { day: format.dateTime(printableDay(dayDate(next.serviceDate)), { weekday: "short", day: "numeric", month: "short" }), time: format.dateTime(new Date(next.startsAt), { hour: "numeric", minute: "2-digit", timeZone: context.timeZone }) })
                 : t("teams.noneThisWeek")}</dd>
             </dl>;
           })()}
@@ -127,7 +128,7 @@ export function TeamsView({ context, query, onClearSearch, onCreate }: { context
             </div>
             {serving(role.id).length ? <ul className="divide-y">{serving(role.id).map((volunteer) => <li key={volunteer.id}>
               <PersonRow name={volunteerName(volunteer, names)} you={volunteer.userId === context.me}>
-                <span className="ms-auto shrink-0 text-xs text-muted-foreground max-sm:hidden">{t("teams.since", { date: format.dateTime(dayDate(volunteer.startDate), { day: "numeric", month: "short", year: "numeric" }) })}</span>
+                <span className="ms-auto shrink-0 text-xs text-muted-foreground max-sm:hidden">{t("teams.since", { date: format.dateTime(printableDay(dayDate(volunteer.startDate)), { day: "numeric", month: "short", year: "numeric" }) })}</span>
                 {editable && <Button type="button" variant="ghost" size="icon" className="max-lg:size-11" aria-label={t("teams.stopName", { name: volunteerName(volunteer, names) ?? t("volunteer") })}
                   onClick={() => void stop(volunteer)}><UserMinus aria-hidden="true" /></Button>}
               </PersonRow>

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
 import { campaigns, campaignResponseLinks, communities, connectCommunityJoinCounts, connectLandingStates, connectLandingVersions } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
@@ -20,12 +20,18 @@ async function read(tx: Transaction, tenantId: string, campaignId: string, linkI
     .from(connectLandingVersions).where(and(eq(connectLandingVersions.tenantId, tenantId), eq(connectLandingVersions.linkId, linkId), eq(connectLandingVersions.revision, state.publishedRevision))) : [];
   const editable = !link.archivedAt && link.status !== "archived";
   return { definition: state?.definition ?? emptyLanding, communities: await recommendable(tx, tenantId), revision: state?.revision ?? 0, expectedCode: link.publicCode,
-    published: published ?? null, title: link.title, permissions: { edit: editable && can(role, "campaigns:write"), publish: editable && can(role, "connect:publish") } };
+    published: published ?? null, title: link.title, permissions: { edit: editable && can(role, "campaigns:write"), publish: editable && can(role, "connect:publish"),
+      newCommunity: editable && can(role, "communities:manage") } };
 }
-/** C20: the ministry's own communities that may be recommended on a QR page (published and listed), read under the tenant's staff policy. */
-function recommendable(tx: Transaction, tenantId: string): Promise<({ id: string } & LandingCommunity)[]> {
-  return tx.select({ id: communities.id, slug: communities.slug, name: communities.name, tagline: communities.tagline }).from(communities)
-    .where(and(eq(communities.tenantId, tenantId), eq(communities.status, "published"), eq(communities.visibility, "listed"))).orderBy(communities.name).limit(200);
+/**
+ * C20: what the editor may choose: the ministry's own drafts and its published, listed communities. `live` is what guests can see; a draft is saved with
+ * the page but the guest resolver keeps its own published and listed check, so it shows nobody until then.
+ */
+async function recommendable(tx: Transaction, tenantId: string): Promise<({ id: string; live: boolean } & LandingCommunity)[]> {
+  return tx.select({ id: communities.id, slug: communities.slug, name: communities.name, tagline: communities.tagline,
+    live: sql<boolean>`${communities.status} = 'published'` }).from(communities)
+    .where(and(eq(communities.tenantId, tenantId), or(eq(communities.status, "draft"), and(eq(communities.status, "published"), eq(communities.visibility, "listed")))))
+    .orderBy(communities.name).limit(200);
 }
 export type EditableLanding = Awaited<ReturnType<typeof getLanding>>;
 export async function getLanding(db: Database, user: string, tenant: string, campaign: string, link: string) {
@@ -37,7 +43,7 @@ export async function writeLanding(db: Database, user: string, tenant: string, c
   const input = publish ? landingExpectation.parse(body) : saveLandingInput.parse(body);
   return withTenant(db, user, tenantId, publish ? "connect:publish" : "campaigns:write", async (tx, id, role) => {
     const definition = "definition" in input ? JSON.stringify(input.definition) : null;
-    // The guest page re-checks the community on every read; this only stops a ministry saving one that is not its own published, listed community.
+    // The guest page re-checks the community on every read; this only stops a ministry saving one that is not its own draft or published, listed community.
     const chosen = publish ? undefined : (input as unknown as { definition: LandingDefinition }).definition.communityId;
     if (chosen && !(await recommendable(tx, id)).some(c => c.id === chosen))
       throw new AccessError(400, message("LandingEditor.invalid"));

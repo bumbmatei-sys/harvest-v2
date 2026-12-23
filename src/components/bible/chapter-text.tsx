@@ -23,7 +23,7 @@ export function chapterBlocks(verses: readonly BibleVerse[]): Block[] {
  * bookmarks and reflections saved on a verse are shown in place. `selected` underlines the verse whose actions are open.
  */
 export function ChapterText({ chapter, saved, selected, onVerse, title }: {
-  chapter: BibleChapter; saved: readonly BibleSavedItem[]; selected: number | null; onVerse: (verse: number) => void; title: string;
+  chapter: BibleChapter; saved: readonly BibleSavedItem[]; selected: number | null; /** Left out where a verse has no actions (a reading plan). */ onVerse?: (verse: number) => void; title: string;
 }) {
   const t = useTranslations("Bible");
   const first = chapter.verses[0]?.number;
@@ -36,11 +36,11 @@ export function ChapterText({ chapter, saved, selected, onVerse, title }: {
           const marks = saved.filter((item) => rangeHas(item.range, { book: chapter.book.code, chapter: chapter.chapter }, verse.number));
           const highlight = marks.find((item) => item.kind === "highlight");
           const bookmarked = marks.some((item) => item.kind === "bookmark"), reflected = marks.some((item) => item.kind === "reflection");
-          const open = () => onVerse(verse.number);
+          const open = () => onVerse?.(verse.number);
           return <span key={verse.number}>
-            <span role="button" tabIndex={0} aria-haspopup="dialog" data-verse={verse.number} id={`v-${chapter.book.code}-${chapter.chapter}-${verse.number}`}
-              onClick={open} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } }}
-              className={cn("cursor-pointer rounded-sm box-decoration-clone outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[flash=true]:bg-[var(--reading-surface,var(--muted))]",
+            <span {...(onVerse ? { role: "button", tabIndex: 0, "aria-haspopup": "dialog" as const, onClick: open,
+              onKeyDown: (event: React.KeyboardEvent) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); open(); } } } : {})} data-verse={verse.number} id={`v-${chapter.book.code}-${chapter.chapter}-${verse.number}`}
+              className={cn(onVerse && "cursor-pointer", "rounded-sm box-decoration-clone outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 data-[flash=true]:bg-[var(--reading-surface,var(--muted))]",
                 highlight?.kind === "highlight" && highlightFill[highlight.color], selected === verse.number && "underline decoration-dotted decoration-2 underline-offset-[0.3em]")}>
               {verse.number === first && index === 0
                 ? <span className="sr-only">{t("verseNumber", { number: verse.number })} </span>
