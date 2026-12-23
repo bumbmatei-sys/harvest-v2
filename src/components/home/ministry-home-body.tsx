@@ -27,7 +27,7 @@ export type LinkRow = { id: string; title: string; subtitle: string; href: strin
 // charts: counts and Favorites across, then the other groups two by two in the person's order; one left alone goes across (`wideGroups`).
 const columns = "lg:grid lg:grid-cols-2 lg:gap-4 lg:[&>*]:col-span-2";
 // Its heading reads like every other card's on desktop.
-const card = "lg:mx-0 lg:rounded-[17px] lg:border lg:bg-card lg:px-4 lg:shadow-soft lg:[&_h2_button]:text-base lg:[&_h2_button]:font-semibold lg:[&_h2_button]:text-foreground";
+const card = "lg:mx-0 lg:rounded-[17px] lg:border lg:bg-card lg:px-6 lg:shadow-soft lg:[&_h2_button]:text-base lg:[&_h2_button]:font-semibold lg:[&_h2_button]:text-foreground";
 
 /** The groups that take both columns: Favorites, and any other group with no neighbour to share its row. */
 export function wideGroups(shown: readonly HomeGroupId[]): ReadonlySet<HomeGroupId> {
@@ -145,7 +145,7 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
   };
   return (
     <div data-ministry-home-body className={cn("flex flex-col gap-1.5", columns)}>
-      <PhoneQuickCards data-home-quick="" className="mb-3 lg:mb-0 lg:gap-4" hero attribute="data-home-quick-card"
+      <PhoneQuickCards data-home-quick="" className="mb-3 lg:mb-0 lg:gap-4 lg:[&_[data-home-quick-card]]:shadow-soft" hero attribute="data-home-quick-card"
         cards={quick.map((card) => ({ id: card.id, label: t(`quick.${card.id}`), sub: card.sub, count: card.count, href: card.href, icon: quickIcons[card.id], tone: quickTone[card.id] }))} />
       {draft}
       {attention && <div data-home-attention="" className="mb-2"><HomeLine href={attention.href} title={attention.title} subtitle={attention.subtitle} /></div>}

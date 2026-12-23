@@ -4,7 +4,7 @@ import { type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /** A block of the Home page. `on`: where it shows (the phone blocks follow the founder's prototype; the desktop ones the kit dashboard). */
-export type HomeBlock = { id: string; label?: string; labelledBy?: string; on: "both" | "phone" | "desktop"; span?: 1 | 2 | 3; /** Overrides the desktop place. */ order?: string; className?: string; node: ReactNode };
+export type HomeBlock = { id: string; label?: string; labelledBy?: string; on: "both" | "phone" | "desktop"; span?: 1 | 2 | 3; /** Overrides the desktop place. */ order?: string; className?: string; /** From 1280: the left (charts) or right (lists) column; each column packs its own cards. */ column?: "main" | "side"; node: ReactNode };
 
 /** Desktop order of each block (the kit's KPI row, then wide charts beside narrow lists); phone order is the order given. */
 const desktopOrder: Record<string, string> = {
@@ -21,13 +21,9 @@ const spans = { 1: "lg:col-span-1", 2: "lg:col-span-2", 3: "lg:col-span-3" } as 
  */
 export function HomeDashboard({ title, action, blocks }: { title: string; /** On the title's line, at the end (desktop). */ action?: ReactNode; blocks: readonly HomeBlock[] }) {
   const ordered = [...blocks.filter((block) => block.on !== "desktop"), ...blocks.filter((block) => block.on === "desktop")];
-  return (
-    <div data-ministry-home className="lg:[&_[data-slot=card-title]]:text-base lg:[&_[data-slot=card-title]]:font-semibold lg:[&>section>div:first-child>a]:text-sm lg:[&>section>div:first-child>a]:font-medium lg:[&>section>div:first-child>a>svg]:hidden flex flex-col [&>section]:mt-[18px] [&>section:first-of-type]:mt-0.5 lg:grid lg:grid-flow-dense lg:grid-cols-3 lg:gap-4 lg:[&>section]:mt-0">
-      <div className="flex items-center justify-between gap-4 lg:col-span-3">
-        <h1 className="text-page-title mb-4 font-semibold tracking-tight max-lg:sr-only lg:mb-0">{title}</h1>
-        {action}
-      </div>
-      {ordered.map((block) => (
+  const columns = ordered.some((block) => block.column === "main") && ordered.some((block) => block.column === "side");
+  const first = ordered.find((block) => block.column);
+  const section = (block: HomeBlock) => (
         <section
           key={block.id}
           data-home-block={block.id}
@@ -38,7 +34,24 @@ export function HomeDashboard({ title, action, blocks }: { title: string; /** On
         >
           {block.node}
         </section>
-      ))}
+  );
+  return (
+    <div data-ministry-home className="lg:[&_[data-slot=card-title]]:text-base lg:[&_[data-slot=card-title]]:font-semibold lg:[&_section>div:first-child>a]:text-sm lg:[&_section>div:first-child>a]:font-medium lg:[&_section>div:first-child>a>svg]:hidden flex flex-col [&>section]:mt-[18px] [&>section:first-of-type]:mt-0.5 lg:grid lg:grid-flow-dense lg:grid-cols-3 lg:gap-4 lg:[&>section]:mt-0">
+      <div className="flex items-center justify-between gap-4 lg:col-span-3">
+        <h1 className="text-page-title mb-4 font-semibold tracking-tight max-lg:sr-only lg:mb-0">{title}</h1>
+        {action}
+      </div>
+      {ordered.map((block) => {
+        if (!columns || !block.column) return section(block);
+        if (block !== first) return null;
+        // Two columns that do not share row heights, so a short list never leaves a gap under it. Below 1280 the wrappers take no part in the
+        // layout (`contents`) and the blocks stand one under another in their own order.
+        return <div key="columns" data-home-columns="" className="contents xl:order-3 xl:col-span-3 xl:flex xl:items-start xl:gap-4">
+          {(["main", "side"] as const).map((column) => <div key={column} data-home-column={column} className={cn("contents xl:flex xl:min-w-0 xl:flex-col xl:gap-4", column === "main" ? "xl:flex-[2]" : "xl:flex-1")}>
+            {ordered.filter((item) => item.column === column).map(section)}
+          </div>)}
+        </div>;
+      })}
     </div>
   );
 }

@@ -38,7 +38,6 @@ import { savedDraft } from "@/server/first-run-draft";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import type { TrendPoint } from "@/components/crm/reports/report-trend-card";
 import { listHomePins } from "@/server/home-pins";
-import { cn } from "@/lib/utils";
 import { CustomizeHomeButton } from "@/components/home/customize-home-button";
 import { HomeDashboard, type HomeBlock } from "@/components/home/home-dashboard";
 import { HomeGivingCard, type HomeGiving } from "@/components/home/home-giving-card";
@@ -183,10 +182,8 @@ export default async function MinistryHomePage({ params, searchParams }: { param
   // Needs attention has its heading outside its card on phones; beside a chart it stands in one card with the title inside, level with the others.
   // The count sits by the title and "See all" at the end, in the words and size the other cards use; rows keep the card's 24px sides.
   const headedCard = "lg:overflow-hidden lg:rounded-xl lg:border lg:bg-card lg:shadow-soft lg:[&>[data-slot=card]]:rounded-none lg:[&>[data-slot=card]]:border-0 lg:[&>[data-slot=card]]:bg-transparent lg:[&>[data-slot=card]]:shadow-none lg:[&>div:first-child]:mb-2 lg:[&>div:first-child]:justify-start lg:[&>div:first-child]:px-6 lg:[&>div:first-child]:pt-5 lg:[&_h2]:text-base lg:[&_h2]:font-semibold lg:[&_h2]:text-foreground lg:[&_[data-home-badge]]:order-1 lg:[&>div:first-child>a]:order-2 lg:[&>div:first-child>a]:ms-auto lg:[&>div:first-child>a]:me-0 lg:[&_[data-notification-rows]>li>*]:px-6 lg:[&>[data-slot=card]>div:last-child]:px-2";
-  // A list beside a chart ends at its own content.
-  const shortCard = "lg:self-start";
-  // Below 1280 a third of the page is too narrow for a list: the chart and its list each take the full width.
-  const wideFrom1280 = "lg:col-span-3 xl:col-span-2", sideFrom1280 = "lg:col-span-3 xl:col-span-1";
+  // With the new body the charts stand in the left column and the lists in the right (from 1280; one column below that).
+  const column = (side: "main" | "side") => paired ? side : undefined;
   const blocks: HomeBlock[] = [];
   // An empty section shows on phones only; the desktop dashboard keeps its own blocks and empty states.
   if (home.communities !== undefined) blocks.push({ id: "communities", on: communities ? "both" : "phone", className: paired ? `${headedCard} lg:[&>:last-child]:px-6 lg:[&>:last-child]:pb-5` : undefined, labelledBy: "home-communities", node: <>
@@ -205,7 +202,7 @@ export default async function MinistryHomePage({ params, searchParams }: { param
     <BlockHeading id="home-figures" title={t("analytics")} seeAll={t("seeAll")} />
     <HomeFigures figures={figures} />
   </> });
-  if (home.notifications) blocks.push({ id: "notifications", on: attention ? "both" : "phone", span: paired && home.giving === undefined ? 3 : 1, order: paired ? "lg:order-6" : undefined, className: paired ? cn(headedCard, shortCard, home.giving !== undefined && sideFrom1280) : undefined, labelledBy: "home-notifications", node: <>
+  if (home.notifications) blocks.push({ id: "notifications", on: attention ? "both" : "phone", span: paired ? 3 : 1, order: paired ? "lg:order-6" : undefined, className: paired ? headedCard : undefined, column: attention ? column("side") : undefined, labelledBy: "home-notifications", node: <>
     <BlockHeading id="home-notifications" title={unified ? t("notifications") : t("notificationsEarlier")} href={`${root}/crm/tasks?assignee=me&status=all`} hideLinkOnPhone={unified} seeAll={t("seeAll")} badge={unified ? notices?.unread : undefined} />
     {notices || home.listing ? <HomeNotifications key={(notices?.items ?? []).map((item) => `${item.id}${item.unread}`).join()} tenantId={tenantId} initial={notices ?? { items: [], unread: 0 }} listing={home.listing} sheets={unified} /> : <HomeEmptyCard id="notifications" text={t("noNotifications")} />}
   </> });
@@ -231,16 +228,17 @@ export default async function MinistryHomePage({ params, searchParams }: { param
   // With the new body the counts and My work already show open tasks and events (founder, 23 Dec 2026: no repeats): no KPI strip and no task card.
   // Contacts is then a figure inside the People chart (Giving already leads its own). Beside each chart sits one card; a chart with no partner goes across.
   if (kpis.length > 0 && !paired) blocks.push({ id: "kpis", on: "desktop", label: t("analytics"), node: <HomeKpiStrip metrics={kpis} label={t("analytics")} /> });
-  if (home.contacts !== undefined) blocks.push({ id: "people", on: "desktop", span: paired && !dash?.upcomingEvents ? 3 : 2, className: paired && dash?.upcomingEvents ? wideFrom1280 : undefined, label: d("peopleTitle"), node: <HomeTrendCard id="home-people" title={d("peopleTitle")}
+  if (home.contacts !== undefined) blocks.push({ id: "people", on: "desktop", span: paired ? 3 : 2, column: column("main"), label: d("peopleTitle"), node: <HomeTrendCard id="home-people" title={d("peopleTitle")}
     caption={d("peopleCaption")} points={people} empty={home.contacts === 0 ? d("noPeople") : undefined}
     figures={paired ? [{ label: d("peopleStat"), value: format.number(home.contacts, "integer") }, { label: d("newStat"), value: `+${format.number(weekly(home.contactsTrend))}` }] : undefined}
     series={[{ key: "people", label: d("peopleAdded"), color: "var(--accent-sage)" }]} /> });
   if (dash?.tasks && !paired) blocks.push({ id: "tasks", on: "desktop", span: 1, labelledBy: "home-tasks", node: <HomeListCard id="tasks" title={d("yourTasks")} rows={taskRows}
     empty={d("noTasks")} emptyIcon={ListChecks} seeAll={{ href: `${root}/crm/tasks?assignee=me`, label: t("seeAll") }} /> });
-  if (home.giving !== undefined) blocks.push({ id: "giving", on: "desktop", span: paired && !attention ? 3 : 2, className: paired && attention ? wideFrom1280 : undefined, label: t("giving"), node: <HomeGivingCard giving={giving} title={t("giving")} /> });
-  if (dash?.upcomingEvents) blocks.push({ id: "events", on: "desktop", span: paired && home.contacts === undefined ? 3 : 1, order: paired ? "lg:order-4" : undefined, className: paired ? cn(shortCard, home.contacts !== undefined && sideFrom1280) : undefined, labelledBy: "home-events", node: <HomeListCard id="events" title={d("upcomingEvents")} rows={eventRows}
+  if (home.giving !== undefined) blocks.push({ id: "giving", on: "desktop", span: paired ? 3 : 2, column: column("main"), label: t("giving"), node: <HomeGivingCard giving={giving} title={t("giving")} /> });
+  if (dash?.upcomingEvents) blocks.push({ id: "events", on: "desktop", span: paired ? 3 : 1, order: paired ? "lg:order-4" : undefined, column: column("side"), labelledBy: "home-events", node: <HomeListCard id="events" title={d("upcomingEvents")} rows={eventRows}
     empty={d("noEvents")} emptyIcon={CalendarDays} seeAll={{ href: `${root}/events`, label: t("seeAll") }} /> });
-  if (dash?.community) blocks.push({ id: "community", on: "desktop", span: paired ? 3 : 2, label: d("communityTitle"), node: <HomeTrendCard id="home-community" title={d("communityTitle")}
+  // With nothing to draw the card is left out (the earlier Home keeps its line).
+  if (dash?.community && !(paired && drawsNothing(activity, ["posts", "members"]))) blocks.push({ id: "community", on: "desktop", span: paired ? 3 : 2, column: column("side"), label: d("communityTitle"), node: <HomeTrendCard id="home-community" title={d("communityTitle")}
     caption={d("communityCaption")} points={activity} empty={drawsNothing(activity, ["posts", "members"]) ? d("noCommunityActivity") : undefined}
     series={[{ key: "posts", label: d("posts"), color: "var(--primary)" }, { key: "members", label: d("newMembers"), color: "var(--chart-2)" }]} /> });
   // Edit Home (M19): the person's order and hidden blocks apply on phones only; a hidden block that desktop also shows stays on desktop.

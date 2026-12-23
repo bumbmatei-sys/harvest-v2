@@ -120,13 +120,13 @@ test("desktop Home dashboard and campaign charts: real figures, empty states, pe
   // The phone-only blocks are not on the desktop page.
   await expect(main.locator("[data-home-figures]")).toBeHidden();
   await expect(main.locator("[data-home-focus]")).toBeHidden();
-  // A list beside a chart starts with it and ends at its own content, never taller.
-  for (const [wide, narrow] of [["people", "events"], ["giving", "notifications"]]) {
-    const box = (id: string) => main.locator(`[data-home-block="${id}"]`);
-    if (!unifiedNavOn || !(await box(narrow).isVisible())) continue;
-    const [left, right] = [(await box(wide).boundingBox())!, (await box(narrow).boundingBox())!];
-    expect(Math.abs(left.y - right.y), `${wide} and ${narrow} start together`).toBeLessThanOrEqual(1);
-    expect(right.height, `${narrow} is no taller than ${wide}`).toBeLessThanOrEqual(left.height + 1);
+  // Two columns from 1280: the right one starts level with the first chart and its cards follow each other with one gap, whatever their heights.
+  if (unifiedNavOn) {
+    const box = async (id: string) => (await main.locator(`[data-home-block="${id}"]`).boundingBox())!;
+    const people = await box("people"), events = await box("events"), attention = await box("notifications"), giving = await box("giving");
+    expect(Math.abs(people.y - events.y), "the columns start together").toBeLessThanOrEqual(1);
+    expect(Math.abs(attention.y - (events.y + events.height) - 16), "no hole between the two right cards").toBeLessThanOrEqual(1);
+    expect(Math.abs(giving.y - (people.y + people.height) - 16), "no hole between the two charts").toBeLessThanOrEqual(1);
   }
   await check(page, "home-1440");
 
