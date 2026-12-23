@@ -41,14 +41,11 @@ test("page editor: ministry details, and the Save bar above the phone dock", asy
   await expect(page.locator('[data-detail="phone"]')).toContainText("Not added");
   await shots(page, "page-details", 390);
   // On a phone the pop-up closes a level at a time: Back goes from the Ministry section to the Settings list, then to the page.
-  // Closing it also reads the page again from the server (the preview shows what was just saved): let that land before the next tap.
   const leaveSettings = async () => {
-    const refreshed = page.waitForResponse((response) => response.request().headers()["rsc"] === "1" && response.url().includes("/link-in-bio?") && !response.url().includes("settings="));
     await page.goBack();
     await expect(page.locator("[data-settings-dialog][data-settings-view=list]")).toBeVisible();
     await page.goBack();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await (await refreshed).finished();
   };
   // Edit opens the one form in Settings; closing it comes back to the same step.
   await page.getByRole("link", { name: "Edit details" }).click();
@@ -63,8 +60,12 @@ test("page editor: ministry details, and the Save bar above the phone dock", asy
   await step(/Profile/).click();
   await page.getByLabel("Short bio (one line)").fill("Unsaved line");
   await step(/Ministry details/).click();
-  await page.getByRole("link", { name: "Edit details" }).click();
-  await expect(page).toHaveURL(/settings=ministry/);
+  // Closing Settings reads the page again from the server, and a tap made during that read opens nothing: tap until the form opens. A warning
+  // would cover the link, so the check below still fails if leaving were asked about.
+  await expect(async () => {
+    if (!page.url().includes("settings=")) await page.getByRole("link", { name: "Edit details" }).click({ timeout: 2_000 });
+    await expect(page).toHaveURL(/settings=ministry/, { timeout: 2_000 });
+  }).toPass();
   await expect(page.getByRole("alertdialog")).toHaveCount(0);
   await leaveSettings();
   await expect(page.locator('[data-detail="denomination"]')).toBeVisible();
