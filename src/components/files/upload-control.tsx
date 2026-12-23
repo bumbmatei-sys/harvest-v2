@@ -85,7 +85,7 @@ export function UploadControl({ tenantId, canUpload }: { tenantId: string; canUp
         </NativeSelect>
         <FieldDescription id="visibility-help">{t("publicUploadsStayQuarantinedUntilAMalwareCheck")}</FieldDescription>
       </Field>
-      <Field orientation="horizontal"><Button disabled={busy || !canUpload}>{busy ? phase : t("uploadFile")}</Button></Field>
+      <Field orientation="horizontal"><Button className="w-full" disabled={busy || !canUpload}>{busy ? phase : t("uploadFile")}</Button></Field>
     </FieldGroup></form>
     {busy && <div className="space-y-2"><Progress value={progress} aria-label={t("uploadProgress")} /><Alert role="status"><AlertDescription>{t("progressStatus", { phase, progress: format.number(progress / 100, "percent") })}</AlertDescription></Alert></div>}
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}

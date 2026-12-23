@@ -6,6 +6,21 @@ import { settleForAxe } from "./helpers/settle";
 
 // Pictures of six drawers and dialogs for the form look (founder, 23 Dec 2026), written to audit-shots/ (never committed).
 const tag = process.env.FORM_LOOK_TAG ?? "after";
+test.use({ deviceScaleFactor: 2 });
+
+/** The X sits on the title's line in a full-height drawer. */
+async function level(page: Page) {
+  const drawer = page.getByRole("dialog").filter({ visible: true }).last();
+  const close = (await drawer.getByRole("button", { name: /^(Close|Cancel)$/ }).filter({ has: page.locator("svg.lucide-x") }).first().boundingBox())!;
+  const title = (await drawer.getByRole("heading").first().boundingBox())!;
+  expect(Math.abs(close.y + close.height / 2 - (title.y + title.height / 2)), "close button level with the title").toBeLessThanOrEqual(2);
+}
+
+/** Nothing in a drawer with a file input makes it slide sideways. */
+async function still(page: Page) {
+  const drawer = page.getByRole("dialog").filter({ visible: true }).last();
+  expect(await drawer.evaluate((node) => node.scrollWidth - node.clientWidth), "sideways scroll").toBeLessThanOrEqual(1);
+}
 
 async function picture(page: Page, name: string, width: number) {
   for (const mode of ["light", "dark"] as const) {
@@ -70,6 +85,7 @@ test("six drawers and dialogs", async ({ page }) => {
     await expect(main).toHaveCSS("background-color", await page.evaluate(() => getComputedStyle(document.body).color));
     await expect(main).toHaveCSS("border-top-left-radius", "9999px");
     await picture(page, "1-person", width);
+    if (width === 390) await level(page);
     // One ring per chip, 44px on a phone; in forced colours every button keeps an outline.
     const chip = dialog().locator('[data-slot="toggle-group-item"]').first();
     expect(await chip.evaluate((node) => getComputedStyle(node, "::before").display)).toBe("none");
@@ -109,6 +125,8 @@ test("six drawers and dialogs", async ({ page }) => {
     await expect(people).toBeChecked();
     expect((await organizations.locator("xpath=..").boundingBox())!.y).toBeGreaterThan((await people.locator("xpath=..").boundingBox())!.y);
     await picture(page, "4-choices", width);
+    await still(page);
+    if (width === 390) await level(page);
     // The check sits in the middle of its row.
     const offset = await people.evaluate((radio) => { const row = radio.parentElement!.getBoundingClientRect(), mark = radio.getBoundingClientRect(); return Math.abs(row.top + row.height / 2 - (mark.top + mark.height / 2)); });
     expect(offset).toBeLessThanOrEqual(2);
@@ -126,5 +144,33 @@ test("six drawers and dialogs", async ({ page }) => {
       expect(await dialog().getByRole("button", { name: "Close" }).evaluate((node) => getComputedStyle(node, "::before").width)).toBe("34px");
     }
     await picture(page, "6-task", width);
+
+    await page.goto(`${root}/files`);
+    await page.getByRole("button", { name: "Upload", exact: true }).filter({ visible: true }).first().click();
+    await expect(page.getByRole("dialog", { name: "Upload a file" })).toBeVisible();
+    await still(page);
+    await dialog().locator('input[type="file"]').focus();
+    await still(page);
+    await picture(page, "7-upload", width);
+
+    if (width === 390) {
+      await page.goto(`${root}/home`);
+      const plus = page.locator("[data-phone-create]");
+      await expect.poll(() => plus.evaluate((element) => Object.keys(element).some((key) => key.startsWith("__reactProps")))).toBe(true);
+      await plus.click();
+      await page.locator('[data-create-kind="community"]').click();
+      await expect(dialog().locator('input[type="file"]')).toBeAttached();
+      await dialog().locator('input[type="file"]').focus();
+      await still(page);
+    }
+
+    // Rows of a ••• sheet stay rows: only a drawer's own buttons are round.
+    if (width === 390) {
+      await page.goto(`${root}/crm/people`);
+      await page.locator("[data-phone-more]").filter({ visible: true }).first().click();
+      await expect(dialog().getByText("Import", { exact: false }).first()).toBeVisible();
+      expect(await dialog().locator("a, button:not([data-sheet-dismiss])").evaluateAll((rows) => rows.filter((row) => getComputedStyle(row).borderTopLeftRadius === "9999px").map((row) => row.textContent))).toEqual([]);
+      await picture(page, "8-more", width);
+    }
   }
 });
