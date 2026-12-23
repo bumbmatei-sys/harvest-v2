@@ -14,10 +14,11 @@ Approved by the founder on 23 December 2026. Synthetic data only. Every file has
 
 Personal accounts go from profile to their Home. Invited people never see steps 4 to 7.
 
-## Pictures are the real app
-- After Welcome there are **no drawn pictures**. Every picture is a real Harvest screen in a thin phone frame (4 px at 300 px width, dark; dark grey in dark theme), large enough to read. The founder found drawings childish and a thick frame wrong.
-- Make them from the real app: one script opens a demo ministry with this synthetic content, takes each screen at 390 x 844 at double size in light and dark, and saves small image files in the repo. The script is run again whenever a screen changes. These HTML files show the content each screen needs.
-- `all-app-screens-*` shows every screen the pictures need, side by side: home, person, project, finances, social planner, public page, products, browser, giving, fundraiser, service, newsletter, course, event, community, Bible, churches map, serving. A screen that is not finished yet uses the nearest finished one; never show something that does not work.
+## Pictures are the approved drawings, exactly
+- **The screens inside the phones are the drawings in these files, one to one.** The founder approved them on 23 December and rejected raw screenshots of the running app the same evening: they looked flat, empty and unfinished. Do not take screenshots of the app for onboarding, and do not replace a drawing with one later, without the founder's yes.
+- One script renders each phone screen from these HTML files at 390 x 844 at double size, light and dark, into small image files in the repo (or the same markup is built as components, if that looks identical). Same content, covers, colors, cards and thin frame (4 px at 300 px width).
+- The page around the phone is also one to one: grey background, rounded white sheet with the title and button, dots, colored icon tiles on the choices.
+- `all-app-screens-*` shows every screen side by side: home, person, project, finances, social planner, public page, products, browser, giving, fundraiser, service, newsletter, course, event, community, Bible, churches map, serving.
 - Images are decorative for screen readers when the title says the same; otherwise a short alt text. Loaded only when needed, next page preloaded, fixed size so nothing jumps.
 - Ministry type and goal: the picture above (phone) or on the left (computer) follows the choice with a soft fade; no movement when the person asked for less motion.
 - Computer: the whole phone is always visible, never cut, at 1024, 1280, 1440 and 1920 wide and 700 high: it gets smaller.
