@@ -8,13 +8,15 @@ test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "re
 
 /** The reviewers' phone pictures, light and dark (CI uploads audit-shots/). */
 async function shots(page: Page, name: string) {
-  for (const theme of ["light", "dark"] as const) {
-    await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+  const paint = (theme: string) => page.evaluate((mode) => { const root = document.documentElement; root.dataset.theme = mode; root.classList.toggle("dark", mode === "dark"); }, theme);
+  for (const theme of ["light", "dark"]) {
+    await paint(theme);
     await page.waitForTimeout(400);
     await page.screenshot({ path: `audit-shots/${name}-390-${theme}.png` });
   }
-  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await paint("light");
 }
+
 async function ministry(page: Page) {
   await signIn(page);
   return (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
