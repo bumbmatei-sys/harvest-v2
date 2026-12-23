@@ -10592,12 +10592,34 @@
       "nothingCollected": "Nothing is collected and no payment provider is contacted."
     }
   },
+  "Builder": {
+    "back": "Back",
+    "preview": "Preview",
+    "drag": "Drag {label} to reorder",
+    "add": "Add",
+    "addNamed": "Add {name}",
+    "more": "Actions for {label}",
+    "needsAttention": "Needs attention",
+    "hidden": "Hidden",
+    "show": "Show",
+    "hide": "Hide",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "remove": "Remove",
+    "removed": "Removed",
+    "moved": "Moved",
+    "hiddenDone": "Hidden",
+    "shownDone": "Shown",
+    "undo": "Undo",
+    "noMatch": "Nothing matches",
+    "ready": "Ready to publish"
+  },
   "LinkInBio": {
     "title": "Your page",
     "pageTitle": "Your page",
     "typeLabel": "Your page",
     "back": "Home",
-    "stepsLabel": "Link in bio steps",
+    "stepsLabel": "Your page steps",
     "preview": "Preview",
     "previewHeading": "Page preview",
     "details": {
@@ -10730,6 +10752,9 @@
       "website": "Website"
     },
     "blocks": {
+      "text": "Text",
+      "textTitle": "Heading",
+      "textBody": "Text",
       "about": "About",
       "services": "Service times",
       "suggested": "Add suggested sections",
@@ -10810,7 +10835,9 @@
       "galleryUploading": "Uploading…",
       "galleryProblem": "This photo could not be added. Use a JPG, PNG or WebP image up to 10 MB.",
       "locations": "Locations",
-      "contacts": "Contact"
+      "contacts": "Contact",
+      "link": "Link",
+      "tab": "Tab"
     },
     "design": {
       "heading": "Design",
@@ -10862,13 +10889,13 @@
     },
     "inbox": {
       "title": "Messages",
-      "back": "Back to link in bio",
+      "back": "Your page",
       "empty": "No messages yet",
       "emptyBody": "Messages sent from your page appear here for 90 days.",
       "off": "Message me is not available in this environment, so no new messages arrive.",
       "from": "From {name}",
       "received": "Received {when}",
-      "expires": "Removed {when}",
+      "expires": "Will be removed on {when}",
       "new": "New",
       "handled": "Handled",
       "markHandled": "Mark handled",
@@ -10882,7 +10909,8 @@
       "newPerson": "New person",
       "knownPerson": "Existing person",
       "retention": "Kept for 90 days, then removed.",
-      "loadError": "Messages could not be loaded."
+      "loadError": "Messages could not be loaded.",
+      "more": "More actions for {name}"
     },
     "public": {
       "photoAlt": "{name}",
@@ -10961,12 +10989,14 @@
       "shareClose": "Close"
     },
     "mode": {
-      "unavailable": "Link in bio is not available in this environment."
+      "unavailable": "Your page is not available in this environment."
     },
     "publishing": {
       "heading": "Publish",
       "address": "Address",
       "handle": "Address name",
+      "handleUnchecked": "Couldn't check this address.",
+      "handleRetry": "Try again",
       "handleChecking": "Checking…",
       "handleAvailable": "Available.",
       "handleLocked": "Your address is permanent once published.",
@@ -11062,6 +11092,29 @@
       "clicks": "Link clicks",
       "last30": "Last 30 days",
       "period": "the previous period"
+    },
+    "builder": {
+      "content": "Content",
+      "searchBlocks": "Search blocks",
+      "publishTitle": "What visitors will see",
+      "groups": {
+        "links": "Links",
+        "content": "Content",
+        "action": "Actions",
+        "ministry": "Ministry"
+      },
+      "saved": "Saved",
+      "notSaved": "Not saved yet",
+      "savedRest": "Saved, except what needs attention",
+      "cover": "cover",
+      "photo": "photo",
+      "addName": "Add your name",
+      "addBio": "Add a short description",
+      "profileSection": "Name and icons",
+      "numbers": "Views and clicks",
+      "fix": "Fix {label}",
+      "address": "Page address",
+      "copied": "Address copied"
     }
   },
   "NewsletterAutomations": {
@@ -11209,18 +11262,20 @@
     }
   },
   "WebsiteHub": {
+    "searchPages": "Search pages…",
+    "givingPages": "Giving pages",
+    "eventPages": "Event pages",
+    "qrPages": "QR landing pages",
+    "pageCount": "{count, plural, one {# published page} other {# published pages}}",
     "title": "Website",
     "search": "Search website…",
     "publicPage": "Public ministry page",
-    "linkInBio": "Link in Bio",
     "journal": "Journal",
-    "published": "Published",
-    "draft": "Draft",
-    "notPublished": "Not published",
     "articles": "{count, plural, one {# article} other {# articles}}",
     "viewPage": "View public page",
     "views": "Website views",
-    "noMatch": "Nothing matches."
+    "noMatch": "Nothing matches.",
+    "more": "More actions"
   },
   "ContentList": {
     "title": "Content",
@@ -13408,7 +13463,7 @@
       "reason": "Reason",
       "note": "Details",
       "page": "Page",
-      "pageRef": "Link in bio {ref}",
+      "pageRef": "Your page {ref}",
       "reported": "Reported",
       "giving": "Giving details",
       "actions": "Actions",
@@ -18156,6 +18211,39 @@
     "openListFiltered": "List · {count, plural, one {# filter on} other {# filters on}}",
     "showMore": "Show more"
   },
+  "ImageSlot": {
+    "add": "Add {label}",
+    "change": "Change {label}",
+    "upload": "Upload a picture",
+    "files": "Choose from Files",
+    "adjust": "Adjust",
+    "remove": "Remove",
+    "removed": "Picture removed.",
+    "undo": "Undo",
+    "retry": "Try again",
+    "cancel": "Cancel",
+    "use": "Use picture",
+    "close": "Close",
+    "adjustTitle": "Adjust picture",
+    "zoom": "Zoom",
+    "horizontal": "Left and right",
+    "vertical": "Up and down",
+    "uploading": "Uploading {percent}%",
+    "working": "Checking…",
+    "wrong": "Use a JPEG, PNG or WebP picture up to {mb} MB.",
+    "unreadable": "This picture could not be opened here. Upload it again.",
+    "failed": "The picture could not be uploaded."
+  },
+  "FilePicker": {
+    "loading": "Loading…",
+    "noImages": "No uploaded images yet.",
+    "noFiles": "No uploaded files yet.",
+    "openStorage": "Open Harvest Storage",
+    "unreadable": "This picture could not be opened. Use a JPEG, PNG or WebP picture.",
+    "upload": "Upload a picture",
+    "uploading": "Uploading…",
+    "wrongPicture": "Use a JPEG, PNG or WebP picture."
+  },
   "MyServing": {
     "requestSent": "Request sent",
     "swapPending": "Waiting for your swap to be answered",
@@ -18309,12 +18397,6 @@
     "now": "New",
     "rejectTitle": "Reject {name}",
     "suspendTitle": "Suspend {name}"
-  },
-  "FilePicker": {
-    "loading": "Loading…",
-    "noImages": "No uploaded images yet.",
-    "noFiles": "No uploaded files yet.",
-    "openStorage": "Open Harvest Storage"
   },
   "PublishPages": {
     "title": "Pages",

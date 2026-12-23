@@ -2160,3 +2160,27 @@ No new kit code. `src/components/link-in-bio/blocks/bio-places.tsx` draws both b
 
 No new kit item. A lesson's text uses the Docs writing surface (`components/catalog/lesson-text-editor.tsx` around `DocEditorSurface`), its video preview the learner's
 `LessonVideoPlayer`; "Add video lesson" and "Add text lesson" are the shared `Button`. The server checks the text with the Docs rules (`sanitizeDocContent`).
+## Picture upload in the image picker (U05, 23 December 2026)
+
+No new kit item. `src/components/docs/file-picker.tsx` gets the installed shadcn `Button` and `Spinner` and reuses the shared upload (`uploadCatalogFile`), so a phone can add a picture where it chooses one.
+
+## Text block and suggested sections per ministry type (U05, 23 December 2026)
+
+No new kit item. The text block reuses the About card in `bio-facts.tsx` and the shared `Field`, `Input` and `Textarea`.
+
+## Published landing pages in Publish > Pages (U05-06, 23 December 2026)
+
+No new visual piece: more rows of the same `ToolRows` list (giving pages, upcoming event pages, QR landing pages), each opening its own editors.
+
+## Image slot (page builder, 23 December 2026)
+
+No new kit item. `src/components/image-slot.tsx` composes the installed shadcn `Button`, `Dialog` and `Spinner` with `PhoneSheetContent`, `FilePicker` and a canvas crop (`src/lib/image-crop.ts`).
+
+## Pictures leave the device without the camera's notes (U05, 23 December 2026)
+
+`src/lib/public-picture.ts` re-encodes on the device; used by every picture upload that can become public. No visual change.
+
+## Page builder, phone (Harvest-owned, 23 Dec 2026)
+
+No new kit item. `src/components/builder/` (the phone builder every editor shares) composes the shared phone drawer, round header buttons, colour tiles, `ImageSlot` and the installed shadcn parts
+(brief: `docs/design/page-builder.md`). Phones only; wider screens keep the step editor until the desktop layout is built.

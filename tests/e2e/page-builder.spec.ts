@@ -1,0 +1,149 @@
+import { mkdir } from "node:fs/promises";
+import AxeBuilder from "@axe-core/playwright";
+import { expect as check, test, type Page } from "./helpers/test";
+import { origin, signIn } from "./helpers/session";
+import { settleForAxe } from "./helpers/settle";
+
+// The phone page builder: cover and photo as upload areas, block rows with drawers, autosave and the docked Publish. Synthetic data only.
+test.use({ actionTimeout: 30_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+const expect = check.configure({ timeout: 30_000 });
+const evidence = process.env.HARVEST_E2E_SHOTS ?? "test-results/page-builder";
+
+/** A drawn picture, so there is something real to crop and check. */
+const picture = async (page: Page, width: number, height: number) => Buffer.from((await page.evaluate(([w, h]) => {
+  const canvas = Object.assign(document.createElement("canvas"), { width: w, height: h }), c = canvas.getContext("2d")!;
+  const sky = c.createLinearGradient(0, 0, w, h); sky.addColorStop(0, "#35628f"); sky.addColorStop(1, "#d9a066"); c.fillStyle = sky; c.fillRect(0, 0, w, h);
+  c.fillStyle = "#24452f"; c.beginPath(); c.moveTo(0, h); c.lineTo(w * 0.4, h * 0.45); c.lineTo(w, h); c.fill();
+  return canvas.toDataURL("image/png");
+}, [width, height])).split(",")[1], "base64");
+
+async function shot(page: Page, name: string) {
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, scheme);
+    await settleForAxe(page);
+    const found = await new AxeBuilder({ page }).disableRules(["target-size"]).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze();
+    expect(found.violations.map((v) => `${name}/${scheme} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: `${evidence}/${name}-${scheme}.png` });
+  }
+  await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await page.evaluate(() => { document.documentElement.dataset.theme = "light"; document.documentElement.classList.remove("dark"); });
+}
+
+test("a phone builds the page on one screen", async ({ page }) => {
+  test.setTimeout(600_000);
+  await mkdir(evidence, { recursive: true });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Hill Church", audience: "church" } })).json()).tenantId as string;
+  // A signed storage upload from the browser must not carry the sign-in helper's forwarded-for header.
+  await page.context().setExtraHTTPHeaders({});
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  const builder = page.locator("[data-builder-screen]");
+  await expect(builder).toBeVisible();
+  await expect(page.locator("[data-phone-dock]")).toBeHidden();
+  await expect(page.locator("[data-builder-title]")).toBeVisible();
+  await shot(page, "1-empty");
+
+  const cover = builder.locator('[data-image-slot="cover"]'), photo = builder.locator('[data-image-slot="circle"]');
+  await cover.locator('input[type="file"]').setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: await picture(page, 1500, 700) });
+  await expect(page.locator("[data-image-adjust] img")).toBeVisible();
+  await shot(page, "2-adjust-cover");
+  await page.getByRole("button", { name: "Use picture" }).click();
+  await expect(cover).toHaveAttribute("data-filled", "true", { timeout: 90_000 });
+  await photo.locator('input[type="file"]').setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: await picture(page, 800, 800) });
+  await page.getByRole("button", { name: "Use picture" }).click();
+  await expect(photo).toHaveAttribute("data-filled", "true", { timeout: 90_000 });
+  await expect(cover.locator("img")).toHaveJSProperty("complete", true);
+  // The camera sits inside the picture, at its bottom corner.
+  const frame = (await cover.boundingBox())!, badge = (await cover.locator("[data-image-change]").boundingBox())!;
+  expect(badge.x).toBeGreaterThan(frame.x + frame.width / 2);
+  expect(badge.y + badge.height).toBeLessThanOrEqual(frame.y + frame.height);
+  await cover.locator("[data-image-change]").click();
+  await expect(page.getByRole("button", { name: "Choose from Files" })).toBeVisible();
+  await shot(page, "3-picture-drawer");
+  await page.keyboard.press("Escape");
+
+  await page.locator("[data-builder-add]").click();
+  await expect(page.locator("[data-builder-add-drawer]")).toBeVisible();
+  await shot(page, "4-add-block");
+  await page.locator('[data-builder-tile="link"]').click();
+  const drawer = page.locator("[data-builder-drawer]");
+  await drawer.getByLabel("Link (https)").fill("youtube.com/@openfields");
+  await drawer.getByLabel("Link (https)").blur();
+  await expect(drawer.getByLabel("Label", { exact: true })).toHaveValue("YouTube");
+  await shot(page, "5-block-drawer");
+  await page.keyboard.press("Escape");
+  await expect(builder.locator("[data-builder-block]")).toContainText(["YouTube"]);
+  await expect(builder.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();
+  const endpoint = `/api/workspaces/${tenant}/link-in-bio`;
+  await expect.poll(async () => ((await (await page.request.get(endpoint)).json()).draft.blocks as { type: string }[]).map((block) => block.type)).toEqual(["link"]);
+  await shot(page, "6-page");
+
+  // Removing is undone from the message.
+  await builder.getByRole("button", { name: "Actions for YouTube" }).click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await expect(builder.locator("[data-builder-block]")).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(builder.locator("[data-builder-block]")).toHaveCount(1);
+
+  // Hide and Move are undone from the message too.
+  await builder.getByRole("button", { name: "Actions for YouTube" }).click();
+  await page.getByRole("button", { name: "Hide", exact: true }).click();
+  await expect(builder.locator("[data-builder-block][data-hidden]")).toHaveCount(1);
+  await page.getByRole("button", { name: "Undo" }).last().click();
+  await expect(builder.locator("[data-builder-block][data-hidden]")).toHaveCount(0);
+  await expect(builder.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();
+
+  await page.locator("[data-builder-publish]").click();
+  const publish = page.locator("[data-builder-publish-drawer]");
+  await expect(publish.locator("[data-builder-ready]")).toBeVisible();
+  await expect(publish.locator("[data-builder-address]")).toContainText("/@synthetic-hill-church");
+  await shot(page, "7-publish");
+});
+
+test("one bad link does not stop the rest, survives a reload, and nothing typed during a save is lost", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic River Church", audience: "church" } })).json()).tenantId as string;
+  const endpoint = `/api/workspaces/${tenant}/link-in-bio`;
+  const stored = async () => (await (await page.request.get(endpoint)).json()).draft.blocks as { type: string; body?: string }[];
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  const builder = page.locator("[data-builder-screen]"), drawer = page.locator("[data-builder-drawer]");
+  const add = async (type: string) => { await page.locator("[data-builder-add]").click(); await page.locator(`[data-builder-tile="${type}"]`).click(); };
+
+  await add("link");
+  await drawer.getByLabel("Label", { exact: true }).fill("Our news");
+  await drawer.getByLabel("Link (https)").fill("not a link");
+  await drawer.getByLabel("Link (https)").blur();
+  await expect(drawer.getByLabel("Link (https)")).toHaveAttribute("aria-invalid", "true");
+  await page.keyboard.press("Escape");
+  await expect(builder.locator("[data-builder-block]")).toContainText(["Needs attention"]);
+  await add("text");
+  await drawer.getByRole("textbox", { name: "Text", exact: true }).fill("Saved beside a bad link.");
+  await page.keyboard.press("Escape");
+  await expect.poll(async () => (await stored()).map((block) => block.type)).toEqual(["text"]);
+  await expect(builder.getByRole("status").filter({ hasText: "Saved, except what needs attention" })).toBeVisible();
+  await page.reload();
+  await expect(builder.locator("[data-builder-block]")).toHaveCount(2);
+  await expect(builder.locator("[data-builder-block]").first()).toContainText("Needs attention");
+  // Publish lists only what stops it, and a line opens the place that fixes it.
+  await page.locator("[data-builder-publish]").click();
+  await page.locator("[data-builder-problems]").getByRole("button", { name: "Fix Our news" }).click();
+  await expect(drawer.getByLabel("Link (https)")).toHaveValue("not a link");
+  await page.keyboard.press("Escape");
+
+  // A slow save: what is typed while it runs stays on screen and is saved next.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  let waiting = false;
+  await page.route(`**${endpoint}`, async (route) => { if (route.request().method() === "PUT" && !waiting) { waiting = true; await held; } await route.continue(); });
+  await builder.locator("[data-builder-open]").last().click();
+  const body = drawer.getByRole("textbox", { name: "Text", exact: true });
+  await body.fill("First words.");
+  await expect.poll(() => waiting).toBe(true);
+  await body.fill("First words, and more typed while saving.");
+  release();
+  await expect.poll(async () => (await stored()).find((block) => block.type === "text")?.body).toBe("First words, and more typed while saving.");
+  await expect(body).toHaveValue("First words, and more typed while saving.");
+});

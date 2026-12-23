@@ -9,7 +9,7 @@ import { validVideo, videoProviders, type LessonVideo } from "./lesson-video";
 export const bioLimits = { blocks: 20, socials: 8, name: 100, bio: 500, label: 80, url: 2048, eventTitle: 100, eventWhen: 60, messageTitle: 60,
   subtitle: 80, details: 8, detailValue: 100, senderName: 100, senderEmail: 254, messageBody: 2000, tabs: 6, tabLabel: 24, bioLine: 160,
   catalogItems: 6, fileItems: 10, videoTitle: 100, address: 240, testimonials: 6, quote: 400, personName: 80, phone: 24,
-  galleryPhotos: 12, galleryFiles: 60 } as const;
+  galleryPhotos: 12, galleryFiles: 60, textBody: 600 } as const;
 /** The header's short bio is one line (founder decision 27 Nov): the first line of the text, trimmed and cut to `bioLine`. */
 export const oneLine = (value: string) => value.split(/\r?\n/).map((line) => line.trim()).find(Boolean)?.slice(0, bioLimits.bioLine) ?? "";
 
@@ -130,6 +130,8 @@ export const bioBlockSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("testimonials"), id: blockId, hidden: z.boolean(), tab, items: z.array(z.object({ id: blockId, quote: trimmed(bioLimits.quote), name: trimmed(bioLimits.personName),
     role: plain(bioLimits.personName).transform((value) => value.trim()) }).strict()).min(1).max(bioLimits.testimonials).refine((list) => new Set(list.map((x) => x.id)).size === list.length) }).strict(),
   ...bioPr3BlockSchemas,
+  // U05-04: a short text of the page's own. Plain text with line breaks; no markup and no links.
+  z.object({ type: z.literal("text"), id: blockId, hidden: z.boolean(), tab, title: plain(bioLimits.messageTitle).transform((value) => value.trim()), body: z.string().max(bioLimits.textBody) }).strict(),
   // U05-04: facts kept once in Settings, shown where the owner adds them. Only what is public there ever appears.
   z.object({ type: z.literal("about"), id: blockId, hidden: z.boolean(), tab, title: plain(bioLimits.messageTitle).transform((value) => value.trim()) }).strict(),
   z.object({ type: z.literal("services"), id: blockId, hidden: z.boolean(), tab, title: plain(bioLimits.messageTitle).transform((value) => value.trim()) }).strict(),
@@ -217,6 +219,26 @@ export function publishIssues(definition: BioDefinition, { hasPhoto }: { hasPhot
 /** Parses what the editor holds; a null result means a field is invalid (the editor shows which through `fieldIssues`). */
 export function parseDefinition(value: unknown) { const parsed = bioDefinitionSchema.safeParse(value); return parsed.success ? parsed.data : null; }
 
+/**
+ * The part of an editor draft that can be saved now. The server takes a whole valid page or nothing, so a block that is not right yet is sent as it was last
+ * saved (or left out while it is new) and everything else is saved; the editor keeps what was typed. The same for a social link, a tab name and the two texts.
+ */
+export function savableDefinition(current: BioDefinition, saved: BioDefinition): BioDefinition {
+  const issues = fieldIssues(current);
+  const good = (block: BioBlock) => !issues[block.id] && bioBlockSchema.safeParse(block).success;
+  const before = new Map(saved.blocks.map((block) => [block.id, block]));
+  const blocks = current.blocks.every(good) ? current.blocks
+    : current.blocks.flatMap((block) => { if (good(block)) return [block]; const old = before.get(block.id); return old ? [{ ...old, hidden: block.hidden, tab: block.tab } as BioBlock] : []; });
+  const socials = current.socials.every((social) => safeHttpsUrl(social.url)) ? current.socials
+    : current.socials.flatMap((social) => { if (safeHttpsUrl(social.url)) return [social]; const old = saved.socials.find((item) => item.network === social.network); return old ? [old] : []; });
+  const tabs = current.tabs.some((item) => issues[`tab:${item.id}`] || !plain(bioLimits.tabLabel).safeParse(item.label).success)
+    ? current.tabs.flatMap((item) => { if (!issues[`tab:${item.id}`] && plain(bioLimits.tabLabel).safeParse(item.label).success) return [item]; const old = saved.tabs.find((t) => t.id === item.id); return old ? [old] : []; })
+    : current.tabs;
+  const name = plain(bioLimits.name).safeParse(current.name).success ? current.name : saved.name;
+  const bio = plain(bioLimits.bio).safeParse(current.bio).success ? current.bio : saved.bio;
+  return blocks === current.blocks && socials === current.socials && tabs === current.tabs && name === current.name && bio === current.bio ? current : { ...current, name, bio, tabs, socials, blocks };
+}
+
 /** Per-field problems of an editor draft, so the screen can mark the exact row. Keys are block ids, `social:<network>`, `detail:<id>` or `tab:<id>`. */
 export function fieldIssues(definition: BioDefinition): Record<string, "url" | "required"> {
   const out: Record<string, "url" | "required"> = {};
@@ -236,6 +258,7 @@ export function fieldIssues(definition: BioDefinition): Record<string, "url" | "
     else if ((block.type === "share" || block.type === "countdown") && !block.title.trim()) out[block.id] = "required";
     else if (block.type === "gallery" && block.fileIds.length === 0) out[block.id] = "required";
     else if (block.type === "countdown" && (Number.isNaN(Date.parse(block.at)) || (block.url !== "" && !safeHttpsUrl(block.url)))) out[block.id] = "url";
+    else if (block.type === "text" && !block.body.trim()) out[block.id] = "required";
     else if (block.type === "testimonials" && block.items.some((x) => !x.quote.trim() || !x.name.trim())) out[block.id] = "required";
   }
   for (const social of definition.socials) if (!safeHttpsUrl(social.url)) out[`social:${social.network}`] = "url";
@@ -259,6 +282,7 @@ export type BioViewBlock =
   | { type: "testimonials"; id: string; items: { id: string; quote: string; name: string; role: string }[] }
   | { type: "gallery"; id: string; title: string; fileIds: string[] }
   | { type: "share"; id: string; title: string }
+  | { type: "text"; id: string; title: string; body: string }
   | { type: "countdown"; id: string; title: string; at: string; url: string }
   | { type: "about"; id: string; title: string; text: string; denomination: string }
   | { type: "services"; id: string; title: string; groups: { place: string; times: string[] }[] }
@@ -331,3 +355,12 @@ export const bioMessageSchema = z.object({
   website: z.string().max(200).optional(), // Honeypot.
 }).strict();
 export type BioMessageInput = z.infer<typeof bioMessageSchema>;
+
+/** U05-03: what "Add suggested sections" offers each kind of ministry, from the blocks that exist. Nothing confidential: a place is shown only where its
+ * owner adds that block, and facts appear only where the profile makes them public. */
+export function suggestedBlockTypes(audience: string | null, has: { catalog: boolean; community: boolean; signup: boolean }) {
+  if (audience === "church") return ["about", "services"] as const;
+  if (audience === "creator") return ["about", ...(has.catalog ? ["catalog" as const] : []), ...(has.community ? ["community" as const] : []), ...(has.signup ? ["newsletter" as const] : [])] as const;
+  if (audience === "evangelist_missionary") return ["about", "message", "giving", "contacts", "share"] as const;
+  return ["about", "contacts", "giving", "message"] as const;
+}
