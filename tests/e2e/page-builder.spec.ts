@@ -172,8 +172,17 @@ test("from an empty ministry a form is added without leaving the builder, publis
   await expect(builder.locator("[data-builder-block]")).toContainText(["Not published yet"]);
   await expect(builder.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();
 
+  // A sign-up form too: there is no list yet, so one is made with it.
+  await page.locator("[data-builder-add]").click();
+  await page.locator('[data-builder-tile="newsletter"]').click();
+  await expect(page.locator('[data-form-chooser="new"]')).toContainText("Newsletter");
+  await shot(page, "10-new-signup");
+  await page.getByRole("button", { name: "Add to page" }).click();
+  await expect(builder.locator("[data-builder-block]")).toHaveCount(2);
+  await expect(builder.getByRole("status").filter({ hasText: /^Saved$/ })).toBeVisible();
+
   await page.locator("[data-builder-publish]").click();
-  await expect(page.locator("[data-builder-also]")).toHaveText("Also publishes: Contact");
+  await expect(page.locator("[data-builder-also]")).toHaveText("Also publishes: Contact, Newsletter sign-up");
   await shot(page, "9-publish-with-form");
   await page.locator("[data-builder-confirm]").click();
   const endpoint = `/api/workspaces/${tenant}/link-in-bio`;
@@ -187,5 +196,8 @@ test("from an empty ministry a form is added without leaving the builder, publis
   const served = await visitor.request.get((await link.getAttribute("href"))!);
   expect(served.status()).toBe(200);
   expect((await served.json()).title).toBe("Contact");
+  // The sign-up form is on the page itself.
+  await open.goto(`/@${handle}`);
+  await expect(open.locator('[data-bio-block] input[type="email"]')).toBeVisible();
   await visitor.close();
 });

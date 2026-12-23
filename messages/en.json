@@ -11104,6 +11104,10 @@
     },
     "formChooser": {
       "new": "New form",
+      "list": "List",
+      "listName": "Newsletter",
+      "goesTo": "People join the list “{list}” after confirming by email.",
+      "cannotCreateSignup": "Someone with Newsletter rights can create one.",
       "draft": "Draft",
       "starter": "Start with",
       "addToPage": "Add to page",
