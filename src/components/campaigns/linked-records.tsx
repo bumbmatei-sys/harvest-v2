@@ -26,35 +26,37 @@ const paths: Record<Kind, (id: string) => string> = {
 };
 
 /**
- * The "Linked" section of a project (courses, files, documents, articles, forms, people) and of a person (their projects). It shows only what the
+ * The "Linked" section of a project (courses, files, documents, articles, forms, people) and, from the other side, of a person, form, course or article (its projects). It shows only what the
  * server lets this person see, offers Add only to who may link, and Remove can be undone. Removing never touches the record itself.
  */
-export function LinkedRecords({ tenantId, campaignId, contactId }: { tenantId: string } & ({ campaignId: string; contactId?: undefined } | { contactId: string; campaignId?: undefined })) {
+export function LinkedRecords({ tenantId, campaignId, record }: { tenantId: string } & ({ campaignId: string; record?: undefined } | { record: { kind: CampaignLinkKind; id: string }; campaignId?: undefined })) {
   const t = useTranslations("LinkedRecords"), request = useRequest(), base = `/api/workspaces/${tenantId}`;
   const phone = useMediaQuery("(max-width: 1023.98px)"), kindId = useId();
   const [adding, setAdding] = useState(false);
   const [rows, setRows] = useState<Row[] | null>(null), [kinds, setKinds] = useState<Kind[]>([]), [kind, setKind] = useState<Kind | null>(null), [failed, setFailed] = useState(false), [version, setVersion] = useState(0);
-  const read = campaignId ? `${base}/campaigns/${campaignId}/links` : `${base}/contacts/${contactId}/projects`;
+  const recordKind = record?.kind, recordId = record?.id;
+  const read = campaignId ? `${base}/campaigns/${campaignId}/links` : `${base}/linked-projects/${recordKind}/${recordId}`;
   useEffect(() => {
     let current = true;
     void request<{ links?: CampaignLinkRow[]; kinds?: CampaignLinkKind[]; projects?: PickerItem[]; manage: boolean }>(read, { method: "GET" }).then((result) => {
       if (!current) return;
-      setFailed(!result.ok);
+      // Someone who may not read projects or this record gets no card on a person, form, course or article.
+      setFailed(!result.ok && !(recordKind && result.status === 403));
       if (!result.ok) return;
       const data = result.data;
       setRows(data.links ? data.links.map((link) => ({ kind: link.kind, id: link.targetId, label: link.label })) : (data.projects ?? []).map((project) => ({ kind: "project" as const, id: project.id, label: project.label })));
       setKinds(data.manage ? data.kinds ?? ["project"] : []);
     });
     return () => { current = false; };
-  }, [request, read, version]);
+  }, [request, read, version, recordKind]);
 
   /** Linking is always a change to the project's links, from either side. */
   const change = useCallback(async (row: Row, linked: boolean) => {
-    const project = campaignId ?? row.id, target = campaignId ? { kind: row.kind, targetId: row.id } : { kind: "person" as const, targetId: contactId };
+    const project = campaignId ?? row.id, target = campaignId ? { kind: row.kind, targetId: row.id } : { kind: recordKind, targetId: recordId };
     const result = await request(`${base}/campaigns/${project}/links`, { method: "PUT", body: { ...target, linked } });
     setVersion((current) => current + 1);
     return result.ok ? null : result.error;
-  }, [base, campaignId, contactId, request]);
+  }, [base, campaignId, recordKind, recordId, request]);
   async function remove(row: Row) {
     const error = await change(row, false);
     if (error) notify.error(error);

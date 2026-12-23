@@ -126,7 +126,7 @@ export default async function PersonPage({ params }: { params: Promise<{ tenantI
           {(workspace.peopleOrganizations || contact.companies.length > 0) && <Card className="gap-3"><CardHeader><CardTitle className="flex items-center gap-2 text-sm"><Building2 className="size-4 text-muted-foreground" aria-hidden="true" />{t("companies")}</CardTitle></CardHeader>
             <CardContent><CompanyLinks tenantId={tenantId} contactId={contactId} links={contact.companies} writable={writable && workspace.peopleOrganizations} /></CardContent></Card>}
           <RelatedTasks tenantId={tenantId} userId={session.user.id} role={workspace.role} type="person" record={{ id: contact.id, name: contact.name }} />
-          {can(workspace.role, "campaigns:read") && <LinkedRecords tenantId={tenantId} contactId={contact.id} />}
+          {can(workspace.role, "campaigns:read") && <LinkedRecords tenantId={tenantId} record={{ kind: "person", id: contact.id }} />}
           {related && (workspace.peoplePipelines || related.deals.length > 0) && <RelatedDeals tenantId={tenantId} deals={related.deals} today={related.today}
             action={workspace.peoplePipelines && can(workspace.role, "opportunities:write") ? <DealForm tenantId={tenantId} members={related.members} person={{ id: contact.id, label: contact.name }} variant="outline" /> : undefined} />}
         </>}

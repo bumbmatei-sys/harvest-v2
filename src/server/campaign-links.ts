@@ -111,30 +111,34 @@ export function changeCampaignLink(db: Database, userId: string, workspace: stri
   });
 }
 
-// The same links read from a person: the projects they are linked to. Needs both sides, like linking does: reading projects and reading people.
-async function personCheck(tx: Transaction, tenantId: string, access: string, contactId: string) {
-  if (!can(access, "contacts:read")) throw new AccessError(403, message("Errors.youDoNotHavePermissionToDoThat"));
-  if (!(await visible(tx, tenantId, access, "person", [contactId])).has(contactId)) throw missing();
+// The same links read from the other side (a person, a form, a course, a document, an article): the projects it is linked to. Needs both sides, like
+// linking does: reading projects and reading that record.
+async function recordCheck(tx: Transaction, tenantId: string, access: string, kind: CampaignLinkKind, id: string) {
+  if (!sources[kind].allowed(access)) throw new AccessError(403, message("Errors.youDoNotHavePermissionToDoThat"));
+  if (!(await visible(tx, tenantId, access, kind, [id])).has(id)) throw missing();
 }
 
-export function listPersonProjects(db: Database, userId: string, workspace: string, contact: string): Promise<{ projects: CampaignLinkTarget[]; manage: boolean }> {
-  const id = uuidInput.parse(contact);
+const kindInput = z.enum(linkKinds);
+
+/** Only for people who may read projects; everyone else gets a 403 and the screen shows no card. */
+export function listRecordProjects(db: Database, userId: string, workspace: string, kind: unknown, record: string): Promise<{ projects: CampaignLinkTarget[]; manage: boolean }> {
+  const type = kindInput.parse(kind), id = uuidInput.parse(record);
   return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:read", async (tx, tenantId, _role, access) => {
-    await personCheck(tx, tenantId, access, id);
+    await recordCheck(tx, tenantId, access, type, id);
     const projects = await tx.select({ id: campaigns.id, label: campaigns.name }).from(campaignLinks)
       .innerJoin(campaigns, and(eq(campaigns.tenantId, campaignLinks.tenantId), eq(campaigns.id, campaignLinks.campaignId)))
-      .where(and(eq(campaignLinks.tenantId, tenantId), eq(campaignLinks.contactId, id), isNull(campaigns.archivedAt)))
+      .where(and(eq(campaignLinks.tenantId, tenantId), eq(campaignLinks[sources[type].column], id), isNull(campaigns.archivedAt)))
       .orderBy(asc(campaigns.name), asc(campaigns.id)).limit(200);
     return { projects, manage: can(access, "campaigns:write") };
   });
 }
 
-/** Up to 20 projects, by name, that the person is not linked to yet. */
-export function personProjectCandidates(db: Database, userId: string, workspace: string, contact: string, raw: unknown): Promise<CampaignLinkTarget[]> {
-  const id = uuidInput.parse(contact), q = z.string().trim().max(80).parse(raw);
+/** Up to 20 projects, by name, that the record is not linked to yet. */
+export function recordProjectCandidates(db: Database, userId: string, workspace: string, kind: unknown, record: string, raw: unknown): Promise<CampaignLinkTarget[]> {
+  const type = kindInput.parse(kind), id = uuidInput.parse(record), q = z.string().trim().max(80).parse(raw);
   return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:write", async (tx, tenantId, _role, access) => {
-    await personCheck(tx, tenantId, access, id);
-    const linked = (await tx.select({ campaignId: campaignLinks.campaignId }).from(campaignLinks).where(and(eq(campaignLinks.tenantId, tenantId), eq(campaignLinks.contactId, id)))).map((row) => row.campaignId);
+    await recordCheck(tx, tenantId, access, type, id);
+    const linked = (await tx.select({ campaignId: campaignLinks.campaignId }).from(campaignLinks).where(and(eq(campaignLinks.tenantId, tenantId), eq(campaignLinks[sources[type].column], id)))).map((row) => row.campaignId);
     return tx.select({ id: campaigns.id, label: campaigns.name }).from(campaigns)
       .where(and(eq(campaigns.tenantId, tenantId), isNull(campaigns.archivedAt), q ? ilike(campaigns.name, like(q)) : undefined, linked.length ? notInArray(campaigns.id, linked) : undefined))
       .orderBy(asc(campaigns.name), asc(campaigns.id)).limit(20);

@@ -106,7 +106,11 @@ export const crmCases = areaCases<Records>("", [
     },
   },
   // The person's projects need both people and Projects, so no single grant passes.
-  { path: contactPath + "/projects", method: "GET", ...personRead, grants: ["crm"], prepare: params, foreign: foreignContact },
+  {
+    path: "/linked-projects/[kind]/[targetId]", method: "GET", ...personRead, grants: ["crm"],
+    foreign: (records) => ({ foreign: { kind: "person", targetId: records.other.contact.id }, missing: { kind: "person", targetId: randomUUID() } }),
+    prepare: (_, records) => ({ params: { kind: "person", targetId: records.own.contact.id }, excluded: [foreign, records.other.contact.id] }),
+  },
   { path: contactPath + "/activity", method: "GET", ...personRead, prepare: params, verify: showsActivity("contact.create") },
   { path: contactPath + "/timeline", method: "GET", ...personRead, prepare: params, foreign: foreignContact, verify: showsActivity("contact.create") },
   {

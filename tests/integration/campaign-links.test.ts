@@ -9,7 +9,7 @@ import { changeMemberAccess } from "../../src/server/access";
 import { eraseContact } from "../../src/server/contacts";
 import { mergeContacts } from "../../src/server/crm-merge";
 import { withUser } from "../../src/server/tenancy";
-import { campaignLinkCandidates, changeCampaignLink, listCampaignLinks, listPersonProjects, personProjectCandidates } from "../../src/server/campaign-links";
+import { campaignLinkCandidates, changeCampaignLink, listCampaignLinks, listRecordProjects, recordProjectCandidates } from "../../src/server/campaign-links";
 
 // Project links (U02-04): a campaign points at existing records; unlinking removes only the link, and a link never shows a record its module would hide.
 const people = ["cl-owner", "cl-admin", "cl-member", "cl-viewer", "cl-campaigns", "cl-other"];
@@ -108,16 +108,20 @@ it("moves a person's link to the survivor when two records are merged", async ()
 
 it("reads the links from the person's side, and offers adding only to who may link", async () => {
   const person = (await f.admin.query("insert into contacts (tenant_id, name) values ($1,'Linked from here') returning id", [tenant])).rows[0].id as string;
-  expect((await listPersonProjects(f.db, "cl-owner", tenant, person)).projects).toEqual([]);
-  expect((await personProjectCandidates(f.db, "cl-member", tenant, person, "linked")).map((row) => row.label)).toEqual(["Linked project"]);
+  expect((await listRecordProjects(f.db, "cl-owner", tenant, "person", person)).projects).toEqual([]);
+  expect((await recordProjectCandidates(f.db, "cl-member", tenant, "person", person, "linked")).map((row) => row.label)).toEqual(["Linked project"]);
   await link("cl-member", "person", person);
-  expect((await listPersonProjects(f.db, "cl-owner", tenant, person)).projects.map((row) => row.label)).toEqual(["Linked project"]);
-  expect(await personProjectCandidates(f.db, "cl-member", tenant, person, "")).toEqual([]);
-  expect((await listPersonProjects(f.db, "cl-viewer", tenant, person).catch(() => ({ manage: false }))).manage).toBe(false);
+  expect((await listRecordProjects(f.db, "cl-owner", tenant, "person", person)).projects.map((row) => row.label)).toEqual(["Linked project"]);
+  expect(await recordProjectCandidates(f.db, "cl-member", tenant, "person", person, "")).toEqual([]);
+  expect((await listRecordProjects(f.db, "cl-viewer", tenant, "person", person).catch(() => ({ manage: false }))).manage).toBe(false);
   // A Projects-only collaborator: no kind to add on a project, and nothing of a person.
   expect((await listCampaignLinks(f.db, "cl-campaigns", tenant, campaign)).kinds).toEqual([]);
-  expect(await status(listPersonProjects(f.db, "cl-campaigns", tenant, person))).toBe(403);
-  expect(await status(listPersonProjects(f.db, "cl-owner", tenant, foreignContact))).toBe(404);
+  expect(await status(listRecordProjects(f.db, "cl-campaigns", tenant, "person", person))).toBe(403);
+  expect(await status(listRecordProjects(f.db, "cl-owner", tenant, "person", foreignContact))).toBe(404);
+  // The same from a form: listed once linked, refused to who may not read forms.
+  await link("cl-owner", "form", form);
+  expect((await listRecordProjects(f.db, "cl-owner", tenant, "form", form)).projects.map((row) => row.label)).toContain("Linked project");
+  expect(await status(listRecordProjects(f.db, "cl-viewer", tenant, "form", form))).toBe(403);
 });
 
 it("puts the links a person made in their download, and keeps them without a name when the account is deleted", async () => {
