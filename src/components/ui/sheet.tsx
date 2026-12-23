@@ -2,14 +2,27 @@
 import { useTranslations } from "next-intl";
 
 import * as React from "react"
+import { useBackLayer } from "@/hooks/use-back-layer"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { useSheetSwipe } from "@/components/ui/sheet-swipe"
 import { cn } from "@/lib/utils"
 import { XIcon } from "lucide-react"
 import { Dialog as SheetPrimitive } from "radix-ui"
 
-function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />
+/** What a sheet's content tells its root: whether it may be left without asking about unsaved work. */
+const SheetGuard = React.createContext<React.RefObject<(() => boolean) | null> | null>(null)
+
+/** Back (browser or Android) closes it before it leaves the page; `backCloses={false}` for a surface that keeps its own history entry. */
+function Sheet({
+  open,
+  defaultOpen,
+  onOpenChange,
+  backCloses,
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.Root> & { backCloses?: boolean }) {
+  const guard = React.useRef<(() => boolean) | null>(null)
+  const layer = useBackLayer({ open, defaultOpen, onOpenChange, backCloses, mayClose: () => guard.current?.() ?? true })
+  return <SheetGuard.Provider value={guard}><SheetPrimitive.Root data-slot="sheet" {...props} {...layer} /></SheetGuard.Provider>
 }
 
 function SheetTrigger({
@@ -108,6 +121,12 @@ function SheetContent({
     setAsking(true)
     return false
   }
+  const guard = React.useContext(SheetGuard)
+  React.useEffect(() => {
+    if (!guard) return
+    guard.current = mayLeave
+    return () => { guard.current = null }
+  })
   const content = React.useCallback((element: HTMLDivElement | null) => {
     node.current = element
     swipeRef(element)

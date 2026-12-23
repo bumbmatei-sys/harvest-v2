@@ -45,10 +45,6 @@
     "resendCode": "Resend code",
     "changeEmail": "Change email"
   },
-  "AppWorkspacesAppearancePage": {
-    "appearance": "Appearance",
-    "makeThisWorkspaceFeelLikeYours": "Make this ministry feel like yours."
-  },
   "AppWorkspacesContactsPage": {
     "allContacts": "All contacts",
     "added": "Added",
@@ -680,6 +676,7 @@
     "recent": "Recent files",
     "viewAll": "View all",
     "allFiles": "All files",
+    "up": "Back",
     "searchResults": "Search results",
     "listLabel": "Files and folders",
     "noMatches": "Nothing matches your search",

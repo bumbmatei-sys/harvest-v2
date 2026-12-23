@@ -1,4 +1,5 @@
 "use client";
+import { useBackLayer } from "@/hooks/use-back-layer";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
@@ -50,6 +51,8 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
   // With no tool opened yet the fourth slot shows the reference's default: the open book in the personal app, the grid in a ministry.
   const CurrentIcon = current?.icon ?? (mode === "personal" ? BibleIcon : GridIcon);
   const toggle = () => setSession(expanded ? null : { path: pathname, edit: false });
+  // Back (browser or Android) closes the grid before it leaves the page.
+  useBackLayer({ open: expanded, onOpenChange: (next) => { if (!next) setSession(null); } });
   // The open grid is modal: the page behind it is inert, focus moves into it, Escape closes it from anywhere and focus returns to the tools button.
   const root = useRef<HTMLDivElement>(null), tools = useRef<HTMLButtonElement>(null), edit = useRef<HTMLButtonElement>(null);
   useEffect(() => {
