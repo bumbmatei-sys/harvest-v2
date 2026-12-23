@@ -218,8 +218,9 @@ it("leaves out a shift that filled up, lets the person ask off and leave a team,
   expect(await servingMine(f.db, person.id)).toEqual({ invitations: [], ministries: [] });
   expect(await assignments(person.id)).toEqual([]);
   expect(await dates(person.id)).toEqual([]);
-  expect((await f.admin.query("select recipient_user_id from crm_notifications where volunteer_slot_id=$1 and actor_user_id=$2", [open, person.id])).rows)
-    .toEqual([{ recipient_user_id: owner }]);
+  // The manager heard that the person asked off, and then that leaving freed the shift.
+  expect((await f.admin.query("select recipient_user_id, kind from crm_notifications where volunteer_slot_id=$1 and actor_user_id=$2 order by created_at, id", [open, person.id])).rows)
+    .toEqual([{ recipient_user_id: owner, kind: "serving_unavailable" }, { recipient_user_id: owner, kind: "volunteer_changed" }]);
   await expect(changeOwnServing(f.db, person.id, { action: "away", ministryId: tenant, date: day })).rejects.toMatchObject(missing);
 });
 
@@ -359,4 +360,27 @@ it("removes the address of an expired invitation daily, even when no leader look
   expect(result).toMatchObject({ anonymised: 1, errorCode: null });
   expect((await f.admin.query("select id, status, email from volunteer_invitations where role_id=$1 order by status", [role])).rows)
     .toEqual([{ id, status: "expired", email: null }, { id: open.id, status: "pending", email: "serve-open@example.invalid" }]);
+});
+
+it("tells who sent an invitation the answer, and volunteer managers about 'I can't serve' (0321)", async () => {
+  const person = await addUser("serve-notice", "serve-notice@example.invalid");
+  const role = await newTeam("Notice team");
+  const notices = async () => (await f.admin.query("select recipient_user_id as to, actor_user_id as by, kind from crm_notifications where tenant_id=$1 and kind like 'serving\\_%' order by created_at, id", [tenant])).rows;
+  await f.admin.query("delete from crm_notifications where tenant_id=$1 and kind like 'serving\\_%'", [tenant]);
+  const slotId = (await roster({ action: "slot", roleId: role, title: "Notice shift", startsAt, endsAt, needed: 2 })).id!;
+  const yes = await inviteToServe(f.db, owner, tenant, { roleId: role, email: person.email, slotIds: [slotId] }, sender);
+  await accept(person.id, yes.id);
+  expect(await notices()).toEqual([{ to: owner, by: person.id, kind: "serving_accepted" }]);
+  await changeOwnServing(f.db, person.id, { action: "decline", ministryId: tenant, slotId });
+  expect((await notices()).at(-1)).toEqual({ to: owner, by: person.id, kind: "serving_unavailable" });
+  // Not accepted names nobody, as the invitations list does.
+  const other = await addUser("serve-notice-no", "serve-notice-no@example.invalid");
+  const no = await inviteToServe(f.db, owner, tenant, { roleId: role, email: other.email }, sender);
+  await respondToServing(f.db, other.id, { id: no.id, action: "decline" });
+  expect((await notices()).at(-1)).toEqual({ to: owner, by: null, kind: "serving_declined" });
+  // The app role cannot write one itself.
+  await expect(withUser(f.db, owner, async (tx) => {
+    await tx.execute(sql`select set_config('app.tenant_id',${tenant},true)`);
+    await tx.execute(sql`insert into crm_notifications(tenant_id,recipient_user_id,kind,volunteer_role_id) values(${tenant}::uuid,${owner},'serving_accepted',${role}::uuid)`);
+  })).rejects.toThrow();
 });
