@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 893 |
+| Explicit API methods | 895 |
 | Role matrix | 786 |
-| Not covered by ministry roles | 107 |
+| Not covered by ministry roles | 109 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -272,6 +272,8 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/discover/saves` | POST, DELETE | POST, DELETE |
 | `/api/feeds/communities/[file]` | GET | — |
 | `/api/feeds/social/[file]` | GET | — |
+| `/api/f/[slug]` | GET | — |
+| `/api/f/[slug]/submit` | POST | — |
 | `/api/files/public/[tenantId]/[fileId]` | GET | — |
 | `/api/integrations/ads/webhook/[provider]` | POST | — |
 | `/api/integrations/blog/image/[id]` | GET, HEAD | — |
@@ -782,6 +784,8 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/discover/listings` | GET | Public discovery |
 | `/api/feeds/communities/[file]` | GET | Private calendar addressed by a revocable bearer token |
 | `/api/feeds/social/[file]` | GET | Public feed file |
+| `/api/f/[slug]` | GET | Public hosted form (published only) |
+| `/api/f/[slug]/submit` | POST | Public hosted form submission |
 | `/api/files/public/[tenantId]/[fileId]` | GET | Public file visibility |
 | `/api/integrations/ads/webhook/[provider]` | POST | Signed provider callback |
 | `/api/integrations/blog/image/[id]` | GET, HEAD | Published image visibility |

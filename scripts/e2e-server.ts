@@ -104,7 +104,7 @@ let stopping = false;
 if (!productionBuild) void (async () => {
   const base = `http://127.0.0.1:${port}`;
   for (let i = 0; i < 120; i++) { try { if ((await fetch(`${base}/sign-in`)).ok) break; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 1000)); }
-  for (const path of ["/sign-in", "/workspaces", "/api/workspaces", "/l/warm-up", "/f/warm-up", "/subscribe/warm-up", "/communities/warm-up", "/discover"]) {
+  for (const path of ["/sign-in", "/workspaces", "/api/workspaces", "/l/warm-up", "/f/warm-up", "/api/f/warm-up", "/subscribe/warm-up", "/communities/warm-up", "/discover"]) {
     try { await fetch(`${base}${path}`, { redirect: "manual" }); } catch { /* warm-up only */ }
   }
 })();

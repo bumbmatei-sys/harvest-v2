@@ -10592,6 +10592,13 @@
       "nothingCollected": "Nothing is collected and no payment provider is contacted."
     }
   },
+  "HostedForm": {
+    "pageTitle": "Form",
+    "loading": "Loading",
+    "busy": "Too many requests. Try again in a minute.",
+    "unavailable": "This form is not available.",
+    "madeWith": "Made with Harvest"
+  },
   "LinkInBio": {
     "title": "Your page",
     "pageTitle": "Your page",

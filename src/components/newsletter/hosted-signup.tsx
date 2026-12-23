@@ -25,7 +25,7 @@ export function HostedSignup({ slug, embed = false }: { slug: string; embed?: bo
   const t = useTranslations("NewsletterForms.hosted");
   const [state, setState] = useState<"loading" | "ready" | "unavailable" | "busy">("loading"), [manifest, setManifest] = useState<Manifest | null>(null);
   const load = useCallback(async () => {
-    const response = await fetch(`/f/${encodeURIComponent(slug)}`, { headers: { Accept: "application/json" } });
+    const response = await fetch(`/api/f/${encodeURIComponent(slug)}`, { headers: { Accept: "application/json" } });
     if (response.status === 429) return "busy" as const;
     const data = response.ok ? await response.json() as Manifest : null;
     return data?.newsletter ? data : null;
@@ -43,7 +43,7 @@ export function HostedSignup({ slug, embed = false }: { slug: string; embed?: bo
 
   const submit = useCallback(async (answers: FormAnswers) => {
     if (!manifest) return;
-    const response = await fetch(`/f/${encodeURIComponent(slug)}/submit`, { method: "POST", headers: { "Content-Type": "application/json" },
+    const response = await fetch(`/api/f/${encodeURIComponent(slug)}/submit`, { method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ proof: manifest.proof, answers, wording: manifest.newsletter!.wordingVersion }) });
     // 409: the consent wording changed since the page loaded (the ministry turned link-click counting on or off). Show the new wording to agree to.
     if (response.status === 409) {

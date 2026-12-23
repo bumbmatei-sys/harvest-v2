@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { GET } from "../../src/app/f/[slug]/route";
-import { POST } from "../../src/app/f/[slug]/submit/route";
+import { GET } from "../../src/app/api/f/[slug]/route";
+import { POST } from "../../src/app/api/f/[slug]/submit/route";
 import { fullState, serializeSourceRule, sourceRule } from "../../src/lib/crm-fields";
 import { buildForm, type FormDefinition } from "../../src/lib/crm-forms";
 import { mayContact } from "../../src/server/consent-gate";
