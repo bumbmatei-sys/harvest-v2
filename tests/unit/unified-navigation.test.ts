@@ -34,7 +34,7 @@ describe("unified navigation: the five destinations", () => {
     expect(names("inbox", "phone")).toEqual(["All", "Email", "Social", "Team", "Requests"]);
     expect(names("publish", "phone")).toEqual(["Content", "Calendar", "Pages", "Analytics"]);
     expect(names("manage", "phone")).toEqual(["Finance", "Products", "Files", "Automations"]);
-    expect(names("manage", "desktop")).toEqual(["Finance", "Products", "Files", "Automations", "Reports"]);
+    expect(names("manage", "desktop")).toEqual(["Finance", "Products", "Files", "Browser", "Automations", "Reports"]);
   });
   it("has no AI destination: the assistant stays global", () => {
     expect(destinationDefs.map((destination) => destination.id)).toEqual(["home", "connect", "inbox", "publish", "manage"]);

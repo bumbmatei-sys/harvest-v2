@@ -22,6 +22,7 @@ import { PhoneItemList, type PhoneItem } from "@/components/phone-nav/phone-item
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { ToolRows, type ToolRow } from "@/components/phone-nav/tool-rows";
 import { toolView, useToolChips, type ToolView } from "@/components/phone-nav/tool-chips";
+import { ToolViewChips } from "@/components/phone-nav/tool-view-chips";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { useContextualSidebar } from "@/components/editor/editor-context";
@@ -76,7 +77,7 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
     { id: "name", header: t("columns.name"), card: "title" }, { id: "savesTo", header: t("columns.savesTo"), showFrom: "@md" }, { id: "createdBy", header: t("columns.createdBy"), showFrom: "@lg" },
     { id: "viewed", header: t("columns.lastViewed"), showFrom: "@md" }, { id: "actions", header: t("columns.actions"), srOnlyHeader: true, align: "end", card: "actions", className: "w-24" },
   ];
-  const tableRows: DataTableRow[] = rows.map((f) => {
+  const tableRows: DataTableRow[] = toolView(rows, view, (f) => f.updatedAt, (f) => prefs.favorites.includes(f.id)).map((f) => {
     const starred = prefs.favorites.includes(f.id), viewed = prefs.viewed[f.id];
     return { id: f.id, label: f.title, cells: {
       name: <span className="flex min-w-0 items-center gap-2"><ClipboardList className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -165,6 +166,7 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
               <Illustration name={templateCover[id]} size="sm" className="size-12" />
               <span className="min-w-0"><span className="block font-semibold">{tt(`${id}.name`)}</span><span className="block text-sm text-muted-foreground">{tt(`${id}.description`)}</span></span></Link></Card></li>)}</ul></section>
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+        <ToolViewChips view={view} onView={setView} favorites label={tp("show")} />
         <DataTable label={t("tableLabel")} columns={columns} rows={tableRows} bordered
           tabs={{ label: tp("show"), value: show, onValueChange: (value) => setShow(value as Show), items: (["all", "published", "draft"] as const).map((value) => ({ value, label: tp(`chips.${value}`) })) }}
           toolbar={{ search: <div className="flex items-center gap-2 rounded-md border px-3 focus-within:ring-[3px] focus-within:ring-ring/50"><Search className="size-4 text-muted-foreground" aria-hidden="true" />
