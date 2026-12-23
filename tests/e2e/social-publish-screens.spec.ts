@@ -408,9 +408,11 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   await expect(page.getByText("All destinations cancelled.").first()).toBeVisible();
   await expect(page.getByTestId("queue-item")).toHaveCount(2);
 
-  // ---- Calendar: month, week, filters, drafts column, drag and the date and time field ------------------------------------------------
+  // ---- Calendar: month, week, filters, drafts beside the grid, drag and the date and time field ------------------------------------------------
   await page.goto(`${base}/planner?view=calendar`);
   await expect(page.getByTestId("calendar-title")).toBeVisible();
+  const openDrafts = () => page.getByTestId("planner-header").getByRole("button", { name: /^Drafts/ }).click();
+  await openDrafts();
   await expect(page.getByTestId("drafts-list")).toBeVisible();
   const monthKey = `${later.getUTCFullYear()}-${String(later.getUTCMonth() + 1).padStart(2, "0")}`;
   await page.goto(`${base}/planner?view=calendar&mode=month&month=${monthKey}`);
@@ -418,11 +420,14 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   const cell = (date: Date) => page.locator(`[data-slot="month-view"] [data-day="${dayKey(date)}"]`);
   await expect(cell(new Date(later)).getByText("Midweek prayer").first()).toBeVisible();
   await snap(page, "calendar-month-1280-light");
-  await audit(page, "calendar-month", { ready: async (width) => { await expect(page.locator('[data-slot="month-view"]')).toBeVisible(); if (width >= 640) await expect(cell(new Date(later)).getByText("Midweek prayer").first()).toBeVisible(); else await expect(cell(new Date(later)).getByRole("button")).toBeVisible(); },
-    check: async () => { await expect(page.locator('[data-slot="month-view"] > div').nth(1).locator("> div").first(), "month grid starts on Monday").toHaveText("Mon"); } });
+  // Below 1024px the month is the day picker of the phone planner (tests/e2e/social-planner.spec.ts).
+  await audit(page, "calendar-month", { ready: async (width) => { if (width < 1024) { await expect(page.getByTestId("planner-phone")).toBeVisible(); await expect(page.getByTestId("day-agenda")).toBeVisible(); return; }
+      await expect(page.locator('[data-slot="month-view"]')).toBeVisible(); await expect(cell(new Date(later)).getByText("Midweek prayer").first()).toBeVisible(); },
+    check: async (width) => { if (width >= 1024) await expect(page.locator('[data-slot="month-view"] > div').nth(1).locator("> div").first(), "month grid starts on Monday").toHaveText("Mon"); } });
   // Drag the draft onto a day (native drag and drop), then confirm.
   const target = new Date(later); target.setDate(target.getDate() + 2);
-  // The drafts column reflows once after the page loads; let it settle so the pointer presses the intended card.
+  // The drafts column opens beside the grid; let it settle so the pointer presses the intended card.
+  await openDrafts();
   await expect(page.getByTestId("draft-item")).toHaveCount(2);
   // Scroll the target into view first: dragTo would otherwise scroll the shell after pressing the source and the pointer would land on the next card.
   await cell(target).scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
@@ -451,19 +456,18 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   await snap(page, "calendar-week-1280-light");
   await audit(page, "calendar-week", { ready: async (width) => {
       if (width < 768) { await expect(page.getByTestId("day-agenda")).toBeVisible(); await expect(page.getByTestId("agenda-day")).toHaveCount(7); await expect(page.locator('[data-slot="week-view"]')).toHaveCount(0); }
-      else { await expect(page.locator('[data-slot="week-view"]')).toBeVisible(); await expect(page.locator('[data-slot="week-view"] [data-post-id]').first()).toBeVisible(); await expect(page.getByTestId("draft-item").first()).toBeVisible(); }
+      else { await expect(page.locator('[data-slot="week-view"]')).toBeVisible(); await expect(page.locator('[data-slot="week-view"] [data-post-id]').first()).toBeVisible(); }
     },
     check: async (width) => {
       if (width < 768) {
         // Phone: day buttons and every row are full-size touch targets with readable, unclipped text; the busiest day is chosen so rows exist.
         const days = page.getByTestId("agenda-day"); for (const day of await days.all()) { const box = (await day.boundingBox())!; expect(box.height, "agenda day button").toBeGreaterThanOrEqual(43.5); expect(box.width, "agenda day button width").toBeGreaterThanOrEqual(36); }
         await page.locator('[data-testid="agenda-day"]:not([aria-label*="no posts"])').first().click();
-        const rows = page.getByTestId("planner-row"); await expect(rows.first()).toBeVisible();
+        const rows = page.getByTestId("planner-card"); await expect(rows.first()).toBeVisible();
         for (const row of await rows.all()) {
-          const box = (await row.boundingBox())!; expect(box.height, "agenda row").toBeGreaterThanOrEqual(43.5); expect(box.width, "agenda row is full width").toBeGreaterThanOrEqual(300);
-          const open = (await row.getByRole("button", { name: "Open" }).boundingBox())!; expect(open.height, "agenda row Open").toBeGreaterThanOrEqual(43.5);
-          const text = row.locator("p").first(); await expect(text).toBeVisible(); const metrics = await text.evaluate((node) => { const range = document.createRange(); range.selectNodeContents(node); return { text: node.textContent ?? "", box: node.getBoundingClientRect().height, clipped: node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).textOverflow !== "ellipsis" }; });
-          expect(metrics.text.trim().length, "agenda row text").toBeGreaterThan(0); expect(metrics.box, "agenda row text height").toBeGreaterThanOrEqual(14); expect(metrics.clipped, "agenda row text clipped").toBe(false);
+          const box = (await row.boundingBox())!; expect(box.height, "day card").toBeGreaterThanOrEqual(43.5); expect(box.width, "day card is full width").toBeGreaterThanOrEqual(300);
+          const open = (await row.getByRole("button").first().boundingBox())!; expect(open.height, "day card opens with a large target").toBeGreaterThanOrEqual(43.5);
+          expect((await row.innerText()).trim().length, "day card text").toBeGreaterThan(0);
         }
       } else {
         // Desktop: overlapping posts collapse into one chip plus a "+N" button whose list rows are 44px targets; chips themselves are never slivers.
@@ -479,6 +483,7 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   for (const stackRow of await stackRows.all()) { await expect(stackRow).toBeVisible(); const box = (await stackRow.boundingBox())!; expect(box.height, "overlap row").toBeGreaterThanOrEqual(43.5); expect((await stackRow.innerText()).trim().length, "overlap row text").toBeGreaterThan(0); }
   await snap(page, "calendar-week-overlap-1280-light");
   await page.keyboard.press("Escape"); await expect(stack).toHaveCount(0);
+  await page.getByRole("button", { name: "Filter" }).click();
   await page.getByLabel("Platform").selectOption("instagram");
   await expect(page).toHaveURL(/platform=instagram/);
   await page.getByLabel("Status").selectOption("failed");

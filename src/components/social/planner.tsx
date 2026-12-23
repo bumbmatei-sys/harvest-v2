@@ -63,7 +63,7 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
   const t = useTranslations("SocialPublish.planner"), status = useTranslations("SocialPublish.status"), reason = useReason(), locale = useLocale(), phoneText = useTranslations("SocialPhone.queue");
   const router = useRouter(), pathname = usePathname(), params = useSearchParams();
   const data = useSocialData(tenantId), api = useMemo(() => socialApi(tenantId), [tenantId]);
-  const zone = useMemo(() => browserTimeZone(), []), phone = useMediaQuery("(max-width: 767px)"), mobile = useIsMobile(), unified = useUnifiedPhone();
+  const zone = useMemo(() => browserTimeZone(), []), wide = useMediaQuery("(min-width: 1280px)"), phone = useMediaQuery("(max-width: 767px)"), mobile = useIsMobile(), unified = useUnifiedPhone();
   // Publish is a phone page (start a post, pick up a draft); a wider screen shows the Queue there.
   const view = requested === "publish" && !mobile ? "queue" : requested;
   const mode = params.get("mode") === "month" ? "month" : "week", schedule = params.get("schedule") ?? "";
@@ -167,7 +167,7 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
       <span className="sr-only">{joinParts([item.platform ? platformLabels[item.platform] : "", status(item.status), formatClock(item.at, zone, locale)], ", ")}</span></>; };
   const weekChip = (event: CalendarEvent, isOverlapLead: boolean) => { const entry = entries.find((one) => one.id === event.id || (one.kind === "post" && one.items.some((item) => item.id === event.id)));
     if (!entry) return null;
-    const names = joinParts([entry.platforms.map((value) => platformLabels[value as keyof typeof platformLabels] ?? value).join(", "), entry.approval ? t("waiting") : entry.kind === "copy" ? copyText(`status.${entry.copy.status}`) : status(entry.status), event.title], ", ");
+    const names = joinParts([entry.kind === "article" ? t2("article") : "", entry.platforms.map((value) => platformLabels[value as keyof typeof platformLabels] ?? value).join(", "), entry.approval ? t("waiting") : entry.kind === "copy" ? copyText(`status.${entry.copy.status}`) : status(entry.status), event.title], ", ");
     return <><span aria-hidden="true" className="flex items-center gap-1 text-xs text-muted-foreground"><EntryMarks entry={entry} /><span className="truncate @max-[5rem]:sr-only">{formatClock(entry.at, zone, locale)}</span>
         <EntryPicture tenantId={tenantId} fileId={entry.mediaFileId} className="ms-auto size-6 shrink-0 rounded-[6px] object-cover @max-[7rem]:hidden" /></span>
       <span aria-hidden="true" className={weekChipTitle(isOverlapLead)}>{event.title}</span>
@@ -260,7 +260,7 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
   const newPost = <Button asChild size="responsive"><Link href={`/workspaces/${tenantId}/social/compose`} prefetch={false}><Plus aria-hidden="true" />{t("newPost")}</Link></Button>;
   const href = (patch: Record<string, string>) => { const next = new URLSearchParams(params.toString()); next.set("view", "calendar"); for (const [key, value] of Object.entries(patch)) next.set(key, value); return `${pathname}?${next}`; };
   const drafts = <DraftsPanel tenantId={tenantId} drafts={data.drafts} connections={data.connections} draggable onSchedule={(draft) => setAction({ kind: "scheduleDraft", draft })} onDuplicate={(draft) => void duplicateDraftSummary(draft)} busyId={busyDraft} />;
-  const draftsSheet = <Sheet open={draftsOpen} onOpenChange={setDraftsOpen} modal={false}><SheetContent className="w-full overflow-y-auto sm:max-w-md" aria-describedby={undefined}><SheetHeader><SheetTitle>{t("draftsTitle")}</SheetTitle></SheetHeader><div className="p-4 pt-0">{drafts}</div></SheetContent></Sheet>;
+  const draftsSheet = <Sheet open={draftsOpen && !(wide && view === "calendar")} onOpenChange={setDraftsOpen}><SheetContent className="w-full overflow-y-auto sm:max-w-md" aria-describedby={undefined}><SheetHeader><SheetTitle>{t("draftsTitle")}</SheetTitle></SheetHeader><div className="p-4 pt-0">{drafts}</div></SheetContent></Sheet>;
 
   const lineOf = (item: PlannerItem) => joinParts([item.platform ? platformLabels[item.platform] : "", connectionName(item)]);
   const logos = (group: PlannerItem[]) => <span className="inline-flex items-center gap-1.5">{group.map((item) => <span key={item.id} className="inline-flex" title={lineOf(item)}>{logo(item)}<span className="sr-only">{lineOf(item)}</span></span>)}</span>;
@@ -367,7 +367,7 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
     </div>
     <div className="flex flex-wrap items-center gap-2">
       {approvals.length > 0 && <Button type="button" variant="secondary" size="responsive" className="rounded-full" onClick={() => setWaitingOpen(true)}>{t("waitingCount", { count: approvals.length })}</Button>}
-      <Button type="button" variant="secondary" size="responsive" className="rounded-full" onClick={() => setDraftsOpen(true)}>{t("draftsCount")}<span className="tabular-nums" data-testid="draft-count">{data.drafts.length}</span></Button>
+      <Button type="button" variant="secondary" size="responsive" className="rounded-full" aria-expanded={draftsOpen} onClick={() => setDraftsOpen((open) => !open)}>{t("draftsCount")}<span className="tabular-nums" data-testid="draft-count">{data.drafts.length}</span></Button>
       <ChipRow label={t("viewMode")} labelHidden className="mx-0 px-0" chips={viewModes} />
       <Popover><PopoverTrigger asChild><Button type="button" variant={filtered ? "secondary" : "ghost"} size="icon-responsive" aria-label={t("filter")}><ListFilter aria-hidden="true" /></Button></PopoverTrigger>
         <PopoverContent align="end" className="w-64">{filterFields}</PopoverContent></Popover>
@@ -376,13 +376,16 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
       {newPost}
     </div>
   </header>;
-  const calendarBody = <div className="min-w-0 space-y-4">
+  const beside = wide && view === "calendar" && draftsOpen;
+  const calendarBody = <div className={cn("grid min-w-0 items-start gap-4", beside && "grid-cols-[minmax(0,1fr)_18rem]")}><div className="min-w-0 space-y-4">
         {failed && <Alert variant="destructive" role="alert"><AlertDescription>{t("loadFailed")}</AlertDescription></Alert>}
         {mode === "month" ? <><MonthCalendar currentDate={month} events={events} selectedDay={selectedDay} onDaySelect={setSelectedDay} monthHref={(value) => href({ mode: "month", month: value })} namespace="SocialPublish.planner" weekStartsOn={1} renderChip={monthChip} onDropOnDay={dropOnDay} />
           <section aria-live="polite" aria-labelledby="planner-day" className="space-y-2"><h2 id="planner-day" className="text-sm font-medium text-muted-foreground">{selectedDay ? format(selectedDay, "EEEE, MMMM d") : t("selectDay")}</h2>
             {selectedDay && (dayItems.length + blogDay(selectedDay).length === 0 ? <p className="text-sm text-muted-foreground">{t("emptyDay")}</p> : <ul className="m-0 list-none space-y-2 p-0">{dayRows(dayItems, selectedDay)}</ul>)}</section></>
           : phone ? (items === null && !failed ? <Skeleton className="h-64 w-full" /> : agenda)
           : <div className="overflow-hidden rounded-xl border bg-card"><div tabIndex={0} role="region" aria-label={t("calendarScroll")} className="max-h-[42rem] overflow-y-auto outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><WeekView currentDate={weekStart} events={events} label={t("weekGrid")} overlap={{ moreText: (count) => t("overlapMore", { count }), moreLabel: (count) => t("overlapLabel", { count }), title: t("overlapTitle"), renderRow: overlapRow }} hourHeight={104} renderChip={weekChip} onEventSelect={(event) => { const copy = copyById.get(event.id); if (copy) { router.push(`/workspaces/${tenantId}/blog/${copy.postId}`); return; } const article = articleById.get(event.id); if (article) { router.push(`/workspaces/${tenantId}/blog/${article.id}`); return; } const item = byId.get(event.id); if (item) setDetail(item); }} onDropAt={dropAt} openAt={openAt} /></div></div>}
+  </div>
+    {beside && <aside aria-label={t("draftsTitle")} className="min-w-0 space-y-2 rounded-xl border bg-muted/30 p-3"><h2 className="text-sm font-semibold">{t("draftsTitle")}</h2>{drafts}</aside>}
   </div>;
 
   const newSchedule = () => { setManageNew(true); setManageOpen(true); };
