@@ -2804,7 +2804,7 @@
     "progressOf": "{name} progress",
     "until": "Until {date}",
     "noMatch": "No campaigns match your search",
-    "noneInView": "No campaigns here",
+    "noneInView": "No projects here",
     "moreActions": "More",
     "project": "Project",
     "listRow": "{type} · {status}"
