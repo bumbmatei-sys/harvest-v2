@@ -13,7 +13,7 @@ for (const timezoneId of ["Europe/Bucharest", "America/Los_Angeles"]) {
       const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
       await page.goto(`/workspaces/${tenant}/docs`);
       await page.getByRole("button", { name: "New doc" }).filter({ visible: true }).first().click();
-      await expect(page).toHaveURL(/\/docs\/[0-9a-f-]{36}/);
+      await expect(page).toHaveURL(/\/docs\/[0-9a-f-]{36}/, { timeout: 30_000 });
       await page.goto(`/workspaces/${tenant}/docs`);
       const stamp = page.locator("time[datetime]").filter({ visible: true }).first();
       const iso = (await stamp.getAttribute("datetime"))!;

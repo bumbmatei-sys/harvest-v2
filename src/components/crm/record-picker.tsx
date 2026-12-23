@@ -62,7 +62,11 @@ export function RecordPicker({ endpoint, toItem, exclude = [], trigger, title, p
   const nothing = !visible.length && !creating;
   const [active, setActive] = useState(""), [moved, setMoved] = useState(false);
   const highlighted = !moved && active === createRow && visible[0] ? visible[0].id : active;
-  const list = <Command shouldFilter={false} label={title} value={highlighted} onValueChange={setActive} onKeyDown={(event) => { if (event.key === "ArrowUp" || event.key === "ArrowDown") setMoved(true); }} className={inline ? "h-auto rounded-xl border" : undefined}>
+  const list = <Command shouldFilter={false} label={title} value={highlighted} onValueChange={setActive} onKeyDown={(event) => {
+    if (event.key === "ArrowUp" || event.key === "ArrowDown") setMoved(true);
+    // While a search is under way the rows are the last search's: Enter must not take one of them.
+    if (event.key === "Enter" && loading) event.preventDefault();
+  }} className={inline ? "h-auto rounded-xl border" : undefined}>
     <CommandInput value={query} onValueChange={(value) => { setQuery(value); setMoved(false); search(value); }} placeholder={placeholder} disabled={busy} />
     <CommandList aria-busy={loading} className={nothing && !createNew ? "hidden" : undefined}>
       {error && <p role="alert" className="px-3 py-2 text-xs text-destructive">{error}</p>}
@@ -73,7 +77,7 @@ export function RecordPicker({ endpoint, toItem, exclude = [], trigger, title, p
             <Plus aria-hidden="true" /><span className="min-w-0 truncate">{name ? t("createNamed", { label: createNew.label, name }) : createNew.label}</span></CommandItem>}
       </CommandGroup>{visible.length > 0 && <CommandSeparator />}</>}
       {visible.length > 0 && <CommandGroup>
-        {visible.map((item) => <CommandItem key={item.id} value={item.id} className={inline ? "min-h-11" : undefined} disabled={busy} onSelect={() => void run(() => onSelect(item))}>
+        {visible.map((item) => <CommandItem key={item.id} value={item.id} className={inline ? "min-h-11" : undefined} disabled={busy || loading} onSelect={() => void run(() => onSelect(item))}>
           <span className="min-w-0 flex-1 truncate">{item.label}</span>{item.hint && <span className="ml-2 truncate text-xs text-muted-foreground">{item.hint}</span>}
         </CommandItem>)}
       </CommandGroup>}

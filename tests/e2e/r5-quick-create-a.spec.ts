@@ -86,6 +86,19 @@ test("Quick create: Record gift, Follow-up and Reminder open in place and save t
   const follow = page.getByRole("dialog");
   await expect(follow.getByRole("heading", { name: "Follow-up" })).toBeVisible();
   await follow.getByRole("button", { name: "Choose", exact: true }).click();
+  await expect(page.getByRole("option", { name: "Daniel Grant" })).toBeVisible();
+  // Enter while a new search is under way takes nobody: the rows still shown belong to the last search.
+  let answer = () => {};
+  const held = new Promise<void>((done) => { answer = done; });
+  await page.route(/\/contacts\?q=/, async (route) => { await held; await route.continue(); });
+  const searching = page.getByPlaceholder(/Search people/);
+  await searching.fill("zzz");
+  await searching.press("Enter");
+  await expect(searching).toBeVisible();
+  await expect(follow.locator("span#qt-person")).toHaveText("Choose a person");
+  answer();
+  await page.unrouteAll({ behavior: "wait" });
+  await searching.fill("Daniel");
   await page.getByRole("option", { name: "Daniel Grant" }).click();
   await expect(follow.getByLabel("Assigned to")).not.toHaveValue("");
   await follow.getByLabel("How").selectOption("message");
