@@ -30,7 +30,7 @@ type View = "day" | "week";
  * Week, and that day's (or week's) items: the events the person is going to and their private reminders. A reminder opens a sheet to mark it done or delete it; the plus
  * adds one. Events read through each joined community's member event list; reminders are the person's own (`/api/account/reminders`, row-level security by user).
  */
-export function PersonalCalendar({ openReminder, startDay }: { /** A reminder to show at once, on `startDay` (a link from Home, Saved or Activity). */ openReminder?: string; startDay?: string } = {}) {
+export function PersonalCalendar({ openReminder, startDay, clocks = "en-US" }: { /** A reminder to show at once, on `startDay` (a link from Home, Saved or Activity). */ openReminder?: string; startDay?: string; /** The person's clock convention (`clockLocale`). */ clocks?: string } = {}) {
   const t = useTranslations("MyCalendar"), shell = useTranslations("ComponentsAppShell"), locale = useLocale(), settings = useApplicationSettings("calendar");
   const [today, setToday] = useState<string | null>(null), [day, setDay] = useState<string | null>(startDay && isDay(startDay) ? startDay : null), [view, setView] = useState<View>("day");
   const [loaded, setLoaded] = useState<{ range: { from: string; to: string }; data: Loaded; stale: boolean } | "error" | null>(null);
@@ -80,6 +80,8 @@ export function PersonalCalendar({ openReminder, startDay }: { /** A reminder to
   const week = weekOf(day), shown = items.filter((item) => wanted ? `${item.title} ${item.place ?? ""}`.toLocaleLowerCase().includes(wanted) : view === "week" ? week.includes(item.day) : item.day === day);
   const open = items.find((item) => item.key === openKey) ?? null;
   const fmt = (value: string, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, options).format(new Date(`${value}T12:00:00`));
+  // An item's time (HH:MM) in the person's own clock.
+  const clock = (time: string | null) => time && new Intl.DateTimeFormat(clocks, { hour: "numeric", minute: "2-digit" }).format(new Date(`2000-01-01T${time}:00`));
   const move = (days: number) => setDay(days === 0 ? today : addDays(day, days));
   async function write(body: Record<string, unknown>) {
     setBusy(true); setError("");
@@ -100,7 +102,7 @@ export function PersonalCalendar({ openReminder, startDay }: { /** A reminder to
   const openNew = () => { setError(""); setAdding(true); };
   const groupTitle = wanted ? t("results") : view === "week" ? t("thisWeek") : fmt(day, { weekday: "short", month: "short", day: "numeric" });
   const rowOf = (item: CalendarItem) => {
-    const subtitle = [item.kind === "prayer" ? t("prayer") : null, fmt(item.day, { weekday: "short", month: "short", day: "numeric" }), item.time, item.place].filter(Boolean).join(" · ");
+    const subtitle = [item.kind === "prayer" ? t("prayer") : null, fmt(item.day, { weekday: "short", month: "short", day: "numeric" }), clock(item.time), item.place].filter(Boolean).join(" · ");
     const done = item.kind === "prayer" || !!item.done;
     return <ToolRow key={item.key} app={item.kind === "event" ? phoneAppPresentation("events") : item.kind === "prayer" ? phoneAppPresentation("prayer") : { icon: Bell, tone: "violet" }}
       title={item.title} titleClassName={item.done ? "line-through opacity-60" : undefined} subtitle={subtitle}
@@ -154,7 +156,7 @@ export function PersonalCalendar({ openReminder, startDay }: { /** A reminder to
     <PhoneSheet open={!!open && !editing} onOpenChange={(next) => { if (!next && !busy) { setOpenKey(null); setError(""); } }}>
       {open && <PhoneSheetContent title={open.title} closeLabel={shell("phoneBack")} className="max-h-[92dvh]" data-calendar-detail>
         <div className="flex flex-col gap-3 pb-2">
-          <SheetPanel><p className="text-sm">{[fmt(open.day, { weekday: "long", month: "long", day: "numeric" }), open.time].filter(Boolean).join(" · ")}</p></SheetPanel>
+          <SheetPanel><p className="text-sm">{[fmt(open.day, { weekday: "long", month: "long", day: "numeric" }), clock(open.time)].filter(Boolean).join(" · ")}</p></SheetPanel>
           <p className="text-muted-foreground text-xs">{t("private")}</p>
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
           <Button type="button" disabled={busy} className={sheetPrimary}
