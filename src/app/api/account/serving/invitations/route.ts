@@ -1,6 +1,7 @@
 import { getDb } from "@/db/client";
 import { errorResponse, verifiedUser, verifyOrigin } from "@/server/http";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
+import { readPersonalJson } from "@/server/request-json";
 import { changeOwnServing, respondToServing, servingMine } from "@/server/serving";
 
 const headers = { "Cache-Control": "private, no-store" };
@@ -18,7 +19,7 @@ export async function POST(request: Request) {
   try {
     verifyOrigin(request);
     const user = await verifiedUser(request);
-    return Response.json(await respondToServing(getDb(), user, await request.json()), { headers });
+    return Response.json(await respondToServing(getDb(), user, await readPersonalJson(request)), { headers });
   } catch (error) { return errorResponse(error); }
 }
 // The person's own serving: leave a team, ask not to serve a shift, mark a date.
@@ -27,6 +28,6 @@ export async function PUT(request: Request) {
   try {
     verifyOrigin(request);
     const user = await verifiedUser(request);
-    return Response.json(await changeOwnServing(getDb(), user, await request.json()), { headers });
+    return Response.json(await changeOwnServing(getDb(), user, await readPersonalJson(request)), { headers });
   } catch (error) { return errorResponse(error); }
 }
