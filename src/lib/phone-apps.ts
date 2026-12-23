@@ -1,6 +1,6 @@
 import {
   BibleIcon, CalendarIcon, ChurchesIcon, CommunitiesIcon, ConnectIcon, CoursesIcon, DiscoverIcon, DocsIcon, EventsIcon, ExpenseIcon, FilesIcon, FinanceIcon, FollowUpIcon, FormsIcon,
-  GivingIcon, GridIcon, HomeIcon, InboxMark, InviteIcon, LearningIcon, LibraryIcon, NewsletterIcon, NotesIcon, OrganizationIcon, PeopleIcon, PersonAddIcon, PipelineIcon, PrayerIcon, ProjectsIcon, QrIcon, ReminderIcon,
+  GivingIcon, GridIcon, HomeIcon, InboxMark, InviteIcon, LearningIcon, LibraryIcon, NewsletterIcon, NotesIcon, OrganizationIcon, PeopleIcon, PersonAddIcon, PipelineIcon, PrayerIcon, ProjectsIcon, QrIcon, ReadingPlansIcon, ReminderIcon,
   ReportsIcon, SavedIcon, ServingIcon, SettingsIcon, SocialIcon, StoreIcon, TaskAddIcon, TasksIcon, WebsiteIcon, type AppIcon,
 } from "./phone-icons";
 import type { CompactGroup } from "./compact-phone-navigation";
@@ -40,7 +40,7 @@ const presentation: Record<string, { icon: AppIcon; tone: PhoneTone }> = {
   projects: { icon: ProjectsIcon, tone: "gold" }, tasks: { icon: TasksIcon, tone: "violet" }, calendar: { icon: CalendarIcon, tone: "orange" },
   finance: { icon: FinanceIcon, tone: "green" }, giving: { icon: GivingIcon, tone: "rose" }, social: { icon: SocialIcon, tone: "fuchsia" },
   newsletter: { icon: NewsletterIcon, tone: "sky" }, forms: { icon: FormsIcon, tone: "indigo" }, communities: { icon: CommunitiesIcon, tone: "lime" },
-  courses: { icon: CoursesIcon, tone: "sky" }, store: { icon: StoreIcon, tone: "orange" }, events: { icon: EventsIcon, tone: "gold" },
+  courses: { icon: CoursesIcon, tone: "sky" }, readingPlans: { icon: ReadingPlansIcon, tone: "gold" }, store: { icon: StoreIcon, tone: "orange" }, events: { icon: EventsIcon, tone: "gold" },
   docs: { icon: DocsIcon, tone: "blue" }, files: { icon: FilesIcon, tone: "slate" }, website: { icon: WebsiteIcon, tone: "teal" }, reports: { icon: ReportsIcon, tone: "violet" },
   discover: { icon: DiscoverIcon, tone: "blue" }, connect: { icon: ConnectIcon, tone: "teal" }, bible: { icon: BibleIcon, tone: "gold" },
   library: { icon: LibraryIcon, tone: "indigo" }, learning: { icon: LearningIcon, tone: "sky" }, notes: { icon: NotesIcon, tone: "lime" },

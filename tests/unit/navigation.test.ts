@@ -108,7 +108,7 @@ describe("three-mode registry (slice 1)", () => {
   it("reserves not-yet-built modules as planned", () => {
     const planned = navEntries.filter((entry) => entry.status === "planned").map((entry) => entry.id);
     expect(planned).toEqual(expect.arrayContaining(["website", "coaching", "coupons", "live", "assistant", "forms", "spreadsheets", "givingOverview", "donations", "pledges", "donors", "funds", "givingPage", "livestream"]));
-    expect(navEntries.filter((entry) => entry.status !== "planned" && !entry.phoneOnly && !entry.unifiedOnly).map((entry) => entry.id)).toEqual(["people", "companies", "pipelines", "crmReports", "crmForms", "imports", "connectLinks", "responses", "mail", "calendar", "browser", "tasks", "documents", "churchProfile", "ministers", "volunteers", "campaigns", "followUp", "referrals", "events", "files", "fundraising", "ledger", "ledgerBudget", "gifts", "recurringGifts", "givingImport", "receiptSettings", "waysToGive", "discoverBrowse", "discover", "churchRequests", "planner", "inbox", "autoDm", "ads", "socialAnalytics", "newsletterAnalytics", "newsletterCampaigns", "newsletterAutomations", "newsletterAudience", "signupForms", "newsletterSender", "publishPages", "linkInBio", "articles", "communities", "courses", "products", "socialAccounts", "crmFields", "pipelineSettings", "appearance", "ministrySettings", "homeOverview", "homeActivity"]);
+    expect(navEntries.filter((entry) => entry.status !== "planned" && !entry.phoneOnly && !entry.unifiedOnly).map((entry) => entry.id)).toEqual(["people", "companies", "pipelines", "crmReports", "crmForms", "imports", "connectLinks", "responses", "mail", "calendar", "browser", "tasks", "documents", "churchProfile", "ministers", "volunteers", "campaigns", "followUp", "referrals", "events", "files", "fundraising", "ledger", "ledgerBudget", "gifts", "recurringGifts", "givingImport", "receiptSettings", "waysToGive", "discoverBrowse", "discover", "churchRequests", "planner", "inbox", "autoDm", "ads", "socialAnalytics", "newsletterAnalytics", "newsletterCampaigns", "newsletterAutomations", "newsletterAudience", "signupForms", "newsletterSender", "publishPages", "linkInBio", "articles", "communities", "courses", "readingPlans", "products", "socialAccounts", "crmFields", "pipelineSettings", "appearance", "ministrySettings", "homeOverview", "homeActivity"]);
   });
   it("never renders, links or labels a planned entry", () => {
     const plannedIds = new Set(navEntries.filter((entry) => entry.status === "planned").map((entry) => entry.id));
@@ -239,7 +239,7 @@ describe("approved sidebar structure (20 Nov)", () => {
     expect(rows("newsletter")).toEqual(["newsletterAnalytics", "newsletterCampaigns", "newsletterAutomations", "newsletterAudience", "signupForms", "newsletterSender"]);
     expect(rows("website")).toEqual(["publishPages", "linkInBio", "articles", "website"]);
     expect(rows("community")).toEqual(["communities", "live"]);
-    expect(rows("commerce")).toEqual(["courses", "products", "coaching", "coupons"]);
+    expect(rows("commerce")).toEqual(["courses", "readingPlans", "products", "coaching", "coupons"]);
   });
   it("keeps the CRM Campaigns entry off the newsletter routes", () => {
     const campaigns = navEntries.find((entry) => entry.id === "campaigns")!, audience = navEntries.find((entry) => entry.id === "newsletterAudience")!;

@@ -1,7 +1,8 @@
-/** The Bible screens' data: the public text routes, and the person's own saved items on this device until the server keeps them. */
+/** The Bible screens' data: the public text routes, and for a signed-in person their own saved verses. */
 import { bookByCode } from "./books";
 import { deviceStorage, type DeviceStorage } from "./device-store";
 import { createDevicePersonal } from "./device-personal";
+import { createAccountPersonal } from "./account-personal";
 import type { BibleBook, BibleClient, BibleLanguageGroup, BibleSearchPage, BibleVerse, ChapterRef, VerseSegment } from "./types";
 
 /** The text could not be read (offline, rate limited or a server fault). Screens offer to try again. */
@@ -25,8 +26,8 @@ function toVerse({ verse, text, headings, italics }: ApiVerse): BibleVerse {
 }
 const toBook = (code: string, name: string, chapters: number): BibleBook => ({ code, name, testament: bookByCode(code)?.testament ?? "old", chapters });
 
-export function createServerBibleClient({ fetcher = (input, init) => fetch(input, init), storage = deviceStorage(), now = () => new Date(), owner = null }:
-  { fetcher?: typeof fetch; storage?: DeviceStorage | null; now?: () => Date; owner?: string | null } = {}): BibleClient {
+export function createServerBibleClient({ fetcher = (input, init) => fetch(input, init), storage = deviceStorage(), now = () => new Date(), owner = null, onTooLong }:
+  { fetcher?: typeof fetch; storage?: DeviceStorage | null; now?: () => Date; owner?: string | null; onTooLong?: () => void } = {}): BibleClient {
   /** null when the server has nothing at that address. */
   async function read<T>(route: string, query: Record<string, string> = {}): Promise<T | null> {
     let response: Response;
@@ -42,6 +43,8 @@ export function createServerBibleClient({ fetcher = (input, init) => fetch(input
     const found = await read<{ verses: ApiVerse[] }>("verses", { version, start: at(range.verse), end: at(range.endVerse ?? range.verse) });
     return found?.verses.map(toVerse) ?? [];
   };
+
+  const device = createDevicePersonal({ storage, now, owner, getVerses });
 
   return {
     source: "server",
@@ -74,6 +77,6 @@ export function createServerBibleClient({ fetcher = (input, init) => fetch(input
       return { total: found.total, nextCursor: found.next,
         hits: found.items.map(({ book, chapter, verse, snippet, marks }) => ({ reference: { book, chapter, verse }, snippet: { text: snippet, marks } })) };
     },
-    personal: createDevicePersonal({ storage, now, owner, getVerses }),
+    personal: owner ? createAccountPersonal({ fetcher, device, getVerses, onTooLong }) : device.personal,
   };
 }

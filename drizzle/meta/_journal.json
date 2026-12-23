@@ -1926,6 +1926,41 @@
       "when": 1797991600000,
       "tag": "0286_public_addresses",
       "breakpoints": true
+    },
+    {
+      "idx": 290,
+      "version": "7",
+      "when": 1797991700000,
+      "tag": "0289_follow_and_saved_posts",
+      "breakpoints": true
+    },
+    {
+      "idx": 291,
+      "version": "7",
+      "when": 1797991800000,
+      "tag": "0290_personal_bible",
+      "breakpoints": true
+    },
+    {
+      "idx": 292,
+      "version": "7",
+      "when": 1797991900000,
+      "tag": "0291_my_events",
+      "breakpoints": true
+    },
+    {
+      "idx": 293,
+      "version": "7",
+      "when": 1797992000000,
+      "tag": "0296_reading_plans",
+      "breakpoints": true
+    },
+    {
+      "idx": 294,
+      "version": "7",
+      "when": 1797992100000,
+      "tag": "0297_personal_reminder_location",
+      "breakpoints": true
     }
   ]
 }

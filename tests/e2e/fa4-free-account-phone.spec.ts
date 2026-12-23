@@ -172,7 +172,7 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await member.keyboard.press("Escape");
   // The course to continue keeps its own bookmark row, so it can still be removed and is counted.
   await expect(saved.locator("[data-saved-resume]")).toContainText("Walking with God");
-  await expect(saved.getByRole("button", { name: "Bookmarks · 1" })).toBeVisible();
+  await expect(saved.getByRole("button", { name: "Saved · 1" })).toBeVisible();
   await audit(member, "saved");
   for (const value of ["light", "dark"] as const) {
     await scheme(member, value);

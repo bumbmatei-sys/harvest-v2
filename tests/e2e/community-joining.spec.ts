@@ -75,6 +75,11 @@ test("discover, join with rules, invitations and my communities", async ({ page,
     await expect(member.page).toHaveURL(new RegExp(`/communities/${studySlug}/forum$`));
     await expect(member.page.getByRole("heading", { name: "All posts", level: 2 })).toBeVisible();
     await shoot(member.page, "home");
+    // The public page offers a member the way in, not Join.
+    await member.page.goto(`/communities/${studySlug}`);
+    await expect(member.page.getByRole("button", { name: "Join", exact: true })).toHaveCount(0);
+    await member.page.getByRole("link", { name: "Open", exact: true }).click();
+    await expect(member.page).toHaveURL(new RegExp(`/communities/${studySlug}/`));
   } finally { await member.context.close(); }
 
   // The rules change while a second person has the dialog open: they are asked again with the new rules.

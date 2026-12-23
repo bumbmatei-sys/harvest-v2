@@ -5944,9 +5944,23 @@ export const personalPrayers = pgTable("personal_prayers", {
 // in the verified directory; the app role cannot insert directly.
 export const churchFollows = pgTable("church_follows", {
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  tenantId: uuid("tenant_id").notNull().references(() => churchDirectoryEntries.tenantId, { onDelete: "cascade" }),
+  // 0289: any ministry may be followed, not only a church listed in the directory.
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, t => [primaryKey({ columns: [t.userId, t.tenantId] }), index("church_follows_tenant_idx").on(t.tenantId)]);
+// 0289: a person's saved community posts. Only the reference is kept; the text is read live under the community's own rules.
+export const communityPostSaves = pgTable("community_post_saves", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  postId: uuid("post_id").notNull().references(() => communityPosts.id, { onDelete: "cascade" }),
+  // The community's address is fixed once published, so it can be kept to read the post again.
+  communitySlug: text("community_slug").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, t => [primaryKey({ columns: [t.userId, t.postId] }), index("community_post_saves_user_idx").on(t.userId, t.createdAt), index("community_post_saves_post_idx").on(t.postId)]);
+// 0289: up to when a person has read their activity feed. The feed itself is computed, never stored.
+export const activityReads = pgTable("activity_reads", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  readUntil: timestamp("read_until", { withTimezone: true }).notNull(),
+});
 // Personal reminders (migration 0266, R5-8): private to the person, row-level security by user. `dueOn` and `dueTime` are the person's own calendar day and clock time (no time zone), as "I prayed today".
 export const personalReminders = pgTable("personal_reminders", {
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
@@ -5954,12 +5968,14 @@ export const personalReminders = pgTable("personal_reminders", {
   title: text("title").notNull(),
   dueOn: date("due_on", { mode: "string" }).notNull(),
   dueTime: text("due_time"),
+  location: text("location"),
   doneAt: timestamp("done_at", { withTimezone: true }),
   version: integer("version").default(1).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, t => [primaryKey({ columns: [t.userId, t.id] }), index("personal_reminders_user_due_idx").on(t.userId, t.dueOn),
-  check("personal_reminders_title", sql`char_length(${t.title}) between 1 and 200`), check("personal_reminders_time", sql`${t.dueTime} is null or ${t.dueTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`)]);
+  check("personal_reminders_title", sql`char_length(${t.title}) between 1 and 200`), check("personal_reminders_time", sql`${t.dueTime} is null or ${t.dueTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
+  check("personal_reminders_location", sql`${t.location} is null or char_length(${t.location}) between 1 and 200`)]);
 // Saved personal items. Exactly one generated key links each pin to its owner's source row.
 export const personalPins = pgTable("personal_pins", {
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
@@ -6000,6 +6016,36 @@ export const ministryPlanChanges = pgTable("ministry_plan_changes", {
   check("ministry_plan_change_from", sql`${t.fromPlan} in ('free', 'starter', 'pro', 'organization')`),
   check("ministry_plan_change_to", sql`${t.toPlan} in ('free', 'starter', 'pro', 'organization')`)]);
 
+/** A ministry's reading plan (0275): the ministry edits `draft`; readers see `published`, set only by Harvest staff approval. Passage references only. */
+export const readingPlans = pgTable("reading_plans", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
+  id: uuid("id").defaultRandom().notNull(),
+  draft: jsonb("draft").notNull(),
+  status: text("status", { enum: ["draft", "submitted", "approved", "rejected", "suspended"] }).default("draft").notNull(),
+  published: jsonb("published"),
+  reviewReason: text("review_reason"),
+  version: integer("version").default(1).notNull(),
+  createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, t => [
+  primaryKey({ columns: [t.tenantId, t.id] }),
+  unique("reading_plans_id").on(t.id),
+  check("reading_plans_status", sql`${t.status} in ('draft', 'submitted', 'approved', 'rejected', 'suspended') and ${t.version} > 0`),
+  check("reading_plans_size", sql`jsonb_typeof(${t.draft}) = 'object' and pg_column_size(${t.draft}) <= 262144`),
+]);
+/** The plans a person follows and the days they have read. Owner-only; no scores or streaks. */
+export const personalReadingPlans = pgTable("personal_reading_plans", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  planId: uuid("plan_id").notNull().references(() => readingPlans.id, { onDelete: "cascade" }),
+  done: integer("done").array().default(sql`'{}'`).notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, t => [
+  primaryKey({ columns: [t.userId, t.planId] }),
+  check("personal_reading_plans_done", sql`cardinality(${t.done}) <= 366`),
+  index("personal_reading_plans_plan_idx").on(t.planId),
+]);
 /** A person's opt-in minister profile (U06, 0276). Owner-only rows; directory reads go through definer functions. `suspended_at` is set by Harvest staff only. */
 export const ministerProfiles = pgTable("minister_profiles", {
   userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
@@ -6043,6 +6089,29 @@ export const homeChurches = pgTable("home_churches", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("home_churches_tenant_idx").on(t.tenantId)]);
+
+/** A person's saved verses: bookmarks, highlights and reflections. References only, never the Scripture text. Owner-only (0290). */
+export const personalBibleSaved = pgTable("personal_bible_saved", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  id: uuid("id").defaultRandom().notNull(),
+  kind: text("kind", { enum: ["bookmark", "highlight", "reflection"] }).notNull(),
+  version: text("version").notNull(),
+  book: text("book").notNull(),
+  chapter: integer("chapter").notNull(),
+  verse: integer("verse").notNull(),
+  endVerse: integer("end_verse").notNull(),
+  color: text("color", { enum: ["sage", "sand", "blue", "violet", "rose"] }),
+  body: text("body"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, t => [
+  primaryKey({ columns: [t.userId, t.id] }),
+  check("personal_bible_saved_kind", sql`${t.kind} in ('bookmark', 'highlight', 'reflection')`),
+  check("personal_bible_saved_passage", sql`${t.version} ~ '^[A-Z0-9]{2,12}$' and ${t.book} ~ '^[A-Z0-9]{3}$' and ${t.chapter} between 1 and 200 and ${t.verse} between 1 and 200 and ${t.endVerse} between ${t.verse} and 200`),
+  check("personal_bible_saved_content", sql`(${t.kind} = 'highlight') = (${t.color} is not null) and (${t.color} is null or ${t.color} in ('sage', 'sand', 'blue', 'violet', 'rose')) and (${t.kind} = 'reflection') = (${t.body} is not null) and (${t.body} is null or char_length(${t.body}) between 1 and 5000)`),
+  uniqueIndex("personal_bible_saved_mark_idx").on(t.userId, t.kind, t.version, t.book, t.chapter, t.verse, t.endVerse).where(sql`${t.kind} <> 'reflection'`),
+  index("personal_bible_saved_chapter_idx").on(t.userId, t.version, t.book, t.chapter),
+]);
 
 /** A ministry's private shortlist of ministers (0285). Written and read only through definer functions. */
 export const ministerShortlists = pgTable("minister_shortlists", {

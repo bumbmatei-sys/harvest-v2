@@ -5,8 +5,8 @@
 export const rootNamespaces = ["AccountMenu","AccountScreens.help","AppWorkspacesContactsPage","AppWorkspacesError","CalendarSync","Campaigns","ChurchListing","ChurchNetworkSettings","ChurchPage","ChurchReferrals.liaisons","CommunityDm","ComponentsAppShell","ComponentsAppearancePicker","ComponentsAudienceField","ComponentsConfirmDialog","ComponentsPhoneDrawer","ComponentsStepper","ComponentsThemeControls","ComponentsUiBreadcrumb","ComponentsUiDialog","ComponentsUiSheet","ComponentsUiSidebar","ComponentsUiSpinner","ComponentsUiToaster","ComponentsWizardLayout","ConsentLabels","Crm","EditorMode","Errors.couldNotConnectPleaseTryAgain","Errors.expectedHexColor","Errors.sidebarProviderRequired","Errors.somethingWentWrongPleaseTryAgain","Errors.theFilenameExtensionMustMatchTheFileType","Errors.useAFilenameWithoutPathsOrControlCharacters","FilePicker","Fundraising","Inquiries","LinkInBio.networks","LinkInBio.public","LinkInBio.publishing","ManualGiving","MapPin","MembersSettings","MinistryHome","MinistryPage","MyChurches","Plans","Profile","QuickCreate","Requests","SettingsDialog","SettingsScreens.account","SettingsScreens.appearance","SettingsScreens.calendar","SettingsScreens.church","SettingsScreens.connections","SettingsScreens.email","SettingsScreens.help","SettingsScreens.language","SettingsScreens.members","SettingsScreens.ministries","SettingsScreens.ministry","SettingsScreens.personal","SettingsScreens.services","SettingsScreens.socialLinks","SidePane","SignOutConfirm","SocialPublish.accounts","SocialPublish.capabilities","SocialPublish.reasons","SocialPublish.ring","Tasks","ThemeNames","YourData"] as const;
 
 export const scopeNamespaces = {
-  "account": ["AccountProfile","AccountScreens.notifications","AccountScreens.preferences","AccountScreens.saved","Appeal","Bible","CommunityEditor.roles","CommunityNotifications","CommunityPhone.events","ComponentsAppearanceForm","ComponentsAppearancePanel","DiscoverScreens","Docs","Errors.communityQuestionsChanged","Errors.communityRulesChanged","Events","FileViewer","FreeApp","FreeShell","Invitations","JoinDialog","Library","MinisterProfile","Ministers","MyCalendar","MyCommunities","MyConnect","MyLearning","MyNotes","MyPrayers","MyServing","Onboarding","PersonalHome.body","Questions"],
-  "bible": ["Bible","FreeApp","FreeShell"],
+  "account": ["AccountProfile","AccountScreens.notifications","AccountScreens.preferences","AccountScreens.saved","Appeal","Bible","CommunityEditor.roles","CommunityNotifications","CommunityPhone.events","ComponentsAppearanceForm","ComponentsAppearancePanel","DiscoverScreens","Docs","Errors.communityQuestionsChanged","Errors.communityRulesChanged","Events","FileViewer","FreeApp","FreeShell","Invitations","JoinDialog","Library","MinisterProfile","Ministers","MyCalendar","MyCommunities","MyConnect","MyLearning","MyNotes","MyPrayers","MyServing","Onboarding","PersonalHome.activity","PersonalHome.body","Questions"],
+  "bible": ["Bible","FreeApp","FreeShell","ReadingPlans"],
   "blog": [],
   "c": ["Intake","Invitations","LandingEditor"],
   "campaign-invitations": ["CampaignInvitation","CampaignWizard"],
@@ -22,7 +22,7 @@ export const scopeNamespaces = {
   "invitations": ["MinistryInvitation"],
   "l": ["CatalogPublic","ComponentsCopyButton","CrmForms.field","CrmForms.public","DiscoverScreens","LinkInBio","MinisterProfile","NewsletterForms.hosted","PublicGive","PublicMinistry","WaysToGive.public","WaysToGive.report"],
   "newsletter": ["NewsletterForms.confirm"],
-  "platform": ["ChurchStaff","CommunityTakedown.report","CommunityTakedown.staff","ComponentsDataTable","DirectoryReports","DiscoverScreens","Ministers","WaysToGive.report","WaysToGive.staff"],
+  "platform": ["ChurchStaff","CommunityTakedown.report","CommunityTakedown.staff","ComponentsDataTable","DirectoryReports","DiscoverScreens","Ministers","ReadingPlanStaff","WaysToGive.report","WaysToGive.staff"],
   "products": ["Carousel","CatalogLanding","CatalogPhone","CatalogPublic","DiscoverScreens","FreeApp","FreeShell"],
   "profile": [],
   "resources": [],
@@ -30,7 +30,7 @@ export const scopeNamespaces = {
   "shared-docs": [],
   "sign-in": ["AppSignInPage"],
   "subscribe": ["CrmForms.field","CrmForms.public","NewsletterForms.hosted"],
-  "welcome": ["Onboarding"],
+  "welcome": ["Bible","Onboarding"],
   "workspaces/[tenantId]/appearance": ["ComponentsAppearanceForm","ComponentsAppearancePanel"],
   "workspaces/[tenantId]/blog": ["Blog","ComponentsDataTable","ComponentsStickySaveBar","Docs"],
   "workspaces/[tenantId]/browser": ["OfficeBrowser"],
@@ -55,6 +55,7 @@ export const scopeNamespaces = {
   "workspaces/[tenantId]/newsletter": ["Calendar","ComponentsCopyButton","ComponentsDataTable","CrmForms","CrmReports","Events","NewsletterAnalytics","NewsletterAudience","NewsletterAutomations","NewsletterCampaigns","NewsletterEmail.addressMissing","NewsletterEmail.clicksCounted","NewsletterEmail.fallbackFirstName","NewsletterEmail.fallbackMinistry","NewsletterEmail.unsubscribe","NewsletterEmail.watchVideo","NewsletterForms","NewsletterPhone.dashboard","NewsletterSender","RichText","SocialAnalytics.cards","SocialAnalytics.detail","SocialAnalytics.postMetrics","SocialAnalytics.series","SocialPhone.queue","SocialPublish.nav","SocialPublish.planner"],
   "workspaces/[tenantId]/pages": [],
   "workspaces/[tenantId]/products": ["Catalog","CatalogLanding","ComponentsDataTable","ComponentsStickySaveBar","DiscoverScreens","Docs","RichText","ShareLink"],
+  "workspaces/[tenantId]/reading-plans": ["Bible","ReadingPlanEditor"],
   "workspaces/[tenantId]/requests": [],
   "workspaces/[tenantId]/settings": ["ComponentsMinistrySettingsForm","ComponentsStickySaveBar","ComponentsTimeZoneCombobox"],
   "workspaces/[tenantId]/site": ["WebsiteHub"],
