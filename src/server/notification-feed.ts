@@ -2,7 +2,7 @@ import "server-only";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
-import { crmNotifications, users, volunteerRoles, volunteerSlots, workspaceMembers } from "../db/schema";
+import { crmNotifications, users, volunteerRoles, volunteerSlots, volunteers, workspaceMembers } from "../db/schema";
 import { feedReadInput, newestFirst, type FeedItem } from "../lib/notification-feed";
 import { eventFeed, readEventNotices } from "./event-notices";
 import { listNotifications as listTaskNotices, markNotificationsRead as markTaskNotices } from "./crm-tasks";
@@ -30,7 +30,11 @@ function rosterNotices(db: Database, user: string, workspace: string) {
     const rows = await tx.select({ id: crmNotifications.id, kind: crmNotifications.kind, readAt: crmNotifications.readAt, createdAt: crmNotifications.createdAt,
       shift: volunteerSlots.title, team: volunteerRoles.name,
       // Named only while they are a member here, as the task list does: a deleted account is never shown by its placeholder address.
-      actor: sql<string | null>`case when ${workspaceMembers.userId} is not null then coalesce(nullif(${users.name}, ''), ${users.email}) end` })
+      // Someone who serves without being a member is named through their volunteer record, as the roster does (name only, never the address).
+      actor: sql<string | null>`coalesce(case when ${workspaceMembers.userId} is not null then coalesce(nullif(${users.name}, ''), ${users.email}) end,
+        (select nullif(u.name, '') from ${volunteers} join ${users} u on u.id = ${volunteers.accountId}
+          where ${volunteers.tenantId} = ${crmNotifications.tenantId} and ${volunteers.roleId} = ${crmNotifications.volunteerRoleId}
+            and ${volunteers.accountId} = ${crmNotifications.actorUserId} limit 1))` })
       .from(crmNotifications)
       .leftJoin(volunteerSlots, and(eq(volunteerSlots.tenantId, crmNotifications.tenantId), eq(volunteerSlots.id, crmNotifications.volunteerSlotId)))
       .leftJoin(volunteerRoles, and(eq(volunteerRoles.tenantId, crmNotifications.tenantId), eq(volunteerRoles.id, crmNotifications.volunteerRoleId)))

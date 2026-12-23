@@ -9,6 +9,7 @@ import * as schema from "../../src/db/schema";
 import { deleteMyAccount } from "../../src/server/account-deletion";
 import { createContact, eraseContact } from "../../src/server/contacts";
 import { exportMyData } from "../../src/server/your-data";
+import { ministryFeed } from "../../src/server/notification-feed";
 import { changeOwnServing, changeServingInvitation, inviteToServe, listServingInvitations, respondToServing, servingMine, type ServingMail } from "../../src/server/serving";
 import { withUser } from "../../src/server/tenancy";
 import { changeVolunteerRoster, getVolunteerRoster } from "../../src/server/volunteer-roster";
@@ -371,6 +372,9 @@ it("tells who sent an invitation the answer, and volunteer managers about 'I can
   const yes = await inviteToServe(f.db, owner, tenant, { roleId: role, email: person.email, slotIds: [slotId] }, sender);
   await accept(person.id, yes.id);
   expect(await notices()).toEqual([{ to: owner, by: person.id, kind: "serving_accepted" }]);
+  // They are not a member: the list names them from their volunteer record.
+  const name = (await f.admin.query("select name from users where id=$1", [person.id])).rows[0].name;
+  expect((await ministryFeed(f.db, owner, tenant)).items.find((item) => item.kind === "serving_accepted")?.actorName).toBe(name);
   await changeOwnServing(f.db, person.id, { action: "decline", ministryId: tenant, slotId });
   expect((await notices()).at(-1)).toEqual({ to: owner, by: person.id, kind: "serving_unavailable" });
   // Not accepted names nobody, as the invitations list does.
