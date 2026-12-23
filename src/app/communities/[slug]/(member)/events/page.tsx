@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { getLocale } from "next-intl/server";
 import { EventsScreen } from "@/components/communities/phone/events";
 import { toPhoneEvents } from "@/lib/phone-events";
+import { withMemberRsvpWays } from "@/server/personal-rsvp";
 
 type Props = { params: Promise<{ slug: string }>; searchParams: Promise<{ view?: string; month?: string; date?: string; filter?: string }> };
 
@@ -34,7 +35,10 @@ export default async function EventsPage({ params, searchParams }: Props) {
   // Phones (founder mockup): "Gather together" with Upcoming and Going; the calendar and past lists keep their existing phone layout.
   const cp = view === "list" && filter === "upcoming" && (events.length > 0 || past.length === 0), locale = await getLocale();
   const clocks = await clockLocale(session.user.id);
-  const phoneEvents = toPhoneEvents(events, now, locale, clocks);
+  // Phones offer an answer in the list, so each event carries how this person can give one (an owner also sees events no community admits them to).
+  const answerable = cp ? await withMemberRsvpWays(getDb(), session.user.id, ctx.tenantId, events) : [];
+  const phoneEvents = answerable.flatMap(({ event, way }) => toPhoneEvents([event], now, locale, clocks).map((row) =>
+    way?.kind === "public" ? { ...row, publicRsvp: { handle: way.handle, slug: way.slug } } : way ? row : { ...row, open: false }));
   return <>{cp && <div className="cp cp-main lg:hidden" data-community-events=""><EventsScreen tenantId={ctx.tenantId} slug={ctx.slug} events={phoneEvents} /></div>}
   <section data-phone-shell="list" className={`min-w-0 p-4 lg:p-6${cp ? " max-lg:hidden" : ""}`} aria-labelledby="events-title">
     <PhoneListHead className="min-w-0 space-y-4">

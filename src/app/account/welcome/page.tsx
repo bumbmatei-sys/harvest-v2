@@ -26,7 +26,7 @@ import { publicHref } from "@/lib/discover-ui";
 import { PersonalHomeBody, type PersonalGroup } from "@/components/home/personal-home-body";
 import { resolveFreePhoneNavigation } from "@/lib/navigation";
 import { resolveCompactPhone } from "@/lib/compact-phone-navigation";
-import { defaultPersonalFavorites, personalApps } from "@/lib/phone-apps";
+import { defaultPersonalFavorites, personalApps, shownFavorites, type PersonalAppId } from "@/lib/phone-apps";
 import { getPersonalHome } from "@/server/personal-home";
 import { HomeLine, HomeTile } from "@/components/home/home-group";
 import { avatarTone } from "@/lib/avatar-tone";
@@ -185,7 +185,7 @@ async function personalHome({userId,name,title,extras,hasExtras,phone,serving,de
   const {nav,search}=resolveFreePhoneNavigation({tab:phone.tab,page:phone.page,signedIn:phone.signedIn,discover:phone.discover,create:phone.create,unified:phone.unified});
   const model=resolveCompactPhone({mode:"personal",nav,search});
   const dock=personalApps(model,"/account/welcome",phone.apps),apps=[...dock.fixed,...dock.apps].filter((app)=>app.pinnable&&app.href).map((app)=>({id:app.id,label:shell(`phoneApps.${app.label}`),href:app.href!}));
-  const favorites=(prefs.favorites??[...defaultPersonalFavorites]).filter((id)=>apps.some((app)=>app.id===id));
+  const favorites=shownFavorites(prefs.favorites??defaultPersonalFavorites).filter((id):id is PersonalAppId=>apps.some((app)=>app.id===id));
   // The one-time welcome card (U03): until the person closes it. Profiles that existed before it count as closed (0319).
   const welcome=prefs.welcomeClosed?undefined:{church:Boolean(phone.apps?.churches),bible:bibleScreensEnabled(),discover:communitiesEnabled()};
   const body=<PersonalHomeBody owner={userId} verse={verse} groups={groups} favorites={favorites} collapsed={prefs.collapsedGroups} apps={apps} church={phone.apps?.churches?await myChurch(db,userId):undefined} serving={serving} welcome={welcome}/>;

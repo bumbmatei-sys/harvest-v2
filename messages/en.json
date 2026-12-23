@@ -496,7 +496,8 @@
     "createQr": "QR code",
     "applicationSettings": "Application settings",
     "allMinistries": "All ministries",
-    "readingPlans": "Reading plans"
+    "readingPlans": "Reading plans",
+    "createPersonalEvent": "Personal event"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -5174,6 +5175,7 @@
   "Events": {
     "duplicate": "Duplicate",
     "loadOlder": "Load older",
+    "addNote": "Add a note",
     "title": "Events",
     "upcoming": "Upcoming events",
     "calendar": "Calendar",
@@ -6675,12 +6677,16 @@
     "newEventTitle": "Personal event",
     "eventName": "Event name",
     "addToCalendar": "Add to calendar",
-    "timeOptional": "Time (optional)",
     "remove": "Remove from calendar",
     "removeTitle": "Remove from calendar?",
     "removeDescription": "It is removed from your calendar.",
     "private": "Only you can see this.",
-    "locationOptional": "Location (optional)"
+    "location": "Location",
+    "locationOptional": "Location (optional)",
+    "rsvp": {
+      "maybe": "Maybe",
+      "waitlisted": "Waitlisted"
+    }
   },
   "SettingsScreens": {
     "personal": {
@@ -15686,7 +15692,8 @@
       "feedCourse": "Course · {from} · {date}",
       "feedReply": "Reply in {from} · {date}",
       "followedNamed": "Followed {name}",
-      "followedGone": "Followed ministry · No longer available"
+      "followedGone": "Followed ministry · No longer available",
+      "eventReminder": "Reminder · starts {when}"
     },
     "discoverCourses": "Discover courses",
     "findCommunity": "Find a community",

@@ -6,9 +6,15 @@ import { createCommunity } from "../../src/server/communities";
 import { communityReplay } from "../../src/server/community-extras";
 import { rsvpEvent, saveEvent, setEventPlacement, transitionEvent } from "../../src/server/events";
 import { getBioPage, saveBioDraft, transitionBioPage } from "../../src/server/link-in-bio";
-import { listMyEvents, myEventCalendarFile } from "../../src/server/my-events";
+import { dueEventReminders, listMyEvents, myEventCalendarFile } from "../../src/server/my-events";
+import { personalCalendar } from "../../src/server/personal-calendar";
+import { personalEventList } from "../../src/server/personal-events";
+import { getEvent } from "../../src/server/events";
+import type { EventItem } from "../../src/lib/event-view";
+import { withMemberRsvpWays, withRsvpWays } from "../../src/server/personal-rsvp";
 import { rsvpPublicEvent, setEventPublicPage } from "../../src/server/public-events";
 import { withUser } from "../../src/server/tenancy";
+import { changeMemberAccess } from "../../src/server/access";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
 
@@ -118,6 +124,89 @@ describe("my events", () => {
     await rsvpPublicEvent(f.db, people.outsider, handle, slug, { state: "going" });
     await f.admin.query("update events set starts_at=now()-interval '101 days', ends_at=now()-interval '100 days' where id=$1", [id]);
     expect(await item(people.outsider, id)).toBeUndefined();
+  });
+
+  it("shows a registration in Events and Calendar, and its reminder once due, also without joining a community", async () => {
+    const soon = await event("Soon supper", { startsAt: when(30), endsAt: when(90) }), soonSlug = await listed(soon);
+    await rsvpPublicEvent(f.db, people.outsider, handle, soonSlug, { state: "going" });
+    // A member's "maybe" through their community: listed with that answer, and no reminder.
+    const later = await event("Later supper", { startsAt: when(40), endsAt: when(90) });
+    await setEventPlacement(f.db, people.owner, people.tenant, later, circle, true);
+    await rsvpEvent(f.db, people.member, people.tenant, later, { state: "maybe", expectedVersion: 0 });
+    const day = (offset: number) => new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
+    const calendar = await personalCalendar(f.db, people.outsider, { from: day(-2), to: day(5) });
+    expect(calendar.events.find((row) => row.id === soon)).toMatchObject({ rsvp: "going", href: `/l/${handle}/events/${soonSlug}` });
+    const theirs = await personalCalendar(f.db, people.member, { from: day(-2), to: day(5) });
+    expect(theirs.events.find((row) => row.id === later)).toMatchObject({ rsvp: "maybe", href: `/communities/my-events-circle/events/${later}` });
+    expect(theirs.events.filter((row) => row.id === later)).toHaveLength(1);
+    const tab = async (view: "upcoming" | "going") => (await personalEventList(f.db, people.outsider, view, Date.now()))!.map((row) => row.event.id);
+    expect(await tab("upcoming")).toContain(soon);
+    expect(await tab("going")).toContain(soon);
+    // Only the event whose reminder time (an hour before) has passed, and only for a "going" answer.
+    const due = (await dueEventReminders(f.db, people.outsider)).map((row) => row.title);
+    expect(due).toContain("Soon supper");
+    expect((await dueEventReminders(f.db, people.member)).map((row) => row.title)).not.toContain("Later supper");
+    expect(await dueEventReminders(f.db, people.viewer)).toEqual([]);
+  });
+
+  it("lets an owner answer from their own list: in a community there, in none through the public page, else not at all", async () => {
+    const placed = await event("Owner circle evening");
+    await setEventPlacement(f.db, people.owner, people.tenant, placed, circle, true);
+    const open = await event("Owner open evening"), openSlug = await listed(open);
+    const closed = await event("Owner closed evening");
+    const ways = async () => new Map((await withRsvpWays(f.db, people.owner, (await personalEventList(f.db, people.owner, "upcoming", Date.now()))!)).map((row) => [row.event.id, row]));
+    const before = await ways();
+    expect(before.get(placed)!.way).toEqual({ kind: "community" });
+    expect(before.get(open)!.way).toEqual({ kind: "public", handle, slug: openSlug });
+    expect(before.get(closed)!.way).toBeNull();
+    // The community route refuses the two that are in no community: that was the "Community not found" answer.
+    await expect(rsvpEvent(f.db, people.owner, people.tenant, open, { state: "going", expectedVersion: 0 })).rejects.toMatchObject({ status: 404 });
+    // Both routes take the answer and a change of it.
+    await rsvpEvent(f.db, people.owner, people.tenant, placed, { state: "going", expectedVersion: 0 });
+    await rsvpPublicEvent(f.db, people.owner, handle, openSlug, { state: "going" });
+    const going = await ways();
+    expect([going.get(placed)!.event.rsvp, going.get(open)!.event.rsvp]).toEqual(["going", "going"]);
+    // The community's Events tab and event page use the same check, and show what was answered on the public page.
+    const asMember = await withMemberRsvpWays(f.db, people.owner, people.tenant, await Promise.all([placed, open, closed].map((id) => getEvent(f.db, people.owner, people.tenant, id))) as EventItem[]);
+    expect(asMember.map((row) => [row.way?.kind ?? null, row.event.rsvp])).toEqual([["community", "going"], ["public", "going"], [null, null]]);
+    await rsvpEvent(f.db, people.owner, people.tenant, placed, { state: "not_going", expectedVersion: 1 });
+    await rsvpPublicEvent(f.db, people.owner, handle, openSlug, { state: "not_going" });
+    const after = await ways();
+    expect(after.get(placed)!.event.rsvp).toBe("not_going");
+    expect(after.get(open)!.event.rsvp).toBeNull();
+    // A public registration of someone outside the ministry answers where it was made.
+    await rsvpPublicEvent(f.db, people.outsider, handle, openSlug, { state: "going" });
+    const theirs = (await withRsvpWays(f.db, people.outsider, (await personalEventList(f.db, people.outsider, "upcoming", Date.now()))!)).find((row) => row.event.id === open)!;
+    expect(theirs.way).toEqual({ kind: "public", handle, slug: openSlug });
+  });
+
+  it("keeps the answer buttons from the ninth week of a weekly event on", async () => {
+    const weekly: string[] = [];
+    for (let week = 1; week <= 11; week++) {
+      const id = await event("Weekly study", { startsAt: when(week * 7 * 24 * 60), endsAt: when(week * 7 * 24 * 60 + 60) });
+      await setEventPlacement(f.db, people.owner, people.tenant, id, circle, true);
+      weekly.push(id);
+    }
+    const rows = await withMemberRsvpWays(f.db, people.owner, people.tenant, await Promise.all(weekly.map((id) => getEvent(f.db, people.owner, people.tenant, id))) as EventItem[]);
+    expect(rows.map((row) => row.way?.kind)).toEqual(Array(11).fill("community"));
+    // The last one takes an answer and its withdrawal.
+    await rsvpEvent(f.db, people.owner, people.tenant, weekly[10]!, { state: "going", expectedVersion: 0 });
+    await rsvpEvent(f.db, people.owner, people.tenant, weekly[10]!, { state: "not_going", expectedVersion: 1 });
+  });
+
+  it("offers a collaborator who manages communities no community answer to an event in no community", async () => {
+    await changeMemberAccess(f.db, people.owner, people.tenant, { userId: people.member, role: "collaborator", grants: { communities: "manage" } });
+    const id = await event("Staff room evening");
+    const [row] = await withMemberRsvpWays(f.db, people.member, people.tenant, [await getEvent(f.db, people.member, people.tenant, id) as EventItem]);
+    expect(row!.way).toBeNull();
+    await expect(rsvpEvent(f.db, people.member, people.tenant, id, { state: "going", expectedVersion: 0 })).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("answers nothing about another ministry's events", async () => {
+    const id = await event("Private rota");
+    await setEventPlacement(f.db, people.owner, people.tenant, id, circle, true);
+    const { rows: [row] } = await withUser(f.db, people.owner, (tx) => tx.execute<{ found: string[] }>(sql`select public.events_answerable(${people.other}::uuid, array[${id}::uuid]) as found`));
+    expect(row!.found).toEqual([]);
   });
 
   it("opens no direct read of registrations to the app role", async () => {
