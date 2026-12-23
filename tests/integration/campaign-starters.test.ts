@@ -31,3 +31,26 @@ it("creates only the ticked starters, once", async () => {
     { title: "Registration opens", is_milestone: true, due: "2027-04-11", on_board: true },
   ]);
 });
+
+it("makes the project and only the tasks the plan has room for", async () => {
+  const other = "starter-full-owner";
+  await f.db.insert(users).values({ id: other, name: other, email: `${other}@example.invalid` });
+  const space = (await createWorkspace(f.db, other, "Full starter fixture", "ministry_nonprofit")).tenantId;
+  const client = await f.admin.connect();
+  try {
+    await client.query("select set_config('app.user_id', $1, false)", [other]);
+    await client.query("insert into crm_tasks (tenant_id, title, created_by) select $1, 'Filler ' || n, $2 from generate_series(1, 49) n", [space, other]);
+    await client.query("select set_config('app.user_id', '', false)");
+  } finally { client.release(); }
+  vi.stubEnv("HARVEST_PLAN_ENFORCEMENT", "enforced");
+  try {
+    const draft = (await createDraft(f.db, other, space, { type: "conference" }, "room-key")).draft;
+    expect(draft.taskRoom).toBe(1);
+    const named = await saveDraftStep(f.db, other, space, draft.id, { version: draft.version, step: "basics", data: { name: "Synthetic full conference" } });
+    const placed = await saveDraftStep(f.db, other, space, draft.id, { version: named.version, step: "place",
+      data: { country: "GB", cityRegion: "Lincoln", startDate: "2027-06-10", endDate: "2027-06-12", timeZone: "Europe/London", structure: "single" } });
+    const done = await finishDraft(f.db, other, space, draft.id, { version: placed.version, starters: ["registration_opens", "invite_speakers", "volunteer_rota", "safety_check"] });
+    const { rows } = await f.admin.query("select title from crm_tasks where campaign_id = $1 order by title", [done.campaignId]);
+    expect(rows.map((row) => row.title)).toEqual(["Invite speakers", "Registration opens"]);
+  } finally { vi.unstubAllEnvs(); }
+});

@@ -4,7 +4,7 @@ import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { startersFor } from "@/lib/campaign-starters";
+import { startersFor, unticked } from "@/lib/campaign-starters";
 import { departmentKeys, moduleKeys, type WizardStep } from "@/lib/campaign-wizard";
 import { currencyDigits, outreachKeys, parseMoney, type DraftView, type WizardForm } from "@/lib/campaign-wizard-form";
 import type { Issue } from "@/lib/campaign-wizard";
@@ -16,9 +16,9 @@ import type { WizardPerson } from "@/components/campaigns/teams-step";
  * answers on screen (the unsaved ones included) and decides nothing: the server checks the draft again when Finish is pressed. Budget and registration
  * choices are not part of the wizard yet, so they are listed as not set up rather than left out.
  */
-export function ReviewStep({ form, draft, people, issues, serverIssues, onEdit, skipped, onSkip }: {
+export function ReviewStep({ form, draft, people, issues, serverIssues, onEdit, skipped, onSkipped }: {
   form: WizardForm; draft: DraftView; people: WizardPerson[]; issues: readonly Issue[]; serverIssues: readonly Issue[]; onEdit: (step: WizardStep) => void;
-  /** Starter items unticked, and the toggle. */ skipped: readonly string[]; onSkip: (key: string, skip: boolean) => void;
+  /** Starter items the person unticked. */ skipped: readonly string[]; onSkipped: (keys: string[]) => void;
 }) {
   const t = useTranslations("CampaignWizard"), tr = useTranslations("CampaignWizard.review"), format = useFormatter(), locale = useLocale();
   const blocking = issues.length ? issues : serverIssues;
@@ -34,6 +34,8 @@ export function ReviewStep({ form, draft, people, issues, serverIssues, onEdit, 
   const departments = departmentKeys.filter((key) => form.leaders.departments.includes(key));
   const connected = outreachKeys.filter((key) => form.connect[key]);
   const starters = startersFor(form.type, form.leaders.departments), ts = useTranslations("CampaignStarters");
+  const room = draft.taskRoom, offeredTasks = starters.filter((item) => !item.milestone);
+  const off = unticked(starters, skipped, room), full = room != null && offeredTasks.filter((item) => !off.includes(item.key)).length >= room;
   const modules = moduleKeys.filter((key) => form.tools.modules.includes(key));
   const section = (id: WizardStep, title: string, body: React.ReactNode) => <section key={id} aria-labelledby={`review-${id}`} className="space-y-3 rounded-xl border bg-card p-4">
     <div className="flex items-center justify-between gap-3"><h3 id={`review-${id}`} className="text-sm font-semibold">{title}</h3>
@@ -65,9 +67,11 @@ export function ReviewStep({ form, draft, people, issues, serverIssues, onEdit, 
     {section("connect", t("steps.connect"), connected.length ? <ul className="flex flex-wrap gap-2">{connected.map((key) => <li key={key} className="rounded-md border px-2 py-1 text-sm">{t(`connect.options.${key}`)}</li>)}</ul> : <p className="text-sm text-muted-foreground">{tr("noConnect")}</p>)}
     {starters.length > 0 && <section aria-labelledby="review-starters" className="space-y-3 rounded-xl border bg-card p-4" data-wizard-starters="">
       <h3 id="review-starters" className="text-sm font-semibold">{tr("starters")}</h3>
+      {room != null && offeredTasks.length > room && <p className="text-sm font-medium" data-starter-room="">{tr("starterRoom", { tasks: offeredTasks.length, room })}</p>}
       <ul className="grid gap-1 sm:grid-cols-2">{starters.map((item) => <li key={item.key}>
         <label className="flex min-h-11 items-center gap-3 text-sm">
-          <Checkbox className="relative max-lg:after:absolute max-lg:after:-inset-[14px]" checked={!skipped.includes(item.key)} onCheckedChange={(value) => onSkip(item.key, value !== true)} />
+          <Checkbox className="relative max-lg:after:absolute max-lg:after:-inset-[14px]" checked={!off.includes(item.key)} disabled={full && !item.milestone && off.includes(item.key)}
+            onCheckedChange={(value) => onSkipped(value === true ? off.filter((key) => key !== item.key) : [...off, item.key])} />
           <span className="min-w-0 flex-1 break-words">{ts(item.key as "kickoff")}<span className="block text-xs text-muted-foreground">{item.milestone ? tr("milestoneIn", { department: t(`departments.${item.department}`) }) : t(`departments.${item.department}`)}</span></span>
         </label></li>)}</ul>
     </section>}

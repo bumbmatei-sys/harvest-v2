@@ -10500,6 +10500,7 @@
       "yes": "Yes",
       "no": "No",
       "starters": "Start with these",
+      "starterRoom": "{tasks, plural, one {# task} other {# tasks}}, {room} left in your plan",
       "milestoneIn": "Milestone · {department}"
     },
     "checklist": {

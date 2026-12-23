@@ -103,7 +103,7 @@ export function TeamsView({ context, query, onClearSearch, onCreate }: { context
               {role.archived && <Badge variant="secondary">{t("teams.archived")}</Badge>}
             </div>
             {role.description && <p className="text-sm text-muted-foreground">{role.description}</p>}
-            {/* A project's team is read only here: its people are managed with the project. */}
+            {/* A project's team is managed with the project; here a leader can only invite someone to serve on it. */}
             {role.campaignId && context.projects && <Button asChild variant="outline" size="sm" className="w-fit max-lg:min-h-11"><Link href={`/workspaces/${context.tenantId}/campaigns/${role.campaignId}?tab=team`} data-team-project=""><FolderOpen aria-hidden="true" />{t("teams.openProject")}</Link></Button>}
           </SheetHeader>
           {(() => {
@@ -122,7 +122,7 @@ export function TeamsView({ context, query, onClearSearch, onCreate }: { context
               <div className="flex flex-wrap items-center justify-end gap-1 max-lg:grid max-lg:w-full max-lg:auto-cols-fr max-lg:grid-flow-col max-lg:gap-2">
               {editable && !role.archived && <AddPeople context={context}
                 exclude={serving(role.id)} onAdd={async (person) => add(role.id, person)} />}
-              {manage && !role.campaignId && !role.archived && <InviteButton onClick={() => setInviting(true)} />}
+              {manage && !role.archived && <InviteButton onClick={() => setInviting(true)} />}
               </div>
             </div>
             {serving(role.id).length ? <ul className="divide-y">{serving(role.id).map((volunteer) => <li key={volunteer.id}>
@@ -132,7 +132,7 @@ export function TeamsView({ context, query, onClearSearch, onCreate }: { context
                   onClick={() => void stop(volunteer)}><UserMinus aria-hidden="true" /></Button>}
               </PersonRow>
             </li>)}</ul> : <p className="py-2 text-sm text-muted-foreground">{t("teams.noVolunteers")}</p>}
-            {manage && !role.campaignId && <TeamInvitations key={role.id} context={context} roleId={role.id} open={inviting} onOpenChange={setInviting} />}
+            {manage && <TeamInvitations key={role.id} context={context} roleId={role.id} open={inviting} onOpenChange={setInviting} />}
           </section>}
         </>}
       </SheetContent>

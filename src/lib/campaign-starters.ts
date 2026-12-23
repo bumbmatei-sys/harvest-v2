@@ -35,3 +35,9 @@ export const campaignStarters: Record<typeof campaignTypes[number], readonly Sta
 export function startersFor(type: typeof campaignTypes[number] | null | undefined, departments: readonly string[]) {
   return type ? campaignStarters[type].filter((item) => departments.includes(item.department)) : [];
 }
+
+/** What stays unticked: the person's own choice, plus, when the plan has less room than that, the last ticked tasks. Milestones never count. */
+export function unticked(starters: readonly Starter[], skipped: readonly string[], room: number | null | undefined) {
+  let left = room ?? Infinity;
+  return starters.filter((item) => skipped.includes(item.key) || (!item.milestone && left-- <= 0)).map((item) => item.key);
+}

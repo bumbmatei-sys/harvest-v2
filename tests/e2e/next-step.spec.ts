@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
-import { expect as check, test, type Page } from "./helpers/test";
+import { expect as check, test, type Locator, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
@@ -10,12 +10,13 @@ test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "re
 const shots = process.env.HARVEST_SHOTS_DIR ?? "audit-shots";
 const expect = check.configure({ timeout: 30_000 });
 
-async function pictures(page: Page, name: string, widths = [390, 1440]) {
+async function pictures(page: Page, name: string, widths = [390, 1440], focus?: Locator) {
   for (const width of widths) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     for (const mode of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
       await page.evaluate((value) => { document.documentElement.dataset.theme = value; document.documentElement.classList.toggle("dark", value === "dark"); }, mode);
+      await focus?.evaluate((node) => node.scrollIntoView({ block: "center" }));
       await settleForAxe(page);
       expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations, `${name} ${width} ${mode}`).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} ${width} overflow`).toBe(true);
@@ -81,10 +82,28 @@ test("the next step from a person, an event, a project, a form and a gift", asyn
   await report.getByLabel("What happened").fill("We met on the quay and many stayed to talk.");
   await pictures(page, "project-report-draft", [390, 1440]);
   await report.getByRole("button", { name: "Send to review" }).click();
+  await expect(report.getByRole("button", { name: "Finish report" })).toBeVisible();
+  await pictures(page, "project-report-review", [390, 1440]);
   await report.getByRole("button", { name: "Finish report" }).click();
   await expect(report.locator('[data-report-finished="1"]')).toContainText("We met on the quay");
   await pictures(page, "project-report-finished", [390, 1440]);
   await expect(report.getByRole("button", { name: "Start a new version" })).toBeVisible();
+
+  // Template preview: the wizard's last step lists what the project type starts with, each one unticked or kept.
+  const draft = (await post(`${api}/campaigns/drafts`, { type: "conference" }, { "Idempotency-Key": randomUUID() })).id;
+  const step = async (version: number, name: string, data: unknown) => {
+    const response = await page.request.patch(`${api}/campaigns/drafts/${draft}`, { headers: { origin }, data: { version, step: name, data } });
+    expect(response.ok(), await response.text()).toBe(true);
+    return (await response.json() as { version: number }).version;
+  };
+  let version = (await (await page.request.get(`${api}/campaigns/drafts/${draft}`)).json() as { version: number }).version;
+  version = await step(version, "basics", { name: "Synthetic autumn conference" });
+  await step(version, "place", { country: "GB", cityRegion: "Lincoln", startDate: "2027-06-10", endDate: "2027-06-12", timeZone: "Europe/London", structure: "single" });
+  await page.goto(`${root}/campaigns/drafts/${draft}`);
+  await page.getByRole("button", { name: /Review/ }).first().click();
+  const starters = page.locator("[data-wizard-starters]");
+  await expect(starters).toBeVisible();
+  await pictures(page, "project-template-preview", [390, 1440], starters);
 
   // Form: a task named after it.
   await page.goto(`${root}/crm/forms/${form}`);

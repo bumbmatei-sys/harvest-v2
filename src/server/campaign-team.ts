@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, campaigns, campaignDrafts, volunteerRoles, volunteers, workspaceMembers } from "../db/schema";
@@ -73,7 +73,8 @@ export async function changeCampaignTeam(db: Database, actor: string, tenant: st
     const [role] = await tx.select().from(volunteerRoles).where(and(eq(volunteerRoles.tenantId, scope),
       eq(volunteerRoles.campaignId, id), eq(volunteerRoles.department, input.department))).for("update");
     if (!role) throw missing();
-    const key = and(eq(volunteers.tenantId, scope), eq(volunteers.roleId, role.id), eq(volunteers.userId, input.userId), isNull(volunteers.endDate));
+    // A member's record and an invited person's (no membership) name the same account.
+    const key = and(eq(volunteers.tenantId, scope), eq(volunteers.roleId, role.id), or(eq(volunteers.userId, input.userId), eq(volunteers.accountId, input.userId)), isNull(volunteers.endDate));
     if (input.action === "add") {
       const [member] = await tx.select().from(workspaceMembers).where(and(eq(workspaceMembers.tenantId, scope), eq(workspaceMembers.userId, input.userId)));
       if (!member || !["owner", "admin", "member"].includes(member.roleId)) throw new AccessError(400, message("Campaigns.assigneeInvalid"));

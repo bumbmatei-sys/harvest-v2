@@ -1,4 +1,4 @@
-import { checkCapacity } from "./plans";
+import { checkCapacity, meterRoom } from "./plans";
 import { and, asc, count, eq, isNull, max, ne, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, taskProjects, campaignDrafts, crmTasks, campaigns, users } from "../db/schema";
@@ -68,17 +68,19 @@ export async function provisionDepartments(tx: Transaction, tenantId: string, ca
 
 /**
  * The starter milestones and tasks ticked in the wizard, made by the finish that won (so once). Each goes on its department's board; tasks count
- * against the ministry's task limit like any other, milestones do not.
+ * against the ministry's task limit like any other, milestones do not. Tasks past the limit are left out: a starter never fails the project.
  */
 export async function addStarters(tx: Transaction, tenantId: string, campaignId: string, userId: string, items: readonly { title: string; department: string; milestone?: boolean; daysBefore: number }[], startDate: string | null) {
   if (!items.length) return;
   const boards = new Map((await tx.select({ id: taskProjects.id, department: taskProjects.department }).from(taskProjects)
     .where(and(eq(taskProjects.tenantId, tenantId), eq(taskProjects.campaignId, campaignId)))).map((board) => [board.department, board.id]));
-  const zone = await ministryTimeZone(tx, tenantId), tasks = items.filter((item) => !item.milestone).length;
-  if (tasks) await checkCapacity(tx, tenantId, "tasks", tasks);
+  const zone = await ministryTimeZone(tx, tenantId);
+  let room = items.some((item) => !item.milestone) ? await meterRoom(tx, tenantId, "tasks", true) ?? Infinity : 0;
+  const fitting = items.filter((item) => item.milestone || room-- > 0);
+  if (!fitting.length) return;
   const due = (days: number) => startDate ? dueAt(new Date(Date.parse(`${startDate}T00:00:00Z`) - days * 86_400_000).toISOString().slice(0, 10), zone) : null;
   const positions = new Map<string, number>();
-  await tx.insert(crmTasks).values(items.map((item) => {
+  await tx.insert(crmTasks).values(fitting.map((item) => {
     const position = positions.get(item.department) ?? 0;
     if (!item.milestone) positions.set(item.department, position + 1);
     return { tenantId, campaignId, projectId: boards.get(item.department) ?? null, title: item.title, isMilestone: !!item.milestone, boardPosition: item.milestone ? 0 : position, dueAt: due(item.daysBefore), createdBy: userId };

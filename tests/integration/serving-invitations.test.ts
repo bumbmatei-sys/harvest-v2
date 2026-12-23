@@ -7,6 +7,8 @@ vi.mock("server-only", () => ({}));
 import { testDatabase } from "../database";
 import * as schema from "../../src/db/schema";
 import { deleteMyAccount } from "../../src/server/account-deletion";
+import { changeCampaignTeam, listCampaignTeam } from "../../src/server/campaign-team";
+import { createCampaign } from "../../src/server/campaigns";
 import { createContact, eraseContact } from "../../src/server/contacts";
 import { exportMyData } from "../../src/server/your-data";
 import { changeOwnServing, changeServingInvitation, inviteToServe, listServingInvitations, respondToServing, servingMine, type ServingMail } from "../../src/server/serving";
@@ -359,4 +361,19 @@ it("removes the address of an expired invitation daily, even when no leader look
   expect(result).toMatchObject({ anonymised: 1, errorCode: null });
   expect((await f.admin.query("select id, status, email from volunteer_invitations where role_id=$1 order by status", [role])).rows)
     .toEqual([{ id, status: "expired", email: null }, { id: open.id, status: "pending", email: "serve-open@example.invalid" }]);
+});
+
+it("gives an accepted invitation the role on a project's team, and names the project to the person", async () => {
+  const person = await addUser("serve-project-helper");
+  const project = (await createCampaign(f.db, owner, tenant, { name: "Synthetic outreach", type: "local_outreach" }, randomUUID())).id;
+  await f.admin.query("insert into volunteer_roles(tenant_id,campaign_id,department,name) values($1,$2,'volunteers','Volunteers')", [tenant, project]);
+  const role = (await f.admin.query("select id from volunteer_roles where campaign_id=$1", [project])).rows[0].id;
+  const { id } = await inviteToServe(f.db, owner, tenant, { roleId: role, email: person.email }, sender);
+  expect((await servingMine(f.db, person.id)).invitations).toEqual([expect.objectContaining({ id, team: "Synthetic outreach · Volunteers" })]);
+  await accept(person.id, id);
+  expect((await servingMine(f.db, person.id)).ministries[0].teams).toEqual([{ roleId: role, name: "Synthetic outreach · Volunteers" }]);
+  const roster = await listCampaignTeam(f.db, owner, tenant, project);
+  expect(roster.people).toContainEqual({ userId: person.id, name: `Name ${person.id}` });
+  await changeCampaignTeam(f.db, owner, tenant, project, { action: "remove", department: "volunteers", userId: person.id });
+  expect((await listCampaignTeam(f.db, owner, tenant, project)).people).toEqual([]);
 });

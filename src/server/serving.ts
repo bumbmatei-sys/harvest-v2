@@ -92,7 +92,7 @@ export async function inviteToServe(db: Database, actor: string, workspace: stri
   if ((await charge(db, "serving-invitation-ministry:", ministry, DAILY_PER_MINISTRY)).limited) throw new AccessError(429, message("Errors.servingInviteLimited"));
   const created = await asLeader(db, actor, workspace, async (tx, tenantId) => {
     const [role] = await tx.select().from(volunteerRoles).where(and(eq(volunteerRoles.tenantId, tenantId), eq(volunteerRoles.id, input.roleId)));
-    if (!role || role.archived || role.campaignId) throw missing();
+    if (!role || role.archived) throw missing();
     let email = input.email;
     const invitedMemberId = input.userId ?? null;
     if (input.userId) {

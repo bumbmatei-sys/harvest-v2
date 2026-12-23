@@ -10,6 +10,7 @@ import {
   versionInput, finishInput, wizardSteps, type DataStep, type DraftSnapshot, type Issue,
 } from "../lib/campaign-wizard";
 import { startersFor } from "../lib/campaign-starters";
+import { meterRoom } from "./plans";
 import { message, type MessageKey } from "../i18n/messages";
 import { insertCampaign } from "./campaigns";
 import { createDraftForm } from "./crm-forms";
@@ -41,7 +42,7 @@ async function assignmentsOf(tx: Transaction, tenantId: string, draftId: string)
 }
 async function view(tx: Transaction, row: DraftRow) {
   const issues: Issue[] = validateDraft(snapshot(row));
-  return { ...row, assignments: await assignmentsOf(tx, row.tenantId, row.id), invitations: await invitationsOf(tx, row.tenantId, row.id), issues, ready: issues.length === 0 };
+  return { ...row, taskRoom: await meterRoom(tx, row.tenantId, "tasks"), assignments: await assignmentsOf(tx, row.tenantId, row.id), invitations: await invitationsOf(tx, row.tenantId, row.id), issues, ready: issues.length === 0 };
 }
 // No row lock: the update policies hide a closed draft from a locking read, which would turn "already finished" into "not found". Every write below
 // is a conditional update on the version and status instead, so concurrent writers still serialise.
