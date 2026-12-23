@@ -27,7 +27,7 @@ const reasonKey: Record<TriggerReason, string> = { PLATFORM: "platform", INSTAGR
 
 export function TriggerStep({ rule, update, accounts, connectionId, onConnection, locked, posts, issues, onNewPost }: {
   rule: AutoDmRule; update: Update; accounts: readonly AutoDmAccountView[]; connectionId: string; onConnection: (id: string) => void; locked: boolean;
-  posts: { items: PlannerItem[]; loading: boolean; failed: boolean }; issues: readonly string[]; onNewPost: () => void;
+  posts: { items: PlannerItem[]; loading: boolean; failed: boolean; retry: () => void }; issues: readonly string[]; onNewPost: () => void;
 }) {
   const t = useTranslations("SocialAutoDm"), id = useId(), account = accounts.find((item) => item.id === connectionId) ?? null;
   const scope = rule.postId !== null ? "harvest" : rule.postRef !== null ? "reference" : "any";
@@ -45,9 +45,10 @@ export function TriggerStep({ rule, update, accounts, connectionId, onConnection
       <RadioCards name={`${id}-scope`} label={t("trigger.post")} columns={3} value={scope} onChange={(next) => update((current) => ({ ...current, postId: next === "harvest" ? "" : null, postRef: next === "reference" ? "" : null }))}
         options={[{ value: "any" as const, title: t("scope.any") }, { value: "harvest" as const, title: t("trigger.harvestPost") },
           { value: "reference" as const, title: t("trigger.reference") }]} />
-      {scope === "harvest" && !posts.loading && posts.items.length === 0 && !rule.postId && <p role="status" className="text-sm text-muted-foreground" data-testid="no-posts">{t("trigger.noPosts")}</p>}
+      {scope === "harvest" && posts.failed && <Alert variant="destructive" role="alert" data-testid="posts-failed"><AlertDescription className="flex flex-wrap items-center justify-between gap-2">{t("trigger.postsFailed")}<Button type="button" variant="outline" size="responsive" onClick={posts.retry}>{t("trigger.tryAgain")}</Button></AlertDescription></Alert>}
+      {scope === "harvest" && !posts.loading && !posts.failed && posts.items.length === 0 && !rule.postId && <p role="status" className="text-sm text-muted-foreground" data-testid="no-posts">{t("trigger.noPosts")}</p>}
       {scope === "harvest" && (posts.loading || posts.items.length > 0 || !!rule.postId) && <NativeSelect aria-label={t("trigger.harvestPost")} value={rule.postId ?? ""} className={field} aria-invalid={issues.includes("postId") || undefined}
-        onChange={(event) => update((current) => ({ ...current, postId: event.target.value || null }))}>
+        onChange={(event) => update((current) => ({ ...current, postId: event.target.value }))}>
         <NativeSelectOption value="">{t("trigger.pickPost")}</NativeSelectOption>
         {rule.postId && !posts.items.some((item) => item.id === rule.postId) && <NativeSelectOption value={rule.postId}>{t("trigger.currentPost")}</NativeSelectOption>}
         {posts.items.map((item) => <NativeSelectOption key={item.id} value={item.id}>{[(item.summary || t("trigger.untitled")).slice(0, 60), t(`trigger.postStatus.${item.status as "scheduled"}`), formatWhen(item.at)].join(sym.dot)}</NativeSelectOption>)}</NativeSelect>}

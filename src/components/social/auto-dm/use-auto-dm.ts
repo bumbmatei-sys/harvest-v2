@@ -19,7 +19,8 @@ export function useAutoDmData(tenantId: string): AutoDmData {
   useEffect(() => {
     const controller = new AbortController();
     void api.list(controller.signal).then((response) => setData({ state: "ready", rules: response.rules, accounts: response.accounts.filter((account) => account.platform === "instagram" || account.platform === "facebook") }))
-      .catch((error: unknown) => { if (!controller.signal.aborted) setData((current) => ({ ...current, state: error instanceof SocialApiError && error.unavailable ? "unavailable" : "error" })); });
+      .catch((error: unknown) => { // A failed re-read keeps what is on screen (and what is being typed there).
+        if (!controller.signal.aborted) setData((current) => current.state === "ready" ? current : { ...current, state: error instanceof SocialApiError && error.unavailable ? "unavailable" : "error" }); });
     return () => controller.abort();
   }, [api, version]);
   const reload = useCallback(() => setVersion((value) => value + 1), []);

@@ -35,7 +35,7 @@ test("Auto-DM and ads lead to a new post and back with nothing lost, the schedul
   await page.getByRole("button", { name: "New post" }).click();
   await expect(page.getByTestId("composer-back")).toContainText("Writing for your Auto-DM rule.");
   // Going back without writing keeps the rule.
-  await page.getByRole("link", { name: "Back to the rule" }).click();
+  await page.getByRole("button", { name: "Back to the rule" }).click();
   await expect(page.getByLabel("Rule name")).toHaveValue("Prayer night guide");
   await expect(page.getByRole("button", { name: "Remove guide" })).toBeVisible();
 
@@ -62,7 +62,7 @@ test("Auto-DM and ads lead to a new post and back with nothing lost, the schedul
   if (!(await account.inputValue())) await account.selectOption({ index: 1 });
   await page.getByRole("button", { name: "New post" }).click();
   await expect(page.getByTestId("composer-back")).toContainText("Writing a post to boost.");
-  await page.getByRole("link", { name: "Back to the ad" }).click();
+  await page.getByRole("button", { name: "Back to the ad" }).click();
   await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Boost Sunday");
 });
 
@@ -75,7 +75,7 @@ test("on a phone: the composer says where it goes back to and its schedule sheet
   expect((await page.request.post(`/api/workspaces/${tenant}/social/connections`, { headers: { origin }, data: { provider: "fake", credential: "harvest-test-credential", accountRef: "test-facebook" } })).status()).toBe(201);
 
   await page.goto(`/workspaces/${tenant}/social/compose?back=ad`);
-  await expect(page.getByTestId("composer-back").getByRole("link", { name: "Back to the ad" })).toBeVisible();
+  await expect(page.getByTestId("composer-back").getByRole("button", { name: "Back to the ad" })).toBeVisible();
   // An address in the link is never followed: only the fixed codes are known.
   await page.goto(`/workspaces/${tenant}/social/compose?back=https://example.test/`);
   await expect(page.getByLabel("Post text")).toBeVisible();
@@ -92,4 +92,56 @@ test("on a phone: the composer says where it goes back to and its schedule sheet
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByRole("button", { name: "Schedule", exact: true }).click();
   await expect(page.getByTestId("phone-schedule-menu")).toContainText("Weekly");
+});
+
+test("set-aside work stays safe: a colleague's newer rule is not overwritten, nothing gets wider, a half-written post is kept, and failures say so", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Harbour Church", audience: "church" } })).json()).tenantId as string;
+  releaseAfter(tenant);
+  const root = `/workspaces/${tenant}/social`, api = `/api/workspaces/${tenant}/social`;
+  const account = (await (await page.request.post(`${api}/connections`, { headers: { origin }, data: { provider: "fake", credential: "harvest-test-credential", accountRef: "test-facebook" } })).json()).connection.id as string;
+  const rule = { name: "Guide", trigger: "comment", postId: null, postRef: null, entryKey: null, match: { mode: "word", caseSensitive: false, keywords: ["guide"], exclude: [], stop: [] },
+    response: { text: "First text", publicReply: null, fileId: null, quickReplies: [], followup: null }, purpose: "service", serviceOnly: true, cooldownMinutes: 1440, recipientDaily: 1, ruleDaily: 50, hours: "skip", handoffUserId: null };
+  const created = (await (await page.request.post(`${api}/auto-dm`, { headers: { origin }, data: { connectionId: account, rule } })).json()).rule as { id: string; version: number };
+
+  // The list of posts that cannot be loaded says so, and the choice stays a Harvest post: choosing the empty line never widens the rule to any post.
+  let fail = true;
+  await page.route("**/social/planner?**", (route) => fail ? route.fulfill({ status: 500, json: {} }) : route.continue());
+  await page.goto(`${root}/auto-dm/${created.id}`);
+  await page.getByText("A Harvest post", { exact: true }).click();
+  await expect(page.getByTestId("posts-failed")).toContainText("couldn’t be loaded");
+  await expect(page.getByTestId("no-posts")).toHaveCount(0);
+  fail = false;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByTestId("no-posts")).toBeVisible();
+  await expect(page.getByTestId("review-missing")).toContainText("Trigger");
+
+  // Set aside for a new post; meanwhile a colleague saves a newer reply.
+  await page.getByText("Any post", { exact: false }).first().click();
+  await page.getByLabel("Rule name").fill("My guide");
+  await page.getByText("A Harvest post", { exact: true }).click();
+  await page.getByRole("button", { name: "New post" }).click();
+  await page.getByLabel("Post text").fill("Half a thought about Friday");
+  const edited = await page.request.patch(`${api}/auto-dm/${created.id}`, { headers: { origin }, data: { action: "edit", version: created.version, rule: { ...rule, response: { ...rule.response, text: "Colleague text" } } } });
+  expect(edited.status(), await edited.text()).toBe(200);
+  // Going back keeps the half-written post as a draft.
+  await page.getByRole("button", { name: "Back to the rule" }).click();
+  await expect(page).toHaveURL(new RegExp(`/auto-dm/${created.id}`));
+  const drafts = (await (await page.request.get(`${api}/drafts?limit=10`)).json()).drafts as { summary: string }[];
+  expect(drafts.map((draft) => draft.summary)).toContain("Half a thought about Friday");
+  await expect(page.getByLabel("Rule name")).toHaveValue("My guide");
+  // Saving the older work is refused with the normal conflict message; the colleague's reply stands.
+  await page.getByText("Any post", { exact: false }).first().click();
+  await page.getByTestId("save-rule").click();
+  await expect(page.getByTestId("editor-error")).toContainText("This record changed.");
+  const stored = ((await (await page.request.get(`${api}/auto-dm`)).json()).rules as { id: string; name: string; response: { text: string } }[]).find((entry) => entry.id === created.id)!;
+  expect(stored.response.text).toBe("Colleague text");
+  expect(stored.name).toBe("Guide");
+
+  // A re-read that fails after Settings leaves the editor and its words alone.
+  await page.route("**/social/auto-dm", (route) => route.fulfill({ status: 500, json: {} }));
+  await page.evaluate(() => window.dispatchEvent(new Event("harvest-social-accounts")));
+  await expect(page.getByLabel("Rule name")).toHaveValue("My guide");
+  await expect(page.getByTestId("rule-editor")).toBeVisible();
 });

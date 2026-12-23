@@ -6007,7 +6007,9 @@
       "liveNote": "The rule can be turned on once the post is live.",
       "entryKey": "Entry key",
       "accountOption": "{name} ({platform})",
-      "newPost": "New post"
+      "newPost": "New post",
+      "postsFailed": "Your posts couldn’t be loaded.",
+      "tryAgain": "Try again"
     },
     "match": {
       "keywords": "Keywords",
