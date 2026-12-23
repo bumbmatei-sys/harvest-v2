@@ -2,7 +2,15 @@
 import { matchingSaved, type createDevicePersonal } from "./device-personal";
 import type { BibleBookmark, BibleClient, BibleHighlight, BibleReflection, BibleSavedItem } from "./types";
 
-const SAVED = "/api/account/bible/saved", UPLOAD_MAX = 500;
+const SAVED = "/api/account/bible/saved", UPLOAD_MAX = 500, UPLOAD_BYTES = 600_000;
+
+/** The next send: at most 500 verses and small enough for the server's limit, however long the notes are (always at least one). */
+function batch<T>(pending: T[]) {
+  const encoder = new TextEncoder();
+  let bytes = 0, count = 0;
+  while (count < Math.min(pending.length, UPLOAD_MAX) && (bytes += encoder.encode(JSON.stringify(pending[count])).length + 1) <= UPLOAD_BYTES) count++;
+  return pending.slice(0, Math.max(count, Math.min(pending.length, 1)));
+}
 
 export function createAccountPersonal({ fetcher, device, getVerses }:
   { fetcher: typeof fetch; device: ReturnType<typeof createDevicePersonal>; getVerses: BibleClient["getVerses"] }): BibleClient["personal"] {
@@ -15,7 +23,7 @@ export function createAccountPersonal({ fetcher, device, getVerses }:
   // tried again next time. Ones the server refuses are kept here and not sent again.
   let moving: Promise<void> | null = null;
   async function move() {
-    for (let items = device.pending().slice(0, UPLOAD_MAX); items.length; items = device.pending().slice(0, UPLOAD_MAX)) {
+    for (let items = batch(device.pending()); items.length; items = batch(device.pending())) {
       const { refused = [] } = await call<{ refused?: string[] }>(`${SAVED}/upload`, "POST", { items });
       device.refuse(refused);
       device.forget(new Set(items.map((item) => item.id).filter((id) => !refused.includes(id))));

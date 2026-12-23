@@ -4,6 +4,7 @@ import { errorResponse, verifiedUser, verifyOrigin } from "@/server/http";
 import { listBibleSaved, removeBibleSaved, saveBibleItem } from "@/server/personal-bible";
 import { AccessError } from "@/server/permissions";
 import { bibleScreensEnabled } from "@/server/bible-mode";
+import { readPersonalJson } from "@/server/request-json";
 
 const headers = { "Cache-Control": "private, no-store" };
 function failure(error: unknown) {
@@ -26,7 +27,7 @@ export async function POST(request: Request) {
   try {
     verifyOrigin(request);
     const user = await verifiedUser(request);
-    return Response.json(await saveBibleItem(getDb(), user, await request.json()), { headers });
+    return Response.json(await saveBibleItem(getDb(), user, await readPersonalJson(request)), { headers });
   } catch (error) { return failure(error); }
 }
 
@@ -35,6 +36,6 @@ export async function DELETE(request: Request) {
   try {
     verifyOrigin(request);
     const user = await verifiedUser(request);
-    return Response.json(await removeBibleSaved(getDb(), user, await request.json()), { headers });
+    return Response.json(await removeBibleSaved(getDb(), user, await readPersonalJson(request)), { headers });
   } catch (error) { return failure(error); }
 }
