@@ -7,3 +7,4 @@ No new visual pieces: existing shared components only.
 - "More actions" doubled at load: the second one is React's hidden streaming holder, never drawn or tappable; the test now waits for one before tapping.
 - One first-time look on Connect's two tabs (Chats and Communities, phone and desktop): drawing, title, at most one line, one button; desktop Communities no longer shows four cards of "none".
 - Pickers: `RecordPicker` and `SearchableSelect` take `createNew={{ label, onSelect }}`, a "New …" row that is always there. First user: the project's Linked picker (person, project).
+- Empty-state buttons keep one size also inside compact screens (`data-density="comfortable"` on the shared `EmptyState`'s button row).

@@ -27,6 +27,7 @@ test("both Connect tabs show the same first-time screen: a drawing, a title and 
   test.setTimeout(300_000);
   await signIn(page);
   const empty = page.locator('[data-slot="empty"]').filter({ visible: true });
+  const looks: string[] = [];
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     for (const [path, drawing] of [["/account/connect", "emptyMessages"], ["/account/communities", "emptyCommunity"]]) {
@@ -34,6 +35,13 @@ test("both Connect tabs show the same first-time screen: a drawing, a title and 
       await expect(empty, `${path} ${width}`).toHaveCount(1);
       await expect(empty.locator(`svg[data-illustration="${drawing}"]`), `${path} ${width}`).toBeVisible();
       await expect(empty.getByRole("link", { name: "Explore communities" }).or(empty.getByRole("link", { name: "Explore" })), `${path} ${width}`).toBeVisible();
+      await page.screenshot({ path: `audit-shots/${drawing}-${width}.png` });
+      // One look: the two buttons are the same size, and a full tap target on a phone.
+      const button = empty.locator('[data-slot="empty-content"] a');
+      looks.push(await button.evaluate((node) => `${window.innerWidth} ${Math.round(node.getBoundingClientRect().height)} ${getComputedStyle(node).fontSize}`));
     }
   }
+  expect(looks[1]).toBe(looks[0]);
+  expect(looks[3]).toBe(looks[2]);
+  expect(Number(looks[0].split(" ")[1])).toBeGreaterThanOrEqual(44);
 });
