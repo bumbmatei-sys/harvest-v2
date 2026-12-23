@@ -122,29 +122,26 @@ export function Inbox({ tenantId, canLink, canProject, canTask, me, sendEnabled,
   const changeFilters = (next: Filters) => { setHarvestOnly(false); setList(emptyList); setFilters(next); };
   const changeSearch = (value: string) => { setList(emptyList); setSearch(value); };
   const retryList = () => { if (list.status !== "ready") setList(emptyList); void loadFirst(); };
-  const unmarkRead = async (targets: { id: string; version: number }[]) => {
+  const setRead = (ids: ReadonlySet<string>, value: boolean) => setList((current) => ({ ...current, items: current.items.map((item) => ids.has(item.id) ? { ...item, readInHarvest: value } : item) }));
+  const unmarkRead = async (ids: string[]) => {
     try {
-      const { results } = await api.bulk(targets, { action: "read", value: false });
-      setList((current) => ({ ...current, items: results.reduce((items, result) => result.status === "updated" && result.version !== undefined ? patchItem(items, result.id, result.version, { readInHarvest: false }) : items, current.items) }));
+      await api.unread(ids);
+      setRead(new Set(ids), false);
       void loadSidebar();
-      if (results.some((result) => result.status !== "updated")) notify.error(t("phone.undoSome"));
     } catch { notify.error(t("phone.undoSome")); }
   };
-  // "Mark all read" on the phone: the unread conversations loaded now (the route takes 25 at a time), then the sidebar counts again.
+  // "Mark all read": everything this person has not read, including what is not loaded here (the server marks their own reads), then the sidebar counts again.
   const markAllRead = async (withCommunity = true) => {
-    const targets = harvestOnly ? [] : list.items.filter((item) => !item.readInHarvest).slice(0, 25).map(({ id, version }) => ({ id, version }));
-    // Harvest rows are marked through the community chat's own read routes (up to each row's latest revision); the social rows through the bulk route.
+    // Harvest rows are marked through the community chat's own read routes (up to each row's latest revision).
     const showsHarvest = withCommunity && (harvestOnly || (filters.folder === "all" || filters.folder === "unread") && !filters.platform && !filters.account && !filters.kind && !filters.label && !search.trim());
     const community = showsHarvest ? (harvestRows ?? []).filter((row) => row.unread > 0) : [];
-    if (targets.length === 0 && community.length === 0) return;
-    let failed = false, marked: { id: string; version: number }[] = [];
-    if (targets.length) {
+    let failed = false, marked: string[] = [];
+    if (!harvestOnly) {
       try {
-        const { results } = await api.bulk(targets, { action: "read", value: true });
-        setList((current) => ({ ...current, items: results.reduce((items, result) => result.status === "updated" && result.version !== undefined ? patchItem(items, result.id, result.version, { readInHarvest: true }) : items, current.items) }));
+        marked = (await api.readAll()).ids;
+        // Every loaded row is read now, whether this press marked it or an earlier one did.
+        setRead(new Set(list.items.map((item) => item.id)), true);
         void loadSidebar();
-        if (results.some((result) => result.status !== "updated")) failed = true;
-        marked = results.flatMap((result) => result.status === "updated" && result.version !== undefined ? [{ id: result.id, version: result.version }] : []);
       } catch { failed = true; }
     }
     if (community.length) {

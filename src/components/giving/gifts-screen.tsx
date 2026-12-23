@@ -50,7 +50,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
   const [recent, setRecent] = useState(false), unified = useUnifiedPhone();
   const [query, setQuery] = useState(""), [open, setOpen] = useState<LedgerEntry | null>(null);
   const [creating, setCreating] = useState(false), [correcting, setCorrecting] = useState<LedgerEntry | null>(null), [refunding, setRefunding] = useState<LedgerEntry | null>(null);
-  const seq = useRef(0), search = useRef("");
+  const seq = useRef(0), search = useRef(""), byRecorded = useRef(false);
   useCreateIntent("gift", () => setCreating(true));
 
   const campaignNames = useMemo(() => new Map(campaigns.map((campaign) => [campaign.id, campaign.name])), [campaigns]);
@@ -73,7 +73,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
   const load = useCallback(async (offset = 0) => {
     const mine = ++seq.current;
     if (offset) setMore(true); else setState("loading");
-    const result = await request<LedgerPage>(`${ledger}${ledgerQuery({ type: "income" }, { offset }, search.current)}`, { method: "GET" });
+    const result = await request<LedgerPage>(`${ledger}${ledgerQuery({ type: "income" }, { offset }, search.current, byRecorded.current ? "recorded" : undefined)}`, { method: "GET" });
     if (mine !== seq.current) return;
     setMore(false);
     if (!result.ok) { setState("error"); return; }
@@ -89,7 +89,14 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
     const timer = window.setTimeout(() => { search.current = needle; void load(); }, 300);
     return () => window.clearTimeout(timer);
   }, [needle, load]);
-  const shown = useMemo(() => recent ? [...page.entries].sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "")) : page.entries, [page.entries, recent]);
+  // Recent is the server's order over every gift (latest recorded first), not a reshuffle of the rows already here.
+  useEffect(() => {
+    if (recent === byRecorded.current) return;
+    byRecorded.current = recent;
+    const timer = window.setTimeout(() => void load(), 0);
+    return () => window.clearTimeout(timer);
+  }, [recent, load]);
+  const shown = page.entries;
   const count = page.count;
   const stateBadge = (entry: LedgerEntry) => {
     if (entry.kind !== "gift") return { tone: "neutral" as const, label: l("kinds.reversal") };

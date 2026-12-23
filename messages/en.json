@@ -2282,7 +2282,8 @@
       "periodEnd": "Period end",
       "timeZone": "Time zone",
       "medianDays": "Median days in stage"
-    }
+    },
+    "clearSearch": "Clear search"
   },
   "Timeline": {
     "timeline": "Timeline",
@@ -5302,7 +5303,8 @@
     "calendarSync": "Calendar sync",
     "publicListed": "Show on public page",
     "publicOnline": "Online event",
-    "publicLocation": "Show location publicly"
+    "publicLocation": "Show location publicly",
+    "clearSearch": "Clear search"
   },
   "SocialPublish": {
     "nav": {

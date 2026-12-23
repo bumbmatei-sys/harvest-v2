@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChartColumn, RotateCw } from "lucide-react";
+import { ChartColumn, RotateCw, Search } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -82,7 +82,9 @@ export function ReportsView({ tenantId, initial, links = { giving: null, project
   const [query, setQuery] = useState("");
 
   // Desktop: the phone's report search, over the report cards shown here.
-  const needle = query.trim().toLowerCase(), matches = (id: "deals" | "tasks" | "sources" | "stages") => !needle || `${t(`${id}.title`)} ${t(`${id}.description`, { pipelines: pipelines ? "on" : "off" })}`.toLowerCase().includes(needle);
+  const needle = query.trim().toLowerCase(), matches = (id: "deals" | "tasks" | "sources" | "stages") => !needle || `${t(`${id}.title`)} ${t.has(`${id}.description`) ? t(`${id}.description`, { pipelines: pipelines ? "on" : "off" }) : ""}`.toLowerCase().includes(needle);
+
+  const nothingShown = Boolean(needle) && ![pipelines && matches("deals"), matches("tasks"), contacts && matches("sources"), stages && matches("stages")].some(Boolean);
 
   if (unifiedPhone) {
     return (
@@ -122,7 +124,8 @@ export function ReportsView({ tenantId, initial, links = { giving: null, project
       <Button type="button" variant="outline" size="responsive" onClick={() => setAttempt((count) => count + 1)}><RotateCw aria-hidden="true" />{t("error.retry")}</Button></AlertDescription></Alert>}
     <div className={ready ? "flex flex-col gap-6" : "flex flex-col gap-6 opacity-60 transition-opacity"}>
       <ReportStatCards stats={stats} columns={contacts ? 3 : 4} />
-      {quiet ? <EmptyState icon={ChartColumn} title={t("empty.title")} description={t("empty.description", { pipelines: pipelines ? "on" : "off" })} solid headingLevel={2} /> : <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 lg:gap-6">
+      {quiet ? <EmptyState icon={ChartColumn} title={t("empty.title")} description={t("empty.description", { pipelines: pipelines ? "on" : "off" })} solid headingLevel={2} />
+        : nothingShown ? <EmptyState icon={Search} title={t("phone.noMatch")} solid headingLevel={2} action={<Button type="button" variant="outline" className="min-h-11" onClick={() => setQuery("")}>{t("clearSearch")}</Button>} /> : <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 lg:gap-6">
         {pipelines && matches("deals") && <ReportBarsCard helper id="deals" title={t("deals.title")} description={t("deals.description")} caption={t("chart.deals")} keyHeader={t("deals.outcome")}
           rows={(["won", "open", "lost"] as const).map((key) => ({ key, label: t(`deals.${key}`), values: { count: deals[key] } }))} series={[{ key: "count", label: t("deals.count"), color: "var(--chart-1)" }]} action={exportAction("deals", t("deals.title"))} />}
         {/* Without Pipelines there is no card beside it, so it takes the whole row. */}
