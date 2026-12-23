@@ -16266,7 +16266,8 @@
     "pillSaved": "Saved",
     "biblePages": "Bible pages",
     "loadFailed": "Couldn't load the Bible",
-    "tryAgain": "Try again"
+    "tryAgain": "Try again",
+    "tooLongToSave": "A note on this device is too long to save to your account. It stays on this device."
   },
   "AccountMenu": {
     "harvestAccount": "Harvest account",

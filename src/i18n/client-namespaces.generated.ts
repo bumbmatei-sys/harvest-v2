@@ -30,7 +30,7 @@ export const scopeNamespaces = {
   "shared-docs": [],
   "sign-in": ["AppSignInPage"],
   "subscribe": ["CrmForms.field","CrmForms.public","NewsletterForms.hosted"],
-  "welcome": ["Onboarding"],
+  "welcome": ["Bible","Onboarding"],
   "workspaces/[tenantId]/appearance": ["ComponentsAppearanceForm","ComponentsAppearancePanel"],
   "workspaces/[tenantId]/blog": ["Blog","ComponentsDataTable"],
   "workspaces/[tenantId]/browser": ["OfficeBrowser"],

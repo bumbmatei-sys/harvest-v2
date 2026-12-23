@@ -4,16 +4,18 @@ import type { BibleBookmark, BibleClient, BibleHighlight, BibleReflection, Bible
 
 const SAVED = "/api/account/bible/saved", UPLOAD_MAX = 500, UPLOAD_BYTES = 600_000;
 
-/** The next send: at most 500 verses and small enough for the server's limit, however long the notes are (always at least one). */
+const sizeOf = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length + 1;
+
+/** The next send: at most 500 verses and small enough for the server's limit, however long the notes are. */
 function batch<T>(pending: T[]) {
-  const encoder = new TextEncoder();
   let bytes = 0, count = 0;
-  while (count < Math.min(pending.length, UPLOAD_MAX) && (bytes += encoder.encode(JSON.stringify(pending[count])).length + 1) <= UPLOAD_BYTES) count++;
-  return pending.slice(0, Math.max(count, Math.min(pending.length, 1)));
+  while (count < Math.min(pending.length, UPLOAD_MAX) && (bytes += sizeOf(pending[count])) <= UPLOAD_BYTES) count++;
+  return pending.slice(0, count);
 }
 
-export function createAccountPersonal({ fetcher, device, getVerses }:
-  { fetcher: typeof fetch; device: ReturnType<typeof createDevicePersonal>; getVerses: BibleClient["getVerses"] }): BibleClient["personal"] {
+export function createAccountPersonal({ fetcher, device, getVerses, onTooLong }:
+  { fetcher: typeof fetch; device: ReturnType<typeof createDevicePersonal>; getVerses: BibleClient["getVerses"];
+    /** A saved item too big for any send; it stays on this device. */ onTooLong?: () => void }): BibleClient["personal"] {
   async function call<T>(url: string, method = "GET", body?: unknown): Promise<T> {
     const response = await fetcher(url, body === undefined ? { method } : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     if (!response.ok) throw new Error("BIBLE_SAVED_UNAVAILABLE");
@@ -23,6 +25,9 @@ export function createAccountPersonal({ fetcher, device, getVerses }:
   // tried again next time. Ones the server refuses are kept here and not sent again.
   let moving: Promise<void> | null = null;
   async function move() {
+    // One that could never be sent is set aside like a refused one, and the person is told, instead of being tried for ever.
+    const tooLong = device.pending().filter((item) => sizeOf(item) > UPLOAD_BYTES);
+    if (tooLong.length) { device.refuse(tooLong.map((item) => item.id)); onTooLong?.(); }
     for (let items = batch(device.pending()); items.length; items = batch(device.pending())) {
       const { refused = [] } = await call<{ refused?: string[] }>(`${SAVED}/upload`, "POST", { items });
       device.refuse(refused);

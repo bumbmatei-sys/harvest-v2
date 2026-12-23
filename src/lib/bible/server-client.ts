@@ -26,8 +26,8 @@ function toVerse({ verse, text, headings, italics }: ApiVerse): BibleVerse {
 }
 const toBook = (code: string, name: string, chapters: number): BibleBook => ({ code, name, testament: bookByCode(code)?.testament ?? "old", chapters });
 
-export function createServerBibleClient({ fetcher = (input, init) => fetch(input, init), storage = deviceStorage(), now = () => new Date(), owner = null }:
-  { fetcher?: typeof fetch; storage?: DeviceStorage | null; now?: () => Date; owner?: string | null } = {}): BibleClient {
+export function createServerBibleClient({ fetcher = (input, init) => fetch(input, init), storage = deviceStorage(), now = () => new Date(), owner = null, onTooLong }:
+  { fetcher?: typeof fetch; storage?: DeviceStorage | null; now?: () => Date; owner?: string | null; onTooLong?: () => void } = {}): BibleClient {
   /** null when the server has nothing at that address. */
   async function read<T>(route: string, query: Record<string, string> = {}): Promise<T | null> {
     let response: Response;
@@ -77,6 +77,6 @@ export function createServerBibleClient({ fetcher = (input, init) => fetch(input
       return { total: found.total, nextCursor: found.next,
         hits: found.items.map(({ book, chapter, verse, snippet, marks }) => ({ reference: { book, chapter, verse }, snippet: { text: snippet, marks } })) };
     },
-    personal: owner ? createAccountPersonal({ fetcher, device, getVerses }) : device.personal,
+    personal: owner ? createAccountPersonal({ fetcher, device, getVerses, onTooLong }) : device.personal,
   };
 }

@@ -66,6 +66,23 @@ describe("a signed-in person's saved verses", () => {
     }
   });
 
+  it("sends long notes in several batches, repeats only the one that failed, and sets aside one too big to ever send", async () => {
+    const storage = memoryStorage(), note = (id: string, length: number) => ({ id, kind: "reflection", version: "KJV", range, text: "a".repeat(length), createdAt: onDevice.createdAt, updatedAt: onDevice.createdAt });
+    const huge = note("too-big", 700_000);
+    storage.setItem(bibleDeviceKey("ana"), JSON.stringify({ saved: [note("first", 400_000), note("second", 400_000), huge] }));
+    const { fetcher, calls } = server();
+    let uploads = 0, told = 0;
+    const flaky = (async (input: RequestInfo | URL, init?: RequestInit) => String(input).endsWith("/upload") && ++uploads === 2 ? new Response(null, { status: 503 }) : fetcher(input, init)) as typeof fetch;
+    const client = createServerBibleClient({ fetcher: flaky, storage, owner: "ana", onTooLong: () => told++ });
+    await client.personal.listSaved();
+    expect((onThisDevice(storage).saved as { id: string }[]).map((item) => item.id)).toEqual(["second", "too-big"]);
+    await client.personal.listSaved();
+    const sent = calls.filter((call) => call.path.endsWith("/upload")).map((call) => (call.body as { items: { id: string }[] }).items.map((item) => item.id));
+    expect(sent).toEqual([["first"], ["second"]]);
+    expect((onThisDevice(storage).saved as { id: string }[]).map((item) => item.id)).toEqual(["too-big"]);
+    expect(told).toBe(1);
+  });
+
   it("sets refused items aside, keeps them and does not send them again", async () => {
     const storage = memoryStorage(), bad = { ...onDevice, id: "device-bad", range: { book: "XYZ", chapter: 1, verse: 1 } };
     storage.setItem(bibleDeviceKey("ana"), JSON.stringify({ saved: [onDevice, bad, { ...onDevice, id: "device-3", range: { ...range, verse: 3 } }] }));
