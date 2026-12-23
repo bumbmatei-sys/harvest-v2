@@ -6,6 +6,8 @@ import { listMyResources } from "@/server/my-resources";
 import { pageSession } from "@/server/page-session";
 import { freeCreateOptions } from "@/server/free-create";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
+import { toolHeaderClass, toolMainClass } from "@/components/personal/tool-screen-classes";
+import { cn } from "@/lib/utils";
 import { LibraryList } from "@/components/library/library-list";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
 import { unifiedNavEnabled } from "@/server/unified-nav";
@@ -25,10 +27,10 @@ export default async function MyResources({ searchParams }: { searchParams: Prom
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "library", page: "resources", signedIn: true, name: session.user.name, returnTo: "/account/resources", create };
   const brand = (await getTranslations("Invitations"))("personalBrand");
   return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
-    headerClassName={freePhoneHeaderClass(phone.unified)}
-    mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
-    <div className="space-y-4 lg:max-w-3xl">
-      <h1 className="text-page-title font-semibold tracking-tight">{t("resourcesTitle")}</h1>
+    headerClassName={cn(freePhoneHeaderClass(phone.unified), toolHeaderClass)}
+    mainClassName={`pt-6 pb-10 lg:py-16 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
+    <div className="lg:space-y-4" data-account-screen="resources">
+      <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("resourcesTitle")}</h1>
       <LibraryList resources={resources} user={session.user.id} initial={show} />
     </div>
   </DiscoverFrame>;

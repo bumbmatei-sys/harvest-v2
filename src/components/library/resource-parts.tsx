@@ -19,7 +19,8 @@ export function ResourceIcon({ resource, className }: { resource: Pick<MyResourc
 
 export function useSizeText() {
   const format = useFormatter();
-  return (size: number) => { const { value, unit } = fileSize(size); return format.number(value, { style: "unit", unit, unitDisplay: "short" }); };
+  // Whole words for bytes ("81 bytes"), short names above that ("2 kB").
+  return (size: number) => { const { value, unit } = fileSize(size); return format.number(value, { style: "unit", unit, unitDisplay: unit === "byte" ? "long" : "short" }); };
 }
 
 /**
