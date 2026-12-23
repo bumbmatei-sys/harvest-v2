@@ -50,7 +50,7 @@ describe("archive and restore a project", () => {
       .toEqual([{ action: "campaign.archive" }, { action: "campaign.restore" }]);
   });
   it("keeps a project's tasks and gifts: the money stays in Finance while it is archived and after restore", async () => {
-    await createCampaignTask(fixture.db, "owner-a", tenantA, campaignA, { title: "Kept task" });
+    await createCampaignTask(fixture.db, "owner-a", tenantA, campaignA, { board: "general", title: "Kept task" });
     await recordGeneralGift(fixture.db, "owner-a", tenantA, { campaignId: campaignA, amountCents: "2500", currency: "USD", giftDate: "2027-03-02", supporterName: "Synthetic friend", methodLabel: "Cash", confirmed: true }, randomUUID());
     const tasks = async () => (await fixture.admin.query("select title, archived_at from crm_tasks where campaign_id=$1 and title='Kept task'", [campaignA])).rows;
     const gifts = async () => (await listMinistryLedger(fixture.db, "owner-a", tenantA, { campaignId: campaignA })).entries.filter((entry) => entry.kind === "gift").map((entry) => entry.amountCents);

@@ -46,7 +46,7 @@ export function createCampaign(db: Database, userId: string, workspace: string, 
 }
 
 /**
- * `completed` lists the campaigns that are archived or whose end date has passed (the phone Completed chip); `ongoing` leaves those out (the phone All,
+ * `completed` lists the campaigns whose end date has passed (the phone Completed chip; archived ones have their own list); `ongoing` leaves those out (the phone All,
  * matching it), and with `planning` only the drafts among those; neither lists as before. Each row carries `tasks`, its live (not archived) task count. "Passed" is judged by today in the ministry's time zone.
  */
 /** Projects a record can be linked to: not archived and not past their end date (the ministry's day), by name, at most 20. */
@@ -94,7 +94,7 @@ export function listCampaigns(db: Database, userId: string, workspace: string, p
 }
 
 /**
- * One campaign for anyone who may read campaigns here, archived ones included, so a project opened from the Completed list shows instead of a 404.
+ * One campaign for anyone who may read campaigns here, archived ones included, so a project opened from the Archived list shows instead of a 404.
  * `archivedAt` tells the caller it is archived. Reading only: every write path keeps its own live-campaign check (wizard, cover, team, boards, budget, money).
  */
 export function getCampaign(db: Database, userId: string, workspace: string, campaign: string) {

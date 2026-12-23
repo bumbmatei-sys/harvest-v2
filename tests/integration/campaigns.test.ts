@@ -206,11 +206,12 @@ describe("CW-01 campaign tenancy and creation", () => {
     expect(await fixture.db.select().from(campaigns)).toEqual([]);
     expect((await fixture.pool.query("select pg_backend_pid() as pid")).rows[0].pid).toBe(pid);
   });
-  it("opens an archived campaign from the Completed list for readers, keeps writes refused and tenants isolated", async () => {
+  it("opens an archived campaign from the Archived list for readers, keeps writes refused and tenants isolated", async () => {
     const archived = (await createCampaign(fixture.db, "member-a", tenantA, { ...input, name: "Synthetic finished outreach" }, "archived-key")).id;
     await fixture.admin.query("update campaigns set archived_at = now() where tenant_id = $1 and id = $2", [tenantA, archived]);
-    const completed = await listCampaigns(fixture.db, "viewer-a", tenantA, 1, { completed: true });
-    expect(completed.campaigns.map((row) => row.id)).toContain(archived);
+    const listed = await listCampaigns(fixture.db, "viewer-a", tenantA, 1, { archived: true });
+    expect(listed.campaigns.map((row) => row.id)).toContain(archived);
+    expect((await listCampaigns(fixture.db, "viewer-a", tenantA, 1, { completed: true })).campaigns.map((row) => row.id)).not.toContain(archived);
     for (const user of ["viewer-a", "member-a", "admin-a", "owner-a"]) {
       const row = await getCampaign(fixture.db, user, tenantA, archived);
       expect(row).toMatchObject({ id: archived, tenantId: tenantA, name: "Synthetic finished outreach" });

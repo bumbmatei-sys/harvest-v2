@@ -123,16 +123,16 @@ test("Projects on phones: cards with progress, chips, Drafts behind •••", 
   await expect(main.locator("[data-project-status]")).toHaveText("Archived");
   await page.goto(`/workspaces/${tenant}/campaigns`);
   await expect(cards).toHaveCount(0);
-  // Page two of Completed stays in Completed (more than one page of archived campaigns).
+  // Page two of Archived stays in Archived (more than one page of archived campaigns).
   for (let index = 0; index < 20; index += 1)
     expect((await page.request.post(`/api/workspaces/${tenant}/campaigns`, { headers: { origin, "Idempotency-Key": randomUUID() }, data: { name: `Old campaign ${index}`, type: "conference" } })).status()).toBe(201);
   const last = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
   await last.connect();
   try { await last.query("update campaigns set archived_at = now() where tenant_id = $1", [tenant]); } finally { await last.end(); }
-  await page.goto(`/workspaces/${tenant}/campaigns?status=completed`);
+  await page.goto(`/workspaces/${tenant}/campaigns?status=archived`);
   await expect(cards).toHaveCount(20);
   await main.getByRole("link", { name: "Next" }).filter({ visible: true }).click();
-  await expect(page).toHaveURL(/page=2&status=completed/);
+  await expect(page).toHaveURL(/page=2&status=archived/);
   await expect(cards).toHaveCount(2);
 });
 
@@ -184,6 +184,7 @@ test("Projects from 1024px: archive and restore from •••, found again unde
 
   // A member reads the project but neither archives nor restores it (the server refuses too: role matrix).
   await list.getByRole("link", { name: /Harbour outreach/ }).click();
+  await expect(page).toHaveURL(/\/campaigns\/[0-9a-f-]+$/);
   const projectUrl = page.url();
   const context = await browser.newContext({ baseURL: origin, viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" }), member = await context.newPage();
   const email = await signIn(member, `desktop-member-${randomUUID()}@example.test`);
