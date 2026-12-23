@@ -7,10 +7,11 @@ import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-shee
 import { SettingsList, type SettingsListRow } from "@/components/settings/settings-list";
 import { useRequest } from "@/hooks/use-request";
 import { useTaskNotifications, type TaskReminderKey } from "@/hooks/use-task-notifications";
+import { notificationAreasChanged } from "@/hooks/use-notification-areas";
 import type { NoticeKindGroup } from "@/lib/notice-kinds";
 
 const icons: Record<NoticeKindGroup["id"], LucideIcon> = { tasks: ListChecks, volunteers: HandHeart, documents: AtSign, social: Send, referrals: Waypoints, giving: Gift, events: CalendarDays, ownership: Building2 };
-type Answer = { groups: NoticeKindGroup[]; muted: string[] };
+type Answer = { groups: NoticeKindGroup[]; muted: string[]; off: string[] };
 
 function useReminderRows(tenantId: string, /** Called once a change is saved: it hides or shows rows already listed. */ onSaved?: () => void) {
   const t = useTranslations("Notifications.kindSettings"), { data, error, setPreference } = useTaskNotifications(tenantId);
@@ -25,8 +26,10 @@ function Groups({ tenantId, reminders }: { tenantId: string | null; /** Due and 
   const endpoint = tenantId ? `/api/workspaces/${tenantId}/notifications/kinds` : "/api/account/notifications/kinds";
   useEffect(() => {
     let cancelled = false;
-    void request<Answer>(endpoint, { method: "GET" }).then((result) => { if (cancelled) return; if (result.ok) setData(result.data); else setError(result.error); });
-    return () => { cancelled = true; };
+    const load = () => void request<Answer>(endpoint, { method: "GET" }).then((result) => { if (cancelled) return; if (result.ok) setData(result.data); else setError(result.error); });
+    load();
+    window.addEventListener(notificationAreasChanged, load);
+    return () => { cancelled = true; window.removeEventListener(notificationAreasChanged, load); };
   }, [request, endpoint]);
   async function set(kind: string, on: boolean) {
     const flip = (value: boolean) => setData((current) => current && { ...current, muted: value ? current.muted.filter((item) => item !== kind) : [...current.muted, kind] });
@@ -35,8 +38,8 @@ function Groups({ tenantId, reminders }: { tenantId: string | null; /** Due and 
     if (!result.ok) { flip(!on); setError(result.error); }
   }
   const groups = (data?.groups ?? []).map((group) => ({ id: group.id, label: t(`groups.${group.id}`), rows: [...(group.id === "tasks" ? reminders : []), ...group.rows.map((row): SettingsListRow => ({
-    plain: true, id: `kind-${row.kind}`, kind: "switch", icon: icons[group.id], label: t(`kinds.${row.kind}` as "kinds.shifts"), value: row.locked ? t("alwaysOn") : undefined,
-    checked: row.locked || !data!.muted.includes(row.kind), disabled: row.locked, onCheckedChange: (value: boolean) => void set(row.kind, value),
+    plain: true, id: `kind-${row.kind}`, kind: "switch", icon: icons[group.id], label: t(`kinds.${row.kind}` as "kinds.shifts"), value: row.locked ? t("alwaysOn") : data!.off.includes(row.kind) ? t("areaOff") : undefined,
+    checked: row.locked || (!data!.off.includes(row.kind) && !data!.muted.includes(row.kind)), disabled: row.locked || data!.off.includes(row.kind), onCheckedChange: (value: boolean) => void set(row.kind, value),
   }))] }));
   return <div className="flex flex-col gap-3" data-notice-kinds="">
     {groups.length > 0 && <SettingsList groups={groups} />}

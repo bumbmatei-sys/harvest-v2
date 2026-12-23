@@ -7,6 +7,13 @@ import { can, type Permission } from "./permissions";
 export const mutableNoticeKinds = ["task_assigned", "giving_reminder", "volunteer_reminder", "serving_accepted", "serving_declined", "serving_unavailable",
   "doc_mention", "doc_reply", "doc_assigned", "doc_shared", "social_requested", "referral_sent", "referral_withdrawn", "event_changed", "live_reminder"] as const;
 export type MutableNoticeKind = typeof mutableNoticeKinds[number];
+/** Always told, whatever any switch says: the same list as `notification_kind_locked` (0335). */
+export const lockedNoticeKinds = ["volunteer_assigned", "volunteer_changed", "volunteer_swap_requested", "ownership_transfer", "social_approved", "social_rejected", "referral_accepted", "referral_declined"] as const;
+/** The kinds with a switch that an older switch for a whole area (0207) also turns off. */
+export const areaNoticeKinds: Partial<Record<string, readonly MutableNoticeKind[]>> = {
+  taskAssignments: ["task_assigned"], volunteers: ["volunteer_reminder", "serving_accepted", "serving_declined", "serving_unavailable"],
+  office: ["doc_mention", "doc_reply", "doc_assigned", "doc_shared"], social: ["social_requested"],
+};
 /** Kinds about the person's own events rather than one ministry: stored without a ministry. */
 export const personalNoticeKinds = ["event_changed", "live_reminder"] as const satisfies readonly MutableNoticeKind[];
 export const isPersonalNoticeKind = (kind: string) => (personalNoticeKinds as readonly string[]).includes(kind);

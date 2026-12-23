@@ -891,6 +891,7 @@ export const notificationMutes = pgTable("notification_mutes", {
 }, (t) => [
   unique("notification_mute_once").on(t.userId, t.tenantId, t.kind).nullsNotDistinct(),
   check("notification_mute_kind", sql`${t.kind} in ('task_assigned','giving_reminder','volunteer_reminder','serving_accepted','serving_declined','serving_unavailable','doc_mention','doc_reply','doc_assigned','doc_shared','social_requested','referral_sent','referral_withdrawn','event_changed','live_reminder')`),
+  check("notification_mute_not_locked", sql`NOT public.notification_kind_locked(${t.kind})`),
   check("notification_mute_scope", sql`(${t.tenantId} is null) = (${t.kind} in ('event_changed','live_reminder'))`),
 ]);
 export const notificationAreaPreferences = pgTable("notification_area_preferences", {

@@ -1,6 +1,12 @@
 -- A switch per kind of notice (founder, 23 Dec 2026). A row here means "do not tell me this": the notice is not written at all. What a person must know
 -- (a serving request or shift change for them, security, a decision on their own request) has no switch, and the table refuses to mute it.
+-- notification_kind_locked is the one list of what is always told: the table CHECK and the older area switches (0207) both ask it.
 -- tenant_id is the ministry for its own kinds and NULL for the person's own (their events).
+CREATE FUNCTION public.notification_kind_locked(p_kind text) RETURNS boolean
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, pg_temp AS $$
+  SELECT p_kind IN ('volunteer_assigned','volunteer_changed','volunteer_swap_requested','ownership_transfer','social_approved','social_rejected','referral_accepted','referral_declined')
+$$;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.notification_kind_locked(text) TO PUBLIC;--> statement-breakpoint
 CREATE TABLE "notification_mutes" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"user_id" text NOT NULL,
@@ -8,6 +14,7 @@ CREATE TABLE "notification_mutes" (
 	"kind" text NOT NULL,
 	CONSTRAINT "notification_mute_once" UNIQUE NULLS NOT DISTINCT("user_id","tenant_id","kind"),
 	CONSTRAINT "notification_mute_kind" CHECK ("notification_mutes"."kind" in ('task_assigned','giving_reminder','volunteer_reminder','serving_accepted','serving_declined','serving_unavailable','doc_mention','doc_reply','doc_assigned','doc_shared','social_requested','referral_sent','referral_withdrawn','event_changed','live_reminder')),
+	CONSTRAINT "notification_mute_not_locked" CHECK (NOT public.notification_kind_locked("kind")),
 	CONSTRAINT "notification_mute_scope" CHECK (("notification_mutes"."tenant_id" is null) = ("notification_mutes"."kind" in ('event_changed','live_reminder')))
 );
 --> statement-breakpoint
@@ -55,6 +62,12 @@ BEGIN
     IF pg_catalog.length(definition) - pg_catalog.length(pg_catalog.replace(definition, marker, '')) <> pg_catalog.length(marker) THEN RAISE EXCEPTION 'notification mutes: unexpected body of %', fn; END IF;
     EXECUTE pg_catalog.replace(definition, marker, marker || ',''app.mute_lookup''');
   END LOOP;
+  -- A switched-off area never silences what is always told.
+  definition := pg_catalog.pg_get_functiondef('public.notification_area_gate()'::regprocedure);
+  patched := pg_catalog.replace(definition, 'IF category IS NOT NULL AND',
+    'IF category IS NOT NULL AND NOT public.notification_kind_locked(CASE TG_ARGV[1] WHEN ''social'' THEN ''social_'' ELSE '''' END || coalesce(to_jsonb(NEW)->>''kind'','''')) AND');
+  IF definition = patched THEN RAISE EXCEPTION 'missing area gate anchor'; END IF;
+  EXECUTE patched;
   definition := pg_catalog.pg_get_functiondef('public.account_export()'::regprocedure);
   patched := pg_catalog.replace(definition, $a$SELECT 'personalPins',$a$, $s$SELECT 'notificationMutes', coalesce(jsonb_agg(to_jsonb(m) - 'user_id'), '[]') FROM public.notification_mutes m WHERE m.user_id = actor
     UNION ALL SELECT 'personalPins',$s$);

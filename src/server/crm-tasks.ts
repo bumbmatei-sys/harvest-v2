@@ -665,13 +665,19 @@ function ownVisibleNotifications(tenantId: string, userId: string, preferences: 
   return and(eq(crmNotifications.tenantId, tenantId), eq(crmNotifications.recipientUserId, userId), visibleNotice(userId, preferences));
 }
 
+/** 0335: the gift reminder is worked out on the read, so its switch is read here. */
+async function toldGivingReminders(tx: Transaction, tenantId: string, userId: string, now: Date) {
+  const [quiet] = await tx.select({ id: notificationMutes.id }).from(notificationMutes).where(and(eq(notificationMutes.userId, userId), eq(notificationMutes.tenantId, tenantId), eq(notificationMutes.kind, "giving_reminder")));
+  return quiet ? [] : visibleGivingReminders(tx, tenantId, userId, now);
+}
+
 /** Generate due reminders and count unread task notices without loading list rows. */
 export function unreadNotificationCount(db: Database, userId: string, workspace: string) {
   return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId, _role, access) => {
     const preferences = await loadPreferences(tx, tenantId, userId);
     const now = new Date();
     await generateDueNotifications(tx, tenantId, userId, preferences, now);
-    const giving = fundraisingEnabled() && can(access, "giving:read_donors") ? await visibleGivingReminders(tx, tenantId, userId, now) : [];
+    const giving = fundraisingEnabled() && can(access, "giving:read_donors") ? await toldGivingReminders(tx, tenantId, userId, now) : [];
     const givingUnread = giving.filter((row) => row.readAt === null).length;
     const mine = ownVisibleNotifications(tenantId, userId, preferences);
     const [{ unread }] = await tx.select({ unread: count() }).from(crmNotifications)
@@ -685,7 +691,7 @@ export function listNotifications(db: Database, userId: string, workspace: strin
     const preferences = await loadPreferences(tx, tenantId, userId);
     const now = new Date();
     await generateDueNotifications(tx, tenantId, userId, preferences, now);
-    const giving = fundraisingEnabled() && can(access, "giving:read_donors") ? await visibleGivingReminders(tx, tenantId, userId, now) : [];
+    const giving = fundraisingEnabled() && can(access, "giving:read_donors") ? await toldGivingReminders(tx, tenantId, userId, now) : [];
     const givingUnread = giving.filter((row) => row.readAt === null).length;
     // RLS limits these rows to the caller; the explicit filter keeps the intent obvious.
     const mine = ownVisibleNotifications(tenantId, userId, preferences);
@@ -703,16 +709,14 @@ export function listNotifications(db: Database, userId: string, workspace: strin
       return { ...row, actorName: actor ? actor.name || actor.email : null };
     });
     // The existing bell can render a due notice with a title. The giving payload identifies the schedule for API consumers.
-    // 0335: the gift reminder is worked out on the read, so its switch is read here.
-    const quiet = giving.length > 0 && (await tx.select({ id: notificationMutes.id }).from(notificationMutes).where(and(eq(notificationMutes.userId, userId), eq(notificationMutes.tenantId, tenantId), eq(notificationMutes.kind, "giving_reminder")))).length > 0;
-    const givingItems = (quiet ? [] : giving).map((row) => ({
+    const givingItems = giving.map((row) => ({
       id: row.id, kind: "task_due" as const, readAt: row.readAt, createdAt: row.createdAt, actorName: null,
       dueAt: new Date(row.dueOn), taskId: null, taskTitle: `Recurring gift expected (${row.dueOn})`,
       taskStatus: "open", taskArchived: null, actorUserId: null,
       givingReminder: { recurrenceId: row.recurrenceId, dueOn: row.dueOn },
     }));
     const items = [...taskItems, ...givingItems].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || b.id.localeCompare(a.id)).slice(0, 20);
-    return { items, unread: unread + (quiet ? 0 : givingUnread), overdue, preferences };
+    return { items, unread: unread + givingUnread, overdue, preferences };
   });
 }
 /** Turn due or overdue notices on or off for the caller in this ministry (default on). */

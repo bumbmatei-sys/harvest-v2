@@ -15252,6 +15252,7 @@
     },
     "kindSettings": {
       "alwaysOn": "Always on",
+      "areaOff": "Off for this area",
       "groups": {
         "tasks": "Tasks",
         "volunteers": "Serving",

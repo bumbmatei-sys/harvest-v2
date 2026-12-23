@@ -4,19 +4,22 @@ import { and, eq, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
 import { notificationMutes } from "../db/schema";
-import { isPersonalNoticeKind, mutableNoticeKinds, noticeKindGroups, type NoticeKindGroup } from "../lib/notice-kinds";
+import { areaNoticeKinds, isPersonalNoticeKind, mutableNoticeKinds, noticeKindGroups, type NoticeKindGroup } from "../lib/notice-kinds";
 import { enabledNavFeatures } from "./nav-features";
+import { getNotificationAreaPreferences } from "./notification-area-preferences";
 import { withTenant, withUser } from "./tenancy";
 
 export const noticeSwitchInput = z.strictObject({ kind: z.enum(mutableNoticeKinds), on: z.boolean() });
 
-/** The kinds this person may be told about here (by their role and the modules that are on), and the ones they switched off. */
-export async function noticeSwitches(db: Database, userId: string, tenant: string | null): Promise<{ groups: NoticeKindGroup[]; muted: string[] }> {
+/** The kinds this person may be told about here (by their role and the modules that are on), the ones they switched off, and those a switched-off area silences. */
+export async function noticeSwitches(db: Database, userId: string, tenant: string | null): Promise<{ groups: NoticeKindGroup[]; muted: string[]; off: string[] }> {
   const tenantId = tenant === null ? null : z.uuid().parse(tenant);
   const role = tenantId === null ? null : await withTenant(db, userId, tenantId, "workspace:read", async (_tx, _id, held) => held);
   const rows = await withUser(db, userId, (tx) => tx.select({ kind: notificationMutes.kind }).from(notificationMutes)
     .where(and(eq(notificationMutes.userId, userId), tenantId === null ? isNull(notificationMutes.tenantId) : or(eq(notificationMutes.tenantId, tenantId), isNull(notificationMutes.tenantId)))));
-  return { groups: noticeKindGroups(role, enabledNavFeatures()), muted: rows.map((row) => row.kind) };
+  const areas = tenantId === null ? {} : (await getNotificationAreaPreferences(db, userId, tenantId)).preferences;
+  const off = Object.entries(areas).flatMap(([area, enabled]) => enabled ? [] : areaNoticeKinds[area] ?? []);
+  return { groups: noticeKindGroups(role, enabledNavFeatures()), muted: rows.map((row) => row.kind), off };
 }
 
 /**
