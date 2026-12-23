@@ -1252,7 +1252,8 @@
     "theNextTaskHasChanged": "The next task in this series has changed, so this was not undone.",
     "pageUnlisted": "Your page is unlisted. Make it public first.",
     "eventAlreadyEnded": "This event has already ended. Change the date to publish it.",
-    "servingInviteLimited": "Too many invitations today. Try again tomorrow."
+    "servingInviteLimited": "Too many invitations today. Try again tomorrow.",
+    "takeTheTeamOffThisServiceFirst": "Take the team off this service first."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
@@ -18719,13 +18720,30 @@
     "orderSaved": "Order saved",
     "delete": "Delete service",
     "deleteTitle": "Delete this service?",
-    "deleteBody": "Its order goes with it. This can't be undone.",
+    "deleteBody": "It leaves the Services page. This can't be undone.",
     "keep": "Keep it",
     "saving": "Saving…",
     "saved": "Saved",
     "startsAt": "Starts {time}",
     "endsAt": "Ends {time}",
     "changedElsewhere": "Someone else changed this service.",
-    "reload": "Load their version"
+    "reload": "Load their version",
+    "teamTitle": "Team",
+    "addTeam": "Add a team",
+    "noTeams": "Make a team under Volunteers first.",
+    "askSomeone": "Ask someone",
+    "filled": "{filled} of {needed}",
+    "asked": "Asked",
+    "confirmed": "Coming",
+    "cannot": "Can't",
+    "nobodyToAsk": "Nobody else is on this team.",
+    "removePerson": "Take off",
+    "morePlaces": "One more place",
+    "fewerPlaces": "One place fewer",
+    "places": "Places",
+    "warnAway": "Away that day",
+    "warnBusy": "Already serving then",
+    "personActions": "Actions for {name}",
+    "someone": "Someone"
   }
 }

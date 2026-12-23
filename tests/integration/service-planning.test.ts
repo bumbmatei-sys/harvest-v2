@@ -64,3 +64,27 @@ it("keeps a service and a saved order when their maker's account goes, without t
   const rows = await f.admin.query("select created_by from services where id=$1 union all select created_by from service_orders where id=$2", [id, order.id]);
   expect(rows.rows).toEqual([{ created_by: null }, { created_by: null }]);
 });
+
+it("keeps a service's shifts with it: they move with its time, tell the person, and hold the service back from deleting", async () => {
+  const { id } = await createService(f.db, people.owner, people.tenant, { title: "Team service", startsAt: "2027-02-07T09:00:00.000Z", from: null });
+  const role = await changeVolunteerRoster(f.db, people.owner, people.tenant, { action: "role", name: "Greeters" }) as { id: string };
+  await changeVolunteerRoster(f.db, people.owner, people.tenant, { action: "volunteer", roleId: role.id, userId: people.member, startDate: "2026-12-01" });
+  const slot = await changeVolunteerRoster(f.db, people.owner, people.tenant, { action: "slot", roleId: role.id, serviceId: id, title: "Team service", startsAt: "2027-02-07T08:15:00.000Z", endsAt: "2027-02-07T09:15:00.000Z", needed: 2 }) as { id: string };
+  await changeVolunteerRoster(f.db, people.owner, people.tenant, { action: "assign", slotId: slot.id, userId: people.member });
+  const told = async () => Number((await f.admin.query("select count(*) from crm_notifications where recipient_user_id=$1 and kind='volunteer_changed' and volunteer_slot_id=$2", [people.member, slot.id])).rows[0].count);
+  const before = await told();
+  const save = (version: number, startsAt: string) => saveService(f.db, people.owner, people.tenant, id, { version, title: "Team service", startsAt, arriveMinutes: 45, parts: [] });
+  await save(1, "2027-02-07T09:00:00.000Z");
+  expect(await told()).toBe(before);
+  await save(2, "2027-02-14T10:00:00.000Z");
+  expect((await f.admin.query("select starts_at, service_date::text from volunteer_slots where id=$1", [slot.id])).rows[0]).toEqual({ starts_at: new Date("2027-02-14T09:15:00.000Z"), service_date: "2027-02-14" });
+  expect(await told()).toBe(before + 1);
+
+  await expect(deleteService(f.db, people.owner, people.tenant, id)).rejects.toMatchObject({ status: 409 });
+  const { rows: [assignment] } = await f.admin.query("select id from volunteer_assignments where slot_id=$1", [slot.id]);
+  await changeVolunteerRoster(f.db, people.owner, people.tenant, { action: "remove", slotId: slot.id, assignmentId: assignment.id });
+  await deleteService(f.db, people.owner, people.tenant, id);
+  await expect(getService(f.db, people.owner, people.tenant, id)).rejects.toMatchObject({ status: 404 });
+  // A shift belongs to an event or a service of this ministry, never one that is gone.
+  await expect(changeVolunteerRoster(f.db, people.owner, people.tenant, { action: "slot", roleId: role.id, serviceId: id, title: "Late", startsAt: "2027-02-14T09:00:00.000Z", endsAt: "2027-02-14T10:00:00.000Z", needed: 1 })).rejects.toMatchObject({ status: 404 });
+});

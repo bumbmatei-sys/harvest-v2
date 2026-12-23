@@ -3,8 +3,7 @@ import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import {
   contacts, crmNotifications, volunteerAssignments, volunteerAvailability, volunteerRequests, volunteerRoles, volunteerSlots, volunteers,
-  users, workspaceMembers, workspaces,
-} from "../db/schema";
+  users, workspaceMembers, workspaces, services } from "../db/schema";
 import { message } from "../i18n/messages";
 import { departmentKeys } from "../lib/campaign-wizard";
 import { audit, changedFields } from "./audit";
@@ -33,9 +32,9 @@ const commandInput = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("volunteer"), id: uuid.optional(), roleId: uuid, userId: userId.optional(), contactId: uuid.optional(),
     startDate: day, endDate: day.nullable().default(null), note: z.string().trim().max(2000).nullable().default(null) })
     .refine(p => Boolean(p.userId) !== Boolean(p.contactId) && (!p.endDate || p.endDate >= dayBefore(p.startDate))),
-  z.strictObject({ action: z.literal("slot"), id: uuid.optional(), eventId: uuid.nullable().default(null), roleId: uuid,
+  z.strictObject({ action: z.literal("slot"), id: uuid.optional(), eventId: uuid.nullable().default(null), /** A shift of one service's team (0339); set when it is made and never moved. */ serviceId: uuid.nullable().default(null), roleId: uuid,
     title: label, startsAt: time, endsAt: time, needed: z.number().int().min(1).max(500), open: z.boolean().default(false) })
-    .refine(p => Date.parse(p.startsAt) < Date.parse(p.endsAt)),
+    .refine(p => Date.parse(p.startsAt) < Date.parse(p.endsAt) && !(p.eventId && p.serviceId)),
   z.strictObject({ action: z.literal("assign"), slotId: uuid, userId: userId.optional(), volunteerId: uuid.optional() })
     .refine(p => Boolean(p.userId) !== Boolean(p.volunteerId)),
   z.strictObject({ action: z.literal("remove"), slotId: uuid, assignmentId: uuid }),
@@ -230,7 +229,7 @@ export function changeVolunteerRoster(db: Database, actor: string, tenant: strin
       return saved;
     }
     if (action === "slot") {
-      const { id, eventId, roleId, title, needed, open } = input;
+      const { id, eventId, serviceId, roleId, title, needed, open } = input;
       const [active] = await tx.select().from(volunteerRoles).where(and(eq(volunteerRoles.tenantId, scope), eq(volunteerRoles.id, roleId), eq(volunteerRoles.archived, false)));
       if (!active) throw notFound();
       if (eventId) {
@@ -238,11 +237,15 @@ export function changeVolunteerRoster(db: Database, actor: string, tenant: strin
           select public.events_operate(${scope}::uuid,${eventId}::uuid,'get','{}'::jsonb)->>'outcome' as outcome`);
         if (event?.outcome !== "ok") throw notFound();
       }
+      if (serviceId && !id) {
+        const [service] = await tx.select({ id: services.id }).from(services).where(and(eq(services.tenantId, scope), eq(services.id, serviceId), isNull(services.archivedAt)));
+        if (!service) throw notFound();
+      }
       const startsAt = new Date(input.startsAt), endsAt = new Date(input.endsAt);
       const serviceDate = dayIn(await zoneOf(tx, scope), startsAt);
       const data = { roleId, eventId, title, needed, open, startsAt, endsAt, serviceDate };
       if (!id) {
-        const [saved] = await tx.insert(volunteerSlots).values({ tenantId: scope, ...data }).returning();
+        const [saved] = await tx.insert(volunteerSlots).values({ tenantId: scope, ...data, serviceId }).returning();
         await record(saved.id, changedFields(data));
         return saved;
       }

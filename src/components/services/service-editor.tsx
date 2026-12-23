@@ -25,7 +25,9 @@ import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { fromZonedInput, toZonedInput } from "@/lib/zoned-input";
 import type { ServiceRecord } from "@/server/services";
+import type { ServiceTeam } from "@/lib/service-team";
 import { partLook } from "./part-look";
+import { ServiceTeamSection } from "./service-team";
 import { useServiceTime } from "./service-time";
 
 /** A part as edited: `key` follows it through moves (parts are saved as one list and get new ids each time). */
@@ -52,7 +54,7 @@ function PartRow({ part, time, onOpen }: { part: Part; time: string; onOpen: () 
 }
 
 /** One service's order: every part's time is worked out from the start and the minutes above it, so moving or changing one moves all after it. */
-export function ServiceEditor({ tenantId, service, roles }: { tenantId: string; service: ServiceRecord; roles: { id: string; name: string }[] }) {
+export function ServiceEditor({ tenantId, service, roles, team }: { tenantId: string; service: ServiceRecord; roles: { id: string; name: string }[]; team: ServiceTeam }) {
   const t = useTranslations("Services"), common = useTranslations("ComponentsAppShell"), time = useServiceTime(), request = useRequest(), router = useRouter();
   const counter = useRef(0);
   const initial = (): Draft => ({ title: service.title, startsAt: service.startsAt, arriveMinutes: service.arriveMinutes, parts: service.parts.map((part, index) => ({ ...part, key: `p${index}` })) });
@@ -111,7 +113,7 @@ export function ServiceEditor({ tenantId, service, roles }: { tenantId: string; 
   const more = <PhoneRoundButton label={t("more")} onClick={() => setPanel("menu")} data-service-menu=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton>;
   const addButton = <button type="button" onClick={add} disabled={draft.parts.length >= 100} data-service-add="" className="flex min-h-13 w-full items-center gap-3 border-t border-[var(--hv-row-line)] px-4 text-start text-sm font-semibold text-[var(--hv-blue)] outline-none first:border-t-0 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 disabled:opacity-45 dark:text-[color-mix(in_srgb,var(--hv-blue)_55%,var(--foreground))]"><Plus aria-hidden="true" className="size-5" />{t("addPart")}</button>;
 
-  return <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-3 pb-10 lg:p-6" data-phone-fullscreen="" data-builder-screen="" data-service-editor="">
+  return <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-3 pb-10 lg:max-w-6xl lg:p-6" data-phone-fullscreen="" data-builder-screen="" data-service-editor="">
     <div className="contents lg:hidden"><BuilderHeader title={draft.title} status={date} savedNote={savedNote} backHref={base} menu={more} onRetry={autosave.failed ? autosave.retry : undefined} /></div>
     <div className="hidden items-center justify-between gap-3 lg:flex">
       <div className="min-w-0"><h1 className="truncate text-2xl font-bold tracking-tight">{draft.title}</h1><p className="flex gap-3 text-sm text-muted-foreground">{date}<span role="status">{savedNote}</span></p></div>
@@ -119,6 +121,8 @@ export function ServiceEditor({ tenantId, service, roles }: { tenantId: string; 
     </div>
     {conflict ? <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 text-sm"><span>{t("changedElsewhere")}</span><Button type="button" data-round="" className="min-h-11" onClick={() => window.location.reload()}>{t("reload")}</Button></div>
       : error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
+    <div className="flex min-w-0 flex-col gap-3">
     <p className="flex justify-between px-1 text-sm text-muted-foreground" data-service-span=""><span>{t("startsAt", { time: time.clock(draft.startsAt) })}</span><span>{t("endsAt", { time: time.clock(ends) })}</span></p>
     <div className={card}>
       <DndContext id="service-order" sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}>
@@ -127,6 +131,10 @@ export function ServiceEditor({ tenantId, service, roles }: { tenantId: string; 
         </SortableContext>
       </DndContext>
       {addButton}
+    </div>
+    </div>
+    <ServiceTeamSection tenantId={tenantId} serviceId={service.id} title={draft.title} team={team} onBeforeChange={() => autosave.settle()}
+      times={{ startsAt: new Date(Date.parse(draft.startsAt) - (draft.arriveMinutes ?? 0) * 60_000).toISOString(), endsAt: new Date(Math.max(new Date(ends).getTime(), Date.parse(draft.startsAt) + 15 * 60_000)).toISOString() }} />
     </div>
 
     <PhoneSheet open={Boolean(editing)} onOpenChange={(open) => { if (!open) { if (editing?.fresh) setEditing(null); else keep(); } }}>

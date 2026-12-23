@@ -6299,6 +6299,8 @@ export const services = pgTable("services", {
   version: integer("version").notNull().default(1),
   sharedAt: timestamp("shared_at", { withTimezone: true }),
   sharedVersion: integer("shared_version"),
+  /** Taken off the Services page; its shifts stay (0340). */
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
   createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),

@@ -128,6 +128,29 @@ test("Services: plan an order, move parts, keep it as a saved order and start th
   await page.getByRole("button", { name: "Load their version" }).click();
   await expect(page.locator("[data-service-part]")).toHaveCount(0);
 
+  // A team: add it, ask someone, and the service can't go while they are on it.
+  const me = ((await (await page.request.get(`/api/workspaces/${tenant}/volunteers?from=2027-01-01&to=2027-01-31`)).json()) as { roles: { id: string; name: string }[] }).roles.find((role) => role.name === "Worship")!;
+  const members = (await (await page.request.get(`/api/workspaces/${tenant}/members`)).json()) as { userId: string }[] | { members: { userId: string }[] };
+  const userId = (Array.isArray(members) ? members : members.members)[0]!.userId;
+  expect((await page.request.post(`/api/workspaces/${tenant}/volunteers`, { headers: { origin }, data: { action: "volunteer", roleId: me.id, userId, startDate: "2026-12-01" } })).ok()).toBe(true);
+  await page.goto(url);
+  await page.locator("[data-service-add-team]").click();
+  await page.getByRole("button", { name: "Worship", exact: true }).click();
+  const slot = page.locator('[data-service-slot="Worship"]');
+  await slot.locator("[data-service-ask]").click();
+  await page.locator("[data-service-ask-drawer]").getByRole("button", { name: "Pastor Grace" }).click();
+  await expect(slot.locator("[data-service-person]")).toContainText("Pastor Grace");
+  await expect(slot.locator("[data-service-person]")).toContainText("Asked");
+  await shoot(page, "team");
+  await page.locator("[data-service-menu]").locator("visible=true").click();
+  await page.getByRole("button", { name: "Delete service" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete service" }).click();
+  await expect(page.getByText("Take the team off this service first.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await slot.getByRole("button", { name: "Actions for Pastor Grace" }).click();
+  await page.getByRole("button", { name: "Take off" }).click();
+  await expect(slot.locator("[data-service-person]")).toHaveCount(0);
+
   // The list, and a new service from the saved order.
   await page.goto(`/workspaces/${tenant}/services`);
   await expect(page.locator("[data-service-next]")).toContainText("Sunday service");

@@ -1,9 +1,9 @@
 import "server-only";
 
-import { and, asc, count, desc, eq, gte, inArray, lt, sql, sum } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, lt, sql, sum } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, serviceOrders, serviceParts, services, volunteerRoles } from "../db/schema";
+import { auditLogs, serviceOrders, serviceParts, services, volunteerAssignments, volunteerRoles, volunteerSlots, workspaces } from "../db/schema";
 import { message } from "../i18n/messages";
 import { newOrderInput, newServiceInput, partInput, serviceInput, type ServicePart } from "../lib/service-order";
 import { AccessError } from "./permissions";
@@ -26,8 +26,8 @@ const since = (now: Date) => new Date(now.getTime() - 24 * 3_600_000);
 
 export function listServices(db: Database, user: string, tenant: string, now = new Date()) {
   return planning(db, user, tenant, async (tx, tenantId) => {
-    const coming = await tx.select(columns).from(services).where(and(eq(services.tenantId, tenantId), gte(services.startsAt, since(now)))).orderBy(asc(services.startsAt), asc(services.id)).limit(50);
-    const past = await tx.select(columns).from(services).where(and(eq(services.tenantId, tenantId), lt(services.startsAt, since(now)))).orderBy(desc(services.startsAt), desc(services.id)).limit(10);
+    const coming = await tx.select(columns).from(services).where(and(eq(services.tenantId, tenantId), isNull(services.archivedAt), gte(services.startsAt, since(now)))).orderBy(asc(services.startsAt), asc(services.id)).limit(50);
+    const past = await tx.select(columns).from(services).where(and(eq(services.tenantId, tenantId), isNull(services.archivedAt), lt(services.startsAt, since(now)))).orderBy(desc(services.startsAt), desc(services.id)).limit(10);
     const ids = [...coming, ...past].map((item) => item.id);
     const totals = ids.length ? await tx.select({ serviceId: serviceParts.serviceId, parts: count(), minutes: sum(serviceParts.minutes) }).from(serviceParts)
       .where(and(eq(serviceParts.tenantId, tenantId), inArray(serviceParts.serviceId, ids))).groupBy(serviceParts.serviceId) : [];
@@ -46,7 +46,7 @@ export function listServices(db: Database, user: string, tenant: string, now = n
 export type ServiceList = Awaited<ReturnType<typeof listServices>>;
 
 async function read(tx: Transaction, tenantId: string, id: string) {
-  const [service] = await tx.select(columns).from(services).where(and(eq(services.tenantId, tenantId), eq(services.id, id)));
+  const [service] = await tx.select(columns).from(services).where(and(eq(services.tenantId, tenantId), eq(services.id, id), isNull(services.archivedAt)));
   if (!service) throw missing();
   const parts = await tx.select({ kind: serviceParts.kind, title: serviceParts.title, minutes: serviceParts.minutes, who: serviceParts.who, roleId: serviceParts.roleId,
     songKey: serviceParts.songKey, note: serviceParts.note, noteShared: serviceParts.noteShared }).from(serviceParts)
@@ -93,11 +93,34 @@ export function createService(db: Database, user: string, tenant: string, raw: u
   });
 }
 
+/** A team is asked for from arrival until the service ends. */
+export function teamTimes(startsAt: Date, arriveMinutes: number | null, minutes: number) {
+  return { startsAt: new Date(startsAt.getTime() - (arriveMinutes ?? 0) * 60_000), endsAt: new Date(startsAt.getTime() + Math.max(minutes, 15) * 60_000) };
+}
+
+/** A service's shifts follow its name and time in the same transaction, and the people on them are told. */
+async function moveTeam(tx: Transaction, tenantId: string, serviceId: string, service: { title: string; startsAt: Date; arriveMinutes: number | null }, minutes: number) {
+  const slots = await tx.select().from(volunteerSlots).where(and(eq(volunteerSlots.tenantId, tenantId), eq(volunteerSlots.serviceId, serviceId)));
+  if (!slots.length) return;
+  const times = teamTimes(service.startsAt, service.arriveMinutes, minutes);
+  const [workspace] = await tx.select({ zone: workspaces.timeZone }).from(workspaces).where(eq(workspaces.tenantId, tenantId));
+  const serviceDate = new Intl.DateTimeFormat("fr-CA", { dateStyle: "short", timeZone: workspace!.zone }).format(times.startsAt);
+  for (const slot of slots) {
+    // A later end alone (a longer order) is nothing anyone needs to hear about.
+    const moved = slot.startsAt.getTime() !== times.startsAt.getTime() || slot.title !== service.title;
+    if (!moved && slot.endsAt.getTime() === times.endsAt.getTime()) continue;
+    await tx.update(volunteerSlots).set({ title: service.title, ...times, serviceDate }).where(and(eq(volunteerSlots.tenantId, tenantId), eq(volunteerSlots.id, slot.id)));
+    if (moved) await tx.execute(sql`select public.volunteer_change(${tenantId}::uuid, 'announce', ${slot.id}::uuid, null, null, null)`);
+  }
+}
+
 /** Saves the whole order at once, from the version the person was looking at. */
 export function saveService(db: Database, user: string, tenant: string, id: string, raw: unknown) {
   return planning(db, user, tenant, async (tx, tenantId) => {
     const input = serviceInput.parse(raw), serviceId = uuid.parse(id);
-    const [current] = await tx.select({ version: services.version }).from(services).where(and(eq(services.tenantId, tenantId), eq(services.id, serviceId))).for("update");
+    // The same lock as the roster's own changes, taken first so the two can't wait on each other.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('volunteer:' || ${tenantId}, 0))`);
+    const [current] = await tx.select({ version: services.version }).from(services).where(and(eq(services.tenantId, tenantId), eq(services.id, serviceId), isNull(services.archivedAt))).for("update");
     if (!current) throw missing();
     if (current.version !== input.version) throw conflict();
     await checkRoles(tx, tenantId, input.parts);
@@ -105,14 +128,21 @@ export function saveService(db: Database, user: string, tenant: string, id: stri
       .where(and(eq(services.tenantId, tenantId), eq(services.id, serviceId)));
     await tx.delete(serviceParts).where(and(eq(serviceParts.tenantId, tenantId), eq(serviceParts.serviceId, serviceId)));
     await writeParts(tx, tenantId, serviceId, input.parts);
+    await moveTeam(tx, tenantId, serviceId, { title: input.title, startsAt: new Date(input.startsAt), arriveMinutes: input.arriveMinutes }, input.parts.reduce((total, part) => total + part.minutes, 0));
     return { version: input.version + 1 };
   });
 }
 
+/** Takes a service off the page. With people on its team it is refused: take them off first, so nobody keeps a shift for a service that is gone. */
 export function deleteService(db: Database, user: string, tenant: string, id: string) {
   const serviceId = uuid.parse(id);
   return planning(db, user, tenant, async (tx, tenantId) => {
-    const gone = await tx.delete(services).where(and(eq(services.tenantId, tenantId), eq(services.id, serviceId))).returning({ id: services.id });
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('volunteer:' || ${tenantId}, 0))`);
+    const [asked] = await tx.select({ id: volunteerAssignments.id }).from(volunteerAssignments)
+      .innerJoin(volunteerSlots, and(eq(volunteerSlots.tenantId, volunteerAssignments.tenantId), eq(volunteerSlots.id, volunteerAssignments.slotId)))
+      .where(and(eq(volunteerSlots.tenantId, tenantId), eq(volunteerSlots.serviceId, serviceId))).limit(1);
+    if (asked) throw new AccessError(409, message("Errors.takeTheTeamOffThisServiceFirst"));
+    const gone = await tx.update(services).set({ archivedAt: new Date() }).where(and(eq(services.tenantId, tenantId), eq(services.id, serviceId), isNull(services.archivedAt))).returning({ id: services.id });
     if (!gone.length) throw missing();
     await tx.insert(auditLogs).values({ tenantId, actorId: user, action: "service.delete", targetId: serviceId });
     return { ok: true as const };
