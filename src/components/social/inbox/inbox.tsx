@@ -115,6 +115,8 @@ export function Inbox({ tenantId, canLink, canProject, canTask, me, sendEnabled,
     document.addEventListener("visibilitychange", tick); window.addEventListener("online", tick);
     return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", tick); window.removeEventListener("online", tick); };
   }, [loadSidebar]);
+  // The first visit syncs while the list loads: count again once it is in, or "Mark all read" stays off until the next poll.
+  useEffect(() => { if (list.status === "ready") void loadSidebar(); }, [list.status, loadSidebar]);
 
   const go = useThreadAddress("item");
   const onChanged = useCallback((id: string, version: number, fields: Partial<InboxItem>) => {
