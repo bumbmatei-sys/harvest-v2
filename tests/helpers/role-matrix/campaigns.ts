@@ -1,12 +1,14 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
 import {
+  campaignLinks,
   taskProjects, campaignBudgetLines, campaignChecklistItems, campaignDraftAssignments, campaignDraftInvitations,
   campaignDrafts, ministryExpenses, campaignFollowupTeam, campaigns, crmTasks, volunteers, volunteerRoles,
 } from "@/db/schema";
 import { createCampaignMilestone, createCampaignTask } from "@/server/campaign-boards";
 import { createBudgetLine, createExpense } from "@/server/campaign-budget";
 import { createCampaign } from "@/server/campaigns";
+import { createContact } from "@/server/contacts";
 import { createDraft, finishDraft, saveDraftStep } from "@/server/campaign-wizard";
 import { inviteToDraft } from "@/server/campaign-wizard-invitations";
 import { areaCases, managers, readers, writers, type MatrixFixture } from "./cases";
@@ -201,6 +203,14 @@ export const campaignCases = areaCases<Records>("/campaigns", [
     }),
   },
   { path: campaignPath + "/connect-metrics", method: "GET", ...followup, prepare: ownCampaign },
+  { path: campaignPath + "/links", method: "GET", ...read, prepare: ownCampaign, foreign: foreignCampaign },
+  {
+    // Adding needs campaigns:write and the right to read what is linked, a person record here: a Projects grant alone reads no person, so no grant passes.
+    path: campaignPath + "/links", method: "PUT", ...write, grants: ["campaigns"], tables: [campaignLinks],
+    prepare: async ({ db, people }, records) => ({
+      ...campaign(records), body: { kind: "person", targetId: (await createContact(db, people.owner, people.tenant, { name: localTitle })).id, linked: true },
+    }),
+  },
   {
     path: "/drafts", method: "GET", ...read, prepare: draft,
     verify: (text, records, actor) => {

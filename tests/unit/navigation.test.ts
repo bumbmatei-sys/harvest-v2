@@ -8,8 +8,8 @@ const tenantId = "00000000-0000-4000-8000-000000000001";
 const root = `/workspaces/${tenantId}`;
 const shape = (role?: string) => resolveNavigation({ tenantId, role, pathname: root }).map((group) => [group.id, group.items.map((item) => item.id)]);
 // The Settings group left the sidebar (20 Nov): its entries stay in the registry for routes and breadcrumbs, and the Settings pop-up links to them.
-// Volunteers (5 Dec 2026) opens for owners, admins and members (the roster API's read rule) and sits before Campaigns.
-const writers = [["crm", ["people", "companies", "pipelines", "tasks", "crmReports", "imports"]], ["workspace", ["volunteers", "campaigns", "followUp", "files"]]];
+// Volunteers opens only for the people who assign others to serve (founder, 22 Dec 2026), so a member's sidebar has no Volunteers.
+const writers = [["crm", ["people", "companies", "pipelines", "tasks", "crmReports", "imports"]], ["workspace", ["campaigns", "followUp", "files"]]];
 // Forms sits directly above Imports (founder, 21 Nov).
 const withForms = ["people", "companies", "pipelines", "tasks", "crmReports", "crmForms", "imports"];
 const settingsIds = ["socialAccounts", "crmFields", "pipelineSettings", "appearance", "ministrySettings"];

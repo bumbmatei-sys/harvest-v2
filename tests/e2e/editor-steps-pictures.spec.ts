@@ -62,6 +62,14 @@ test("editor steps and member pages: what the design review asked for, on a phon
   await expect(rail).toBeVisible();
   await expect(page.locator("[data-phone-title] [data-title-words]")).toHaveText("New event");
   await picture(page, "event-new", 390);
+  // A step left wanting something is marked on its circle and said to a screen reader.
+  await expect(rail.locator("[data-slot=stepper-attention]")).toHaveCount(0);
+  await page.getByRole("textbox", { name: "Description" }).fill("Bring a dish to share.");
+  await page.locator("[data-slot=sticky-save-bar]").getByRole("button", { name: "Save", exact: true }).click();
+  await rail.getByRole("button").nth(1).click();
+  await expect(rail.getByRole("button").first()).toContainText("Needs attention");
+  await expect(rail.getByRole("button").first().locator("[data-slot=stepper-attention]")).toBeVisible();
+  await picture(page, "event-attention", 390);
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/account/purchases");

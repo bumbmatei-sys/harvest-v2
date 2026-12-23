@@ -4,8 +4,8 @@ import { personalHomePath } from "./ministry-landing";
 export const discoverReturn=/^\/(?:discover|platform\/discover)(?:\?[a-z0-9=&%_.+-]{0,200})?$/i;
 export const communityReturn=/^(?:\/communities\/[a-z0-9](?:[a-z0-9-]{1,46}[a-z0-9])(?:\?(?:invite=[a-f0-9]{64}|qr=(?:[a-f0-9]{32}|[0-9A-HJKMNP-TV-Z]{12})))?|\/campaign-invitations\/[A-Za-z0-9_-]{43})$/;
 // A free course or download page (and a course's lessons) may also be a return path: the learner signs in and lands where they started.
-// The account deletion screen asks for a fresh sign-in and returns there.
-export const accountReturn=/^\/account\/delete$/;
+// The account deletion screen asks for a fresh sign-in and returns there; a serving invitation mail opens the Serving page, which only shows.
+export const accountReturn=/^\/account\/(?:delete|serving)$/;
 // A ministry invitation returns to its fixed page; the token waits in this tab's session storage, never in the address.
 export const invitationReturn=/^\/invitations\/accept$/;
 export const catalogReturn=/^\/(?:courses|products)\/[a-z0-9][a-z0-9-]{1,58}[a-z0-9](?:\/learn)?$/;

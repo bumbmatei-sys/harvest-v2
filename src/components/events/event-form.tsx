@@ -9,6 +9,7 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbP
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { LinkedRecords } from "@/components/campaigns/linked-records";
 import { EditorShell } from "@/components/editor/editor-shell";
 import { useEditorHosted } from "@/components/editor/editor-context";
 import { EventBadges, EventCard } from "@/components/events/event-card";
@@ -144,6 +145,7 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
         {/* After the words: a new event has nothing to hang a cover on until it is saved, so the first thing on the screen is never a locked box. */}
         <EventCoverPicker endpoint={endpoint} saved={!!data} coverFileId={data?.coverFileId ?? null} version={data?.version ?? 0} url={cover.url} onUrlFailed={cover.failed}
           onChange={coverChanged} onBusyChange={setCoverBusy} disabled={cancelled} />
+        {data && <LinkedRecords tenantId={tenantId} record={{ kind: "event", id: data.id }} />}
       </FormSection>}
       {step === "schedule" && <FormSection title={<span className="sr-only">{t("steps.schedule")}</span>}>
         <Field><FieldLabel htmlFor="event-zone">{t("fieldTimeZone")}</FieldLabel>

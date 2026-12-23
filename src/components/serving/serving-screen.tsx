@@ -21,7 +21,7 @@ type Shift = Omit<Awaited<ReturnType<typeof listPersonalServing>>[number], "star
  * and a detail sheet. The reference's public opportunities, Interested and bookmark controls have no feature behind them and are left out. Times are shown in the
  * ministry's time zone.
  */
-export function ServingScreen({ shifts }: { shifts: Shift[] }) {
+export function ServingScreen({ shifts, intro }: { shifts: Shift[]; /** What waits for an answer, above the list (an invitation to serve). */ intro?: React.ReactNode }) {
   const t = useTranslations("MyServing"), shell = useTranslations("ComponentsAppShell"), format = useFormatter();
   const [folded, setFolded] = useState({ coming: false, past: false });
   const [filter, setFilter] = useState<"all" | "weekend">("all"), [text, setText] = useState(""), [openId, setOpenId] = useState<string | null>(null);
@@ -43,7 +43,7 @@ export function ServingScreen({ shifts }: { shifts: Shift[] }) {
       trailing={<span className="flex items-center gap-1.5">{shift.status === "ongoing" && <Badge variant="secondary" className="h-5 rounded-full px-2 text-xs">{t("now")}</Badge>}<ChevronRight className="text-muted-foreground size-4" aria-hidden="true" /></span>} />)}</ul>}
   </HomeGroup>;
   const chips = (["all", "weekend"] as const).map((id) => ({ id, label: t(`chips.${id}`), active: filter === id, onSelect: () => setFilter(id) }));
-  return <div className="space-y-4">
+  return <div className="space-y-4" data-serving-root="">
     <PhoneListHead className="flex min-w-0 flex-col gap-3">
       <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
         <div role="search" {...phoneListSlot("lead")}>
@@ -55,7 +55,9 @@ export function ServingScreen({ shifts }: { shifts: Shift[] }) {
         </div>
         <div {...phoneListSlot("chips")}><ChipRow label={t("chipsLabel")} labelHidden chips={chips} className="mx-0 px-0" /></div>
     </PhoneListHead>
-    <div>
+    {intro}
+    {/* A shift shown above (a ministry the person serves without belonging to it) is not followed by "No shifts yet". */}
+    <div className={shifts.length === 0 ? "[[data-serving-root]:has([data-serving-shift])_&]:hidden" : undefined}>
       {(coming.length > 0 || past.length === 0) && list("coming", t("yourShifts"), coming)}
       {past.length > 0 && list("past", t("pastShifts"), past)}
     </div>
