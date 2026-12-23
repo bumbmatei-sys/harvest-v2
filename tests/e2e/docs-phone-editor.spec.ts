@@ -116,6 +116,10 @@ test("phone doc editor: top bar, pages, comments, share sheet, menu, keyboard to
     // Top bar: the shell's back button and title pill, then pages (with the count), comments, share and the menu. No breadcrumb, no fixed toolbar.
     await expect(page.locator("[data-phone-back]")).toBeVisible();
     await expect(page.locator("[data-phone-title]")).toContainText("Order of service");
+    // The title stands right after Back and keeps at least 8px before the header buttons.
+    const back = (await page.locator("[data-phone-back]").boundingBox())!, words = (await page.locator("[data-phone-title] [data-title-words]").boundingBox())!, pagesButton = (await page.locator("[data-docs-pages-button]").boundingBox())!;
+    expect(words.x - (back.x + back.width), "title follows Back").toBeLessThanOrEqual(12);
+    expect(pagesButton.x - (words.x + words.width), "room before the buttons").toBeGreaterThanOrEqual(8);
     await expect(page.getByRole("toolbar", { name: "Formatting" })).toBeHidden();
     // Title first: no link row, page icon or subpages card on a phone (the pages button opens the tree); the meta line is only "Last updated".
     await expect(page.locator("[data-docs-link-row]")).toBeHidden();
