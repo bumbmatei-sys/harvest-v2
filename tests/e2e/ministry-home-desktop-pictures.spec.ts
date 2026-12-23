@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { expect, test } from "./helpers/test";
 
-// Pictures of the ministry Home with the demo ministry (synthetic): desktop at 1280 and 1440, Customize Home open, Pin to Home on a person and a project,
+// Pictures of the ministry Home with the demo ministry (synthetic): desktop at 1024, 1280 and 1440, Customize Home open, Pin to Home on a person and a project,
 // and the phone; written to audit-shots/ and never committed.
 import { origin, signIn } from "./helpers/session";
 
@@ -14,7 +14,7 @@ test("home picture", async ({ page }) => {
   const seed = spawnSync("npx", ["tsx", "--import", "./scripts/server-only-node.mjs", "scripts/demo-ministry-seed.ts"], { encoding: "utf8", env: { ...process.env, ...JSON.parse(read(".crm-keys")), HARVEST_DEMO_SEED: "1", HARVEST_ENV: "test", DATABASE_URL: read(".database"), HARVEST_DEMO_ADMIN_URL: read(".admin"), HARVEST_DEMO_OWNER_EMAIL: email } });
   const tenant = JSON.parse(seed.stdout.trim().split("\n").at(-1)!).tenantId as string;
   await page.setViewportSize({ width: 1440, height: 900 });
-  for (const width of [1280, 1440]) for (const mode of ["light", "dark"] as const) {
+  for (const width of [1024, 1280, 1440]) for (const mode of ["light", "dark"] as const) {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
     await page.goto(`/workspaces/${tenant}/home`, { timeout: 120_000 });

@@ -5848,6 +5848,7 @@ export const homePins = pgTable("home_pins", {
   recordId: uuid("record_id").notNull().generatedAlwaysAs(sql`coalesce("person_id", "project_id", "form_id")`),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.userId, t.kind, t.recordId] }),
+  index("home_pins_person_idx").on(t.tenantId, t.personId),
   foreignKey({ columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
   foreignKey({ columns: [t.tenantId, t.personId], foreignColumns: [contacts.tenantId, contacts.id] }).onDelete("cascade").onUpdate("cascade"),
   foreignKey({ columns: [t.tenantId, t.projectId], foreignColumns: [campaigns.tenantId, campaigns.id] }).onDelete("cascade"),

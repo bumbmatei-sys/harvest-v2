@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { ArrowDown, ArrowUp, Check, Plus, SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCustomizeHomeRequest } from "./customize-home-event";
-import { homeGroupIds, maxFavorites, moveItem, type HomeGroupId } from "@/lib/home-layout";
+import { homeGroupIds, maxFavorites, type HomeGroupId } from "@/lib/home-layout";
 import type { MinistryAppId, PhoneTone } from "@/lib/phone-apps";
 import { CalendarIcon, ConnectIcon, PeopleIcon, TaskAddIcon } from "@/lib/phone-icons";
 import { PhoneQuickCards } from "@/components/phone-nav/phone-quick-cards";
@@ -80,7 +80,6 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
     const next = favorites.includes(id as MinistryAppId) ? favorites.filter((item) => item !== id) : favorites.length < maxFavorites ? [...favorites, id as MinistryAppId] : favorites;
     setFavorites(next); save({ favorites: next });
   };
-  const move = (index: number, by: -1 | 1) => { const next = moveItem(order, index, by); setOrder(next); save({ groupOrder: next }); };
   const show = (id: HomeGroupId, on: boolean) => { const next = on ? hidden.filter((item) => item !== id) : [...hidden, id]; setHidden(next); save({ hiddenGroups: next }); };
   const reset = () => {
     setOrder([...homeGroupIds]); setHidden([]); setCollapsed([]); setFavorites(defaults);
@@ -98,6 +97,14 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
     className: cn(card, !wide.has(id) && "lg:!col-span-1", (quiet as readonly HomeGroupId[]).includes(id) && "lg:hidden") });
   // A group the member cannot read is not offered at all.
   const readable: Record<HomeGroupId, boolean> = { favorites: true, myWork: work !== null, activeProjects: projects !== null, recent: recent !== null, pinned: pinned !== null };
+  // Customize lists what this member can read; a move swaps with the neighbour they see, so one tap always moves it.
+  const listed = order.filter((id) => readable[id]);
+  const move = (id: HomeGroupId, by: -1 | 1) => {
+    const other = listed[listed.indexOf(id) + by];
+    if (!other) return;
+    const next = order.map((item) => item === id ? other : item === other ? id : item);
+    setOrder(next); save({ groupOrder: next });
+  };
   const shownGroups = order.filter((id) => readable[id] && !hidden.includes(id));
   // With nothing opened and nothing pinned, desktop leaves both out rather than showing two empty cards.
   const quiet = !recent?.length && !pinned?.length ? (["recent", "pinned"] as const) : [];
@@ -151,11 +158,11 @@ export function MinistryHomeBody({ tenantId, quick, apps, favorites: initialFavo
           <SlidersHorizontal aria-hidden="true" className="size-[15px]" />{t("customizeHome")}</button></PhoneSheetTrigger>
         <PhoneSheetContent title={t("customizeHome")} closeLabel={t("close")}>
           <h3 className="text-muted-foreground mb-1 text-sm">{t("sections")}</h3>
-          <ul className="mb-4">{order.filter((id) => readable[id]).map((id) => { const index = order.indexOf(id);
+          <ul className="mb-4">{listed.map((id, index) => {
             return <li key={id} data-home-customize-group={id} className="flex min-h-12 items-center gap-2">
               <span className="min-w-0 flex-1 truncate">{t(id)}</span>
-              <Button type="button" variant="ghost" size="icon" className="size-11" disabled={index === 0} aria-label={edit("moveUp", { name: t(id) })} onClick={() => move(index, -1)}><ArrowUp aria-hidden="true" /></Button>
-              <Button type="button" variant="ghost" size="icon" className="size-11" disabled={index === order.length - 1} aria-label={edit("moveDown", { name: t(id) })} onClick={() => move(index, 1)}><ArrowDown aria-hidden="true" /></Button>
+              <Button type="button" variant="ghost" size="icon" className="size-11" disabled={index === 0} aria-label={edit("moveUp", { name: t(id) })} onClick={() => move(id, -1)}><ArrowUp aria-hidden="true" /></Button>
+              <Button type="button" variant="ghost" size="icon" className="size-11" disabled={index === listed.length - 1} aria-label={edit("moveDown", { name: t(id) })} onClick={() => move(id, 1)}><ArrowDown aria-hidden="true" /></Button>
               <Switch checked={!hidden.includes(id)} onCheckedChange={(on) => show(id, on)} aria-label={t("showSection", { name: t(id) })} />
             </li>; })}</ul>
           <h3 className="text-muted-foreground mb-1 text-sm">{t("favorites")}</h3>

@@ -38,6 +38,7 @@ ALTER TABLE "home_pins" ADD CONSTRAINT "home_pins_tenant_id_user_id_workspace_me
 ALTER TABLE "home_pins" ADD CONSTRAINT "home_pins_tenant_id_person_id_contacts_tenant_id_id_fk" FOREIGN KEY ("tenant_id","person_id") REFERENCES "public"."contacts"("tenant_id","id") ON DELETE cascade ON UPDATE cascade;--> statement-breakpoint
 ALTER TABLE "home_pins" ADD CONSTRAINT "home_pins_tenant_id_project_id_campaigns_tenant_id_id_fk" FOREIGN KEY ("tenant_id","project_id") REFERENCES "public"."campaigns"("tenant_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "home_pins" ADD CONSTRAINT "home_pins_tenant_id_form_id_forms_tenant_id_id_fk" FOREIGN KEY ("tenant_id","form_id") REFERENCES "public"."forms"("tenant_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE INDEX "home_pins_person_idx" ON "home_pins" USING btree ("tenant_id","person_id");--> statement-breakpoint
 ALTER TABLE public.home_pins ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE public.home_pins FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 REVOKE ALL ON public.home_pins FROM PUBLIC, harvest_app;--> statement-breakpoint

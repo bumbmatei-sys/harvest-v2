@@ -47,8 +47,8 @@ describe("Pin to Home (0318)", () => {
     for (let n = 0; n < maxHomePins; n++) await pinToHome(f.db, people.member, people.tenant, { kind: "person", id: await person(`Synthetic pin ${n}`) });
     await expect(pinToHome(f.db, people.member, people.tenant, { kind: "person", id: bea })).rejects.toMatchObject({ status: 409 });
     expect(await listHomePins(f.db, people.member, people.tenant)).toHaveLength(maxHomePins);
-    // The erased person's pin from before is gone, so it takes no place.
-    expect((await f.admin.query("select count(*)::int as n from home_pins")).rows[0].n).toBe(maxHomePins);
+    // The erased person's pin from before shows nowhere and takes no place.
+    expect((await f.admin.query("select count(*)::int as n from home_pins")).rows[0].n).toBe(maxHomePins + 1);
   }, 60_000);
 
   it("puts the person's pins and Home choices in Download my data", async () => {

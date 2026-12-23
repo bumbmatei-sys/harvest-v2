@@ -2,8 +2,9 @@ import "server-only";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
-import { campaigns, contacts, forms, homePins } from "../db/schema";
+import { campaigns, contacts, forms, formVersions, homePins } from "../db/schema";
 import { message } from "../i18n/messages";
+import { FORM_KIND } from "../lib/crm-forms";
 import { homePinInput, maxHomePins, type HomePinKind } from "../lib/home-pins";
 import { AccessError, type Permission } from "./permissions";
 import { withTenant } from "./tenancy";
@@ -20,7 +21,10 @@ const own = (tenant: string, user: string) => and(eq(homePins.tenantId, tenant),
 async function titles(tx: Transaction, tenant: string, kind: HomePinKind, ids: string[]): Promise<{ id: string; title: string }[]> {
   if (kind === "person") return tx.select({ id: contacts.id, title: contacts.name }).from(contacts).where(and(eq(contacts.tenantId, tenant), inArray(contacts.id, ids), isNull(contacts.erasedAt)));
   if (kind === "project") return tx.select({ id: campaigns.id, title: campaigns.name }).from(campaigns).where(and(eq(campaigns.tenantId, tenant), inArray(campaigns.id, ids)));
-  return tx.select({ id: forms.id, title: forms.name }).from(forms).where(and(eq(forms.tenantId, tenant), inArray(forms.id, ids), isNull(forms.archivedAt)));
+  // The forms list's own rule: a newsletter sign-up form or an ad's lead form has its own screen and is not offered here.
+  return tx.select({ id: forms.id, title: forms.name }).from(forms).where(and(eq(forms.tenantId, tenant), inArray(forms.id, ids), isNull(forms.archivedAt),
+    sql`exists (select 1 from ${formVersions} v where v.tenant_id = ${forms.tenantId} and v.form_id = ${forms.id} and v.status = 'draft'
+      and v.definition->>'kind' = ${FORM_KIND} and v.definition->'newsletter' is null and v.definition->'ads' is null)`));
 }
 
 /** Runs a read the member may not be allowed: null then, so nothing is shown. */
@@ -47,15 +51,16 @@ export async function isHomePinned(db: Database, user: string, workspace: string
 
 export async function pinToHome(db: Database, user: string, workspace: string, body: unknown): Promise<void> {
   const { kind, id } = homePinInput.parse(body);
+  // Pins the person can no longer see (a lost right, an erased record) do not take one of the places; they are kept in case the right returns.
+  const [stored, visible] = await Promise.all([withTenant(db, user, z.uuid().parse(workspace), "workspace:read", (tx, tenant) =>
+    tx.select({ id: homePins.recordId }).from(homePins).where(own(tenant, user))), listHomePins(db, user, workspace)]);
+  const unseen = stored.length - visible.length;
   await withTenant(db, user, z.uuid().parse(workspace), readPermission[kind], async (tx, tenant) => {
     if ((await titles(tx, tenant, kind, [id])).length === 0) throw new AccessError(404, message("Errors.checkTheSuppliedDetails"));
     // One pin at a time per person, so two cannot pass the limit together.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`home-pins:${tenant}:${user}`}, 0))`);
-    // A pin of an erased person or an archived form shows nowhere, so it must not take one of the places.
-    await tx.delete(homePins).where(and(own(tenant, user), sql`(exists (select 1 from ${contacts} where ${contacts.tenantId} = ${tenant} and ${contacts.id} = ${homePins.personId} and ${contacts.erasedAt} is not null)
-      or exists (select 1 from ${forms} where ${forms.tenantId} = ${tenant} and ${forms.id} = ${homePins.formId} and ${forms.archivedAt} is not null))`));
     const rows = await tx.select({ id: homePins.recordId }).from(homePins).where(own(tenant, user));
-    if (rows.length >= maxHomePins && !rows.some((row) => row.id === id)) throw new AccessError(409, message("Errors.homePinsFull"));
+    if (rows.length - unseen >= maxHomePins && !rows.some((row) => row.id === id)) throw new AccessError(409, message("Errors.homePinsFull"));
     await tx.insert(homePins).values({ tenantId: tenant, userId: user, kind, [keys[kind]]: id }).onConflictDoNothing();
   });
 }
