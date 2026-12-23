@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronRight, Plus } from "lucide-react";
+import { BuilderChoices, builderMainButton } from "@/components/builder/builder-phone";
 import { useCrmRequest } from "@/components/crm/request";
 import { phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { StatusBadge } from "@/components/status-badge";
@@ -10,9 +11,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { templates } from "@/lib/crm-forms";
-import { tapArea } from "@/lib/tap-area";
 
 const starters = ["contact", "prayer", "volunteer", "visitor"] as const;
 export type PickedForm = { title: string; slug: string; formId?: string };
@@ -53,16 +52,10 @@ export function FormChooser({ tenantId, published, drafts, canCreate, onPick, si
   if (creating && canCreate) return <div className="flex flex-col gap-3" data-form-chooser="new">
     {signup ? (signup.lists.length > 1 && <Label htmlFor="signup-list" className="flex flex-col items-stretch gap-2">{t("list")}
       <NativeSelect id="signup-list" className="min-h-11 w-full" value={listId} onChange={(event) => setListId(event.target.value)}>{signup.lists.map((list) => <option key={list.id} value={list.id}>{list.name}</option>)}</NativeSelect></Label>)
-    : <RadioGroup value={starter} onValueChange={(value) => setStarter(value as typeof starter)} aria-label={t("starter")} className="grid grid-cols-[minmax(0,1fr)] gap-2">
-        {starters.map((id) => <Label key={id} htmlFor={`starter-${id}`} className="flex min-h-14 min-w-0 items-center gap-3 rounded-xl border px-3 py-2 font-normal">
-          <RadioGroupItem id={`starter-${id}`} value={id} className={tapArea.box} />
-          <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{forms(`${id}.name`)}</span>
-            <span className="block truncate text-xs text-muted-foreground">{templates[id].map((question) => forms(`${id}.q.${question.key}` as never)).join(", ")}</span></span>
-        </Label>)}
-      </RadioGroup>}
+    : <BuilderChoices id="starter" label={t("starter")} value={starter} onChange={setStarter} options={starters.map((id) => ({ value: id, label: forms(`${id}.name`), hint: templates[id].map((question) => forms(`${id}.q.${question.key}` as never)).join(", ") }))} />}
     {signup && signup.lists.length <= 1 && <p className="text-sm">{t("goesTo", { list: signup.lists[0]?.name ?? t("listName") })}</p>}
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-    <Button type="button" className="min-h-11" disabled={busy} onClick={() => void create()}>{t("addToPage")}</Button>
+    <Button type="button" className={builderMainButton} disabled={busy} onClick={() => void create()}>{t("addToPage")}</Button>
   </div>;
 
   return <div className="flex flex-col" data-form-chooser="list">

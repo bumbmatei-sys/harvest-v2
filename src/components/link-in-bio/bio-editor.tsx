@@ -10,7 +10,7 @@ import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrate
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
 import { ChartColumn, Check, Circle, Ellipsis, EyeOff, ExternalLink, Inbox, Link2, Palette, Plus, Landmark, Share2, Sparkles, UserRound } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { BuilderPhone, type BuilderAddOption, type BuilderProblem } from "@/components/builder/builder-phone";
+import { BuilderChoices, BuilderPhone, type BuilderAddOption, type BuilderProblem } from "@/components/builder/builder-phone";
 import { useAutosave } from "@/components/builder/use-autosave";
 import { BioPictureHeader } from "@/components/link-in-bio/builder/bio-picture-header";
 import { FormChooser } from "@/components/link-in-bio/builder/form-chooser";
@@ -26,6 +26,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CopyButton } from "@/components/copy-button";
+import { AppTile } from "@/components/phone-nav/app-dock";
 import { BioShare } from "@/components/link-in-bio/blocks/bio-share";
 import { useCrmRequest } from "@/components/crm/request";
 import { EditorShell } from "@/components/editor/editor-shell";
@@ -389,9 +390,9 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
             {bioSchemes.map((s) => <option key={s} value={s}>{t(`design.schemes.${s}`)}</option>)}</NativeSelect></Field>
         <p className="text-sm text-muted-foreground">{t("design.brandNote")}</p>
   </>;
-  const handleField = <Field data-invalid={handleProblemNow ? true : undefined}><FieldLabel htmlFor="bio-handle">{t("publishing.handle")}</FieldLabel>
+  const handleField = (prefix: string) => <Field data-invalid={handleProblemNow ? true : undefined}><FieldLabel htmlFor="bio-handle">{t("publishing.handle")}</FieldLabel>
           <div className="flex min-h-11 items-stretch rounded-md border border-input has-[input:focus-visible]:ring-[3px] has-[input:focus-visible]:ring-ring/50">
-            <span className="flex items-center whitespace-nowrap rounded-l-md bg-muted px-3 text-sm text-muted-foreground" data-testid="bio-prefix">{base}{bioPath("")}</span>
+            <span className="flex items-center whitespace-nowrap rounded-l-md bg-muted px-3 text-sm text-muted-foreground" data-testid="bio-prefix">{prefix}</span>
             <input id="bio-handle" className="min-h-11 min-w-0 flex-1 rounded-r-md bg-transparent px-3 text-base outline-none disabled:opacity-60" value={fields.handle} maxLength={30} disabled={locked}
               aria-invalid={handleProblemNow ? true : undefined} aria-describedby="bio-handle-status" autoCapitalize="none" spellCheck={false}
               onChange={(e) => { setNotice(""); setFields((previous) => ({ ...previous, handle: e.target.value.toLowerCase() })); }} />
@@ -406,7 +407,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
               <RadioGroupItem id={`bio-visibility-${value}`} value={value} className={tapArea.box} />{t(`publishing.visibilities.${value}`)}</Label>)}
           </RadioGroup></div>;
   const publishFields = <>
-        {handleField}
+        {handleField(`${base}${bioPath("")}`)}
         {visibilityField}
         {published && <div className="flex flex-wrap items-center gap-2"><Button asChild variant="outline" className="min-h-11"><a href={path} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{t("openPage")}</a></Button>
           <CopyButton value={`${origin}${bioPath(data.handle)}`} label={t("copyLink")} />
@@ -479,7 +480,6 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
       ...(Object.keys(issues).some((key) => key.startsWith("social:")) ? [{ key: "socials", text: t("builder.fix", { label: t("links.socials") }), section: "profile" }] : []),
       ...(Object.keys(issues).some((key) => key.startsWith("tab:")) ? [{ key: "tabs", text: t("builder.fix", { label: t("tabsEditor.heading") }), section: "design" }] : []),
     ];
-    const address = `${new URL(origin).host}${bioPath(fields.handle)}`;
     return <>
       <BuilderPhone title={title} status={status} savedNote={autosave.saving ? t("saving") : contentDirty ? t("builder.notSaved") : blocked ? t("builder.savedRest") : t("builder.saved")}
         backHref={`/workspaces/${tenantId}/home`} onPreview={() => setPreviewOpen(true)}
@@ -518,10 +518,15 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
           body: <>
             {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
             {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
-            {handleField}
-            {waitingForms.length > 0 && <p className="text-sm" data-builder-also="">{t(!choices.formsCanPublish ? "formChooser.staysOff" : !choices.canCreateForms ? "formChooser.needsRights" : "formChooser.alsoPublishes", { names: waitingForms.map(label).join(", ") })}</p>}
-            <div className="flex min-w-0 flex-wrap items-center gap-2"><span className="min-w-0 break-all text-sm font-medium" dir="ltr" data-builder-address="">{address}</span>{published && <CopyButton value={`${origin}${bioPath(data.handle)}`} label={t("copyLink")} />}</div>
-            {visibilityField}
+            {/* The address is written once: the site, then the name the person chooses. */}
+            <div data-builder-address="">{handleField(`${new URL(origin).host}${bioPath("")}`)}</div>
+            {published && <CopyButton value={`${origin}${bioPath(data.handle)}`} label={t("copyLink")} />}
+            {waitingForms.length > 0 && <ul className="overflow-hidden rounded-[18px] bg-[var(--hv-field)] px-3" data-builder-also="">{waitingForms.map((block) => <li key={block.id} className="flex min-h-14 items-center gap-3 border-b border-[var(--hv-row-line)] last:border-b-0">
+              <AppTile app={{ icon: builderLooks[block.type].icon, tone: builderLooks[block.type].tone }} className="size-8" />
+              <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{label(block)}</span><span className="block text-xs text-muted-foreground">{t(!choices.formsCanPublish ? "formChooser.staysOff" : !choices.canCreateForms ? "formChooser.needsRights" : "formChooser.alsoPublishes")}</span></span>
+            </li>)}</ul>}
+            <BuilderChoices id="bio-who" label={t("publishing.visibility")} value={data.visibility} disabled={busy} onChange={(value) => void setVisibility(value)}
+              options={(["public", "unlisted"] as const).map((value) => ({ value, label: t(`publishing.visibilities.${value}`) }))} />
             {published && <div className="flex flex-wrap items-center gap-2"><Button asChild variant="outline" className="min-h-11"><a href={path} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{t("openPage")}</a></Button>
               <div><BioShare title={t("share")} handle={data.handle} preview={false} shareUrl={`${origin}${bioPath(data.handle)}`} /></div></div>}
           </> }} />
