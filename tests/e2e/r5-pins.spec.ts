@@ -150,9 +150,9 @@ test("Saved pins: filter, search, link, rollback on failed unpin, and unpin", as
   await expect(phone.locator("[data-saved-row]")).toHaveCount(1);
   await expect(phone.locator('[data-saved-row="highlight"]')).toContainText("John 3:16");
   await phone.locator('[data-saved-row="highlight"]').click();
-  const sheet = page.locator("[data-saved-detail]");
-  await expect(sheet.getByRole("link", { name: "Open" })).toHaveAttribute("href", "/bible?v=KJV&ref=JHN.3&verse=16");
-  await sheet.getByRole("button", { name: "Remove from Saved" }).click();
-  await expect(sheet).toBeHidden();
+  const verseSheet = page.locator("[data-saved-detail]");
+  await expect(verseSheet.getByRole("link", { name: "Open" })).toHaveAttribute("href", "/bible?v=KJV&ref=JHN.3&verse=16");
+  await verseSheet.getByRole("button", { name: "Remove from Saved" }).click();
+  await expect(verseSheet).toBeHidden();
   expect(((await (await page.request.get("/api/account/bible/saved")).json()) as { saved: unknown[] }).saved).toEqual([]);
 });

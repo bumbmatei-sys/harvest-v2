@@ -5890,9 +5890,23 @@ export const personalPrayers = pgTable("personal_prayers", {
 // in the verified directory; the app role cannot insert directly.
 export const churchFollows = pgTable("church_follows", {
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  tenantId: uuid("tenant_id").notNull().references(() => churchDirectoryEntries.tenantId, { onDelete: "cascade" }),
+  // 0289: any ministry may be followed, not only a church listed in the directory.
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, t => [primaryKey({ columns: [t.userId, t.tenantId] }), index("church_follows_tenant_idx").on(t.tenantId)]);
+// 0289: a person's saved community posts. Only the reference is kept; the text is read live under the community's own rules.
+export const communityPostSaves = pgTable("community_post_saves", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  postId: uuid("post_id").notNull().references(() => communityPosts.id, { onDelete: "cascade" }),
+  // The community's address is fixed once published, so it can be kept to read the post again.
+  communitySlug: text("community_slug").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, t => [primaryKey({ columns: [t.userId, t.postId] }), index("community_post_saves_user_idx").on(t.userId, t.createdAt), index("community_post_saves_post_idx").on(t.postId)]);
+// 0289: up to when a person has read their activity feed. The feed itself is computed, never stored.
+export const activityReads = pgTable("activity_reads", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  readUntil: timestamp("read_until", { withTimezone: true }).notNull(),
+});
 // Personal reminders (migration 0266, R5-8): private to the person, row-level security by user. `dueOn` and `dueTime` are the person's own calendar day and clock time (no time zone), as "I prayed today".
 export const personalReminders = pgTable("personal_reminders", {
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),

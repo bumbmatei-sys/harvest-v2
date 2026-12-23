@@ -4,8 +4,8 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 846 |
-| Role matrix | 744 |
+| Explicit API methods | 852 |
+| Role matrix | 750 |
 | Not covered by ministry roles | 102 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
@@ -102,8 +102,9 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | Route | Exported methods | Role matrix methods |
 | --- | --- | --- |
 | `/api/account/activity` | GET | GET |
-| `/api/account/bible/saved` | GET, POST, DELETE | GET, POST, DELETE |
+| `/api/account/activity/feed` | GET, POST | GET, POST |
 | `/api/account/bible/saved/upload` | POST | POST |
+| `/api/account/bible/saved` | GET, POST, DELETE | GET, POST, DELETE |
 | `/api/account/calendar` | GET | GET |
 | `/api/account/churches` | GET, POST | GET, POST |
 | `/api/account/churches/[tenantId]` | GET | GET |
@@ -115,8 +116,9 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/donation-receipts` | GET | GET |
 | `/api/account/donation-receipts/[receiptId]/manage` | POST | POST |
 | `/api/account/email` | POST, PUT | — |
-| `/api/account/events` | GET | GET |
 | `/api/account/events/[tenantId]/[eventId]/calendar` | GET | GET |
+| `/api/account/events` | GET | GET |
+| `/api/account/following` | GET, POST | GET, POST |
 | `/api/account/home-church` | GET, PUT, DELETE | GET, PUT, DELETE |
 | `/api/account/home-prefs` | GET, PUT | GET, PUT |
 | `/api/account/learning` | GET | GET |
@@ -133,6 +135,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/reading-plans/[planId]` | PATCH, DELETE | PATCH, DELETE |
 | `/api/account/reminders` | POST | POST |
 | `/api/account/resources` | GET | GET |
+| `/api/account/saved-posts` | GET, PUT | GET, PUT |
 | `/api/account/serving` | GET | GET |
 | `/api/auth/[...all]` | GET, POST | — |
 | `/api/bible/books` | GET | — |

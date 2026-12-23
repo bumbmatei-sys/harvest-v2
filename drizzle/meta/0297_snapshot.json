@@ -12562,10 +12562,10 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "church_follows_tenant_id_church_directory_entries_tenant_id_fk": {
-          "name": "church_follows_tenant_id_church_directory_entries_tenant_id_fk",
+        "church_follows_tenant_id_workspaces_tenant_id_fk": {
+          "name": "church_follows_tenant_id_workspaces_tenant_id_fk",
           "tableFrom": "church_follows",
-          "tableTo": "church_directory_entries",
+          "tableTo": "workspaces",
           "columnsFrom": [
             "tenant_id"
           ],
@@ -54871,6 +54871,155 @@
           "value": "jsonb_typeof(\"reading_plans\".\"draft\") = 'object' and pg_column_size(\"reading_plans\".\"draft\") <= 262144"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.activity_reads": {
+      "name": "activity_reads",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "read_until": {
+          "name": "read_until",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "activity_reads_user_id_users_id_fk": {
+          "name": "activity_reads_user_id_users_id_fk",
+          "tableFrom": "activity_reads",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.community_post_saves": {
+      "name": "community_post_saves",
+      "schema": "",
+      "columns": {
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "post_id": {
+          "name": "post_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "community_slug": {
+          "name": "community_slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "community_post_saves_user_idx": {
+          "name": "community_post_saves_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "community_post_saves_post_idx": {
+          "name": "community_post_saves_post_idx",
+          "columns": [
+            {
+              "expression": "post_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "community_post_saves_user_id_users_id_fk": {
+          "name": "community_post_saves_user_id_users_id_fk",
+          "tableFrom": "community_post_saves",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "community_post_saves_post_id_community_posts_id_fk": {
+          "name": "community_post_saves_post_id_community_posts_id_fk",
+          "tableFrom": "community_post_saves",
+          "tableTo": "community_posts",
+          "columnsFrom": [
+            "post_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "community_post_saves_user_id_post_id_pk": {
+          "name": "community_post_saves_user_id_post_id_pk",
+          "columns": [
+            "user_id",
+            "post_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

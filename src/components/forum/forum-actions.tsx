@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Flag, Heart, Link2, MessageCircle, MoreHorizontal, Pencil, Pin, Trash2 } from "lucide-react";
+import { Bookmark, BookmarkCheck, Flag, Heart, Link2, MessageCircle, MoreHorizontal, Pencil, Pin, Trash2 } from "lucide-react";
 
 import {
   DropdownMenu,
@@ -87,9 +87,10 @@ export function PostEngagement({ slug, postId, title, likes, liked, likesOff, li
 }
 
 /** The kit's "..." menu on a post: copy link for everyone, edit and delete for the author, pin and remove for hosts, report for other members. */
-export function PostMenu({ slug, copyHref, post, isAuthor, canModerate, edit, detail = false }: { slug: string; copyHref: string; post: { id: string; title: string; pinned: boolean; held: boolean; harvestHidden?: boolean };
+export function PostMenu({ slug, copyHref, post, isAuthor, canModerate, edit, detail = false, saved }: { slug: string; copyHref: string; post: { id: string; title: string; pinned: boolean; held: boolean; harvestHidden?: boolean };
   isAuthor: boolean; canModerate: boolean; /** Author edit, offered on the post page only. */ edit?: { categories: ComposerCategory[]; initial: ComposerInitial; author: string; people?: ComposerPerson[] };
-  /** On the post page: deleting or removing the post returns to the forum. */ detail?: boolean }) {
+  /** On the post page: deleting or removing the post returns to the forum. */ detail?: boolean;
+  /** Whether the viewer saved this post; left out, the menu has no save item. */ saved?: boolean }) {
   const t = useTranslations("CommunityForum"), tr = useTranslations("Report"), { busy, run, router } = useAction();
   const [dialog, setDialog] = useState<"edit" | "report" | null>(null), trigger = useRef<HTMLButtonElement>(null);
   // The report and edit windows open from the menu with no trigger of their own: return focus to the menu button when they close.
@@ -112,6 +113,11 @@ export function PostMenu({ slug, copyHref, post, isAuthor, canModerate, edit, de
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
+        {saved !== undefined && <DropdownMenuItem className="min-h-11 lg:min-h-0"
+          onSelect={() => void act((r) => r("/api/account/saved-posts", { method: "PUT", body: { community: slug, postId: post.id, saved: !saved } }), () => { notify.success(t(saved ? "postUnsaved" : "postSaved")); router.refresh(); })}>
+          {saved ? <BookmarkCheck /> : <Bookmark />}
+          {t(saved ? "unsavePost" : "savePost")}
+        </DropdownMenuItem>}
         <DropdownMenuItem className="min-h-11 lg:min-h-0" onSelect={() => void copyLink()}>
           <Link2 />
           {t("copyLink")}

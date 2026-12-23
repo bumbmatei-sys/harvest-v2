@@ -1,5 +1,5 @@
 import { expect } from "vitest";
-import { accountExportRequests, churchFollows, homeChurches, ministerProfiles, personalBibleSaved, personalNotes, personalPins, personalPrayers, personalReadingPlans, personalReminders, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
+import { accountExportRequests, activityReads, churchFollows, communityPostSaves, homeChurches, ministerProfiles, personalBibleSaved, personalNotes, personalPins, personalPrayers, personalReadingPlans, personalReminders, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
 import { email, type Actor } from "./fixture";
 import { blankMinisterProfile } from "@/lib/minister-profile";
 import type { MatrixCase } from "./cases";
@@ -70,6 +70,20 @@ export const accountCases: MatrixCase<Ministries>[] = [
   { path: "/api/account/churches", method: "POST", ...account, tables: [churchFollows],
     prepare: () => ({ body: { tenantId: "00000000-0000-4000-8000-000000000001", follow: false } }),
     verify: text => expect(JSON.parse(text)).toEqual({ tenantId: "00000000-0000-4000-8000-000000000001", following: false }) },
+  { path: "/api/account/following", method: "GET", ...account,
+    verify: text => expect(JSON.parse(text)).toEqual({ items: [] }) },
+  // No ministry has published this address, so there is nothing to follow.
+  { path: "/api/account/following", method: "POST", ...account, tables: [churchFollows],
+    prepare: () => ({ body: { handle: "synthetic-nobody", follow: null } }), status: 404 },
+  { path: "/api/account/saved-posts", method: "GET", ...account,
+    verify: text => expect(JSON.parse(text)).toEqual({ items: [], next: null }) },
+  { path: "/api/account/saved-posts", method: "PUT", ...account, tables: [communityPostSaves],
+    prepare: () => ({ body: { community: "synthetic", postId: "00000000-0000-4000-8000-000000000001", saved: false } }),
+    verify: text => expect(JSON.parse(text)).toEqual({ saved: false }) },
+  { path: "/api/account/activity/feed", method: "GET", ...account,
+    verify: text => expect(JSON.parse(text)).toEqual({ items: [] }) },
+  { path: "/api/account/activity/feed", method: "POST", ...account, tables: [activityReads],
+    verify: text => expect(JSON.parse(text)).toMatchObject({ readUntil: expect.any(String) }) },
   { path: "/api/account/minister-profile", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual({ profile: null }) },
   { path: "/api/account/minister-profile", method: "PUT", ...account, tables: [ministerProfiles],

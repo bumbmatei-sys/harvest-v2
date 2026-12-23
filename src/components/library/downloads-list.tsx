@@ -42,13 +42,13 @@ export function DownloadsList({ available, user, query, onQuery }: { available: 
   const total = files.reduce((sum, file) => sum + file.size, 0);
   const visible = files.filter((file) => matchesResource(file, filter, query));
   return <div className="space-y-4" data-library-downloads="">
-    <div className="flex items-center gap-3 border-b pb-4" data-downloads-summary="">
+    {files.length > 0 && <div className="flex items-center gap-3 border-b pb-4" data-downloads-summary="">
       <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-md border bg-muted text-muted-foreground"><HardDriveDownload className="size-[18px]" /></span>
       <div className="min-w-0">
         <p className="font-medium">{t("savedCount", { count: files.length })}</p>
-        {files.length > 0 && <p className="text-sm text-muted-foreground">{t("savedSize", { size: size(total) })}</p>}
+        <p className="text-sm text-muted-foreground">{t("savedSize", { size: size(total) })}</p>
       </div>
-    </div>
+    </div>}
     {!supported && <Alert role="status"><AlertDescription>{t("unsupported")}</AlertDescription></Alert>}
     <p className="sr-only" aria-live="polite">{notice}</p>
     {files.length === 0

@@ -20,6 +20,8 @@ const exported = {
     note_folders: "user_id",
     personal_prayers: "user_id",
     church_follows: "user_id",
+    community_post_saves: "user_id",
+    activity_reads: "user_id",
     home_churches: "user_id",
     catalog_progress: "user_id",
     catalog_reviews: "user_id",
