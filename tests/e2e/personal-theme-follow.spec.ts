@@ -17,6 +17,19 @@ test("personal pages follow the system theme live, and keep a chosen one", async
   await page.emulateMedia({ colorScheme: "light" });
   await expect(root).toHaveAttribute("data-theme", "light");
 
+  // A switch while the page is still loading (its scripts held back) shows once it has loaded.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route(/\/_next\/.*\.js/, async (route) => { await held; await route.continue(); });
+  await page.reload({ waitUntil: "commit" });
+  await expect(root).toHaveAttribute("data-theme", "light");
+  await page.emulateMedia({ colorScheme: "dark" });
+  release();
+  await expect(root).toHaveAttribute("data-theme", "dark");
+  await page.unroute(/\/_next\/.*\.js/);
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(root).toHaveAttribute("data-theme", "light");
+
   await page.evaluate(() => localStorage.setItem("harvest-color-mode", "light"));
   await page.reload();
   await expect(page.locator("[data-saved-phone]")).toBeVisible();
