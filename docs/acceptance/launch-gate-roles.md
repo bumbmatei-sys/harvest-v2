@@ -4,8 +4,8 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 885 |
-| Role matrix | 778 |
+| Explicit API methods | 894 |
+| Role matrix | 787 |
 | Not covered by ministry roles | 107 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
@@ -148,6 +148,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/resources` | GET | GET |
 | `/api/account/saved-posts` | GET, PUT | GET, PUT |
 | `/api/account/serving` | GET | GET |
+| `/api/account/serving/invitations` | GET, POST, PUT | GET, POST, PUT |
 | `/api/auth/[...all]` | GET, POST | — |
 | `/api/bible/books` | GET | — |
 | `/api/bible/chapter` | GET | — |
@@ -374,6 +375,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/cover` | GET | GET |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/events` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/follow-up` | GET, PATCH | GET, PATCH |
+| `/api/workspaces/[tenantId]/campaigns/[campaignId]/links` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/overview` | GET | GET |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/status` | POST | POST |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/summary` | GET | GET |
@@ -611,6 +613,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/link-in-bio/photo/cover/uploads/[fileId]/confirm` | POST | POST |
 | `/api/workspaces/[tenantId]/link-in-bio/publication` | POST | POST |
 | `/api/workspaces/[tenantId]/link-in-bio/visibility` | PUT | PUT |
+| `/api/workspaces/[tenantId]/linked-projects/[kind]/[targetId]` | GET | GET |
 | `/api/workspaces/[tenantId]/members` | PUT | PUT |
 | `/api/workspaces/[tenantId]/members/[userId]` | DELETE | — |
 | `/api/workspaces/[tenantId]/ministers` | GET | GET |
@@ -737,6 +740,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/social/summary` | GET | GET |
 | `/api/workspaces/[tenantId]/time-zone` | PATCH | PATCH |
 | `/api/workspaces/[tenantId]/volunteers` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/volunteers/invitations` | GET, POST, PUT | GET, POST, PUT |
 | `/api/workspaces/[tenantId]/volunteers/notifications` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/webhook-events` | GET | GET |
 

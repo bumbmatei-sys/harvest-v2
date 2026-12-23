@@ -1,6 +1,6 @@
 {
-  "id": "4ab78be6-1915-445e-9c29-8d7c6f2930c6",
-  "prevId": "0e60b4ea-21d3-4f54-b935-b042ac06ea05",
+  "id": "036360c0-0e9d-43ec-89ca-16016ccd5842",
+  "prevId": "de4d8ceb-e0d4-499a-adf9-5cc9c6f28e48",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -8971,6 +8971,274 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.campaign_links": {
+      "name": "campaign_links",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "campaign_id": {
+          "name": "campaign_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "course_id": {
+          "name": "course_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "file_id": {
+          "name": "file_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "doc_id": {
+          "name": "doc_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "article_id": {
+          "name": "article_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "form_id": {
+          "name": "form_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "contact_id": {
+          "name": "contact_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "campaign_links_created_by_users_id_fk": {
+          "name": "campaign_links_created_by_users_id_fk",
+          "tableFrom": "campaign_links",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "campaign_links_tenant_id_campaign_id_campaigns_tenant_id_id_fk": {
+          "name": "campaign_links_tenant_id_campaign_id_campaigns_tenant_id_id_fk",
+          "tableFrom": "campaign_links",
+          "tableTo": "campaigns",
+          "columnsFrom": [
+            "tenant_id",
+            "campaign_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "campaign_links_course_fk": {
+          "name": "campaign_links_course_fk",
+          "tableFrom": "campaign_links",
+          "tableTo": "catalog_items",
+          "columnsFrom": [
+            "tenant_id",
+            "course_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "campaign_links_file_fk": {
+          "name": "campaign_links_file_fk",
+          "tableFrom": "campaign_links",
+          "tableTo": "files",
+          "columnsFrom": [
+            "tenant_id",
+            "file_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "campaign_links_doc_fk": {
+          "name": "campaign_links_doc_fk",
+          "tableFrom": "campaign_links",
+          "tableTo": "docs",
+          "columnsFrom": [
+            "tenant_id",
+            "doc_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "campaign_links_article_fk": {
+          "name": "campaign_links_article_fk",
+          "tableFrom": "campaign_links",
+          "tableTo": "blog_posts",
+          "columnsFrom": [
+            "tenant_id",
+            "article_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "campaign_links_form_fk": {
+          "name": "campaign_links_form_fk",
+          "tableFrom": "campaign_links",
+          "tableTo": "forms",
+          "columnsFrom": [
+            "tenant_id",
+            "form_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "campaign_links_contact_fk": {
+          "name": "campaign_links_contact_fk",
+          "tableFrom": "campaign_links",
+          "tableTo": "contacts",
+          "columnsFrom": [
+            "tenant_id",
+            "contact_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "campaign_links_tenant_id_id_pk": {
+          "name": "campaign_links_tenant_id_id_pk",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "campaign_links_course": {
+          "name": "campaign_links_course",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "campaign_id",
+            "course_id"
+          ]
+        },
+        "campaign_links_file": {
+          "name": "campaign_links_file",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "campaign_id",
+            "file_id"
+          ]
+        },
+        "campaign_links_doc": {
+          "name": "campaign_links_doc",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "campaign_id",
+            "doc_id"
+          ]
+        },
+        "campaign_links_article": {
+          "name": "campaign_links_article",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "campaign_id",
+            "article_id"
+          ]
+        },
+        "campaign_links_form": {
+          "name": "campaign_links_form",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "campaign_id",
+            "form_id"
+          ]
+        },
+        "campaign_links_contact": {
+          "name": "campaign_links_contact",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "campaign_id",
+            "contact_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "campaign_link_one_target": {
+          "name": "campaign_link_one_target",
+          "value": "num_nonnulls(\"campaign_links\".\"course_id\", \"campaign_links\".\"file_id\", \"campaign_links\".\"doc_id\", \"campaign_links\".\"article_id\", \"campaign_links\".\"form_id\", \"campaign_links\".\"contact_id\") = 1"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.campaign_milestones": {
@@ -54449,7 +54717,24 @@
           "notNull": false
         }
       },
-      "indexes": {},
+      "indexes": {
+        "volunteer_assignments_user_idx": {
+          "name": "volunteer_assignments_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"volunteer_assignments\".\"user_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
       "foreignKeys": {
         "volunteer_assignments_tenant_id_slot_id_role_id_volunteer_slots_tenant_id_id_role_id_fk": {
           "name": "volunteer_assignments_tenant_id_slot_id_role_id_volunteer_slots_tenant_id_id_role_id_fk",
@@ -54485,19 +54770,17 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "volunteer_assignments_tenant_id_user_id_workspace_members_tenant_id_user_id_fk": {
-          "name": "volunteer_assignments_tenant_id_user_id_workspace_members_tenant_id_user_id_fk",
+        "volunteer_assignments_account_fk": {
+          "name": "volunteer_assignments_account_fk",
           "tableFrom": "volunteer_assignments",
-          "tableTo": "workspace_members",
+          "tableTo": "users",
           "columnsFrom": [
-            "tenant_id",
             "user_id"
           ],
           "columnsTo": [
-            "tenant_id",
-            "user_id"
+            "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "no action",
           "onUpdate": "no action"
         }
       },
@@ -54564,19 +54847,17 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "volunteer_availability_tenant_id_user_id_workspace_members_tenant_id_user_id_fk": {
-          "name": "volunteer_availability_tenant_id_user_id_workspace_members_tenant_id_user_id_fk",
+        "volunteer_availability_account_fk": {
+          "name": "volunteer_availability_account_fk",
           "tableFrom": "volunteer_availability",
-          "tableTo": "workspace_members",
+          "tableTo": "users",
           "columnsFrom": [
-            "tenant_id",
             "user_id"
           ],
           "columnsTo": [
-            "tenant_id",
-            "user_id"
+            "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "no action",
           "onUpdate": "no action"
         }
       },
@@ -54591,6 +54872,326 @@
         }
       },
       "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.volunteer_invitations": {
+      "name": "volunteer_invitations",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "role_id": {
+          "name": "role_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "slot_ids": {
+          "name": "slot_ids",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::uuid[]"
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "responded_at": {
+          "name": "responded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "send_count": {
+          "name": "send_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "accepted_by": {
+          "name": "accepted_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "invited_member_id": {
+          "name": "invited_member_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "volunteer_invitations_open": {
+          "name": "volunteer_invitations_open",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "role_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "email",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "coalesce(\"invited_member_id\", '')",
+              "asc": true,
+              "isExpression": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"volunteer_invitations\".\"status\" = 'pending'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "volunteer_invitations_email_idx": {
+          "name": "volunteer_invitations_email_idx",
+          "columns": [
+            {
+              "expression": "email",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"volunteer_invitations\".\"status\" = 'pending'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "volunteer_invitations_created_by_users_id_fk": {
+          "name": "volunteer_invitations_created_by_users_id_fk",
+          "tableFrom": "volunteer_invitations",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "volunteer_invitations_accepted_by_users_id_fk": {
+          "name": "volunteer_invitations_accepted_by_users_id_fk",
+          "tableFrom": "volunteer_invitations",
+          "tableTo": "users",
+          "columnsFrom": [
+            "accepted_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "volunteer_invitations_invited_member_id_users_id_fk": {
+          "name": "volunteer_invitations_invited_member_id_users_id_fk",
+          "tableFrom": "volunteer_invitations",
+          "tableTo": "users",
+          "columnsFrom": [
+            "invited_member_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "volunteer_invitations_role_fk": {
+          "name": "volunteer_invitations_role_fk",
+          "tableFrom": "volunteer_invitations",
+          "tableTo": "volunteer_roles",
+          "columnsFrom": [
+            "tenant_id",
+            "role_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "volunteer_invitations_tenant_id_id_pk": {
+          "name": "volunteer_invitations_tenant_id_id_pk",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "volunteer_invitations_token": {
+          "name": "volunteer_invitations_token",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token_hash"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "volunteer_invitation_member": {
+          "name": "volunteer_invitation_member",
+          "value": "\"volunteer_invitations\".\"invited_member_id\" is null or \"volunteer_invitations\".\"status\" = 'pending'"
+        },
+        "volunteer_invitation_email": {
+          "name": "volunteer_invitation_email",
+          "value": "(\"volunteer_invitations\".\"status\" = 'pending') = (\"volunteer_invitations\".\"email\" is not null) and \"volunteer_invitations\".\"email\" = lower(\"volunteer_invitations\".\"email\") and length(\"volunteer_invitations\".\"email\") between 3 and 254"
+        },
+        "volunteer_invitation_slots": {
+          "name": "volunteer_invitation_slots",
+          "value": "cardinality(\"volunteer_invitations\".\"slot_ids\") <= 20 and \"volunteer_invitations\".\"send_count\" between 0 and 4"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.volunteer_invite_blocks": {
+      "name": "volunteer_invite_blocks",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "volunteer_invite_blocks_tenant_id_workspaces_tenant_id_fk": {
+          "name": "volunteer_invite_blocks_tenant_id_workspaces_tenant_id_fk",
+          "tableFrom": "volunteer_invite_blocks",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "tenant_id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "volunteer_invite_blocks_account_id_users_id_fk": {
+          "name": "volunteer_invite_blocks_account_id_users_id_fk",
+          "tableFrom": "volunteer_invite_blocks",
+          "tableTo": "users",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "volunteer_invite_blocks_tenant_id_id_pk": {
+          "name": "volunteer_invite_blocks_tenant_id_id_pk",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "volunteer_invite_blocks_account": {
+          "name": "volunteer_invite_blocks_account",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "account_id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -54703,19 +55304,17 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "volunteer_requests_tenant_id_user_id_workspace_members_tenant_id_user_id_fk": {
-          "name": "volunteer_requests_tenant_id_user_id_workspace_members_tenant_id_user_id_fk",
+        "volunteer_requests_account_fk": {
+          "name": "volunteer_requests_account_fk",
           "tableFrom": "volunteer_requests",
-          "tableTo": "workspace_members",
+          "tableTo": "users",
           "columnsFrom": [
-            "tenant_id",
             "user_id"
           ],
           "columnsTo": [
-            "tenant_id",
-            "user_id"
+            "id"
           ],
-          "onDelete": "cascade",
+          "onDelete": "no action",
           "onUpdate": "no action"
         },
         "volunteer_requests_tenant_id_replacement_user_id_workspace_members_tenant_id_user_id_fk": {
@@ -55102,6 +55701,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "leader": {
           "name": "leader",
           "type": "boolean",
@@ -55150,9 +55755,122 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "volunteers_account_idx": {
+          "name": "volunteers_account_idx",
+          "columns": [
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"volunteers\".\"account_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "volunteers_open_user": {
+          "name": "volunteers_open_user",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "role_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"volunteers\".\"end_date\" is null and \"volunteers\".\"user_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "volunteers_open_contact": {
+          "name": "volunteers_open_contact",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "role_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "contact_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"volunteers\".\"end_date\" is null and \"volunteers\".\"contact_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "volunteers_open_account": {
+          "name": "volunteers_open_account",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "role_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"volunteers\".\"end_date\" is null and \"volunteers\".\"account_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
+        "volunteers_account_id_users_id_fk": {
+          "name": "volunteers_account_id_users_id_fk",
+          "tableFrom": "volunteers",
+          "tableTo": "users",
+          "columnsFrom": [
+            "account_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "volunteers_tenant_id_role_id_volunteer_roles_tenant_id_id_fk": {
           "name": "volunteers_tenant_id_role_id_volunteer_roles_tenant_id_id_fk",
           "tableFrom": "volunteers",
@@ -55223,11 +55941,11 @@
       "checkConstraints": {
         "volunteer_person": {
           "name": "volunteer_person",
-          "value": "num_nonnulls(\"volunteers\".\"user_id\", \"volunteers\".\"contact_id\") = 1"
+          "value": "num_nonnulls(\"volunteers\".\"user_id\", \"volunteers\".\"contact_id\", \"volunteers\".\"account_id\") = 1"
         },
         "volunteer_dates": {
           "name": "volunteer_dates",
-          "value": "\"volunteers\".\"end_date\" >= \"volunteers\".\"start_date\" and length(\"volunteers\".\"note\") <= 2000"
+          "value": "\"volunteers\".\"end_date\" >= \"volunteers\".\"start_date\" - 1 and length(\"volunteers\".\"note\") <= 2000"
         }
       },
       "isRLSEnabled": false

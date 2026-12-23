@@ -103,10 +103,10 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
     if (!result.ok) return result.error;
     done(t("recorded.gift", { amount: money(value.amountCents) })); return null;
   }
-  async function recordExpense(value: { amountCents: string; name: string; kind: string; date: string }, edit?: MoneyTransaction): Promise<FormResult> {
+  async function recordExpense(value: { amountCents: string; name: string; kind: string; date: string; key: string }, edit?: MoneyTransaction): Promise<FormResult> {
     const body = { amountCents: value.amountCents, spentOn: value.date, category: value.kind, description: value.name };
     const result = edit ? await request(`${api}/${projectId}/budget/expenses/${edit.id}`, { method: "PATCH", body: { ...body, version: edit.version } })
-      : await request(`${api}/${projectId}/budget/expenses`, { method: "POST", body });
+      : await request(`${api}/${projectId}/budget/expenses`, { method: "POST", headers: { "Idempotency-Key": `money.${value.key}` }, body });
     if (!result.ok) return result.error;
     done(t(edit ? "recorded.expenseUpdated" : "recorded.expense", { amount: money(value.amountCents) })); return null;
   }

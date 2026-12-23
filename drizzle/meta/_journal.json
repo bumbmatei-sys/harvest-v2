@@ -1963,6 +1963,34 @@
       "breakpoints": true
     },
     {
+      "idx": 295,
+      "version": "7",
+      "when": 1797992101000,
+      "tag": "0292_volunteer_stop_before_start",
+      "breakpoints": true
+    },
+    {
+      "idx": 296,
+      "version": "7",
+      "when": 1797992102000,
+      "tag": "0293_contact_links_erasure",
+      "breakpoints": true
+    },
+    {
+      "idx": 297,
+      "version": "7",
+      "when": 1797992103000,
+      "tag": "0294_invite_to_serve",
+      "breakpoints": true
+    },
+    {
+      "idx": 298,
+      "version": "7",
+      "when": 1797992104000,
+      "tag": "0295_campaign_links",
+      "breakpoints": true
+    },
+    {
       "idx": 315,
       "version": "7",
       "when": 1798007165110,
