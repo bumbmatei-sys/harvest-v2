@@ -71,6 +71,11 @@ for (const width of [390, 1440]) {
     await expect(drawer.getByRole("radio", { name: "Every week" })).toBeDisabled();
     await shots(page, "u07-repeat-schedule", width);
     await drawer.getByRole("button", { name: "Done" }).click();
+    // A draft changes all its dates as it is typed; which dates a change is for is asked once it is published.
+    await page.locator("[data-event-primary]").filter({ visible: true }).click();
+    await page.waitForURL(new RegExp(`/events/${id}$`));
+    await expect(page.locator("[data-event-team]")).toBeVisible();
+    await page.goto(`/workspaces/${tenant}/events/${id}/edit`);
 
     // A change to one date of a series asks which dates it is for.
     await page.locator("[data-event-row=when]").click();
@@ -86,7 +91,7 @@ for (const width of [390, 1440]) {
     await expect(sheet).toHaveCount(0);
 
     // "End series" is about the dates to come: one date is not offered, and nothing is cancelled by looking.
-    await page.goto(`/workspaces/${tenant}/events/${id}`);
+    await page.goto(`/workspaces/${tenant}/events/${id}/edit`);
     await page.locator("[data-event-menu]").filter({ visible: true }).click();
     await page.getByRole("menuitem", { name: "Change how it repeats" }).click();
     await page.getByRole("button", { name: "End series" }).click();

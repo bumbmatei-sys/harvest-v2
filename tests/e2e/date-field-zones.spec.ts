@@ -48,6 +48,14 @@ test.describe("a new event", () => {
       await expect(page).toHaveURL(/\/events\/[0-9a-f-]+\/edit$/);
       const id = page.url().split("/").at(-2)!;
       expect(await (await page.request.get(`/api/workspaces/${tenant}/events/${id}`)).json()).toMatchObject({ timeZone });
+      // The short form offers the same clock: at 12:30 UTC the next whole hour in that zone.
+      await page.clock.setFixedTime(new Date("2027-01-15T12:30:00Z"));
+      await page.goto(`/workspaces/${tenant}/home`);
+      const plus = page.locator("[data-phone-create]");
+      await expect.poll(() => plus.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps")))).toBe(true);
+      await plus.click();
+      await page.locator('[data-create-kind="event"]').click();
+      await expect(page.locator('[data-quick-create="event"]').getByLabel("Starts")).toHaveValue(named ? "15:00" : "05:00");
     });
   }
 });

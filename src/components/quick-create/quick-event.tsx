@@ -6,15 +6,15 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Textarea } from "@/components/ui/textarea";
 import { useMinistryTimeZone } from "@/components/crm/ministry-time-zone";
 import { useRequest } from "@/hooks/use-request";
-import { emptyFields } from "@/lib/event-form";
-import { fromLocalInput } from "@/lib/event-view";
+import { fromLocalInput, toLocalInput } from "@/lib/event-view";
 import { QuickField, QuickMore, QuickSheet } from "./quick-form";
 import { OpenEditorButton, useDraftSave } from "./use-draft-save";
 
-/** The next whole hour and the one after it, on the ministry's clock: the same start the event editor gives. */
+const pad = (value: number) => String(value).padStart(2, "0");
+/** The next whole hour and the one after it, on the ministry's clock. */
 function nextSlot(timeZone: string) {
-  const { startsAt, endsAt } = emptyFields(timeZone, new Date());
-  return { date: startsAt.slice(0, 10), start: startsAt.slice(11, 16), end: endsAt.slice(11, 16) };
+  const at = toLocalInput(new Date(Date.now() + 3_600_000).toISOString(), timeZone), hour = Number(at.slice(11, 13));
+  return { date: at.slice(0, 10), start: `${pad(hour)}:00`, end: `${pad((hour + 1) % 24)}:00` };
 }
 type Values = Record<string, string>;
 const dayAfter = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
