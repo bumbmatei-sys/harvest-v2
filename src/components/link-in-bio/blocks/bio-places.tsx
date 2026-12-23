@@ -30,7 +30,7 @@ export function BioPlaces({ title, places, onOpen, inert }: { title: string; pla
   // Times are the church's own wall clock, so they are formatted as they are; 1 January 2024 was a Monday.
   const weekday = (day: number) => new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, day)));
   const clock = (time: string) => new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(new Date(`2024-01-01T${time}:00Z`));
-  return <section aria-label={title || t("locationLabel")} className="space-y-3 rounded-xl border bg-card p-4 text-card-foreground" data-bio-places>
+  return <section aria-label={title || t("locationLabel")} className="space-y-3 rounded-2xl bg-card p-4 text-card-foreground shadow-soft" data-bio-places>
     {title && <h2 className="text-base font-semibold">{title}</h2>}
     {places.map((place, index) => <div key={`${place.name}-${index}`} className="flex flex-col gap-3 border-t pt-3 first-of-type:border-t-0 first-of-type:pt-0 @md:flex-row @md:items-start" data-bio-place>
       <MapPin className="hidden size-5 shrink-0 text-muted-foreground @md:block" aria-hidden="true" />

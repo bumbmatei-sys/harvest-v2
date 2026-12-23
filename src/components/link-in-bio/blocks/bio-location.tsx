@@ -7,7 +7,7 @@ import { mapsHref } from "@/lib/link-in-bio";
 /** Location: a labelled address row and an "Open in maps" button. No map is embedded and nothing is requested from a map service until the visitor taps. */
 export function BioLocation({ label, address, onOpen, inert }: { label: string; address: string; onOpen?: (event: React.MouseEvent) => void; inert?: { tabIndex?: number } }) {
   const t = useTranslations("LinkInBio.public");
-  return <section aria-label={label || t("locationLabel")} className="flex flex-col gap-3 rounded-xl border bg-card p-4 text-card-foreground @md:flex-row @md:items-center" data-bio-location>
+  return <section aria-label={label || t("locationLabel")} className="flex flex-col gap-3 rounded-2xl bg-card p-4 text-card-foreground shadow-soft @md:flex-row @md:items-center" data-bio-location>
     <MapPin className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
     <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{label || t("locationLabel")}</p><address className="whitespace-pre-line break-words text-sm not-italic text-muted-foreground">{address}</address></div>
     <a href={mapsHref(address)} target="_blank" rel="nofollow noopener noreferrer" {...inert} onClick={onOpen}

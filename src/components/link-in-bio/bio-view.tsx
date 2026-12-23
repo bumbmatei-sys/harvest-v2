@@ -1,11 +1,13 @@
 "use client";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { ClipboardList, ExternalLink, Users } from "lucide-react";
+import { CalendarDays, ClipboardList, ExternalLink, Heart, Link2, Play, Users } from "lucide-react";
+import { CardRow, CardRows, RowIcon } from "@/components/cards/rows";
+import { Button } from "@/components/ui/button";
 import { HostedSignup } from "@/components/newsletter/hosted-signup";
 import { SwipeTabs } from "@/components/swipe-tabs";
 import { bioIconComponents } from "@/components/link-in-bio/bio-icons";
-import { BioCover, BioHeader } from "@/components/link-in-bio/bio-header";
+import { PageCover, PageHeader } from "@/components/link-in-bio/page-header";
 import { BioMessageForm } from "@/components/link-in-bio/bio-message-form";
 import { WaysToGive } from "@/components/giving/ways-to-give";
 import { LessonVideoPlayer } from "@/components/catalog/lesson-video";
@@ -20,6 +22,7 @@ import { BioCountdown } from "@/components/link-in-bio/blocks/bio-countdown";
 import { BioGallery } from "@/components/link-in-bio/blocks/bio-gallery";
 import { BioShare } from "@/components/link-in-bio/blocks/bio-share";
 import { isLegacyTabId, messageNotice, type BioView, type BioViewBlock } from "@/lib/link-in-bio";
+import { cn } from "@/lib/utils";
 
 const host = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; } };
 function beacon(handle: string, block: string) {
@@ -41,7 +44,7 @@ function runs(blocks: BioViewBlock[]) {
  * one row of icons, main action), then the owner's tabs (swipeable on a phone, `SwipeTabs`) or a single page. Built from Harvest components and Tailwind; it sizes by its own container so the phone-framed preview and a real phone
  * stack the same way. `preview` makes every control inert (no navigation, no counting, no form posts) and takes the images from the editor.
  */
-export function BioPageView({ view, handle, preview = false, photoUrl = null, coverUrl = null, galleryUrls, shareUrl = "" }: { view: BioView; handle: string; preview?: boolean; shareUrl?: string; photoUrl?: string | null; coverUrl?: string | null;
+export function BioPageView({ view, handle, preview = false, photoUrl = null, coverUrl = null, galleryUrls, shareUrl = "", follow }: { view: BioView; handle: string; preview?: boolean; shareUrl?: string; photoUrl?: string | null; coverUrl?: string | null; /** The server's Follow button, on the live page. */ follow?: React.ReactNode;
   /** The editor's signed previews of gallery pictures, by id (the public page uses its own redirect). */
   galleryUrls?: Record<string, string | null> }) {
   const t = useTranslations("LinkInBio.public"), tn = useTranslations("LinkInBio");
@@ -53,27 +56,23 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
   const photo = photoUrl ?? (view.hasPhoto && !preview ? `/@${encodeURIComponent(handle)}/photo` : null);
   const cover = coverUrl ?? (view.hasCover && !preview ? `/@${encodeURIComponent(handle)}/banner` : null);
   const click = (id: string) => preview ? inert.onClick : () => beacon(handle, id);
-  const rowClass = "flex min-h-12 w-full items-center gap-3 px-4 py-3 text-left outline-none transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50";
 
   function row(item: BioViewBlock) {
-    if (item.type === "link" || item.type === "event") {
-      const Icon = item.type === "link" && item.icon ? bioIconComponents[item.icon] : null;
-      return <li key={item.id} data-bio-block={item.id}><a href={item.url} target="_blank" rel="nofollow noopener noreferrer ugc" className={rowClass} {...inert} onClick={click(item.id)} onAuxClick={preview ? undefined : () => beacon(handle, item.id)}>
-        {Icon && <Icon className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />}
-        <span className="min-w-0 flex-1">{item.type === "event" && <span className="block text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("eventLabel")}</span>}
-          <span className="block break-words text-base font-medium">{item.type === "link" ? item.label : item.title}</span>
-          <span className="block truncate text-xs text-muted-foreground">{item.type === "event" ? item.when : host(item.url)}</span></span>
-        <ExternalLink className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="sr-only">{t("openLink")}</span></a></li>;
+    const counted = { ...inert, onClick: click(item.id), onAuxClick: preview ? undefined : () => beacon(handle, item.id) };
+    const away = { target: "_blank", rel: "nofollow noopener noreferrer ugc" };
+    const extra = { "data-bio-block": item.id };
+    const opens = <span className="sr-only"> {t("openLink")}</span>;
+    if (item.type === "link") {
+      const video = /(^|\.)(youtube\.com|youtu\.be|vimeo\.com)$/.test(host(item.url));
+      return <CardRow key={item.id} extra={extra} level={2} lead={<RowIcon icon={item.icon ? bioIconComponents[item.icon] : video ? Play : Link2} tone={video ? "rose" : "blue"} />}
+        title={<>{item.label}{opens}</>} line={host(item.url)} link={{ href: item.url, ...away, ...counted }} />;
     }
-    if (item.type === "form") return <li key={item.id} data-bio-block={item.id}><a href={`/f/${item.slug}`} className={rowClass} {...inert} onClick={click(item.id)} onAuxClick={preview ? undefined : () => beacon(handle, item.id)}>
-      <ClipboardList className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-      <span className="min-w-0 flex-1 break-words text-base font-medium">{item.title}</span>
-      <span className="shrink-0 text-sm font-medium">{t("openForm")}</span></a></li>;
-    if (item.type === "community") return <li key={item.id} data-bio-block={item.id}><a href={`/communities/${item.slug}`} className={rowClass} {...inert} onClick={click(item.id)} onAuxClick={preview ? undefined : () => beacon(handle, item.id)}>
-      <Users className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
-      <span className="min-w-0 flex-1"><span className="block text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("communityLabel")}</span>
-        <span className="block break-words text-base font-medium">{item.name}</span>{item.tagline && <span className="block text-sm text-muted-foreground">{item.tagline}</span>}</span>
-      <span className="shrink-0 text-sm font-medium">{t("viewCommunity")}</span></a></li>;
+    if (item.type === "event") return <CardRow key={item.id} extra={extra} level={2} lead={<RowIcon icon={CalendarDays} tone="orange" />}
+      title={<>{item.title}{opens}</>} line={<><span className="sr-only">{t("eventLabel")} </span>{item.when}</>} link={{ href: item.url, ...away, ...counted }} />;
+    if (item.type === "form") return <CardRow key={item.id} extra={extra} level={2} lead={<RowIcon icon={ClipboardList} tone="green" />}
+      title={item.title} link={{ href: `/f/${item.slug}`, ...counted }} />;
+    if (item.type === "community") return <CardRow key={item.id} extra={extra} level={2} lead={<RowIcon icon={Users} tone="violet" />}
+      title={<><span className="sr-only">{t("communityLabel")} </span>{item.name}</>} line={item.tagline} link={{ href: `/communities/${item.slug}`, ...counted }} />;
     return null;
   }
   const open = (id: string) => preview ? inert.onClick : () => beacon(handle, id);
@@ -106,22 +105,35 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
   }
   const panel = (blocks: BioViewBlock[]) => {
     return <div className="space-y-4">
-      {runs(blocks).map((item) => Array.isArray(item) ? <section key={item[0].id} className="rounded-xl border bg-card text-card-foreground"><ul className="divide-y overflow-hidden rounded-xl">{item.map(row)}</ul></section>
+      {runs(blocks).map((item) => Array.isArray(item) ? <CardRows key={item[0].id}>{item.map(row)}</CardRows>
         : <div key={item.id} data-bio-block={item.id}>{block(item)}</div>)}
     </div>;
   };
 
   const tabbed = view.layout === "tabs" && view.tabs.length > 1;
 
+  // Give leads to the ministry's own giving page, where the page offers ways to give; the server adds what needs a visitor (Follow).
+  const gives = view.tabs.some((x) => x.blocks.some((item) => item.type === "giving"));
+  const buttons = (gives || follow) && <>
+    {gives && <Button asChild className="h-12 rounded-full text-base font-semibold"><a href={`/@${encodeURIComponent(handle)}/give`} {...inert}><Heart aria-hidden="true" />{t("give")}</a></Button>}
+    {follow}
+  </>;
+
   return <div className="@container w-full text-foreground" data-bio-page data-bio-layout={view.layout}>
-    {view.showCover && <BioCover cover={cover} />}
-    <div className="mx-auto w-full max-w-3xl space-y-5 px-4 pb-10">
-      <BioHeader view={view} photo={photo} preview={preview} Title={Title} />
-      <Body {...(preview ? {} : { id: "main-content" })} className="space-y-4">
-        {tabbed
-          ? <SwipeTabs value={active} onValueChange={setTab} label={t("tabs")} swipe={!preview} tabs={view.tabs.map((x) => ({ id: x.id, label: tabName(x), content: <div data-bio-tab={x.id}>{panel(x.blocks)}</div> }))} />
-          : view.tabs.map((x) => <div key={x.id} data-bio-tab={x.id}>{panel(x.blocks)}</div>)}
-      </Body>
+    <div className="mx-auto w-full max-w-5xl">
+      {view.showCover && <PageCover cover={cover} seed={handle} name={view.name} shareUrl={preview ? undefined : shareUrl} />}
+      {/* One column on a phone, a round sheet over the cover; on a wide screen the ministry stands beside what it shares. */}
+      <div className={cn("relative px-4 pb-10 @3xl:grid @3xl:grid-cols-[20rem_minmax(0,1fr)] @3xl:items-start @3xl:gap-8 @3xl:px-8", view.showCover && "-mt-6 rounded-t-[22px] bg-background @3xl:mt-0 @3xl:bg-transparent")}>
+        <div className={cn("@3xl:rounded-3xl @3xl:bg-card @3xl:p-6 @3xl:shadow-soft", view.showCover && "@3xl:relative @3xl:z-10 @3xl:-mt-20")}>
+          <PageHeader view={view} photo={photo} preview={preview} Title={Title}>{buttons || undefined}</PageHeader>
+        </div>
+        <Body {...(preview ? {} : { id: "main-content" })} className="mt-4 min-w-0 space-y-4 @3xl:mt-6">
+          {tabbed
+            ? <SwipeTabs value={active} onValueChange={setTab} label={t("tabs")} swipe={!preview} listClassName="h-13 w-full rounded-full p-1 [&>*]:h-11 [&>*]:flex-1 [&>*]:rounded-full" tabs={view.tabs.map((x) => ({ id: x.id, label: tabName(x), content: <div data-bio-tab={x.id} className="px-0.5 py-1">{panel(x.blocks)}</div> }))} />
+            : view.tabs.map((x) => <div key={x.id} data-bio-tab={x.id}>{panel(x.blocks)}</div>)}
+        </Body>
+      </div>
+      <p className="px-4 pb-8 text-center text-[13px] text-muted-foreground">{t("madeWith")}</p>
     </div>
   </div>;
 }
