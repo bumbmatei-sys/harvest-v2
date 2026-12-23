@@ -6746,6 +6746,7 @@
       "country": "Country"
     },
     "help": {
+      "resources": "Free resources",
       "getHelp": "Get help",
       "accounts": "Harvest accounts",
       "explore": "Explore Harvest",
@@ -9197,6 +9198,7 @@
       "unlink": "Remove link",
       "linkAddress": "Link address",
       "picture": "Picture",
+      "linkRefused": "This link can't be used",
       "linkPlaceholder": "https://",
       "addLink": "Add link",
       "quote": "Block quote",

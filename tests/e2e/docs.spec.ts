@@ -298,9 +298,13 @@ test("editor: title, autosave, formatting toolbar, slash menu, handles, pages tr
   await tool(page, "Link").click();
   await linkAddress.fill("javascript:alert(1)");
   await addLink.click();
+  // A refused address keeps the box open with the reason, so nothing typed is lost.
+  await expect(linkAddress).toHaveValue("javascript:alert(1)");
+  await expect(page.getByText("This link can't be used")).toBeVisible();
+  await expect(editor.locator("a")).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await expect(linkAddress).toBeHidden();
   await expect(editor).toBeFocused();
-  await expect(editor.locator("a")).toHaveCount(0);
   await page.keyboard.press("Control+a");
   await tool(page, "Link").click();
   await expect(linkAddress).toBeVisible();

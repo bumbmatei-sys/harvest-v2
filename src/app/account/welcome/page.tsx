@@ -91,7 +91,7 @@ export default async function Welcome({searchParams}:{searchParams:Promise<{from
   const applies=hasExtras||!owns?<>{profile.onboarding==="skipped"&&<Button asChild variant="outline" className="min-h-11"><Link href={setupHref}>{setup("finishSetup")}</Link></Button>}{source!=="/resources/start"&&<Button asChild variant="outline" className="min-h-11"><Link href={source} prefetch={false}>{t("return")}</Link></Button>}{!owns&&<Button asChild variant="ghost" className="min-h-11"><Link href="/workspaces/new" prefetch={false}>{start("startMinistry")}</Link></Button>}</>:null;
   return <DiscoverFrame signedIn tab="home" serves={Promise.resolve(serving!==null)} brand={t("personalBrand")} phoneHeader={<FreePhoneHeader {...phone}/>} headerClassName={freePhoneHeaderClass(phone.unified)}
    mainClassName={`pt-4 pb-10 lg:py-8 ${phoneDockPadding}`} after={<FreePhoneDock {...phone}/>}>
-   {await personalHome({userId:session.user.id,name:profile.name,title:t("welcomeTitle"),extras,hasExtras,phone,serving,desktop:{applies}})}
+   {await personalHome({userId:session.user.id,name:profile.name,title:(await getTranslations("ComponentsAppShell"))("phoneHome"),extras,hasExtras,phone,serving,desktop:{applies}})}
   </DiscoverFrame>;
  }
  return <PersonalAccount><PublicFrame personal notice={false} {...frame}><div className="max-lg:hidden">{welcome}</div><div className="lg:hidden">{await personalHome({userId:session.user.id,name:profile.name,title:t("welcomeTitle"),extras,hasExtras,phone,serving})}</div></PublicFrame></PersonalAccount>;

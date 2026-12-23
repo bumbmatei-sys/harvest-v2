@@ -36,7 +36,7 @@ test("desktop Home: the phone Home's content in the member shell, empty then fil
   await page.goto("/account/welcome");
 
   const home = page.locator("[data-personal-home-body]:visible");
-  await expect(page.getByRole("heading", { name: "Welcome to Harvest", level: 1 })).toHaveCount(1);
+  await expect(page.getByRole("heading", { name: "Home", exact: true, level: 1 })).toHaveCount(1);
   await expect(page.locator("[data-home-header]")).toContainText("Paul");
   await expect(home.locator("[data-home-church] a")).toHaveText("Find a church");
   await expect(home.locator('[data-home-group="favorites"]')).toBeVisible();

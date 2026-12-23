@@ -122,8 +122,8 @@ export function resolveUnifiedNavigation({ tenantId, role, audience, pathname, f
       const landing = live.findIndex((entry) => !entry.exitTo);
       // The desktop lists no phone-only page of the Store (they are chips on its pages), but their section stays the open one there.
       const chip = screen === "desktop" && sectionDef.id === "products" && sectionPageIds(sectionDef, "phone").some((id) => entries.some((entry) => entry.id === id && visibleTo(entry, role, audience, features) && entry.match(pathname)));
-            const under = sectionDef.also?.some((path) => pathname === `/workspaces/${tenantId}${path}` || pathname.startsWith(`/workspaces/${tenantId}${path}/`)) ?? false;
-            return { id: sectionDef.id, label: sectionDef.label, href: pages[Math.max(landing, 0)].href, active: chip || under || pages.some((page) => page.active), pages };
+      const under = sectionDef.also?.some((path) => pathname === `/workspaces/${tenantId}${path}` || pathname.startsWith(`/workspaces/${tenantId}${path}/`)) ?? false;
+      return { id: sectionDef.id, label: sectionDef.label, href: pages[Math.max(landing, 0)].href, active: under || chip || pages.some((page) => page.active), pages };
     }).filter((section): section is UnifiedSection => section !== null);
     if (!sections.length) return null;
     const remembered = sections.find((section) => section.id === last[def.id]);

@@ -50,7 +50,7 @@ export function PrivacyPanel({ shell, onOpen }: { shell: SettingsShell; onOpen: 
   const t = useTranslations("SettingsDialog.panels"), list = useTranslations("SettingsDialog.screens"), soon = useSoonRows();
   const permissions: SettingsListRow[] = [
     ...(shell.settings.rights ? [{ id: "rights", kind: "link" as const, icon: ShieldCheck, label: t("responsePreferences"), href: "/connect/rights" }] : soon(ShieldCheck, ["responsePreferences"])),
-    ...soon(HandHeart, ["servingDirectory"]), ...soon(Ban, ["blocked"]), ...soon(Link2, ["connectedApps"]),
+    ...soon(HeartHandshake, ["servingDirectory"]), ...soon(Ban, ["blocked"]), ...soon(Link2, ["connectedApps"]),
   ];
   return <div className="max-w-xl">
     <SettingsList groups={[
