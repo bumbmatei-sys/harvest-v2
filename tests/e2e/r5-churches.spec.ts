@@ -108,24 +108,32 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     expect(bodies.length).toBeGreaterThan(0);
     for (const body of bodies) expect(body).toContain('"point":{"latitude":35.9,"longitude":14.512}');
     await audit(page, "churches-drawer", "[data-church-drawer]");
-    // "Within" narrows the list to the chosen distance; the chapel 15 km north drops out and comes back.
-    const within = drawer.getByRole("navigation", { name: "Distance" }), farRow = rows.filter({ hasText: names.far });
+    // Distance is one of the filters once the person shared where they are; "Use my location" has done its job and leaves.
+    await expect(drawer.getByRole("button", { name: "Use my location" })).toHaveCount(0);
+    const filters = page.locator("[data-church-filters]"), grace = rows.filter({ hasText: names.grace }), hope = rows.filter({ hasText: names.hope }), farRow = rows.filter({ hasText: names.far });
     await expect(farRow).toHaveCount(1);
-    await within.getByRole("button", { name: /^(5 mi|10 km)$/ }).click();
-    await expect(farRow).toHaveCount(0);
-    await expect(rows.filter({ hasText: names.grace })).toBeVisible();
-    await within.getByRole("button", { name: "Any distance" }).click();
-    await expect(farRow).toHaveCount(1);
-    // The filters are asked of the database: only one church holds a service on Wednesday, in the list and on the map.
-    const filters = page.locator("[data-church-filters]");
     await chips.getByRole("button", { name: "Filters" }).click();
+    const within = filters.getByLabel("Distance");
+    await within.selectOption({ index: 1 });
+    await filters.getByRole("button", { name: "Done" }).click();
+    await expect(farRow).toHaveCount(0);
+    await expect(grace).toHaveCount(1);
+    await chips.getByRole("button", { name: "Filters 1" }).click();
+    await within.selectOption("");
+    // The filters are asked of the database: only one of these three holds a service on Wednesday (other specs list theirs in the same database).
     await filters.getByLabel("Denomination").selectOption("Baptist");
     await filters.getByLabel("Service day").selectOption("3");
     await audit(page, "churches-filters", "[data-church-filters]");
     await filters.getByRole("button", { name: "Done" }).click();
-    await expect(rows).toHaveCount(1);
-    await expect(rows).toContainText(names.grace);
-    await chips.getByRole("button", { name: "Filters (2 on)" }).click();
+    await expect(grace).toHaveCount(1);
+    await expect(hope).toHaveCount(0);
+    await expect(farRow).toHaveCount(0);
+    // With the list closed the map still says filters are on.
+    await page.keyboard.press("Escape");
+    await expect(map.getByRole("button", { name: "List · 2 filters on" })).toContainText("2");
+    await audit(page, "churches-map-filtered", "[data-church-map-all]");
+    await map.getByRole("button", { name: "List · 2 filters on" }).click();
+    await chips.getByRole("button", { name: "Filters 2" }).click();
     await filters.getByRole("button", { name: "Reset" }).click();
     await filters.getByRole("button", { name: "Done" }).click();
     await expect(farRow).toHaveCount(1);
@@ -147,10 +155,14 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await expect(map.locator("[data-church-none]")).toHaveCount(0);
 
     // Zooming the map on a phone offers the same search; its result opens in the drawer.
+    // Searching an area looks for what is there: a name typed before is cleared.
+    await page.getByRole("searchbox", { name: "Search churches" }).fill(names.grace);
+    await page.waitForTimeout(1200);
     await map.getByRole("button", { name: "Zoom in" }).click();
     await audit(page, "churches-search-area", "[data-church-map-all]");
     await map.getByRole("button", { name: "Search this area" }).click();
     await expect(drawer.getByRole("button", { name: "Show all churches" })).toBeVisible();
+    await expect(drawer.getByRole("searchbox", { name: "Search churches" })).toHaveValue("");
     await audit(page, "churches-area-results", "[data-church-drawer]");
     await drawer.getByRole("button", { name: "Show all churches" }).click();
     await page.keyboard.press("Escape");
@@ -305,4 +317,26 @@ test("a street map file that cannot be read leaves the list and a page that goes
   await expect(page.locator("[data-church-list]")).toBeVisible();
   await expect(page.locator("[data-church-map-all]")).toHaveCount(0);
   expect(open).toBe(0);
+});
+
+test("a filtered list that does not fit says so: Show more goes on until there are no more", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route("**/map-dev/city.pmtiles", (route) => route.fulfill({ status: 500 }));
+  // Made-up answers: five pages of one church each, so the list stops after the four it reads at a time.
+  const church = (n: number) => ({ ministryId: `00000000-0000-4000-8000-00000000000${n}`, name: `Paged Church ${n}`, distanceKm: null, fields: {}, locations: [] });
+  await page.route("**/api/public/churches/nearby", (route) => {
+    const after = (route.request().postDataJSON() as { after: { km: number } | null }).after?.km ?? 0;
+    return route.fulfill({ json: { items: [church(after + 1)], next: after + 1 < 5 ? { km: after + 1, id: church(after + 1).ministryId } : null } });
+  });
+  await signIn(page, `r5c-${randomUUID()}@example.invalid`);
+  await page.goto("/account/churches");
+  const list = page.locator("[data-church-list]"), rows = list.getByTestId("church-row"), more = list.getByRole("button", { name: "Show more" });
+  await expect(more).toHaveCount(0);
+  await list.getByRole("button", { name: "Filters" }).click();
+  await page.locator("[data-church-filters]").getByLabel("Service day").selectOption("7");
+  await page.locator("[data-church-filters]").getByRole("button", { name: "Done" }).click();
+  await expect(rows.filter({ hasText: "Paged Church" })).toHaveCount(4);
+  await more.click();
+  await expect(rows.filter({ hasText: "Paged Church" })).toHaveCount(5);
+  await expect(more).toHaveCount(0);
 });
