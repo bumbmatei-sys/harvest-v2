@@ -183,7 +183,7 @@ export const accountCases: MatrixCase<Ministries>[] = [
     verify: (text) => expect(JSON.parse(text)).toMatchObject({ collapsedGroups: [] }) },
   { path: "/api/account/home-prefs", method: "PUT", ...account, tables: [userProfiles],
     prepare: () => ({ body: { favorites: ["bible", "notes"] } }),
-    verify: (text) => expect(JSON.parse(text)).toEqual({ favorites: ["bible", "notes"], collapsedGroups: [] }) },
+    verify: (text) => expect(JSON.parse(text)).toEqual({ favorites: ["bible", "notes"], collapsedGroups: [], welcomeClosed: false }) },
   { path: "/api/account/profile", method: "GET", ...account,
     verify: (text, _, actor) => expect(JSON.parse(text)).toMatchObject({ email: email(actor.user!), name: actor.user }) },
   { path: "/api/account/profile", method: "PUT", ...account, tables: profileTables,

@@ -20,7 +20,7 @@ const unproven: Record<string, string> = {};
 const actions = ["select", "update", "delete"] as const;
 type Action = typeof actions[number];
 type Side = "a" | "b";
-type Column = { name: string; type: string; kind: string; required: boolean; ministry: boolean; person: boolean; writable: boolean; insertable: boolean };
+type Column = { name: string; type: string; kind: string; required: boolean; ministry: boolean; person: boolean; writable: boolean; insertable: boolean; generated: boolean };
 type Table = { name: string; grants: Record<Action, boolean>; columns: Column[] };
 
 const ministry = { a: randomUUID(), b: randomUUID() }, owner = { a: "isolation-owner-a", b: "isolation-owner-b" };
@@ -93,7 +93,8 @@ beforeAll(async () => {
       format_type(a.atttypid, null) = 'text' and (a.attname ~ '(^(user_id|account_id|owner_id|author_id|recipient_id|member_id|person_id|actor_id|reader_id|uploader_id|created_by|updated_by)|_user_id)$'
         or exists (select 1 from pg_constraint k where k.contype = 'f' and k.conrelid = c.oid and k.confrelid = 'public.users'::regclass and a.attnum = any (k.conkey))) as person,
       a.attgenerated = '' and a.attidentity <> 'a' and has_column_privilege('harvest_app', c.oid, a.attnum, 'UPDATE') as writable,
-      a.attgenerated = '' and has_column_privilege('harvest_app', c.oid, a.attnum, 'INSERT') as insertable
+      a.attgenerated = '' and has_column_privilege('harvest_app', c.oid, a.attnum, 'INSERT') as insertable,
+      a.attgenerated <> '' as generated
     from pg_class c join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
     join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
     join pg_type t on t.oid = a.atttypid
@@ -117,6 +118,8 @@ beforeAll(async () => {
       for (const side of ["a", "b"] as const) {
         const columns: string[] = [], values: string[] = [];
         for (const column of table.columns) {
+          // A generated column is filled by the database (home_pins.record_id).
+          if (column.generated) continue;
           const value = given[table.name]?.[column.name]
             ?? (column.ministry ? `'${ministry[side]}'` : column.person ? `'${owner[side]}'`
               : table.name === "workspace_members" && column.name === "role_id" ? "'owner'" : undefined);
