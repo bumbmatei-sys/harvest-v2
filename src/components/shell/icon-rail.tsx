@@ -13,7 +13,7 @@ export type RailItem = { id: string; icon: React.ComponentType<{ className?: str
 export type RailLabels = { navigation: string; /** The name of the pinned list when there is one. */ endNavigation?: string; comingSoon: string; /** The spoken name of a disabled item. */ soon: (name: string) => string; many: string; /** The spoken text of an item's count. */ badge: (item: RailItem) => string };
 
 /** One rail entry: a round icon button with its name under it, the whole block one link (founder, 22 Dec 2026). The open one is filled. */
-export const railEntry = "group/rail h-auto w-full group-data-[collapsible=icon]:size-auto! group-data-[collapsible=icon]:h-auto! group-data-[collapsible=icon]:w-full! group-data-[collapsible=icon]:px-0! group-data-[collapsible=icon]:py-0.5! flex-col items-center gap-1 overflow-visible rounded-xl p-0 py-0.5 text-xs font-normal text-muted-foreground hover:bg-transparent hover:text-foreground active:bg-transparent data-[active=true]:bg-transparent! data-[active=true]:font-medium data-[active=true]:text-foreground";
+export const railEntry = "group/rail h-auto w-full group-data-[collapsible=icon]:size-auto! group-data-[collapsible=icon]:h-auto! group-data-[collapsible=icon]:w-full! group-data-[collapsible=icon]:px-0! group-data-[collapsible=icon]:py-0.5! flex-col items-center gap-1 overflow-visible rounded-xl p-0 py-0.5 [@media(max-height:959px)]:gap-0.5 [@media(max-height:959px)]:py-0! text-xs font-normal text-muted-foreground hover:bg-transparent hover:text-foreground active:bg-transparent data-[active=true]:bg-transparent! data-[active=true]:font-medium data-[active=true]:text-foreground";
 /** The round button and the name of an entry. */
 export function RailFace({ icon, name, active = false, children }: { icon: React.ReactNode; name: string; active?: boolean; children?: React.ReactNode }) {
   return <>
@@ -27,7 +27,7 @@ export function RailFace({ icon, name, active = false, children }: { icon: React
 /** The kit's icon rail (round buttons, the open one filled) in an inset sidebar; shared by the community shell and the member shell. */
 export function IconRailSidebar({ items, endItems = [], isActive, label, home, labels, footer, ...props }: React.ComponentProps<typeof Sidebar> & { items: RailItem[]; /** Items pinned to the bottom of the rail (the profile). */ endItems?: RailItem[]; isActive: (item: RailItem) => boolean; label: (item: RailItem) => string; home: { href: string; label: string }; labels: RailLabels; /** Drawn under the pinned items. */ footer?: React.ReactNode }) {
   const list = (rows: RailItem[], name: string) => <nav aria-label={name}>
-    <SidebarMenu className="items-stretch gap-0.5 px-0.5">
+    <SidebarMenu className="items-stretch gap-0.5 px-0.5 [@media(max-height:959px)]:gap-0">
       {rows.map((item) => <SidebarMenuItem key={item.id}><RailLink item={item} active={isActive(item)} label={label} labels={labels} /></SidebarMenuItem>)}
     </SidebarMenu>
   </nav>;

@@ -24,8 +24,10 @@ export function ScrollFade({ current, className, children }: { /** The open entr
     const box = ref.current, open = box?.querySelector<HTMLElement>('[aria-current="page"]');
     if (!box || !open) return;
     const area = box.getBoundingClientRect(), row = open.getBoundingClientRect();
+    // Below the open entry there is room for one more, so its name is never in the fade and the next entry shows.
+    const below = Math.max(fade, row.height);
     if (row.top < area.top + fade) box.scrollTop -= area.top + fade - row.top;
-    else if (row.bottom > area.bottom - fade) box.scrollTop += row.bottom - (area.bottom - fade);
+    else if (row.bottom > area.bottom - below) box.scrollTop += row.bottom - (area.bottom - below);
   }, [current]);
   const mask = `linear-gradient(to bottom, ${edges.start ? "transparent" : "black"} 0, black ${fade}px, black calc(100% - ${fade}px), ${edges.end ? "transparent" : "black"} 100%)`;
   return <div ref={ref} data-scroll-fade="" data-fade-start={edges.start || undefined} data-fade-end={edges.end || undefined} style={{ maskImage: mask, WebkitMaskImage: mask }}
