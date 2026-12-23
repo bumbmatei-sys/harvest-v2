@@ -5,9 +5,10 @@ test("a map that cannot be downloaded leaves the Churches screen in place and ca
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   let fail = true;
-  await page.route("**/_next/static/chunks/**/*.js*", async (route) => {
+  // Only the map's own parts: a file whose address or own code names the pins' layer.
+  await page.route("**/_next/static/**/*.js*", async (route) => {
     const response = await route.fetch();
-    if (fail && (await response.text()).includes("maplibre")) return route.abort();
+    if (fail && (/maplibre/.test(route.request().url()) || (await response.text()).includes("data-church-cluster"))) return route.abort();
     await route.fulfill({ response });
   });
   await page.goto("/account/churches");

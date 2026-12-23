@@ -237,7 +237,8 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled, initial
       </Card>
       : <>
         {listingBusy && homeFolders.length === 0 && <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" role="status" aria-busy="true" aria-label={t("loading")}>{[0, 1, 2, 3].map((index) => <Skeleton key={index} className="h-20 rounded-xl" />)}</div>}
-        {homeFolders.length > 0 && <section aria-label={t("folders")} className="[[data-unified-phone]_&]:max-lg:hidden"><FolderCards folders={homeFolders} marked={marked} onOpen={openFolder} /></section>}
+        {/* Gone on a phone: hidden by the stylesheet until the page is ready, then not drawn at all (the list holds the folders). */}
+        {!flatPhone && homeFolders.length > 0 && <section aria-label={t("folders")} className="[[data-unified-phone]_&]:max-lg:hidden"><FolderCards folders={homeFolders} marked={marked} onOpen={openFolder} /></section>}
         <Card className={flatCard} data-testid="recent-files">
           <h2 className="sr-only hidden [[data-unified-phone]_&]:max-lg:block">{t("recent")}</h2>
           <CardHeader className="border-b py-4 [[data-unified-phone]_&]:max-lg:hidden"><CardTitle><h2>{t("recent")}</h2></CardTitle><CardAction><Button type="button" variant="outline" size="responsive" onClick={() => setBrowseAll(true)} data-testid="view-all">{t("viewAll")}</Button></CardAction></CardHeader>
@@ -247,7 +248,7 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled, initial
               pagination={flatPhone && phoneChip === "all" ? <>{moreButtons}</> : undefined} />
           </CardContent>
         </Card>
-        {harvestShown && <div className="[[data-unified-phone]_&]:max-lg:hidden"><StorageOverview files={harvestFiles} limit={HARVEST_LIMIT} /></div>}
+        {!flatPhone && harvestShown && <div className="[[data-unified-phone]_&]:max-lg:hidden"><StorageOverview files={harvestFiles} limit={HARVEST_LIMIT} /></div>}
       </>}
   </PhoneListHead>;
 }
