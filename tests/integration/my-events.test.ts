@@ -14,6 +14,7 @@ import type { EventItem } from "../../src/lib/event-view";
 import { withMemberRsvpWays, withRsvpWays } from "../../src/server/personal-rsvp";
 import { rsvpPublicEvent, setEventPublicPage } from "../../src/server/public-events";
 import { withUser } from "../../src/server/tenancy";
+import { changeMemberAccess } from "../../src/server/access";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
 
@@ -177,6 +178,35 @@ describe("my events", () => {
     await rsvpPublicEvent(f.db, people.outsider, handle, openSlug, { state: "going" });
     const theirs = (await withRsvpWays(f.db, people.outsider, (await personalEventList(f.db, people.outsider, "upcoming", Date.now()))!)).find((row) => row.event.id === open)!;
     expect(theirs.way).toEqual({ kind: "public", handle, slug: openSlug });
+  });
+
+  it("keeps the answer buttons from the ninth week of a weekly event on", async () => {
+    const weekly: string[] = [];
+    for (let week = 1; week <= 11; week++) {
+      const id = await event("Weekly study", { startsAt: when(week * 7 * 24 * 60), endsAt: when(week * 7 * 24 * 60 + 60) });
+      await setEventPlacement(f.db, people.owner, people.tenant, id, circle, true);
+      weekly.push(id);
+    }
+    const rows = await withMemberRsvpWays(f.db, people.owner, people.tenant, await Promise.all(weekly.map((id) => getEvent(f.db, people.owner, people.tenant, id))) as EventItem[]);
+    expect(rows.map((row) => row.way?.kind)).toEqual(Array(11).fill("community"));
+    // The last one takes an answer and its withdrawal.
+    await rsvpEvent(f.db, people.owner, people.tenant, weekly[10]!, { state: "going", expectedVersion: 0 });
+    await rsvpEvent(f.db, people.owner, people.tenant, weekly[10]!, { state: "not_going", expectedVersion: 1 });
+  });
+
+  it("offers a collaborator who manages communities no community answer to an event in no community", async () => {
+    await changeMemberAccess(f.db, people.owner, people.tenant, { userId: people.member, role: "collaborator", grants: { communities: "manage" } });
+    const id = await event("Staff room evening");
+    const [row] = await withMemberRsvpWays(f.db, people.member, people.tenant, [await getEvent(f.db, people.member, people.tenant, id) as EventItem]);
+    expect(row!.way).toBeNull();
+    await expect(rsvpEvent(f.db, people.member, people.tenant, id, { state: "going", expectedVersion: 0 })).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("answers nothing about another ministry's events", async () => {
+    const id = await event("Private rota");
+    await setEventPlacement(f.db, people.owner, people.tenant, id, circle, true);
+    const { rows: [row] } = await withUser(f.db, people.owner, (tx) => tx.execute<{ found: string[] }>(sql`select public.events_answerable(${people.other}::uuid, array[${id}::uuid]) as found`));
+    expect(row!.found).toEqual([]);
   });
 
   it("opens no direct read of registrations to the app role", async () => {

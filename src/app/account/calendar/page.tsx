@@ -21,13 +21,13 @@ export const metadata = { robots: { index: false, follow: false } };
 /** The signed-in person's own calendar: the events they are going to and their private reminders (only they can read or write the reminders; row-level security by user). */
 export default async function MyCalendar({ searchParams }: { searchParams: Promise<{ open?: string; day?: string; new?: string }> }) {
   if (!freeCatalogEnabled()) notFound();
-  const session = await pageSession("personal"), { open, day, new: startNew } = await searchParams;
+  const session = await pageSession("personal"), { open, day } = await searchParams;
   const create = await freeCreateOptions(getDb(), session.user.id);
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "library", page: "calendar", signedIn: true, name: session.user.name, returnTo: "/account/calendar", create, title: (await getTranslations("ComponentsAppShell"))("phoneApps.calendar") };
   const brand = (await getTranslations("Invitations"))("personalBrand");
   return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={cn(freePhoneHeaderClass(phone.unified), toolHeaderClass)}
     mainClassName={`pt-6 pb-10 lg:py-16 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
-    <PersonalCalendar clocks={await clockLocale(session.user.id)} openReminder={typeof open === "string" ? open : undefined} startDay={typeof day === "string" ? day : undefined} startNew={startNew === "1"} />
+    <PersonalCalendar clocks={await clockLocale(session.user.id)} openReminder={typeof open === "string" ? open : undefined} startDay={typeof day === "string" ? day : undefined} />
   </DiscoverFrame>;
 }

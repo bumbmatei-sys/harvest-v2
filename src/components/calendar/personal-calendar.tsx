@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { useRouter, useSearchParams } from "next/navigation";
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { addDays, dayOf, forgetNewItem, forgetOpenItem, isDay, reminderSavedEvent, stillAsked, localDay, localTime, sortItems, weekOf, windowAround, withinWindow, type CalendarItem } from "@/lib/personal-calendar";
+import { addDays, dayOf, withoutNewItem, forgetOpenItem, isDay, reminderSavedEvent, stillAsked, localDay, localTime, sortItems, weekOf, windowAround, withinWindow, type CalendarItem } from "@/lib/personal-calendar";
 import { request } from "@/hooks/use-request";
 import type { PersonalCalendar as Loaded } from "@/server/personal-calendar";
 import { ChipRow } from "@/components/discover/discover-chips";
@@ -29,7 +30,7 @@ type View = "day" | "week";
  * Week, and that day's (or week's) items: the events the person is going to and their private reminders. A reminder opens a sheet to mark it done or delete it; the plus
  * adds one. Events read through each joined community's member event list; reminders are the person's own (`/api/account/reminders`, row-level security by user).
  */
-export function PersonalCalendar({ openReminder, startDay, clocks = "en-US", startNew = false }: { /** Open the new-event form at once. */ startNew?: boolean; /** A reminder to show at once, on `startDay` (a link from Home, Saved or Activity). */ openReminder?: string; startDay?: string; /** The person's clock convention (`clockLocale`). */ clocks?: string } = {}) {
+export function PersonalCalendar({ openReminder, startDay, clocks = "en-US" }: { /** A reminder to show at once, on `startDay` (a link from Home, Saved or Activity). */ openReminder?: string; startDay?: string; /** The person's clock convention (`clockLocale`). */ clocks?: string } = {}) {
   const quick = useTranslations("QuickCreate"), t = useTranslations("MyCalendar"), locale = useLocale(), settings = useApplicationSettings("calendar");
   const [today, setToday] = useState<string | null>(null), [day, setDay] = useState<string | null>(startDay && isDay(startDay) ? startDay : null), [view, setView] = useState<View>("day");
   const [loaded, setLoaded] = useState<{ range: { from: string; to: string }; data: Loaded; stale: boolean } | "error" | null>(null);
@@ -39,7 +40,9 @@ export function PersonalCalendar({ openReminder, startDay, clocks = "en-US", sta
   const [editing, setEditing] = useState<{ id: string; version: number; title: string; day: string; time: string | null } | null>(null), [adding, setAdding] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   useEffect(() => { if (openKey === null) forgetOpenItem(); }, [openKey]);
   // The + sheet's "Personal event" opens the new-event form here.
-  useEffect(() => { const open = () => { if (startNew) { setAdding(true); forgetNewItem(); } }; open(); }, [startNew]);
+  // `?new=1` (the + menu's "Personal event") opens the form and is cleared through the router, so asking again opens it again.
+  const router = useRouter(), asked = useSearchParams().get("new") === "1";
+  useEffect(() => { const open = () => { if (!asked) return; setAdding(true); router.replace(withoutNewItem(window.location.href), { scroll: false }); }; open(); }, [asked, router]);
   useEffect(() => { const check = () => { if (openReminder && !stillAsked(openReminder)) setOpenKey(null); }; check(); }, [openReminder]);
   // The person's own calendar day is known only in the browser.
   useEffect(() => { const start = () => { const now = dayOf(new Date()); setToday(now); setDay((current) => current ?? now); }; start(); }, []);
