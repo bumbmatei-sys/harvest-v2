@@ -3219,3 +3219,14 @@ export const READING_THEMES = {
   black: { scheme: "dark", background: "#000000", foreground: "#e8e8e8", muted: "#a3a3a3", surface: "#1a1a1a", border: "#2e2e2e" },
 } as const;
 export type ReadingTheme = keyof typeof READING_THEMES;
+
+/**
+ * The calm cover's four landscapes (approved community drawings, 23 December 2026): the sky from top to horizon, the light in it, and four layers of land
+ * from far to near, each from its ridge down. A picture, so it keeps its colours in every palette; dark mode only dims it (globals.css).
+ */
+export const CALM_COVERS = {
+  dusk: { sky: ["#5b7fa6", "#c9b7b0", "#f3cfa4"], light: "#fff3dc", land: [["#8b93a8", "#cdbfb8"], ["#5d7189", "#98a3ab"], ["#35506a", "#5a7284"], ["#1f3548", "#142534"]] },
+  sea: { sky: ["#6394b4", "#a9c9d3", "#e6efe8"], light: "#fdfaf0", land: [["#86a7b8", "#bcd0d4"], ["#5b879c", "#8fb0bb"], ["#33637a", "#557f92"], ["#1d455a", "#123244"]] },
+  sand: { sky: ["#a9998c", "#e0c8aa", "#f7e2c0"], light: "#fff4de", land: [["#bfa18a", "#e0c9b0"], ["#a58468", "#c4a68a"], ["#826248", "#a18269"], ["#5b4132", "#422e23"]] },
+  green: { sky: ["#7c9a95", "#bdcdbe", "#eef0d8"], light: "#fbfbe6", land: [["#93a894", "#c4ceba"], ["#68866f", "#92a78d"], ["#416250", "#658068"], ["#29463a", "#1a3129"]] },
+} as const;
