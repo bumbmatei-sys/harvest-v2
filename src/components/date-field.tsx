@@ -31,6 +31,7 @@ export function DatePicker({ id, name, value, defaultValue, onChange, required, 
   const [own, setOwn] = useState(defaultValue ?? ""), [open, setOpen] = useState(false);
   const current = value ?? own, day = current ? fromIso(current) : undefined;
   const field = useRef<HTMLInputElement>(null);
+  const shown = useId();
   function choose(next: Date | undefined) {
     // The sheet asks before closing on a form whose fields changed: it hears of this one before the value moves.
     field.current?.dispatchEvent(new Event("beforeinput", { bubbles: true }));
@@ -42,9 +43,10 @@ export function DatePicker({ id, name, value, defaultValue, onChange, required, 
     <input ref={field} type="text" name={name} value={current} readOnly tabIndex={-1} className="hidden" />
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button id={id} type="button" variant="outline" disabled={disabled} data-date-field={current}
+        <Button id={id} type="button" variant="outline" disabled={disabled} data-date-field={current} aria-describedby={shown}
           className={cn("min-h-11 w-full justify-between font-normal lg:min-h-9", !day && "text-muted-foreground", className)}>
-          {day ? format.dateTime(day, { dateStyle: "medium" }) : t("pickDate")}
+          {/* A label names the button, so the chosen day is read as its description. */}
+          <span id={shown}>{day ? format.dateTime(day, { dateStyle: "medium" }) : t("pickDate")}</span>
           <CalendarIcon aria-hidden="true" className="text-muted-foreground" />
         </Button>
       </PopoverTrigger>
