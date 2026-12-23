@@ -85,9 +85,10 @@ test("shelf cards show the landing price, the sale and its last day in the item'
     await expect(sale).toContainText(`Sale ends ${day} ${month}`);
     await expect(rows.filter({ hasText: "Leading prayer" }).locator("[data-slot=card-price]")).toHaveText("€49");
     await expect(rows.filter({ hasText: "Foundations" }).locator("[data-slot=card-price]")).toHaveText("Free");
-    // The landing page shows the same amounts.
+    // The course page shows no price and no buy button while selling is off (founder's course page drawing); it says so in one line.
     await member.goto(`/courses/romans-together-${stamp}`);
-    await expect(member.locator("[data-slot=landing-buy-box]")).toContainText(/29\s+lei/);
+    await expect(member.getByRole("note").filter({ visible: true })).toHaveText("Paid courses are not open yet.");
+    await expect(member.locator("[data-course-page]")).not.toContainText("lei");
     await member.goto(`/communities/${slug}/classroom`);
   }
   await check(member, "classroom");

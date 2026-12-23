@@ -140,12 +140,8 @@ test("cover, lesson files, learner resources and the Discover switch", async ({ 
   learner.on("pageerror", (error) => errors.push(error.message));
   await signIn(learner);
   await learner.goto(`/courses/${slug}`);
-  const gallery = learner.locator("[data-slot=landing-gallery]");
-  await expect(gallery.locator("img[data-catalog-cover-image]").first()).toBeVisible();
-  await expect(gallery.getByRole("button", { name: /^Show image \d of 2$/ })).toHaveCount(2);
-  await expect(gallery.getByRole("button", { name: "Show image 1 of 2" })).toHaveAttribute("aria-current", "true");
-  await gallery.getByRole("button", { name: "Show image 2 of 2" }).click();
-  await expect(gallery.getByRole("button", { name: "Show image 2 of 2" })).toHaveAttribute("aria-current", "true");
+  await expect(learner.locator("[data-course-page] img[data-catalog-cover-image]").first()).toBeVisible();
+  await expect(learner.locator("[data-course-about] img")).toBeVisible();
   for (const target of [slug, plainSlug]) expect((await learner.request.post(`/api/catalog/${target}/enrolment`, { headers: { origin } })).status()).toBe(200);
   await learner.goto(`/courses/${slug}/learn`);
   await expect(learner.locator("img[data-catalog-cover-image]")).toBeVisible();

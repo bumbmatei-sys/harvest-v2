@@ -130,14 +130,10 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   await expect(anon.getByRole("heading", { name: "Pray daily", level: 1 })).toBeVisible();
   // At most one image: the plain cover, no gallery, arrows or thumbnails.
   await expect(anon.locator("[data-slot=landing-gallery]")).toHaveCount(0);
-  // The page ships a phone and a desktop tree (each also carries the subtitle and stats), so check the desktop one this 1440px visitor sees.
-  const desktop = anon.locator("[data-viewport=desktop]");
-  await expect(desktop.getByText("Learn to pray every day, in six weeks")).toBeVisible();
-  await expect(desktop.getByText("2 modules")).toBeVisible();
-  await expect(anon.getByText("Fewer than 5 have it")).toBeVisible();
+  await expect(anon.getByText("Learn to pray every day, in six weeks")).toBeVisible();
   await expect(anon.getByRole("heading", { name: "What's included", level: 2 })).toBeVisible();
   await expect(anon.getByRole("heading", { name: "Questions", level: 2 })).toBeVisible();
-  await expect(anon.getByRole("link", { name: "Sign in to enrol" })).toBeVisible();
+  await expect(anon.getByRole("link", { name: "Start for free" }).filter({ visible: true })).toBeVisible();
   await expect(anon.getByText(/checkout/i)).toHaveCount(0);
   // No reviews yet: no rating summary or star bars, only the empty line.
   await expect(anon.locator("[data-slot=landing-rating-summary]")).toHaveCount(0);
@@ -173,14 +169,12 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   await hydrated(anon);
   await shots(anon, "course-free");
 
-  // The priced course: price with the sale, the countdown, and the button turned off.
+  // The priced course while selling is off: no price, no countdown and no buy button, one line that it is not open.
   await anon.goto(`/courses/${paidSlug}`);
-  const box = anon.locator("[data-slot=landing-buy-box]");
-  await expect(box.getByText("$29")).toBeVisible();
-  await expect(box.getByText("$49")).toBeVisible();
-  await expect(box.getByText(/Sale ends in 2d/)).toBeVisible();
-  await expect(box.getByRole("button", { name: "Buy now" })).toBeDisabled();
-  await expect(box.getByText("Checkout opens soon.")).toBeVisible();
+  const paidPage = anon.locator("[data-course-page]");
+  await expect(paidPage.getByRole("note").filter({ visible: true })).toHaveText("Paid courses are not open yet.");
+  await expect(paidPage).not.toContainText("$29");
+  await expect(anon.getByRole("button", { name: "Buy now" })).toHaveCount(0);
   expect((await one.page.request.post(`/api/catalog/${paidSlug}/enrolment`, { headers: { origin } })).status()).toBe(404);
   await hydrated(anon);
   await shots(anon, "course-paid");
@@ -217,7 +211,8 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   // Before the author has anything public the line names the ministry; once the free course is approved in Discover, the author's name links to
   // their author page (0223), which opens.
   await anon.goto(`/courses/${slug}`);
-  await expect(anon.getByText("By Grace Community Church", { exact: true })).toBeVisible();
+  await expect(anon.getByRole("heading", { name: "Pray daily", level: 1 })).toBeVisible();
+  await expect(anon.locator("[data-course-teacher]")).toHaveCount(0);
   expect((await page.request.put("/api/account/profile", { headers: { origin }, data: { name: "Pastor Ruth Example", locale: null, cityRegion: null } })).ok()).toBe(true);
   const authorId = (await (await page.request.get("/api/auth/get-session")).json()).user.id as string, authorPage = `/creators/${tenant}/authors/${authorId}`;
   const listings = (await (await page.request.get(`${api}/discover/listings`)).json()) as { items: { id: string; version: number }[] };
@@ -226,22 +221,19 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   expect(listing.status(), "opt in").toBeLessThan(300);
   const reviewer = await discoverAdmin();
   try { expect(await reviewer.decide("course", course.id, "approve")).toBe("approved"); } finally { await reviewer.end(); }
-  // Still the ministry: the author has not said yes to being shown.
+  // Still no teacher: the author has not said yes to being shown.
   await anon.goto(`/courses/${slug}`);
-  await expect(anon.getByText("By Grace Community Church", { exact: true })).toBeVisible();
+  await expect(anon.locator("[data-course-teacher]")).toHaveCount(0);
   for (const data of [{ own: { shown: true, line: "" } }, { authorUserId: authorId }]) expect((await page.request.put(`${api}/catalog/${course.id}/author`, { headers: { origin }, data })).ok(), "author").toBe(true);
   await anon.goto(`/courses/${slug}`);
-  const byline = anon.getByRole("list", { name: "Creator" }).getByRole("link", { name: "Pastor Ruth Example" });
-  await expect(byline).toHaveAttribute("href", `/courses/${slug}/author`);
-  // Phones show the compact product page (FA-5): its creator row links to the creator page with a 44px tap target.
+  const teacher = anon.locator("[data-course-teacher]");
+  await expect(teacher).toContainText("Pastor Ruth Example");
+  await expect(teacher).toHaveAttribute("href", `/courses/${slug}/author`);
   await anon.setViewportSize({ width: 390, height: 844 });
-  const creatorRow = anon.locator("[data-catalog-phone-creator]");
-  await expect(creatorRow).toHaveAttribute("href", `/courses/${slug}/author`);
-  const target = await creatorRow.boundingBox();
-  expect(target && target.height >= 43.5 && target.width >= 43.5, "creator link 44px").toBe(true);
+  await expect(teacher).toBeVisible();
+  await expect.poll(async () => (await teacher.boundingBox())?.height ?? 0, { message: "teacher link 44px" }).toBeGreaterThanOrEqual(43.5);
   await anon.setViewportSize({ width: 1440, height: 900 });
-  await expect(byline).toBeVisible();
-  await byline.click();
+  await teacher.click();
   await expect(anon).toHaveURL(new RegExp(`/courses/${slug}/author$`));
   await expect(anon.getByRole("heading", { name: "Pastor Ruth Example", level: 1 })).toBeVisible();
   // The older address answers for the same yes.

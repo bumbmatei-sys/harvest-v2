@@ -65,7 +65,7 @@ test("a person finds a church, connects, takes its free course and is invited to
     // Join the free course. The church page does not list courses yet, so the person arrives by the course's own link.
     await person.goto(`/courses/${slug}`);
     await hydrated(person);
-    await person.getByRole("button", { name: "Enrol for free" }).filter({ visible: true }).first().click();
+    await person.getByRole("button", { name: "Start for free" }).filter({ visible: true }).first().click();
     await person.waitForURL(`**/courses/${slug}/learn`);
     await hydrated(person);
     const courseScreen = person.locator("[data-phone-course]");

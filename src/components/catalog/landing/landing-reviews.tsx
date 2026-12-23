@@ -11,24 +11,24 @@ import { LandingReviewCard } from "./landing-review-card";
 /** The reviews section: header, the rating summary with the star bars (customer-reviews6), then the review cards (customer-reviews5) in the kit's two-column grid, six at first with the products/[id]
  * list's Load more button for the rest, and the caller's review form. */
 const page = 6;
-export function LandingReviews({ reviews, rating, form }: { reviews: LandingReview[]; rating: PublicLanding["rating"]; form?: React.ReactNode }) {
+export function LandingReviews({ reviews, rating, form, compact }: { reviews: LandingReview[]; rating: PublicLanding["rating"]; form?: React.ReactNode; /** The course page: a plain heading and one column. */ compact?: boolean }) {
   const r = useTranslations("CatalogLanding.reviews");
   const [shown, setShown] = useState(page);
   return (
     <section className="w-full" aria-labelledby="landing-reviews" id="reviews">
       <div>
-        <header className="mb-10 space-y-3">
-          <Badge variant="outline">
+        <header className={compact ? "mb-3" : "mb-10 space-y-3"}>
+          {!compact && <Badge variant="outline">
             <span className="bg-primary size-2 rounded-full" aria-hidden />
             {r("badge")}
-          </Badge>
-          <h2 id="landing-reviews" className="text-3xl leading-tight font-bold md:text-4xl">
+          </Badge>}
+          <h2 id="landing-reviews" className={compact ? "text-lg font-semibold tracking-tight" : "text-3xl leading-tight font-bold md:text-4xl"}>
             {r("title")}
           </h2>
         </header>
         <div className="mb-6 empty:hidden"><LandingRatingSummary rating={rating} /></div>
 
-        {reviews.length === 0 ? <p className="text-muted-foreground">{r("empty")}</p> : <div className="grid gap-4 md:grid-cols-2">
+        {reviews.length === 0 ? <p className="text-muted-foreground">{r("empty")}</p> : <div className={compact ? "grid gap-3" : "grid gap-4 md:grid-cols-2"}>
           {reviews.slice(0, shown).map((review, i) => (
             <LandingReviewCard key={i} review={review} />
           ))}

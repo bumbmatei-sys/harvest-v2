@@ -67,9 +67,9 @@ test("a course's author: own switch, byline, author page", async ({ browser }) =
   const read = await (await page.request.get(`/api/workspaces/${tenant}/catalog/${made.id}`)).json() as { version: number };
   expect((await page.request.put(`/api/workspaces/${tenant}/catalog/${made.id}/state`, { headers: { origin }, data: { version: read.version, state: "published" } })).status()).toBe(200);
   await page.goto(`/courses/${slug}`);
-  await expect(page.locator("[data-catalog-phone-creator]")).toContainText("Pastor");
+  await expect(page.locator("[data-course-teacher]")).toContainText("Pastor");
   await shot("course-page");
-  await page.locator("[data-catalog-phone-creator]").click();
+  await page.locator("[data-course-teacher]").click();
   await expect(page).toHaveURL(new RegExp(`/courses/${slug}/author$`));
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Anna Meyer");
   await expect(page.getByRole("link", { name: /Foundations of faith/ }).first()).toBeVisible();
@@ -85,6 +85,7 @@ test("a course's author: own switch, byline, author page", async ({ browser }) =
   await expect(page.locator("[data-preview-by]").first()).toHaveText("By Grace Community Church");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/courses/${slug}`);
-  await expect(page.locator("[data-catalog-phone-creator]")).not.toContainText("Anna Meyer");
+  await expect(page.locator("[data-course-page]")).toBeVisible();
+  await expect(page.locator("[data-course-teacher]")).toHaveCount(0);
   await context.close();
 });

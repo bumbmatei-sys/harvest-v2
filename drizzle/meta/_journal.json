@@ -2073,6 +2073,13 @@
       "when": 1798053219121,
       "tag": "0323_author_consent",
       "breakpoints": true
+    },
+    {
+      "idx": 324,
+      "version": "7",
+      "when": 1798054540850,
+      "tag": "0324_course_outline",
+      "breakpoints": true
     }
   ]
 }

@@ -7,7 +7,10 @@ import { getDb } from "@/db/client";
 import { optionalSession } from "@/server/page-session";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { getCatalogContent, getPublicCatalogItem } from "@/server/free-catalog";
-import { publicLanding } from "@/server/catalog-landing";
+import { publicLanding, publicOutline } from "@/server/catalog-landing";
+import { moreFromCreator } from "@/server/creator-page";
+import { CoursePage } from "@/components/catalog/course-page/course-page";
+import { appOrigin } from "@/lib/site-address";
 import { publicAuthor } from "@/server/authors";
 import { authorPagePath } from "@/components/catalog/author-page";
 import { displayPrice } from "@/lib/catalog-landing";
@@ -112,6 +115,27 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
   // In the ministry app the title block leads (founder, 6 Dec 2026); the ministry's name is in its "By" line.
   if (base) return <div className="min-w-0" data-catalog-ministry="">{page}</div>;
   // Phones (FA-5, founder 11 Dec 2026): the compact full-screen product page of the free app's prototype, with no top pill, dock or site footer; from 1024px the landing.
+  if (kind === "course") {
+    const cp = await getTranslations("CoursePage");
+    const [outline, others] = await Promise.all([publicOutline(getDb(), slug, session?.user.id), moreFromCreator(getDb(), slug, { limit: "4" }).catch(missing)]);
+    // One action: go on for someone who has it, start for a free course, and one plain line for a priced one (selling is off: no price, no buy button).
+    const start = done
+      ? <Button asChild className="min-h-12 w-full rounded-full"><Link href={done.href}>{t(done.started ? "continue" : "start")}</Link></Button>
+      : paid ? <p className="py-2 text-center text-sm text-muted-foreground" role="note">{cp("closed")}</p>
+        : <div className="[&_[data-slot=button]]:min-h-12 [&_[data-slot=button]]:rounded-full"><EnrolButton slug={slug} kind="course" signedIn={Boolean(session)} signInHref={signIn} label={cp("start")} /></div>;
+    const course = <CoursePage slug={slug} landing={landing} lessons={outline} hasCover={Boolean(item.hasCover)} price={paid ? "closed" : "free"} more={others?.items ?? []}
+      link={`${appOrigin()}${here}`} backHref={base ?? "/discover"} reviewForm={reviewForm} action={start}
+      progress={done ? <div className="space-y-2" data-course-progress=""><p className="text-sm text-muted-foreground">{t("enrolled")}</p>
+        <Progress value={done.percent} aria-label={t("percentComplete", { percent: done.percent })} />
+        <p className="text-sm font-medium tabular-nums">{t("percentComplete", { percent: done.percent })}</p>
+        <Button asChild variant="outline" className="min-h-11 rounded-full"><Link href="/account/notes" prefetch={false}>{t("myNotes")}</Link></Button></div> : undefined} />;
+    if (base) return <div className="min-w-0" data-catalog-ministry="">{course}</div>;
+    return <DiscoverFrame signedIn={Boolean(session)} tab={mine ? "library" : "discover"} brand={brand} pageHeader={<LandingNav host={landing.host} signInHref={session ? null : signIn} />}
+      headerClassName="max-lg:hidden" mainClassName="pt-1 pb-0 lg:py-8" footerClassName="max-lg:hidden"
+      footer={<div className="flex flex-wrap items-center justify-between gap-3"><p className="font-medium text-foreground">{l("footer.creator", { host: landing.host })}</p><p>{l("footer.soldBy", { host: landing.host })}</p></div>}>
+      {course}
+    </DiscoverFrame>;
+  }
   const data: PhoneProductData = { kind, title: landing.title, intro: landing.subtitle || landing.summary, host: landing.host,
     author: landing.shownAuthor ?? null,
     creatorHref: landing.shownAuthor ? authorPagePath(kind, slug) : landing.author ? `/creators/${landing.author.tenantId}` : null, coverSrc: item.hasCover ? publicCoverSrc(slug) : null,
