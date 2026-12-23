@@ -201,12 +201,16 @@
     /* A reading theme's surface is close to its own header, so its segments are a shade of its text colour instead. */
     :root[data-phone-curve][data-reading-theme]:not([data-reading-theme="app"]) [data-reader-top].phone-header-curve { --hv-segment: color-mix(in srgb, var(--reading-fg) 11%, var(--phone-header-bg)); }
     :root[data-phone-curve] .phone-header-curve [data-round]::before { inset: 0 !important; border: 0 !important; border-radius: 9999px !important; background: var(--hv-segment) !important; box-shadow: none !important; }
-    :root[data-phone-curve] .phone-header-curve .phone-actions { flex-shrink: 0; gap: 2px; --hv-seg: 44px; }
+    :root[data-phone-curve] :is(.phone-header-curve, [data-browser-bar]) .phone-actions { flex-shrink: 0; gap: 2px; --hv-seg: 44px; }
     /* The outer ends take half the height, not 9999px: radii that add up to more than a side make the browser shrink every corner, which flattened the 8px inner ones. */
-    :root[data-phone-curve] .phone-header-curve .phone-actions > * { position: relative; display: flex; align-items: center; justify-content: center; min-width: var(--hv-seg); height: var(--hv-seg); margin: 0 !important; border: 0 !important; border-radius: 8px !important; background: var(--hv-segment) !important; }
-    :root[data-phone-curve] .phone-header-curve .phone-actions > *::before { display: none; }
-    :root[data-phone-curve] .phone-header-curve .phone-actions > :first-child { border-start-start-radius: calc(var(--hv-seg) / 2) !important; border-end-start-radius: calc(var(--hv-seg) / 2) !important; }
-    :root[data-phone-curve] .phone-header-curve .phone-actions > :last-child { border-start-end-radius: calc(var(--hv-seg) / 2) !important; border-end-end-radius: calc(var(--hv-seg) / 2) !important; }
+    :root[data-phone-curve] :is(.phone-header-curve, [data-browser-bar]) .phone-actions > * { position: relative; display: flex; align-items: center; justify-content: center; min-width: var(--hv-seg); height: var(--hv-seg); margin: 0 !important; border: 0 !important; border-radius: 8px !important; background: var(--hv-segment) !important; }
+    :root[data-phone-curve] :is(.phone-header-curve, [data-browser-bar]) .phone-actions > *::before { display: none; }
+    :root[data-phone-curve] :is(.phone-header-curve, [data-browser-bar]) .phone-actions > :first-child { border-start-start-radius: calc(var(--hv-seg) / 2) !important; border-end-start-radius: calc(var(--hv-seg) / 2) !important; }
+    :root[data-phone-curve] :is(.phone-header-curve, [data-browser-bar]) .phone-actions > :last-child { border-start-end-radius: calc(var(--hv-seg) / 2) !important; border-end-end-radius: calc(var(--hv-seg) / 2) !important; }
+    /* The Office browser's toolbar uses the header's joined buttons on the sheet. */
+    :root[data-phone-curve] [data-browser-bar] { --hv-segment: color-mix(in srgb, var(--foreground) 9%, var(--background)); }
+    :root[data-phone-curve]:not([data-theme="dark"]) [data-browser-bar] { --hv-segment: var(--card); }
+    [data-browser-bar] .phone-actions svg { width: 21px; height: 21px; stroke-width: 1.75; }
     /* A header that ends at its title row keeps the same room above the curve as one that ends in a search; a list screen's search supplies it itself. */
     :root[data-phone-curve] .phone-header-curve:has([data-phone-header-row]):not(:has([data-phone-search-row])):not(:has(~ main [data-phone-list-head] [data-phone-slot="lead"], ~ main [data-phone-list-head] > [data-phone-slot="actions"], ~ main [data-phone-list-head] > [data-phone-flat] > [data-phone-slot="actions"], ~ main [data-phone-list-head] > [data-phone-flat] > [data-phone-flat] > [data-phone-slot="actions"])) { padding-bottom: 12px !important; }
     /* A personal list without the band (Churches, Saved, Prayer: the frame is not a list shell) keeps the same 12px under its buttons. */

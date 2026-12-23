@@ -50,7 +50,7 @@ test("Discover on a phone: every section with real rows, chips, ••• and se
       const profile = await owner.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version: 0, published: true, fields: { name: { value: label, visibility: "public" } },
         locations: [{ name: "Main", address1: "1 Example Road", city, region: "Florida", country: "GB", serviceTimes: [times], primary: true, visibility: "public" }] } });
       expect(profile.ok(), await profile.text()).toBe(true);
-      expect((await owner.request.put(`/api/workspaces/${tenant}/church-directory`, { headers, data: { optedIn: true } })).ok()).toBe(true);
+      expect((await owner.request.put(`/api/workspaces/${tenant}/church-directory`, { headers, data: { optedIn: true, publicVenues: true } })).ok()).toBe(true);
       await admin.q("update church_directory_entries set verified_at = now() where tenant_id = $1", [tenant]);
       owners.push({ page: owner, tenant, name: label });
     }

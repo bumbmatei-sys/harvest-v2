@@ -12,7 +12,8 @@ import {
   InputGroupInput,
   InputGroupText,
 } from "@/components/ui/input-group";
-import { addressFieldText, browserAddress, typedScheme } from "@/lib/office/browser";
+import { addressFieldText, browserAddress, browserHost, typedScheme } from "@/lib/office/browser";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 
 /**
@@ -32,6 +33,9 @@ export function AddressBar({ address, bookmarked, onLoad, onToggleBookmark, busy
   // The https:// prefix hides while the text carries its own scheme (an http address, or a pasted full address), so no scheme shows twice.
   const prefixed = !typedScheme(query);
 
+  // Phones show only the site's name, centred, until the field is used.
+  const [typing, setTyping] = React.useState(false), phone = useIsMobile();
+  const siteName = phone && !typing && !error && address && query === addressFieldText(address) ? browserHost(address) : null;
   return (
     <form
       className={cn("grid min-w-0 flex-1 gap-1", className)}
@@ -46,17 +50,19 @@ export function AddressBar({ address, bookmarked, onLoad, onToggleBookmark, busy
         onLoad(next);
       }}
     >
-      <InputGroup className="shadow-soft h-9 rounded-full bg-card max-lg:h-11" data-testid="browser-address">
-        {prefixed && (
+      <InputGroup className="shadow-soft h-9 rounded-full bg-card max-lg:h-[45px] max-lg:pr-1!" data-testid="browser-address">
+        {prefixed && !siteName && (
           <InputGroupAddon>
             <InputGroupText data-testid="browser-address-scheme">{t("httpsPrefix")}</InputGroupText>
           </InputGroupAddon>
         )}
         <InputGroupInput
-          value={query}
+          value={siteName ?? query}
+          onFocus={() => setTyping(true)}
+          onBlur={() => setTyping(false)}
           onChange={(event) => { setQuery(event.target.value); if (error) setError(false); }}
           placeholder={t("addressPlaceholder")}
-          className={cn(prefixed && "pl-0.5!", "max-lg:h-11")}
+          className={cn("max-lg:h-11", prefixed && !siteName && "pl-0.5!", siteName && "pl-11! text-center")}
           aria-label={t("address")}
           aria-invalid={error || undefined}
           aria-describedby={error ? errorId : undefined}
@@ -81,7 +87,7 @@ export function AddressBar({ address, bookmarked, onLoad, onToggleBookmark, busy
           </InputGroupButton>
         </InputGroupAddon>
       </InputGroup>
-      {error && <p id={errorId} role="alert" className="text-destructive px-3 text-sm" data-testid="browser-address-error">{t("addressError")}</p>}
+      {error && <p id={errorId} role="alert" className="text-destructive px-3 text-sm max-lg:absolute max-lg:top-full max-lg:left-0" data-testid="browser-address-error">{t("addressError")}</p>}
     </form>
   );
 }
