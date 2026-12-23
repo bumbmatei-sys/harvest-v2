@@ -35,6 +35,7 @@ import { withUser } from "../../src/server/tenancy";
 import { exportMyData } from "../../src/server/your-data";
 import { testDatabase } from "../database";
 import { createLegacyWorkspace } from "../helpers/legacy-workspace";
+import { callAs } from "../helpers/definer-call";
 
 const sender = "referral-sender", receiver = "referral-receiver", admin = "referral-recipient-admin";
 const liaison = "referral-liaison", colleague = "referral-colleague", member = "referral-member";
@@ -582,4 +583,15 @@ it("adds a referral to the CRM from the function only for the receiving ministry
   for (const [user, tenantId] of [[stranger, receiving], [stranger, other], [liaison, other], [sender, sending], [member, sending]]) {
     expect([user, await ask(user, tenantId)]).toEqual([user, false]);
   }
+});
+
+it("its referral functions answer only the receiving church's own liaison, even when called straight from the database", async () => {
+  const { referral } = await submit();
+  const read = sql`select public.church_referral_action(${receiving}::uuid, ${referral.id}::uuid, 'read', null, false) as result`;
+  const notices = sql`select public.church_referral_notifications(${receiving}::uuid, null) as result`;
+  const answer = async (user: string, query: typeof read) => (await callAs<{ result: unknown }>(f.db, { user, ministry: receiving }, query))[0].result;
+  expect(await answer(liaison, read)).not.toBeNull();
+  expect(Array.isArray(await answer(liaison, notices))).toBe(true);
+  expect(await answer(stranger, read)).toBeNull();
+  expect(await answer(stranger, notices)).toBeNull();
 });

@@ -9,6 +9,7 @@ import { listContacts } from "../../src/server/contacts";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { changeVolunteerRoster, getVolunteerRoster, volunteerNotifications } from "../../src/server/volunteer-roster";
 import { withTenant, withUser } from "../../src/server/tenancy";
+import { callAs } from "../helpers/definer-call";
 
 const owner = "roster-owner", admin = "roster-admin", member = "roster-member", otherMember = "roster-substitute", viewer = "roster-viewer";
 const outsider = "roster-outsider", third = "roster-third";
@@ -284,4 +285,11 @@ it("records one tenant-scoped audit event for each roster command that writes", 
   const outside = await withTenant(f.db, outsider, other, "workspace:read", tx =>
     tx.execute(sql`select id from audit_logs where tenant_id = ${tenant} and action like 'volunteers.%'`));
   expect(outside.rows).toEqual([]);
+});
+
+it("the roster function itself answers nothing about a ministry the caller is not of", async () => {
+  const counts = sql`select public.volunteer_change(${tenant}::uuid, 'counts', null, null, null, null) as result`;
+  const answer = async (user: string) => (await callAs<{ result: { outcome: string } }>(f.db, { user, ministry: tenant }, counts))[0].result.outcome;
+  expect(await answer(owner)).toBe("ok");
+  expect(await answer(outsider)).toBe("missing");
 });
