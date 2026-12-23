@@ -1,0 +1,85 @@
+import "server-only";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { Database } from "../db/client";
+import { crmNotifications, users, volunteerRoles, volunteerSlots } from "../db/schema";
+import { feedReadInput, newestFirst, type FeedItem } from "../lib/notification-feed";
+import { listNotifications as listTaskNotices, markNotificationsRead as markTaskNotices } from "./crm-tasks";
+import { referralNotices } from "./church-referrals";
+import { listNotifications as listDocNotices, markNotificationsRead as markDocNotices } from "./docs-notify";
+import { listOwnershipNotifications, markOwnershipNotifications } from "./ownership-transfer";
+import { AccessError } from "./permissions";
+import { socialRouteDeps } from "./social-publish-gate";
+import { listApprovalNotices, markApprovalNoticeRead } from "./social/approvals";
+import { withTenant } from "./tenancy";
+
+/**
+ * The ministry's notifications in one list. Each source keeps its own permission check: a source the person may not read (or whose module is off)
+ * adds nothing, and a roster notice shows only while its shift or team is visible to them. Nothing here writes a notice.
+ */
+const orNone = async <T,>(run: () => Promise<T[]>): Promise<T[]> => {
+  try { return await run(); } catch (error) { if (error instanceof AccessError || (error as { status?: number })?.status) return []; throw error; }
+};
+/** The roster's kinds, shift rows and team rows (0321). */
+export const rosterNoticeKinds = ["volunteer_assigned", "volunteer_changed", "volunteer_reminder", "volunteer_swap_requested", "serving_accepted", "serving_declined", "serving_unavailable"] as const;
+
+function rosterNotices(db: Database, user: string, workspace: string) {
+  return withTenant(db, user, workspace, "workspace:read", async (tx, tenantId) => {
+    // Row security decides which shifts and teams this person may see; a notice about one they may not is left out by the join.
+    const rows = await tx.select({ id: crmNotifications.id, kind: crmNotifications.kind, readAt: crmNotifications.readAt, createdAt: crmNotifications.createdAt,
+      shift: volunteerSlots.title, team: volunteerRoles.name, actor: sql<string | null>`coalesce(nullif(${users.name}, ''), ${users.email})` })
+      .from(crmNotifications)
+      .leftJoin(volunteerSlots, and(eq(volunteerSlots.tenantId, crmNotifications.tenantId), eq(volunteerSlots.id, crmNotifications.volunteerSlotId)))
+      .leftJoin(volunteerRoles, and(eq(volunteerRoles.tenantId, crmNotifications.tenantId), eq(volunteerRoles.id, crmNotifications.volunteerRoleId)))
+      .leftJoin(users, eq(users.id, crmNotifications.actorUserId))
+      .where(and(eq(crmNotifications.tenantId, tenantId), eq(crmNotifications.recipientUserId, user), inArray(crmNotifications.kind, [...rosterNoticeKinds])))
+      .orderBy(desc(crmNotifications.createdAt), desc(crmNotifications.id)).limit(50);
+    return rows.filter((row) => row.shift !== null || row.team !== null);
+  });
+}
+
+export async function ministryFeed(db: Database, user: string, workspace: string): Promise<{ items: FeedItem[]; unread: number }> {
+  const tenant = z.uuid().parse(workspace), root = `/workspaces/${tenant}`;
+  // Membership first: someone outside the ministry is refused, not shown an empty list.
+  await withTenant(db, user, tenant, "workspace:read", async () => undefined);
+  const lists = await Promise.all([
+    orNone(async () => (await listTaskNotices(db, user, tenant)).items.map((item): FeedItem => {
+      const giving = "givingReminder" in item ? item.givingReminder : undefined;
+      return { source: giving ? "giving" : "task", id: item.id, kind: giving ? "giving_reminder" : item.kind, subject: giving ? giving.dueOn : item.taskTitle, actorName: item.actorName,
+        createdAt: item.createdAt.toISOString(), unread: !item.readAt, href: giving ? `${root}/giving/recurring` : `${root}/crm/tasks?assignee=me&status=all&task=${item.taskId}` };
+    })),
+    orNone(async () => (await rosterNotices(db, user, tenant)).map((row): FeedItem => ({ source: "roster", id: row.id, kind: row.kind, subject: row.shift ?? row.team, actorName: row.actor,
+      createdAt: row.createdAt.toISOString(), unread: !row.readAt, href: row.kind === "serving_unavailable" ? `${root}/volunteers?tab=requests` : `${root}/volunteers` }))),
+    orNone(async () => (await listOwnershipNotifications(db, user, tenant)).items.map((item): FeedItem => ({ source: "ownership", id: item.id, kind: item.kind, subject: null, actorName: null,
+      createdAt: item.createdAt.toISOString(), unread: !item.readAt, href: `${root}/settings` }))),
+    orNone(async () => (await listDocNotices(db, user, tenant)).items.map((item): FeedItem => ({ source: "doc", id: item.id, kind: item.kind, subject: item.docTitle, actorName: item.actorName,
+      createdAt: item.createdAt, unread: !item.readAt, href: `${root}/docs/${item.docId}${item.pageId ? `?page=${item.pageId}` : ""}` }))),
+    orNone(async () => (await listApprovalNotices(db, user, tenant, socialRouteDeps())).notices.map((item): FeedItem => ({ source: "social", id: item.id, kind: item.kind, subject: null, actorName: null,
+      createdAt: item.createdAt, unread: !item.read, href: `${root}/social/publish` }))),
+    orNone(async () => (await referralNotices(db, user, tenant) as { id: string; referralId: string; kind: string; createdAt: string; readAt: string | null }[] | null ?? []).map((item): FeedItem => ({
+      source: "referral", id: item.id, kind: item.kind, subject: null, actorName: null, createdAt: new Date(item.createdAt).toISOString(), unread: !item.readAt, href: `${root}/connect/referrals/${item.referralId}` }))),
+  ]);
+  const items = newestFirst(lists.flat());
+  return { items, unread: items.filter((item) => item.unread).length };
+}
+
+/** Marks one notice, or everything listed, read through its own source. Each call checks the person's right again. */
+export async function readMinistryFeed(db: Database, user: string, workspace: string, body: unknown): Promise<{ ok: true }> {
+  const tenant = z.uuid().parse(workspace), input = feedReadInput.parse(body);
+  await withTenant(db, user, tenant, "workspace:read", async () => undefined);
+  const targets = "all" in input ? (await ministryFeed(db, user, tenant)).items.filter((item) => item.unread) : [input];
+  const of = (source: FeedItem["source"]) => targets.filter((item) => item.source === source).map((item) => item.id);
+  const uuids = (ids: string[]) => ids.filter((value) => z.uuid().safeParse(value).success);
+  const tasks = [...of("task"), ...of("giving")];
+  if (tasks.length) await markTaskNotices(db, user, tenant, "all" in input ? "all" : tasks);
+  const roster = uuids(of("roster"));
+  if (roster.length) await withTenant(db, user, tenant, "workspace:read", (tx, id) => tx.update(crmNotifications).set({ readAt: new Date() })
+    .where(and(eq(crmNotifications.tenantId, id), eq(crmNotifications.recipientUserId, user), inArray(crmNotifications.kind, [...rosterNoticeKinds]), inArray(crmNotifications.id, roster), isNull(crmNotifications.readAt))));
+  const ownership = uuids(of("ownership"));
+  if (ownership.length) await markOwnershipNotifications(db, user, tenant, ownership);
+  const docs = uuids(of("doc"));
+  if (docs.length) await markDocNotices(db, user, tenant, { ids: docs.slice(0, 50) });
+  for (const id of uuids(of("social"))) await markApprovalNoticeRead(db, user, tenant, id, socialRouteDeps());
+  for (const id of uuids(of("referral"))) await referralNotices(db, user, tenant, id);
+  return { ok: true };
+}
