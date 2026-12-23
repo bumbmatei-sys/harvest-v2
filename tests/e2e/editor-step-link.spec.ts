@@ -44,11 +44,15 @@ test("community editor: ?step= opens that part's drawer, falls back safely and f
   await settleForAxe(page);
   expect((await new AxeBuilder({ page }).withTags(axeTags).analyze()).violations).toEqual([]);
 
-  // Opening another part replaces the parameter; no history entry is added, so Back leaves the editor.
-  const length = await page.evaluate(() => history.length);
+  // Opening another part replaces the parameter. The only history entry is the drawer's own, so Back closes it and stays in the editor.
+  await closePart(page);
   await openPart(page, "channels");
   await expect(page).toHaveURL(/\?step=channels$/);
-  expect(await page.evaluate(() => history.length)).toBe(length);
+  await page.goBack();
+  await expect(page.locator("[data-editor-drawer]")).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`${url}$`));
+  await openPart(page, "channels");
+  await expect(page).toHaveURL(/\?step=channels$/);
   await page.reload();
   await expect(drawer("channels")).toBeVisible();
   await closePart(page);
