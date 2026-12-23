@@ -23,6 +23,9 @@ export function QuickSheet({ fit = false, context, secondary, title, submitLabel
 }) {
   const t = useTranslations("ComponentsAppShell");
   const change = (open: boolean) => { if (!open && !busy) onClose(); };
+  // Screens mount the sheet without a Radix trigger, so what had the focus is remembered before the sheet takes it, and given it back afterwards.
+  const [opener] = React.useState(() => (typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null)));
+  React.useEffect(() => () => { setTimeout(() => { if (opener?.isConnected) opener.focus(); }, 0); }, [opener]);
   const body = <form className={quickFormClass} noValidate={false} onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); onSubmit(new FormData(event.currentTarget)); }}>
         {context && <p data-quick-context="" className="text-muted-foreground text-xs">{context}</p>}
         {children}
