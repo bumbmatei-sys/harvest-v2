@@ -1,5 +1,6 @@
 "use client";
-import Link from "next/link";
+import { useAccountsChanged } from "@/components/social/accounts-changed";
+import { SettingsLink } from "@/components/settings/settings-link";
 import { useState } from "react";
 import { ChartNoAxesCombined, RotateCw, UserCog } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -51,6 +52,7 @@ export function AnalyticsDashboard({ tenantId }: { tenantId: string }) {
   const [range, setRange] = useState(() => presetRange(28, today)), [scope, setScope] = useState<Scope>({ kind: "all" });
   const [metric, setMetric] = useState<SeriesMetric>("engagement"), [opened, setOpened] = useState<PostRow | null>(null);
   const data = useAnalytics(tenantId, range, timezone, scope), mobile = useIsMobile(), phoneText = useTranslations("SocialPhone.analytics");
+  useAccountsChanged(data.retry);
   const entrance = useEntrance(data.status === "ready");
   const report = data.report, accountsHref = `/workspaces/${tenantId}/social/accounts`;
   const busy = data.status === "loading" || data.reloading;
@@ -99,7 +101,7 @@ export function AnalyticsDashboard({ tenantId }: { tenantId: string }) {
   else if (data.status === "error" || !report) body = <Alert variant="destructive" data-testid="analytics-error"><AlertDescription className="flex flex-wrap items-center gap-3">{t("states.error")}
     <Button type="button" variant="outline" size="responsive" onClick={data.retry}><RotateCw aria-hidden="true" />{t("states.retry")}</Button></AlertDescription></Alert>;
   else if (data.accounts.length === 0 && report.accounts.length === 0) body = <EmptyState icon={UserCog} title={t("states.noAccountsTitle")} description={t("states.noAccounts")} solid
-    action={<Button asChild size="responsive"><Link href={accountsHref}>{t("states.connect")}</Link></Button>} />;
+    action={<Button asChild size="responsive"><SettingsLink section="connections" href={accountsHref}>{t("states.connect")}</SettingsLink></Button>} />;
   else body = <div className="flex flex-col gap-4 lg:gap-6" data-testid="analytics-content">
     {!mobile && <div className="flex flex-wrap items-center justify-between gap-2"><Freshness at={report.lastRefreshedAt} timezone={timezone} /></div>}
     <PartialBanners accounts={report.accounts} truncated={report.truncated} accountsHref={accountsHref} />

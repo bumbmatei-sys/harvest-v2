@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useAccountsChanged } from "@/components/social/accounts-changed";
 import { socialApi, SocialApiError, type ConnectionView, type DraftSummary, type Schedule } from "@/lib/social/api";
 
 export type SocialData = {
@@ -26,5 +27,6 @@ export function useSocialData(tenantId: string): SocialData {
     return () => controller.abort();
   }, [api, version]);
   const reload = useCallback(() => setVersion((value) => value + 1), []);
+  useAccountsChanged(reload);
   return { ...data, reload };
 }

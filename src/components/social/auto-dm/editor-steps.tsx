@@ -25,12 +25,12 @@ const field = "min-h-11 lg:min-h-9";
 const icons: Record<AutoDmTrigger, React.ReactNode> = { comment: <MessageCircle />, dm: <Send />, story_reply: <Reply />, story_mention: <AtSign />, welcome: <Hand />, ice_breaker: <Snowflake />, persistent_menu: <Menu />, live_comment: <Radio /> };
 const reasonKey: Record<TriggerReason, string> = { PLATFORM: "platform", INSTAGRAM_ONLY: "instagramOnly", FACEBOOK_ONLY: "facebookOnly", NO_LIVE_LOOKUP: "noLiveLookup" };
 
-export function TriggerStep({ rule, update, accounts, connectionId, onConnection, locked, posts, issues }: {
+export function TriggerStep({ rule, update, accounts, connectionId, onConnection, locked, posts, issues, onNewPost }: {
   rule: AutoDmRule; update: Update; accounts: readonly AutoDmAccountView[]; connectionId: string; onConnection: (id: string) => void; locked: boolean;
-  posts: { items: PlannerItem[]; loading: boolean; failed: boolean }; issues: readonly string[];
+  posts: { items: PlannerItem[]; loading: boolean; failed: boolean }; issues: readonly string[]; onNewPost: () => void;
 }) {
   const t = useTranslations("SocialAutoDm"), id = useId(), account = accounts.find((item) => item.id === connectionId) ?? null;
-  const scope = rule.postId ? "harvest" : rule.postRef !== null ? "reference" : "any";
+  const scope = rule.postId !== null ? "harvest" : rule.postRef !== null ? "reference" : "any";
   return <>
     <label className="block space-y-1 text-sm font-medium">{t("trigger.name")}
       <Input value={rule.name} maxLength={120} aria-invalid={issues.includes("name") || undefined} onChange={(event) => update((current) => ({ ...current, name: event.target.value }))} className={field} placeholder={t("trigger.namePlaceholder")} /></label>
@@ -42,17 +42,19 @@ export function TriggerStep({ rule, update, accounts, connectionId, onConnection
       options={triggerOptions(account?.platform ?? null, account?.triggers ?? null).map((option) => ({ value: option.trigger, title: t(`triggers.${option.trigger}.name`), disabled: !option.available, icon: icons[option.trigger],
         badge: option.available ? undefined : t("trigger.unavailable"), note: option.available ? t(`triggers.${option.trigger}.note`) : t(`trigger.reasons.${reasonKey[option.reason!]}`) }))} />
     {rule.trigger === "comment" && <div className="space-y-2">
-      <RadioCards name={`${id}-scope`} label={t("trigger.post")} columns={3} value={scope} onChange={(next) => update((current) => ({ ...current, postId: null, postRef: next === "reference" ? "" : null }))}
-        options={[{ value: "any" as const, title: t("scope.any") }, { value: "harvest" as const, title: t("trigger.harvestPost"), disabled: posts.items.length === 0 && !posts.loading, note: posts.items.length === 0 && !posts.loading ? t("trigger.noPosts") : null },
+      <RadioCards name={`${id}-scope`} label={t("trigger.post")} columns={3} value={scope} onChange={(next) => update((current) => ({ ...current, postId: next === "harvest" ? "" : null, postRef: next === "reference" ? "" : null }))}
+        options={[{ value: "any" as const, title: t("scope.any") }, { value: "harvest" as const, title: t("trigger.harvestPost") },
           { value: "reference" as const, title: t("trigger.reference") }]} />
-      {scope === "harvest" && <NativeSelect aria-label={t("trigger.harvestPost")} value={rule.postId ?? ""} className={field} aria-invalid={issues.includes("postId") || undefined}
+      {scope === "harvest" && !posts.loading && posts.items.length === 0 && !rule.postId && <p role="status" className="text-sm text-muted-foreground" data-testid="no-posts">{t("trigger.noPosts")}</p>}
+      {scope === "harvest" && (posts.loading || posts.items.length > 0 || !!rule.postId) && <NativeSelect aria-label={t("trigger.harvestPost")} value={rule.postId ?? ""} className={field} aria-invalid={issues.includes("postId") || undefined}
         onChange={(event) => update((current) => ({ ...current, postId: event.target.value || null }))}>
         <NativeSelectOption value="">{t("trigger.pickPost")}</NativeSelectOption>
         {rule.postId && !posts.items.some((item) => item.id === rule.postId) && <NativeSelectOption value={rule.postId}>{t("trigger.currentPost")}</NativeSelectOption>}
         {posts.items.map((item) => <NativeSelectOption key={item.id} value={item.id}>{[(item.summary || t("trigger.untitled")).slice(0, 60), t(`trigger.postStatus.${item.status as "scheduled"}`), formatWhen(item.at)].join(sym.dot)}</NativeSelectOption>)}</NativeSelect>}
       {scope === "reference" && <label className="block space-y-1 text-sm">{t("trigger.referenceLabel")}
         <Input value={rule.postRef ?? ""} maxLength={200} onChange={(event) => update((current) => ({ ...current, postRef: event.target.value }))} className={field} aria-invalid={issues.includes("postRef") || undefined} /></label>}
-      {scope === "harvest" && <p className="text-xs text-muted-foreground">{t("trigger.liveNote")}</p>}
+      {scope === "harvest" && <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted-foreground">{t("trigger.liveNote")}</p>
+        <Button type="button" variant="outline" size="responsive" onClick={onNewPost}><Plus aria-hidden="true" />{t("trigger.newPost")}</Button></div>}
     </div>}
     {takesEntry(rule.trigger) && <label className="block space-y-1 text-sm font-medium">{t("trigger.entryKey")}
       <Input value={rule.entryKey ?? ""} maxLength={70} onChange={(event) => update((current) => ({ ...current, entryKey: event.target.value.trim() || null }))} className={field} aria-invalid={issues.includes("entryKey") || undefined} /></label>}

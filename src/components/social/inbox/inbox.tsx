@@ -1,5 +1,6 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied 19 Nov 2026): app/dashboard/(auth)/apps/mail/components/mail.tsx (three panes, one pane at a time on phones); code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
+import { useAccountsChanged } from "@/components/social/accounts-changed";
 import { useThreadAddress } from "@/hooks/use-thread-address";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -69,6 +70,7 @@ export function Inbox({ tenantId, canLink, canProject, canTask, me, sendEnabled,
   }, [api, filters, search]);
   const loadFirstRef = useRef(loadFirst);
   useEffect(() => { loadFirstRef.current = loadFirst; });
+  useAccountsChanged(useCallback(() => { void loadFirstRef.current(); }, []));
   useEffect(() => { if (view !== "inbox") return; void loadFirst(); return () => abort.current?.abort(); }, [loadFirst, view]);
 
   async function loadMore() {
