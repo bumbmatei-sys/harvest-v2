@@ -1,4 +1,4 @@
-/** Harvest-owned layout for unified phone Social posts/queue list (`title · search · chips · list · •••`); reuses existing shadcn and shared phone-nav parts only. Notes in docs/ui-sources.md. */
+/** Harvest-owned layout for unified phone Social posts/queue list (`title · search · chips · list · •••`); rows are the shared ToolRows. Notes in docs/ui-sources.md. */
 "use client";
 
 import { useMemo, useState } from "react";
@@ -6,45 +6,30 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import {
-  AlertTriangle,
   Calendar,
   CalendarClock,
   ChartLine,
-  ChevronRight,
   Clock3,
-  FilePenLine,
   Link2,
   Plus,
   Search,
-  Send,
   Settings2,
 } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Item,
-  ItemActions,
-  ItemContent,
-  ItemDescription,
-  ItemMedia,
-  ItemTitle,
-} from "@/components/ui/item";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/empty-state";
-import { StatusBadge } from "@/components/status-badge";
 import { ChipRow } from "@/components/discover/discover-chips";
-import { AppTile } from "@/components/phone-nav/app-dock";
+import { ToolRows, type ToolRow } from "@/components/phone-nav/tool-rows";
+import { toolView, useToolChips, type ToolView } from "@/components/phone-nav/tool-chips";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneMoreSheet, type PhoneAction } from "@/components/phone-nav/phone-more-sheet";
-import { deliveryTone } from "@/components/social/delivery-results";
-import { PlatformLogo } from "@/components/social/platform-logo";
 import { cardWhen } from "@/components/social/phone/phone-post-card";
 import type { ConnectionView, DraftSummary, PlannerItem, Schedule } from "@/lib/social/api";
 import { platformLabels } from "@/lib/social/labels";
-import type { PhoneTone } from "@/lib/phone-apps";
 import type { SocialPlatform } from "@/lib/social/platforms";
 
 type Show = "all" | "upcoming" | "drafts" | "sent" | "attention";
@@ -73,13 +58,6 @@ type UnifiedRow =
       platforms: SocialPlatform[];
       searchText: string;
     };
-
-const bucketTile: Record<UnifiedRow["bucket"], { icon: typeof CalendarClock; tone: PhoneTone }> = {
-  attention: { icon: AlertTriangle, tone: "rose" },
-  upcoming: { icon: CalendarClock, tone: "blue" },
-  drafts: { icon: FilePenLine, tone: "slate" },
-  sent: { icon: Send, tone: "green" },
-};
 
 /**
  * Unified phone Social posts list (`title · search · chips · list · •••`): flat divided rows using shared shadcn & phone-nav components,
@@ -128,7 +106,7 @@ export function PhoneQueueUnified({
   const router = useRouter();
 
   const [query, setQuery] = useState("");
-  const [show, setShow] = useState<Show>("all");
+  const [show, setShow] = useState<Show>("all"), [view, setView] = useState<ToolView>("all");
 
   const days = useMemo(
     () => ({ today: t("today"), yesterday: t("yesterday"), tomorrow: t("tomorrow") }),
@@ -201,23 +179,10 @@ export function PhoneQueueUnified({
     });
   }, [allRows, effectiveShow, query]);
 
-  const chips = useMemo(() => {
-    const list: { id: Show; label: string; active: boolean; onSelect: () => void }[] = [
-      { id: "all", label: u("chips.all"), active: effectiveShow === "all", onSelect: () => setShow("all") },
-      { id: "upcoming", label: u("chips.upcoming"), active: effectiveShow === "upcoming", onSelect: () => setShow("upcoming") },
-      { id: "drafts", label: u("chips.drafts"), active: effectiveShow === "drafts", onSelect: () => setShow("drafts") },
-      { id: "sent", label: u("chips.sent"), active: effectiveShow === "sent", onSelect: () => setShow("sent") },
-    ];
-    if (attention.length > 0) {
-      list.splice(1, 0, {
-        id: "attention",
-        label: u("chips.attention"),
-        active: effectiveShow === "attention",
-        onSelect: () => setShow("attention"),
-      });
-    }
-    return list;
-  }, [effectiveShow, attention.length, u]);
+  // All and Recent chips (founder's navigation reference); the state is a ••• filter, with failed posts offered only while there are any.
+  const tool = useToolChips<Exclude<Show, "all">>({ view, onView: setView, filter: effectiveShow === "all" ? null : effectiveShow, onFilter: (value) => setShow(value ?? "all"),
+    filters: ([attention.length > 0 && "attention", "upcoming", "drafts", "sent"] as const).filter((id) => id !== false).map((id) => ({ id, label: u(`chips.${id}`) })) });
+  const shownRows = useMemo(() => toolView(filtered, view, (row) => row.kind === "draft" ? row.draft.updatedAt : row.whenIso), [filtered, view]);
 
   const moreActions = useMemo<PhoneAction[]>(() => {
     const actions: PhoneAction[] = [
@@ -259,11 +224,11 @@ export function PhoneQueueUnified({
             onChange={(event) => setQuery(event.target.value)}
             placeholder={u("search")}
             aria-label={u("search")}
-            className="min-h-11 rounded-[13px] ps-9"
+            className="min-h-11 rounded-[13px] ps-10"
           />
         </div>
         <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
-          <PhoneMoreSheet title={nav("label")} label={u("more")} actions={moreActions} />
+          <PhoneMoreSheet pin="social" title={nav("label")} label={u("more")} actions={[...tool.actions, ...moreActions]} />
           <PhoneRoundButton
             label={p("newPost")}
             data-list-add=""
@@ -273,11 +238,11 @@ export function PhoneQueueUnified({
           </PhoneRoundButton>
         </div>
         <div {...phoneListSlot("chips")}>
-          <ChipRow label={u("show")} labelHidden className="mx-0 px-0" chips={chips} />
+          <ChipRow label={u("show")} labelHidden className="mx-0 px-0" chips={tool.chips} />
         </div>
         <div {...phoneListSlot("count")}>
-          <p data-phone-count className="text-muted-foreground">
-            {u("count", { count: filtered.length })}
+          <p data-phone-count className="sr-only">
+            {u("count", { count: shownRows.length })}
           </p>
         </div>
       </div>
@@ -292,7 +257,7 @@ export function PhoneQueueUnified({
           <Skeleton className="h-14 w-full" />
           <Skeleton className="h-14 w-full" />
         </div>
-      ) : filtered.length === 0 ? (
+      ) : shownRows.length === 0 ? (
         <EmptyState
           icon={searchActive ? Search : CalendarClock}
           size="compact"
@@ -310,86 +275,28 @@ export function PhoneQueueUnified({
           }
         />
       ) : (
-        <ul
-          aria-label={p("queueLabel")}
-          data-phone-rows=""
+        <ToolRows
+          app="social"
+          label={p("queueLabel")}
           data-testid="queue-list"
-          className="flex flex-col divide-y divide-[var(--hv-row-line)] border-t border-[var(--hv-row-line)]"
-        >
-          {filtered.map((row) => {
-            const tile = bucketTile[row.bucket];
-            const when = cardWhen(row.whenIso, row.timeZone, locale, days);
-            const badge =
-              row.kind === "draft" ? (
-                <StatusBadge tone="neutral" label={t("draft")} dot />
-              ) : (
-                <StatusBadge
-                  tone={row.bucket === "attention" ? "danger" : row.bucket === "sent" ? "success" : deliveryTone(row.first.status)}
-                  label={row.bucket === "sent" ? p("sent") : s(row.first.status)}
-                  dot
-                />
-              );
-            const body = (
-              <>
-                <ItemMedia>
-                  <AppTile app={tile} className="size-10 rounded-[10px]" />
-                </ItemMedia>
-                <ItemContent className="min-w-0 gap-0.5">
-                  <ItemTitle className="w-full min-w-0 truncate text-[15px] font-medium">
-                    {row.title}
-                  </ItemTitle>
-                  <ItemDescription className="flex min-w-0 items-center gap-2 text-xs line-clamp-none">
-                    <span className="shrink-0">{badge}</span>
-                    <span className="min-w-0 truncate tabular-nums">{when}</span>
-                    {row.platforms.length > 0 && (
-                      <span className="inline-flex shrink-0 items-center gap-1 text-muted-foreground">
-                        {row.platforms.slice(0, 3).map((platform, index) => (
-                          <span key={`${platform}-${index}`} className="inline-flex">
-                            <PlatformLogo platform={platform} className="size-3.5" />
-                            <span className="sr-only">{platformLabels[platform]}</span>
-                          </span>
-                        ))}
-                      </span>
-                    )}
-                  </ItemDescription>
-                </ItemContent>
-                <ItemActions>
-                  <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
-                </ItemActions>
-              </>
-            );
-
-            return (
-              <li
-                key={row.key}
-                data-testid={row.kind === "draft" ? "draft-item" : row.bucket === "sent" ? "sent-item" : "queue-item"}
-                data-queue-kind={row.bucket === "upcoming" ? "scheduled" : row.bucket === "drafts" ? "draft" : row.bucket}
-              >
-                <Item asChild size="sm" className="min-h-14 w-full flex-nowrap rounded-none border-0 px-0 py-2.5 hover:bg-accent/40">
-                  {row.kind === "draft" ? (
-                    <Link
-                      href={`/workspaces/${tenantId}/social/compose?draft=${row.draft.id}`}
-                      prefetch={false}
-                      aria-label={u("openLabel", { action: d("open"), title: row.title })}
-                      className="w-full text-left"
-                    >
-                      {body}
-                    </Link>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => onOpenPost(row.first)}
-                      aria-label={u("openLabel", { action: p("postTitle"), title: row.title })}
-                      className="w-full text-left"
-                    >
-                      {body}
-                    </button>
-                  )}
-                </Item>
-              </li>
-            );
+          rows={shownRows.map((row): ToolRow => {
+            const status = row.kind === "draft" ? t("draft") : row.bucket === "sent" ? p("sent") : s(row.first.status);
+            const platforms = [...new Set(row.platforms)].map((platform) => platformLabels[platform]).join(", ");
+            return {
+              id: row.key,
+              title: row.title,
+              subtitle: [platforms, row.bucket === "attention" ? <span className="text-destructive">{status}</span> : status, cardWhen(row.whenIso, row.timeZone, locale, days)],
+              openLabel: u("openLabel", { action: row.kind === "draft" ? d("open") : p("postTitle"), title: row.title }),
+              ...(row.kind === "draft"
+                ? { href: `/workspaces/${tenantId}/social/compose?draft=${row.draft.id}` }
+                : { onOpen: () => onOpenPost(row.first) }),
+              data: {
+                "data-testid": row.kind === "draft" ? "draft-item" : row.bucket === "sent" ? "sent-item" : "queue-item",
+                "data-queue-kind": row.bucket === "upcoming" ? "scheduled" : row.bucket === "drafts" ? "draft" : row.bucket,
+              },
+            };
           })}
-        </ul>
+        />
       )}
     </PhoneListHead>
   );

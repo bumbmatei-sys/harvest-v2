@@ -12,8 +12,13 @@ async function drag(cdp: CDPSession, dy: number) {
   for (let step = 1; step <= 6; step++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: from + dy * step / 6 }] });
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 }
-/** Momentum is over: the position holds for two animation frames. */
-const still = (page: Page) => page.waitForFunction(() => new Promise<boolean>((done) => { const y = scrollY; setTimeout(() => done(y === scrollY && document.getAnimations().length === 0), 250); }));
+/** Momentum is over: no scroll event for half a second (a fling can start a moment after the finger lifts, so comparing two positions is not enough). */
+const still = (page: Page) => page.evaluate(() => new Promise<void>((done) => {
+  let timer = window.setTimeout(finish, 500);
+  function moved() { window.clearTimeout(timer); timer = window.setTimeout(finish, 500); }
+  function finish() { window.removeEventListener("scroll", moved, true); done(); }
+  window.addEventListener("scroll", moved, true);
+}));
 const gap = async (page: Page) => (await page.locator("[data-phone-dock]").boundingBox())!.y - await page.locator("[data-reader-bar=phone]").boundingBox().then((box) => box!.y + box!.height);
 
 for (const width of [390, 320]) {
@@ -78,9 +83,9 @@ test("coming back to a scrolled chapter, or opening a verse, shows the bar until
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 390, height: 844 });
   const html = page.locator("html"), cdp = await page.context().newCDPSession(page);
-  const shownThenHides = async () => {
+  const shownThenHides = async (scrolled = true) => {
     await expect(page.locator('[data-reader-text] [data-verse="1"]').first()).toBeAttached();
-    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+    if (scrolled) await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
     await still(page);
     await expect(html).not.toHaveAttribute("data-chrome-hidden");
     // Then scrolling works as ever (up a little first: a verse near the end can open the page at its end).
@@ -105,13 +110,20 @@ test("coming back to a scrolled chapter, or opening a verse, shows the bar until
   await page.locator('a[href="/bible/plans"]').filter({ visible: true }).first().click();
   await expect(page).toHaveURL(/bible\/plans/);
   await still(page);
+  // The place as it was noted: a chapter and how far into it. The flings can end just after a chapter's start, where the right place is near the top.
+  const saved = async () => page.evaluate(() => (JSON.parse(sessionStorage.getItem("hv:view:bible-place") ?? "[]") as [string, { chapter: string; offset: number }][]).find(([address]) => address === "/bible")?.[1] ?? null);
+  const left = (await saved())!;
+  expect(left).not.toBeNull();
   await page.goBack();
-  await expect(page.locator('[data-reader-text] [data-verse="1"]').first()).toBeAttached();
+  // The saved chapter is there again, as far into it as it was left (no higher than the page's own top allows).
+  await expect.poll(() => page.evaluate(({ chapter, offset }) => {
+    const section = document.querySelector(`[data-chapter="${chapter}"]`);
+    if (!section) return null;
+    const top = section.getBoundingClientRect().top;
+    return Math.round(Math.abs(top - Math.min(-offset, top + window.scrollY)));
+  }, left)).toBeLessThanOrEqual(2);
   await still(page);
-  // This proves the rule (a jump nobody made keeps the bar), not a real Back: the browser only puts the position back when the chapter is there in
-  // time, so otherwise make the same jump it would.
-  await page.evaluate(() => { if (scrollY === 0) scrollTo(0, 650); });
-  await shownThenHides();
+  await shownThenHides(false);
 
   await page.goto("/bible?ref=JHN.1&verse=14");
   await shownThenHides();
@@ -187,4 +199,82 @@ test("a verse near a chapter's end keeps the bar, and reading on is never thrown
   expect(await top()).toBeGreaterThanOrEqual(last);
   // Chapters loading under a fast reader make no flicker.
   expect(await page.evaluate(() => (window as unknown as { chrome: string[] }).chrome)).toEqual(["hide"]);
+});
+
+test("Back returns to the place where the person was reading", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const html = page.locator("html"), cdp = await page.context().newCDPSession(page);
+  const top = () => page.evaluate(() => Math.round(scrollY));
+  const verse = (chapter: string, number: number) => page.locator(`[data-chapter="${chapter}"] [data-verse="${number}"]`);
+  const click = async (selector: string) => {
+    await page.waitForFunction((at) => Object.keys(document.querySelector(at) ?? {}).some((key) => key.startsWith("__reactProps")), selector);
+    await page.locator(selector).filter({ visible: true }).first().click();
+  };
+
+  // Read on, leave the reader, come back.
+  await page.goto("/bible?ref=JHN.1");
+  await expect(verse("JHN.1", 1)).toBeVisible();
+  await still(page);
+  for (let fling = 0; fling < 3; fling++) await drag(cdp, -420);
+  await drag(cdp, 200);
+  await expect(html).not.toHaveAttribute("data-chrome-hidden");
+  await still(page);
+  const left = await top();
+  expect(left).toBeGreaterThan(500);
+  await click('a[href="/coming-soon/bible"]');
+  await expect(page).toHaveURL(/coming-soon/);
+  await page.goBack();
+  await expect.poll(async () => Math.abs((await top()) - left)).toBeLessThanOrEqual(4);
+  await still(page);
+  await expect(html).not.toHaveAttribute("data-chrome-hidden");
+
+  // A verse link, on to the next chapter, Back: the verse is there again. And a second time, so the link is not "used up".
+  await page.goto("/bible?ref=JHN.1&verse=14");
+  await expect(verse("JHN.1", 14)).toBeInViewport();
+  await still(page);
+  for (let round = 0; round < 2; round++) {
+    await click('[data-reader-step="next"]');
+    await expect(page).toHaveURL(/ref=JHN\.2/);
+    await expect(verse("JHN.2", 1)).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/ref=JHN\.1&verse=14/);
+    await expect(verse("JHN.1", 14)).toBeInViewport();
+    await still(page);
+    await expect(html).not.toHaveAttribute("data-chrome-hidden");
+  }
+});
+
+test("Next right after Back opens the next chapter at its start, not where it was left earlier", async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const cdp = await page.context().newCDPSession(page);
+  const next = async () => {
+    await page.waitForFunction(() => Object.keys(document.querySelector('[data-reader-step="next"]') ?? {}).some((key) => key.startsWith("__reactProps")));
+    await page.locator('[data-reader-step="next"]').filter({ visible: true }).first().click();
+    await expect(page).toHaveURL(/ref=JHN\.2/);
+  };
+  await page.goto("/bible?ref=JHN.1");
+  await expect(page.locator('[data-chapter="JHN.1"]')).toBeAttached();
+  await next();
+  await expect(page.locator('[data-chapter="JHN.2"] [data-verse="1"]')).toBeInViewport();
+  await still(page);
+  for (let fling = 0; fling < 2; fling++) await drag(cdp, -420);
+  await still(page);
+  await page.goBack();
+  await expect(page).toHaveURL(/ref=JHN\.1/);
+  await next();
+  await expect(page.locator('[data-chapter="JHN.2"] [data-verse="1"]')).toBeInViewport();
+});
+
+test("the reader works where storage is blocked", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(window, "sessionStorage", { get() { throw new DOMException("blocked", "SecurityError"); } }));
+  await page.goto("/bible?ref=JHN.1");
+  await expect(page.locator('[data-reader-text] [data-verse="1"]').first()).toBeVisible();
+});
+
+test("the browser's own icon request is answered", async ({ request }) => {
+  const icon = await request.get("/favicon.ico", { maxRedirects: 0 });
+  expect(icon.status()).toBe(200);
+  expect(icon.headers()["content-type"]).toContain("image");
 });

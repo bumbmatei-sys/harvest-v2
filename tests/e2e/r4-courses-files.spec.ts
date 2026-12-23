@@ -1,12 +1,28 @@
+import { expectToolScreen } from "./helpers/tool-rows";
 import { createHash, randomUUID } from "node:crypto";
+import { mkdir } from "node:fs/promises";
+import type { Page } from "@playwright/test";
 import { expect as base, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { unifiedNavOn } from "./helpers/unified-nav";
 import { phoneListOrderProblems } from "./helpers/phone-list-order";
 import { smallTouchTargets } from "./helpers/touch-targets";
+import { settleForAxe } from "./helpers/settle";
 
 // UI rework R4, Tools A: with data, Courses has its ••• on the search row (it was a stray button under it) and Files drops its "only ready files can be downloaded" helper line on the unified phone.
 const expect = base.configure({ timeout: 30_000 });
+// Screenshots go to R4_SHOTS (default audit-shots/, which CI uploads), never committed.
+const dir = process.env.R4_SHOTS ?? "audit-shots";
+async function shoot(page: Page, name: string) {
+  await mkdir(dir, { recursive: true });
+  for (const mode of ["dark", "light"] as const) {
+    await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
+    await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+    await settleForAxe(page);
+    await page.screenshot({ path: `${dir}/${name}-390-${mode}.png` });
+  }
+}
+
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
 test.skip(!unifiedNavOn, "the navigation reference pattern ships with the unified menu");
 test("Courses ••• sits on the search row and Files has no helper line, with data", async ({ page }) => {
@@ -29,7 +45,15 @@ test("Courses ••• sits on the search row and Files has no helper line, wit
   await expect(page.locator("main [data-phone-more]")).toBeVisible();
   expect(await smallTouchTargets(page, { scope: "[data-shell-content]", heightOnly: true })).toEqual([]);
 
+  await expect(page.locator("main [data-tool-rows]")).toContainText("Free course");
+  await shoot(page, "courses");
+  await expectToolScreen(page, "Courses");
+
   await page.goto(`/workspaces/${tenant}/files`);
   await expect(page.locator("main").getByText("prayer-guide.txt").first()).toBeVisible();
   await expect(page.locator("main").getByText("Only ready files can be downloaded.")).toHaveCount(0);
+  await expect(page.locator('main [data-tool-rows] [data-file-row="file"]')).toHaveCount(1);
+  expect(await smallTouchTargets(page, { scope: "[data-shell-content]", heightOnly: true })).toEqual([]);
+  await shoot(page, "files");
+  await expectToolScreen(page, "Files");
 });

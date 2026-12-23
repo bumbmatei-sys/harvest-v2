@@ -167,11 +167,14 @@ async function staffCardPrices(tx: Transaction, tenant: string, items: readonly 
   return row.prices;
 }
 
-export function listCatalog(db: Database, user: string, tenant: string, after: string | null) {
+/** `kind` narrows on the server, so a page of 50 is 50 of that kind and "Load more" reaches every one. */
+export function listCatalog(db: Database, user: string, tenant: string, after: string | null, kind: string | null = null, order: string | null = null) {
+  // "recent": the latest edits across the whole catalog, one page of them and no cursor.
   return ministry(db, user, tenant, false, async (tx, scope) => {
     const items = await tx.select(editorialMetadata).from(catalogItems)
-      .where(and(eq(catalogItems.tenantId, scope), after === null ? undefined : sql`${catalogItems.id} > ${uuid.parse(after)}::uuid`))
-      .orderBy(catalogItems.id).limit(50);
+      .where(and(eq(catalogItems.tenantId, scope), after === null ? undefined : sql`${catalogItems.id} > ${uuid.parse(after)}::uuid`,
+        kind === null ? undefined : eq(catalogItems.kind, z.enum(["course", "download"]).parse(kind))))
+      .orderBy(...(order === "recent" ? [desc(catalogItems.updatedAt), desc(catalogItems.id)] : [catalogItems.id])).limit(50);
     const prices = await staffCardPrices(tx, scope, items);
     return items.map(({ priceLabel, ...item }) => ({ ...catalogView(item), ...catalogCardPrice(prices[item.id] ?? null, priceLabel) }));
   });

@@ -88,6 +88,7 @@
     "drizzle-orm": "^0.45.4",
     "embla-carousel-react": "8.6.0",
     "geist": "^1.9.0",
+    "glisse": "1.0.2",
     "htmlparser2": "10.0.0",
     "input-otp": "^1.5.0",
     "lucide-react": "^1.68.0",

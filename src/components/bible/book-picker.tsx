@@ -19,6 +19,7 @@ import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { useBibleClient } from "@/lib/bible/client";
 import { BibleListLoading, BibleLoadError } from "./load-error";
 import { formatReference, parseChapterKey, parseReference, readerHref } from "@/lib/bible/reference";
+import { clearTraversal } from "@/lib/traversal";
 import type { BibleBook } from "@/lib/bible/types";
 import { cn } from "@/lib/utils";
 
@@ -61,7 +62,7 @@ export function BookPicker({ onPick }: { /** Picking for a form (inside the form
           const look = cn("aspect-square h-auto min-h-11 w-full rounded-xl text-base shadow-soft", here && "border-foreground/30 bg-foreground/10");
           if (onPick) return <li key={chapter}><Button type="button" variant="outline" className={look} aria-label={formatReference({ book: chosen.code, chapter })} onClick={() => onPick({ book: chosen.code, chapter })}>{chapter}</Button></li>;
           return <li key={chapter}><Button asChild variant="outline" className={look}>
-            <Link href={readerHref(version, { book: chosen.code, chapter })} prefetch={false} aria-current={here ? "page" : undefined} aria-label={formatReference({ book: chosen.code, chapter })}>{chapter}</Link>
+            <Link href={readerHref(version, { book: chosen.code, chapter })} prefetch={false} aria-current={here ? "page" : undefined} onClick={clearTraversal} aria-label={formatReference({ book: chosen.code, chapter })}>{chapter}</Link>
           </Button></li>;
         })}
       </ul>
@@ -71,7 +72,7 @@ export function BookPicker({ onPick }: { /** Picking for a form (inside the form
       <CommandList className="max-h-none pb-6">
         <CommandEmpty>{t("noBooks")}</CommandEmpty>
         {typed && <CommandGroup forceMount>
-          <CommandItem forceMount value={`go ${query}`} className="min-h-11 gap-3" onSelect={() => onPick ? onPick(typed) : router.push(readerHref(version, typed, typed.verse))} data-go-reference="">
+          <CommandItem forceMount value={`go ${query}`} className="min-h-11 gap-3" onSelect={() => { if (onPick) onPick(typed); else { clearTraversal(); router.push(readerHref(version, typed, typed.verse)); } }} data-go-reference="">
             <ArrowRight aria-hidden="true" />
             <span>{t("goTo", { reference: formatReference(typed) })}</span>
           </CommandItem>

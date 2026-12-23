@@ -1,3 +1,4 @@
+import { expectToolScreen } from "./helpers/tool-rows";
 import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
@@ -53,22 +54,28 @@ test("Store / Products on phones: flat unified rows, chips, search, New product 
   await expect(main.locator("[data-phone-count]")).toHaveText("2 products");
   expect(await phoneListOrderProblems(page), "products header order").toEqual([]);
   await expect(main.locator(`[data-product-row="${course.id}"]`)).toContainText("Romans study");
-  await expect(main.locator(`[data-product-row="${course.id}"]`)).toContainText("Published");
-  await expect(main.locator(`[data-product-row="${course.id}"]`)).toContainText("Course · Listed");
+  await expect(main.locator(`[data-product-row="${course.id}"]`)).toContainText("Free course");
   await audit(page, "store-products");
+  await expectToolScreen(page, "Store");
 
   const chips = main.getByRole("navigation", { name: "Type" });
-  await expect(chips.getByRole("button")).toHaveText(["All", "Courses", "Downloads"]);
-  await chips.getByRole("button", { name: "Courses" }).click();
+  await expect(chips.getByRole("button")).toHaveText(["All", "Recent"]);
+  // The kind filter sits behind •••, shows as a chip while it is on, and that chip clears it.
+  const filterBy = async (name: string) => { await main.locator("[data-phone-more]").click(); await page.getByRole("dialog").getByRole("button", { name: `Filter: ${name}` }).click(); };
+  await filterBy("Courses");
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("Romans study");
-  await chips.getByRole("button", { name: "Downloads" }).click();
+  await chips.getByTestId("tool-filter").click();
+  await filterBy("Downloads");
   await expect(rows).toHaveCount(1);
   await expect(rows.first()).toContainText("Prayer guide");
-  await chips.getByRole("button", { name: "All" }).click();
+  await expect(rows.first()).toContainText("Draft · Free resource · Unlisted");
+  await chips.getByTestId("tool-filter").click();
+  await chips.getByRole("button", { name: "Recent" }).click();
   await expect(rows).toHaveCount(2);
+  await chips.getByRole("button", { name: "All" }).click();
 
-  const search = main.getByRole("searchbox", { name: "Search by name" });
+  const search = main.getByRole("searchbox", { name: "Search store…" });
   await search.fill("nonexistent");
   await expect(rows).toHaveCount(0);
   await expect(main.getByText("No matches")).toBeVisible();

@@ -1,12 +1,11 @@
 "use client";
-import Link from "next/link";
-import { CalendarClock, FileText, ListOrdered, PenLine, Settings2, UserCog } from "lucide-react";
+import { FileText, Settings2, UserCog } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { SettingsLink } from "@/components/settings/settings-link";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { Schedule } from "@/lib/social/api";
-import { cn } from "@/lib/utils";
+import { PillRow } from "@/components/phone-nav/page-pills";
 
 export type SocialTab = "compose" | "calendar" | "queue";
 /**
@@ -15,19 +14,15 @@ export type SocialTab = "compose" | "calendar" | "queue";
  */
 export function SocialHeader({ tenantId, active, zone, children }: { tenantId: string; active: SocialTab; zone: string; children?: React.ReactNode }) {
   const t = useTranslations("SocialPublish.nav"), base = `/workspaces/${tenantId}/social`;
-  const tabs: { id: SocialTab; href: string; label: string; icon: typeof PenLine }[] = [
-    { id: "compose", href: `${base}/compose`, label: t("compose"), icon: PenLine },
-    { id: "calendar", href: `${base}/planner?view=calendar`, label: t("calendar"), icon: CalendarClock },
-    { id: "queue", href: `${base}/planner?view=queue`, label: t("queue"), icon: ListOrdered },
+  const tabs: { id: SocialTab; href: string; label: string }[] = [
+    { id: "compose", href: `${base}/compose`, label: t("compose") },
+    { id: "calendar", href: `${base}/planner?view=calendar`, label: t("calendar") },
+    { id: "queue", href: `${base}/planner?view=queue`, label: t("queue") },
   ];
   return <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
     <div className="min-w-0"><h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1><p className="mt-1 text-sm text-muted-foreground">{t("subtitle", { zone })}</p></div>
     <div className="flex min-w-0 flex-wrap items-center gap-3 max-sm:w-full">
-      <nav aria-label={t("label")} className="inline-flex rounded-lg bg-muted p-[3px]">
-        {tabs.map(({ id, href, label, icon: Icon }) => <Link key={id} href={href} prefetch={false} aria-current={active === id ? "page" : undefined}
-          className={cn("inline-flex min-h-11 items-center gap-2 rounded-md px-4 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-9", active === id ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground")}>
-          <Icon className="size-4" aria-hidden="true" />{label}</Link>)}
-      </nav>
+      <PillRow id="social-pages" label={t("label")} dock={false} className="max-w-full" items={tabs.map((tab) => ({ ...tab, active: active === tab.id }))} />
       <Button asChild variant="outline" size="responsive"><SettingsLink section="connections" href={`${base}/accounts`}><UserCog aria-hidden="true" />{t("accounts")}</SettingsLink></Button>
       {children}
     </div>

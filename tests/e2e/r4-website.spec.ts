@@ -1,3 +1,4 @@
+import { expectToolScreen } from "./helpers/tool-rows";
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Page } from "./helpers/test";
@@ -72,19 +73,27 @@ test("Website / Blog articles on phones: flat rows, search, chips, actions behin
   await expect(main.locator("[data-phone-count]")).toHaveText("2 articles");
 
   const chips = main.getByRole("navigation", { name: "Article status" });
-  await expect(chips.getByRole("button")).toHaveText(["All", "Published", "Drafts", "Scheduled"]);
+  await expect(chips.getByRole("button")).toHaveText(["All", "Recent"]);
 
   await audit(page, "website-blog");
+  await expectToolScreen(page, "Website");
 
-  await chips.getByRole("button", { name: "Published" }).click();
+  const filterBy = async (name: string) => { await main.locator("[data-phone-more]").click(); await page.getByRole("dialog").getByRole("button", { name: `Filter: ${name}` }).click(); };
+  await filterBy("Published");
   await expect(main.getByText("No articles match.").filter({ visible: true })).toBeVisible();
-  await chips.getByRole("button", { name: "Drafts" }).click();
+  await chips.getByTestId("tool-filter").click();
+  await filterBy("Drafts");
   await expect(rows).toHaveCount(2);
+  await chips.getByTestId("tool-filter").click();
+  // The row's other actions open from the keyboard button or a long press.
+  await rows.first().locator("[data-row-options]").press("Enter");
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Delete" })).toBeVisible();
+  await page.keyboard.press("Escape");
 
-  await main.getByRole("searchbox", { name: "Search articles" }).fill("Autumn");
+  await main.getByRole("searchbox", { name: "Search website…" }).fill("Autumn");
   await expect(rows).toHaveCount(1);
   await expect(list).toContainText("Autumn Welcome Guide");
-  await main.getByRole("searchbox", { name: "Search articles" }).fill("");
+  await main.getByRole("searchbox", { name: "Search website…" }).fill("");
   await expect(rows).toHaveCount(2);
 
   await main.locator("[data-phone-more]").click();

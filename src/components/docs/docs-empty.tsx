@@ -17,7 +17,7 @@ export function DocsEmpty({ title, description, createLabel, importLabel, onCrea
 }) {
   return (
     <section className="w-full" data-docs-empty="">
-      <Empty className="min-h-[240px] border border-dashed p-6 md:p-12">
+      <Empty className="min-h-[240px] border border-dashed max-lg:border-0 p-6 md:p-12">
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <FileText aria-hidden="true" />

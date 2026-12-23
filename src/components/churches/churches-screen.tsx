@@ -133,7 +133,7 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
   const rows = view === "requests"
     ? <ul className="space-y-3" data-my-requests="">{asked.requests.map((item) => <li key={item.id}><RequestCard request={item} title={initial.find((church) => church.ministryId === item.ministryId)?.name ?? requests("aChurch")} onWithdraw={asked.withdraw} /></li>)}</ul>
     : shown.length === 0 && followedShown.length === 0
-    ? <EmptyState icon={Church} size="compact" title={t(all.length === 0 ? "empty" : filter === "following" && !wanted ? "emptyFollowing" : "emptyFiltered")} description={all.length === 0 ? t("emptyDescription") : undefined} />
+    ? <EmptyState icon={Church} size="compact" title={t(filter === "following" && !wanted ? "emptyFollowing" : all.length === 0 ? "empty" : "emptyFiltered")} description={filter !== "following" && all.length === 0 ? t("emptyDescription") : undefined} />
     : <ToolRows label={t("title")}>{shown.map((church) => {
       const km = far.get(church.ministryId);
       return <ToolRow key={church.ministryId} app={tile} title={church.name} subtitle={church.denomination} href={`/account/churches/${church.ministryId}`}

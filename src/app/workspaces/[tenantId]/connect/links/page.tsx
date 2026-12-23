@@ -1,3 +1,4 @@
+import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
@@ -31,7 +32,7 @@ export default async function ConnectLinksListPage({ params, searchParams }: { p
     <div {...phoneListFlat} className="flex flex-wrap items-end justify-between gap-3">
       <div {...phoneListFlat} className="min-w-0">
         <h1 className="text-page-title font-semibold tracking-tight">{t("linksTitle")}</h1></div>
-      {create && <div data-density="compact" data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1 lg:gap-2">{create}</div>}
+      {create && <div data-density="compact" data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1 lg:gap-2"><PhoneMoreSheet title={t("linksTitle")} />{create}</div>}
     </div>
     <MinistryLinks key={chip} tenantId={tenantId} origin={appOrigin()} chip={chip} total={data.total} nextCursor={data.nextCursor} canOpen={data.permissions.manage}
       initial={data.items.map((item) => ({ id: item.id, campaignId: item.campaignId, campaignName: item.campaignName, label: item.label, publicTitle: item.publicTitle,

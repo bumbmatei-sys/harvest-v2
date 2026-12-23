@@ -119,7 +119,7 @@ export function PrayerScreen({ initial, open }: { initial: Row[]; /** A prayer t
         </div>}
     </ResponsivePanel>
 
-    <ResponsivePanel name="data-prayer-form" title={t(editing ? "editPrayer" : "newPrayerTitle")} open={form !== null} onOpenChange={(open) => { if (!open && !busy) { setForm(null); setError(""); } }}>
+    <ResponsivePanel name="data-prayer-form" title={t(editing ? "editPrayer" : "newPrayerTitle")} busy={busy} open={form !== null} onOpenChange={(open) => { if (!open && !busy) { setForm(null); setError(""); } }}>
       {form !== null &&
         <form className="flex flex-col gap-4 pt-3 pb-2 [&_input]:h-11" onSubmit={(event) => { event.preventDefault(); void save(new FormData(event.currentTarget)); }}>
           <Field className="gap-1.5"><FieldLabel htmlFor="pr-title">{t("prayerFor")}</FieldLabel><Input id="pr-title" name="title" required maxLength={200} autoComplete="off" defaultValue={editing?.title ?? ""} /></Field>

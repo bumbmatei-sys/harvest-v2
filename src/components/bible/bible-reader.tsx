@@ -21,6 +21,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { ChapterText } from "./chapter-text";
 import { BibleLoadError } from "./load-error";
+import { placeAt, savePlace, type ReadingPlace } from "@/lib/bible/reading-place";
+import { clearTraversal, justTraversed, markTraversal } from "@/lib/traversal";
 import { onPage, ReaderToolbar } from "./reader-toolbar";
 import { ReaderSettingsSheet } from "./reader-settings";
 import { VerseActions } from "./verse-actions";
@@ -37,6 +39,12 @@ function useReadingTheme(settings: ReadingSettings | null) {
     return () => { for (const name of READING_VAR_NAMES) root.style.removeProperty(name); delete root.dataset.readingTheme; };
   }, [settings]);
 }
+
+// Back and Forward are noticed from the first visit to the reader on, so a reader that mounts again knows it was returned to.
+if (typeof window !== "undefined") window.addEventListener("popstate", markTraversal);
+const address = () => window.location.pathname + window.location.search;
+/** The tab's storage, or nothing where the browser blocks it (reading it then throws). */
+const tabStorage = () => { try { return window.sessionStorage; } catch { return null; } };
 
 /**
  * The free app's Bible reader (phones first; desktop is the same column, centred). The address holds the version, chapter and an optional verse
@@ -56,7 +64,7 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
   const [ended, setEnded] = useState(false), [failed, setFailed] = useState(false);
   const end = useRef<HTMLDivElement>(null), loading = useRef(false), touch = useRef<{ x: number; y: number } | null>(null);
   const verseParam = Number(params.get("verse")) || null;
-  const shownVerse = useRef<string | null>(null);
+  const shownVerse = useRef<string | null>(null), returnTo = useRef<ReadingPlace | null>(null);
 
   // Settings and the starting chapter: the address first, then the last position, then John 1.
   useEffect(() => {
@@ -68,7 +76,10 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
       const next = version !== saved.version ? await client.personal.saveSettings({ version }) : saved;
       if (!live) return;
       setSettings(next);
-      setStart({ version: next.version, ref: fromAddress ?? (last ? { book: last.book, chapter: last.chapter } : DEFAULT_CHAPTER) });
+      // Back or Forward: start at the chapter the person was reading here, which may be one that loaded below the first.
+      const tab = justTraversed() ? tabStorage() : null;
+      returnTo.current = tab ? placeAt(tab, address()) : null;
+      setStart({ version: next.version, ref: parseChapterKey(returnTo.current?.chapter ?? null) ?? fromAddress ?? (last ? { book: last.book, chapter: last.chapter } : DEFAULT_CHAPTER) });
     })();
     return () => { live = false; };
   }, [client, params]);
@@ -97,14 +108,50 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
 
   // A verse in the address scrolls into view and flashes, once: a chapter loading below must not throw the reader back to it.
   useEffect(() => {
-    if (!verseParam || !loaded.length || !start) return;
+    if (!verseParam) { shownVerse.current = null; return; }
+    if (!loaded.length || !start) return;
     const id = `v-${start.ref.book}-${start.ref.chapter}-${verseParam}`, element = document.getElementById(id);
     if (!element || shownVerse.current === id) return;
     shownVerse.current = id;
+    if (returnTo.current) return;
     element.scrollIntoView({ block: "center" });
     element.dataset.flash = "true";
     window.setTimeout(() => { delete element.dataset.flash; }, 1600);
   }, [verseParam, loaded.length, start]);
+
+  // Back puts the person where they were in the chapter. A place further down than the text so far waits for the next chapter to load.
+  useEffect(() => {
+    const place = returnTo.current;
+    if (!place || !loaded.length) return;
+    const stop = () => { returnTo.current = null; };
+    const timer = window.setTimeout(() => {
+      const section = document.querySelector(`[data-chapter="${place.chapter}"]`);
+      if (!section) return;
+      const top = window.scrollY + section.getBoundingClientRect().top + place.offset;
+      // The page's own jump, not a person scrolling: the bars stay.
+      resetScrollChrome();
+      window.scrollTo(0, top);
+      if (document.documentElement.scrollHeight - window.innerHeight >= top) stop();
+    }, 50);
+    const inputs = ["touchstart", "wheel", "keydown"] as const;
+    for (const type of inputs) window.addEventListener(type, stop, { passive: true });
+    return () => { window.clearTimeout(timer); for (const type of inputs) window.removeEventListener(type, stop); };
+  }, [loaded]);
+  // The place is noted as the person reads: the chapter at the top and how far into it.
+  useEffect(() => {
+    if (!loaded.length) return;
+    // Only under the address this text was shown for: on the way to the next page the old text is still there, under the new address.
+    const at = address();
+    const note = () => {
+      if (address() !== at || returnTo.current) return;
+      const sections = [...document.querySelectorAll<HTMLElement>("[data-chapter]")];
+      const top = sections.filter((section) => section.getBoundingClientRect().top <= 96).at(-1) ?? sections[0];
+      const tab = tabStorage();
+      if (tab && top?.dataset.chapter) savePlace(tab, at, { chapter: top.dataset.chapter, offset: Math.round(-top.getBoundingClientRect().top) });
+    };
+    window.addEventListener("scroll", note, { passive: true });
+    return () => window.removeEventListener("scroll", note);
+  }, [loaded]);
 
   // Continuous scrolling: add the next chapter when the end of the text comes into view.
   const continuous = settings?.continuousScroll ?? true, last = loaded[loaded.length - 1];
@@ -149,7 +196,7 @@ export function BibleReader({ phone, shareBase }: { phone: FreePhoneProps; /** T
   // A chapter the version does not hold still has a previous and next chapter.
   const previous = shownChapter ? shownChapter.previous : shown ? adjacentChapter(shown, -1) : null;
   const nextRef = shownChapter ? shownChapter.next : shown ? adjacentChapter(shown, 1) : null;
-  const go = useCallback((ref: ChapterRef | null) => { if (ref) router.push(readerHref(version, ref)); }, [router, version]);
+  const go = useCallback((ref: ChapterRef | null) => { if (ref) { clearTraversal(); router.push(readerHref(version, ref)); } }, [router, version]);
   const refresh = useCallback(async (ref: ChapterRef) => {
     const saved = await client.personal.listForChapter(version, ref).catch(() => null);
     if (!saved) return;

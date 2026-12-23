@@ -87,8 +87,8 @@ export function MinistryPage({ model, followOpen = false }: { model: PublicMinis
       </div>
       <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="gap-0">
         <div id="pm-tabs" className="sticky top-0 z-20 -mx-4 mt-1.5 border-b border-border bg-background px-4">
-          <TabsList variant="line" aria-label={t("tabsLabel")} className="h-11 w-full gap-6 p-0 max-lg:my-0">
-            {tabs.map((id) => <TabsTrigger key={id} value={id} className="my-0 h-11 min-w-11 text-[13px] font-semibold max-lg:my-0 [&_[data-slot=tabs-trigger-pill]]:px-0">{t(id)}</TabsTrigger>)}
+          <TabsList aria-label={t("tabsLabel")} className="w-full max-lg:my-0 max-lg:py-0">
+            {tabs.map((id) => <TabsTrigger key={id} value={id} className="min-w-11 max-lg:my-0">{t(id)}</TabsTrigger>)}
           </TabsList>
         </div>
         {tabs.map((id) => <TabsContent key={id} value={id} className="mt-1 outline-none">

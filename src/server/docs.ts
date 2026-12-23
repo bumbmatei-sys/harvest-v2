@@ -134,6 +134,9 @@ export async function deleteFolder(db: Database, user: string, workspace: string
 const listQuery = z.object({
   folderId: z.uuid().optional(), q: z.string().trim().max(100).optional(), status: z.enum(["active", "archived", "trash"]).default("active"),
   sort: z.enum(["updated", "title"]).default("updated"), favorites: z.enum(["1"]).optional(),
+  // Whose docs, across folders: mine; other people's that are open to the ministry or shared with me (the doc or a page); or the private
+  // ones that are mine or shared with me. An owner or admin can read more than that, so reading a doc is not enough to list it here.
+  scope: z.enum(["mine", "shared", "private"]).optional(),
 }).strict();
 export type DocsList = { folders: FolderRow[]; docs: DocRow[]; role: string; userId: string; pinned: FavoriteLink[] };
 export type FavoriteLink = { id: string; title: string };
@@ -158,7 +161,13 @@ export async function listDocs(db: Database, user: string, workspace: string, ra
     if (query.q) {
       const like = `%${likeEscape(query.q)}%`;
       where.push(or(ilike(docs.title, like), sql`exists(select 1 from ${docPages} p where p.doc_id=${docs.id} and p.tenant_id=${docs.tenantId} and p.title ilike ${like})`)!);
-    } else if (status === "active" && !query.favorites) where.push(query.folderId ? eq(docs.folderId, query.folderId) : isNull(docs.folderId));
+    } else if (status === "active" && !query.favorites && !query.scope) where.push(query.folderId ? eq(docs.folderId, query.folderId) : isNull(docs.folderId));
+    if (query.scope) {
+      const sharedWithMe = sql`(exists(select 1 from ${docShares} s where s.doc_id=${docs.id} and s.user_id=${user}) or public.docs_has_page_share(${docs.id}))`;
+      where.push(query.scope === "mine" ? eq(docs.ownerId, user)
+        : query.scope === "shared" ? and(ne(docs.ownerId, user), or(eq(docs.visibility, "ministry"), sharedWithMe))!
+          : and(eq(docs.visibility, "private"), or(eq(docs.ownerId, user), sharedWithMe))!);
+    }
     if (query.favorites) where.push(sql`exists(select 1 from ${docFavorites} f where f.doc_id=${docs.id} and f.user_id=${user})`);
     const rows = await tx.select({ doc: docs, ownerName: ownerName, favorite: sql<boolean>`exists(select 1 from ${docFavorites} f where f.doc_id=${docs.id} and f.user_id=${user})`, favoritePlacement: sql<"top" | "sidebar" | null>`(select f.placement from ${docFavorites} f where f.doc_id=${docs.id} and f.user_id=${user})` })
       .from(docs).innerJoin(users, eq(users.id, docs.ownerId)).where(and(...where))
