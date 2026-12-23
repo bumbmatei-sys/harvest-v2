@@ -29,7 +29,7 @@ export function SocialNetworks({ tenantId, testCredential, inbox, platform, onOp
   const connected = new Set(data.connections.map((connection) => connection.platform));
   const testing = testCredential !== undefined;
   const list: SettingsListRow[] = postable.map((value) => {
-    const base = { id: value, icon: Share2, leading: <span className="st-tile"><PlatformLogo platform={value} className="size-[18px]" /></span>, label: platformLabels[value] };
+    const base = { id: value, icon: Share2, leading: <span className="st-tile"><PlatformLogo colored platform={value} className="size-[18px]" /></span>, label: platformLabels[value] };
     if (connected.has(value)) return { ...base, kind: "open", value: t("panels.connectedValue"), chevron: true, onSelect: () => onOpen(`connections/social/${value}`) };
     return testing ? { ...base, kind: "open", value: t("panels.connectValue"), chevron: true, onSelect: () => setLinking(value) } : { ...base, kind: "value", value: t("panels.notConnected") };
   });

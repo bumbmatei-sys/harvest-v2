@@ -50,7 +50,7 @@ export function InboxFilters({ tenantId, view, filters, onFilters, onRetry, kind
           {data.platforms.flatMap((group) => group.accounts).map((account) => { const problem = accountProblem(account), on = filters.account === account.id; return <li key={account.id}>
             <button type="button" className={cn(item, on && "bg-accent font-medium")} aria-current={on ? "true" : undefined}
               onClick={() => onFilters({ ...filters, platform: undefined, account: account.id })} data-testid={`channel-${account.id}`} data-platform={account.platform}>
-              <PlatformLogo platform={account.platform} colored className="size-5 shrink-0" /><span className="min-w-0 flex-1 truncate">{account.displayName ?? platformLabels[account.platform]}</span>
+              <PlatformLogo colored platform={account.platform} className="size-5 shrink-0" /><span className="min-w-0 flex-1 truncate">{account.displayName ?? platformLabels[account.platform]}</span>
               {problem && <StatusBadge tone="danger" label={t(`accounts.problem.${problem}`)} />}</button></li>; })}
         </ul>}
     </section>}
@@ -82,7 +82,7 @@ export function InboxFilters({ tenantId, view, filters, onFilters, onRetry, kind
             <div className="flex items-center gap-0.5">
               <button type="button" className={cn(item, "flex-1", filters.platform === group.platform && !filters.account && "bg-accent font-medium")} aria-current={filters.platform === group.platform && !filters.account ? "true" : undefined}
                 onClick={() => onFilters({ ...filters, platform: filters.platform === group.platform && !filters.account ? undefined : group.platform, account: undefined })} data-testid={`platform-${group.platform}`}>
-                <PlatformLogo platform={group.platform} colored className="size-5 shrink-0" /><span className="min-w-0 flex-1 truncate">{platformLabels[group.platform]}</span>
+                <PlatformLogo colored platform={group.platform} className="size-5 shrink-0" /><span className="min-w-0 flex-1 truncate">{platformLabels[group.platform]}</span>
                 <span className="text-xs tabular-nums text-muted-foreground">{group.counts.all}</span></button>
               {group.accounts.length > 0 && <button type="button" className="flex size-11 shrink-0 items-center justify-center rounded-md outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:size-9" aria-expanded={open} aria-controls={listId}
                 aria-label={t("accounts.toggle", { platform: platformLabels[group.platform] })} onClick={() => toggle(group.platform)} data-testid={`toggle-${group.platform}`}><ChevronDown className={cn("size-4 transition-transform", !open && "-rotate-90")} aria-hidden="true" /></button>}

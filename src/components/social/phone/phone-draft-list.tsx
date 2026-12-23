@@ -33,7 +33,7 @@ export function PhoneDraftList({ tenantId, drafts, connections, zone, limit }: {
             <PhonePostCard testId="draft-card" kind="draft" when={cardWhen(draft.updatedAt, zone, locale, days)} badge={<StatusBadge tone="neutral" label={phone("draft")} />}
               text={draft.summary || t("untitled")} href={`/workspaces/${tenantId}/social/compose?draft=${draft.id}`} openLabel={t("open")}
               glyphs={platforms.length === 0 ? <span className="text-xs">{t("noAccounts")}</span> : platforms.map((platform, index) => (
-                <span key={`${platform}-${index}`} className="inline-flex"><PlatformLogo platform={platform} className="size-4" /><span className="sr-only">{platformLabels[platform]}</span></span>
+                <span key={`${platform}-${index}`} className="inline-flex"><PlatformLogo colored platform={platform} className="size-4" /><span className="sr-only">{platformLabels[platform]}</span></span>
               ))} />
           </li>
         );

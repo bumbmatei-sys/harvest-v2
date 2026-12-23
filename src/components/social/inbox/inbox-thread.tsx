@@ -130,7 +130,7 @@ export function InboxThread({ tenantId, canLink = false, canProject = false, can
       linked={!!local.contactId} onLinkPerson={canLink ? () => setPanel("person") : undefined} inProject={!!local.campaignId} onLinkProject={canProject ? () => setPanel("project") : undefined} onAddTask={canTask ? () => setPanel("task") : undefined} /> : <>
     <Header back={onBack}>
       <div className="flex min-w-0 flex-1 items-center gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-card"><PlatformLogo platform={account.platform} colored className="size-5" /></span>
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg border bg-card"><PlatformLogo colored platform={account.platform} className="size-5" /></span>
         <div className="min-w-0"><h2 className="truncate text-base font-semibold" tabIndex={-1} data-testid="thread-title">{title}</h2>
           <p className="truncate text-xs text-muted-foreground">{t("thread.meta", { platform: platformLabels[account.platform], account: accountName, kind: t(`kind.${kind}`) })}</p></div>
       </div>

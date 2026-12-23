@@ -18,7 +18,7 @@ export function EntryMarks({ entry }: { entry: PlannerEntry }) {
   const t = useTranslations("SocialPublish.planner");
   return <span className="flex shrink-0 items-center gap-1">
     {entry.kind !== "post" && <span className="inline-flex"><AppTile app={{ icon: Newspaper, tone: "orange" }} className="size-5 rounded-[6px]" /><span className="sr-only">{t("article")}</span></span>}
-    {entry.platforms.map((platform) => <span key={platform} className="inline-flex"><PlatformLogo platform={platform as SocialPlatform} colored className="size-5" /><span className="sr-only">{platformLabels[platform as SocialPlatform] ?? platform}</span></span>)}
+    {entry.platforms.map((platform) => <span key={platform} className="inline-flex"><PlatformLogo colored platform={platform as SocialPlatform} className="size-5" /><span className="sr-only">{platformLabels[platform as SocialPlatform] ?? platform}</span></span>)}
   </span>;
 }
 

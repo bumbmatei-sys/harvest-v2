@@ -152,7 +152,7 @@ export function PhoneComposer(props: PhoneComposerProps) {
         <section className="mt-2 flex flex-col gap-3 rounded-2xl border bg-card p-4" data-testid="phone-platform-card" aria-label={platformLabels[current.platform]}>
           <div className="flex items-center gap-3">
             <span className="relative flex size-11 shrink-0 items-center justify-center rounded-full border bg-muted text-sm font-medium" aria-hidden="true">{initials}
-              <span className="absolute -right-0.5 -bottom-0.5 flex size-5 items-center justify-center rounded-full border bg-background"><PlatformLogo platform={current.platform} className="size-3" /></span></span>
+              <span className="absolute -right-0.5 -bottom-0.5 flex size-5 items-center justify-center rounded-full border bg-background"><PlatformLogo colored platform={current.platform} className="size-3" /></span></span>
             <span className="min-w-0"><span className="block truncate font-semibold">{current.displayName ?? author}</span><span className="block truncate text-sm text-muted-foreground">{platformLabels[current.platform]}</span></span>
           </div>
           {(titleRequired(current.platform) || state.type === "article") && <TitleField platform={current.platform} value={destinationOf(state, current.platform).options.title} onChange={(title) => options(current.platform, { title })} />}

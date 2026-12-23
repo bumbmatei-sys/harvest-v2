@@ -26,7 +26,7 @@ function OptionRow({ id, title, applies, none, noneText, checked, onChecked, chi
     <div className="flex min-h-14 items-center justify-between gap-3 px-3 py-2 sm:px-4">
       <label htmlFor={id} className={cn("flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-0.5", onChecked && !none && "cursor-pointer")}>
         <span className={cn("flex items-center gap-2 text-sm font-medium", none && "text-muted-foreground")}>{title}{badge}</span>
-        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">{none ? noneText : <>{t("appliesTo")}{applies.map((platform) => <PlatformLogo key={platform} platform={platform} className="size-3.5" />)}</>}</span>
+        <span className="flex items-center gap-1.5 text-xs text-muted-foreground">{none ? noneText : <>{t("appliesTo")}{applies.map((platform) => <PlatformLogo colored key={platform} platform={platform} className="size-3.5" />)}</>}</span>
       </label>
       {onChecked && <Switch id={id} checked={!none && !!checked} disabled={none} onCheckedChange={onChecked} />}
     </div>

@@ -22,7 +22,7 @@ export function ComposerPreview({ state, connections, previews }: { state: Compo
     {selected.length > 0 && <ToggleGroup type="single" value={current ? current.id : "all"} onValueChange={(value) => { if (value) setPicked(value); }} aria-label={t("tabs")} className="w-full justify-start">
       <ToggleGroupItem value="all" className="min-h-11 flex-none px-3 lg:min-h-8">{t("all")}</ToggleGroupItem>
       {selected.map((connection) => <ToggleGroupItem key={connection.id} value={connection.id} aria-label={platformLabels[connection.platform]} className="min-h-11 min-w-11 flex-none px-3 lg:min-h-8 lg:min-w-8">
-        <PlatformLogo platform={connection.platform} className="size-4" /></ToggleGroupItem>)}
+        <PlatformLogo colored platform={connection.platform} className="size-4" /></ToggleGroupItem>)}
     </ToggleGroup>}
     <div className="flex items-center justify-between text-xs text-muted-foreground">
       <span>{current ? t("previewOn", { platform: platformLabels[current.platform] }) : t("main")}</span>
@@ -30,7 +30,7 @@ export function ComposerPreview({ state, connections, previews }: { state: Compo
     </div>
     <article className="space-y-3 rounded-lg border p-3">
       <header className="flex items-center gap-2"><span className="inline-flex size-8 items-center justify-center rounded-full bg-muted text-xs font-semibold" aria-hidden="true">{author.slice(0, 1).toUpperCase()}</span>
-        <p className="min-w-0 flex-1 truncate text-sm font-semibold">{author}</p>{platform && <PlatformLogo platform={platform} className="size-4 text-muted-foreground" />}</header>
+        <p className="min-w-0 flex-1 truncate text-sm font-semibold">{author}</p>{platform && <PlatformLogo colored platform={platform} className="size-4 text-muted-foreground" />}</header>
       {text ? <p className="whitespace-pre-wrap break-words text-sm" data-testid="preview-text">{text}</p> : <p className="text-sm text-muted-foreground" data-testid="preview-empty">{t("noText")}</p>}
       {media.length > 0 && <ul className="m-0 grid list-none grid-cols-3 gap-1 p-0">{media.map((item) => <li key={item.key} className="relative aspect-square overflow-hidden rounded-md bg-muted">
         <MediaThumb item={item} alt={item.altText} />

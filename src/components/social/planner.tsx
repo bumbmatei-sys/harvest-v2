@@ -159,8 +159,8 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
   const visible = useMemo(() => (items ?? []).filter((item) => !schedule || item.scheduleId === schedule), [items, schedule]);
   const connectionName = (item: PlannerItem) => { const connection = data.connections.find((entry) => entry.id === item.connectionId); return connection?.displayName ?? (item.platform ? platformLabels[item.platform] : ""); };
   const byId = useMemo(() => new Map(visible.map((item) => [item.id, item])), [visible]);
-  const logo = (item: PlannerItem) => item.platform ? <PlatformLogo platform={item.platform} className={cn("size-3.5 shrink-0", item.status === "failed" && "text-destructive")} /> : null;
-  const monthChip = (event: CalendarEvent) => { const copy = copyById.get(event.id); if (copy) return <><PlatformLogo platform={copy.platform} className="size-3.5 shrink-0" /><span className="truncate max-sm:sr-only"><span className="opacity-70">{formatClock(copy.at, zone, locale)} </span>{copy.title}</span><span className="sr-only">{copyLabel(copy)}</span></>;
+  const logo = (item: PlannerItem) => item.platform ? <PlatformLogo colored platform={item.platform} className={cn("size-3.5 shrink-0", item.status === "failed" && "text-destructive")} /> : null;
+  const monthChip = (event: CalendarEvent) => { const copy = copyById.get(event.id); if (copy) return <><PlatformLogo colored platform={copy.platform} className="size-3.5 shrink-0" /><span className="truncate max-sm:sr-only"><span className="opacity-70">{formatClock(copy.at, zone, locale)} </span>{copy.title}</span><span className="sr-only">{copyLabel(copy)}</span></>;
     const article = articleById.get(event.id); if (article) return <><Newspaper className="size-3.5 shrink-0" aria-hidden="true" /><span className="truncate max-sm:sr-only"><span className="opacity-70">{formatClock(article.at, zone, locale)} </span>{article.title}</span><span className="sr-only">{joinParts([t2("article"), blogStatus(article.status)], ", ")}</span></>;
     const item = byId.get(event.id); if (!item) return null;
     return <>{logo(item)}<span className="truncate max-sm:sr-only"><span className="opacity-70">{formatClock(item.at, zone, locale)} </span>{event.title}</span>
@@ -310,7 +310,7 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
   const blogDay = (day: Date) => [
     ...shownArticles.filter((a) => isSameDay(new Date(a.at), day)).map((a) => ({ at: a.at, node: blogRow(`article:${a.id}`, <Newspaper className="size-4 shrink-0" aria-hidden="true" />, a.title,
       joinParts([t2("article"), formatWhen(a.at, zone, locale)]), a.status === "published" ? "success" : "info", blogStatus(a.status), a.id) })),
-    ...shownCopies.filter((c) => isSameDay(new Date(c.at), day)).map((c) => ({ at: c.at, node: blogRow(`blogcopy:${c.id}`, <PlatformLogo platform={c.platform} className="size-4 shrink-0" />, c.title,
+    ...shownCopies.filter((c) => isSameDay(new Date(c.at), day)).map((c) => ({ at: c.at, node: blogRow(`blogcopy:${c.id}`, <PlatformLogo colored platform={c.platform} className="size-4 shrink-0" />, c.title,
       joinParts([copyText("planner", { platform: platformLabels[c.platform] }), formatWhen(c.at, zone, locale)]), copyTone(c.status), copyText(`status.${c.status}`), c.postId) })),
   ];
   const dayRows = (items: PlannerItem[], day: Date) => [...items.map((item) => ({ at: item.at, node: row(item) })), ...blogDay(day)].sort((a, b) => Date.parse(a.at) - Date.parse(b.at)).map((entry) => entry.node);
@@ -332,7 +332,7 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
     <section aria-live="polite" aria-labelledby="planner-agenda-day" className="space-y-2"><h2 id="planner-agenda-day" className="text-sm font-medium text-muted-foreground">{format(agendaDay, "EEEE, MMMM d")}</h2>
       {agendaItems.length + blogDay(agendaDay).length === 0 ? <p className="text-sm text-muted-foreground">{t("emptyDay")}</p> : <ul className="m-0 list-none space-y-2 p-0">{dayRows(agendaItems, agendaDay)}</ul>}</section>
   </div>;
-  const overlapRow = (event: CalendarEvent) => { const copy = copyById.get(event.id); if (copy) return <><PlatformLogo platform={copy.platform} className="size-3.5 shrink-0" /><span className="min-w-0 flex-1 truncate"><span className="text-muted-foreground">{formatClock(copy.at, zone, locale)} </span>{copy.title}</span><span className="sr-only">{copyLabel(copy)}</span></>;
+  const overlapRow = (event: CalendarEvent) => { const copy = copyById.get(event.id); if (copy) return <><PlatformLogo colored platform={copy.platform} className="size-3.5 shrink-0" /><span className="min-w-0 flex-1 truncate"><span className="text-muted-foreground">{formatClock(copy.at, zone, locale)} </span>{copy.title}</span><span className="sr-only">{copyLabel(copy)}</span></>;
     const article = articleById.get(event.id); if (article) return <><Newspaper className="size-3.5 shrink-0" aria-hidden="true" /><span className="min-w-0 flex-1 truncate"><span className="text-muted-foreground">{formatClock(article.at, zone, locale)} </span>{article.title}</span><span className="sr-only">{joinParts([t2("article"), blogStatus(article.status)], ", ")}</span></>;
     const item = byId.get(event.id); if (!item) return null;
     return <>{logo(item)}<span className="min-w-0 flex-1 truncate"><span className="text-muted-foreground">{formatClock(item.at, zone, locale)} </span>{event.title}</span><span className="sr-only">{joinParts([item.platform ? platformLabels[item.platform] : "", status(item.status)], ", ")}</span></>; };

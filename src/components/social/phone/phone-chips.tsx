@@ -32,7 +32,7 @@ export function PhoneChips({ tenantId, connections, value, onValueChange, ownTex
           aria-label={[label, own ? t("ownTextDot") : "", reason ?? ""].filter(Boolean).join(", ")}
           className={cn("gap-2 px-3", reason && "text-muted-foreground")}>
           {circle(value === connection.id)}
-          <PlatformLogo platform={connection.platform} className="size-4" />
+          <PlatformLogo colored platform={connection.platform} className="size-4" />
           {own && <Indicator className="h-4 w-2 items-center" data-testid="own-text-dot"><IndicatorBadge dot tone="secondary" size="sm" className="static translate-x-0 translate-y-0" /></Indicator>}
           {reason && <AlertTriangle className="size-3.5 text-warning" aria-hidden="true" />}
         </ToggleGroupItem>;

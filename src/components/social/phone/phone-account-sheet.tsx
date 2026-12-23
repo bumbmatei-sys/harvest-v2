@@ -51,7 +51,7 @@ export function PhoneAccountSheet({ open, onOpenChange, tenantId, connections, s
                 <button type="button" role="checkbox" aria-checked={on} aria-disabled={reason ? true : undefined} data-testid="phone-account-row" data-platform={connection.platform}
                   onClick={() => { if (!reason) onToggle(connection.id); }}
                   className={cn("flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50", reason && "opacity-60")}>
-                  <PlatformLogo platform={connection.platform} className="size-5 shrink-0" />
+                  <PlatformLogo colored platform={connection.platform} className="size-5 shrink-0" />
                   <span className="min-w-0 flex-1"><span className="block truncate text-base">{platformLabels[connection.platform]}</span>
                     <span className="block truncate text-sm text-muted-foreground">{reason ?? connection.displayName ?? platformLabels[connection.platform]}</span></span>
                   <span aria-hidden="true" className={cn("flex size-7 shrink-0 items-center justify-center rounded-full border-2", on ? "border-foreground bg-foreground text-background" : "border-muted-foreground/50")}>{on && <Check className="size-4" />}</span>
