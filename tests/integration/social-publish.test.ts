@@ -27,7 +27,7 @@ const ids = new Map<string, string>();
 let fetchSpy: ReturnType<typeof noNetwork>;
 const account = (platform: string) => ids.get(platform)!;
 const document = (connectionIds = [account("facebook")]) => ({ type: "post", content: "Sunday gathering", connectionIds });
-const save = (data = document()) => saveDraft(f.db, p.owner, p.tenant, data, deps);
+const save = (data: Record<string, unknown> = document()) => saveDraft(f.db, p.owner, p.tenant, data, deps);
 const change = (id: string, data: Record<string, unknown>, user = p.owner) => changeDraft(f.db, user, p.tenant, id, data, deps);
 const read = (id: string) => readDraft(f.db, p.owner, p.tenant, id, deps);
 async function submitNow(id: string, version: number) {

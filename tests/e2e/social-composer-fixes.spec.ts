@@ -101,6 +101,9 @@ test("on a phone: Back keeps a draft, preview is the post alone, Schedule is 48p
 
   // The planner's filter and More are one joined pair, as the bell and profile are.
   await page.goto(`/workspaces/${tenant}/social/planner?view=calendar`);
+  // The phone rule that shrinks small buttons does not reach the month title or the day's write card.
+  await expect(page.getByTestId("calendar-title")).toHaveCSS("font-size", "22px");
+  await expect(page.getByTestId("day-agenda").getByRole("link", { name: /^Write for/ })).toHaveCSS("font-size", "16px");
   const planner = page.getByTestId("planner-phone");
   const pair = await Promise.all(["Filter", "More"].map((name) => planner.locator("[data-slot=button-group] > *").and(planner.getByRole("button", { name })).evaluate((node) => {
     const style = getComputedStyle(node), box = node.getBoundingClientRect();
@@ -108,4 +111,70 @@ test("on a phone: Back keeps a draft, preview is the post alone, Schedule is 48p
   })));
   expect(pair[1].left - pair[0].right).toBeLessThanOrEqual(2);
   expect([pair[0].start, pair[0].end, pair[1].start, pair[1].end]).toEqual(["22px", "8px", "8px", "22px"]);
+});
+
+async function both(page: Page) {
+  const tenant = await ministry(page);
+  expect((await page.request.post(`/api/workspaces/${tenant}/social/connections`, { headers: { origin }, data: { provider: "fake", credential: "harvest-test-credential", accountRef: "test-twitter" } })).status()).toBe(201);
+  return tenant;
+}
+const ring = (page: Page, platform: string) => page.locator(`button[data-platform="${platform}"]`);
+async function save(page: Page) {
+  const answered = page.waitForResponse((response) => /\/social\/drafts(\/[^/]+)?$/.test(new URL(response.url()).pathname) && ["POST", "PATCH"].includes(response.request().method()));
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Save draft" }).click();
+  await answered;
+  await expect(page.getByTestId("save-state")).toHaveText("Saved");
+}
+
+test("after Publish now, a second post is still kept when leaving", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const tenant = await ministry(page);
+  await page.goto(`/workspaces/${tenant}/social/compose`);
+  await ring(page, "facebook").click();
+  await page.getByLabel("Post text").fill("First post, out now.");
+  await page.getByRole("button", { name: "More actions" }).click();
+  await page.getByRole("menuitem", { name: "Publish now" }).click();
+  await page.getByTestId("review-dialog").getByRole("button", { name: "Publish to 1 account" }).click();
+  await expect(page.getByRole("heading", { name: "Results" })).toBeVisible();
+  await page.getByLabel("Post text").fill("Second post, typed afterwards.");
+  await page.getByRole("link", { name: "Back to the planner" }).click();
+  await page.waitForURL(/\/social\/planner/);
+  await expect.poll(async () => (await drafts(page, tenant)).map((draft) => draft.summary)).toContain("Second post, typed afterwards.");
+});
+
+test("a draft reopens with everything written, also what the switched-on accounts will not receive", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const tenant = await both(page), compose = `/workspaces/${tenant}/social/compose`;
+  await page.goto(compose);
+  for (const platform of ["twitter", "facebook"]) await ring(page, platform).click();
+  const long = "We gather on Sunday at ten for songs and prayer. ".repeat(8).trim();
+  await page.getByLabel("Post text").fill(long);
+  await page.getByRole("button", { name: "Split into a thread" }).click();
+  await page.getByTestId("split-preview").getByRole("button", { name: "Use this thread" }).click();
+  await expect(page.getByTestId("no-threads").getByRole("radio", { name: "First part only" })).toBeChecked();
+  const second = await page.getByTestId("phone-thread-part").nth(1).getByRole("textbox").inputValue();
+  // X off: no chosen account takes a thread, and the second part must still be there.
+  await ring(page, "twitter").click();
+  await save(page);
+  const id = (await drafts(page, tenant))[0].id;
+  await page.goto(`${compose}?draft=${id}`);
+  await expect(ring(page, "facebook")).toHaveAttribute("aria-checked", "true");
+  await ring(page, "twitter").click();
+  await expect(page.getByTestId("phone-thread-part").nth(1).getByRole("textbox")).toHaveValue(second);
+
+  // Facebook's own words survive Facebook being switched off.
+  await page.getByTestId("composer-preview").getByRole("radio", { name: "Facebook", exact: true }).click();
+  await page.getByTestId("version-line").getByRole("button", { name: "Write its own text" }).click();
+  await page.getByRole("textbox", { name: "Text for Facebook" }).fill("Only Facebook reads this.");
+  await ring(page, "facebook").click();
+  await save(page);
+  await page.goto(`${compose}?draft=${id}`);
+  await expect(ring(page, "twitter")).toHaveAttribute("aria-checked", "true");
+  await ring(page, "facebook").click();
+  await expect(ring(page, "facebook")).toHaveAttribute("aria-checked", "true");
+  await page.getByTestId("composer-preview").getByRole("radio", { name: "Facebook", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Text for Facebook" })).toHaveValue("Only Facebook reads this.");
 });

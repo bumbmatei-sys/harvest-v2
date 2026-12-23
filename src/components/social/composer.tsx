@@ -84,13 +84,13 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
     void api.draft(initialDraftId).then(({ draft: stored }) => {
       if (stored.status !== "draft") { setError(t("notEditable")); return; }
       const restored = stateFromDocument(stored.document, data.connections);
-      setState(restored); setDraft({ id: stored.id, version: stored.version }); draftRef.current = { id: stored.id, version: stored.version };
-      setSavedText(JSON.stringify(buildDocument(restored, data.connections))); setSaveFailed(false); setOpened((value) => value + 1); setDraftsOpen(false);
+      setState(restored); setAutoDm({ ...emptyComposerAutoDm(), ...stored.document.kept?.autoDm }); setDraft({ id: stored.id, version: stored.version }); draftRef.current = { id: stored.id, version: stored.version };
+      setSavedText(JSON.stringify(buildDocument(restored, data.connections, stored.document.kept?.autoDm))); setSaveFailed(false); setOpened((value) => value + 1); setDraftsOpen(false);
     }).catch(() => setError(t("draftMissing")));
   }, [api, data.connections, data.state, initialDraftId, t]);
 
   const selected = data.connections.filter((connection) => state.connectionIds.includes(connection.id));
-  const document = useMemo(() => buildDocument(state, data.connections), [state, data.connections]);
+  const document = useMemo(() => buildDocument(state, data.connections, autoDm), [state, data.connections, autoDm]);
   const documentKey = JSON.stringify(document);
   useEffect(() => {
     if (data.state !== "ready" || document.connectionIds.length === 0) return;
@@ -168,11 +168,12 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   const blockedText = uploading(state) ? t("blockedUploading") : selected.length === 0 ? (tried ? t("blockedNoAccount") : "") : !state.content.trim() && rootAttachments(state).length === 0 ? t("blockedEmpty") : previewing ? (slowCheck ? t("blockedChecking") : "")
     : issues.length ? t("blockedIssues", { count: issues.length }) : autoDmBlocked ? t("blockedAutoDm") : "";
 
-  const writtenNow = JSON.stringify(buildDocument(state, data.connections));
-  const hasWriting = state.content.trim() !== "" || state.attachments.length > 0 || state.thread.some((part) => part.text.trim() !== "") || Object.values(state.destinations).some((own) => own?.custom && own.content.trim() !== "");
-  const unsaved = !result && (draft ? writtenNow !== savedText : hasWriting);
+  const writtenNow = JSON.stringify(buildDocument(state, data.connections, autoDm));
+  // Judged by what is on the screen, never by what happened before (a published result may still be showing): choosing accounts alone is not writing.
+  const hasWriting = state.attachments.length > 0 || JSON.stringify(buildDocument({ ...state, connectionIds: [] }, data.connections, autoDm)) !== JSON.stringify(buildDocument(emptyComposer(state.type), []));
+  const unsaved = draft ? writtenNow !== savedText : hasWriting;
   async function store() {
-    const body = buildDocument(stateRef.current, data.connections), held = draftRef.current;
+    const body = buildDocument(stateRef.current, data.connections, autoDmRef.current), held = draftRef.current;
     try {
       const answer = held ? await api.change(held.id, { action: "save", version: held.version, document: body }) : await api.saveDraft(body);
       const next = { id: answer.draft.id, version: answer.draft.version };
@@ -193,7 +194,9 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   const saveDraft = () => void run("save", async () => { await persist(); setNotice({ kind: "saved" }); data.reload(); }).catch(() => undefined);
   /** One post-scoped comment rule (off) per Instagram or Facebook delivery; a failure never undoes the post, and says so. */
   async function createAutoDmRules(deliveries: readonly Delivery[]) {
+    // Taken and cleared at once: the next post starts without it, whatever happens to the rule.
     const wish = autoDmRef.current;
+    autoDmRef.current = emptyComposerAutoDm(); setAutoDm(emptyComposerAutoDm());
     if (!wish.on || !autoDmReady(wish)) return;
     const rules = autoDmApi(tenantId);
     const targets = deliveries.filter((delivery) => delivery.connectionId && supportsAutoDm(data.connections.find((connection) => connection.id === delivery.connectionId)?.platform ?? "twitter"));
@@ -201,7 +204,6 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
       try { await rules.create(delivery.connectionId!, commentRuleFor(wish, delivery.id)); notify.success(t("autoDmCreated")); }
       catch (cause) { notify.error(t("autoDmFailed", { reason: autoReason(cause) })); }
     }
-    setAutoDm(emptyComposerAutoDm());
   }
   const reset = () => { setWhenTarget(null); setState(emptyComposer(state.type)); setDraft(null); draftRef.current = null; setSavedText(""); setSaveFailed(false); setTried(false); setOpened((value) => value + 1); setPreviews([]); data.reload(); if (initialDraftId) router.replace(`/workspaces/${tenantId}/social/compose`); };
   async function doSchedule(target: Target) {
@@ -276,7 +278,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   async function goBack() {
     if (!back) return;
     if (uploading(stateRef.current)) { setError(t("blockedUploading")); return; }
-    if (!result && (stateRef.current.content.trim() !== "" || stateRef.current.attachments.length > 0)) {
+    if (unsaved) {
       try { await run("save", async () => { await persist(); }); } catch { return; }
       notify.success(t("savedNotice"));
     }
@@ -307,7 +309,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
     else { setAsking("schedule"); setScheduleOpen(true); }
   };
   return <>
-    <DesktopComposer key={opened} tenantId={tenantId} ministryName={ministryName} editing={draft !== null} saved={draft !== null && savedText === writtenNow} saveFailed={saveFailed} written={hasWriting} onTried={() => setTried(true)} connections={data.connections} state={state} setState={setState} selected={selected} mode={mode} previews={shownPreviews}
+    <DesktopComposer key={opened} tenantId={tenantId} ministryName={ministryName} editing={draft !== null} saved={draft !== null && savedText === writtenNow} saveFailed={saveFailed} onTried={() => setTried(true)} connections={data.connections} state={state} setState={setState} selected={selected} mode={mode} previews={shownPreviews}
       autoDm={autoDm} onAutoDm={setAutoDm} blockedText={blockedText} off={off} busy={busy !== ""} error={error} notice={noticeView} results={resultsView} emoji={emoji} when={when}
       onWhen={() => { setAsking("when"); setScheduleOpen(true); }} onSchedule={scheduleNow} onSaveDraft={saveDraft} onPublishNow={startPublish} onDrafts={() => setDraftsOpen(true)} draftCount={data.drafts.length}
       onManage={() => setManageOpen(true)} onToggle={toggle} reasonFor={reasonFor} typeSupported={typeSupported} onDestination={setDestination}

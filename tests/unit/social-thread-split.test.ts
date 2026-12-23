@@ -116,3 +116,32 @@ describe("one post, several networks", () => {
     expect(buildDocument(resetToShared(changed, "facebook"), [account(ids.facebook, "facebook")]).variants.facebook).toBeUndefined();
   });
 });
+
+describe("a draft keeps everything written, whatever is switched on", () => {
+  const accounts = [account(ids.x, "twitter"), account(ids.facebook, "facebook")];
+  const reopened = (state: ReturnType<typeof emptyComposer>) => stateFromDocument(composerInput.parse(buildDocument(state, accounts)));
+  const full = () => {
+    const state = applyThread({ ...emptyComposer(), content: "x", connectionIds: [ids.x, ids.facebook] }, ["First part.", "Second part."]);
+    state.shared = { firstCommentOn: true, firstComment: "Directions in bio", madeWithAi: true, linkUrl: "https://example.org/a", repostOn: true, repostDays: "14", stopKind: "date", stopCopies: "3", stopUntil: "2027-03-01" };
+    const own = editPlatformText(state, "facebook", "Only for Facebook.");
+    own.destinations.facebook!.options.title = "A title";
+    return own;
+  };
+  const written = (state: ReturnType<typeof emptyComposer>) => ({ content: state.content, thread: state.thread.map((part) => part.text), shared: state.shared,
+    facebook: state.destinations.facebook && { custom: state.destinations.facebook.custom, content: state.destinations.facebook.content, title: state.destinations.facebook.options.title } });
+
+  it.each([["both accounts on", [ids.x, ids.facebook]], ["X off", [ids.facebook]], ["Facebook off", [ids.x]], ["no account", []]])("%s", (_name, connectionIds) => {
+    const state = { ...full(), connectionIds };
+    expect(written(reopened(state))).toEqual(written(state));
+  });
+
+  it("keeps switched-off option text, a story's thread, and each choice", () => {
+    const state = { ...full(), shared: { ...full().shared, firstCommentOn: false, repostOn: false, madeWithAi: false } };
+    expect(written(reopened(state))).toEqual(written(state));
+    expect(written(reopened({ ...state, type: "story" }))).toEqual(written(state));
+    const whole = { ...chooseWhole(state, "facebook", true), connectionIds: [ids.x] };
+    expect(getsWhole(reopened(whole), "facebook")).toBe(true);
+    const dm = composerInput.parse(buildDocument(state, accounts, { on: false, keyword: "PRAY", reply: "Here is the link" }));
+    expect(dm.kept?.autoDm).toEqual({ on: false, keyword: "PRAY", reply: "Here is the link" });
+  });
+});

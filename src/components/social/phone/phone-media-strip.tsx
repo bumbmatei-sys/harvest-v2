@@ -26,6 +26,13 @@ export function PhoneMediaStrip({ attachments, onMove, onRemove, onAlt }: {
   const phaseText = (item: Item) => item.phase === "hashing" ? t("preparing", { percent: item.progress }) : item.phase === "uploading" ? t("uploading", { percent: item.progress })
     : item.phase === "verifying" ? t("verifying") : item.phase === "quarantined" ? t("quarantined") : item.phase === "failed" ? item.error ?? t("failed") : t(`kind.${item.kind}`);
   if (attachments.length === 0) return null;
+  // One picture stands large in the post card, as drawn; more, or a file still on its way, are the small cards.
+  const only = attachments.length === 1 && attachments[0].phase === "ready" && (attachments[0].kind === "image" || attachments[0].kind === "gif") ? attachments[0] : null;
+  if (only) return <div className="relative aspect-video overflow-hidden rounded-2xl bg-muted" data-testid="phone-media"><div className="size-full" data-testid="phone-media-item">
+    <MediaThumb item={only} alt={only.altText} />
+    <Button type="button" variant="secondary" size="icon-responsive" className="absolute top-2 right-2 rounded-full" aria-label={t("remove", { name: only.name })} onClick={() => onRemove(only.key)}><X aria-hidden="true" /></Button>
+    <div className="absolute bottom-2 left-2 rounded-full bg-secondary"><AltText item={only} onAlt={onAlt} /></div>
+  </div></div>;
   return (
     <ul className="-mx-4 flex w-auto list-none gap-3 overflow-x-auto px-4 py-2 [scrollbar-width:none]" aria-label={t("listLabel")} data-testid="phone-media">
       {attachments.map((item, index) => (

@@ -45,6 +45,21 @@ const variant = z.discriminatedUnion("mode", [
   z.object({ mode: z.literal("custom"), wholeThread: z.literal(true).optional(), content: content.optional(), thread: thread.optional(), media: media.optional(), options: publishOptionsInput.optional() }).strict()
     .refine(value => value.thread === undefined || value.content !== undefined, "THREAD_NEEDS_CONTENT"),
 ]);
+/**
+ * What the editor keeps so that a draft reopens as it was left, and nothing typed is lost: the option rows as written (also when off, or when no chosen
+ * account takes them), each network's own settings, and the comment-keyword message. Sending never reads it; what goes out is in the variants.
+ */
+const kept = z.object({
+  shared: z.object({
+    firstCommentOn: z.boolean(), firstComment: storedText(8000), madeWithAi: z.boolean(), linkUrl: storedText(2000),
+    repostOn: z.boolean(), repostDays: storedText(20), stopKind: z.enum(["count", "date"]), stopCopies: storedText(20), stopUntil: storedText(40),
+  }).strict().optional(),
+  destinations: z.partialRecord(z.enum(socialPlatforms), z.object({
+    title: storedText(1000), subreddit: storedText(100), boardId: storedText(200), channelId: storedText(100), format: z.enum(["", "reel", "short"]),
+    tiktokPrivacy: z.enum(["", "PUBLIC_TO_EVERYONE", "MUTUAL_FOLLOW_FRIENDS", "FOLLOWER_OF_CREATOR", "SELF_ONLY"]), firstComment: storedText(8000).nullable().optional(),
+  }).strict()).optional(),
+  autoDm: z.object({ on: z.boolean(), keyword: storedText(500), reply: storedText(10_000) }).strict().optional(),
+}).strict();
 export const composerInput = z.object({
   type: z.enum(draftTypes),
   content,
@@ -52,6 +67,7 @@ export const composerInput = z.object({
   media: media.default([]),
   connectionIds: z.array(z.uuid()).max(50).refine(ids => new Set(ids).size === ids.length),
   variants: z.partialRecord(z.enum(socialPlatforms), variant).default({}),
+  kept: kept.optional(),
 }).strict().refine(input => new TextEncoder().encode(JSON.stringify(input)).length <= 1_000_000, "DRAFT_TOO_LARGE");
 
 export type ComposerInput = z.infer<typeof composerInput>;

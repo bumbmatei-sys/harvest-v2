@@ -17,8 +17,8 @@ const mayUseFirstComment = (platform: SocialPlatform) => platformCapabilities[pl
  */
 export function threadFor(input: Pick<ComposerInput, "type" | "thread" | "variants">, platform: SocialPlatform): ThreadPost[] {
   const variant = input.variants[platform];
-  if (variant?.mode === "custom" && variant.content !== undefined) return variant.thread ?? [];
-  return supportsThread(platform) ? input.thread ?? [] : [];
+  if (variant?.mode === "custom" && variant.content !== undefined) return input.type === "post" ? variant.thread ?? [] : [];
+  return input.type === "post" && supportsThread(platform) ? input.thread ?? [] : [];
 }
 
 const tooLong = (platform: SocialPlatform, type: DraftType, text: string) => {
