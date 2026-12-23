@@ -58,7 +58,7 @@ export function PlannerPhone({ tenantId, zone, weekStart, day, onDay, entries, l
           <Link href={writeHref(day)} prefetch={false}><Plus aria-hidden="true" />{today ? t("writeToday") : t("writeForDay", { day: format(day, "d MMMM") })}</Link></Button>
       </section>
     </div>
-    <div className="absolute end-4 bottom-[calc(1rem+env(safe-area-inset-bottom))]"><Button asChild size="icon" className="size-14 rounded-full shadow-soft">
+    <div className="absolute end-4 bottom-[calc(1rem+env(safe-area-inset-bottom))]"><Button asChild className="size-14 rounded-full p-0 shadow-soft [&_svg]:size-6">
       <Link href={writeHref(day)} prefetch={false} aria-label={t("newPost")}><PenLine aria-hidden="true" className="size-6" /></Link></Button></div>
     <PhoneSheet open={picking} onOpenChange={setPicking}><PhoneSheetContent title={t("chooseDay")} closeLabel={t("close")}>
       <Calendar mode="single" weekStartsOn={1} selected={day} defaultMonth={day} onSelect={(date) => { if (date) { onDay(date); setPicking(false); } }} className="mx-auto" />
