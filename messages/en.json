@@ -4149,6 +4149,7 @@
   "CommunityShell": {
     "unread": "{count, plural, one {# unread message} other {# unread messages}}",
     "items": {
+      "profile": "Profile",
       "chat": "Chat",
       "forum": "Forum",
       "classroom": "Classroom",

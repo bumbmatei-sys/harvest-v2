@@ -34,6 +34,28 @@ test("desktop frame: short pages fit the screen and the whole rail is reachable"
       }
     }
   }
+  // Every community tab is a sheet in the page colour, apart from the frame, light and dark.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/communities/${community.slug}/forum`);
+  const tabs = await page.locator('[data-slot="sidebar-content"] [data-scroll-fade]').getByRole("link").evaluateAll((links) => links.map((link) => link.getAttribute("href")!));
+  expect(tabs.length).toBeGreaterThan(3);
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    for (const tab of tabs) {
+      await page.goto(tab);
+      await expect(page.locator("#community-main")).toBeAttached();
+      await page.waitForTimeout(1_500);
+      // The colour behind a point of the sheet: the first painted background from the element there upwards.
+      const colours = await page.evaluate(() => {
+        const behind = (x: number, y: number) => { let at: Element | null = document.elementFromPoint(x, y); while (at) { const colour = getComputedStyle(at).backgroundColor; if (colour !== "rgba(0, 0, 0, 0)") return colour; at = at.parentElement; } return ""; };
+        const inset = document.querySelector("[data-community-inset]")!.getBoundingClientRect(), frame = getComputedStyle(document.querySelector("[data-app-frame]")!).backgroundColor;
+        return { frame, header: behind(inset.left + inset.width / 2, inset.top + 4), foot: behind(inset.left + 4, innerHeight - 20) };
+      });
+      expect(colours.header, `${tab} ${scheme} header`).not.toBe(colours.frame);
+      expect(colours.foot, `${tab} ${scheme} page`).not.toBe(colours.frame);
+    }
+  }
+  await page.emulateMedia({ colorScheme: "light" });
   // On a low screen the fade shows only at the edge that has more.
   await page.setViewportSize({ width: 1280, height: 480 });
   await page.goto(`/communities/${community.slug}/forum`);

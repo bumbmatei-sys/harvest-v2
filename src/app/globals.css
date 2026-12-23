@@ -415,6 +415,8 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   [data-app-frame] [data-shell-header], [data-app-frame] [data-community-header] { border-bottom-width: 0; }
   /* The community's name gets the usual top spacing inside the sheet (the chat's height in chat-layout/dm-layout counts this header and the two gaps). */
   [data-app-frame] [data-community-inset] { --header-height: 4.5rem; }
+  /* A community sheet is the page colour, as everywhere else, so it stays apart from the frame (the sunken grey is the frame's own in dark). */
+  [data-app-frame] [data-community-header], [data-app-frame] [data-community-inset] #community-main:has([data-surface=sunken]) { background: var(--background); }
   [data-app-frame] [data-slot="sidebar-inset"] { margin: 10px 10px 10px 0; border: 0; border-radius: 20px; box-shadow: none; background: var(--background); }
   [data-app-frame="page"] [data-slot="sidebar-inset"] { overflow: clip; min-height: calc(100dvh - 20px); }
   /* A page wrapper that asks for the whole screen fills the sheet instead, so a short page has no scrollbar. */

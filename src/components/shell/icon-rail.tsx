@@ -33,7 +33,7 @@ export function IconRailSidebar({ items, endItems = [], isActive, label, home, l
   </nav>;
   return (
     <Sidebar collapsible="offcanvas" {...props}>
-      <SidebarHeader className="py-3 md:items-center">
+      <SidebarHeader className="py-3 md:items-center [@media(max-height:959px)]:py-1">
         <SidebarMenu className="items-center">
           <SidebarMenuItem>
             <SidebarMenuButton
