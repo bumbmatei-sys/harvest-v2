@@ -134,9 +134,13 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
           <button type="button" onClick={() => onPicture(block.id)} data-canvas-picture="" aria-label={t("addPicture")} className="absolute end-1 top-1 grid size-11 place-items-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><ImagePlus aria-hidden="true" className="size-5" /></button>
           <div aria-hidden="true" className="mb-5 h-[3px] w-11" style={{ background: panel.accent }} />{words}{button(block.buttonLabel, "buttonLabel", block.id, false, panel)}</div>;
       }
-      case "text": return selected === block.id && !disabled
-        ? <InlineText names={names} value={block.doc} label={rich("richText")} onEditor={keepEditor} onChange={(next) => onPatch(block.id, { doc: next }, `${block.id}-doc`)} />
-        : <div className="min-h-6"><RichTextView doc={merged(block.doc, merge)} /></div>;
+      case "text": return <div className="relative">
+        {/* A hint on the screen only: it is never stored or sent. */}
+        {!block.doc.content.some((node) => "content" in node && node.content?.length) && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0" style={quiet} data-text-hint="">{t("writeHere")}</span>}
+        {selected === block.id && !disabled
+          ? <InlineText names={names} value={block.doc} label={rich("richText")} onEditor={keepEditor} onChange={(next) => onPatch(block.id, { doc: next }, `${block.id}-doc`)} />
+          : <div className="min-h-6"><RichTextView doc={merged(block.doc, merge)} /></div>}
+      </div>;
       case "imageText": return <div className={cn("flex flex-col gap-4 sm:flex-row", block.side === "right" && "sm:flex-row-reverse")}>
         <Picture tenantId={tenantId} url={block.imageUrl} fileId={block.fileId} alt={block.alt} empty={t("addPicture")} onTap={() => onPicture(block.id)} className="sm:w-2/5" />
         <div className="min-w-0 flex-1">{field("heading", rich("heading"), 160, "mb-2 text-lg font-bold")}{field("text", rich("text"), 800, "leading-7")}</div></div>;

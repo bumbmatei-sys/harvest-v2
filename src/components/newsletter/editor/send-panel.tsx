@@ -48,7 +48,7 @@ export function SendPanel({ mode, tenantId, campaignId, campaignName, senders, l
   tenantId: string; campaignId: string; campaignName: string; senders: SenderOption[]; listIds: string[]; segmentIds: string[];
   senderId: string | null; replyToId: string | null; noSubject: boolean; checks: InboxCheck[]; when: When; timeZone: string;
   dispatch: Dispatch; onDispatch: (next: Partial<Dispatch>) => void; testResult: TestResult; onSendTest: () => Promise<void>;
-  onPlace: (place: Place) => void; onReader: () => void; readerName: string; audienceName: string; beforeReview: () => Promise<boolean>; busy: boolean;
+  onPlace: (place: Place) => void; onReader: () => void; readerName: string; audienceName: string; beforeReview: () => Promise<number | null>; busy: boolean;
 }) {
   const t = useTranslations("NewsletterCampaigns.review"), c = useTranslations("NewsletterCampaigns.checks"), s = useTranslations("NewsletterCampaigns.status");
   const locale = useLocale(), request = useCrmRequest(), router = useRouter();
@@ -94,8 +94,10 @@ export function SendPanel({ mode, tenantId, campaignId, campaignName, senders, l
     if (!schedule || working) return;
     setError(""); setWorking(true);
     try {
-      if (!(await beforeReview())) { setError(t("errors.notSaved")); return; }
-      const result = await request<Review>(`${base}/review`, { method: "POST", body: { version: dispatch.version, dispatch: { mode: "schedule", schedule } } });
+      // The revision just stored, not the one this screen was drawn with.
+      const version = await beforeReview();
+      if (version === null) { setError(t("errors.notSaved")); return; }
+      const result = await request<Review>(`${base}/review`, { method: "POST", body: { version, dispatch: { mode: "schedule", schedule } } });
       if (!result.ok) { setError(explain(result)); return; }
       onDispatch({ state: "reviewed", version: result.data.version });
       setReview(result.data);

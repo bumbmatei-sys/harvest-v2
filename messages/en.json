@@ -9991,7 +9991,8 @@
       "down": "Move down",
       "drag": "Drag {label}",
       "addCover": "Add a cover picture",
-      "duplicate": "Duplicate"
+      "duplicate": "Duplicate",
+      "writeHere": "Write something here."
     },
     "add": {
       "text": "Text",

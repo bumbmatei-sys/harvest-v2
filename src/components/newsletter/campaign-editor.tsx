@@ -34,6 +34,7 @@ import { blankDocument, templateDocument, type TemplateId } from "@/lib/email/te
 import { commit, redo, startHistory, undo } from "@/lib/crm-forms";
 import { notify } from "@/lib/toast";
 import { formatScheduled, scheduleInputValue, zonedSchedule } from "@/lib/newsletter-schedule";
+import { sameJson } from "@/lib/same-json";
 import { cn } from "@/lib/utils";
 
 export type CampaignData = { id: string; name: string; state: string; version: number; subject: string; preheader: string | null; senderId: string | null; replyToId: string | null;
@@ -42,7 +43,8 @@ type Draft = { name: string; subject: string; preheader: string; doc: EmailDocum
 type Save = "saved" | "saving" | "error" | "conflict";
 type Panel = null | "audience" | "mail" | "when" | "add" | "design" | "templates" | "send" | "reader" | "rename" | "sender" | { part: string } | { picture: string };
 const AUTOSAVE_MS = 1200;
-const copyKeys = ["title", "heading", "text", "button", "cite", "date", "time", "location", "caption", "leftHeading", "leftText", "rightHeading", "rightText", "linkOne", "linkTwo", "note"] as const;
+/** A new part starts empty, with grey hints on the screen: sample words would be sent. Only a row of links needs names to show at all. */
+const copyKeys = ["linkOne", "linkTwo"] as const;
 
 /** The newsletter editor, one screen (approved drawing, docs/design/reference/newsletter/): the email edited in place, its audience and subject as rows,
  *  "Add" for new parts and "Next" for sending. Phone: the shared builder's header and drawers; computer: the settings on the left, the email on the right. */
@@ -79,7 +81,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   // Compared in the form it is shown in, so only opening writes nothing and never gets in a colleague's way.
   const [savedJson, setSavedJson] = useState(() => JSON.stringify(initial));
   // What was filled in on screen (brand details, the mailing address) is stored with the first change, or before a test or a review reads it.
-  const filledIn = useRef(JSON.stringify(initial.doc) !== JSON.stringify(campaign.content));
+  const filledIn = useRef(!sameJson(initial.doc, campaign.content));
   const dirty = JSON.stringify(draft) !== savedJson;
   const parsed = useMemo(() => emailDocumentSchema.safeParse(draft.doc), [draft.doc]);
   const valid = parsed.success && draft.name.trim().length > 0;
@@ -148,9 +150,9 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
 
   const shown = save === "saved" && dirty ? (valid ? "saving" : "invalid") : save;
   const status = shown === "saving" ? e("saving") : shown === "saved" ? e("saved") : shown === "conflict" ? e("conflict") : shown === "invalid" ? e("fixFields") : e("saveFailed");
-  /** Saves pending edits before the server review, which reads the stored revision. */
+  /** Saves pending edits before the server review, which reads the stored revision, and says which revision that is. */
   async function beforeReview() {
-    return valid && await storeAll();
+    return valid && await storeAll() ? version.current : null;
   }
   const changeDispatch = (next: Partial<Dispatch>) => setDispatch((x) => { const merged = { ...x, ...next }; version.current = merged.version; return merged; });
   // Leaving with something still unsaved asks first.
@@ -175,7 +177,10 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     setTimeout(() => {
       const added = document.querySelector<HTMLElement>(`[data-email-canvas] [data-block="${block.id}"]`);
       added?.scrollIntoView({ block: "center" });
-      if (block.type === "text") added?.querySelector<HTMLElement>("[contenteditable=true]")?.focus({ preventScroll: true });
+      // The writing box is loaded the first time it is needed, so wait for it.
+      const take = (left: number) => { const box = added?.querySelector<HTMLElement>("[contenteditable=true]");
+        if (box) box.focus({ preventScroll: true }); else if (left) setTimeout(() => take(left - 1), 200); };
+      if (block.type === "text") take(50);
     }, 350);
   }
   function removePart(id: string) {

@@ -170,6 +170,8 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
       }
       case "text": {
         const parts = block.doc.content.map(rich);
+        // A part nobody wrote in takes no room in the email.
+        if (parts.every(p => !p.text.trim() && !/<(img|hr|li)\b/.test(p.html))) return { html: "", text: "" };
         return { html: pad(`<div style="padding-top:16px">${parts.map(p => p.html).join("")}</div>`), text: parts.map(p => p.text).filter(Boolean).join("\n\n") };
       }
       case "imageText": {
@@ -186,6 +188,7 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
           text: [merge(block.leftHeading), merge(block.leftText), merge(block.rightHeading), merge(block.rightText)].filter(Boolean).join("\n\n") };
       }
       case "quote": {
+        if (!block.text.trim() && !block.cite.trim()) return { html: "", text: "" };
         return { html: pad(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0"><tr><td class="em-quote" style="padding:24px 28px;background:${tint(accent, 0.86)};border-left:4px solid ${accent}"><p class="em-ink" style="margin:0;font-family:${font};font-size:22px;line-height:32px;font-style:italic;color:${ink}">&ldquo;${multiline(block.text)}&rdquo;</p>${block.cite ? `<p class="em-muted" style="margin:12px 0 0;font-family:${font};font-size:13px;letter-spacing:0.08em;text-transform:uppercase;color:${muted}">${esc(block.cite)}</p>` : ""}</td></tr></table>`),
           text: `"${merge(block.text)}"${block.cite ? ` - ${merge(block.cite)}` : ""}` };
       }

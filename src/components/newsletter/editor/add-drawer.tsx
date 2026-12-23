@@ -25,7 +25,7 @@ export function AddParts({ view, onView: setView, origin, tenantId, copy, onAdd 
   const t = useTranslations("NewsletterCampaigns.add"), types = useTranslations("NewsletterCampaigns.blocks");
   function tile(key: (typeof tiles)[number]["key"]) {
     if (key === "more" || key === "event" || key === "article") return setView(key);
-    if (key === "button") return onAdd({ ...newBlock("hero", {}), buttonLabel: copy().button ?? "" } as EmailBlock);
+    if (key === "button") return onAdd(newBlock("hero", {}));
     onAdd(newBlock(key === "picture" ? "image" : "text", copy()));
   }
   if (view === "more") return <ul className="flex flex-col" data-add-more="">{inMore.map((type) => { const Icon = blockIcons[type];

@@ -1,3 +1,5 @@
+import { defaultBrand } from "../../src/lib/email/blocks";
+import { templateDocument } from "../../src/lib/email/templates";
 import { mkdir } from "node:fs/promises";
 import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -42,12 +44,8 @@ function tomorrowAt(time: string) {
   return `${day}T${time}`;
 }
 
-test("newsletter review: checklist, schedule, change time and cancel with sending off", async ({ page }) => {
-  test.setTimeout(600000);
-  await mkdir(evidence, { recursive: true });
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.setViewportSize({ width: 1280, height: 900 });
+/** A ministry that can send: a synthetic sender, a mailing address and one consented subscriber on the "Weekly list". */
+async function ready(page: Page, mailDomain = "review.example.test") {
   await signIn(page);
   const headers = { origin };
   const tenant = (await (await page.request.post("/api/workspaces", { headers, timeout: 120_000, data: { name: "Grace Community Church", audience: "church", timeZone: zone } })).json()).tenantId as string;
@@ -56,9 +54,9 @@ test("newsletter review: checklist, schedule, change time and cancel with sendin
   const ok = async (response: Awaited<ReturnType<Page["request"]["post"]>>): Promise<ApiResult> => { expect(response.status(), await response.text()).toBeLessThan(300); return await response.json() as ApiResult; };
 
   // Synthetic sender: a test domain, a from and a reply-to address confirmed with the test code, and a mailing address.
-  const domain = await ok(await page.request.post(`${api}/sender-domains`, { headers, timeout: 120_000, data: { domain: "review.example.test" } }));
+  const domain = await ok(await page.request.post(`${api}/sender-domains`, { headers, timeout: 120_000, data: { domain: mailDomain } }));
   await ok(await page.request.post(`${api}/sender-domains/${domain.id}/verify`, { headers, timeout: 120_000, data: {} }));
-  for (const [address, purpose] of [["hello@review.example.test", "sender"], ["replies@review.example.test", "reply-to"]] as const) {
+  for (const [address, purpose] of [[`hello@${mailDomain}`, "sender"], [`replies@${mailDomain}`, "reply-to"]] as const) {
     const created = await ok(await page.request.post(`${api}/sender-identities`, { headers, timeout: 120_000, data: { address, purpose } }));
     const id = created.identity.id as string;
     const { code } = await (await page.request.get(`${api}/sender-identities/${id}/test-code`, { timeout: 120_000 })).json();
@@ -72,6 +70,17 @@ test("newsletter review: checklist, schedule, change time and cancel with sendin
   await ok(await page.request.post(`/api/workspaces/${tenant}/contacts/${person}/consents`, { headers, timeout: 120_000, data: { purpose: "newsletter", channel: "email", status: "granted", noticeVersion: "notice-v1", source: "Synthetic newsletter granted", evidence: "Synthetic evidence" } }));
   const subscriber = (await ok(await page.request.post(`${api}/subscribers`, { headers, timeout: 120_000, data: { contactId: person } }))).id as string;
   await ok(await page.request.put(`${api}/lists/${list}/subscribers/${subscriber}`, { headers, timeout: 120_000, data: { state: "subscribed", version: 0 } }));
+
+  return { tenant, api, headers, ok, list };
+}
+
+test("newsletter review: checklist, schedule, change time and cancel with sending off", async ({ page }) => {
+  test.setTimeout(600000);
+  await mkdir(evidence, { recursive: true });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const { tenant, api, headers, ok } = await ready(page);
 
   // A campaign from a template; its buttons get links so only the scheduling choices are left.
   await page.goto(`/workspaces/${tenant}/newsletter/campaigns`);
@@ -164,3 +173,35 @@ test("newsletter review: checklist, schedule, change time and cancel with sendin
   await expect(page.locator('[data-save-status="saved"]')).toBeAttached();
   expect(errors).toEqual([]);
 });
+
+for (const [what, address, writes] of [["that nothing is filled into", "100 Main Street, Springfield", 0], ["written before the ministry had an address", "", 1]] as const) {
+  test(`a finished draft ${what} is opened and scheduled`, async ({ page }) => {
+    test.setTimeout(400_000);
+    const { tenant, api, headers, ok, list } = await ready(page, `ready-${writes}.example.test`);
+    const senders = (await (await page.request.get(`${api}/sender-setup`)).json()) as { identities: { id: string; purpose: string }[] };
+    const identity = (purpose: string) => senders.identities.find((item) => item.purpose === purpose)!.id;
+    const content = templateDocument("weekly-update", { ...defaultBrand, address });
+    for (const block of content.blocks) {
+      if ("buttonUrl" in block) block.buttonUrl = "https://example.test/more";
+      if (block.type === "social") block.links = block.links.map((link) => ({ ...link, url: "https://example.test/social" }));
+    }
+    const id = (await ok(await page.request.post(`${api}/campaigns`, { headers, timeout: 120_000, data: { name: "Ready letter", subject: "Ready letter", preheader: null, selection: { listIds: [list], segmentIds: [] }, content } }))).id;
+    const stored = async () => (await (await page.request.get(`${api}/campaigns/${id}`)).json()) as { version: number; state: string; name: string; subject: string; content: unknown };
+    const current = await stored();
+    await ok(await page.request.patch(`${api}/campaigns/${id}`, { headers, timeout: 120_000, data: { name: current.name, subject: current.subject, preheader: "This week at Grace", senderId: identity("sender"), replyToId: identity("reply-to"),
+      selection: { listIds: [list], segmentIds: [] }, content, version: current.version } }));
+    let patches = 0;
+    page.on("request", (request) => { if (request.method() === "PATCH" && request.url().endsWith(id)) patches++; });
+    await page.goto(`/workspaces/${tenant}/newsletter/campaigns/${id}`);
+    await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+    await page.locator("[data-next]").click();
+    await page.locator('[data-editor-row="send-when"]').click();
+    await pick(page, "nl-at", "Time", tomorrowAt("09:00"));
+    await page.keyboard.press("Escape");
+    await page.locator("[data-schedule-button]").click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Schedule" }).click();
+    await expect(page.locator('[data-dispatch-state="scheduled"]')).toBeVisible();
+    await expect(page.locator("[data-review-error]")).toHaveCount(0);
+    expect(patches).toBe(writes);
+  });
+}

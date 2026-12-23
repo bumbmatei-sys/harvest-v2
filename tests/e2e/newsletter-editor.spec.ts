@@ -283,6 +283,29 @@ test("a renamed blank newsletter still has no subject", async ({ page }) => {
   await expect(page.locator("#nl-subject")).toHaveValue("");
 });
 
+test("a new part is sent with only what was written in it", async ({ page }) => {
+  test.setTimeout(300_000);
+  const { url, stored } = await draft(page);
+  await page.goto(url);
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  const add = async (name: string) => page.getByRole("button", { name: new RegExp(`^${name}$`) }).click();
+  await add("Text");
+  const box = page.locator("[data-email-canvas] li[data-chosen] [contenteditable=true]");
+  await expect(box).toBeFocused();
+  await expect(page.locator("[data-email-canvas] [data-text-hint]")).toHaveText("Write something here.");
+  await box.pressSequentially("Bring a friend");
+  await add("Text");
+  await add("Button");
+  await expect.poll(async () => JSON.stringify((await stored()).content), { timeout: 30_000 }).toContain("Bring a friend");
+  await saved(page);
+  const content = (await stored()).content, html = sent(content);
+  expect(html).toContain("Bring a friend</p>");
+  expect(JSON.stringify(content)).not.toContain("Write something here");
+  expect(html).not.toContain("Write something here");
+  expect(html).not.toContain("Button label");
+  expect(html).not.toContain("<p class=\"em-ink\" style=\"margin:0 0 16px;font-family:\"></p>");
+});
+
 test("pictures: the editor, a chosen text, Add, Next and a new empty newsletter", async ({ page }) => {
   test.setTimeout(400_000);
   const { tenant, url } = await draft(page);
