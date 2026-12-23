@@ -2692,6 +2692,14 @@ const phoneChromeThemed = { ...phoneChrome.dark,
   // The phone header must read apart from the content in every palette; a card colour equals the background in some.
   "--hv-header": "color-mix(in srgb, var(--foreground) 6%, var(--background))" } as const;
 const cssVars = (vars: Record<string, string>) => Object.entries(vars).map(([name, value]) => `${name}:${value}`).join(";");
+/** The drawings' colours (founder, 23 Dec 2026, "option A"): the approved reference's hues in every palette; only the cards, bars, tile strength and shadow change in dark. */
+const pictureTokens = {
+  shared: { "--pic-0284c7": "#0284c7", "--pic-059669": "#059669", "--pic-065f46": "#065f46", "--pic-0d9488": "#0d9488", "--pic-10b981": "#10b981", "--pic-2563eb": "#2563eb", "--pic-312e81": "#312e81", "--pic-334155": "#334155", "--pic-4f46e5": "#4f46e5", "--pic-6366f1": "#6366f1", "--pic-7c3aed": "#7c3aed", "--pic-7dd3fc": "#7dd3fc", "--pic-94a3b8": "#94a3b8", "--pic-a5b4fc": "#a5b4fc", "--pic-bae6fd": "#bae6fd", "--pic-c4b5fd": "#c4b5fd", "--pic-d1fae5": "#d1fae5", "--pic-d97706": "#d97706", "--pic-e0e7ff": "#e0e7ff", "--pic-e11d48": "#e11d48", "--pic-ea580c": "#ea580c", "--pic-ede9fe": "#ede9fe", "--pic-ef4444": "#ef4444", "--pic-f59e0b": "#f59e0b", "--pic-f97316": "#f97316", "--pic-fff": "#fff", "--pic-white-25": "rgba(255,255,255,.25)", "--pic-white-40": "rgba(255,255,255,.4)", "--pic-white-60": "rgba(255,255,255,.6)", "--pic-flood": "#0f172a" },
+  light: { "--pic-base": "#eef1f6", "--pic-card": "#fff", "--pic-line": "#e2e8f0", "--pic-muted": "#94a3b8", "--pic-glass": "rgba(255,255,255,.7)", "--pic-tile": "0.13", "--pic-shadow": "0.16" },
+  dark: { "--pic-base": "#1f2024", "--pic-card": "#f1f5f9", "--pic-line": "#cbd5e1", "--pic-muted": "#64748b", "--pic-glass": "rgba(255,255,255,.75)", "--pic-tile": "0.26", "--pic-shadow": "0.45" },
+};
+const pictureCss = [`:root{${cssVars({ ...pictureTokens.shared, ...pictureTokens.light })}}`, `:root[data-theme="dark"]{${cssVars(pictureTokens.dark)}}`].join("\n");
+
 /** The reference's `--bg`, `--card`, `--line`, search fill and header; muted text is a step lighter than its `#99999f` so it keeps 4.5:1 on a card even at 80% opacity. */
 const originalPhoneDark = { "--surface": "#111113", "--surface-card": "#202023", "--surface-raised": "#19191c", "--surface-sunken": "#29292d", "--surface-tint": "#2c2d31",
   "--border-default": "#2b2b2f", "--text-muted": "#a1a1a7", "--hv-header": "#1b1b1e", "--hv-search-fill": "#29292d", "--hv-chip-active": "#303136", "--hv-chip-line": "#343438" };
@@ -3120,7 +3128,7 @@ export const themeStyles = BRAND_THEMES.flatMap((brand) => COLOR_MODES.map((mode
   const selectors = fallback + ` :root[data-brand-theme="${brand}"][data-theme="${mode}"], [data-theme="${mode}"] .theme-preview[data-preview-brand="${brand}"]:not([data-preview-mode]), .theme-preview.theme-preview[data-preview-brand="${brand}"][data-preview-mode="${mode}"]`;
   const tokens = Object.entries(themeRegistry[brand][mode]).map(([name, value]) => `${name}:${value}`).join(";");
   return `${selectors}{color-scheme:${mode};${tokens}}`;
-})).concat(phoneChromeCss, onboardingChromeCss, settingsChromeCss, communityPhoneStyles, glisseCss).join("\n");
+})).concat(pictureCss, phoneChromeCss, onboardingChromeCss, settingsChromeCss, communityPhoneStyles, glisseCss).join("\n");
 
 /** HC-03 printable QR exports: the quiet zone is always white; the standard ink is black. */
 export const qrExportColors = { background: "#ffffff", standardInk: "#000000" } as const;

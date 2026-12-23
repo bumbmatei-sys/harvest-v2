@@ -8,6 +8,7 @@ import { illustrationGroups, illustrationNames, illustrations, isIllustrationNam
 import { objectiveIllustration } from "../../src/components/ads/objective-art";
 import { templateCover } from "../../src/components/crm/forms/template-icons";
 import { adGoals } from "../../src/lib/ads/ads";
+import { themeStyles } from "../../src/lib/theme-registry";
 
 // The illustration system (founder exception, 11 Dec 2026): one registry, one SVG component per picture, colours only from theme tokens.
 const artDir = join(__dirname, "../../src/components/illustration/art");
@@ -36,18 +37,29 @@ describe("illustration registry", () => {
     for (const size of Object.keys(illustrationSizes) as (keyof typeof illustrationSizes)[]) {
       const html = renderToStaticMarkup(createElement(Illustration, { name, size }));
       expect(html).toMatch(/^<svg [^>]*aria-hidden="true"[^>]*role="presentation"/);
-      expect(html).toContain(`width="${illustrationSizes[size]}"`);
-      expect(html).toContain("var(--illustration-backdrop)");
-      expect(html).toContain("var(--illustration-accent)");
-      expect(html).not.toMatch(/#[0-9a-f]{3,8}\b|rgb\(|hsl\(|<image|href=/i);
-      expect(html).not.toMatch(/<text/);
+      expect(html).toContain(`height="${illustrationSizes[size]}"`);
+      expect(html).toContain("var(--pic-");
+      expect(html).not.toMatch(/#[0-9a-f]{3,8}\b(?![\w-]*\))|rgb\(|hsl\(|<image|href=/i);
+      // The only words drawn are the 404 of the missing page.
+      if (name !== "notFound") expect(html).not.toMatch(/<text/);
     }
     expect(illustrations[name]).toBeTypeOf("function");
+  });
+  it("gives every use its own ids, also many times on one page", () => {
+    const html = renderToStaticMarkup(createElement("div", null, illustrationNames.concat(illustrationNames).map((name, index) => createElement(Illustration, { key: index, name }))));
+    const ids = [...html.matchAll(/ id="([^"]+)"/g)].map((match) => match[1]);
+    expect(ids.length).toBeGreaterThan(illustrationNames.length);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const match of html.matchAll(/url\(#([^)]+)\)/g)) expect(ids).toContain(match[1]);
+  });
+  it("defines every colour the pictures use in both modes", () => {
+    const used = new Set(illustrationNames.flatMap((name) => [...renderToStaticMarkup(createElement(Illustration, { name })).matchAll(/var\((--pic-[\w-]+)\)/g)].map((match) => match[1])));
+    for (const token of used) expect(themeStyles, token).toContain(`${token}:`);
   });
   it("keeps hex and named colours out of every art file", () => {
     for (const file of [...artFiles, "shared.tsx"]) {
       const source = readFileSync(join(artDir, file), "utf8");
-      expect(source, file).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+      expect(source, file).not.toMatch(/["'(]#[0-9a-fA-F]{3,8}\b/);
       expect(source, file).not.toMatch(/\b(?:fill|stroke)="(?!none)[a-z]+"/);
       expect(source, file).not.toMatch(/rgb\(|hsl\(|oklch\(/);
     }
