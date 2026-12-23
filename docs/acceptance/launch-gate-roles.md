@@ -4,8 +4,8 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 908 |
-| Role matrix | 800 |
+| Explicit API methods | 910 |
+| Role matrix | 802 |
 | Not covered by ministry roles | 108 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
@@ -607,6 +607,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/link-in-bio/banner/cover` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/link-in-bio/banner/cover/uploads` | POST | POST |
 | `/api/workspaces/[tenantId]/link-in-bio/banner/cover/uploads/[fileId]/confirm` | POST | POST |
+| `/api/workspaces/[tenantId]/link-in-bio/banner/picture` | GET | GET |
 | `/api/workspaces/[tenantId]/link-in-bio/choices` | GET | GET |
 | `/api/workspaces/[tenantId]/link-in-bio/gallery/[fileId]/cover` | GET | GET |
 | `/api/workspaces/[tenantId]/link-in-bio/gallery/cover/uploads` | POST | POST |
@@ -617,6 +618,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/link-in-bio/photo/cover` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/link-in-bio/photo/cover/uploads` | POST | POST |
 | `/api/workspaces/[tenantId]/link-in-bio/photo/cover/uploads/[fileId]/confirm` | POST | POST |
+| `/api/workspaces/[tenantId]/link-in-bio/photo/picture` | GET | GET |
 | `/api/workspaces/[tenantId]/link-in-bio/publication` | POST | POST |
 | `/api/workspaces/[tenantId]/link-in-bio/visibility` | PUT | PUT |
 | `/api/workspaces/[tenantId]/linked-projects/[kind]/[targetId]` | GET | GET |

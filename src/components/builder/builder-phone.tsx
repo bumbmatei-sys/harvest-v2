@@ -98,7 +98,7 @@ export type BuilderPhoneProps = {
   publish: { label: string; disabled: boolean; title: string; open: boolean; onOpenChange: (open: boolean) => void; problems: BuilderProblem[]; /** Set once it is live: shown instead of the checks and the button. */ done?: { title: string; body: ReactNode }; /** Fields that are part of publishing (the address). */ body: ReactNode; onConfirm: () => void };
 };
 
-/** Back closes the last drawer opened, whichever component drew it (see use-back-layer). */
+/** Every drawer here is the shared sheet or dialog, so Back closes it before it leaves (hooks/use-back-layer). The overlay is not, and joins itself. */
 export function BuilderPhone(props: BuilderPhoneProps) {
   return <>{props.overlay && <Overlay {...props.overlay} />}<Screen {...props} /></>;
 }

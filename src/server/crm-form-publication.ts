@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { checkCapacity } from "./plans";
 import { z } from "zod";
-import type { Database } from "../db/client";
+import type { Database, Transaction } from "../db/client";
 import { auditLogs } from "../db/schema";
 import { message } from "../i18n/messages";
 import { uuidInput } from "../lib/contact-input";
@@ -16,45 +16,48 @@ const publicationInput = z.discriminatedUnion("action", [
   z.object({ action: z.literal("retire") }).strict(),
 ]);
 
+/** Publishes (or retires) a form inside a transaction that already runs as someone who may manage forms: the forms screen and publishing a page with a new form on it. */
+export async function transitionFormIn(tx: Transaction, tenantId: string, id: string, input: z.infer<typeof publicationInput>) {
+  if (!syntheticCrmFormsKey()) throw new AccessError(404, message("CrmForms.errors.notFound"));
+  await lockCrmForm(tx, tenantId, id);
+  let slug: string | null = null;
+  let revision: number | null = null;
+  if (input.action === "publish") {
+    ({ slug, revision } = input);
+    const { form, draftId } = await loadCrmForm(tx, tenantId, id);
+    if (form.definition.revision !== revision) throw new AccessError(409, message("CrmForms.errors.stale"), { reason: "stale" });
+    // A form that is not live becomes live here: that is the capacity event for active forms. A new revision of a live form adds nothing.
+    if (form.publication?.state !== "published") await checkCapacity(tx, tenantId, "activeForms", 1);
+    const definition = form.definition;
+    if (formIssues(definition).length || definition.blocks.some(block => block.required && block.type === "upload")
+      || (definition.destination?.type === "organizations" && !definition.blocks.some(block => block.mapTo === "organization"))) {
+      throw new AccessError(400, message("Errors.checkTheSuppliedDetails"), { reason: "invalid_definition" });
+    }
+    await checkDestination(tx, tenantId, definition.destination);
+    if (definition.newsletter) {
+      // The texts are frozen with the publication, so make them current for the ministry's name right now, in place (the revision does not change).
+      const stamped = await checkNewsletterDefinition(tx, tenantId, definition);
+      if (JSON.stringify(stamped) !== JSON.stringify(definition)) {
+        await tx.execute(sql`update form_versions set definition = ${JSON.stringify(stamped)}::jsonb where tenant_id = ${tenantId} and id = ${draftId}::uuid and status = 'draft'`);
+      }
+    }
+  }
+  const { rows: [result] } = await tx.execute<{ outcome: string }>(
+    sql`select public.crm_form_transition(${tenantId}, ${id}, ${input.action}, ${slug}, ${revision}) as outcome`);
+  if (result.outcome === "not_found") throw new AccessError(404, message("CrmForms.errors.notFound"));
+  if (["stale", "slug_taken", "immutable_slug"].includes(result.outcome)) {
+    throw new AccessError(409, message("Errors.checkTheSuppliedDetails"), { reason: result.outcome });
+  }
+  if (result.outcome !== "ok" && result.outcome !== "unchanged") {
+    throw new AccessError(400, message("Errors.checkTheSuppliedDetails"), { reason: result.outcome });
+  }
+  return (await loadCrmForm(tx, tenantId, id)).form.publication;
+}
+
 export function transitionCrmForm(db: Database, userId: string, workspace: string, formId: string, raw: unknown) {
   const input = publicationInput.parse(raw);
   const id = uuidInput.parse(formId);
-  return withTenant(db, userId, uuidInput.parse(workspace), "crm:forms_manage", async (tx, tenantId) => {
-    if (!syntheticCrmFormsKey()) throw new AccessError(404, message("CrmForms.errors.notFound"));
-    await lockCrmForm(tx, tenantId, id);
-    let slug: string | null = null;
-    let revision: number | null = null;
-    if (input.action === "publish") {
-      ({ slug, revision } = input);
-      const { form, draftId } = await loadCrmForm(tx, tenantId, id);
-      if (form.definition.revision !== revision) throw new AccessError(409, message("CrmForms.errors.stale"), { reason: "stale" });
-      // A form that is not live becomes live here: that is the capacity event for active forms. A new revision of a live form adds nothing.
-      if (form.publication?.state !== "published") await checkCapacity(tx, tenantId, "activeForms", 1);
-      const definition = form.definition;
-      if (formIssues(definition).length || definition.blocks.some(block => block.required && block.type === "upload")
-        || (definition.destination?.type === "organizations" && !definition.blocks.some(block => block.mapTo === "organization"))) {
-        throw new AccessError(400, message("Errors.checkTheSuppliedDetails"), { reason: "invalid_definition" });
-      }
-      await checkDestination(tx, tenantId, definition.destination);
-      if (definition.newsletter) {
-        // The texts are frozen with the publication, so make them current for the ministry's name right now, in place (the revision does not change).
-        const stamped = await checkNewsletterDefinition(tx, tenantId, definition);
-        if (JSON.stringify(stamped) !== JSON.stringify(definition)) {
-          await tx.execute(sql`update form_versions set definition = ${JSON.stringify(stamped)}::jsonb where tenant_id = ${tenantId} and id = ${draftId}::uuid and status = 'draft'`);
-        }
-      }
-    }
-    const { rows: [result] } = await tx.execute<{ outcome: string }>(
-      sql`select public.crm_form_transition(${tenantId}, ${id}, ${input.action}, ${slug}, ${revision}) as outcome`);
-    if (result.outcome === "not_found") throw new AccessError(404, message("CrmForms.errors.notFound"));
-    if (["stale", "slug_taken", "immutable_slug"].includes(result.outcome)) {
-      throw new AccessError(409, message("Errors.checkTheSuppliedDetails"), { reason: result.outcome });
-    }
-    if (result.outcome !== "ok" && result.outcome !== "unchanged") {
-      throw new AccessError(400, message("Errors.checkTheSuppliedDetails"), { reason: result.outcome });
-    }
-    return (await loadCrmForm(tx, tenantId, id)).form.publication;
-  });
+  return withTenant(db, userId, uuidInput.parse(workspace), "crm:forms_manage", (tx, tenantId) => transitionFormIn(tx, tenantId, id, input));
 }
 
 const cursorInput = z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z\|[a-f0-9-]{36}$/);
