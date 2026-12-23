@@ -3,7 +3,7 @@
 
 import * as React from "react";
 import { useTranslations } from "next-intl";
-import { Check, FileText } from "lucide-react";
+import { Check, FileText, Plus } from "lucide-react";
 
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useRequest } from "@/hooks/use-request";
@@ -43,6 +43,19 @@ export function LiveNotesPicker({ tenantId, open, chosen, onOpenChange, onChoose
     return () => { active = false; };
   }, [open, q, request, tenantId]);
 
+  // "New document": a blank one, chosen straight away; the person only has to use it (or keep looking).
+  async function create() {
+    if (busy) return;
+    setBusy(true); setError("");
+    const title = query.trim().slice(0, 200);
+    const result = await request<{ id: string }>(`/api/workspaces/${tenantId}/docs`, { method: "POST", body: { title } });
+    setBusy(false);
+    if (!result.ok) { setError(result.status === 403 ? t("noCreate") : result.error); return; }
+    const made = { id: result.data.id, title };
+    setDocs((list) => [made, ...(Array.isArray(list) ? list.filter((doc) => doc.id !== made.id) : [])]);
+    setSelected(made);
+  }
+
   function change(next: boolean) {
     if (busy) return;
     if (!next) { setQuery(""); setSelected(null); setError(""); setDocs(null); }
@@ -67,10 +80,14 @@ export function LiveNotesPicker({ tenantId, open, chosen, onOpenChange, onChoose
         <Command shouldFilter={false} className="-mx-2 w-auto">
           <CommandInput placeholder={t("search")} aria-label={t("search")} value={query} onValueChange={setQuery} className="max-lg:min-h-11" />
           <CommandList className="max-lg:max-h-none">
+            <CommandGroup forceMount>
+              <CommandItem value="create-new" forceMount data-create-new="" disabled={busy} className="min-h-11 lg:min-h-9" onSelect={() => void create()}>
+                <Plus aria-hidden="true" className="size-4" /><span className="min-w-0 truncate">{t("newDocument")}</span></CommandItem>
+            </CommandGroup>
             {docs === null ? <div className="flex justify-center py-6" aria-busy="true"><Spinner /></div>
               : docs === "error" ? <p className="py-6 text-center text-sm text-muted-foreground" role="status">{t("failed")}</p>
                 : <>
-                  <CommandEmpty>{t("noMatch")}</CommandEmpty>
+                  {query.trim() && <CommandEmpty>{t("noMatch")}</CommandEmpty>}
                   <CommandGroup>
                     {docs.map((doc) => {
                       const on = selected ? selected.id === doc.id : chosen === doc.id;

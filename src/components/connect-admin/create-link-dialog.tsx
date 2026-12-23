@@ -9,24 +9,40 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, Di
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { SearchableSelect } from "@/components/searchable-select";
+import { NameSheet } from "@/components/quick-create/name-sheet";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { useRequest } from "@/hooks/use-request";
 import { locales } from "@/i18n/locale";
 import { phoneFormDialog } from "@/lib/phone-form";
 import { cn } from "@/lib/utils";
 
+type FormChoice = { id: string; version: number; formName: string; draft?: boolean };
+
 /**
  * New QR code and link. Inside a campaign it posts to that campaign (`endpoint`). On the ministry-wide list (M4b) it instead offers the live
  * `campaigns` to choose from, opens from the page's round + button on a phone (`phoneTrigger`), and fills the phone screen like the other create
  * forms (dashboard-modal19 through `phoneFormDialog`). Desktop keeps the centred dialog.
  */
-export function CreateLinkDialog({ endpoint, formVersions, campaigns, phoneTrigger = false }: {
+export function CreateLinkDialog({ endpoint, formVersions, campaigns, canNewForm = false, phoneTrigger = false }: {
   /** A campaign's links endpoint, or the ministry's id with `campaigns` to choose from. */
   endpoint: string | { tenantId: string };
-  formVersions: { id: string; version: number; formName: string }[]; campaigns?: { id: string; name: string }[]; phoneTrigger?: boolean }) {
+  formVersions: FormChoice[]; campaigns?: { id: string; name: string }[];
+  /** Offer "New form" (people with publish rights): a draft form, made here and chosen. */
+  canNewForm?: boolean; phoneTrigger?: boolean }) {
   const t = useTranslations("ConnectLinks"), ministry = useTranslations("ConnectMinistry");
   const router = useRouter(), request = useRequest(), id = useId();
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [campaignId, setCampaignId] = useState(campaigns?.[0]?.id ?? ""), [formVersionId, setFormVersionId] = useState("");
+  const [made, setMade] = useState<FormChoice[]>([]), [newForm, setNewForm] = useState<string | null>(null);
+  const formsEndpoint = typeof endpoint === "string" ? endpoint.replace(/\/links$/, "/forms")
+    : campaignId ? `/api/workspaces/${encodeURIComponent(endpoint.tenantId)}/campaigns/${encodeURIComponent(campaignId)}/connect/forms` : "";
+  async function createForm(name: string) {
+    const result = await request<{ id: string }>(formsEndpoint, { method: "POST", body: { draft: true, name } });
+    if (!result.ok) return result.error;
+    setMade((list) => [...list, { id: result.data.id, version: 1, formName: name, draft: true }]);
+    setFormVersionId(result.data.id); router.refresh();
+  }
   async function submit(form: FormData) {
     const target = typeof endpoint === "string" ? endpoint
       : `/api/workspaces/${encodeURIComponent(endpoint.tenantId)}/campaigns/${encodeURIComponent(String(form.get("campaignId") ?? ""))}/connect/links`;
@@ -46,7 +62,7 @@ export function CreateLinkDialog({ endpoint, formVersions, campaigns, phoneTrigg
         <FieldGroup>
           {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
           {campaigns && <Field><FieldLabel htmlFor={`${id}-campaign`}>{ministry("campaign")}</FieldLabel>
-            <NativeSelect id={`${id}-campaign`} name="campaignId" required defaultValue={campaigns[0]?.id ?? ""} className="min-h-11">
+            <NativeSelect id={`${id}-campaign`} name="campaignId" required value={campaignId} onChange={(event) => setCampaignId(event.target.value)} className="min-h-11">
               {campaigns.length === 0 && <NativeSelectOption value="" disabled>{ministry("noCampaigns")}</NativeSelectOption>}
               {campaigns.map((campaign) => <NativeSelectOption key={campaign.id} value={campaign.id}>{campaign.name}</NativeSelectOption>)}
             </NativeSelect></Field>}
@@ -62,13 +78,17 @@ export function CreateLinkDialog({ endpoint, formVersions, campaigns, phoneTrigg
             </NativeSelect>
             <FieldDescription id={`${id}-locale-help`}>{t("localeHelp")}</FieldDescription></Field>
           <Field><FieldLabel htmlFor={`${id}-form`}>{t("form")}</FieldLabel>
-            <NativeSelect id={`${id}-form`} name="formVersionId" defaultValue="" className="min-h-11" aria-describedby={`${id}-form-help`}>
-              <NativeSelectOption value="">{t("resourcesOnly")}</NativeSelectOption>
-              {formVersions.map((version) => <NativeSelectOption key={version.id} value={version.id}>{t("formOption", { name: version.formName, version: version.version })}</NativeSelectOption>)}
-            </NativeSelect>
+            <input type="hidden" name="formVersionId" value={formVersionId} />
+            <SearchableSelect id={`${id}-form`} ariaLabel={t("form")} className="w-full lg:min-h-11" value={formVersionId || undefined} onChange={(value) => setFormVersionId(value ?? "")}
+              allLabel={t("resourcesOnly")} placeholder={t("resourcesOnly")} searchLabel={t("searchForms")} emptyLabel={t("noFormMatch")}
+              options={[...made, ...formVersions.filter((version) => !made.some((one) => one.id === version.id))].map((version) => ({ value: version.id,
+                label: version.draft ? t("formDraftOption", { name: version.formName }) : t("formOption", { name: version.formName, version: version.version }) }))}
+              createNew={canNewForm && formsEndpoint ? { label: t("newForm"), onSelect: (name) => setNewForm(name) } : undefined} />
             <FieldDescription id={`${id}-form-help`}>{t("formHelp")}</FieldDescription></Field>
         </FieldGroup>
       </form>
+      <NameSheet open={newForm !== null} onOpenChange={(value) => !value && setNewForm(null)} title={t("newForm")} label={t("formName")}
+        initial={newForm ?? ""} maxLength={200} submitLabel={t("createForm")} onSubmit={createForm} />
       <DialogFooter>
         <DialogClose asChild><Button type="button" variant="ghost" className="min-h-11" disabled={busy}>{t("cancel")}</Button></DialogClose>
         <Button type="submit" form={id} className="min-h-11" disabled={busy || campaigns?.length === 0}>{busy ? t("creating") : t("createSubmit")}</Button>

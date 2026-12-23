@@ -8,14 +8,12 @@ import { Archive, Copy, Eye, Link2, MoreHorizontal, Pencil, Plus, Search } from 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { Label } from "@/components/ui/label";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
+import { NewSignupFormDialog } from "@/components/newsletter/new-signup-form";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
@@ -33,7 +31,7 @@ const tones: Record<SignupFormSummary["status"], StatusTone> = { draft: "neutral
 /** The Sign-up forms list. A new form starts from the newsletter preset of the shared forms builder; everything else about editing happens there. */
 export function SignupFormsList({ origin, tenantId, forms, lists, hostedAvailable }: { origin: string; tenantId: string; forms: SignupFormSummary[]; lists: ListChoice[]; hostedAvailable: boolean }) {
   const t = useTranslations("NewsletterForms"), format = useFormatter(), router = useRouter(), request = useRequest();
-  const [query, setQuery] = useRemembered<string>("search", ""), [error, setError] = useState(""), [creating, setCreating] = useState(false), [picked, setPicked] = useState<string[]>([]), [busy, setBusy] = useState(false);
+  const [query, setQuery] = useRemembered<string>("search", ""), [error, setError] = useState(""), [creating, setCreating] = useState(false), [busy, setBusy] = useState(false);
   const [archiving, setArchiving] = useState<SignupFormSummary | null>(null);
   const base = `/workspaces/${tenantId}/newsletter/forms`;
   const rows = useMemo(() => {
@@ -41,13 +39,6 @@ export function SignupFormsList({ origin, tenantId, forms, lists, hostedAvailabl
     return forms.filter((form) => !needle || form.title.toLowerCase().includes(needle) || form.lists.some((list) => list.name.toLowerCase().includes(needle)));
   }, [forms, query]);
 
-  async function create() {
-    setBusy(true); setError("");
-    const result = await request<{ id: string }>(`/api/workspaces/${tenantId}/newsletter/forms`, { method: "POST", body: { listIds: picked } });
-    setBusy(false);
-    if (!result.ok) { setError(t("list.createFailed")); return; }
-    router.push(`${base}/${result.data.id}`);
-  }
   async function duplicate(form: SignupFormSummary) {
     setError("");
     const result = await request<{ id: string }>(`/api/workspaces/${tenantId}/crm/forms/${form.id}/duplicate`, { method: "POST" });
@@ -88,8 +79,7 @@ export function SignupFormsList({ origin, tenantId, forms, lists, hostedAvailabl
         <DropdownMenuItem className="min-h-11" onSelect={() => setArchiving(form)}><Archive aria-hidden="true" />{t("list.archive")}</DropdownMenuItem>
       </DropdownMenuContent></DropdownMenu>,
   } }));
-  const toggle = (id: string, on: boolean) => setPicked((current) => on ? [...current, id] : current.filter((x) => x !== id));
-  const open = () => { setError(""); setPicked(lists.length === 1 ? [lists[0].id] : []); setCreating(true); };
+  const open = () => { setError(""); setCreating(true); };
 
   return <PhoneListHead className="min-w-0 space-y-6 phone-list:space-y-4" data-signup-forms-list>
     {/* Phone: the same head as the other tools — search, the more menu, the round add button and the count. */}
@@ -116,21 +106,7 @@ export function SignupFormsList({ origin, tenantId, forms, lists, hostedAvailabl
         {rows.length === 0 ? <EmptyState icon={Search} size="compact" title={t("list.noMatch")} /> : <DataTable label={t("heading")} columns={columns} rows={tableRows} />}
       </section>}
 
-    <Dialog open={creating} onOpenChange={(value) => { if (!busy) setCreating(value); }}>
-      <DialogContent><DialogHeader><DialogTitle>{t("new.title")}</DialogTitle></DialogHeader>
-        {lists.length === 0
-          ? <p className="text-sm text-muted-foreground" data-no-lists>{t("new.noLists")}</p>
-          : <fieldset className="space-y-1"><legend className="mb-2 text-sm font-medium">{t("new.lists")}</legend>
-            {lists.map((list) => <Label key={list.id} htmlFor={`new-list-${list.id}`} className="flex min-h-11 items-center gap-3 font-normal">
-              <Checkbox id={`new-list-${list.id}`} checked={picked.includes(list.id)} onCheckedChange={(value) => toggle(list.id, value === true)} />
-              <span className="min-w-0 truncate">{list.name}</span><span className="ms-auto truncate text-xs text-muted-foreground">{list.audience}</span></Label>)}</fieldset>}
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <DialogFooter>
-          <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => setCreating(false)}>{t("new.cancel")}</Button>
-          {lists.length === 0
-            ? <Button asChild className="min-h-11"><Link href={`/workspaces/${tenantId}/newsletter/audience`}>{t("new.goToAudience")}</Link></Button>
-            : <Button type="button" className="min-h-11" disabled={busy || picked.length === 0} onClick={() => void create()} data-create-signup-form>{t("new.create")}</Button>}
-        </DialogFooter></DialogContent></Dialog>
+    <NewSignupFormDialog tenantId={tenantId} lists={lists} open={creating} onOpenChange={setCreating} onCreated={(id) => router.push(`${base}/${id}`)} />
 
     <AlertDialog open={archiving !== null} onOpenChange={(value) => { if (!value && !busy) setArchiving(null); }}>
       <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{t("archive.title", { name: archiving?.title ?? "" })}</AlertDialogTitle><AlertDialogDescription>{t("archive.body")}</AlertDialogDescription></AlertDialogHeader>

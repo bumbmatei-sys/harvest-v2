@@ -1,4 +1,5 @@
 "use client";
+import { NewListRow } from "@/components/newsletter/new-list";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { ChevronDown, Columns2, Moon, Rows3, Square, Sun, X } from "lucide-react";
@@ -48,7 +49,7 @@ export function FormSettingsPanel({ form, destinations, members, onSettings, onD
   /** Phones: the end screen is edited here; desktop keeps it on Build. */
   endPage?: { title: string; fields: React.ReactNode };
   /** A newsletter sign-up form: its lists, wording and name questions replace the CRM destination, owner, labels and hidden-field settings. */
-  newsletter?: { lists: ListChoice[]; onChange: (fn: (form: FormDefinition) => FormDefinition, key?: string) => void };
+  newsletter?: { tenantId: string; lists: ListChoice[]; onChange: (fn: (form: FormDefinition) => FormDefinition, key?: string) => void };
 }) {
   const t = useTranslations("CrmForms.settings"), s = form.settings;
   const [open, setOpen] = useState<Record<string, boolean>>({ after: true, submission: true, layout: true, colors: true, view: true, end: true, lists: true, names: true, consent: true });
@@ -58,13 +59,13 @@ export function FormSettingsPanel({ form, destinations, members, onSettings, onD
   const addLabel = () => { const value = label.trim(); if (!value || s.labels.includes(value) || s.labels.length >= formLimits.labels) return; onSettings((x) => ({ ...x, labels: [...x.labels, value] })); setLabel(""); };
   const urlInvalid = s.redirectUrl !== "" && !/^https:\/\/\S+$/.test(s.redirectUrl);
   const destValue = form.destination ? (form.destination.type === "pipeline" ? `pipeline:${form.destination.pipelineId}` : form.destination.type) : "";
-  const config = form.newsletter;
+  const config = form.newsletter, tenantId = newsletter?.tenantId ?? "";
   const toggleList = (id: string, on: boolean) => newsletter?.onChange((f) => f.newsletter ? { ...f, newsletter: { ...f.newsletter, listIds: on ? [...f.newsletter.listIds, id] : f.newsletter.listIds.filter((x) => x !== id) } } : f);
   return <div className="space-y-3" data-form-settings>
     {newsletter && config && <>
       <Section id="lists" title={tn("lists")} open={open.lists} onOpen={set("lists")}>
-        {newsletter.lists.length === 0 ? <p className="text-sm text-muted-foreground">{tn("noLists")}</p>
-          : <fieldset className="space-y-1" data-signup-lists><legend className="sr-only">{tn("lists")}</legend>
+        <NewListRow tenantId={tenantId} onCreated={(id) => toggleList(id, true)} />
+        {newsletter.lists.length > 0 && <fieldset className="space-y-1" data-signup-lists><legend className="sr-only">{tn("lists")}</legend>
             {newsletter.lists.map((list) => <Label key={list.id} htmlFor={`signup-list-${list.id}`} className="flex min-h-11 items-center gap-3 font-normal">
               <Checkbox id={`signup-list-${list.id}`} checked={config.listIds.includes(list.id)} onCheckedChange={(value) => toggleList(list.id, value === true)} />
               <span className="min-w-0 truncate">{list.name}</span><span className="ms-auto truncate text-xs text-muted-foreground">{list.audience}</span></Label>)}</fieldset>}
