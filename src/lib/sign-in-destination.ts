@@ -11,7 +11,7 @@ export const invitationReturn=/^\/invitations\/accept$/;
 export const catalogReturn=/^\/(?:courses|products)\/[a-z0-9][a-z0-9-]{1,58}[a-z0-9](?:\/learn)?$/;
 
 // The Bible: the reader (optionally at one passage), saved verses, the plans and one plan. Exact shapes only.
-export const bibleReturn=/^\/(?:bible(?:\?(?:v=[A-Z0-9]{2,12}&)?ref=[1-3]?[A-Z]{2,3}\.\d{1,3}(?:&verse=\d{1,3})?)?|bible\/plans(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?|account\/bible\/saved)$/;
+export const bibleReturn=/^\/(?:bible(?:\?(?:v=[A-Z0-9]{2,12}&)?ref=[1-3]?[A-Z]{2,3}\.\d{1,3}(?:&verse=\d{1,3})?)?|bible\/plans(?:\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?:\/(?:start|overview))?)?|account\/bible\/saved)$/;
 
 /** A safe `next` path: an invitation, a community, Discover, a catalogue page, account deletion or the Bible. Anything else is ignored. */
 export function isSafeSignInReturn(next: string) {

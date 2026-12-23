@@ -42,3 +42,16 @@ export const nextDay = (done: readonly number[], count: number) => { for (let da
 /** Behind: a day dated before today is still unread. */
 export const isBehind = (done: readonly number[], count: number, startDate: string, today: string) =>
   done.length < count && addDays(startDate, nextDay(done, count) - 1) < today;
+
+/** The date and clock where a reminder was set. */
+export function zonedNow(zone: string, now = new Date()) {
+  const part = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .formatToParts(now).map(({ type, value }) => [type, value]));
+  return { date: `${part.year}-${part.month}-${part.day}`, time: `${part.hour}:${part.minute}` };
+}
+/** A reminder is due once its time has passed today and there is a day dated today or earlier still to read. */
+export function reminderDue(plan: { reminderAt: string | null; reminderZone: string | null; startDate: string; done: readonly number[]; days: number }, now = new Date()) {
+  if (!plan.reminderAt || !plan.reminderZone || plan.done.length >= plan.days) return false;
+  const { date, time } = zonedNow(plan.reminderZone, now);
+  return time >= plan.reminderAt && addDays(plan.startDate, nextDay(plan.done, plan.days) - 1) <= date;
+}

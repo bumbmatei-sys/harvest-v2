@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, personalReadingPlans as followed, personalSavedPlans as saved, readingPlans as plans } from "../db/schema";
 import { message } from "../i18n/messages";
-import { addDays, daysBetween, dayParts, nextDay, planContent as content, type PlanDay, type ReadingPlanContent } from "../lib/reading-plan";
+import { addDays, daysBetween, dayParts, nextDay, planContent as content, reminderDue, type PlanDay, type ReadingPlanContent } from "../lib/reading-plan";
 import { requireAccount } from "./account-lock";
 import { AccessError } from "./permissions";
 import { withTenant, withUser } from "./tenancy";
@@ -250,4 +250,10 @@ export async function unsaveReadingPlan(db: Database, userId: string, id: string
 }
 export async function listSavedReadingPlans(db: Database, userId: string) {
   return withUser(db, userId, async (tx) => (await tx.execute<{ p: PublishedReadingPlan[] }>(sql`select public.my_saved_plans() as p`)).rows[0].p);
+}
+
+/** The plans whose reminder is due now: the in-app bell's rows (no message is sent anywhere). */
+export async function duePlanReminders(db: Database, userId: string, now = new Date()) {
+  return (await listMyReadingPlans(db, userId)).filter((plan) => plan.days && reminderDue({ ...plan, days: plan.days.length }, now))
+    .map((plan) => ({ planId: plan.planId, title: plan.title ?? "" }));
 }

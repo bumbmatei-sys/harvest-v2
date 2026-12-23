@@ -10,6 +10,7 @@ import {
   listSavedReadingPlans, saveReadingPlanForLater, unsaveReadingPlan, updateMyReadingPlan,
 } from "@/server/reading-plans";
 import { planCoverUrl, setPlanCover } from "@/server/reading-plan-covers";
+import { reminderDue } from "@/lib/reading-plan";
 import type { StorageAdapter } from "@/server/storage/adapter";
 
 vi.mock("server-only", () => ({}));
@@ -291,5 +292,16 @@ describe("the new reading plans", () => {
     expect(JSON.stringify(data)).toContain("personalSavedPlans");
     await withUser(f.db, "rp-leaver", (tx) => tx.execute(sql`select public.account_delete('DELETE')`));
     for (const table of ["personal_saved_plans", "personal_reading_plans"]) expect((await f.admin.query(`select 1 from ${table} where user_id='rp-leaver'`)).rows).toEqual([]);
+  });
+});
+
+describe("the plan reminder in the bell", () => {
+  it("is due from its time in the person's zone until that day is read", () => {
+    const base = { reminderAt: "07:00", reminderZone: "Europe/Bucharest", startDate: "2026-12-20", done: [1, 2], days: 5 };
+    // 05:00 UTC is 07:00 in Bucharest; day 3 is dated 22 December.
+    expect(reminderDue(base, new Date("2026-12-22T05:00:00Z"))).toBe(true);
+    expect(reminderDue(base, new Date("2026-12-22T04:59:00Z"))).toBe(false);
+    expect(reminderDue({ ...base, done: [1, 2, 3] }, new Date("2026-12-22T10:00:00Z"))).toBe(false);
+    expect(reminderDue({ ...base, reminderAt: null }, new Date("2026-12-22T10:00:00Z"))).toBe(false);
   });
 });

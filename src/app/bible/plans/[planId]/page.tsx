@@ -7,6 +7,8 @@ import { AccessError } from "@/server/permissions";
 import { allPublishedReadingPlans, getPublishedReadingPlan, listMyReadingPlans, listSavedReadingPlans } from "@/server/reading-plans";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { PlanPage } from "@/components/bible/plans/plan-page";
+import { ShareBaseProvider } from "@/components/bible/plans/share-plan";
+import { appOriginIfConfigured } from "@/lib/site-address";
 
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false, follow: false } };
@@ -24,8 +26,8 @@ export default async function ReadingPlanPage({ params }: { params: Promise<{ pl
   const related = plan ? (await allPublishedReadingPlans(db)).filter((other) => other.id !== planId && score(other) > 0).sort((a, b) => score(b) - score(a)).slice(0, 3) : [];
   const brand = (await getTranslations("Invitations"))("personalBrand");
   return <DiscoverFrame signedIn={session !== null} tab="bible" titleAligned brand={brand} headerClassName="max-lg:hidden" mainClassName="relative isolate pt-0 pb-6 lg:py-16">
-    <PlanPage planId={planId} signedIn={session !== null} following={Boolean(followed)} saved={saved.some((item) => item.id === planId)}
+    <ShareBaseProvider value={appOriginIfConfigured() ?? ""}><PlanPage planId={planId} signedIn={session !== null} following={Boolean(followed)} saved={saved.some((item) => item.id === planId)}
       related={related.map(({ id, title, days, cover }) => ({ id, title, days, cover }))}
-      plan={plan && { title: plan.title, description: plan.description, ministry: plan.ministry, days: plan.days.length, cover: plan.cover, handle: plan.handle, logo: plan.logo, readers: plan.readers }} />
+      plan={plan && { title: plan.title, description: plan.description, ministry: plan.ministry, days: plan.days.length, cover: plan.cover, handle: plan.handle, logo: plan.logo, readers: plan.readers }} /></ShareBaseProvider>
   </DiscoverFrame>;
 }

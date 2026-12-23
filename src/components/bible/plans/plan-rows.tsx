@@ -16,7 +16,7 @@ export function PlanRow({ plan, note, finished = false, start = true, compact = 
   return <Item data-plan-row={plan.id} className="relative flex-nowrap gap-3 border-0 px-0 py-2">
     <ItemMedia className={compact ? "relative size-16 overflow-hidden rounded-xl" : "relative size-[76px] overflow-hidden rounded-xl"}>
       <PlanCover id={plan.id} title={plan.title} cover={plan.cover} />
-      {finished && <span className="absolute inset-0 grid place-items-center bg-black/45 text-white"><Check aria-hidden="true" className="size-7" /></span>}
+      {finished && <span className="absolute inset-0 grid place-items-center"><span className="grid size-9 place-items-center rounded-full bg-primary text-primary-foreground"><Check aria-hidden="true" className="size-5" /></span></span>}
     </ItemMedia>
     <ItemContent className="min-w-0 gap-0.5">
       <ItemDescription className="text-xs">{t("days", { count: plan.days })}</ItemDescription>

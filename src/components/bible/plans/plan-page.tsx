@@ -10,29 +10,20 @@ import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { AspectRatio } from "@/components/ui/aspect-ratio";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { PlanCover } from "./plan-cover";
 import { PlanRow, planHref, type PlanCard } from "./plan-rows";
 import { useSavedPlans } from "./save-plan";
+import { useSharePlan } from "./share-plan";
 
 export type PlanPagePlan = { title: string; description: string; ministry: string; days: number; cover: string | null; handle: string | null; logo: boolean; readers: number | null };
-
-/** The phone's share sheet where there is one, otherwise the address is copied. */
-export async function sharePlan(path: string, title: string, copied: string, failed: string) {
-  const url = new URL(path, window.location.origin).href;
-  try {
-    if (navigator.share) await navigator.share({ title, url });
-    else { await navigator.clipboard.writeText(url); notify.success(copied); }
-  } catch (error) { if ((error as Error).name !== "AbortError") notify.error(failed); }
-}
 
 const cell = "flex min-h-16 flex-1 flex-col items-center justify-center gap-1 text-sm font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset";
 
 export function PlanPage({ planId, plan, signedIn, following, saved: initial, related }: { planId: string; plan: PlanPagePlan | null; signedIn: boolean; following: boolean; saved: boolean; related: PlanCard[] }) {
   const t = useTranslations("ReadingPlans"), router = useRouter();
   const { saved, toggle } = useSavedPlans(initial ? [planId] : [], signedIn);
-  const [open, setOpen] = useState(false);
+  const share = useSharePlan(), [open, setOpen] = useState(false);
   const back = () => router.push("/bible/plans");
   const overview = `${planHref(planId)}/overview`, start = `${planHref(planId)}/start`;
   const bar = following ? { href: overview, label: t("continue") } : plan ? { href: signedIn ? start : `/sign-in?next=${encodeURIComponent(start)}`, label: t("start") } : null;
@@ -45,7 +36,7 @@ export function PlanPage({ planId, plan, signedIn, following, saved: initial, re
     </div>}
     <div className="flex items-center justify-between pt-[calc(0.5rem+env(safe-area-inset-top))] pb-2 lg:pt-0">
       <PhoneRoundButton label={t("back")} onClick={back}><ArrowLeft aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>
-      {plan && <PhoneRoundButton label={t("share")} onClick={() => void sharePlan(planHref(planId), plan.title, t("linkCopied"), t("failed"))}><Share aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>}
+      {plan && <PhoneRoundButton label={t("share")} onClick={() => void share(planId, plan.title)}><Share aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>}
     </div>
     {!plan ? <div className="space-y-4">
       <EmptyState icon={BookOpenText} headingLevel={2} title={t("unavailable")} />
