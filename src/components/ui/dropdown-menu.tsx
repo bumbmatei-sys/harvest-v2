@@ -78,6 +78,11 @@ function DropdownMenuContent({
 }) {
   const asSheet = useMenuSheet(sheet)
   const pressedInside = React.useRef(false)
+  // The sheet (and its shaded backdrop) appears under the finger that opened it. The browser makes a click from that same touch on whatever is there now:
+  // only a press that began on the sheet or its backdrop may click them. A click with no pointer behind it (keyboard, Radix's own) has detail 0.
+  const armed = React.useRef(false)
+  // Each time the sheet appears it starts unarmed: this component stays mounted between openings.
+  const opened = React.useCallback((node: HTMLDivElement | null) => { if (node) armed.current = false }, [])
   const t = useTranslations("ComponentsAppShell")
   // The opener is still focused when the content first renders: its name titles the sheet.
   const [opener] = React.useState(() => (typeof document === "undefined" ? "" : document.activeElement?.getAttribute("aria-label") || pressed))
@@ -95,6 +100,8 @@ function DropdownMenuContent({
           className="z-50 w-full border-0 bg-transparent p-0 shadow-none outline-none" // the popover sizing passed for the dropdown does not apply to the sheet
           {...props}
         >
+          <div ref={opened} className="contents" onPointerDownCapture={() => { armed.current = true }}
+            onClickCapture={(event) => { if (!armed.current && event.detail !== 0) { event.preventDefault(); event.stopPropagation() } }}>
           {/* The shaded backdrop is a fixed child behind the sheet: it exists only while the menu is open, and a tap on it closes the sheet without reaching the page underneath. */}
           <div aria-hidden="true" data-slot="phone-sheet-overlay" onClick={closeSheet} className="fixed inset-0 -z-10 bg-[var(--hv-shade)] backdrop-blur-[3px]" />
           <div
@@ -111,6 +118,7 @@ function DropdownMenuContent({
             </div>
             {/* Only the rows are the menu: the title and close button sit beside it, so the menu's children stay menu items. */}
             <div role="menu" aria-orientation="vertical" aria-label={title} data-sheet-items="">{children}</div>
+          </div>
           </div>
         </DropdownMenuPrimitive.Content>
       </DropdownMenuPrimitive.Portal>

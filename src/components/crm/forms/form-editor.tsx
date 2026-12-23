@@ -108,8 +108,8 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
 
   useEffect(() => {
     function keys(event: KeyboardEvent) {
-      const target = event.target as HTMLElement | null;
-      if (target && (target.closest("input, textarea, select, [contenteditable=true]"))) return;
+      // A key press can come from the document itself (a closing menu sheet sends Escape there), which is no element.
+      if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable=true]")) return;
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") return;
       event.preventDefault(); setHistory((h) => event.shiftKey ? redo(h) : undo(h));
     }
