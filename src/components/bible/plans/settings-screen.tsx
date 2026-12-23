@@ -1,6 +1,6 @@
 /** Harvest-owned composition: the shared PhoneDetailHeader, shadcn Item, Switch, Input, Progress and Button. Notes: docs/ui-sources. */
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { Lock } from "lucide-react";
@@ -23,17 +23,47 @@ const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 export function SettingsScreen({ plan }: { plan: PlanSettings }) {
   const t = useTranslations("ReadingPlans"), format = useFormatter(), router = useRouter(), { busy, send } = usePlanRequest();
   const [on, setOn] = useState(plan.reminderAt !== null), [time, setTime] = useState(plan.reminderAt ?? "08:00"), [confirm, setConfirm] = useState(false);
-  // The last time the server took, kept here: the page's own refresh after a save must not decide whether a typed time still needs saving.
-  const saved = useRef(plan.reminderAt);
   const url = `/api/account/reading-plans/${plan.id}`;
   const read = plan.done.filter((day) => day <= plan.total).length;
   const date = (day: string) => format.dateTime(asDate(day), { day: "numeric", month: "short", year: "numeric" });
+  // The last value the server took and the last one the person chose (a time, or null for no reminder), kept here: the page's own refresh never
+  // decides what still needs saving. One save runs at a time and a later choice is sent when it ends, so the field is never turned off.
+  const saved = useRef(plan.reminderAt), wanted = useRef(plan.reminderAt), saving = useRef(false), pause = useRef<ReturnType<typeof setTimeout>>(undefined);
   async function remind(next: boolean, at: string) {
+    clearTimeout(pause.current);
     setOn(next); setTime(at);
-    if (!await send(url, "PATCH", { reminder: next ? { at, zone: zone() } : null })) { setOn(saved.current !== null); setTime(saved.current ?? "08:00"); return; }
-    saved.current = next ? at : null;
+    wanted.current = next ? at : null;
+    if (saving.current || wanted.current === saved.current) return;
+    saving.current = true;
+    while (wanted.current !== saved.current) {
+      const value = wanted.current;
+      if (!await send(url, "PATCH", { reminder: value ? { at: value, zone: zone() } : null })) {
+        wanted.current = saved.current; setOn(saved.current !== null); setTime(saved.current ?? "08:00"); break;
+      }
+      saved.current = value;
+    }
+    saving.current = false;
     router.refresh();
   }
+  // A typed time is saved after a short pause too, and at once when the screen is left: losing focus without a blur must not drop it.
+  function type(value: string) {
+    setTime(value); clearTimeout(pause.current);
+    if (!value) return;
+    wanted.current = value;
+    pause.current = setTimeout(() => void remind(true, value), 800);
+  }
+  useEffect(() => {
+    // Leaving with something not yet sent: the request outlives the page.
+    const flush = () => {
+      clearTimeout(pause.current);
+      const value = wanted.current;
+      if (saving.current || value === saved.current) return;
+      saved.current = value;
+      void fetch(url, { method: "PATCH", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reminder: value ? { at: value, zone: zone() } : null }) });
+    };
+    window.addEventListener("pagehide", flush);
+    return () => { window.removeEventListener("pagehide", flush); flush(); };
+  }, [url]);
   async function stop() {
     if (!await send(url, "DELETE")) return;
     router.replace("/bible/plans");
@@ -55,7 +85,7 @@ export function SettingsScreen({ plan }: { plan: PlanSettings }) {
         </div>
         {on && <div className="flex min-h-11 items-center justify-between gap-3 border-t pt-2">
           <Label htmlFor="plan-reminder-time" className="text-sm">{t("reminderTime")}</Label>
-          <Input id="plan-reminder-time" type="time" className="h-11 w-32" value={time} disabled={busy} onChange={(event) => setTime(event.target.value)} onBlur={(event) => { const typed = event.target.value; if (typed && typed !== saved.current) void remind(true, typed); }} />
+          <Input id="plan-reminder-time" type="time" className="h-11 w-32" value={time} onChange={(event) => type(event.target.value)} onBlur={(event) => { if (event.target.value) void remind(true, event.target.value); }} />
         </div>}
       </div>
       <div className={`${card} space-y-2`}>
