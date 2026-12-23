@@ -50,6 +50,8 @@ export function VisitorEvent({ cover, title, ministry, startsAt, endsAt, timeZon
       {ministry.logoUrl ? <img src={ministry.logoUrl} alt="" className="size-7 rounded-full object-cover" /> : <span aria-hidden="true" className="grid size-7 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{ministry.name.slice(0, 1)}</span>}
       <span className="truncate text-sm font-semibold">{ministry.name}</span>
     </div>
+    {/* On the public page the words follow the name; the editor's preview keeps them under the dates, as drawn. */}
+    {wide && description && <p className="text-sm whitespace-pre-line break-words">{description}</p>}
   </div>;
   const facts = <div className={eventCard}>
     <Line icon={Clock} tone="rose" title={day} detail={startsAt && endsAt ? t("hours", { from: clock(startsAt), to: clock(endsAt) }) : undefined}
@@ -67,9 +69,8 @@ export function VisitorEvent({ cover, title, ministry, startsAt, endsAt, timeZon
   const column = "grid min-w-0 content-start gap-3 bg-background px-4";
   if (!wide) return <div className="grid min-w-0 gap-3" data-visitor-event="">{cover_}{who}<div className={column}>{facts}{others}{words}{children}</div></div>;
   // One column on a phone; from 1024px two, the answer card beside the cover and the words.
-  return <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-x-8 lg:px-4" data-visitor-event="">
+  return <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-8 lg:px-4" data-visitor-event="">
     {cover_}{who}
-    <div className={cn(column, "lg:sticky lg:top-4 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:rounded-[18px] lg:border lg:border-border lg:bg-card lg:p-4")}>{facts}{others}{children}</div>
-    {words && <div className="min-w-0 px-4 lg:col-start-1 lg:px-0">{words}</div>}
+    <div className={cn(column, "lg:sticky lg:top-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:rounded-[18px] lg:border lg:border-border lg:bg-card lg:p-4")}>{facts}{others}{children}</div>
   </div>;
 }

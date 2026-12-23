@@ -2170,7 +2170,7 @@
     "noTasksYet": "No tasks yet",
     "noTasksYetHelp": "Add a follow-up for your team.",
     "noTasksYetViewer": "Tasks your team adds will appear here",
-        "noMatchingTasks": "No matching tasks",
+    "noMatchingTasks": "No matching tasks",
     "noMatchingTasksHelp": "Try another search or reset the filters.",
     "nothingAssignedToYou": "Nothing assigned to you",
     "nothingAssignedToYouHelp": "Open tasks assigned to you will appear here.",
@@ -3828,7 +3828,8 @@
         "failed": "The image could not be uploaded. Try again.",
         "scan": "The image failed the safety check. Choose another.",
         "stale": "This community changed since you opened it. Reload, then try again."
-      }
+      },
+      "choose": "Choose a picture"
     },
     "moreActions": "More actions",
     "moderation": "Moderation",
@@ -3871,7 +3872,8 @@
         "failed": "The image could not be uploaded. Try again.",
         "scan": "The image failed the safety check. Choose another.",
         "stale": "This community changed since you opened it. Reload, then try again."
-      }
+      },
+      "choose": "Choose a picture"
     }
   },
   "CommunityPage": {
@@ -5383,7 +5385,8 @@
         "failed": "The image could not be uploaded. Try again.",
         "scan": "The image failed the safety check. Choose another.",
         "stale": "This event changed since you opened it. Reload, then try again."
-      }
+      },
+      "choose": "Choose a picture"
     },
     "month": "Month",
     "week": "Week",
@@ -10470,7 +10473,8 @@
         "failed": "The image could not be uploaded. Try again.",
         "scan": "The image failed the safety check. Choose another.",
         "stale": "This draft changed somewhere else. Reload, then try again."
-      }
+      },
+      "choose": "Choose a picture"
     },
     "discardNamed": "Discard: {name}",
     "discardTitle": "Discard this draft?",
@@ -11063,7 +11067,8 @@
         "failed": "The image could not be uploaded. Try again.",
         "scan": "The image failed the safety check. Choose another.",
         "stale": "This page changed since you opened it. Reload, then try again."
-      }
+      },
+      "choose": "Choose a picture"
     },
     "inbox": {
       "title": "Messages",
@@ -11238,7 +11243,8 @@
         "scan": "The image failed the safety check. Choose another.",
         "stale": "This page changed since you opened it. Reload, then try again."
       },
-      "bannerLabel": "Cover image"
+      "bannerLabel": "Cover image",
+      "choose": "Choose a picture"
     },
     "tabsEditor": {
       "heading": "Tabs",
@@ -14727,7 +14733,8 @@
         "failed": "The image could not be uploaded. Try again.",
         "scan": "The image failed the safety check. Choose another.",
         "stale": "This page changed somewhere else. Reload, then try again."
-      }
+      },
+      "choose": "Choose a picture"
     }
   },
   "NewsletterLink": {
@@ -15673,7 +15680,11 @@
       "percent": "{value}%",
       "noProjectTasks": "No tasks yet",
       "document": "Document",
-      "pinKinds": { "person": "Person", "project": "Project", "form": "Form" }
+      "pinKinds": {
+        "person": "Person",
+        "project": "Project",
+        "form": "Form"
+      }
     },
     "savedDraft": "Saved draft",
     "listing": {

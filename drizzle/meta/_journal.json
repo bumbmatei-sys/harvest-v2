@@ -2073,6 +2073,13 @@
       "when": 1798028356470,
       "tag": "0329_linked_drafts",
       "breakpoints": true
+    },
+    {
+      "idx": 334,
+      "version": "7",
+      "when": 1798051935087,
+      "tag": "0334_event_public_cover",
+      "breakpoints": true
     }
   ]
 }

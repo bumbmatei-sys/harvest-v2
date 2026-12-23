@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { tapArea } from "@/lib/tap-area";
+import { cn } from "@/lib/utils";
 import { request } from "@/hooks/use-request";
 
 type Answer = "going" | "not_going";
@@ -12,7 +13,7 @@ type Answer = "going" | "not_going";
  * RSVP on a public event. A signed-out visitor is sent to sign in and back to the event; a signed-in one answers through the ministry's existing RSVP rules
  * (members only). Nothing is sent to anyone.
  */
-export function PublicRsvp({ handle, slug, signedIn, signInHref, repeats = false }: { handle: string; slug: string; signedIn: boolean; signInHref: string; /** More dates can be answered at once. */ repeats?: boolean }) {
+export function PublicRsvp({ handle, slug, signedIn, signInHref, repeats = false, dock = false }: { handle: string; slug: string; signedIn: boolean; signInHref: string; /** More dates can be answered at once. */ repeats?: boolean; /** On a phone the answer buttons stay at the bottom of the screen, above the home bar. */ dock?: boolean }) {
   const t = useTranslations("PublicMinistry");
   const [busy, setBusy] = useState(false), [message, setMessage] = useState(""), [shownByButton, setShownByButton] = useState(false), [answered, setAnswered] = useState<Answer | null>(null);
   // One date by default; "all dates" is a choice.
@@ -33,7 +34,8 @@ export function PublicRsvp({ handle, slug, signedIn, signInHref, repeats = false
   useEffect(() => {
     if (signedIn && repeats) void read();
   }, [read, signedIn, repeats]);
-  if (!signedIn) return <Button asChild variant="outline" className="min-h-11 w-full"><a href={signInHref}>{t("signInRsvp")}</a></Button>;
+  const docked = dock ? "max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-20 max-lg:mx-auto max-lg:max-w-[520px] max-lg:bg-background max-lg:px-4 max-lg:pt-3 max-lg:pb-[calc(12px+env(safe-area-inset-bottom))]" : "";
+  if (!signedIn) return <div className={docked}><Button asChild variant="outline" className="min-h-11 w-full"><a href={signInHref}>{t("signInRsvp")}</a></Button></div>;
   async function answer(state: Answer) {
     const replaced = all && confirming !== state ? earlier.filter((answer) => answer.slug !== slug && answer.state !== state).length : 0;
     if (replaced) { setConfirming(state); setMessage(t("rsvpReplaces", { count: replaced })); return; }
@@ -54,7 +56,7 @@ export function PublicRsvp({ handle, slug, signedIn, signInHref, repeats = false
   }
   return <div className="grid gap-2" data-public-rsvp>
     {repeats && <Label className="flex min-h-14 items-center justify-between gap-3 rounded-[18px] border border-border bg-card px-4 shadow-soft">{t("allDates")}<Switch className={tapArea.switch} checked={all} disabled={busy} onCheckedChange={(value) => { setAll(value); setConfirming(null); setMessage(""); setShownByButton(false); }} /></Label>}
-    <div className="grid grid-cols-2 gap-2">
+    <div className={cn("grid grid-cols-2 gap-2", docked)} data-rsvp-buttons="">
       {(["going", "not_going"] as const).map((state) => <Button key={state} type="button" variant={answered === state ? "default" : "outline"} data-round="" className="min-h-12 rounded-full font-semibold" disabled={busy || (all && known !== "ready")} aria-pressed={answered === state}
         onClick={() => void answer(state)}>{t(state === "going" ? "rsvpGoing" : "rsvpNotGoing")}</Button>)}
     </div>

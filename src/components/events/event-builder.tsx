@@ -247,14 +247,14 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
   const primary = <Button type="button" className={cn(builderMainButton, "lg:h-11 lg:w-auto lg:px-6")} disabled={busy || cancelled || (!toPublish && !dirty)} data-event-primary="" data-round=""
     onClick={() => { if (problems.includes("title")) { setError(events("titleRequired")); return; } start(toPublish ? "publish" : "save"); }}>{toPublish ? publishLabel : t("saveChanges")}</Button>;
   const previewButton = <Button type="button" variant="outline" data-round="" className="h-12 rounded-full font-semibold lg:h-11" onClick={() => setPanel("preview")}><Eye aria-hidden="true" />{events("preview")}</Button>;
-  const menu = data && <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={events("eventActions")} data-event-menu=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+  const menu = data && <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton className="max-lg:size-[46px] max-lg:before:inset-0" label={events("eventActions")} data-event-menu=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
     <DropdownMenuContent align="end" className="w-56" sheetTitle={events("eventActions")}>
       {rosterHref && <DropdownMenuItem asChild className="min-h-11"><Link href={rosterHref}><Users aria-hidden="true" />{events("attendees")}</Link></DropdownMenuItem>}
       <DropdownMenuItem asChild className="min-h-11"><Link href={`${listHref}/new?from=${eventId}`}><Copy aria-hidden="true" />{events("duplicate")}</Link></DropdownMenuItem>
       {series && <DropdownMenuItem className="min-h-11" onSelect={() => setEndHelp(true)}><Repeat aria-hidden="true" />{events("repeat.change")}</DropdownMenuItem>}
       {!cancelled && <DropdownMenuItem variant="destructive" className="min-h-11" disabled={busy} onSelect={() => { if (series) setAsk("cancel"); else setConfirmCancel(true); }}><Ban aria-hidden="true" />{events("cancelEvent")}</DropdownMenuItem>}
     </DropdownMenuContent></DropdownMenu>;
-  const backButton = <PhoneRoundButton label={t("back")} onClick={() => void back()}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></PhoneRoundButton>;
+  const backButton = <PhoneRoundButton className="max-lg:size-[46px] max-lg:before:inset-0" label={t("back")} onClick={() => void back()}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></PhoneRoundButton>;
 
   const visitor = <VisitorEvent cover={<CoverArt url={data?.coverFileId ? cover.url : null} onError={cover.failed} className="h-44" />} title={fields.title.trim() || events("untitled")}
     ministry={ministry} startsAt={starts} endsAt={ends} timeZone={zone} place={page.online ? t("online") : !fields.location.trim() ? null : page.listed && page.showLocation ? fields.location.trim() : t("shownToMembers")}
@@ -304,7 +304,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
         <Input id="event-capacity" inputMode="numeric" value={fields.capacity} placeholder={events("noLimit")} disabled={cancelled} aria-invalid={problems.includes("capacity") || undefined} onChange={(event) => set("capacity", event.target.value.replace(/\D/g, "").slice(0, 9))} />
         {problems.includes("capacity") && <FieldError>{events("invalidCapacity")}</FieldError>}</Field>
     </div> },
-    linked: { title: t("linked"), body: data && <LinkedRecords tenantId={tenantId} record={{ kind: "event", id: data.id }} drafts={false} /> },
+    linked: { title: t("linked"), body: data && <LinkedRecords tenantId={tenantId} record={{ kind: "event", id: data.id }} drafts={false} bare /> },
     posts: { title: t("posts"), body: data && <SourceDrafts tenantId={tenantId} source="event" sourceId={data.id} /> },
     preview: { title: events("preview"), body: <div className="overflow-hidden rounded-[20px] border border-border bg-background">{visitor}</div> },
   };
@@ -368,7 +368,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
       destructive={ask === "cancel" || ask === "end"} one={ask === "cancel" || (ask !== "end" && (!series || !seriesEnd))} onClose={() => setAsk(null)}
       onPreview={(scope) => impactOf(ask ?? "save", scope)}
       onConfirm={(scope) => { const action = ask; setAsk(null); if (action === "cancel" || action === "end") void cancel(scope); else if (action) void run(action, scope); }} />
-    <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(next) => { if (!next) setDestination(null); }} title={events("leaveTitle")} description={events("leaveBody")} cancelLabel={events("stay")} confirmLabel={events("leave")} onConfirm={leave} />
+    <ConfirmDialog stay tone="neutral" open={destination !== null} onOpenChange={(next) => { if (!next) setDestination(null); }} title={events("leaveTitle")} description={events("leaveBody")} cancelLabel={events("stay")} confirmLabel={events("leave")} onConfirm={leave} />
   </div>;
 }
 

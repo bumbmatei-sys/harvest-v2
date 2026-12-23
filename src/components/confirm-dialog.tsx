@@ -13,7 +13,8 @@ import { runConfirm, type ConfirmResult } from "@/lib/confirm-flow";
  * from the tab order, so keyboard focus stays where it is) and the dialog cannot be dismissed. A thrown error or a
  * returned message keeps it open. All text comes from the caller; it never fetches or decides permissions.
  */
-export function ConfirmDialog({ trigger, open, onOpenChange, tone = "destructive", title, description, confirmLabel, cancelLabel, busyLabel, failedLabel, onConfirm, returnFocusRef }: {
+export function ConfirmDialog({ trigger, open, onOpenChange, tone = "destructive", title, description, confirmLabel, cancelLabel, busyLabel, failedLabel, onConfirm, returnFocusRef, stay = false }: {
+  /** Leaving unsaved work: staying is the strong button, the action the quiet one. */ stay?: boolean;
   /** Element that opens the dialog (rendered with asChild). Omit when `open` is controlled elsewhere. */
   trigger?: React.ReactNode;
   open?: boolean; onOpenChange?: (open: boolean) => void;
@@ -51,8 +52,8 @@ export function ConfirmDialog({ trigger, open, onOpenChange, tone = "destructive
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
       <span role="status" className="sr-only">{busy ? (busyLabel ?? confirmLabel) : ""}</span>
       <AlertDialogFooter>
-        <AlertDialogCancel size="responsive" className={blockedClass} {...blocked}>{cancelLabel}</AlertDialogCancel>
-        <AlertDialogAction size="responsive" variant={tone === "destructive" ? "destructive" : "default"} className={blockedClass} {...blocked} onClick={(event) => void confirm(event)}>
+        <AlertDialogCancel size="responsive" {...(stay ? { variant: "default" as const } : {})} className={blockedClass} {...blocked}>{cancelLabel}</AlertDialogCancel>
+        <AlertDialogAction size="responsive" variant={stay ? "outline" : tone === "destructive" ? "destructive" : "default"} className={blockedClass} {...blocked} onClick={(event) => void confirm(event)}>
           {busy && <Spinner decorative />}{busy ? (busyLabel ?? confirmLabel) : confirmLabel}</AlertDialogAction>
       </AlertDialogFooter>
     </AlertDialogContent>

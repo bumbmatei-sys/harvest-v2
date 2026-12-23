@@ -94,7 +94,7 @@ export function EventTeam({ tenantId, event, going, listHref, checkIn }: { tenan
             <DayTile at={date.startsAt} timeZone={event.timeZone} cancelled={date.cancelled} />
             <span className="min-w-0 flex-1 space-y-1.5">
               <span className={cn("block text-sm", date.cancelled && "text-muted-foreground")}>{date.cancelled ? events("phases.cancelled") : limit ? t("goingOf", { going: date.going, capacity: limit }) : t("going", { count: date.going })}</span>
-              {!date.cancelled && !!limit && <Progress value={Math.min(100, (date.going / limit) * 100)} aria-label={t("goingOf", { going: date.going, capacity: limit })} className="h-1.5 [&_[data-slot=progress-indicator]]:bg-[var(--hv-tile-green)]" />}
+              {!date.cancelled && !!limit && <Progress value={Math.min(100, (date.going / limit) * 100)} aria-label={t("goingOf", { going: date.going, capacity: limit })} className="h-1.5 bg-muted [&_[data-slot=progress-indicator]]:bg-[var(--hv-tile-green)]" />}
             </span>
             <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
           </Link></li>; })}</ul>
