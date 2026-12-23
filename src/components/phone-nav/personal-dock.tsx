@@ -8,6 +8,7 @@ import { resolveCompactPhone } from "@/lib/compact-phone-navigation";
 import { defaultPersonalFavorites, personalApps, type PersonalAppGates } from "@/lib/phone-apps";
 import { writeLastTool } from "@/lib/phone-memory";
 import { userKey } from "@/lib/scroll-memory";
+import { GlassRim } from "@/components/ui/glass-rim";
 import { PhoneCreateMenu } from "./create-menu";
 import { PhoneAppDock, dockPlusClass } from "./app-dock";
 
@@ -42,5 +43,5 @@ export function PersonalPhoneDock({ name, nav, search, create, gates }: { name?:
     void fetch("/api/account/home-prefs", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ favorites: ids }) }).catch(() => undefined);
   };
   return <PhoneAppDock mode="personal" user={user} pathname={pathname} fixed={fixed} apps={apps} pinned={pinned} onPinnedChange={change}
-    create={create.length ? <PhoneCreateMenu groups={create} suggested={suggested} personal trigger={<button type="button" data-phone-create="" aria-label={t("phoneCreate")} className={dockPlusClass}><PlusIcon aria-hidden="true" className="size-[26px] stroke-[1.75]" /></button>} /> : null} />;
+    create={create.length ? <PhoneCreateMenu groups={create} suggested={suggested} personal trigger={<button type="button" data-phone-create="" aria-label={t("phoneCreate")} className={dockPlusClass}><PlusIcon aria-hidden="true" className="size-[26px] stroke-[1.75]" /><GlassRim /></button>} /> : null} />;
 }

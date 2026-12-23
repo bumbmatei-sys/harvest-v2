@@ -1,9 +1,10 @@
 "use client";
+import { useRemembered } from "@/hooks/use-remembered";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
-import { Archive, ClipboardPen, Copy, Eye, Link2, MoreHorizontal, Pencil, Plus, Search } from "lucide-react";
+import { Archive, Copy, Eye, Link2, MoreHorizontal, Pencil, Plus, Search } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -11,9 +12,13 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Label } from "@/components/ui/label";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
+import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { StatusBadge } from "@/components/status-badge";
 import { useRequest } from "@/hooks/use-request";
 import { copyText } from "@/lib/copy-text";
@@ -28,7 +33,7 @@ const tones: Record<SignupFormSummary["status"], StatusTone> = { draft: "neutral
 /** The Sign-up forms list. A new form starts from the newsletter preset of the shared forms builder; everything else about editing happens there. */
 export function SignupFormsList({ origin, tenantId, forms, lists, hostedAvailable }: { origin: string; tenantId: string; forms: SignupFormSummary[]; lists: ListChoice[]; hostedAvailable: boolean }) {
   const t = useTranslations("NewsletterForms"), format = useFormatter(), router = useRouter(), request = useRequest();
-  const [query, setQuery] = useState(""), [error, setError] = useState(""), [creating, setCreating] = useState(false), [picked, setPicked] = useState<string[]>([]), [busy, setBusy] = useState(false);
+  const [query, setQuery] = useRemembered<string>("search", ""), [error, setError] = useState(""), [creating, setCreating] = useState(false), [picked, setPicked] = useState<string[]>([]), [busy, setBusy] = useState(false);
   const [archiving, setArchiving] = useState<SignupFormSummary | null>(null);
   const base = `/workspaces/${tenantId}/newsletter/forms`;
   const rows = useMemo(() => {
@@ -86,17 +91,27 @@ export function SignupFormsList({ origin, tenantId, forms, lists, hostedAvailabl
   const toggle = (id: string, on: boolean) => setPicked((current) => on ? [...current, id] : current.filter((x) => x !== id));
   const open = () => { setError(""); setPicked(lists.length === 1 ? [lists[0].id] : []); setCreating(true); };
 
-  return <div className="min-w-0 space-y-6" data-signup-forms-list>
-    <header className="flex flex-wrap items-center justify-between gap-3">
+  return <PhoneListHead className="min-w-0 space-y-6 phone-list:space-y-4" data-signup-forms-list>
+    {/* Phone: the same head as the other tools — search, the more menu, the round add button and the count. */}
+    <div {...phoneListFlat} className="hidden phone-list:block" data-density="compact">
+      <h1 className="sr-only">{t("heading")}</h1>
+      <div {...phoneListSlot("lead")}><InputGroup className="w-full min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
+        <InputGroupInput type="search" className="min-h-11" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("list.search")} aria-label={t("list.search")} /></InputGroup></div>
+      <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
+        <PhoneMoreSheet pin="newsletter" title={t("heading")} />
+        <PhoneRoundButton label={t("list.new")} data-list-add="" onClick={open}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></div>
+      <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground">{t("list.count", { count: rows.length })}</p>
+    </div>
+    <header className="flex flex-wrap items-center justify-between gap-3 phone-list:hidden">
       <h1 className="text-page-title font-semibold tracking-tight">{t("heading")}</h1>
       <Button type="button" className="min-h-11" onClick={open}><Plus aria-hidden="true" />{t("list.new")}</Button>
     </header>
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {!hostedAvailable && <Alert data-hosted-unavailable><AlertDescription>{t("list.unavailable")}</AlertDescription></Alert>}
     {forms.length === 0
-      ? <EmptyState icon={ClipboardPen} title={t("list.emptyTitle")} description={t("list.emptyBody")} action={<Button type="button" className="min-h-11" onClick={open}><Plus aria-hidden="true" />{t("list.new")}</Button>} />
+      ? <EmptyState illustration="emptyList" title={t("list.emptyTitle")} description={t("list.emptyBody")} action={<Button type="button" className="min-h-11" onClick={open}><Plus aria-hidden="true" />{t("list.new")}</Button>} />
       : <section className="space-y-3">
-        <div className="relative min-w-52 max-w-sm"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+        <div className="relative min-w-52 max-w-sm phone-list:hidden"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input className="min-h-11 ps-9" type="search" aria-label={t("list.search")} placeholder={t("list.search")} value={query} onChange={(event) => setQuery(event.target.value)} /></div>
         {rows.length === 0 ? <EmptyState icon={Search} size="compact" title={t("list.noMatch")} /> : <DataTable label={t("heading")} columns={columns} rows={tableRows} />}
       </section>}
@@ -121,5 +136,5 @@ export function SignupFormsList({ origin, tenantId, forms, lists, hostedAvailabl
       <AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{t("archive.title", { name: archiving?.title ?? "" })}</AlertDialogTitle><AlertDialogDescription>{t("archive.body")}</AlertDialogDescription></AlertDialogHeader>
         <AlertDialogFooter><AlertDialogCancel className="min-h-11" disabled={busy}>{t("archive.cancel")}</AlertDialogCancel>
           <AlertDialogAction className="min-h-11" disabled={busy} onClick={(event) => { event.preventDefault(); void archive(); }} data-confirm-archive>{t("archive.confirm")}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
-  </div>;
+  </PhoneListHead>;
 }

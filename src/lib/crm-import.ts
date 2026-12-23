@@ -1,11 +1,12 @@
 import { z } from "zod";
+import { parseKinds, type ContactKind } from "./contact-kinds";
 import { phoneField, socialField } from "./contact-input";
 import { normalizeDomain, normalizeName } from "./crm-input";
 import { stripFormulaGuard } from "./csv";
 
 export const importEntities = ["person", "company"] as const;
 export type ImportEntity = typeof importEntities[number];
-export const personTargets = ["name", "email", "phone", "social", "notes", "company", "title"] as const;
+export const personTargets = ["name", "email", "phone", "social", "notes", "company", "title", "kinds"] as const;
 export const companyTargets = ["name", "domain", "description"] as const;
 export type ImportTarget = typeof personTargets[number] | typeof companyTargets[number];
 export const targetsFor = (entity: ImportEntity): readonly ImportTarget[] => (entity === "person" ? personTargets : companyTargets);
@@ -25,6 +26,7 @@ const synonyms: Record<ImportEntity, Record<string, string[]>> = {
     notes: ["notes", "note", "comments", "comment"],
     company: ["company", "organization", "organisation", "church", "companyname", "employer", "companydomain"],
     title: ["title", "jobtitle", "role", "position"],
+    kinds: ["kindofperson", "persontype", "kind", "kinds"],
   },
   company: {
     name: ["name", "company", "companyname", "organization", "organisation", "church"],
@@ -62,13 +64,13 @@ export const importCreate = z.object({
 }).strict();
 export type ImportCreate = z.input<typeof importCreate>;
 
-export const rowErrors = ["missing_name", "name_too_long", "invalid_email", "invalid_phone", "invalid_social", "invalid_domain", "notes_too_long", "description_too_long", "title_too_long",
+export const rowErrors = ["missing_name", "name_too_long", "invalid_email", "invalid_phone", "invalid_social", "invalid_domain", "notes_too_long", "description_too_long", "title_too_long", "invalid_kind",
   "duplicate_in_file", "matches_several_records", "identifier_taken", "changed_since_preview"] as const;
 export type RowError = typeof rowErrors[number];
 export const rowWarnings = ["possible_duplicate_name", "company_not_found", "company_ambiguous"] as const;
 export type RowWarning = typeof rowWarnings[number];
 
-export type PersonRow = { name: string; normalizedName: string; email: string; phone: string; social: string; notes: string; company: string; title: string };
+export type PersonRow = { name: string; normalizedName: string; email: string; phone: string; social: string; notes: string; company: string; title: string; kinds: ContactKind[] };
 export type CompanyRow = { name: string; normalizedName: string; domain: string | null; description: string };
 export type ParsedRow<T> = { ok: true; value: T; keys: string[] } | { ok: false; error: RowError; keys: string[] };
 
@@ -88,6 +90,7 @@ export function parsePersonRow(raw: string[], mapping: (string | null)[]): Parse
   if (phoneParse.success && phoneParse.data) keys.push(`phone:${phoneParse.data}`);
   if (socialParse.success && socialParse.data) keys.push(`social:${socialParse.data.replace(/^@/, "").toLowerCase()}`);
   const notes = cell(raw, mapping, "notes"), company = cell(raw, mapping, "company"), title = cell(raw, mapping, "title");
+  const kinds = parseKinds(cell(raw, mapping, "kinds"));
   const fail = (error: RowError): ParsedRow<PersonRow> => ({ ok: false, error, keys });
   if (!name) return fail("missing_name");
   if (name.length > 100) return fail("name_too_long");
@@ -96,7 +99,8 @@ export function parsePersonRow(raw: string[], mapping: (string | null)[]): Parse
   if (!socialParse.success) return fail("invalid_social");
   if (notes.length > 5000) return fail("notes_too_long");
   if (title.length > 100) return fail("title_too_long");
-  return { ok: true, keys, value: { name, normalizedName: normalizeName(name), email: emailRaw, phone: phoneParse.data, social: socialParse.data, notes, company, title } };
+  if (!kinds) return fail("invalid_kind");
+  return { ok: true, keys, value: { name, normalizedName: normalizeName(name), email: emailRaw, phone: phoneParse.data, social: socialParse.data, notes, company, title, kinds } };
 }
 
 /** Validates and normalizes one company row. The normalized domain is the only identity key. */

@@ -4,7 +4,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Archive, Building2, CheckCircle2, CircleDot, ClipboardList, Handshake, History, Kanban, Link2, Link2Off, ListChecks, Merge, MessageCircle, Pencil, PencilLine, RotateCcw, ShieldCheck, Sparkles, StickyNote, UserRoundCheck } from "lucide-react";
+import { Archive, Building2, CheckCircle2, CircleDot, ClipboardList, Handshake, History, Kanban, Link2, Link2Off, ListChecks, Merge, MessageCircle, Pencil, PencilLine, RotateCcw, ShieldCheck, Sparkles, StickyNote, Tag, UserRoundCheck } from "lucide-react";
 import { useMinistryTimeZone } from "@/components/crm/ministry-time-zone";
 import type { TimelineAssociation, TimelineEvent, TimelineItem, TimelineNote } from "@/server/activity";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -24,7 +24,7 @@ const dealFields = ["name", "amount", "expectedCloseDate", "ownerUserId", "compa
 const taskFields = ["title", "body", "priority", "dueAt", "contactId", "companyId", "opportunityId"] as const;
 const icons: Record<string, typeof History> = {
   "contact.merge": Merge, "contact.create": Sparkles, "company.create": Sparkles, "opportunity.create": Sparkles, "contact.update": PencilLine, "company.update": PencilLine, "opportunity.update": PencilLine,
-  "contact.company_link": Link2, "contact.company_link_update": Building2, "contact.company_unlink": Link2Off, "contact.consent_record": ShieldCheck,
+  "contact.company_link": Link2, "contact.company_link_update": Building2, "contact.company_unlink": Link2Off, "contact.consent_record": ShieldCheck, "contact.kinds_update": Tag,
   "opportunity.move": Kanban, "opportunity.archive": Archive, "opportunity.restore": RotateCcw,
   "task.create": ListChecks, "task.update": PencilLine, "task.complete": CheckCircle2, "task.reopen": CircleDot, "task.reassign": UserRoundCheck, "task.archive": Archive, "task.restore": RotateCcw,
   "note.archive": Archive, "note.restore": RotateCcw,
@@ -72,6 +72,11 @@ export function ActivityTimeline({ items: first, nextCursor: firstCursor, endpoi
   function sentence(item: TimelineEvent) {
     switch (item.action) {
       case "contact.create": return t("activity.createdPerson");
+      case "contact.kinds_update": {
+        const names = (list: string[] = []) => format.list(list.map((kind) => t(`kinds.${kind as "member"}`)), { type: "conjunction" });
+        return item.added?.length && item.removed?.length ? t("activity.kindsChanged", { added: names(item.added), removed: names(item.removed) })
+          : item.added?.length ? t("activity.kindsAdded", { kinds: names(item.added) }) : t("activity.kindsRemoved", { kinds: names(item.removed) });
+      }
       case "contact.merge": return t("activity.mergedPerson");
       case "company.create": return t("activity.createdCompany");
       case "contact.update": case "company.update": return item.fields.length ? t("activity.updatedFields", { fields: fields(item.fields) }) : t("activity.updatedDetails");

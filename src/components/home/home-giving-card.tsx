@@ -5,7 +5,6 @@ import { cn } from "@/lib/utils";
 import { useFormatter, useTranslations } from "next-intl";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { ReportTrendCard, type TrendPoint } from "@/components/charts/lazy-charts";
 
 /** Totals are minor units as decimal strings (the ledger's cents). `weeks`: net given per week in minor units, oldest first; null before the ministry existed. */
@@ -29,7 +28,7 @@ export function HomeGivingCard({ giving, title }: { giving: HomeGiving | null; t
     return (
       <Card data-testid="report-card-home-giving" className="h-full">
         <CardHeader><CardTitle>{title}</CardTitle></CardHeader>
-        <CardContent className="flex-1"><Empty className="h-full p-4 md:p-6"><EmptyHeader><EmptyTitle>{t("noGifts")}</EmptyTitle></EmptyHeader></Empty></CardContent>
+        <CardContent><p className="text-muted-foreground text-sm">{t("noGifts")}</p></CardContent>
       </Card>
     );
   }

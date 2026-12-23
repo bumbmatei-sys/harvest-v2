@@ -13,9 +13,9 @@ test("a published form is a page a visitor can send; anything else says only tha
   const headers = { origin };
   const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Synthetic Door Church", audience: "church" } })).json()).tenantId as string;
   const api = `/api/workspaces/${tenant}/crm/forms`;
-  const { id } = await (await page.request.post(api, { headers, data: { template: "contact", destination: { type: "people" } } })).json();
+  const { id } = await (await page.request.post(api, { headers, data: { template: "visitor", destination: { type: "people" } } })).json();
   const slug = `door-${Date.now().toString(36)}`;
-  const { form: { definition } } = await (await page.request.get(`${api}/${id}`)).json();
+  const { definition } = await (await page.request.get(`${api}/${id}`)).json();
   expect((await page.request.post(`${api}/${id}/publication`, { headers, data: { action: "publish", slug, revision: definition.revision } })).ok()).toBe(true);
 
   const guest = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce", extraHTTPHeaders: { "x-forwarded-for": "198.51.100.42" } });
@@ -23,14 +23,13 @@ test("a published form is a page a visitor can send; anything else says only tha
   await visitor.goto(`/f/${slug}`);
   const form = visitor.locator("[data-hosted-form]");
   await expect(form).toContainText("Synthetic Door Church");
-  await expect(form.getByRole("heading", { name: "Contact" })).toBeVisible();
+  await expect(form.getByRole("heading", { name: "Visitor card" })).toBeVisible();
   await expect(visitor.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   await settleForAxe(visitor);
   expect((await new AxeBuilder({ page: visitor }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
   await form.getByLabel("Name").fill("Synthetic Guest");
   await form.getByLabel("Email").fill("guest@example.test");
-  await form.getByLabel("Message").fill("We would like to visit.");
-  await form.getByRole("checkbox").check();
+  await form.getByRole("checkbox", { name: "I agree to the use of my details" }).check();
   await form.getByRole("button", { name: "Submit" }).click();
   await expect(visitor.getByText("We received your response.")).toBeVisible();
 
