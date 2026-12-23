@@ -54,7 +54,7 @@ export function PublicRsvp({ handle, slug, signedIn, signInHref, repeats = false
   return <div className="grid gap-2" data-public-rsvp>
     {repeats && <Label className="flex min-h-11 items-center gap-3"><Checkbox className={tapArea.box} checked={all} disabled={busy} onCheckedChange={(value) => { setAll(value === true); setConfirming(null); setMessage(""); }} />{t("allDates")}</Label>}
     <div className="grid grid-cols-2 gap-2">
-      {(["going", "not_going"] as const).map((state) => <Button key={state} type="button" variant={answered === state ? "default" : "outline"} className="min-h-12 rounded-full font-semibold" disabled={busy || (all && known !== "ready")} aria-pressed={answered === state}
+      {(["going", "not_going"] as const).map((state) => <Button key={state} type="button" variant={answered === state ? "default" : "outline"} data-round="" className="min-h-12 rounded-full font-semibold" disabled={busy || (all && known !== "ready")} aria-pressed={answered === state}
         onClick={() => void answer(state)}>{t(state === "going" ? "rsvpGoing" : "rsvpNotGoing")}</Button>)}
     </div>
     {all && known === "failed" && <div className="flex flex-wrap items-center justify-between gap-2">

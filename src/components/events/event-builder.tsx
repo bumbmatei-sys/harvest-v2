@@ -28,6 +28,8 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
+import type { DraftTarget } from "@/lib/linked-drafts";
+import { joinParts } from "@/lib/social/join";
 import { fieldProblems, followSeries, saveBody, timeZoneOptions, type EventFields } from "@/lib/event-form";
 import { latestUntil, monthlyParts, seriesDays, seriesFrequencies, type SeriesFrequency } from "@/lib/event-series";
 import { fromLocalInput, toLocalInput, type EventItem } from "@/lib/event-view";
@@ -70,7 +72,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
   /** Duplicate only: the join link carried over from the original, named so it is noticed. */ copiedJoinLink?: string;
   /** Chosen in the event page's menu: open that question straight away. */ intent?: "cancel" | "end";
 }) {
-  const t = useTranslations("EventBuilder"), events = useTranslations("Events"), format = useFormatter(), locale = useLocale(), request = useCrmRequest(), router = useRouter();
+  const t = useTranslations("EventBuilder"), events = useTranslations("Events"), drafts = useTranslations("LinkedDrafts"), format = useFormatter(), locale = useLocale(), request = useCrmRequest(), router = useRouter();
   const [data, setData] = useState<EventItem | null>(initial), [saved, setSaved] = useState(initialFields), [fields, setFields] = useState(initialFields);
   const [page, setPage] = useState<EventPublicPage>(initialPage ?? hidden), [pageBusy, setPageBusy] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [stale, setStale] = useState(false);
@@ -207,6 +209,19 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
     return () => { live = false; };
   }, [isSeries, endpoint, revision, request]);
 
+  // What the two rows below hold, read again when a drawer closes.
+  const [behind, setBehind] = useState<{ linked: string[]; drafts: DraftTarget[] } | null>(null);
+  const eventRecord = data?.id, shut = panel === null;
+  useEffect(() => {
+    if (!eventRecord || !shut) return;
+    let live = true;
+    void Promise.all([request<{ projects?: { label: string }[] }>(`/api/workspaces/${tenantId}/linked-projects/event/${eventRecord}`, { method: "GET" }),
+      request<{ drafts: { target: DraftTarget }[] }>(`/api/workspaces/${tenantId}/linked-drafts?source=event&sourceId=${eventRecord}`, { method: "GET" })])
+      .then(([linked, drafts]) => { if (live) setBehind({ linked: linked.ok ? (linked.data.projects ?? []).map((project) => project.label) : [], drafts: drafts.ok ? drafts.data.drafts.map((draft) => draft.target) : [] }); });
+    return () => { live = false; };
+  }, [eventRecord, shut, tenantId, request]);
+  const what = (values: string[]) => (behind ? joinParts(values) || t("nothingYet") : undefined);
+
   const starts = fromLocalInput(fields.startsAt, fields.timeZone), ends = fromLocalInput(fields.endsAt, fields.timeZone), zone = fields.timeZone;
   const clock = (at: string) => format.dateTime(new Date(at), { hour: "numeric", minute: "2-digit", timeZone: zone });
   const day = starts ? format.dateTime(new Date(starts), { weekday: "long", day: "numeric", month: "long", timeZone: zone }) : t("noDate");
@@ -229,14 +244,14 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
   const status = cancelled ? events("phases.cancelled") : draft ? (autosave.saving || busy ? t("saving") : autosave.failed ? t("notSaved") : data && !edits ? t("draftSaved") : t("draft")) : dirty ? t("unsaved") : t("published");
 
   const toPublish = draft && !cancelled;
-  const primary = <Button type="button" className={cn(builderMainButton, "lg:h-11 lg:w-auto lg:px-6")} disabled={busy || cancelled || (!toPublish && !dirty)} data-event-primary=""
+  const primary = <Button type="button" className={cn(builderMainButton, "lg:h-11 lg:w-auto lg:px-6")} disabled={busy || cancelled || (!toPublish && !dirty)} data-event-primary="" data-round=""
     onClick={() => { if (problems.includes("title")) { setError(events("titleRequired")); return; } start(toPublish ? "publish" : "save"); }}>{toPublish ? publishLabel : t("saveChanges")}</Button>;
-  const previewButton = <Button type="button" variant="outline" className="h-12 rounded-full font-semibold lg:h-11" onClick={() => setPanel("preview")}><Eye aria-hidden="true" />{events("preview")}</Button>;
+  const previewButton = <Button type="button" variant="outline" data-round="" className="h-12 rounded-full font-semibold lg:h-11" onClick={() => setPanel("preview")}><Eye aria-hidden="true" />{events("preview")}</Button>;
   const menu = data && <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={events("eventActions")} data-event-menu=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
     <DropdownMenuContent align="end" className="w-56" sheetTitle={events("eventActions")}>
       {rosterHref && <DropdownMenuItem asChild className="min-h-11"><Link href={rosterHref}><Users aria-hidden="true" />{events("attendees")}</Link></DropdownMenuItem>}
       <DropdownMenuItem asChild className="min-h-11"><Link href={`${listHref}/new?from=${eventId}`}><Copy aria-hidden="true" />{events("duplicate")}</Link></DropdownMenuItem>
-      {series && !cancelled && <DropdownMenuItem className="min-h-11" onSelect={() => setEndHelp(true)}><Repeat aria-hidden="true" />{events("repeat.change")}</DropdownMenuItem>}
+      {series && <DropdownMenuItem className="min-h-11" onSelect={() => setEndHelp(true)}><Repeat aria-hidden="true" />{events("repeat.change")}</DropdownMenuItem>}
       {!cancelled && <DropdownMenuItem variant="destructive" className="min-h-11" disabled={busy} onSelect={() => { if (series) setAsk("cancel"); else setConfirmCancel(true); }}><Ban aria-hidden="true" />{events("cancelEvent")}</DropdownMenuItem>}
     </DropdownMenuContent></DropdownMenu>;
   const backButton = <PhoneRoundButton label={t("back")} onClick={() => void back()}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></PhoneRoundButton>;
@@ -267,8 +282,8 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
       <BuilderChoices id="event-repeat" label={t("repeats")} value={fields.repeat || "never"} disabled={cancelled || !!series} onChange={(value) => set("repeat", value === "never" ? "" : value as SeriesFrequency)}
         options={[{ value: "never", label: t("never") }, ...seriesFrequencies.map((value) => ({ value: value as string, label: frequencyName(value) }))]} />
       {fields.repeat && <Field data-invalid={problems.includes("until") || undefined}><FieldLabel htmlFor="event-until">{events("repeat.until")}</FieldLabel>
-        <div className="grid gap-2"><DatePicker id="event-until" value={fields.until} min={first || undefined} max={first ? latestUntil(first) : undefined} disabled={cancelled} onChange={(value) => set("until", value)} className="h-12 lg:min-h-12" />
-          {fields.until && <Button type="button" variant="outline" className="min-h-11" disabled={cancelled} onClick={() => set("until", "")}>{t("noEnd")}</Button>}</div>
+        <div className={cn("grid gap-2", fields.until && "grid-cols-[minmax(0,1fr)_auto]")}><DatePicker id="event-until" value={fields.until} min={first || undefined} max={first ? latestUntil(first) : undefined} disabled={cancelled} onChange={(value) => set("until", value)} className="h-12 lg:min-h-12" />
+          {fields.until && <Button type="button" variant="outline" data-round="" className="h-12" disabled={cancelled} onClick={() => set("until", "")}>{t("noEnd")}</Button>}</div>
         {problems.includes("until") && <FieldError>{events("repeat.invalidUntil")}</FieldError>}</Field>}
       {series ? <><SeriesDates endpoint={endpoint} eventId={eventId} listHref={listHref} revision={revision} />
         {!cancelled && <Button type="button" variant="outline" className="min-h-11" onClick={() => { setPanel(null); setAsk("end"); }}>{events("repeat.endSeries")}</Button>}</>
@@ -306,11 +321,11 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
         <div className="relative max-lg:-mx-4 max-lg:-mt-4 lg:overflow-hidden lg:rounded-t-[18px]">
           <CoverArt url={data?.coverFileId ? cover.url : null} onError={cover.failed} className="h-52 lg:h-44" testId="cover-preview" />
           <div className="absolute inset-x-3 top-3 flex items-center justify-between lg:hidden">{backButton}
-            <span className="flex gap-1"><PhoneRoundButton label={events("preview")} onClick={() => setPanel("preview")}><Eye aria-hidden="true" className="size-5" /></PhoneRoundButton>{menu}</span></div>
-          <button type="button" onClick={() => setPanel("cover")} disabled={cancelled} data-event-cover="" className="absolute end-3 bottom-8 flex min-h-11 items-center gap-2 rounded-xl bg-card/90 px-3 text-sm font-semibold outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:bottom-3"><Camera aria-hidden="true" className="size-4" />{data?.coverFileId ? t("change") : t("addCover")}</button>
+            {menu}</div>
+          <Button type="button" variant="secondary" data-round="" onClick={() => setPanel("cover")} disabled={cancelled} data-event-cover="" className="absolute end-3 bottom-8 min-h-11 gap-2 rounded-full border px-4 text-sm font-medium shadow-soft lg:bottom-3"><Camera aria-hidden="true" className="size-5" />{data?.coverFileId ? t("change") : t("addCover")}</Button>
         </div>
         <div className="relative grid gap-1 max-lg:-mx-4 max-lg:-mt-8 max-lg:rounded-t-[25px] max-lg:bg-background max-lg:px-4 max-lg:pt-3 lg:-mt-3 lg:rounded-b-[18px] lg:border lg:border-t-0 lg:border-border lg:bg-card lg:p-3">
-          <p className="text-xs text-muted-foreground lg:hidden" role="status">{status}</p>
+          <p className="px-1 text-xs text-muted-foreground lg:hidden" role="status">{status}</p>
           <input id="event-title" aria-label={events("fieldTitle")} placeholder={t("titlePlaceholder")} value={fields.title} maxLength={120} disabled={cancelled} onChange={(event) => set("title", event.target.value)}
             className="min-h-11 w-full min-w-0 rounded-md bg-transparent px-1 text-2xl font-bold tracking-tight outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" />
           <textarea id="event-description" aria-label={events("fieldDescription")} placeholder={events("fieldDescription")} value={fields.description} maxLength={4000} rows={2} disabled={cancelled} onChange={(event) => set("description", event.target.value)}
@@ -324,14 +339,14 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
         <ul className={eventCard}>
           <Row id="when" icon={Clock} tone="rose" title={day} detail={hours} onClick={() => setPanel("when")} />
           <Row id="repeat" icon={Repeat} tone="violet" title={repeatTitle} detail={repeatDetail} onClick={() => setPanel("repeat")} />
-          <Row id="place" icon={MapPin} tone="orange" title={place || t("addPlace")} onClick={() => setPanel("place")} />
+          <Row id="place" icon={MapPin} tone="orange" title={place || t("addPlace")} detail={!fields.location.trim() ? undefined : page.listed && page.showLocation ? t("placePublic") : t("placePrivate")} onClick={() => setPanel("place")} />
         </ul>
         <ul className={eventCard}>
           <Row id="who" icon={Users} tone="green" title={t("who")} detail={page.listed ? t("publicMembers") : t("members")} value={fields.capacity ? t("places", { count: Number(fields.capacity) }) : events("noLimit")} onClick={() => setPanel("who")} />
         </ul>
         {data && <ul className={eventCard}>
-          <Row id="linked" icon={Link2} tone="blue" title={t("linked")} onClick={() => setPanel("linked")} />
-          <Row id="posts" icon={Mail} tone="violet" title={t("posts")} onClick={() => setPanel("posts")} />
+          <Row id="linked" icon={Link2} tone="blue" title={t("linked")} detail={what(behind?.linked ?? [])} onClick={() => setPanel("linked")} />
+          <Row id="posts" icon={Mail} tone="violet" title={t("posts")} detail={what((behind?.drafts ?? []).map((target) => drafts(`targets.${target}`)))} onClick={() => setPanel("posts")} />
         </ul>}
       </div>
       <aside aria-label={events("preview")} className="hidden justify-center rounded-[18px] bg-muted p-6 lg:flex">
@@ -343,7 +358,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
     <PhoneSheet open={!!open} onOpenChange={(next) => { if (!next) setPanel(null); }}>
       {open && <PhoneSheetContent fit title={open.title} closeLabel={t("close")} className="overflow-y-auto" data-event-drawer={panel!}>
         <div className={cn("flex flex-col gap-4", panel !== "preview" && builderFields)}>{open.body}
-          {panel !== "preview" && panel !== "linked" && panel !== "posts" && <Button type="button" className={builderMainButton} onClick={() => setPanel(null)}>{t("done")}</Button>}
+          {panel !== "preview" && panel !== "linked" && panel !== "posts" && <div className="sticky -bottom-6 z-10 -mx-4 -mb-6 bg-[var(--hv-sheet)] px-4 pt-2 pb-6 lg:-bottom-5 lg:-mx-5 lg:-mb-5 lg:px-5 lg:pb-5"><Button type="button" data-round="" className={builderMainButton} onClick={() => setPanel(null)}>{t("done")}</Button></div>}
         </div></PhoneSheetContent>}
     </PhoneSheet>
     <ConfirmDialog tone="destructive" open={confirmCancel} onOpenChange={setConfirmCancel} title={events("cancelTitle")} description={events("cancelBody")} cancelLabel={events("keepEvent")} confirmLabel={events("cancelEvent")} onConfirm={() => cancel()} />

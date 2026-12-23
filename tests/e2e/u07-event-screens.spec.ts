@@ -80,10 +80,18 @@ for (const width of [390, 1440]) {
     const count = await repeats.locator("[data-planned-dates] li").count();
     expect(count).toBeGreaterThanOrEqual(5);
     if (width === 390) expect(await smallTouchTargets(page, { scope: "[data-event-drawer]", heightOnly: true })).toEqual([]);
+    await expect(repeats.getByRole("button", { name: "Done" })).toBeInViewport({ ratio: 1 });
+    await expect(repeats.getByText(/always at/)).toBeInViewport({ ratio: 1 });
     await shots(page, "u07-event-repeats", width);
     await repeats.getByRole("button", { name: "Done" }).click();
     await expect(screen.locator("[data-event-row=repeat]")).toContainText(`${count} dates`);
-    await expect(screen.getByRole("button", { name: `Publish ${count} dates` }).filter({ visible: true })).toBeVisible();
+    const publish = screen.getByRole("button", { name: `Publish ${count} dates` }).filter({ visible: true });
+    await expect(publish).toBeVisible();
+    // The main buttons keep their drawn height on a phone, and every row says what is behind it.
+    if (width === 390) expect((await publish.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+    await expect(screen.locator("[data-event-row=place]")).toContainText("Not shown publicly");
+    await expect(screen.locator("[data-event-row=linked]")).toContainText("Nothing yet");
+    await expect(screen.locator("[data-event-row=posts]")).toContainText("Nothing yet");
     await shots(page, "u07-event-editor", width);
     await screen.getByRole("button", { name: `Publish ${count} dates` }).filter({ visible: true }).click();
     await page.waitForURL(/\/events\/[0-9a-f-]+$/);

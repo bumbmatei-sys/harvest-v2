@@ -55,14 +55,14 @@ export function EventTeam({ tenantId, event, going, listHref, checkIn }: { tenan
     { id: "guests", label: t("guests"), icon: Users, href: `${base}/roster`, tone: "text-[var(--hv-tile-green)]" },
     ...(checkIn && !cancelled ? [{ id: "check-in", label: t("checkIn"), icon: SquareCheck, href: `${base}/roster?view=check-in`, tone: "text-[var(--hv-blue)]" }] : []),
   ];
-  const edit = !cancelled && <Button asChild className={cn(builderMainButton, "w-full")}><Link href={`${base}/edit`} data-event-edit=""><Pencil aria-hidden="true" />{t("edit")}</Link></Button>;
+  const edit = !cancelled && <Button asChild data-round="" className={cn(builderMainButton, "w-full")}><Link href={`${base}/edit`} data-event-edit=""><Pencil aria-hidden="true" />{t("edit")}</Link></Button>;
 
   return <div className="flex min-w-0 flex-col gap-3 pb-24 lg:pb-6" data-builder-screen="" data-event-team="">
     <header className="flex items-center justify-between gap-2">{back}
       <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={events("eventActions")} data-event-menu=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56" sheetTitle={events("eventActions")}>
           <DropdownMenuItem asChild className="min-h-11"><Link href={`${listHref}/new?from=${event.id}`}><Copy aria-hidden="true" />{events("duplicate")}</Link></DropdownMenuItem>
-          {series && !cancelled && <DropdownMenuItem asChild className="min-h-11"><Link href={`${base}/edit?do=end`}><Repeat aria-hidden="true" />{events("repeat.change")}</Link></DropdownMenuItem>}
+          {series && <DropdownMenuItem asChild className="min-h-11"><Link href={`${base}/edit?do=end`}><Repeat aria-hidden="true" />{events("repeat.change")}</Link></DropdownMenuItem>}
           {!cancelled && <DropdownMenuItem asChild variant="destructive" className="min-h-11"><Link href={`${base}/edit?do=cancel`}><Ban aria-hidden="true" />{events("cancelEvent")}</Link></DropdownMenuItem>}
         </DropdownMenuContent></DropdownMenu>
     </header>
