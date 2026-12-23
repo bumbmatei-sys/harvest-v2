@@ -2,7 +2,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Flag, ListChecks, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Flag, ListChecks, Plus, Trash2, X } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
@@ -143,8 +143,10 @@ function NewRuleDialog({ open, onOpenChange, currency, onCreate }: { open: boole
 
 /** A rule's detail: what it would flag right now (a preview that changes nothing) and its recent checks. */
 function RuleSheet({ rule, describe, api, currency, onClose }: { rule: RuleView | null; describe: (rule: RuleView) => string; api: ReturnType<typeof useAdAccounts>["api"]; currency: string; onClose: () => void }) {
+  const t = useTranslations("Ads.rules");
   return <Sheet open={rule !== null} onOpenChange={(open) => { if (!open) onClose(); }}>
-    <SheetContent className="w-full overflow-y-auto sm:max-w-md" data-ads-rule-sheet>
+    <SheetContent showCloseButton={false} className="w-full overflow-y-auto sm:max-w-md" data-ads-rule-sheet>
+      <SheetClose asChild><Button type="button" variant="ghost" size="icon" className="absolute end-2 top-[calc(0.5rem+env(safe-area-inset-top))] size-11" aria-label={t("close")}><X aria-hidden="true" /></Button></SheetClose>
       {rule && <RuleDetail key={rule.id} rule={rule} describe={describe} api={api} currency={currency} />}
     </SheetContent>
   </Sheet>;

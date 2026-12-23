@@ -48,6 +48,13 @@ test("the old Ministry page address opens Your page, and a ministry that is not 
     }
   }
   await page.locator('[data-website-row="page"] a').click();
-  await expect(page).toHaveURL(/pages\?settings=ministry\/public/);
-  await expect(page.getByRole("switch", { name: /Publish ministry profile/ })).toBeVisible();
+  // The slash may arrive encoded or not: compare the decoded parameter, and open the panel from a pasted link in both forms.
+  const panel = page.getByRole("switch", { name: /Publish ministry profile/ });
+  await expect(page).toHaveURL((url) => url.pathname.endsWith("/pages") && url.searchParams.get("settings") === "ministry/public");
+  await expect(panel).toBeVisible();
+  const list = page.url().split("?")[0];
+  for (const form of ["ministry/public", "ministry%2Fpublic"]) {
+    await page.goto(`${list}?settings=${form}`);
+    await expect(panel).toBeVisible();
+  }
 });
