@@ -184,6 +184,22 @@ const saveInput = z.object({ version: z.number().int().min(0).max(2147483646), h
   .refine((input) => input.version === 0 || input.definition !== undefined, { path: ["definition"] });
 
 /** Everything a block points at must belong to this ministry: a community that exists, a sign-up form that is currently published. */
+/**
+ * A block added from the builder names its form, not only an address: the address is taken from the form (it may have been given one elsewhere), and a
+ * form that is archived or no longer there is reported so that visitors are not shown it. Nothing about it stops saving or publishing the page.
+ */
+async function resolveForms(tx: Transaction, tenantId: string, definition: BioDefinition) {
+  const gone: string[] = [], blocks: BioDefinition["blocks"] = [];
+  for (const block of definition.blocks) {
+    if ((block.type !== "form" && block.type !== "newsletter") || !block.formId) { blocks.push(block); continue; }
+    const { rows: [form] } = await tx.execute<{ slug: string | null; archived: boolean }>(sql`select a.slug, f.archived_at is not null as archived from forms f
+      left join crm_form_addresses a on a.tenant_id = f.tenant_id and a.form_id = f.id where f.tenant_id = ${tenantId} and f.id = ${block.formId}::uuid`);
+    if (!form || form.archived) gone.push(block.id);
+    blocks.push(form?.slug && form.slug !== block.slug ? { ...block, slug: form.slug } : block);
+  }
+  return { definition: { ...definition, blocks }, gone };
+}
+
 async function checkReferences(tx: Transaction, tenantId: string, definition: BioDefinition) {
   const communityIds = definition.blocks.flatMap((block) => block.type === "community" ? [block.communityId] : []);
   if (communityIds.length) {
@@ -200,13 +216,8 @@ async function checkReferences(tx: Transaction, tenantId: string, definition: Bi
   }
   for (const block of definition.blocks) {
     if (block.type !== "newsletter" && block.type !== "form") continue;
-    if (block.formId) {
-      // Added from the builder: the ministry's own form, draft or published. A published one is pointed at by its own address.
-      const { rows } = await tx.execute(sql`select 1 from forms f left join crm_form_addresses a on a.tenant_id = f.tenant_id and a.form_id = f.id
-        where f.tenant_id = ${tenantId} and f.id = ${block.formId}::uuid and f.archived_at is null and (a.slug is null or a.slug = ${block.slug})`);
-      if (!rows.length) throw new AccessError(400, message("Errors.linkInBioBlockUnavailable"));
-      continue;
-    }
+    // Added from the builder: resolveForms already tied it to the form itself, whatever became of its address.
+    if (block.formId) continue;
     const { rows } = await tx.execute(sql`select 1 from crm_form_addresses where tenant_id = ${tenantId} and slug = ${block.slug}`);
     if (!rows.length) throw new AccessError(400, message("Errors.linkInBioBlockUnavailable"));
   }
@@ -225,7 +236,7 @@ export async function saveBioDraft(db: Database, user: string, workspace: string
       await tx.insert(auditLogs).values({ tenantId, actorId: user, action: "bio.create", targetId: current.id });
     } else if (!current) throw new AccessError(404, message("Errors.thisViewIsNotAvailable"));
     else if (current.version !== input.version) throw stale();
-    const definition = input.definition ?? bioDefinitionSchema.parse(current.draft);
+    const definition = (await resolveForms(tx, tenantId, input.definition ?? bioDefinitionSchema.parse(current.draft))).definition;
     const handle = input.handle ?? current.handle;
     if (handle !== current.handle) {
       if (current.handleLocked || current.status === "published") throw new AccessError(409, message("Errors.linkInBioHandleLocked"));
@@ -266,10 +277,11 @@ const transitionInput = z.object({ action: z.enum(["publish", "unpublish"]), ver
 async function publishPageForms(tx: Transaction, tenantId: string, role: string, definition: BioDefinition) {
   const left: string[] = [];
   for (const block of definition.blocks) {
-    if ((block.type !== "form" && block.type !== "newsletter") || !block.formId) continue;
+    // A hidden block is not shown whatever happens to its form, so it goes into the live copy as it is and the page is not left "changed".
+    if ((block.type !== "form" && block.type !== "newsletter") || !block.formId || !blockShown(definition, block)) continue;
     const { rows } = await tx.execute(sql`select 1 from crm_form_addresses where tenant_id = ${tenantId} and form_id = ${block.formId}::uuid`);
     if (rows.length) continue;
-    if (!blockShown(definition, block) || !syntheticCrmFormsKey() || !can(role, "crm:forms_manage")) { left.push(block.id); continue; }
+    if (!syntheticCrmFormsKey() || !can(role, "crm:forms_manage")) { left.push(block.id); continue; }
     const { form } = await loadCrmForm(tx, tenantId, block.formId);
     await transitionFormIn(tx, tenantId, block.formId, { action: "publish", slug: block.slug, revision: form.definition.revision });
   }
@@ -292,8 +304,11 @@ export async function transitionBioPage(db: Database, user: string, workspace: s
         { hasPhoto: current.photoFileId !== null || (await settingsPictures(tx, tenantId)).logo }) : [];
       if (missing.includes("photo")) throw new AccessError(400, message("Errors.linkInBioPhotoMissing"));
       if (!definition.success || missing.length || Object.keys(fieldIssues(definition.data)).length) throw new AccessError(400, message("Errors.linkInBioNotReady"));
-      await checkReferences(tx, tenantId, definition.data);
-      waiting = await publishPageForms(tx, tenantId, role, definition.data);
+      const resolved = await resolveForms(tx, tenantId, definition.data);
+      await checkReferences(tx, tenantId, resolved.definition);
+      // An address the form was given since the last save is written into the draft before it is copied.
+      if (JSON.stringify(resolved.definition) !== JSON.stringify(definition.data)) { await tx.update(bioPages).set({ draft: resolved.definition }).where(eq(bioPages.tenantId, tenantId)); current.draft = resolved.definition; }
+      waiting = [...resolved.gone, ...await publishPageForms(tx, tenantId, role, { ...resolved.definition, blocks: resolved.definition.blocks.filter((block) => !resolved.gone.includes(block.id)) })];
     }
     // What goes live is a copy of the draft: blocks that wait are taken out for the copy and put back, in this same transaction.
     const full = current.draft as BioDefinition;
@@ -366,6 +381,7 @@ export type BioChoices = { communities: { id: string; name: string; status: stri
   catalog?: { id: string; kind: "course" | "download"; slug: string; title: string; summary: string; state: string; visibility: string }[]; forms?: { slug: string; title: string }[];
   /** Forms never published yet, which the builder can put on the page; whether this person may make forms, and whether a form can go live here. */
   draftForms?: { formId: string; title: string }[]; canCreateForms?: boolean; formsCanPublish?: boolean;
+  /** Forms that were archived, whose blocks visitors are not shown. */ goneForms?: string[];
   /** The same for sign-up forms, with the lists a new one can fill. */
   draftSignups?: { formId: string; title: string }[]; lists?: { id: string; name: string }[]; canCreateSignups?: boolean };
 export async function bioChoices(db: Database, user: string, workspace: string): Promise<BioChoices> {
@@ -398,9 +414,11 @@ export async function bioChoices(db: Database, user: string, workspace: string):
         and definition->>'kind' = 'crm-form-v1' order by version desc limit 1) v on v.definition->'newsletter' is not null
       where f.tenant_id = ${tenantId} and f.archived_at is null and not exists (select 1 from crm_form_addresses a where a.tenant_id = f.tenant_id and a.form_id = f.id)
       order by f.created_at desc limit 50`);
+    const { rows: archived } = await tx.execute<{ id: string }>(sql`select id::text as id from forms where tenant_id = ${tenantId} and archived_at is not null order by archived_at desc limit 200`);
+    const goneForms = archived.map((form) => form.id);
     const canCreateSignups = newsletterEnabled() && can(role, "newsletter:manage");
     const lists = canCreateSignups ? (await tx.execute<{ id: string; name: string }>(sql`select id::text as id, name from newsletter_lists where tenant_id = ${tenantId} and archived_at is null order by created_at, id limit 100`)).rows : [];
-    return { communities: list, signups: rows, giving, catalog, forms, draftForms, canCreateForms: can(role, "crm:forms_manage"), formsCanPublish: syntheticCrmFormsKey() !== null, draftSignups, lists, canCreateSignups };
+    return { communities: list, signups: rows, giving, catalog, forms, draftForms, canCreateForms: can(role, "crm:forms_manage"), formsCanPublish: syntheticCrmFormsKey() !== null, draftSignups, lists, canCreateSignups, goneForms };
   });
 }
 

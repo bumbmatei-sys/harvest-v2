@@ -36,7 +36,7 @@ export function BuilderChoices<T extends string>({ id, label, value, onChange, o
 }
 
 /** The builder's header band, also used by a full screen of one row (a lesson): Back, the title and its save state in the middle, Preview and ••• joined. */
-export function BuilderHeader({ title, savedNote, status, backHref, onBack, onPreview, menu }: { title: string; savedNote?: string; status?: ReactNode; backHref?: string; onBack?: () => void; onPreview?: () => void; menu?: ReactNode }) {
+export function BuilderHeader({ onRetry, title, savedNote, status, backHref, onBack, onPreview, menu }: { title: string; savedNote?: string; status?: ReactNode; backHref?: string; onBack?: () => void; /** Saving failed: offered beside the note. */ onRetry?: () => void; onPreview?: () => void; menu?: ReactNode }) {
   const t = useTranslations("Builder");
   const arrow = <ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" />;
   return <header className="phone-header-curve sticky top-0 z-20 -mx-4 -mt-4 flex items-center gap-2.5 bg-background px-3.5 pt-3 pb-3">
@@ -47,7 +47,7 @@ export function BuilderHeader({ title, savedNote, status, backHref, onBack, onPr
       {/* The list shell hides every h1 on a phone, so the title people see sits beside the one screen readers read. */}
       <h1 className="sr-only">{title}</h1>
       <div aria-hidden="true" data-builder-title="" className="truncate text-base leading-tight font-semibold">{title}</div>
-      <p data-phone-keep="" className="flex items-center justify-center gap-1.5 truncate text-xs text-muted-foreground">{status}<span role="status" className="truncate">{savedNote}</span></p>
+      <p data-phone-keep="" className="flex items-center justify-center gap-1.5 truncate text-xs text-muted-foreground">{status}<span role="status" className="truncate">{savedNote}</span>{onRetry && <button type="button" onClick={onRetry} data-builder-retry="" className="relative font-semibold text-foreground underline underline-offset-2 after:absolute after:-inset-3.5">{t("retry")}</button>}</p>
     </div>
     {(onPreview || menu) && <PhoneHeaderActions>
       {onPreview && <PhoneRoundButton label={t("preview")} onClick={onPreview} data-bio-preview-open=""><Eye aria-hidden="true" className="size-5" /></PhoneRoundButton>}
@@ -85,8 +85,8 @@ function Row({ row, onOpen, onMenu }: { row: BuilderRow; onOpen: () => void; /**
   </li>;
 }
 
-export function BuilderPhone({ title, status, savedNote, backHref, menu, onPreview, header, alerts, rows, add, sections, publish }: {
-  title: string; status?: ReactNode; /** "Saved", "Saving…" or nothing. */ savedNote: string; backHref: string;
+export function BuilderPhone({ onRetry, title, status, savedNote, backHref, menu, onPreview, header, alerts, rows, add, sections, publish }: {
+  title: string; status?: ReactNode; /** "Saved", "Saving…" or nothing. */ savedNote: string; onRetry?: () => void; backHref: string;
   /** The ••• button with its menu. */ menu: ReactNode; onPreview: () => void;
   /** What sits above the rows (the thing as it will look); `open` shows one of the sections' drawers. */ header: (open: (id: string) => void) => ReactNode; alerts: ReactNode;
   rows: { title: string; items: BuilderRow[]; /** The fields of one row, for its drawer. */ fields: (id: string) => ReactNode; /** Set when a row opens the editor's own full screen instead of the drawer. */ onOpen?: (id: string) => void; onClosed: (id: string) => void;
@@ -154,7 +154,7 @@ export function BuilderPhone({ title, status, savedNote, backHref, menu, onPrevi
   const card = "overflow-hidden rounded-2xl border bg-card shadow-soft";
 
   return <div className="flex min-w-0 flex-col gap-4 pb-28" data-builder-screen="">
-    <BuilderHeader title={title} status={status} savedNote={savedNote} backHref={backHref} onPreview={onPreview} menu={menu} />
+    <BuilderHeader onRetry={onRetry} title={title} status={status} savedNote={savedNote} backHref={backHref} onPreview={onPreview} menu={menu} />
     {alerts}
     {header(setSection)}
 
