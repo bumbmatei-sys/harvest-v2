@@ -27,7 +27,7 @@ async function audit(page: Page, name: string) {
   await page.setViewportSize({ width: 390, height: 844 });
 }
 
-test("Discover shows upcoming public events: shelf on All, the Events view, date chips and search", async ({ page }) => {
+test("Discover shows upcoming public events: shelf on All, the Events view, date chips and search", async ({ page, browser }) => {
   test.setTimeout(400_000);
   if (dir) await mkdir(dir, { recursive: true });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -74,6 +74,18 @@ test("Discover shows upcoming public events: shelf on All, the Events view, date
     await expect(cards).toHaveCount(1);
     await view.getByRole("searchbox", { name: "Search events" }).fill("nothing like this");
     await view.getByRole("searchbox", { name: "Search events" }).press("Enter");
+    await expect(view.getByText("No events match")).toBeVisible();
+    // A ministry whose page is Unlisted keeps its events out of Discover, listed event page or not.
+    const context = await browser.newContext({ baseURL: origin }), quiet = await context.newPage();
+    await signIn(quiet);
+    const made = await quiet.request.post("/api/workspaces", { headers: { origin }, data: { name: "Quiet Chapel", audience: "church" } });
+    expect(made.ok(), await made.text()).toBe(true);
+    const hidden = (await made.json() as { tenantId: string }).tenantId;
+    await publishHost(admin, quiet, hidden, `quiet-${stamp}`, "Quiet Chapel");
+    await admin.q("update bio_pages set visibility = 'unlisted' where tenant_id = $1", [hidden]);
+    await publicEvent(quiet, hidden, "Quiet retreat", at(2, 10));
+    await context.close();
+    await page.goto("/discover?type=event&q=Quiet%20retreat");
     await expect(view.getByText("No events match")).toBeVisible();
     // A row opens the event's own public page.
     await page.goto("/discover?type=event&q=Church%20picnic");

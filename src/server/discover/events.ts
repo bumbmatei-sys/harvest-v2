@@ -40,8 +40,8 @@ export async function searchPublicEvents(db: Database, search: EventSearch, limi
     const found = (row?.found ?? []).map((item) => ({ ...item, startsAt: new Date(item.startsAt).toISOString(), endsAt: new Date(item.endsAt).toISOString() }));
     const items = found.slice(0, limit), last = items.at(-1);
     return { items, next: found.length > limit && last ? `${last.startsAt}_${last.id}` : null };
-  } catch (error) {
-    console.error("discover events search failed", error instanceof Error ? error.name : "unknown");
+  } catch {
+    console.error("discover_events_search_failed");
     return { items: [], next: null, failed: true };
   }
 }
