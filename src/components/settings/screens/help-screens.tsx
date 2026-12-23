@@ -1,15 +1,16 @@
 "use client";
-import { BookOpen, Bell, Church, CircleHelp, SlidersHorizontal, UserRound } from "lucide-react";
+import { BookOpen, Bell, Church, CircleHelp, FileText, Info, Mail, MessageSquareWarning, SlidersHorizontal, UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { HelpFaq } from "@/components/account/help-faq";
 import { SettingsList } from "@/components/settings/settings-list";
+import { useSoonRows } from "@/components/settings/soon-rows";
 
 /**
  * Help, as in the Settings reference, with the parts that work today: Frequently asked questions (the free app's answers, the shared accordion) and Getting started
  * (rows that open the Settings screens a new person needs). Contact support, Report a problem, Terms and About wait for a decided support address and approved documents.
  */
 export function HelpScreens({ screen, ministry, onOpen }: { screen: string | null; ministry: boolean; onOpen: (key: string) => void }) {
-  const t = useTranslations("SettingsScreens.help"), list = useTranslations("SettingsDialog.screens");
+  const t = useTranslations("SettingsScreens.help"), list = useTranslations("SettingsDialog.screens"), root = useTranslations("SettingsDialog"), soon = useSoonRows();
   if (screen === "faq") return <div className="max-w-xl" data-settings-screen="help/faq"><HelpFaq settings /></div>;
   if (screen === "start") return <div className="max-w-xl" data-settings-screen="help/start">
     <SettingsList groups={[{ id: "explore", label: t("explore"), rows: [
@@ -23,6 +24,12 @@ export function HelpScreens({ screen, ministry, onOpen }: { screen: string | nul
     <SettingsList groups={[{ id: "get-help", label: t("getHelp"), rows: [
       { id: "faq", kind: "open", icon: CircleHelp, label: list("help/faq"), onSelect: () => onOpen("help/faq") },
       { id: "start", kind: "open", icon: BookOpen, label: list("help/start"), onSelect: () => onOpen("help/start") },
+      // The help address comes from the deploy settings once they carry it; until then these rows keep their place.
+      ...soon(Mail, ["contactSupport"]),
+      ...soon(MessageSquareWarning, ["reportProblem"]),
+    ] }, { id: "information", label: t("information"), rows: [
+      { id: "legal", kind: "open", icon: FileText, label: t("legal"), value: root("comingSoon"), onSelect: () => onOpen("help/soon/legal") },
+      { id: "about", kind: "open", icon: Info, label: t("about"), value: root("comingSoon"), onSelect: () => onOpen("help/soon/about") },
     ] }]} />
   </div>;
 }

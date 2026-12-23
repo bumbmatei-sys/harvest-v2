@@ -119,7 +119,7 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   // Preferences: one list of existing settings, each row a 44px+ target.
   await menu.getByRole("button", { name: /^Settings/ }).click();
   await expect(member).toHaveURL(/\/account\/preferences$/);
-  await nativeScreen(member, "Preferences");
+  await nativeScreen(member, "Settings");
   const hub = member.locator("[data-preferences-hub]");
   for (const [name, href] of [["Appearance", "/account/preferences/appearance"], ["Notifications", "/account/notifications"], ["Response preferences", "/connect/rights"], ["Language", "/account/profile"], ["Delete account", "/account/delete"]] as const)
     await expect(hub.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute("href", href);
@@ -215,7 +215,7 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await expect(fresh).toHaveURL(/\/account\/preferences$/);
   await fresh.close();
 
-  // Desktop 1440 is unchanged: the profile keeps its brand header, title, email, Save profile button, Your data and Back to your account; purchases keep the cards.
+  // Desktop 1440 is unchanged: the profile keeps its brand header, title, email, Your data and Back to your account; purchases keep the cards.
   await member.setViewportSize({ width: 1440, height: 1000 });
   await member.goto("/account/profile");
   await expect(member.locator("header").first()).toBeVisible();
@@ -230,7 +230,7 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await expect(member.getByRole("heading", { name: "Purchases", level: 1 })).toBeVisible();
   await member.screenshot({ caret: "initial", path: `${shots}/desktop-1440-purchases.png`, fullPage: true });
   await member.goto("/account/preferences");
-  await expect(member.getByRole("heading", { name: "Preferences", level: 1 })).toBeVisible();
+  await expect(member.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
   await member.screenshot({ caret: "initial", path: `${shots}/desktop-1440-preferences.png`, fullPage: true });
   await context.close();
   expect(errors).toEqual([]);

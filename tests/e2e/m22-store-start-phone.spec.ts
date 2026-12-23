@@ -68,12 +68,12 @@ test("M22 on phones: Store Dashboard with Start selling, start steps and Tools; 
     await expect(start).not.toContainText(/Coaching|Membership|Workshop/);
     await expect(phone.locator("[data-store-step]")).toHaveCount(3);
     await expect(phone.locator("[data-store-step=page]")).toHaveAttribute("data-state", "next");
-    await expect(phone.locator("[data-store-step=page] a")).toHaveAttribute("href", `${root}/church-profile`);
+    await expect(phone.locator("[data-store-step=page] a")).toHaveAttribute("href", `${root}/link-in-bio`);
     await expect(phone.locator("[data-store-step=payments]")).toHaveAttribute("data-state", "waiting");
     await expect(phone.locator("[data-store-step=payments] a")).toHaveCount(0);
     await expect(phone.locator("[data-store-step=payments] [aria-disabled=true]")).toContainText("After paid selling launches");
     await expect(phone.locator("[data-store-step=product] a")).toHaveAttribute("href", `${root}/products`);
-    await expect(phone.locator("[data-store-tool]")).toHaveText(["Products", "Courses", "Communities", "Newsletter", "Link in bio"]);
+    await expect(phone.locator("[data-store-tool]")).toHaveText(["Products", "Courses", "Communities", "Newsletter", "Your page"]);
     await audit(phone, `start-${width}`);
   }
   // Three tiles to a row, square.

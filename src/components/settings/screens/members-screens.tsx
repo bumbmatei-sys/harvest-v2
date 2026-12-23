@@ -88,7 +88,7 @@ function TeamScreen({ ministry, loaded, reload, onOpen }: { ministry: MembersShe
       id: member.userId, kind: "open" as const, icon: UserRound, leading: <MemberAvatar member={member} size={34} />, label: member.name || member.email, detail: member.email, valueNode: <RoleBadge role={member.role} label={roleLabel(m, member.role)} />, onSelect: () => onOpen(`members/member/${member.userId}`) })) }]} />
       : <div className="st-card st-group"><div className="st-empty"><span className="st-tile"><UsersRound aria-hidden="true" className="size-[22px]" /></span><h3>{m("noMatch")}</h3></div></div>}
     <div className="st-stack">
-      <Button type="button" className="min-h-12 w-full rounded-xl" onClick={() => setInviting(true)} data-invite-open=""><Plus aria-hidden="true" />{t("invite")}</Button>
+      <Button type="button" className="min-h-12 w-full rounded-xl bg-[var(--st-text)] text-[var(--st-bg)] hover:bg-[var(--st-text)]/90" onClick={() => setInviting(true)} data-invite-open=""><Plus aria-hidden="true" />{t("invite")}</Button>
       <Button type="button" variant="outline" className="min-h-12 w-full rounded-xl" onClick={() => onOpen("members/invitations")}>{t("manageInvitations")}{open > 0 && <span className="text-muted-foreground">{open}</span>}</Button>
     </div>
     <SettingsList groups={[{ id: "manage", rows: [
@@ -181,7 +181,7 @@ function InvitationsScreen({ ministry, loaded, reload }: { ministry: MembersShel
   return <div>
     {open.length > 0 ? <SettingsList groups={[{ id: "pending", label: t("pendingInvitations"), rows: open.map((invitation) => ({ id: invitation.id, kind: "open" as const, icon: Mail, label: invitation.email, detail: date(invitation), value: roleLabel(m, invitation.role), onSelect: () => { setError(""); setSelected(invitation); } })) }]} />
       : <div className="st-card st-group"><div className="st-empty"><span className="st-tile"><Mail aria-hidden="true" className="size-[22px]" /></span><h3>{t("noInvitations")}</h3><p>{t("noInvitationsBody")}</p></div></div>}
-    <div className="st-stack"><Button type="button" className="min-h-12 w-full rounded-xl" onClick={() => setInviting(true)}><Plus aria-hidden="true" />{t("invite")}</Button></div>
+    <div className="st-stack"><Button type="button" className="min-h-12 w-full rounded-xl bg-[var(--st-text)] text-[var(--st-bg)] hover:bg-[var(--st-text)]/90" onClick={() => setInviting(true)}><Plus aria-hidden="true" />{t("invite")}</Button></div>
     <InviteDialog tenantId={ministry.tenantId} open={inviting} owner={ministry.role === "owner"} onOpenChange={setInviting} onInvited={reload} />
     <Dialog open={selected !== null && !revoking} onOpenChange={(next) => { if (!next) setSelected(null); }}>
       <DialogContent className="sm:max-w-sm" data-invitation-dialog="">

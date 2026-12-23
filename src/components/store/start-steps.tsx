@@ -4,6 +4,7 @@ import { StoreChecklist, type StoreStep } from "@/components/store/store-checkli
 import { getDb } from "@/db/client";
 import { navEntries, visibleTo } from "@/lib/navigation";
 import { creatorLink } from "@/lib/site-address";
+import { linkInBioEnabled } from "@/server/link-in-bio-mode";
 import { readMinistryProfile } from "@/server/ministry-profile";
 import { pageSession } from "@/server/page-session";
 import { AccessError } from "@/server/permissions";
@@ -22,9 +23,12 @@ export async function StartSteps({ tenantId, role, audience, published, profile,
   const t = await getTranslations("StoreDashboard"), root = `/workspaces/${tenantId}`;
   const page = profile !== undefined ? profile : await readMinistryProfile(getDb(), (await pageSession()).user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   const pageDone = storePageDone(page);
-  const pageShown = navEntries.some((entry) => entry.id === "churchProfile" && visibleTo(entry, role, audience, ["catalog"]));
+  const features = linkInBioEnabled() ? ["catalog" as const, "linkInBio" as const] : ["catalog" as const];
+  const shows = (id: string) => navEntries.some((entry) => entry.id === id && visibleTo(entry, role, audience, features));
+  // "Your page" where it is on, else the Ministry page.
+  const pageHref = shows("linkInBio") ? `${root}/link-in-bio` : shows("churchProfile") ? `${root}/church-profile` : undefined;
   const steps: StoreStep[] = [
-    { id: "page", title: t("steps.page"), description: pageDone ? creatorLink(tenantId).replace(/^https?:\/\//, "") : t("steps.pageTodo"), state: pageDone ? "done" : "next", href: pageShown ? `${root}/church-profile` : undefined },
+    { id: "page", title: t("steps.page"), description: pageDone ? creatorLink(tenantId).replace(/^https?:\/\//, "") : t("steps.pageTodo"), state: pageDone ? "done" : "next", href: pageHref },
     { id: "payments", title: t("steps.payments"), description: t("steps.paymentsLine"), state: "waiting" },
     { id: "product", title: t("steps.product"), description: published > 0 ? t("steps.productDone", { count: published }) : t("steps.productTodo"), state: published > 0 ? "done" : "next", href: productHref ?? `${root}/products` },
   ];
