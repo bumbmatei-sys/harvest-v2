@@ -173,7 +173,7 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
     </DropdownMenuContent></DropdownMenu>;
 
   return <>
-    <BuilderPhone title={b(course ? "courseTitle" : "productTitle")} status={props.status} savedNote={props.savedNote} backHref={props.backHref} menu={menu} onPreview={() => setPreviewing(true)}
+    <BuilderPhone overlay={{ open: previewing || library, close: () => { setPreviewing(false); setLibrary(false); } }} title={b(course ? "courseTitle" : "productTitle")} status={props.status} savedNote={props.savedNote} backHref={props.backHref} menu={menu} onPreview={() => setPreviewing(true)}
       alerts={<>{props.alerts}{uploadError && <Alert variant="destructive" role="alert"><AlertDescription>{uploadError}</AlertDescription></Alert>}</>}
       header={(open) => <section className="flex flex-col gap-1" aria-label={b("header")} data-builder-header="">
         <ImageSlot ratio={2} pill shape="cover" label={b("cover")} tenantId={tenantId} disabled={!editable} url={item.coverFileId && !coverGone ? editorCoverSrc(tenantId, item.id, item.coverFileId) : null}

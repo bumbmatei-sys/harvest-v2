@@ -117,7 +117,7 @@ export function LessonScreen({ onSaveChanges, saveBusy, tenantId, lesson, number
     </ul>
 
     {onSaveChanges && <div className="fixed inset-x-0 bottom-0 z-20 px-4 pb-[calc(12px+env(safe-area-inset-bottom))]">
-      <Button type="button" className={builderMainButton} disabled={saveBusy} onClick={onSaveChanges} data-lesson-save="">{b("saveChanges")}</Button></div>}
+      <Button type="button" className={builderMainButton} disabled={saveBusy} onClick={onSaveChanges} data-lesson-save="" data-round="">{b("saveChanges")}</Button></div>}
     <PhoneSheet open={sheet === "files"} onOpenChange={(open) => { if (!open) setSheet(null); }}>
       <PhoneSheetContent title={a("title")} closeLabel={b("close")} className="h-[85dvh] overflow-y-auto">
         <CatalogFilePicker tenantId={tenantId} value={lesson.attachmentFileIds} onChange={(next) => patch({ attachmentFileIds: next })} files={files} onFiles={onFiles} disabled={disabled}

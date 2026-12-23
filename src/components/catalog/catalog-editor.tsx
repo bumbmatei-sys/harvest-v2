@@ -28,6 +28,7 @@ import { ListInDiscover } from "@/components/discover/list-in-discover";
 import { CatalogPreview } from "@/components/catalog/catalog-preview";
 import { LessonListEditor } from "@/components/catalog/lesson-list-editor";
 import { CatalogBuilderPhone } from "@/components/catalog/catalog-builder-phone";
+import { useLessonBack } from "@/components/catalog/use-lesson-back";
 import { LessonScreen } from "@/components/catalog/lesson-screen";
 import { parseVideoLink } from "@/lib/lesson-video";
 import { refusedLessonLink } from "@/lib/docs";
@@ -82,6 +83,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   // A saved course or product on a phone is edited in the shared builder, which saves as you go (drafts only; a published one is changed after Unpublish, as before).
   const phone = useMediaQuery("(max-width: 1023.98px)"), builder = phone && item !== null;
   const [openLesson, setOpenLesson] = useState<string | null>(null), [videoLessons, setVideoLessons] = useState<ReadonlySet<string>>(() => new Set());
+  useLessonBack(openLesson !== null, () => setOpenLesson(null));
   // The cover saves by its own route and moves the version too: the two never run together, and both read the newest one here.
   const [coverBusy, setCoverBusy] = useState(false), version = useRef(initial?.version ?? 0);
   useEffect(() => { version.current = Math.max(version.current, item?.version ?? 0); }, [item?.version]);
