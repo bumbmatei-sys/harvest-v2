@@ -2,6 +2,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useVisualViewport } from "@/hooks/use-visual-viewport";
+import { useBackLayer } from "@/hooks/use-back-layer";
+import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { cn } from "@/lib/utils";
 import { ChevronDown, Paperclip, Send, Trash2, X } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -178,21 +180,25 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
 
   // Closing keeps what was written as a draft and says so. Where it cannot be saved (nothing to save, a wrong address, a failure) it asks instead.
   const close = () => {
+    if (locked) return;
     if (!dirty) return onClose();
     if (empty || [...recipients().to, ...recipients().cc, ...recipients().bcc].some((value) => !validEmail(value))) return setDiscard(true);
     setClosing(true);
     // A failed or conflicting save must not trap the person in the composer: it asks whether to discard.
     void save().then((kept) => { setClosing(false); if (kept) { onKept(); onClose(); } else setDiscard(true); });
   };
+  // On a phone Back does what the X does; with unsaved text, leaving the page or the tab asks first.
+  useBackLayer({ open: phone, mayClose: () => { close(); return false; } });
+  const away = useUnsavedChangesGuard(dirty);
   const discardNow = () => { if (dirty) setDiscard(true); else onClose(); };
   const heading = link.mode === "forward" ? c("forwardTitle") : link.mode === "replyAll" ? c("replyAllTitle") : link.mode === "reply" ? c("replyTitle") : c("title");
   const sendButton = <Button type="button" className="h-[46px] rounded-full px-5" disabled={!canSend || status === "sending" || attaching || closing || (phone && !recipients().to.length)} aria-describedby={canSend ? undefined : "send-off"} onClick={() => void send()} data-testid="send">
     {status === "sending" ? <Spinner /> : <Send aria-hidden="true" />}{status === "sending" ? c("sending") : c("send")}</Button>;
-  const top = <header data-density="comfortable" className="flex shrink-0 items-center gap-3 px-3.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2 lg:pt-4">
+  const top = <header data-density="comfortable" className={cn("flex shrink-0 items-center gap-3 px-3.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2", !phone && "lg:px-6 lg:pt-3 xl:[[data-list-toggle]_&]:ps-[76px]")}>
     <Button type="button" variant="outline" size="icon" className="size-[46px] rounded-full shadow-soft" aria-label={c("close")} disabled={locked} onClick={close} data-testid="composer-close"><X aria-hidden="true" /></Button>
-    <h2 className={phone ? "sr-only" : "min-w-0 flex-1 truncate text-center text-[17px] font-semibold"}>{heading}</h2>
+    <h2 className={phone ? "sr-only" : "min-w-0 flex-1 truncate text-[17px] font-semibold"}>{heading}</h2>
     {phone && <span className="flex-1" />}
-    {phone ? sendButton : <span className="size-[46px]" aria-hidden="true" />}
+    {phone && sendButton}
   </header>;
   const skeleton = <div className="flex-1 space-y-4 p-4" role="status" aria-busy="true" aria-label={c("loading")}><Skeleton className="h-9 w-full" /><Skeleton className="h-9 w-full" /><Skeleton className="h-40 w-full" /></div>;
   if (loading === "loading") return <div className="flex min-h-0 flex-1 flex-col">{top}{skeleton}</div>;
@@ -221,6 +227,7 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
   const saved = status === "saved" && <p role="status" className="text-xs text-muted-foreground" data-testid="draft-saved">{c("saved")}</p>;
   const sendOff = !canSend && <p id="send-off" className="text-xs text-muted-foreground" data-testid="send-off">{c("sendOff")}</p>;
   const discardDialog = <ConfirmDialog open={discard} onOpenChange={setDiscard} tone="destructive" title={c("discardTitle")} description={c("discardBody")} confirmLabel={c("discard")} cancelLabel={t("account.cancel")} onConfirm={() => { setDiscard(false); onClose(); }} />;
+  const leaveDialog = <ConfirmDialog open={away.destination !== null} onOpenChange={(open) => { if (!open) away.setDestination(null); }} tone="destructive" title={c("discardTitle")} description={c("discardBody")} confirmLabel={c("discard")} cancelLabel={t("account.cancel")} onConfirm={away.leave} />;
 
   return <form ref={form} className="flex min-h-0 flex-1 flex-col bg-background" style={view ? { position: "fixed", insetInline: 0, top: view.top, height: view.height } : undefined} onSubmit={(event) => { event.preventDefault(); void save(); }}
     onKeyDown={(event) => { if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") { event.preventDefault(); if (!empty && status !== "saving" && !locked) void save(); } }} data-testid="composer" aria-label={heading}>
@@ -261,5 +268,6 @@ export function MailComposer({ tenantId, api, connectionId, seed, canSend, onClo
       </div>
     </footer>
     {discardDialog}
+    {leaveDialog}
   </form>;
 }

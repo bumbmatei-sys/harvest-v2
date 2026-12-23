@@ -189,7 +189,7 @@ export function MailThread({ tenantId, api, connectionId, threadRef, canReply, o
   </div>;
   const round = "size-11 rounded-full shadow-soft";
   return <div className="flex min-h-0 flex-1 flex-col" data-testid="thread" data-thread={data.ref}>
-    <header className="flex flex-wrap items-center gap-2 px-6 pt-4 pb-2">
+    <header className="flex flex-wrap items-center gap-2 px-6 pt-3 pb-2">
       <Button type="button" variant="outline" size="icon" className={cn(round, "xl:hidden")} aria-label={th("back")} onClick={onBack} data-testid="thread-back"><ArrowLeft aria-hidden="true" /></Button>
       <ListToggleSlot />
       {moves.map(({ folder, label, Icon }) => <Button key={folder} type="button" variant="outline" size="icon" className={round} aria-label={label} onClick={() => onMove!(data.ref, folder)} data-testid={folder}><Icon aria-hidden="true" /></Button>)}

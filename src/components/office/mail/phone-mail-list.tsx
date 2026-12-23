@@ -47,7 +47,7 @@ export function PhoneMailList({ mode, threads, drafts, search, folderName, self,
   const submit = (value: string) => { sent.current = value; onSearch(value); };
   const clear = () => { setDraft(""); submit(""); };
   const loaded = view.items.length;
-  const [seeking, setSeeking] = useState(searching), field = useRef<HTMLInputElement>(null), [held, setHeld] = useState<string | null>(null);
+  const [seeking, setSeeking] = useState(searching), field = useRef<HTMLInputElement>(null), [held, setHeld] = useState<string | null>(null), [menu, setMenu] = useState(false);
   const heldItem = threads.items.find((item) => item.ref === held);
   const { hidden } = useScrollChrome();
   // Focus inside the tap, so a phone opens its keyboard.
@@ -93,7 +93,7 @@ export function PhoneMailList({ mode, threads, drafts, search, folderName, self,
         {mode === "threads" ? byDay(threads.items).map((group, index) => <section key={group.key}>
           <DayHeading day={group.day} date={group.date} first={index === 0} />
           <ul>{group.items.map((item) => <li key={item.ref}>
-            <SwipeRow onHold={() => setHeld(item.ref)} left={onArchive && { label: t("list.archive"), icon: <Archive className="size-5" />, run: () => onArchive(item.ref), className: "bg-success text-background" }}
+            <SwipeRow onHold={() => { setHeld(item.ref); setMenu(true); }} left={onArchive && { label: t("list.archive"), icon: <Archive className="size-5" />, run: () => onArchive(item.ref), className: "bg-success text-background" }}
               right={onToggleRead && { label: item.unread ? t("thread.markRead") : t("thread.markUnread"), icon: item.unread ? <MailOpen className="size-5" /> : <Mail className="size-5" />, run: () => onToggleRead(item), className: "bg-primary text-primary-foreground" }}>
               <PhoneMailRow item={item} self={self} onSelect={() => onSelect(item.ref)} onStar={onStar && (() => onStar(item))} />
             </SwipeRow></li>)}</ul>
@@ -108,6 +108,7 @@ export function PhoneMailList({ mode, threads, drafts, search, folderName, self,
         {t("list.show_unread")}{unreadCount ? ` ${unreadCount}` : ""}</Button> : <span />}
       <Button type="button" variant="outline" size="icon" className="pointer-events-auto size-11 rounded-full bg-card shadow-soft dark:bg-card" aria-label={t("search.label")} onClick={seek} data-testid="phone-search-open"><Search aria-hidden="true" className="size-5" /></Button>
     </div>}
-    {heldItem && <MailActions tenantId={tenantId} title={heldItem.subject || t("list.noSubject")} actions={actionsFor(heldItem)} open onOpenChange={(open) => { if (!open) setHeld(null); }} />}
+    {/* Kept after the menu closes: the person picker it opens lives here. */}
+    {heldItem && <MailActions tenantId={tenantId} title={heldItem.subject || t("list.noSubject")} actions={actionsFor(heldItem)} open={menu} onOpenChange={setMenu} />}
   </PhoneListHead>;
 }

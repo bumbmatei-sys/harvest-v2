@@ -646,9 +646,10 @@ test("office mail: a failed save never traps the writer, and archive and trash a
   for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: width < 1024 ? 844 : 900 });
     await expect(composer.getByRole("textbox", { name: "Message" })).toHaveText("Typed on a wide window.");
+    // The button has no box for a moment while the layouts change places.
     const send = () => composer.getByTestId("send").boundingBox();
-    if (width < 1024) await expect.poll(async () => (await send())!.y).toBeLessThan(100);
-    else await expect.poll(async () => (await send())!.y).toBeGreaterThan(600);
+    if (width < 1024) await expect.poll(async () => (await send())?.y ?? 10_000).toBeLessThan(100);
+    else await expect.poll(async () => (await send())?.y ?? -1).toBeGreaterThan(600);
   }
   await composer.getByTestId("composer-close").click();
   await question.getByRole("button", { name: "Discard" }).click();
@@ -908,4 +909,162 @@ test("office mail: pictures of the phone screens from a filled mailbox, light an
     await shot("writing");
     await page.goto(mail);
   }
+});
+
+test("office mail: on a computer no row holds only the list button, when writing, reading or with nothing open (stubbed mailbox)", async ({ page }) => {
+  test.setTimeout(900_000);
+  await mkdir(shots, { recursive: true });
+  await signIn(page);
+  const tenant = await ministry(page, "Grace Community Church"), mail = `/workspaces/${tenant}/mail`;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(mail);
+  await connectGmail(page);
+  const pane = page.getByTestId("thread-pane"), composer = page.getByTestId("composer"), toggle = pane.getByTestId("list-collapse");
+  const middle = async (locator: ReturnType<Page["getByTestId"]>) => { const box = (await locator.boundingBox())!; return box.y + box.height / 2; };
+  for (const width of [1280, 1440]) for (const scheme of ["light", "dark"] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await page.goto(mail);
+    await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
+    await expect(page.getByTestId("row").first()).toBeVisible();
+    // With nothing open the button takes no row: it stands in the pane's top corner, at the height of the search beside it.
+    if (await toggle.count()) expect((await toggle.boundingBox())!.y - (await pane.boundingBox())!.y).toBeLessThanOrEqual(24);
+    await page.getByTestId("row").filter({ hasText: "Youth retreat" }).click();
+    await expect(page.getByTestId("thread")).toBeVisible();
+    const top = (await pane.boundingBox())!.y;
+    expect((await page.getByTestId("thread-actions").boundingBox())!.y - top, "reading starts at the top").toBeLessThanOrEqual(16);
+    if (width === 1440) await page.screenshot({ path: `${shots}/computer-reading-1440-${scheme}.png` });
+    await page.getByTestId("compose-new").click();
+    await expect(composer).toBeVisible();
+    const close = composer.getByTestId("composer-close"), heading = composer.getByRole("heading", { name: "New email" });
+    expect((await close.boundingBox())!.y - top, "writing starts at the top").toBeLessThanOrEqual(16);
+    expect(Math.abs(await middle(close) - await middle(heading))).toBeLessThanOrEqual(4);
+    if (await toggle.count()) {
+      expect(Math.abs(await middle(toggle) - await middle(close)), "one line with the list button").toBeLessThanOrEqual(4);
+      expect((await toggle.boundingBox())!.x + (await toggle.boundingBox())!.width).toBeLessThanOrEqual((await close.boundingBox())!.x);
+    }
+    // The editor arrives in its own chunk, with the toolbar.
+    await expect(composer.getByRole("toolbar").getByRole("button", { name: /bold/i })).toBeVisible();
+    if (width === 1440) await page.screenshot({ path: `${shots}/computer-writing-1440-${scheme}.png` });
+  }
+});
+
+test("office mail: on a phone Back and reload never lose what was written (stubbed mailbox)", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const tenant = await ministry(page, "Hope Outreach"), mail = `/workspaces/${tenant}/mail`;
+  const state = { fail: false, drafts: 0 };
+  await stubOffice(page, {
+    get overview() { return overview(conn()); },
+    handle: (action) => {
+      switch (action) {
+        case "folders": return { state: "available", data: { items: [{ ref: "inbox", name: "Inbox" }] } };
+        case "threads": return { state: "available", data: { items: [summary(1)], nextCursor: null } };
+        case "drafts": return { state: "available", data: { items: [] } };
+        case "createDraft": if (state.fail) return { state: "temporarily_unavailable" }; state.drafts++; return { state: "available", data: { ref: "d1", version: "v1", subject: "", to: [], body: "Kept." } };
+        default: return 404;
+      }
+    },
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(mail);
+  await expect(page.getByTestId("row")).toHaveCount(1);
+  const composer = page.getByTestId("composer"), write = async (words: string) => {
+    await page.getByTestId("compose-new").evaluate((button) => (button as HTMLElement).click());
+    await composer.getByRole("textbox", { name: "Message" }).fill(words);
+  };
+  // Back keeps the words as a draft and says so.
+  await write("Kept.");
+  await page.goBack();
+  await expect(composer).toHaveCount(0);
+  await expect(page.getByTestId("draft-kept")).toBeVisible();
+  await expect(page.getByTestId("row")).toHaveCount(1);
+  expect(state.drafts).toBe(1);
+  expect(new URL(page.url()).pathname).toBe(mail);
+
+  // A save that fails asks, and staying keeps the text.
+  state.fail = true;
+  await write("Not lost.");
+  await page.goBack();
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
+  await expect(composer.getByRole("textbox", { name: "Message" })).toHaveText("Not lost.");
+
+  // Reload asks while there is unsaved text.
+  const asked = page.waitForEvent("dialog");
+  void page.evaluate(() => window.location.reload());
+  const prompt = await asked;
+  expect(prompt.type()).toBe("beforeunload");
+  await prompt.dismiss();
+  await expect(composer.getByRole("textbox", { name: "Message" })).toHaveText("Not lost.");
+});
+
+test("office mail: every row of the held row's and the conversation's drawer does what it says (stubbed mailbox)", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const tenant = await ministry(page, "Hope Outreach"), mail = `/workspaces/${tenant}/mail`;
+  expect((await page.request.post(`/api/workspaces/${tenant}/contacts`, { headers: { origin }, data: { name: "Ruth Okafor", email: "ruth.okafor@example.test" } })).ok()).toBe(true);
+  const asked: { action: string; input: Record<string, unknown> }[] = [];
+  let contactId: string | null = null;
+  const linked = (ref: string) => ({ ...marker(ref), contactId });
+  await stubOffice(page, {
+    get overview() { return overview({ ...conn(), capabilities: { ...caps, updateThread: "available" } }); },
+    handle: (action, input) => {
+      switch (action) {
+        case "folders": return { state: "available", data: { items: [{ ref: "inbox", name: "Inbox" }, { ref: "archive", name: "Archive" }, { ref: "spam", name: "Spam" }] } };
+        case "threads": return { state: "available", data: { items: [{ ...summary(1), from: ["Pat <pat@example.test>"], marker: linked("t1"), unread: false, starred: false }], nextCursor: null } };
+        case "thread": return { state: "available", data: { ref: input.threadRef, self: "me@example.test", subject: "Plan", messages: [{ ref: "m1", subject: "Plan", body: "Hello", from: "Pat <pat@example.test>", to: ["me@example.test", "sam@example.test"] }], marker: linked("t1") } };
+        case "drafts": return { state: "available", data: { items: [] } };
+        case "updateThread": asked.push({ action, input }); return { state: "available", data: { ref: input.threadRef } };
+        case "marker": contactId = (input.contactId as string | null) ?? null; asked.push({ action, input }); return { state: "available", data: linked("t1") };
+        default: return 404;
+      }
+    },
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(mail);
+  const hold = async () => {
+    await page.getByTestId("row").first().getByTestId("row-subject").dispatchEvent("pointerdown", { pointerType: "touch", bubbles: true, clientX: 200, clientY: 200 });
+    await expect(page.getByRole("menu")).toBeVisible();
+  };
+  const last = () => asked.at(-1)!.input;
+  const link = async () => {
+    await page.getByTestId("action-link").click();
+    await page.getByRole("option", { name: "Ruth Okafor" }).click();
+    await expect.poll(() => contactId).not.toBeNull();
+  };
+  const walk = async (open: () => Promise<void>, leaves: boolean) => {
+    await open(); await page.getByTestId("action-read").click();
+    await expect.poll(() => last()?.unread).toBe(true);
+    await open(); await page.getByTestId("action-star").click();
+    await expect.poll(() => last()?.starred).toBe(true);
+    await open(); await link();
+    await open(); await page.getByTestId("action-unlink").click();
+    await expect.poll(() => contactId).toBeNull();
+    for (const [row, folderRef] of [["action-archive", "archive"], ["action-trash", "trash"], ["action-spam", "spam"]] as const) {
+      await page.goto(mail);
+      await expect(page.getByTestId("row")).toHaveCount(1);
+      if (leaves) await page.getByTestId("row").first().getByTestId("row-subject").click();
+      await open(); await page.getByTestId(row).click();
+      await expect.poll(() => last()?.folderRef).toBe(folderRef);
+      // From the conversation, moving it also closes it.
+      await expect(page.getByTestId("thread-pane")).toHaveCount(0);
+    }
+  };
+  await walk(hold, false);
+  await page.goto(mail);
+  await page.getByTestId("row").first().getByTestId("row-subject").click();
+  const bar = async () => { await page.getByTestId("thread-actions").click(); await expect(page.getByRole("menu")).toBeVisible(); };
+  await walk(bar, true);
+
+  // A message's own menu also answers it.
+  await page.goto(mail);
+  await page.getByTestId("row").first().getByTestId("row-subject").click();
+  await page.getByTestId("message-actions").click();
+  await page.getByRole("menuitem", { name: "Reply all" }).click();
+  await expect(page.getByTestId("composer").getByTestId("recipient")).toHaveCount(2);
+  await page.getByTestId("composer-close").click();
+  await page.getByTestId("message-actions").click();
+  await page.getByRole("menuitem", { name: "Forward" }).click();
+  await expect(page.locator("#mail-subject")).toHaveValue("Fwd: Plan");
 });

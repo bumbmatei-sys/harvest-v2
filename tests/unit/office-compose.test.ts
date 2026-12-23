@@ -13,6 +13,9 @@ describe("reply recipients", () => {
   });
   it("answers the people you wrote to when the message is your own", () => {
     expect(replyRecipients({ ...message, from: "me@example.test" }, "reply", "me@example.test")).toEqual({ to: ["sam@example.test"], cc: [] });
+    // One per person, whatever the capitals.
+    expect(replyRecipients({ ...message, from: "me@example.test", to: ["Ann@example.test", "ann@example.test"], cc: ["ANN@example.test", "Kim@example.test", "kim@example.test"] }, "replyAll", "me@example.test")).toEqual({ to: ["Ann@example.test"], cc: ["Kim@example.test"] });
+    expect(replyRecipients({ ...message, from: "Pat@example.test", to: ["pat@example.test", "Sam@example.test", "sam@example.test"], cc: [] }, "replyAll", "me@example.test")).toEqual({ to: ["Pat@example.test", "Sam@example.test"], cc: [] });
   });
 });
 

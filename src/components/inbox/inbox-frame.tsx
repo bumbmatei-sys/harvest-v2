@@ -56,9 +56,9 @@ export function InboxFrame({ testId = "inbox", hosted, slot, filterPane, labels,
         : <aside className="hidden overflow-y-auto border-r xl:block xl:w-64 xl:shrink-0" aria-label={labels.filters}>{filterPane}</aside>}
       <div id="inbox-list-pane" className={mail ? `min-h-0 min-w-0 flex-col xl:w-[408px] xl:shrink-0 xl:border-r ${selected ? "hidden" : "flex flex-1 xl:flex-none"} ${selected ? (listOpen ? "xl:flex" : "xl:hidden") : ""}`
         : `min-h-0 min-w-0 flex-col md:w-[22rem] md:shrink-0 md:border-r xl:w-[24rem] ${selected ? "hidden" : "flex"} ${listOpen ? "md:flex" : "md:hidden"}`}>{list}</div>
-      <section className={`min-h-0 min-w-0 flex-1 flex-col ${selected ? "flex" : mail ? "hidden xl:flex" : "hidden md:flex"}`} aria-label={labels.thread} data-testid="thread-pane">
+      <section className={`min-h-0 min-w-0 flex-1 flex-col ${mail ? "relative" : ""} ${selected ? "flex" : mail ? "hidden xl:flex" : "hidden md:flex"}`} aria-label={labels.thread} data-testid="thread-pane" data-list-toggle={mail && button ? "" : undefined}>
         {!titleAlways && !listOpen && <h1 className="sr-only max-md:hidden">{title}</h1>}
-        {headerless && button && <div className={`hidden md:flex ${toggleRow}`}>{button}</div>}
+        {headerless && button && <div className={mail ? "absolute start-6 top-3 z-10 flex h-[46px] items-center max-xl:hidden" : `hidden md:flex ${toggleRow}`}>{button}</div>}
         {thread}
       </section>
     </div>

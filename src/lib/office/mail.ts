@@ -110,9 +110,12 @@ export const fileSize = (bytes: number) => bytes >= 1_000_000 ? `${(bytes / 1_00
 export function replyRecipients(message: Message, mode: "reply" | "replyAll", self?: string): { to: string[]; cc: string[] } {
   const mine = self?.toLowerCase(), others = (list: string[] = []) => list.map(senderAddress).filter((value) => value && value.toLowerCase() !== mine);
   const from = senderAddress(message.from), own = !!mine && from.toLowerCase() === mine;
-  const to = own ? others(message.to) : [from];
+  const unique = (list: string[], taken: string[]) => list.filter((value, index) => {
+    const same = (other: string) => other.toLowerCase() === value.toLowerCase();
+    return !taken.some(same) && list.findIndex(same) === index;
+  });
+  const to = own ? unique(others(message.to), []) : [from];
   if (mode === "reply") return { to, cc: [] };
-  const unique = (list: string[], taken: string[]) => list.filter((value, index) => !taken.some((other) => other.toLowerCase() === value.toLowerCase()) && list.indexOf(value) === index);
   const everyone = own ? to : [...to, ...unique(others(message.to), to)];
   return { to: everyone, cc: unique(others(message.cc), everyone) };
 }
