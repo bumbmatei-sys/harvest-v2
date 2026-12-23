@@ -122,7 +122,12 @@ export function publicFacts({ details, hidden }: { details: Record<string, unkno
   const shown = (field: string, value: unknown) => hidden.includes(field) ? undefined : value;
   const places = (details.locations ?? []) as { id: string; name: string; serviceTimes: string[] }[];
   return { description: shown("description", details.description), denomination: shown("tradition", details.denomination), serviceTimes: shown("serviceTimes", details.serviceTimes),
-    locations: places.filter((place) => !hidden.includes(`location:${place.id}`)).map(({ name, serviceTimes }) => ({ name, serviceTimes })),
+    locations: places.filter((place) => !hidden.includes(`location:${place.id}`)).map((place) => {
+      const shownPlace: Record<string, unknown> = { ...place };
+      // The public page carries no id and no map pin, so the preview has none either.
+      for (const key of ["id", "latitude", "longitude"]) delete shownPlace[key];
+      return shownPlace;
+    }),
     website: shown("website", details.website), email: publicContact(details.email), phone: publicContact(details.phone) };
 }
 

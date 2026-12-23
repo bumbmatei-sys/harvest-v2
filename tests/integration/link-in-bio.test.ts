@@ -665,3 +665,33 @@ it("fills About and Service times from the public facts, and never from a hidden
   expect(JSON.stringify(after)).not.toContain("Staff only text");
   expect(after.map((block) => block.type)).toEqual(["services"]);
 });
+
+it("fills Locations and Contact from the public facts, and never from a hidden or staff one", async () => {
+  const { saveMinistryProfile, readMinistryProfile } = await import("../../src/server/ministry-profile");
+  const { tenant, owner } = people;
+  const version = async () => (await readMinistryProfile(db(), owner, tenant) as { version: number }).version;
+  const places = [
+    { name: "Main hall", address1: "1 Public Road", city: "Lincoln", region: "Midlands", postalCode: "LN1", country: "GB", serviceTimes: ["Sunday 10:00"], latitude: 53.2, longitude: -0.5, primary: true, visibility: "public" as const },
+    { name: "Private home", address1: "9 Hidden Lane", city: "Lincoln", country: "GB", serviceTimes: ["Tuesday 19:00"], primary: false, visibility: "staff" as const },
+  ];
+  await saveMinistryProfile(db(), owner, tenant, { version: await version(), fields: { name: { value: "Grace Church", visibility: "public" },
+    email: { value: "hello@example.invalid", visibility: "public" }, phone: { value: "+44 1522 000000", visibility: "staff" }, website: { value: "https://example.org/", visibility: "public" },
+    socialLinks: { value: [{ label: "Instagram", url: "https://instagram.com/synthetic" }], visibility: "public" } }, locations: places });
+  const blocks = [{ type: "locations" as const, id: "place001", tab: "home" as const, hidden: false, title: "Find us" }, { type: "contacts" as const, id: "reach001", tab: "home" as const, hidden: false, title: "Contact" }];
+  const page = await getBioPage(db(), owner, tenant);
+  const saved = await saveBioDraft(db(), owner, tenant, { version: page.version, definition: def(blocks) });
+  await transitionBioPage(db(), owner, tenant, { action: "publish", version: saved.version });
+  const shown = async () => (await getPublicBio(db(), saved.handle))!.tabs.flatMap((tab) => tab.blocks);
+  const first = await shown();
+  expect(first).toEqual([
+    { type: "locations", id: "place001", title: "Find us", places: [{ name: "Main hall", address: "1 Public Road, Lincoln, Midlands, LN1, GB", times: ["Sunday 10:00"], services: [] }] },
+    { type: "contacts", id: "reach001", title: "Contact", email: "hello@example.invalid", phone: "", website: "https://example.org/", socials: [{ network: "instagram", url: "https://instagram.com/synthetic" }] },
+  ]);
+  // Nor a map pin: the public profile withholds those.
+  expect(JSON.stringify(first)).not.toMatch(/Hidden Lane|Private home|Tuesday|000000|53\.2/);
+  // Hiding what is left empties the blocks, and an empty block is not shown.
+  await saveMinistryProfile(db(), owner, tenant, { version: await version(), fields: { name: { value: "Grace Church", visibility: "public" }, email: { value: "hello@example.invalid", visibility: "staff" },
+    website: { value: "https://example.org/", visibility: "members" }, socialLinks: { value: [{ label: "Instagram", url: "https://instagram.com/synthetic" }], visibility: "staff" } },
+    locations: places.map((place) => ({ ...place, visibility: "staff" as const })) });
+  expect(await shown()).toEqual([]);
+});

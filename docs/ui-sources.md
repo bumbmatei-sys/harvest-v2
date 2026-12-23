@@ -2104,3 +2104,7 @@ No new kit item. `/account/churches` keeps the Personal Churches screen and adds
 ### Area 4: Follow-up and Imports headers on phones (22 Dec 2026)
 
 No new kit item. Both list headers use the shared `PhoneMoreSheet`; on Follow-up it makes "Open cases" reachable with the unified menu, where the round button is hidden.
+
+## Page editor: Locations and Contact blocks (U05, 23 December 2026)
+
+No new kit code. `src/components/link-in-bio/blocks/bio-places.tsx` draws both blocks from the public facts in Settings: Contact reuses the `contact9`-derived `BioContact` cards; Locations follows the page's other cards with a Directions link into the visitor's own maps app. The typed Contact and Location blocks are no longer offered for new pages; saved ones still show and can be edited.

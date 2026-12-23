@@ -10695,7 +10695,9 @@
       "galleryRemove": "Remove photo {position}",
       "galleryAdd": "Add photo",
       "galleryUploading": "Uploading…",
-      "galleryProblem": "This photo could not be added. Use a JPG, PNG or WebP image up to 10 MB."
+      "galleryProblem": "This photo could not be added. Use a JPG, PNG or WebP image up to 10 MB.",
+      "locations": "Locations",
+      "contacts": "Contact"
     },
     "design": {
       "heading": "Design",
@@ -10839,7 +10841,10 @@
       "shareDevice": "Share",
       "qrAlt": "QR code for this page",
       "qrDownload": "Download QR code",
-      "qrTitle": "QR code for {name}"
+      "qrTitle": "QR code for {name}",
+      "directions": "Directions",
+      "website": "Website",
+      "serviceLine": "{day} {time} · {name}"
     },
     "mode": {
       "unavailable": "Link in bio is not available in this environment."

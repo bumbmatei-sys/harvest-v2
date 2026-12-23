@@ -41,7 +41,7 @@ import { BioBlockFields } from "@/components/link-in-bio/blocks/bio-block-fields
 import { MinistryDetailsStep } from "@/components/link-in-bio/ministry-details-step";
 import { BioProfileStep, followSettings, type BioSettingsIdentity } from "@/components/link-in-bio/bio-profile-step";
 import { bioHandleLocked, bioIcons, bioPath, bioLimits, bioSchemes, fieldIssues, handleProblem, isLegacyTabId, oneLine, newBlockId, moveItem, publishIssues, shownTabs,
-  factBlock, type BioBlock, type BioFacts, type BioDefinition, type BioTabId, type BioView, type BioViewBlock, type HandleProblem } from "@/lib/link-in-bio";
+  factBlock, isFactBlock, type BioBlock, type BioFacts, type BioDefinition, type BioTabId, type BioView, type BioViewBlock, type HandleProblem } from "@/lib/link-in-bio";
 import { cn } from "@/lib/utils";
 import { validVideo } from "@/lib/lesson-video";
 import type { BioChoices, BioOwnerView } from "@/server/link-in-bio";
@@ -78,7 +78,7 @@ export function draftView(definition: BioDefinition, choices: BioChoices, minist
       case "testimonials": return [{ type: "testimonials", id: block.id, items: block.items.map((x) => ({ ...x, quote: x.quote || "…", name: x.name || "…" })) }];
       case "gallery": return [{ type: "gallery", id: block.id, title: block.title, fileIds: block.fileIds }];
       case "share": return [{ type: "share", id: block.id, title: block.title || "…" }];
-      case "about": case "services": return factBlock(block, facts);
+      case "about": case "services": case "locations": case "contacts": return factBlock(block, facts);
       case "countdown": return Number.isNaN(Date.parse(block.at)) ? [] : [{ type: "countdown", id: block.id, title: block.title || "…", at: block.at, url: block.url }];
     }
   };
@@ -119,6 +119,8 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
 }) {
   const t = useTranslations("LinkInBio"), request = useCrmRequest(), hosted = useEditorHosted();
   const endpoint = `/api/workspaces/${tenantId}/link-in-bio`;
+  // The blocks filled from Settings also read its public links, which the header identity carries.
+  const blockFacts = useMemo(() => facts && { ...facts, socials: settings.socials }, [facts, settings.socials]);
   const initialFields: Fields = { handle: initial.handle, definition: followSettings(initial.draft, settings) };
   const [data, setData] = useState(initial), [saved, setSaved] = useState(initialFields), [fields, setFields] = useState(initialFields);
   const [step, setStep] = useState<Step>("profile"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [stale, setStale] = useState(false);
@@ -217,10 +219,10 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
     { type: "files", disabled: downloads.length ? undefined : "noDownloads", make: (id) => ({ type: "files", id, hidden: false, tab: firstTab, title: "", itemIds: [downloads[0].id] }) },
     { type: "form", disabled: forms.length ? undefined : "noForms", make: (id) => ({ type: "form", id, hidden: false, tab: firstTab, title: forms[0].title.slice(0, bioLimits.messageTitle), slug: forms[0].slug }) },
     { type: "video", make: (id) => ({ type: "video", id, hidden: false, tab: firstTab, title: "", provider: "youtube", videoId: "" }) },
-    { type: "contact", make: (id) => ({ type: "contact", id, hidden: false, tab: firstTab, email: "", phone: "", whatsapp: "" }) },
+    { type: "contacts", make: (id) => ({ type: "contacts", id, hidden: false, tab: firstTab, title: t("blocks.contacts") }) },
     { type: "about", make: (id) => ({ type: "about", id, hidden: false, tab: firstTab, title: t("blocks.about") }) },
     { type: "services", make: (id) => ({ type: "services", id, hidden: false, tab: firstTab, title: t("blocks.services") }) },
-    { type: "location", make: (id) => ({ type: "location", id, hidden: false, tab: firstTab, label: "", address: "" }) },
+    { type: "locations", make: (id) => ({ type: "locations", id, hidden: false, tab: firstTab, title: t("blocks.locations") }) },
     { type: "live", make: (id) => ({ type: "live", id, hidden: false, tab: firstTab, title: t("blocks.live"), url: "https://", on: false }) },
     { type: "testimonials", make: (id) => ({ type: "testimonials", id, hidden: false, tab: firstTab, items: [{ id: newBlockId([]), quote: "", name: "", role: "" }] }) },
     // Rework PR 3. A gallery is added empty-titled and is saved once it holds a picture (the schema needs at least one).
@@ -239,7 +241,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   }
   const contentIssue = Object.keys(issues).some((key) => !key.startsWith("social:"));
   const done = { profile: Boolean(definition.name.trim() || settings.name) && hasPhoto, // About and Service times count only once they have something public to show.
-    content: definition.blocks.some((b) => !b.hidden && (b.type !== "about" && b.type !== "services" || factBlock(b, facts).length > 0)) && !contentIssue, details: Object.values(facts ?? {}).some((value) => Array.isArray(value) ? value.length > 0 : Boolean(value)), design: true, publish: published && !data.unpublishedChanges };
+    content: definition.blocks.some((b) => !b.hidden && (!isFactBlock(b) || factBlock(b, blockFacts).length > 0)) && !contentIssue, details: Object.values(facts ?? {}).some((value) => Array.isArray(value) ? value.length > 0 : Boolean(value)), design: true, publish: published && !data.unpublishedChanges };
   const profileIssue = !done.profile || Object.keys(issues).some((key) => key.startsWith("social:"));
   const stepList = steps.map((id) => ({ id, label: t(`steps.${id}`), done: done[id], attention: touched && ((id === "profile" && profileIssue) || (id === "content" && contentIssue) || (id === "publish" && Boolean(handleProblemNow))) }));
   const phase = published ? (data.unpublishedChanges || dirty ? "changes" : "published") : "draft";
@@ -262,7 +264,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   // The preview shows what the page will: its own value, else the Settings one.
   const shown = useMemo(() => ({ ...definition, name: definition.name || settings.name || "", bio: definition.bio || (definition.subtitle ? "" : settings.bio ?? ""),
     socials: definition.socials.length ? definition.socials : settings.socials }), [definition, settings]);
-  const view = useMemo(() => draftView(shown, choices, ministryName, brandTheme, Boolean(photoSrc), Boolean(coverSrc), facts), [shown, choices, ministryName, brandTheme, photoSrc, coverSrc, facts]);
+  const view = useMemo(() => draftView(shown, choices, ministryName, brandTheme, Boolean(photoSrc), Boolean(coverSrc), blockFacts), [shown, choices, ministryName, brandTheme, photoSrc, coverSrc, blockFacts]);
   const forced = definition.scheme === "auto" ? undefined : definition.scheme;
   const preview = <div className="mx-auto w-full max-w-[22rem]" data-bio-preview>
     <div className="overflow-hidden rounded-[2rem] border-[6px] border-foreground/80 shadow-sm">
