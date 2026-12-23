@@ -122,7 +122,7 @@ test("owner flow: pick a type, build a course with ordered lessons, publish, she
   await page.waitForURL(new RegExp(`${root}/[0-9a-f-]{36}$`));
   await hydrated(page);
   await openStep(page, "Files");
-  await expect(page.getByText("No files chosen")).toBeVisible();
+  await expect(page.getByText("No files yet")).toBeVisible();
   // The sign-in helper pins x-forwarded-for on the whole context; the storage stand-in's CORS preflight does not allow it, so the browser upload would be refused.
   await page.context().setExtraHTTPHeaders({});
   await page.getByLabel("Choose a file to upload").setInputFiles({ name: "guide.txt", mimeType: "text/plain", buffer: Buffer.from("Study guide\n".repeat(200)) });

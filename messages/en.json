@@ -11679,7 +11679,8 @@
         "preparing": "Preparing",
         "uploading": "Uploading",
         "verifying": "Checking the file"
-      }
+      },
+      "noneYet": "No files yet"
     },
     "cover": {
       "label": "Cover image",

@@ -284,6 +284,9 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     cancelLabel={t("cancel")} confirmLabel={shared("remove.confirm")}
     otherLabel={removedLesson?.published ? shared("remove.hide") : undefined} onOther={() => { if (removedLesson) setStructure({ levels: form.levels, sections: form.sections, lessons: form.lessons.map((row) => (row.key === removedLesson.key ? { ...row, published: false } : row)) }); setRemoving(null); }}
     onConfirm={() => { if (removedLesson?.id) agreed.current.add(removedLesson.id); removing?.then(); setRemoving(null); }} />;
+  // Undo puts back that one lesson only; edits made since it was removed stay.
+  const restoreLesson = (lesson: LessonForm, at: number) => setForm((current) => (current.lessons.some((row) => row.key === lesson.key) ? current
+    : { ...current, ...ordered({ levels: current.levels, sections: current.sections, lessons: [...current.lessons.slice(0, at), lesson, ...current.lessons.slice(at)] }) }));
   if (builder && item && lessonAt >= 0) {
     const lesson = form.lessons[lessonAt], structure = { levels: form.levels, sections: form.sections, lessons: form.lessons };
     return <>
@@ -298,7 +301,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
           lessons.splice(lessons.findIndex((row) => row.key === lesson.key) + 1, 0, next.lessons.find((row) => row.key === copy.key)!);
           setStructure(ordered({ ...next, lessons })); setOpenLesson(copy.key);
         }}
-        onRemove={() => { setStructure({ ...structure, lessons: structure.lessons.filter((row) => row.key !== lesson.key) }); setOpenLesson(null); return () => setStructure(structure); }}
+        onRemove={() => { setStructure({ ...structure, lessons: structure.lessons.filter((row) => row.key !== lesson.key) }); setOpenLesson(null); return () => restoreLesson(lesson, lessonAt); }}
         askRemove={guarded && lesson.id ? () => setRemoving({ key: lesson.key, then: () => { setStructure({ ...structure, lessons: structure.lessons.filter((row) => row.key !== lesson.key) }); setOpenLesson(null); } }) : null} />
       {removeDialog}
       <ConfirmDialog keepFirst tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
@@ -307,7 +310,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
 
   if (builder && item) return <>
     {removeDialog}
-    <CatalogBuilderPhone kind={kind} tenantId={tenantId} creator={creator} askRemove={guarded ? askRemove : undefined}
+    <CatalogBuilderPhone kind={kind} tenantId={tenantId} creator={creator} askRemove={guarded ? askRemove : undefined} restoreLesson={restoreLesson}
       setStructure={setStructure} onOpenLesson={setOpenLesson} onVideoLesson={(key) => setVideoLessons((keys) => new Set(keys).add(key))}
       structure={kind === "course" ? <LessonListEditor structureOnly value={form} onChange={setStructure} onLabels={(next) => set("labels", next)} disabled={!editable} problems={attempted} tenantId={tenantId} files={files} onFiles={setFiles} /> : undefined}
       linked={kind === "course" ? <LinkedRecords tenantId={tenantId} record={{ kind: "course", id: item.id }} /> : undefined}

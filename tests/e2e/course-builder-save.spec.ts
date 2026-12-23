@@ -34,6 +34,12 @@ test("phone: untitled lessons, undo, duplicates, publishing and changes to a pub
   await expect.poll(async () => (await read()).lessons.length, { timeout: 30_000 }).toBe(0);
   await page.getByRole("button", { name: "Undo" }).click();
   await expect.poll(async () => (await read()).lessons.length, { timeout: 30_000 }).toBe(1);
+  // And the course still saves afterwards.
+  await open(0);
+  await lesson.getByLabel("Lesson title").fill("Welcome");
+  await saved(lesson);
+  await back();
+  expect((await read()).lessons[0].title).toBe("Welcome");
 
   // Duplicating the same lesson twice keeps both copies.
   for (const count of [2, 3]) {
@@ -53,7 +59,7 @@ test("phone: untitled lessons, undo, duplicates, publishing and changes to a pub
   await page.locator("[data-builder-publish]").click();
   const problem = page.locator("[data-builder-problems]").getByRole("button", { name: /Lesson 2/ });
   await problem.click();
-  await expect(lesson.getByLabel("Title")).toHaveValue(/Lesson 1|copy/);
+  await expect(lesson.getByLabel("Lesson title")).toHaveValue(/Welcome|copy/);
   await lesson.getByLabel("Video link").fill("");
   await back();
 

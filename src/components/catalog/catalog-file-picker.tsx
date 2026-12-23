@@ -116,7 +116,7 @@ export function CatalogFilePicker({ tenantId, value, onChange, files, onFiles, d
       </div>
       {busy && <div role="status" className="space-y-2"><p className="text-sm text-muted-foreground">{t(`phase.${stage}`)}</p>{stage === "uploading" && <Progress value={progress} aria-label={t("phase.uploading")} />}</div>}
       {available.length === 0
-        ? <EmptyState icon={FileText} title={t("libraryEmpty")} size="compact" />
+        ? <EmptyState icon={FileText} title={t(chosen.length ? "libraryEmpty" : "noneYet")} size="compact" />
         : <ul aria-label={t("library")} className="divide-y rounded-lg border bg-card">
           {available.map((file) => <li key={file.id} className="flex flex-wrap items-center gap-3 p-3">
             <FileText className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />

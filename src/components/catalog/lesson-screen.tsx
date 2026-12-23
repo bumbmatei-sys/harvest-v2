@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { ArrowDown, ArrowUp, BookOpen, ChevronRight, Clock, Copy, Ellipsis, Eye, FileText, Link2, ListOrdered, Paperclip, Play, Plus, Trash2, X } from "lucide-react";
-import { BuilderHeader } from "@/components/builder/builder-phone";
+import { BuilderHeader, builderMainButton } from "@/components/builder/builder-phone";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
@@ -56,7 +56,8 @@ export function LessonScreen({ onSaveChanges, saveBusy, tenantId, lesson, number
   const untitled = lesson.title.trim() === "";
   const header = untitled ? t("new", { label: word.toLocaleLowerCase() }) : t("header", { label: word, number }), titleLabel = t("title", { label: word });
   const card = "overflow-hidden rounded-2xl border bg-card px-3 shadow-soft";
-  const askingLink = linking || !video;
+  // A link that cannot be used stays in its field, to be corrected.
+  const entering = linking || badVideo, askingLink = entering || !video;
 
   return <div className="flex min-w-0 flex-col gap-4 pb-28" data-builder-screen="" data-lesson-screen="">
     <BuilderHeader title={header} savedNote={savedNote} onBack={onBack} onPreview={() => setSheet("preview")}
@@ -73,21 +74,20 @@ export function LessonScreen({ onSaveChanges, saveBusy, tenantId, lesson, number
     {alerts}
 
     {showVideo && <div data-lesson-video="">
-      {video && !linking ? <div className="relative [&_iframe]:size-full [&>div]:rounded-2xl" data-lesson-preview=""><LessonVideoPlayer key={lesson.videoUrl} video={video} title={lesson.title} opened />
+      {video && !entering ? <div className="relative [&_iframe]:size-full [&>div]:rounded-2xl" data-lesson-preview=""><LessonVideoPlayer key={lesson.videoUrl} video={video} title={lesson.title} opened />
           {lesson.durationMinutes ? <span className="pointer-events-none absolute end-2.5 bottom-2.5 rounded-lg bg-background/80 px-2 py-0.5 text-xs font-semibold" data-lesson-length="">{t("minutes", { minutes: lesson.durationMinutes })}</span> : null}</div>
         : <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-2xl bg-[color-mix(in_srgb,var(--hv-tile-rose)_18%,var(--card))] p-4">
           <AppTile app={{ icon: Play, tone: "rose" }} className="size-14 rounded-full" />
           <span className="text-sm font-semibold">{t("addVideo")}</span>
-          {askingLink && !linking && <Button type="button" variant="secondary" className="min-h-11 rounded-full bg-card shadow-soft" disabled={disabled} onClick={() => setLinking(true)}>{t("pasteLink")}</Button>}
-          {linking && <Field data-invalid={badVideo || undefined} className="w-full">
+          {askingLink && !entering && <Button type="button" variant="secondary" className="min-h-11 rounded-full bg-card shadow-soft" disabled={disabled} onClick={() => setLinking(true)}>{t("pasteLink")}</Button>}
+          {entering && <Field data-invalid={badVideo || undefined} className="w-full">
             <FieldLabel htmlFor="lesson-video-link" className="sr-only">{l("video")}</FieldLabel>
-            <Input id="lesson-video-link" type="url" inputMode="url" dir="ltr" autoFocus className="min-h-11 bg-card" value={lesson.videoUrl} maxLength={2048} placeholder={l("videoPlaceholder")}
+            <Input id="lesson-video-link" type="url" inputMode="url" dir="ltr" autoFocus={linking} className="min-h-11 bg-card" value={lesson.videoUrl} maxLength={2048} placeholder={l("videoPlaceholder")}
               aria-invalid={badVideo || undefined} aria-describedby={badVideo ? "lesson-video-error" : undefined}
-              onChange={(event) => { patch({ videoUrl: event.target.value }); if (parseVideoLink(event.target.value)) setLinking(false); }} />
+              onChange={(event) => { setLinking(!parseVideoLink(event.target.value)); patch({ videoUrl: event.target.value }); }} />
             {badVideo && <FieldError id="lesson-video-error">{l("videoInvalid")}</FieldError>}
           </Field>}
         </div>}
-      {badVideo && !linking && <p className="mt-1 text-xs text-destructive">{l("videoInvalid")}</p>}
     </div>}
 
     {/* The text sits right under its title, one page. */}
@@ -117,7 +117,7 @@ export function LessonScreen({ onSaveChanges, saveBusy, tenantId, lesson, number
     </ul>
 
     {onSaveChanges && <div className="fixed inset-x-0 bottom-0 z-20 px-4 pb-[calc(12px+env(safe-area-inset-bottom))]">
-      <Button type="button" className="h-[50px] w-full rounded-full" disabled={saveBusy} onClick={onSaveChanges} data-lesson-save="">{b("saveChanges")}</Button></div>}
+      <Button type="button" className={builderMainButton} disabled={saveBusy} onClick={onSaveChanges} data-lesson-save="">{b("saveChanges")}</Button></div>}
     <PhoneSheet open={sheet === "files"} onOpenChange={(open) => { if (!open) setSheet(null); }}>
       <PhoneSheetContent title={a("title")} closeLabel={b("close")} className="h-[85dvh] overflow-y-auto">
         <CatalogFilePicker tenantId={tenantId} value={lesson.attachmentFileIds} onChange={(next) => patch({ attachmentFileIds: next })} files={files} onFiles={onFiles} disabled={disabled}
