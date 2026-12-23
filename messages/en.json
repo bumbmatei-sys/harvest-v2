@@ -8754,7 +8754,9 @@
     "blockedTitle": "This site can't be shown here",
     "blockedBody": "Some sites refuse to open inside Harvest. You can still open it in a new tab.",
     "notice": "Some sites refuse to open inside Harvest and open in a new tab instead.",
-    "dismissNotice": "Dismiss"
+    "dismissNotice": "Dismiss",
+    "fullScreen": "Full screen",
+    "exitFullScreen": "Exit full screen"
   },
   "Docs": {
     "driveImport": {
