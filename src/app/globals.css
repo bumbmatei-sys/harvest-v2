@@ -507,6 +507,9 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 /* One close button: the phone sheet's round one, on dialogs, side panels and drawers too. */
 [data-form-look] :is([data-slot="dialog-close"], [data-sheet-dismiss]):has(> svg.lucide-x):not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) { isolation: isolate; opacity: 1; background: transparent; border-radius: 9999px; }
 [data-form-look] [data-sheet-dismiss]:has(> svg.lucide-x):not(.absolute) { position: relative; }
+/* A full 44px target, also where the part drew a bare icon (a side panel). */
+[data-form-look] [data-sheet-dismiss]:has(> svg.lucide-x):not([data-form-plain], [data-form-plain] *) { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+[data-form-look] > [data-sheet-dismiss].absolute:has(> svg.lucide-x) { top: calc(0.5rem + env(safe-area-inset-top)); right: calc(0.5rem + env(safe-area-inset-right)); }
 [data-form-look] :is([data-slot="dialog-close"], [data-sheet-dismiss]):has(> svg.lucide-x):not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp])::before { content: ""; position: absolute; top: 50%; left: 50%; width: 34px; height: 34px; translate: -50% -50%; border-radius: 9999px; background: var(--form-field); z-index: -1; }
 [data-form-look] :is([data-slot="dialog-close"], [data-sheet-dismiss]) > svg.lucide-x { width: 20px; height: 20px; }
 
