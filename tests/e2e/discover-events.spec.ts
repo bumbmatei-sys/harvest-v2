@@ -2,13 +2,12 @@ import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Page } from "./helpers/test";
-import { signIn } from "./helpers/session";
+import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { discoverAdmin } from "./helpers/discover";
-import { fakeEventInsert, fakeSearchDrop, fakeSearchSql } from "../helpers/fake-public-event-search";
+import { publicEvent, publishHost } from "./helpers/public-events";
 
-// Discover > Events: a shelf on All, the Events chip with date chips and search, cards that open the public event page. Made-up events through a stand-in
-// for the database search. Pictures (390 light and dark, 1440) are written only with HARVEST_E2E_SHOTS: =1 for test-results, or a folder; never committed.
+// Discover > Events: a shelf on All, the Events chip with date chips and search, cards that open the public event page. Made-up events. Pictures (390 light and dark, 1440) are written only with HARVEST_E2E_SHOTS: =1 for test-results, or a folder; never committed.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
 const shots = process.env.HARVEST_E2E_SHOTS, dir = shots === "1" ? "test-results/discover-events" : shots;
@@ -33,24 +32,35 @@ test("Discover shows upcoming public events: shelf on All, the Events view, date
   if (dir) await mkdir(dir, { recursive: true });
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
+  const stamp = randomUUID().slice(0, 6), handle = `grace-${stamp}`;
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   const admin = await discoverAdmin();
   try {
-    await admin.q(fakeSearchSql);
-    const at = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
-    const events: [string, number, boolean][] = [["Church picnic", 1, false], ["Online prayer night", 2, true], ["Young adults supper", 3, false], ["Marriage evening", 4, false],
-      ["Food bank morning", 5, false], ["Baptism service", 6, false], ["Youth weekend", 20, false], ["Choir concert", 60, false]];
-    for (const [title, days, online] of events) await admin.q(fakeEventInsert, [randomUUID(), title, at(days), at(days + 0.05), online, online ? null : "Town hall", "Grace Community Church", "grace-demo", title.toLowerCase().replaceAll(" ", "-")]);
+    await publishHost(admin, page, tenant, handle, "Grace Community Church");
+    // Round hours, `days` from now, at different places.
+    const at = (days: number, hour: number) => { const date = new Date(Date.now() + days * 86_400_000); date.setUTCHours(hour, 0, 0, 0); return date; };
+    const events: [string, number, number, string | null][] = [["Church picnic", 1, 10, "Riverside Park"], ["Online prayer night", 2, 19, null], ["Young adults supper", 3, 18, "Fellowship Hall"],
+      ["Marriage evening", 4, 19, "Room 2"], ["Food bank morning", 5, 9, "12 Mill Lane"], ["Baptism service", 6, 11, "Main sanctuary"], ["Youth weekend", 20, 17, "Cedar Lodge"], ["Choir concert", 60, 18, "Town hall"]];
+    const slugs: string[] = [];
+    for (const [title, days, hour, location] of events) slugs.push((await publicEvent(page, tenant, title, at(days, hour), { location, online: location === null })).slug);
 
     await page.goto("/discover");
-    const shelf = page.locator("[data-discover-event-shelf]");
-    await expect(shelf.locator("li")).toHaveCount(6);
+    // On a phone, "All" shows two under the shared section header; a wide screen's shelf shows six.
+    const group = page.locator('[data-home-group="discover-events"]');
+    await expect(group.locator("[data-discover-events] li")).toHaveCount(2);
+    await expect(page.getByText("Nothing listed yet").filter({ visible: true })).toHaveCount(0);
     await audit(page, "all");
-    await shelf.getByRole("link", { name: "See all" }).click();
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.locator("[data-discover-event-shelf] li")).toHaveCount(6);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await group.getByRole("link", { name: "View all events" }).click();
     await expect(page).toHaveURL(/type=event/);
-    const view = page.locator("[data-discover-events-view]"), cards = view.locator("[data-discover-events] li");
+    const view = page.locator("[data-discover-phone]"), cards = view.locator("[data-discover-events] li");
     await expect(cards).toHaveCount(8);
     await expect(cards.filter({ hasText: "Online prayer night" })).toContainText("Grace Community Church · Online");
-    await expect(cards.filter({ hasText: "Church picnic" }).getByRole("link")).toHaveAttribute("href", "/l/grace-demo/events/church-picnic");
+    await expect(cards.filter({ hasText: "Church picnic" })).toContainText("10:00 AM – 12:00 PM");
+    await expect(cards.filter({ hasText: "Church picnic" })).not.toContainText("UTC");
+    await expect(cards.filter({ hasText: "Church picnic" }).getByRole("link")).toHaveAttribute("href", `/l/${handle}/events/${slugs[0]}`);
     await audit(page, "events");
     await view.getByRole("link", { name: "This week" }).click();
     await expect(cards).toHaveCount(6);
@@ -63,7 +73,6 @@ test("Discover shows upcoming public events: shelf on All, the Events view, date
     await view.getByRole("searchbox", { name: "Search events" }).press("Enter");
     await expect(view.getByText("No events match")).toBeVisible();
   } finally {
-    await admin.q(fakeSearchDrop).catch(() => undefined);
     await admin.end();
   }
 });

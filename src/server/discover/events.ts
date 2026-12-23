@@ -20,31 +20,21 @@ export function parseEventSearch(params: Record<string, string | string[] | unde
 }
 export type EventSearch = ReturnType<typeof parseEventSearch>;
 
-const missingFunction = (error: unknown) => {
-  for (let current = error as { code?: string; cause?: unknown } | undefined; current; current = current.cause as typeof current) if (current.code === "42883") return true;
-  return false;
-};
-
 /** Whether this deployment offers public events in Discover at all (the chip shows only then). */
 export const searchesPublicEvents = () => eventsEnabled() && discoverGateOpen();
 
 /**
  * Listed public events by the database's own search (`public.public_event_search`, which decides what may be shown). Null when events are not offered here:
- * Events or Discover is off, or the database has no such search yet.
+ * Events or Discover is off.
  */
 export async function searchPublicEvents(db: Database, search: EventSearch, limit = eventsPageSize, now = Date.now()): Promise<{ items: DiscoverEvent[]; next: string | null } | null> {
   if (!eventsEnabled() || !discoverGateOpen()) return null;
   const days = search.when === "week" ? 7 : search.when === "month" ? 30 : null;
   const from = new Date(now).toISOString(), to = days ? new Date(now + days * 86_400_000).toISOString() : null;
   const [afterStart, afterId] = search.after ?? [null, null];
-  try {
-    const { rows: [row] } = await db.execute<{ found: DiscoverEvent[] | null }>(sql`select public.public_event_search(${search.q ?? null}::text, ${from}::timestamptz, ${to}::timestamptz,
-      ${afterStart}::timestamptz, ${afterId}::uuid, ${limit + 1}::int) as found`);
-    const found = (row?.found ?? []).map((item) => ({ ...item, startsAt: new Date(item.startsAt).toISOString(), endsAt: new Date(item.endsAt).toISOString() }));
-    const items = found.slice(0, limit), last = items.at(-1);
-    return { items, next: found.length > limit && last ? `${last.startsAt}_${last.id}` : null };
-  } catch (error) {
-    if (missingFunction(error)) return null;
-    throw error;
-  }
+  const { rows: [row] } = await db.execute<{ found: DiscoverEvent[] | null }>(sql`select public.public_event_search(${search.q ?? null}::text, ${from}::timestamptz, ${to}::timestamptz,
+    ${afterStart}::timestamptz, ${afterId}::uuid, ${limit + 1}::int) as found`);
+  const found = (row?.found ?? []).map((item) => ({ ...item, startsAt: new Date(item.startsAt).toISOString(), endsAt: new Date(item.endsAt).toISOString() }));
+  const items = found.slice(0, limit), last = items.at(-1);
+  return { items, next: found.length > limit && last ? `${last.startsAt}_${last.id}` : null };
 }
