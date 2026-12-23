@@ -11,6 +11,8 @@ import { historyGuardBootstrap } from "@/lib/history-guard";
 import { titleFallbackBootstrap } from "@/lib/title-fallback";
 import { themeBootstrap } from "@/lib/theme";
 import { headers } from "next/headers";
+import { ReaderZoneProvider } from "@/components/reader-zone";
+import { hasSignInCookie, readerZone } from "@/server/reader-zone";
 import { requestSession } from "@/server/request-session";
 import { getWorkspace } from "@/server/workspaces";
 import { getDb } from "@/db/client";
@@ -49,5 +51,5 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       if (!(error instanceof AccessError)) console.error("workspace_theme_load_failed");
     }
   }
-  return <html lang={locale} data-phone-curve={unifiedNavEnabled() ? "" : undefined} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: historyGuardBootstrap }} /><script dangerouslySetInnerHTML={{ __html: earlyTapBootstrap }} /><script dangerouslySetInnerHTML={{ __html: titleFallbackBootstrap(titleFallback) }} /><style dangerouslySetInnerHTML={{ __html: themeStyles }} /><script dangerouslySetInnerHTML={{ __html: themeBootstrap(brandTheme) }} /></head><body><NextIntlClientProvider messages={messages}><ThemeRestore brand={brandTheme} /><RegisterServiceWorker />{webVitalsEnabled() && <WebVitalsLoader version={appVersion()} />}<MotionProvider>{children}</MotionProvider><Toaster /><SignOutConfirmHost /></NextIntlClientProvider></body></html>;
+  return <html lang={locale} data-phone-curve={unifiedNavEnabled() ? "" : undefined} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: historyGuardBootstrap }} /><script dangerouslySetInnerHTML={{ __html: earlyTapBootstrap }} /><script dangerouslySetInnerHTML={{ __html: titleFallbackBootstrap(titleFallback) }} /><style dangerouslySetInnerHTML={{ __html: themeStyles }} /><script dangerouslySetInnerHTML={{ __html: themeBootstrap(brandTheme) }} /></head><body><NextIntlClientProvider messages={messages}><ThemeRestore brand={brandTheme} /><RegisterServiceWorker />{webVitalsEnabled() && <WebVitalsLoader version={appVersion()} />}<MotionProvider><ReaderZoneProvider initial={await readerZone()} remember={await hasSignInCookie()}>{children}</ReaderZoneProvider></MotionProvider><Toaster /><SignOutConfirmHost /></NextIntlClientProvider></body></html>;
 }

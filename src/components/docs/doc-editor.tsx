@@ -3,7 +3,8 @@
 import { Fragment, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useMoment } from "@/components/reader-zone";
 import { ArrowLeft, BadgeCheck, CheckSquare, Columns2, Download, Files, FileText, Link2, ListChecks, Maximize2, MessageSquare, PanelLeftClose, PanelLeftOpen, Paperclip, Star, Table2, Type, UserRound, Wand2, X } from "lucide-react";
 import { ShellHeaderPortal } from "@/components/shell-header-slot";
 import { PhoneHeaderActions } from "@/components/phone-nav/header-actions";
@@ -78,7 +79,7 @@ const railItems = [{ id: "comments", icon: MessageSquare, label: "comments" }, {
 
 /** The doc editor: pages tree, title and owner line, formatting toolbar, slash menu, autosave with version check, and the right rail (comments, page styles, relationships, templates, export) with page history and sharing. One page is open at a time; the page is chosen in the URL. */
 export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered = false }: { origin: string; tenantId: string; detail: DocDetail; page: PageData; userId: string; blogOffered?: boolean }) {
-  const t = useTranslations("Docs"), format = useFormatter(), router = useRouter(), request = useRequest();
+  const t = useTranslations("Docs"), moment = useMoment(), router = useRouter(), request = useRequest();
   const { doc, pages } = detail, pageOnly = detail.rights.pageOnly === true, pageRole = detail.pageRoles?.[page.id] ?? null;
   // A page share limits what the person may do to the one page: the doc-level rights are all closed, so the effective rights follow that page's role.
   const rights = pageOnly ? { read: true, manage: false, write: pageRole === "edit", comment: pageRole === "edit" || pageRole === "comment", pageOnly } : detail.rights;
@@ -403,7 +404,7 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
           {(resolved.header.owner || resolved.header.updated || (resolved.header.contributors && page.contributors.length > 0)) && <p className={cn("mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground", !resolved.header.updated && "max-lg:hidden")} data-docs-meta>
             {resolved.header.owner && <span className="contents max-lg:hidden" data-docs-meta-owner><UserAvatar name={doc.ownerName} className="size-6 text-xs" /><span className="max-w-64 truncate">{doc.ownerName}</span></span>}
             {resolved.header.owner && resolved.header.updated && <span className="size-1 rounded-full bg-muted-foreground max-lg:hidden" aria-hidden="true" />}
-            {resolved.header.updated && <span>{t("lastUpdated", { when: format.dateTime(new Date(updatedAt), { dateStyle: "medium", timeStyle: "short" }) })}</span>}
+            {resolved.header.updated && <span>{t("lastUpdated", { when: moment(new Date(updatedAt), { dateStyle: "medium", timeStyle: "short" }) })}</span>}
             {resolved.header.contributors && page.contributors.length > 0 && <span className="flex items-center gap-1 max-lg:hidden" data-docs-contributors><span className="size-1 rounded-full bg-muted-foreground" aria-hidden="true" />{t("contributorsLine", { names: page.contributors.map((c) => c.name).join(", ") })}</span>}</p>}
           {attachments.length > 0 && <ul className="mt-3 flex flex-wrap gap-2" aria-label={t("attachments")} data-docs-attachments>{attachments.map((a) => <li key={a.fileId} className="flex items-center rounded-full border text-xs"><button type="button" className="inline-flex min-h-11 items-center gap-1 ps-3 pe-2 hover:underline lg:min-h-8" onClick={() => void download(a.fileId)}><Paperclip className="size-3" aria-hidden="true" />{a.name}</button>
             {rights.write && <button type="button" className="inline-flex size-11 items-center justify-center lg:size-8" aria-label={t("detach", { name: a.name })} onClick={async () => { await call("DELETE", `/attachments/${a.fileId}`); void loadAttachments(); }}><X className="size-3" aria-hidden="true" /></button>}</li>)}</ul>}

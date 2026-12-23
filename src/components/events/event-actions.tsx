@@ -75,7 +75,7 @@ export function EventActions({ tenantId, initial, now, calendarHref, passes = fa
     <p role="status" aria-live="polite" className={notice ? "text-sm" : "sr-only"}>{notice}</p>
     <div className="flex flex-wrap gap-2">
       {open && <Button asChild variant="outline" className="min-h-11"><a href={calendarHref} download><CalendarPlus aria-hidden="true" />{t("addToCalendar")}</a></Button>}
-      {passes && open && event.rsvp === "going" && <PassButton tenantId={tenantId} eventId={event.id} title={event.title} />}
+      {passes && open && event.rsvp === "going" && <PassButton tenantId={tenantId} eventId={event.id} title={event.title} timeZone={event.timeZone} />}
       {mayAskForJoinLink(event, now) && <Button type="button" variant="outline" className="min-h-11" aria-disabled={busy !== null || undefined} onClick={() => { if (busy === null) void join(); }}>
         {busy === "join" ? <Spinner decorative size="sm" /> : <Video aria-hidden="true" />}{t("joinOnline")}</Button>}
     </div>

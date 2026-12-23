@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useMinistryTimeZone } from "@/components/crm/ministry-time-zone";
+import { useMoment, useTakesPlace } from "@/components/reader-zone";
 import { FileText, Plus, RadioTower } from "lucide-react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
@@ -37,7 +39,7 @@ const fromEvent = (event: LiveStepEvent, giveUrl = ""): Draft => ({ title: event
  */
 export function CommunityLiveStep({ slug, initial, writable, notesTenant = null }: { slug: string; initial: LiveStepEvent[]; writable: boolean;
   /** The ministry whose documents can be chosen as sermon notes, when documents are on. */ notesTenant?: string | null }) {
-  const t = useTranslations("CommunityLive.editor"), states = useTranslations("CommunityLive.states"), format = useFormatter(), request = useCrmRequest(), id = useId();
+  const t = useTranslations("CommunityLive.editor"), states = useTranslations("CommunityLive.states"), takesPlace = useTakesPlace(), ministryZone = useMinistryTimeZone(), request = useCrmRequest(), id = useId();
   const [events, setEvents] = useState(initial), [editing, setEditing] = useState<string | "new" | null>(initial.length ? null : "new");
   const [draft, setDraft] = useState<Draft>(blank), [savedGive, setSavedGive] = useState("");
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [touched, setTouched] = useState(false);
@@ -93,7 +95,7 @@ export function CommunityLiveStep({ slug, initial, writable, notesTenant = null 
         className="flex min-h-11 w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-md border px-3 py-2 text-start outline-none transition-colors hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-[current=true]:border-primary">
         <span className="min-w-0 flex-1 truncate font-medium">{event.title}</span>
         <StatusBadge tone={liveTone[event.state]} label={states(event.state)} dot />
-        <time className="text-sm text-muted-foreground tabular-nums" dateTime={event.scheduled_start}>{format.dateTime(new Date(event.scheduled_start), { dateStyle: "medium", timeStyle: "short" })}</time>
+        <time className="text-sm text-muted-foreground tabular-nums" dateTime={event.scheduled_start}>{takesPlace(event.scheduled_start, ministryZone)}</time>
       </button>
     </li>)}
   </ul>;
@@ -171,7 +173,7 @@ type NotesConfig = { docId: string | null; publishedAt: string | null };
  * the document's current pages into the read-only copy members see (Publish again after editing it; Unpublish hides it).
  */
 function LiveNotesField({ base, tenantId, writable, onChoose }: { base: string; tenantId: string; writable: boolean; onChoose: (docId: string | null) => Promise<string | void> }) {
-  const t = useTranslations("CommunityLive.editor.notes"), format = useFormatter(), request = useCrmRequest();
+  const t = useTranslations("CommunityLive.editor.notes"), moment = useMoment(), request = useCrmRequest();
   const [config, setConfig] = useState<NotesConfig | null>(null), [doc, setDoc] = useState<NotesDoc | null>(null);
   const [picking, setPicking] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState("");
 
@@ -212,7 +214,7 @@ function LiveNotesField({ base, tenantId, writable, onChoose }: { base: string; 
         <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         <span className="min-w-0 flex-1 break-words font-medium" data-live-notes-doc="">{config === null ? t("loading") : doc ? doc.title || t("untitled") : t("none")}</span>
         {config?.publishedAt
-          ? <StatusBadge tone="success" label={t("publishedAt", { when: format.dateTime(new Date(config.publishedAt), { dateStyle: "medium", timeStyle: "short" }) })} dot />
+          ? <StatusBadge tone="success" label={t("publishedAt", { when: moment(new Date(config.publishedAt), { dateStyle: "medium", timeStyle: "short" }) })} dot />
           : config && doc && <StatusBadge tone="pending" label={t("notPublished")} dot />}
       </div>
       {writable && config && <div className="flex flex-wrap gap-2">

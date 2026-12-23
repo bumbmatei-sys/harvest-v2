@@ -3,6 +3,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
+import { getWorkspace } from "@/server/workspaces";
+import type { DateTimeFormatOptions } from "next-intl";
+import { takesPlace } from "@/lib/reader-zone";
+import { timeZoneOrDefault } from "@/lib/time-zone";
+import { readerZone } from "@/server/reader-zone";
 import { ArrowLeft, Eye, Info, MonitorPlay, QrCode } from "lucide-react";
 import { getDb } from "@/db/client";
 import { listConnectLinks, type ConnectLink } from "@/server/connect-links";
@@ -41,7 +46,8 @@ export default async function ConnectLinksPage({ params }: { params: Promise<{ t
   const format = await getFormatter(), permissions = data.permissions;
   const root = `/workspaces/${tenantId}/campaigns/${campaignId}/connect`, api = `/api/workspaces/${tenantId}/campaigns/${campaignId}/connect/links`;
   const active = data.links.filter((link) => link.status !== "archived"), archived = data.links.filter((link) => link.status === "archived");
-  const date = (value: Date) => format.dateTime(value, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const workspace = await getWorkspace(getDb(), session.user.id, tenantId), zone = await readerZone();
+  const date = (value: Date) => format.dateTime(value, takesPlace(value, timeZoneOrDefault(workspace.timeZone), zone) as DateTimeFormatOptions);
 
   function row(link: ConnectLink) {
     const view = linkView(link), name = link.label ?? t("untitled");

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
+import { useMoment, useReaderWhen } from "@/components/reader-zone";
 import { ArrowLeft, CircleAlert, MessageSquareWarning, RadioTower } from "lucide-react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
@@ -36,7 +37,7 @@ type Decision = "approve" | "hide" | "delete" | "dismiss";
  * request queue where prayer collection is on. Stat figures reuse the stat-card17 card. Polls the room every few seconds while visible.
  */
 export function LiveControlRoom({ slug, initial, prayer, memberHref }: { slug: string; initial: ControlRoom; prayer: boolean; memberHref: string }) {
-  const t = useTranslations("CommunityLive.control"), states = useTranslations("CommunityLive.states"), format = useFormatter(), request = useCrmRequest(), router = useRouter();
+  const t = useTranslations("CommunityLive.control"), states = useTranslations("CommunityLive.states"), format = useFormatter(), moment = useMoment(), readerWhen = useReaderWhen(), request = useCrmRequest(), router = useRouter();
   const [room, setRoom] = useState(initial), [error, setError] = useState(""), [busy, setBusy] = useState("");
   const [bodies, setBodies] = useState<Map<string, StaffComment>>(() => new Map());
   const [tab, setTab] = useState("stream"), [prayerCount, setPrayerCount] = useState<number | null>(null);
@@ -109,7 +110,7 @@ export function LiveControlRoom({ slug, initial, prayer, memberHref }: { slug: s
   const heldRows: DataTableRow[] = room.queues.held.filter((item): item is Extract<StaffComment, { body: string }> => item.state !== "removed").map((item) => ({ id: item.id, label: t("heldRow"), cells: {
     comment: <p className="max-w-prose whitespace-pre-wrap break-words">{item.body}</p>,
     author: item.authorName || t("member"),
-    time: <time dateTime={item.createdAt}>{format.dateTime(new Date(item.createdAt), { timeStyle: "short" })}</time>,
+    time: <time dateTime={item.createdAt}>{moment(new Date(item.createdAt), { timeStyle: "short" })}</time>,
     actions: decisionButtons(item.id, item.rev, ["approve", "hide", "delete"]),
   } }));
   const reportColumns: DataTableColumn[] = [
@@ -160,8 +161,8 @@ export function LiveControlRoom({ slug, initial, prayer, memberHref }: { slug: s
           {prayer && prayerCount !== null && <LiveStatCard id="prayer" title={t("stats.prayer")} value={format.number(prayerCount)} unit={t("stats.prayerUnit", { count: prayerCount })} />}
         </div>
         <dl className="grid gap-3 text-sm sm:grid-cols-3">
-          <div><dt className="text-muted-foreground">{t("scheduled")}</dt><dd className="font-medium"><time dateTime={event.scheduledStart}>{format.dateTime(new Date(event.scheduledStart), { dateStyle: "medium", timeStyle: "short" })}</time></dd></div>
-          {event.startedAt && <div><dt className="text-muted-foreground">{t("started")}</dt><dd className="font-medium"><time dateTime={event.startedAt}>{format.dateTime(new Date(event.startedAt), { dateStyle: "medium", timeStyle: "short" })}</time></dd></div>}
+          <div><dt className="text-muted-foreground">{t("scheduled")}</dt><dd className="font-medium"><time dateTime={event.scheduledStart}>{readerWhen(event.scheduledStart)}</time></dd></div>
+          {event.startedAt && <div><dt className="text-muted-foreground">{t("started")}</dt><dd className="font-medium"><time dateTime={event.startedAt}>{moment(new Date(event.startedAt), { dateStyle: "medium", timeStyle: "short" })}</time></dd></div>}
           <div><dt className="text-muted-foreground">{t("commentsMode")}</dt><dd className="font-medium">{t(`modes.${event.commentsMode}`)}</dd></div>
         </dl>
         {actions.length > 0 && <div className="flex flex-wrap gap-2">

@@ -2,7 +2,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { FileText, Inbox as InboxIcon, Link2, ListFilter, PenSquare, RotateCw, Search, ShieldAlert, Star, TriangleAlert, X } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { dayKey } from "@/lib/event-view";
+import { useMoment, useReaderZone } from "@/components/reader-zone";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -76,10 +78,10 @@ export function MailList({ mode, threads, drafts, search, selected, onSearch, on
 const row = "flex min-h-11 w-full flex-col gap-1 p-3 text-left outline-none transition-colors hover:bg-accent/60 focus-visible:bg-accent focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50";
 
 function Time({ value }: { value: string | null }) {
-  const format = useFormatter();
+  const moment = useMoment(), readerZone = useReaderZone();
   if (!value || !Number.isFinite(Date.parse(value))) return null;
-  const date = new Date(value), today = new Date().toDateString() === date.toDateString();
-  return <time dateTime={value} className="shrink-0 text-xs text-muted-foreground tabular-nums">{format.dateTime(date, today ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" })}</time>;
+  const date = new Date(value), today = dayKey(new Date().toISOString(), readerZone) === dayKey(date.toISOString(), readerZone);
+  return <time dateTime={value} className="shrink-0 text-xs text-muted-foreground tabular-nums">{moment(date, today ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" })}</time>;
 }
 
 function ThreadRow({ item, selected, onSelect }: { item: ThreadSummary; selected: boolean; onSelect: () => void }) {
