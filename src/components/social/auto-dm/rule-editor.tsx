@@ -30,7 +30,7 @@ import { notify } from "@/lib/toast";
 const ruleOf = (view: AutoDmRuleView): AutoDmRule => ({ name: view.name, trigger: view.trigger, postId: view.postId, postRef: view.postRef, entryKey: view.entryKey, match: view.match,
   response: view.response, purpose: view.purpose, serviceOnly: view.serviceOnly, cooldownMinutes: view.cooldownMinutes, recipientDaily: view.recipientDaily, ruleDaily: view.ruleDaily, hours: view.hours, handoffUserId: view.handoffUserId });
 const templateKey = (rule: AutoDmRule) => JSON.stringify([rule.response.text, rule.response.publicReply, rule.response.followup?.text ?? null]);
-type KeptRule = { rule: AutoDmRule; connectionId: string; attestedFor: string | null; mediaName: string | null };
+type KeptRule = { rule: AutoDmRule; connectionId: string; attestedFor: string | null; mediaName: string | null; version: number | null };
 const mediaTypes: Record<string, number> = { "image/jpeg": 8_000_000, "image/png": 8_000_000, "video/mp4": 16_000_000 };
 
 /**
@@ -45,6 +45,8 @@ export function RuleEditor({ tenantId, you, existing, accounts, onChanged }: {
   // Work set aside while a post was being written (New post), with the new post picked. It is used once.
   const back = useMemo<ComposeBack>(() => ({ kind: "rule", ruleId: existing?.id ?? null }), [existing?.id]), params = useSearchParams();
   const [kept] = useState(() => readWork<KeptRule>(tenantId, back));
+  // The version the set-aside work was based on: saving with it lets a colleague's newer version raise the normal conflict instead of being overwritten.
+  const [basedOn, setBasedOn] = useState<number | null>(kept?.version ?? null);
   const [rule, setRule] = useState<AutoDmRule>(() => { const post = params.get("post"); const value = kept?.rule ?? initial.rule; return post && value.trigger === "comment" ? { ...value, postId: post, postRef: null } : value; });
   const [connectionId, setConnectionId] = useState(kept?.connectionId ?? initial.connectionId);
   const [attestedFor, setAttestedFor] = useState<string | null>(kept ? kept.attestedFor : initial.rule.serviceOnly ? templateKey(initial.rule) : null);
@@ -66,13 +68,13 @@ export function RuleEditor({ tenantId, you, existing, accounts, onChanged }: {
   }, []);
 
   function writePost() {
-    keepWork(tenantId, back, { rule, connectionId, attestedFor, mediaName } satisfies KeptRule);
+    keepWork(tenantId, back, { rule, connectionId, attestedFor, mediaName, version: basedOn ?? existing?.version ?? null } satisfies KeptRule);
     router.push(composeHref(tenantId, back));
   }
   function changeConnection(id: string) {
     setConnectionId(id);
     const next = accounts.find((item) => item.id === id);
-    setRule((value) => { const cleared = { ...value, postId: null, postRef: value.postRef === null ? null : "" }; return next && next.triggers[value.trigger] === "unavailable" ? withTrigger(cleared, "comment") : cleared; });
+    setRule((value) => { const cleared = { ...value, postId: value.postId === null ? null : "", postRef: value.postRef === null ? null : "" }; return next && next.triggers[value.trigger] === "unavailable" ? withTrigger(cleared, "comment") : cleared; });
   }
   async function attach(file: File | null) {
     setMediaError("");
@@ -91,9 +93,9 @@ export function RuleEditor({ tenantId, you, existing, accounts, onChanged }: {
     setBusy(true); setError("");
     try {
       const wasOn = existing?.enabled ?? false;
-      const done = existing ? await api.edit(existing.id, existing.version, parsed.data) : await api.create(connectionId, parsed.data);
+      const done = existing ? await api.edit(existing.id, basedOn ?? existing.version, parsed.data) : await api.create(connectionId, parsed.data);
       const nextRule = ruleOf(done.rule);
-      setInitial({ rule: nextRule, connectionId }); setRule(nextRule); setAttestedFor(nextRule.serviceOnly ? templateKey(nextRule) : null);
+      setBasedOn(null); setInitial({ rule: nextRule, connectionId }); setRule(nextRule); setAttestedFor(nextRule.serviceOnly ? templateKey(nextRule) : null);
       onChanged(done.rule);
       notify.success(existing ? (wasOn ? t("editor.savedOff") : t("editor.saved")) : t("editor.created"));
       if (!existing) router.push(`/workspaces/${tenantId}/social/auto-dm/${done.rule.id}`);

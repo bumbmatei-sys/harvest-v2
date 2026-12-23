@@ -21,7 +21,8 @@ export function useSocialData(tenantId: string): SocialData {
         setData({ state: "ready", connections: connections.connections, schedules: schedules.schedules, defaultScheduleId: schedules.defaultScheduleId, drafts: drafts.drafts });
       } catch (error) {
         if (controller.signal.aborted) return;
-        setData((current) => ({ ...current, state: error instanceof SocialApiError && error.unavailable ? "unavailable" : "error" }));
+        // A failed re-read keeps what is on screen (and what is being typed there).
+        setData((current) => current.state === "ready" ? current : { ...current, state: error instanceof SocialApiError && error.unavailable ? "unavailable" : "error" });
       }
     })();
     return () => controller.abort();

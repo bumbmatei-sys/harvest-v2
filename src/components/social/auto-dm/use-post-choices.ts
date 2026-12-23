@@ -7,7 +7,7 @@ import { browserTimeZone } from "@/lib/social/time";
 export function usePostChoices(tenantId: string, connectionId: string, enabled: boolean) {
   const api = useMemo(() => socialApi(tenantId), [tenantId]);
   const [state, setState] = useState<{ key: string; items: PlannerItem[]; failed: boolean }>({ key: "", items: [], failed: false });
-  const key = `${connectionId}|${enabled}`;
+  const [attempt, setAttempt] = useState(0), key = `${connectionId}|${enabled}|${attempt}`;
   useEffect(() => {
     if (!enabled || !connectionId) return;
     const controller = new AbortController(), day = 86_400_000, now = Date.now();
@@ -24,5 +24,5 @@ export function usePostChoices(tenantId: string, connectionId: string, enabled: 
     return () => controller.abort();
   }, [api, connectionId, enabled, key]);
   const ready = state.key === key;
-  return { items: ready ? state.items : [], loading: enabled && !!connectionId && !ready, failed: ready && state.failed };
+  return { items: ready ? state.items : [], loading: enabled && !!connectionId && !ready, failed: ready && state.failed, retry: () => setAttempt((value) => value + 1) };
 }

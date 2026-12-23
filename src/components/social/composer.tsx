@@ -238,8 +238,18 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
       <div className="p-4 pt-0"><DraftsPanel tenantId={tenantId} drafts={data.drafts} connections={data.connections} onDuplicate={(item) => void duplicateDraft(item)} /></div>
     </SheetContent></Sheet>
   </>;
+  // Going back never drops a half-written post: it is kept as a draft first, and if that fails the person stays here.
+  async function goBack() {
+    if (!back) return;
+    if (uploading(stateRef.current)) { setError(t("blockedUploading")); return; }
+    if (!result && (stateRef.current.content.trim() !== "" || stateRef.current.attachments.length > 0)) {
+      try { await run("save", async () => { await persist(); }); } catch { return; }
+      notify.success(t("savedNotice"));
+    }
+    router.push(backHref(tenantId, back, result ? postFor(result.deliveries) : null));
+  }
   const backView = back && <Alert role="status" data-testid="composer-back" className="mb-3 lg:mb-0"><AlertDescription className="flex flex-wrap items-center justify-between gap-2">{t(`back.${back.kind}`)}
-    <Button asChild variant="outline" size="responsive"><Link href={backHref(tenantId, back, result ? postFor(result.deliveries) : null)} prefetch={false}>{t(`back.${back.kind}Link`)}</Link></Button></AlertDescription></Alert>;
+    <Button type="button" variant="outline" size="responsive" aria-disabled={busy !== "" || undefined} onClick={() => { if (!busy) void goBack(); }}>{t(`back.${back.kind}Link`)}</Button></AlertDescription></Alert>;
   const savedView = notice && <Alert role="status" data-testid="composer-notice" className="mb-3 lg:mb-0"><AlertDescription>{notice.kind === "saved" ? t("savedNotice") : <>{t("scheduledNotice")} <Link href={`/workspaces/${tenantId}/social/planner?view=queue`} prefetch={false} className="underline">{t("viewQueue")}</Link></>}</AlertDescription></Alert>;
   const noticeView = (backView || savedView) ? <>{backView}{savedView}</> : null;
   const resultsView = result && <section className="mb-3 space-y-2 rounded-xl border bg-card p-4 lg:mb-0"><h2 className="text-sm font-semibold">{t("results")}</h2><DeliveryResults deliveries={result.deliveries} connections={data.connections} retrying={retrying} onRetry={(delivery) => void retry(delivery)} /></section>;
