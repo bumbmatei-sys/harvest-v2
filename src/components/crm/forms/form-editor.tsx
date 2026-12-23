@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAutosave, type AutosaveResult } from "@/hooks/use-autosave";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Check, ChevronDown, ChevronRight, CircleAlert, CircleCheck, Copy, Ellipsis, ExternalLink, Eye, Loader2, Pencil, Play, Redo2, Share2, SlidersHorizontal, Undo2, Upload, Users } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, CircleAlert, CircleCheck, Copy, Ellipsis, ExternalLink, Eye, Loader2, Pencil, Pin, PinOff, Play, Redo2, Share2, SlidersHorizontal, Undo2, Upload, Users } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +17,7 @@ import { notify } from "@/lib/toast";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useCrmRequest } from "@/components/crm/request";
 import { PublicForm } from "@/components/forms/public-form";
+import { useHomePin } from "@/components/home/use-home-pin";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { ShellHeaderPortal } from "@/components/shell-header-slot";
 import { PillRow } from "@/components/phone-nav/page-pills";
@@ -50,7 +51,8 @@ function destinationOf(value: string): FormDestination | null {
  * Drafts autosave. Publish, Unpublish, Copy link and Open call the server's publication endpoint; where the server does not serve hosted
  * forms (production) the controls say so. Editing a published form saves a new draft; the live version stays until the next Publish.
  */
-export function FormEditor({ origin, tenantId, formId, initial, revision, destinations, members, responseCount, publication: initialPublication, unpublishedChanges, hostedAvailable, ministryName, newsletter, initialTab }: { origin: string;
+export function FormEditor({ origin, tenantId, formId, initial, revision, destinations, members, responseCount, publication: initialPublication, unpublishedChanges, hostedAvailable, ministryName, newsletter, initialTab, pinned }: { origin: string;
+  /** Given on the forms screen: whether this form is pinned to Home (offers Pin to Home in •••). */ pinned?: boolean;
   /** Present for a newsletter sign-up form: the same builder with the sign-up settings, a share panel and the counts. */
   newsletter?: NewsletterEditorData; initialTab?: Tab;
   ministryName?: string; tenantId: string; formId: string; initial: FormDefinition; revision: number; destinations: Destination[]; members: Member[];
@@ -58,6 +60,7 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
   /** False when this environment does not serve hosted forms (production); the controls then say so instead of acting. */
   hostedAvailable: boolean;
 }) {
+  const pin = useHomePin(tenantId, "form", formId, pinned ?? false);
   const t = useTranslations("CrmForms"), tb = useTranslations("CrmForms.bar");
   const request = useCrmRequest();
   const [history, setHistory] = useState(() => startHistory(initial)), form = history.present;
@@ -178,6 +181,7 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
             : <DropdownMenuItem className="min-h-11" onSelect={unavailable}><ExternalLink aria-hidden="true" />{tb("open")}</DropdownMenuItem>}
           <DropdownMenuItem className="min-h-11" disabled={!published || !available} onSelect={() => void copyLink()}><Copy aria-hidden="true" />{tb("copyLink")}</DropdownMenuItem>
           {published && <DropdownMenuItem className="min-h-11" disabled={acting} onSelect={() => openDialog("unpublish")}><Upload aria-hidden="true" className="rotate-180" />{tb("unpublish")}</DropdownMenuItem>}
+          {pinned !== undefined && <DropdownMenuItem className="min-h-11" data-pin-home="" disabled={pin.busy} onSelect={pin.toggle}>{pin.pinned ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />}{pin.label}</DropdownMenuItem>}
         </DropdownMenuContent></DropdownMenu>
       {!available ? <Button type="button" variant="outline" className="min-h-11 rounded-full px-4" aria-disabled="true" onClick={unavailable} data-publish-phone="">{tb("publish")}</Button>
         : (!published || pending) ? <Button type="button" className="min-h-11 rounded-full px-3 max-[369px]:max-w-18 max-[369px]:px-2 max-[369px]:text-xs max-[369px]:leading-tight max-[369px]:whitespace-normal" disabled={!readyToPublish} onClick={() => openDialog("publish")} data-publish-phone="">{published ? tb("republish") : tb("publish")}</Button>
@@ -206,6 +210,8 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
         {published && <Button type="button" variant="outline" className="min-h-11" disabled={acting} onClick={() => openDialog("unpublish")} data-unpublish>{tb("unpublish")}</Button>}
         {!available ? <Button type="button" variant="outline" className="min-h-11" aria-disabled="true" onClick={unavailable} data-publish>{tb("publish")}</Button>
           : (!published || pending) && <Button type="button" className="min-h-11" disabled={!readyToPublish} onClick={() => openDialog("publish")} data-publish>{published ? tb("republish") : tb("publish")}</Button>}
+        {pinned !== undefined && <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11" aria-label={tb("more")} data-form-more-desktop=""><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
+          <DropdownMenuContent align="end"><DropdownMenuItem className="min-h-11" data-pin-home="" disabled={pin.busy} onSelect={pin.toggle}>{pin.pinned ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />}{pin.label}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>}
       </div>
     </div>
 

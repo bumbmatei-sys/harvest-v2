@@ -1,11 +1,12 @@
 "use client";
+import { useRemembered } from "@/hooks/use-remembered";
 import { usePhoneList } from "@/hooks/use-phone-list";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import Link from "next/link";
 import { useState } from "react";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { useTranslations } from "next-intl";
-import { MessagesSquare, PenLine, Plus, Search, Settings, Trophy, UsersRound, X } from "lucide-react";
+import { PenLine, Plus, Search, Settings, Trophy, UsersRound, X } from "lucide-react";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { communityPointsHref } from "@/lib/navigation";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
@@ -67,7 +68,7 @@ export type CommunityListItem = { id: string; name: string; status: "draft" | "p
 /** The ministry's communities, as a table (cards on legacy phones, flat rows on unified phone). Data and permissions come from the page. */
 export function CommunitiesTable({ tenantId, communities: all, manage, views }: { tenantId: string; communities: CommunityListItem[]; manage: boolean; views: CommunityViews }) {
   const t = useTranslations("CommunitiesPage");
-  const [query, setQuery] = useState(""), communities = all.filter((community) => matches(community.name, query)), phoneList = usePhoneList(), unified = useUnifiedPhone();
+  const [query, setQuery] = useRemembered<string>("search", ""), communities = all.filter((community) => matches(community.name, query)), phoneList = usePhoneList(), unified = useUnifiedPhone();
   const [view, setView] = useState<ToolView>("all");
   const shownRows = unified ? toolView(communities, view, (community) => community.updatedAt) : communities;
   const columns: DataTableColumn[] = [
@@ -83,7 +84,7 @@ export function CommunitiesTable({ tenantId, communities: all, manage, views }: 
     visibility: t(`visibilities.${community.visibility}`),
     points: <Link className="text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center gap-2 text-sm underline-offset-4 hover:underline lg:min-h-0" href={communityPointsHref(tenantId, community.id)} prefetch={false}><Trophy aria-hidden="true" className="size-4" />{t("points")}</Link>,
   } }));
-  const empty = query.trim() && all.length ? <EmptyState icon={Search} title={t("noMatches")} size="compact" /> : <EmptyState icon={MessagesSquare} title={t(manage ? "emptyManage" : "empty")} />;
+  const empty = query.trim() && all.length ? <EmptyState icon={Search} title={t("noMatches")} size="compact" /> : <EmptyState illustration="emptyCommunity" title={t(manage ? "emptyManage" : "empty")} />;
   // Phones (Harvest Mobile M8; unified phone uses the shared ToolRows; legacy phone keeps list-block29 cards). Desktop keeps the table.
   return <>
     <CommunitiesPhoneHead views={views} query={query} onQuery={setQuery} count={shownRows.length} add={manage ? `${views.created}?create=community` : null} unified={unified} view={view} onView={setView} />
@@ -124,7 +125,7 @@ export type JoinedCommunity = { slug: string; name: string; role: "owner" | "adm
  */
 export function JoinedCommunitiesTable({ communities: all, explore, openBase, views }: { communities: JoinedCommunity[]; explore: string; openBase: string; views: CommunityViews }) {
   const t = useTranslations("CommunitiesPage");
-  const [query, setQuery] = useState(""), communities = all.filter((community) => matches(community.name, query)), open = useOpenFromMinistry(), unified = useUnifiedPhone();
+  const [query, setQuery] = useRemembered<string>("search", ""), communities = all.filter((community) => matches(community.name, query)), open = useOpenFromMinistry(), unified = useUnifiedPhone();
   const columns: DataTableColumn[] = [{ id: "name", header: t("name"), card: "title" }, { id: "role", header: t("role") }, { id: "open", header: t("open"), srOnlyHeader: true, align: "end", card: "actions" }];
   const rows: DataTableRow[] = communities.map((community) => ({ id: community.slug, label: community.name, cells: {
     name: <span className="inline-flex min-h-11 items-center gap-3 font-medium lg:min-h-0">

@@ -115,7 +115,9 @@ export function resolveUnifiedNavigation({ tenantId, role, audience, pathname, f
       const pages = live.map((entry) => ({ ...item(entry, { tenantId, audience, pathname }), ...(refLabel(sectionDef, entry.id, screen) ? { label: refLabel(sectionDef, entry.id, screen)! } : {}) }));
       // A section opens on its first page that keeps the shell: Mail and the social Inbox take the whole sidebar over.
       const landing = live.findIndex((entry) => !entry.exitTo);
-      return { id: sectionDef.id, label: sectionDef.label, href: pages[Math.max(landing, 0)].href, active: pages.some((page) => page.active), pages };
+      // The desktop lists no phone-only page of the Store (they are chips on its pages), but their section stays the open one there.
+      const chip = screen === "desktop" && sectionDef.id === "products" && sectionPageIds(sectionDef, "phone").some((id) => entries.some((entry) => entry.id === id && visibleTo(entry, role, audience, features) && entry.match(pathname)));
+      return { id: sectionDef.id, label: sectionDef.label, href: pages[Math.max(landing, 0)].href, active: chip || pages.some((page) => page.active), pages };
     }).filter((section): section is UnifiedSection => section !== null);
     if (!sections.length) return null;
     const remembered = sections.find((section) => section.id === last[def.id]);

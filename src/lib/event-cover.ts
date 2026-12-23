@@ -1,6 +1,7 @@
 import { filenameMatchesMime, MAX_FILE_SIZE } from "@/lib/files";
 import { coverMimes } from "@/lib/forum";
 import { putFile, PutError } from "@/lib/put-file";
+import { withoutHiddenData } from "@/lib/public-picture";
 
 /** Why a cover could not be used. Each one has its own message and next step in the picker. */
 export type CoverProblem = "type" | "size" | "rejected" | "interrupted" | "failed" | "scan" | "stale";
@@ -42,10 +43,12 @@ export async function confirmEventCover(endpoint: string, fileId: string): Promi
  * Whole upload of one cover: check, hash, ask for a signed slot, PUT the bytes straight to storage with progress, then have the
  * server verify and scan. The server's own limits stay authoritative; this only avoids a doomed upload.
  */
-export async function uploadEventCover(endpoint: string, file: File, hooks: { onPhase: (phase: CoverPhase) => void; onProgress: (value: number) => void; signal?: AbortSignal }): Promise<CoverUploadResult> {
-  const early = coverFileProblem(file);
+export async function uploadEventCover(endpoint: string, chosen: File, hooks: { onPhase: (phase: CoverPhase) => void; onProgress: (value: number) => void; signal?: AbortSignal }): Promise<CoverUploadResult> {
+  const early = coverFileProblem(chosen);
   if (early) return { ok: false, problem: early };
   hooks.onPhase("preparing");
+  let file: File;
+  try { file = await withoutHiddenData(chosen); } catch { return { ok: false, problem: "rejected" }; }
   let created: Response, bytes: ArrayBuffer, checksum: string;
   try {
     bytes = await file.arrayBuffer(); checksum = await sha256Hex(bytes);

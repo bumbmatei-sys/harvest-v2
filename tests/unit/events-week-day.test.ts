@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import messages from "../../messages/en.json";
 import { daysRange, dateKey, parseDate, parseEventsView, shiftDays, viewRange, weekStart, weekTitle, type EventItem } from "../../src/lib/event-view";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => undefined }), usePathname: () => "/e" }));
 const { EventsBoard } = await import("../../src/components/events/events-board");
 const { WeekView } = await import("../../src/components/calendar/week-view");
 const { gridScrollTop, openingHour } = await import("../../src/lib/calendar-days");

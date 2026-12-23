@@ -1,12 +1,12 @@
 /** Harvest-owned composition of the shared tool-screen parts, ChipRow, EmptyState, the phone sheet and shadcn Field/Input; no new kit code. Layout: docs/design/reference/navigation/nav-reference.html (Notes). Notes: docs/ui-sources.md. */
 "use client";
+import { QuickField, quickFormClass } from "@/components/quick-create/quick-form";
 import { useState, type Dispatch, type SetStateAction } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Folder, FolderPlus, FolderX, NotebookPen, Pin, SquarePen } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { EmptyState } from "@/components/empty-state";
@@ -73,8 +73,8 @@ export function NotesList({ rows, folders }: { rows: NoteRow[]; folders: { id: s
     </ToolScreen>
     <PhoneSheet open={naming} onOpenChange={(value) => { if (!busy) setNaming(value); }}>
       {naming && <PhoneSheetContent title={t("newFolder")} closeLabel={shell("phoneBack")} className="max-h-[92dvh]">
-        <form className="flex flex-col gap-4 pt-3 pb-2 [&_input]:h-11" onSubmit={(event) => { event.preventDefault(); void write({ action: "folder", name: String(new FormData(event.currentTarget).get("name") ?? "") }).then((ok) => { if (ok) setNaming(false); }); }}>
-          <Field className="gap-1.5"><FieldLabel htmlFor="folder-name">{t("folderName")}</FieldLabel><Input id="folder-name" name="name" required maxLength={120} autoComplete="off" /></Field>
+        <form className={quickFormClass} onSubmit={(event) => { event.preventDefault(); void write({ action: "folder", name: String(new FormData(event.currentTarget).get("name") ?? "") }).then((ok) => { if (ok) setNaming(false); }); }}>
+          <QuickField id="folder-name" label={t("folderName")}><Input id="folder-name" name="name" required maxLength={120} autoComplete="off" /></QuickField>
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{t("folderFailed")}</AlertDescription></Alert>}
           <Button type="submit" disabled={busy} className={sheetPrimary}>{t("createFolder")}</Button>
         </form>

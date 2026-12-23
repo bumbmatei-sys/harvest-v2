@@ -1,5 +1,6 @@
 /** Layout reference: Shadcn UI Kit item tables8 (premium, founder-approved 27 Nov 2026), used as a layout reference only; built on the shared DataTable, StatusBadge, EmptyState and ConfirmDialog. Notes: docs/ui-sources.md. */
 "use client";
+import { useRemembered } from "@/hooks/use-remembered";
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -46,7 +47,7 @@ type Pending = { kind: "delete" | "unpublish"; row: BlogListRow } | null;
 export function BlogList({ origin, tenantId, initial }: { origin: string; tenantId: string; initial: { settings: BlogOwnerSettings; posts: BlogListRow[] } }) {
   const t = useTranslations("Blog"), format = useFormatter(), request = useRequest(), router = useRouter(), phone = useIsMobile(), unified = useUnifiedPhone();
   const [settings, setSettings] = useState(initial.settings), [rows, setRows] = useState(initial.posts);
-  const [tab, setTab] = useState<Tab>("all"), [query, setQuery] = useState(""), [creating, setCreating] = useState(false), [error, setError] = useState("");
+  const [tab, setTab] = useRemembered<Tab>("tab", "all"), [query, setQuery] = useRemembered<string>("search", ""), [creating, setCreating] = useState(false), [error, setError] = useState("");
   const [pending, setPending] = useState<Pending>(null), [settingsOpen, setSettingsOpen] = useState(false);
   // The phone create menu (`?create=article`) brings the New article button into focus; creating the draft stays the person's own tap (no draft from an address).
   const newRef = useRef<HTMLButtonElement>(null);
@@ -58,7 +59,7 @@ export function BlogList({ origin, tenantId, initial }: { origin: string; tenant
     return rows.filter((r) => (tab === "all" || r.status === tab) && (!needle || `${r.title} ${r.slug}`.toLowerCase().includes(needle)));
   }, [rows, tab, query]);
   // The unified phone (founder's navigation reference): All and Recent chips, the status as a ••• filter.
-  const [view, setView] = useState<ToolView>("all");
+  const [view, setView] = useRemembered<ToolView>("view", "all", ["all", "recent", "favorites"]);
   const tool = useToolChips<Exclude<Tab, "all">>({ view, onView: setView, filter: tab === "all" ? null : tab, onFilter: (value) => setTab(value ?? "all"),
     filters: (["published", "draft", "scheduled"] as const).map((id) => ({ id, label: t(`tabs.${id}`) })) });
   const shownRows = unified ? toolView(shown, view, (row) => row.updatedAt) : shown;

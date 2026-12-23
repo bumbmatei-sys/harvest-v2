@@ -1,4 +1,5 @@
 "use client";
+import { useRemembered } from "@/hooks/use-remembered";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
@@ -48,7 +49,7 @@ function usePrefs(tenantId: string) {
 export function FormsList({ tenantId, forms, destinationLabels, backHref, backLabel }: { tenantId: string; forms: FormSummary[]; destinationLabels: Record<string, string>; backHref: string; backLabel: string }) {
   const t = useTranslations("CrmForms"), tt = useTranslations("CrmForms.templates"), format = useFormatter(), router = useRouter(), request = useCrmRequest();
   const { prefs, favorite, opened } = usePrefs(tenantId), phone = useIsMobile(), unified = useUnifiedPhone();
-  const [query, setQuery] = useState(""), [sort, setSort] = useState<SortKey>("edited"), [error, setError] = useState(""), [show, setShow] = useState<Show>("all"), [view, setView] = useState<ToolView>("all");
+  const [query, setQuery] = useRemembered<string>("search", ""), [sort, setSort] = useRemembered<SortKey>("sort", "edited", ["opened", "edited", "name", "created"]), [error, setError] = useState(""), [show, setShow] = useRemembered<Show>("show", "all", ["all", "published", "draft"]), [view, setView] = useRemembered<ToolView>("view", "all", ["all", "recent", "favorites"]);
   const tb = useTranslations("CrmForms.bar"), tp = useTranslations("CrmForms.phone");
   const base = `/workspaces/${tenantId}/crm/forms`;
   const { hosted, slot } = useContextualSidebar({ title: t("forms"), back: { href: backHref, label: backLabel }, label: t("sidebar.label") });
@@ -117,7 +118,7 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
       ] };
   });
   const sortMenu = <DropdownMenuRadioGroup value={sort} onValueChange={(v) => setSort(v as SortKey)}>{sortKeys.map((key) => <DropdownMenuRadioItem key={key} value={key} className="min-h-11">{t(`sort.${key}`)}</DropdownMenuRadioItem>)}</DropdownMenuRadioGroup>;
-  const noneShown = <EmptyState icon={ClipboardList} title={forms.length === 0 ? t("empty.title") : t("empty.noMatch")} size="compact" action={forms.length === 0 ? <Button asChild className="min-h-11"><Link href={`${base}/new`}>{t("newForm")}</Link></Button> : undefined} />;
+  const noneShown = <EmptyState icon={ClipboardList} illustration={forms.length === 0 ? "emptyList" : undefined} title={forms.length === 0 ? t("empty.title") : t("empty.noMatch")} size={forms.length === 0 ? undefined : "compact"} action={forms.length === 0 ? <Button asChild className="min-h-11"><Link href={`${base}/new`}>{t("newForm")}</Link></Button> : undefined} />;
 
   const panel = <nav aria-label={t("sidebar.label")} className="space-y-5 px-2 text-sm" data-forms-sidebar>
     <div><Link href={base} aria-current="page" className="flex min-h-11 items-center gap-2 rounded-md bg-accent px-3 font-medium"><ClipboardList className="size-4" aria-hidden="true" />{t("sidebar.all")}</Link></div>
@@ -171,7 +172,7 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
             <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} aria-label={t("searchLabel")} className="h-11 border-0 px-0 shadow-none focus-visible:ring-0 dark:bg-transparent" /></div>,
             filters: <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="outline" className="min-h-11"><ArrowUpDown aria-hidden="true" />{t("sort.label")}</Button></DropdownMenuTrigger>
               <DropdownMenuContent align="start"><DropdownMenuRadioGroup value={sort} onValueChange={(v) => setSort(v as SortKey)}>{sortKeys.map((key) => <DropdownMenuRadioItem key={key} value={key} className="min-h-11">{t(`sort.${key}`)}</DropdownMenuRadioItem>)}</DropdownMenuRadioGroup></DropdownMenuContent></DropdownMenu> }}
-          empty={<EmptyState icon={ClipboardList} title={forms.length === 0 ? t("empty.title") : t("empty.noMatch")} size="compact" action={forms.length === 0 ? <Button asChild className="min-h-11"><Link href={`${base}/new`}>{t("newForm")}</Link></Button> : undefined} />} />
+          empty={<EmptyState icon={ClipboardList} illustration={forms.length === 0 ? "emptyList" : undefined} title={forms.length === 0 ? t("empty.title") : t("empty.noMatch")} size={forms.length === 0 ? undefined : "compact"} action={forms.length === 0 ? <Button asChild className="min-h-11"><Link href={`${base}/new`}>{t("newForm")}</Link></Button> : undefined} />} />
       </div>
     </div>
     </div>

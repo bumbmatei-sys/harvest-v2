@@ -15,6 +15,7 @@ const allowed: Record<string, { places: number; why: string }> = {
   "src/server/workspaces.ts": { places: 1, why: "A new ministry: the id is generated on the server just before the insert." },
   "src/server/social/webhook.ts": { places: 1, why: "After the signature is verified, the id comes from our own connection record for the provider account, never from the payload." },
   "src/server/webhooks/receiver.ts": { places: 1, why: "The id belongs to the server-configured connection whose signature verified the body." },
+  "src/server/restore-journal/replay.ts": { places: 1, why: "Operator script on an isolated restored copy, run with the owner login, not reachable from a request; ids come from the sealed record." },
   "src/server/crm-identifier-maintenance.ts": { places: 1, why: "Operator script run as the database owner, not reachable from a request; ids are read from the database itself." },
 };
 

@@ -73,7 +73,7 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   await page.goto(`/workspaces/${empty}/home`);
   await expect(main.getByRole("heading", { level: 2 })).toHaveText(headings);
   // The unified phone Home body (UI rework R2): each group the owner may read shows with a short empty line.
-  if (unifiedNavOn) for (const [group, text] of [["favorites", "No favorites yet"], ["myWork", "Nothing due today"], ["activeProjects", "No active projects"], ["recent", "Nothing opened yet"], ["pinned", "Nothing pinned yet"]] as const) {
+  if (unifiedNavOn) for (const [group, text] of [["favorites", "No favorites yet"], ["myWork", "Nothing due today"], ["activeProjects", "No active projects"], ["recent", "Nothing opened yet"], ["pinned", "Pin people and projects from their ••• menu"]] as const) {
     if (group !== "favorites") await expect(main.locator(`[data-home-group="${group}"]`)).toContainText(text);
   } else {
     await expect(main.locator('[data-home-empty="communities"]')).toHaveText("No communities yet");
