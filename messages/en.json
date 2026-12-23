@@ -18499,6 +18499,8 @@
     "title": "Drafts",
     "make": "Make a draft",
     "changed": "Source changed",
+    "compare": "Open the source to compare",
+    "review": "Edit this draft or make a new one",
     "from": "From {source}",
     "course": "Course",
     "newCourse": "New course",

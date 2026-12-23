@@ -50,9 +50,11 @@ for (const width of [390, 1440]) {
     expect((await page.request.put(url, { headers: { origin }, data: { version: 1, ...event, description: "Bring two friends." } })).ok()).toBe(true);
     await page.goto(draft);
     await expect(from.getByText("Source changed")).toBeVisible();
+    await expect(from.getByText("Open the source to compare")).toBeVisible();
     await shots(page, "u07-draft-origin", width);
     await page.goto(`/workspaces/${tenant}/events/${id}`);
     await expect(card.locator("[data-draft-row='newsletter']").getByText("Source changed")).toBeVisible();
+    await expect(card.locator("[data-draft-row='newsletter']").getByText("Edit this draft or make a new one")).toBeVisible();
     await card.scrollIntoViewIfNeeded();
     await shots(page, "u07-draft-source", width);
   });

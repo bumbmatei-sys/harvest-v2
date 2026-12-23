@@ -73,7 +73,7 @@ export function SourceDrafts({ tenantId, source, sourceId, card = false }: { ten
         <Link href={draft.href} prefetch={false}>
           <ItemMedia className="size-10 !translate-y-0 !self-center rounded-xl bg-muted"><Icon aria-hidden="true" className="size-[19px]" /></ItemMedia>
           <ItemContent className="min-w-0 gap-0.5"><ItemTitle>{t(`targets.${draft.target}`)}</ItemTitle>
-            <ItemDescription className="text-xs">{new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(draft.createdAt))}</ItemDescription></ItemContent>
+            <ItemDescription className="text-xs">{draft.changed ? t("review") : new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(draft.createdAt))}</ItemDescription></ItemContent>
           {draft.changed && <ItemActions><StatusBadge tone="warning" label={t("changed")} /></ItemActions>}
         </Link>
       </Item></li>; })}</ul></Body>}

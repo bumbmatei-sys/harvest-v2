@@ -24,7 +24,7 @@ export function DraftOrigin({ tenantId, target, targetId, className }: { tenantI
       <Link href={origin.href} prefetch={false}>
         <ItemMedia className="!translate-y-0 !self-center"><Link2 className="size-4 text-muted-foreground" aria-hidden="true" /></ItemMedia>
         <ItemContent className="min-w-0 gap-0"><ItemTitle className="w-full"><span className="truncate">{origin.title}</span></ItemTitle>
-          <ItemDescription className="text-xs">{t("from", { source: t(`sources.${origin.source}`) })}</ItemDescription></ItemContent>
+          <ItemDescription className="text-xs">{origin.changed ? t("compare") : t("from", { source: t(`sources.${origin.source}`) })}</ItemDescription></ItemContent>
         {origin.changed && <ItemActions className="shrink-0"><StatusBadge tone="warning" label={t("changed")} /></ItemActions>}
       </Link>
     </Item></li>)}</ul>;
