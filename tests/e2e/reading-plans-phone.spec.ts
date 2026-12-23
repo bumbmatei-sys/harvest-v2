@@ -34,18 +34,25 @@ async function wide(page: Page, name: string) {
   await page.setViewportSize({ width: 390, height: 844 });
 }
 
-/** One finger swipe on the reader, then wait until it has stopped moving. */
+/**
+ * One finger swipe on the reader, then wait until the page rests. A fling can start well after the finger lifts on a busy machine, so this waits
+ * for the page to have moved and then to have stopped (600 ms in one place); at an end of the pages, where nothing moves, three seconds.
+ */
 async function swipe(page: Page, cdp: CDPSession, dy: number) {
-  const x = 150, from = dy < 0 ? 650 : 250;
+  const x = 150, from = dy < 0 ? 650 : 250, box = page.locator("[data-plan-scroller]");
+  const start = await box.evaluate((node) => node.scrollTop);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: from }] });
   for (let step = 1; step <= 6; step++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: from + dy * step / 6 }] });
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  await page.locator("[data-plan-scroller]").evaluate((box) => new Promise<void>((done) => {
-    let timer = window.setTimeout(finish, 500);
-    function moved() { window.clearTimeout(timer); timer = window.setTimeout(finish, 500); }
-    function finish() { box.removeEventListener("scroll", moved); done(); }
-    box.addEventListener("scroll", moved);
-  }));
+  await box.evaluate((node, begun) => new Promise<void>((done) => {
+    let last = node.scrollTop, same = 0, waited = 0;
+    const timer = window.setInterval(() => {
+      waited += 100;
+      same = node.scrollTop === last ? same + 1 : 0;
+      last = node.scrollTop;
+      if (same >= 6 && (Math.abs(last - begun) > 1 || waited >= 3000)) { window.clearInterval(timer); done(); }
+    }, 100);
+  }), start);
 }
 /** Swipes until the reader's title reads `title` and the page has stopped there. */
 async function swipeTo(page: Page, cdp: CDPSession, dy: number, title: string) {
@@ -142,6 +149,27 @@ test("reading plans: find, save, start, read a day, settings and stop", async ({
   await swipeTo(page, cdp, 500, "Psalm 100");
   await swipeTo(page, cdp, 500, "Devotional");
   await expect(count).toHaveText("1 of 3");
+  // A slow drag let go between two parts settles on one of them; inside the long text it stays where it was left.
+  const slow = async (top: number, dy: number) => {
+    await box.evaluate((node, at) => node.scrollTo({ top: at }), top);
+    await page.waitForTimeout(600);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 150, y: 600 }] });
+    for (let step = 1; step <= 12; step++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 150, y: 600 + dy * step / 12 }] }); await page.waitForTimeout(40); }
+    for (let hold = 0; hold < 4; hold++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 150, y: 600 + dy }] }); await page.waitForTimeout(60); }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await page.waitForTimeout(1200);
+    return box.evaluate((node) => node.scrollTop);
+  };
+  const end = await box.evaluate((node) => (node.querySelector("[data-plan-part]") as HTMLElement).offsetHeight - node.clientHeight);
+  const next = await box.evaluate((node) => (node.querySelectorAll("[data-plan-part]")[1] as HTMLElement).offsetTop);
+  for (const dy of [-200, -450]) {
+    const rest = await slow(end, dy);
+    expect(Math.min(Math.abs(rest - end), Math.abs(rest - next))).toBeLessThanOrEqual(2);
+  }
+  const inside = await slow(600, -150);
+  expect(inside).toBeGreaterThan(650);
+  expect(inside).toBeLessThan(end);
+  await box.evaluate((node) => node.scrollTo({ top: 0 }));
 
   // Continuous scrolling off: no snapping, one part at a time with Previous and Next.
   await page.getByRole("button", { name: "Plan options" }).click();

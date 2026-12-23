@@ -1,5 +1,6 @@
 /**
- * Harvest-owned: a day of a plan read as pages, one part under the next (founder, 23 Dec 2026), with native scroll snap and no touch handling.
+ * Harvest-owned: a day of a plan read as pages, one part under the next (founder, 23 Dec 2026), with native scroll snap and no touch handling. The
+ * snap is mandatory, so the page never rests between two parts; inside a part taller than the screen it scrolls freely.
  * Composed from ChapterText, the reader's settings sheet and themes, the shared round buttons and shadcn Button. Notes: docs/ui-sources.
  */
 "use client";
@@ -176,7 +177,7 @@ export function PlanReader({ plan, sample, startPart, signedIn }: { plan: Reader
     </header>
     <p className="sr-only" role="status">{t("partStatus", { part: at + 1, total: pages })}</p>
     <div ref={scroller} tabIndex={0} onScroll={measure} data-plan-scroller="" aria-label={t("parts")}
-      className={cn("relative min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none", paged && "snap-y snap-proximity")}>
+      className={cn("relative min-h-0 flex-1 overflow-y-auto overscroll-contain outline-none", paged && "snap-y snap-mandatory")}>
       {paged ? Array.from({ length: pages }, (_, index) => section(index)) : section(at)}
     </div>
     {pages > 1 && <Dots pages={pages} at={at} within={within} label={t("parts")} name={(index) => t("goToPart", { part: index + 1 })} onGo={go} />}
