@@ -15,7 +15,7 @@ test("a published form is a page a visitor can send; anything else says only tha
   const api = `/api/workspaces/${tenant}/crm/forms`;
   const { id } = await (await page.request.post(api, { headers, data: { template: "contact", destination: { type: "people" } } })).json();
   const slug = `door-${Date.now().toString(36)}`;
-  const { definition } = await (await page.request.get(`${api}/${id}`)).json();
+  const { form: { definition } } = await (await page.request.get(`${api}/${id}`)).json();
   expect((await page.request.post(`${api}/${id}/publication`, { headers, data: { action: "publish", slug, revision: definition.revision } })).ok()).toBe(true);
 
   const guest = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce", extraHTTPHeaders: { "x-forwarded-for": "198.51.100.42" } });
