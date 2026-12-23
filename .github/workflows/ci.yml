@@ -92,6 +92,13 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - name: New migrations rise above the base branch
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --depth=1 origin "$BASE_REF"
+          npx tsx scripts/check-journal-order.ts FETCH_HEAD
       - name: Apply and replay migrations
         run: |
           npm run db:migrate
