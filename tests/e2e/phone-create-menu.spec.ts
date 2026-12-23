@@ -93,28 +93,21 @@ test("phone create menu: every kind from any tab, search, create intent and role
   await expect(page).toHaveURL(new RegExp(`${root}/crm/forms/new$`));
   await expect(page.getByRole("dialog", { name: "Create" })).toHaveCount(0);
 
-  // A dialog-based kind (Person) opens that list page's own create dialog once; the address loses ?create= so a reload does not reopen it.
+  // Person opens the shared drawer where you are (founder, 23 Dec 2026): the address does not change, and Create opens it again.
   // The + belongs to Home's Today with the unified menu (Campaigns was the Ministry section's home page before).
-  await page.goto(`${root}${unifiedNavOn ? "/home" : "/campaigns"}`);
-  sheet = await openSheet(page);
-  await expect(sheet.locator("[data-create-kind]").first()).toHaveAttribute("data-create-kind", "person");
-  await sheet.getByRole("option", { name: "Person" }).click();
-  const addPerson = page.getByRole("dialog", { name: "Add a person" });
-  await expect(addPerson).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`${root}/crm/people$`));
-  await page.screenshot({ path: `${dir}/phone-create-menu-add-person-390-light.png` });
-  await page.keyboard.press("Escape");
-  await expect(addPerson).toBeHidden();
-  await page.reload();
-  await expect(page.getByRole("navigation", { name: "Main menu" })).toBeVisible();
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  // The same kind again opens it again.
-  // The + belongs to Home's Today with the unified menu (Campaigns was the Ministry section's home page before).
-  await page.goto(`${root}${unifiedNavOn ? "/home" : "/campaigns"}`);
-  sheet = await openSheet(page);
-  await sheet.getByRole("option", { name: "Person" }).click();
-  await expect(page.getByRole("dialog", { name: "Add a person" })).toBeVisible();
-  await page.keyboard.press("Escape");
+  const from = `${root}${unifiedNavOn ? "/home" : "/campaigns"}`;
+  for (const round of [1, 2]) {
+    await page.goto(from);
+    sheet = await openSheet(page);
+    await expect(sheet.locator("[data-create-kind]").first()).toHaveAttribute("data-create-kind", "person");
+    await sheet.getByRole("option", { name: "Person" }).click();
+    const addPerson = page.locator('[data-quick-create="person"]');
+    await expect(addPerson, `opening ${round}`).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`${from}$`));
+    if (round === 1) await page.screenshot({ path: `${dir}/phone-create-menu-add-person-390-light.png` });
+    await page.keyboard.press("Escape");
+    await expect(addPerson).toBeHidden();
+  }
 
   // Article has no dialog: the blog list brings its New article button into focus (no draft is made from an address).
   await page.goto(`${root}/blog?create=article`);
