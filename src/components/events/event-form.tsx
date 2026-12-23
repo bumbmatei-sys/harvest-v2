@@ -17,6 +17,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { ShellHeaderPortal } from "@/components/shell-header-slot";
 import { EventPublicPageField } from "@/components/events/event-public-page-field";
+import type { SeriesImpact } from "@/server/events";
+import { RepeatFields, SeriesDates, SeriesScopeSheet, type SeriesScope } from "@/components/events/event-series";
 import { EventCoverPicker, type CoverChange } from "@/components/events/event-cover-picker";
 import { useEventCoverUrl } from "@/components/events/use-event-cover-url";
 import { FormSection } from "@/components/form-section";
@@ -33,6 +35,8 @@ import { eventSteps, fieldProblems, reminderPresets, saveBody, timeZoneOptions, 
 import { fromLocalInput, type EventItem } from "@/lib/event-view";
 
 type SaveResult = { outcome: "ok"; event: EventItem } | { outcome: "full" };
+type SeriesResult = { outcome: "ok"; event: EventItem; created: string[] } | { outcome: "full" };
+type SeriesChange = { event: EventItem; created: string[]; changed?: number };
 const same = (a: EventFields, b: EventFields) => (Object.keys(a) as (keyof EventFields)[]).every((key) => a[key] === b[key]);
 
 /**
@@ -49,7 +53,8 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
   const [step, setStep] = useState<EventStep>("details"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [stale, setStale] = useState(false);
   const [touched, setTouched] = useState(false), [confirmCancel, setConfirmCancel] = useState(false), [coverBusy, setCoverBusy] = useState(false);
   const endpoint = `/api/workspaces/${tenantId}/events/${eventId}`;
-  const cancelled = data?.status === "cancelled", dirty = !same(fields, saved);
+  const [ask, setAsk] = useState<"save" | "publish" | "cancel" | null>(null), [revision, setRevision] = useState(0);
+  const cancelled = data?.status === "cancelled", dirty = !same(fields, saved), series = data?.series ?? null;
   const problems = fieldProblems(fields), shown = (problem: FieldProblem) => touched && problems.includes(problem);
   const { destination, setDestination, leave } = useUnsavedChangesGuard(dirty || busy || coverBusy);
   const set = <K extends keyof EventFields>(key: K, value: EventFields[K]) => { setNotice(""); setFields((previous) => ({ ...previous, [key]: value })); };
@@ -60,39 +65,87 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
   const reminders = [...new Set([...reminderPresets, ...(fields.reminder ? [Number(fields.reminder)] : [])])].sort((a, b) => a - b);
 
   function fail(result: { status: number; error: string }) { setStale(result.status === 409); setError(result.error); }
-  async function save(): Promise<EventItem | null> {
+  /** A series keeps what the server now holds: the form follows it. */
+  function follow(event: EventItem) { setData(event); const next: EventFields = { ...fields, repeat: event.series?.frequency ?? "", until: event.series?.until ?? "" }; setFields(next); setSaved(next); setRevision((value) => value + 1); }
+  /** The end date goes with a change to several dates only when it was edited; empty means no end. */
+  const endChange = () => (series && fields.until !== (series.until ?? "") ? { until: fields.until || null } : {});
+  /** What a change to more than one date would do, before it is made. */
+  async function impactOf(action: "save" | "publish" | "cancel", scope: SeriesScope): Promise<SeriesImpact | null> {
+    const body = saveBody(fields);
+    if (!data || (action !== "cancel" && !body)) return null;
+    const result = await request<{ impact: SeriesImpact }>(`${endpoint}/series`, action === "cancel"
+      ? { method: "PATCH", body: { action: "cancel", scope, version: data.version, preview: true } }
+      : { method: "PUT", body: { version: data.version, scope, ...body!, ...endChange(), preview: true } });
+    if (!result.ok) { setAsk(null); fail(result); return null; }
+    return result.data.impact;
+  }
+  async function save(scope: SeriesScope = "one"): Promise<EventItem | null> {
     setTouched(true);
     const body = saveBody(fields);
     if (!body) { setError(t("fixFields")); return null; }
     if (data && !dirty) return data;
+    if (data && series && scope !== "one") {
+      const result = await request<SeriesResult>(`${endpoint}/series`, { method: "PUT", body: { version: data.version, scope, ...body, ...endChange() } });
+      if (!result.ok) { fail(result); return null; }
+      if (result.data.outcome === "full") { setError(t("capacityBelow")); setStep("access"); return null; }
+      follow(result.data.event);
+      return result.data.event;
+    }
     const result = await request<SaveResult>(endpoint, { method: "PUT", body: { version: data?.version ?? 0, ...body } });
     if (!result.ok) { fail(result); return null; }
     if (result.data.outcome === "full") { setError(t("capacityBelow")); setStep("access"); return null; }
-    setData(result.data.event); setSaved(fields);
-    return result.data.event;
+    const event = result.data.event;
+    setData(event);
+    if (!series && fields.repeat) {
+      // The event is saved; if making it repeat fails, the choice stays on the form to try again.
+      setSaved({ ...fields, repeat: "", until: "" });
+      const made = await request<SeriesChange>(`${endpoint}/series`, { method: "POST", body: { version: event.version, frequency: fields.repeat, until: fields.until || null } });
+      if (!made.ok) { fail(made); if (!initial) router.replace(`${listHref}/${eventId}`); return null; }
+      follow(made.data.event);
+      setNotice(t("repeat.madeNotice", { count: made.data.created.length }));
+      return made.data.event;
+    }
+    setSaved(fields);
+    return event;
   }
-  async function run(action: "save" | "publish") {
+  async function run(action: "save" | "publish", scope: SeriesScope = "one") {
     setBusy(true); setError(""); setNotice(""); setStale(false);
-    const event = await save();
+    const event = await save(scope);
     if (event && action === "publish") {
-      const result = await request<EventItem>(endpoint, { method: "PATCH", body: { action: "publish", version: event.version } });
-      if (result.ok) { setData(result.data); setNotice(t("publishedNotice")); } else fail(result);
-    } else if (event) setNotice(t("savedNotice"));
+      if (event.series) {
+        const result = await request<SeriesChange>(`${endpoint}/series`, { method: "PATCH", body: { action: "publish", version: event.version } });
+        if (result.ok) { follow(result.data.event); setNotice(t("publishedNotice")); } else fail(result);
+      } else {
+        const result = await request<EventItem>(endpoint, { method: "PATCH", body: { action: "publish", version: event.version } });
+        if (result.ok) { setData(result.data); setNotice(t("publishedNotice")); } else fail(result);
+      }
+    } else if (event && !(!series && event.series)) setNotice(t("savedNotice"));
     if (event && !initial) router.replace(`${listHref}/${eventId}`);
     setBusy(false);
   }
-  async function cancel() {
+  /** Saving or publishing changes to one date of a series first asks which dates they are for. */
+  function start(action: "save" | "publish") {
+    if (series && dirty && saveBody(fields)) setAsk(action);
+    else void run(action);
+  }
+  async function cancel(scope: SeriesScope = "one") {
     if (!data) return;
     setBusy(true); setError(""); setStale(false);
-    const result = await request<EventItem>(endpoint, { method: "PATCH", body: { action: "cancel", version: data.version } });
-    if (result.ok) { setData(result.data); setNotice(t("cancelledNoticeOwner")); } else fail(result);
+    if (scope === "one") {
+      const result = await request<EventItem>(endpoint, { method: "PATCH", body: { action: "cancel", version: data.version } });
+      if (result.ok) { setData(result.data); setRevision((value) => value + 1); setNotice(t("cancelledNoticeOwner")); } else fail(result);
+    } else {
+      const result = await request<SeriesChange>(`${endpoint}/series`, { method: "PATCH", body: { action: "cancel", scope, version: data.version } });
+      if (result.ok) { follow(result.data.event); setNotice(t("repeat.cancelled", { count: result.data.changed ?? 0 })); } else fail(result);
+    }
     setConfirmCancel(false); setBusy(false);
   }
+  const askCancel = () => { if (series) setAsk("cancel"); else setConfirmCancel(true); };
 
-  const valid = { details: !!fields.title.trim(), schedule: !problems.includes("start") && !problems.includes("end") && !problems.includes("order"), access: !problems.includes("capacity") && !problems.includes("join") };
+  const valid = { details: !!fields.title.trim(), schedule: !problems.includes("start") && !problems.includes("end") && !problems.includes("order") && !problems.includes("until"), access: !problems.includes("capacity") && !problems.includes("join") };
   // A new event starts with filled-in times and an empty access step, so those are ticked only once something on them was changed (or it is saved).
   const changed = (...keys: (keyof EventFields)[]) => !!data || keys.some((key) => fields[key] !== initialFields[key]);
-  const done = { details: valid.details, schedule: valid.schedule && changed("startsAt", "endsAt", "timeZone"), access: valid.access && changed("joinUrl", "capacity", "reminder") };
+  const done = { details: valid.details, schedule: valid.schedule && changed("startsAt", "endsAt", "timeZone", "repeat"), access: valid.access && changed("joinUrl", "capacity", "reminder") };
   const steps = eventSteps.map((id) => ({ id, label: t(`steps.${id}`), done: done[id], attention: touched && (id === "details" ? problems.includes("title") : id === "schedule" ? !valid.schedule : !valid.access) }));
   // On a phone the summary above the form carries the status (with the date tile), so the header badge is desktop only.
   const status = <span className="max-lg:hidden">{data ? <StatusBadge tone={data.status === "published" ? "success" : data.status === "cancelled" ? "danger" : "pending"} label={t(`phases.${data.status === "published" ? "upcoming" : data.status}`)} dot /> : <StatusBadge tone="pending" label={t("phases.draft")} dot />}</span>;
@@ -101,16 +154,16 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
   // Desktop keeps its header buttons; a phone gets More in the top bar (Attendees, Cancel event) and Publish as the bottom button (Harvest Mobile M6).
   const actions = <div className="contents max-lg:hidden">
     {rosterHref && <Button asChild variant="outline" className="min-h-11"><Link href={rosterHref}><Users aria-hidden="true" />{t("roster")}</Link></Button>}
-    {data && !cancelled && <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => setConfirmCancel(true)}>{t("cancelEvent")}</Button>}
+    {data && !cancelled && <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={askCancel}>{t("cancelEvent")}</Button>}
     {data && <Button asChild variant="outline" className="min-h-11"><Link href={`${listHref}/new?from=${eventId}`}><Copy aria-hidden="true" />{t("duplicate")}</Link></Button>}
-    {publishable && <Button type="button" className="min-h-11" disabled={busy} onClick={() => void run("publish")}>{t("publish")}</Button>}
+    {publishable && <Button type="button" className="min-h-11" disabled={busy} onClick={() => start("publish")}>{series ? t("repeat.publish") : t("publish")}</Button>}
   </div>;
   const phoneMenu = (rosterHref || data) && <ShellHeaderPortal><div className="ms-auto lg:hidden" data-event-phone-actions="">
     <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("eventActions")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52" sheetTitle={t("eventActions")}>
         {rosterHref && <DropdownMenuItem asChild className="min-h-11"><Link href={rosterHref}><Users aria-hidden="true" />{t("attendees")}</Link></DropdownMenuItem>}
         {data && <DropdownMenuItem asChild className="min-h-11"><Link href={`${listHref}/new?from=${eventId}`}><Copy aria-hidden="true" />{t("duplicate")}</Link></DropdownMenuItem>}
-        {data && !cancelled && <DropdownMenuItem variant="destructive" className="min-h-11" disabled={busy} onSelect={() => setConfirmCancel(true)}><Ban aria-hidden="true" />{t("cancelEvent")}</DropdownMenuItem>}
+        {data && !cancelled && <DropdownMenuItem variant="destructive" className="min-h-11" disabled={busy} onSelect={askCancel}><Ban aria-hidden="true" />{t("cancelEvent")}</DropdownMenuItem>}
       </DropdownMenuContent></DropdownMenu>
   </div></ShellHeaderPortal>;
   // Phones have the top bar back button and title pill, so no breadcrumb.
@@ -168,6 +221,9 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
             <Input id="event-end" type="datetime-local" className="min-h-11" value={fields.endsAt} required disabled={cancelled} aria-invalid={invalid("end") ?? invalid("order")} onChange={(e) => set("endsAt", e.target.value)} />
             {message("end", "invalidEnd")}{message("order", "endBeforeStart")}</Field>
         </div>
+        <RepeatFields frequency={fields.repeat} until={fields.until} startDay={fields.startsAt.slice(0, 10)} series={!!series} disabled={cancelled} invalid={shown("until")}
+          onFrequency={(value) => set("repeat", value)} onUntil={(value) => set("until", value)} />
+        {series && <SeriesDates endpoint={endpoint} eventId={eventId} listHref={listHref} revision={revision} />}
       </FormSection>}
       {step === "access" && <FormSection title={<span className="sr-only">{t("steps.access")}</span>}>
         <Field data-invalid={invalid("join")}><FieldLabel htmlFor="event-join">{t("fieldJoinLink")}</FieldLabel>
@@ -183,9 +239,13 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
         <EventPublicPageField endpoint={endpoint} saved={!!data} disabled={cancelled} />
       </FormSection>}
     </WizardLayout>
-    {publishable && <Button type="button" className="min-h-11 w-full lg:hidden" disabled={busy} onClick={() => void run("publish")} data-event-phone-publish="">{t("publish")}</Button>}
-    {!cancelled && <StickySaveBar guard={false} dirty={dirty || (!data && touched)} busy={busy && dirty} onSave={() => void run("save")} onDiscard={() => { setFields(saved); setError(""); setNotice(""); setTouched(false); }} saveLabel={t("saveDraft")} savingLabel={t("saving")} />}
-    <ConfirmDialog tone="destructive" open={confirmCancel} onOpenChange={setConfirmCancel} title={t("cancelTitle")} description={t("cancelBody")} cancelLabel={t("keepEvent")} confirmLabel={t("cancelEvent")} onConfirm={cancel} />
+    {publishable && <Button type="button" className="min-h-11 w-full lg:hidden" disabled={busy} onClick={() => start("publish")} data-event-phone-publish="">{series ? t("repeat.publish") : t("publish")}</Button>}
+    {!cancelled && <StickySaveBar guard={false} dirty={dirty || (!data && touched)} busy={busy && dirty} onSave={() => start("save")} onDiscard={() => { setFields(saved); setError(""); setNotice(""); setTouched(false); }} saveLabel={t("saveDraft")} savingLabel={t("saving")} />}
+    <ConfirmDialog tone="destructive" open={confirmCancel} onOpenChange={setConfirmCancel} title={t("cancelTitle")} description={t("cancelBody")} cancelLabel={t("keepEvent")} confirmLabel={t("cancelEvent")} onConfirm={() => cancel()} />
+    <SeriesScopeSheet open={ask !== null} title={ask === "cancel" ? t("repeat.cancelTitle") : t("repeat.saveTitle")} confirm={ask === "cancel" ? t("repeat.cancel") : t("repeat.save")}
+      destructive={ask === "cancel"} one={ask === "cancel" || !series || fields.until === (series.until ?? "")} onClose={() => setAsk(null)}
+      onPreview={(scope) => impactOf(ask ?? "save", scope)}
+      onConfirm={(scope) => { const action = ask; setAsk(null); if (action === "cancel") void cancel(scope); else if (action) void run(action, scope); }} />
     <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
   </EditorShell>;
 }

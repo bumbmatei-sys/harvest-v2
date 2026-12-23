@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { ChevronRight, Heart, MapPin, Share2, Sprout } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { formatDay } from "@/lib/event-view";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -119,12 +121,21 @@ export function MinistryPage({ model, followOpen = false }: { model: PublicMinis
 
 /** The event's description, counts and RSVP: the body of the sheet on the page and of the event page. */
 export function EventBody({ event, model, ended = false }: { event: PublicEvent; model: PublicMinistryModel; ended?: boolean }) {
-  const t = useTranslations("PublicMinistry");
+  const t = useTranslations("PublicMinistry"), locale = useLocale();
   const path = `/@${encodeURIComponent(model.handle)}/events/${encodeURIComponent(event.slug)}`;
   return <>
     {event.description && <p className="whitespace-pre-line text-muted-foreground">{event.description}</p>}
+    {event.repeats && <p className="text-muted-foreground">{t("repeats", { frequency: event.repeats })}</p>}
+    {(event.dates?.length ?? 0) > 1 && <nav aria-label={t("otherDates")} className="flex flex-wrap gap-2">
+      {event.dates!.filter((date) => date.slug !== event.slug).map((date) => date.cancelled
+        ? <span key={date.slug} className="inline-flex min-h-11 items-center rounded-md border border-border px-4 text-sm text-muted-foreground line-through">
+          <span className="sr-only">{t("dateCancelled", { date: formatDay(date.startsAt, event.timeZone, locale) })}</span><span aria-hidden="true">{formatDay(date.startsAt, event.timeZone, locale)}</span></span>
+        : <Button key={date.slug} asChild variant="outline" className="min-h-11">
+          <a href={`/@${encodeURIComponent(model.handle)}/events/${encodeURIComponent(date.slug)}`}>{formatDay(date.startsAt, event.timeZone, locale)}</a></Button>)}
+    </nav>}
     {event.going !== null && <small className="block text-xs text-muted-foreground">{t("goingOf", { going: event.going ?? 0, capacity: event.capacity ?? 0, hasCapacity: event.capacity === null ? "no" : "yes" })}</small>}
-    {ended ? <p className="text-muted-foreground">{t("eventEnded")}</p> : <PublicRsvp handle={model.handle} slug={event.slug} signedIn={model.signedIn} signInHref={`/sign-in?next=${encodeURIComponent(path)}`} />}
+    {ended ? <p className="text-muted-foreground">{t("eventEnded")}</p> : <PublicRsvp handle={model.handle} slug={event.slug} signedIn={model.signedIn} signInHref={`/sign-in?next=${encodeURIComponent(path)}`}
+      repeats={(event.dates?.filter((date) => !date.cancelled).length ?? 0) > 1} />}
   </>;
 }
 /** "December 20, 2026 at 10:00 AM EST" and the place, as the sheet and the page show them. */

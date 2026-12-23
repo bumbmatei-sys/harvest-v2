@@ -9,6 +9,8 @@ import { AccessError } from "./permissions";
 import { checkinScreenEnabled, eventsEnabled } from "./events-mode";
 import { communityRoute } from "./community-route";
 import { workerSettings } from "./worker-settings";
+import { seriesFrequencies, type SeriesFrequency } from "../lib/event-series";
+import { copyServingTimes, datesWithServing } from "./event-series-serving";
 
 export { eventsEnabled } from "./events-mode";
 
@@ -101,9 +103,93 @@ export async function transitionEvent(db: Database, user: string, tenantId: stri
 export async function setEventPlacement(db: Database, user: string, tenantId: string, id: string, communityId: string, linked: boolean) {
   const target = uuid.safeParse(communityId);
   if (!target.success) throw new AccessError(404, message("Errors.communityNotFound"));
-  return resultData(await operate<{ linked: boolean }>(db, user, tenantId, id,
+  const result = resultData(await operate<{ linked: boolean }>(db, user, tenantId, id,
     linked ? "link_community" : "unlink_community", { communityId: target.data }));
+  await shareWithSeries(db, user, tenantId, id, "communities");
+  return result;
 }
+// `until` null means the repeat has no end. Left out of a change, the end date stays as it is.
+const until = z.iso.date().nullable();
+const scope = z.enum(["following", "all"]);
+export const eventRepeatInput = z.object({ frequency: z.enum(seriesFrequencies), until: until.default(null), version: version.min(1) }).strict();
+export const eventSeriesSaveInput = eventSaveInput.safeExtend({ scope, until: until.optional(), preview: z.boolean().optional() });
+const eventSeriesAction = z.discriminatedUnion("action", [
+  z.object({ action: z.literal("publish"), version: version.min(1) }).strict(),
+  z.object({ action: z.literal("cancel"), version: version.min(1), scope, preview: z.boolean().optional() }).strict(),
+  z.object({ action: z.literal("extend") }).strict(),
+  z.object({ action: z.literal("rsvp"), state: z.enum(["going", "maybe", "not_going"]) }).strict(),
+]);
+
+type SeriesAction = "info" | "create" | "extend" | "extend_all" | "update" | "cancel" | "publish" | "share" | "rsvp_all";
+export type SeriesInfo = { id: string; frequency: SeriesFrequency; until: string | null;
+  dates: { id: string; startsAt: string; timeZone: string; status: "draft" | "published" | "cancelled"; changed: boolean; going: number }[] };
+/** What a change to several dates would do, before it is made: ids that change, ids that are cancelled, how many are left alone and how many have answers or people serving. */
+export type SeriesImpact = { changes: string[]; cancels: string[]; keeps: number; answered: number; serving: number };
+type SeriesChange = { event: EventRecord; created: string[]; changed?: number };
+
+async function operateSeries<T>(db: Database, user: string, tenantId: string, id: string | null, action: SeriesAction, body: object = {}): Promise<EventResponse<T>> {
+  if (!eventsEnabled()) throw new AccessError(404, message("Errors.communityNotFound"));
+  const tenant = uuid.safeParse(tenantId), event = id === null ? null : uuid.safeParse(id);
+  if (!tenant.success || (event && !event.success)) throw new AccessError(404, message("Errors.communityNotFound"));
+  return withEventActor(db, user, tenant.data, async (tx) => {
+    // A series is one active event, so only publishing its first date adds one.
+    if (action === "publish" && event && planEnforcementEnabled()) {
+      const { rows } = await tx.execute<{ status: string | null }>(sql`select public.ministry_plan_event_status(${tenant.data}::uuid, ${event.data}::uuid) as status`);
+      if (rows[0]?.status && rows[0].status !== "published") await checkCapacity(tx, tenant.data, "activeEvents", 1);
+    }
+    return (await tx.execute<{ result: EventResponse<T> }>(
+      sql`select public.events_series_operate(${tenant.data}::uuid,${event?.data ?? null}::uuid,${action},${JSON.stringify(body)}::jsonb) as result`)).rows[0].result;
+  });
+}
+
+/** How the event repeats and its dates still to come; `series` is null for a single event. Event managers only. */
+export async function eventSeries(db: Database, user: string, tenantId: string, id: string) {
+  return { series: resultData(await operateSeries<SeriesInfo | null>(db, user, tenantId, id, "info")) };
+}
+/** Makes a single event repeat. Its answers, pictures and serving times stay on the first date. */
+export async function repeatEvent(db: Database, user: string, tenantId: string, id: string, raw: unknown) {
+  const change = resultData(await operateSeries<SeriesChange>(db, user, tenantId, id, "create", eventRepeatInput.parse(raw)));
+  await copyServingTimes(db, user, tenantId, change.created);
+  return change;
+}
+async function preview(db: Database, user: string, tenantId: string, id: string, action: "update" | "cancel", body: object) {
+  const impact = resultData(await operateSeries<Omit<SeriesImpact, "serving">>(db, user, tenantId, id, action, { ...body, preview: true }));
+  return { outcome: "preview" as const, impact: { ...impact, serving: await datesWithServing(db, user, tenantId, [...impact.changes, ...impact.cancels]) } };
+}
+/** Carries one date's changes to the following or all dates that have not ended. With `preview` nothing is written. */
+export async function saveEventSeries(db: Database, user: string, tenantId: string, id: string, raw: unknown) {
+  const { preview: asking, ...input } = eventSeriesSaveInput.parse(raw);
+  if (asking) return preview(db, user, tenantId, id, "update", input);
+  const result = await operateSeries<SeriesChange>(db, user, tenantId, id, "update", input);
+  if (result.outcome === "full") return { outcome: "full" as const };
+  const change = resultData(result);
+  await copyServingTimes(db, user, tenantId, change.created);
+  return { outcome: "ok" as const, ...change };
+}
+export async function transitionEventSeries(db: Database, user: string, tenantId: string, id: string, raw: unknown) {
+  const input = eventSeriesAction.parse(raw);
+  if (input.action === "cancel" && input.preview) return preview(db, user, tenantId, id, "cancel", { version: input.version, scope: input.scope });
+  if (input.action === "rsvp") return resultData(await operateSeries<{ answered: number; full: number }>(db, user, tenantId, id, "rsvp_all", { state: input.state }));
+  if (input.action === "extend") {
+    const made = resultData(await operateSeries<{ created: string[] }>(db, user, tenantId, id, "extend"));
+    await copyServingTimes(db, user, tenantId, made.created);
+    return made;
+  }
+  const { action, ...body } = input;
+  return resultData(await operateSeries<SeriesChange>(db, user, tenantId, id, action, body));
+}
+/** Makes the dates that have come due for every repeating event of the ministry. Run when a manager opens the events list; nothing is scheduled. */
+export async function extendAllSeries(db: Database, user: string, tenantId: string) {
+  if (!eventsEnabled()) return;
+  const made = resultData(await operateSeries<{ created: string[] }>(db, user, tenantId, null, "extend_all"));
+  await copyServingTimes(db, user, tenantId, made.created);
+}
+/** The public page listing and the community placements are set for a series, not for one of its dates. Does nothing for a single event. */
+export async function shareWithSeries(db: Database, user: string, tenantId: string, id: string, what: "listing" | "communities") {
+  const result = await operateSeries<unknown>(db, user, tenantId, id, "share", { what });
+  if (result.outcome !== "not_found") resultData(result);
+}
+
 export async function rsvpEvent(db: Database, user: string, tenantId: string, id: string, raw: unknown) {
   const input = z.object({ state: rsvpState, expectedVersion: version }).strict().parse(raw);
   const result = await operate<EventRecord>(db, user, tenantId, id, "rsvp", input);

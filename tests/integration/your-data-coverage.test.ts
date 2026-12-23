@@ -440,6 +440,8 @@ const tablesWithoutClassifiedUserColumns = [
   "community_email_feedback_grants",
   "community_event_links",
   "event_public_pages",
+  // The rule of a repeating event (how often, until when); no person.
+  "event_series",
   "community_event_replays",
   "community_harvest_report_quotas",
   "community_live_donation_links",

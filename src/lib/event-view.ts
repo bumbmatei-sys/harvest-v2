@@ -1,4 +1,5 @@
 import { isSameMonth } from "date-fns";
+import type { SeriesFrequency } from "./event-series";
 
 /** Event as the Events API returns it (see src/server/events.ts). Times are instants; `timeZone` is where the event happens. */
 export type EventState = "going" | "maybe" | "not_going" | "waitlisted";
@@ -10,6 +11,8 @@ export type EventItem = {
   coverFileId?: string | null;
   /** Where it happens (a place or an online note); returned by the same read, so it follows the same visibility as the event. */
   location?: string | null;
+  /** Set when this event is one date of a repeating one (0302). */
+  series?: { id: string; frequency: SeriesFrequency; until: string | null; changed: boolean } | null;
 };
 export type EventPhase = "draft" | "cancelled" | "ended" | "live" | "upcoming";
 

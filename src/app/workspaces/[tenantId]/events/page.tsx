@@ -4,7 +4,7 @@ import { Plus } from "lucide-react";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
-import { listEvents } from "@/server/events";
+import { extendAllSeries, listEvents } from "@/server/events";
 import { orNotFound, requireEvents, serverNow, upcomingRange } from "@/server/event-page";
 import { AccessError, can } from "@/server/permissions";
 import { unifiedNavEnabled } from "@/server/unified-nav";
@@ -30,6 +30,8 @@ export default async function WorkspaceEventsPage({ params, searchParams }: Prop
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
   const workspace = await getWorkspace(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!workspace || !can(workspace.role, "communities:manage")) return <AccessState />;
+  // Repeating events: the dates that have come due are made when a manager looks at the list.
+  await orNotFound(extendAllSeries(getDb(), session.user.id, tenantId));
   const now = serverNow(), view = parseEventsView(query.view), month = parseMonth(query.month, new Date(now)), date = parseDate(query.date, new Date(now));
   const filter = view === "list" ? parseEventsFilter(query.filter) : "upcoming";
   // The unified phone lists everything until a filter is picked from ••• (chips All / Recent); desktop and the earlier menu keep Upcoming.
