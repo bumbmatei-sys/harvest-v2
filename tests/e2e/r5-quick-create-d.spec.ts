@@ -53,7 +53,7 @@ test("Quick create: task, event, community, course and fundraiser drawers save d
   await task.getByLabel("Priority").selectOption("high");
   await task.getByLabel("Notes").fill("Ask about chairs.");
   await audit(page, "quick-task");
-  await task.getByRole("button", { name: "Save task" }).click();
+  await task.getByRole("button", { name: "Create task" }).click();
   await expect(task).toBeHidden();
   await expect(page.getByText("Task added")).toBeVisible();
   const tasks = await get<{ tasks: { title: string; priority: string; assigneeName?: string | null }[] }>("crm/tasks");
@@ -125,9 +125,9 @@ test("Quick create: task, event, community, course and fundraiser drawers save d
   });
   const again = await open("task");
   await again.getByLabel("Title").fill("Lost task");
-  await again.getByRole("button", { name: "Save task" }).click();
+  await again.getByRole("button", { name: "Create task" }).click();
   await expect(again.getByRole("alert")).toContainText("may already be saved");
-  await expect(again.getByRole("button", { name: "Save task" })).toBeDisabled();
+  await expect(again.getByRole("button", { name: "Create task" })).toBeDisabled();
   expect(posts).toBe(1);
   await page.unroute("**/crm/tasks");
 
