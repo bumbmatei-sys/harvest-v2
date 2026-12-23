@@ -108,7 +108,7 @@ test("a person: welcome, the five pages, code, profile, then Home; back and relo
   } finally { await context.close(); }
 });
 
-test("a ministry: eight pages, profile, type, goal, name with logo and free address, plan, then its Home", async ({ browser }) => {
+test("a ministry: seven pages, profile, type, goal, name with logo and free address, plan, then its Home", async ({ browser }) => {
   test.setTimeout(900_000);
   await mkdir(shots, { recursive: true });
   const email = `ministry-${randomUUID().slice(0, 8)}@example.test`, { context, page } = await visitor(browser, email);
@@ -116,7 +116,7 @@ test("a ministry: eight pages, profile, type, goal, name with logo and free addr
   try {
     await page.goto("/welcome");
     await page.getByRole("button", { name: /For my ministry/ }).click();
-    for (let index = 1; index <= 8; index++) {
+    for (let index = 1; index <= 7; index++) {
       await expect(page.locator("[data-onboarding='tour'] h1")).toBeVisible();
       if (index === 1) await wholePhone(page);
       await shot(page, `tour-ministry-${index}`);

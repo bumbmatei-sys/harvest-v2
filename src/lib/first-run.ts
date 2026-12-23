@@ -5,18 +5,19 @@ import type { Audience } from "./audience";
  * each choice pictures. Pure, so the browser and the tests share one source. Copy lives in messages (Onboarding); pictures in public/onboarding.
  */
 export const personalSlides = ["bible", "churches", "community", "course", "serving"] as const;
-export const ministrySlides = ["home", "person", "finances", "planner", "page", "products", "community", "browser"] as const;
-export type Shot = typeof personalSlides[number] | typeof ministrySlides[number] | "event" | "project" | "newsletter" | "fundraiser" | "giving";
+/** The social planner's page joins when its week view is in the app; until then seven true pages. */
+export const ministrySlides = ["home", "person", "finances", "page", "products", "community", "browser"] as const;
+export type Shot = typeof personalSlides[number] | typeof ministrySlides[number] | "event" | "people" | "followups" | "giving" | "budget" | "course";
 
 export const typeIds = ["church", "evangelist", "missionary", "ministry", "creator", "other"] as const;
 export type TypeId = typeof typeIds[number];
 /** Evangelist and Missionary share one stored type; "Something else" stores none (the type is optional). */
 export const typeAudience: Record<TypeId, Audience | null> = { church: "church", evangelist: "evangelist_missionary", missionary: "evangelist_missionary", ministry: "ministry_nonprofit", creator: "creator", other: null };
-export const typeShots: Record<TypeId, Shot> = { church: "event", evangelist: "project", missionary: "newsletter", ministry: "fundraiser", creator: "course", other: "home" };
+export const typeShots: Record<TypeId, Shot> = { church: "people", evangelist: "followups", missionary: "giving", ministry: "budget", creator: "course", other: "home" };
 
 export const goalIds = ["connect", "events", "giving", "community"] as const;
 export type GoalId = typeof goalIds[number];
-export const goalShots: Record<GoalId, Shot> = { connect: "person", events: "event", giving: "giving", community: "community" };
+export const goalShots: Record<GoalId, Shot> = { connect: "person", events: "event", giving: "finances", community: "community" };
 
 /** First-run steps, in order. */
 export const steps = ["welcome", "tour", "email", "verify", "profile", "type", "goal", "name", "plan"] as const;

@@ -17,7 +17,7 @@ describe("first-run onboarding data (docs/design/reference/onboarding-new)", () 
 
   it("has a five-page personal tour and an eight-page ministry tour, with copy for every page and choice", () => {
     expect(personalSlides).toHaveLength(5);
-    expect(ministrySlides).toHaveLength(8);
+    expect(ministrySlides).toHaveLength(7);
     for (const id of personalSlides) expect(copy.tour.personal[id].title, id).toBeTruthy();
     for (const id of ministrySlides) expect(copy.tour.ministry[id].title, id).toBeTruthy();
     for (const id of typeIds) expect(copy.type.types[id], id).toBeTruthy();

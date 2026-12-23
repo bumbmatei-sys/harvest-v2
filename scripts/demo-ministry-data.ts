@@ -108,15 +108,17 @@ export type DemoAdmin = { query(text: string, values?: unknown[]): Promise<unkno
  * ministry with the demo name, so a second run adds nothing. `admin`, when given (a privileged connection to the same local test database), only
  * back-dates the demo people's added dates.
  */
-export async function seedDemoMinistry(db: Database, ownerId: string, options: { now?: Date; admin?: DemoAdmin; slugSuffix?: string; ministry?: { name: string; audience: Audience } } = {}): Promise<DemoSummary> {
+export async function seedDemoMinistry(db: Database, ownerId: string, options: { now?: Date; admin?: DemoAdmin; slugSuffix?: string; ministry?: { name: string; audience: Audience }; /** Pictures shown to people (onboarding): "Hope Church", everyday addresses and no words about demos. */ presentation?: boolean } = {}): Promise<DemoSummary> {
   const now = options.now ?? new Date();
-  const ministry = options.ministry ?? { name: DEMO_MINISTRY, audience: "church" as const };
+  const shown = options.presentation === true, say = (plain: string, demo: string) => (shown ? plain : demo);
+  const organization = (name: string) => (shown && name === "Hope Church" ? "Riverside Chapel" : name);
+  const ministry = options.ministry ?? { name: say("Hope Church", DEMO_MINISTRY), audience: "church" as const };
   const existing = (await listWorkspaces(db, ownerId)).filter((row) => row.name === ministry.name && row.createdBy === ownerId);
   if (existing.length) throw new Error("DEMO_SEED_ALREADY_SEEDED");
   const tenant = (await createWorkspace(db, ownerId, ministry.name, ministry.audience, "UTC")).tenantId;
 
   // A second staff member, so assigned tasks raise real notifications for the owner.
-  await db.insert(users).values({ ...demoAdmin, emailVerified: true }).onConflictDoNothing({ target: users.id });
+  await db.insert(users).values({ ...demoAdmin, name: say("Ruth Bell", demoAdmin.name), emailVerified: true }).onConflictDoNothing({ target: users.id });
   const members = await withTenant(db, ownerId, tenant, "workspace:read", (tx, tenantId) =>
     tx.select({ userId: workspaceMembers.userId }).from(workspaceMembers).where(eq(workspaceMembers.tenantId, tenantId)));
   if (!members.some((row) => row.userId === demoAdmin.id)) await putMember(db, ownerId, tenant, demoAdmin.email, "admin");
@@ -124,11 +126,12 @@ export async function seedDemoMinistry(db: Database, ownerId: string, options: {
   // People: tags are a ministry-defined multi-select field (Harvest has no built-in tags), organizations are CRM organizations.
   const field = await createFieldDefinition(db, ownerId, tenant, { objectType: "person", label: "Tags", key: "tags", type: "multi_select", options: demoTags.map((tag) => ({ ...tag })) });
   const organizations = new Map<string, string>();
-  for (const name of demoOrganizations) organizations.set(name, (await createCompany(db, ownerId, tenant, { name, domain: "" })).id);
+  for (const name of demoOrganizations) organizations.set(name, (await createCompany(db, ownerId, tenant, { name: organization(name), domain: "" })).id);
   const people: { id: string; name: string }[] = [];
   for (const [index, person] of demoPeople.entries()) {
     const company = person.organization ? organizations.get(person.organization) : undefined;
-    const created = await createContact(db, ownerId, tenant, { name: person.name, email: person.email, ...(company ? { companyId: company } : {}) }) as { id: string; version: number };
+    const created = await createContact(db, ownerId, tenant, { name: person.name, email: shown ? `${person.name.toLowerCase().replace(/[^a-z]+/g, ".")}@example.com` : person.email, ...(company ? { companyId: company } : {}),
+      ...(shown && person.name === "Daniel Stan" ? { phone: "+447700900123", social: "@danielstan" } : {}) }) as { id: string; version: number };
     people.push({ id: created.id, name: person.name });
     if (person.tag) await patchRecordFields(db, ownerId, tenant, "person", created.id, { values: { [field.key]: [person.tag] }, version: created.version });
     if (person.starred) await setContactStar(db, ownerId, tenant, created.id, { starred: true });
@@ -144,13 +147,13 @@ export async function seedDemoMinistry(db: Database, ownerId: string, options: {
   }
 
   // Giving: one fund with gifts on most days of the last sixty, so the weekly trend line draws.
-  let fund = await createFundraising(db, ownerId, tenant, { title: "General fund", summary: "Demo fund for screenshots.", goalCents: "1500000", currency: "EUR" }, `demo-${tenant}-fund`);
+  let fund = await createFundraising(db, ownerId, tenant, { title: "General fund", summary: say("Everyday giving for the work of the church.", "Demo fund for screenshots."), goalCents: "1500000", currency: "EUR" }, `demo-${tenant}-fund`);
   if (fund.status === "draft") fund = await updateFundraising(db, ownerId, tenant, fund.id, { version: fund.version, action: "open" });
   let gifts = 0;
   for (let offset = 59; offset >= 0; offset -= 2) {
     const supporter = people[(offset * 7) % people.length];
     const amount = 2500 + ((offset * 1337) % 9) * 1250 + (offset < 20 ? 2500 : 0);
-    await recordGift(db, ownerId, tenant, fund.id, { amountCents: String(amount), giftDate: day(now, -offset), contactId: supporter.id, methodLabel: "Bank transfer (demo)", confirmed: true },
+    await recordGift(db, ownerId, tenant, fund.id, { amountCents: String(amount), giftDate: day(now, -offset), contactId: supporter.id, methodLabel: say("Bank transfer", "Bank transfer (demo)"), confirmed: true },
       `demo-${tenant}-gift-${offset}`);
     gifts++;
   }
@@ -161,11 +164,11 @@ export async function seedDemoMinistry(db: Database, ownerId: string, options: {
   for (const spec of demoCommunities) {
     const slug = `${spec.slug}-${suffix}`;
     const community = await createCommunity(db, ownerId, tenant, { name: spec.name, slug, tagline: spec.tagline });
-    const current = await updateCommunity(db, ownerId, tenant, community.id, { version: community.version, visibility: "unlisted", allowOpen: true, description: `${spec.tagline} Demo community; every person and message here is invented.` });
+    const current = await updateCommunity(db, ownerId, tenant, community.id, { version: community.version, visibility: "unlisted", allowOpen: true, description: shown ? spec.tagline : `${spec.tagline} Demo community; every person and message here is invented.` });
     await publishCommunity(db, ownerId, tenant, community.id, { version: current.version, published: true });
     const category = (await listCategories(db, ownerId, tenant, community.id))[0].id;
     for (const title of ["Welcome to the community", "This week's prayer and praise"]) {
-      await savePost(db, ownerId, slug, { categoryId: category, title, body: doc(`${title}. Demo text for screenshots.`) });
+      await savePost(db, ownerId, slug, { categoryId: category, title, body: doc(shown ? (title.startsWith("Welcome") ? "So glad you are here. Tell us your name and one thing we can pray for." : "What has God done this week? Share it, and bring your requests.") : `${title}. Demo text for screenshots.`) });
       posts++;
     }
   }
@@ -190,7 +193,7 @@ export async function seedDemoMinistry(db: Database, ownerId: string, options: {
   for (const [index, event] of [{ title: "Evening prayer", ...laterToday(now) },
     { title: "Sunday gathering", startsAt: at(now, 3, 17), endsAt: at(now, 3, 19) }, { title: "Christmas concert", startsAt: at(now, 18, 18), endsAt: at(now, 18, 20) }].entries()) {
     const id = demoUuid(`event-${tenant}-${index}`);
-    const saved = await saveEvent(db, ownerId, tenant, id, { version: 0, title: event.title, description: "Demo event for screenshots.", timeZone: "UTC", startsAt: event.startsAt, endsAt: event.endsAt, capacity: 120, location: "Main hall (demo)" });
+    const saved = await saveEvent(db, ownerId, tenant, id, { version: 0, title: event.title, description: say("Everyone is welcome. Bring a friend.", "Demo event for screenshots."), timeZone: "UTC", startsAt: event.startsAt, endsAt: event.endsAt, capacity: 120, location: "Main hall (demo)" });
     if (saved.outcome !== "ok") throw new Error("DEMO_SEED_STEP_FAILED:event");
     await transitionEvent(db, ownerId, tenant, id, { action: "publish", version: saved.event.version });
     events++;
