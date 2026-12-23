@@ -54,6 +54,29 @@ test("new link: a draft form is made from the picker, and no guest can reach it"
   expect(live.status()).toBe(200);
 });
 
+test("phone new link: the drawer makes a project from its picker and keeps the typed name", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/connect/links`);
+  await page.locator("[data-list-add]").first().evaluate((button) => (button as HTMLElement).click());
+  const drawer = page.locator('[data-slot=phone-sheet][data-quick-create="link"]');
+  await drawer.getByLabel("Internal name").fill("Foyer poster");
+  await expect(drawer.getByLabel("Public title")).toBeHidden();
+  await drawer.getByRole("combobox", { name: "Project" }).click();
+  await page.locator("[data-create-new]").click();
+  const named = page.getByRole("dialog", { name: "New project" });
+  await named.getByLabel("Project name").fill("Autumn outreach");
+  await named.getByRole("button", { name: "Create project" }).click();
+  await expect(named).toHaveCount(0);
+  await expect(drawer.getByRole("combobox", { name: "Project" })).toContainText("Autumn outreach");
+  await expect(drawer.getByLabel("Internal name")).toHaveValue("Foyer poster");
+  await drawer.getByRole("button", { name: "Create draft" }).click();
+  await expect(drawer).toHaveCount(0);
+  await expect(page.locator("[data-link-row]")).toHaveCount(1);
+});
+
 test("landing page: a draft community is made from the picker, and no guest sees it", async ({ page }) => {
   test.setTimeout(300_000);
   const { tenant, campaign, api } = await ministry(page);

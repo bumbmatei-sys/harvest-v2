@@ -2948,18 +2948,14 @@
     "responsesNotice": "Response forms aren't available yet. Published links show the welcome page and free resources only.",
     "create": "New link",
     "createTitle": "New QR link",
-    "createDescription": "Starts as a draft. Nothing is public until an owner or admin publishes it.",
     "label": "Internal name",
-    "labelHelp": "For your team only, for example the night, venue or screen. Never shown publicly.",
     "publicTitle": "Public title",
-    "publicTitleHelp": "Optional. Shown above the welcome on the public page once published. Don't include personal details.",
+    "publicTitleHelp": "Shown on the public page. Don't include personal details.",
     "locale": "Language",
-    "localeHelp": "More languages appear here once their reviewed translations exist.",
     "locales": {
       "en": "English"
     },
     "form": "Response form",
-    "formHelp": "Optional. Responses stay off until response forms are available.",
     "resourcesOnly": "None: welcome and resources only",
     "formOption": "{name} (version {version})",
     "cancel": "Cancel",
@@ -3068,7 +3064,8 @@
     "noFormMatch": "No forms match.",
     "formDraftOption": "{name} (draft)",
     "checkFormDraft": "Add the privacy notice and publish the form",
-    "checkFormOff": "Forms are not switched on yet"
+    "checkFormOff": "Forms are not switched on yet",
+    "formDraftNote": "Add its privacy notice before the link goes live."
   },
   "Intake": {
     "unavailable": "This response form is unavailable. Free resources are still available.",
@@ -16372,9 +16369,9 @@
     },
     "untitled": "Untitled link",
     "linkCaption": "{address} · {campaign}",
-    "campaign": "Campaign",
-    "chooseCampaign": "Choose a campaign",
-    "noCampaigns": "Create a campaign first",
+    "campaign": "Project",
+    "chooseCampaign": "Choose a project",
+    "noCampaigns": "No projects match.",
     "detailTitle": "Connection link",
     "details": "Details",
     "linkSettings": "Link settings",
@@ -16419,7 +16416,11 @@
     "keepsUntil": "Kept until",
     "privateNote": "Names, contact details and answers stay private.",
     "followUpCount": "{count, plural, one {# case} other {# cases}}",
-    "followUpCountMore": "{count}+ cases"
+    "followUpCountMore": "{count}+ cases",
+    "searchCampaigns": "Search projects",
+    "newCampaign": "New project",
+    "campaignName": "Project name",
+    "createCampaign": "Create project"
   },
   "ChurchReferrals": {
     "title": "Referrals",

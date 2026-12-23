@@ -73,6 +73,7 @@ test("HC-03: organizer lifecycle, exports and guest revocation in a real browser
   const dialog = page.getByRole("dialog", { name: "New QR link" });
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("Internal name").fill("Night 1 · main screen");
+  await dialog.getByRole("button", { name: "More details" }).click();
   await dialog.getByLabel("Public title").fill("Harvest Night (synthetic)");
   await axe(page, "admin-create-dialog");
   await page.screenshot({ path: `${evidence}/admin-create-dialog.png` });
