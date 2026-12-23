@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
-import { ArrowLeft, QrCode } from "lucide-react";
+import { Info, ArrowLeft, QrCode } from "lucide-react";
 import { getDb } from "@/db/client";
 import { getCampaign } from "@/server/campaigns";
 import { pageSession } from "@/server/page-session";
@@ -133,7 +133,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
     {!archived && workspace && <LinkedRecords tenantId={tenantId} campaignId={campaignId} />}
     {fundraising && <CampaignFundraisingCard tenantId={tenantId} campaignId={campaignId} campaignName={campaign.name} {...fundraising} canManage={!archived && can(workspace!.role, "fundraising:manage")} />}
     {checklist && <CampaignChecklist tenantId={tenantId} campaignId={campaignId} initial={checklist} />}
-    <Card><CardHeader><CardTitle>{t("details")}</CardTitle></CardHeader><CardContent>
+    <Card><CardHeader><CardTitle className="flex items-center gap-2"><Info className="size-4 text-muted-foreground" aria-hidden="true" />{t("details")}</CardTitle></CardHeader><CardContent>
       <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{details.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 break-words text-sm">{value}</dd></div>)}</dl>
       {campaign.mission && <div className="mt-4"><h2 className="text-xs text-muted-foreground">{t("mission")}</h2><p className="mt-1 whitespace-pre-wrap break-words text-sm">{campaign.mission}</p></div>}
     </CardContent></Card>
