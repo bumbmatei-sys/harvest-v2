@@ -784,7 +784,8 @@
     "progress": "Progress",
     "completed": "Completed",
     "currentStep": "Current step",
-    "upcoming": "Upcoming"
+    "upcoming": "Upcoming",
+    "attention": "Needs attention"
   },
   "SidePane": {
     "openInPane": "Open {name} in side pane",
@@ -811,9 +812,6 @@
     "editing": "Editing {title}",
     "backTo": "Back to {label}",
     "home": "Home",
-    "stepOf": "Step {current} of {total}",
-    "stepBarLabel": "Step {current} of {total}: {label}. Show all steps",
-    "allSteps": "All steps",
     "stepDone": "Done",
     "stepAttention": "Needs attention",
     "stepTodo": "Not started",
@@ -833,8 +831,7 @@
     "phone": "Phone width",
     "desktop": "Desktop width",
     "editThis": "Edit this",
-    "closePreview": "Close preview",
-    "closeSteps": "Close"
+    "closePreview": "Close preview"
   },
   "ComponentsWizardLayout": {
     "back": "Back",
@@ -11423,7 +11420,7 @@
         "title": "Who can open this",
         "choiceLabel": "Who can open it",
         "choices": {
-          "public": "Public: shown in the catalogue",
+          "public": "Public: shown in the catalog",
           "unlisted": "Link only: anyone with the link",
           "community": "Community members: the communities you choose",
           "draft": "Back to draft: nobody"
@@ -11613,7 +11610,11 @@
         "preparing": "Preparing",
         "uploading": "Uploading",
         "verifying": "Checking the file"
-      }
+      },
+      "actions": "Actions for {name}",
+      "removeShort": "Remove",
+      "moveDownShort": "Move down",
+      "moveUpShort": "Move up"
     },
     "cover": {
       "label": "Cover image",
@@ -12693,7 +12694,7 @@
     "card": {
       "title": "List in Discover",
       "switch": "List in Discover",
-      "material": "Changing the name, summary, category, language, price, host or audience sends an approved listing back to review.",
+      "material": "Changing its public details sends it back to review.",
       "optOut": "Turning it off removes it from Discover at once.",
       "category": "Category",
       "language": "Language",
