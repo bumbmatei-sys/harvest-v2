@@ -7,6 +7,11 @@ LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 DECLARE wanted text[] := p_person || pg_catalog.string_to_array(p_key, ',');
 BEGIN
   IF p_kind !~ '^own_[a-z_]+_deleted$' THEN RAISE EXCEPTION 'restore journal: kind % is not an own-item kind', p_kind; END IF;
+  -- One table per kind (0305): replay keeps one table for each.
+  IF EXISTS (SELECT FROM pg_catalog.pg_trigger t WHERE t.tgfoid = 'public.restore_journal_trigger()'::regprocedure
+      AND pg_catalog.split_part(pg_catalog.encode(t.tgargs, 'escape'), '\000', 1) = p_kind) THEN
+    RAISE EXCEPTION 'restore journal: kind % is already recorded', p_kind;
+  END IF;
   IF (SELECT count(*) FROM pg_catalog.pg_attribute WHERE attrelid = p_table AND attname = ANY (wanted) AND NOT attisdropped) <> pg_catalog.cardinality(wanted) THEN
     RAISE EXCEPTION 'restore journal: % lacks one of %', p_table, wanted;
   END IF;

@@ -102,6 +102,10 @@ it("takes a new kind of own item with one line, which replay reads back from the
   await f.admin.query("delete from later_item where user_id = $1", [owner]);
   expect(await written()).toEqual([row("own_later_item_deleted", { scope_id: owner, subject_id: item })]);
   await expect(f.admin.query("select public.restore_journal_own('public.later_item', 'item_removed')")).rejects.toThrow("not an own-item kind");
+  // One table per kind, and never the message kind, which replay handles itself. later_item's kind is taken too.
+  for (const kind of ["own_later_item_deleted", "own_note_deleted", "own_message_deleted"]) {
+    await expect(f.admin.query(`select public.restore_journal_own('public.personal_pins', '${kind}', 'user_id', 'item_id')`), kind).rejects.toThrow("is already recorded");
+  }
   await f.admin.query("drop table later_item");
 });
 

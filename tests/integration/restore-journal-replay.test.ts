@@ -18,6 +18,7 @@ import { createContact, eraseContact, recordConsent } from "@/server/contacts";
 import { mergeContacts } from "@/server/crm-merge";
 import { setContactRestriction } from "@/server/crm-restrictions";
 import { writeNote } from "@/server/personal-notes";
+import { writePrayer } from "@/server/personal-prayers";
 import { openBatch } from "@/server/restore-journal/crypto";
 import { directoryStore, exportJournal } from "@/server/restore-journal/export";
 import { assertConnectionHost, markRestoredCopy, replayJournal, rowsToReplay } from "@/server/restore-journal/replay";
@@ -37,6 +38,8 @@ const withdrawnReferral = "11111111-1111-4111-8111-111111111111", erasedReferral
 let copy: Pool, look: Pool, copyName: string, restorePoint: Date;
 let chained: string, gone: string, granted: string, limited: string, kept: string, noteId: string, sourceId: string, lateGrant: string;
 let batches: JournalBatch[];
+// Notes and prayers of an account that stays: one of each is deleted afterwards, one of each is not.
+let staying: { deletedNote: string; keptNote: string; deletedPrayer: string; keptPrayer: string };
 
 const person = async (name: string) => (await createContact(f.db, owner, tenant, { name }));
 const consent = (contact: string, status: "granted" | "withdrawn") =>
@@ -94,6 +97,10 @@ beforeAll(async () => {
   await consent(lateGrant, "granted");
   chained = (await person("Synthetic chained")).id;
   noteId = (await writeNote(f.db, leaver, { action: "note", title: "Synthetic", body: "Synthetic private note" }) as { id: string }).id;
+  const note = async (title: string) => (await writeNote(f.db, visitor, { action: "note", title, body: "Synthetic" }) as { id: string }).id;
+  const prayer = async (title: string) => (await writePrayer(f.db, visitor, { action: "create", title, body: "Synthetic" }) as { id: string }).id;
+  staying = { deletedNote: await note("Synthetic goes"), keptNote: await note("Synthetic stays"),
+    deletedPrayer: await prayer("Synthetic goes"), keptPrayer: await prayer("Synthetic stays") };
   // Withdrawn, then granted again the same day: the copy's newest word is "yes".
   flip = (await person("Synthetic changes their mind")).id;
   await consent(flip, "withdrawn");
@@ -153,6 +160,8 @@ beforeAll(async () => {
   await moderateMember(f.db, owner, slug, { userId: visitor, action: "ban" });
   await removeMember(f.db, owner, tenant, member);
   await writeNote(f.db, leaver, { action: "delete", id: noteId, version: 1 });
+  await writeNote(f.db, visitor, { action: "delete", id: staying.deletedNote, version: 1 });
+  await writePrayer(f.db, visitor, { action: "delete", id: staying.deletedPrayer, version: 1 });
   await deleteMyAccount(f.db, leaver, new Date(), { confirm: "DELETE" }, null);
 
   const later = directoryStore(join(root, "later"));
@@ -231,6 +240,10 @@ it("does every act again, blocks nothing and leaves row security as it was", asy
   expect(await inCopy("select status from community_memberships where user_id = $1", [visitor])).toEqual([{ status: "banned" }]);
   expect(await inCopy("select 1 from workspace_members where user_id in ($1, 'restore-replay')", [member])).toEqual([]);
   expect(await inCopy("select 1 from personal_notes where id = $1", [noteId])).toEqual([]);
+  // Deleted by someone whose account stays: only what they deleted is gone.
+  expect(result.applied).toMatchObject({ own_note_deleted: expect.any(Number), own_prayer_deleted: 1 });
+  expect(await inCopy("select id from personal_notes where user_id = $1", [visitor])).toEqual([{ id: staying.keptNote }]);
+  expect(await inCopy("select id from personal_prayers where user_id = $1", [visitor])).toEqual([{ id: staying.keptPrayer }]);
   expect(await inCopy("select name, email from users where id = $1", [leaver])).toEqual([{ name: "", email: expect.stringMatching(/^deleted-.*@deleted\.invalid$/) }]);
   // Withdrawn again after a same-day grant: the newest word is "no".
   expect(await inCopy("select status from contact_consents where contact_id = $1 order by recorded_at desc, occurred_at desc limit 1", [flip])).toEqual([{ status: "withdrawn" }]);
