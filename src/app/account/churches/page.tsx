@@ -15,7 +15,6 @@ import { toolHeaderClass, toolMainClass } from "@/components/personal/tool-scree
 import { cn } from "@/lib/utils";
 import { DirectorySwitch } from "@/components/directory-switch";
 import { ministerDirectoryEnabled } from "@/server/minister-profile";
-import { pinsOf } from "@/lib/church-pins";
 import { ChurchesScreen } from "@/components/churches/churches-screen";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +34,6 @@ export default async function Churches() {
       ministryId: church.ministryId, name: church.name, following: church.following,
       denomination: typeof church.fields.tradition === "string" ? church.fields.tradition : "",
       places: church.locations.flatMap((location) => [location.city, location.region ?? ""]),
-      pins: pinsOf(church.locations),
     }))} />
   </DiscoverFrame>;
 }

@@ -20,7 +20,6 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { useApplicationSettings } from "@/components/personal/application-settings";
 import { ToolRow, ToolRows, ToolScreen } from "@/components/personal/tool-screen";
-import { pinsOf } from "@/lib/church-pins";
 import { hasStreets } from "@/lib/map-style";
 import { denominations } from "@/lib/ministry-profile";
 import { notify } from "@/lib/toast";
@@ -34,7 +33,7 @@ const world: Box = { west: -180, south: -90, east: 180, north: 90 };
 const pages = 4;
 
 /** What a row and the search need, and nothing else of the church's profile is sent to the page. */
-export type ChurchRow = { ministryId: string; name: string; following: boolean; denomination: string; places: string[]; /** The public venues with a point, [longitude, latitude]. */ pins: [number, number][] };
+export type ChurchRow = { ministryId: string; name: string; following: boolean; denomination: string; places: string[] };
 type Nearby = { ministryId: string; name: string; distanceKm: number | null; fields: { tradition?: unknown }; locations: { city: string; region: string | null }[] };
 /** A button that lies on the map: solid in light and dark, like the zoom buttons. */
 const onMap = "border border-border bg-background shadow-soft hover:bg-accent dark:bg-background dark:hover:bg-accent";
@@ -44,6 +43,21 @@ const coarse = (value: number) => Math.round(value * 1000) / 1000;
 /** The "within" choices, in the person's own unit. */
 const radii = (miles: boolean) => (miles ? [5, 15, 50].map((value) => value * 1.609344) : [10, 25, 100]);
 const usesMiles = () => /-(US|GB|LR|MM)\b/.test(typeof navigator === "undefined" ? "" : navigator.language);
+
+type Spot = { ministryId: string; latitude: number; longitude: number };
+/**
+ * Where the churches a search matches are. The directory's own points for the whole world (a town finds its church too); where there are too many
+ * to give one by one, the points of the churches with that name.
+ */
+async function spots(name: string, narrowed: Narrowed) {
+  for (const only of [null, name]) {
+    const response = await fetch("/api/public/churches/map", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ area: world, name: only, ...narrowed }) }).catch(() => null);
+    if (!response?.ok) return [];
+    const { points } = await response.json() as { points: Spot[] };
+    if (points.length) return points;
+  }
+  return [];
+}
 
 /** Kilometres from the straight line, in the unit of the person's region. */
 function distance(km: number, locale: string) {
@@ -84,6 +98,7 @@ export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /*
   // The filters are asked of the database: the list then holds what it answers, and the map's marks the same.
   const [narrowed, setNarrowed] = useState<Narrowed>({}), [matched, setMatched] = useState<Nearby[] | null>(null);
   const [filtering, setFiltering] = useState(false), fromList = useRef(false), asking = useRef(0);
+  const [placed, setPlaced] = useState<{ name: string; points: Spot[] } | null>(null);
   const style = useMapStyle();
   const map = !!style && hasStreets(style) && !failed;
 
@@ -91,13 +106,19 @@ export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /*
   // Typing waits a moment; then the map moves to what was found. Searching an area takes that back, so the map stays where it was put.
   const [sought, setSought] = useState("");
   useEffect(() => { const timer = setTimeout(() => setSought(wanted), 600); return () => clearTimeout(timer); }, [wanted]);
+  useEffect(() => {
+    if (!sought) return;
+    let stale = false;
+    void spots(sought, narrowed).then((points) => { if (!stale) setPlaced({ name: sought, points }); });
+    return () => { stale = true; };
+  }, [sought, narrowed]);
   // The first list is at most 200 churches; a nearby one beyond it joins once the person shares where they are.
   const far = new Map(close.map((church) => [church.ministryId, church.distanceKm]));
   const listed = new Set(initial.map((church) => church.ministryId));
   const extra = new Map([...close, ...(matched ?? []), ...(inArea ?? [])].map((church) => [church.ministryId, church]));
   const all: ChurchRow[] = [...initial, ...[...extra.values()].filter((church) => !listed.has(church.ministryId)).map((church) => ({
     ministryId: church.ministryId, name: church.name, following: false, denomination: typeof church.fields.tradition === "string" ? church.fields.tradition : "",
-    places: church.locations.flatMap((location) => [location.city, location.region ?? ""]), pins: pinsOf(church.locations),
+    places: church.locations.flatMap((location) => [location.city, location.region ?? ""]),
   }))];
   const narrowedBy = Object.keys(narrowed).length;
   const held = inArea ?? (narrowedBy ? matched ?? [] : null);
@@ -107,7 +128,9 @@ export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /*
     && (radius === null || (far.get(church.ministryId) ?? Infinity) <= radius)
     && (!wanted || [church.name, ...church.places].some((value) => value.toLocaleLowerCase().includes(wanted))))
     .sort((a, b) => (far.get(a.ministryId) ?? Infinity) - (far.get(b.ministryId) ?? Infinity));
-  const found = wanted && wanted === sought ? shown.flatMap((church) => church.pins) : null;
+  const inList = new Set(shown.map((church) => church.ministryId));
+  const found = wanted && wanted === sought && placed?.name === sought
+    ? placed.points.filter((point) => inList.has(point.ministryId)).map((point): [number, number] => [point.longitude, point.latitude]) : null;
   const open = (id: string) => router.push(`/account/churches/${id}`);
 
   function locate() {
