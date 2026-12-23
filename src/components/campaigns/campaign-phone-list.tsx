@@ -52,7 +52,7 @@ export function CampaignPhoneList({ rows, root, total, completed = false, planni
 
   return <div {...phoneListFlat} className="space-y-3" data-density="compact" data-campaigns-list="">
     <div {...phoneListFlat} className="flex flex-wrap items-center gap-2">
-      <div {...phoneListSlot("lead")} className="relative lg:w-72"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+      <div {...phoneListSlot("lead")} className="relative lg:w-48 xl:w-72"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("searchProjects")} placeholder={t("searchProjects")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
       <div {...phoneListSlot("chips")} className="min-w-0 lg:flex-1"><ChipRow label={t("statusTabs")} labelHidden className="mx-0 px-0"
         chips={[...chips.map((key) => ({ id: key, label: key === "all" ? t("all") : t(`statuses.${key}`), active: !completed && !planning && view === key, ...(completed || planning ? { href: root } : { onSelect: () => setView(key) }) })),
@@ -88,6 +88,7 @@ export function CampaignPhoneList({ rows, root, total, completed = false, planni
               <AppTile app={phoneAppPresentation("projects")} className="size-8 rounded-[9px] [&>svg]:size-[18px]" />
               <span className="min-w-0 flex-1"><span className="block break-words text-sm font-[550]">{campaign.name}</span>
                 <span className="text-muted-foreground block text-[13px]">{t("listRowTasks", { type: t(`types.${campaign.type}`), count: campaign.tasks })}</span></span>
+              <Badge variant="secondary" className="max-lg:hidden">{t(`statuses.${campaign.status}`)}</Badge>
               <ChevronRight className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
             </span>
             {percent !== null && <span className="mt-3 flex flex-col gap-1.5">
@@ -97,6 +98,6 @@ export function CampaignPhoneList({ rows, root, total, completed = false, planni
           </Link>
         </li>;
       })}
-    </ul></> : <EmptyState icon={Flag} solid title={needle ? t("noMatch") : rows.length ? t("noneInView") : t(total ? "emptyPage" : "phoneEmptyTitle")} />}
+    </ul></> : <EmptyState icon={Flag} solid title={needle ? t("noMatch") : rows.length ? t("noneInView") : t(total ? "emptyPage" : completed ? "emptyCompleted" : "phoneEmptyTitle")} />}
   </div>;
 }
