@@ -1,0 +1,64 @@
+import { eq, sql } from "drizzle-orm";
+import { z } from "zod";
+import type { Database } from "../db/client";
+import { ministryFirstSteps, workspaces } from "../db/schema";
+import { firstStepIds, stepPaths, type StepId } from "../lib/first-steps";
+import { AccessError } from "./permissions";
+import { message } from "../i18n/messages";
+import { withTenant } from "./tenancy";
+
+export type FirstSteps = { steps: { id: StepId; done: boolean; href: string }[] };
+
+const uuid = z.uuid();
+const manages = (role: string) => role === "owner" || role === "admin";
+
+/**
+ * The card for an owner or admin of a ministry made at the start (0348): null for anyone else, for ministries from before (no row), when hidden and when every
+ * step is done. The ticks are one query over the ministry's own records; nothing is stored.
+ */
+export function firstSteps(db: Database, userId: string, workspace: string): Promise<FirstSteps | null> {
+  return withTenant(db, userId, uuid.parse(workspace), "workspace:read", async (tx, tenantId, role) => {
+    if (!manages(role)) return null;
+    const [row] = await tx.select({ goal: ministryFirstSteps.goal, hiddenAt: ministryFirstSteps.hiddenAt, audience: workspaces.audience })
+      .from(ministryFirstSteps).innerJoin(workspaces, eq(workspaces.tenantId, ministryFirstSteps.tenantId)).where(eq(ministryFirstSteps.tenantId, tenantId));
+    if (!row || row.hiddenAt) return null;
+    const exists = (table: string, more = "") => sql.raw(`exists (select 1 from ${table} where tenant_id = '${tenantId}'${more})`);
+    const [done] = (await tx.execute<Record<StepId, boolean>>(sql`select
+      ${exists("contacts", " and erased_at is null")} as "people",
+      ${exists("form_versions", " and status = 'published'")} as "form",
+      ${exists("crm_tasks", " and contact_id is not null")} as "followUp",
+      (${exists("workspace_invitations", " and status <> 'revoked'")} or (select count(*) from workspace_members where tenant_id = ${tenantId}) > 1) as "team",
+      public.ministry_first_event(${tenantId}::uuid) as "event",
+      public.ministry_plan_count(${tenantId}::uuid, 'activeEvents') > 0 as "share",
+      ${exists("giving_methods", " and enabled")} as "ways",
+      ${exists("giving_ledger_entries", " and kind = 'gift'")} as "gift",
+      ${exists("giving_receipt_settings", " and footer <> ''")} as "receipt",
+      ${exists("communities")} as "community",
+      ${exists("community_posts", " and removed_at is null")} as "post",
+      public.ministry_plan_count(${tenantId}::uuid, 'communityMembers') > 1 as "invite",
+      ${exists("bio_pages", " and status = 'published'")} as "page",
+      ${exists("catalog_items", " and kind = 'course'")} as "course",
+      ${exists("newsletter_campaigns")} as "partners"`)).rows;
+    const steps = firstStepIds(row.goal, row.audience).map((id) => ({ id, done: Boolean(done?.[id]), href: `/workspaces/${tenantId}/${stepPaths[id]}` }));
+    return steps.every((step) => step.done) ? null : { steps };
+  });
+}
+
+/** Hidden for the ministry as a whole; Settings brings it back. */
+export async function setFirstStepsHidden(db: Database, userId: string, workspace: string, raw: unknown) {
+  const { hidden } = z.strictObject({ hidden: z.boolean() }).parse(raw);
+  return withTenant(db, userId, uuid.parse(workspace), "workspace:read", async (tx, tenantId, role) => {
+    if (!manages(role)) throw new AccessError(403, message("Errors.thisViewIsNotAvailable"));
+    await tx.update(ministryFirstSteps).set({ hiddenAt: hidden ? new Date() : null }).where(eq(ministryFirstSteps.tenantId, tenantId));
+    return { hidden };
+  });
+}
+
+/** Whether Settings offers to bring the card back. */
+export function firstStepsHidden(db: Database, userId: string, workspace: string) {
+  return withTenant(db, userId, uuid.parse(workspace), "workspace:read", async (tx, tenantId, role) => {
+    if (!manages(role)) return false;
+    const [row] = await tx.select({ hiddenAt: ministryFirstSteps.hiddenAt }).from(ministryFirstSteps).where(eq(ministryFirstSteps.tenantId, tenantId));
+    return Boolean(row?.hiddenAt);
+  });
+}

@@ -375,3 +375,63 @@ test("a lost answer when creating still ends on the ministry's Home, with its ad
     expect(sent.some((bytes) => bytes.includes("secret-place-and-time"))).toBe(false);
   } finally { await context.close(); }
 });
+
+test("answers left halfway are finished on another device; the new ministry shows First steps, hidden and brought back in Settings", async ({ browser }) => {
+  test.setTimeout(900_000);
+  await mkdir(shots, { recursive: true });
+  const email = mailbox("resume"), first = await visitor(browser, email), second = await visitor(browser, email);
+  try {
+    await toMinistryQuestions(first.page, email, "Rosa Lima");
+    const kept = first.page.waitForResponse((response) => response.url().endsWith("/api/account/onboarding/resume") && response.request().postData()?.includes("Hope Chapel") === true);
+    await toName(first.page, "Hope Chapel");
+    expect((await kept).ok()).toBe(true);
+    // Another device: sign in, Home offers to go on.
+    await second.page.goto("/welcome");
+    await second.page.getByRole("button", { name: "Sign in" }).click();
+    await second.page.getByLabel("Email address").fill(email);
+    await second.page.waitForTimeout(61_000);
+    const before = (await mails(email)).length;
+    await second.page.getByRole("button", { name: "Continue" }).click();
+    await expect.poll(async () => (await mails(email)).length).toBeGreaterThan(before);
+    await second.page.getByLabel("Six-digit code").fill(await code(email));
+    const card = second.page.locator("[data-finish-setup]").filter({ visible: true });
+    await expect(card).toBeVisible();
+    await shot(second.page, "finish-setup-card");
+    await card.getByRole("link", { name: "Continue" }).click();
+    await expect(second.page.getByLabel("Name")).toHaveValue("Hope Chapel");
+    await second.page.getByRole("button", { name: "Continue" }).click();
+    // "Tell me when it opens" is a toggle, kept until the ministry is made.
+    await second.page.getByRole("button", { name: /^Pro / }).click();
+    const wish = second.page.getByRole("button", { name: "Tell me when it opens" }).filter({ visible: true });
+    await wish.click();
+    await expect(second.page.getByRole("button", { name: "We’ll tell you" })).toHaveAttribute("aria-pressed", "true");
+    await shot(second.page, "plan-wish");
+    const made = second.page.waitForRequest((request) => request.method() === "POST" && request.url().endsWith("/api/workspaces"));
+    await second.page.getByRole("button", { name: "Start with Free" }).click();
+    expect((await made).postDataJSON()).toMatchObject({ wish: "pro", goal: "giving", setup: true });
+    await expect(second.page).toHaveURL(/\/workspaces\/[0-9a-f-]{36}\/home/);
+    const tenant = second.page.url().match(/workspaces\/([0-9a-f-]{36})/)![1];
+    const steps = second.page.locator("[data-first-steps]").filter({ visible: true });
+    await expect(steps).toBeVisible();
+    await expect(steps.locator("[data-first-step]").first()).toBeVisible();
+    await shot(second.page, "first-steps");
+    await steps.getByRole("button", { name: "More" }).click();
+    const hidden = second.page.waitForResponse((response) => response.url().endsWith("/first-steps") && response.request().method() === "PUT");
+    await second.page.getByRole("menuitem", { name: "Hide First steps" }).click();
+    expect((await hidden).ok()).toBe(true);
+    await expect(second.page.locator("[data-first-steps]")).toHaveCount(0);
+    await second.page.reload();
+    await expect(second.page.locator("[data-first-steps]")).toHaveCount(0);
+    await second.page.goto(`/workspaces/${tenant}/home?settings=ministry/general`);
+    const show = second.page.getByRole("button", { name: "Show First steps" });
+    const shown = second.page.waitForResponse((response) => response.url().endsWith("/first-steps") && response.request().method() === "PUT");
+    await show.click();
+    expect((await shown).ok()).toBe(true);
+    await expect(show).toHaveCount(0);
+    await second.page.goto(`/workspaces/${tenant}/home`);
+    await expect(steps).toBeVisible();
+    // The first device has nothing left to finish.
+    await first.page.goto("/welcome");
+    await expect(first.page.locator("[data-onboarding]")).toHaveCount(0);
+  } finally { await first.context.close(); await second.context.close(); }
+});

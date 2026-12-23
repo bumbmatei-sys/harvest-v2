@@ -4,10 +4,11 @@ import { randomUUID } from "node:crypto";
 import { cache } from "react";
 import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, crmTasks, ministryProfileFields, users, workspaceMembers, workspaces } from "../db/schema";
+import { auditLogs, crmTasks, ministryProfileFields, users, workspaceMembers, workspaces, ministryFirstSteps, onboardingResume, planWishes } from "../db/schema";
 import { withTenant, withUser } from "./tenancy";
 import { AccessError, type Role } from "./permissions";
 import { z } from "zod";
+import type { WishPlan } from "../lib/onboarding-store";
 import { BRAND_THEMES } from "../lib/theme-registry";
 import { audiences, type Audience } from "../lib/audience";
 import { isValidTimeZone, timeZoneOrDefault, zonedEndOfDay, zonedIsoDate } from "../lib/time-zone";
@@ -111,10 +112,19 @@ export async function refuseSecondOwnedMinistry(tx: Transaction, userId: string,
 }
 
 /** `timeZone` is the creator's browser zone sent by the client; anything that is not a valid IANA name becomes UTC. */
-export async function createWorkspace(db: Database, userId: string, name: string, audience: Audience | null = null, timeZone?: unknown) {
+export async function createWorkspace(db: Database, userId: string, name: string, audience: Audience | null = null, timeZone?: unknown,
+  /** Given by the app's own create route (0348): the ministry gets its "First steps"; `setup` is the first-run onboarding, which answers with the ministry just made instead of a second one. */
+  start?: { goal: "connect" | "events" | "giving" | "community" | null; setup?: boolean; wish?: WishPlan }) {
   const chosen = z.enum(audiences).nullable().parse(audience);
-  return withUser(db, userId, async (tx) => {
-    await refuseSecondOwnedMinistry(tx, userId, message("Errors.oneOwnedMinistryPerAccount"));
+  const result = await withUser(db, userId, async (tx) => {
+    // The unfinished answers are locked first, so two "create" requests run one after the other.
+    if (start) await tx.select({ userId: onboardingResume.userId }).from(onboardingResume).where(eq(onboardingResume.userId, userId)).for("update");
+    try { await refuseSecondOwnedMinistry(tx, userId, message("Errors.oneOwnedMinistryPerAccount")); }
+    catch (refusal) {
+      if (!start?.setup || !(refusal instanceof AccessError)) throw refusal;
+      const [member] = await tx.select({ tenantId: workspaceMembers.tenantId }).from(workspaceMembers).where(and(eq(workspaceMembers.userId, userId), eq(workspaceMembers.roleId, "owner"))).limit(1);
+      return { made: null, existing: member!.tenantId, refusal };
+    }
     const tenantId = randomUUID();
     await tx.execute(sql`select set_config('app.tenant_id', ${tenantId}, true)`);
     const [workspace] = await tx.insert(workspaces).values({ tenantId, name, audience: chosen, timeZone: timeZoneOrDefault(timeZone), createdBy: userId,
@@ -123,8 +133,21 @@ export async function createWorkspace(db: Database, userId: string, name: string
       peopleOrganizations: process.env.HARVEST_PEOPLE_FEATURES === "all", peoplePipelines: process.env.HARVEST_PEOPLE_FEATURES === "all" || chosen !== "church" }).returning();
     await tx.execute(sql`insert into workspace_members (tenant_id, user_id, role_id) values (${tenantId}::uuid, ${userId}, 'owner')`);
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "workspace.create", targetId: tenantId });
-    return workspace;
+    if (start) {
+      await tx.insert(ministryFirstSteps).values({ tenantId, goal: start.goal });
+      // "Tell me when it opens", tapped before the ministry existed. Nothing is charged and nothing is sent.
+      if (start.wish) await tx.insert(planWishes).values({ tenantId, plan: start.wish, createdBy: userId });
+      await tx.delete(onboardingResume).where(eq(onboardingResume.userId, userId));
+    }
+    return { made: workspace!, existing: null, refusal: null };
   });
+  if (result.made) return result.made;
+  // The first run asked twice (or lost the answer): only the ministry this very run asked for is answered with, never another one.
+  const made = await withTenant(db, userId, result.existing, "workspace:read", async (tx, tenantId) =>
+    (await tx.select().from(workspaces).where(eq(workspaces.tenantId, tenantId)))[0]);
+  if (made?.name !== name) throw result.refusal;
+  await withUser(db, userId, (tx) => tx.delete(onboardingResume).where(eq(onboardingResume.userId, userId)));
+  return made;
 }
 /** The person's ministries for the switcher. Shared within one page render like getWorkspace. */
 export const listWorkspaces = cache(async function listWorkspaces(db: Database, userId: string) {
