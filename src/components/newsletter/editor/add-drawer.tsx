@@ -20,7 +20,7 @@ const tiles = [
 type View = "tiles" | "more" | "event" | "article";
 const inMore: readonly BlockType[] = blockTypes.filter((type) => type !== "text" && type !== "image");
 
-export function AddParts({ tenantId, copy, onAdd }: { tenantId: string; copy: () => Record<string, string>; onAdd: (block: EmailBlock) => void }) {
+export function AddParts({ origin, tenantId, copy, onAdd }: { origin: string; tenantId: string; copy: () => Record<string, string>; onAdd: (block: EmailBlock) => void }) {
   const t = useTranslations("NewsletterCampaigns.add"), types = useTranslations("NewsletterCampaigns.blocks");
   const [view, setView] = useState<View>("tiles");
   function tile(key: (typeof tiles)[number]["key"]) {
@@ -31,7 +31,7 @@ export function AddParts({ tenantId, copy, onAdd }: { tenantId: string; copy: ()
   if (view === "more") return <ul className="flex flex-col" data-add-more="">{inMore.map((type) => { const Icon = blockIcons[type];
     return <li key={type}><button type="button" className={phoneSheetOption} onClick={() => onAdd(newBlock(type, copy()))}><Icon aria-hidden="true" />{types(type)}</button></li>; })}</ul>;
   if (view === "event") return <EventRows tenantId={tenantId} copy={copy} onAdd={onAdd} />;
-  if (view === "article") return <ArticleRows tenantId={tenantId} onAdd={onAdd} />;
+  if (view === "article") return <ArticleRows origin={origin} tenantId={tenantId} onAdd={onAdd} />;
   return <ul className="grid grid-cols-3 gap-2" data-add-tiles="">{tiles.map((item) => <li key={item.key}>
     <button type="button" onClick={() => tile(item.key)} data-add={item.key} className="flex min-h-23 w-full flex-col items-center justify-center gap-2 rounded-[18px] bg-[var(--hv-field)] text-[13px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
       <AppTile app={{ icon: item.icon, tone: item.tone }} className="size-9" />{t(item.key)}</button></li>)}</ul>;
@@ -61,7 +61,7 @@ function EventRows({ tenantId, copy, onAdd }: { tenantId: string; copy: () => Re
   </div>;
 }
 
-function ArticleRows({ tenantId, onAdd }: { tenantId: string; onAdd: (block: EmailBlock) => void }) {
+function ArticleRows({ origin, tenantId, onAdd }: { origin: string; tenantId: string; onAdd: (block: EmailBlock) => void }) {
   const t = useTranslations("NewsletterCampaigns.add"), request = useRequest();
   const [blog, setBlog] = useState<{ handle: string; posts: { id: string; title: string; slug: string; status: string }[] } | null>(null);
   useEffect(() => {
@@ -72,7 +72,7 @@ function ArticleRows({ tenantId, onAdd }: { tenantId: string; onAdd: (block: Ema
   }, [request, tenantId]);
   const add = (post: { title: string; slug: string }) => onAdd({ ...newBlock("hero", {}), heading: post.title.slice(0, 160), buttonLabel: t("readMore"),
     // Only a secure address may go into an email.
-    buttonUrl: window.location.protocol === "https:" && blog ? `${window.location.origin}${blogPath(blog.handle, post.slug)}` : "" } as EmailBlock);
+    buttonUrl: origin.startsWith("https:") && blog ? `${origin}${blogPath(blog.handle, post.slug)}` : "" } as EmailBlock);
   return <div className="flex flex-col" data-add-articles="">
     <Link className={phoneSheetOption} data-create-new="" href={`/workspaces/${tenantId}/blog`} target="_blank" rel="noopener"><Plus aria-hidden="true" />{t("newArticle")}</Link>
     {blog?.posts.map((post) => <button key={post.id} type="button" className={row} onClick={() => add(post)}><span className="min-w-0 truncate">{post.title}</span><ChevronRight aria-hidden="true" /></button>)}

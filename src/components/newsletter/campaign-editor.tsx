@@ -44,8 +44,8 @@ const copyKeys = ["title", "heading", "text", "button", "cite", "date", "time", 
 
 /** The newsletter editor, one screen (approved drawing, docs/design/reference/newsletter/): the email edited in place, its audience and subject as rows,
  *  "Add" for new parts and "Next" for sending. Phone: the shared builder's header and drawers; computer: the settings on the left, the email on the right. */
-export function CampaignEditor({ tenantId, ministryName, timeZone, campaign, brandKit, lists, groups, senders, suggestions }: {
-  suggestions: boolean; tenantId: string; ministryName: string; timeZone: string; campaign: CampaignData; brandKit: { kit: BrandKit; version: number }; lists: ListOption[]; groups: ListOption[]; senders: SenderOption[];
+export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campaign, brandKit, lists, groups, senders, suggestions }: {
+  /** The app's public address, for a link to an article. */ origin: string; suggestions: boolean; tenantId: string; ministryName: string; timeZone: string; campaign: CampaignData; brandKit: { kit: BrandKit; version: number }; lists: ListOption[]; groups: ListOption[]; senders: SenderOption[];
 }) {
   const t = useTranslations("NewsletterCampaigns"), e = useTranslations("NewsletterCampaigns.editor"), d = useTranslations("NewsletterCampaigns.defaults"), request = useCrmRequest();
   const r = useTranslations("NewsletterCampaigns.one"), c = useTranslations("NewsletterCampaigns.canvas"), types = useTranslations("NewsletterCampaigns.blocks"), app = useTranslations("ComponentsAppShell");
@@ -218,7 +218,7 @@ export function CampaignEditor({ tenantId, ministryName, timeZone, campaign, bra
       </div>}</>
       : <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,520px)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-3">{rows}
-          {!locked && <><section className="rounded-[20px] bg-card p-4 shadow-soft" aria-label={r("addToEmail")}><h2 className="mb-3 text-[15px] font-semibold">{r("addToEmail")}</h2><AddParts tenantId={tenantId} copy={copy} onAdd={addPart} /></section>
+          {!locked && <><section className="rounded-[20px] bg-card p-4 shadow-soft" aria-label={r("addToEmail")}><h2 className="mb-3 text-[15px] font-semibold">{r("addToEmail")}</h2><AddParts origin={origin} tenantId={tenantId} copy={copy} onAdd={addPart} /></section>
             <div className={card}><EditorRow id="design" icon={Palette} tone="fuchsia" title={e("design")} sub={r("designHint")} onClick={() => setPanel("design")} />
               <EditorRow id="templates" icon={LayoutTemplate} tone="teal" title={e("templates")} onClick={() => setPanel("templates")} /></div></>}
         </div>
@@ -241,7 +241,7 @@ export function CampaignEditor({ tenantId, ministryName, timeZone, campaign, bra
             <SenderFields tenantId={tenantId} senders={senders} senderId={draft.senderId} replyToId={draft.replyToId} onIdentity={(key, id) => change((x) => ({ ...x, [key]: id }))} /></>}
           {simple === "when" && <WhenFields when={when} onWhen={setWhen} timeZone={timeZone} />}
           {simple === "rename" && <div className="space-y-2"><Label htmlFor="nl-name">{e("name")}</Label><Input id="nl-name" maxLength={100} value={draft.name} onChange={(ev) => change((x) => ({ ...x, name: ev.target.value }), "name")} /></div>}
-          {simple === "add" && <><AddParts tenantId={tenantId} copy={copy} onAdd={addPart} />
+          {simple === "add" && <><AddParts origin={origin} tenantId={tenantId} copy={copy} onAdd={addPart} />
             <div><EditorRow id="design" icon={Palette} tone="fuchsia" title={e("design")} sub={r("designHint")} onClick={() => setPanel("design")} /></div></>}
           {simple === "design" && <DesignPanel brand={draft.doc.brand} onChange={changeBrand} onSave={() => void saveKit()} saving={kitSaving} />}
           {simple === "send" && <SendPanel mode="send" {...panelProps} />}
