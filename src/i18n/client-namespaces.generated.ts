@@ -20,7 +20,7 @@ export const scopeNamespaces = {
   "docs-print": ["Docs"],
   "give": ["ComponentsCopyButton","GivePage.public","WaysToGive.public","WaysToGive.report"],
   "invitations": ["MinistryInvitation"],
-  "l": ["CatalogPublic","ComponentsCopyButton","CrmForms.field","CrmForms.public","DiscoverScreens","LinkInBio","MinisterProfile","NewsletterForms.hosted","PublicGive","PublicMinistry","WaysToGive.public","WaysToGive.report"],
+  "l": ["CatalogPublic","ComponentsCopyButton","CrmForms.field","CrmForms.public","DiscoverScreens","LinkInBio","MinisterProfile","NewsletterForms.hosted","PublicEvent","PublicGive","PublicMinistry","WaysToGive.public","WaysToGive.report"],
   "newsletter": ["NewsletterForms.confirm"],
   "platform": ["ChurchStaff","CommunityTakedown.report","CommunityTakedown.staff","ComponentsDataTable","DirectoryReports","DiscoverScreens","Ministers","ReadingPlanStaff","WaysToGive.report","WaysToGive.staff"],
   "products": ["Carousel","CatalogLanding","CatalogPhone","CatalogPublic","DiscoverScreens","FreeApp","FreeShell","Invitations"],

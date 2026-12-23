@@ -64,17 +64,19 @@ function Moment({ id, label, value, onChange, disabled, invalid }: { id: string;
   </div>;
 }
 
-export function EventBuilder({ tenantId, ministry, eventId, initial, initialFields, initialPage, listHref, rosterHref, teamHref, copiedJoinLink }: {
+export function EventBuilder({ tenantId, ministry, eventId, initial, initialFields, initialPage, listHref, rosterHref, teamHref, copiedJoinLink, intent }: {
   tenantId: string; ministry: { name: string; logoUrl: string | null }; eventId: string; initial: EventItem | null; initialFields: EventFields;
   initialPage: EventPublicPage | null; listHref: string; rosterHref: string | null; /** The event's own page, once it is published. */ teamHref: string;
   /** Duplicate only: the join link carried over from the original, named so it is noticed. */ copiedJoinLink?: string;
+  /** Chosen in the event page's menu: open that question straight away. */ intent?: "cancel" | "end";
 }) {
   const t = useTranslations("EventBuilder"), events = useTranslations("Events"), format = useFormatter(), locale = useLocale(), request = useCrmRequest(), router = useRouter();
   const [data, setData] = useState<EventItem | null>(initial), [saved, setSaved] = useState(initialFields), [fields, setFields] = useState(initialFields);
   const [page, setPage] = useState<EventPublicPage>(initialPage ?? hidden), [pageBusy, setPageBusy] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [stale, setStale] = useState(false);
   const [panel, setPanel] = useState<Panel>(null), [coverBusy, setCoverBusy] = useState(false);
-  const [confirmCancel, setConfirmCancel] = useState(false), [endHelp, setEndHelp] = useState(false), [ask, setAsk] = useState<"save" | "publish" | "cancel" | "end" | null>(null), [revision, setRevision] = useState(0);
+  const [confirmCancel, setConfirmCancel] = useState(intent === "cancel" && !initial?.series), [endHelp, setEndHelp] = useState(intent === "end" && !!initial?.series);
+  const [ask, setAsk] = useState<"save" | "publish" | "cancel" | "end" | null>(intent === "cancel" && initial?.series ? "cancel" : null), [revision, setRevision] = useState(0);
   const [info, setInfo] = useState<SeriesInfo | null>(null);
   // The version the next save builds on; a save that is still running has already moved it.
   const current = useRef(initial);

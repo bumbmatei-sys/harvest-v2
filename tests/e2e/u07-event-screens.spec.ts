@@ -29,6 +29,27 @@ async function pickDay(page: Page, button: string, day: Date) {
   await calendar.locator(`[data-day="${day.toISOString().slice(0, 10)}"] button, button[data-day="${day.toISOString().slice(0, 10)}"]`).first().click();
 }
 
+async function publishBio(page: Page, tenant: string, handle: string) {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  await page.getByLabel("Short bio (one line)").fill("Gathering every week.");
+  const picture = await page.screenshot({ clip: { x: 0, y: 0, width: 600, height: 600 } });
+  await page.locator('[data-testid="cover-input"]').nth(1).setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: picture });
+  await expect(page.getByText("Photo updated.").first()).toBeVisible({ timeout: 90_000 });
+  const step = (name: string) => page.getByRole("button", { name: new RegExp(`^${name}\\s+(Done|Current step|Needs attention|Not started|Completed|Upcoming)`) }).first();
+  await step("Links and blocks").click();
+  await page.getByRole("button", { name: "Add link", exact: true }).click();
+  await page.getByLabel("Label").first().fill("Watch services");
+  await page.getByLabel("Link (https)").first().fill("https://example.org/watch");
+  await step("Publish").click();
+  await page.getByLabel("Address name").fill(handle);
+  await expect(page.getByText("Available.")).toBeVisible();
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByText("Draft saved.").first()).toBeVisible();
+  await page.getByRole("button", { name: "Publish", exact: true }).first().click();
+  await expect(page.getByText("Published.", { exact: true }).first()).toBeVisible({ timeout: 90_000 });
+}
+
 for (const width of [390, 1440]) {
   test(`create a weekly event and publish it at ${width}px`, async ({ page }) => {
     test.setTimeout(300_000);
@@ -93,4 +114,53 @@ test("typing while a slow save runs is kept and saved next", async ({ page }) =>
   await expect(title).toHaveValue("Youth night");
   await page.reload();
   await expect(title).toHaveValue("Youth night");
+});
+
+test("the team's page, and a visitor answers one date", async ({ page, browser }) => {
+  test.setTimeout(600_000);
+  await mkdir(dir, { recursive: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const handle = `screens-${Date.now().toString(36)}`;
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  await publishBio(page, tenant, handle);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const id = crypto.randomUUID(), url = `/api/workspaces/${tenant}/events/${id}`, start = Date.now() + 4 * 86_400_000;
+  const send = async (method: "put" | "patch" | "post", path: string, data: object) => expect((await page.request[method](path, { headers: { origin }, data })).status(), path).toBe(200);
+  await send("put", url, { version: 0, title: "Sunday gathering", description: "Worship and a shared meal.", timeZone: "Europe/Bucharest", capacity: 40, joinUrl: null, location: "12 Main Street",
+    startsAt: new Date(start).toISOString(), endsAt: new Date(start + 5_400_000).toISOString() });
+  await send("patch", url, { action: "publish", version: 1 });
+  await send("put", `${url}/public-page`, { listed: true, online: false, showLocation: true });
+  await send("post", `${url}/series`, { version: 2, frequency: "weekly", until: new Date(start + 29 * 86_400_000).toISOString().slice(0, 10) });
+  const slug = (await (await page.request.get(`${url}/public-page`)).json()).slug as string;
+
+  const context = await browser.newContext({ baseURL: origin, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
+  const person = await context.newPage();
+  await signIn(person);
+  await person.goto(`/@${handle}/events/${slug}`);
+  await expect(person.getByRole("heading", { name: "Sunday gathering" })).toBeVisible();
+  await expect(person.getByRole("link", { name: /Directions|12 Main Street/ })).toBeVisible();
+  const going = person.getByRole("button", { name: "Going", exact: true });
+  await expect(going).toHaveAttribute("aria-pressed", "false");
+  expect(await smallTouchTargets(person, { scope: "main", heightOnly: true })).toEqual([]);
+  await shots(person, "u07-event-visitor", 390);
+  await going.click();
+  await expect(going).toHaveAttribute("aria-pressed", "true");
+  await person.setViewportSize({ width: 1440, height: 900 });
+  await shots(person, "u07-event-visitor", 1440);
+  await context.close();
+
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await page.goto(`/workspaces/${tenant}/events/${id}`);
+    const team = page.locator("[data-event-team]");
+    await expect(team.getByText("Sunday gathering").filter({ visible: true }).last()).toBeInViewport();
+    await expect(team.getByText(/^Every week,/)).toBeVisible();
+    await expect(team.locator("[data-event-date-row]")).toHaveCount(5);
+    await expect(team.getByText("1 of 40 going")).toBeVisible();
+    if (width === 390) expect(await smallTouchTargets(page, { scope: "[data-event-team]", heightOnly: true })).toEqual([]);
+    await shots(page, "u07-event-team", width);
+  }
+  await page.locator("[data-event-edit]").filter({ visible: true }).click();
+  await expect(page.locator("[data-event-builder] #event-title")).toHaveValue("Sunday gathering");
 });

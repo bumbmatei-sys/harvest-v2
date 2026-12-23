@@ -5138,6 +5138,14 @@
     "linked": "Linked",
     "posts": "Posts and emails",
     "publishDates": "Publish {count} dates",
+    "edit": "Edit",
+    "guests": "Guests",
+    "checkIn": "Check in",
+    "date": "Date",
+    "repeatsAt": "{frequency}, {time}",
+    "dayAt": "{day}, {time}",
+    "goingOf": "{going} of {capacity} going",
+    "going": "{count} going",
     "saveChanges": "Save changes",
     "saving": "Saving…",
     "notSaved": "Not saved",
@@ -17361,6 +17369,7 @@
     "manageCommunity": "Manage community"
   },
   "PublicMinistry": {
+    "linkCopied": "Link copied",
     "repeats": "{frequency, select, weekly {Every week} biweekly {Every two weeks} other {Every month}}",
     "allDates": "Answer for all dates",
     "showAllDates": "Show all dates",

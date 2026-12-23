@@ -12,7 +12,9 @@ import { fieldsOf } from "@/lib/event-form";
 import type { EventItem } from "@/lib/event-view";
 
 // Edit one event on one screen. The join link is read back with the manager preview, which the server only answers for owners and admins.
-export default async function EditEventPage({ params }: { params: Promise<{ tenantId: string; eventId: string }> }) {
+type Props = { params: Promise<{ tenantId: string; eventId: string }>; searchParams?: Promise<{ do?: string }> };
+
+export default async function EditEventPage({ params, searchParams }: Props) {
   requireEvents();
   const session = await pageSession(), { tenantId, eventId } = await params;
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
@@ -21,7 +23,8 @@ export default async function EditEventPage({ params }: { params: Promise<{ tena
   const event = await orNotFound(getEvent(db, session.user.id, tenantId, eventId)) as EventItem;
   const link = await eventJoinLink(db, session.user.id, tenantId, eventId, true).catch((error: unknown) => { if (error instanceof AccessError && error.status === 404) return null; throw error; });
   const page = await getEventPublicPage(db, session.user.id, tenantId, eventId);
-  const list = `/workspaces/${tenantId}/events`;
+  const list = `/workspaces/${tenantId}/events`, intent = (await searchParams)?.do;
   return <EventBuilder tenantId={tenantId} ministry={{ name: workspace.name, logoUrl: null }} eventId={eventId} initial={event} initialFields={fieldsOf(event, link?.url ?? "")} initialPage={page}
-    listHref={list} rosterHref={`${list}/${eventId}/roster`} teamHref={`${list}/${eventId}`} />;
+    listHref={list} rosterHref={`${list}/${eventId}/roster`} teamHref={`${list}/${eventId}`}
+    intent={intent === "cancel" || intent === "end" ? intent : undefined} />;
 }
