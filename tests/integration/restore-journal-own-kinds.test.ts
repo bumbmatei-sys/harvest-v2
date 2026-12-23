@@ -6,7 +6,7 @@ import { journalRow } from "../../src/server/restore-journal/crypto";
 import { markRestoredCopy, replayJournal } from "../../src/server/restore-journal/replay";
 import { testDatabase } from "../database";
 
-// 0308. For each own-item kind: a person removes it, an older copy of the database still holds it, and replay removes it there too. Synthetic ids only;
+// 0312. For each own-item kind: a person removes it, an older copy of the database still holds it, and replay removes it there too. Synthetic ids only;
 // rows are written with foreign keys off, since only the rows themselves matter.
 const person = "own-kinds-person", church = randomUUID(), other = randomUUID(), item = randomUUID(), lesson = randomUUID();
 type Kind = { kind: string; table: string; columns: string; rows: (key: string) => unknown[]; key: [string, string]; where: string };
@@ -20,7 +20,6 @@ const kinds: Kind[] = [
   { kind: "own_pin_deleted", table: "personal_pins", columns: "user_id, item_type, item_id", rows: (key) => [person, "note", key], key: two(randomUUID), where: "item_id::text" },
   { kind: "own_note_folder_deleted", table: "note_folders", columns: "user_id, id, name", rows: (key) => [person, key, "Synthetic"], key: two(randomUUID), where: "id::text" },
   { kind: "own_lesson_note_deleted", table: "catalog_notes", columns: "tenant_id, item_id, lesson_id, user_id, body", rows: (key) => [church, item, key, person, "Synthetic"], key: [lesson, randomUUID()], where: "lesson_id::text" },
-  { kind: "own_availability_deleted", table: "volunteer_availability", columns: "tenant_id, user_id, unavailable_date", rows: (key) => [church, person, key], key: ["2026-12-24", "2026-12-31"], where: "unavailable_date::text" },
 ];
 
 let f: Awaited<ReturnType<typeof testDatabase>>, copy: Pool, look: Pool, name: string;

@@ -1,5 +1,6 @@
 -- U01-11: the rest of what a person deletes for themselves (policy pack section 4a). NOT APPROVED YET: merge only after the founder has said yes to
 -- each kind. Same rules as 0305: internal ids, a kind, a day; nothing is exported or switched on.
+-- Unavailable dates are not recorded: that table is keyed by the date itself, so recording one would put a calendar date in the record.
 -- A row's own key may be more than one column: their values are joined with ':'.
 CREATE OR REPLACE FUNCTION public.restore_journal_own(p_table regclass, p_kind text, p_person text DEFAULT 'user_id', p_key text DEFAULT 'id') RETURNS void
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
@@ -29,5 +30,4 @@ SELECT public.restore_journal_own('public.discover_saves', 'own_discover_save_de
 SELECT public.restore_journal_own('public.personal_reminders', 'own_reminder_deleted');--> statement-breakpoint
 SELECT public.restore_journal_own('public.personal_pins', 'own_pin_deleted', 'user_id', 'item_type,item_id');--> statement-breakpoint
 SELECT public.restore_journal_own('public.note_folders', 'own_note_folder_deleted');--> statement-breakpoint
-SELECT public.restore_journal_own('public.catalog_notes', 'own_lesson_note_deleted', 'user_id', 'item_id,lesson_id');--> statement-breakpoint
-SELECT public.restore_journal_own('public.volunteer_availability', 'own_availability_deleted', 'user_id', 'tenant_id,unavailable_date');
+SELECT public.restore_journal_own('public.catalog_notes', 'own_lesson_note_deleted', 'user_id', 'item_id,lesson_id');

@@ -40,7 +40,7 @@ All approved by the founder on 22 December 2026 ([pack §4a](../../decisions/hc-
 
 **Adding an own-item kind** is one line in the migration that brings the table: `SELECT public.restore_journal_own('public.<table>', 'own_<thing>_deleted'[, '<person column>', '<id column>']);`. Replay reads the registration from the table's trigger.
 
-**Own-item kinds waiting for the founder's yes** (migration 0308; this list is what to approve):
+**Own-item kinds waiting for the founder's yes** (migration 0312; this list is what to approve):
 
 | Kind | The person removed |
 | --- | --- |
@@ -52,9 +52,10 @@ All approved by the founder on 22 December 2026 ([pack §4a](../../decisions/hc-
 | `own_pin_deleted` | a pin on a note, prayer or reminder |
 | `own_note_folder_deleted` | a note folder (its notes stay, outside any folder) |
 | `own_lesson_note_deleted` | a note on a course lesson |
-| `own_availability_deleted` | a date they had marked as unavailable to serve (the record holds that calendar date besides ids) |
 
 A row made again after the day of the removal is left alone.
+
+**Not recorded: unavailable-to-serve dates.** That table is keyed by ministry, person and date, with no row id, so a record would hold a calendar date besides ids.
 
 **Address blocks are replayed from ids, not hashes.** Replay looks up the person's address in the copy, makes the block record the way the live path does (`newsletter_suppression_digests`, the community feedback hash) and sets the subscriber flag or subscription state. When the person or address is not in the copy, the mail provider's list covers it (replay step 7). Every block Harvest makes itself (unsubscribe, staff block, community email off) has an internal id; no address or hash is stored.
 
