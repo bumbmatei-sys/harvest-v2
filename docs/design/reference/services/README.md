@@ -12,3 +12,4 @@ Approved by the founder on 23 December 2026. Synthetic data only.
 - A change after sharing is saved as a draft until "Share changes".
 - The service takes place in the ministry's time zone.
 - Computer: order on the left, team on the right.
+- `service-computer-light.html` and `service-computer-dark.html`: one service on the computer. Minutes stand on the right, before the six dots, on the phone as well; the line under a title is only who and key.
