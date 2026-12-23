@@ -5,8 +5,7 @@ import { Search } from "lucide-react";
 import { Command, CommandInput, CommandList } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { SidebarGroup, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "@/components/ui/sidebar";
-import { EmptyState } from "@/components/empty-state";
-import { SearchResults, useAppSearch } from "@/components/phone-nav/search";
+import { SearchResults, SearchStatus, useAppSearch } from "@/components/phone-nav/search";
 import { RailFace, railEntry } from "@/components/shell/icon-rail";
 import type { PhoneTab } from "@/lib/navigation";
 import type { PhoneApp } from "@/lib/phone-apps";
@@ -45,7 +44,7 @@ export function DesktopSearch({ tabs, tenantId, apps }: { tabs: PhoneTab[]; tena
           <CommandInput aria-label={t("phoneSearch")} placeholder={t("phoneSearchHarvest")} value={query} onValueChange={setQuery} />
           <CommandList className="max-h-[min(60dvh,28rem)] px-2 pb-2" data-desktop-search-results="">
             <SearchResults results={results} done={() => change(false)} />
-            {results.empty && <div role="status"><EmptyState icon={Search} size="compact" title={t("phoneSearchNoMatch")} /></div>}
+            <SearchStatus results={results} />
           </CommandList>
         </Command>
       </DialogContent>

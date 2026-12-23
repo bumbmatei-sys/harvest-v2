@@ -1,5 +1,6 @@
 /** Harvest-owned composition, no kit code of its own: the header, DataTable columns and phone rows follow the ledger screen (tables16 layout and list-block7 rows, approved 2026-12-05), the detail is the shared LedgerEntrySheet (list-block4 rows) and the forms are form-layout8's dialogs (approved 2026-11-27). Notes: docs/ui-sources.md. */
 "use client";
+import { useRemembered } from "@/hooks/use-remembered";
 import { usePhoneList } from "@/hooks/use-phone-list";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { ChipRow } from "@/components/discover/discover-chips";
@@ -8,7 +9,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { Eye, FileText, HandCoins, MoreHorizontal, PencilLine, PiggyBank, Plus, Search, TriangleAlert, Undo2 } from "lucide-react";
+import { Download, Eye, FileText, HandCoins, MoreHorizontal, PencilLine, PiggyBank, Plus, Search, TriangleAlert, Undo2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRequest } from "@/hooks/use-request";
 import { useCreateIntent } from "@/hooks/use-create-intent";
@@ -47,7 +48,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
   const ledger = `/api/workspaces/${tenantId}/giving/ledger`, giving = `/api/workspaces/${tenantId}/giving`;
   const [page, setPage] = useState(initial), [state, setState] = useState<"ready" | "loading" | "error">("ready"), [more, setMore] = useState(false);
   const [recent, setRecent] = useState(false), unified = useUnifiedPhone();
-  const [query, setQuery] = useState(""), [open, setOpen] = useState<LedgerEntry | null>(null);
+  const [query, setQuery] = useRemembered<string>("search", ""), [open, setOpen] = useState<LedgerEntry | null>(null);
   const [creating, setCreating] = useState(false), [correcting, setCorrecting] = useState<LedgerEntry | null>(null), [refunding, setRefunding] = useState<LedgerEntry | null>(null);
   const seq = useRef(0), search = useRef("");
   useCreateIntent("gift", () => setCreating(true));
@@ -151,6 +152,18 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
     };
   });
 
+  // Files for the books: the list as it is searched now, and one row per donor for a year.
+  const year = new Date().getUTCFullYear();
+  // The file follows the screen: its search, and the phone's Recent order.
+  const asShown = new URLSearchParams({ ...(needle ? { q: needle } : {}), ...(unified && recent ? { sort: "recent" } : {}) }).toString();
+  const exports = [{ id: "gifts", label: t("export.gifts"), href: `${giving}/gifts/export${asShown ? `?${asShown}` : ""}` },
+    ...[year, year - 1, year - 2].map((value) => ({ id: `year-${value}`, label: t("export.year", { year: String(value) }), href: `${giving}/donor-year-export?year=${value}` }))];
+  const exportMenu = <DropdownMenu>
+    <DropdownMenuTrigger asChild><Button variant="outline" className="min-h-11 lg:min-h-9" data-gifts-export=""><Download aria-hidden="true" />{t("export.action")}</Button></DropdownMenuTrigger>
+    <DropdownMenuContent align="end" className="w-56">
+      {exports.map((item) => <DropdownMenuItem key={item.id} asChild><a href={item.href} download><Download aria-hidden="true" />{item.label}</a></DropdownMenuItem>)}
+    </DropdownMenuContent>
+  </DropdownMenu>;
   const addButton = <Button className="min-h-11 lg:min-h-9" onClick={() => setCreating(true)}><Plus aria-hidden="true" />{t("recordGift")}</Button>;
   const phoneList = usePhoneList();
   const empty = query.trim()
@@ -167,8 +180,13 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
         <h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("title")}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(page.count, "integer")}</Badge></h1>
         <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count })}</span></p></div>
       <div data-density="compact" data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1 lg:gap-2">
-        <div className="hidden lg:contents">{addButton}</div>
-        <PhoneMoreSheet title={t("title")} />
+        <div className="hidden lg:contents">{exportMenu}{addButton}</div>
+        <PhoneMoreSheet title={t("title")} className="[[data-unified-phone]_&]:lg:hidden" actions={exports.map((item) => ({ ...item, icon: Download }))} />
+        {/* With the earlier phone menus there is no ••• sheet: the same files from a round button. */}
+        <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("export.action")} className="lg:hidden [[data-unified-phone]_&]:hidden"><Download aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56">
+            {exports.map((item) => <DropdownMenuItem key={item.id} asChild className="min-h-11"><a href={item.href} download><Download aria-hidden="true" />{item.label}</a></DropdownMenuItem>)}
+          </DropdownMenuContent></DropdownMenu>
         <PhoneRoundButton label={t("recordGift")} className="lg:hidden" data-list-add onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>
       </div>
     </div>

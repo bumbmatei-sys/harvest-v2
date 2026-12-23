@@ -95,7 +95,7 @@ export function NoticeRow({ href, icon: Icon, title, type, createdAt, unread, on
             <span className="truncate">{type}</span>
             <span aria-hidden className="bg-border size-1 shrink-0 rounded-full" />
             {/* Server and browser clocks can read a second apart ("14 seconds ago"): the relative time may differ between the two renders. */}
-            <span className="shrink-0" suppressHydrationWarning>{format.relativeTime(new Date(createdAt), now)}</span>
+            <span className="shrink-0" suppressHydrationWarning>{now.getTime() - Date.parse(createdAt) < 60_000 ? t("justNow") : format.relativeTime(new Date(createdAt), now)}</span>
           </div>
         </div>
         {unread && <span data-unread-dot className={cn("bg-accent-sage size-[5px] shrink-0 rounded-full", actions && "max-lg:hidden")}><span className="sr-only">{t("unread")}</span></span>}

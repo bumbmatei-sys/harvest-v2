@@ -81,6 +81,12 @@ export async function listEvents(db: Database, user: string, tenantId: string, r
   const range = z.object({ from: datetime, to: datetime }).strict().parse(raw);
   return resultData(await operate<EventRecord[]>(db, user, tenantId, null, "list", range));
 }
+/** Events of any date whose title matches, for the global search: only those this person may open, `community` saying where (`events_search`). */
+export async function searchEvents(db: Database, user: string, tenantId: string, q: string) {
+  if (!eventsEnabled()) throw new AccessError(404, message("Errors.communityNotFound"));
+  return withEventActor(db, user, uuid.parse(tenantId), async (tx) =>
+    (await tx.execute<{ result: { id: string; title: string; community: string | null }[] }>(sql`select public.events_search(${tenantId}::uuid, ${q}) as result`)).rows[0].result);
+}
 export async function getEvent(db: Database, user: string, tenantId: string, id: string) {
   return resultData(await operate<EventRecord>(db, user, tenantId, id, "get"));
 }

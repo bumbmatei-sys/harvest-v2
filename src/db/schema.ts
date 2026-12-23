@@ -1,4 +1,5 @@
 import { accountMetrics, postMetrics, type AccountMetric, type AnalyticsStatus, type Metrics, type PostMetric } from "../lib/social/analytics";
+import type { ContactKind } from "../lib/contact-kinds";
 import { adNetworks, adGoals, adStatuses, leadStatuses as adLeadStatuses, type ResultMetrics } from "../lib/ads/ads";
 import type { AutoDmRule } from "../lib/social/auto-dm";
 import { socialUploadLimits } from "../lib/social/upload-limits";
@@ -505,6 +506,8 @@ export const contacts = pgTable("contacts", {
   // Initial routing for a person created from a hosted CRM form.
   formOwnerId: text("form_owner_id").references(() => users.id, { onDelete: "set null" }),
   formLabels: text("form_labels").array().notNull().default(sql`ARRAY[]::text[]`),
+  // Kind of person (member, visitor, donor): set by hand only; a label that says nothing about gifts.
+  kinds: text("kinds").array().$type<ContactKind[]>().notNull().default(sql`ARRAY[]::text[]`),
   // Display-name key for duplicate suggestions only; never an identity or merge key.
   normalizedName: text("normalized_name").notNull().generatedAlwaysAs(sql`lower(regexp_replace(btrim(name), '[[:space:]]+', ' ', 'g'))`),
   version: integer("version").notNull().default(1),
@@ -513,6 +516,7 @@ export const contacts = pgTable("contacts", {
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }), index("contacts_tenant_name_idx").on(t.tenantId, t.name, t.id),
   index("contacts_tenant_normalized_name_idx").on(t.tenantId, t.normalizedName), index("contacts_tenant_created_idx").on(t.tenantId, t.createdAt, t.id),
   check("contact_version", sql`${t.version} >= 1`),
+  check("contact_kinds", sql`${t.kinds} <@ ARRAY['member', 'visitor', 'donor']::text[] and cardinality(${t.kinds}) <= 3`),
   check("contact_name_length", sql`length(trim(${t.name})) between 1 and 100`), check("contact_notes_length", sql`length(${t.notes}) <= 5000`)]);
 // 0176, Art. 18: a CRM person marked restricted. While a row exists, mayContact refuses every purpose and channel. Who set it is in the
 // audit log (contact.restrict / contact.unrestrict), so no user id is stored here.
@@ -900,7 +904,7 @@ export const crmImportRowStatuses = ["pending", "ready", "done", "error", "skipp
 export const crmImportActions = ["create", "update", "skip", "error", "conflict"] as const;
 export type CrmImportStats = Partial<Record<"total" | "create" | "update" | "skip" | "error" | "conflict" | "created" | "updated" | "skipped" | "failed" | "removed" | "reverted" | "kept", number>>;
 /** What "Fill empty fields" changed on a matched record, so a rollback can revert exactly that. */
-export type CrmImportApplied = { notes?: boolean; description?: boolean; identifiers?: string[]; companyId?: string; linked?: boolean };
+export type CrmImportApplied = { notes?: boolean; kinds?: boolean; description?: boolean; identifiers?: string[]; companyId?: string; linked?: boolean };
 export const crmImports = pgTable("crm_imports", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId), id: uuid("id").notNull().defaultRandom(),
   entity: text("entity").$type<typeof crmImportEntities[number]>().notNull(),
@@ -5845,15 +5849,40 @@ export const homeLayouts = pgTable("home_layouts", {
   // 0263: the apps pinned to Home (null = the ministry type's defaults) and the Home groups this person collapsed. Lists match src/lib/phone-apps.ts and home-layout.ts.
   favorites: text("favorites").array(),
   collapsedGroups: text("collapsed_groups").array().notNull().default(sql`'{}'::text[]`),
+  // 0318: the Home groups in the person's order (null = default) and the ones they hid.
+  groupOrder: text("group_order").array(),
+  hiddenGroups: text("hidden_groups").array().notNull().default(sql`'{}'::text[]`),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.userId] }),
   foreignKey({ columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
+  check("home_layout_group_order", sql`${t.groupOrder} is null or (${t.groupOrder} <@ ARRAY['favorites','myWork','activeProjects','recent','pinned']::text[] and cardinality(${t.groupOrder}) <= 5)`),
+  check("home_layout_hidden_groups", sql`${t.hiddenGroups} <@ ARRAY['favorites','myWork','activeProjects','recent','pinned']::text[] and cardinality(${t.hiddenGroups}) <= 5`),
   check("home_layout_favorites", sql`${t.favorites} is null or (${t.favorites} <@ ARRAY['people','projects','tasks','calendar','finance','giving','social','newsletter','forms','communities','courses','store','events','docs','files','website','reports']::text[] and cardinality(${t.favorites}) <= 17)`),
   check("home_layout_collapsed", sql`${t.collapsedGroups} <@ ARRAY['favorites','myWork','activeProjects','recent','pinned']::text[] and cardinality(${t.collapsedGroups}) <= 5`),
   check("home_layout_blocks", sql`${t.blockOrder} <@ ARRAY['communities','quick','figures','notifications','focus','recent']::text[] and cardinality(${t.blockOrder}) = 6`),
   check("home_layout_hidden", sql`${t.hiddenBlocks} <@ ARRAY['communities','quick','figures','notifications','focus','recent']::text[] and cardinality(${t.hiddenBlocks}) <= 6`),
   check("home_layout_quick", sql`${t.quickActions} <@ ARRAY['task','document','upload','event','campaign','person','organization','pipeline','form','fundraiser','expense','socialPost','newsletter','automation','article','linkInBio','adCampaign','autoDm','course','digitalProduct','community']::text[] and cardinality(${t.quickActions}) <= 8`),
+]);
+
+/** Pin to Home (0318): a person, project (campaign) or form a member pinned. Ids only; the title is read live with their rights. */
+export const homePins = pgTable("home_pins", {
+  tenantId: uuid("tenant_id").notNull(),
+  userId: text("user_id").notNull(),
+  kind: text("kind").$type<"person" | "project" | "form">().notNull(),
+  personId: uuid("person_id"),
+  projectId: uuid("project_id"),
+  formId: uuid("form_id"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  recordId: uuid("record_id").notNull().generatedAlwaysAs(sql`coalesce("person_id", "project_id", "form_id")`),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.userId, t.kind, t.recordId] }),
+  index("home_pins_person_idx").on(t.tenantId, t.personId),
+  foreignKey({ columns: [t.tenantId, t.userId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
+  foreignKey({ columns: [t.tenantId, t.personId], foreignColumns: [contacts.tenantId, contacts.id] }).onDelete("cascade").onUpdate("cascade"),
+  foreignKey({ columns: [t.tenantId, t.projectId], foreignColumns: [campaigns.tenantId, campaigns.id] }).onDelete("cascade"),
+  foreignKey({ columns: [t.tenantId, t.formId], foreignColumns: [forms.tenantId, forms.id] }).onDelete("cascade"),
+  check("home_pin_record", sql`num_nonnulls(${t.personId}, ${t.projectId}, ${t.formId}) = 1 and ${t.kind} = case when ${t.personId} is not null then 'person' when ${t.projectId} is not null then 'project' else 'form' end`),
 ]);
 
 // Office browser (0232): bookmarks and the notice dismissal, private per person and ministry. Rows go with the membership. Open tabs are never stored.

@@ -7,6 +7,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { phoneSettingsQuery, settingsHome, type SettingsContext, type SettingsSection, type SettingsSectionId } from "@/lib/settings-sections";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { useBackLayer } from "@/hooks/use-back-layer";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SettingsUnsaved } from "@/components/settings/settings-unsaved";
@@ -74,8 +75,11 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
   // Unsaved edits in a panel: closing the pop-up or opening another section first asks, so a stray Escape or click cannot drop them.
   // The flag lives in a ref as well as state: a panel reports it from an effect, so a key press right after typing (Escape) must still see the edit, not last render's value.
   const dirtyRef = useRef(false), [pending, setPending] = useState<(() => void) | null>(null);
-  const setDirty = useCallback((next: boolean) => { dirtyRef.current = next; }, []);
+  const [unsaved, setUnsaved] = useState(false);
+  const setDirty = useCallback((next: boolean) => { dirtyRef.current = next; setUnsaved(next); }, []);
   const guard = useCallback((proceed: () => void) => { if (dirtyRef.current) setPending(() => proceed); else proceed(); }, [setPending]);
+  // The pop-up's entries are the address (settings-host); only with unsaved edits does Back get a layer of its own, so it asks like the X does.
+  useBackLayer({ open: open && unsaved, onOpenChange: (next) => { if (!next) guard(onClose); } });
   // On a wide screen choosing a view opens its first section, so the list and the content always belong together.
   const listed = (view === "ministry" ? ministryRows : personalRows).flatMap((group) => group.rows).map(rowKey);
   function showView(next: SettingsContext) {
@@ -83,7 +87,7 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
     const first = (next === "ministry" ? ministryRows : personalRows).flatMap((group) => group.rows).map(rowKey).find((key) => key !== null);
     if (first && next !== view) guard(() => onSection(first));
   }
-  return <SettingsUnsaved.Provider value={setDirty}><ReferenceChrome.Provider value><Dialog open={open} onOpenChange={(next) => { if (!next) guard(onClose); }}>
+  return <SettingsUnsaved.Provider value={setDirty}><ReferenceChrome.Provider value><Dialog open={open} backCloses={false} onOpenChange={(next) => { if (!next) guard(onClose); }}>
     <DialogContent data-settings-dialog data-settings-view={list ? "list" : detail ? "section" : undefined} showCloseButton={!phone} onCloseAutoFocus={onCloseAutoFocus}
       // Opens like a native screen: focus rests on the screen itself, not on its first row or tab (which would show a focus frame after a mouse click).
       onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }}

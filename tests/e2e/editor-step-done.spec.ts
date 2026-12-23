@@ -14,7 +14,7 @@ async function audit(page: Page, scheme: "light" | "dark", width: number, height
   await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
   await page.setViewportSize({ width, height });
   await settleForAxe(page);
-  const found = (await new AxeBuilder({ page }).include(width >= 1024 ? "[data-editor-steps]" : "[data-slot=\"editor-step-bar\"]").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations;
+  const found = (await new AxeBuilder({ page }).include(width >= 1024 ? "[data-editor-steps]" : "[data-editor-phone-steps]").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations;
   expect(found.map((v) => `${width}/${scheme} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: `docs/screenshots/step-done/${prefix}-${width}-${scheme}.png`, animations: "disabled" });

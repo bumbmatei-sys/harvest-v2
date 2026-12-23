@@ -1,5 +1,6 @@
 /** Harvest-owned composition of approved kit-derived parts (M4b, approved 10 Dec 2026): response rows in the list-block16 layout (avatar, title, caption, status), StatusBadge (badge1), PhoneListHead (tables12 search, product-list5 ChipRow), the shared DataTable on desktop, and the response detail as a full-screen phone sheet (dashboard-modal19 through phoneFormDialog) with a profile-block2 header and list-block4 rows. No new kit code. Notes: docs/ui-sources.md. */
 "use client";
+import { useRemembered } from "@/hooks/use-remembered";
 import { usePhoneList } from "@/hooks/use-phone-list";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -30,7 +31,7 @@ export type MinistryResponseRow = { id: string; campaignId: string; campaignName
 export function MinistryResponses({ tenantId, chip, initial, nextCursor }: { tenantId: string; chip: ResponseChip; initial: MinistryResponseRow[]; nextCursor: string | null }) {
   const t = useTranslations("ConnectMinistry"), format = useFormatter(), request = useRequest();
   const [rows, setRows] = useState(initial), [cursor, setCursor] = useState(nextCursor), [loading, setLoading] = useState(false), [error, setError] = useState("");
-  const [query, setQuery] = useState(""), [open, setOpen] = useState<MinistryResponseRow | null>(null);
+  const [query, setQuery] = useRemembered<string>("search", ""), [open, setOpen] = useState<MinistryResponseRow | null>(null);
   const base = `/workspaces/${tenantId}/connect/responses`;
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
