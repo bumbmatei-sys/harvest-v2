@@ -62,4 +62,4 @@ Project Events/People/Content/Files tabs; task calendar and table views; more pr
 
 ## Notes from building the first block
 - Back handling covers every shared sheet, dialog, alert dialog and phone menu. Inbox and mail threads still replace the address; those files belong to the desktop frame work.
-- The old /settings page stays: the Settings pop-up's ministry section is for owners and admins only, so viewers and Settings collaborators still need the page. Decide before redirecting it.
+- /settings now opens the Settings pop-up for owners and admins. Viewers, members and Settings collaborators still get the old-style page (type cards, save bar): restyle it (THEN block).
