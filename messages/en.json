@@ -9936,7 +9936,9 @@
       "more": "More",
       "newEvent": "New event",
       "newArticle": "New article",
-      "readMore": "Read more"
+      "readMore": "Read more",
+      "loadFailed": "Couldn't be loaded.",
+      "retry": "Try again"
     }
   },
   "NewsletterAudience": {

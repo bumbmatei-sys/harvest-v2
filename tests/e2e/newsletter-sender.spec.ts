@@ -60,7 +60,10 @@ test("sender: addresses, domain verification, mailing address, readiness and the
   await page.locator('[data-blocking="sender"]').getByRole("button").click();
   await expect(page.locator("[data-sender-drawer]").getByRole("heading", { name: "Sender", exact: true }).first()).toBeVisible();
   await page.keyboard.press("Escape");
-  // Closing it lands on the mail drawer, where From and Reply-to are chosen.
+  // Closing it goes back to Send; From and Reply-to are chosen in the mail drawer.
+  await expect(page.locator('[data-editor-drawer="send"]')).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.locator('[data-editor-row="mail"]').click();
   await page.locator('[data-editor-drawer="mail"] [data-sender-setup]').click();
   await expect(page.locator("[data-sender-drawer]")).toBeVisible();
 

@@ -37,7 +37,7 @@ const purposes: Purpose[] = ["ownership", "dkim", "spf", "bounce", "dmarc"];
 /** Sender setup: sender addresses, sending-domain verification, mailing address and a readiness summary. Sending itself is off. */
 export type ClickSettingsData = { clickTracking: boolean; since: string | null; version: number; canEdit: boolean };
 
-export function SenderSetup({ tenantId, initial, clickSettings }: { tenantId: string; initial: SenderSetupData; clickSettings: ClickSettingsData }) {
+export function SenderSetup({ tenantId, initial, clickSettings, embedded }: { tenantId: string; initial: SenderSetupData; clickSettings: ClickSettingsData; /** Inside a drawer that already has the title. */ embedded?: boolean }) {
   const t = useTranslations("NewsletterSender"), format = useFormatter(), request = useCrmRequest();
   const [data, setData] = useState(initial), [error, setError] = useState(""), [busy, setBusy] = useState("");
   const [adding, setAdding] = useState(false), [address, setAddress] = useState(""), [purpose, setPurpose] = useState<"sender" | "reply-to">("sender"), [formError, setFormError] = useState("");
@@ -141,7 +141,7 @@ export function SenderSetup({ tenantId, initial, clickSettings }: { tenantId: st
   const checked = (value: string | null) => value ? t("lastChecked", { when: format.dateTime(new Date(value), { dateStyle: "medium", timeStyle: "short" }) }) : t("neverChecked");
 
   return <div className="min-w-0 space-y-8" data-sender-setup>
-    <header className="space-y-1"><h1 className="text-page-title font-semibold tracking-tight">{t("heading")}</h1></header>
+    {!embedded && <header className="space-y-1"><h1 className="text-page-title font-semibold tracking-tight">{t("heading")}</h1></header>}
     {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
 
     <section id="sender-readiness" aria-labelledby="sender-readiness-title" className="space-y-3 rounded-lg border bg-card p-4 sm:p-6" data-readiness={data.readiness.ready ? "ready" : "missing"}>

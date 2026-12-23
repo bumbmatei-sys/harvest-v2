@@ -176,15 +176,16 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
   await page.getByRole("checkbox", { name: "Weekly list" }).check();
   await expect(page.locator("[data-recipient-count]")).toContainText("people will receive it.");
   await expect(page.locator("[data-recipient-count]")).toContainText("Unsubscribed and bounced people are skipped automatically.");
+  // Closing it goes back to Send.
   await page.keyboard.press("Escape");
-  await page.locator("[data-next]").click();
   await page.locator('[data-blocking="links"]').getByRole("button").click();
   await expect(page.locator("[data-editor-drawer=part]")).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.locator("[data-next]").click();
   await page.locator('[data-editor-row="send-when"]').click();
   await expect(page.locator("[data-schedule-picker]").first()).toBeVisible();
   await expect(page.locator("[data-time-zone]")).toContainText("UTC");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-editor-drawer=send]")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.locator('[data-save-status="saved"]')).toBeAttached();
   await shoot(page, "send", async () => { await page.locator("[data-next]").click(); });

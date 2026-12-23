@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect as baseExpect, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { renderEmail } from "../../src/lib/email/render";
@@ -116,6 +117,71 @@ test("on a phone: tall buttons, tools above the part, a merge tag that goes as o
   await page.getByRole("menuitem", { name: "Undo" }).click();
   await expect.poll(order).toEqual(before);
   await context.close();
+});
+
+test("the subject is kept as typed, an existing event keeps its own time, and the heading is drawn as it is sent", async ({ browser }) => {
+  test.setTimeout(400_000);
+  // The writer is in Los Angeles; the ministry and its event are in Bucharest.
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: "America/Los_Angeles", reducedMotion: "reduce" });
+  const page = await context.newPage();
+  const { tenant, url } = await draft(page);
+  const api = `/api/workspaces/${tenant}/newsletter/campaigns`;
+  const starts = new Date(Date.now() + 14 * 86_400_000);
+  starts.setUTCHours(16, 0, 0, 0);
+  const event = await page.request.put(`/api/workspaces/${tenant}/events/${randomUUID()}`, { headers: { origin }, data: { version: 0, title: "Harvest supper", description: "", location: null, joinUrl: null,
+    timeZone: "Europe/Bucharest", startsAt: starts.toISOString(), endsAt: new Date(starts.getTime() + 3_600_000).toISOString(), capacity: null, reminderMinutes: null } });
+  expect(event.status(), await event.text()).toBeLessThan(300);
+
+  await page.goto(`/workspaces/${tenant}/newsletter/campaigns`);
+  await page.getByRole("button", { name: "New campaign" }).click();
+  const blank = page.locator('[role="dialog"] [data-template="blank"]').getByRole("button", { name: /^Use / });
+  if (await blank.count()) await blank.click();
+  await expect(page.locator("[data-email-canvas]")).toBeVisible();
+  const id = page.url().split("/campaigns/")[1].split(/[/?]/)[0];
+  const stored = async () => (await (await page.request.get(`${api}/${id}`)).json()) as { subject: string; name: string; content: EmailDocument };
+
+  await page.locator('[data-editor-row="mail"]').click();
+  const subject = page.locator("#nl-subject");
+  await expect(subject).toHaveValue("");
+  for (const words of ["Draft agenda for Sunday", " Drafting our year"]) {
+    await subject.fill("");
+    await subject.pressSequentially(words);
+    await expect(subject).toHaveValue(words);
+    await expect.poll(async () => (await stored()).subject, { timeout: 30_000 }).toBe(words.trim());
+    await expect.poll(async () => (await stored()).name).toBe(words.trim());
+  }
+  await page.keyboard.press("Escape");
+
+  await page.getByRole("button", { name: /^Event$/ }).click();
+  await page.locator("[data-event-choice]").filter({ hasText: "Harvest supper" }).click();
+  const expected = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Europe/Bucharest" }).format(starts);
+  await expect.poll(async () => (await stored()).content.blocks.filter((block) => block.type === "event").map((block) => "time" in block ? block.time : ""), { timeout: 30_000 }).toContain(expected);
+  // Added above the sign-off.
+  const blocks = (await stored()).content.blocks;
+  expect(blocks[blocks.length - 1].type).toBe("footer");
+
+  // The heading without a picture: the editor's panel has the sent email's colour.
+  await page.goto(url);
+  const colour = await page.locator("[data-hero-panel]").first().evaluate((node) => getComputedStyle(node).backgroundColor);
+  await page.getByRole("button", { name: "More options" }).click();
+  await page.getByRole("menuitem", { name: /^See it as/ }).click();
+  const sentHero = page.frameLocator('[data-editor-drawer=reader] iframe').locator(".em-hero").first();
+  expect(await sentHero.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe(colour);
+  await context.close();
+});
+
+test("an events list that cannot be read says so, with Try again", async ({ page }) => {
+  test.setTimeout(300_000);
+  const { url } = await draft(page);
+  let fail = true;
+  await page.route("**/events?*", (route) => fail ? route.fulfill({ status: 500, contentType: "application/json", body: "{\"error\":\"no\"}" }) : route.continue());
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(url);
+  await page.getByRole("button", { name: /^Event$/ }).click();
+  await expect(page.locator("[data-load-failed]")).toBeVisible();
+  fail = false;
+  await page.locator("[data-load-failed]").getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator("[data-load-failed]")).toHaveCount(0);
 });
 
 test("pictures: the editor, a chosen text, Add, Next and a new empty newsletter", async ({ page }) => {

@@ -16,7 +16,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { RichTextView } from "@/components/rich-text/rich-text-view";
 import { publicFilePath } from "@/lib/files";
 import { defaultBrand, fontStacks, httpsUrl, radiusPx, type EmailBlock, type EmailDocument } from "@/lib/email/blocks";
-import { onColor, readable, tint } from "@/lib/email/render";
+import { heroPanel, onColor, readable, tint } from "@/lib/email/render";
 import { emailColors } from "@/lib/email/email-theme-registry";
 import { safeHref, type RichDoc } from "@/lib/rich-text";
 import { cn } from "@/lib/utils";
@@ -61,7 +61,14 @@ function Part({ id, gripLabel, hold, chosen, children, className, ...props }: Om
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id });
   // No room above: the first part of the email (the card cuts off what stands over it) or one right under the screen's header.
   const [below, setBelow] = useState(false), node = useRef<HTMLLIElement | null>(null);
-  useLayoutEffect(() => { if (chosen && node.current) setBelow(node.current.offsetTop < 56 || node.current.getBoundingClientRect().top < 140); }, [chosen]);
+  useLayoutEffect(() => {
+    const place = () => { if (node.current) setBelow(node.current.offsetTop < 56 || node.current.getBoundingClientRect().top < 140); };
+    if (!chosen) return;
+    place();
+    // Again once a new part has been brought into view.
+    const later = setTimeout(place, 800);
+    return () => clearTimeout(later);
+  }, [chosen]);
   const ref = useCallback((element: HTMLLIElement | null) => { node.current = element; setNodeRef(element); }, [setNodeRef]);
   const grip = <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={gripLabel}
     className="grid size-11 touch-none place-items-center rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><GripVertical aria-hidden="true" className="size-4" /></button>;
@@ -85,9 +92,9 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
   const primary = /^#[0-9a-f]{6}$/i.test(brand.primary) ? brand.primary : emailColors.defaultPrimary;
   const accent = /^#[0-9a-f]{6}$/i.test(brand.accent) ? brand.accent : emailColors.defaultAccent;
   const quiet = { color: emailColors.muted };
-  const button = (label: string, key: string, id: string, centered = false) => <div className={cn("mt-2 mb-4", centered && "flex justify-center")}>
-    <span className="inline-block min-w-40 border-2 px-6 py-3 text-center text-base font-semibold" style={{ borderColor: primary, borderRadius: radiusPx[brand.buttonRadius],
-      background: brand.buttonStyle === "solid" ? primary : "transparent", color: brand.buttonStyle === "solid" ? onColor(primary) : readable(primary, emailColors.white) }}>
+  const button = (label: string, key: string, id: string, centered = false, panel?: ReturnType<typeof heroPanel>) => <div className={cn("mt-2 mb-4", centered && "flex justify-center")}>
+    <span className="inline-block min-w-40 border-2 px-6 py-3 text-center text-base font-semibold" style={{ borderColor: panel?.button ?? primary, borderRadius: radiusPx[brand.buttonRadius],
+      background: panel ? panel.button : brand.buttonStyle === "solid" ? primary : "transparent", color: panel ? panel.buttonInk : brand.buttonStyle === "solid" ? onColor(primary) : readable(primary, emailColors.white) }}>
       <Field label={rich("buttonLabel")} max={60} value={label} onChange={(value) => onPatch(id, { [key]: value }, `${id}-${key}`)} className="text-center [field-sizing:content]" /></span></div>;
 
   function body(block: EmailBlock): ReactNode {
@@ -97,9 +104,15 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
       case "header": return <div className={cn("flex items-center gap-3 pb-1", block.align === "center" && "justify-center")}>
         <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-full text-xs font-semibold" style={{ background: primary, color: onColor(primary) }}>{ministryName.split(/\s+/).map((word) => word[0]).join("").slice(0, 2).toUpperCase()}</span>
         {field("title", ministryName, 120, "max-w-80 font-semibold")}</div>;
-      case "hero": return <div>
-        <Picture tenantId={tenantId} url={block.imageUrl} fileId={block.fileId} alt={block.alt} empty={t("addPicture")} onTap={() => onPicture(block.id)} className="mb-4" />
-        {field("heading", rich("heading"), 160, "mb-2 text-[26px] leading-8 font-bold tracking-tight")}{field("text", rich("text"), 600, "mb-2 leading-7")}{button(block.buttonLabel, "buttonLabel", block.id)}</div>;
+      case "hero": {
+        const words = <>{field("heading", rich("heading"), 160, "mb-2 text-[26px] leading-8 font-bold tracking-tight")}{field("text", rich("text"), 600, "mb-2 leading-7")}</>;
+        if (block.fileId || httpsUrl(block.imageUrl)) return <div>
+          <Picture tenantId={tenantId} url={block.imageUrl} fileId={block.fileId} alt={block.alt} empty={t("addPicture")} onTap={() => onPicture(block.id)} className="mb-4" />{words}{button(block.buttonLabel, "buttonLabel", block.id)}</div>;
+        const panel = heroPanel(primary, accent);
+        return <div className="relative rounded-lg px-5 pt-8 pb-2" style={{ background: panel.background, color: panel.ink }} data-hero-panel="">
+          <button type="button" onClick={() => onPicture(block.id)} data-canvas-picture="" aria-label={t("addPicture")} className="absolute end-1 top-1 grid size-11 place-items-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><ImagePlus aria-hidden="true" className="size-5" /></button>
+          <div aria-hidden="true" className="mb-5 h-[3px] w-11" style={{ background: panel.accent }} />{words}{button(block.buttonLabel, "buttonLabel", block.id, false, panel)}</div>;
+      }
       case "text": return selected === block.id && !disabled
         ? <InlineText names={names} value={block.doc} label={rich("richText")} onEditor={keepEditor} onChange={(next) => onPatch(block.id, { doc: next }, `${block.id}-doc`)} />
         : <div className="min-h-6"><RichTextView doc={merged(block.doc, merge)} /></div>;
@@ -134,7 +147,7 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
           onFocusCapture={() => onSelect(block.id)} onClick={() => onSelect(block.id)}
           className={cn("relative rounded-xl border-2 border-transparent px-2 py-1.5", chosen && "border-[var(--hv-blue)]")}>
           {(handle, below) => <>{chosen && !disabled && !toolsHidden && <div role="toolbar" aria-label={t("toolbar", { label: types(block.type) })} data-canvas-toolbar=""
-            className={cn("absolute left-1/2 z-30 flex -translate-x-1/2 items-center rounded-2xl bg-foreground p-1 text-background shadow-lg", below ? "top-full mt-1" : "bottom-full mb-1")}>
+            className={cn("absolute left-1/2 z-10 flex -translate-x-1/2 items-center rounded-2xl bg-foreground p-1 text-background shadow-lg", below ? "top-full mt-1" : "bottom-full mb-1")}>
             {block.type === "text" && <TextTools editor={editor} labels={{ bold: rt("bold"), italic: rt("italic"), link: rt("link"), address: rt("linkAddress"), add: rt("addLink"), unlink: rt("unlink") }} />}
             <Tool label={t("options", { label: types(block.type) })} onClick={() => onOpenPart(block.id)}><Type aria-hidden="true" /></Tool>
             {grip && handle}

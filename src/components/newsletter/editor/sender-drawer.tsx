@@ -23,13 +23,13 @@ function Loaded({ tenantId }: { tenantId: string }) {
     return () => { live = false; };
   }, [request, tenantId]);
   if (error) return <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>;
-  return data ? <SenderSetup tenantId={tenantId} initial={data.setup} clickSettings={data.clicks} /> : <div className="flex justify-center py-10"><Spinner /></div>;
+  return data ? <SenderSetup tenantId={tenantId} initial={data.setup} clickSettings={data.clicks} embedded /> : <div className="flex justify-center py-10"><Spinner /></div>;
 }
 
 export function SenderDrawer({ tenantId, open, onClose }: { tenantId: string; open: boolean; onClose: () => void }) {
   const t = useTranslations("NewsletterSender"), app = useTranslations("ComponentsAppShell");
   return <PhoneSheet open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
-    <PhoneSheetContent title={t("pageTitle")} closeLabel={app("phoneBack")} className="h-[88dvh] overflow-y-auto lg:max-w-3xl" data-sender-drawer="">
+    <PhoneSheetContent title={t("pageTitle")} closeLabel={app("phoneBack")} className="h-[88dvh] overflow-y-auto lg:!max-w-3xl" data-sender-drawer="">
       {open && <Loaded tenantId={tenantId} />}
     </PhoneSheetContent>
   </PhoneSheet>;

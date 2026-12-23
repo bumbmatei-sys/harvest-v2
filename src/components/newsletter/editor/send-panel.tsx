@@ -33,12 +33,13 @@ const knownCodes = ["IDENTITY_REQUIRED", "IDENTITY_UNVERIFIED", "SELECTION_REQUI
   "MAILING_ADDRESS_REQUIRED", "STALE_VERSION", "REVIEW_REQUIRED", "NOT_RESCHEDULABLE"] as const;
 
 /** A row of the drawing: a coloured tile, a name, a line under it, and where it goes. */
-export function EditorRow({ icon, tone, title, sub, missing, onClick, id }: { icon: typeof Users; tone: PhoneTone; title: string; sub?: string; /** The line says what is still needed. */ missing?: boolean; onClick: () => void; id?: string }) {
-  return <button type="button" onClick={onClick} data-editor-row={id} className="flex min-h-14 w-full items-center gap-3 border-b border-[var(--hv-row-line)] py-2 text-start outline-none last:border-b-0 focus-visible:ring-[3px] focus-visible:ring-ring/50">
+export function EditorRow({ icon, tone, title, sub, missing, onClick, id }: { icon: typeof Users; tone: PhoneTone; title: string; sub?: string; /** The line says what is still needed. */ missing?: boolean; /** Absent: the row only says something. */ onClick?: () => void; id?: string }) {
+  const Box = onClick ? "button" : "div";
+  return <Box type={onClick ? "button" : undefined} onClick={onClick} data-editor-row={id} className="flex min-h-14 w-full items-center gap-3 border-b border-[var(--hv-row-line)] py-2 text-start outline-none last:border-b-0 focus-visible:ring-[3px] focus-visible:ring-ring/50">
     <AppTile app={{ icon, tone }} className="size-9" />
     <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{title}</span>{sub && <span data-missing-row={missing || undefined} className={cn("block truncate text-[13px]", missing ? "text-destructive" : "text-muted-foreground")}>{sub}</span>}</span>
-    <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
-  </button>;
+    {onClick && <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />}
+  </Box>;
 }
 
 export function SendPanel({ mode, tenantId, campaignId, campaignName, senders, listIds, segmentIds, senderId, replyToId, noSubject, checks, when, timeZone,

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { CalendarDays, ChevronRight, FileText, ImageIcon, LayoutGrid, Link2, Plus, Type } from "lucide-react";
 import { AppTile } from "@/components/phone-nav/app-dock";
+import { Button } from "@/components/ui/button";
 import { phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { blockIcons } from "@/components/newsletter/block-canvas";
 import { QuickEvent } from "@/components/quick-create/quick-event";
@@ -17,12 +18,11 @@ const tiles = [
   { key: "text", icon: Type, tone: "blue" }, { key: "picture", icon: ImageIcon, tone: "green" }, { key: "button", icon: Link2, tone: "violet" },
   { key: "event", icon: CalendarDays, tone: "rose" }, { key: "article", icon: FileText, tone: "orange" }, { key: "more", icon: LayoutGrid, tone: "teal" },
 ] as const;
-type View = "tiles" | "more" | "event" | "article";
+export type AddView = "tiles" | "more" | "event" | "article";
 const inMore: readonly BlockType[] = blockTypes.filter((type) => type !== "text" && type !== "image");
 
-export function AddParts({ origin, tenantId, copy, onAdd }: { origin: string; tenantId: string; copy: () => Record<string, string>; onAdd: (block: EmailBlock) => void }) {
+export function AddParts({ view, onView: setView, origin, tenantId, copy, onAdd }: { view: AddView; onView: (view: AddView) => void; origin: string; tenantId: string; copy: () => Record<string, string>; onAdd: (block: EmailBlock) => void }) {
   const t = useTranslations("NewsletterCampaigns.add"), types = useTranslations("NewsletterCampaigns.blocks");
-  const [view, setView] = useState<View>("tiles");
   function tile(key: (typeof tiles)[number]["key"]) {
     if (key === "more" || key === "event" || key === "article") return setView(key);
     if (key === "button") return onAdd({ ...newBlock("hero", {}), buttonLabel: copy().button ?? "" } as EmailBlock);
@@ -39,42 +39,56 @@ export function AddParts({ origin, tenantId, copy, onAdd }: { origin: string; te
 
 const row = cn(phoneSheetOption, "justify-between text-start");
 
+type EventChoice = { id: string; title: string; startsAt: string; timeZone: string; location?: string | null };
+
+/** A list that could not be read says so; it is never shown as empty. */
+function LoadFailed({ onRetry }: { onRetry: () => void }) {
+  const t = useTranslations("NewsletterCampaigns.add");
+  return <div className="flex min-h-14 items-center justify-between gap-3 text-sm" role="alert" data-load-failed=""><span>{t("loadFailed")}</span><Button type="button" variant="outline" className="min-h-11" onClick={onRetry}>{t("retry")}</Button></div>;
+}
+
 function EventRows({ tenantId, copy, onAdd }: { tenantId: string; copy: () => Record<string, string>; onAdd: (block: EmailBlock) => void }) {
   const t = useTranslations("NewsletterCampaigns.add"), request = useRequest();
-  const [events, setEvents] = useState<{ id: string; title: string; startsAt: string; location?: string | null }[] | null>(null), [making, setMaking] = useState(false), [round, setRound] = useState(0);
+  const [events, setEvents] = useState<EventChoice[] | "failed" | null>(null), [making, setMaking] = useState(false), [round, setRound] = useState(0);
   useEffect(() => {
     let live = true;
-    const now = new Date(), query = new URLSearchParams({ from: now.toISOString(), to: new Date(now.getTime() + 360 * 86_400_000).toISOString() });
-    void request<{ id: string; title: string; startsAt: string; location?: string | null }[]>(`/api/workspaces/${tenantId}/events?${query}`, { method: "GET" })
-      .then((result) => { if (live) setEvents(result.ok ? result.data : []); });
+    // The server reads at most this far ahead.
+    const now = new Date(), query = new URLSearchParams({ from: now.toISOString(), to: new Date(now.getTime() + 90 * 86_400_000).toISOString() });
+    void request<EventChoice[]>(`/api/workspaces/${tenantId}/events?${query}`, { method: "GET" })
+      .then((result) => { if (live) setEvents(result.ok ? result.data : "failed"); });
     return () => { live = false; };
   }, [request, tenantId, round]);
-  const add = (event: { title: string; startsAt: string; location?: string | null }) => {
-    const at = new Date(event.startsAt);
-    onAdd({ ...newBlock("event", copy()), title: event.title.slice(0, 160), date: new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long" }).format(at),
-      time: new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(at), location: (event.location ?? "").slice(0, 160) } as EmailBlock);
+  const add = (event: EventChoice) => {
+    // The day and time of the event where it happens, not where the email is written.
+    const at = new Date(event.startsAt), timeZone = event.timeZone;
+    onAdd({ ...newBlock("event", copy()), title: event.title.slice(0, 160), date: new Intl.DateTimeFormat(undefined, { weekday: "long", day: "numeric", month: "long", timeZone }).format(at),
+      time: new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit", timeZone }).format(at), location: (event.location ?? "").slice(0, 160) } as EmailBlock);
   };
   return <div className="flex flex-col" data-add-events="">
     <button type="button" className={phoneSheetOption} data-create-new="" onClick={() => setMaking(true)}><Plus aria-hidden="true" />{t("newEvent")}</button>
-    {events?.map((event) => <button key={event.id} type="button" className={row} onClick={() => add(event)}><span className="min-w-0 truncate">{event.title}</span><ChevronRight aria-hidden="true" /></button>)}
+    {events === "failed" ? <LoadFailed onRetry={() => { setEvents(null); setRound((value) => value + 1); }} />
+      : events?.map((event) => <button key={event.id} type="button" className={row} data-event-choice="" onClick={() => add(event)}><span className="min-w-0 truncate">{event.title}</span><ChevronRight aria-hidden="true" /></button>)}
     {making && <QuickEvent tenantId={tenantId} canLinkProject={false} onClose={() => { setMaking(false); setRound((value) => value + 1); }} />}
   </div>;
 }
 
+type Blog = { handle: string; posts: { id: string; title: string; slug: string; status: string }[] };
+
 function ArticleRows({ origin, tenantId, onAdd }: { origin: string; tenantId: string; onAdd: (block: EmailBlock) => void }) {
   const t = useTranslations("NewsletterCampaigns.add"), request = useRequest();
-  const [blog, setBlog] = useState<{ handle: string; posts: { id: string; title: string; slug: string; status: string }[] } | null>(null);
+  const [blog, setBlog] = useState<Blog | "failed" | null>(null), [round, setRound] = useState(0);
   useEffect(() => {
     let live = true;
-    void request<{ settings: { handle: string }; posts: { id: string; title: string; slug: string; status: string }[] }>(`/api/workspaces/${tenantId}/blog`, { method: "GET" })
-      .then((result) => { if (live && result.ok) setBlog({ handle: result.data.settings.handle, posts: result.data.posts.filter((post) => post.status === "published") }); });
+    void request<{ settings: { handle: string }; posts: Blog["posts"] }>(`/api/workspaces/${tenantId}/blog`, { method: "GET" })
+      .then((result) => { if (live) setBlog(result.ok ? { handle: result.data.settings.handle, posts: result.data.posts.filter((post) => post.status === "published") } : "failed"); });
     return () => { live = false; };
-  }, [request, tenantId]);
+  }, [request, tenantId, round]);
   const add = (post: { title: string; slug: string }) => onAdd({ ...newBlock("hero", {}), heading: post.title.slice(0, 160), buttonLabel: t("readMore"),
     // Only a secure address may go into an email.
-    buttonUrl: origin.startsWith("https:") && blog ? `${origin}${blogPath(blog.handle, post.slug)}` : "" } as EmailBlock);
+    buttonUrl: origin.startsWith("https:") && blog && blog !== "failed" ? `${origin}${blogPath(blog.handle, post.slug)}` : "" } as EmailBlock);
   return <div className="flex flex-col" data-add-articles="">
     <Link className={phoneSheetOption} data-create-new="" href={`/workspaces/${tenantId}/blog`} target="_blank" rel="noopener"><Plus aria-hidden="true" />{t("newArticle")}</Link>
-    {blog?.posts.map((post) => <button key={post.id} type="button" className={row} onClick={() => add(post)}><span className="min-w-0 truncate">{post.title}</span><ChevronRight aria-hidden="true" /></button>)}
+    {blog === "failed" ? <LoadFailed onRetry={() => { setBlog(null); setRound((value) => value + 1); }} />
+      : blog?.posts.map((post) => <button key={post.id} type="button" className={row} onClick={() => add(post)}><span className="min-w-0 truncate">{post.title}</span><ChevronRight aria-hidden="true" /></button>)}
   </div>;
 }
