@@ -126,6 +126,11 @@ CREATE FUNCTION public.restore_journal_own(p_table regclass, p_kind text, p_pers
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
   IF p_kind !~ '^own_[a-z_]+_deleted$' THEN RAISE EXCEPTION 'restore journal: kind % is not an own-item kind', p_kind; END IF;
+  -- One table per kind: replay keeps one table for each, so a second would never be cleaned. This also refuses own_message_deleted.
+  IF EXISTS (SELECT FROM pg_catalog.pg_trigger t WHERE t.tgfoid = 'public.restore_journal_trigger()'::regprocedure
+      AND pg_catalog.split_part(pg_catalog.encode(t.tgargs, 'escape'), '\000', 1) = p_kind) THEN
+    RAISE EXCEPTION 'restore journal: kind % is already recorded', p_kind;
+  END IF;
   IF (SELECT count(*) FROM pg_catalog.pg_attribute WHERE attrelid = p_table AND attname IN (p_person, p_key) AND NOT attisdropped) <> 2 THEN
     RAISE EXCEPTION 'restore journal: % has no % or %', p_table, p_person, p_key;
   END IF;
