@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createServerBibleClient } from "../../src/lib/bible/server-client";
 import { bibleDeviceKey } from "../../src/lib/bible/device-store";
+import { UPLOAD_BODY_LIMIT } from "../../src/lib/bible/upload-limits";
 import { syntheticBibleFetch } from "../fixtures/bible/fetch";
 
 function memoryStorage() {
@@ -12,7 +13,7 @@ const range = { book: "JHN", chapter: 1, verse: 1 };
 const onDevice = { id: "device-1", kind: "bookmark", version: "KJV", range, createdAt: "2026-12-01T10:00:00.000Z" };
 const serverItem = { id: "11111111-1111-4111-8111-111111111111", kind: "reflection", version: "KJV", range: { ...range, verse: 2 }, text: "Kept on the server", createdAt: "2026-12-02T10:00:00.000Z", updatedAt: "2026-12-02T10:00:00.000Z" };
 
-function server(options: { uploadFails?: 400 | 503 | "offline"; refuse?: string[] } = {}) {
+function server(options: { uploadFails?: 400 | 413 | 503 | "offline"; refuse?: string[] } = {}) {
   const calls: { method: string; path: string; body?: unknown }[] = [], text = syntheticBibleFetch();
   let failing = options.uploadFails;
   const fetcher = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -80,6 +81,26 @@ describe("a signed-in person's saved verses", () => {
     const sent = calls.filter((call) => call.path.endsWith("/upload")).map((call) => (call.body as { items: { id: string }[] }).items.map((item) => item.id));
     expect(sent).toEqual([["first"], ["second"]]);
     expect((onThisDevice(storage).saved as { id: string }[]).map((item) => item.id)).toEqual(["too-big"]);
+    expect(told).toBe(1);
+  });
+
+  it("keeps the order and the size under the limit in every send, and sets aside a single item the server still calls too large", async () => {
+    const storage = memoryStorage(), ids = Array.from({ length: 1201 }, (_, index) => `item-${index}`);
+    storage.setItem(bibleDeviceKey("ana"), JSON.stringify({ saved: ids.map((id) => ({ ...onDevice, id })) }));
+    const { fetcher, calls } = server();
+    await createServerBibleClient({ fetcher, storage, owner: "ana" }).personal.listSaved();
+    const sends = calls.filter((call) => call.path.endsWith("/upload")).map((call) => call.body as { items: { id: string }[] });
+    expect(sends.map((body) => body.items.length)).toEqual([500, 500, 201]);
+    expect(sends.flatMap((body) => body.items.map((item) => item.id))).toEqual(ids);
+    for (const body of sends) expect(new TextEncoder().encode(JSON.stringify(body)).length).toBeLessThan(UPLOAD_BODY_LIMIT);
+
+    const one = stored(), refusing = server({ uploadFails: 413 });
+    let told = 0;
+    const client = createServerBibleClient({ fetcher: refusing.fetcher, storage: one, owner: "ana", onTooLong: () => told++ });
+    await client.personal.listSaved();
+    await client.personal.listSaved();
+    expect(refusing.calls.filter((call) => call.path.endsWith("/upload"))).toHaveLength(1);
+    expect(onThisDevice(one).saved).toHaveLength(1);
     expect(told).toBe(1);
   });
 

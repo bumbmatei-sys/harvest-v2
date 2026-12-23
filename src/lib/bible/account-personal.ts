@@ -1,15 +1,16 @@
 /** A signed-in person's saved verses, kept by the server. Reading settings and the last position stay on the device. */
+import { UPLOAD_BYTES, UPLOAD_ITEMS } from "./upload-limits";
 import { matchingSaved, type createDevicePersonal } from "./device-personal";
 import type { BibleBookmark, BibleClient, BibleHighlight, BibleReflection, BibleSavedItem } from "./types";
 
-const SAVED = "/api/account/bible/saved", UPLOAD_MAX = 500, UPLOAD_BYTES = 600_000;
+const SAVED = "/api/account/bible/saved";
 
 const sizeOf = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length + 1;
 
 /** The next send: at most 500 verses and small enough for the server's limit, however long the notes are. */
 function batch<T>(pending: T[]) {
   let bytes = 0, count = 0;
-  while (count < Math.min(pending.length, UPLOAD_MAX) && (bytes += sizeOf(pending[count])) <= UPLOAD_BYTES) count++;
+  while (count < Math.min(pending.length, UPLOAD_ITEMS) && (bytes += sizeOf(pending[count])) <= UPLOAD_BYTES) count++;
   return pending.slice(0, count);
 }
 
@@ -18,7 +19,7 @@ export function createAccountPersonal({ fetcher, device, getVerses, onTooLong }:
     /** A saved item too big for any send; it stays on this device. */ onTooLong?: () => void }): BibleClient["personal"] {
   async function call<T>(url: string, method = "GET", body?: unknown): Promise<T> {
     const response = await fetcher(url, body === undefined ? { method } : { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    if (!response.ok) throw new Error("BIBLE_SAVED_UNAVAILABLE");
+    if (!response.ok) throw Object.assign(new Error("BIBLE_SAVED_UNAVAILABLE"), { status: response.status });
     return await response.json() as T;
   }
   // Verses saved on this device before the server kept them are sent once. A failed send never holds back reading or writing: they stay here and are
@@ -29,7 +30,13 @@ export function createAccountPersonal({ fetcher, device, getVerses, onTooLong }:
     const tooLong = device.pending().filter((item) => sizeOf(item) > UPLOAD_BYTES);
     if (tooLong.length) { device.refuse(tooLong.map((item) => item.id)); onTooLong?.(); }
     for (let items = batch(device.pending()); items.length; items = batch(device.pending())) {
-      const { refused = [] } = await call<{ refused?: string[] }>(`${SAVED}/upload`, "POST", { items });
+      let refused: string[];
+      try { refused = (await call<{ refused?: string[] }>(`${SAVED}/upload`, "POST", { items })).refused ?? []; }
+      catch (error) {
+        // Too large even on its own: set aside, so it never blocks the ones behind it.
+        if (items.length > 1 || (error as { status?: number }).status !== 413) throw error;
+        refused = [items[0].id]; onTooLong?.();
+      }
       device.refuse(refused);
       device.forget(new Set(items.map((item) => item.id).filter((id) => !refused.includes(id))));
     }
