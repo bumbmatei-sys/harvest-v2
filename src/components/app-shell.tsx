@@ -472,7 +472,8 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
         {pills && dock?.tab && !unifiedPhone && <PhoneSectionPills tab={dock.tab} />}
         {phone && pills && unifiedPhone && selected && (compactActive === "home" ? <PhoneHomeSearchRow customizeHref={`/workspaces/${selected}/home`} tabs={phone.tabs} tenantId={selected} apps={searchApps} /> : null)}
         {phoneShell && !pills && <PhonePageTitle pathname={pathname} />}
-        <ShellHeaderSlot className={phoneShell ? "max-lg:empty:hidden" : undefined} />
+        {/* Beside a phone title the actions are only as wide as their buttons: the title has the rest of the bar. */}
+        <ShellHeaderSlot className={phoneShell ? cn("max-lg:empty:hidden", !pills && "max-lg:flex-none") : undefined} />
         {(header?.search || header?.actions || workspace) && <div className={cn("ml-auto flex min-w-0 items-center gap-2", phone && !header?.search && !header?.actions && "max-lg:hidden")}>
           {header?.search && <div role="search" aria-label={t("pageSearch")} data-shell-header-search className="min-w-0 max-w-64 flex-1">{header.search}</div>}
           {header?.actions && <div role="group" aria-label={t("pageActions")} data-shell-header-actions className="flex shrink-0 items-center gap-2">{header.actions}</div>}
@@ -486,7 +487,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
         {/* Keeps the title pill centred when the page has no header actions (the prototype's 38px spacer). */}
         {/* No tabs and no dock on the account's own page, so its account menu sits in the header. */}
         {plainPhone && <div data-phone-account className="ms-auto flex shrink-0 lg:hidden"><ShellAccountMenu phone email={email} name={displayName} workspaces={workspaces} selected={selected} busy={busy} container={null} side="bottom" onSignOut={() => void signOut()} /></div>}
-        {phoneShell && !plainPhone && !pills && <span aria-hidden="true" className="size-11 shrink-0 lg:hidden [[data-shell-header-page]:not(:empty)~&]:hidden" />}
+        {phoneShell && !plainPhone && !pills && <span aria-hidden="true" className="-my-0.5 size-11 shrink-0 lg:hidden [[data-shell-header-page]:not(:empty)~&]:hidden" />}
       </header>
       <ScrollMemory user={email} />
       <main id="main-content" className="min-h-0 flex-1 overflow-y-auto">

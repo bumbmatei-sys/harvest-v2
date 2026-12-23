@@ -66,10 +66,10 @@ test("workspace upload → progress → verified file → private download; publ
   await expect(page.getByRole("status").filter({ hasText: "File uploaded and ready." })).toBeVisible();
   await closeUpload();
   const row = page.getByRole("row").filter({ hasText: metadata.name });
-  await expect(row.getByText("ready", { exact: true })).toBeVisible();
+  await expect(row.getByText("Ready", { exact: true })).toBeVisible();
   await expect(row.getByRole("link", { name: /Public link/ })).toHaveCount(0);
   await page.reload();
-  await expect(row.getByText("ready", { exact: true })).toBeVisible();
+  await expect(row.getByText("Ready", { exact: true })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   await capture("03-ready");
   const downloadPromise = page.waitForEvent("download");
@@ -87,7 +87,7 @@ test("workspace upload → progress → verified file → private download; publ
   await expect(page.getByRole("status").filter({ hasText: "File quarantined" })).toBeVisible();
   await closeUpload();
   const publicRow = page.getByRole("row").filter({ hasText: "public-notes.txt" });
-  await expect(publicRow.getByText("quarantined", { exact: true })).toBeVisible();
+  await expect(publicRow.getByText("Quarantined", { exact: true })).toBeVisible();
   await expect(publicRow.getByRole("button", { name: /Download/ })).toHaveCount(0);
   await expect(publicRow.getByRole("link", { name: /Public link/ })).toHaveCount(0);
   await capture("04-quarantined");

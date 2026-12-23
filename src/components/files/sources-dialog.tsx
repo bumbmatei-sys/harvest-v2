@@ -23,9 +23,8 @@ import { phoneFormDialog } from "@/lib/phone-form";
  * disconnected (which removes the connection and the file references the person linked; nothing in the drive changes). One drive connection per person is what the
  * server allows, so the connect buttons appear only while there is none.
  */
-export function SourcesDialog({ api, connections, notice, noticeVersion, onChanged }: { api: FilesApi; connections: readonly OfficeConnection[]; notice: string; noticeVersion: number; onChanged: () => void }) {
+export function SourcesDialog({ api, connections, notice, noticeVersion, onChanged, open, onOpenChange: setOpen, hideTrigger = false }: { api: FilesApi; connections: readonly OfficeConnection[]; notice: string; noticeVersion: number; onChanged: () => void; /** The screen holds the open state, so an open dialog survives a resize. */ open: boolean; onOpenChange: (open: boolean) => void; /** Where the screen opens it from its own menu, no button is drawn. */ hideTrigger?: boolean }) {
   const t = useTranslations("FilesScreen.sources");
-  const [open, setOpen] = useState(false);
   const start = useCallback((platform: OfficePlatform, connectionId?: string) => api.startConnect(platform, noticeVersion, connectionId), [api, noticeVersion]);
   const finish = useCallback((attemptId: string) => api.finishConnect(attemptId), [api]);
   const connected = useCallback(() => { onChanged(); }, [onChanged]);
@@ -39,8 +38,10 @@ export function SourcesDialog({ api, connections, notice, noticeVersion, onChang
     setChecking(false); onChanged();
   }
   return <Dialog open={open} onOpenChange={setOpen}>
-    <DialogTrigger asChild><Button type="button" variant="outline" size="responsive" className="phone-list:hidden" data-testid="sources-open"><Cable aria-hidden="true" />{t("open")}</Button></DialogTrigger>
-    <PhoneRoundButton label={t("open")} className="hidden phone-list:inline-flex" data-testid="sources-open-phone" onClick={() => setOpen(true)}><Cable aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>
+    {!hideTrigger && <>
+      <DialogTrigger asChild><Button type="button" variant="outline" size="responsive" className="phone-list:hidden" data-testid="sources-open"><Cable aria-hidden="true" />{t("open")}</Button></DialogTrigger>
+      <PhoneRoundButton label={t("open")} className="hidden phone-list:inline-flex" data-testid="sources-open-phone" onClick={() => setOpen(true)}><Cable aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>
+    </>}
     <DialogContent className={`max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg ${phoneFormDialog}`} data-phone-form="">
       <DialogHeader><DialogTitle>{t("title")}</DialogTitle><DialogDescription>{t("subtitle")}</DialogDescription></DialogHeader>
       <p className="text-sm text-muted-foreground" data-testid="connect-notice">{notice}</p>

@@ -25,10 +25,10 @@ export async function LegacyDiscover({ searchParams, limited = false }: Props & 
   return <PublicFrame personal notice={false}>
     <div className="space-y-6">
       <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
-      <nav aria-label={t("types")} className="inline-flex flex-wrap gap-1 rounded-lg bg-muted p-1">
+      <nav aria-label={t("types")} className="flex flex-wrap gap-1.5">
         {tabs.map(([id, soon]) => soon
-          ? <span key={id} aria-disabled="true" className="inline-flex min-h-11 items-center gap-2 rounded-md px-3 text-sm text-muted-foreground">{t(id)}<Badge variant="secondary">{t("comingSoon")}</Badge></span>
-          : <span key={id} aria-current="page" className="inline-flex min-h-11 items-center rounded-md bg-background px-3 text-sm font-medium shadow-xs">{t(id)}</span>)}
+          ? <span key={id} aria-disabled="true" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-3 text-sm text-muted-foreground">{t(id)}<Badge variant="secondary">{t("comingSoon")}</Badge></span>
+          : <span key={id} aria-current="page" className="inline-flex min-h-11 items-center rounded-full border border-border bg-foreground/10 px-3 text-sm font-medium">{t(id)}</span>)}
       </nav>
       <DiscoverFilters />
       {items.length === 0

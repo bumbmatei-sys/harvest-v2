@@ -1,7 +1,7 @@
 /**
  * Finance and Project budget colours (founder mockup docs/design/money/money-reference.html). Every value is an alias of a shared semantic token, so
  * each theme and mode recolours the screen; the Original theme's tokens are the default look. Gifts and money in use success; expenses and overspending use
- * destructive. Scoped to the screen, which renders this beside its markup.
+ * destructive. Scoped to the screen and its sheets; the screen renders this beside its markup.
  */
 const tokens: Record<string, string> = {
   "--money-page": "var(--surface)", "--money-card": "var(--surface-card)", "--money-line": "var(--border-default)", "--money-soft": "var(--border-hairline)",
@@ -14,4 +14,5 @@ const tokens: Record<string, string> = {
   "--money-shadow": "var(--shadow-soft)",
 };
 /** Money has no floating add button on the phone (founder, 18 Dec 2026): its + is in the top row, so the shell's floating one is hidden while this screen is open. */
-export const moneyStyles = `[data-money-screen]{${Object.entries(tokens).map(([name, value]) => `${name}:${value}`).join(";")}}`;
+// The sheets and dialogs are drawn outside the screen (a portal), so they take the same colours by their own marker.
+export const moneyStyles = `[data-money-screen],[data-money-sheet]{${Object.entries(tokens).map(([name, value]) => `${name}:${value}`).join(";")}}`;

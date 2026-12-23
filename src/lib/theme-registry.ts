@@ -3105,13 +3105,22 @@ export const communityPhone = {
 
 export const communityPhoneStyles = `.cp{${Object.entries(communityPhone.tokens.light).map(([name, value]) => `${name}:${value}`).join(";")}}\n.dark .cp,[data-theme="dark"] .cp{${Object.entries(communityPhone.tokens.dark).map(([name, value]) => `${name}:${value}`).join(";")}}`;
 
+/**
+ * Glisse (the switch; src/components/ui/glass.tsx): its accent, off track, focus ring and knob come from the theme's own tokens. A pale accent keeps
+ * its hue but is darkened until the white knob shows on it (3:1 and more).
+ */
+const glisseCss = [
+  `:root,[data-theme]{--lg-on:var(--primary);--lg-off:color-mix(in srgb,var(--foreground) 30%,var(--background));--lg-ring:var(--ring);--lg-knob:var(--background)}`,
+  `@supports (color:oklch(from currentColor l c h)){:root,[data-theme]{--lg-on:oklch(from var(--primary) min(l,0.62) c h);--lg-knob:oklch(from var(--primary) 1 0 h)}}`,
+].join("\n");
+
 export const themeStyles = BRAND_THEMES.flatMap((brand) => COLOR_MODES.map((mode) => {
   const fallback = brand === DEFAULT_BRAND_THEME && mode === "light" ? ":root," : "";
   // `.theme-preview[data-preview-brand]` draws a palette in the page's mode; adding `data-preview-mode` fixes the mode (the Appearance miniatures).
   const selectors = fallback + ` :root[data-brand-theme="${brand}"][data-theme="${mode}"], [data-theme="${mode}"] .theme-preview[data-preview-brand="${brand}"]:not([data-preview-mode]), .theme-preview.theme-preview[data-preview-brand="${brand}"][data-preview-mode="${mode}"]`;
   const tokens = Object.entries(themeRegistry[brand][mode]).map(([name, value]) => `${name}:${value}`).join(";");
   return `${selectors}{color-scheme:${mode};${tokens}}`;
-})).concat(phoneChromeCss, onboardingChromeCss, settingsChromeCss, communityPhoneStyles).join("\n");
+})).concat(phoneChromeCss, onboardingChromeCss, settingsChromeCss, communityPhoneStyles, glisseCss).join("\n");
 
 /** HC-03 printable QR exports: the quiet zone is always white; the standard ink is black. */
 export const qrExportColors = { background: "#ffffff", standardInk: "#000000" } as const;
