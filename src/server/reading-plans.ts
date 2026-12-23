@@ -1,10 +1,11 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, personalReadingPlans as followed, personalSavedPlans as saved, readingPlans as plans } from "../db/schema";
 import { message } from "../i18n/messages";
-import { addDays, daysBetween, dayParts, nextDay, planContent as content, reminderDue, type PlanDay, type ReadingPlanContent } from "../lib/reading-plan";
+import { addDays, daysBetween, dayParts, nextDay, planContent as content, reminderDue, withDayIds, type PlanDay, type ReadingPlanContent } from "../lib/reading-plan";
 import { requireAccount } from "./account-lock";
 import { AccessError } from "./permissions";
 import { withTenant, withUser } from "./tenancy";
@@ -24,16 +25,17 @@ const view = (row: Row) => ({ id: row.id, status: row.status, version: row.versi
 const logged = (tx: Transaction, tenantId: string, actorId: string, action: "create" | "edit" | "submit" | "withdraw" | "delete", targetId: string) =>
   tx.insert(auditLogs).values({ tenantId, actorId, action: `reading_plan.${action}`, targetId });
 
-/** `followers` is how many people would lose their progress if the plan were deleted. */
+/** `followers` is how many people would lose their progress if the plan were deleted: 0, a number from five, or null for a few. */
 export async function listMinistryReadingPlans(db: Database, userId: string, tenant: string) {
   return withTenant(db, userId, tenant, "catalog:manage", async (tx, scope) => {
     const rows = await tx.select().from(plans).where(eq(plans.tenantId, scope)).orderBy(desc(plans.updatedAt), asc(plans.id));
-    const { f } = (await tx.execute<{ f: Record<string, number> }>(sql`select public.reading_plan_followers(${scope}::uuid) as f`)).rows[0];
-    return rows.map((row) => ({ ...view(row), followers: f[row.id] ?? 0 }));
+    const { f } = (await tx.execute<{ f: Record<string, number | null> }>(sql`select public.reading_plan_followers(${scope}::uuid) as f`)).rows[0];
+    // Exact from five; `null` says only that there are some.
+    return rows.map((row) => ({ ...view(row), followers: row.id in f ? f[row.id] : 0 }));
   });
 }
 export async function createReadingPlan(db: Database, userId: string, tenant: string, raw: unknown) {
-  const draft = content.parse(raw);
+  const draft = withDayIds(content.parse(raw), [], randomUUID);
   return withTenant(db, userId, tenant, "catalog:manage", async (tx, scope) => {
     const { id } = (await tx.execute<{ id: string }>(sql`select gen_random_uuid() as id`)).rows[0];
     await tx.execute(sql`insert into reading_plans (tenant_id, id, draft, created_by) values (${scope}, ${id}, ${JSON.stringify(draft)}::jsonb, ${userId})`);
@@ -42,9 +44,12 @@ export async function createReadingPlan(db: Database, userId: string, tenant: st
   });
 }
 export async function saveReadingPlan(db: Database, userId: string, tenant: string, id: string, raw: unknown) {
-  const { version: expected, ...rest } = z.looseObject({ version }).parse(raw), draft = content.parse(rest), target = uuid(id);
+  const { version: expected, ...rest } = z.looseObject({ version }).parse(raw), sent = content.parse(rest), target = uuid(id);
   return withTenant(db, userId, tenant, "catalog:manage", async (tx, scope) => {
     const own = and(eq(plans.tenantId, scope), eq(plans.id, target));
+    const [before] = await tx.select({ draft: plans.draft, published: plans.published }).from(plans).where(own).for("update");
+    if (!before) throw missing();
+    const draft = withDayIds(sent, [...(before.draft as ReadingPlanContent).days, ...((before.published as ReadingPlanContent | null)?.days ?? [])], randomUUID);
     const [row] = await tx.update(plans).set({ draft, version: sql`${plans.version} + 1`, updatedAt: sql`now()` }).where(and(own, eq(plans.version, expected))).returning();
     if (row) { await logged(tx, scope, userId, "edit", target); return view(row); }
     throw (await tx.select({ id: plans.id }).from(plans).where(own)).length ? stale() : missing();
@@ -118,10 +123,10 @@ export async function listPublishedReadingPlans(db: Database, raw?: string) {
   const { items, next } = paged((await db.execute<{ p: PublishedReadingPlan[] }>(sql`select public.reading_plans_published(null, ${at}) as p`)).rows[0].p, at);
   return { plans: items, next };
 }
-/** Every approved plan, for the shelves of Find. Bounded: four pages (200 plans). */
+/** Every approved plan, for the shelves of Find, read page by page (bounded at ten thousand). */
 export async function allPublishedReadingPlans(db: Database) {
   const all: PublishedReadingPlan[] = [];
-  for (let at: number | null = 1; at && at <= 4;) {
+  for (let at: number | null = 1; at && at <= 200;) {
     const { plans: found, next }: Awaited<ReturnType<typeof listPublishedReadingPlans>> = await listPublishedReadingPlans(db, String(at));
     all.push(...found);
     at = next;
@@ -135,8 +140,8 @@ export async function getPublishedReadingPlan(db: Database, id: string) {
   return found;
 }
 
-/** Days a newer, shorter edition no longer has are not counted. A plan taken down keeps them all. */
-const counted = (done: number[], days: unknown[] | null) => [...done].sort((a, b) => a - b).filter((day) => !days || day <= days.length);
+/** The day numbers read, in the edition given: a day it no longer has is not counted. A plan taken down keeps the count. */
+const numbers = (doneDays: readonly string[], days: PlanDay[] | null) => days ? days.flatMap((day, index) => day.id && doneDays.includes(day.id) ? [index + 1] : []) : doneDays.map((_, index) => index + 1);
 const own = (userId: string, planId: string) => and(eq(followed.userId, userId), eq(followed.planId, planId));
 const published = (db: Database, id: string) => getPublishedReadingPlan(db, id).catch((error) => { if (error instanceof AccessError && error.status === 404) return null; throw error; });
 const date = z.iso.date();
@@ -155,7 +160,7 @@ export async function followReadingPlan(db: Database, userId: string, id: string
     return open ? (await tx.select().from(followed).where(own(userId, target)))[0] : undefined;
   });
   if (!row) throw missing();
-  return { planId: target, following: true, done: counted(row.done, (await published(db, target))?.days ?? null) };
+  return { planId: target, following: true, done: numbers(row.doneDays, (await published(db, target))?.days ?? null) };
 }
 /** Stopping removes the person's progress, stars and reminder. */
 export async function unfollowReadingPlan(db: Database, userId: string, id: string) {
@@ -163,19 +168,36 @@ export async function unfollowReadingPlan(db: Database, userId: string, id: stri
   await withUser(db, userId, (tx) => tx.delete(followed).where(own(userId, target)));
   return { planId: target, following: false };
 }
-type Mine = { planId: string; done: number[]; parts: Record<string, string[]>; startedAt: string; startDate: string | null; finishedAt: string | null; stars: number | null;
+type Mine = { planId: string; done: string[]; parts: Record<string, string[]>; startedAt: string; startDate: string | null; finishedAt: string | null; stars: number | null;
   reminderAt: string | null; reminderZone: string | null; title: string | null; description: string | null; ministry: string | null; cover: string | null; days: PlanDay[] | null };
 /** The person's plans. A plan that is no longer published stays listed with their progress, marked unavailable. */
 export async function listMyReadingPlans(db: Database, userId: string) {
-  const rows = await withUser(db, userId, async (tx) => (await tx.execute<{ p: Mine[] }>(sql`select public.my_reading_plans() as p`)).rows[0].p);
-  return rows.map((row) => ({ ...row, available: row.days !== null, done: counted(row.done, row.days),
-    startDate: row.startDate ?? new Date(row.startedAt).toISOString().slice(0, 10), startedAt: new Date(row.startedAt).toISOString() }));
+  return withUser(db, userId, async (tx) => {
+    const rows = (await tx.execute<{ p: Mine[] }>(sql`select public.my_reading_plans() as p`)).rows[0].p;
+    const result = [];
+    for (const row of rows) {
+      const done = numbers(row.done, row.days);
+      let finishedAt = row.finishedAt;
+      // Every day the plan has now is read (the ministry removed the rest): it is finished from here on, and stays finished.
+      if (!finishedAt && row.days?.length && done.length === row.days.length) {
+        finishedAt = new Date().toISOString();
+        await tx.update(followed).set({ finishedAt: new Date(finishedAt) }).where(own(userId, row.planId));
+      }
+      // What a screen shows goes by day number; what is stored goes by the day's id.
+      const parts = Object.fromEntries((row.days ?? []).flatMap((day, index) => day.id && row.parts[day.id] ? [[String(index + 1), row.parts[day.id]]] : []));
+      result.push({ ...row, finishedAt, done, parts, available: row.days !== null,
+        startDate: row.startDate ?? new Date(row.startedAt).toISOString().slice(0, 10), startedAt: new Date(row.startedAt).toISOString() });
+    }
+    return result;
+  });
 }
 export type MyReadingPlan = Awaited<ReturnType<typeof listMyReadingPlans>>[number];
 
+/** A day is named by its id; a number means the day at that place in the approved edition now. */
+const dayRef = z.union([z.number().int().min(1).max(366), z.uuid()]);
 const change = z.union([
-  z.strictObject({ day: z.number().int().min(1).max(366), done: z.boolean() }),
-  z.strictObject({ day: z.number().int().min(1).max(366), part: z.string().min(1).max(40), read: z.boolean() }),
+  z.strictObject({ day: dayRef, done: z.boolean() }),
+  z.strictObject({ day: dayRef, part: z.string().min(1).max(40), read: z.boolean() }),
   z.strictObject({ catchUp: localDay }),
   z.strictObject({ stars: z.number().int().min(1).max(5) }),
   z.strictObject({ reminder: z.strictObject({ at: z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/),
@@ -192,33 +214,36 @@ export async function updateMyReadingPlan(db: Database, userId: string, id: stri
     await requireAccount(tx, userId);
     const [row] = await tx.select().from(followed).where(own(userId, target)).for("update");
     if (!row) throw missing();
-    let done = row.done;
+    // Days the approved edition no longer has drop out at the next change; with no edition to compare, all are kept.
+    let done = plan ? row.doneDays.filter((id) => plan.days.some((day) => day.id === id)) : row.doneDays;
     const set: Partial<typeof followed.$inferInsert> = {};
     if ("day" in input) {
-      if (adds && input.day > plan!.days.length) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
-      const all = plan?.days[input.day - 1] ? dayParts(plan.days[input.day - 1]) : [];
-      const parts = { ...row.parts };
-      let read = parts[input.day] ?? (done.includes(input.day) ? all : []);
-      if ("done" in input) {
-        read = input.done ? all : [];
-        done = input.done ? [...new Set([...done, input.day])] : done.filter((value) => value !== input.day);
-      } else {
-        if (input.read && !all.includes(input.part)) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
-        read = input.read ? [...new Set([...read, input.part])] : read.filter((value) => value !== input.part);
-        // A day is done once every part it has now is read; unticking a part opens it again.
-        if (input.read && all.every((part) => read.includes(part))) done = [...new Set([...done, input.day])];
-        if (!input.read) done = done.filter((value) => value !== input.day);
-      }
-      if (read.length) parts[input.day] = read; else delete parts[input.day];
-      set.parts = parts;
-      set.done = [...done].sort((a, b) => a - b);
-      if (plan) {
-        const complete = counted(done, plan.days).length === plan.days.length;
-        set.finishedAt = complete ? row.finishedAt ?? new Date() : null;
+      const current = typeof input.day === "number" ? plan?.days[input.day - 1] : plan?.days.find((day) => day.id === input.day);
+      // A plan taken down has no days to name: a number is then the place in the count the person is shown.
+      const dayId = current?.id ?? (typeof input.day === "string" ? input.day : plan ? undefined : done[input.day - 1]);
+      if (adds && !current?.id) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
+      if (dayId) {
+        const all = current ? dayParts(current) : [], had = done.includes(dayId), parts = { ...row.parts };
+        let read = parts[dayId] ?? (had ? all : []);
+        if ("done" in input) {
+          read = input.done ? all : [];
+          done = input.done ? [...new Set([...done, dayId])] : done.filter((value) => value !== dayId);
+        } else {
+          if (input.read && !all.includes(input.part)) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
+          read = input.read ? [...new Set([...read, input.part])] : read.filter((value) => value !== input.part);
+          // A day is done once every part it has now is read; unticking a part opens it again.
+          if (input.read && all.every((part) => read.includes(part))) done = [...new Set([...done, dayId])];
+          if (!input.read) done = done.filter((value) => value !== dayId);
+        }
+        if (read.length) parts[dayId] = read; else delete parts[dayId];
+        set.parts = parts;
+        set.doneDays = done;
+        // Finished stays finished: a day the ministry adds later, read or not, does not take it back.
+        if (adds && !row.finishedAt && numbers(done, plan!.days).length === plan!.days.length) set.finishedAt = new Date();
       }
     } else if ("catchUp" in input) {
       if (!plan) throw missing();
-      set.startDate = addDays(input.catchUp, 1 - nextDay(done, plan.days.length));
+      set.startDate = addDays(input.catchUp, 1 - nextDay(numbers(done, plan.days), plan.days.length));
     } else if ("stars" in input) {
       if (!row.finishedAt) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
       set.stars = input.stars;
@@ -227,10 +252,9 @@ export async function updateMyReadingPlan(db: Database, userId: string, id: stri
       set.reminderZone = input.reminder?.zone ?? null;
     }
     await tx.update(followed).set({ ...set, updatedAt: sql`now()` }).where(own(userId, target));
-    return { planId: target, done: counted(set.done ?? done, plan?.days ?? null) };
+    return { planId: target, done: numbers(done, plan?.days ?? null) };
   });
 }
-
 export const setReadingDay = updateMyReadingPlan;
 
 /** Saved for later: only a published plan can be saved; the list leaves out plans since withdrawn. */
@@ -252,8 +276,9 @@ export async function listSavedReadingPlans(db: Database, userId: string) {
   return withUser(db, userId, async (tx) => (await tx.execute<{ p: PublishedReadingPlan[] }>(sql`select public.my_saved_plans() as p`)).rows[0].p);
 }
 
-/** The plans whose reminder is due now: the in-app bell's rows (no message is sent anywhere). */
+/** The plans whose reminder is due now: the in-app bell's rows (no message is sent anywhere). Reads no plan texts. */
 export async function duePlanReminders(db: Database, userId: string, now = new Date()) {
-  return (await listMyReadingPlans(db, userId)).filter((plan) => plan.days && reminderDue({ ...plan, days: plan.days.length }, now))
-    .map((plan) => ({ planId: plan.planId, title: plan.title ?? "" }));
+  const rows = await withUser(db, userId, async (tx) => (await tx.execute<{ p: { planId: string; title: string; reminderAt: string; reminderZone: string; startDate: string; days: number; done: number[] }[] }>(
+    sql`select public.my_reading_reminders() as p`)).rows[0].p);
+  return rows.filter((plan) => reminderDue(plan, now)).map((plan) => ({ planId: plan.planId, title: plan.title }));
 }

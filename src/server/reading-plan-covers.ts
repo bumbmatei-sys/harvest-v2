@@ -33,7 +33,8 @@ const withPlan = <T>(db: Database, user: string, scope: Scope, run: (tx: Transac
   return withTenant(db, user, scope.tenantId, "catalog:manage", async (tx, tenantId) => run(tx, tenantId, await ownPlan(tx, tenantId, planId)));
 };
 async function ownFile(tx: Transaction, tenantId: string, id: string) {
-  const [file] = await tx.select().from(files).where(and(eq(files.tenantId, tenantId), eq(files.id, id)));
+  // A share lock: the cleanup worker cannot take the file away while it is being chosen.
+  const [file] = await tx.select().from(files).where(and(eq(files.tenantId, tenantId), eq(files.id, id))).for("share");
   if (!file) throw missing();
   return file;
 }

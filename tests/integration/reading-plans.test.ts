@@ -11,6 +11,7 @@ import {
 } from "@/server/reading-plans";
 import { planCoverUrl, setPlanCover } from "@/server/reading-plan-covers";
 import { reminderDue } from "@/lib/reading-plan";
+import { sweepEventCovers } from "@/server/event-cover-cleanup-worker";
 import type { StorageAdapter } from "@/server/storage/adapter";
 
 vi.mock("server-only", () => ({}));
@@ -139,7 +140,10 @@ describe("moderation, followers and history", () => {
   it("tells the ministry how many people follow, and writes each change to its audit log", async () => {
     const made = await approved("Followed and logged");
     for (const user of [people.member, people.viewer]) await followReadingPlan(f.db, user, made.id);
-    expect((await mine(made.id)).followers).toBe(2);
+    // Below five the ministry learns no number at all; from five, the exact one.
+    expect((await mine(made.id)).followers).toBeNull();
+    for (const user of [people.owner, people.admin, people.outsider]) await followReadingPlan(f.db, user, made.id);
+    expect((await mine(made.id)).followers).toBe(5);
     await saveReadingPlan(f.db, people.owner, people.tenant, made.id, { ...plan("Followed and logged", 2), version: made.version });
     await withdrawReadingPlan(f.db, people.owner, people.tenant, made.id);
     await deleteReadingPlan(f.db, people.owner, people.tenant, made.id);
@@ -217,7 +221,7 @@ describe("the new reading plans", () => {
     // A part unticked opens the day again.
     expect(await updateMyReadingPlan(f.db, people.viewer, made.id, { day: 1, part: "PSA.23.-", read: false })).toMatchObject({ done: [] });
     // The ministry reorders the passages and it is approved again: what was read stays read.
-    const edited = rich("Parts");
+    const edited = (await listMinistryReadingPlans(f.db, people.owner, people.tenant)).find((item) => item.id === made.id)!.draft;
     edited.days[0].passages.reverse();
     await saveReadingPlan(f.db, people.owner, people.tenant, made.id, { ...edited, version: made.version });
     await submitReadingPlan(f.db, people.owner, people.tenant, made.id, { version: made.version + 1 });
@@ -303,5 +307,92 @@ describe("the plan reminder in the bell", () => {
     expect(reminderDue(base, new Date("2026-12-22T04:59:00Z"))).toBe(false);
     expect(reminderDue({ ...base, done: [1, 2, 3] }, new Date("2026-12-22T10:00:00Z"))).toBe(false);
     expect(reminderDue({ ...base, reminderAt: null }, new Date("2026-12-22T10:00:00Z"))).toBe(false);
+  });
+});
+
+describe("an edit never moves a reader's progress to another day", () => {
+  const day = (chapter: number) => ({ passages: [{ book: "ROM", chapter }] });
+  const mine = async (id: string) => (await listMinistryReadingPlans(f.db, people.owner, people.tenant)).find((item) => item.id === id)!;
+  async function publish(id: string) {
+    await submitReadingPlan(f.db, people.owner, people.tenant, id, { version: (await mine(id)).version });
+    await decideReadingPlan(f.db, staff, id, { decision: "approve", version: (await mine(id)).version });
+  }
+  /** Three days, approved, with a reader who has read the first two. */
+  async function halfway(title: string) {
+    const made = await createReadingPlan(f.db, people.owner, people.tenant, { title, description: "", days: [day(1), day(2), day(3)] });
+    await publish(made.id);
+    await followReadingPlan(f.db, people.member, made.id);
+    for (const number of [1, 2]) await setReadingDay(f.db, people.member, made.id, { day: number, done: true });
+    return made.id;
+  }
+  const edit = async (id: string, days: (draft: ReturnType<typeof day>[]) => unknown[]) => {
+    const current = await mine(id);
+    await saveReadingPlan(f.db, people.owner, people.tenant, id, { ...current.draft, days: days(current.draft.days as ReturnType<typeof day>[]), version: current.version });
+    await publish(id);
+  };
+  const progress = async (id: string) => (await listMyReadingPlans(f.db, people.member)).find((item) => item.planId === id)!;
+  const chaptersRead = async (id: string) => { const now = await progress(id); return now.done.map((number) => now.days![number - 1].passages[0].chapter); };
+
+  it("keeps each day's id through saves and gives a copied day its own", async () => {
+    const id = await halfway("Ids");
+    const before = (await mine(id)).draft.days.map((item) => item.id);
+    expect(new Set(before).size).toBe(3);
+    await edit(id, (days) => [...days, days[0]]);
+    const after = (await mine(id)).draft.days.map((item) => item.id);
+    expect(after.slice(0, 3)).toEqual(before);
+    expect(new Set(after).size).toBe(4);
+  });
+
+  it("a new day in front: the new day is unread and what was read stays read", async () => {
+    const id = await halfway("Insert");
+    await edit(id, (days) => [day(9), ...days]);
+    expect((await progress(id)).done).toEqual([2, 3]);
+    expect(await chaptersRead(id)).toEqual([1, 2]);
+    expect((await progress(id)).finishedAt).toBeNull();
+  });
+
+  it("days moved: the ticks move with them", async () => {
+    const id = await halfway("Move");
+    await edit(id, ([a, b, c]) => [c, a, b]);
+    expect((await progress(id)).done).toEqual([2, 3]);
+    expect(await chaptersRead(id)).toEqual([1, 2]);
+  });
+
+  it("a read day removed: the unread one stays unread; all the rest removed finishes the plan", async () => {
+    const id = await halfway("Remove");
+    await edit(id, ([, b, c]) => [b, c]);
+    expect((await progress(id)).done).toEqual([1]);
+    expect((await progress(id)).finishedAt).toBeNull();
+    expect(await status(updateMyReadingPlan(f.db, people.member, id, { stars: 5 }))).toBe(400);
+    await edit(id, ([b]) => [b]);
+    expect((await progress(id)).finishedAt).toEqual(expect.any(String));
+    await updateMyReadingPlan(f.db, people.member, id, { stars: 5 });
+    // A day added later does not un-finish it, also while the new day is being read.
+    await edit(id, ([b]) => [b, day(7)]);
+    await updateMyReadingPlan(f.db, people.member, id, { day: 2, part: "ROM.7.-", read: true });
+    await updateMyReadingPlan(f.db, people.member, id, { day: 2, part: "ROM.7.-", read: false });
+    expect(await progress(id)).toMatchObject({ stars: 5, finishedAt: expect.any(String), done: [1] });
+  });
+});
+
+describe("unused plan covers", () => {
+  it("are removed after a day, object first, and never one a plan still names", async () => {
+    const made = await createReadingPlan(f.db, people.owner, people.tenant, plan("Covers"));
+    const [used, replaced, fresh] = [randomUUID(), randomUUID(), randomUUID()];
+    for (const [file, age] of [[used, "2 days"], [replaced, "2 days"], [fresh, "1 minute"]]) {
+      await f.admin.query("insert into reading_plan_cover_files (id, tenant_id, key, name, mime, size, checksum, status, created_at) values ($1,$2,$3,'cover.png','image/png',10,$4,'ready', now() - $5::interval)",
+        [file, people.tenant, `workspaces/${people.tenant}/reading-plans/covers/${file}`, "a".repeat(64), age]);
+    }
+    await setPlanCover(f.db, people.owner, { tenantId: people.tenant, planId: made.id }, { fileId: used, version: 1 });
+    const gone: string[] = [];
+    let fail = true;
+    const storage = { deleteObject: async (key: string) => { if (fail) throw new Error("offline"); gone.push(key); } };
+    await expect(sweepEventCovers(f.pool, storage)).rejects.toMatchObject({ code: "42501" });
+    expect(await sweepEventCovers(f.workerPool, storage)).toMatchObject({ deleted: 0, failed: 1 });
+    fail = false;
+    expect(await sweepEventCovers(f.workerPool, storage)).toMatchObject({ deleted: 1, failed: 0 });
+    expect(gone).toEqual([`workspaces/${people.tenant}/reading-plans/covers/${replaced}`]);
+    const left = await f.admin.query("select id from reading_plan_cover_files where id = any($1)", [[used, replaced, fresh]]);
+    expect(left.rows.map((row) => row.id).sort()).toEqual([used, fresh].sort());
   });
 });

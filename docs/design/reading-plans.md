@@ -29,7 +29,9 @@ Founder, 23 Dec 2026, with 14 screenshots of a Bible app he likes ("For Bible pl
 - The reminder is in the app only (no push, no email), in the person's own time zone.
 - A ministry's edit of a published plan never moves or loses a reader's finished parts (part keys stay stable), and staff approve the edited version before readers see it.
 - A withdrawn plan leaves Find; people already reading it keep their own progress and see "This plan is no longer available".
-- Followers: the ministry never sees who reads, only a total from five.
+- Followers: the ministry never sees who reads, only a total from five. Below five it gets no number, only that there are some.
+- Each day has its own id, set by the server and kept through moves, removals and edits; progress is stored under it.
+- A finished plan stays finished, also when the ministry adds a day later.
 - People already following a plan keep their finished days.
 
 ## Data

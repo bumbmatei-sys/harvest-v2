@@ -81,10 +81,10 @@ export function PlanReader({ plan, sample, startPart, signedIn }: { plan: Reader
   const finish = useCallback(async (part: string) => {
     if (sample || sent.current.has(part)) return;
     sent.current.add(part);
-    const saved = await send<{ done: number[] }>(`/api/account/reading-plans/${plan.id}`, "PATCH", { day: plan.day, part, read: true });
+    const saved = await send<{ done: number[] }>(`/api/account/reading-plans/${plan.id}`, "PATCH", { day: plan.content.id ?? plan.day, part, read: true });
     if (!saved) { sent.current.delete(part); return; }
     setRead((now) => [...new Set([...now, part])]); setDone(saved.done);
-  }, [sample, send, plan.id, plan.day]);
+  }, [sample, send, plan.id, plan.day, plan.content.id]);
 
   /** Where the reading stands: which page, how far into it, and whether its end has been on screen. */
   const measure = useCallback(() => {

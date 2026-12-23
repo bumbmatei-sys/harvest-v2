@@ -41,7 +41,7 @@ export function OverviewScreen({ initial }: { initial: FollowedPlan }) {
   const close = () => router.push("/bible/plans?view=mine");
 
   async function toggle(part: string, read: boolean) {
-    if (!await send(`/api/account/reading-plans/${plan.id}`, "PATCH", { day, part, read })) return;
+    if (!await send(`/api/account/reading-plans/${plan.id}`, "PATCH", { day: days[day - 1].id ?? day, part, read })) return;
     setPlan((now) => {
       const all = dayParts(days[day - 1]), mine = readParts(now, day, all), next = read ? [...new Set([...mine, part])] : mine.filter((item) => item !== part);
       const done = read && all.every((item) => next.includes(item)) ? [...new Set([...now.done, day])] : read ? now.done : now.done.filter((item) => item !== day);

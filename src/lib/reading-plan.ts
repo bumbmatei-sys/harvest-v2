@@ -20,7 +20,7 @@ export const planContent = z.strictObject({
   title: text(120).min(1), description: text(1000).default(""),
   cover: z.uuid().nullable().default(null),
   topics: z.array(z.enum(PLAN_TOPICS)).max(3).default([]).refine((topics) => new Set(topics).size === topics.length),
-  days: z.array(z.strictObject({ passages: z.array(passage).min(1).max(10), note: text(1000).optional(), devotional: devotional.optional() })).max(366),
+  days: z.array(z.strictObject({ id: z.uuid().optional(), passages: z.array(passage).min(1).max(10), note: text(1000).optional(), devotional: devotional.optional() })).max(366),
 }).refine((plan) => new TextEncoder().encode(JSON.stringify(plan)).length <= PLAN_CONTENT_LIMIT, { path: ["days"] });
 export type ReadingPlanContent = z.output<typeof planContent>;
 export type PlanDay = ReadingPlanContent["days"][number];
@@ -54,4 +54,20 @@ export function reminderDue(plan: { reminderAt: string | null; reminderZone: str
   if (!plan.reminderAt || !plan.reminderZone || plan.done.length >= plan.days) return false;
   const { date, time } = zonedNow(plan.reminderZone, now);
   return time >= plan.reminderAt && addDays(plan.startDate, nextDay(plan.done, plan.days) - 1) <= date;
+}
+
+/**
+ * Every day keeps its own id, which a reader's progress is stored under, so inserting, moving or removing a day never moves what was read. The
+ * server sets them: a day sent with the id of one of the plan's days keeps it; a day sent without one keeps the id of an identical day; any other
+ * gets a new one.
+ */
+export function withDayIds(plan: ReadingPlanContent, previous: readonly PlanDay[], newId: () => string): ReadingPlanContent {
+  const known = new Set(previous.flatMap((day) => day.id ?? [])), used = new Set<string>();
+  const text = ({ passages, note, devotional }: PlanDay) => JSON.stringify([passages.map(passagePart), note ?? null, devotional?.title ?? null, devotional?.text ?? null]);
+  const kept = plan.days.map((day) => { if (!day.id || !known.has(day.id) || used.has(day.id)) return undefined; used.add(day.id); return day.id; });
+  return { ...plan, days: plan.days.map((day, index) => {
+    let id = kept[index];
+    if (!id && !day.id) { id = previous.find((old) => old.id && !used.has(old.id) && text(old) === text(day))?.id; if (id) used.add(id); }
+    return { ...day, id: id ?? newId() };
+  }) };
 }

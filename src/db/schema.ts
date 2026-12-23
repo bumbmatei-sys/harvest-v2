@@ -6051,7 +6051,8 @@ export const readingPlans = pgTable("reading_plans", {
 export const personalReadingPlans = pgTable("personal_reading_plans", {
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   planId: uuid("plan_id").notNull().references(() => readingPlans.id, { onDelete: "cascade" }),
-  done: integer("done").array().default(sql`'{}'`).notNull(),
+  // 0316: the days read, by each day's own id, so an edit that inserts, moves or removes a day never moves what was read.
+  doneDays: uuid("done_days").array().default(sql`'{}'`).notNull(),
   startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
   // 0316. `parts` is {day number: finished part keys}; stars are the person's own; the reminder is a time of day in their zone.
@@ -6063,7 +6064,7 @@ export const personalReadingPlans = pgTable("personal_reading_plans", {
   reminderZone: text("reminder_zone"),
 }, t => [
   primaryKey({ columns: [t.userId, t.planId] }),
-  check("personal_reading_plans_done", sql`cardinality(${t.done}) <= 366`),
+  check("personal_reading_plans_done_days", sql`cardinality(${t.doneDays}) <= 366`),
   check("personal_reading_plans_parts", sql`jsonb_typeof(${t.parts}) = 'object' and pg_column_size(${t.parts}) <= 131072`),
   check("personal_reading_plans_stars", sql`${t.stars} between 1 and 5`),
   check("personal_reading_plans_reminder", sql`(${t.reminderAt} is null) = (${t.reminderZone} is null) and length(${t.reminderZone}) <= 64`),

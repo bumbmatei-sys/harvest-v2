@@ -10,7 +10,7 @@ type Ministries = { tenant: string; other: string };
 const account = { staff: [], allSignedIn: true, denied: 404 } as const;
 /** An approved plan, written directly: review is covered by reading-plans.test.ts. */
 async function publishedPlan(admin: { query: (text: string, values: unknown[]) => Promise<{ rows: { id: string }[] }> }, tenant: string) {
-  const plan = JSON.stringify({ title: "Synthetic plan", description: "", days: [{ passages: [{ book: "JHN", chapter: 1 }] }] });
+  const plan = JSON.stringify({ title: "Synthetic plan", description: "", days: [{ id: randomUUID(), passages: [{ book: "JHN", chapter: 1 }] }] });
   return (await admin.query("insert into reading_plans (tenant_id, draft, published, status) values ($1,$2,$2,'approved') returning id", [tenant, plan])).rows[0].id;
 }
 const pin = { itemType: "prayer", itemId: "00000000-0000-4000-8000-000000000067" };

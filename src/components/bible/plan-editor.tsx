@@ -34,7 +34,7 @@ type Passage = { book: string; chapter: number; verse?: number; endVerse?: numbe
 type Day = ReadingPlanContent["days"][number];
 type Content = ReadingPlanContent;
 type Status = keyof typeof planStatusKey;
-type Plan = { id: string; status: Status; version: number; reviewReason: string | null; draft: Content; published: Content | null; followers: number };
+type Plan = { id: string; status: Status; version: number; reviewReason: string | null; draft: Content; published: Content | null; followers: number | null };
 type Saved = Omit<Plan, "followers">;
 
 const tone = { draft: "neutral", submitted: "info", approved: "success", rejected: "warning", suspended: "danger" } as const;
@@ -43,7 +43,7 @@ const validVerses = ({ verse, endVerse }: Passage) => (verse === undefined || (v
 const complete = (draft: Content | undefined): Content => ({ cover: null, topics: [], title: "", description: "", days: [{ passages: [] }], ...draft });
 /** The devotional as the form shows it: an older day's short note is its text. */
 const devotionalOf = (day: Day) => ({ title: day.devotional?.title ?? "", text: day.devotional?.text ?? day.note ?? "" });
-const withDevotional = (day: Day, next: { title: string; text: string }): Day => ({ passages: day.passages, ...(next.title || next.text ? { devotional: next } : {}) });
+const withDevotional = (day: Day, next: { title: string; text: string }): Day => ({ ...(day.id ? { id: day.id } : {}), passages: day.passages, ...(next.title || next.text ? { devotional: next } : {}) });
 const number = (value: string) => value === "" ? undefined : Math.trunc(Number(value));
 
 export function PlanEditor({ tenantId, initial }: { tenantId: string; initial: Plan | null }) {
@@ -55,7 +55,9 @@ export function PlanEditor({ tenantId, initial }: { tenantId: string; initial: P
   const [deleting, setDeleting] = useState(false), [coverBusy, setCoverBusy] = useState(false);
   const { destination, setDestination, leave } = useUnsavedChangesGuard(dirty || busy || coverBusy);
   const wide = useMediaQuery("(min-width: 1024px)");
-  const followers = initial?.followers ?? 0;
+  // Exact from five; null is "a few", and 0 is none.
+  const followers = initial ? initial.followers : 0, followed = followers !== 0;
+  const losing = followers === null ? t("deleteFewFollowers") : t("deleteFollowers", { count: followers });
   const [cover, setCover] = useState<{ file: string; url: string } | null>(null);
   const coverFile = content.cover, planId = plan?.id;
   // The picture is a short-lived address the server hands out for the draft's file.
@@ -152,7 +154,7 @@ export function PlanEditor({ tenantId, initial }: { tenantId: string; initial: P
     <h1 className="max-lg:sr-only text-page-title font-semibold tracking-tight">{plan ? content.title : t("newPlan")}</h1>
     {plan && <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
       <StatusBadge tone={tone[plan.status]} label={t(planStatusKey[plan.status])} />
-      {followers > 0 && <span>{t("followers", { count: followers })}</span>}
+      {followed && <span>{followers === null ? t("fewFollowers") : t("followers", { count: followers })}</span>}
       {unsent && <span role="status">{t("unsent")}</span>}
     </div>}
     {plan?.reviewReason && <Alert variant="destructive"><AlertDescription>{plan.reviewReason}</AlertDescription></Alert>}
@@ -224,10 +226,10 @@ export function PlanEditor({ tenantId, initial }: { tenantId: string; initial: P
     </PhoneSheet>
 
     <ConfirmDialog open={destination !== null} onOpenChange={(next) => { if (!next) setDestination(null); }} title={t("leaveTitle")} confirmLabel={t("leave")} cancelLabel={t("cancel")} onConfirm={leave} />
-    {!(withdrawable && followers > 0) ? <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("deleteTitle")} description={followers > 0 ? t("deleteFollowers", { count: followers }) : undefined} confirmLabel={t("delete")} cancelLabel={t("cancel")} onConfirm={remove} />
+    {!(withdrawable && followed) ? <ConfirmDialog open={deleting} onOpenChange={setDeleting} title={t("deleteTitle")} description={followed ? losing : undefined} confirmLabel={t("delete")} cancelLabel={t("cancel")} onConfirm={remove} />
       // With followers, keeping their progress is the main choice.
       : <AlertDialog open={deleting} onOpenChange={setDeleting}><AlertDialogContent>
-        <AlertDialogHeader><AlertDialogTitle>{t("deleteTitle")}</AlertDialogTitle><AlertDialogDescription>{t("deleteFollowers", { count: followers })}</AlertDialogDescription></AlertDialogHeader>
+        <AlertDialogHeader><AlertDialogTitle>{t("deleteTitle")}</AlertDialogTitle><AlertDialogDescription>{losing}</AlertDialogDescription></AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel size="responsive">{t("cancel")}</AlertDialogCancel>
           <Button type="button" variant="outline" className="min-h-11 text-destructive" disabled={busy} onClick={() => void run(async () => { const failure = await remove(); if (failure) setError(failure); setDeleting(false); })}>{t("delete")}</Button>

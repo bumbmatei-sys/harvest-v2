@@ -26,6 +26,7 @@ CREATE TABLE "reading_plan_cover_files" (
 );
 --> statement-breakpoint
 ALTER TABLE "reading_plans" DROP CONSTRAINT "reading_plans_size";--> statement-breakpoint
+ALTER TABLE "personal_reading_plans" ADD COLUMN "done_days" uuid[] DEFAULT '{}' NOT NULL;--> statement-breakpoint
 ALTER TABLE "personal_reading_plans" ADD COLUMN "start_date" date;--> statement-breakpoint
 ALTER TABLE "personal_reading_plans" ADD COLUMN "parts" jsonb DEFAULT '{}'::jsonb NOT NULL;--> statement-breakpoint
 ALTER TABLE "personal_reading_plans" ADD COLUMN "finished_at" timestamp with time zone;--> statement-breakpoint
@@ -145,7 +146,7 @@ BEGIN
   IF actor IS NULL THEN RETURN '[]'::jsonb; END IF;
   PERFORM set_config('app.reading_plans', 'on', true);
   SELECT coalesce(jsonb_agg(q.item ORDER BY q.updated_at DESC, q.plan_id), '[]'::jsonb) INTO result FROM (
-    SELECT p.updated_at, p.plan_id, jsonb_build_object('planId', p.plan_id, 'done', to_jsonb(p.done), 'parts', p.parts, 'startedAt', p.started_at,
+    SELECT p.updated_at, p.plan_id, jsonb_build_object('planId', p.plan_id, 'done', to_jsonb(p.done_days), 'parts', p.parts, 'startedAt', p.started_at,
       'startDate', p.start_date, 'finishedAt', p.finished_at, 'stars', p.stars, 'reminderAt', to_char(p.reminder_at, 'HH24:MI'), 'reminderZone', p.reminder_zone,
       'title', r.published->>'title', 'description', r.published->>'description', 'ministry', w.name,
       'cover', (SELECT f.id FROM public.reading_plan_cover_files f WHERE f.tenant_id = r.tenant_id AND f.id::text = r.published->>'cover' AND f.status = 'ready'),
@@ -213,3 +214,126 @@ END $$;
 REVOKE ALL ON FUNCTION public.reading_plan_published_at(), public.reading_plan_card(public.reading_plans), public.reading_plan_save(uuid),
   public.my_saved_plans(), public.reading_plan_cover(uuid, boolean) FROM PUBLIC, harvest_app;
 GRANT EXECUTE ON FUNCTION public.reading_plan_save(uuid), public.my_saved_plans(), public.reading_plan_cover(uuid, boolean) TO harvest_app;
+--> statement-breakpoint
+-- Every day of a plan has its own id, which progress is kept under. Existing days get one now: a draft day equal to a published one keeps that
+-- day's id, else the id at the same place when still free, else a new one. New writes get theirs from the server.
+DO $$
+DECLARE plan record; day record; published jsonb; draft jsonb; ids text[]; used text[]; pick text; n integer;
+BEGIN
+  PERFORM set_config('app.reading_plans', 'on', true);
+  FOR plan IN SELECT r.tenant_id, r.id, r.draft, r.published FROM public.reading_plans r LOOP
+    published := plan.published; draft := plan.draft;
+    IF published IS NOT NULL AND jsonb_typeof(published->'days') = 'array' THEN
+      SELECT jsonb_set(published, '{days}', coalesce(jsonb_agg(d.value || jsonb_build_object('id', gen_random_uuid()) ORDER BY d.ord), '[]'::jsonb))
+        INTO published FROM jsonb_array_elements(published->'days') WITH ORDINALITY d(value, ord);
+    END IF;
+    IF jsonb_typeof(draft->'days') = 'array' THEN
+      n := jsonb_array_length(draft->'days'); ids := array_fill(NULL::text, ARRAY[n]); used := '{}';
+      FOR day IN SELECT d.value, d.ord::integer AS ord FROM jsonb_array_elements(draft->'days') WITH ORDINALITY d(value, ord) LOOP
+        SELECT p.value->>'id' INTO pick FROM jsonb_array_elements(coalesce(published->'days', '[]'::jsonb)) WITH ORDINALITY p(value, ord)
+          WHERE (p.value - 'id') = day.value AND NOT (p.value->>'id' = ANY(used)) ORDER BY abs(p.ord - day.ord) LIMIT 1;
+        IF pick IS NOT NULL THEN ids[day.ord] := pick; used := used || pick; END IF;
+      END LOOP;
+      FOR i IN 1..n LOOP
+        IF ids[i] IS NULL THEN
+          pick := published->'days'->(i - 1)->>'id';
+          IF pick IS NULL OR pick = ANY(used) THEN pick := gen_random_uuid()::text; END IF;
+          ids[i] := pick; used := used || pick;
+        END IF;
+      END LOOP;
+      SELECT jsonb_set(draft, '{days}', coalesce(jsonb_agg(d.value || jsonb_build_object('id', ids[d.ord::integer]) ORDER BY d.ord), '[]'::jsonb))
+        INTO draft FROM jsonb_array_elements(draft->'days') WITH ORDINALITY d(value, ord);
+    END IF;
+    EXECUTE 'UPDATE public.reading_plans SET draft = $1, published = $2 WHERE tenant_id = $3 AND id = $4' USING draft, published, plan.tenant_id, plan.id;
+  END LOOP;
+  -- What people had read moves from day numbers to day ids; who had read every day gets the finish date.
+  ALTER TABLE public.personal_reading_plans NO FORCE ROW LEVEL SECURITY;
+  UPDATE public.personal_reading_plans p SET
+    done_days = ARRAY(SELECT (coalesce(r.published, r.draft)->'days'->(x.n - 1)->>'id')::uuid FROM unnest(p.done) x(n)
+      WHERE coalesce(r.published, r.draft)->'days'->(x.n - 1)->>'id' IS NOT NULL ORDER BY x.n),
+    finished_at = CASE WHEN r.published IS NOT NULL AND jsonb_array_length(r.published->'days') > 0 AND
+      (SELECT count(*) FROM unnest(p.done) x(n) WHERE x.n BETWEEN 1 AND jsonb_array_length(r.published->'days')) = jsonb_array_length(r.published->'days')
+      THEN p.updated_at END
+    FROM public.reading_plans r WHERE r.id = p.plan_id;
+  ALTER TABLE public.personal_reading_plans FORCE ROW LEVEL SECURITY;
+  PERFORM set_config('app.reading_plans', '', true);
+END $$;
+--> statement-breakpoint
+GRANT UPDATE (done_days) ON public.personal_reading_plans TO harvest_app;
+--> statement-breakpoint
+-- The ministry's own staff learn a number of readers only from five; below that only that there are some (null).
+CREATE OR REPLACE FUNCTION public.reading_plan_followers(p_tenant uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE result jsonb := '{}'::jsonb;
+BEGIN
+  IF public.catalog_staff(p_tenant) IS NOT TRUE THEN RETURN result; END IF;
+  PERFORM set_config('app.reading_plans', 'on', true);
+  SELECT coalesce(jsonb_object_agg(q.plan_id, CASE WHEN q.n >= 5 THEN q.n END), '{}'::jsonb) INTO result FROM (
+    SELECT p.plan_id, count(*)::integer AS n FROM public.personal_reading_plans p JOIN public.reading_plans r ON r.id = p.plan_id
+    WHERE r.tenant_id = p_tenant GROUP BY p.plan_id) q;
+  PERFORM set_config('app.reading_plans', '', true);
+  RETURN result;
+END $$;
+--> statement-breakpoint
+-- The caller's running plans that have a reminder, without their texts: what the bell needs to decide which are due.
+CREATE FUNCTION public.my_reading_reminders() RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE actor text := nullif(current_setting('app.user_id', true), ''); result jsonb;
+BEGIN
+  IF actor IS NULL THEN RETURN '[]'::jsonb; END IF;
+  PERFORM set_config('app.reading_plans', 'on', true);
+  SELECT coalesce(jsonb_agg(jsonb_build_object('planId', p.plan_id, 'title', r.published->>'title', 'reminderAt', to_char(p.reminder_at, 'HH24:MI'),
+      'reminderZone', p.reminder_zone, 'startDate', coalesce(p.start_date, (p.started_at AT TIME ZONE 'UTC')::date), 'days', jsonb_array_length(r.published->'days'),
+      'done', (SELECT coalesce(jsonb_agg(d.ord ORDER BY d.ord), '[]'::jsonb) FROM jsonb_array_elements(r.published->'days') WITH ORDINALITY d(value, ord)
+        WHERE d.value->>'id' = ANY(p.done_days::text[]))) ORDER BY p.started_at DESC, p.plan_id), '[]'::jsonb) INTO result
+    FROM public.personal_reading_plans p JOIN public.reading_plans r ON r.id = p.plan_id AND r.published IS NOT NULL
+    WHERE p.user_id = actor AND p.reminder_at IS NOT NULL AND p.finished_at IS NULL;
+  PERFORM set_config('app.reading_plans', '', true);
+  RETURN result;
+END $$;
+--> statement-breakpoint
+-- Covers nobody uses any more (replaced, abandoned, or their plan deleted) are removed by the cover cleanup worker, as event covers are: after a
+-- day in which no plan's draft or published copy names them.
+DO $$ BEGIN
+  EXECUTE format($p$CREATE POLICY reading_plan_covers_cleanup ON public.reading_plan_cover_files TO %I
+    USING (current_setting('app.reading_plan_cleanup', true) = 'on') WITH CHECK (current_setting('app.reading_plan_cleanup', true) = 'on')$p$, current_user);
+  EXECUTE format($p$CREATE POLICY reading_plans_cover_cleanup ON public.reading_plans FOR SELECT TO %I
+    USING (current_setting('app.reading_plan_cleanup', true) = 'on')$p$, current_user);
+END $$;
+--> statement-breakpoint
+CREATE FUNCTION public.reading_plan_cover_unused(p_skip uuid[]) RETURNS TABLE(file_id uuid, object_key text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+#variable_conflict use_column
+BEGIN
+  IF session_user <> 'harvest_worker' THEN RAISE insufficient_privilege; END IF;
+  PERFORM set_config('app.reading_plan_cleanup', 'on', true);
+  RETURN QUERY SELECT f.id, f.key FROM public.reading_plan_cover_files f
+    WHERE f.created_at < statement_timestamp() - interval '24 hours' AND NOT (f.id = ANY(coalesce(p_skip, '{}')))
+      AND NOT EXISTS (SELECT FROM public.reading_plans r WHERE r.tenant_id = f.tenant_id AND (r.draft->>'cover' = f.id::text OR r.published->>'cover' = f.id::text))
+    ORDER BY f.created_at, f.id LIMIT 1 FOR UPDATE OF f SKIP LOCKED;
+  PERFORM set_config('app.reading_plan_cleanup', '', true);
+END $$;
+--> statement-breakpoint
+CREATE FUNCTION public.reading_plan_cover_removed(p_file uuid) RETURNS boolean
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE removed boolean;
+BEGIN
+  IF session_user <> 'harvest_worker' THEN RAISE insufficient_privilege; END IF;
+  PERFORM set_config('app.reading_plan_cleanup', 'on', true);
+  DELETE FROM public.reading_plan_cover_files WHERE id = p_file;
+  removed := FOUND;
+  PERFORM set_config('app.reading_plan_cleanup', '', true);
+  RETURN removed;
+END $$;
+--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.my_reading_reminders(), public.reading_plan_cover_unused(uuid[]), public.reading_plan_cover_removed(uuid) FROM PUBLIC, harvest_app;
+GRANT EXECUTE ON FUNCTION public.my_reading_reminders() TO harvest_app;
+DO $$ BEGIN
+  IF EXISTS (SELECT FROM pg_roles WHERE rolname = 'harvest_worker') THEN
+    GRANT EXECUTE ON FUNCTION public.reading_plan_cover_unused(uuid[]), public.reading_plan_cover_removed(uuid) TO harvest_worker;
+  END IF;
+END $$;
+--> statement-breakpoint
+ALTER TABLE "personal_reading_plans" DROP CONSTRAINT "personal_reading_plans_done";--> statement-breakpoint
+ALTER TABLE "personal_reading_plans" DROP COLUMN "done";--> statement-breakpoint
+ALTER TABLE "personal_reading_plans" ADD CONSTRAINT "personal_reading_plans_done_days" CHECK (cardinality("personal_reading_plans"."done_days") <= 366);

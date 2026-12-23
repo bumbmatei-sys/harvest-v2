@@ -40,7 +40,7 @@ export async function seedPlans(mark: string) {
     await admin.query("insert into workspaces (tenant_id, name, created_by) values ($1, 'Synthetic Fellowship', $2)", [tenant, tenant]);
     for (const [at, [name, topics, books, days]] of made.entries()) {
       const plan = JSON.stringify({ title: mark ? `${name} ${mark}` : name, description: "A short, synthetic plan to read a little each day. Each day has a few verses and some words about them, so you can sit with them before the day gets busy.", topics, cover: null,
-        days: Array.from({ length: days }, (_, day) => ({ devotional: { title: "Begin where you are", text: day === 0 ? long : "Synthetic devotional words." },
+        days: Array.from({ length: days }, (_, day) => ({ id: randomUUID(), devotional: { title: "Begin where you are", text: day === 0 ? long : "Synthetic devotional words." },
           passages: [{ book: books[day % books.length], chapter: books[day % books.length] === "PSA" ? 117 : 1, verse: 1, endVerse: 2 }, { book: "PSA", chapter: 100 }] })) });
       ids[name] = (await admin.query("insert into reading_plans (tenant_id, draft, published, status, published_at) values ($1, $2, $2, 'approved', now() - make_interval(secs => $3)) returning id", [tenant, plan, at])).rows[0].id;
     }

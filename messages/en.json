@@ -18491,7 +18491,9 @@
     "topicsLimit": "Up to three",
     "devotionalTitle": "Devotional title",
     "devotionalText": "Devotional",
-    "devotionalIncomplete": "A devotional with a title needs its text."
+    "devotionalIncomplete": "A devotional with a title needs its text.",
+    "fewFollowers": "A few followers",
+    "deleteFewFollowers": "A few people follow this plan and will lose their progress."
   },
   "ReadingPlanStaff": {
     "title": "Reading plan review",

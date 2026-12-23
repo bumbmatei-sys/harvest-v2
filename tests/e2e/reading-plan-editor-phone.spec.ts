@@ -99,7 +99,8 @@ test("reading plan editor: write, pick passages, send for review, withdraw inste
   await query("insert into users (id, name, email) values ($1, 'Synthetic Reader', $2) on conflict do nothing", [`reader-${planId}`, `reader-${planId}@example.test`]);
   await query("insert into personal_reading_plans (user_id, plan_id) values ($1, $2)", [`reader-${planId}`, planId]);
   await page.reload();
-  await expect(page.getByText("1 follower")).toBeVisible();
+  // Below five the ministry is told no number.
+  await expect(page.getByText("A few followers")).toBeVisible();
 
   // A change to the published plan, saved, can still be sent after a reload.
   await expect(page.getByRole("button", { name: "Send for review" })).toHaveCount(0);
@@ -129,7 +130,7 @@ test("reading plan editor: write, pick passages, send for review, withdraw inste
   await page.reload();
   await page.getByRole("button", { name: "Plan options" }).click();
   await page.getByRole("button", { name: "Delete plan" }).click();
-  await expect(page.getByRole("alertdialog")).toContainText("1 person follows this plan");
+  await expect(page.getByRole("alertdialog")).toContainText("A few people follow this plan");
   await audit(page, "plan-admin-delete", '[role="alertdialog"]');
   await page.getByRole("button", { name: "Withdraw instead" }).click();
   await expect(page.getByText("Draft", { exact: true })).toBeVisible();

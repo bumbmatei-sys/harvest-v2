@@ -1,5 +1,5 @@
 {
-  "id": "24abe28e-79fa-48e4-aa97-28faf7cbaebd",
+  "id": "ee1156f2-61d3-4703-a752-2b1e116cc8f0",
   "prevId": "de4d8ceb-e0d4-499a-adf9-5cc9c6f28e48",
   "version": "7",
   "dialect": "postgresql",
@@ -20353,7 +20353,7 @@
       "checkConstraints": {
         "community_reaction_emoji": {
           "name": "community_reaction_emoji",
-          "value": "\"community_message_reactions\".\"emoji\" in ('👍','❤️','🙏','😊','🎉','👏','💡','🔥','😮','😢','✅','🙌')"
+          "value": "\"community_message_reactions\".\"emoji\" in ('\ud83d\udc4d','\u2764\ufe0f','\ud83d\ude4f','\ud83d\ude0a','\ud83c\udf89','\ud83d\udc4f','\ud83d\udca1','\ud83d\udd25','\ud83d\ude2e','\ud83d\ude22','\u2705','\ud83d\ude4c')"
         }
       },
       "isRLSEnabled": false
@@ -48707,9 +48707,9 @@
           "primaryKey": false,
           "notNull": true
         },
-        "done": {
-          "name": "done",
-          "type": "integer[]",
+        "done_days": {
+          "name": "done_days",
+          "type": "uuid[]",
           "primaryKey": false,
           "notNull": true,
           "default": "'{}'"
@@ -48823,9 +48823,9 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "personal_reading_plans_done": {
-          "name": "personal_reading_plans_done",
-          "value": "cardinality(\"personal_reading_plans\".\"done\") <= 366"
+        "personal_reading_plans_done_days": {
+          "name": "personal_reading_plans_done_days",
+          "value": "cardinality(\"personal_reading_plans\".\"done_days\") <= 366"
         },
         "personal_reading_plans_parts": {
           "name": "personal_reading_plans_parts",

@@ -139,9 +139,9 @@ test("reading plans: find, save, start, read a day, settings and stop", async ({
 
   // My plans, then settings from the ••• : a reminder due now shows in the bell.
   await page.goto("/bible/plans?view=mine");
-  await expect(page.locator(`[data-plan-running="${planId}"]`)).toContainText("Day 2 of 3");
+  await expect(page.locator(`[data-plan-running="${planId}"]`).filter({ visible: true })).toContainText("Day 2 of 3");
   await audit(page, "plans-mine");
-  await page.locator(`[data-plan-running="${planId}"]`).click();
+  await page.locator(`[data-plan-running="${planId}"]`).filter({ visible: true }).click();
   await page.getByRole("button", { name: "Plan options" }).click();
   await page.getByRole("button", { name: "Plan settings" }).click();
   await expect(page.getByText("Private")).toBeVisible();
