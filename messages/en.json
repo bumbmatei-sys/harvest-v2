@@ -10746,7 +10746,7 @@
       "photoRow": "Profile photo",
       "photoAlign": "Photo position",
       "aligns": {
-        "center": "Centre",
+        "center": "Center",
         "left": "Left"
       },
       "iconStyle": "Icon style",
@@ -11194,7 +11194,7 @@
       },
       "saved": "Saved",
       "notSaved": "Not saved yet",
-      "savedRest": "Check marked items",
+      "savedRest": "Needs a fix",
       "cover": "cover",
       "photo": "photo",
       "addName": "Add your name",

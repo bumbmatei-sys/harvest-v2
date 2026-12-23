@@ -44,6 +44,13 @@ test("a phone builds the page on one screen", async ({ page }) => {
   await expect(builder).toBeVisible();
   await expect(page.locator("[data-phone-dock]")).toBeHidden();
   await expect(page.locator("[data-builder-title]")).toBeVisible();
+  // The drawn buttons themselves, not their touch areas.
+  for (const button of ["[data-builder-publish]", "[data-builder-add]"]) {
+    const drawn = await page.locator(button).evaluate((element) => ({ height: element.getBoundingClientRect().height, size: parseFloat(getComputedStyle(element).fontSize), inset: getComputedStyle(element, "::before").content }));
+    expect(drawn.height, button).toBeGreaterThanOrEqual(44);
+    expect(drawn.size, button).toBeGreaterThanOrEqual(14);
+    expect(drawn.inset, button).toBe("none");
+  }
   await shot(page, "1-empty");
 
   const cover = builder.locator('[data-image-slot="cover"]'), photo = builder.locator('[data-image-slot="circle"]');
@@ -72,7 +79,9 @@ test("a phone builds the page on one screen", async ({ page }) => {
   const drawer = page.locator("[data-builder-drawer]");
   await drawer.getByLabel("Link (https)").fill("youtube.com/@openfields");
   await drawer.getByLabel("Link (https)").blur();
-  await expect(drawer.getByLabel("Label", { exact: true })).toHaveValue("YouTube");
+  // The site's name is only suggested, in grey.
+  await expect(drawer.getByLabel("Label", { exact: true })).toHaveValue("");
+  await expect(drawer.getByLabel("Label", { exact: true })).toHaveAttribute("placeholder", "YouTube");
   await shot(page, "5-block-drawer");
   await page.keyboard.press("Escape");
   await expect(builder.locator("[data-builder-block]")).toContainText(["YouTube"]);
@@ -133,7 +142,7 @@ test("one bad link does not stop the rest, survives a reload, and nothing typed 
   await drawer.getByRole("textbox", { name: "Text", exact: true }).fill("Saved beside a bad link.");
   await page.keyboard.press("Escape");
   await expect.poll(async () => (await stored()).map((block) => block.type)).toEqual(["text"]);
-  await expect(builder.getByRole("status").filter({ hasText: "Check marked items" })).toBeVisible();
+  await expect(builder.getByRole("status").filter({ hasText: "Needs a fix" })).toBeVisible();
   await page.reload();
   await expect(builder.locator("[data-builder-block]")).toHaveCount(2);
   await expect(builder.locator("[data-builder-block]").first()).toContainText("Needs attention");
@@ -334,5 +343,169 @@ test("text kept on the phone never replaces newer text by itself: the person is 
   await reopen();
   await expect(older).toHaveCount(0);
   await expect(builder.locator("[data-builder-block]")).toHaveCount(0);
+});
+
+test("the phone's Back closes what is open, then leaves", async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Back Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/home`);
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  const builder = page.locator("[data-builder-screen]"), preview = page.locator("[data-bio-preview-drawer]");
+  await page.locator("[data-bio-preview-open]").click();
+  await expect(preview).toBeVisible();
+  await page.goBack();
+  await expect(preview).toHaveCount(0);
+  await expect(builder).toBeVisible();
+  await builder.locator('[data-builder-section="design"]').click();
+  await expect(page.locator('[data-builder-panel="design"]')).toBeVisible();
+  await page.goBack();
+  await expect(page.locator("[data-builder-panel]")).toHaveCount(0);
+  await expect(builder).toBeVisible();
+  // Closed on screen, its history entry goes with it: one Back leaves.
+  await page.locator("[data-builder-add]").click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-builder-add-drawer]")).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/home$`));
+});
+
+test("closing the Settings pop-up leaves focus in the drawer under it, and Escape closes the drawer", async ({ page }) => {
+  test.setTimeout(300_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Focus Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  await page.locator('[data-builder-section="details"]').click();
+  await page.getByRole("link", { name: "Edit details" }).click();
+  await expect(page).toHaveURL(/settings=ministry/);
+  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  await expect(settings).toBeVisible();
+  await page.goBack();
+  await expect(settings).toHaveCount(0);
+  const panel = page.locator('[data-builder-panel="details"]');
+  await expect(panel).toBeVisible();
+  await expect.poll(() => page.evaluate(() => Boolean(document.activeElement?.closest('[role="dialog"]')))).toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+});
+
+
+test("Back closes every drawer in the builder, one at a time, wherever it comes from", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Layers Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/home`);
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  const builder = page.locator("[data-builder-screen]"), open = page.locator('[role="dialog"][data-state="open"]');
+  const back = async (left: number) => { await page.goBack(); await expect(open).toHaveCount(left); await expect(builder).toBeVisible(); };
+
+  // The photo: from the picture itself and from the Publish list.
+  await builder.locator('[data-image-slot="circle"]').getByRole("button", { name: "Add photo" }).click();
+  await expect(open).toHaveCount(1);
+  await back(0);
+  await page.locator("[data-builder-publish]").click();
+  await page.locator("[data-builder-problems]").getByRole("button", { name: "Add a profile photo" }).click();
+  await expect(open).toContainText("Upload a picture");
+  await back(0);
+  // The cover, and a drawer on top of a drawer: Files over the picture's menu.
+  await builder.locator('[data-image-slot="cover"]').getByRole("button", { name: "Add cover" }).click();
+  await expect(open).toHaveCount(1);
+  await back(0);
+  await builder.locator('[data-image-slot="cover"]').getByRole("button", { name: "Add cover" }).click();
+  await page.getByRole("button", { name: "Choose from Files" }).click();
+  await expect(open).toContainText("Upload a picture");
+  await expect(open).toHaveCount(1);
+  await back(0);
+  await page.locator("[data-builder-add]").click();
+  await page.locator('[data-builder-tile="form"]').click();
+  await expect(page.locator("[data-form-chooser]")).toBeVisible();
+  await back(0);
+  await builder.locator("[data-bio-more]").click();
+  await back(0);
+  // A picture inside a block: the block's drawer, then the Files picker over it.
+  await page.locator("[data-builder-add]").click();
+  await page.locator('[data-builder-tile="gallery"]').click();
+  const block = page.locator("[data-builder-drawer]");
+  await expect(block).toBeVisible();
+  await back(0);
+  // Focus goes back to what opened a drawer.
+  await builder.locator('[data-builder-section="design"]').click();
+  await page.keyboard.press("Escape");
+  await expect(builder.locator('[data-builder-section="design"]')).toBeFocused();
+  await page.locator("[data-builder-publish]").click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-builder-publish]")).toBeFocused();
+  // Nothing open: Back leaves.
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`/workspaces/${tenant}/home$`));
+});
+
+test("no Back press is wasted after a reload with a drawer open, or after Settings from a drawer", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Entry Church", audience: "church" } })).json()).tenantId as string;
+  const home = new RegExp(`/workspaces/${tenant}/home$`), builder = page.locator("[data-builder-screen]");
+  await page.goto(`/workspaces/${tenant}/home`);
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  await builder.locator('[data-builder-section="design"]').click();
+  await expect(page.locator('[data-builder-panel="design"]')).toBeVisible();
+  await page.reload();
+  await expect(builder).toBeVisible();
+  await page.waitForTimeout(500);
+  await page.goBack();
+  await expect(page).toHaveURL(home);
+
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  await builder.locator('[data-builder-section="details"]').click();
+  await page.getByRole("link", { name: "Edit details" }).click();
+  await expect(page).toHaveURL(/settings=ministry/);
+  const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  await expect(settings).toBeVisible();
+  await page.goBack();
+  await expect(settings).toHaveCount(0);
+  const panel = page.locator('[data-builder-panel="details"]');
+  await expect(panel).toBeVisible();
+  await page.goBack();
+  await expect(panel).toHaveCount(0);
+  await expect(builder).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(home);
+});
+
+test("closing Settings never draws the editor anew: typed words stay, and a saved fact still reaches the preview", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const headers = { origin };
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Synthetic Words Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  const builder = page.locator("[data-builder-screen]"), bio = page.getByLabel("Short bio (one line)"), settings = page.getByRole("dialog", { name: "Settings", exact: true });
+  // Every read after Settings is slow, as on a poor line.
+  await page.route(`**/api/workspaces/${tenant}/link-in-bio?facts=1`, async (route) => { await new Promise((resolve) => setTimeout(resolve, 3000)); await route.continue(); });
+  for (const save of [false, true]) {
+    await builder.locator('[data-builder-section="profile"]').click();
+    await bio.fill(save ? "Typed before a real save" : "Typed and not saved");
+    await page.keyboard.press("Escape");
+    await builder.locator('[data-builder-section="details"]').click();
+    await page.getByRole("link", { name: "Edit details" }).click();
+    await expect(page).toHaveURL(/settings=ministry/);
+    expect(new URL(page.url()).searchParams.has("step")).toBe(false);
+    await expect(settings).toBeVisible();
+    if (save) {
+      const version = (await (await page.request.get(`/api/workspaces/${tenant}/profile?details=1`)).json()).version as number;
+      expect((await page.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version, details: { description: "Synthetic Fellowship of Words" } } })).ok()).toBe(true);
+    }
+    await page.goBack();
+    await expect(settings).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await builder.locator('[data-builder-section="profile"]').click();
+    await page.waitForTimeout(4000);
+    await expect(bio).toHaveValue(save ? "Typed before a real save" : "Typed and not saved");
+    await page.keyboard.press("Escape");
+  }
+  // The fact saved in Settings is in the preview's About without a reload.
+  await builder.getByRole("button", { name: "Add About" }).click();
+  await page.keyboard.press("Escape");
+  await page.locator("[data-bio-preview-open]").click();
+  await expect(page.locator("[data-bio-preview-page] [data-bio-about]")).toContainText("Synthetic Fellowship of Words");
 });
 

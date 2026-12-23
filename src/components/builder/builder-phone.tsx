@@ -1,6 +1,6 @@
 /** Harvest-owned: the phone builder every editor shares (page, course, article…). It knows nothing about what is built: rows, what can be added, sections and Publish come in as props. No kit code; composed from the shared phone drawer, header curve, joined header buttons, colour tiles and the installed shadcn parts (notes in docs/ui-sources.md). */
 "use client";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
@@ -18,6 +18,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import type { PhoneTone } from "@/lib/phone-apps";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { BackLayers, useBackLayer } from "@/hooks/use-back-layer";
 
 /** The one round, full-width main button of the builder and its drawers. */
 export const builderMainButton = "h-12 w-full shrink-0 rounded-full text-[15px] font-semibold";
@@ -25,9 +26,9 @@ export const builderMainButton = "h-12 w-full shrink-0 rounded-full text-[15px] 
 export const builderFields = "[&_input:not([type=range]):not([type=search])]:h-12 [&_input:not([type=range]):not([type=search])]:rounded-[14px] [&_input:not([type=range]):not([type=search])]:border-0 [&_input:not([type=range]):not([type=search])]:bg-[var(--hv-field)] [&_select]:h-12 [&_select]:rounded-[14px] [&_select]:border-0 [&_select]:bg-[var(--hv-field)] [&_textarea]:rounded-[14px] [&_textarea]:border-0 [&_textarea]:bg-[var(--hv-field)]";
 
 /** One choice of a few, as rows in one card with a check mark at the chosen one. */
-export function BuilderChoices<T extends string>({ id, label, value, onChange, options, disabled }: { id: string; label: string; value: T; onChange: (value: T) => void; options: { value: T; label: string; hint?: string }[]; disabled?: boolean }) {
-  return <RadioGroup value={value} onValueChange={(next) => onChange(next as T)} disabled={disabled} aria-label={label} className="grid grid-cols-[minmax(0,1fr)] gap-0 overflow-hidden rounded-[18px] bg-[var(--hv-field)] px-3">
-    {options.map((option) => <Label key={option.value} htmlFor={`${id}-${option.value}`} className="relative flex min-h-14 min-w-0 items-center gap-3 border-b border-[var(--hv-row-line)] py-2 font-normal last:border-b-0 has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50">
+export function BuilderChoices<T extends string>({ chips, id, label, value, onChange, options, disabled }: { id: string; label: string; value: T; onChange: (value: T) => void; options: { value: T; label: string; hint?: string }[]; disabled?: boolean; /** Each choice its own soft chip instead of rows in one card. */ chips?: boolean }) {
+  return <RadioGroup value={value} onValueChange={(next) => onChange(next as T)} disabled={disabled} aria-label={label} className={cn("grid grid-cols-[minmax(0,1fr)]", chips ? "gap-2" : "gap-0 overflow-hidden rounded-[18px] bg-[var(--hv-field)] px-3")}>
+    {options.map((option) => <Label key={option.value} htmlFor={`${id}-${option.value}`} className={cn("relative flex min-w-0 items-center gap-3 py-2 font-normal has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50", chips ? "min-h-12 rounded-full bg-[var(--hv-field)] px-4" : "min-h-14 border-b border-[var(--hv-row-line)] last:border-b-0")}>
       <RadioGroupItem id={`${id}-${option.value}`} value={option.value} className="peer sr-only" />
       <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{option.label}</span>{option.hint && <span className="block truncate text-xs text-muted-foreground">{option.hint}</span>}</span>
       <Check aria-hidden="true" className={cn("size-5 shrink-0 text-[var(--hv-blue)]", value !== option.value && "invisible")} />
@@ -85,7 +86,8 @@ function Row({ row, onOpen, onMenu }: { row: BuilderRow; onOpen: () => void; /**
   </li>;
 }
 
-export function BuilderPhone({ onRetry, title, status, savedNote, backHref, menu, onPreview, header, alerts, rows, add, sections, publish }: {
+export type BuilderPhoneProps = {
+  /** Something of the editor's own open over the builder (its preview): the device's Back closes it. */ overlay?: { open: boolean; close: () => void };
   title: string; status?: ReactNode; /** "Saved", "Saving…" or nothing. */ savedNote: string; onRetry?: () => void; backHref: string;
   /** The ••• button with its menu. */ menu: ReactNode; onPreview: () => void;
   /** What sits above the rows (the thing as it will look); `open` shows one of the sections' drawers. */ header: (open: (id: string) => void) => ReactNode; alerts: ReactNode;
@@ -94,7 +96,18 @@ export function BuilderPhone({ onRetry, title, status, savedNote, backHref, menu
   add: { label: string; searchLabel: string; options: BuilderAddOption[]; /** Faint rows for what is usually here and is not yet. */ suggested: BuilderAddOption[]; /** Nothing more fits, said in this line. */ full?: string; /** Add is the last row inside the rows card ("Add lesson") instead of a button under it. */ inline?: boolean; /** A second button beside Add ("Add section"). */ secondary?: { label: string; onClick: () => void } };
   sections: BuilderSection[];
   publish: { label: string; disabled: boolean; title: string; open: boolean; onOpenChange: (open: boolean) => void; problems: BuilderProblem[]; /** Set once it is live: shown instead of the checks and the button. */ done?: { title: string; body: ReactNode }; /** Fields that are part of publishing (the address). */ body: ReactNode; onConfirm: () => void };
-}) {
+};
+
+/** Back closes the last drawer opened, whichever component drew it (see use-back-layer). */
+export function BuilderPhone(props: BuilderPhoneProps) {
+  return <BackLayers>{props.overlay && <Overlay {...props.overlay} />}<Screen {...props} /></BackLayers>;
+}
+function Overlay({ open, close }: { open: boolean; close: () => void }) {
+  useBackLayer(open, close);
+  return null;
+}
+
+function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, header, alerts, rows, add, sections, publish }: BuilderPhoneProps) {
   const t = useTranslations("Builder"), app = useTranslations("ComponentsAppShell");
   const [editing, setEditing] = useState<string | null>(null), [menuFor, setMenuFor] = useState<string | null>(null), [adding, setAdding] = useState(false);
   const [section, setSection] = useState<string | null>(null), [query, setQuery] = useState(""), [choosing, setChoosing] = useState<string | null>(null);
@@ -118,6 +131,10 @@ export function BuilderPhone({ onRetry, title, status, savedNote, backHref, menu
     move(String(active.id), items.findIndex((row) => row.id === over.id) - items.findIndex((row) => row.id === active.id));
   }
   const chooser = add.options.find((option) => option.key === choosing);
+  // A drawer opened without a Radix trigger gives focus back to the control that was pressed.
+  const opener = useRef<HTMLElement | null>(null);
+  const remember = () => { opener.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null; };
+  const refocus = (event: Event) => { const target = opener.current; if (target?.isConnected) { event.preventDefault(); target.focus(); } };
   function addOne(option: BuilderAddOption) {
     setAdding(false); setQuery("");
     if (option.choose) { setChoosing(option.key); return; }
@@ -157,7 +174,7 @@ export function BuilderPhone({ onRetry, title, status, savedNote, backHref, menu
   return <div className="flex min-w-0 flex-col gap-4 pb-28" data-builder-screen="">
     <BuilderHeader onRetry={onRetry} title={title} status={status} savedNote={savedNote} backHref={backHref} onPreview={onPreview} menu={menu} />
     {alerts}
-    {header(setSection)}
+    <div className="contents" onClickCapture={remember}>{header(setSection)}</div>
 
     <section aria-labelledby="builder-rows" className="flex flex-col gap-2">
       <h2 id="builder-rows" className="px-1 text-xs font-medium text-muted-foreground">{rows.title}</h2>
@@ -176,13 +193,13 @@ export function BuilderPhone({ onRetry, title, status, savedNote, backHref, menu
           <Button type="button" variant="ghost" className="min-h-11" aria-label={t("addNamed", { name: option.name })} onClick={() => addOne(option)}><Plus aria-hidden="true" />{t("add")}</Button>
         </li>)}
       </ul>}
-      {!add.inline && <Button type="button" variant="outline" className="min-h-11 rounded-full" disabled={Boolean(add.full)} onClick={() => setAdding(true)} data-builder-add=""><Plus aria-hidden="true" />{add.label}</Button>}
+      {!add.inline && <Button type="button" variant="outline" className="min-h-11 rounded-full" disabled={Boolean(add.full)} onClick={() => setAdding(true)} data-builder-add="" data-round=""><Plus aria-hidden="true" />{add.label}</Button>}
       {add.secondary && <Button type="button" variant="outline" className="min-h-11 rounded-xl" onClick={add.secondary.onClick} data-builder-add-secondary=""><Plus aria-hidden="true" />{add.secondary.label}</Button>}
       {add.full && <p className="px-1 text-xs text-muted-foreground">{add.full}</p>}
     </section>
 
     <ul className={card}>{sections.map((item) => <li key={item.id} className="border-b border-[var(--hv-row-line)] last:border-b-0">
-      <button type="button" onClick={() => setSection(item.id)} data-builder-section={item.id} className="flex min-h-14 w-full items-center gap-3 px-3 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50">
+      <button type="button" onClick={() => { remember(); setSection(item.id); }} data-builder-section={item.id} className="flex min-h-14 w-full items-center gap-3 px-3 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50">
         <AppTile app={{ icon: item.icon, tone: item.tone }} className="size-8" />
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{item.title}</span>
         {item.meta && <span className="max-w-32 truncate text-xs text-muted-foreground">{item.meta}</span>}
@@ -192,7 +209,7 @@ export function BuilderPhone({ onRetry, title, status, savedNote, backHref, menu
 
     {/* No bar behind it: the page fades out under the button. */}
     <div className="fixed inset-x-0 bottom-0 z-20 bg-[linear-gradient(transparent,var(--background)_34%)] px-4 pt-4 pb-[calc(16px+env(safe-area-inset-bottom))]">
-      <Button type="button" className={cn(builderMainButton, "h-[50px]")} disabled={publish.disabled} onClick={() => publish.onOpenChange(true)} data-builder-publish="">{publish.label}</Button>
+      <Button type="button" className={cn(builderMainButton, "h-[50px]")} disabled={publish.disabled} onClick={() => { remember(); publish.onOpenChange(true); }} data-builder-publish="" data-round="">{publish.label}</Button>
     </div>
 
     <PhoneSheet open={Boolean(current)} onOpenChange={(open) => { if (!open) close(); }}>
@@ -237,12 +254,12 @@ export function BuilderPhone({ onRetry, title, status, savedNote, backHref, menu
     </PhoneSheet>
 
     <PhoneSheet open={Boolean(panel)} onOpenChange={(open) => { if (!open) setSection(null); }}>
-      {panel && <PhoneSheetContent fit title={panel.title} closeLabel={app("phoneBack")} className="overflow-y-auto" data-builder-panel={panel.id}>
+      {panel && <PhoneSheetContent fit title={panel.title} closeLabel={app("phoneBack")} className="overflow-y-auto" data-builder-panel={panel.id} onCloseAutoFocus={refocus}>
         <div className={cn("flex flex-col gap-4", builderFields)}>{panel.body}</div></PhoneSheetContent>}
     </PhoneSheet>
 
     <PhoneSheet open={publish.open} onOpenChange={publish.onOpenChange}>
-      <PhoneSheetContent fit title={publish.done?.title ?? publish.title} closeLabel={app("phoneBack")} className="overflow-y-auto" data-builder-publish-drawer="">
+      <PhoneSheetContent fit title={publish.done?.title ?? publish.title} closeLabel={app("phoneBack")} className="overflow-y-auto" data-builder-publish-drawer="" onCloseAutoFocus={refocus}>
         <div className={cn("flex flex-col gap-4", builderFields)}>
           {publish.done ? publish.done.body : <>
           {publish.body}
