@@ -3,7 +3,7 @@
 
 import * as React from "react";
 import { useTranslations } from "next-intl";
-import { GlobeIcon, PlusIcon, XIcon } from "lucide-react";
+import { AppWindowIcon, PlusIcon, XIcon } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -14,11 +14,11 @@ import { cn } from "@/lib/utils";
 
 export type BrowserTabView = { id: string; title: string; address: string | null };
 
-/** The site's icon from its own /favicon.ico, loaded by the person's browser with no referrer; a globe when there is none or it fails. */
+/** The site's icon from its own /favicon.ico, loaded by the person's browser with no referrer; a browser window when there is none or it fails. */
 export function TabFavicon({ address, className }: { address: string | null; className?: string }) {
   const source = address ? browserFavicon(address) : null;
   const [failed, setFailed] = React.useState<string | null>(null);
-  if (!source || failed === source) return <GlobeIcon aria-hidden="true" className={cn("size-4 shrink-0 opacity-60", className)} />;
+  if (!source || failed === source) return <AppWindowIcon aria-hidden="true" className={cn("size-4 shrink-0 opacity-60", className)} />;
   // eslint-disable-next-line @next/next/no-img-element -- a third-party icon the browser loads directly; Harvest never fetches or optimizes it.
   return <img src={source} alt="" aria-hidden="true" width={16} height={16} referrerPolicy="no-referrer" loading="lazy" onError={() => setFailed(source)}
     className={cn("size-4 shrink-0 rounded-sm", className)} />;

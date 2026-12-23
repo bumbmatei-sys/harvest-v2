@@ -388,6 +388,7 @@
     "navChoosePage": "{page}, choose a page",
     "phoneMoreActions": "More actions",
     "phoneApps": {
+      "browser": "Browser",
       "home": "Home",
       "inbox": "Inbox",
       "people": "People",

@@ -47,3 +47,7 @@ Writes need the same-origin check; bodies over 8 KB are refused; responses are `
 - E2E `tests/e2e/office-browser.spec.ts`: tabs (Ctrl+T, +, ×, Ctrl+W), address validation, a local page served by the test server under another origin (`localhost` instead of `127.0.0.1`, `/offline.html`) in the frame, Harvest's own origin shown as the card and never framed, a held-open synthetic host showing the blocked card, back, forward and reload, bookmarks add, rename (kept across a reload), open and remove, the phone tab switcher, the notice dismissal kept after a reload, the neutral 404 for a non-member; axe WCAG 2.2 AA (the site inside the frame excluded), no sideways scroll and 44px phone targets at 1280, 768 and 390 in light and dark.
 
 Nothing is activated: no production migration, deployment or real outbound traffic. HC-02 activation gates remain unapproved.
+
+## Layout (23 Dec 2026)
+
+Look only; behaviour and safety above are unchanged. Tabs and address form one band at the top of the sheet and the site fills the rest; on phones the screen ends above the dock and the tab switcher is the shared drawer at 80% of the screen. Notes: `docs/ui-sources/browser-screen.md`.

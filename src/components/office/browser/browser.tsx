@@ -3,7 +3,7 @@
 
 import * as React from "react";
 import { useTranslations } from "next-intl";
-import { EllipsisIcon, ExternalLinkIcon, GlobeIcon, InfoIcon, PlusIcon, XIcon } from "lucide-react";
+import { AppWindowIcon, EllipsisIcon, ExternalLinkIcon, InfoIcon, PlusIcon, XIcon } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -44,6 +44,7 @@ export function OfficeBrowser({ tenantId, appOrigin, initialBookmarks, noticeDis
   const [switcher, setSwitcher] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
 
+  const fill = useFillScreen();
   const current = tabs.find((tab) => tab.id === active) ?? tabs[0];
   const address = addressOf(current);
   const bookmark = address ? bookmarks.find((item) => item.url === address) : undefined;
@@ -137,15 +138,34 @@ export function OfficeBrowser({ tenantId, appOrigin, initialBookmarks, noticeDis
   );
 
   return (
-    <div className="flex min-w-0 flex-col gap-3" data-testid="office-browser">
+    // The screen fills the sheet: one band of tabs and address on top, the site to the edges under it; on phones it ends above the dock.
+    <div ref={fill} className="flex h-[calc(100dvh-12rem)] min-h-80 min-w-0 flex-col lg:-m-6 lg:h-[calc(100dvh-20px-3rem)]" data-testid="office-browser">
       <h1 className="sr-only">{t("title")}</h1>
-      <Tabs value={current.id} onValueChange={setActive} className="min-w-0 gap-3">
-        <div className="max-lg:hidden">
-          <BrowserTabStrip tabs={views} max={browserTabsMax} onClose={closeTab} onNew={openTab} />
+      <Tabs value={current.id} onValueChange={setActive} className="min-h-0 min-w-0 flex-1 gap-0">
+        <div className="flex flex-col gap-2 pb-2 lg:border-b lg:px-3" data-testid="browser-band">
+          <div className="max-lg:hidden">
+            <BrowserTabStrip tabs={views} max={browserTabsMax} onClose={closeTab} onNew={openTab} />
+          </div>
+          <div className="flex min-w-0 flex-wrap items-start gap-2" data-testid="browser-toolbar">
+            {/* Phones: the address fills its own row in the search field's look. */}
+            <AddressBar address={address} bookmarked={Boolean(bookmark)} busy={busy} onLoad={load} onToggleBookmark={() => void toggleBookmark()}
+              className="basis-0 max-lg:basis-full max-lg:[&_[data-slot=input-group]]:rounded-[12px] max-lg:[&_[data-slot=input-group]]:border-0 max-lg:[&_[data-slot=input-group]]:bg-[var(--hv-search-fill,var(--muted))] max-lg:[&_[data-slot=input-group]]:shadow-none" />
+            <div className="flex items-center gap-2 lg:order-first">
+              <BrowserNavButtons canBack={current.index > 0} canForward={current.index < current.history.length - 1} canReload={Boolean(address)}
+                onBack={() => update(current.id, (tab) => ({ ...tab, index: Math.max(0, tab.index - 1), reload: 0 }))}
+                onForward={() => update(current.id, (tab) => ({ ...tab, index: Math.min(tab.history.length - 1, tab.index + 1), reload: 0 }))}
+                onReload={() => update(current.id, (tab) => ({ ...tab, reload: tab.reload + 1 }))} />
+            </div>
+            <Button type="button" variant="outline" className="ms-auto size-11 shrink-0 rounded-full px-0 tabular-nums lg:hidden" onClick={() => setSwitcher(true)}
+              aria-label={t("tabCount", { count: tabs.length })} data-testid="browser-tab-count">
+              <span aria-hidden="true" className="flex size-6 items-center justify-center rounded-md border-2 border-current text-xs font-semibold">{tabs.length}</span>
+            </Button>
+            <BookmarksMenu bookmarks={bookmarks} onOpen={(item) => load(item.url)} onRename={rename} onRemove={(item) => void remove(item)} triggerClassName="shrink-0 max-lg:size-11 max-lg:rounded-full" />
+            {more}
+          </div>
         </div>
-        {/* The tabs sit at the top of the page (founder, 11 Dec 2026: no visible title); the notice follows them until dismissed. */}
         {notice && (
-          <Alert className="shadow-soft items-center has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr_auto]" data-testid="browser-notice" role="status">
+          <Alert className="items-center rounded-none border-x-0 border-t-0 has-[>svg]:grid-cols-[calc(var(--spacing)*4)_1fr_auto]" data-testid="browser-notice" role="status">
             <InfoIcon aria-hidden="true" />
             <AlertDescription>{t("notice")}</AlertDescription>
             <Button type="button" variant="ghost" size="icon" className="-my-1.5 size-8 max-lg:size-11" aria-label={t("dismissNotice")} onClick={dismissNotice} data-testid="browser-notice-dismiss">
@@ -153,35 +173,17 @@ export function OfficeBrowser({ tenantId, appOrigin, initialBookmarks, noticeDis
             </Button>
           </Alert>
         )}
-        <div className="flex min-w-0 flex-wrap items-start gap-2" data-testid="browser-toolbar">
-          <AddressBar address={address} bookmarked={Boolean(bookmark)} busy={busy} onLoad={load} onToggleBookmark={() => void toggleBookmark()} className="basis-0" />
-          <Button type="button" variant="outline" className="size-11 shrink-0 rounded-full px-0 tabular-nums lg:hidden" onClick={() => setSwitcher(true)}
-            aria-label={t("tabCount", { count: tabs.length })} data-testid="browser-tab-count">
-            <span aria-hidden="true" className="flex size-6 items-center justify-center rounded-md border-2 border-current text-xs font-semibold">{tabs.length}</span>
-          </Button>
-          <div className="flex shrink-0 max-lg:order-2 lg:order-last">{more}</div>
-          <div aria-hidden="true" className="order-2 h-0 basis-full lg:hidden" />
-          <div className="flex items-center gap-2 max-lg:order-3 lg:order-first">
-            <BrowserNavButtons canBack={current.index > 0} canForward={current.index < current.history.length - 1} canReload={Boolean(address)}
-              onBack={() => update(current.id, (tab) => ({ ...tab, index: Math.max(0, tab.index - 1), reload: 0 }))}
-              onForward={() => update(current.id, (tab) => ({ ...tab, index: Math.min(tab.history.length - 1, tab.index + 1), reload: 0 }))}
-              onReload={() => update(current.id, (tab) => ({ ...tab, reload: tab.reload + 1 }))} />
-          </div>
-          <div className="max-lg:order-3 lg:order-9">
-            <BookmarksMenu bookmarks={bookmarks} onOpen={(item) => load(item.url)} onRename={rename} onRemove={(item) => void remove(item)} triggerClassName="max-lg:size-11" />
-          </div>
-        </div>
         {tabs.map((tab) => {
           const at = addressOf(tab);
           return (
-            <TabsContent key={tab.id} value={tab.id} forceMount className="data-[state=inactive]:hidden" data-testid="browser-content">
+            <TabsContent key={tab.id} value={tab.id} forceMount className="min-h-0 flex-1 overflow-hidden max-lg:rounded-[16px] data-[state=inactive]:hidden" data-testid="browser-content">
               {at ? <BrowserFrame key={`${tab.index}:${tab.reload}:${at}`} address={at} appOrigin={appOrigin} />
-                : <EmptyState icon={GlobeIcon} title={t("startTitle")} description={t("startHint")} solid headingLevel={2} className="shadow-soft h-[calc(100dvh-16rem)] min-h-80" />}
+                : <div className="flex h-full items-center justify-center overflow-y-auto"><EmptyState icon={AppWindowIcon} title={t("startTitle")} description={t("startHint")} headingLevel={2} /></div>}
             </TabsContent>
           );
         })}
       </Tabs>
-      <PhoneDrawer open={switcher} onOpenChange={setSwitcher} title={t("tabSwitcher")} size="full" data-testid="browser-tab-switcher"
+      <PhoneDrawer open={switcher} onOpenChange={setSwitcher} title={t("tabSwitcher")} className="h-[80dvh] max-h-[80dvh]" data-testid="browser-tab-switcher"
         footer={<Button type="button" className="h-11 w-full" data-testid="browser-switcher-new" onClick={() => { openTab(); setSwitcher(false); }} disabled={tabs.length >= browserTabsMax}><PlusIcon aria-hidden="true" />{t("newTab")}</Button>}>
         <ul className="divide-y" aria-label={t("tabs")}>
           {views.map((tab) => (
@@ -202,6 +204,28 @@ export function OfficeBrowser({ tenantId, appOrigin, initialBookmarks, noticeDis
   );
 }
 
+/** Sizes the screen to what is left: from where it starts to the foot of the sheet, or to just above the phone's dock. */
+function useFillScreen() {
+  const ref = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const box = ref.current, main = box?.closest("main");
+    if (!box) return;
+    const size = () => {
+      const top = box.getBoundingClientRect().top + (main?.scrollTop ?? 0);
+      const dock = document.querySelector<HTMLElement>("[data-phone-dock]");
+      const wide = window.matchMedia("(min-width: 1024px)").matches;
+      const dockTop = !wide && dock && dock.getBoundingClientRect().height > 0 ? dock.getBoundingClientRect().top - 8 : null;
+      box.style.height = `${Math.max(320, (dockTop ?? window.innerHeight - (wide ? 10 : 8)) - top)}px`;
+    };
+    size();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(size);
+    observer?.observe(document.body);
+    window.addEventListener("resize", size);
+    return () => { observer?.disconnect(); window.removeEventListener("resize", size); };
+  }, []);
+  return ref;
+}
+
 /**
  * One site in a sandboxed frame (scripts, forms, pop-ups and its own origin, only for the address the person entered; no referrer). The blocked card
  * replaces it when the frame reports an error or no load event arrives within `browserLoadTimeout`.
@@ -216,21 +240,19 @@ function BrowserFrame({ address, appOrigin }: { address: string; appOrigin: stri
   }, [address, appOrigin]);
   // Harvest's own origin (the configured app origin, from the server) is never framed (it could lift the sandbox): the card offers it in a new tab.
   const own = !framable(address, appOrigin);
-  if (state === "blocked" || own) return <div className="shadow-soft bg-card rounded-xl border" data-reason={own ? "same-origin" : "not-loaded"}><BrowserBlockedCard address={address} title={t("blockedTitle")} description={t("blockedBody")} openLabel={t("openInNewTab")} /></div>;
+  if (state === "blocked" || own) return <div className="flex h-full items-center justify-center overflow-y-auto" data-reason={own ? "same-origin" : "not-loaded"}><BrowserBlockedCard address={address} title={t("blockedTitle")} description={t("blockedBody")} openLabel={t("openInNewTab")} /></div>;
   return (
-    <div className="shadow-soft bg-card overflow-hidden rounded-xl border">
       <iframe
         src={address}
         title={browserHost(address)}
         sandbox="allow-scripts allow-forms allow-popups allow-same-origin"
         referrerPolicy="no-referrer"
         allow=""
-        className="block h-[calc(100dvh-16rem)] min-h-80 w-full border-0 bg-background"
+        className="block h-full w-full border-0 bg-background"
         data-testid="browser-frame"
         data-state={state}
         onLoad={() => setState("loaded")}
         onError={() => setState("blocked")}
       />
-    </div>
   );
 }
