@@ -103,3 +103,15 @@ button.st-item:hover, a.st-item:hover { background: var(--st-hover); }
 .st-card > .st-pad::before { left: 15px; }
 .st-footer { padding: 4px 15px 15px; }
 .st-footer .st-linkbox { margin: 0; }
+.st-item.st-tight { gap: 8px; padding-right: 9px; }
+.st-item.st-tight .st-grow { flex: 1 0 auto; }
+.st-field [data-slot="native-select-wrapper"] { width: 100%; }
+/* The church profile's cards hold mostly fields and switches: every divider starts where the text does. */
+.st-flush .st-card > * { position: relative; }
+.st-flush .st-card > * + *::before { left: 15px; }
+/* The phone's header band (globals.css, `phone-header-curve`): it lies over the screen's top corners, reaches up through the safe area, and the screen starts just under it. */
+.st-header.phone-header-curve { position: relative; z-index: 10; }
+@media (width < 1024px) {
+  :root[data-phone-curve] .st-header.phone-header-curve::before { content: ""; position: absolute; inset-inline: 0; bottom: 100%; height: env(safe-area-inset-top); background: var(--hv-header); }
+  :root[data-phone-curve] .st-header.phone-header-curve + * { padding-top: 12px; }
+}

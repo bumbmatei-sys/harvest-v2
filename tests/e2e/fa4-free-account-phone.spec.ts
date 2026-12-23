@@ -119,7 +119,7 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   // Preferences: one list of existing settings, each row a 44px+ target.
   await menu.getByRole("button", { name: /^Settings/ }).click();
   await expect(member).toHaveURL(/\/account\/preferences$/);
-  await nativeScreen(member, "Preferences");
+  await nativeScreen(member, "Settings");
   const hub = member.locator("[data-preferences-hub]");
   for (const [name, href] of [["Appearance", "/account/preferences/appearance"], ["Notifications", "/account/notifications"], ["Response preferences", "/connect/rights"], ["Language", "/account/profile"], ["Delete account", "/account/delete"]] as const)
     await expect(hub.getByRole("link", { name: new RegExp(`^${name}`) })).toHaveAttribute("href", href);
@@ -172,7 +172,7 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await member.keyboard.press("Escape");
   // The course to continue keeps its own bookmark row, so it can still be removed and is counted.
   await expect(saved.locator("[data-saved-resume]")).toContainText("Walking with God");
-  await expect(saved.getByRole("button", { name: "Bookmarks · 1" })).toBeVisible();
+  await expect(saved.getByRole("button", { name: "Saved · 1" })).toBeVisible();
   await audit(member, "saved");
   for (const value of ["light", "dark"] as const) {
     await scheme(member, value);

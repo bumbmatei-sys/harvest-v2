@@ -1,7 +1,7 @@
 "use client";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { Archive, Check, ArchiveRestore, BadgeCheck, ChevronRight, Copy, FileInput, FilePlus2, FolderInput, Globe, History, Link2, Lock, MoreHorizontal, Paperclip, Pencil, Pin, PinOff, Save, Share2, Star, Trash2, Type, Wand2 } from "lucide-react";
+import { Archive, Check, ArchiveRestore, BadgeCheck, ChevronRight, Copy, FileInput, FilePlus2, FolderInput, FolderKanban, Globe, History, Link2, Lock, MoreHorizontal, Paperclip, Pencil, Pin, PinOff, Save, Share2, Star, Trash2, Type, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
@@ -16,7 +16,7 @@ export type MenuAction =
   | "renameDoc" | "copyDocLink" | "favorite" | "favoriteTop" | "favoriteSidebar" | "sharePage" | "duplicateDoc" | "moveDoc" | "archiveDoc" | "trashDoc" | "toggleWiki" | "protectDoc"
   | "renamePage" | "copyPageLink" | "duplicatePage" | "archivePage" | "deletePage" | "addSubpage" | "protectPage"
   | "moveUp" | "moveDown" | "makeSubpage" | "moveOut" | "attachStorage" | "attachUpload" | "importHtml" | "importHtmlSplit" | "importMarkdown"
-  | "applyTemplate" | "saveTemplate" | "history" | "share" | "pageStyles" | "relationships";
+  | "applyTemplate" | "saveTemplate" | "history" | "share" | "pageStyles" | "relationships" | "projects";
 
 const itemClass = "flex min-h-11 w-full items-center gap-3 rounded-md px-3 text-start text-sm outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none";
 /** On a phone the fly-outs open as the drawer's second level (with a back arrow) instead of side popovers, which would not fit the screen. */
@@ -34,11 +34,11 @@ function Sub({ icon: Icon, label, children }: { icon: typeof Copy; label: string
  * admins, share on the web, destinations and file exports). Only what the person may do is shown. `variant="drawer"` is the phone menu: a round
  * button that opens the same menu in a bottom drawer, with the page tools of the desktop rail (page styles, relationships) added.
  */
-export function DocMenu({ tenantId, docId, pageId, canEdit, canManage, favorite, favoritePlacement, archived, wiki, docProtected, pageProtected, onAction, onShare, publicOffered, blogOffered = false, variant = "popover" }: {
+export function DocMenu({ tenantId, docId, pageId, canEdit, canManage, favorite, favoritePlacement, archived, wiki, docProtected, pageProtected, onAction, onShare, publicOffered, blogOffered = false, hasProjects = false, variant = "popover" }: {
   tenantId: string; docId: string; pageId: string; canEdit: boolean; canManage: boolean; favorite: boolean; favoritePlacement: "top" | "sidebar" | null; archived: boolean; wiki: boolean; docProtected: boolean; pageProtected: boolean; publicOffered: boolean; onAction: (action: MenuAction) => void;
-  onShare: (action: ShareExportAction, scope: "doc" | "page") => void; blogOffered?: boolean; variant?: "popover" | "drawer";
+  onShare: (action: ShareExportAction, scope: "doc" | "page") => void; blogOffered?: boolean; hasProjects?: boolean; variant?: "popover" | "drawer";
 }) {
-  const t = useTranslations("Docs"), [open, setOpen] = useState(false), [scope, setScope] = useState("doc"), [level, setLevel] = useState<{ label: string; content: React.ReactNode } | null>(null);
+  const t = useTranslations("Docs"), linked = useTranslations("LinkedRecords"), [open, setOpen] = useState(false), [scope, setScope] = useState("doc"), [level, setLevel] = useState<{ label: string; content: React.ReactNode } | null>(null);
   const drawer = variant === "drawer";
   const close = () => { setOpen(false); setLevel(null); };
   // Pin to Home is the document's favourite at the top of the list. Undo runs the editor's current handler, not the one from before the change.
@@ -67,6 +67,7 @@ export function DocMenu({ tenantId, docId, pageId, canEdit, canManage, favorite,
       {shareExport("doc")}
       {canEdit && item("renameDoc", Pencil, t("rename"))}
       {item("copyDocLink", Link2, t("copyLink"))}
+      {hasProjects && item("projects", FolderKanban, linked("projects"))}
       {favoriteSub}
       <button type="button" className={itemClass} data-pin-home="" onClick={pinHome}>{onHome ? <PinOff className="size-4 text-muted-foreground" aria-hidden="true" /> : <Pin className="size-4 text-muted-foreground" aria-hidden="true" />}{shell(onHome ? "unpinHome" : "pinHome")}</button>
       {item("duplicateDoc", Copy, t("duplicate"))}

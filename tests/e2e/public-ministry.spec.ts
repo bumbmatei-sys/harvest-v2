@@ -48,6 +48,24 @@ async function audit(pub: Page, name: string) {
   await pub.setViewportSize({ width: 1280, height: 900 });
 }
 
+/** The person's own pages at 390 and 1440 in both schemes: axe, no sideways scroll, and a screenshot. */
+async function accountAudit(me: Page, name: string) {
+  for (const scheme of ["light", "dark"] as const) {
+    await me.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    await me.evaluate((mode) => { const d = document.documentElement; d.dataset.theme = mode; d.classList.toggle("dark", mode === "dark"); }, scheme);
+    for (const [label, width, height] of [["390", 390, 844], ["1440", 1440, 900]] as const) {
+      await me.setViewportSize({ width, height });
+      await settleForAxe(me);
+      const found = (await new AxeBuilder({ page: me }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations;
+      expect(found.map((v) => `${name} ${label}/${scheme} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).slice(0, 3).join(" | ")}`)).toEqual([]);
+      expect(await me.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await me.screenshot({ path: `${evidence}/${name}-${label}-${scheme}.png` });
+    }
+  }
+  await me.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+  await me.setViewportSize({ width: 390, height: 844 });
+}
+
 test("public ministry page", async ({ page, browser }) => {
   test.setTimeout(600000);
   const handle = `open-fields-${Date.now().toString(36)}`;
@@ -172,5 +190,61 @@ test("public ministry page", async ({ page, browser }) => {
   await expect(pub.getByRole("button", { name: "Copy link" })).toBeVisible();
   await pub.keyboard.press("Escape");
   await audit(pub, "ministry");
+  // A visitor who is not signed in gets a link to sign in and come back; nothing is followed for them.
+  await expect(pub.getByRole("link", { name: "Follow", exact: true })).toHaveAttribute("href", `/sign-in?next=${encodeURIComponent(`/@${handle}/ministry`)}`);
   await visitor.close();
+
+  // A signed-in person follows the ministry, finds it under Churches > Following, sees its events on Activity, marks them read and unfollows.
+  const follower = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, reducedMotion: "reduce" });
+  const me = await follower.newPage();
+  await signIn(me);
+  expect((await post(me, "/api/account/onboarding", { action: "save", name: "Ruth Example", locale: null, cityRegion: null })).ok()).toBe(true);
+  await me.goto(`/@${handle}/ministry`);
+  await me.getByRole("button", { name: "Follow", exact: true }).click();
+  await expect(me.getByRole("button", { name: "Following", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await audit(me, "ministry-followed");
+  // Only what appears after the follow is news: two events listed now.
+  for (const [title, days] of [["Harvest supper", 9], ["Youth evening", 10]] as const) {
+    const id = crypto.randomUUID();
+    expect((await page.request.put(`/api/workspaces/${tenant}/events/${id}`, { headers: { origin }, data: { version: 0, title, description: "Synthetic.", timeZone: "America/New_York", startsAt: day(days, 10), endsAt: day(days, 12), capacity: 40, joinUrl: null, location: "12 Main Street, Orlando" } })).status()).toBe(200);
+    expect((await page.request.patch(`/api/workspaces/${tenant}/events/${id}`, { headers: { origin }, data: { action: "publish", version: 1 } })).status()).toBe(200);
+    expect((await page.request.put(`/api/workspaces/${tenant}/events/${id}/public-page`, { headers: { origin }, data: { listed: true, online: false, showLocation: true } })).status()).toBe(200);
+  }
+  await me.setViewportSize({ width: 390, height: 844 });
+  await me.goto("/account/activity?kind=ministries");
+  const rows = me.locator('[data-activity-row="feedEvent"]');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText("Open Fields Ministry");
+  await expect(rows.first()).toContainText("New");
+  await expect(me.locator('[data-activity-row="church"]')).toContainText("Followed Open Fields Ministry");
+  await accountAudit(me, "activity-ministries");
+  await me.getByRole("button", { name: "Mark all read" }).click();
+  await expect(me.getByRole("button", { name: "Mark all read" })).toHaveCount(0);
+  await expect(rows.first()).not.toContainText("New");
+  await me.goto("/account/churches");
+  await me.getByRole("button", { name: "Following", exact: true }).click();
+  const row = me.getByTestId("ministry-row");
+  await expect(row).toContainText("Open Fields Ministry");
+  await accountAudit(me, "churches-following");
+  // From 1024px the ministry opens in a dialog, not a full-width drawer.
+  await me.setViewportSize({ width: 1440, height: 900 });
+  await row.click();
+  const dialog = me.getByRole("dialog", { name: "Ministry" });
+  await expect(dialog).toBeVisible();
+  expect((await dialog.boundingBox())!.width).toBeLessThanOrEqual(520);
+  for (const scheme of ["light", "dark"] as const) {
+    await me.evaluate((mode) => { const d = document.documentElement; d.dataset.theme = mode; d.classList.toggle("dark", mode === "dark"); }, scheme);
+    await me.screenshot({ path: `${evidence}/churches-ministry-dialog-1440-${scheme}.png` });
+  }
+  await me.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await me.setViewportSize({ width: 390, height: 844 });
+  await row.click();
+  await expect(me.locator("[data-ministry-detail]").getByRole("link", { name: "View page" })).toHaveAttribute("href", `/@${handle}/ministry`);
+  await me.locator("[data-ministry-detail]").getByRole("button", { name: "Unfollow" }).click();
+  await expect(row).toHaveCount(0);
+  await expect(me.getByText("You are not following any church")).toBeVisible();
+  await me.goto("/account/activity?kind=ministries");
+  await expect(me.locator("[data-activity-row]")).toHaveCount(0);
+  await follower.close();
 });

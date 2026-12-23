@@ -1,11 +1,14 @@
 "use client";
 import Link from "next/link";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
+import { tapArea } from "@/lib/tap-area";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { restrictToParentElement, restrictToVerticalAxis } from "@dnd-kit/modifiers";
-import { Check, Circle, Ellipsis, ExternalLink, Eye, Inbox, LayoutList, Pencil, Plus } from "lucide-react";
+import { Check, Circle, Ellipsis, EyeOff, ExternalLink, Eye, Inbox, LayoutList, Pencil, Plus, Landmark, Sparkles } from "lucide-react";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { PhoneDrawer } from "@/components/phone-drawer";
 import { PhoneItemList } from "@/components/phone-nav/phone-item-list";
@@ -13,7 +16,6 @@ import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { BioCover, BioHeader } from "@/components/link-in-bio/bio-header";
 import { PhoneStatPair } from "@/components/social/phone/phone-stat-pair";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
@@ -21,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { CopyButton } from "@/components/copy-button";
+import { BioShare } from "@/components/link-in-bio/blocks/bio-share";
 import { useCrmRequest } from "@/components/crm/request";
 import { EditorShell } from "@/components/editor/editor-shell";
 import { useEditorHosted } from "@/components/editor/editor-context";
@@ -35,20 +38,26 @@ import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { BioTabsEditor } from "@/components/link-in-bio/bio-tabs-editor";
 import { BioBlockRow } from "@/components/link-in-bio/blocks/bio-block-row";
 import { BioBlockFields } from "@/components/link-in-bio/blocks/bio-block-fields";
+import { MinistryDetailsStep } from "@/components/link-in-bio/ministry-details-step";
 import { BioProfileStep } from "@/components/link-in-bio/bio-profile-step";
+import { followSettings, liveSettings, type BioSettingsIdentity } from "@/lib/link-in-bio-settings";
 import { bioHandleLocked, bioIcons, bioPath, bioLimits, bioSchemes, fieldIssues, handleProblem, isLegacyTabId, oneLine, newBlockId, moveItem, publishIssues, shownTabs,
-  type BioBlock, type BioDefinition, type BioTabId, type BioView, type BioViewBlock, type HandleProblem } from "@/lib/link-in-bio";
+  factBlock, isFactBlock, type BioBlock, type BioFacts, type BioDefinition, type BioTabId, type BioView, type BioViewBlock, type HandleProblem } from "@/lib/link-in-bio";
 import { cn } from "@/lib/utils";
 import { validVideo } from "@/lib/lesson-video";
 import type { BioChoices, BioOwnerView } from "@/server/link-in-bio";
+import type { Audience } from "@/lib/audience";
 
-type Step = "profile" | "content" | "design" | "publish";
-const steps: Step[] = ["profile", "content", "design", "publish"];
+type Step = "profile" | "details" | "content" | "design" | "publish";
+const steps: Step[] = ["profile", "details", "content", "design", "publish"];
 type Fields = { handle: string; definition: BioDefinition };
 const same = (a: Fields, b: Fields) => JSON.stringify(a) === JSON.stringify(b);
 
+/** The sections a kind of ministry usually starts with. */
+const suggestedBlocks = (audience: Audience | null): ("about" | "services")[] => audience === "church" ? ["about", "services"] : ["about"];
+
 /** The preview's data: the draft as a visitor would see it (hidden blocks, details and tabs left out), with the owner's own community names. */
-export function draftView(definition: BioDefinition, choices: BioChoices, ministryName: string, brandTheme: string | null, hasPhoto: boolean, hasCover: boolean): BioView {
+export function draftView(definition: BioDefinition, choices: BioChoices, ministryName: string, brandTheme: string | null, hasPhoto: boolean, hasCover: boolean, facts?: BioFacts | null): BioView {
   const project = (block: BioBlock): BioViewBlock[] => {
     if (block.hidden) return [];
     switch (block.type) {
@@ -70,6 +79,7 @@ export function draftView(definition: BioDefinition, choices: BioChoices, minist
       case "testimonials": return [{ type: "testimonials", id: block.id, items: block.items.map((x) => ({ ...x, quote: x.quote || "…", name: x.name || "…" })) }];
       case "gallery": return [{ type: "gallery", id: block.id, title: block.title, fileIds: block.fileIds }];
       case "share": return [{ type: "share", id: block.id, title: block.title || "…" }];
+      case "about": case "services": case "locations": case "contacts": return factBlock(block, facts);
       case "countdown": return Number.isNaN(Date.parse(block.at)) ? [] : [{ type: "countdown", id: block.id, title: block.title || "…", at: block.at, url: block.url }];
     }
   };
@@ -105,12 +115,14 @@ function useGalleryUrls(endpoint: string, ids: string[]) {
   return urls;
 }
 
-export function BioEditor({ origin, tenantId, initial, choices, ministryName, brandTheme, base, messagesHref }: { origin: string;
-  tenantId: string; initial: BioOwnerView; choices: BioChoices; ministryName: string; brandTheme: string | null; base: string; messagesHref: string;
+export function BioEditor({ origin, tenantId, initial, choices, ministryName, brandTheme, base, messagesHref, canEditDetails, facts, settings, settingsLive, audience }: { origin: string;
+  tenantId: string; initial: BioOwnerView; choices: BioChoices; ministryName: string; brandTheme: string | null; base: string; messagesHref: string; canEditDetails: boolean; facts: BioFacts | null; settings: BioSettingsIdentity; settingsLive: boolean; audience: Audience | null;
 }) {
   const t = useTranslations("LinkInBio"), request = useCrmRequest(), hosted = useEditorHosted();
   const endpoint = `/api/workspaces/${tenantId}/link-in-bio`;
-  const initialFields: Fields = { handle: initial.handle, definition: initial.draft };
+  // The blocks filled from Settings also read its public links, which the header identity carries.
+  const blockFacts = useMemo(() => facts && { ...facts, socials: settings.socials }, [facts, settings.socials]);
+  const initialFields: Fields = { handle: initial.handle, definition: followSettings(initial.draft, settings) };
   const [data, setData] = useState(initial), [saved, setSaved] = useState(initialFields), [fields, setFields] = useState(initialFields);
   const [step, setStep] = useState<Step>("profile"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [stale, setStale] = useState(false);
   const [coverBusy, setCoverBusy] = useState(false), [confirmUnpublish, setConfirmUnpublish] = useState(false), [touched, setTouched] = useState(false);
@@ -125,7 +137,11 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const galleryIds = fields.definition.blocks.flatMap((b) => b.type === "gallery" ? b.fileIds : []);
   const galleryUrls = useGalleryUrls(endpoint, galleryIds);
-  const { definition } = fields, issues = fieldIssues(definition), checklist = publishIssues(definition, { hasPhoto: data.photoFileId !== null });
+  // The page's own picture, else the one Settings holds.
+  const live = useMemo(() => liveSettings(settings, settingsLive), [settings, settingsLive]);
+  const photoSrc = data.photoFileId ? photo.url : live.logo, coverSrc = data.coverFileId ? banner.url : live.cover;
+  const hasPhoto = data.photoFileId !== null || settings.hasLogo;
+  const { definition } = fields, issues = fieldIssues(definition), checklist = publishIssues({ ...definition, name: definition.name.trim() || settings.name || "" }, { hasPhoto });
   const tabName = (x: BioDefinition["tabs"][number]) => x.label.trim() || (isLegacyTabId(x.id) ? t(`tabs.${x.id}`) : "");
   const tabOptions = definition.layout === "tabs" ? definition.tabs.map((x, i) => ({ id: x.id, name: tabName(x) || t("tabsEditor.untitled", { position: i + 1 }) })) : null;
   // New blocks land on the first tab; Message me, giving and sign-up blocks on Partnership while it exists (as before the rework), else the second tab.
@@ -156,10 +172,11 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   async function save(): Promise<BioOwnerView | null> {
     setTouched(true);
     if (Object.keys(issues).length || handleProblemNow) { setError(t("publishing.checkFields")); return null; }
-    if (!dirty) return data;
+    // A stored copy of a Settings value is saved empty even when nothing else changed, so that it follows.
+    if (!dirty && JSON.stringify(followSettings(data.draft, settings)) === JSON.stringify(data.draft)) return data;
     const result = await request<BioOwnerView>(endpoint, { method: "PUT", body: { version: data.version, handle: fields.handle, definition } });
     if (!result.ok) { fail(result); return null; }
-    setData(result.data); const next = { handle: result.data.handle, definition: result.data.draft }; setSaved(next); setFields(next);
+    setData(result.data); const next = { handle: result.data.handle, definition: followSettings(result.data.draft, settings) }; setSaved(next); setFields(next);
     return result.data;
   }
   async function run(action: "save" | "publish" | "unpublish") {
@@ -174,6 +191,13 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
       const result = await request<BioOwnerView>(`${endpoint}/publication`, { method: "POST", body: { action, version: view.version } });
       if (result.ok) { setData(result.data); setNotice(t("publishedNotice")); } else fail(result);
     } else if (view) setNotice(t("savedNotice"));
+    setBusy(false);
+  }
+  // Public or Unlisted applies at once, also to the published page; it is not part of the draft.
+  async function setVisibility(visibility: BioOwnerView["visibility"]) {
+    setBusy(true); setError(""); setNotice(""); setStale(false);
+    const result = await request<BioOwnerView>(`${endpoint}/visibility`, { method: "PUT", body: { visibility } });
+    if (result.ok) setData(result.data); else fail(result);
     setBusy(false);
   }
   const photoChanged = ({ coverFileId, version }: CoverChange) => { setNotice(""); setData((previous) => ({ ...previous, photoFileId: coverFileId, version })); };
@@ -197,8 +221,10 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
     { type: "files", disabled: downloads.length ? undefined : "noDownloads", make: (id) => ({ type: "files", id, hidden: false, tab: firstTab, title: "", itemIds: [downloads[0].id] }) },
     { type: "form", disabled: forms.length ? undefined : "noForms", make: (id) => ({ type: "form", id, hidden: false, tab: firstTab, title: forms[0].title.slice(0, bioLimits.messageTitle), slug: forms[0].slug }) },
     { type: "video", make: (id) => ({ type: "video", id, hidden: false, tab: firstTab, title: "", provider: "youtube", videoId: "" }) },
-    { type: "contact", make: (id) => ({ type: "contact", id, hidden: false, tab: firstTab, email: "", phone: "", whatsapp: "" }) },
-    { type: "location", make: (id) => ({ type: "location", id, hidden: false, tab: firstTab, label: "", address: "" }) },
+    { type: "contacts", make: (id) => ({ type: "contacts", id, hidden: false, tab: firstTab, title: t("blocks.contacts") }) },
+    { type: "about", make: (id) => ({ type: "about", id, hidden: false, tab: firstTab, title: t("blocks.about") }) },
+    { type: "services", make: (id) => ({ type: "services", id, hidden: false, tab: firstTab, title: t("blocks.services") }) },
+    { type: "locations", make: (id) => ({ type: "locations", id, hidden: false, tab: firstTab, title: t("blocks.locations") }) },
     { type: "live", make: (id) => ({ type: "live", id, hidden: false, tab: firstTab, title: t("blocks.live"), url: "https://", on: false }) },
     { type: "testimonials", make: (id) => ({ type: "testimonials", id, hidden: false, tab: firstTab, items: [{ id: newBlockId([]), quote: "", name: "", role: "" }] }) },
     // Rework PR 3. A gallery is added empty-titled and is saved once it holds a picture (the schema needs at least one).
@@ -207,8 +233,17 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
     { type: "countdown", make: (id) => ({ type: "countdown", id, hidden: false, tab: firstTab, title: "", at: new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 16) + ":00.000Z", url: "" }) },
   ];
 
+  // U05-03: a starting layout per kind of ministry. It only adds what is missing, and everything it adds can be moved or removed.
+  const suggested = suggestedBlocks(audience).filter((type) => !definition.blocks.some((block) => block.type === type));
+  function addSuggested() {
+    setBlocks((blocks) => {
+      const used = blocks.map((block) => block.id);
+      return [...blocks, ...suggested.map((type) => { const block = newBlocks.find((item) => item.type === type)!.make(newBlockId(used)); used.push(block.id); return block; })];
+    });
+  }
   const contentIssue = Object.keys(issues).some((key) => !key.startsWith("social:"));
-  const done = { profile: Boolean(definition.name.trim()) && data.photoFileId !== null, content: definition.blocks.some((b) => !b.hidden) && !contentIssue, design: true, publish: published && !data.unpublishedChanges };
+  const done = { profile: Boolean(definition.name.trim() || settings.name) && hasPhoto, // About and Service times count only once they have something public to show.
+    content: definition.blocks.some((b) => !b.hidden && (!isFactBlock(b) || factBlock(b, blockFacts).length > 0)) && !contentIssue, details: Object.values(facts ?? {}).some((value) => Array.isArray(value) ? value.length > 0 : Boolean(value)), design: true, publish: published && !data.unpublishedChanges };
   const profileIssue = !done.profile || Object.keys(issues).some((key) => key.startsWith("social:"));
   const stepList = steps.map((id) => ({ id, label: t(`steps.${id}`), done: done[id], attention: touched && ((id === "profile" && profileIssue) || (id === "content" && contentIssue) || (id === "publish" && Boolean(handleProblemNow))) }));
   const phase = published ? (data.unpublishedChanges || dirty ? "changes" : "published") : "draft";
@@ -217,25 +252,27 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   const actions = <>
     {phone && <Button type="button" variant="outline" className="min-h-11 lg:hidden" onClick={() => setEditing(false)} data-bio-done>{t("phone.done")}</Button>}
     {phone && <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("phone.more")} className="lg:hidden" data-bio-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent align="end" className="w-56" sheetTitle={title}>
         <DropdownMenuItem asChild className="min-h-11"><Link href={messagesHref}><Inbox aria-hidden="true" />{data.newMessages ? t("messagesNew", { count: data.newMessages }) : t("messages")}</Link></DropdownMenuItem>
-        {published && <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => setConfirmUnpublish(true)}>{t("unpublish")}</DropdownMenuItem>}
+        {published && <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={() => setConfirmUnpublish(true)}><EyeOff aria-hidden="true" />{t("unpublish")}</DropdownMenuItem>}
       </DropdownMenuContent></DropdownMenu>}
     <Button asChild variant="outline" className="min-h-11 max-lg:hidden"><Link href={messagesHref}><Inbox aria-hidden="true" />{data.newMessages ? t("messagesNew", { count: data.newMessages }) : t("messages")}</Link></Button>
     {published && <Button type="button" variant="outline" className="min-h-11 max-lg:hidden" disabled={busy} onClick={() => setConfirmUnpublish(true)}>{t("unpublish")}</Button>}
     <Button type="button" className="min-h-11" disabled={busy || (published && !dirty && !data.unpublishedChanges)} onClick={() => void run("publish")}>{published ? t("publishChanges") : t("publish")}</Button>
   </>;
-  const breadcrumb = <Breadcrumb><BreadcrumbList><BreadcrumbItem><BreadcrumbLink asChild><span>{t("title")}</span></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>{ministryName}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>;
-  const sidebar = { typeLabel: t("typeLabel"), status: { kind: published ? "live" as const : "draft" as const, label: t(`status.${phase}`) }, back: { href: `/workspaces/${tenantId}/home`, label: t("back") }, dirty,
+  const sidebar = { status: { kind: published ? "live" as const : "draft" as const, label: t(`status.${phase}`) }, back: { href: `/workspaces/${tenantId}/home`, label: t("back") }, dirty,
     openPage: published ? { href: path, label: t("openPage") } : undefined };
 
-  const view = useMemo(() => draftView(definition, choices, ministryName, brandTheme, Boolean(photo.url && data.photoFileId), Boolean(banner.url && data.coverFileId)), [definition, choices, ministryName, brandTheme, photo.url, data.photoFileId, banner.url, data.coverFileId]);
+  // The preview shows what the page will: its own value, else the Settings one.
+  const shown = useMemo(() => ({ ...definition, name: definition.name || live.name || "", bio: definition.bio || (definition.subtitle ? "" : live.bio ?? ""),
+    socials: definition.socials.length ? definition.socials : live.socials }), [definition, live]);
+  const view = useMemo(() => draftView(shown, choices, ministryName, brandTheme, Boolean(photoSrc), Boolean(coverSrc), blockFacts), [shown, choices, ministryName, brandTheme, photoSrc, coverSrc, blockFacts]);
   const forced = definition.scheme === "auto" ? undefined : definition.scheme;
   const preview = <div className="mx-auto w-full max-w-[22rem]" data-bio-preview>
     <div className="overflow-hidden rounded-[2rem] border-[6px] border-foreground/80 shadow-sm">
       <div data-theme={forced} className={forced === "dark" ? "dark" : undefined}>
         <div className={cn("theme-preview max-h-[40rem] min-h-[28rem] overflow-y-auto bg-background text-foreground")} data-preview-brand={brandTheme ?? "original"} aria-label={t("previewHeading")} role="group">
-          <BioPageView view={view} handle={fields.handle} preview photoUrl={photo.url && data.photoFileId ? photo.url : null} coverUrl={banner.url && data.coverFileId ? banner.url : null} galleryUrls={galleryUrls} />
+          <BioPageView view={view} handle={fields.handle} preview photoUrl={photoSrc} coverUrl={coverSrc} galleryUrls={galleryUrls} />
         </div>
       </div>
     </div>
@@ -256,15 +293,19 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
     return <div className="flex min-w-0 flex-col gap-4" data-bio-summary>
       <h1 className="sr-only">{title}</h1>
       <section className="@container overflow-hidden rounded-2xl border bg-card shadow-soft" aria-label={t("phone.summary")}>
-        <BioCover cover={view.showCover && banner.url && data.coverFileId ? banner.url : null} />
-        <div className="px-4 pb-4"><BioHeader view={view} photo={photo.url && data.photoFileId ? photo.url : null} preview Title="h2" /></div>
+        <BioCover cover={view.showCover ? coverSrc : null} />
+        <div className="px-4 pb-4"><BioHeader view={view} photo={photoSrc} preview Title="h2" /></div>
         <div className="flex flex-col gap-3 border-t px-4 py-3">
           <div className="flex min-w-0 items-center justify-between gap-2">
             <span className="min-w-0 truncate text-sm text-muted-foreground" dir="ltr">{bioPath(fields.handle)}</span>{status}
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <Button type="button" className="min-h-11" onClick={() => setEditing(true)} data-bio-edit><Pencil aria-hidden="true" />{t("phone.edit")}</Button>
-            <Button type="button" variant="outline" className="min-h-11" onClick={() => setPreviewOpen(true)} data-bio-preview-open><Eye aria-hidden="true" />{t("preview")}</Button>
+          {/* A phone button draws 6px inside its 44px: 6px between these two rows looks like the 18px of the card's other gaps. */}
+          <div className="flex flex-col gap-1.5">
+            {published && <BioShare title={t("share")} handle={data.handle} preview={false} shareUrl={`${origin}${bioPath(data.handle)}`} />}
+            <div className="grid grid-cols-2 gap-2">
+              <Button type="button" className="min-h-11" onClick={() => setEditing(true)} data-bio-edit><Pencil aria-hidden="true" />{t("phone.edit")}</Button>
+              <Button type="button" variant="outline" className="min-h-11" onClick={() => setPreviewOpen(true)} data-bio-preview-open><Eye aria-hidden="true" />{t("preview")}</Button>
+            </div>
           </div>
         </div>
       </section>
@@ -273,6 +314,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
         { key: "clicks", label: t("phone.clicks"), reading: { value: clicks, availability: "available" }, delta: null, points: [], color: "var(--chart-2)", note: t("phone.last30") },
       ]} />
       <PhoneItemList label={t("phone.more")} items={[
+        { id: "details", icon: <Landmark aria-hidden="true" />, title: t("steps.details"), onOpen: () => { setStep("details"); setEditing(true); } },
         { id: "content", icon: <LayoutList aria-hidden="true" />, title: t("steps.content"), onOpen: () => { setStep("content"); setEditing(true); }, meta: t("phone.blocks", { count: shown }) },
         { id: "messages", icon: <Inbox aria-hidden="true" />, title: t("messages"), href: messagesHref, meta: data.newMessages ? t("messagesNew", { count: data.newMessages }) : undefined },
         ...(published ? [{ id: "open", icon: <ExternalLink aria-hidden="true" />, title: t("openPage"), href: path }] : []),
@@ -281,20 +323,22 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
       <PhoneDrawer open={previewOpen} onOpenChange={setPreviewOpen} title={t("preview")} size="full" bodyClassName="flex flex-col p-0" data-bio-preview-drawer="">
         <div data-theme={forced} className={cn("flex flex-1 flex-col", forced === "dark" ? "dark" : undefined)}>
           <div className="theme-preview @container flex-1 bg-background text-foreground" data-preview-brand={brandTheme ?? "original"} aria-label={t("previewHeading")} role="group" data-bio-preview-page>
-            <BioPageView view={view} handle={fields.handle} preview photoUrl={photo.url && data.photoFileId ? photo.url : null} coverUrl={banner.url && data.coverFileId ? banner.url : null} galleryUrls={galleryUrls} />
+            <BioPageView view={view} handle={fields.handle} preview photoUrl={photoSrc} coverUrl={coverSrc} galleryUrls={galleryUrls} />
           </div>
         </div>
       </PhoneDrawer>
     </div>;
   }
 
-  return <EditorShell breadcrumb={breadcrumb} title={title} status={status} actions={actions} steps={stepList} current={step} onStep={(id) => setStep(id as Step)}
+  return <EditorShell title={title} status={status} actions={actions} steps={stepList} current={step} onStep={(id) => setStep(id as Step)}
     stepsLabel={t("stepsLabel")} previewLabel={t("preview")} sidebar={sidebar} preview={preview}>
     {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{stale && <Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button>}</AlertDescription></Alert>}
     {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
     <WizardLayout steps={stepList} current={step} onStepChange={(id) => setStep(id as Step)} stepsLabel={t("stepsLabel")} stepper={false} focusOnStepChange={hosted}>
-      {step === "profile" && <BioProfileStep definition={definition} setDefinition={setDefinition} endpoint={endpoint} version={data.version} onBusyChange={setCoverBusy} touched={touched} issues={issues}
+      {step === "profile" && <BioProfileStep definition={definition} setDefinition={setDefinition} endpoint={endpoint} version={data.version} onBusyChange={setCoverBusy} touched={touched} issues={issues} settings={settings}
         cover={{ fileId: data.coverFileId, url: banner.url, failed: banner.failed, onChange: bannerChanged }} photo={{ fileId: data.photoFileId, url: photo.url, failed: photo.failed, onChange: photoChanged }} />}
+
+      {step === "details" && <MinistryDetailsStep tenantId={tenantId} canEdit={canEditDetails} />}
 
       {step === "content" && <div className="space-y-6">
         <FormSection title={<span className="text-base font-semibold">{t("tabsEditor.heading")}</span>}>
@@ -313,6 +357,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
                 {newBlocks.map((item) => <DropdownMenuItem key={item.type} className="min-h-11" disabled={Boolean(item.disabled)} onSelect={() => addBlock(item.make(newBlockId(ids())))}>
                   {t(`blocks.${item.type}`)}{item.disabled && <span className="ms-2 text-xs text-muted-foreground">{t(`blocks.${item.disabled}`)}</span>}</DropdownMenuItem>)}
               </DropdownMenuContent></DropdownMenu>
+            {suggested.length > 0 && <Button type="button" variant="outline" className="min-h-11" disabled={definition.blocks.length + suggested.length > bioLimits.blocks} onClick={addSuggested} data-bio-suggested><Sparkles aria-hidden="true" />{t("blocks.suggested")}</Button>}
             {full && <span className="text-sm text-muted-foreground">{t("links.maxBlocks", { max: bioLimits.blocks })}</span>}
           </div>
           {definition.blocks.length === 0 ? <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground" data-bio-empty>{t("links.empty")}</p>
@@ -382,15 +427,22 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
           <p id="bio-handle-status" className="text-sm" role="status">{locked ? <span className="text-muted-foreground">{t("publishing.handleLocked")}</span>
             : handleProblemNow ? <span className="text-destructive">{t(`publishing.problems.${handleProblemNow}`)}</span>
             : fields.handle !== saved.handle ? <span className="text-muted-foreground">{handleState.checking || handleState.value !== fields.handle ? t("publishing.handleChecking") : t("publishing.handleAvailable")}</span> : null}</p></Field>
+        <div className="space-y-2"><p className="text-sm font-medium">{t("publishing.visibility")}</p>
+          <RadioGroup value={data.visibility} disabled={busy} onValueChange={(value) => void setVisibility(value as BioOwnerView["visibility"])} className="grid gap-2 sm:grid-cols-2" aria-label={t("publishing.visibility")} data-bio-visibility>
+            {(["public", "unlisted"] as const).map((value) => <Label key={value} htmlFor={`bio-visibility-${value}`} className="flex min-h-11 items-center gap-3 rounded-md border px-3 py-2 font-normal">
+              <RadioGroupItem id={`bio-visibility-${value}`} value={value} className={tapArea.box} />{t(`publishing.visibilities.${value}`)}</Label>)}
+          </RadioGroup></div>
         {published && <div className="flex flex-wrap items-center gap-2"><Button asChild variant="outline" className="min-h-11"><a href={path} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{t("openPage")}</a></Button>
-          <CopyButton value={`${origin}${bioPath(data.handle)}`} label={t("copyLink")} /></div>}
-        <div className="space-y-2"><p className="text-sm font-medium">{t("publishing.checklist")}</p>
+          <CopyButton value={`${origin}${bioPath(data.handle)}`} label={t("copyLink")} />
+          {/* The share sheet visitors see: the link, the device share and a QR code to download (13 Dec fix 5). */}
+          <div><BioShare title={t("share")} handle={data.handle} preview={false} shareUrl={`${origin}${bioPath(data.handle)}`} /></div></div>}
+        {!(published && !checklist.length && !Object.keys(issues).length) && <div className="space-y-2"><p className="text-sm font-medium">{t("publishing.checklist")}</p>
           <ul className="space-y-1 text-sm text-muted-foreground" data-bio-checklist>
             <li className="flex items-center gap-2">{checklist.includes("name") ? <Circle className="size-4" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}<span>{t("publishing.checkName")}</span></li>
             <li className="flex items-center gap-2">{checklist.includes("photo") ? <Circle className="size-4" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}<span>{t("publishing.checkPhoto")}</span></li>
             <li className="flex items-center gap-2">{checklist.includes("empty") ? <Circle className="size-4" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}<span>{t("publishing.checkBlock")}</span></li>
             <li className="flex items-center gap-2">{Object.keys(issues).length ? <Circle className="size-4" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}<span>{t("publishing.checkFields")}</span></li>
-            <li className="flex items-center gap-2">{dirty ? <Circle className="size-4" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}<span>{t("publishing.checkSaved")}</span></li></ul></div>
+            <li className="flex items-center gap-2">{dirty ? <Circle className="size-4" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}<span>{t("publishing.checkSaved")}</span></li></ul></div>}
       </FormSection>}
     </WizardLayout>
     <StickySaveBar guard={false} dirty={dirty} busy={busy && dirty} onSave={() => void run("save")} onDiscard={() => { setFields(saved); setError(""); setNotice(""); setTouched(false); }} saveLabel={t("saveDraft")} savingLabel={t("saving")} />

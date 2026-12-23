@@ -162,14 +162,16 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
     await audit(phone, "campaign-390-detail", true);
 
     // Volunteers: a team with an upcoming shift, the Next serving row in the full-screen team detail; a member's can't-serve request as a phone card.
-    // The shift starts 30 minutes from now, whatever the time of day (signup refuses a shift that has started; a fixed clock time broke late runs).
+    // The shift starts 30 minutes from now, whatever the time of day ("can't serve" refuses a shift that has started; a fixed clock time broke late runs).
     const api = `/api/workspaces/${tenant}/volunteers`;
     const shiftStart = new Date(Date.now() + 30 * 60_000), shiftEnd = new Date(shiftStart.getTime() + 20 * 60_000);
     const ana = await member(browser, page, tenant, "Ana Pop");
     const roleId = (await (await page.request.post(api, { headers: { origin }, data: { action: "role", name: "Welcome team" } })).json()).id as string;
     const slotId = (await (await page.request.post(api, { headers: { origin }, data: { action: "slot", roleId, title: "Evening welcome", needed: 2, open: true,
       startsAt: shiftStart.toISOString(), endsAt: shiftEnd.toISOString() } })).json()).id as string;
-    expect((await ana.request.post(api, { headers: { origin }, data: { action: "signup", slotId } })).ok()).toBe(true);
+    // Only a leader assigns (founder, 22 Dec 2026).
+    const anaId = (await (await ana.request.get("/api/auth/get-session")).json()).user.id as string;
+    expect((await page.request.post(api, { headers: { origin }, data: { action: "assign", slotId, userId: anaId } })).ok()).toBe(true);
     expect((await ana.request.post(api, { headers: { origin }, data: { action: "decline", slotId } })).ok()).toBe(true);
     await phone.setViewportSize({ width: 390, height: 844 });
     await phone.goto(`${root}/volunteers?tab=teams`);
@@ -187,15 +189,9 @@ test("M6 on phones: events, campaigns, volunteers and the ministry page preview;
       await audit(phone, `volunteers-${width}-requests`, true);
     }
 
-    // Ministry page: the preview opens in the full-screen phone drawer with a back arrow.
+    // The old Ministry page address opens "Your page" (the earlier editor's phone preview is in ministry-page.spec.ts, where that editor still is).
     await phone.goto(`${root}/church-profile`);
-    await phone.locator("[data-ministry-phone-actions]").getByRole("button", { name: "Preview" }).click();
-    const preview = phone.locator("[data-ministry-preview]");
-    await expect(preview).toBeVisible();
-    expect((await preview.boundingBox())!.width).toBeGreaterThanOrEqual(phone.viewportSize()!.width - 1);
-    await audit(phone, "ministry-390-preview", true);
-    await preview.getByRole("button", { name: "Back" }).click();
-    await expect(preview).toHaveCount(0);
+    await expect(phone).toHaveURL(`${root}/link-in-bio`);
     await phone.context().close();
 
     // Desktop (1440) keeps its screens: the event view switcher and New event, the campaign list with Drafts and New campaign, no phone lists.

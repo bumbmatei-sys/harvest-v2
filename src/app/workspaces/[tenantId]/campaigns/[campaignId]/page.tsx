@@ -23,6 +23,7 @@ import { campaignFollowUpCounts, campaignFollowUpTeam } from "@/server/follow-up
 import { listAssignableMembers } from "@/server/follow-up-members";
 import { campaignFundraising, fundraisingEnabled } from "@/server/fundraising";
 import { CampaignFundraisingCard } from "@/components/fundraising/campaign-fundraising-card";
+import { LinkedRecords } from "@/components/campaigns/linked-records";
 import { CampaignCover } from "@/components/campaigns/campaign-cover";
 import { CampaignChecklist } from "@/components/campaigns/campaign-checklist";
 import { CampaignStatusAction } from "@/components/campaigns/campaign-status-action";
@@ -130,6 +131,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
     {summary && <CampaignCharts summary={summary} />}
     {campaignEvents && <CampaignEvents tenantId={tenantId} campaignId={campaignId} view={archived ? { ...campaignEvents, manage: false } : campaignEvents} candidates={eventCandidates} now={serverNow()} />}
     {followUp && <CampaignFollowUp tenantId={tenantId} campaignId={campaignId} {...followUp} />}
+    {!archived && workspace && <LinkedRecords tenantId={tenantId} campaignId={campaignId} />}
     {fundraising && <CampaignFundraisingCard tenantId={tenantId} campaignId={campaignId} campaignName={campaign.name} {...fundraising} canManage={!archived && can(workspace!.role, "fundraising:manage")} />}
     {checklist && <CampaignChecklist tenantId={tenantId} campaignId={campaignId} initial={checklist} />}
     <Card><CardHeader><CardTitle>{t("details")}</CardTitle></CardHeader><CardContent>
@@ -147,7 +149,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
   const panels: Record<string, React.ReactNode> = {
     overview,
     ...(boardsView ? { tasks: <CampaignBoards tenantId={tenantId} campaignId={campaignId} initial={boardsView} today={today} /> } : {}),
-    ...(team ? { team: <ProjectTeam members={members} volunteersHref={workspace && can(workspace.role, "volunteers:read") ? `/workspaces/${tenantId}/volunteers?tab=teams` : null} ministersHref={ministerDirectoryEnabled() && workspace && can(workspace.role, "contacts:read") ? `/workspaces/${tenantId}/ministers` : null} /> } : {}),
+    ...(team ? { team: <ProjectTeam members={members} volunteersHref={workspace && can(workspace.role, "volunteers:manage") ? `/workspaces/${tenantId}/volunteers?tab=teams` : null} ministersHref={ministerDirectoryEnabled() && workspace && can(workspace.role, "contacts:read") ? `/workspaces/${tenantId}/ministers` : null} /> } : {}),
     ...(budgetView ? { budget: <CampaignBudget tenantId={tenantId} campaignId={campaignId} initial={archived ? { ...budgetView, manage: false } : budgetView} raisedCents={raisedCents} ledgerHref={`/workspaces/${tenantId}/giving/ledger?tab=budget&campaign=${campaignId}`} /> } : {}),
   };
   const tabs = projectTabIds.filter((id) => panels[id]).map((id) => ({ id, label: project(`tabs.${id}`) }));

@@ -9,6 +9,7 @@ import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbP
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { LinkedRecords } from "@/components/campaigns/linked-records";
 import { EditorShell } from "@/components/editor/editor-shell";
 import { useEditorHosted } from "@/components/editor/editor-context";
 import { EventBadges, EventCard } from "@/components/events/event-card";
@@ -149,6 +150,7 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
           <Input id="event-title" className="min-h-11" value={fields.title} maxLength={120} required disabled={cancelled} aria-invalid={invalid("title")} onChange={(e) => set("title", e.target.value)} />{message("title", "titleRequired")}</Field>
         <Field><FieldLabel htmlFor="event-description">{t("fieldDescription")}</FieldLabel>
           <Textarea id="event-description" rows={5} value={fields.description} maxLength={4000} disabled={cancelled} onChange={(e) => set("description", e.target.value)} /></Field>
+        {data && <LinkedRecords tenantId={tenantId} record={{ kind: "event", id: data.id }} />}
       </FormSection>}
       {step === "schedule" && <FormSection title={<span className="sr-only">{t("steps.schedule")}</span>}>
         <Field><FieldLabel htmlFor="event-zone">{t("fieldTimeZone")}</FieldLabel>

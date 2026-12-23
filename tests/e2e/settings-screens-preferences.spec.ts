@@ -33,9 +33,14 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(content(page).getByRole("heading", { name: "Regional preferences", exact: true })).toBeVisible();
     await expect(content(page).getByLabel("Ministry time zone")).toHaveValue("UTC");
 
-    for (const hidden of ["Default currency", "Default language", "Date format", "First day of the week", "Default landing page", "Getting started suggestions", "Push notifications", "Delete ministry"]) {
-      await expect(content(page).getByText(hidden, { exact: false })).toHaveCount(0);
+    // The reference's rows with nothing behind them yet keep their place, say so, and offer nothing to press.
+    for (const [id, label] of [["currency", "Default currency"], ["defaultLanguage", "Default language"], ["dateFormat", "Date format"], ["weekStart", "First day of the week"], ["landingPage", "Default landing page"], ["suggestions", "Getting started suggestions"]]) {
+      const row = content(page).locator(`[data-settings-row="soon-${id}"]`);
+      await expect(row).toContainText(label);
+      await expect(row).toContainText("Coming soon");
+      expect(await row.evaluate((node) => node.tagName)).toBe("DIV");
     }
+    for (const hidden of ["Push notifications", "Delete ministry"]) await expect(content(page).getByText(hidden, { exact: false })).toHaveCount(0);
 
     await settleForAxe(page);
     expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations, `general preferences ${scheme}`).toEqual([]);
@@ -62,4 +67,58 @@ test("General preferences saves Ministry time zone and reflects it on Ministry p
   await page.getByTestId("settings-back-bar").getByRole("button", { name: "Ministry details" }).click();
   await expect(page).toHaveURL(/settings=ministry$/);
   await expect(content(page).getByRole("button", { name: /^General preferences/ })).toContainText("Europe/Bucharest");
+});
+
+async function church(page: Page) {
+  await signIn(page);
+  return (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+}
+const rowOf = (page: Page, id: string) => content(page).locator(`[data-settings-row="${id}"]`);
+async function go(page: Page, tenant: string, screen: string) { await page.goto(`/workspaces/${tenant}/crm/people?settings=${screen}`); await expect(page.locator("[data-hydrated=true]")).toBeVisible(); await expect(dialog(page)).toBeVisible(); }
+const soon = async (page: Page, ids: string[]) => { for (const id of ids) await expect(rowOf(page, `soon-${id}`)).toContainText("Coming soon"); };
+
+test("the reference's other rows: IDs that copy, and the church's discovery group", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const tenant = await church(page), copied = () => page.evaluate(() => navigator.clipboard.readText());
+  await go(page, tenant, "ministry");
+  await rowOf(page, "ministry-id").getByRole("button", { name: "Copy Ministry ID" }).click();
+  expect(await copied()).toBe(tenant);
+  await go(page, tenant, "account");
+  await rowOf(page, "account-id").getByRole("button", { name: "Copy Account ID" }).click();
+  expect(await copied()).toMatch(/^[\w-]{8,}$/);
+  await go(page, tenant, "ministry/public"); await soon(page, ["churchDirectory"]);
+  await rowOf(page, "locations").click();
+  await expect(page).toHaveURL(/settings=ministry(%2F|\/)locations/);
+});
+
+test("Coming soon formats, notification and referral choices", async ({ page }) => {
+  const tenant = await church(page);
+  for (const [screen, ids] of [["account/language", ["dateFormat", "timeFormat", "weekStart"]], ["notifications", ["emailFrequency", "newContacts", "followUpReminders", "donations", "projectUpdates"]],
+    ["privacy/data", ["requestCorrection"]], ["connections/referrals", ["referralNotifications", "acceptReferrals"]]] as const) { await go(page, tenant, screen); await soon(page, [...ids]); }
+});
+
+test("module setup lists every module, and the finance, payment, legal and about pages list their rows", async ({ page }) => {
+  const tenant = await church(page);
+  await go(page, tenant, "modules");
+  await expect(content(page).locator('[data-settings-group="tools"] button')).toHaveCount(16);
+  await go(page, tenant, "modules/finance"); await soon(page, ["currency", "fiscalYear", "expenseCategories"]);
+  await rowOf(page, "financialPreferences").click();
+  await soon(page, ["defaultCurrency", "fiscalYear", "defaultFund", "emailReceipts"]);
+  await go(page, tenant, "help/soon/payments"); await soon(page, ["bankTransfer", "onlineGiving"]);
+  await go(page, tenant, "help/soon/legal"); await soon(page, ["termsOfService", "privacyPolicy", "guidelines"]);
+  await go(page, tenant, "help/soon/about"); await soon(page, ["version"]);
+});
+
+test("Sign out on the Settings list asks first", async ({ page }) => {
+  const tenant = await church(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await go(page, tenant, "home");
+  await dialog(page).getByRole("tab", { name: "Personal" }).click();
+  const signOut = dialog(page).locator('[data-settings-row="sign-out"]'), ask = page.getByRole("alertdialog", { name: "Sign out?" });
+  await signOut.click();
+  await ask.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog(page)).toBeVisible();
+  await signOut.click();
+  await ask.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(/sign-in/);
 });

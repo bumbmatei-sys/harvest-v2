@@ -23,6 +23,7 @@ import { ShellHeaderPortal } from "@/components/shell-header-slot";
 import { PillRow } from "@/components/phone-nav/page-pills";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { BuildCanvas } from "@/components/crm/forms/build-canvas";
+import { LinkedRecords } from "@/components/campaigns/linked-records";
 import { FormSettingsPanel, type Destination, type Member } from "@/components/crm/forms/form-settings";
 import { commit, formIssues, formLimits, redo, startHistory, undo, type FormDefinition, type FormDestination, type FormSettings } from "@/lib/crm-forms";
 import { signupPath } from "@/lib/newsletter-signup";
@@ -228,7 +229,10 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
 
     <TabsContent value="settings" className="min-w-0"><div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div inert className="min-w-0 max-lg:hidden" aria-hidden="true"><PublicForm form={form} ministryName={ministryName} idPrefix="settings-preview" /></div>
-      <FormSettingsPanel form={form} destinations={destinations} members={members} onSettings={changeSettings} onDestination={destinationChange} newsletter={newsletter ? { lists: newsletter.lists, onChange: change } : undefined} endPage={mobile ? { title: t("pages.end"), fields: endFields } : undefined} />
+      <div className="min-w-0 space-y-3">
+        <FormSettingsPanel form={form} destinations={destinations} members={members} onSettings={changeSettings} onDestination={destinationChange} newsletter={newsletter ? { lists: newsletter.lists, onChange: change } : undefined} endPage={mobile ? { title: t("pages.end"), fields: endFields } : undefined} />
+        <LinkedRecords tenantId={tenantId} record={{ kind: "form", id: formId }} />
+      </div>
     </div></TabsContent>
 
     <TabsContent value="preview"><div className="mx-auto w-full max-w-3xl" data-preview-tab><PublicForm form={form} ministryName={ministryName} idPrefix="preview" /></div></TabsContent>

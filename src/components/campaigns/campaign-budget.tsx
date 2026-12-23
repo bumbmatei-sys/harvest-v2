@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { PiggyBank, Plus, Receipt } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -26,18 +26,20 @@ const plannedCents = (value: string) => /^0+(?:\.0{1,2})?$/.test(value.trim()) ?
 
 /** One form in a Dialog on the shared Field primitives. Returns an error message to keep the dialog open. */
 function BudgetDialog({ trigger, title, submitLabel, onSubmit, children }: {
-  trigger: React.ReactNode; title: string; submitLabel: string; onSubmit: (form: FormData) => Promise<string | null>; children: React.ReactNode;
+  trigger: React.ReactNode; title: string; submitLabel: string; onSubmit: (form: FormData, key: string) => Promise<string | null>; children: React.ReactNode;
 }) {
   const t = useTranslations("CampaignBudget"), id = useId();
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  // One retry key for each time the dialog is opened.
+  const key = useRef("");
   async function submit(form: FormData) {
     setBusy(true); setError("");
-    const failed = await onSubmit(form);
+    const failed = await onSubmit(form, key.current);
     setBusy(false);
     if (failed) { setError(failed); return; }
     setOpen(false);
   }
-  return <Dialog open={open} onOpenChange={(value) => { if (!busy) { setOpen(value); setError(""); } }}>
+  return <Dialog open={open} onOpenChange={(value) => { if (!busy) { if (value) key.current = crypto.randomUUID(); setOpen(value); setError(""); } }}>
     <DialogTrigger asChild>{trigger}</DialogTrigger>
     <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[520px]">
       <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
@@ -78,8 +80,8 @@ export function CampaignBudget({ tenantId, campaignId, initial, raisedCents = nu
   const currency = view.currency, money = (cents: string) => currency ? formatCents(cents, currency, locale) : centsText(cents);
   const date = (value: string) => format.dateTime(new Date(`${value}T00:00:00Z`), { dateStyle: "medium", timeZone: "UTC" });
 
-  async function send(path: string, method: string, body: unknown): Promise<string | null> {
-    const result = await request<CampaignBudgetView>(`${endpoint}${path}`, { method, body });
+  async function send(path: string, method: string, body: unknown, headers?: Record<string, string>): Promise<string | null> {
+    const result = await request<CampaignBudgetView>(`${endpoint}${path}`, { method, body, headers });
     if (!result.ok) return result.error;
     setView(result.data); setError(""); return null;
   }
@@ -108,11 +110,11 @@ export function CampaignBudget({ tenantId, campaignId, initial, raisedCents = nu
   const expenseDialog = (expense?: BudgetExpense) => <BudgetDialog title={t(expense ? "editExpense" : "addExpense")} submitLabel={t(expense ? "save" : "add")}
     trigger={expense ? <Button type="button" variant="outline" size="sm">{t("edit")}<span className="sr-only"> {expense.description}</span></Button>
       : <Button type="button" className="min-h-11 lg:min-h-9"><Plus aria-hidden="true" />{t("addExpense")}</Button>}
-    onSubmit={async (form) => {
+    onSubmit={async (form, key) => {
       const amountCents = parseCents(String(form.get("amount") ?? ""));
       if (!amountCents) return t("invalidAmount");
       const body = { spentOn: text(form, "spentOn"), amountCents, category: form.get("category"), description: text(form, "description"), payee: text(form, "payee"), reference: text(form, "reference") };
-      return expense ? send(`/expenses/${expense.id}`, "PATCH", { version: expense.version, ...body }) : send("/expenses", "POST", body);
+      return expense ? send(`/expenses/${expense.id}`, "PATCH", { version: expense.version, ...body }) : send("/expenses", "POST", body, { "Idempotency-Key": `budget.${key}` });
     }}>
     <div className="grid gap-4 sm:grid-cols-2">
       <InputField name="amount" label={t("amount")} defaultValue={expense ? centsText(expense.amountCents) : undefined} required money />
