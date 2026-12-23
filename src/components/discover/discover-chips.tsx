@@ -2,13 +2,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { chipLook, chipLookOn } from "@/components/ui/chip-look";
 import { cn } from "@/lib/utils";
 
-export type Chip = { id: string; label: string; active: boolean; count?: number; href?: string; onSelect?: () => void; /** A chip that stands for something switched on, where a tap switches it off again. */ removable?: boolean; /** A chip that opens something (a filter panel): every tap opens it, also while it looks chosen. */ opener?: boolean; testId?: string; /** A small icon before the label (the People Starred chip's star). */ icon?: React.ComponentType<{ "aria-hidden"?: boolean; className?: string }> };
+export type Chip = { id: string; label: string; active: boolean; /** A thin line before this chip: a second kind of choice in the same row. */ divider?: boolean; count?: number; href?: string; onSelect?: () => void; /** A chip that stands for something switched on, where a tap switches it off again. */ removable?: boolean; /** A chip that opens something (a filter panel): every tap opens it, also while it looks chosen. */ opener?: boolean; testId?: string; /** A small icon before the label (the People Starred chip's star). */ icon?: React.ComponentType<{ "aria-hidden"?: boolean; className?: string }> };
 
 /**
  * A labelled row of filter chips (type, category or price). Chips with an `href` are links (the page URL is the state); the others are toggle buttons. The row scrolls
@@ -50,7 +50,7 @@ export function ChipRow({ label, chips, className, labelHidden = false, fadeEnd 
       aria-label={label}
     >
       {!labelHidden && <span aria-hidden="true" className="text-muted-foreground me-1 shrink-0 text-xs">{label}</span>}
-      {chips.map((chip) => <FilterChip key={chip.id} chip={chip} />)}
+      {chips.map((chip) => <Fragment key={chip.id}>{chip.divider && <span aria-hidden="true" data-chip-divider="" className="bg-border mx-1 h-5 w-px shrink-0" />}<FilterChip chip={chip} /></Fragment>)}
       {end}
     </nav>
   );

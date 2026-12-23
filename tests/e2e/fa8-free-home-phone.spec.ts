@@ -230,7 +230,7 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
   // Desktop 1440 (founder, 22 Dec 2026): the same Home inside the member shell, with the sidebar; no page of buttons.
   await member.setViewportSize({ width: 1440, height: 1000 });
   await member.goto("/account/welcome");
-  await expect(member.getByRole("heading", { name: "Welcome to Harvest", level: 1 })).toHaveCount(1);
+  await expect(member.getByRole("heading", { name: "Home", exact: true, level: 1 })).toHaveCount(1);
   if (unifiedNavOn) {
     await expect(member.locator("[data-personal-home-body]")).toBeVisible();
     await expect(member.locator('[data-slot="sidebar"]').getByRole("link", { name: "Profile", exact: true })).toBeVisible();

@@ -185,6 +185,9 @@ test("create an ad on a phone: one column, preview in a sheet, 44px targets", as
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto(`/workspaces/${tenant}/social/ads/new`);
   await expect(editor(page)).toBeVisible();
+  // The group names stand above the step circles.
+  await expect(page.locator("[data-editor-phone-steps] [data-slot=step-group]")).toHaveText(["Campaign", "Ad set", "Ad"]);
+  await expect(page.locator("[data-editor-phone-steps] [data-slot=step-group]").first()).toBeVisible();
   await expect(page.getByRole("button", { name: /preview/i }).first()).toBeVisible();
   await page.getByLabel("Ad account").selectOption({ index: 1 });
   await page.getByLabel("Name", { exact: true }).fill("Phone ad");

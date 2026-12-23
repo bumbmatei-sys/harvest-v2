@@ -64,24 +64,24 @@ test("Forms on unified phones: flat rows, search, chips, Sort behind •••",
   await expect(rows.first()).toContainText(/\d+ fields? · \d+ responses?/);
 
   const chips = main.getByRole("navigation", { name: "Show" });
-  await expect(chips.getByRole("button")).toHaveText(["All", "Recent", "Favorites"]);
+  // One row: the state, then Recent and Favorites after a thin line.
+  await expect(chips.getByRole("button")).toHaveText(["All", "Published", "Draft", "Recent", "Favorites"]);
+  await expect(chips.locator("[data-chip-divider]")).toHaveCount(1);
 
   await audit(page, "forms");
   await expectToolScreen(page, "Forms");
 
-  // The state filter sits behind •••, shows as a chip while it is on, and that chip clears it.
-  const filterBy = async (name: string) => { await main.locator("[data-phone-more]").click(); await page.getByRole("dialog").getByRole("button", { name: `Filter: ${name}` }).click(); };
-  await filterBy("Published");
+  const chip = (name: string) => chips.getByRole("button", { name, exact: true });
+  await chip("Published").click();
   await expect(rows).toHaveCount(0);
-  await chips.getByTestId("tool-filter").click();
-  await filterBy("Draft");
+  await chip("Draft").click();
   await expect(rows).toHaveCount(2);
-  await chips.getByTestId("tool-filter").click();
+  await chip("All").click();
 
   // The star stays reachable: a long press (or this keyboard button) opens the row's actions, and Favorites shows what is starred.
   await chips.getByRole("button", { name: "Favorites" }).click();
   await expect(rows).toHaveCount(0);
-  await chips.getByRole("button", { name: "All" }).click();
+  await chip("Favorites").click();
   const title = (await rows.first().getByRole("link").locator("[data-slot=item-title]").innerText()).trim();
   await rows.first().locator("[data-row-options]").press("Enter");
   await page.getByRole("dialog").getByRole("button", { name: `Add ${title} to favorites` }).click();
@@ -90,7 +90,7 @@ test("Forms on unified phones: flat rows, search, chips, Sort behind •••",
   await rows.first().dispatchEvent("contextmenu");
   await expect(page.getByRole("dialog").getByRole("button", { name: "Duplicate" })).toBeVisible();
   await page.keyboard.press("Escape");
-  await chips.getByRole("button", { name: "All" }).click();
+  await chip("Favorites").click();
   await expect(rows).toHaveCount(2);
 
   await main.getByRole("searchbox", { name: "Search forms" }).fill("Prayer");
@@ -98,17 +98,24 @@ test("Forms on unified phones: flat rows, search, chips, Sort behind •••",
   await main.getByRole("searchbox", { name: "Search forms" }).fill("");
   await expect(rows).toHaveCount(2);
 
+  // A sort the person chose wins: Recent then only narrows, it never reorders.
   await main.locator("[data-phone-more]").click();
-  await expect(page.getByRole("dialog").getByRole("button", { name: "Name (A to Z)" })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await page.getByRole("dialog").getByRole("button", { name: "Name (A to Z)" }).click();
+  if (await page.getByRole("dialog").count()) await page.keyboard.press("Escape");
+  const byName = await rows.getByRole("link").locator("[data-slot=item-title]").allInnerTexts();
+  expect(byName).toEqual([...byName].sort((a, b) => a.localeCompare(b)));
+  await chip("Recent").click();
+  await expect(rows.getByRole("link").locator("[data-slot=item-title]")).toHaveText(byName);
+  await chip("Recent").click();
 
-  // Desktop offers the same All, Published and Draft, as the table's tabs.
+  // Desktop has the same single row above the table, no second row of tabs.
   await page.setViewportSize({ width: 1440, height: 900 });
-  const tabs = main.getByRole("tab"), table = main.getByRole("table", { name: "Forms" });
-  await expect(tabs).toHaveText(["All", "Published", "Draft"]);
-  await tabs.filter({ hasText: "Published" }).click();
+  const table = main.getByRole("table", { name: "Forms" }), row = main.getByRole("navigation", { name: "Show" }).locator("visible=true");
+  await expect(main.getByRole("tab")).toHaveCount(0);
+  await expect(row.getByRole("button")).toHaveText(["All", "Published", "Draft", "Recent", "Favorites"]);
+  await row.getByRole("button", { name: "Published", exact: true }).click();
   await expect(table).toHaveCount(0);
-  await tabs.filter({ hasText: "Draft" }).click();
+  await row.getByRole("button", { name: "Draft", exact: true }).click();
   await expect(table.getByRole("row")).toHaveCount(3);
   const found = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();
   expect(found.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(", ")}`)).toEqual([]);

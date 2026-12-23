@@ -70,7 +70,7 @@ test("HC-06C+D: Connect claim, source rules, channel consent filters and a clear
     expect((await context.cookies()).some((cookie) => cookie.name === "harvest_connect_flow")).toBe(true);
     await visitor.getByRole("button", { name: "Confirm this request for my account", exact: true }).click();
     await visitor.getByRole("button", { name: "Skip", exact: true }).click(); await expect(visitor).toHaveURL(/\/account\/welcome\?from=%2Fc%2F/);
-    await expect(visitor.getByRole("heading", { name: "Welcome to Harvest", exact: true })).toBeVisible();
+    await expect(visitor.getByRole("heading", { name: "Home", exact: true, level: 1 })).toBeVisible();
     // HC-06D: the finished flow leaves no cookie, and a repeat finds nothing to act on.
     expect((await context.cookies()).some((cookie) => cookie.name === "harvest_connect_flow")).toBe(false);
     expect((await visitor.request.post("/api/connect/invitations/claim", { headers: { origin }, data: { action: "confirm" } })).status()).toBe(409);

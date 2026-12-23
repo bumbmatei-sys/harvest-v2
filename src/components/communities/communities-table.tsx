@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { useTranslations } from "next-intl";
-import { PenLine, Plus, Search, Settings, Trophy, UsersRound, X } from "lucide-react";
+import { PenLine, Plus, Search, Settings, Trophy, UsersRound } from "lucide-react";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { communityPointsHref } from "@/lib/navigation";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
@@ -18,14 +18,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { ChipRow } from "@/components/discover/discover-chips";
-import { ToolViewChips } from "@/components/phone-nav/tool-view-chips";
+import { useOneRowChips } from "@/components/phone-nav/tool-view-chips";
 import { ToolRows } from "@/components/phone-nav/tool-rows";
-import { toolView, useToolChips, type ToolView } from "@/components/phone-nav/tool-chips";
+import { toolView, type ToolView } from "@/components/phone-nav/tool-chips";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { useOpenFromMinistry } from "@/components/communities/community-return";
 
-/** The Created and Joined views as phone pills (the desktop shows them as ViewPills): links, the address is the state. */
+/** The Created and Joined views as chips: links, the address is the state. */
 export type CommunityViews = { created: string; joined: string; active: "created" | "joined" };
 
 /**
@@ -33,11 +33,15 @@ export type CommunityViews = { created: string; joined: string; active: "created
  * (Created, for managers: it opens the page's own create dialog through `?create=community`), the Created and Joined pills, then the count.
  * On unified phone, the ••• sheet is always available (with view switch links) and search uses the shared Input primitive.
  */
+/** One row, on phones and desktop: Created and Joined, then Recent after a thin line (Created only: joined rows carry no edit time). */
+function useCommunityChips(views: CommunityViews, view: ToolView, onView: (view: ToolView) => void) {
+  const v = useTranslations("ViewPills");
+  return useOneRowChips((["created", "joined"] as const).map((id) => ({ id, label: v(id), href: views[id], active: views.active === id })), view, onView, views.active === "created" ? ["recent"] : []);
+}
+
 function CommunitiesPhoneHead({ views, query, onQuery, count, add, unified, view, onView }: { views: CommunityViews; query: string; onQuery: (value: string) => void; count: number; add: string | null; unified: boolean; view: ToolView; onView: (view: ToolView) => void }) {
   const t = useTranslations("CommunitiesPage"), v = useTranslations("ViewPills");
-  // The unified phone (founder's navigation reference): All and Recent (joined rows carry no edit time); Joined shows as a chip that returns to Created.
-  const tool = useToolChips<never>({ view, onView, recent: views.active === "created", filters: [], filter: null, onFilter: () => {} });
-  const unifiedChips = views.active === "joined" ? [...tool.chips, { id: "joined", label: v("joined"), icon: X, active: true, removable: true, testId: "tool-filter", href: views.created }] : tool.chips;
+  const chips = useCommunityChips(views, view, onView);
   const viewActions = ([
     { id: "created", label: v("created"), icon: PenLine, href: views.created, checked: views.active === "created" },
     { id: "joined", label: v("joined"), icon: UsersRound, href: views.joined, checked: views.active === "joined" },
@@ -55,7 +59,7 @@ function CommunitiesPhoneHead({ views, query, onQuery, count, add, unified, view
     {(add || unified) && <div data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1">
       <PhoneMoreSheet pin="communities" title={t("title")} actions={[...viewActions]} />
       {add && <PhoneRoundButton asChild label={t("newCommunity")} data-list-add><Link href={add} scroll={false}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton>}</div>}
-    <div {...phoneListSlot("chips")}><ChipRow label={v("communitiesLabel")} labelHidden className="mx-0 px-0" chips={unified ? unifiedChips : (["created", "joined"] as const).map((id) => ({ id, label: v(id), href: views[id], active: views.active === id }))} /></div>
+    <div {...phoneListSlot("chips")}><ChipRow label={v("communitiesLabel")} labelHidden className="mx-0 px-0" chips={chips} /></div>
     <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count })}</span></p>
   </div>;
 }
@@ -67,10 +71,11 @@ export type CommunityListItem = { id: string; name: string; status: "draft" | "p
 
 /** The ministry's communities, as a table (cards on legacy phones, flat rows on unified phone). Data and permissions come from the page. */
 export function CommunitiesTable({ tenantId, communities: all, manage, views }: { tenantId: string; communities: CommunityListItem[]; manage: boolean; views: CommunityViews }) {
-  const t = useTranslations("CommunitiesPage");
+  const t = useTranslations("CommunitiesPage"), v = useTranslations("ViewPills");
   const [query, setQuery] = useState(""), communities = all.filter((community) => matches(community.name, query)), phoneList = usePhoneList(), unified = useUnifiedPhone();
   const [view, setView] = useState<ToolView>("all");
-  const shownRows = toolView(communities, view, (community) => community.updatedAt);
+  const inView = new Set(toolView(communities, view, (community) => community.updatedAt).map((community) => community.id)), shownRows = communities.filter((community) => inView.has(community.id));
+  const chips = useCommunityChips(views, view, setView);
   const columns: DataTableColumn[] = [
     { id: "name", header: t("name"), card: "title" }, { id: "status", header: t("status") }, { id: "visibility", header: t("visibility") }, { id: "points", header: t("points"), align: "end" },
   ];
@@ -114,7 +119,7 @@ export function CommunitiesTable({ tenantId, communities: all, manage, views }: 
         </ItemGroup>
       )
     ) : phoneList && empty}</div>
-    {views.active === "created" && <ToolViewChips view={view} onView={setView} label={t("title")} />}
+    <ChipRow label={v("communitiesLabel")} labelHidden className="mx-0 px-0 phone-list:hidden" chips={chips} />
     <div className="phone-list:hidden"><DataTable label={t("title")} columns={columns} rows={rows} empty={!phoneList && empty} /></div>
   </>;
 }
@@ -125,7 +130,7 @@ export type JoinedCommunity = { slug: string; name: string; role: "owner" | "adm
  * `openBase` (the ministry's address for it: in the ministry shell on the desktop, its own shell on phones). `explore` is where the empty state points.
  */
 export function JoinedCommunitiesTable({ communities: all, explore, openBase, views }: { communities: JoinedCommunity[]; explore: string; openBase: string; views: CommunityViews }) {
-  const t = useTranslations("CommunitiesPage");
+  const t = useTranslations("CommunitiesPage"), v = useTranslations("ViewPills"), chips = useCommunityChips(views, "all", () => {});
   const [query, setQuery] = useState(""), communities = all.filter((community) => matches(community.name, query)), open = useOpenFromMinistry(), unified = useUnifiedPhone();
   const columns: DataTableColumn[] = [{ id: "name", header: t("name"), card: "title" }, { id: "role", header: t("role") }, { id: "open", header: t("open"), srOnlyHeader: true, align: "end", card: "actions" }];
   const rows: DataTableRow[] = communities.map((community) => ({ id: community.slug, label: community.name, cells: {
@@ -148,6 +153,7 @@ export function JoinedCommunitiesTable({ communities: all, explore, openBase, vi
         }))} />
       ) : empty}</div>
     )}
+    <ChipRow label={v("communitiesLabel")} labelHidden className="mx-0 px-0 phone-list:hidden" chips={chips} />
     <div className={unified ? "phone-list:hidden" : undefined}><DataTable label={t("joinedTitle")} columns={columns} rows={rows} empty={!unified && empty} /></div>
   </>;
 }

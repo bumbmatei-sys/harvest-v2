@@ -21,8 +21,8 @@ import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneItemList, type PhoneItem } from "@/components/phone-nav/phone-item-list";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { ToolRows, type ToolRow } from "@/components/phone-nav/tool-rows";
-import { toolView, useToolChips, type ToolView } from "@/components/phone-nav/tool-chips";
-import { ToolViewChips } from "@/components/phone-nav/tool-view-chips";
+import { toolView, type ToolView } from "@/components/phone-nav/tool-chips";
+import { useOneRowChips } from "@/components/phone-nav/tool-view-chips";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { useContextualSidebar } from "@/components/editor/editor-context";
@@ -73,11 +73,14 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
     router.push(`${base}/${result.data.id}`);
   }
 
+  // Recent and Favorites only narrow the list: the order stays the one chosen in the sort menu.
+  const inView = new Set(toolView(rows, view, (f) => f.updatedAt, (f) => prefs.favorites.includes(f.id)).map((f) => f.id)), shown = rows.filter((f) => inView.has(f.id));
+  const chips = useOneRowChips((["all", "published", "draft"] as const).map((id) => ({ id, label: tp(`chips.${id}`), active: show === id, onSelect: () => setShow(id) })), view, setView, ["recent", "favorites"]);
   const columns: DataTableColumn[] = [
     { id: "name", header: t("columns.name"), card: "title" }, { id: "savesTo", header: t("columns.savesTo"), showFrom: "@md" }, { id: "createdBy", header: t("columns.createdBy"), showFrom: "@lg" },
     { id: "viewed", header: t("columns.lastViewed"), showFrom: "@md" }, { id: "actions", header: t("columns.actions"), srOnlyHeader: true, align: "end", card: "actions", className: "w-24" },
   ];
-  const tableRows: DataTableRow[] = toolView(rows, view, (f) => f.updatedAt, (f) => prefs.favorites.includes(f.id)).map((f) => {
+  const tableRows: DataTableRow[] = shown.map((f) => {
     const starred = prefs.favorites.includes(f.id), viewed = prefs.viewed[f.id];
     return { id: f.id, label: f.title, cells: {
       name: <span className="flex min-w-0 items-center gap-2"><ClipboardList className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -93,7 +96,7 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
   });
 
   const stateLabel = (f: FormSummary) => f.state === "published" ? tb("published") : f.state === "retired" ? tb("retired") : tb("draft");
-  const phoneItems: PhoneItem[] = rows.map((f) => {
+  const phoneItems: PhoneItem[] = shown.map((f) => {
     const starred = prefs.favorites.includes(f.id);
     return { id: f.id, icon: <ClipboardList aria-hidden="true" />, title: f.title, href: `${base}/${f.id}`, data: { "data-form-row": f.id },
       badge: <StatusBadge tone={formStateTone(f.state)} label={stateLabel(f)} dot />, meta: tp("meta", { fields: f.blocks, responses: f.responses }),
@@ -103,11 +106,8 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
           <DropdownMenuContent align="end"><DropdownMenuItem className="min-h-11" onSelect={() => { opened(f.id); router.push(`${base}/${f.id}`); }}>{t("row.open")}</DropdownMenuItem>
             <DropdownMenuItem className="min-h-11" onSelect={() => void duplicate(f.id)}><Copy aria-hidden="true" />{t("row.duplicate")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu></> };
   });
-  // The unified phone (founder's navigation reference): All, Recent and Favorites chips, the state as a ••• filter, and rows that end in a chevron,
-  // their other actions on a long press.
-  const tool = useToolChips<"published" | "draft">({ view, onView: setView, favorites: true, filter: show === "all" ? null : show, onFilter: (value) => setShow(value ?? "all"),
-    filters: [{ id: "published", label: tp("chips.published") }, { id: "draft", label: tp("chips.draft") }] });
-  const toolRows: ToolRow[] = toolView(rows, view, (f) => f.updatedAt, (f) => prefs.favorites.includes(f.id)).map((f) => {
+  // The unified phone: rows that end in a chevron, their other actions on a long press.
+  const toolRows: ToolRow[] = shown.map((f) => {
     const starred = prefs.favorites.includes(f.id), href = `${base}/${f.id}`;
     return { id: f.id, title: f.title, href, onNavigate: () => opened(f.id), data: { "data-form-row": f.id },
       subtitle: [stateLabel(f), tp("meta", { fields: f.blocks, responses: f.responses }), starred && tp("favorite")],
@@ -141,15 +141,15 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
       <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
         <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={tp("more")} data-forms-more="" className="[[data-unified-phone]_&]:hidden"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52"><DropdownMenuLabel className="text-xs text-muted-foreground">{t("sort.label")}</DropdownMenuLabel>{sortMenu}</DropdownMenuContent></DropdownMenu>
-        <PhoneMoreSheet pin="forms" title={t("pageTitle")} actions={[...tool.actions, ...sortKeys.map((key) => ({ id: key, label: t(`sort.${key}`), icon: ArrowUpDown, checked: sort === key, onSelect: () => setSort(key) }))]} />
+        <PhoneMoreSheet pin="forms" title={t("pageTitle")} actions={[...sortKeys.map((key) => ({ id: key, label: t(`sort.${key}`), icon: ArrowUpDown, checked: sort === key, onSelect: () => setSort(key) }))]} />
         <PhoneRoundButton asChild label={t("newForm")} data-list-add=""><Link href={`${base}/new`}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton>
       </div>
-      <div {...phoneListSlot("chips")}><ChipRow label={tp("show")} labelHidden className="mx-0 px-0" chips={unified ? tool.chips : (["all", "published", "draft"] as const).map((id) => ({ id, label: tp(`chips.${id}`), active: show === id, onSelect: () => setShow(id) }))} /></div>
-      <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{tp("count", { count: unified ? toolRows.length : rows.length })}</span></p>
+      <div {...phoneListSlot("chips")}><ChipRow label={tp("show")} labelHidden className="mx-0 px-0" chips={chips} /></div>
+      <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{tp("count", { count: shown.length })}</span></p>
     </div>
     {phone && error && <Alert variant="destructive" role="alert" className="hidden phone-list:flex"><AlertDescription>{error}</AlertDescription></Alert>}
     {/* Rendered on a phone only, so the page never holds two empty states. */}
-    {phone && <div className="hidden phone-list:block">{(unified ? toolRows.length : rows.length)
+    {phone && <div className="hidden phone-list:block">{shown.length
       ? unified
         ? <ToolRows app="forms" label={t("tableLabel")} data-forms-phone-rows="" rows={toolRows} />
         : <PhoneItemList label={t("tableLabel")} items={phoneItems} />
@@ -166,9 +166,8 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
               <Illustration name={templateCover[id]} size="sm" className="size-12" />
               <span className="min-w-0"><span className="block font-semibold">{tt(`${id}.name`)}</span><span className="block text-sm text-muted-foreground">{tt(`${id}.description`)}</span></span></Link></Card></li>)}</ul></section>
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-        <ToolViewChips view={view} onView={setView} favorites label={tp("show")} />
+        <ChipRow label={tp("show")} labelHidden className="mx-0 px-0" chips={chips} />
         <DataTable label={t("tableLabel")} columns={columns} rows={tableRows} bordered
-          tabs={{ label: tp("show"), value: show, onValueChange: (value) => setShow(value as Show), items: (["all", "published", "draft"] as const).map((value) => ({ value, label: tp(`chips.${value}`) })) }}
           toolbar={{ search: <div className="flex items-center gap-2 rounded-md border px-3 shadow-search focus-within:ring-[3px] focus-within:ring-ring/50"><Search className="size-4 text-muted-foreground" aria-hidden="true" />
             <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("search")} aria-label={t("searchLabel")} className="h-11 border-0 px-0 shadow-none! focus-visible:ring-0 dark:bg-transparent" /></div>,
             filters: <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="outline" className="min-h-11"><ArrowUpDown aria-hidden="true" />{t("sort.label")}</Button></DropdownMenuTrigger>
