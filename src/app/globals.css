@@ -494,7 +494,7 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 
 /* Chips: soft grey, a check when chosen (the part draws it), 44px on the phone. */
 [data-form-look] [data-slot="toggle-group-item"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) { border-color: transparent; background-color: var(--form-field); }
-[data-form-look] [data-slot="toggle-group-item"][data-state="on"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) { background-color: color-mix(in srgb, var(--foreground) 16%, transparent); }
+[data-form-look] [data-slot="toggle-group-item"][data-state="on"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) { background-color: color-mix(in srgb, var(--foreground) 16%, transparent); color: var(--foreground); }
 /* The fill is the chip: the smaller pill a compact screen draws inside its buttons would be a second ring. */
 [data-form-look] [data-slot="toggle-group-item"]:not([data-form-plain], [data-form-plain] *)::before { display: none; }
 @media (max-width: 1023.98px) { [data-form-look] [data-slot="toggle-group-item"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) { min-height: 44px; } }
