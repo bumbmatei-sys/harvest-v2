@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/shell/page-chips";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
@@ -45,10 +46,10 @@ export default async function PersonalEventsPage({ searchParams }: { searchParam
     <div className="cp lg:hidden" data-personal-events={view}><EventsScreen bare events={rows} emptyText={t(`${view}Empty`)} listTitle={t("title")}
       chips={{ label: t("views"), chips: views }} /></div>
     <div className="space-y-4 max-lg:hidden" data-personal-events-desktop={view}>
-      <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
+      <PageTitle pair="calendar" current="events" only={personalAppGates().tools ? undefined : ["events"]} />
       <ChipRow label={t("views")} labelHidden className="mx-0 px-0" chips={views} />
-      {events.length ? <ul className="space-y-3">{events.map(({ event, slug, tenantId }) => <li key={`${slug}:${event.id}`}>
-        <EventCard event={event} clocks={clocks} now={now} href={`/communities/${encodeURIComponent(slug)}/events/${event.id}`} className="rounded-2xl shadow-soft" tile="calendar" />
+      {events.length ? <ul className="space-y-3">{events.map(({ event, slug, tenantId }) => <li key={`${slug}:${event.id}`} className="flex flex-wrap items-center justify-end gap-x-3 rounded-2xl bg-card shadow-soft">
+        <EventCard event={event} clocks={clocks} now={now} href={`/communities/${encodeURIComponent(slug)}/events/${event.id}`} className="min-w-0 flex-1 rounded-2xl border-0 bg-transparent shadow-none" tile="calendar" />
         {view !== "past" && <InlineRsvp tenantId={tenantId} event={event} />}
       </li>)}</ul> : <EmptyState illustration="emptyFiles" size="compact" title={t(`${view}Empty`)} />}
     </div>

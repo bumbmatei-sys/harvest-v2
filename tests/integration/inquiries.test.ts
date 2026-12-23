@@ -10,7 +10,7 @@ import { staffVerifyChurch } from "../../src/server/platform/church-directory";
 import { withUser } from "../../src/server/tenancy";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
-import { churchInquiryCount } from "../../src/server/inquiries";
+import { actOnChurchInquiry, actOnInvitation, churchInquiryCount } from "../../src/server/inquiries";
 
 const staff = "iq-staff", pastor = "iq-pastor", member = "iq-member", other = "iq-other", asker = "iq-asker", listed = "iq-listed", quiet = "iq-quiet";
 const today = new Date().toISOString().slice(0, 10);
@@ -143,6 +143,50 @@ it("answers the menu with the open number alone, to the same owner or admin only
   expect(await churchInquiryCount(f.db, other, unverified)).toEqual({ open: null });
   await expect(churchInquiryCount(f.db, other, church)).rejects.toMatchObject({ status: 403 });
   await run(counted, sql`select public.account_delete('DELETE') as v`);
+});
+
+it("lets the minister decline, once, and tells the church", async () => {
+  const declining = "iq-declining";
+  await f.db.insert(users).values({ id: declining, name: declining, email: `${declining}@example.invalid` });
+  const profile = (await saveMinisterProfile(f.db, declining, listing("Declining Person"))).profile.id;
+  expect(await invite(pastor, church, profile)).toBe("sent");
+  const [received] = (await mine(declining)).received;
+  expect(await act(declining, received.id, "decline", "Not this year")).toBe(true);
+  expect(await act(declining, received.id, "accept")).toBe(false);
+  expect((await invitations(pastor, church))!.find((row) => row.ministerId === profile)).toMatchObject({ status: "declined", reply: "Not this year" });
+  await run(declining, sql`select public.account_delete('DELETE') as v`);
+});
+
+it("closes what had no answer for 30 days: dropped for the receiver, \"No answer\" for the sender, and it can be sent again", async () => {
+  const late = "iq-silent", minute = "iq-unhurried";
+  await f.db.insert(users).values([late, minute].map((id) => ({ id, name: id, email: `${id}@example.invalid` })));
+  const profile = (await saveMinisterProfile(f.db, minute, listing("Unhurried Person"))).profile.id;
+  await expect(run(pastor, sql`select public.inquiry_invite(${church}::uuid, ${profile}::uuid, ${JSON.stringify({ message: "Come", pay: "500 euro" })}::jsonb) as v`)).rejects.toThrow();
+  expect(await run<string>(pastor, sql`select public.inquiry_invite(${church}::uuid, ${profile}::uuid, ${JSON.stringify({ message: "Come", travel: "covered", pay: "honorarium" })}::jsonb) as v`)).toBe("sent");
+  expect((await mine(minute)).received[0]).toMatchObject({ travel: "covered", pay: "honorarium", status: "sent" });
+  expect(await contact(late, church)).toBe("sent");
+  const open = (await churchInquiryCount(f.db, pastor, church)).open!;
+  const [received] = (await mine(minute)).received, [asked] = (await mine(late)).sent as { id: string }[];
+
+  await f.admin.query("update inquiries set created_at = now() - interval '29 days' where id in ($1,$2)", [received.id, asked.id]);
+  expect((await mine(minute)).received).toHaveLength(1);
+  await f.admin.query("update inquiries set created_at = now() - interval '31 days' where id in ($1,$2)", [received.id, asked.id]);
+  expect((await mine(minute)).received).toEqual([]);
+  expect((await inbox(pastor, church))!.some((row) => row.id === asked.id)).toBe(false);
+  expect((await churchInquiryCount(f.db, pastor, church)).open).toBe(open - 1);
+  expect((await mine(late)).sent[0]).toMatchObject({ status: "expired" });
+  expect((await invitations(pastor, church))!.find((row) => row.ministerId === profile)).toMatchObject({ status: "expired", travel: "covered" });
+
+  await expect(actOnInvitation(f.db, minute, String(received.id), { action: "accept" })).rejects.toMatchObject({ status: 409, message: "This had no answer for 30 days, so it is closed" });
+  await expect(actOnChurchInquiry(f.db, pastor, church, asked.id, { action: "accept" })).rejects.toMatchObject({ status: 409 });
+  expect((await f.admin.query("select status from inquiries where id in ($1,$2)", [received.id, asked.id])).rows.map((row) => row.status)).toEqual(["sent", "sent"]);
+
+  expect(await invite(pastor, church, profile, "Again")).toBe("sent");
+  expect(await contact(late, church)).toBe("sent");
+  expect((await mine(minute)).received).toHaveLength(1);
+  expect((await f.admin.query("select status from inquiries where id in ($1,$2)", [received.id, asked.id])).rows.map((row) => row.status)).toEqual(["expired", "expired"]);
+  await run(minute, sql`select public.account_delete('DELETE') as v`);
+  await run(late, sql`select public.account_delete('DELETE') as v`);
 });
 
 it("gives the app role no direct way to the tables", async () => {

@@ -48,10 +48,9 @@ export default async function TasksPage({ params, searchParams }: { params: Prom
   const filtered = query.assignee !== "me" || query.status !== "open" || !!query.due || !!query.related || !!query.q;
   // Phone list (founder, 5 Dec 2026): PhoneListHead puts the search with the round add button first, then the chips, then the count line.
   return <PhoneListHead className="space-y-4">
-    <div {...phoneListFlat} className="flex flex-wrap items-end justify-between gap-3 max-lg:flex-nowrap max-lg:items-center">
-      <div {...phoneListFlat}><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground"><ListChecks className="size-3.5" aria-hidden="true" />{t("crm")}</div>
+    <div {...phoneListFlat} className="flex flex-wrap items-center justify-between gap-3 max-lg:flex-nowrap">
+      <div {...phoneListFlat}>
         <h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("tasks")}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(result.total, "integer")}</Badge></h1>
-        <p className="mt-1 text-sm text-muted-foreground">{t("tasksDescription", { links })}</p>
         <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden [[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: result.total })}</p></div>
       <div {...phoneListSlot("actions")} className="flex shrink-0 items-center"><TaskMoreSheet title={t("tasks")} query={query} members={result.members} currentUserId={session.user.id} />
         {writable && <TaskDialog tenantId={tenantId} members={result.members} currentUserId={session.user.id} phoneTrigger />}</div>

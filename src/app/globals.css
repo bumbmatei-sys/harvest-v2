@@ -169,6 +169,8 @@
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] input::placeholder { color: var(--hv-search-ph); }
   /* The filter button inside the field and the ••• beside it are plain icons (no circle), 35px wide visually and 44px to tap. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="chips-end"], [data-phone-slot="actions"]) [data-round]::before { border-color: transparent; background: transparent; box-shadow: none; }
+  /* Header actions of a list (••• on Imports, the sources icon on Files) carry the same fill as every list's •••. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="actions"] [data-round]::before { inset: 0; border-radius: 13px; background: var(--secondary); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="chips-end"], [data-phone-slot="actions"]) [data-round][data-active="true"]::before { border-color: transparent; background: var(--hv-filter-on); }
   /* The list as the reference's card: white, radius 15, the rows divided, a 40px tinted initial, 15px name and 12px caption. */
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-rows] { background: transparent; border-radius: 0; }
@@ -200,12 +202,16 @@
     /* A reading theme's surface is close to its own header, so its segments are a shade of its text colour instead. */
     :root[data-phone-curve][data-reading-theme]:not([data-reading-theme="app"]) [data-reader-top].phone-header-curve { --hv-segment: color-mix(in srgb, var(--reading-fg) 11%, var(--phone-header-bg)); }
     :root[data-phone-curve] .phone-header-curve [data-round]::before { inset: 0 !important; border: 0 !important; border-radius: 9999px !important; background: var(--hv-segment) !important; box-shadow: none !important; }
-    :root[data-phone-curve] .phone-header-curve .phone-actions { flex-shrink: 0; gap: 2px; --hv-seg: 44px; }
+    :root[data-phone-curve] :is(.phone-header-curve, [data-browser-bar]) .phone-actions { flex-shrink: 0; gap: 2px; --hv-seg: 44px; }
     /* The outer ends take half the height, not 9999px: radii that add up to more than a side make the browser shrink every corner, which flattened the 8px inner ones. */
-    :root[data-phone-curve] .phone-header-curve .phone-actions > * { position: relative; display: flex; align-items: center; justify-content: center; min-width: var(--hv-seg); height: var(--hv-seg); margin: 0 !important; border: 0 !important; border-radius: 8px !important; background: var(--hv-segment) !important; }
-    :root[data-phone-curve] .phone-header-curve .phone-actions > *::before { display: none; }
-    :root[data-phone-curve] .phone-header-curve .phone-actions > :first-child { border-start-start-radius: calc(var(--hv-seg) / 2) !important; border-end-start-radius: calc(var(--hv-seg) / 2) !important; }
-    :root[data-phone-curve] .phone-header-curve .phone-actions > :last-child { border-start-end-radius: calc(var(--hv-seg) / 2) !important; border-end-end-radius: calc(var(--hv-seg) / 2) !important; }
+    :root[data-phone-curve] :is(.phone-header-curve, [data-browser-bar]) .phone-actions > * { position: relative; display: flex; align-items: center; justify-content: center; min-width: var(--hv-seg); height: var(--hv-seg); margin: 0 !important; border: 0 !important; border-radius: 8px !important; background: var(--hv-segment) !important; }
+    :root[data-phone-curve] :is(.phone-header-curve, [data-browser-bar]) .phone-actions > *::before { display: none; }
+    :root[data-phone-curve] :is(.phone-header-curve, [data-browser-bar]) .phone-actions > :first-child { border-start-start-radius: calc(var(--hv-seg) / 2) !important; border-end-start-radius: calc(var(--hv-seg) / 2) !important; }
+    :root[data-phone-curve] :is(.phone-header-curve, [data-browser-bar]) .phone-actions > :last-child { border-start-end-radius: calc(var(--hv-seg) / 2) !important; border-end-end-radius: calc(var(--hv-seg) / 2) !important; }
+    /* The Office browser's toolbar uses the header's joined buttons on the sheet. */
+    :root[data-phone-curve] [data-browser-bar] { --hv-segment: color-mix(in srgb, var(--foreground) 9%, var(--background)); }
+    :root[data-phone-curve]:not([data-theme="dark"]) [data-browser-bar] { --hv-segment: var(--card); }
+    [data-browser-bar] .phone-actions svg { width: 21px; height: 21px; stroke-width: 1.75; }
     /* A header that ends at its title row keeps the same room above the curve as one that ends in a search; a list screen's search supplies it itself. */
     :root[data-phone-curve] .phone-header-curve:has([data-phone-header-row]):not(:has([data-phone-search-row])):not(:has(~ main [data-phone-list-head] [data-phone-slot="lead"], ~ main [data-phone-list-head] > [data-phone-slot="actions"], ~ main [data-phone-list-head] > [data-phone-flat] > [data-phone-slot="actions"], ~ main [data-phone-list-head] > [data-phone-flat] > [data-phone-flat] > [data-phone-slot="actions"])) { padding-bottom: 12px !important; }
     /* A personal list without the band (Churches, Saved, Prayer: the frame is not a list shell) keeps the same 12px under its buttons. */
@@ -228,8 +234,8 @@
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:has([data-phone-slot="lead"], > [data-phone-slot="actions"], > [data-phone-flat] > [data-phone-slot="actions"], > [data-phone-flat] > [data-phone-flat] > [data-phone-slot="actions"])::before { content: ""; grid-column: 1 / -1; grid-row: 1; align-self: stretch; margin: -16px -16px -4px; background: var(--hv-header); position: sticky; top: var(--phone-list-top, 0px); z-index: 5; pointer-events: auto;
     mask: linear-gradient(var(--foreground) 0 0) top / 100% calc(100% - 20px) no-repeat, radial-gradient(circle at 100% 100%, transparent 19.5px, var(--foreground) 20px) left bottom / 20px 20px no-repeat,
       radial-gradient(circle at 0 100%, transparent 19.5px, var(--foreground) 20px) right bottom / 20px 20px no-repeat;
-      /* A mask does not stop taps: clip the same invisible last 20px away, so it never takes the top of the chips' tap area below. */
-      clip-path: polygon(0 0, 100% 0, 100% 100%, calc(100% - 20px) calc(100% - 20px), 20px calc(100% - 20px), 0 100%); }
+    /* A mask does not stop taps: clip away the see-through middle of the last 20px too, so the chips under it keep their whole 44px target. */
+    clip-path: polygon(0 0, 100% 0, 100% 100%, calc(100% - 20px) 100%, calc(100% - 20px) calc(100% - 20px), 20px calc(100% - 20px), 20px 100%, 0 100%); }
   /* A header with neither keeps the empty first grid row the band holds, so its chips stay at the top and its content follows them. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]::before { content: ""; grid-column: 1 / -1; grid-row: 1; margin: -16px -16px 16px; pointer-events: none; }
   /* What the list shows stays inside the header's box, so the pinned search lasts to the last row. */
@@ -264,6 +270,9 @@
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip], .compact-chips.compact-chips.compact-chips [data-chip] { height: 31px; border-radius: 30px; padding: 0 12px; font-size: 12px; font-weight: 500; border: 1px solid var(--hv-chip-line); background: transparent; color: var(--hv-chip); box-shadow: none; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][aria-current="page"], [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][aria-pressed="true"], [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-chip][data-active="true"], .compact-chips.compact-chips.compact-chips [data-chip][aria-current="page"], .compact-chips.compact-chips.compact-chips [data-chip][aria-pressed="true"], .compact-chips.compact-chips.compact-chips [data-chip][data-active="true"] { background: var(--hv-chip-active); color: var(--foreground); }
   [data-unified-phone] nav:has(> [data-chip]), nav.compact-chips { column-gap: 7px; }
+  /* Discover's five chips fit at 390: a little narrower, never under 44px wide. */
+  [data-discover-phone][data-discover-phone][data-discover-phone] [data-phone-list-head] [data-chip] { min-width: 44px; padding-inline: 9px; }
+  [data-discover-phone][data-discover-phone] [data-phone-list-head] nav:has(> [data-chip]) { column-gap: 5px; }
   /* One clear button in a list search: the field's own, not the browser's too. */
   [data-phone-shell="list"][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] input[type="search"]::-webkit-search-cancel-button { appearance: none; }
 }
@@ -325,6 +334,10 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   :where([data-density="compact"]) [data-button][data-chip][data-chip][data-chip][data-chip][data-chip][data-chip]:hover::before { background: color-mix(in srgb, var(--foreground) 6%, transparent); }
 }
 [data-slot="sidebar-menu-button"][data-active="true"] { background: var(--sidebar-accent); }
+[data-quiet-focus]:focus-visible { box-shadow: none !important; outline: none !important; }
+/* The ministry menu's highlights are a softer tone of the accent: the open page's row, and the switcher while hovered or open (founder, 22 Dec 2026). */
+[data-unified-nav] [data-slot="sidebar-menu-button"][data-active="true"], [data-unified-nav] [data-slot="sidebar-menu-sub-button"][data-active="true"],
+[data-ministry-header]:not([data-collapsible="icon"] *):is(:hover, :active, [data-state="open"]) { background: color-mix(in srgb, var(--sidebar-accent) 55%, transparent); }
 [data-slot="button"] { transition-duration: 150ms; transition-timing-function: cubic-bezier(.4,0,.2,1); }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 /* The phone dock without its pill row (a section with one page, founder 11 Dec 2026): the content keeps only the tab bar's height free. */
@@ -394,9 +407,35 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   /* A group's name lines up with the rows under it, which have no side padding. */
   [data-sheet-menu]:not([data-account-menu]) [data-slot="dropdown-menu-label"] { padding-inline: 0; }
   [data-sheet-menu] [role="separator"] { margin: 6px 0; background: var(--hv-line); }
+  /* The separator is the one line there: the row before it drops its own. */
+  [data-sheet-menu]:not([data-account-menu]) :is([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]):has(+ [role="separator"]) { border-bottom-width: 0; }
+  /* The Office browser's address error sits under its field, inside the header band: only the field is drawn as the search pill. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-browser-lead][data-phone-slot="lead"]::before { bottom: auto !important; height: 45px; }
   [data-sheet-menu][data-account-menu] [data-account-identity] { display: none; }
   [data-sheet-menu][data-account-menu] { padding-inline: 0; }
   [data-sheet-menu][data-account-menu] > [data-sheet-title] { padding-inline: 20px; }
+}
+
+/* Desktop frame (founder, 22 Dec 2026; kit layout dashboard-page-layout1): the sidebar has no box and sits straight on the frame colour, which is the
+   phone header's colour in every theme; the page is one sheet with 20px corners and a 10px gap; no line under the top bar or above the account row.
+   `data-app-frame="pane"`: the sheet scrolls inside itself (ministry shell). `="page"`: the document scrolls (personal and community shells), so a fixed
+   overlay keeps the sheet's gap and corners on screen. */
+@media (min-width: 1024px) {
+  [data-app-frame][data-app-frame] { background: var(--hv-header); }
+  [data-app-frame] [data-slot="sidebar-inner"] { background: transparent; box-shadow: none; }
+  [data-app-frame] [data-slot="sidebar-footer"] { border-top-width: 0; }
+  [data-app-frame] [data-shell-header], [data-app-frame] [data-community-header] { border-bottom-width: 0; }
+  /* The community's name gets the usual top spacing inside the sheet (the chat's height in chat-layout/dm-layout counts this header and the two gaps). */
+  [data-app-frame] [data-community-inset] { --header-height: 4.5rem; }
+  /* A community sheet is the page colour, as everywhere else, so it stays apart from the frame (the sunken grey is the frame's own in dark). */
+  [data-app-frame] [data-community-header], [data-app-frame] [data-community-inset] #community-main:has([data-surface=sunken]) { background: var(--background); }
+  [data-app-frame] [data-slot="sidebar-inset"] { margin: 10px 10px 10px 0; border: 0; border-radius: 20px; box-shadow: none; background: var(--background); }
+  [data-app-frame="page"] [data-slot="sidebar-inset"] { overflow: clip; min-height: calc(100dvh - 20px); }
+  /* A page wrapper that asks for the whole screen fills the sheet instead, so a short page has no scrollbar. */
+  [data-app-frame="page"] [data-slot="sidebar-inset"] > * { min-height: 0; }
+  [data-app-frame="page"] [data-slot="sidebar-inset"] > div:only-child { flex: 1 0 auto; }
+  [data-app-frame="page"]::after { content: ""; position: fixed; z-index: 30; top: 10px; right: 10px; bottom: 10px; left: var(--sidebar-width); border-radius: 20px;
+    box-shadow: 0 0 0 20px var(--hv-header); clip-path: inset(-20px -20px -20px 0); pointer-events: none; }
 }
 
 /* Page editor, Ministry details on phones: the step box already names the step, so the card's own heading stays for screen readers only. */

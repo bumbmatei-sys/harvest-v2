@@ -15,11 +15,11 @@ function pageData(tenantId: string, name: string, draft: MinistryPageDraft, logo
   return {
     church: { ministryId: tenantId, name, listed: false, home: false, belongs: true, hasLogo: false, hasCover: false, timeZone: "UTC",
       logo: draft.images.logo.visibility === "public" ? logo : null, cover: draft.images.cover.visibility === "public" ? cover : null,
-      fields: { tradition: on("tradition"), description: on("description"), website: on("website"), email: on("email"), phone: on("phone"), pastor: on("pastor"), socialLinks: links },
+      fields: { tradition: on("tradition"), description: on("description"), website: on("website"), email: on("email"), phone: on("phone"), pastor: on("pastor"), socialLinks: links, languages: draft.languages, accessibility: draft.accessibility },
       locations: draft.locations.filter((place) => place.visibility === "public").map((place) => ({ name: place.name, address1: place.address1, address2: place.address2 || null, city: place.city,
         region: place.region || null, postalCode: place.postalCode || null, country: place.country, serviceTimes: place.serviceTimes.filter((line) => line.trim()),
         services: place.services.filter(serviceReady).map(({ day, time, name: service }) => ({ day, time, name: service })), latitude: null, longitude: null })) },
-    communities: [], events: [], following: false, eventsHandle: null, serving: { shifts: [], canAssign: false },
+    communities: [], courses: [], events: [], following: false, eventsHandle: null, serving: { shifts: [], canAssign: false },
   };
 }
 

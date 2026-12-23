@@ -1,4 +1,5 @@
 "use client";
+import { navigationBlocked } from "@/hooks/use-unsaved-changes-guard";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -29,8 +30,8 @@ export function useDraftSave({ listUrl, editorUrl, resumeKey, keyed = false, add
     const url = open(result.draft.id);
     onClose();
     if (resumeKey) { if (openEditor) keepDraft(resumeKey, { title, url }); else forgetDraft(resumeKey); }
-    if (openEditor) { router.push(url); return; }
-    notify.success(savedText ?? t("draftSaved"), { action: { label: t("open"), onClick: () => router.push(url) } }); router.refresh();
+    if (openEditor) { if (!navigationBlocked(url)) router.push(url); return; }
+    notify.success(savedText ?? t("draftSaved"), { action: { label: t("open"), onClick: () => { if (!navigationBlocked(url)) router.push(url); } } }); router.refresh();
   }
   const link = (maybeSaved || draft) && <Link href={draft ? open(draft.id) : listUrl} onClick={onClose} className="text-primary flex min-h-11 items-center text-sm font-medium underline underline-offset-4">{draft ? t("openDraft") : t("openList")}</Link>;
   // Without a repeatable create or a fixed address, a lost answer ends this drawer's saving: another try could make a second one.

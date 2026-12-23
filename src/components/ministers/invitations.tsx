@@ -15,18 +15,19 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { payTerms, travelTerms } from "@/lib/inquiries";
 import type { ReceivedInvitation, SendOutcome, SentInvitation } from "@/lib/inquiries";
 import { ministerReportReasons } from "@/lib/minister-search";
 import { notify } from "@/lib/toast";
 
-type Detail = Pick<SentInvitation, "role" | "message" | "startsOn" | "endsOn" | "online" | "place" | "status" | "reply">;
+type Detail = Pick<SentInvitation, "role" | "message" | "startsOn" | "endsOn" | "online" | "place" | "travel" | "pay" | "status" | "reply">;
 const json = (body: unknown, method = "POST") => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 /** What was asked: the role, the words, and only the facts that were filled in. */
 function Body({ item }: { item: Detail }) {
   const t = useTranslations("Inquiries"), locale = useLocale();
   const day = (value: string) => new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`));
-  const facts = [item.role, item.startsOn && (item.endsOn && item.endsOn !== item.startsOn ? `${day(item.startsOn)} – ${day(item.endsOn)}` : day(item.startsOn)), item.place, item.online && t("online")].filter(Boolean);
+  const facts = [item.role, item.startsOn && (item.endsOn && item.endsOn !== item.startsOn ? `${day(item.startsOn)} – ${day(item.endsOn)}` : day(item.startsOn)), item.place, item.online && t("online"), item.travel && t(`travelTerms.${item.travel}`), item.pay && t(`payTerms.${item.pay}`)].filter(Boolean);
   return <div className="space-y-2 text-sm">
     {facts.length > 0 && <p className="text-muted-foreground">{facts.join(" · ")}</p>}
     <p className="whitespace-pre-line break-words">{item.message}</p>
@@ -34,7 +35,7 @@ function Body({ item }: { item: Detail }) {
   </div>;
 }
 
-const blank = { role: "", message: "", startsOn: "", endsOn: "", place: "", online: false };
+const blank = { role: "", message: "", startsOn: "", endsOn: "", place: "", online: false, travel: "" as SentInvitation["travel"], pay: "" as SentInvitation["pay"] };
 
 /**
  * A ministry's invitation to one minister: what was already sent, and a new one, checked before it goes. Shows nothing when the server says this
@@ -54,7 +55,7 @@ export function InvitePanel({ base, ministerId, ministerName }: { base: string; 
   if (!items) return null;
   const latest = items[0];
 
-  const body = () => ({ role: form.role.trim(), message: form.message.trim(), startsOn: form.startsOn || null, endsOn: form.startsOn ? form.endsOn || null : null, place: form.place.trim(), online: form.online });
+  const body = () => ({ role: form.role.trim(), message: form.message.trim(), startsOn: form.startsOn || null, endsOn: form.startsOn ? form.endsOn || null : null, place: form.place.trim(), online: form.online, travel: form.travel, pay: form.pay });
   async function send() {
     setBusy(true); setProblem("");
     const response = await fetch(url, json(body())).catch(() => null);
@@ -73,6 +74,11 @@ export function InvitePanel({ base, ministerId, ministerName }: { base: string; 
     <Input id={`invite-${id}`} className="min-h-11" maxLength={max} value={form[id]} onChange={(event) => setForm({ ...form, [id]: event.target.value })} /></Field>;
   const date = (id: "startsOn" | "endsOn", label: string) => <Field><FieldLabel htmlFor={`invite-${id}`}>{label}</FieldLabel>
     <Input id={`invite-${id}`} type="date" className="min-h-11" min={id === "endsOn" ? form.startsOn : undefined} value={form[id]} onChange={(event) => setForm({ ...form, [id]: event.target.value })} /></Field>;
+
+  const terms = (id: "travel" | "pay", options: readonly string[]) => <Field><FieldLabel htmlFor={`invite-${id}`}>{t(id)}</FieldLabel>
+    <NativeSelect id={`invite-${id}`} className="min-h-11" value={form[id]} onChange={(event) => setForm({ ...form, [id]: event.target.value } as typeof blank)}>
+      <NativeSelectOption value="">{t("notSaid")}</NativeSelectOption>{options.map((value) => <NativeSelectOption key={value} value={value}>{t(`${id}Terms.${value}` as never)}</NativeSelectOption>)}
+    </NativeSelect></Field>;
 
   return <section className="space-y-3" aria-label={t("invitation")} data-invite="">
     {latest && <Card className="gap-3 px-4 py-4">
@@ -97,6 +103,8 @@ export function InvitePanel({ base, ministerId, ministerName }: { base: string; 
           <Textarea id="invite-message" rows={4} required maxLength={1000} value={form.message} onChange={(event) => setForm({ ...form, message: event.target.value })} /></Field>
         <div className="grid grid-cols-2 gap-3">{date("startsOn", t("from"))}{date("endsOn", t("to"))}</div>
         {input("place", t("place"), 120)}
+        {terms("travel", travelTerms)}
+        {terms("pay", payTerms)}
         <label htmlFor="invite-online" className="flex min-h-11 items-center gap-3 text-sm"><Checkbox id="invite-online" checked={form.online} onCheckedChange={(on) => setForm({ ...form, online: on === true })} />{t("online")}</label>
         <Button type="submit" className="min-h-11" disabled={!form.message.trim()}>{t("continue")}</Button>
       </form>}
@@ -117,7 +125,7 @@ export function ReceivedInvitations() {
   useEffect(() => { const timer = setTimeout(() => void load(), 0); return () => clearTimeout(timer); }, [load]);
   async function act(id: string, action: "accept" | "decline" | "block" | "report", extra: { reply?: string; reason?: string } = {}) {
     const response = await fetch(`/api/account/inquiries/${id}`, json({ action, ...extra })).catch(() => null);
-    if (!response?.ok) { notify.error(t("failed")); return false; }
+    if (!response?.ok) { notify.error(t(response?.status === 409 ? "closed" : "failed")); await load(); return false; }
     await load();
     return true;
   }

@@ -16,7 +16,7 @@ export default async function Preferences() {
   const session = await pageSession("personal"), profile = await getAccountProfile(getDb(), session.user.id);
   const t = await getTranslations("AccountScreens"), languages = await getTranslations("Profile"), account = await getTranslations("AccountProfile");
   const language = (preferredLanguages as readonly string[]).includes(profile.locale ?? "") ? languages(`languages.${profile.locale as PreferredLanguage}`) : account("automatic");
-  return <AccountScreen slot="preferences" title={t("preferences.title")} backHref="/account/welcome">
+  return <AccountScreen slot="preferences" title={t("preferences.title")} desktopTitle={t("preferences.groupSettings")} backHref="/account/welcome">
     <PreferencesHub email={profile.email} language={language} rights={syntheticIntakeEnabled()} calendar={eventsEnabled()} />
   </AccountScreen>;
 }
