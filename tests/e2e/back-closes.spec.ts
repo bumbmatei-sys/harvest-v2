@@ -116,7 +116,11 @@ for (const [width, height] of [[390, 844], [1440, 900]] as const) {
               await page.goBack();
             }
           } else if (close === "Escape") await page.keyboard.press("Escape");
-          else await popup.getByRole("button", { name: /^Close/ }).first().click();
+          else {
+            // A phone section has a back arrow, not an X: that goes to the list, whose X closes.
+            if (deep(name)) await popup.getByTestId("settings-back-bar").getByRole("button").first().click();
+            await popup.getByRole("button", { name: /^Close/ }).first().click();
+          }
           await expect(popup).toHaveCount(0);
           await at("home");
           await page.goBack();
@@ -203,10 +207,10 @@ test("saves made while a form is open leave no dead Back presses", async ({ page
   await page.goto(`${root}/crm/people`);
   await page.goto(`${root}/crm/tasks`);
   for (const title of ["First synthetic task", "Second synthetic task", "Third synthetic task"]) {
-    await page.getByRole("button", { name: "New task", exact: true }).first().click();
+    await page.getByRole("button", { name: "Add task", exact: true }).first().click();
     const dialog = page.getByRole("dialog").filter({ has: page.locator("#task-title") });
     await dialog.getByLabel("Title", { exact: true }).fill(title);
-    await dialog.getByRole("button", { name: /^(Create|Add|Save)/ }).click();
+    await dialog.locator('button[type="submit"]').click();
     await expect(dialog).toHaveCount(0);
     await expect(page.getByText(title).first()).toBeVisible();
     await page.waitForLoadState("networkidle");

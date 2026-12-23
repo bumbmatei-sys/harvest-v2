@@ -44,9 +44,12 @@ function writeSection(next: string | null): boolean {
     return false;
   }
   let keys = stack;
+  // Opened from a sheet or menu: that one's entry is being left (it closes with this), so it becomes the first of these instead of staying under them.
+  let take = !stack.length && Boolean(window.history.state?.harvestLayer);
   for (const key of step.keys) {
     keys = [...keys, key];
-    window.history.pushState({ [settingsStackKey]: keys }, "", sectionUrl(key));
+    window.history[take ? "replaceState" : "pushState"]({ [settingsStackKey]: keys }, "", sectionUrl(key));
+    take = false;
   }
   pushed.stack = keys;
   return false;
