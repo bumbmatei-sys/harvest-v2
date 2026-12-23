@@ -55,9 +55,10 @@ export function ConfirmDialog({ trigger, open, onOpenChange, tone = "destructive
       <AlertDialogHeader><AlertDialogTitle>{title}</AlertDialogTitle>{description && <AlertDialogDescription>{description}</AlertDialogDescription>}</AlertDialogHeader>
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
       <span role="status" className="sr-only">{busy ? (busyLabel ?? confirmLabel) : ""}</span>
-      <AlertDialogFooter>
-        <AlertDialogCancel size="responsive" variant={keepFirst ? "default" : "outline"} className={blockedClass} {...blocked}>{cancelLabel}</AlertDialogCancel>
+      <AlertDialogFooter className={otherLabel ? "flex-col sm:flex-col" : undefined}>
+        {/* With a second way out: the safe choices first, the destructive one last. */}
         {otherLabel && <Button type="button" variant="secondary" className="min-h-11" disabled={busy} onClick={onOther}>{otherLabel}</Button>}
+        <AlertDialogCancel size="responsive" variant={keepFirst ? "default" : "outline"} className={blockedClass} {...blocked}>{cancelLabel}</AlertDialogCancel>
         <AlertDialogAction size="responsive" variant={tone === "destructive" ? "destructive" : keepFirst ? "outline" : "default"} className={blockedClass} {...blocked} onClick={(event) => void confirm(event)}>
           {busy && <Spinner decorative />}{busy ? (busyLabel ?? confirmLabel) : confirmLabel}</AlertDialogAction>
       </AlertDialogFooter>

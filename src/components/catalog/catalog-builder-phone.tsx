@@ -2,7 +2,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { Ellipsis, ExternalLink, Eye, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, FolderOpen, Globe, Megaphone, Pencil, Save, Undo2, Upload, Users, Archive, Type, ListTree, Play, AlignLeft, TextQuote, TrendingUp, Link as LinkIcon, type LucideIcon } from "lucide-react";
+import { Ellipsis, ExternalLink, Eye, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, FolderOpen, Globe, Megaphone, Pencil, Save, Undo2, Upload, Users, Archive, Type, ListTree, Play, AlignLeft, TrendingUp, Link as LinkIcon, type LucideIcon } from "lucide-react";
 import { BuilderPhone, type BuilderProblem, type BuilderSection } from "@/components/builder/builder-phone";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -209,8 +209,8 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
           props.setStructure?.(addSection(structureOf(), { key: partKey("section"), title: "", level: form.levels[form.levels.length - 1]?.key ?? null }));
           requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-builder-section="structure"]')?.click());
         } } : undefined,
-        options: [{ key: "video", group: b("lessons"), name: b("videoLesson", { label: lessonWord }), icon: Play, tone: "rose", disabled: editable ? undefined : t("readOnly"), add: () => addOne(true) },
-          { key: "text", group: b("lessons"), name: b("textLesson", { label: lessonWord }), icon: TextQuote, tone: "blue", disabled: editable ? undefined : t("readOnly"), add: () => addOne(false) }] }
+        options: [{ key: "video", group: b("lessons"), name: b("videoLesson", { label: lessonWord }), icon: SolidPlay, tone: "rose", disabled: editable ? undefined : t("readOnly"), add: () => addOne(true) },
+          { key: "text", group: b("lessons"), name: b("textLesson", { label: lessonWord }), icon: AlignLeft, tone: "blue", disabled: editable ? undefined : t("readOnly"), add: () => addOne(false) }] }
         : { label: b("addFile"), searchLabel: b("search"), suggested: [], full: form.fileIds.length >= maxFiles ? b("full", { max: maxFiles }) : undefined,
         options: [{ key: "upload", group: b("files"), name: b("upload"), icon: Upload, tone: "blue", disabled: editable ? undefined : t("readOnly"), add: () => { pick(null); return ""; } },
           { key: "link", group: b("files"), name: b("fromFiles"), icon: FolderOpen, tone: "gold", add: () => { setLibrary(true); return ""; } }] }}

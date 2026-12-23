@@ -48,7 +48,7 @@ export function BuilderHeader({ onRetry, title, savedNote, status, backHref, onB
       {/* The list shell hides every h1 on a phone, so the title people see sits beside the one screen readers read. */}
       <h1 className="sr-only">{title}</h1>
       <div aria-hidden="true" data-builder-title="" className="truncate text-base leading-tight font-semibold">{title}</div>
-      <p data-phone-keep="" className="flex items-center justify-center gap-1.5 truncate text-xs text-muted-foreground">{status}<span role="status" className="truncate">{savedNote}</span>{onRetry && <button type="button" onClick={onRetry} data-builder-retry="" className="relative font-semibold text-foreground underline underline-offset-2 after:absolute after:-inset-3.5">{t("retry")}</button>}</p>
+      <p data-phone-keep="" className="flex flex-wrap items-center justify-center gap-x-1.5 text-center text-xs text-muted-foreground">{status}<span role="status" className="whitespace-nowrap">{savedNote}</span>{onRetry && <button type="button" onClick={onRetry} data-builder-retry="" className="relative font-semibold text-foreground underline underline-offset-2 after:absolute after:-inset-3.5">{t("retry")}</button>}</p>
     </div>
     {(onPreview || menu) && <PhoneHeaderActions>
       {onPreview && <PhoneRoundButton label={t("preview")} onClick={onPreview} data-bio-preview-open=""><Eye aria-hidden="true" className="size-5" /></PhoneRoundButton>}
@@ -185,7 +185,7 @@ export function BuilderPhone({ overlay, onRetry, title, status, savedNote, backH
         </li>)}
       </ul>}
       {!add.inline && <Button type="button" variant="outline" className="min-h-11 rounded-full" disabled={Boolean(add.full)} onClick={() => setAdding(true)} data-builder-add="" data-round=""><Plus aria-hidden="true" />{add.label}</Button>}
-      {add.secondary && <Button type="button" variant="outline" className="min-h-11 rounded-xl" onClick={add.secondary.onClick} data-builder-add-secondary=""><Plus aria-hidden="true" />{add.secondary.label}</Button>}
+      {add.secondary && <Button type="button" variant="ghost" className="min-h-11 rounded-full text-muted-foreground" onClick={add.secondary.onClick} data-builder-add-secondary="" data-round=""><Plus aria-hidden="true" />{add.secondary.label}</Button>}
       {add.full && <p className="px-1 text-xs text-muted-foreground">{add.full}</p>}
     </section>
 
@@ -219,7 +219,7 @@ export function BuilderPhone({ overlay, onRetry, title, status, savedNote, backH
     </PhoneSheet>
 
     <PhoneSheet open={adding} onOpenChange={setAdding}>
-      <PhoneSheetContent title={add.label} closeLabel={app("phoneBack")} className="h-[80dvh] overflow-y-auto" data-builder-add-drawer="">
+      <PhoneSheetContent fit={add.options.length <= 8} title={add.label} closeLabel={app("phoneBack")} className={cn("overflow-y-auto", add.options.length > 8 && "h-[80dvh]")} data-builder-add-drawer="">
         {/* A search box only where there is something to search through. */}
         {add.options.length > 8 && <div className="relative mb-3">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />

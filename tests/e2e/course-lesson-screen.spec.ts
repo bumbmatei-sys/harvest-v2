@@ -52,7 +52,10 @@ test("phone: course, video lesson and text lesson", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(lesson.locator("[data-lesson-length]")).toHaveText("8 min");
   await expect(lesson.getByRole("status")).toHaveText("Saved", { timeout: 60_000 });
-  await lesson.getByRole("button", { name: "Back" }).click();
+  // The device's Back after adding from the drawer returns to the course in one step.
+  await page.goBack();
+  await expect(lesson).toHaveCount(0);
+  await expect(screen.locator("[data-builder-block]")).toHaveCount(1);
 
   await addLesson("text");
   await lesson.getByLabel("Lesson title").fill("Reading together");

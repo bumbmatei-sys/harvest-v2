@@ -34,6 +34,9 @@ export type LessonScreenProps = {
   onMove: (by: -1 | 1) => void; canUp: boolean; canDown: boolean; onDuplicate: () => void; /** Removes it and returns what puts it back. */ onRemove: () => () => void; /** Set when removing loses people's progress: asks first instead. */ askRemove: (() => void) | null;
 };
 
+/** The drawing's solid play mark. */
+const SolidPlay = ((props) => <Play {...props} fill="currentColor" />) as typeof Play;
+
 /** A row of the settings card. */
 function Setting({ icon: Icon, tone, title, meta, onClick, children }: { icon: typeof BookOpen; tone: PhoneTone; title: string; meta?: string; onClick?: () => void; children?: React.ReactNode }) {
   const body = <><AppTile app={{ icon: Icon, tone }} className="size-9" /><span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{title}</span>
@@ -77,7 +80,7 @@ export function LessonScreen({ onSaveChanges, saveBusy, tenantId, lesson, number
       {video && !entering ? <div className="relative [&_iframe]:size-full [&>div]:rounded-2xl" data-lesson-preview=""><LessonVideoPlayer key={lesson.videoUrl} video={video} title={lesson.title} opened />
           {lesson.durationMinutes ? <span className="pointer-events-none absolute end-2.5 bottom-2.5 rounded-lg bg-background/80 px-2 py-0.5 text-xs font-semibold" data-lesson-length="">{t("minutes", { minutes: lesson.durationMinutes })}</span> : null}</div>
         : <div className="flex aspect-video w-full flex-col items-center justify-center gap-3 rounded-2xl bg-[color-mix(in_srgb,var(--hv-tile-rose)_18%,var(--card))] p-4">
-          <AppTile app={{ icon: Play, tone: "rose" }} className="size-14 rounded-full" />
+          <AppTile app={{ icon: SolidPlay, tone: "rose" }} className="size-14 rounded-full" />
           <span className="text-sm font-semibold">{t("addVideo")}</span>
           {askingLink && !entering && <Button type="button" variant="secondary" className="min-h-11 rounded-full bg-card shadow-soft" disabled={disabled} onClick={() => setLinking(true)}>{t("pasteLink")}</Button>}
           {entering && <Field data-invalid={badVideo || undefined} className="w-full">

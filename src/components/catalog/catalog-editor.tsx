@@ -254,10 +254,11 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
     {state === "archived" && <Alert><AlertDescription>{t("archived")}</AlertDescription></Alert>}
     {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}
       {conflict && <Button variant="outline" className="min-h-11" onClick={() => { if (dirty) setDestination(location.href); else location.reload(); }}>{t("reload")}</Button>}</AlertDescription></Alert>}
-    {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
+    {/* On the phone builder the header already says it, so nothing pushes the page down. */}
+    {notice && !builder && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
   </>;
   const accessPanel = <>
-        <AccessStats stats={accessStats} ofLabel={(limit) => t("access.of", { limit })} shareLabel={(percent) => t("access.share", { percent })} />
+        {(!builder || shownIds.length > 0) && <AccessStats stats={accessStats} ofLabel={(limit) => t("access.of", { limit })} shareLabel={(percent) => t("access.share", { percent })} />}
         <Card><CardHeader><CardTitle><h3 className="text-base font-semibold">{t("access.title")}</h3></CardTitle></CardHeader>
           <CardContent className="flex flex-wrap items-center justify-between gap-3">
             <p className="flex min-w-0 items-center gap-2 break-words" data-access-summary=""><Users className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />{t(`access.choices.${choiceOf(form.visibility)}`)}</p>
