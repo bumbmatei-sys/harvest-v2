@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { sql } from "drizzle-orm";
-import { users, workspaceMembers } from "../../src/db/schema";
+import { users } from "../../src/db/schema";
 import { insertCampaign } from "../../src/server/campaigns";
 import { changeCampaignReport, getCampaignReport } from "../../src/server/campaign-report";
 import { createCampaignTask } from "../../src/server/campaign-boards";

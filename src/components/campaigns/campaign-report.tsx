@@ -13,12 +13,31 @@ import { useRequest } from "@/hooks/use-request";
 import type { CampaignReportView, ReportView } from "@/lib/campaign-report";
 import { formatCents } from "@/lib/fundraising";
 
+/** The figures of one report version. */
+function Figures({ report }: { report: ReportView }) {
+  const t = useTranslations("ProjectReport"), format = useFormatter(), locale = useLocale();
+  const number = (value: number | null) => value === null ? "—" : format.number(value, "integer");
+  const people = (value: number | null) => value === null ? t("fewerThanFive") : format.number(value, "integer");
+  const f = report.figures, money = (cents: string, currency: string) => formatCents(cents, currency, locale);
+  const rows: [string, string][] = [
+    [t("tasks"), t("of", { done: number(f.tasks.done), total: number(f.tasks.total) })],
+    [t("milestones"), t("of", { done: number(f.milestones.reached), total: number(f.milestones.total) })],
+    ...f.events === null ? [] : [[t("events"), number(f.events)] as [string, string]],
+    ...f.team === null ? [] : [[t("team"), number(f.team)] as [string, string]],
+    ...f.followUp === null ? [] : [[t("askedFollowUp"), people(f.followUp.opened)], [t("connected"), people(f.followUp.connected)]] as [string, string][],
+    ...f.budget === null ? [] : [[t("planned"), money(f.budget.plannedCents, f.budget.currency)], [t("spent"), money(f.budget.spentCents, f.budget.currency)]] as [string, string][],
+    ...report.raised === null ? [] : [[t("raised"), money(report.raised.raisedCents, report.raised.currency)] as [string, string]],
+  ];
+  return <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" data-report-figures="">{rows.map(([label, value]) => <div key={label} className="min-w-0 rounded-lg border px-3 py-2">
+    <dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 text-sm font-semibold break-words tabular-nums">{value}</dd></div>)}</dl>;
+}
+
 /**
  * A project's report: the figures counted from its records and a few words about what happened. Drafted, sent to review, then finished by an owner
  * or admin, who keeps that day's figures. Nothing is published or sent.
  */
 export function CampaignReport({ tenantId, campaignId, initial }: { tenantId: string; campaignId: string; initial: CampaignReportView }) {
-  const t = useTranslations("ProjectReport"), format = useFormatter(), locale = useLocale(), request = useRequest();
+  const t = useTranslations("ProjectReport"), format = useFormatter(), request = useRequest();
   const [view, setView] = useState(initial), [summary, setSummary] = useState(initial.open?.summary ?? ""), [busy, setBusy] = useState(false), [error, setError] = useState("");
 
   async function act(action: "start" | "save" | "submit" | "reopen" | "finish") {
@@ -30,22 +49,6 @@ export function CampaignReport({ tenantId, campaignId, initial }: { tenantId: st
     setView(result.data); setSummary(result.data.open?.summary ?? "");
   }
 
-  const number = (value: number | null) => value === null ? "—" : format.number(value, "integer");
-  const people = (value: number | null) => value === null ? t("fewerThanFive") : format.number(value, "integer");
-  function Figures({ report }: { report: ReportView }) {
-    const f = report.figures, money = (cents: string, currency: string) => formatCents(cents, currency, locale);
-    const rows: [string, string][] = [
-      [t("tasks"), t("of", { done: number(f.tasks.done), total: number(f.tasks.total) })],
-      [t("milestones"), t("of", { done: number(f.milestones.reached), total: number(f.milestones.total) })],
-      ...f.events === null ? [] : [[t("events"), number(f.events)] as [string, string]],
-      ...f.team === null ? [] : [[t("team"), number(f.team)] as [string, string]],
-      ...f.followUp === null ? [] : [[t("askedFollowUp"), people(f.followUp.opened)], [t("connected"), people(f.followUp.connected)]] as [string, string][],
-      ...f.budget === null ? [] : [[t("planned"), money(f.budget.plannedCents, f.budget.currency)], [t("spent"), money(f.budget.spentCents, f.budget.currency)]] as [string, string][],
-      ...report.raised === null ? [] : [[t("raised"), money(report.raised.raisedCents, report.raised.currency)] as [string, string]],
-    ];
-    return <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" data-report-figures="">{rows.map(([label, value]) => <div key={label} className="min-w-0 rounded-lg border px-3 py-2">
-      <dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-0.5 text-sm font-semibold break-words tabular-nums">{value}</dd></div>)}</dl>;
-  }
   const open = view.open;
 
   return <div className="space-y-4" data-project-report="">
