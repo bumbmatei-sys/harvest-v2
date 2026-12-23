@@ -177,7 +177,7 @@ export function PlanReader({ plan, sample, startPart, signedIn }: { plan: Reader
     </div>
     {pages > 1 && <Dots pages={pages} at={at} within={within} label={t("parts")} name={(index) => t("goToPart", { part: index + 1 })} onGo={go} />}
     {paged && at < pages - 1 && <Button type="button" variant="outline" onClick={() => go(at + 1)}
-      className="sr-only focus:not-sr-only focus:absolute focus:right-4 focus:bottom-[calc(1rem+env(safe-area-inset-bottom))] focus:h-11 focus:rounded-full focus:px-5 lg:not-sr-only lg:absolute lg:right-[max(1.5rem,calc(50%-18rem))] lg:bottom-6 lg:h-11 lg:rounded-full lg:bg-transparent lg:px-5">{t("nextPart")}</Button>}
+      className="sr-only focus:not-sr-only focus:absolute focus:right-4 focus:bottom-[calc(1rem+env(safe-area-inset-bottom))] focus:h-11 focus:rounded-full focus:px-5 lg:not-sr-only lg:absolute lg:right-auto lg:left-[calc(50%+18.5rem)] lg:bottom-6 lg:h-11 lg:rounded-full lg:bg-card lg:px-5">{t("nextPart")}</Button>}
     {settings && <ReaderSettingsSheet open={settingsOpen} onOpenChange={setSettingsOpen} settings={settings}
       onChange={(change) => { setSettings({ ...settings, ...change }); void client.personal.saveSettings(change).catch(() => undefined); }} />}
   </div>;

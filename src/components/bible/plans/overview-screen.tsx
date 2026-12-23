@@ -70,7 +70,7 @@ export function OverviewScreen({ initial }: { initial: FollowedPlan }) {
   return <div className="mx-auto w-full max-w-2xl lg:max-w-3xl" data-plan-overview="">
     {header}
     <div className="space-y-5 pt-2">
-      <AspectRatio ratio={16 / 9} className="mx-auto max-w-md overflow-hidden rounded-3xl shadow-soft"><PlanCover id={plan.id} title={plan.title} cover={plan.cover} /></AspectRatio>
+      <div className="mx-auto w-full max-w-md"><AspectRatio ratio={16 / 9} className="overflow-hidden rounded-3xl shadow-soft"><PlanCover id={plan.id} title={plan.title} cover={plan.cover} /></AspectRatio></div>
       {/* A drawn cover already shows the name, so it is not written twice. */}
       <h2 className={cn("text-center text-xl font-bold tracking-tight text-balance", !plan.cover && "sr-only")}>{plan.title}</h2>
       <ul ref={strip} className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-plan-days="">

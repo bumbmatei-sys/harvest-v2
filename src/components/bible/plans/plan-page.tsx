@@ -45,7 +45,7 @@ export function PlanPage({ planId, plan, signedIn, following, saved: initial, re
       {following && <Button asChild className="min-h-12 w-full rounded-full"><Link href={overview} prefetch={false}>{t("continue")}</Link></Button>}
     </div> : <div className="lg:grid lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:items-start lg:gap-10">
       <div className="space-y-4 lg:sticky lg:top-24">
-        <AspectRatio ratio={1} className="mx-auto w-[min(72vw,18rem)] overflow-hidden rounded-3xl shadow-soft lg:w-full"><PlanCover id={planId} title={plan.title} cover={plan.cover} /></AspectRatio>
+        <div className="mx-auto w-[min(72vw,18rem)] lg:w-full"><AspectRatio ratio={1} className="overflow-hidden rounded-3xl shadow-soft"><PlanCover id={planId} title={plan.title} cover={plan.cover} /></AspectRatio></div>
       </div>
       <div className="mt-5 space-y-5 lg:mt-0">
         <div className="space-y-2 text-center lg:text-left">
