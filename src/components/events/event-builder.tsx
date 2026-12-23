@@ -257,7 +257,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
   const backButton = <PhoneRoundButton label={t("back")} onClick={() => void back()}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></PhoneRoundButton>;
 
   const visitor = <VisitorEvent cover={<CoverArt url={data?.coverFileId ? cover.url : null} onError={cover.failed} className="h-44" />} title={fields.title.trim() || events("untitled")}
-    ministry={ministry} startsAt={starts} endsAt={ends} timeZone={zone} place={page.online || !page.showLocation ? (page.online ? t("online") : null) : fields.location.trim() || null}
+    ministry={ministry} startsAt={starts} endsAt={ends} timeZone={zone} place={page.online ? t("online") : !fields.location.trim() ? null : page.listed && page.showLocation ? fields.location.trim() : t("shownToMembers")}
     description={fields.description} repeats={fields.repeat ? repeatTitle : undefined}
     dates={tiles.map((date, index) => ({ key: date.key, startsAt: date.at, cancelled: date.cancelled, current: series ? date.key === eventId : index === 0 }))}>
     <div className="grid grid-cols-2 gap-2 pb-3">{[events("going"), events("notGoing")].map((label) => <span key={label} className="grid min-h-12 place-items-center rounded-full border border-border bg-card text-sm font-semibold">{label}</span>)}</div>

@@ -69,7 +69,7 @@ export function VisitorEvent({ cover, title, ministry, startsAt, endsAt, timeZon
   // One column on a phone; from 1024px two, the answer card beside the cover and the words.
   return <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-x-8 lg:px-4" data-visitor-event="">
     {cover_}{who}
-    <div className={cn(column, "lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:rounded-[18px] lg:border lg:border-border lg:bg-card lg:p-4")}>{facts}{others}{children}</div>
+    <div className={cn(column, "lg:sticky lg:top-4 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:rounded-[18px] lg:border lg:border-border lg:bg-card lg:p-4")}>{facts}{others}{children}</div>
     {words && <div className="min-w-0 px-4 lg:col-start-1 lg:px-0">{words}</div>}
   </div>;
 }

@@ -46,10 +46,10 @@ export function SourceChanged({ tenantId, linkId, onClose }: { tenantId: string;
         <Button type="button" className="min-h-11" onClick={() => close(false)}>{t("done")}</Button>
       </div>
     </> : view && <>
-      <ul className="grid gap-3">{view.changes.map((change, index) => <li key={index} className="grid min-w-0 gap-1 break-words text-sm" data-change={change.part}>
+      <ul className="grid gap-5">{view.changes.map((change, index) => <li key={index} className="grid min-w-0 gap-5 break-words text-sm" data-change={change.part}>
         <span className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">{t(`parts.${change.part}`)}{change.edited && view.editable && <StatusBadge tone="warning" label={t("edited")} />}</span>
-        {change.old !== null && <><span className="text-xs text-muted-foreground">{t("inDraft")}</span><del className="text-muted-foreground no-underline">{change.old}</del></>}
-        {change.now !== null && <><span className="text-xs text-muted-foreground">{t("nowIn", { source: t(`sources.${view.source}`) })}</span><ins className="font-medium no-underline">{change.now}</ins></>}
+        {change.old !== null && <div className="grid gap-2"><span className="text-xs text-muted-foreground">{t("inDraft")}</span><del className="text-muted-foreground line-through decoration-muted-foreground/40">{change.old}</del></div>}
+        {change.now !== null && <div className="grid gap-2"><span className="text-xs text-muted-foreground">{t("nowIn", { source: t(`sources.${view.source}`) })}</span><ins className="font-medium no-underline">{change.now}</ins></div>}
       </li>)}</ul>
       {view.placeHidden && view.changes.some((change) => change.part === "place") && <p className="text-sm text-muted-foreground" data-place-hidden="">{t("placeHidden")}</p>}
       <div className="grid gap-2">

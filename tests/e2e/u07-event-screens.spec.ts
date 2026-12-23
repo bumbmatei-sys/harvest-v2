@@ -34,7 +34,13 @@ async function publishBio(page: Page, tenant: string, handle: string) {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
   await page.getByLabel("Short bio (one line)").fill("Gathering every week.");
-  const picture = await page.screenshot({ clip: { x: 0, y: 0, width: 600, height: 600 } });
+  // A plain synthetic mark as the ministry's picture.
+  const picture = Buffer.from((await page.evaluate(() => {
+    const canvas = document.createElement("canvas"); canvas.width = canvas.height = 600;
+    const paint = canvas.getContext("2d")!;
+    paint.fillStyle = "#2f6f4f"; paint.fillRect(0, 0, 600, 600); paint.fillStyle = "#ffffff"; paint.font = "600 240px sans-serif"; paint.textAlign = "center"; paint.textBaseline = "middle"; paint.fillText("GC", 300, 310);
+    return canvas.toDataURL("image/png");
+  })).split(",")[1], "base64");
   await page.locator('[data-testid="cover-input"]').nth(1).setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: picture });
   await expect(page.getByText("Photo updated.").first()).toBeVisible({ timeout: 90_000 });
   const step = (name: string) => page.getByRole("button", { name: new RegExp(`^${name}\\s+(Done|Current step|Needs attention|Not started|Completed|Upcoming)`) }).first();

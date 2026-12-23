@@ -210,7 +210,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {notice && <p role="status" className="text-sm">{t("savedNotice")}</p>}
     <Textarea aria-label={t("post")} rows={12} className="field-sizing-content text-base" value={state.content} disabled={!draft} onChange={(event) => setState((current) => ({ ...current, content: event.target.value }))} />
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-2 max-sm:flex-col">
       <Button type="button" variant="outline" className="min-h-11" disabled={!draft || busy !== ""} onClick={saveDraft}><Save aria-hidden="true" />{t("saveDraft")}</Button>
       <Button asChild className="min-h-11"><SettingsLink section="connections" href={`/workspaces/${tenantId}/social/accounts`}>{t("connectAccount")}</SettingsLink></Button>
     </div>
