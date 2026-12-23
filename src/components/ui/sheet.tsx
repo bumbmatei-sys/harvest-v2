@@ -2,14 +2,23 @@
 import { useTranslations } from "next-intl";
 
 import * as React from "react"
+import { useBackLayer } from "@/hooks/use-back-layer"
 import { ConfirmDialog } from "@/components/confirm-dialog"
 import { useSheetSwipe } from "@/components/ui/sheet-swipe"
 import { cn } from "@/lib/utils"
 import { XIcon } from "lucide-react"
 import { Dialog as SheetPrimitive } from "radix-ui"
 
-function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />
+/** Back (browser or Android) closes it before it leaves the page; `backCloses={false}` for a surface that keeps its own history entry. */
+function Sheet({
+  open,
+  defaultOpen,
+  onOpenChange,
+  backCloses,
+  ...props
+}: React.ComponentProps<typeof SheetPrimitive.Root> & { backCloses?: boolean }) {
+  const layer = useBackLayer({ open, defaultOpen, onOpenChange, backCloses })
+  return <SheetPrimitive.Root data-slot="sheet" {...props} {...layer} />
 }
 
 function SheetTrigger({

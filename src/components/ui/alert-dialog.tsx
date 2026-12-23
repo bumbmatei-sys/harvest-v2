@@ -1,15 +1,22 @@
 "use client"
 
 import * as React from "react"
+import { useBackLayer } from "@/hooks/use-back-layer"
 import { cn } from "@/lib/utils"
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
 
+/** Back (browser or Android) closes it before it leaves the page; `backCloses={false}` for a surface that keeps its own history entry. */
 function AlertDialog({
+  open,
+  defaultOpen,
+  onOpenChange,
+  backCloses,
   ...props
-}: React.ComponentProps<typeof AlertDialogPrimitive.Root>) {
-  return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />
+}: React.ComponentProps<typeof AlertDialogPrimitive.Root> & { backCloses?: boolean }) {
+  const layer = useBackLayer({ open, defaultOpen, onOpenChange, backCloses })
+  return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} {...layer} />
 }
 
 function AlertDialogTrigger({

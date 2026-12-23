@@ -243,7 +243,7 @@ export function ReportsPhoneUnified({
           })}
         </ul>
       )}
-      <Sheet open={open} onOpenChange={setOpen}>
+      <Sheet open={open} onOpenChange={setOpen} backCloses={false}>
         <SheetContent side="right" showCloseButton={false} className="h-dvh w-full gap-0 border-0 sm:max-w-full" data-report-detail="">
           <SheetTitle className="sr-only">{t("phone.overview")}</SheetTitle>
           <SheetDescription className="sr-only">{t("phone.overviewDetail")}</SheetDescription>
