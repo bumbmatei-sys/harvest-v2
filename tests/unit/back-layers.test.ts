@@ -77,7 +77,7 @@ describe("back layers", () => {
 describe("the router rewriting an entry", () => {
   it("keeps the marks at the same address, not at another one", () => {
     let state: unknown = { harvestLayer: "a", harvestSettings: ["home"], other: 1 };
-    const history = { get state() { return state; }, replaceState(data: unknown, _unused: string, _url?: string | URL | null) { state = data; } };
+    const history = { get state() { return state; }, replaceState: ((data: unknown) => { state = data; }) as (data: unknown, unused: string, url?: string) => void };
     keepMarks(history, () => "https://harvest.test/w/home");
     history.replaceState({ router: true }, "", "/w/home");
     expect(state).toEqual({ router: true, harvestLayer: "a", harvestSettings: ["home"] });
