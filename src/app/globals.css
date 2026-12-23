@@ -457,6 +457,41 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 @media (max-width: 1023.98px) {
   [data-slot="card"]:has([data-ministry-details]) > [data-slot="card-header"] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
+/* The form look (founder, 23 Dec 2026): one rule for every drawer and dialog (`data-form-look` on ui/sheet's bottom and right panels and ui/dialog).
+   Soft filled fields with no line, 48px on the phone; choices as rows with a check in one soft card; rounded buttons, the main one full width on the phone.
+   Focus keeps its ring and line, an error its red line, a disabled control stays dimmed. Unlayered on purpose, so it wins over the parts' own classes. */
+/* The fill is mixed from the text colour, so it shows on every surface it sits on (a phone sheet, a desktop dialog) in every palette. */
+[data-form-look] { --form-field: color-mix(in srgb, var(--foreground) 6%, transparent); }
+:is([data-theme="dark"], .dark) [data-form-look] { --form-field: color-mix(in srgb, var(--foreground) 12%, transparent); }
+[data-form-look] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"], [data-slot="input-group-control"]), textarea:not([data-slot="input-group-control"]), select,
+  [data-slot="select-trigger"], [data-slot="input-group"], button[role="combobox"]) { border-radius: 12px; background-color: var(--form-field); }
+[data-form-look] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [data-slot="input-group-control"]), textarea:not([data-slot="input-group-control"]), select,
+  [data-slot="select-trigger"], button[role="combobox"]):not(:focus-visible, :focus, [aria-invalid="true"]) { border-color: transparent; box-shadow: none; }
+[data-form-look] [data-slot="input-group"]:not(:focus-within, :has([aria-invalid="true"])) { border-color: transparent; box-shadow: none; }
+[data-form-look] :is([data-slot="input-group-control"]) { background-color: transparent; }
+@media (max-width: 1023.98px) {
+  [data-form-look] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"], [type="file"]), select, [data-slot="select-trigger"], [data-slot="input-group"], button[role="combobox"]) { min-height: 48px; font-size: 16px; }
+  [data-form-look] textarea { min-height: 96px; font-size: 16px; }
+}
+
+/* Choices: one soft card of rows with a check, not a box around each. The radios stay radios (keys, names, state). */
+[data-form-look] [data-slot="radio-group"]:has(> label [role="radio"]) { display: flex; flex-direction: column; align-items: stretch; gap: 0; overflow: hidden; border-radius: 12px; background-color: var(--form-field); }
+[data-form-look] [data-slot="radio-group"] > label:has([role="radio"]) { display: flex; align-items: center; width: 100%; min-height: 48px; margin: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; padding-inline: 14px; }
+[data-form-look] [data-slot="radio-group"] > label:has([role="radio"]) + label:has([role="radio"]) { border-top: 1px solid var(--border); }
+[data-form-look] [data-slot="radio-group"] > label:has([role="radio"]:focus-visible) { outline: 2px solid var(--ring); outline-offset: -2px; }
+[data-form-look] [data-slot="radio-group"] > label [role="radio"] { order: 2; align-self: center; margin-block: 0; margin-inline-start: auto; border: 0; background: transparent; box-shadow: none; }
+[data-form-look] [data-slot="radio-group"] > label [role="radio"] > * { display: none; }
+[data-form-look] [data-slot="radio-group"] > label [role="radio"][data-state="checked"]::after { content: ""; display: block; width: 7px; height: 13px; margin: 0 auto; border: solid var(--foreground); border-width: 0 2px 2px 0; rotate: 45deg; }
+
+/* Buttons follow the fields' shape; the main one spans the phone. */
+[data-form-look] [data-button]:is([data-size="default"], [data-size="lg"], [data-size="responsive"]):not([data-round], [role="combobox"], [data-variant="link"]) { border-radius: 13px; }
+@media (max-width: 1023.98px) {
+  [data-form-look] :is([data-button][type="submit"], [data-button].w-full, [data-slot="dialog-footer"] [data-button], [data-slot="sheet-footer"] [data-button]):not([data-size^="icon"], [role="combobox"], [data-variant="link"], [data-variant="ghost"]) { min-height: 48px; width: 100%; }
+}
+@media (forced-colors: active) {
+  [data-form-look] :is(input, textarea, select, [data-slot="select-trigger"], [data-slot="input-group"], button[role="combobox"], [data-slot="radio-group"]) { border: 1px solid CanvasText; }
+}
+
 /* A 44px touch height around the 26px switch (the library rounds to 43). */
 .lg-switch::before { top: -10px; bottom: -10px; }
 
