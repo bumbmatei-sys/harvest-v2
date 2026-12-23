@@ -39,7 +39,7 @@ async function options(page: Page, type: string, name: string) {
 }
 /** Opens the reader view, checks it, and closes it again. */
 async function asReader(page: Page, check: () => Promise<void>) {
-  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name: "More options", exact: true }).click();
   await page.getByRole("menuitem", { name: "See it as Ana" }).click();
   await check();
   await page.keyboard.press("Escape");

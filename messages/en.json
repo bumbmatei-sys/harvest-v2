@@ -9896,7 +9896,7 @@
       "noPreview": "Add a preview line",
       "when": "When",
       "chooseBefore": "Choose before sending",
-      "more": "More",
+      "more": "More options",
       "rename": "Rename",
       "seeAs": "See it as {name}",
       "next": "Next",
@@ -9927,7 +9927,8 @@
       "up": "Move up",
       "down": "Move down",
       "copy": "Copy",
-      "drag": "Drag {label}"
+      "drag": "Drag {label}",
+      "addCover": "Add a cover picture"
     },
     "add": {
       "text": "Text",

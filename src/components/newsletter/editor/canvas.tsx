@@ -6,7 +6,7 @@ import { createContext, useCallback, useContext, useState, type ReactNode } from
 import { useTranslations } from "next-intl";
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
-import { Bold, GripVertical, Italic, Link as LinkIcon, Trash2, Type } from "lucide-react";
+import { Bold, GripVertical, ImagePlus, Italic, Link as LinkIcon, Trash2, Type } from "lucide-react";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -47,12 +47,12 @@ function Picture({ tenantId, url, fileId, alt, empty, onTap, className }: { tena
     {src ? <img src={src} alt={alt} className="block h-auto w-full" /> : empty}</button>;
 }
 
-type Grip = ReturnType<typeof useSortable>;
 /** One part in the list, which can be dragged by the grip in its toolbar. */
-function Part({ id, children, className, ...props }: Omit<React.ComponentProps<"li">, "children" | "id"> & { id: string; children: (grip: Grip) => ReactNode }) {
-  const sortable = useSortable({ id });
-  return <li ref={sortable.setNodeRef} style={{ transform: CSS.Translate.toString(sortable.transform), transition: sortable.transition }} data-block={id}
-    className={cn(className, sortable.isDragging && "z-20 opacity-80")} {...props}>{children(sortable)}</li>;
+function Part({ id, gripLabel, children, className, ...props }: Omit<React.ComponentProps<"li">, "children" | "id"> & { id: string; gripLabel: string; children: (grip: ReactNode) => ReactNode }) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id });
+  const grip = <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={gripLabel}
+    className="grid size-11 touch-none place-items-center rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><GripVertical aria-hidden="true" className="size-4" /></button>;
+  return <li ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }} data-block={id} className={cn(className, isDragging && "z-20 opacity-80")} {...props}>{children(grip)}</li>;
 }
 
 export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, onSelect, onPatch, onRemove, onOpenPart, onPicture, onReorder, disabled, grip }: {
@@ -110,19 +110,20 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
   }
 
   return <Merge value={merge}><div data-email-canvas="" className="relative overflow-hidden rounded-[20px] shadow-soft" style={{ fontFamily: fontStacks[brand.font], background: emailColors.white, color: emailColors.ink }} inert={disabled || undefined}>
-    {doc.cover && <div onPointerDown={() => onSelect(COVER)}><Picture tenantId={tenantId} url={doc.cover.imageUrl} fileId={doc.cover.fileId} alt={doc.cover.alt} empty={t("addPicture")} onTap={() => onPicture(COVER)} /></div>}
+    {doc.cover ? <div onPointerDown={() => onSelect(COVER)}><Picture tenantId={tenantId} url={doc.cover.imageUrl} fileId={doc.cover.fileId} alt={doc.cover.alt} empty={t("addCover")} onTap={() => onPicture(COVER)} /></div>
+      : !disabled && <button type="button" onClick={() => onPicture(COVER)} data-add-cover="" className="flex min-h-11 w-full items-center justify-center gap-2 text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50" style={{ background: tint(emailColors.ink, 0.96), color: emailColors.muted }}>
+        <ImagePlus aria-hidden="true" className="size-4" />{t("addCover")}</button>}
     <DndContext id="email-parts" sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}><SortableContext items={ids} strategy={verticalListSortingStrategy}>
     <ol aria-label={t("parts", { count: doc.blocks.length })} className="flex flex-col gap-1 p-3 sm:p-4">
       {doc.blocks.map((block) => { const chosen = selected === block.id;
-        return <Part key={block.id} id={block.id} data-block-type={block.type} data-chosen={chosen || undefined} aria-label={types(block.type)}
+        return <Part key={block.id} id={block.id} gripLabel={t("drag", { label: types(block.type) })} data-block-type={block.type} data-chosen={chosen || undefined} aria-label={types(block.type)}
           onFocusCapture={() => onSelect(block.id)} onClick={() => onSelect(block.id)}
           className={cn("relative rounded-xl border-2 border-transparent px-2 py-1.5", chosen && "border-[var(--hv-blue)]")}>
-          {(sortable) => <>{chosen && !disabled && <div role="toolbar" aria-label={t("toolbar", { label: types(block.type) })} data-canvas-toolbar=""
+          {(handle) => <>{chosen && !disabled && <div role="toolbar" aria-label={t("toolbar", { label: types(block.type) })} data-canvas-toolbar=""
             className="absolute -bottom-12 left-1/2 z-10 flex -translate-x-1/2 items-center rounded-2xl bg-foreground p-1 text-background shadow-lg lg:-top-12 lg:bottom-auto">
             {block.type === "text" && <TextTools editor={editor} labels={{ bold: rt("bold"), italic: rt("italic"), link: rt("link"), address: rt("linkAddress"), add: rt("addLink"), unlink: rt("unlink") }} />}
             <Tool label={t("options", { label: types(block.type) })} onClick={() => onOpenPart(block.id)}><Type aria-hidden="true" /></Tool>
-            {grip && <button type="button" ref={sortable.setActivatorNodeRef} {...sortable.attributes} {...sortable.listeners} aria-label={t("drag", { label: types(block.type) })}
-              className="grid size-11 touch-none place-items-center rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><GripVertical aria-hidden="true" className="size-4" /></button>}
+            {grip && handle}
             <Tool label={t("remove", { label: types(block.type) })} onClick={() => onRemove(block.id)}><Trash2 aria-hidden="true" /></Tool>
           </div>}
           {body(block)}</>}

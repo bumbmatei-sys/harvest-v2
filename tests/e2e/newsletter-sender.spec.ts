@@ -54,9 +54,12 @@ test("sender: addresses, domain verification, mailing address, readiness and the
   await page.locator('section [data-template="weekly-update"]').getByRole("button", { name: "Use Weekly update" }).click();
   await expect(page).toHaveURL(/\/newsletter\/campaigns\/[0-9a-f-]{36}$/);
   const editorUrl = page.url();
-  await page.getByRole("navigation", { name: "Campaign steps" }).getByRole("button", { name: /^Send/ }).click();
-  await expect(page.locator('[data-check="address"][data-level="fail"]')).toBeVisible();
-  await expect(page.locator("[data-send-step] [data-sender-link]").first()).toHaveAttribute("href", base);
+  await page.locator("[data-next]").click();
+  await expect(page.locator('[data-blocking="address"]')).toBeVisible();
+  await expect(page.locator('[data-blocking="sender"] a')).toHaveAttribute("href", base);
+  await page.keyboard.press("Escape");
+  await page.locator('[data-editor-row="mail"]').click();
+  await expect(page.locator('[data-editor-drawer="mail"] [data-sender-link]')).toHaveAttribute("href", base);
 
   await page.goto(base);
   await expect(page.getByRole("heading", { name: "Sender", exact: true })).toBeVisible();
@@ -152,12 +155,13 @@ test("sender: addresses, domain verification, mailing address, readiness and the
 
   // Back in the campaign: the saved mailing address passes the check and the From picker lists the confirmed senders.
   await page.goto(editorUrl);
-  await page.getByRole("navigation", { name: "Campaign steps" }).getByRole("button", { name: /^Send/ }).click();
-  await expect(page.locator('[data-check="address"][data-level="pass"]')).toBeVisible();
+  await page.locator('[data-editor-row="mail"]').click();
   await expect(page.locator("#nl-senderId option", { hasText: "hello@news.example.test" })).toHaveCount(1);
-  await page.locator("[data-review-button]").click();
+  await page.keyboard.press("Escape");
+  await page.locator("[data-next]").click();
   await expect(page.locator("[data-sending-off]")).toContainText("Sending is off");
-  await expect(page.locator("[data-send-button]")).toBeDisabled();
+  await expect(page.locator('[data-blocking="address"]')).toHaveCount(0);
+  await expect(page.locator("[data-schedule-button]")).toBeDisabled();
 
   // API: the review refuses an email without an address, members see nothing.
   expect((await page.request.get(`/api/workspaces/${tenant}/newsletter/sender-setup`)).status()).toBe(200);
