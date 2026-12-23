@@ -13,6 +13,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { BuilderPhone, type BuilderAddOption, type BuilderProblem } from "@/components/builder/builder-phone";
 import { useAutosave } from "@/components/builder/use-autosave";
 import { BioPictureHeader } from "@/components/link-in-bio/builder/bio-picture-header";
+import { FormChooser } from "@/components/link-in-bio/builder/form-chooser";
 import { builderLooks, blockSummary } from "@/components/link-in-bio/builder/block-looks";
 import { PhoneDrawer } from "@/components/phone-drawer";
 import { notify } from "@/lib/toast";
@@ -228,7 +229,11 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
     for (let again = 0; view && action === "publish" && again < 3 && !same(typed.current, sentFields.current); again += 1) view = await save();
     if (view && action === "publish") {
       const result = await request<BioOwnerView>(`${endpoint}/publication`, { method: "POST", body: { action, version: view.version } });
-      if (result.ok) { setData(result.data); setNotice(t("publishedNotice")); } else fail(result);
+      if (result.ok) {
+        setData(result.data); setNotice(t("publishedNotice"));
+        // The forms that went live with it are no longer drafts.
+        if (choices.formsCanPublish && choices.canCreateForms) setLiveForms((previous) => new Set([...previous, ...waitingForms.map((block) => block.formId!)]));
+      } else fail(result);
     } else if (view) setNotice(t("savedNotice"));
     setBusy(false);
   }
@@ -253,6 +258,10 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   const hasMessage = definition.blocks.some((b) => b.type === "message"), hasGiving = definition.blocks.some((b) => b.type === "giving");
   const label = (b: BioBlock) => b.type === "link" ? (b.label || t("links.untitled")) : b.type === "event" ? (b.title || t("blocks.event"))
     : (b.type === "live" || b.type === "form") && b.title ? b.title : t(`blocks.${b.type}`);
+  // Forms made or gone live while the builder is open.
+  const [madeForms, setMadeForms] = useState<{ formId: string; title: string }[]>([]), [liveForms, setLiveForms] = useState<ReadonlySet<string>>(() => new Set());
+  const draftForms = [...madeForms, ...(choices.draftForms ?? [])].filter((form, at, all) => !liveForms.has(form.formId) && all.findIndex((other) => other.formId === form.formId) === at);
+  const waitingForms = definition.blocks.flatMap((block) => block.type === "form" && block.formId && draftForms.some((form) => form.formId === block.formId) ? [block] : []);
   const catalog = choices.catalog ?? [], downloads = catalog.filter((x) => x.kind === "download"), forms = choices.forms ?? [];
   // Rework PR 2 blocks: each starts on the first tab with empty fields the owner fills in (the publish check marks what is missing).
   const newBlocks: { type: BioBlock["type"]; disabled?: string; make: (id: string) => BioBlock }[] = [
@@ -357,6 +366,11 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
           <NativeSelect id={`c-${block.id}`} className="min-h-11 w-full" value={block.communityId} onChange={(e) => patchBlock(block.id, { communityId: e.target.value })}>
             {choices.communities.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</NativeSelect></Field>
         {c && c.status !== "published" && <p className="self-end text-sm text-muted-foreground">{t("blocks.communityDraft")}</p>}</>); }
+      case "form": if (block.formId) return wrap(<>
+        <Field data-invalid={bad === "required" || undefined}><FieldLabel htmlFor={`f-${block.id}`}>{t("blocks.messageTitle")}</FieldLabel>
+          <Input id={`f-${block.id}`} className="min-h-11" maxLength={bioLimits.messageTitle} value={block.title} aria-invalid={bad === "required" || undefined} onChange={(e) => patchBlock(block.id, { title: e.target.value })} />{bad === "required" && <FieldError>{t("links.labelProblem")}</FieldError>}</Field>
+        <Link href={`/workspaces/${tenantId}/crm/forms/${block.formId}`} className="inline-flex min-h-11 items-center self-start text-sm font-medium underline-offset-4 hover:underline">{t("formChooser.edit")}</Link></>);
+        return wrap(<><BioBlockFields block={block} choices={choices} issue={bad} patch={(change) => patchBlock(block.id, change)} endpoint={endpoint} galleryUrls={galleryUrls} /></>);
       case "newsletter": return wrap(<>
         <Field><FieldLabel htmlFor={`n-${block.id}`}>{t("blocks.newsletterPick")}</FieldLabel>
           <NativeSelect id={`n-${block.id}`} className="min-h-11 w-full" value={block.slug} onChange={(e) => patchBlock(block.id, { slug: e.target.value })}>
@@ -413,7 +427,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
   // The phone builder: the page's own header, its blocks, then the parts that open in a drawer (founder, 23 Dec; docs/design/page-builder.md).
   if (phone) {
     const builderBlocks = definition.blocks.map((block) => ({ id: block.id, label: label(block), hidden: block.hidden, problem: Boolean(invalid(block.id)),
-      summary: blockSummary(block, label(block), t(`blocks.${block.type}`)), ...builderLooks[block.type] }));
+      summary: waitingForms.some((item) => item.id === block.id) ? t("formChooser.notPublished") : blockSummary(block, label(block), t(`blocks.${block.type}`)), ...builderLooks[block.type] }));
     const option = (type: BioBlock["type"], name: string, make: (id: string) => BioBlock, disabled?: string): BuilderAddOption => ({ key: type, name, disabled, ...builderLooks[type], group: t(`builder.groups.${builderLooks[type].group}`),
       add: () => { const id = newBlockId(ids()); addBlock(make(id)); return id; } });
     const addOptions: BuilderAddOption[] = [
@@ -424,7 +438,13 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
       option("giving", t("blocks.giving"), (id) => suggestedBlock("giving", id), hasGiving ? t("blocks.already") : undefined),
       option("newsletter", t("blocks.newsletter"), (id) => suggestedBlock("newsletter", id), choices.signups.length ? undefined : t("blocks.noSignups")),
       ...newBlocks.map((item) => option(item.type, t(`blocks.${item.type}`), item.make, item.disabled ? t(`blocks.${item.disabled}`) : undefined)),
-    ];
+    ].map((entry) => entry.key !== "form" ? entry : { ...entry, disabled: undefined, choose: (done: (id: string) => void) => <FormChooser tenantId={tenantId} published={forms} drafts={draftForms} canCreate={choices.canCreateForms === true}
+      onPick={(picked, created) => {
+        const id = newBlockId(ids());
+        if (created && picked.formId) setMadeForms((list) => [{ formId: picked.formId!, title: picked.title }, ...list]);
+        addBlock({ type: "form", id, hidden: false, tab: firstTab, title: picked.title.slice(0, bioLimits.messageTitle), slug: picked.slug, ...(picked.formId ? { formId: picked.formId } : {}) });
+        done(id);
+      }} /> });
     const waiting = suggested.map((type) => ({ key: type, group: t(`builder.groups.${builderLooks[type].group}`), name: t(`blocks.${type}`), icon: builderLooks[type].icon, tone: builderLooks[type].tone,
       add: () => { const id = newBlockId(ids()); addBlock(suggestedBlock(type, id)); return id; } }));
     function removeBlock(id: string) {
@@ -496,6 +516,7 @@ export function BioEditor({ origin, tenantId, initial, choices, ministryName, br
             {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
             {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
             {handleField}
+            {waitingForms.length > 0 && <p className="text-sm" data-builder-also="">{t(!choices.formsCanPublish ? "formChooser.staysOff" : !choices.canCreateForms ? "formChooser.needsRights" : "formChooser.alsoPublishes", { names: waitingForms.map((block) => block.title).join(", ") })}</p>}
             <div className="flex min-w-0 flex-wrap items-center gap-2"><span className="min-w-0 break-all text-sm font-medium" dir="ltr" data-builder-address="">{address}</span>{published && <CopyButton value={`${origin}${bioPath(data.handle)}`} label={t("copyLink")} />}</div>
             {visibilityField}
           </> }} />

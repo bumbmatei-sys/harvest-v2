@@ -7921,6 +7921,15 @@
       "noResults": "No matches"
     },
     "templates": {
+      "contact": {
+        "name": "Contact",
+        "description": "A name, an email and a message",
+        "q": {
+          "name": "Name",
+          "email": "Email",
+          "message": "Message"
+        }
+      },
       "prayer": {
         "name": "Prayer request",
         "description": "Collect requests and contact details",
@@ -11092,6 +11101,18 @@
       "clicks": "Link clicks",
       "last30": "Last 30 days",
       "period": "the previous period"
+    },
+    "formChooser": {
+      "new": "New form",
+      "draft": "Draft",
+      "starter": "Start with",
+      "addToPage": "Add to page",
+      "cannotCreate": "Someone with Forms rights can create one.",
+      "edit": "Edit questions",
+      "notPublished": "Not published yet",
+      "alsoPublishes": "Also publishes: {names}",
+      "staysOff": "{names} stays off until forms are switched on.",
+      "needsRights": "{names} stays off until someone with Forms rights publishes."
     },
     "builder": {
       "content": "Content",
