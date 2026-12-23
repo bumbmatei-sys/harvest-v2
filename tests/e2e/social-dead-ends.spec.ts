@@ -14,16 +14,17 @@ test("Auto-DM and ads lead to a new post and back with nothing lost, the schedul
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   releaseAfter(tenant);
-  const root = `/workspaces/${tenant}/social`, api = `/api/workspaces/${tenant}/social`;
+  const root = `/workspaces/${tenant}/social`;
 
   // No account: the way to connect opens over the screen, and the screen picks the account up when it closes.
   await page.goto(`${root}/auto-dm`);
   await page.getByRole("main").getByRole("link", { name: "Social accounts" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(new URL(page.url()).pathname).toBe(`${root}/auto-dm`);
-  // Wait for the accounts panel itself: the screen behind reads again when that panel goes away.
-  await expect(page.getByRole("dialog").getByRole("button", { name: /^Connect/ }).first()).toBeVisible();
-  expect((await page.request.post(`${api}/connections`, { headers: { origin }, data: { provider: "fake", credential: "harvest-test-credential", accountRef: "test-facebook" } })).status()).toBe(201);
+  // Connected there, as a person would.
+  await page.getByRole("dialog").getByRole("button", { name: "Facebook Connect" }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByRole("dialog").getByRole("button", { name: /^Facebook Connected/ })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("link", { name: "New rule" }).first()).toBeVisible();
 
