@@ -78,6 +78,6 @@ test("phone: an empty Automations page starts one in the bottom drawer, and an e
   await expect(page.locator("[data-create-new]")).toBeVisible();
   await expect(page.getByText("No lists yet.")).toHaveCount(0);
   await expect(page.getByText("No match")).toHaveCount(0);
-  await page.getByRole("combobox", { name: "List" }).and(page.locator("input")).fill("zzz");
+  await page.getByPlaceholder("Search lists").fill("zzz");
   await expect(page.getByText("No match")).toBeVisible();
 });

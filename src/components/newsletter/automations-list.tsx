@@ -129,10 +129,10 @@ export function AutomationsList({ tenantId, automations, options, names }: { ten
           <NativeSelectOption value="form">{c("form")}</NativeSelectOption><NativeSelectOption value="list">{c("list")}</NativeSelectOption></NativeSelect></QuickField>
       {kind === "form" ? <QuickField id="auto-form" label={c("pickForm")}>
         <SearchableSelect id="auto-form" className="w-full" value={formId || undefined} onChange={(value) => setFormId(value ?? "")} options={options.forms.map((f) => ({ value: f.id, label: f.name }))}
-          placeholder={c("pickForm")} searchLabel={c("pickForm")} emptyLabel={c("noForms")} createNew={{ label: c("newForm"), onSelect: () => setNewForm(true) }} /></QuickField>
+          placeholder={c("chooseForm")} searchLabel={c("searchForms")} emptyLabel={c("noForms")} createNew={{ label: c("newForm"), onSelect: () => setNewForm(true) }} /></QuickField>
         : <QuickField id="auto-list" label={c("pickList")}>
         <SearchableSelect id="auto-list" className="w-full" value={listId || undefined} onChange={(value) => setListId(value ?? "")} options={options.lists.map((l) => ({ value: l.id, label: l.name }))}
-          placeholder={c("pickList")} searchLabel={c("pickList")} emptyLabel={c("noLists")} createNew={{ label: c("newList"), onSelect: (typed) => setNewList(typed) }} /></QuickField>}
+          placeholder={c("chooseList")} searchLabel={c("searchLists")} emptyLabel={c("noLists")} createNew={{ label: c("newList"), onSelect: (typed) => setNewList(typed) }} /></QuickField>}
     </QuickSheet>}
     {/* Made on the spot and chosen; what was typed in the dialog behind stays. */}
     <NewListDialog tenantId={tenantId} open={newList !== null} onOpenChange={(value) => { if (!value) setNewList(null); }} initialName={newList ?? ""} onCreated={(id) => { setListId(id); router.refresh(); }} />

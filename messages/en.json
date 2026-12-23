@@ -11201,7 +11201,11 @@
       "noLists": "No lists yet.",
       "submit": "Create",
       "cancel": "Cancel",
-      "choose": "Choose"
+      "choose": "Choose",
+      "chooseForm": "Choose a sign-up form",
+      "searchForms": "Search sign-up forms",
+      "chooseList": "Choose a list",
+      "searchLists": "Search lists"
     },
     "editor": {
       "breadcrumb": "Automations",
