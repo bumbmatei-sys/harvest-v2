@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import { AppTile } from "@/components/phone-nav/app-dock";
-import { CardAction, CardPicture, CardTitle, type CardLink } from "@/components/cards/card-parts";
+import { CardAction, CardPicture, CardTitle, wholeLink, type CardLink } from "@/components/cards/card-parts";
 import { Card } from "@/components/ui/card";
 import type { PhoneTone } from "@/lib/phone-apps";
 import { cn } from "@/lib/utils";
@@ -26,15 +26,20 @@ export function RowPicture({ picture, seed }: { picture?: string | null; seed: s
 
 /**
  * One row: a lead (`RowIcon`, `RowDate`, `RowPicture` or nothing), a title of up to two lines, one line under it, and either a chevron (it goes
- * somewhere) or the row's own `action`. `extra` props (data attributes) land on the list item.
+ * somewhere) or the row's own `action`. A row that only goes somewhere is one link from edge to edge; with a button of its own, the link is the title,
+ * stretched over the row, and the button stays apart. `extra` props (data attributes) land on the list item.
  */
 export function CardRow({ lead, title, line, link, action, level, extra }: { lead?: ReactNode; title: ReactNode; line?: ReactNode; link?: CardLink; action?: ReactNode; level?: 2 | 3; extra?: { [key: `data-${string}`]: string | undefined } }) {
-  return <li {...extra} className="relative flex min-h-14 items-center gap-3 py-3">
+  const whole = link && !action, row = "flex min-h-14 items-center gap-3 py-3";
+  const body = <>
     {lead}
     <div className="min-w-0 flex-1">
-      <CardTitle link={link} level={level}>{title}</CardTitle>
+      <CardTitle link={whole ? undefined : link} level={level}>{title}</CardTitle>
       {line && <p className="truncate text-sm text-muted-foreground">{line}</p>}
     </div>
     {action ? <CardAction>{action}</CardAction> : link && <ChevronRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden="true" />}
+  </>;
+  return <li {...extra} className={cn("relative", !whole && row)}>
+    {whole ? <a {...link} className={cn(row, wholeLink)}>{body}</a> : body}
   </li>;
 }

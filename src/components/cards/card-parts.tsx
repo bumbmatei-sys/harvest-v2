@@ -6,6 +6,9 @@ import { cn } from "@/lib/utils";
 /** Where a card goes. Anything an anchor takes, so a preview can pass `tabIndex={-1}` and stop the click, and a page can count it. */
 export type CardLink = Omit<ComponentProps<"a">, "href" | "children" | "className"> & { href: string };
 
+/** A link that is the whole card or row. */
+export const wholeLink = "outline-none transition-colors focus-visible:ring-[3px] focus-visible:ring-ring/50";
+
 /**
  * The card's one link, on its title: it stretches over the whole card (the card is `relative`), so there is one thing to tap and one name read aloud.
  * A button of the card's own goes in `CardAction`, above it.
