@@ -38,6 +38,8 @@ import { ContactFields, ContactNotes } from "@/components/crm/contact-fields";
 import { StaleNotice } from "@/components/crm/stale-notice";
 import { initials } from "@/components/crm/format";
 import { MergeDialog } from "@/components/crm/merge-dialog";
+import { NextStep } from "@/components/next-step/next-step";
+import { returnPath } from "@/lib/next-step";
 import { PersonPhoneActions } from "@/components/crm/person-phone-actions";
 import { PossibleDuplicates } from "@/components/crm/possible-duplicates";
 import { CustomFields } from "@/components/crm/custom-fields";
@@ -58,13 +60,13 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("pageTitle", { page: t("person") }) };
 }
 
-export default async function PersonPage({ params }: { params: Promise<{ tenantId: string; contactId: string }> }) {
+export default async function PersonPage({ params, searchParams }: { params: Promise<{ tenantId: string; contactId: string }>; searchParams?: Promise<{ from?: string }> }) {
   const t = await getTranslations("Crm");
   const old = await getTranslations("AppWorkspacesContactsPage");
   const labels = await getTranslations("ConsentLabels");
   const format = await getFormatter();
   const session = await pageSession(), { tenantId, contactId } = await params;
-  const back = `/workspaces/${tenantId}/crm/people`;
+  const list = `/workspaces/${tenantId}/crm/people`, from = returnPath(tenantId, (await searchParams)?.from), back = from ?? list;
   if (!uuidInput.safeParse(tenantId).success || !uuidInput.safeParse(contactId).success) return <AccessState missing href={back} />;
   const result = await Promise.all([getWorkspace(getDb(), session.user.id, tenantId), getContact(getDb(), session.user.id, tenantId, contactId), getTimeline(getDb(), session.user.id, tenantId, "person", contactId), getRecordCustomFields(getDb(), session.user.id, tenantId, "person", contactId), associationPermissions(getDb(), session.user.id, tenantId, contactId)])
     .catch((error: unknown) => { if (error instanceof AccessError) return { status: error.status }; throw error; });
@@ -84,7 +86,7 @@ export default async function PersonPage({ params }: { params: Promise<{ tenantI
   const tabs = [{ id: "overview", label: t("overviewTab") }, { id: "activity", label: t("activityTab") }, { id: "consent", label: old("consentHistory") }, ...(giving ? [{ id: "giving", label: givingT("donor.tab") }] : [])];
   return <RecordProvider endpoint={`/api/workspaces/${tenantId}/contacts/${contactId}`} version={contact.version} writable={writable}>
     <RecordPhoneTabs heading={t("person")}>
-      <RecordHeader back={<RecordBackLink href={back} label={t("allPeople")} />}>
+      <RecordHeader back={<RecordBackLink href={back} label={from ? (await getTranslations("NextStep"))("back") : t("allPeople")} />}>
         <div className="flex min-w-0 flex-1 items-center gap-3.5 phone-page:flex-col phone-page:gap-2 phone-page:pt-1 phone-page:text-center">
           <Avatar className="size-12 border phone-page:size-[58px]" aria-hidden="true"><AvatarFallback className="bg-selected text-lg font-medium phone-page:text-[19px]">{initials(contact.name)}</AvatarFallback></Avatar>
           <div className="min-w-0 flex-1 phone-page:w-full">
@@ -98,6 +100,10 @@ export default async function PersonPage({ params }: { params: Promise<{ tenantI
         </div>
         {/* Below lg both live elsewhere (the list star, the header •••), so the wrapper takes no space there. */}
         <div className="flex items-center gap-1 max-lg:hidden">
+          <NextStep tenantId={tenantId} actions={[
+            ...can(workspace.role, "tasks:write") ? [{ label: "followUp" as const, kind: "followUp" as const, person: { id: contact.id, label: contact.name } }] : [],
+            ...fundraisingEnabled() && can(workspace.role, "giving:record") ? [{ label: "recordGift" as const, kind: "gift" as const, person: { id: contact.id, label: contact.name } }] : [],
+          ]} />
           {/* The viewer's own star, as on the People list (wide screens; the phone stars from the list). */}
           <PersonStar tenantId={tenantId} contactId={contact.id} name={contact.name} starred={starred} className="max-lg:hidden" />
           {can(workspace.role, "contacts:merge") && <MergeDialog tenantId={tenantId} contactId={contact.id} contactName={contact.name} headerMenu />}
@@ -108,7 +114,7 @@ export default async function PersonPage({ params }: { params: Promise<{ tenantI
       <RecordPhoneTabBar label={t("recordSections")} tabs={tabs} />
       {!writable && <Alert><AlertDescription>{t("viewOnlyRecord")}</AlertDescription></Alert>}
       <StaleNotice />
-      <PossibleDuplicates items={contact.possibleDuplicates.map((item) => ({ id: item.id, name: item.name, href: `${back}/${item.id}`, hint: t("addedOn", { date: format.dateTime(item.createdAt, "date") }) }))} kind="person"
+      <PossibleDuplicates items={contact.possibleDuplicates.map((item) => ({ id: item.id, name: item.name, href: `${list}/${item.id}`, hint: t("addedOn", { date: format.dateTime(item.createdAt, "date") }) }))} kind="person"
         action={can(workspace.role, "contacts:merge") ? (item) => <MergeDialog tenantId={tenantId} contactId={contact.id} contactName={contact.name} preset={item} compact /> : undefined} />
       {/* Profile, context and history side by side on wide screens; history spans
           the row below on medium screens; one column on phones. */}

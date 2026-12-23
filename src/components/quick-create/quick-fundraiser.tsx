@@ -10,7 +10,7 @@ import { QuickField, QuickMore, QuickSheet } from "./quick-form";
 import { OpenEditorButton, useDraftSave } from "./use-draft-save";
 
 /** Fundraiser: a draft through `POST .../fundraising`, with one idempotency key per drawer. The service has no end date; a project is an outreach campaign. */
-export function QuickFundraiser({ tenantId, onClose }: { tenantId: string; onClose: () => void }) {
+export function QuickFundraiser({ tenantId, project: presetProject, onClose }: { tenantId: string; /** "Next step" on a project chooses it already. */ project?: string; onClose: () => void }) {
   const t = useTranslations("QuickCreate"), f = useTranslations("Fundraising"), request = useRequest();
   const base = `/api/workspaces/${tenantId}`;
   const [key] = useState(() => crypto.randomUUID()), [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
@@ -29,7 +29,7 @@ export function QuickFundraiser({ tenantId, onClose }: { tenantId: string; onClo
   }, [request, base]);
   function submit(form: FormData, openEditor: boolean) {
     const value = (name: string) => String(form.get(name) ?? "").trim();
-    const v = typed.current = { title: value("title"), goal: value("goal"), currency: value("currency"), summary: value("summary"), project: value("project") };
+    const v = typed.current = { title: value("title"), goal: value("goal"), currency: value("currency"), summary: value("summary"), project: form.has("project") ? value("project") : presetProject ?? "" };
     const goalCents = parseCents(v.goal);
     if (!goalCents) return state.setError(f("invalidAmount"));
     void state.save(() => request<{ id: string; version: number }>(`${base}/fundraising`, { method: "POST", headers: { "Idempotency-Key": key },
@@ -45,7 +45,7 @@ export function QuickFundraiser({ tenantId, onClose }: { tenantId: string; onClo
       </NativeSelect></QuickField>
     </div>
     <QuickField id="qf-summary" label={t("shortDescription")}><Textarea id="qf-summary" name="summary" maxLength={2000} /></QuickField>
-    {projects.length > 0 && <QuickMore><QuickField id="qf-project" label={t("project")}><NativeSelect id="qf-project" name="project" defaultValue="" className="w-full">
+    {projects.length > 0 && <QuickMore defaultOpen={presetProject !== undefined}><QuickField id="qf-project" label={t("project")}><NativeSelect id="qf-project" name="project" defaultValue={presetProject ?? ""} key={projects.length} className="w-full">
       <NativeSelectOption value="">{t("noProject")}</NativeSelectOption>{projects.map((project) => <NativeSelectOption key={project.id} value={project.id}>{project.name}</NativeSelectOption>)}
     </NativeSelect></QuickField></QuickMore>}
     {state.link}

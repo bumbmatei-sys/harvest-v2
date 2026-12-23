@@ -7,6 +7,8 @@ import { Ban, Copy, Ellipsis, Users } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbPage, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Button } from "@/components/ui/button";
+import { NextStep, NextStepForm } from "@/components/next-step/next-step";
+import type { NextStepAction } from "@/lib/next-step";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { LinkedRecords } from "@/components/campaigns/linked-records";
@@ -40,11 +42,13 @@ const same = (a: EventFields, b: EventFields) => (Object.keys(a) as (keyof Event
  * `initial` is null for a new event (its id comes from the page, so a retried save is the same event). Saving, publishing and
  * cancelling go to the Events API; the form never decides who may do what.
  */
-export function EventForm({ tenantId, eventId, initial, initialFields, listHref, rosterHref, now, copiedJoinLink }: {
+export function EventForm({ tenantId, eventId, initial, initialFields, listHref, rosterHref, now, copiedJoinLink, nextSteps = [] }: {
+  /** "Next step" actions this member may take from a saved event. */ nextSteps?: NextStepAction[];
   tenantId: string; eventId: string; initial: EventItem | null; initialFields: EventFields; listHref: string; rosterHref: string | null; now: number;
   /** Duplicate only: the join link carried over from the original, named above the form so it is noticed (it sits on a later step). */ copiedJoinLink?: string;
 }) {
   const t = useTranslations("Events"), request = useCrmRequest(), router = useRouter(), hosted = useEditorHosted();
+  const next = useTranslations("NextStep"), [stepping, setStepping] = useState<NextStepAction | null>(null);
   const [data, setData] = useState<EventItem | null>(initial), [saved, setSaved] = useState(initialFields), [fields, setFields] = useState(initialFields);
   const [step, setStep] = useState<EventStep>("details"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [stale, setStale] = useState(false);
   const [touched, setTouched] = useState(false), [confirmCancel, setConfirmCancel] = useState(false), [coverBusy, setCoverBusy] = useState(false);
@@ -98,6 +102,7 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
   // Desktop keeps its header buttons; a phone gets More in the top bar (Attendees, Cancel event) and Publish as the bottom button (Harvest Mobile M6).
   const actions = <div className="contents max-lg:hidden">
     {rosterHref && <Button asChild variant="outline" className="min-h-11"><Link href={rosterHref}><Users aria-hidden="true" />{t("roster")}</Link></Button>}
+    {data && <NextStep tenantId={tenantId} actions={nextSteps} />}
     {data && !cancelled && <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => setConfirmCancel(true)}>{t("cancelEvent")}</Button>}
     {data && <Button asChild variant="outline" className="min-h-11"><Link href={`${listHref}/new?from=${eventId}`}><Copy aria-hidden="true" />{t("duplicate")}</Link></Button>}
     {publishable && <Button type="button" className="min-h-11" disabled={busy} onClick={() => void run("publish")}>{t("publish")}</Button>}
@@ -106,11 +111,15 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
     <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("eventActions")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52" sheetTitle={t("eventActions")}>
         {rosterHref && <DropdownMenuItem asChild className="min-h-11"><Link href={rosterHref}><Users aria-hidden="true" />{t("attendees")}</Link></DropdownMenuItem>}
+        {data && nextSteps.map((action) => "href" in action
+          ? <DropdownMenuItem key={action.label} asChild className="min-h-11"><Link href={action.href} prefetch={false}>{next(`actions.${action.label}`)}</Link></DropdownMenuItem>
+          : <DropdownMenuItem key={action.label} className="min-h-11" onSelect={() => setStepping(action)}>{next(`actions.${action.label}`)}</DropdownMenuItem>)}
         {data && <DropdownMenuItem asChild className="min-h-11"><Link href={`${listHref}/new?from=${eventId}`}><Copy aria-hidden="true" />{t("duplicate")}</Link></DropdownMenuItem>}
         {data && !cancelled && <DropdownMenuItem variant="destructive" className="min-h-11" disabled={busy} onSelect={() => setConfirmCancel(true)}><Ban aria-hidden="true" />{t("cancelEvent")}</DropdownMenuItem>}
       </DropdownMenuContent></DropdownMenu>
   </div></ShellHeaderPortal>;
   // Phones have the top bar back button and title pill, so no breadcrumb.
+  const stepForm = stepping && <NextStepForm tenantId={tenantId} action={stepping} onClose={() => setStepping(null)} />;
   const breadcrumb = <Breadcrumb className="max-lg:hidden"><BreadcrumbList><BreadcrumbItem><BreadcrumbLink asChild><Link href={listHref}>{t("title")}</Link></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>{title}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>;
   const sidebar = { typeLabel: t("typeLabel"), status: { kind: data?.status === "published" ? "live" as const : "draft" as const, label: t(`phases.${data?.status === "published" ? "upcoming" : data?.status ?? "draft"}`) },
     back: { href: listHref, label: t("title") }, dirty };
@@ -129,6 +138,7 @@ export function EventForm({ tenantId, eventId, initial, initialFields, listHref,
 
   return <EditorShell breadcrumb={breadcrumb} title={title} status={status} actions={actions} steps={steps} current={step} onStep={(id) => setStep(id as EventStep)}
     stepsLabel={t("stepsLabel")} previewLabel={t("preview")} sidebar={sidebar} preview={preview}>
+    {stepForm}
     {phoneMenu}
     {/* Phone (Eden 22): the date tile beside the title, the time and the badges, above the form. */}
     {data && <EventCard event={{ ...data, title: fields.title.trim() || data.title }} now={now} manage className="border-0 bg-transparent p-0 lg:hidden" />}

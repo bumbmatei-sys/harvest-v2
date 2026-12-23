@@ -1,0 +1,99 @@
+import { randomUUID } from "node:crypto";
+import { mkdir } from "node:fs/promises";
+import AxeBuilder from "@axe-core/playwright";
+import { expect as check, test, type Page } from "./helpers/test";
+import { origin, signIn } from "./helpers/session";
+import { settleForAxe } from "./helpers/settle";
+
+// U07: "Next step" on a person, event, project, form and gift opens the existing editor with the record filled in and returns to the same place.
+test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", viewport: { width: 1440, height: 900 } });
+const shots = process.env.HARVEST_SHOTS_DIR ?? "audit-shots";
+const expect = check.configure({ timeout: 30_000 });
+
+async function pictures(page: Page, name: string, widths = [390, 1440]) {
+  for (const width of widths) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    for (const mode of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
+      await page.evaluate((value) => { document.documentElement.dataset.theme = value; document.documentElement.classList.toggle("dark", value === "dark"); }, mode);
+      await settleForAxe(page);
+      expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations, `${name} ${width} ${mode}`).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} ${width} overflow`).toBe(true);
+      await page.screenshot({ path: `${shots}/${name}-${width}-${mode}.png`, animations: "disabled" });
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+}
+
+test("the next step from a person, an event, a project, a form and a gift", async ({ page }) => {
+  test.setTimeout(420_000);
+  await mkdir(shots, { recursive: true });
+  await signIn(page, `next-${randomUUID()}@example.invalid`);
+  const post = async (url: string, data: unknown, headers: Record<string, string> = {}) => {
+    const response = await page.request.post(url, { headers: { origin, ...headers }, data });
+    expect(response.ok(), `${url} ${await response.text()}`).toBe(true);
+    return response.json() as Promise<{ id: string; tenantId: string }>;
+  };
+  const tenant = (await post("/api/workspaces", { name: "Synthetic Next Church", audience: "church" })).tenantId;
+  const api = `/api/workspaces/${tenant}`, root = `/workspaces/${tenant}`;
+  const person = (await post(`${api}/contacts`, { name: "Synthetic Donor" })).id;
+  const project = (await post(`${api}/campaigns`, { name: "Harbour outreach", type: "conference" }, { "Idempotency-Key": randomUUID() })).id;
+  const form = (await post(`${api}/crm/forms`, { template: "prayer", destination: { type: "people" } })).id;
+  const event = randomUUID(), startsAt = new Date(Date.now() + 7 * 86_400_000), endsAt = new Date(startsAt.getTime() + 3_600_000);
+  expect((await page.request.put(`${api}/events/${event}`, { headers: { origin }, data: { version: 0, title: "Harbour evening", timeZone: "UTC", startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString() } })).ok()).toBe(true);
+  const menu = page.locator("[data-next-step]").filter({ visible: true }), sheet = page.getByRole("dialog");
+
+  // Person: the follow-up form opens with the person in it; closing leaves us on the person.
+  await page.goto(`${root}/crm/people/${person}`);
+  await pictures(page, "next-step-person", [1440]);
+  await menu.click();
+  await page.screenshot({ path: `${shots}/next-step-menu-1440.png`, animations: "disabled" });
+  await page.getByRole("menuitem", { name: "Schedule follow-up" }).click();
+  await expect(sheet).toContainText("Synthetic Donor");
+  await page.keyboard.press("Escape");
+  await expect(page).toHaveURL(new RegExp(`${person}$`));
+
+  // Event: a task to prepare is already worded; Volunteers has a way back.
+  await page.goto(`${root}/events/${event}`);
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Add a task to prepare" }).click();
+  await expect(sheet.getByRole("textbox", { name: "Remind me to" })).toHaveValue("Prepare Harbour evening");
+  await sheet.getByRole("button", { name: "Save reminder" }).click();
+  await expect(sheet).toHaveCount(0);
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Assign volunteers" }).click();
+  await expect(page).toHaveURL(/volunteers\?from=/);
+  await page.locator("[data-next-step-back]").click();
+  await expect(page).toHaveURL(new RegExp(`events/${event}$`));
+
+  // Project: a new event already belongs to it.
+  await page.goto(`${root}/campaigns/${project}`);
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Add event" }).click();
+  await expect(sheet.getByLabel("Project")).toHaveValue(project);
+  await pictures(page, "next-step-project-event", [390, 1440]);
+  await page.keyboard.press("Escape");
+
+  // Form: a task named after it.
+  await page.goto(`${root}/crm/forms/${form}`);
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Add a task" }).click();
+  await expect(sheet.getByRole("textbox", { name: "Remind me to" })).toHaveValue(/^Follow up /);
+  await page.keyboard.press("Escape");
+
+  // Gift: thank the donor from the receipt, or open them and come back.
+  const fund = (await post(`${api}/fundraising`, { title: "Harbour fund", goalCents: "100000", currency: "USD" }, { "idempotency-key": randomUUID() })).id;
+  const gift = (await post(`${api}/fundraising/${fund}/gifts`, { amountCents: "2500", giftDate: new Date().toISOString().slice(0, 10), contactId: person, confirmed: true }, { "idempotency-key": randomUUID() })).id;
+  await page.goto(`${root}/giving/gifts/${gift}/receipt`);
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Say thank you" }).click();
+  await expect(sheet.getByRole("textbox", { name: "What to discuss" })).toHaveValue("Thank you for the gift");
+  await expect(sheet).toContainText("Synthetic Donor");
+  await pictures(page, "next-step-gift-thanks", [390, 1440]);
+  await page.keyboard.press("Escape");
+  await menu.click();
+  await page.getByRole("menuitem", { name: "Open donor" }).click();
+  await expect(page).toHaveURL(new RegExp(`people/${person}\\?from=`));
+  await page.getByRole("link", { name: "Back", exact: true }).filter({ visible: true }).click();
+  await expect(page).toHaveURL(new RegExp(`gifts/${gift}/receipt$`));
+});

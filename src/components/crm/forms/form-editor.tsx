@@ -8,6 +8,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { NextStep } from "@/components/next-step/next-step";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -50,15 +51,16 @@ function destinationOf(value: string): FormDestination | null {
  * Drafts autosave. Publish, Unpublish, Copy link and Open call the server's publication endpoint; where the server does not serve hosted
  * forms (production) the controls say so. Editing a published form saves a new draft; the live version stays until the next Publish.
  */
-export function FormEditor({ origin, tenantId, formId, initial, revision, destinations, members, responseCount, publication: initialPublication, unpublishedChanges, hostedAvailable, ministryName, newsletter, initialTab }: { origin: string;
+export function FormEditor({ canAddTask = false, origin, tenantId, formId, initial, revision, destinations, members, responseCount, publication: initialPublication, unpublishedChanges, hostedAvailable, ministryName, newsletter, initialTab }: { origin: string;
   /** Present for a newsletter sign-up form: the same builder with the sign-up settings, a share panel and the counts. */
   newsletter?: NewsletterEditorData; initialTab?: Tab;
-  ministryName?: string; tenantId: string; formId: string; initial: FormDefinition; revision: number; destinations: Destination[]; members: Member[];
+  ministryName?: string; /** "Next step": this member may add tasks. */ canAddTask?: boolean; tenantId: string; formId: string; initial: FormDefinition; revision: number; destinations: Destination[]; members: Member[];
   responseCount: number; publication: Publication | null; unpublishedChanges: boolean;
   /** False when this environment does not serve hosted forms (production); the controls then say so instead of acting. */
   hostedAvailable: boolean;
 }) {
   const t = useTranslations("CrmForms"), tb = useTranslations("CrmForms.bar");
+  const next = useTranslations("NextStep");
   const request = useCrmRequest();
   const [history, setHistory] = useState(() => startHistory(initial)), form = history.present;
   const signup = Boolean(newsletter);
@@ -157,6 +159,7 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
       <nav aria-label={t("breadcrumb")} className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground phone-page:hidden">
         <Link href={signup ? `/workspaces/${tenantId}/newsletter/forms` : `/workspaces/${tenantId}/crm/forms`} className="inline-flex min-h-11 items-center hover:underline">{signup ? t("newsletter.breadcrumb") : t("forms")}</Link><ChevronRight className="size-4" aria-hidden="true" /><span className="truncate font-medium text-foreground">{form.title}</span></nav>
       <div className="flex items-center gap-1">
+        <NextStep tenantId={tenantId} actions={canAddTask ? [{ label: "followUpTask", kind: "reminder", what: next("what.followUp", { name: form.title }) }] : []} className="me-2" />
         <span role="status" className={cn("me-2 inline-flex items-center gap-1 text-xs", shown === "error" || shown === "conflict" ? "text-destructive" : "text-muted-foreground")} data-save-status={shown}>
           {shown === "saving" ? <Loader2 className="size-3 animate-spin" aria-hidden="true" /> : shown === "saved" ? <Check className="size-3" aria-hidden="true" /> : null}{status}</span>
         <Button type="button" variant="ghost" size="icon" className="size-11" disabled={!history.past.length} aria-label={tb("undo")} onClick={() => setHistory(undo)}><Undo2 aria-hidden="true" /></Button>

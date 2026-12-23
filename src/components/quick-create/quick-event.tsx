@@ -22,7 +22,7 @@ const dayAfter = (date: string) => new Date(Date.parse(`${date}T00:00:00Z`) + 86
  * Event: a draft through `PUT .../events/{id}` (version 0), the id made here so a retry is the same event. A place is stored as the location and an https
  * address as the online link. A project (campaign) is linked after the create. Nothing is published.
  */
-export function QuickEvent({ tenantId, canLinkProject, onClose }: { tenantId: string; /** Linking an event to a project needs campaigns:write. */ canLinkProject: boolean; onClose: () => void }) {
+export function QuickEvent({ tenantId, canLinkProject, project: presetProject, onClose }: { tenantId: string; /** "Next step" on a project chooses it already. */ project?: string; /** Linking an event to a project needs campaigns:write. */ canLinkProject: boolean; onClose: () => void }) {
   const t = useTranslations("QuickCreate"), request = useRequest();
   const base = `/api/workspaces/${tenantId}`;
   const [id] = useState(() => crypto.randomUUID()), [slot] = useState(nextSlot), [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
@@ -62,9 +62,9 @@ export function QuickEvent({ tenantId, canLinkProject, onClose }: { tenantId: st
       </div>
       <QuickField id="qe-place" label={t("place")}><Input id="qe-place" name="place" maxLength={240} autoComplete="off" /></QuickField>
       <QuickField id="qe-description" label={t("shortDescription")}><Textarea id="qe-description" name="description" maxLength={4000} /></QuickField>
-      <QuickMore>
+      <QuickMore defaultOpen={presetProject !== undefined}>
         <QuickField id="qe-capacity" label={t("capacity")}><Input id="qe-capacity" name="capacity" type="number" min={1} step={1} inputMode="numeric" /></QuickField>
-        {canLinkProject && projects.length > 0 && <QuickField id="qe-project" label={t("project")}><NativeSelect id="qe-project" name="project" defaultValue="" className="w-full">
+        {canLinkProject && projects.length > 0 && <QuickField id="qe-project" label={t("project")}><NativeSelect id="qe-project" name="project" defaultValue={presetProject ?? ""} key={projects.length} className="w-full">
           <NativeSelectOption value="">{t("noProject")}</NativeSelectOption>{projects.map((project) => <NativeSelectOption key={project.id} value={project.id}>{project.name}</NativeSelectOption>)}
         </NativeSelect></QuickField>}
       </QuickMore>

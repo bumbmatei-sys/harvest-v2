@@ -11168,11 +11168,37 @@
     "title": "Content",
     "search": "Search content…",
     "filter": "Show",
-    "status": { "all": "All", "drafts": "Drafts", "scheduled": "Scheduled", "published": "Published" },
-    "states": { "draft": "Draft", "scheduled": "Scheduled", "sending": "Sending", "published": "Published", "partial": "Partly sent", "failed": "Failed", "cancelled": "Cancelled" },
-    "sources": { "post": "Social post", "email": "Newsletter", "article": "Article" },
-    "columns": { "title": "Title", "type": "Type", "status": "Status", "date": "Date" },
-    "failed": { "post": "Social posts couldn't be loaded.", "email": "Newsletters couldn't be loaded.", "article": "Articles couldn't be loaded." },
+    "status": {
+      "all": "All",
+      "drafts": "Drafts",
+      "scheduled": "Scheduled",
+      "published": "Published"
+    },
+    "states": {
+      "draft": "Draft",
+      "scheduled": "Scheduled",
+      "sending": "Sending",
+      "published": "Published",
+      "partial": "Partly sent",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    },
+    "sources": {
+      "post": "Social post",
+      "email": "Newsletter",
+      "article": "Article"
+    },
+    "columns": {
+      "title": "Title",
+      "type": "Type",
+      "status": "Status",
+      "date": "Date"
+    },
+    "failed": {
+      "post": "Social posts couldn't be loaded.",
+      "email": "Newsletters couldn't be loaded.",
+      "article": "Articles couldn't be loaded."
+    },
     "loadFailed": "The list couldn't be loaded.",
     "retry": "Try again",
     "create": "Create",
@@ -18387,5 +18413,25 @@
     "addDate": "Add",
     "removeDate": "Remove {day}",
     "blockTitle": "Stop invitations from {ministry}?"
+  },
+  "NextStep": {
+    "button": "Next step",
+    "back": "Back",
+    "actions": {
+      "followUp": "Schedule follow-up",
+      "recordGift": "Record gift",
+      "thankYou": "Say thank you",
+      "prepare": "Add a task to prepare",
+      "followUpTask": "Add a task",
+      "addEvent": "Add event",
+      "addFundraiser": "Add fundraiser",
+      "assignVolunteers": "Assign volunteers",
+      "openDonor": "Open donor"
+    },
+    "what": {
+      "prepare": "Prepare {name}",
+      "followUp": "Follow up {name}",
+      "thankYou": "Thank you for the gift"
+    }
   }
 }

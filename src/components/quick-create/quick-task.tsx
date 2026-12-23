@@ -27,7 +27,7 @@ function nextHour(timeZone: string) {
  * what to discuss, when and who owns it; a reminder is a task for the person themself. "How" is kept as the title's first words, as in the reference. Nothing is sent
  * to anyone: no reminder delivery exists, and the sheet says so.
  */
-export function QuickTask({ kind, tenantId, person: preset, onClose }: { kind: "followUp" | "reminder"; tenantId: string; /** The person page's Schedule follow-up fills the person in. */ person?: PickerItem; onClose: () => void }) {
+export function QuickTask({ kind, tenantId, person: preset, what: presetWhat, how: presetHow, onClose }: { kind: "followUp" | "reminder"; tenantId: string; /** "Next step" fills in what it is about. */ what?: string; how?: (typeof methods)[number]; /** The person page's Schedule follow-up fills the person in. */ person?: PickerItem; onClose: () => void }) {
   const t = useTranslations("QuickCreate"), tasks = useTranslations("Tasks"), request = useRequest(), router = useRouter();
   const follow = kind === "followUp", timeZone = useMinistryTimeZone();
   const [members, setMembers] = useState<{ id: string; name: string }[]>([]), [me, setMe] = useState<string | null>(null), [person, setPerson] = useState<PickerItem | null>(preset ?? null), [accountFailed, setAccountFailed] = useState(false), [attempt, setAttempt] = useState(0);
@@ -70,9 +70,9 @@ export function QuickTask({ kind, tenantId, person: preset, onClose }: { kind: "
       </div>
     </QuickField>}
     {follow && <QuickField id="qt-how" label={t("howLabel")}>
-      <NativeSelect id="qt-how" name="how" defaultValue="call" className="w-full">{methods.map((value) => <NativeSelectOption key={value} value={value}>{t(`how.${value}`)}</NativeSelectOption>)}</NativeSelect>
+      <NativeSelect id="qt-how" name="how" defaultValue={presetHow ?? "call"} className="w-full">{methods.map((value) => <NativeSelectOption key={value} value={value}>{t(`how.${value}`)}</NativeSelectOption>)}</NativeSelect>
     </QuickField>}
-    <QuickField id="qt-title" label={follow ? t("whatToDiscuss") : t("remindMeTo")}><Input id="qt-title" name="title" required maxLength={150} autoComplete="off" /></QuickField>
+    <QuickField id="qt-title" label={follow ? t("whatToDiscuss") : t("remindMeTo")}><Input id="qt-title" name="title" required defaultValue={presetWhat?.slice(0, 150)} maxLength={150} autoComplete="off" /></QuickField>
     <div className="grid grid-cols-2 gap-3">
       <QuickField id="qt-date" label={t("date")}><Input id="qt-date" name="date" type="date" required defaultValue={due.date} /></QuickField>
       <QuickField id="qt-time" label={t("time")}><Input id="qt-time" name="time" type="time" required defaultValue={due.time} /></QuickField>

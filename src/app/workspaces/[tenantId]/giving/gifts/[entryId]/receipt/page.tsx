@@ -10,6 +10,8 @@ import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
 import type { GiftReceipt } from "@/lib/manual-giving";
 import { AccessState } from "@/components/access-state";
+import { NextStep } from "@/components/next-step/next-step";
+import { withFrom } from "@/lib/next-step";
 import { ReceiptDocument } from "@/components/giving/receipt-document";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +30,12 @@ export default async function GiftReceiptPage({ params }: { params: Promise<{ te
   if (receipt instanceof AccessError) { if (receipt.status === 404) notFound(); return <AccessState />; }
   const { gift, number, ...rest } = receipt as GiftReceipt;
   const names = await givingNames(db, user, tenantId, workspace.role);
-  return <ReceiptDocument kind="receipt" title={number} date={gift.date} ministry={rest.ministry} donorName={rest.donorName} message={rest.message} footer={rest.footer}
+  const { donorId } = receipt as GiftReceipt, donor = donorId && rest.donorName ? { id: donorId, label: rest.donorName } : null;
+  const thanks = (await getTranslations("NextStep"))("what.thankYou");
+  return <ReceiptDocument extra={donor && <NextStep tenantId={tenantId} actions={[
+    ...can(workspace.role, "tasks:write") ? [{ label: "thankYou" as const, kind: "followUp" as const, person: donor, how: "message" as const, what: thanks }] : [],
+    { label: "openDonor", kind: "person", href: withFrom(`/workspaces/${tenantId}/crm/people/${donor.id}`, `/workspaces/${tenantId}/giving/gifts/${entryId}/receipt`) },
+  ]} />} kind="receipt" title={number} date={gift.date} ministry={rest.ministry} donorName={rest.donorName} message={rest.message} footer={rest.footer}
     sections={[{ number, currency: gift.currency, totalCents: gift.amountCents, entries: [gift] }]} names={{ campaigns: names.campaigns, fundraising: names.fundraising }}
     pdfHref={`/api/workspaces/${tenantId}/giving/gifts/${entryId}/receipt?format=pdf`} back={{ href: `/workspaces/${tenantId}/giving/gifts`, label: t("receipt.backToGifts") }}
     footerHref={`/workspaces/${tenantId}/giving/receipt-settings`} />;

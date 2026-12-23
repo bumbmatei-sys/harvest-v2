@@ -6,6 +6,8 @@ import { orNotFound, requireEvents, serverNow } from "@/server/event-page";
 import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
 import { AccessState } from "@/components/access-state";
+import { getTranslations } from "next-intl/server";
+import { withFrom, type NextStepAction } from "@/lib/next-step";
 import { EventForm } from "@/components/events/event-form";
 import { fieldsOf } from "@/lib/event-form";
 import type { EventItem } from "@/lib/event-view";
@@ -19,6 +21,12 @@ export default async function EditEventPage({ params }: { params: Promise<{ tena
   if (!workspace || !can(workspace.role, "communities:manage")) return <AccessState />;
   const event = await orNotFound(getEvent(getDb(), session.user.id, tenantId, eventId)) as EventItem;
   const link = await eventJoinLink(getDb(), session.user.id, tenantId, eventId, true).catch((error: unknown) => { if (error instanceof AccessError && error.status === 404) return null; throw error; });
-  return <EventForm tenantId={tenantId} eventId={eventId} initial={event} initialFields={fieldsOf(event, link?.url ?? "")} listHref={`/workspaces/${tenantId}/events`}
+  const what = (await getTranslations("NextStep"))("what.prepare", { name: event.title });
+  const here = `/workspaces/${tenantId}/events/${eventId}`;
+  const nextSteps: NextStepAction[] = event.status === "cancelled" ? [] : [
+    ...can(workspace.role, "tasks:write") ? [{ label: "prepare" as const, kind: "reminder" as const, what }] : [],
+    ...can(workspace.role, "volunteers:manage") ? [{ label: "assignVolunteers" as const, kind: "volunteers" as const, href: withFrom(`/workspaces/${tenantId}/volunteers`, here) }] : [],
+  ];
+  return <EventForm nextSteps={nextSteps} tenantId={tenantId} eventId={eventId} initial={event} initialFields={fieldsOf(event, link?.url ?? "")} listHref={`/workspaces/${tenantId}/events`}
     rosterHref={`/workspaces/${tenantId}/events/${eventId}/roster`} now={serverNow()} />;
 }

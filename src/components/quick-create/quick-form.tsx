@@ -36,8 +36,8 @@ export function QuickField({ id, label, optional, children }: { id: string; labe
 }
 
 /** The rarely used fields, folded. Hidden rather than removed, so what was typed there is still sent. */
-export function QuickMore({ children }: { children: React.ReactNode }) {
-  const t = useTranslations("QuickCreate"), [open, setOpen] = React.useState(false);
+export function QuickMore({ children, defaultOpen = false }: { children: React.ReactNode; /** Open from the start, when something in it was filled in for the person. */ defaultOpen?: boolean }) {
+  const t = useTranslations("QuickCreate"), [open, setOpen] = React.useState(defaultOpen);
   return <>
     <Button type="button" variant="ghost" className="min-h-11 justify-start px-0 text-sm" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
       {t("moreDetails")}{open ? <ChevronUp aria-hidden="true" className="size-4" /> : <ChevronDown aria-hidden="true" className="size-4" />}

@@ -23,6 +23,7 @@ import { RecordBackLink, RecordGrid, RecordHeader } from "@/components/crm/recor
 import { FollowUpConsent } from "@/components/connect-admin/follow-up-consent";
 import { FollowUpCaseActions } from "@/components/connect-admin/follow-up-case-actions";
 import { FollowUpTimeline } from "@/components/connect-admin/follow-up-timeline";
+import { NextStep } from "@/components/next-step/next-step";
 import { ReferChurchButton } from "@/components/church-referrals/refer-church-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -65,6 +66,7 @@ export default async function FollowUpCasePage({ params }: { params: Promise<{ t
   return <div className="space-y-4">
     <RecordHeader back={<RecordBackLink href={back} label={t("backToQueue")} />}>
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3"><h1 className="text-2xl font-semibold tracking-tight">{reference}</h1><StatusBadge tone={followUpTone(item.state)} label={t(`states.${item.state}`)} dot /></div>
+      {can(workspace.role, "tasks:write") && <NextStep tenantId={tenantId} actions={[{ label: "followUpTask", kind: "reminder", what: (await getTranslations("NextStep"))("what.followUp", { name: reference }) }]} />}
       {/* HC-18: refer the person to a linked church; their consent is recorded in the dialog, the case grants nothing (the referral route decides). */}
       {syntheticReferralsEnabled() && can(workspace.role, "followup:work") && <ReferChurchButton tenantId={tenantId} variant="outline" />}
     </RecordHeader>

@@ -35,10 +35,10 @@ export type ReceiptSection = { number: string; currency: string; totalCents: str
  * date, the ministry's name and address, method and reference) beside the summary card (one total per currency), then the lines table and the donor
  * card, then the ministry's message and editable footer. Print hides everything but the document (globals.css `[data-print-document]`).
  */
-export function ReceiptDocument({ kind, title, date, ministry, donorName, sections, message, footer, pdfHref, back, footerHref, names }: {
+export function ReceiptDocument({ kind, title, date, ministry, donorName, sections, message, footer, pdfHref, back, footerHref, names, extra }: {
   kind: "receipt" | "statement"; title: string; date: string | null; ministry: ReceiptMinistry; donorName: string | null; sections: ReceiptSection[];
   message: string; footer: string; pdfHref: string; back: { href: string; label: string }; footerHref: string | null;
-  names: GivingNames;
+  names: GivingNames; /** Actions that belong to this gift, beside Print. */ extra?: React.ReactNode;
 }) {
   const t = useTranslations("ManualGiving"), format = useFormatter(), locale = useLocale();
   const destination = (entry: GivingEntry) => givingDestination(entry, names) ?? t("general");
@@ -57,6 +57,7 @@ export function ReceiptDocument({ kind, title, date, ministry, donorName, sectio
           </Link>
         </Button>
         <div className="flex flex-wrap gap-2 max-lg:w-full max-lg:[&>*]:min-h-11 max-lg:[&>*]:flex-1">
+          {extra}
           {footerHref && <Button asChild variant="ghost">
             <Link href={footerHref}>
               <Pencil />

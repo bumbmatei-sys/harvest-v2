@@ -8,6 +8,8 @@ import { getCampaign } from "@/server/campaigns";
 import { pageSession } from "@/server/page-session";
 import { noteRecentOpen } from "@/server/recent-open";
 import { getWorkspace } from "@/server/workspaces";
+import { NextStep } from "@/components/next-step/next-step";
+import { eventsEnabled } from "@/server/events-mode";
 import { AccessError, can } from "@/server/permissions";
 import { getChecklist } from "@/server/campaign-checklist";
 import { getCampaignOverview } from "@/server/campaign-overview";
@@ -155,6 +157,10 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
   const percent = allTasks.length ? Math.round((tasksDone / allTasks.length) * 100) : 0;
   return <div className="space-y-4">
     <Button variant="link" asChild className="h-auto min-h-11 px-0 text-muted-foreground max-lg:hidden lg:min-h-0"><Link href={`/workspaces/${tenantId}/campaigns`}><ArrowLeft className="size-4" aria-hidden="true" />{t("backToCampaigns")}</Link></Button>
+    {!archived && workspace && <div className="flex justify-end"><NextStep tenantId={tenantId} actions={[
+      ...eventsEnabled() && can(workspace.role, "communities:manage") ? [{ label: "addEvent" as const, kind: "event" as const, project: can(workspace.role, "campaigns:write") ? campaignId : undefined }] : [],
+      ...fundraisingEnabled() && can(workspace.role, "fundraising:manage") ? [{ label: "addFundraiser" as const, kind: "fundraiser" as const, project: campaignId }] : [],
+    ]} /></div>}
     <ProjectOptions tenantId={tenantId} campaignId={campaignId} status={campaign.status} canChangeStatus={canActivate} teamEnabled={team !== null} backHref={`/workspaces/${tenantId}/campaigns`} />
     <ProjectSummaryCard name={campaign.name} type={t(`types.${campaign.type}`)} status={t(`statuses.${campaign.status}`)} activeLabel={t("statuses.active")} done={tasksDone} total={allTasks.length}
       progressLabel={project("tasksProgressLong", { done: tasksDone, total: allTasks.length, percent })} people={teamPeople.slice(0, 4).map((person) => person.name || initials(null))}
