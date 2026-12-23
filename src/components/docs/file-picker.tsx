@@ -7,6 +7,7 @@ import { uploadCatalogFile } from "@/components/catalog/catalog-file-picker";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { coverMimes } from "@/lib/forum";
+import { hasHiddenData } from "@/lib/public-picture";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useRequest } from "@/hooks/use-request";
 
@@ -24,10 +25,28 @@ export function FilePicker({ open, onOpenChange, tenantId, title, imagesOnly = f
   useEffect(() => { opening.current += 1; }, [open]);
   function change(next: boolean) { if (!next) { opening.current += 1; setBusy(false); setError(""); } onOpenChange(next); }
   async function choose(file: FileRow) { const e = await onPick(file); if (typeof e === "string" && e) setError(e); else change(false); }
+  /** A picture from Files is chosen for a public place: one that still carries notes is copied without them, and the copy is chosen. */
+  async function chooseStored(file: FileRow) {
+    if (!imagesOnly) { await choose(file); return; }
+    setError(""); setBusy(true);
+    const mine = opening.current;
+    let chosen: File;
+    try {
+      const link = await request<{ url: string }>(`/api/workspaces/${tenantId}/files/${file.id}/download`, { method: "GET" });
+      if (!link.ok) throw new Error();
+      const response = await fetch(link.data.url);
+      if (!response.ok) throw new Error();
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (mine !== opening.current) { setBusy(false); return; }
+      if (!hasHiddenData(bytes)) { setBusy(false); await choose(file); return; }
+      chosen = new File([bytes], file.name, { type: file.mime });
+    } catch { if (mine === opening.current) { setBusy(false); setError(t("unreadable")); } return; }
+    await upload(chosen);
+  }
   async function upload(file: File) {
     setError(""); setBusy(true);
     const mine = opening.current;
-    const outcome = await uploadCatalogFile(request, tenantId, file, { accept: coverMimes, onStage: () => undefined, onProgress: () => undefined });
+    const outcome = await uploadCatalogFile(request, tenantId, file, { accept: coverMimes, publicPicture: true, onStage: () => undefined, onProgress: () => undefined });
     if (mine !== opening.current) { setBusy(false); return; }
     if (input.current) input.current.value = "";
     setBusy(false);
@@ -51,7 +70,7 @@ export function FilePicker({ open, onOpenChange, tenantId, title, imagesOnly = f
     </>}
     {rows === null ? <p className="text-sm text-muted-foreground">{t("loading")}</p> : rows.length === 0
       ? <div className="space-y-2 text-sm text-muted-foreground"><p>{imagesOnly ? t("noImages") : t("noFiles")}</p><Link href={`/workspaces/${tenantId}/files`} className="inline-flex min-h-11 items-center text-foreground underline underline-offset-2">{t("openStorage")}</Link></div>
-      : <ul className="space-y-1">{rows.map((f) => <li key={f.id}><button type="button" className="flex min-h-11 w-full items-center gap-3 rounded-md px-2 text-start text-sm hover:bg-accent" disabled={busy} onClick={() => void choose(f)}>
+      : <ul className="space-y-1">{rows.map((f) => <li key={f.id}><button type="button" className="flex min-h-11 w-full items-center gap-3 rounded-md px-2 text-start text-sm hover:bg-accent" disabled={busy} onClick={() => void chooseStored(f)}>
         {f.mime.startsWith("image/") ? <ImageIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /> : <FileIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}<span className="min-w-0 truncate">{f.name}</span></button></li>)}</ul>}
   </DialogContent></Dialog>;
 }

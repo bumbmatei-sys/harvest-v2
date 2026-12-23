@@ -4,7 +4,6 @@ import { requestError } from "@/i18n/errors";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { putFile, PutError, type PutGrant } from "@/lib/put-file";
-import { withoutHiddenData } from "@/lib/public-picture";
 import { FILE_MIME_TYPES, MAX_FILE_SIZE, uploadInput } from "@/lib/files";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -47,13 +46,12 @@ export function UploadControl({ tenantId, canUpload }: { tenantId: string; canUp
     event.preventDefault();
     const form = event.currentTarget;
     const data = new FormData(form);
-    let file = data.get("file");
+    const file = data.get("file");
     if (!(file instanceof File) || !file.size || file.size > MAX_FILE_SIZE || !FILE_MIME_TYPES.includes(file.type as typeof FILE_MIME_TYPES[number])) {
       setMessage(""); setError(t("chooseAJPEGPNGWebPPDFOrText")); return;
     }
     setPhase(t("preparingUpload")); setError(""); setMessage(""); setProgress(0); setRetryId(null);
     try {
-      file = await withoutHiddenData(file as File);
       const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
       const checksum = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
       const input = uploadInput.parse({ name: file.name, mime: file.type, size: file.size, checksum, visibility: data.get("visibility") });

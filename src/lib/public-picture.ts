@@ -31,3 +31,33 @@ export async function withoutHiddenData(file: File): Promise<File> {
     return new File([out], name, { type: out.type });
   } finally { bitmap.close(); }
 }
+
+/** Whether a stored picture still carries notes a camera or editor wrote (EXIF, XMP, comments, text chunks). Unknown layouts count as carrying them. */
+export function hasHiddenData(bytes: Uint8Array): boolean {
+  const word = (at: number, length: number) => String.fromCharCode(...bytes.subarray(at, at + length));
+  const long = (at: number, little: boolean) => new DataView(bytes.buffer, bytes.byteOffset).getUint32(at, little);
+  if (bytes[0] === 0xff && bytes[1] === 0xd8) {
+    for (let at = 2; at + 4 <= bytes.length;) {
+      if (bytes[at] !== 0xff) return true;
+      const marker = bytes[at + 1];
+      // From the start of the scan on there is only picture data.
+      if (marker === 0xda) return false;
+      if (marker === 0xfe || marker === 0xe1 || marker === 0xed) return true;
+      at += 2 + ((bytes[at + 2] << 8) | bytes[at + 3]);
+    }
+    return true;
+  }
+  if (word(1, 3) === "PNG") {
+    for (let at = 8; at + 12 <= bytes.length; at += 12 + long(at, false)) if (["eXIf", "tEXt", "iTXt", "zTXt", "tIME"].includes(word(at + 4, 4))) return true;
+    return false;
+  }
+  if (word(0, 4) === "RIFF" && word(8, 4) === "WEBP") {
+    for (let at = 12; at + 8 <= bytes.length;) {
+      if (["EXIF", "XMP "].includes(word(at, 4))) return true;
+      const size = long(at + 4, true);
+      at += 8 + size + (size % 2);
+    }
+    return false;
+  }
+  return true;
+}

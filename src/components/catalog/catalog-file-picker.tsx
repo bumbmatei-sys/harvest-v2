@@ -28,13 +28,13 @@ export type UploadOutcome = { ok: true; id: string; status: CatalogFile["status"
  * Shared by the download files, the lesson files and the cover image (which passes the image types as `accept`).
  */
 export async function uploadCatalogFile(request: Requester, tenantId: string, chosen: File,
-  { accept = FILE_MIME_TYPES, onStage, onProgress }: { accept?: readonly string[]; onStage: (stage: UploadStage) => void; onProgress: (value: number) => void }): Promise<UploadOutcome> {
+  { accept = FILE_MIME_TYPES, publicPicture = false, onStage, onProgress }: { accept?: readonly string[]; /** A picture meant to be shown publicly: it is re-encoded on the device first. Other files are stored as they are. */ publicPicture?: boolean; onStage: (stage: UploadStage) => void; onProgress: (value: number) => void }): Promise<UploadOutcome> {
   if (!accept.includes(chosen.type) || chosen.size < 1 || chosen.size > MAX_FILE_SIZE) return { ok: false, problem: "type" };
   const base = `/api/workspaces/${tenantId}/files`;
   onStage("preparing"); onProgress(0);
   try {
-    let file: File;
-    try { file = await withoutHiddenData(chosen); } catch { return { ok: false, problem: "type" }; }
+    let file = chosen;
+    if (publicPicture) { try { file = await withoutHiddenData(chosen); } catch { return { ok: false, problem: "type" }; } }
     const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
     const checksum = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
     const parsed = uploadInput.safeParse({ name: file.name, mime: file.type, size: file.size, checksum, visibility: "private" });
