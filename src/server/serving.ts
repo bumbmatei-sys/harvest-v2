@@ -35,7 +35,7 @@ const changeInput = z.strictObject({ action: z.enum(["resend", "withdraw"]), id:
 export const respondInput = z.strictObject({ id: uuid, action: z.enum(["accept", "decline", "block"]), adult: z.boolean().default(false) });
 export const servingChangeInput = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("leave"), ministryId: uuid, roleId: uuid }),
-  z.strictObject({ action: z.enum(["decline", "withdraw"]), ministryId: uuid, slotId: uuid }),
+  z.strictObject({ action: z.enum(["confirm", "decline", "withdraw"]), ministryId: uuid, slotId: uuid }),
   z.strictObject({ action: z.enum(["away", "available"]), ministryId: uuid, date: z.iso.date() }),
 ]);
 
@@ -167,7 +167,7 @@ export type ServingShift = { slotId: string; title: string; startsAt: string; en
 export type ServingMine = {
   invitations: { id: string; ministryId: string; ministryName: string; timeZone: string; team: string; invitedBy: string; expiresAt: string; shifts: ServingShift[] }[];
   ministries: { ministryId: string; ministryName: string; timeZone: string; member: boolean; teams: { roleId: string; name: string }[];
-    shifts: (ServingShift & { assignmentId: string; roleId: string; team: string; declineRequested: boolean })[]; unavailable: string[] }[];
+    shifts: (ServingShift & { assignmentId: string; roleId: string; team: string; declineRequested: boolean; confirmed: boolean; timeChanged: boolean; serviceId: string | null })[]; unavailable: string[] }[];
 };
 
 /** The signed-in person's own serving in every ministry, and the invitations waiting for their verified address. */
@@ -191,4 +191,15 @@ export async function changeOwnServing(db: Database, userId: string, raw: unknow
     sql`select public.serving_change(${input.ministryId}::uuid, ${input.action}, ${target}::uuid, ${date}::date) as result`)).rows[0].result.outcome);
   if (outcome !== "ok") throw missing();
   return { ok: true };
+}
+
+export type VolunteerService = { title: string; startsAt: string; arriveMinutes: number | null; timeZone: string;
+  parts: { kind: "song" | "reading" | "message" | "prayer" | "other"; title: string; minutes: number; who: string; songKey: string | null; note: string; mine: boolean }[];
+  teams: { team: string; mine: boolean; names: string[]; count: number }[] };
+/** One shared service, for someone on its team: everyone else gets the same neutral answer as for one that does not exist. */
+export async function serviceForVolunteer(db: Database, userId: string, ministryId: string, serviceId: string): Promise<VolunteerService> {
+  const found = await withUser(db, userId, async (tx) => (await tx.execute<{ result: VolunteerService | null }>(
+    sql`select public.service_for_volunteer(${uuid.parse(ministryId)}::uuid, ${uuid.parse(serviceId)}::uuid) as result`)).rows[0].result);
+  if (!found) throw missing();
+  return found;
 }

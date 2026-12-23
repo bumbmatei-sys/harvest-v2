@@ -130,9 +130,11 @@ test("Services: plan an order, move parts, keep it as a saved order and start th
 
   // A team: add it, ask someone, and the service can't go while they are on it.
   const me = ((await (await page.request.get(`/api/workspaces/${tenant}/volunteers?from=2027-01-01&to=2027-01-31`)).json()) as { roles: { id: string; name: string }[] }).roles.find((role) => role.name === "Worship")!;
-  const members = (await (await page.request.get(`/api/workspaces/${tenant}/members`)).json()) as { userId: string }[] | { members: { userId: string }[] };
-  const userId = (Array.isArray(members) ? members : members.members)[0]!.userId;
+  const userId = ((await (await page.request.get("/api/auth/get-session")).json()) as { user: { id: string } }).user.id;
   expect((await page.request.post(`/api/workspaces/${tenant}/volunteers`, { headers: { origin }, data: { action: "volunteer", roleId: me.id, userId, startDate: "2026-12-01" } })).ok()).toBe(true);
+  // The order again, so the team and the volunteer see a full service.
+  const full = parts.map(([kind, title, minutes]) => ({ kind: kind.toLowerCase(), title, minutes: Number(minutes), who: kind === "Song" ? "Worship team" : "", roleId: kind === "Song" ? me.id : null, songKey: kind === "Song" ? "G" : null, note: "", noteShared: false }));
+  expect((await page.request.put(`/api/workspaces/${tenant}/services/${id}`, { headers: { origin }, data: { version: (await stored()).service.version, title: "Sunday service", startsAt: "2027-01-10T09:00:00.000Z", arriveMinutes: 45, parts: full } })).ok()).toBe(true);
   await page.goto(url);
   await page.locator("[data-service-add-team]").click();
   await page.getByRole("button", { name: "Worship", exact: true }).click();
@@ -142,6 +144,19 @@ test("Services: plan an order, move parts, keep it as a saved order and start th
   await expect(slot.locator("[data-service-person]")).toContainText("Pastor Grace");
   await expect(slot.locator("[data-service-person]")).toContainText("Asked");
   await shoot(page, "team");
+  // Share: what the team sees is what was shared; the pastor, who is also on the team, hears nothing about their own share.
+  await page.locator("[data-service-share]").locator("visible=true").click();
+  await expect(page.locator("[data-service-told]")).toHaveText("Shared.");
+  await expect(page.locator("[data-service-share]").locator("visible=true")).toBeDisabled();
+  await page.goto("/account/serving");
+  await page.getByTestId("serving-row").first().click();
+  await page.getByRole("button", { name: "I'll be there" }).click();
+  await expect(page.getByText("You're coming")).toBeVisible();
+  await page.locator("[data-serving-order]").click();
+  const order = page.locator("[data-serving-service]");
+  await expect(order.locator("[data-serving-service-team=\"Worship\"]")).toContainText("Pastor Grace");
+  await shoot(page, "volunteer", async () => { await page.getByTestId("serving-row").first().click(); await page.locator("[data-serving-order]").click(); await expect(order).toBeVisible(); }, "[data-serving-service]");
+  await page.goto(url);
   await page.locator("[data-service-menu]").locator("visible=true").click();
   await page.getByRole("button", { name: "Delete service" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete service" }).click();

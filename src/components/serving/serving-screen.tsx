@@ -17,12 +17,14 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useRequest } from "@/hooks/use-request";
+import { ServiceOrder } from "@/components/serving/service-order";
 import { conflictKey, type RosterWarning } from "@/lib/volunteer-roster-ui";
 import { notify } from "@/lib/toast";
 import type { listPersonalServing } from "@/server/personal-serving";
 
 type Times = { startsAt: string; endsAt: string };
-type Shift = Omit<Awaited<ReturnType<typeof listPersonalServing>>[number], keyof Times> & Times;
+type Shift = Omit<Awaited<ReturnType<typeof listPersonalServing>>[number], keyof Times> & Times
+  & { /** Set once the service it belongs to is shared with its team. */ serviceId: string | null; confirmed: boolean; timeChanged: boolean };
 
 /**
  * Serving (missing-screens reference, Personal → Serving): only the person's own shifts from their ministries' volunteer rosters (founder, 22 Dec 2026: no
@@ -34,6 +36,7 @@ export function ServingScreen({ shifts, intro }: { shifts: Shift[]; /** What wai
   const roster = useTranslations("Volunteers");
   // The shift the sheet shows stays on screen (with its message) even when a refresh takes it off the list.
   const [picked, setPicked] = useState<Shift | null>(null);
+  const answers = useTranslations("ServingInvites");
   const t = useTranslations("MyServing"), shell = useTranslations("ComponentsAppShell"), format = useFormatter();
   const [folded, setFolded] = useState({ coming: false, past: false });
   const [filter, setFilter] = useState<"all" | "weekend">("all"), [text, setText] = useState(""), [openId, setOpenId] = useState<string | null>(null);
@@ -46,7 +49,7 @@ export function ServingScreen({ shifts, intro }: { shifts: Shift[]; /** What wai
   const shown = shifts.filter(matches);
   const coming = shown.filter((shift) => shift.status !== "recent"), past = shown.filter((shift) => shift.status === "recent").reverse();
   const assigned = shifts.find((shift) => shift.id === openId) ?? null;
-  const current = assigned ?? (openId ? picked : null);
+  const current = assigned && picked?.id === assigned.id ? { ...assigned, confirmed: assigned.confirmed || picked.confirmed } : assigned ?? (openId ? picked : null);
   // A shift on now says only its times: the date is today, and the row has its Now badge.
   const when = (shift: Shift) => shift.status === "ongoing"
     ? t("onNow", { ministry: shift.ministryName, time: t("timeRange", { start: time(shift.startsAt, shift.timeZone), end: time(shift.endsAt, shift.timeZone) }) })
@@ -63,6 +66,13 @@ export function ServingScreen({ shifts, intro }: { shifts: Shift[]; /** What wai
     if (warning) notify.info(roster("warned", { warning: roster(`warnings.${warning}`) })); else notify.success(t("requestSent"));
     setOpenId(null); router.refresh();
   }
+  async function confirm(shift: Shift) {
+    setBusy(true); setError("");
+    const result = await request("/api/account/serving/invitations", { method: "PUT", body: { action: "confirm", ministryId: shift.ministryId, slotId: shift.slotId } });
+    setBusy(false);
+    if (!result.ok) { setError(result.error); return; }
+    setPicked({ ...shift, confirmed: true, timeChanged: false }); router.refresh();
+  }
   const tile = phoneAppPresentation("serving");
   // The Home's foldable group (chevron and divider); an empty list says why inside it, so search, chips and heading stay on screen.
   const list = (id: "coming" | "past", title: string, rows: (Shift)[]) => <HomeGroup id={`serving-${id}`} title={title} open={!folded[id]} onOpenChange={(open) => setFolded((now) => ({ ...now, [id]: !open }))}>
@@ -70,7 +80,7 @@ export function ServingScreen({ shifts, intro }: { shifts: Shift[]; /** What wai
       className="pe-0" buttonClassName="min-h-14 items-center gap-3 px-0 py-2" nameClassName="text-sm font-medium" buttonProps={{ "data-testid": "serving-row", "data-status": status }}
       avatar={<AppTile app={tile} />} name={shift.roleName}
       preview={<span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">{when(shift)}</span>}
-      end={<span className="flex items-center gap-1.5">{status === "ongoing" && <Badge variant="secondary" className="h-5 rounded-full px-2 text-xs">{t("now")}</Badge>}<ChevronRight className="text-muted-foreground size-4" aria-hidden="true" /></span>} />; })}</ul>}
+      end={<span className="flex items-center gap-1.5">{shift.serviceId && shift.timeChanged && !shift.confirmed && !shift.pending && <Badge variant="secondary" className="h-5 rounded-full px-2 text-xs">{answers("timeChanged")}</Badge>}{status === "ongoing" && <Badge variant="secondary" className="h-5 rounded-full px-2 text-xs">{t("now")}</Badge>}<ChevronRight className="text-muted-foreground size-4" aria-hidden="true" /></span>} />; })}</ul>}
   </HomeGroup>;
   const chips = (["all", "weekend"] as const).map((id) => ({ id, label: t(`chips.${id}`), active: filter === id, onSelect: () => setFilter(id) }));
   // The list screens' header (founder rule), as on Discover: the search sits in the band under the title, the chips under it.
@@ -103,6 +113,12 @@ export function ServingScreen({ shifts, intro }: { shifts: Shift[]; /** What wai
           </div>
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
           {assigned?.pending && <p role="status" className="text-muted-foreground text-sm">{assigned.pending === "swap" ? t("swapPending") : t("declinePending")}</p>}
+          {current.serviceId && <>
+            {current.timeChanged && !current.confirmed && <p role="status" className="text-sm font-semibold">{answers("timeChanged")}</p>}
+            {current.confirmed && <p role="status" className="text-sm font-semibold">{answers("coming")}</p>}
+            {assigned && assigned.status === "upcoming" && !current.confirmed && <Button type="button" disabled={busy} className="h-12 w-full rounded-[13px] text-sm font-semibold" onClick={() => void confirm(assigned)}>{answers("beThere")}</Button>}
+            <ServiceOrder ministryId={current.ministryId} serviceId={current.serviceId} />
+          </>}
           {assigned && assigned.status === "upcoming" && !assigned.pending && <ConfirmDialog trigger={<Button type="button" variant="secondary" disabled={busy} className="h-12 w-full rounded-[13px] text-sm font-semibold">{t("cantServe")}</Button>}
             title={t("cantServeTitle")} description={t("cantServeDescription")} confirmLabel={t("cantServeConfirm")} cancelLabel={t("cancel")} onConfirm={() => change(assigned)} />}
         </div>

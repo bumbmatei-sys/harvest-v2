@@ -17,14 +17,14 @@ const card = "overflow-hidden rounded-2xl border bg-card shadow-soft";
 
 export function ServiceTeamSection({ tenantId, serviceId, title, team, times, onBeforeChange }: {
   tenantId: string; serviceId: string; title: string; team: ServiceTeam; /** When a team is asked to be there and until when. */ times: { startsAt: string; endsAt: string };
-  /** Waits for the order to be saved, so a new shift takes the saved name and time. */ onBeforeChange: () => Promise<void> }) {
+  /** Waits for the order to be saved, so a new shift takes the saved name and time. */ onBeforeChange: () => Promise<boolean> }) {
   const t = useTranslations("Services"), common = useTranslations("ComponentsAppShell"), request = useRequest(), router = useRouter();
   const [adding, setAdding] = useState(false), [asking, setAsking] = useState<string | null>(null), [person, setPerson] = useState<{ slotId: string; id: string; name: string } | null>(null);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
 
   async function change(body: object) {
     setBusy(true); setError("");
-    await onBeforeChange();
+    if (!(await onBeforeChange())) { setBusy(false); return false; }
     const result = await request<{ warnings?: ("unavailable" | "double_booked")[] }>(`/api/workspaces/${tenantId}/volunteers`, { method: "POST", body });
     setBusy(false);
     if (!result.ok) { setError(result.error); return false; }

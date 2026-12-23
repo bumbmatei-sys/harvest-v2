@@ -1,12 +1,12 @@
 /** Harvest-owned composition of the shared builder header and autosave, phone drawer, colour tiles, dnd-kit (already used by the builder) and installed shadcn parts (drawings approved 23 Dec 2026, U03-15). No new kit code. */
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowDown, ArrowUp, Ellipsis, GripVertical, Minus, Plus, Repeat, Settings2, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Send, Ellipsis, GripVertical, Minus, Plus, Repeat, Settings2, Trash2 } from "lucide-react";
 import { BuilderHeader, builderFields, builderMainButton } from "@/components/builder/builder-phone";
 import { useAutosave } from "@/components/builder/use-autosave";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -20,6 +20,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useRequest } from "@/hooks/use-request";
+import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { partKinds, partTimes, type PartKind, type ServicePart } from "@/lib/service-order";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -40,38 +41,59 @@ const stored = (draft: Draft) => ({ title: draft.title, startsAt: draft.startsAt
 function PartRow({ part, time, onOpen }: { part: Part; time: string; onOpen: () => void }) {
   const t = useTranslations("Services");
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: part.key });
-  // The title has the line to itself; minutes, who and key are under it.
-  const detail = [t("minutes", { count: part.minutes }), part.who, part.songKey ? t("inKey", { key: part.songKey }) : ""].filter(Boolean).join(", ");
+  // Minutes stand on the right, before the handle; the line under the title is who and key.
+  const detail = [part.who, part.songKey ? t("inKey", { key: part.songKey }) : ""].filter(Boolean).join(", ");
   return <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} data-service-part=""
-    className={cn("flex min-h-16 items-center gap-2 border-b border-[var(--hv-row-line)] bg-card ps-3 last:border-b-0", isDragging && "relative z-10 shadow-lg")}>
-    <button type="button" onClick={onOpen} className="flex min-h-16 min-w-0 flex-1 items-center gap-3 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-      <span className="w-[4.5rem] shrink-0 whitespace-nowrap text-sm font-semibold tabular-nums text-muted-foreground" data-service-part-time="">{time}</span>
+    className={cn("flex min-h-16 items-center gap-1 border-b border-[var(--hv-row-line)] bg-card ps-3 last:border-b-0 lg:gap-2", isDragging && "relative z-10 shadow-lg")}>
+    <button type="button" onClick={onOpen} className="flex min-h-16 min-w-0 flex-1 items-center gap-2 py-2.5 text-start lg:gap-3 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+      <span className="w-16 shrink-0 whitespace-nowrap lg:w-[4.5rem] text-sm font-semibold tabular-nums text-muted-foreground" data-service-part-time="">{time}</span>
       <AppTile app={partLook[part.kind]} className="size-9" />
-      <span className="min-w-0 flex-1"><span className="line-clamp-2 text-[15px] font-medium break-words">{part.title}</span><span className="block truncate text-xs text-muted-foreground">{detail}</span></span>
+      <span className="min-w-0 flex-1"><span className="line-clamp-2 text-[15px] font-medium break-words">{part.title}</span>{detail && <span className="block truncate text-xs text-muted-foreground">{detail}</span>}</span>
+      <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground">{t("minutes", { count: part.minutes })}</span>
     </button>
     <button ref={setActivatorNodeRef} type="button" {...attributes} {...listeners} aria-label={t("drag", { title: part.title })} className="flex size-11 shrink-0 touch-none items-center justify-center rounded-md text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><GripVertical aria-hidden="true" className="size-4" /></button>
   </li>;
 }
 
 /** One service's order: every part's time is worked out from the start and the minutes above it, so moving or changing one moves all after it. */
-export function ServiceEditor({ tenantId, service, roles, team }: { tenantId: string; service: ServiceRecord; roles: { id: string; name: string }[]; team: ServiceTeam }) {
+export function ServiceEditor({ tenantId, service, roles, team }: { tenantId: string; service: ServiceRecord; roles: { id: string; name: string; archived: boolean }[]; team: ServiceTeam }) {
   const t = useTranslations("Services"), common = useTranslations("ComponentsAppShell"), time = useServiceTime(), request = useRequest(), router = useRouter();
   const counter = useRef(0);
   const initial = (): Draft => ({ title: service.title, startsAt: service.startsAt, arriveMinutes: service.arriveMinutes, parts: service.parts.map((part, index) => ({ ...part, key: `p${index}` })) });
   const [draft, setDraft] = useState<Draft>(initial), [savedText, setSavedText] = useState(() => JSON.stringify(stored(initial())));
   const version = useRef(service.version);
   const [conflict, setConflict] = useState(false), [error, setError] = useState("");
-  const [editing, setEditing] = useState<{ part: Part; fresh: boolean } | null>(null), [panel, setPanel] = useState<"menu" | "details" | "order" | null>(null);
+  // Sharing: the version the team sees, and what the last share said about who heard.
+  const [sharedVersion, setSharedVersion] = useState(service.sharedAt ? service.sharedVersion : null), [current, setCurrent] = useState(service.version), [sharing, setSharing] = useState(false), [told, setTold] = useState("");
+  const [editing, setEditing] = useState<{ part: Part; was: Part; fresh: boolean } | null>(null), [details, setDetails] = useState<Omit<Draft, "parts" | "startsAt"> & { starts: string }>({ title: "", arriveMinutes: null, starts: "" }), [panel, setPanel] = useState<"menu" | "details" | "order" | null>(null);
   const [orderName, setOrderName] = useState(""), [confirming, setConfirming] = useState(false);
   const base = `/workspaces/${tenantId}/services`, endpoint = `/api/workspaces/${tenantId}/services/${service.id}`;
 
   const value = stored(draft), dirty = JSON.stringify(value) !== savedText;
-  const autosave = useAutosave({ value, dirty, enabled: !conflict && value.title.trim() !== "", save: async (next) => {
+  const latest = useRef(value), savedRef = useRef(savedText);
+  useEffect(() => { latest.current = value; savedRef.current = savedText; });
+  const store = async (next: typeof value) => {
     const result = await request<{ version: number }>(endpoint, { method: "PUT", body: { ...next, version: version.current } });
     if (!result.ok) { if (result.status === 409) setConflict(true); setError(result.error); return false; }
-    version.current = result.data.version; setSavedText(JSON.stringify(next)); setError("");
+    version.current = result.data.version; setCurrent(result.data.version); setTold(""); savedRef.current = JSON.stringify(next); setSavedText(savedRef.current); setError("");
     return true;
-  } });
+  };
+  const autosave = useAutosave({ value, dirty, enabled: !conflict && value.title.trim() !== "", save: store });
+  const { destination, setDestination, leave } = useUnsavedChangesGuard(dirty || autosave.saving);
+  // A page brought back from the router's memory (Back, then Forward) may hold an old order: read it again as the editor opens.
+  const untouched = useRef(true);
+  useEffect(() => { untouched.current = JSON.stringify(stored(initial())) === JSON.stringify(value); });
+  useEffect(() => {
+    let cancelled = false;
+    void request<{ service: ServiceRecord }>(endpoint, { method: "GET" }).then((result) => {
+      if (cancelled || !result.ok || result.data.service.version <= version.current || !untouched.current) return;
+      const now = result.data.service, next: Draft = { title: now.title, startsAt: now.startsAt, arriveMinutes: now.arriveMinutes, parts: now.parts.map((part, index) => ({ ...part, key: `r${index}` })) };
+      version.current = now.version; setCurrent(now.version); setSharedVersion(now.sharedAt ? now.sharedVersion : null); setDraft(next); setSavedText(JSON.stringify(stored(next)));
+    });
+    return () => { cancelled = true; };
+    // Once, as the editor opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const { starts, ends } = partTimes(draft.startsAt, draft.parts);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const set = (next: Partial<Draft>) => setDraft((current) => ({ ...current, ...next }));
@@ -80,26 +102,55 @@ export function ServiceEditor({ tenantId, service, roles, team }: { tenantId: st
     if (!over || active.id === over.id) return;
     move(draft.parts.findIndex((part) => part.key === active.id), draft.parts.findIndex((part) => part.key === over.id));
   }
-  const add = () => setEditing({ fresh: true, part: { ...blank("song"), key: `n${++counter.current}` } });
+  const openPart = (part: Part, fresh: boolean) => setEditing({ part, was: part, fresh });
+  const add = () => openPart({ ...blank("song"), key: `n${++counter.current}` }, true);
   const change = (next: Partial<Part>) => setEditing((current) => current && { ...current, part: { ...current.part, ...next } });
-  /** A part in its drawer joins the list only when it has a title; an existing one changes as the drawer is closed. */
-  function keep() {
-    if (!editing) return;
-    const part = { ...editing.part, title: editing.part.title.trim(), who: editing.part.who.trim(), songKey: editing.part.kind === "song" ? editing.part.songKey?.trim() || null : null, note: editing.part.note.trim() };
-    if (part.title) set({ parts: editing.fresh ? [...draft.parts, part] : draft.parts.map((other) => other.key === part.key ? part : other) });
-    setEditing(null);
+  const tidy = (part: Part): Part => ({ ...part, title: part.title.trim(), who: part.who.trim(), songKey: part.kind === "song" ? part.songKey?.trim() || null : null, note: part.note.trim() });
+  /** The list with the drawer's part in it (an emptied title keeps the old one out of it). */
+  function kept() {
+    if (!editing) return draft.parts;
+    const part = tidy(editing.part);
+    if (!part.title) return draft.parts;
+    return editing.fresh ? [...draft.parts, part] : draft.parts.map((other) => other.key === part.key ? part : other);
   }
+  /** Only the drawer's own button keeps what was typed; closing it any other way discards (it asks first when there is something to lose). */
+  function keep() { set({ parts: kept() }); setEditing(null); }
+  function shift(by: 1 | -1) { set({ parts: arrayMove(kept(), position, position + by) }); setEditing(null); }
   function remove(part: Part) {
-    const before = draft.parts;
-    set({ parts: before.filter((other) => other.key !== part.key) });
+    const at = draft.parts.findIndex((other) => other.key === part.key), removed = draft.parts[at]!;
+    set({ parts: draft.parts.filter((other) => other.key !== part.key) });
     setEditing(null);
-    notify.success(t("removed"), { action: { label: t("undo"), onClick: () => set({ parts: before }) } });
+    // Undo puts this one part back into the list as it is by then.
+    notify.success(t("removed"), { action: { label: t("undo"), onClick: () => setDraft((current) => current.parts.some((other) => other.key === removed.key) ? current
+      : { ...current, parts: [...current.parts.slice(0, at), removed, ...current.parts.slice(at)] }) } });
+  }
+  /** What is on the screen is stored before anything is made from the server's copy; false when it could not be. */
+  async function saveNow() {
+    await autosave.settle();
+    const now = latest.current;
+    return JSON.stringify(now) === savedRef.current || await store(now);
   }
   async function saveOrder() {
-    await autosave.settle();
+    setError("");
+    if (!(await saveNow())) return;
     const result = await request(`/api/workspaces/${tenantId}/service-orders`, { method: "POST", body: { name: orderName.trim(), serviceId: service.id } });
     if (!result.ok) { setError(result.error); return; }
     setPanel(null); notify.success(t("orderSaved"));
+  }
+  async function share() {
+    setSharing(true); setError("");
+    if (!(await saveNow())) { setSharing(false); return; }
+    const result = await request<{ notified: number; others: string[] }>(`${endpoint}/share`, { method: "POST", body: { version: version.current } });
+    setSharing(false);
+    if (!result.ok) { setError(result.error); return; }
+    setSharedVersion(version.current);
+    setTold([t("notified", { count: result.data.notified }), result.data.others.length ? t("seesUnderServing", { names: result.data.others.join(", "), count: result.data.others.length }) : ""].filter(Boolean).join(" "));
+  }
+  function openDetails() { setDetails({ title: draft.title, arriveMinutes: draft.arriveMinutes, starts: toZonedInput(draft.startsAt, time.zone) }); setPanel("details"); }
+  const detailsDirty = panel === "details" && (details.title !== draft.title || details.arriveMinutes !== draft.arriveMinutes || details.starts !== toZonedInput(draft.startsAt, time.zone));
+  function keepDetails() {
+    set({ title: details.title, arriveMinutes: details.arriveMinutes, startsAt: (details.starts !== toZonedInput(draft.startsAt, time.zone) && fromZonedInput(details.starts, time.zone)) || draft.startsAt });
+    setPanel(null);
   }
   async function destroy() {
     const result = await request(endpoint, { method: "DELETE" });
@@ -109,16 +160,20 @@ export function ServiceEditor({ tenantId, service, roles, team }: { tenantId: st
 
   const position = editing ? draft.parts.findIndex((part) => part.key === editing.part.key) : -1;
   const savedNote = autosave.saving ? t("saving") : dirty ? "" : t("saved");
-  const date = <span className="shrink-0">{time.day(draft.startsAt, { day: "numeric", month: "long" })}</span>;
+  const date = <span className={cn("shrink-0", savedNote && "after:ms-1.5 after:content-['·']")}>{time.day(draft.startsAt, { day: "numeric", month: "long" })}</span>;
   const more = <PhoneRoundButton label={t("more")} onClick={() => setPanel("menu")} data-service-menu=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton>;
+  const upToDate = sharedVersion === current && !dirty;
+  const shareButton = (className: string) => <Button type="button" data-round="" className={className} disabled={sharing || upToDate || conflict} onClick={() => void share()} data-service-share="">
+    {upToDate ? <><Check aria-hidden="true" />{t("shared")}</> : <><Send aria-hidden="true" />{t(sharedVersion === null ? "share" : "shareChanges")}</>}</Button>;
   const addButton = <button type="button" onClick={add} disabled={draft.parts.length >= 100} data-service-add="" className="flex min-h-13 w-full items-center gap-3 border-t border-[var(--hv-row-line)] px-4 text-start text-sm font-semibold text-[var(--hv-blue)] outline-none first:border-t-0 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 disabled:opacity-45 dark:text-[color-mix(in_srgb,var(--hv-blue)_55%,var(--foreground))]"><Plus aria-hidden="true" className="size-5" />{t("addPart")}</button>;
 
-  return <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-3 pb-10 lg:max-w-6xl lg:p-6" data-phone-fullscreen="" data-builder-screen="" data-service-editor="">
+  return <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-3 pb-28 lg:max-w-6xl lg:p-6 lg:pb-10" data-phone-fullscreen="" data-builder-screen="" data-service-editor="">
     <div className="contents lg:hidden"><BuilderHeader title={draft.title} status={date} savedNote={savedNote} backHref={base} menu={more} onRetry={autosave.failed ? autosave.retry : undefined} /></div>
     <div className="hidden items-center justify-between gap-3 lg:flex">
-      <div className="min-w-0"><h1 className="truncate text-2xl font-bold tracking-tight">{draft.title}</h1><p className="flex gap-3 text-sm text-muted-foreground">{date}<span role="status">{savedNote}</span></p></div>
-      {more}
+      <div className="min-w-0"><h1 className="truncate text-2xl font-bold tracking-tight">{draft.title}</h1><p className="flex gap-1.5 text-sm text-muted-foreground">{date}<span role="status">{savedNote}</span></p></div>
+      <div className="flex shrink-0 items-center gap-2">{more}{shareButton("h-11 rounded-full px-6 text-[15px] font-semibold")}</div>
     </div>
+    {told && <p role="status" className="rounded-2xl border px-4 py-3 text-sm" data-service-told="">{told}</p>}
     {conflict ? <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-4 text-sm"><span>{t("changedElsewhere")}</span><Button type="button" data-round="" className="min-h-11" onClick={() => window.location.reload()}>{t("reload")}</Button></div>
       : error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-6">
@@ -127,18 +182,20 @@ export function ServiceEditor({ tenantId, service, roles, team }: { tenantId: st
     <div className={card}>
       <DndContext id="service-order" sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}>
         <SortableContext items={draft.parts.map((part) => part.key)} strategy={verticalListSortingStrategy}>
-          <ol aria-label={t("order")}>{draft.parts.map((part, index) => <PartRow key={part.key} part={part} time={time.clock(starts[index]!)} onOpen={() => setEditing({ part, fresh: false })} />)}</ol>
+          <ol aria-label={t("order")}>{draft.parts.map((part, index) => <PartRow key={part.key} part={part} time={time.clock(starts[index]!)} onOpen={() => openPart(part, false)} />)}</ol>
         </SortableContext>
       </DndContext>
       {addButton}
     </div>
     </div>
-    <ServiceTeamSection tenantId={tenantId} serviceId={service.id} title={draft.title} team={team} onBeforeChange={() => autosave.settle()}
+    <ServiceTeamSection tenantId={tenantId} serviceId={service.id} title={draft.title} team={team} onBeforeChange={saveNow}
       times={{ startsAt: new Date(Date.parse(draft.startsAt) - (draft.arriveMinutes ?? 0) * 60_000).toISOString(), endsAt: new Date(Math.max(new Date(ends).getTime(), Date.parse(draft.startsAt) + 15 * 60_000)).toISOString() }} />
     </div>
 
-    <PhoneSheet open={Boolean(editing)} onOpenChange={(open) => { if (!open) { if (editing?.fresh) setEditing(null); else keep(); } }}>
-      {editing && <PhoneSheetContent fit title={editing.fresh ? t("addPart") : t("editPart")} closeLabel={common("phoneBack")} className="max-h-[94dvh] overflow-y-auto" data-service-part-drawer="">
+    <div className="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--hv-row-line)] bg-background px-4 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))] lg:hidden">{shareButton(builderMainButton)}</div>
+
+    <PhoneSheet open={Boolean(editing)} onOpenChange={(open) => { if (!open) setEditing(null); }}>
+      {editing && <PhoneSheetContent fit title={editing.fresh ? t("addPart") : t("editPart")} closeLabel={common("phoneBack")} className="max-h-[94dvh] overflow-y-auto" data-service-part-drawer="" dirty={JSON.stringify(editing.part) !== JSON.stringify(editing.was)}>
         <form className={cn("flex flex-col gap-2.5 pt-1 [&_[data-slot=label]]:gap-1.5", builderFields)} onSubmit={(event) => { event.preventDefault(); keep(); }}>
           <div role="radiogroup" aria-label={t("kind")} className="grid grid-cols-5 gap-1.5">
             {partKinds.map((kind) => <button key={kind} type="button" role="radio" aria-checked={editing.part.kind === kind} onClick={() => change({ kind })}
@@ -157,19 +214,19 @@ export function ServiceEditor({ tenantId, service, roles, team }: { tenantId: st
           <Label className="flex flex-col items-stretch gap-2">{t("who")}<Input value={editing.part.who} maxLength={120} onChange={(event) => change({ who: event.target.value })} /></Label>
           {(roles.length > 0 || editing.part.kind === "song") && <div className="flex gap-3">
             {roles.length > 0 && <Label className="flex min-w-0 flex-1 flex-col items-stretch gap-2 [&>div]:w-full">{t("team")}<NativeSelect value={editing.part.roleId ?? ""} onChange={(event) => change({ roleId: event.target.value || null })}>
-              <NativeSelectOption value="">{t("noTeam")}</NativeSelectOption>{roles.map((role) => <NativeSelectOption key={role.id} value={role.id}>{role.name}</NativeSelectOption>)}
+              <NativeSelectOption value="">{t("noTeam")}</NativeSelectOption>{roles.filter((role) => !role.archived || editing.part.roleId === role.id).map((role) => <NativeSelectOption key={role.id} value={role.id}>{role.archived ? t("archivedTeam", { name: role.name }) : role.name}</NativeSelectOption>)}
             </NativeSelect></Label>}
             {editing.part.kind === "song" && <Label className={cn("flex flex-col items-stretch gap-2", roles.length > 0 ? "w-24" : "flex-1")}>{t("songKey")}<Input value={editing.part.songKey ?? ""} maxLength={8} onChange={(event) => change({ songKey: event.target.value })} /></Label>}
           </div>}
           <Label className="flex flex-col items-stretch gap-2">{t("note")}<Textarea rows={2} className="min-h-16 resize-none" value={editing.part.note} maxLength={2000} onChange={(event) => change({ note: event.target.value })} /></Label>
           <Label className="flex min-h-11 items-center justify-between gap-3">{t("teamCanSee")}<Switch checked={editing.part.noteShared} onCheckedChange={(noteShared) => change({ noteShared })} /></Label>
-          {!editing.fresh && <div className="grid grid-cols-3 gap-2" data-service-part-actions="">
-            <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2" disabled={position <= 0} onClick={() => { move(position, position - 1); setEditing(null); }}><ArrowUp aria-hidden="true" />{t("moveUp")}</Button>
-            <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2" disabled={position === draft.parts.length - 1} onClick={() => { move(position, position + 1); setEditing(null); }}><ArrowDown aria-hidden="true" />{t("moveDown")}</Button>
+          {!editing.fresh && <div className="grid grid-cols-3 gap-2 lg:mb-2" data-service-part-actions="">
+            <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2" disabled={position <= 0} onClick={() => shift(-1)}><ArrowUp aria-hidden="true" />{t("moveUp")}</Button>
+            <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2" disabled={position === draft.parts.length - 1} onClick={() => shift(1)}><ArrowDown aria-hidden="true" />{t("moveDown")}</Button>
             <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2 text-destructive" onClick={() => remove(editing.part)}><Trash2 aria-hidden="true" />{t("removePart")}</Button>
           </div>}
           {/* Only the main button stays in view; everything else scrolls above it. */}
-          <div className="sticky bottom-0 -mb-2 bg-[var(--hv-sheet)] pt-1 pb-2">
+          <div className="sticky bottom-0 -mb-2 bg-[var(--hv-sheet)] pt-1 pb-2 before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-5 before:bg-[linear-gradient(transparent,var(--hv-sheet))]">
             <Button type="submit" data-round="" className={builderMainButton} disabled={!editing.part.title.trim()}>{editing.fresh ? t("addToService") : t("done")}</Button>
           </div>
         </form>
@@ -177,24 +234,26 @@ export function ServiceEditor({ tenantId, service, roles, team }: { tenantId: st
     </PhoneSheet>
 
     <PhoneSheet open={panel !== null} onOpenChange={(open) => { if (!open) setPanel(null); }}>
-      {panel && <PhoneSheetContent fit title={panel === "details" ? t("details") : panel === "order" ? t("saveAsOrder") : t("title")} closeLabel={common("phoneBack")} className="overflow-y-auto">
+      {panel && <PhoneSheetContent fit title={panel === "details" ? t("details") : panel === "order" ? t("saveAsOrder") : draft.title} closeLabel={common("phoneBack")} className="overflow-y-auto" dirty={detailsDirty || (panel === "order" && orderName !== draft.title)}>
         {panel === "menu" && <div className="flex flex-col">
-          <button type="button" className={phoneSheetOption} onClick={() => setPanel("details")}><Settings2 aria-hidden="true" />{t("details")}</button>
+          <button type="button" className={phoneSheetOption} onClick={openDetails}><Settings2 aria-hidden="true" />{t("details")}</button>
           {draft.parts.length > 0 && <button type="button" className={phoneSheetOption} onClick={() => { setOrderName(draft.title); setPanel("order"); }}><Repeat aria-hidden="true" />{t("saveAsOrder")}</button>}
           <button type="button" className={cn(phoneSheetOption, "text-destructive")} onClick={() => { setPanel(null); setConfirming(true); }}><Trash2 aria-hidden="true" />{t("delete")}</button>
         </div>}
-        {panel === "details" && <form className={cn("flex flex-col gap-4 pt-1", builderFields)} onSubmit={(event) => { event.preventDefault(); setPanel(null); }}>
-          <Label className="flex flex-col items-stretch gap-2">{t("name")}<Input value={draft.title} maxLength={120} onChange={(event) => set({ title: event.target.value })} /></Label>
-          <Label className="flex flex-col items-stretch gap-2">{t("starts")}<Input type="datetime-local" defaultValue={toZonedInput(draft.startsAt, time.zone)} onChange={(event) => { const startsAt = fromZonedInput(event.target.value, time.zone); if (startsAt) set({ startsAt }); }} /></Label>
-          <Label className="flex flex-col items-stretch gap-2">{t("arriveBefore")}<Input type="number" inputMode="numeric" min={0} max={600} value={draft.arriveMinutes ?? ""} onChange={(event) => set({ arriveMinutes: event.target.value === "" ? null : Math.min(600, Math.max(0, Math.round(Number(event.target.value)))) })} /></Label>
-          <Button type="submit" data-round="" className={builderMainButton} disabled={!draft.title.trim()}>{t("done")}</Button>
+        {panel === "details" && <form className={cn("flex flex-col gap-4 pt-1", builderFields)} onSubmit={(event) => { event.preventDefault(); keepDetails(); }}>
+          <Label className="flex flex-col items-stretch gap-2">{t("name")}<Input value={details.title} maxLength={120} onChange={(event) => setDetails({ ...details, title: event.target.value })} /></Label>
+          <Label className="flex flex-col items-stretch gap-2">{t("starts")}<Input type="datetime-local" value={details.starts} onChange={(event) => setDetails({ ...details, starts: event.target.value })} /></Label>
+          <Label className="flex flex-col items-stretch gap-2">{t("arriveBefore")}<Input type="number" inputMode="numeric" min={0} max={600} value={details.arriveMinutes ?? ""} onChange={(event) => setDetails({ ...details, arriveMinutes: event.target.value === "" ? null : Math.min(600, Math.max(0, Math.round(Number(event.target.value)))) })} /></Label>
+          <Button type="submit" data-round="" className={builderMainButton} disabled={!details.title.trim()}>{t("done")}</Button>
         </form>}
         {panel === "order" && <form className={cn("flex flex-col gap-4 pt-1", builderFields)} onSubmit={(event) => { event.preventDefault(); if (orderName.trim()) void saveOrder(); }}>
+          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           <Label className="flex flex-col items-stretch gap-2">{t("orderName")}<Input value={orderName} maxLength={120} onChange={(event) => setOrderName(event.target.value)} /></Label>
           <Button type="submit" data-round="" className={builderMainButton} disabled={!orderName.trim()}>{t("saveAsOrder")}</Button>
         </form>}
       </PhoneSheetContent>}
     </PhoneSheet>
+    <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
     <ConfirmDialog open={confirming} onOpenChange={setConfirming} tone="destructive" title={t("deleteTitle")} description={t("deleteBody")} confirmLabel={t("delete")} cancelLabel={t("keep")} onConfirm={destroy} />
   </div>;
 }

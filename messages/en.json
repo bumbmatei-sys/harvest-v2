@@ -18743,36 +18743,24 @@
     "awayDate": "Date you are away",
     "addDate": "Add",
     "removeDate": "Remove {day}",
-    "blockTitle": "Stop invitations from {ministry}?"
+    "blockTitle": "Stop invitations from {ministry}?",
+    "beThere": "I'll be there",
+    "coming": "You're coming",
+    "timeChanged": "Time changed",
+    "order": "Order of service",
+    "yourParts": "Your parts",
+    "allParts": "Everything",
+    "whoServes": "Serving with you",
+    "arriveAt": "Arrive by {time}",
+    "others": "{count, plural, one {# other} other {# others}}",
+    "inKey": "in {key}",
+    "minutes": "{count} min"
   },
   "Accessibility": {
     "step_free": "Step-free entrance",
     "accessible_toilet": "Accessible toilet",
     "hearing_support": "Hearing support",
     "parking": "Parking"
-  },
-  "Builder": {
-    "back": "Back",
-    "preview": "Preview",
-    "drag": "Drag {label} to reorder",
-    "add": "Add",
-    "addNamed": "Add {name}",
-    "more": "Actions for {label}",
-    "needsAttention": "Needs attention",
-    "hidden": "Hidden",
-    "show": "Show",
-    "hide": "Hide",
-    "moveUp": "Move up",
-    "moveDown": "Move down",
-    "remove": "Remove",
-    "removed": "Removed",
-    "moved": "Moved",
-    "hiddenDone": "Hidden",
-    "shownDone": "Shown",
-    "undo": "Undo",
-    "noMatch": "Nothing matches",
-    "ready": "Ready to publish",
-    "retry": "Try again"
   },
   "Services": {
     "title": "Services",
@@ -18858,6 +18846,16 @@
     "warnAway": "Away that day",
     "warnBusy": "Already serving then",
     "personActions": "Actions for {name}",
-    "someone": "Someone"
+    "someone": "Someone",
+    "leaveTitle": "Leave without saving?",
+    "leaveBody": "What you changed here will be lost.",
+    "stay": "Stay",
+    "leave": "Leave",
+    "archivedTeam": "{name} (archived)",
+    "share": "Share with the team",
+    "shareChanges": "Share changes",
+    "shared": "Shared",
+    "notified": "{count, plural, =0 {Shared.} one {Notified 1.} other {Notified #.}}",
+    "seesUnderServing": "{names} {count, plural, one {sees} other {see}} it under Serving."
   }
 }

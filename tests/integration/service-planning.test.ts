@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { partTimes } from "../../src/lib/service-order";
 import { deleteMyAccount } from "../../src/server/account-deletion";
-import { createService, deleteService, getService, listServices, saveService, saveServiceOrder } from "../../src/server/services";
+import { createService, deleteService, shareService, getService, listServices, saveService, saveServiceOrder } from "../../src/server/services";
 import { changeVolunteerRoster } from "../../src/server/volunteer-roster";
+import { changeOwnServing, serviceForVolunteer, servingMine } from "../../src/server/serving";
 import { exportMyData } from "../../src/server/your-data";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
@@ -87,4 +88,56 @@ it("keeps a service's shifts with it: they move with its time, tell the person, 
   await expect(getService(f.db, people.owner, people.tenant, id)).rejects.toMatchObject({ status: 404 });
   // A shift belongs to an event or a service of this ministry, never one that is gone.
   await expect(changeVolunteerRoster(f.db, people.owner, people.tenant, { action: "slot", roleId: role.id, serviceId: id, title: "Late", startsAt: "2027-02-14T09:00:00.000Z", endsAt: "2027-02-14T10:00:00.000Z", needed: 1 })).rejects.toMatchObject({ status: 404 });
+});
+
+it("still names a team that was archived on the part that has it", async () => {
+  const [role] = (await f.admin.query("insert into volunteer_roles (tenant_id, name) values ($1, 'Choir') returning id", [people.tenant])).rows;
+  const { id } = await createService(f.db, people.owner, people.tenant, { title: "With choir", startsAt: "2027-03-07T09:00:00.000Z", from: null });
+  await saveService(f.db, people.owner, people.tenant, id, { version: 1, title: "With choir", startsAt: "2027-03-07T09:00:00.000Z", arriveMinutes: 45,
+    parts: [{ kind: "song", title: "Anthem", minutes: 5, who: "", roleId: role.id, songKey: null, note: "", noteShared: false }] });
+  await f.admin.query("update volunteer_roles set archived = true where id = $1", [role.id]);
+  expect((await getService(f.db, people.owner, people.tenant, id)).roles).toContainEqual({ id: role.id, name: "Choir", archived: true });
+});
+
+it("shows the team only what was shared, asks again when the time moves, and nothing to anyone else", async () => {
+  const start = "2027-04-04T09:00:00.000Z";
+  const { id } = await createService(f.db, people.owner, people.tenant, { title: "Easter", startsAt: start, from: null });
+  const role = await changeVolunteerRoster(f.db, people.owner, people.tenant, { action: "role", name: "Readers" }) as { id: string };
+  await changeVolunteerRoster(f.db, people.owner, people.tenant, { action: "volunteer", roleId: role.id, userId: people.member, startDate: "2026-12-01" });
+  const slot = await changeVolunteerRoster(f.db, people.owner, people.tenant, { action: "slot", roleId: role.id, serviceId: id, title: "Easter", startsAt: "2027-04-04T08:15:00.000Z", endsAt: "2027-04-04T10:00:00.000Z", needed: 3 }) as { id: string };
+  await changeVolunteerRoster(f.db, people.owner, people.tenant, { action: "assign", slotId: slot.id, userId: people.member });
+  const [contact] = (await f.admin.query("insert into contacts (tenant_id, name) values ($1, 'Quiet Person') returning id", [people.tenant])).rows;
+  await changeVolunteerRoster(f.db, people.owner, people.tenant, { action: "volunteer", roleId: role.id, contactId: contact.id, startDate: "2026-12-01" });
+  const [record] = (await f.admin.query("select id from volunteers where contact_id=$1", [contact.id])).rows;
+  await changeVolunteerRoster(f.db, people.owner, people.tenant, { action: "assign", slotId: slot.id, volunteerId: record.id });
+  const fields = { title: "Easter", startsAt: start, arriveMinutes: 45 };
+  const part = (title: string, note: string, noteShared: boolean) => ({ ...song(title, 5), roleId: role.id, note, noteShared });
+  await saveService(f.db, people.owner, people.tenant, id, { ...fields, version: 1, parts: [part("Shared", "Leaders only", false), part("Also", "For the team", true)] });
+  const mine = () => serviceForVolunteer(f.db, people.member, people.tenant, id);
+  await expect(mine()).rejects.toMatchObject({ status: 404 });
+  await expect(shareService(f.db, people.owner, people.tenant, id, { version: 1 })).rejects.toMatchObject({ status: 409 });
+  await expect(shareService(f.db, people.member, people.tenant, id, { version: 2 })).rejects.toMatchObject({ status: 403 });
+  expect(await shareService(f.db, people.owner, people.tenant, id, { version: 2 })).toEqual({ notified: 1, others: [] });
+  await saveService(f.db, people.owner, people.tenant, id, { ...fields, version: 2, parts: [part("A draft", "", false)] });
+  const seen = await mine();
+  expect(seen.parts.map((item) => [item.title, item.note, item.mine])).toEqual([["Shared", "", true], ["Also", "For the team", true]]);
+  const [team] = seen.teams;
+  expect([team!.team, team!.names.length, team!.count]).toEqual(["Readers", 1, 2]);
+  expect(JSON.stringify(seen)).not.toContain("Quiet Person");
+  for (const other of [people.viewer, people.outsider]) await expect(serviceForVolunteer(f.db, other, people.tenant, id)).rejects.toMatchObject({ status: 404 });
+
+  const shift = async () => (await servingMine(f.db, people.member)).ministries.flatMap((item) => item.shifts).find((item) => item.slotId === slot.id)!;
+  expect([(await shift()).serviceId, (await shift()).confirmed]).toEqual([id, false]);
+  await changeOwnServing(f.db, people.member, { action: "confirm", ministryId: people.tenant, slotId: slot.id });
+  expect((await shift()).confirmed).toBe(true);
+  await saveService(f.db, people.owner, people.tenant, id, { ...fields, version: 3, startsAt: "2027-04-04T11:00:00.000Z", parts: [] });
+  expect([(await shift()).confirmed, (await shift()).timeChanged]).toEqual([false, true]);
+  await changeOwnServing(f.db, people.member, { action: "confirm", ministryId: people.tenant, slotId: slot.id });
+  await changeOwnServing(f.db, people.member, { action: "decline", ministryId: people.tenant, slotId: slot.id });
+  expect([(await shift()).confirmed, (await shift()).declineRequested]).toEqual([false, true]);
+  await expect(changeOwnServing(f.db, people.outsider, { action: "confirm", ministryId: people.tenant, slotId: slot.id })).rejects.toMatchObject({ status: 404 });
+  // Taken off the team: nothing of the service is theirs any more.
+  const { rows: [assignment] } = await f.admin.query("select id from volunteer_assignments where slot_id=$1 and user_id=$2", [slot.id, people.member]);
+  await changeVolunteerRoster(f.db, people.owner, people.tenant, { action: "remove", slotId: slot.id, assignmentId: assignment.id });
+  await expect(mine()).rejects.toMatchObject({ status: 404 });
 });

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { CalendarCheck, Ellipsis, HeartHandshake, LogOut, UsersRound, X } from "lucide-react";
 import { useRequest } from "@/hooks/use-request";
+import { ServiceOrder } from "@/components/serving/service-order";
 import { notify } from "@/lib/toast";
 import type { ServingMine } from "@/server/serving";
 import { EmptyState } from "@/components/empty-state";
@@ -142,6 +143,8 @@ function MinistryServing({ ministry, heading, busy, change }: { ministry: Minist
           <ItemTitle className="block w-full truncate">{shift.title}</ItemTitle>
           <ItemDescription className="text-xs tabular-nums">{t("shiftLine", { when: when(shift.startsAt, shift.endsAt, ministry.timeZone), team: shift.team })}</ItemDescription>
           {shift.declineRequested && <Badge variant="outline" className="w-fit">{t("asked")}</Badge>}
+          {shift.serviceId && shift.timeChanged && !shift.declineRequested && <Badge variant="secondary" className="w-fit" data-serving-time-changed="">{t("timeChanged")}</Badge>}
+          {shift.serviceId && shift.confirmed && <Badge variant="secondary" className="w-fit">{t("coming")}</Badge>}
         </ItemContent>
         <ItemActions className="shrink-0">
           <Button variant="outline" size="sm" className="max-lg:min-h-11" disabled={busy}
@@ -150,6 +153,10 @@ function MinistryServing({ ministry, heading, busy, change }: { ministry: Minist
           </Button>
         </ItemActions>
       </Item>
+      {shift.serviceId && <div className="flex flex-wrap gap-2 px-4 pb-3">
+        {!shift.confirmed && <Button size="sm" className="max-lg:min-h-11" disabled={busy} onClick={() => void change("PUT", { action: "confirm", ministryId, slotId: shift.slotId }, t("saved"))}>{t("beThere")}</Button>}
+        <ServiceOrder ministryId={ministryId} serviceId={shift.serviceId} />
+      </div>}
     </li>)}</ul></Card>}
 
     {ministry.teams.length > 0 && <div className="space-y-2">

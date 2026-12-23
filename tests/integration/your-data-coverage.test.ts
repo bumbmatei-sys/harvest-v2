@@ -491,7 +491,7 @@ const tablesWithoutClassifiedUserColumns = [
   "social_inbox_item_labels",
   "social_inbox_labels",
   "social_post_media_grants",
-  "service_parts",
+  "service_parts", "service_shared_parts",
   "volunteer_roles",
   "volunteer_roster_grants",
   "volunteer_slots",

@@ -4,8 +4,8 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 910 |
-| Role matrix | 802 |
+| Explicit API methods | 912 |
+| Role matrix | 804 |
 | Not covered by ministry roles | 108 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
@@ -149,6 +149,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/saved-posts` | GET, PUT | GET, PUT |
 | `/api/account/serving` | GET | GET |
 | `/api/account/serving/invitations` | GET, POST, PUT | GET, POST, PUT |
+| `/api/account/serving/services/[serviceId]` | GET | GET |
 | `/api/auth/[...all]` | GET, POST | — |
 | `/api/bible/books` | GET | — |
 | `/api/bible/chapter` | GET | — |
@@ -708,6 +709,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/service-orders/[orderId]` | DELETE | DELETE |
 | `/api/workspaces/[tenantId]/services` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/services/[serviceId]` | GET, PUT, DELETE | GET, PUT, DELETE |
+| `/api/workspaces/[tenantId]/services/[serviceId]/share` | POST | POST |
 | `/api/workspaces/[tenantId]/social/ads/[...path]` | GET, POST, PATCH, DELETE | GET, POST, PATCH, DELETE |
 | `/api/workspaces/[tenantId]/social/analytics` | GET | GET |
 | `/api/workspaces/[tenantId]/social/analytics/posts/[postId]` | GET | GET |
