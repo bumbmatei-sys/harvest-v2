@@ -21,6 +21,7 @@ import { buildDocument, destinationOf, emptyComposer, mediaMode, ringFor, stateF
 import { mediaKind } from "@/lib/social/media";
 import { acceptsMime, PutError, uploadMedia } from "@/lib/social/media-upload";
 import { notify } from "@/lib/toast";
+import { useUnsavedWords } from "@/lib/unsaved-words";
 import { ComposerPreview } from "@/components/social/composer-preview";
 import { DeliveryResults } from "@/components/social/delivery-results";
 import { DestinationCard } from "@/components/social/destination-card";
@@ -63,18 +64,21 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
 
   // Load a stored draft once its connections are known.
   const loaded = useRef<string | null>(null);
+  const [stored, setStored] = useState<string | null>(null);
   useEffect(() => {
     if (!initialDraftId || data.state !== "ready" || loaded.current === initialDraftId) return;
     loaded.current = initialDraftId;
     void api.draft(initialDraftId).then(({ draft: stored }) => {
       if (stored.status !== "draft") { setError(t("notEditable")); return; }
-      setState(stateFromDocument(stored.document)); setDraft({ id: stored.id, version: stored.version });
+      const next = stateFromDocument(stored.document);
+      setState(next); setDraft({ id: stored.id, version: stored.version }); setStored(JSON.stringify(buildDocument(next, data.connections)));
     }).catch(() => setError(t("draftMissing")));
-  }, [api, data.state, initialDraftId, t]);
+  }, [api, data.state, data.connections, initialDraftId, t]);
 
   const selected = data.connections.filter((connection) => state.connectionIds.includes(connection.id));
   const document = useMemo(() => buildDocument(state, data.connections), [state, data.connections]);
   const documentKey = JSON.stringify(document);
+  useUnsavedWords(stored === null ? !!state.content.trim() || state.attachments.length > 0 : documentKey !== stored);
   useEffect(() => {
     if (data.state !== "ready" || document.connectionIds.length === 0) return;
     const controller = new AbortController();
@@ -139,8 +143,9 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
 
   async function persist() {
     const body = buildDocument(stateRef.current, data.connections);
-    if (!draft) { const created = await api.saveDraft(body); setDraft({ id: created.draft.id, version: created.draft.version }); return { id: created.draft.id, version: created.draft.version }; }
+    if (!draft) { const created = await api.saveDraft(body); setStored(JSON.stringify(body)); setDraft({ id: created.draft.id, version: created.draft.version }); return { id: created.draft.id, version: created.draft.version }; }
     const saved = await api.change(draft.id, { action: "save", version: draft.version, document: body });
+    setStored(JSON.stringify(body));
     setDraft({ id: saved.draft.id, version: saved.draft.version }); return { id: saved.draft.id, version: saved.draft.version };
   }
   async function run(kind: "save" | "schedule" | "publish", work: () => Promise<void>) {
@@ -200,6 +205,16 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   const frame = (body: React.ReactNode) => <div className="min-w-0 space-y-4"><SocialHeader tenantId={tenantId} active="compose" zone={tz} />{body}</div>;
   if (data.state === "unavailable") return frame(<EmptyState icon={ShieldAlert} title={t("unavailableTitle")} description={t("unavailable")} solid />);
   if (data.state === "error") return frame(<Alert variant="destructive" role="alert"><AlertDescription>{t("loadFailed")} <Button type="button" variant="link" onClick={data.reload}>{t("retry")}</Button></AlertDescription></Alert>);
+  // A draft made here (from an event, say) is read, changed and saved before any account is connected.
+  if (data.connections.length === 0 && initialDraftId) return frame(<div className="grid max-w-2xl gap-3" data-draft-only="">
+    {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+    {notice && <p role="status" className="text-sm">{t("savedNotice")}</p>}
+    <Textarea aria-label={t("post")} rows={12} className="field-sizing-content text-base" value={state.content} disabled={!draft} onChange={(event) => setState((current) => ({ ...current, content: event.target.value }))} />
+    <div className="flex flex-wrap gap-2">
+      <Button type="button" variant="outline" className="min-h-11" disabled={!draft || busy !== ""} onClick={saveDraft}><Save aria-hidden="true" />{t("saveDraft")}</Button>
+      <Button asChild className="min-h-11"><SettingsLink section="connections" href={`/workspaces/${tenantId}/social/accounts`}>{t("connectAccount")}</SettingsLink></Button>
+    </div>
+  </div>);
   if (data.connections.length === 0) return frame(<EmptyState icon={ShieldAlert} title={t("noAccounts")} solid action={<Button asChild size="responsive"><SettingsLink section="connections" href={`/workspaces/${tenantId}/social/accounts`}>{t("goToAccounts")}</SettingsLink></Button>} />);
 
   const typeSupported = (type: ComposerState["type"]) => data.connections.some((connection) => connection.availability === "available" && connection.capabilities.postTypes[type] !== "unavailable");

@@ -4,7 +4,7 @@ import type { Database } from "../db/client";
 import { linkedDrafts } from "../db/schema";
 import { message } from "../i18n/messages";
 import { draftPayload, formFromItem } from "../lib/catalog";
-import { applyChanges, asParagraphs, changeParts, oneLine, sourceChanges, type SourceChange } from "../lib/linked-drafts";
+import { applyChanges, asParagraphs, changeParts, maxLines, oneLine, sourceChanges, type SourceChange } from "../lib/linked-drafts";
 import type { RichDoc } from "../lib/rich-text";
 import { getCatalogDraft, updateCatalogItem } from "./free-catalog";
 import { allowedTargets, draftOpens, fingerprint, hashLine, missing, readSource, rememberedLines, sourceLines } from "./linked-drafts";
@@ -20,7 +20,7 @@ import { withTenant } from "./tenancy";
  */
 const uuid = z.uuid();
 const hash = z.string().regex(/^[0-9a-f]{64}$/);
-const lines = z.array(z.object({ part: z.enum(changeParts), hash, also: z.array(hash).max(6).optional() }).strict()).max(1000);
+const lines = z.array(z.object({ part: z.enum(changeParts), hash, also: z.array(hash).max(6).optional() }).strict()).max(maxLines);
 /** What "Undo" puts back, held by the browser: the link's fingerprints and, after new words were used, the draft as it was with the version it must still have. */
 const undoInput = z.object({
   link: z.object({ sourceHash: hash, lines, sourceVersion: z.number().int().nullable(), keptHash: hash.nullable() }).strict(),
@@ -66,7 +66,7 @@ async function plan(db: Database, user: string, tenant: string, link: Link, chan
     const deps = socialRouteDeps(), { draft } = await readDraft(db, user, tenant, link.targetId, deps);
     if (draft.status !== "draft") return null;
     const { blocks, kept, found } = applyChanges<string>(draft.document.content.split("\n"), changes, { textOf: (line) => line, make: (text) => text, isOld, gap: "" });
-    return { version: draft.version, before: draft.document, kept, found, after: { ...draft.document, content: blocks.join("\n").slice(0, 3000) },
+    return { version: draft.version, before: draft.document, kept, found, after: { ...draft.document, content: blocks.join("\n") },
       save: async (document, version) => (await changeDraft(db, user, tenant, link.targetId, { action: "save", version, document }, deps)).draft!.version };
   }
   if (link.targetKind === "newsletter") {
@@ -124,7 +124,7 @@ export async function sourceChange(db: Database, user: string, workspace: string
   const draft = await plan(db, user, tenant, link, changes);
   const shown = changes.map(({ part, now }, index) => ({ part, old: draft?.found[index] ?? null, now, edited: !!draft?.kept[index] }));
   // A removed line the draft no longer has leaves nothing to show.
-  return { seen, editable: !!draft, placeHidden, changes: shown.filter((change) => change.old !== null || change.now !== null) };
+  return { source: link.sourceKind, seen, editable: !!draft, placeHidden, changes: shown.filter((change) => change.old !== null || change.now !== null) };
 }
 
 export async function changeLinkedDraft(db: Database, user: string, workspace: string, raw: unknown) {

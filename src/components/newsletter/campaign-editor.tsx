@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAutosave, type AutosaveResult } from "@/hooks/use-autosave";
+import { useUnsavedWords } from "@/lib/unsaved-words";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Check, ChevronRight, Loader2, LayoutTemplate, Palette, Redo2, Send, Undo2 } from "lucide-react";
@@ -63,6 +64,7 @@ export function CampaignEditor({ tenantId, ministryName, timeZone, campaign, bra
   const version = useRef(campaign.version);
   const [savedJson, setSavedJson] = useState(() => JSON.stringify(isEmailDocument(campaign.content) ? { ...initial, doc: campaign.content } : initial));
   const dirty = JSON.stringify(draft) !== savedJson;
+  useUnsavedWords(dirty);
   const parsed = useMemo(() => emailDocumentSchema.safeParse(draft.doc), [draft.doc]);
   const valid = parsed.success && draft.subject.trim().length > 0 && draft.name.trim().length > 0;
   const checks = useMemo(() => inboxCheck({ subject: draft.subject, preheader: draft.preheader, doc: draft.doc }), [draft.subject, draft.preheader, draft.doc]);

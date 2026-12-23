@@ -6,7 +6,8 @@ import { createBlogPost, getBlogPost, saveBlogPost } from "../../src/server/blog
 import { saveEvent } from "../../src/server/events";
 import { setEventPublicPage } from "../../src/server/public-events";
 import { createCatalogItem, getCatalogDraft } from "../../src/server/free-catalog";
-import { createLinkedDraft, draftOrigins, draftsFrom } from "../../src/server/linked-drafts";
+import { createLinkedDraft, draftOrigins, draftsFrom, rememberedLines, sourceLines } from "../../src/server/linked-drafts";
+import { maxLines } from "../../src/lib/linked-drafts";
 import { changeLinkedDraft, sourceChange } from "../../src/server/linked-draft-changes";
 import { getCampaign } from "../../src/server/newsletter-campaigns/campaigns";
 import { isEmailDocument } from "../../src/lib/email/blocks";
@@ -20,7 +21,7 @@ let article: string;
 const db = () => fixture.db;
 const status = (promise: Promise<unknown>) => promise.then(() => 200, (e: { status?: number; name?: string }) => e.status ?? (e.name === "ZodError" ? 400 : 500));
 const words = (text: string) => ({ type: "doc" as const, content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
-const idIn = (href: string) => href.split(/[=/]/).at(-1)!;
+const idIn = (href: string) => href.replace(/\?step=content$/, "").split(/[=/]/).at(-1)!;
 const make = (target: string, over: Record<string, unknown> = {}, user = people.owner, tenant = people.tenant) =>
   createLinkedDraft(db(), user, tenant, { source: "article", sourceId: article, target, requestId: randomUUID(), ...over });
 const from = () => draftsFrom(db(), people.owner, people.tenant, { source: "article", sourceId: article });
@@ -171,6 +172,23 @@ describe("when the source changes", () => {
     await run.act("undo");
     expect(await document(run.id)).toBe(mine);
     expect((await run.list()).changed).toBe(true);
+  });
+
+  it("never cuts the end of what the person wrote", async () => {
+    const run = await start("social");
+    const mine = (await document(run.id)) + "\n\n" + "word ".repeat(700) + "MY ENDING";
+    await rewrite(run.id, () => mine);
+    await run.change({ location: "The much longer name of the chapel down the road" });
+    await run.act("use");
+    expect((await document(run.id)).endsWith("MY ENDING")).toBe(true);
+    await run.act("undo");
+    expect(await document(run.id)).toBe(mine);
+  });
+
+  it("compares, remembers and undoes by one line limit", () => {
+    const long = { title: "Long", time: null, place: null, text: Array.from({ length: 1500 }, (_, n) => `line ${n}`) };
+    expect(sourceLines(people.tenant, long)).toHaveLength(maxLines);
+    expect(rememberedLines(people.tenant, long)).toHaveLength(maxLines);
   });
 
   it("does not undo over words typed afterwards", async () => {

@@ -20,11 +20,13 @@ export function DraftOrigin({ tenantId, target, targetId, className }: { tenantI
   }, [request, tenantId, target, targetId, round]);
   if (!origins.length) return null;
   return <ul className={className ?? "grid gap-2"} data-draft-origin="">{origins.map((origin) => <li key={origin.id}>
-    <Item size="sm" variant="outline" className="min-h-11 flex-nowrap bg-card">
+    <Item size="sm" variant="outline" className="min-h-11 flex-nowrap bg-card max-lg:border-0 max-lg:bg-transparent max-lg:px-1 max-lg:py-0">
       <Link href={origin.href} prefetch={false} className="flex min-h-11 min-w-0 flex-1 items-center gap-3">
         <ItemMedia className="!translate-y-0 !self-center"><Link2 className="size-4 text-muted-foreground" aria-hidden="true" /></ItemMedia>
-        <ItemContent className="min-w-0 gap-0"><ItemTitle className="w-full"><span className="truncate">{origin.title}</span></ItemTitle>
-          <ItemDescription className="text-xs">{t("from", { source: t(`sources.${origin.source}`) })}</ItemDescription></ItemContent>
+        <ItemContent className="min-w-0 gap-0"><ItemTitle className="w-full max-lg:hidden"><span className="truncate">{origin.title}</span></ItemTitle>
+          <ItemDescription className="text-xs max-lg:hidden">{t("from", { source: t(`sources.${origin.source}`) })}</ItemDescription>
+          {/* A phone has one quiet line. */}
+          <span className="truncate text-xs text-muted-foreground lg:hidden">{t("fromTitle", { title: origin.title })}</span></ItemContent>
       </Link>
       {/* The editor below holds the draft's words: it is loaded again when they change. */}
       {origin.changed && <ItemActions className="shrink-0">

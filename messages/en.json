@@ -5423,6 +5423,8 @@
       "selectHint": "Select to include this account."
     },
     "composer": {
+      "post": "Post",
+      "connectAccount": "Connect an account",
       "title": "Compose",
       "draft": "Draft",
       "stepsLabel": "Sections",
@@ -18682,6 +18684,10 @@
     "used": "New text used",
     "kept": "Draft kept",
     "edited": "Your edit stays",
+    "inDraft": "In your draft",
+    "nowIn": "Now in the {source}",
+    "saveFirst": "Save your changes first",
+    "fromTitle": "From {title}",
     "moved": "It changed meanwhile. Open it again.",
     "placeHidden": "The place is not shown publicly, so it isn't in the draft",
     "parts": {

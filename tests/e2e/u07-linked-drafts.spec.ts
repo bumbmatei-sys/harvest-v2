@@ -47,11 +47,14 @@ for (const width of [390, 1440]) {
     await page.getByRole("menuitem", { name: "Newsletter" }).click();
     await page.waitForURL(/\/newsletter\/campaigns\//);
     const from = page.locator("[data-draft-origin]");
-    await expect(from.getByText("Youth night")).toBeVisible();
+    await expect(from.getByText(/Youth night/).filter({ visible: true })).toBeVisible();
     // The event's words are in the email itself (the preview is below 1024px in a sheet).
     if (width > 1024) await expect(page.frameLocator('iframe[title="Email preview"]').first().locator("body")).toContainText("Bring a friend.");
     await expect(from.getByText("Source changed")).toHaveCount(0);
     const draft = page.url();
+    // The email editor saves itself shortly after it opens; leave only once that is done.
+    await page.waitForTimeout(2_500);
+    await page.waitForLoadState("networkidle");
 
     expect((await page.request.put(url, { headers: { origin }, data: { version: 1, ...event, description: "Bring two friends." } })).ok()).toBe(true);
     await page.goto(draft);
@@ -71,7 +74,7 @@ for (const width of [390, 1440]) {
     await expect(drawer.getByRole("status")).toHaveText("New text used");
     // The editor comes back with the new words, then the event changes once more for the pictures of its own page.
     await drawer.getByRole("button", { name: "Done" }).click();
-    await expect(from.getByText("Youth night")).toBeVisible();
+    await expect(from.getByText(/Youth night/).filter({ visible: true })).toBeVisible();
     await expect(from.getByRole("button", { name: "Source changed" })).toHaveCount(0);
     if (width > 1024) await expect(page.frameLocator('iframe[title="Email preview"]').first().locator("body")).toContainText("Bring two friends.");
     expect((await page.request.put(url, { headers: { origin }, data: { version: 2, ...event, description: "Bring three friends." } })).ok()).toBe(true);
@@ -83,3 +86,39 @@ for (const width of [390, 1440]) {
     expect(errors).toEqual([]);
   });
 }
+
+test("with no connected account a social draft is still there to read, change and save, and unsaved words are not lost", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const id = randomUUID(), url = `/api/workspaces/${tenant}/events/${id}`, start = Date.now() + 3 * 86_400_000;
+  const event = { title: "Youth night", description: "Bring a friend.", timeZone: "Europe/Bucharest", capacity: null, reminderMinutes: null, joinUrl: null,
+    startsAt: new Date(start).toISOString(), endsAt: new Date(start + 5_400_000).toISOString() };
+  expect((await page.request.put(url, { headers: { origin }, data: { version: 0, ...event } })).ok()).toBe(true);
+  const made = await page.request.post(`/api/workspaces/${tenant}/linked-drafts`, { headers: { origin }, data: { source: "event", sourceId: id, target: "social", requestId: randomUUID() } });
+  expect(made.ok()).toBe(true);
+  await page.goto((await made.json()).href as string);
+  const words = page.getByRole("textbox", { name: "Post" });
+  await expect(words).toHaveValue(/Bring a friend\./);
+  await expect(page.getByRole("link", { name: "Connect an account" })).toBeVisible();
+  expect((await page.request.put(url, { headers: { origin }, data: { version: 1, ...event, description: "Bring two friends." } })).ok()).toBe(true);
+  await page.reload();
+  await expect(words).toHaveValue(/Bring a friend\./);
+  await words.fill(`${await words.inputValue()}\n\nMy own ending.`);
+  const changed = page.locator("[data-draft-origin]").getByRole("button", { name: "Source changed" });
+  const drawer = page.locator("[data-source-change]");
+  await changed.click();
+  // Unsaved words come first: nothing that would load the page again is offered over them.
+  await expect(drawer.getByRole("button", { name: "Use the new text" })).toBeDisabled();
+  await expect(drawer.getByText("Save your changes first")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Draft saved." })).toBeVisible();
+  await changed.click();
+  await expect(drawer.getByText("In your draft")).toBeVisible();
+  await expect(drawer.getByText("Now in the event")).toBeVisible();
+  await drawer.getByRole("button", { name: "Use the new text" }).click();
+  await drawer.getByRole("button", { name: "Done" }).click();
+  await expect(words).toHaveValue(/Bring two friends\.[\s\S]*My own ending\./);
+});

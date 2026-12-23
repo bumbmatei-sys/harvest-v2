@@ -29,6 +29,8 @@ export function asParagraphs(source: SourceText, maxBytes: number) {
   return out;
 }
 
+/** The most lines of a source that are remembered, compared and put back: the same for all three. */
+export const maxLines = 1000;
 export const changeParts = ["title", "time", "place", "text"] as const;
 export type ChangePart = (typeof changeParts)[number];
 /**
