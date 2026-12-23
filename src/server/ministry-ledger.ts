@@ -7,7 +7,7 @@ import { budgetCurrencyOf } from "../lib/campaign-budget";
 import { uuidInput } from "../lib/contact-input";
 import { budgetCategories, type BudgetCategory } from "../lib/campaign-budget";
 import { CSV_BOM, CSV_MAX_ROWS, csvLine } from "../lib/csv";
-import { centsInput, fundraisingCurrencies, idempotencyKeyInput, looksLikeAccountNumber } from "../lib/fundraising";
+import { centsInput, fundraisingCurrencies, idempotencyKeyInput, looksLikeAccountNumber, centsText } from "../lib/fundraising";
 import { ledgerAggregates, type LedgerAggregates } from "../lib/ministry-ledger";
 import { audit, changedFields } from "./audit";
 import { workFingerprint } from "./jobs/primitives";
@@ -190,7 +190,7 @@ const isBudgetCategory = (value: string): value is BudgetCategory => (budgetCate
 const categoryName = (value: string) => isBudgetCategory(value) ? message(`Money.categories.${value}`) : value;
 
 /** A ledger row the search text finds: note, category (also by its readable name), currency, amount, fundraiser, and the project's name for a reader of projects. */
-function matches(tenantId: string, q: string, projects: boolean) {
+export function matches(tenantId: string, q: string, projects: boolean) {
   const like = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
   const named = budgetCategories.filter((key) => categoryName(key).toLowerCase().includes(q.toLowerCase()));
   return sql`(note ilike ${like} or category ilike ${like} ${named.length ? sql`or category in (${sql.join(named.map((key) => sql`${key}`), sql`, `)})` : sql.empty()} or currency ilike ${like} or to_char(amount_cents / 100.0, 'FM999999999990.00') like ${like}
@@ -289,11 +289,24 @@ export function exportMinistryLedger(db: Database, userId: string, workspace: st
       order by ${ledgerOrder} limit ${CSV_MAX_ROWS + 1}
     `);
     if (rows.length > CSV_MAX_ROWS) throw new AccessError(413, message("Errors.exportFilterLimit", { max: CSV_MAX_ROWS }));
+    // Names a person can read in place of internal ids, and money as a decimal with its currency in the next column.
+    const names = async (ids: (string | null)[], table: "campaigns" | "fundraising_campaigns", column: "name" | "title") => {
+      const wanted = [...new Set(ids.filter((id): id is string => id !== null))];
+      if (!wanted.length) return new Map<string, string>();
+      const found = await tx.execute<{ id: string; name: string }>(sql`select id::text as id, ${sql.identifier(column)} as name from ${sql.identifier(table)}
+        where tenant_id = ${tenantId} and id in (${sql.join(wanted.map((id) => sql`${id}::uuid`), sql`, `)})`);
+      return new Map(found.rows.map((row) => [row.id, row.name]));
+    };
+    const projects = await names(rows.map((row) => row.campaignId), "campaigns", "name");
+    const fundraisers = await names(rows.map((row) => row.fundraisingId), "fundraising_campaigns", "title");
     const body = CSV_BOM + csvLine([
-      "id", "type", "kind", "date", "category", "campaignId", "fundraisingId", "correctionOf", "currency", "amountCents", "note", "version", "voidedAt",
+      message("Exports.giving.columns.date"), message("Exports.giving.ledger.type"), message("Exports.giving.ledger.kind"), message("Exports.giving.ledger.category"),
+      message("Exports.giving.columns.project"), message("Exports.giving.columns.fundraiser"), message("Exports.giving.columns.amount"), message("Exports.giving.columns.currency"),
+      message("Exports.giving.ledger.note"), message("Exports.giving.ledger.voided"),
     ]) + rows.map((row) => csvLine([
-      row.id, row.type, row.kind, row.date, categoryName(row.category), row.campaignId, row.fundraisingId, row.correctionOf,
-      row.currency, row.amountCents, row.note, row.version, row.voidedAt,
+      row.date, message(`Ledger.types.${row.type}`), message(`Ledger.kinds.${row.kind}`), row.type === "expense" ? categoryName(row.category) : "",
+      row.campaignId ? projects.get(row.campaignId) : "", row.fundraisingId ? fundraisers.get(row.fundraisingId) : "", centsText(row.amountCents), row.currency,
+      row.note, row.voidedAt?.slice(0, 10),
     ])).join("");
     await audit(tx, tenantId, userId, "giving.ledger.export", null, { count: rows.length });
     return body;

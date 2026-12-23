@@ -2561,6 +2561,33 @@
   "Exports": {
     "yes": "Yes",
     "no": "No",
+    "giving": {
+      "anonymous": "Anonymous",
+      "refunded": "Refunded",
+      "corrected": "Corrected",
+      "total": "Total {currency}",
+      "columns": {
+        "date": "Date",
+        "donor": "Donor",
+        "email": "Email",
+        "amount": "Amount",
+        "currency": "Currency",
+        "method": "Method",
+        "reference": "Reference",
+        "project": "Project",
+        "fundraiser": "Fundraiser",
+        "receipt": "Receipt number",
+        "state": "State",
+        "gifts": "Gifts"
+      },
+      "ledger": {
+        "type": "Type",
+        "kind": "Entry",
+        "category": "Category",
+        "note": "Note",
+        "voided": "Voided"
+      }
+    },
     "columns": {
       "name": "Name",
       "email": "Email",
@@ -15473,6 +15500,11 @@
     "cancel": "Cancel"
   },
   "ManualGiving": {
+    "export": {
+      "action": "Export",
+      "gifts": "Export gifts",
+      "year": "Donor totals {year}"
+    },
     "title": "Gifts",
     "listLabel": "Gifts",
     "search": "Search gifts",

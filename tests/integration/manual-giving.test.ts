@@ -5,6 +5,8 @@ import { GET as downloadReceipt } from "../../src/app/api/workspaces/[tenantId]/
 import { deleteMyAccount } from "../../src/server/account-deletion";
 import { createCampaign } from "../../src/server/campaigns";
 import { createContact, eraseContact } from "../../src/server/contacts";
+import { exportDonorYear, exportGifts } from "../../src/server/giving-export";
+import { parseCsv } from "../../src/lib/csv";
 import { changeMemberAccess } from "../../src/server/access";
 import { exportContactForRequest } from "../../src/server/crm-rights-export";
 import { createRightsRequest, updateRightsRequest } from "../../src/server/crm-rights-requests";
@@ -200,4 +202,45 @@ it("anchors quarterly and yearly recurrences and removes a recipient's bell stat
   await deleteMyAccount(db, admin, now, { confirm: "DELETE" }, null, now);
   expect((await notices()).rows).toEqual([]);
   expect((await listGivingRecurrences(db, owner, tenant)).schedules).toContainEqual(expect.objectContaining({ id: quarterly.id }));
+});
+
+it("exports the gifts on screen and one row per donor for a year, for owners and admins only, formula-safe and audited", async () => {
+  const { db } = fixture, { owner, member, viewer, outsider, tenant } = people;
+  const person = await createContact(db, owner, tenant, { name: "=Export Donor", email: "export-donor@example.invalid" });
+  const marked = { fundName: "Export marker", giftDate: "2024-05-01" };
+  const first = await general({ ...marked, contactId: person.id, amountCents: "1250", methodLabel: "Cash", reference: "+ref" });
+  await general({ ...marked, contactId: person.id, amountCents: "300", currency: "EUR" });
+  await general({ ...marked, amountCents: "700" });
+  const refunded = await general({ ...marked, supporterName: "Typed Name", amountCents: "900" });
+  await correctGeneralGift(db, owner, tenant, refunded.id, refund, randomUUID());
+  const number = (await giftReceipt(db, owner, tenant, first.id)).number;
+
+  const rows = async (body: string) => { const parsed = parseCsv(body); if (!parsed.ok) throw new Error(parsed.error); return parsed; };
+  const listed = await rows(await exportGifts(db, owner, tenant, { q: "Export marker" }));
+  expect(listed.headers).toEqual(["Date", "Donor", "Email", "Amount", "Currency", "Method", "Reference", "Project", "Fundraiser", "Receipt number", "State"]);
+  // The refund's own line carries the fund name too, so the search lists it beside the gift it reverses.
+  expect(listed.rows).toEqual(expect.arrayContaining([
+    ["2024-05-01", "'=Export Donor", "export-donor@example.invalid", "12.50", "USD", "Cash", "'+ref", "", "", number, "Recorded"],
+    ["2024-05-01", "Anonymous", "", "7.00", "USD", "", "", "", "", "", "Recorded"],
+    ["2024-05-01", "Typed Name", "", "9.00", "USD", "", "", "", "", "", "Refunded"],
+  ]));
+  expect(listed.rows.filter((row) => row[1] === "Typed Name").map((row) => row[3]).sort()).toEqual(["'-9.00", "9.00"]);
+
+  // The year list counts as the statements do: the refund is dated today, so 2024 still holds the gift and the refund shows in this year.
+  const year = await rows(await exportDonorYear(db, owner, tenant, { year: "2024" }));
+  expect(year.headers).toEqual(["Donor", "Email", "Gifts", "Total EUR", "Total USD"]);
+  expect(year.rows).toEqual([
+    ["'=Export Donor", "export-donor@example.invalid", "2", "3.00", "12.50"],
+    ["Anonymous", "", "1", "", "7.00"],
+    ["Typed Name", "", "1", "", "9.00"],
+  ]);
+  const now = await rows(await exportDonorYear(db, owner, tenant, { year: String(new Date().getUTCFullYear()) }));
+  expect(now.rows).toContainEqual(expect.arrayContaining(["Typed Name", "0", "'-9.00"]));
+  for (const actor of [member, viewer, outsider]) {
+    await expect(exportGifts(db, actor, tenant, {})).rejects.toMatchObject({ status: 403 });
+    await expect(exportDonorYear(db, actor, tenant, { year: "2024" })).rejects.toMatchObject({ status: 403 });
+  }
+  await expect(exportDonorYear(db, owner, tenant, { year: "24" })).rejects.toThrow();
+  const audits = (await fixture.admin.query("select action from audit_logs where tenant_id = $1 and action in ('giving.gifts.export', 'giving.donors.export') order by action", [tenant])).rows;
+  expect(audits.map((row) => row.action)).toEqual(["giving.donors.export", "giving.donors.export", "giving.gifts.export"]);
 });

@@ -552,11 +552,13 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/fundraising/[fundraisingId]/page/cover/uploads/[fileId]/confirm` | POST | POST |
 | `/api/workspaces/[tenantId]/fundraising/[fundraisingId]/pledges` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/fundraising/[fundraisingId]/pledges/[pledgeId]` | PATCH | PATCH |
+| `/api/workspaces/[tenantId]/giving/donor-year-export` | GET | GET |
 | `/api/workspaces/[tenantId]/giving/donors/[contactId]/history` | GET | GET |
 | `/api/workspaces/[tenantId]/giving/donors/[contactId]/statements/[year]` | GET | GET |
 | `/api/workspaces/[tenantId]/giving/gifts` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/giving/gifts/[entryId]/corrections` | POST | POST |
 | `/api/workspaces/[tenantId]/giving/gifts/[entryId]/receipt` | GET | GET |
+| `/api/workspaces/[tenantId]/giving/gifts/export` | GET | GET |
 | `/api/workspaces/[tenantId]/giving/ledger` | GET | GET |
 | `/api/workspaces/[tenantId]/giving/ledger/expenses` | POST | POST |
 | `/api/workspaces/[tenantId]/giving/ledger/expenses/[expenseId]` | PATCH | PATCH |
