@@ -9,7 +9,7 @@ import { cn } from "@/lib/utils";
 
 /** The card that holds rows: its children are `CardRow`s. */
 export function CardRows({ children, className }: { children: ReactNode; className?: string }) {
-  return <Card className={cn("gap-0 py-0", className)}><ul className="divide-y px-4">{children}</ul></Card>;
+  return <Card className={cn("gap-0 border-0 py-0", className)}><ul className="divide-y px-4">{children}</ul></Card>;
 }
 
 /** What a row starts with: a coloured icon, a date, or a small picture. */
