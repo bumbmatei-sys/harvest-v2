@@ -165,7 +165,7 @@
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"]:has(:is([data-slot="input-group"], [data-slot="input"][type="search"]))::before {
     inset: 0; border-radius: 13px; border-color: var(--hv-search-line); background: var(--hv-search); box-shadow: var(--hv-search-shadow); }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"]:has(:focus-visible)::before { border-color: var(--hv-search-focus); box-shadow: 0 0 0 3px var(--hv-search-ring); }
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] :is([data-slot="input-group"], [data-slot="input"][type="search"]) { border-radius: 13px; height: 45px; font-size: 15px; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] :is([data-slot="input-group"], [data-slot="input"][type="search"]) { border-radius: 13px; height: 45px; font-size: 16px; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] input::placeholder { color: var(--hv-search-ph); }
   /* The filter button inside the field and the ••• beside it are plain icons (no circle), 35px wide visually and 44px to tap. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="chips-end"], [data-phone-slot="actions"]) [data-round]::before { border-color: transparent; background: transparent; box-shadow: none; }
@@ -241,6 +241,11 @@
   /* A search with no ••• beside it runs to the right gutter; actions nested in a screen's own row (Calendar's title row) are not beside it. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not(:has(> [data-phone-slot="actions"], > [data-phone-flat] > [data-phone-slot="actions"], > [data-phone-flat] > [data-phone-flat] > [data-phone-slot="actions"])) [data-phone-slot="lead"] { grid-column: 1 / -1; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="lead"], [data-phone-slot="actions"], [data-phone-slot="chips-end"]) { position: sticky; top: calc(var(--phone-list-top, 0px) + 16px); z-index: 6; }
+  /* One header band height (founder's mockup): a tool screen's search sits as close under its title as Home's does, 6px above where the lines above put it. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:has([data-phone-slot="lead"]) :is([data-phone-slot="lead"], [data-phone-slot="actions"], [data-phone-slot="chips-end"]) { margin-top: -6px; top: calc(var(--phone-list-top, 0px) + 10px); }
+  /* Search fields on a phone: 16px text everywhere (under 16px an iPhone zooms the page in) and one gap between the icon and the words. */
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] input[type="search"] { font-size: 16px; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"] [data-slot="input"][type="search"] { padding-left: 40px; }
   :root:not([data-theme="dark"]) :is(.phone-header-curve, [data-unified-phone] [data-phone-list-head]) { --hv-search-fill: var(--card); }
   /* The search: a filled field with no border and a 20px icon. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="lead"]:has(:is([data-slot="input-group"], [data-slot="input"][type="search"]))::before { border-color: transparent; box-shadow: none; background: var(--hv-search-fill, var(--muted)); }
