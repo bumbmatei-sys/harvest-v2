@@ -93,7 +93,7 @@ test("lesson views, the About tab, Scripture and Outline in the editor, and the 
   await expect(reading.locator("[data-course-host]")).toContainText("Grace Church");
 
   // The rail on the landing page and the account pages.
-  for (const [path, current] of [[`/courses/${slug}`, "Library"], ["/account/learning", "Library"], ["/account/notes", "Library"], ["/account/communities", "Communities"]] as const) {
+  for (const [path, current] of [[`/courses/${slug}`, "Library"], ["/account/learning", "Library"], ["/account/notes", "Notes"], ["/account/communities", "Communities"]] as const) {
     await learner.goto(path);
     await expect(learner.getByRole("navigation", { name: "Harvest" }).getByRole("link", { name: current })).toHaveAttribute("aria-current", "page");
   }

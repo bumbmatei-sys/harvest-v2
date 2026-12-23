@@ -21,12 +21,20 @@ function DropdownMenuPortal({
   )
 }
 
+/** The name of the control last pressed to open a menu: iPhones do not focus a tapped button, so the focused element cannot title the phone sheet. */
+let pressed = ""
+
 function DropdownMenuTrigger({
+  onPointerDown,
+  onKeyDown,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Trigger>) {
+  const remember = (element: Element) => { pressed = element.getAttribute("aria-label") ?? element.textContent?.trim() ?? "" }
   return (
     <DropdownMenuPrimitive.Trigger
       data-slot="dropdown-menu-trigger"
+      onPointerDown={(event) => { remember(event.currentTarget); onPointerDown?.(event) }}
+      onKeyDown={(event) => { remember(event.currentTarget); onKeyDown?.(event) }}
       {...props}
     />
   )
@@ -64,9 +72,9 @@ function DropdownMenuContent({
   const pressedInside = React.useRef(false)
   const t = useTranslations("ComponentsAppShell")
   // The opener is still focused when the content first renders: its name titles the sheet.
-  const [opener] = React.useState(() => (typeof document === "undefined" ? "" : document.activeElement?.getAttribute("aria-label") ?? ""))
+  const [opener] = React.useState(() => (typeof document === "undefined" ? "" : document.activeElement?.getAttribute("aria-label") || pressed))
   if (asSheet) {
-    const title = sheetTitle ?? opener
+    const title = sheetTitle || opener || t("phoneMoreActions")
     return (
       <DropdownMenuPrimitive.Portal container={container}>
         <DropdownMenuPrimitive.Content

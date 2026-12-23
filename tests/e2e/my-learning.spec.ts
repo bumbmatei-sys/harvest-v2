@@ -46,7 +46,8 @@ test("Library > Learning lists the person's own courses with real counts, and an
   await signIn(learner);
   // Before any enrolment: the empty state, with a way to find courses.
   await learner.goto("/account/learning");
-  await expect(learner.getByRole("heading", { name: "Your learning", level: 1 })).toBeVisible();
+  // Desktop: the page is titled by its rail entry (founder, 23 Dec 2026).
+  await expect(learner.getByRole("heading", { name: "Library", level: 1 })).toBeVisible();
   await expect(learner.getByRole("heading", { name: "No courses yet" })).toBeVisible();
   await expect(learner.getByRole("link", { name: "Explore courses" })).toHaveAttribute("href", "/discover?type=course");
 

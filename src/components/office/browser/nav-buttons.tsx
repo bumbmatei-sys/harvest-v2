@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { ArrowLeftIcon, ArrowRightIcon, RotateCwIcon } from "lucide-react";
 import { ButtonGroup } from "@/components/ui/button-group";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
   Tooltip,
   TooltipContent,
@@ -12,8 +13,8 @@ import {
 } from "@/components/ui/tooltip";
 
 /** Back, forward and reload: button-group15's outline icon buttons with tooltips, joined as one group; 44px on phones. */
-export function BrowserNavButtons({ canBack, canForward, canReload, onBack, onForward, onReload }: {
-  canBack: boolean; canForward: boolean; canReload: boolean; onBack: () => void; onForward: () => void; onReload: () => void;
+export function BrowserNavButtons({ canBack, canForward, canReload, onBack, onForward, onReload, className }: {
+  canBack: boolean; canForward: boolean; canReload: boolean; onBack: () => void; onForward: () => void; onReload: () => void; className?: string;
 }) {
   const t = useTranslations("OfficeBrowser");
   const buttons = [
@@ -22,7 +23,7 @@ export function BrowserNavButtons({ canBack, canForward, canReload, onBack, onFo
     { label: t("reload"), icon: RotateCwIcon, enabled: canReload, run: onReload, id: "reload" },
   ];
   return (
-    <ButtonGroup aria-label={t("title")} className="shrink-0">
+    <ButtonGroup aria-label={t("title")} className={cn("shrink-0", className)}>
       {buttons.map(({ label, icon: Icon, enabled, run, id }) => (
         <Tooltip key={id}>
           <TooltipTrigger asChild>

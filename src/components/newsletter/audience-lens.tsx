@@ -52,7 +52,7 @@ export function AudienceLens({ tenantId, counts, lists, groups, current, canMana
     router.refresh();
   }
   return <section aria-label={t("lens")} className="space-y-3">
-    <nav aria-label={t("statusNav")} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
+    <nav aria-label={t("statusNav")} className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 lg:flex-wrap lg:overflow-visible">
       {statusKeys.map((key) => <Link key={key} href={key === "all" ? base : `${base}/${key}`} aria-current={current === key ? "page" : undefined} className={cn(pill, current === key ? active : idle)}>
         {t(`status.${key}`)}<Badge variant="secondary" className="rounded-md tabular-nums">{counts[key].toLocaleString()}</Badge></Link>)}
     </nav>

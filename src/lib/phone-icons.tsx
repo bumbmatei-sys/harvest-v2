@@ -5,7 +5,14 @@
  */
 import { forwardRef, type ForwardRefExoticComponent, type RefAttributes, type SVGProps } from "react";
 import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import { createLucideIcon } from "lucide-react";
+import { Bell, createLucideIcon } from "lucide-react";
+import UserIcon from "@hugeicons/core-free-icons/UserIcon";
+import Logout01Icon from "@hugeicons/core-free-icons/Logout01Icon";
+import LiveStreaming01Icon from "@hugeicons/core-free-icons/LiveStreaming01Icon";
+import Comment01Icon from "@hugeicons/core-free-icons/Comment01Icon";
+import Award01Icon from "@hugeicons/core-free-icons/Award01Icon";
+import InformationCircleIcon from "@hugeicons/core-free-icons/InformationCircleIcon";
+import SecurityCheckIcon from "@hugeicons/core-free-icons/SecurityCheckIcon";
 import Building03Icon from "@hugeicons/core-free-icons/Building03Icon";
 import WorkflowSquare01Icon from "@hugeicons/core-free-icons/WorkflowSquare01Icon";
 import AlarmClockIcon from "@hugeicons/core-free-icons/AlarmClockIcon";
@@ -23,6 +30,7 @@ import CalendarCheck01Icon from "@hugeicons/core-free-icons/CalendarCheck01Icon"
 import ChartColumnIcon from "@hugeicons/core-free-icons/ChartColumnIcon";
 import Chatting01Icon from "@hugeicons/core-free-icons/Chatting01Icon";
 import ChurchIcon from "@hugeicons/core-free-icons/ChurchIcon";
+import DiscoverCircleIcon from "@hugeicons/core-free-icons/DiscoverCircleIcon";
 import ClipboardCheckIcon from "@hugeicons/core-free-icons/ClipboardCheckIcon";
 import Clock01Icon from "@hugeicons/core-free-icons/Clock01Icon";
 import DashboardSquare01Icon from "@hugeicons/core-free-icons/DashboardSquare01Icon";
@@ -39,10 +47,8 @@ import Mail01Icon from "@hugeicons/core-free-icons/Mail01Icon";
 import Mortarboard01Icon from "@hugeicons/core-free-icons/Mortarboard01Icon";
 import NoteEditIcon from "@hugeicons/core-free-icons/NoteEditIcon";
 import Notebook01Icon from "@hugeicons/core-free-icons/Notebook01Icon";
-import Notification03Icon from "@hugeicons/core-free-icons/Notification03Icon";
 import PlusSignIcon from "@hugeicons/core-free-icons/PlusSignIcon";
 import QrCodeIcon from "@hugeicons/core-free-icons/QrCodeIcon";
-import Search01Icon from "@hugeicons/core-free-icons/Search01Icon";
 import SentIcon from "@hugeicons/core-free-icons/SentIcon";
 import Settings01Icon from "@hugeicons/core-free-icons/Settings01Icon";
 import Store01Icon from "@hugeicons/core-free-icons/Store01Icon";
@@ -78,7 +84,7 @@ export const DocsIcon = icon(File02Icon);
 export const FilesIcon = icon(Folder01Icon);
 export const WebsiteIcon = icon(Globe02Icon);
 export const ReportsIcon = icon(Analytics01Icon);
-export const DiscoverIcon = icon(Search01Icon);
+export const DiscoverIcon = icon(DiscoverCircleIcon);
 export const ConnectIcon = icon(BubbleChatIcon);
 export const BibleIcon = icon(BookOpen02Icon);
 export const LibraryIcon = icon(Books01Icon);
@@ -102,7 +108,17 @@ export const PipelineIcon = icon(WorkflowSquare01Icon);
 export const PlusIcon = icon(PlusSignIcon);
 export const ArrowDownIcon = icon(ArrowDown01Icon);
 export const ArrowUpIcon = icon(ArrowUp01Icon);
-export const BellIcon = icon(Notification03Icon);
+export const ProfileIcon = icon(UserIcon);
+export const SignOutIcon = icon(Logout01Icon);
+export const LiveIcon = icon(LiveStreaming01Icon);
+export const ForumIcon = icon(Comment01Icon);
+export const PointsIcon = icon(Award01Icon);
+export const AboutIcon = icon(InformationCircleIcon);
+export const ModerationIcon = icon(SecurityCheckIcon);
+/** The desktop's bell, at the phone set's stroke (founder, 22 Dec 2026: one bell everywhere). */
+export const BellIcon: AppIcon = forwardRef<SVGSVGElement, Omit<SVGProps<SVGSVGElement>, "ref" | "strokeWidth"> & { strokeWidth?: number }>(function ShellBell({ strokeWidth = 1.75, ...props }, ref) {
+  return <Bell ref={ref} strokeWidth={strokeWidth} aria-hidden="true" {...props} />;
+});
 
 /** Home everywhere (dock, app grid, desktop menu). A lucide-shaped component, because the desktop navigation registry is typed as one. */
 export const HomeIcon = createLucideIcon("HomeSmile", [

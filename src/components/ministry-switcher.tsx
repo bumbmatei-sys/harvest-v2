@@ -1,13 +1,14 @@
 /** Derived from Shadcn UI Kit item dashboard-dropdown7 (premium), registry retrieved 2026-11-16, approved 2026-11-16 (Kit PR 2). Local changes: docs/ui-sources.md. */
 "use client";
+import { navigationBlocked } from "@/hooks/use-unsaved-changes-guard";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Check, ChevronsUpDown, Plus } from "lucide-react";
-import { ministryHref, ministryInitials, ministryMatches, shouldShowMinistrySearch, switcherRoleKey, type SwitcherMinistry } from "@/lib/ministry-switcher";
+import { Check, ChevronsUpDown, LayoutGrid, Plus } from "lucide-react";
+import { ministryHref, ministryMatches, shouldShowMinistrySearch, switcherRoleKey, type SwitcherMinistry } from "@/lib/ministry-switcher";
 import { ownsMinistry } from "@/lib/ministry-landing";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { MinistryMark } from "@/components/phone-nav/phone-header";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
@@ -21,11 +22,11 @@ function useRoleDetail() {
     return item.memberCount === undefined ? role : t("roleAndMembers", { role, members: t("memberCount", { count: item.memberCount }) });
   };
 }
-/** Initials mark, name, role and member count, and a check on the current ministry. */
+/** The ministry's picture (its logo, or the wheat), name, role and member count, and a check on the current ministry. */
 function MinistryRow({ item, current }: { item: SwitcherMinistry; current: boolean }) {
   const detail = useRoleDetail()(item);
   return <>
-    <Avatar aria-hidden="true" className="size-8 rounded-lg"><AvatarFallback className="rounded-lg bg-primary/10 text-xs font-semibold text-foreground">{ministryInitials(item.name)}</AvatarFallback></Avatar>
+    <MinistryMark logoUrl={item.logoUrl} />
     <span className="min-w-0 flex-1"><span data-workspace-name className="block truncate text-sm font-medium">{item.name}</span><span className="block truncate text-xs text-muted-foreground">{detail}</span></span>
     {current && <Check aria-hidden="true" className="size-4 shrink-0 text-foreground" />}
   </>;
@@ -36,7 +37,7 @@ function MinistryRow({ item, current }: { item: SwitcherMinistry; current: boole
  * Up to five ministries are listed as menu items that navigate like links. Above five the menu shows the current
  * ministry and a "Switch ministry" item that opens the searchable list (a text field cannot live inside a menu).
  */
-export function MinistrySwitcher({ ministries, selected, onNavigate, onOpenSearch }: { ministries: readonly SwitcherMinistry[]; selected?: string; onNavigate?: () => void; onOpenSearch: () => void }) {
+export function MinistrySwitcher({ ministries, selected, onNavigate, onOpenSearch, allHref }: { ministries: readonly SwitcherMinistry[]; selected?: string; onNavigate?: () => void; onOpenSearch: () => void; /** Adds "All ministries" as the last entry. */ allHref?: string }) {
   const t = useTranslations("ComponentsAppShell");
   const searchable = shouldShowMinistrySearch(ministries.length);
   const current = ministries.find((item) => item.tenantId === selected);
@@ -55,6 +56,10 @@ export function MinistrySwitcher({ ministries, selected, onNavigate, onOpenSearc
     {!owns && <>
       <DropdownMenuSeparator />
       <DropdownMenuItem asChild className={itemClass}><Link href="/workspaces/new" onClick={onNavigate}><Plus aria-hidden="true" />{t("createMinistry")}</Link></DropdownMenuItem>
+    </>}
+    {allHref && <>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem asChild className={itemClass}><Link href={allHref} onClick={onNavigate}><LayoutGrid aria-hidden="true" />{t("allMinistries")}</Link></DropdownMenuItem>
     </>}
   </>;
 }
@@ -77,7 +82,7 @@ export function MinistrySearchDialog({ ministries, selected, open, onOpenChange,
           <CommandEmpty>{t("noMinistriesFound")}</CommandEmpty>
           <CommandGroup>
             {ministries.map((item) => <CommandItem key={item.tenantId} value={item.tenantId} className="min-h-11 gap-3 py-2"
-              onSelect={() => { onOpenChange(false); onNavigate?.(); router.push(ministryHref(item.tenantId)); }}>
+              onSelect={() => { onOpenChange(false); onNavigate?.(); if (!navigationBlocked(ministryHref(item.tenantId))) router.push(ministryHref(item.tenantId)); }}>
               <MinistryRow item={item} current={item.tenantId === selected} />
             </CommandItem>)}
           </CommandGroup>

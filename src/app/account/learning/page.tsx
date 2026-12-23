@@ -1,3 +1,4 @@
+import { PageTitle } from "@/components/shell/page-chips";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
@@ -40,7 +41,8 @@ export default async function MyLearning() {
     headerClassName={cn(freePhoneHeaderClass(phone.unified), toolHeaderClass)}
     mainClassName={`pt-6 pb-10 lg:py-16 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div className="lg:space-y-6" data-slot="my-learning">
-      <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
+      <PageTitle pair="library" current="courses" />
+      <h1 className="sr-only lg:hidden">{t("title")}</h1>
       {/* Phones (below 1024px): the navigation reference's list, with its own empty state. Desktop keeps the academy cards and table. */}
       <div className="lg:hidden"><MyLearningPhone courses={courses} /></div>
       <div className="space-y-4 max-lg:hidden lg:space-y-6">

@@ -34,7 +34,7 @@ export function AutomationClicks({ tenantId, automationId, steps }: { tenantId: 
     <h2 className="text-lg font-semibold">{c("title")}</h2>
     <ReportStatCards stats={stats} columns={4} />
     {counted && <>
-      <ReportTrendCard id="automation-clicks-daily" title={c("daily")} description="" caption={c("dailyCaption")} dayHeader={t("daily.day")}
+      <ReportTrendCard curve="linear" id="automation-clicks-daily" title={c("daily")} description="" caption={c("dailyCaption")} dayHeader={t("daily.day")}
         points={data.days.map((day) => ({ day: day.day, values: { clicks: day.clicks } }))} series={series} />
       <ReportBarsCard id="automation-clicks-steps" title={c("byStep")} description="" caption={c("byStepCaption")} keyHeader={c("stepHeader")}
         rows={data.steps.map((step) => ({ key: String(step.step), label: stepLabel(step.step), values: { clicks: step.clicks } }))} series={series} />
