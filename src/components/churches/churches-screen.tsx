@@ -7,6 +7,7 @@ import { Church, List, LocateFixed, Search } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Spinner } from "@/components/ui/spinner";
 import { ChipRow } from "@/components/discover/discover-chips";
@@ -21,7 +22,9 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { useApplicationSettings } from "@/components/personal/application-settings";
 import { ToolRow, ToolRows, ToolScreen } from "@/components/personal/tool-screen";
 import { hasStreets } from "@/lib/map-style";
-import { denominations } from "@/lib/ministry-profile";
+import { languageName } from "@/lib/discover-ui";
+import { languageCodes } from "@/lib/language-codes";
+import { accessibilityOptions, denominations } from "@/lib/ministry-profile";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { Box, Narrowed, Position } from "./churches-map";
@@ -86,7 +89,7 @@ async function nearby(ask: ({ point: Position; radiusKm: number } | { area: Box;
  * the list is the whole screen.
  */
 export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /** The Churches / Ministers chips, when both directories are open. */ switcher?: React.ReactNode }) {
-  const asked = useMyRequests(), requests = useTranslations("Requests");
+  const asked = useMyRequests(), requests = useTranslations("Requests"), offers = useTranslations("Accessibility");
   const t = useTranslations("MyChurches"), shell = useTranslations("ComponentsAppShell"), settings = useApplicationSettings("churches"), locale = useLocale(), router = useRouter();
   const [filter, setFilter] = useState<"all" | "following" | "requests">("all"), [text, setText] = useState("");
   const [listOpen, setListOpen] = useState(false), [failed, setFailed] = useState(false);
@@ -204,6 +207,8 @@ export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /*
         end={km == null ? <span /> : <span className="tabular-nums" data-church-distance="">{distance(km, locale)}</span>} />;
     })}</ToolRows>;
   const chipRow = <ChipRow label={t("chipsLabel")} labelHidden chips={[...chips, filterChip]} className="mx-0 px-0" />;
+  // Names come from the browser; the list is only read once the panel is open.
+  const languages = filtering ? languageCodes.map((code) => [code, languageName(code, locale)] as const).sort((a, b) => a[1].localeCompare(b[1], locale)) : [];
   const day = (value: number) => new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, value)));
 
   return <div>
@@ -249,6 +254,18 @@ export function ChurchesScreen({ initial, switcher }: { initial: ChurchRow[]; /*
           <NativeSelect id="churches-day" className="min-h-11" value={narrowed.serviceDay ?? ""} onChange={(event) => pick({ ...narrowed, serviceDay: Number(event.target.value) || undefined })}>
             <NativeSelectOption value="">{t("any")}</NativeSelectOption>{[7, 1, 2, 3, 4, 5, 6].map((value) => <NativeSelectOption key={value} value={value} suppressHydrationWarning>{day(value)}</NativeSelectOption>)}
           </NativeSelect></Field>
+        <Field><FieldLabel htmlFor="churches-language">{t("language")}</FieldLabel>
+          <NativeSelect id="churches-language" className="min-h-11" value={narrowed.language ?? ""} onChange={(event) => pick({ ...narrowed, language: event.target.value || undefined })}>
+            <NativeSelectOption value="">{t("any")}</NativeSelectOption>{languages.map(([code, label]) => <NativeSelectOption key={code} value={code}>{label}</NativeSelectOption>)}
+          </NativeSelect></Field>
+        <div role="group" aria-label={t("accessibility")}>
+          <p className="text-sm font-medium">{t("accessibility")}</p>
+          {accessibilityOptions.map((value) => <label key={value} htmlFor={`churches-${value}`} className="flex min-h-11 items-center gap-3 text-sm">
+            <Checkbox id={`churches-${value}`} className="relative max-lg:after:absolute max-lg:after:-inset-[14px]" checked={narrowed.accessibility?.includes(value) ?? false} onCheckedChange={(on) => {
+              const next = accessibilityOptions.filter((item) => item === value ? on === true : narrowed.accessibility?.includes(item));
+              pick({ ...narrowed, accessibility: next.length ? next : undefined });
+            }} />{offers(value)}</label>)}
+        </div>
       </div>
     </ResponsivePanel>
 

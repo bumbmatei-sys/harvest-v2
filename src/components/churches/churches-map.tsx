@@ -10,7 +10,7 @@ import type { useMapStyle } from "@/components/map/use-map-style";
 import type { ChurchMarks } from "@/server/church-directory";
 
 export type Position = { latitude: number; longitude: number };
-export type Narrowed = { denomination?: string; serviceDay?: number };
+export type Narrowed = { denomination?: string; serviceDay?: number; language?: string; accessibility?: string[] };
 export type Box = { west: number; south: number; east: number; north: number };
 const world: Box = { west: -180, south: -85, east: 180, north: 85 };
 const none: ChurchMarks = { points: [], clusters: [] };
@@ -77,7 +77,7 @@ function Marks({ only, position, onOpen, onLook, found, narrowed }: { only: Set<
   }, [map, position]);
 
   // Changing a filter asks again for what is in view.
-  const chosen = `${narrowed.denomination ?? ""}|${narrowed.serviceDay ?? ""}`, lastChosen = useRef(chosen);
+  const chosen = JSON.stringify(narrowed), lastChosen = useRef(chosen);
   useEffect(() => {
     filters.current = narrowed;
     if (lastChosen.current === chosen) return;

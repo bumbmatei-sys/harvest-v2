@@ -1,6 +1,6 @@
 # Church languages and accessibility (migration 0310)
 
-Decided 23 Dec 2026. Build after #846 and the one Settings church form (U05) are in. Nothing here is built yet.
+Decided and built 23 Dec 2026 on the Settings church form of U05 (#846), migration 0310. Nothing is activated.
 
 ## Facts
 

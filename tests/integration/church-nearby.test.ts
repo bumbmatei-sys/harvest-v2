@@ -179,3 +179,17 @@ it("narrows the nearby list and the map by denomination and by the day a service
   await expect(nearbyChurches(f.db, { area: world, denomination: "Anything else" })).rejects.toThrow();
   await expect(churchMapMarks(f.db, { area: world, serviceDay: 8 })).rejects.toThrow();
 });
+
+it("narrows by a language and by every chosen kind of access, from what the church made public", async () => {
+  await f.admin.query(`insert into ministry_profile_fields (tenant_id, field, value, visibility) values ($1,'languages','["en","ro"]','public'), ($1,'accessibility','["step_free","parking"]','public'), ($2,'languages','["ro"]','staff')`, [ids.near, ids.campus]);
+  const list = async (narrowed: object) => names(await nearbyChurches(f.db, { area: world, ...narrowed }));
+  expect(await list({ language: "ro" })).toEqual(["near"]);
+  expect(await list({ accessibility: ["step_free"] })).toEqual(["near"]);
+  expect(await list({ accessibility: ["step_free", "parking"] })).toEqual(["near"]);
+  expect(await list({ accessibility: ["step_free", "hearing_support"] })).toEqual([]);
+  expect((await churchMapMarks(f.db, { area: world, language: "en", accessibility: ["parking"] })).points.map(point => point.ministryId)).toEqual([ids.near]);
+  expect((await directoryChurch(f.db, ids.near)).fields).toMatchObject({ languages: ["en", "ro"], accessibility: ["step_free", "parking"] });
+  expect((await directoryChurch(f.db, ids.campus)).fields).not.toHaveProperty("languages");
+  await expect(nearbyChurches(f.db, { area: world, language: "klingon" })).rejects.toThrow();
+  await expect(churchMapMarks(f.db, { area: world, accessibility: ["pool"] })).rejects.toThrow();
+});

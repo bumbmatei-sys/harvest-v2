@@ -1,11 +1,13 @@
 "use client";
 
-import { publicHref } from "@/lib/discover-ui";
+import { languageName, publicHref } from "@/lib/discover-ui";
+import { languageCodes } from "@/lib/language-codes";
+import { accessibilityOptions } from "@/lib/ministry-profile";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { Bell, BellOff, BookOpen, CalendarCheck, CalendarDays, Check, ChevronRight, Church, Ellipsis, Flag, Globe, Home, Link2, Mail, MapPin, Navigation, Phone, Share2, Trash2, UsersRound } from "lucide-react";
+import { Bell, BellOff, BookOpen, CalendarCheck, CalendarDays, Check, ChevronRight, Church, Ellipsis, Flag, Globe, Home, Link2, Mail, Languages, MapPin, Navigation, Phone, Share2, Trash2, UsersRound } from "lucide-react";
 
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { NetworkMark } from "@/components/link-in-bio/bio-icons";
@@ -73,6 +75,7 @@ function ListSection({ title, rows, className }: { title: string; rows: Row[]; c
  * person; choosing another one replaces it after a question), and Serving only when they have a shift there or may assign people. Empty things are not shown.
  */
 export function ChurchPage({ data, currentHome }: { data: ChurchPageData; currentHome: { id: string; name: string } | null }) {
+  const offers = useTranslations("Accessibility");
   const t = useTranslations("ChurchPage"), list = useTranslations("MyChurches"), bio = useTranslations("LinkInBio.public"), locale = useLocale(), router = useRouter();
   const { church, communities, courses, events, eventsHandle, serving } = data;
   const [following, setFollowing] = useState(data.following), [visit, setVisit] = useState(false);
@@ -146,9 +149,16 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
   const when = (value: string, timeZone: string) => <span suppressHydrationWarning>{new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone }).format(new Date(value))}</span>;
 
   const pastor = text(fields.pastor), about = text(fields.description);
+  // Only what the church ticked is here; a church that ticked nothing has no such section.
+  const chosen = (value: unknown, known: readonly string[]) => Array.isArray(value) ? (value as string[]).filter((item) => known.includes(item)) : [];
+  const spoken = chosen(fields.languages, languageCodes), access = chosen(fields.accessibility, accessibilityOptions);
+  const facts: Row[] = [
+    ...(spoken.length ? [{ key: "languages", icon: <Languages aria-hidden="true" />, title: spoken.map((code) => languageName(code, locale)).join(", ") }] : []),
+    ...access.map((value) => ({ key: value, icon: <Check aria-hidden="true" />, title: offers(value as (typeof accessibilityOptions)[number]) })),
+  ];
   const hasServices = services.length > 0 || lines.length > 0, hasContact = contact.length > 0 || links.length > 0, hasServing = serving.canAssign || serving.shifts.length > 0;
   // Two columns on a wide screen only when both have something; otherwise one centred column. On a phone the order classes give one list.
-  const two = (hasServices || !!about || !!pastor || hasServing || communities.length > 0 || courses.length > 0 || !!eventsHandle) && (hasContact || !!destination?.pin);
+  const two = (facts.length > 0 || hasServices || !!about || !!pastor || hasServing || communities.length > 0 || courses.length > 0 || !!eventsHandle) && (hasContact || !!destination?.pin);
   const column = cn("max-lg:contents lg:flex lg:min-w-0 lg:flex-col", two ? "lg:gap-6" : "lg:gap-5");
 
   return <div className="space-y-5" data-church-page="">
@@ -215,6 +225,7 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
         {pastor && <Section title={t("pastor")} className="order-4"><div className={line}>
           <Avatar aria-hidden="true" className="size-9"><AvatarFallback className="text-xs font-semibold">{initials(pastor)}</AvatarFallback></Avatar>
           <p className="min-w-0 text-sm break-words">{pastor}</p></div></Section>}
+        <ListSection title={t("facts")} className="order-5" rows={facts} />
         {about && <Section title={t("about")} className="order-5"><p className="px-4 py-3 text-sm whitespace-pre-line break-words">{about}</p></Section>}
         <ListSection title={t("communities")} className="order-7" rows={communities.map((community) => ({ key: community.id, icon: <UsersRound aria-hidden="true" />, title: community.name, detail: community.summary ?? undefined, href: `/communities/${community.slug}` }))} />
         <ListSection title={t("courses")} className="order-7" rows={courses.map((course) => ({ key: course.id, icon: <BookOpen aria-hidden="true" />, title: course.name, detail: course.summary ?? undefined, href: publicHref({ type: "course", slug: course.slug }) }))} />

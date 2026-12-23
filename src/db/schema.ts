@@ -5414,7 +5414,7 @@ export const ministryProfileFields = pgTable("ministry_profile_fields", {
   visibility: text("visibility", { enum: ["public", "members", "staff"] }).notNull().default("staff"),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.field] }),
-  check("ministry_profile_field_name", sql`${t.field} in ('name','description','logo','cover','tradition','website','email','phone','socialLinks','serviceTimes','pastor')`),
+  check("ministry_profile_field_name", sql`${t.field} in ('name','description','logo','cover','tradition','website','email','phone','socialLinks','serviceTimes','pastor','languages','accessibility')`),
   check("ministry_profile_field_visibility", sql`${t.visibility} in ('public','members','staff')`),
 ]);
 

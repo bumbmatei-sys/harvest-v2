@@ -55,7 +55,7 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
       await signIn(owner, `r5c-${randomUUID()}@example.invalid`);
       expect((await owner.request.put("/api/account/profile", { headers, data: { name: "Ruth Lane", locale: null, cityRegion: null } })).ok()).toBe(true);
       const tenant = (await (await owner.request.post("/api/workspaces", { headers, data: { name, audience: "church" } })).json()).tenantId as string;
-      const profile = await owner.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version: 0, published: true, fields: { name: { value: name, visibility: "public" }, tradition: { value: "Baptist", visibility: "public" } },
+      const profile = await owner.request.put(`/api/workspaces/${tenant}/profile`, { headers, data: { version: 0, published: true, fields: { name: { value: name, visibility: "public" }, tradition: { value: "Baptist", visibility: "public" }, ...(name === names.grace ? { languages: { value: ["ro"], visibility: "public" }, accessibility: { value: ["step_free", "parking"], visibility: "public" } } : {}) },
         locations: [{ name: "Main", address1: "1 Example Road", city, region: "Florida", country: "GB", serviceTimes: [...times], services: name === names.grace ? [{ day: 3, time: "19:00", name: "Midweek" }] : [], primary: true, visibility: "public", latitude, longitude }] } });
       expect(profile.ok(), await profile.text()).toBe(true);
       expect((await owner.request.put(`/api/workspaces/${tenant}/church-directory`, { headers, data: { optedIn: true, publicVenues: true } })).ok()).toBe(true);
@@ -117,15 +117,27 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await within.getByRole("button", { name: "Any distance" }).click();
     await expect(farRow).toHaveCount(1);
     // The filters are asked of the database: only one church holds a service on Wednesday, in the list and on the map.
-    const filters = page.locator("[data-church-filters]");
+    const filters = page.locator("[data-church-filters]"), ours = rows.filter({ hasText: suffix });
     await chips.getByRole("button", { name: "Filters" }).click();
     await filters.getByLabel("Denomination").selectOption("Baptist");
     await filters.getByLabel("Service day").selectOption("3");
     await audit(page, "churches-filters", "[data-church-filters]");
     await filters.getByRole("button", { name: "Done" }).click();
-    await expect(rows).toHaveCount(1);
-    await expect(rows).toContainText(names.grace);
+    await expect(ours).toHaveCount(1);
+    await expect(ours).toContainText(names.grace);
     await chips.getByRole("button", { name: "Filters (2 on)" }).click();
+    await filters.getByRole("button", { name: "Reset" }).click();
+    // Language and access narrow the same way; every chosen thing must be offered.
+    await filters.getByLabel("Language").selectOption("ro");
+    await filters.getByRole("checkbox", { name: "Step-free entrance" }).click();
+    await filters.getByRole("button", { name: "Done" }).click();
+    await expect(ours).toHaveCount(1);
+    await expect(ours).toContainText(names.grace);
+    await chips.getByRole("button", { name: "Filters (2 on)" }).click();
+    await filters.getByRole("checkbox", { name: "Hearing support" }).click();
+    await filters.getByRole("button", { name: "Done" }).click();
+    await expect(ours).toHaveCount(0);
+    await chips.getByRole("button", { name: /^Filters/ }).click();
     await filters.getByRole("button", { name: "Reset" }).click();
     await filters.getByRole("button", { name: "Done" }).click();
     await expect(farRow).toHaveCount(1);

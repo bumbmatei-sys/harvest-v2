@@ -6950,7 +6950,12 @@
         "logo": "Add image"
       },
       "showPlace": "Show address and services",
-      "placeHidden": "Not shown on your profile yet"
+      "placeHidden": "Not shown on your profile yet",
+      "languages": "Languages",
+      "addLanguage": "Add a language",
+      "chooseLanguage": "Choose",
+      "removeLanguage": "Remove {language}",
+      "accessibility": "Accessibility"
     }
   },
   "SettingsDialog": {
@@ -17955,7 +17960,9 @@
     "any": "Any",
     "reset": "Reset",
     "done": "Done",
-    "filterFailed": "Could not filter the churches"
+    "filterFailed": "Could not filter the churches",
+    "language": "Language",
+    "accessibility": "Accessibility"
   },
   "MyServing": {
     "title": "Serving",
@@ -18026,7 +18033,8 @@
       "send": "Send report",
       "sent": "Report sent"
     },
-    "courses": "Courses"
+    "courses": "Courses",
+    "facts": "Good to know"
   },
   "ChurchListing": {
     "title": "Church directory",
@@ -18116,5 +18124,11 @@
     "published": "Published",
     "unlisted": "Unlisted",
     "draft": "Draft"
+  },
+  "Accessibility": {
+    "step_free": "Step-free entrance",
+    "accessible_toilet": "Accessible toilet",
+    "hearing_support": "Hearing support",
+    "parking": "Parking"
   }
 }
