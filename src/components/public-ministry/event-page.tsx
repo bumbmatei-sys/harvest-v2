@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { ArrowLeft, Share2 } from "lucide-react";
+import type { CalmCoverVariant } from "@/components/cards/calm-cover";
 import { CoverArt, VisitorEvent } from "@/components/events/visitor-event";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PublicRsvp } from "@/components/public-ministry/public-rsvp";
@@ -18,7 +19,7 @@ function calendarFile(event: PublicEvent, url: string, place: string | null) {
     `SUMMARY:${calendarText(event.title)}`, ...(place ? [`LOCATION:${calendarText(place)}`] : []), `URL:${url}`, "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
 }
 
-export function EventPage({ model, event, coverUrl, ended }: { model: PublicMinistryModel; event: PublicEvent; /** The event's own picture under our address, when it may be shown. */ coverUrl: string | null; ended: boolean }) {
+export function EventPage({ model, event, coverUrl, landscape, ended }: { model: PublicMinistryModel; event: PublicEvent; /** The event's own picture under our address, when it may be shown. */ coverUrl: string | null; /** Which drawn landscape stands in without one. */ landscape?: CalmCoverVariant; ended: boolean }) {
   const t = useTranslations("PublicMinistry"), locale = useLocale(), [broken, setBroken] = useState(false);
   const base = `/@${encodeURIComponent(model.handle)}`, path = `${base}/events/${encodeURIComponent(event.slug)}`, url = `${model.shareUrl}/events/${encodeURIComponent(event.slug)}`;
   const place = event.online ? t("online") : event.location;
@@ -41,7 +42,7 @@ export function EventPage({ model, event, coverUrl, ended }: { model: PublicMini
         <PhoneRoundButton asChild className="size-[46px] before:inset-0 lg:size-11 lg:before:inset-[3px]" label={t("backToMinistry", { name: model.name })}><a href={base}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></a></PhoneRoundButton>
         <PhoneRoundButton className="size-[46px] before:inset-0 lg:size-11 lg:before:inset-[3px]" label={t("share")} onClick={() => void share()}><Share2 aria-hidden="true" className="size-5" /></PhoneRoundButton>
       </div>
-      <VisitorEvent heading="h1" wide cover={<CoverArt url={broken ? null : coverUrl} onError={() => setBroken(true)} testId="public-cover" className="h-56 sm:rounded-t-[25px] lg:h-80" />} title={event.title} ministry={{ name: model.name, logoUrl: model.logoUrl }}
+      <VisitorEvent heading="h1" wide cover={<CoverArt seed={event.slug} variant={landscape} url={broken ? null : coverUrl} onError={() => setBroken(true)} testId="public-cover" className="h-56 sm:rounded-t-[25px] lg:h-80" />} title={event.title} ministry={{ name: model.name, logoUrl: model.logoUrl }}
         startsAt={event.startsAt} endsAt={event.endsAt} timeZone={event.timeZone} place={place} directionsHref={!event.online && event.location ? mapsHref(event.location) : undefined}
         onAddToCalendar={ended ? undefined : addToCalendar} description={event.description}
         repeats={event.repeats ? t("repeats", { frequency: event.repeats }) : undefined}

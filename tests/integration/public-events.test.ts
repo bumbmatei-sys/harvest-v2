@@ -5,8 +5,9 @@ import { emptyBioDefinition } from "../../src/lib/link-in-bio";
 import { getBioPage, saveBioDraft, transitionBioPage } from "../../src/server/link-in-bio";
 import { getEventPublicPage, publicAnswers, publicMinistryEvent, publicMinistryEvents, rsvpPublicEvent, setEventPublicPage } from "../../src/server/public-events";
 import { getEvent, saveEvent, transitionEvent } from "../../src/server/events";
-import { hasPublicEventCover, publicEventCoverResponse } from "../../src/server/public-event-cover";
+import { publicEventArt, publicEventCoverResponse } from "../../src/server/public-event-cover";
 import type { StorageAdapter } from "../../src/server/storage/adapter";
+import { calmCoverVariant } from "../../src/components/cards/calm-cover";
 import { publishedLandingCounts } from "../../src/server/website-hub";
 import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -249,7 +250,8 @@ describe("the cover of a public event (0334)", () => {
 
   it("serves the picture of a published, listed event, without its storage address", async () => {
     const { slug } = await withCover("Cover gathering");
-    expect(await hasPublicEventCover(db(), handle, slug)).toBe(true);
+    expect((await publicEventArt(db(), handle, slug)).hasCover).toBe(true);
+    expect((await publicEventArt(db(), handle, "no-such-event"))).toEqual({ hasCover: false, variant: undefined });
     const response = await answer(slug);
     expect(response.status).toBe(200);
     expect(Buffer.from(await response.arrayBuffer())).toEqual(png);
@@ -270,9 +272,11 @@ describe("the cover of a public event (0334)", () => {
   });
 
   it("answers nothing when the ministry's page is not public or not published", async () => {
-    const { slug } = await withCover("Page gate cover");
+    const { id, slug } = await withCover("Page gate cover");
     await fixture.admin.query("update bio_pages set visibility='unlisted' where tenant_id=$1", [people.tenant]);
     await gone(slug);
+    // The page itself still draws the event's own landscape, the one the team sees.
+    expect(await publicEventArt(db(), handle, slug)).toEqual({ hasCover: false, variant: calmCoverVariant(id) });
     await fixture.admin.query("update bio_pages set visibility='public' where tenant_id=$1", [people.tenant]);
     const version = async () => (await getBioPage(db(), people.owner, people.tenant)).version;
     await transitionBioPage(db(), people.owner, people.tenant, { action: "unpublish", version: await version() });

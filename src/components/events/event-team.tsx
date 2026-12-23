@@ -73,7 +73,7 @@ export function EventTeam({ tenantId, event, going, listHref, checkIn }: { tenan
     <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start lg:gap-6">
       <div className="grid min-w-0 gap-3">
         <div className={cn(eventCard, "flex items-center gap-3 p-3")}>
-          <CoverArt url={event.coverFileId ? cover.url : null} onError={cover.failed} className="size-21 shrink-0 rounded-[14px]" />
+          <CoverArt seed={event.id} url={event.coverFileId ? cover.url : null} onError={cover.failed} className="size-21 shrink-0 rounded-[14px]" />
           <div className="min-w-0 space-y-1">
             {/* The list shell hides every h1 on a phone, so the title people see sits beside the one screen readers read. */}
             <h1 className="sr-only">{event.title}</h1>

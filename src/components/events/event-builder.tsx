@@ -267,7 +267,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
     </DropdownMenuContent></DropdownMenu>;
   const backButton = <PhoneRoundButton className="max-lg:size-[46px] max-lg:before:inset-0" label={t("back")} onClick={() => void back()}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></PhoneRoundButton>;
 
-  const visitor = (framed: boolean) => <VisitorEvent framed={framed} cover={<CoverArt url={data?.coverFileId ? cover.url : null} onError={cover.failed} className="h-44" />} title={fields.title.trim() || events("untitled")}
+  const visitor = (framed: boolean) => <VisitorEvent framed={framed} cover={<CoverArt seed={eventId} url={data?.coverFileId ? cover.url : null} onError={cover.failed} className="h-44" />} title={fields.title.trim() || events("untitled")}
     ministry={ministry} startsAt={starts} endsAt={ends} timeZone={zone} place={page.online ? t("online") : !fields.location.trim() ? null : page.listed && page.showLocation ? fields.location.trim() : t("shownToMembers")}
     description={fields.description} repeats={fields.repeat ? repeatTitle : undefined}
     dates={tiles.map((date, index) => ({ key: date.key, startsAt: date.at, cancelled: date.cancelled, current: series ? date.key === eventId : index === 0 }))}>
@@ -330,7 +330,7 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
     <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,520px)_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col gap-3">
         <div className="relative max-lg:-mx-4 max-lg:-mt-4 lg:overflow-hidden lg:rounded-t-[18px]">
-          <CoverArt url={data?.coverFileId ? cover.url : null} onError={cover.failed} className="h-52 lg:h-44" testId="cover-preview" />
+          <CoverArt seed={eventId} url={data?.coverFileId ? cover.url : null} onError={cover.failed} className="h-52 lg:h-44" testId="cover-preview" />
           <div className="absolute inset-x-3 top-3 flex items-center justify-between lg:hidden">{backButton}
             {menu}</div>
           <Button type="button" variant="secondary" data-round="" onClick={() => setPanel("cover")} disabled={cancelled} data-event-cover="" className="absolute end-3 bottom-8 min-h-11 gap-2 rounded-full border px-4 text-sm font-medium shadow-soft lg:bottom-3"><Camera aria-hidden="true" className="size-5" />{data?.coverFileId ? t("change") : t("addCover")}</Button>

@@ -6,7 +6,7 @@ import { getDb } from "@/db/client";
 import { isBrandTheme } from "@/lib/theme-registry";
 import { getPublicBio } from "@/server/link-in-bio";
 import { ministryModel } from "@/server/public-ministry";
-import { hasPublicEventCover } from "@/server/public-event-cover";
+import { publicEventArt } from "@/server/public-event-cover";
 import { publicMinistryEvent, publishedEventLink } from "@/server/public-events";
 import { optionalSession } from "@/server/page-session";
 import { serverNow } from "@/server/event-page";
@@ -34,9 +34,10 @@ export default async function PublicEventPage({ params }: Props) {
     notFound();
   }
   const session = await optionalSession().catch(() => null);
-  const coverUrl = await hasPublicEventCover(db, handle, slug).catch(() => false) ? `/@${encodeURIComponent(handle)}/events/${encodeURIComponent(slug)}/cover` : null;
+  const art = await publicEventArt(db, handle, slug).catch(() => ({ hasCover: false, variant: undefined }));
+  const coverUrl = art.hasCover ? `/@${encodeURIComponent(handle)}/events/${encodeURIComponent(slug)}/cover` : null;
   const model = ministryModel(view, handle, { giveHref: null, signedIn: session !== null });
   const brand = view.brandTheme && isBrandTheme(view.brandTheme) ? view.brandTheme : "original";
   const script = `(function(){var d=document.documentElement,s=${JSON.stringify(view.scheme)},m=s==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):s;d.dataset.brandTheme=${JSON.stringify(brand)};d.dataset.theme=m;d.classList.toggle('dark',m==='dark')})()`;
-  return <><script dangerouslySetInnerHTML={{ __html: script }} /><EventPage model={model} event={event} coverUrl={coverUrl} ended={new Date(event.endsAt).getTime() <= serverNow()} /></>;
+  return <><script dangerouslySetInnerHTML={{ __html: script }} /><EventPage model={model} event={event} coverUrl={coverUrl} landscape={art.variant} ended={new Date(event.endsAt).getTime() <= serverNow()} /></>;
 }

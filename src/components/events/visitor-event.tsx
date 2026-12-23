@@ -2,6 +2,7 @@
 "use client";
 import type { ReactNode } from "react";
 import { PreviewCard } from "@/components/builder/preview-card";
+import { CalmCover, type CalmCoverVariant } from "@/components/cards/calm-cover";
 import { useFormatter, useTranslations } from "next-intl";
 import { ChevronRight, Clock, MapPin, Plus, type LucideIcon } from "lucide-react";
 import { AppTile } from "@/components/phone-nav/app-dock";
@@ -19,11 +20,11 @@ export function DayTile({ at, timeZone, current, cancelled, className }: { at: s
   </span>;
 }
 
-/** The soft picture shown where an event has no cover of its own. */
-export function CoverArt({ url, onError, className, testId }: { url: string | null; onError?: () => void; className?: string; testId?: string }) {
+/** The event's picture; without one, the calm landscape that is this event's everywhere (the seed is its id). */
+export function CoverArt({ url, seed, variant, onError, className, testId }: { url: string | null; seed: string; variant?: CalmCoverVariant; onError?: () => void; className?: string; testId?: string }) {
   // eslint-disable-next-line @next/next/no-img-element -- a short-lived signed address from the server; not optimisable
   return url ? <img src={url} alt="" onError={onError} className={cn("w-full object-cover", className)} data-testid={testId} />
-    : <div aria-hidden="true" className={cn("w-full bg-[linear-gradient(160deg,color-mix(in_srgb,var(--hv-tile-gold)_35%,var(--card)),color-mix(in_srgb,var(--hv-tile-green)_45%,var(--card)))]", className)} />;
+    : <div className={cn("w-full overflow-hidden", className)}><CalmCover seed={seed} variant={variant} /></div>;
 }
 
 function Line({ icon, tone, title, detail, end, href, label }: { icon: LucideIcon; tone: PhoneTone; title: string; detail?: string; end?: ReactNode; href?: string; label?: string }) {
