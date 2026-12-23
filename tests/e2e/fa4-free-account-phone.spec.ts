@@ -230,9 +230,9 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await expect(member.locator("[data-slot=my-purchases]").getByRole("heading", { name: "Walking with God" })).toBeVisible();
   await expect(member.getByRole("heading", { name: "Purchases", level: 1 })).toBeVisible();
   await member.screenshot({ caret: "initial", path: `${shots}/desktop-1440-purchases.png`, fullPage: true });
-  // The old Preferences address opens the pop-up over Home.
+  // The old Preferences address opens the pop-up over the profile page.
   await member.goto("/account/preferences");
-  await expect(member).toHaveURL(/\/account\/welcome\?settings=/);
+  await expect(member).toHaveURL(/\/account\/profile\?settings=/);
   await expect(member.getByRole("dialog", { name: "Settings", exact: true })).toBeVisible();
   await member.screenshot({ caret: "initial", path: `${shots}/desktop-1440-preferences.png`, fullPage: true });
   await context.close();
