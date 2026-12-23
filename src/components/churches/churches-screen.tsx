@@ -280,7 +280,8 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
       className={chipClass(radius !== null)}>
       {radius === null ? t("radiusLabel") : distance(radius, locale)}<ChevronDown aria-hidden="true" /></Button></DropdownMenuTrigger>
     {/* A short list hanging from the chip, also on a phone: the chip may already be in a drawer, and a second drawer over it is one too many. */}
-    <DropdownMenuContent align="start" sheet={false}>
+    {/* Ends where the chip ends and keeps the page's side margin, so it never runs into the screen edge or the map. */}
+    <DropdownMenuContent align="end" collisionPadding={16} sheet={false}>
       {[null, ...radii()].map((km) => <DropdownMenuCheckboxItem key={km ?? "any"} checked={radius === km} onCheckedChange={() => void pickDistance(km)} className="min-h-11" suppressHydrationWarning>
         {km === null ? t("anyDistance") : distance(km, locale)}</DropdownMenuCheckboxItem>)}
     </DropdownMenuContent>

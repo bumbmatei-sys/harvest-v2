@@ -114,6 +114,8 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     // A small list at the chip, not a second drawer over the list's own.
     await expect(page.locator("[data-sheet-menu]")).toHaveCount(0);
     await audit(page, "churches-distance-open", "[role=menu]");
+    const edge = (await menu.boundingBox())!;
+    expect(390 - (edge.x + edge.width), "the list keeps the page's side margin").toBeGreaterThanOrEqual(16);
     await menu.getByRole("menuitemcheckbox").nth(2).click();
     await expect(drawer.getByRole("alert")).toBeVisible();
     await expect(distanceChip).toHaveText("Distance");
@@ -328,6 +330,8 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
       await settleForAxe(page);
       await page.screenshot({ path: `${dir}/churches-distance-open-1440-${mode}.png` });
     }
+    const hanging = (await page.getByRole("menu").boundingBox())!, plate = (await map.boundingBox())!;
+    expect(hanging.x + hanging.width, "the list stays off the map").toBeLessThanOrEqual(plate.x);
     await page.getByRole("menuitemcheckbox").nth(2).click();
     await expect(panelChip).toHaveText(/^15 (km|mi)$/);
     await page.locator("[data-church-list]").getByRole("button", { name: "Filters", exact: true }).click();
@@ -388,7 +392,11 @@ test("a filtered list that does not fit says so: Show more goes on until there a
     return route.fulfill({ json: { items: [church(after + 1)], next: after + 1 < 5 ? { km: after + 1, id: church(after + 1).ministryId } : null } });
   });
   await signIn(page, `r5c-${randomUUID()}@example.invalid`);
+  // The server draws the list before the page is interactive; the map file is only asked for afterwards, and its failure then leaves the list alone.
+  const tried = page.waitForResponse("**/map-dev/city.pmtiles");
   await page.goto("/account/churches");
+  await tried;
+  await expect(page.locator("[data-church-map-all]")).toHaveCount(0);
   const list = page.locator("[data-church-list]"), rows = list.getByTestId("church-row"), more = list.getByRole("button", { name: "Show more" });
   await expect(more).toHaveCount(0);
   await list.getByRole("button", { name: "Filters" }).click();
