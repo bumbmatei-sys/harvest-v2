@@ -100,7 +100,7 @@ test("personal Create: the + lists real actions, and Prayer and Reminder save", 
   // "Personal event" opens the calendar's own new-event form, and the address forgets the request.
   await page.goto("/account/calendar");
   await openCreate(page);
-  await sheet(page).getByRole("link", { name: "Personal event" }).click();
+  await sheet(page).getByRole("option", { name: "Personal event" }).click();
   await expect(page.locator("[data-calendar-form]")).toBeVisible();
   await expect(page).toHaveURL(/\/account\/calendar$/);
   await page.keyboard.press("Escape");
