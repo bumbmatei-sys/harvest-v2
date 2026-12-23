@@ -101,6 +101,9 @@ test("on a phone: Back keeps a draft, preview is the post alone, Schedule is 48p
 
   // The planner's filter and More are one joined pair, as the bell and profile are.
   await page.goto(`/workspaces/${tenant}/social/planner?view=calendar`);
+  // The phone rule that shrinks small buttons does not reach the month title or the day's write card.
+  await expect(page.getByTestId("calendar-title")).toHaveCSS("font-size", "22px");
+  await expect(page.getByTestId("day-agenda").getByRole("link", { name: /^Write for/ })).toHaveCSS("font-size", "16px");
   const planner = page.getByTestId("planner-phone");
   const pair = await Promise.all(["Filter", "More"].map((name) => planner.locator("[data-slot=button-group] > *").and(planner.getByRole("button", { name })).evaluate((node) => {
     const style = getComputedStyle(node), box = node.getBoundingClientRect();
@@ -158,6 +161,7 @@ test("a draft reopens with everything written, also what the switched-on account
   await save(page);
   const id = (await drafts(page, tenant))[0].id;
   await page.goto(`${compose}?draft=${id}`);
+  await expect(ring(page, "facebook")).toHaveAttribute("aria-checked", "true");
   await ring(page, "twitter").click();
   await expect(page.getByTestId("phone-thread-part").nth(1).getByRole("textbox")).toHaveValue(second);
 
@@ -168,7 +172,9 @@ test("a draft reopens with everything written, also what the switched-on account
   await ring(page, "facebook").click();
   await save(page);
   await page.goto(`${compose}?draft=${id}`);
+  await expect(ring(page, "twitter")).toHaveAttribute("aria-checked", "true");
   await ring(page, "facebook").click();
+  await expect(ring(page, "facebook")).toHaveAttribute("aria-checked", "true");
   await page.getByTestId("composer-preview").getByRole("radio", { name: "Facebook", exact: true }).click();
   await expect(page.getByRole("textbox", { name: "Text for Facebook" })).toHaveValue("Only Facebook reads this.");
 });

@@ -58,7 +58,7 @@ export function PhoneAccountSheet({ open, onOpenChange, tenantId, connections, s
                 </button>
               </li>;
             })}
-            <li><SettingsLink section="connections" href={`/workspaces/${tenantId}/social/accounts`} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50">
+            <li><SettingsLink section="connections" data-testid="connect-account" href={`/workspaces/${tenantId}/social/accounts`} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50">
               <Plus className="size-5 shrink-0" aria-hidden="true" /><span className="flex-1">{composer("connectAnother")}</span><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
             </SettingsLink></li>
           </ul>

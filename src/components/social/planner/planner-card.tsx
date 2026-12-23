@@ -47,8 +47,8 @@ export function PlannerCard({ tenantId, entry, zone, busy, onOpen, onApprove, on
       <EntryPicture tenantId={tenantId} fileId={entry.mediaFileId} className="size-14 shrink-0 rounded-[12px] object-cover" />
     </button>
     {entry.approval && <div className="mt-3 grid grid-cols-2 gap-2">
-      <Button type="button" variant="secondary" className="min-h-11 rounded-full" aria-disabled={busy || undefined} onClick={() => { if (!busy) onDecline(); }}>{t("decline")}</Button>
-      <Button type="button" className="min-h-11 rounded-full" aria-disabled={busy || undefined} onClick={() => { if (!busy) onApprove(); }}>{t("approve")}</Button>
+      <Button type="button" variant="secondary" className="min-h-11 rounded-full text-base" aria-disabled={busy || undefined} onClick={() => { if (!busy) onDecline(); }}>{t("decline")}</Button>
+      <Button type="button" className="min-h-11 rounded-full text-base" aria-disabled={busy || undefined} onClick={() => { if (!busy) onApprove(); }}>{t("approve")}</Button>
     </div>}
   </article>;
 }

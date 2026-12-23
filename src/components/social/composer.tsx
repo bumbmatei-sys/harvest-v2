@@ -300,7 +300,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
     else { setAsking("schedule"); setScheduleOpen(true); }
   };
   return <>
-    <DesktopComposer key={opened} tenantId={tenantId} ministryName={ministryName} editing={draft !== null} saved={draft !== null && savedText === writtenNow} saveFailed={saveFailed} written={hasWriting} onTried={() => setTried(true)} connections={data.connections} state={state} setState={setState} selected={selected} mode={mode} previews={shownPreviews}
+    <DesktopComposer key={opened} tenantId={tenantId} ministryName={ministryName} editing={draft !== null} saved={draft !== null && savedText === writtenNow} saveFailed={saveFailed} onTried={() => setTried(true)} connections={data.connections} state={state} setState={setState} selected={selected} mode={mode} previews={shownPreviews}
       autoDm={autoDm} onAutoDm={setAutoDm} blockedText={blockedText} off={off} busy={busy !== ""} error={error} notice={noticeView} results={resultsView} emoji={emoji} when={when}
       onWhen={() => { setAsking("when"); setScheduleOpen(true); }} onSchedule={scheduleNow} onSaveDraft={saveDraft} onPublishNow={startPublish} onDrafts={() => setDraftsOpen(true)} draftCount={data.drafts.length}
       onManage={() => setManageOpen(true)} onToggle={toggle} reasonFor={reasonFor} typeSupported={typeSupported} onDestination={setDestination}

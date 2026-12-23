@@ -119,8 +119,9 @@ test("pictures of the planner and New post", async ({ page }) => {
     await page.keyboard.press("Escape");
     // Connecting an account opens over the screen.
     await page.goto(`${root}/compose`);
+    if (phone) await page.getByTestId("phone-author").click();
     await page.getByTestId("connect-account").first().click();
-    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(page.getByRole("dialog").last()).toBeVisible();
     await expect(page.locator('[data-slot="skeleton"], [aria-busy="true"]')).toHaveCount(0);
     await shoot(page, "connect-sheet", width);
   }

@@ -28,9 +28,9 @@ import { platformLabels } from "@/lib/social/labels";
 import { addThreadPart, customize, editPlatformText, hasOwnText, resetToShared, restoreDestination, setThreadParts, threadOffered, threadPartCount, threadParts } from "@/lib/social/phone-composer";
 import { maxThreadParts, supportsThread, type SocialPlatform } from "@/lib/social/platforms";
 
-export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFailed, written, onTried, connections, state, setState, selected, mode, previews, autoDm, onAutoDm, blockedText, off, busy, error, notice, results, emoji, when,
+export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFailed, onTried, connections, state, setState, selected, mode, previews, autoDm, onAutoDm, blockedText, off, busy, error, notice, results, emoji, when,
   onWhen, onSchedule, onSaveDraft, onPublishNow, onDrafts, draftCount, onManage, onToggle, reasonFor, typeSupported, onDestination, onFiles, onMove, onRemove, onAlt }: {
-  tenantId: string; ministryName: string | null; editing: boolean; saved: boolean; saveFailed: boolean; /** Something has been typed or added. */ written: boolean; onTried: () => void; connections: readonly ConnectionView[]; state: ComposerState; setState: (change: (current: ComposerState) => ComposerState) => void;
+  tenantId: string; ministryName: string | null; editing: boolean; saved: boolean; saveFailed: boolean; onTried: () => void; connections: readonly ConnectionView[]; state: ComposerState; setState: (change: (current: ComposerState) => ComposerState) => void;
   selected: readonly ConnectionView[]; mode: "none" | "image" | "video"; previews: readonly DestinationPreview[]; autoDm: ComposerAutoDm; onAutoDm: (next: ComposerAutoDm) => void;
   blockedText: string; off: boolean; busy: boolean; error: string; notice: React.ReactNode; results: React.ReactNode; emoji: readonly string[];
   /** What the When row says now. */ when: string;
@@ -57,7 +57,7 @@ export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFa
       <div className="flex min-w-0 items-center gap-3">
         <Button asChild variant="secondary" size="icon-responsive" className="rounded-full"><Link href={`/workspaces/${tenantId}/social/planner?view=calendar`} prefetch={false} aria-label={t("toPlanner")}><ArrowLeft aria-hidden="true" className="rtl:rotate-180" /></Link></Button>
         <div className="min-w-0"><h1 className="truncate text-lg font-semibold">{editing ? t("editPost") : t("newPost")}</h1>
-          <div className="flex items-center gap-1"><p className={saveFailed ? "text-xs font-medium text-destructive" : "text-xs text-muted-foreground"} role="status" data-testid="save-state">{saveFailed ? t("saveFailed") : saved ? t("savedState") : written ? t("unsavedState") : ""}</p>
+          <div className="flex items-center gap-1"><p className={saveFailed ? "text-xs font-medium text-destructive" : "text-xs text-muted-foreground"} role="status" data-testid="save-state">{saveFailed ? t("saveFailed") : saved ? t("savedState") : ""}</p>
             {saveFailed && <Button type="button" variant="link" size="responsive" className="h-auto min-h-11 px-1 py-0 text-xs" onClick={onSaveDraft}>{t("tryAgain")}</Button>}</div></div>
       </div>
       <div className="flex flex-wrap items-center gap-2">

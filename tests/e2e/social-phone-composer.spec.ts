@@ -94,8 +94,8 @@ test("phone composer: accounts, tabs, own text, attachments, post settings and s
     expect(scheduleBox!.y).toBeGreaterThan(toolbarBox!.y);
     expect(closeBox!.x).toBeLessThan(40);
     expect(moreBox!.x + moreBox!.width).toBeGreaterThan(390 - 24);
-    await expect(chip("shared")).toHaveAttribute("data-state", "on");
-    await expect(page.getByTestId("phone-author")).toContainText("Choose accounts");
+    await expect(chip("shared")).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByTestId("phone-author")).toHaveAccessibleName(/Choose accounts/);
 
     // ---- Account sheet ----------------------------------------------------------------------------------------------------
     await page.getByTestId("phone-author").click();
@@ -109,7 +109,7 @@ test("phone composer: accounts, tabs, own text, attachments, post settings and s
     await shot("account-sheet", scheme);
     await sheet.getByRole("button", { name: "Done" }).click();
     await expect(sheet).toBeHidden();
-    await expect(page.getByTestId("phone-author")).toContainText("Facebook, Instagram and 2 more");
+    await expect(page.getByTestId("phone-author")).toHaveAccessibleName(/Facebook, Instagram and 2 more/);
     await expect(composer.getByTestId("phone-chip")).toHaveCount(5);
 
     // ---- Shared tab -------------------------------------------------------------------------------------------------------

@@ -28,11 +28,11 @@ export function PlannerPhone({ tenantId, zone, weekStart, day, onDay, entries, l
   const onDate = (date: Date) => entries.filter((entry) => isSameDay(new Date(entry.at), date));
   const shown = onDate(day), today = isSameDay(day, new Date());
   const month = format(day, "MMMM"), heading = today ? t("today") : format(day, "EEEE, MMMM d");
-  return <div className="fixed inset-0 z-[41] flex flex-col bg-background" data-testid="planner-phone">
+  return <div className="fixed inset-0 z-[41] flex flex-col bg-background" data-testid="planner-phone" data-density="comfortable">
     <header className="phone-header-curve relative z-10 mb-3 flex min-h-14 shrink-0 items-center gap-2.5 px-3.5 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-2">
       <PhoneRoundButton asChild label={t("back")}><Link href={backHref}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Link></PhoneRoundButton>
       <h1 className="sr-only">{t("plannerTitle")}</h1>
-      <Button type="button" variant="ghost" className="min-h-11 px-2 text-xl font-semibold" aria-label={t("pickDay", { month })} onClick={() => setPicking(true)} data-testid="calendar-title">{month}<ChevronDown aria-hidden="true" /></Button>
+      <Button type="button" variant="ghost" className="min-h-11 px-2 text-[1.375rem] font-bold" aria-label={t("pickDay", { month })} onClick={() => setPicking(true)} data-testid="calendar-title">{month}<ChevronDown aria-hidden="true" /></Button>
       <div className="ms-auto"><PhoneHeaderActions>
         <PhoneRoundButton label={t("filter")} onClick={() => setFiltering(true)}><ListFilter aria-hidden="true" className="size-5" /></PhoneRoundButton>
         <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("more")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
@@ -54,7 +54,7 @@ export function PlannerPhone({ tenantId, zone, weekStart, day, onDay, entries, l
         {loading ? <Skeleton className="h-24 w-full rounded-[20px]" /> : <ul className="m-0 list-none space-y-3 p-0">
           {shown.map((entry) => <li key={entry.id}><PlannerCard tenantId={tenantId} entry={entry} zone={zone} busy={busy} onOpen={() => onOpen(entry)} onApprove={() => onApprove(entry)} onDecline={() => onDecline(entry)} /></li>)}
         </ul>}
-        <Button asChild variant="ghost" className="min-h-14 w-full justify-start rounded-[20px] border border-dashed text-muted-foreground">
+        <Button asChild variant="ghost" className="min-h-14 w-full justify-start rounded-[20px] border border-dashed text-base text-muted-foreground">
           <Link href={writeHref(day)} prefetch={false}><Plus aria-hidden="true" />{today ? t("writeToday") : t("writeForDay", { day: format(day, "MMMM d") })}</Link></Button>
       </section>
     </div>
