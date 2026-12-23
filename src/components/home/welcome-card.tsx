@@ -18,7 +18,7 @@ export function WelcomeCard({ church, bible, discover }: { church: boolean; bibl
     savePersonalHomePrefs({ welcomeClosed: true }).catch(() => { setClosed(false); setFailed(true); });
   }
   const links = [church && { href: "/account/churches", label: t("findChurch") }, bible && { href: "/bible", label: t("readBible") }, discover && { href: "/discover", label: t("welcomeDiscover") }].filter((link): link is { href: string; label: string } => Boolean(link));
-  return <Card className="shadow-soft mb-3 rounded-[17px] py-3 lg:mb-0" data-home-welcome="">
+  return <Card className="shadow-soft mb-3 rounded-[17px] py-3 lg:mb-4" data-home-welcome="">
     <CardContent className="space-y-2 px-4">
       <div className="flex items-start justify-between gap-2">
         <p className="min-w-0 pt-2.5 text-[15px] font-medium">{t("welcomeLine")}</p>
