@@ -2979,23 +2979,23 @@ const onboardingChromeCss = [
 ].join("\n");
 
 /**
- * Settings screens (founder mockup docs/design/reference/settings/settings-reference.html, Dec 2026). Same rule as the onboarding and community mockups: the mockup is the
- * look of the Original theme (dark values exactly; the Day set is its `body.light`, with the accent darkened so accent text keeps 4.5:1 on white), and every other
+ * Settings screens (founder mockup docs/design/reference/settings/settings-reference.html, Dec 2026). The accent is the theme's own link ink, not the mockup's lilac (founder, 22 Dec). Otherwise, as the onboarding and community mockups: the mockup is the
+ * look of the Original theme (dark values exactly; the Day set is its `body.light`), and every other
  * theme recolours these screens through its own semantic tokens. Used only by `src/components/settings/settings.css`.
  */
 export const settingsChrome = {
   dark: {
     "--st-bg": "#151619", "--st-card": "#202125", "--st-hover": "#292a2f", "--st-line": "#303136", "--st-text": "#f2f2f4", "--st-muted": "#a1a3ad",
-    "--st-sub": "#777b86", "--st-accent": "#8eaef8", "--st-tile": "#303238", "--st-green": "#87c8af", "--st-red": "#ee8888", "--st-switch": "#555860", "--st-thumb": "#ffffff", "--st-org-tile": "#393226", "--st-org-fg": "#edbe67",
+    "--st-sub": "#777b86", "--st-accent": "var(--brand-color)", "--st-tile": "#303238", "--st-green": "#87c8af", "--st-red": "#ee8888", "--st-switch": "#555860", "--st-thumb": "#ffffff", "--st-org-tile": "#393226", "--st-org-fg": "#edbe67",
   },
   light: {
     "--st-bg": "#f4f5f7", "--st-card": "#ffffff", "--st-hover": "#f1f2f5", "--st-line": "#e4e6eb", "--st-text": "#191b22", "--st-muted": "#636976",
-    "--st-sub": "#5f6675", "--st-accent": "#3f63c6", "--st-tile": "#eff1f5", "--st-green": "#248561", "--st-red": "#c13a40", "--st-switch": "#b9bec9", "--st-thumb": "#ffffff", "--st-org-tile": "#f6e8cc", "--st-org-fg": "#a8741d",
+    "--st-sub": "#5f6675", "--st-accent": "var(--brand-color)", "--st-tile": "#eff1f5", "--st-green": "#248561", "--st-red": "#c13a40", "--st-switch": "#b9bec9", "--st-thumb": "#ffffff", "--st-org-tile": "#f6e8cc", "--st-org-fg": "#a8741d",
   },
   themed: {
     "--st-bg": "var(--surface)", "--st-card": "var(--surface-card)", "--st-hover": "color-mix(in srgb, var(--text-strong) 6%, var(--surface-card))",
     "--st-line": "var(--border-default)", "--st-text": "var(--text-strong)", "--st-muted": "color-mix(in srgb, var(--text-strong) 68%, var(--surface-card))",
-    "--st-sub": "color-mix(in srgb, var(--text-strong) 52%, var(--surface-card))", "--st-accent": "color-mix(in srgb, var(--primary) 82%, var(--text-strong))",
+    "--st-sub": "color-mix(in srgb, var(--text-strong) 52%, var(--surface-card))", "--st-accent": "var(--brand-color)",
     "--st-tile": "color-mix(in srgb, var(--text-strong) 8%, var(--surface-card))", "--st-green": "var(--success)", "--st-red": "var(--destructive)",
     "--st-switch": "color-mix(in srgb, var(--text-strong) 30%, var(--surface-card))", "--st-thumb": "var(--primary-foreground)",
     "--st-org-tile": "color-mix(in srgb, var(--accent-sand) 22%, var(--surface-card))", "--st-org-fg": "var(--accent-sand)",

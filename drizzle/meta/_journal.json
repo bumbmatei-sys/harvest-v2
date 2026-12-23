@@ -1921,9 +1921,16 @@
       "breakpoints": true
     },
     {
+      "idx": 289,
+      "version": "7",
+      "when": 1797991600000,
+      "tag": "0286_public_addresses",
+      "breakpoints": true
+    },
+    {
       "idx": 308,
       "version": "7",
-      "when": 1797987986586,
+      "when": 1797992000000,
       "tag": "0308_church_listing_facts_retention",
       "breakpoints": true
     },

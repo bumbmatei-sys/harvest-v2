@@ -1,4 +1,6 @@
+import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import { linkInBioEnabled } from "@/server/link-in-bio-mode";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
@@ -19,6 +21,8 @@ export async function generateMetadata() { return { title: (await getTranslation
 export default async function MinistryPage({ params }: { params: Promise<{ tenantId: string }> }) {
   const session = await pageSession(), { tenantId } = await params;
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
+  // Where "Your page" is on it is the one editor; old links land there.
+  if (linkInBioEnabled()) redirect(`/workspaces/${tenantId}/link-in-bio`);
   const db = getDb(), user = session.user.id, denied = (error: unknown) => { if (error instanceof AccessError) return null; throw error; };
   const workspace = await getWorkspace(db, user, tenantId).catch(denied);
   if (!workspace || !can(workspace.role, ministryPageManage)) return <AccessState />;

@@ -16,6 +16,7 @@ export async function shellSettings(db: Database, userId: string, { socialStaff 
   return {
     communities: memberProfilesEnabled() ? (await joinedCommunities(db, userId)).map(({ slug, name }) => ({ slug, name })) : undefined,
     userId: memberProfilesEnabled() ? userId : undefined,
+    accountId: userId,
     calendar: eventsEnabled(),
     rights: syntheticIntakeEnabled(),
     socialTestCredential: socialStaff && socialScreensEnabled() ? SOCIAL_TEST_CREDENTIAL : undefined,

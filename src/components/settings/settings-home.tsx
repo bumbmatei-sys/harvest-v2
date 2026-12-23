@@ -1,5 +1,6 @@
 /** Derived from Shadcn UI Kit item profile-block11 (premium), registry retrieved 2026-11-28, approved 2026-11-27 and again on the 5 Dec 2026 phone Settings list: the round avatar with the name and email under it; the rows are list-block2 through the shared SettingsList. Matched to the founder's settings layout reference (docs/design/reference/settings/settings-reference.html, 22 Dec 2026): a card for the open ministry or the person, the Ministry and Personal tabs, the reference's row groups. Local changes: docs/ui-sources.md. */
 "use client";
+import { useState } from "react";
 import { AtSign, Bell, Building2, CalendarDays, ChartColumn, Church, CircleHelp, CreditCard, Database, DollarSign, FileText, Globe, History, Image as ImageIcon, Info, KeyRound, LayoutGrid, Link2, Lock, LogOut, Mail, MapPin, Network, Palette, ReceiptText, Send, ShieldCheck, SlidersHorizontal, Trash2, UserRound, UserRoundCheck, UsersRound, type LucideIcon } from "lucide-react";
 import { ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -7,11 +8,11 @@ import { ProfileAvatar } from "@/components/phone-nav/phone-header";
 import { useThemeControls } from "@/components/theme-controls";
 import { OrgTile } from "@/components/settings/org-tile";
 import { SettingsList, type SettingsListGroup, type SettingsListRow } from "@/components/settings/settings-list";
-import { moduleSetups } from "@/components/settings/settings-more-panels";
+import { settingsModules } from "@/components/settings/settings-modules";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { SettingsViewTabs } from "@/components/settings/settings-view-tabs";
 import { useRootHints, type RootHints } from "@/components/settings/use-root-hints";
 import type { SettingsShell } from "@/components/settings/settings-host";
-import { navEntries, visibleTo } from "@/lib/navigation";
 import { can } from "@/lib/permissions";
 import { connectionParts, type SettingsContext, type SettingsSection, type SettingsSectionId } from "@/lib/settings-sections";
 
@@ -25,7 +26,7 @@ type Group = { id: string; rows: Row[] };
  */
 export function useRootRows({ sections, view, shell, hints: needed }: { sections: readonly SettingsSection[]; view: SettingsContext; shell: SettingsShell; hints: boolean }) {
   const t = useTranslations("SettingsDialog"), modes = useTranslations("ComponentsAppearancePicker"), kinds = useTranslations("ComponentsAudienceField"),
-    nav = useTranslations("ComponentsAppShell"), plans = useTranslations("Plans"), languages = useTranslations("Profile"), language = useTranslations("SettingsScreens.account"), calendarCopy = useTranslations("SettingsScreens.calendar");
+    plans = useTranslations("Plans"), languages = useTranslations("Profile"), language = useTranslations("SettingsScreens.account"), calendarCopy = useTranslations("SettingsScreens.calendar");
   const { hydrated, modePreference } = useThemeControls();
   const has = (id: SettingsSectionId) => sections.some((item) => item.id === id), ministry = view === "ministry";
   const parts = connectionParts(shell.role, shell.features), role = shell.role ?? "";
@@ -36,7 +37,7 @@ export function useRootRows({ sections, view, shell, hints: needed }: { sections
     language: mine, calendar: mine && has("calendar"), ministries: mine && has("ministries"),
   });
   const count = (value: number | undefined) => value === undefined ? undefined : String(value);
-  const receipts = navEntries.find((entry) => entry.id === "receiptSettings"), finance = has("ministry") && can(role, "giving:record");
+  const finance = has("ministry") && can(role, "giving:record");
   const communities = shell.settings.communities?.length ?? 0;
   const groups: Group[] = ministry ? [
     { id: "ministry", rows: [
@@ -52,13 +53,11 @@ export function useRootRows({ sections, view, shell, hints: needed }: { sections
     ] },
     { id: "general", rows: [
       { id: "general", icon: SlidersHorizontal, show: has("ministry"), open: "ministry/general", value: shell.timeZone ?? "UTC" },
-      { id: "modules", icon: LayoutGrid, show: has("modules"), open: "modules", value: has("modules") ? String(moduleSetups(shell, t, nav).length) : undefined },
+      { id: "modules", icon: LayoutGrid, show: has("modules"), open: "modules", value: has("modules") ? String(settingsModules.length) : undefined },
       { id: "connections", icon: Link2, show: has("connections"), open: "connections", value: hints.linked ? t("linked", { count: hints.linked }) : undefined },
     ] },
     { id: "finance", rows: [
-      receipts && shell.tenantId && visibleTo(receipts, shell.role, shell.audience, shell.features)
-        ? { id: "finance", icon: DollarSign, show: finance, href: `/workspaces/${shell.tenantId}${receipts.path}` }
-        : { id: "finance", icon: DollarSign, show: finance, soon: true },
+      { id: "finance", icon: DollarSign, show: finance, soon: true },
       { id: "payments", icon: CreditCard, show: finance, soon: true },
     ] },
     { id: "organization", rows: [
@@ -133,16 +132,19 @@ export function SettingsHome({ sections, shell, view, onView, onSection }: { sec
   const t = useTranslations("SettingsDialog");
   const hasMinistry = sections.some((item) => item.group === "ministry"), ministry = view === "ministry" && hasMinistry;
   const { groups, hints } = useRootRows({ sections, view: ministry ? "ministry" : "personal", shell, hints: true });
+  const [leaving, setLeaving] = useState(false);
   const list: SettingsListGroup[] = groups.map((group) => ({ id: group.id, label: group.label, rows: group.rows.map((row): SettingsListRow => {
     const base = { id: row.id, icon: row.icon, label: row.label, destructive: destructive.has(row.id), chevron: true };
-    if ("soon" in row) return { ...base, kind: "open", value: t("comingSoon"), onSelect: () => onSection(`help/soon/${row.id}`) };
+    if ("soon" in row) return { ...base, kind: "open", tight: row.id === "audit", value: t("comingSoon"), onSelect: () => onSection(`help/soon/${row.id}`) };
     if ("href" in row) return { ...base, kind: "link", href: row.href };
-    if ("run" in row) return { ...base, kind: "open", disabled: shell.signingOut, onSelect: row.run };
+    if ("run" in row) return { ...base, kind: "open", disabled: shell.signingOut, onSelect: () => setLeaving(true) };
     return { ...base, kind: "open", value: row.value, onSelect: () => onSection(row.open) };
   }) }));
   return <div className="st-main mx-auto w-full max-w-md" data-settings-home="">
     <IdentityCard shell={shell} ministry={ministry} hints={hints} onSection={onSection} />
     {hasMinistry && <SettingsViewTabs view={view} onView={onView} start className="mb-5" />}
     <SettingsList groups={list} />
+    <ConfirmDialog tone="neutral" open={leaving} onOpenChange={setLeaving} title={t("home.signOutTitle")} description={t("home.signOutBody")} cancelLabel={t("home.cancel")} confirmLabel={t("home.signOut")}
+      onConfirm={() => { setLeaving(false); shell.onSignOut?.(); }} />
   </div>;
 }
