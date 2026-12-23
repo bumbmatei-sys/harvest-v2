@@ -97,6 +97,12 @@ test("money: one ledger in both views; record, edit, void, plan; viewer sees tot
   await sheet.getByLabel(/^Amount/).fill("100");
   await expect(sheet.locator("[data-money-hint]")).toHaveText("Funds raised after gift · $3,400");
   await sheet.getByLabel("Donor name (optional)").fill("Hope Fellowship");
+  // A tablet turned over crosses 1024px: the open form keeps its shape, so what was typed stays.
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: 834, height: 1194 });
+  await expect(sheet.getByLabel("Donor name (optional)")).toHaveValue("Hope Fellowship");
+  await expect(sheet.getByLabel(/^Amount/)).toHaveValue("100");
+  await page.setViewportSize(size);
   await sheet.getByRole("button", { name: "Record gift" }).click();
   await expect(page.getByText("✓ $100 gift recorded in both views.")).toBeVisible();
   await expect(stat(page, 0)).toHaveText("$3,400");

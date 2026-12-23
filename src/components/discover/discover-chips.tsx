@@ -14,7 +14,7 @@ export type Chip = { id: string; label: string; active: boolean; count?: number;
  * A labelled row of filter chips (type, category or price). Chips with an `href` are links (the page URL is the state); the others are toggle buttons. The row scrolls
  * sideways on a phone and wraps from 1024px.
  */
-export function ChipRow({ label, chips, className, labelHidden = false, fadeEnd = false }: { label: string; chips: Chip[]; className?: string; /** Name the row for screen readers only (the CRM phone list). */ labelHidden?: boolean;
+export function ChipRow({ label, chips, className, labelHidden = false, fadeEnd = false, end }: { label: string; chips: Chip[]; className?: string; /** A control that is not a plain chip (the Notes folder menu), drawn last in the row. */ end?: React.ReactNode; /** Name the row for screen readers only (the CRM phone list). */ labelHidden?: boolean;
   /** A 24px soft fade on the right edge while the row can scroll further (the CRM phone list, where the count follows the chips). */ fadeEnd?: boolean }) {
   const ref = useRef<HTMLElement>(null), [more, setMore] = useState(false);
   useEffect(() => {
@@ -51,6 +51,7 @@ export function ChipRow({ label, chips, className, labelHidden = false, fadeEnd 
     >
       {!labelHidden && <span aria-hidden="true" className="text-muted-foreground me-1 shrink-0 text-xs">{label}</span>}
       {chips.map((chip) => <FilterChip key={chip.id} chip={chip} />)}
+      {end}
     </nav>
   );
 }

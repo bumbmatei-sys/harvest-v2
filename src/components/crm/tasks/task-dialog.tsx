@@ -1,6 +1,7 @@
 "use client";
 import { useMinistryTimeZone } from "@/components/crm/ministry-time-zone";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { useFormLayout } from "@/hooks/use-form-layout";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -49,14 +50,15 @@ export function TaskDialog({ tenantId, members, currentUserId, task: listed = nu
   const [saved, setSaved] = useState<EditableTask | null>(null);
   const task = listed && saved && saved.id === listed.id && saved.version > listed.version ? saved : listed;
   const timeZone = useMinistryTimeZone();
-  // Below 1024px the form is the shared drawer (title and close stay, swipe closes, Save at the bottom), like every other form.
-  const phone = useIsMobile();
+  const narrow = useIsMobile();
   const router = useRouter();
   const crmRequest = useCrmRequest();
   const { remove } = useTaskUndo(tenantId);
   const initial = () => ({ contact: task?.contact ?? contact, company: task?.company ?? company, deal: task?.deal ?? deal });
   const organizations = useOrganizationsOn();
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), [links, setLinks] = useState(initial);
+  // Below 1024px the form is the shared drawer (title and close stay, swipe closes, Save at the bottom), like every other form; it keeps that shape while open.
+  const phone = useFormLayout(open, narrow);
   const [stale, setStale] = useState(false), [peek, setPeek] = useState(false);
   // The checklist and the repeat are read when the sheet or the form opens. `edited` is null until the person changes them, so an untouched
   // form never writes them back.
@@ -142,7 +144,7 @@ export function TaskDialog({ tenantId, members, currentUserId, task: listed = nu
         {error && <Alert variant="destructive"><AlertDescription className="flex flex-wrap items-center gap-2">{error}{stale && <Button type="button" size="sm" variant="outline" onClick={() => { setOpen(false); router.refresh(); }}>{t("reload")}</Button>}</AlertDescription></Alert>}
         <Field className="gap-2"><FieldLabel htmlFor="task-title">{t("title")}</FieldLabel><Input id="task-title" name="title" required maxLength={200} defaultValue={task?.title ?? ""} autoFocus /></Field>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2">
-          <Field className="gap-2"><FieldLabel htmlFor="task-due">{t("due")}{timeZone === "UTC" && <span className="text-xs font-normal text-muted-foreground">UTC</span>}</FieldLabel><Input id="task-due" name="due" type="datetime-local" defaultValue={due} required={!!repeat && repeat !== "none"} /></Field>
+          <Field className="gap-2"><FieldLabel htmlFor="task-due">{t("due")}{timeZone === "UTC" && <span className="text-xs font-normal text-muted-foreground">{t("utc")}</span>}</FieldLabel><Input id="task-due" name="due" type="datetime-local" defaultValue={due} required={!!repeat && repeat !== "none"} /></Field>
           <Field className="gap-2"><FieldLabel htmlFor="task-priority">{t("priority")}</FieldLabel>
             <NativeSelect id="task-priority" name="priority" defaultValue={task?.priority ?? "none"} className="w-full">
               {taskPriorities.map((value) => <NativeSelectOption key={value} value={value}>{t(`priorities.${value}`)}</NativeSelectOption>)}

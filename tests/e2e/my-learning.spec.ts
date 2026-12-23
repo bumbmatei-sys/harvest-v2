@@ -3,6 +3,7 @@ import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { smallTouchTargets } from "./helpers/touch-targets";
 
 // My learning (0211): Library > Learning lists the signed-in person's own courses with real counts; an empty state when there are none.
 const expect = baseExpect.configure({ timeout: 20_000 });
@@ -18,9 +19,8 @@ async function check(page: Page, name: string, width: number, scheme: string) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${width} ${scheme} scrolls sideways`).toBe(true);
   if (width < 1024) {
     // Every link and button in the page body is at least 44px tall on a phone.
-    const small = await page.locator("main a:visible, main button:visible").evaluateAll((nodes) =>
-      nodes.map((node) => [node.textContent?.trim(), node.getBoundingClientRect().height] as const).filter(([, height]) => height < 44));
-    expect(small, `${name} ${width} ${scheme} small targets`).toEqual([]);
+    // The shared check, which counts the tap area a chip extends with its ::after.
+    expect(await smallTouchTargets(page, { scope: "main", heightOnly: true }), `${name} ${width} ${scheme} small targets`).toEqual([]);
   }
 }
 

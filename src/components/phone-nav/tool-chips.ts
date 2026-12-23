@@ -30,7 +30,7 @@ export function useToolChips<F extends string>({ view, onView, recent = true, fa
   const views: ToolView[] = ["all", ...(recent ? ["recent" as const] : []), ...(favorites ? ["favorites" as const] : [])];
   const chips: Chip[] = views
     .map((id) => ({ id, label: t(`toolRows.${id}`), active: view === id, onSelect: () => onView(id) }));
-  if (chosen) chips.push({ id: "filter", label: chosen.label, icon: X, active: true, testId: "tool-filter", onSelect: () => onFilter(null) });
+  if (chosen) chips.push({ id: "filter", label: chosen.label, icon: X, active: true, removable: true, testId: "tool-filter", onSelect: () => onFilter(null) });
   const actions = filters.map((entry): PhoneAction => ({ id: `filter-${entry.id}`, label: t("toolRows.filter", { name: entry.label }), icon: ListFilter,
     checked: filter === entry.id, onSelect: () => onFilter(filter === entry.id ? null : entry.id) }));
   return { chips: chips.length > 1 ? chips : [], actions };

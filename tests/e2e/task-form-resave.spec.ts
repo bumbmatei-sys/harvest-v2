@@ -48,3 +48,23 @@ test("Saving a task again before the list refreshes keeps the first save", async
   expect(await read()).toMatchObject({ title: "Changed by a colleague", body: "Bring the notices" });
   release();
 });
+
+for (const [from, to] of [[834, 1194], [1194, 834]]) test(`Turning a tablet from ${from} wide keeps what was typed in the task form`, async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: from, height: from === 834 ? 1194 : 834 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Riverside Chapel", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/crm/tasks`);
+  const form = page.getByRole("dialog").filter({ has: page.locator("#task-title") });
+  await expect(async () => {
+    await page.getByRole("button", { name: "Add task" }).filter({ visible: true }).first().click();
+    await expect(form).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  await form.getByLabel("Title").fill("Typed before turning");
+  await form.getByLabel(/^Details/).fill("And these notes");
+  await page.setViewportSize({ width: to, height: from === 834 ? 834 : 1194 });
+  await expect(form.getByLabel("Title")).toHaveValue("Typed before turning");
+  await expect(form.getByLabel(/^Details/)).toHaveValue("And these notes");
+  await form.getByRole("button", { name: /^Create/ }).click();
+  await expect(form).toBeHidden();
+});

@@ -30,7 +30,8 @@ export function ResourceFilters({ query, onQuery, filter, onFilter, placeholder 
   const t = useTranslations("Library");
   const chip = (id: KindFilter, label: string) => ({ id, label, active: filter === id, onSelect: () => onFilter(id) });
   return <>
-    <InputGroup className="h-11 rounded-[12px] border-0 bg-[var(--hv-search-fill,var(--muted))] shadow-none">
+    {/* Phones search from the header band; this box is the desktop's. */}
+    <InputGroup className="h-11 rounded-[12px] border-0 bg-[var(--hv-search-fill,var(--muted))] shadow-none max-lg:hidden">
       <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
       <InputGroupInput type="search" className="h-11" value={query} onChange={(event) => onQuery(event.target.value)} placeholder={placeholder} aria-label={placeholder} />
     </InputGroup>
@@ -42,9 +43,9 @@ export function ResourceFilters({ query, onQuery, filter, onFilter, placeholder 
  * Library > Resources (Harvest Mobile FA-7): every file of the person's courses and downloads, searchable, filtered by type, each row opening the
  * full-screen resource. A copy kept on this device is marked on its row.
  */
-export function ResourcesList({ resources, user }: { resources: MyResource[]; user: string }) {
+export function ResourcesList({ resources, user, query, onQuery }: { resources: MyResource[]; user: string; query: string; onQuery: (value: string) => void }) {
   const t = useTranslations("Library"), size = useSizeText();
-  const [filter, setFilter] = useState<KindFilter>("all"), [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<KindFilter>("all");
   const [saved, setSaved] = useState<ReadonlySet<string>>(new Set());
   useEffect(() => {
     let live = true;
@@ -55,10 +56,10 @@ export function ResourcesList({ resources, user }: { resources: MyResource[]; us
     action={<Button asChild className="min-h-11"><Link href="/discover" prefetch={false}>{t("explore")}</Link></Button>} />;
   const visible = resources.filter((resource) => matchesResource(resource, filter, query));
   return <div className="space-y-4" data-library-resources="">
-    <ResourceFilters query={query} onQuery={setQuery} filter={filter} onFilter={setFilter} placeholder={t("search")} />
-    <p className="text-sm text-muted-foreground" aria-live="polite">{t("count", { count: visible.length })}</p>
+    <ResourceFilters query={query} onQuery={onQuery} filter={filter} onFilter={setFilter} placeholder={t("search")} />
+    <p className="pt-2 text-sm text-muted-foreground" aria-live="polite">{t("count", { count: visible.length })}</p>
     {visible.length
-      ? <PhoneItemList flat label={t("resourcesTitle")} items={visible.map((resource) => ({
+      ? <PhoneItemList flat className="[&_[data-slot=item]]:px-0" label={t("resourcesTitle")} items={visible.map((resource) => ({
         id: resource.key, icon: <ResourceIcon resource={resource} />, title: resource.name, href: resourceHref(resource), openLabel: t("openNamed", { name: resource.name }),
         badge: saved.has(resource.key) ? <Badge variant="secondary">{t("savedBadge")}</Badge> : undefined,
         meta: resource.size === null ? resource.itemTitle : t("line", { item: resource.itemTitle, size: size(resource.size) }),

@@ -21,8 +21,9 @@ const verseText = (verse: BibleVerse) => verse.segments.map((segment) => segment
  * on Harvest's Sheet (no drawer library). The verse quoted, the highlight colours (theme accents; the chosen one again removes it), Bookmark, Write a
  * reflection (a second view with the kit footer's Save and Cancel), Copy and Share link. Saving needs a signed-in person; a visitor can copy and share.
  */
-export function VerseActions({ open, onOpenChange, version, chapterRef, verse, saved, signedIn, onSaved, shareBase }: {
+export function VerseActions({ open, onOpenChange, version, chapterRef, verse, saved, signedIn, onSaved, shareBase, startWriting = false }: {
   /** The app's configured public address, read by the page (site-address.ts). */ shareBase: string;
+  /** Open straight on the note (the reader's "Add a note"), for a signed-in person. */ startWriting?: boolean;
   open: boolean; onOpenChange: (open: boolean) => void; version: string; chapterRef: ChapterRef; verse: BibleVerse;
   saved: readonly BibleSavedItem[]; signedIn: boolean; onSaved: () => void;
 }) {
@@ -31,7 +32,7 @@ export function VerseActions({ open, onOpenChange, version, chapterRef, verse, s
   const mine = saved.filter((item) => rangeHas(item.range, chapterRef, verse.number) && item.range.verse === verse.number && (item.range.endVerse ?? item.range.verse) === verse.number);
   const highlight = mine.find((item) => item.kind === "highlight"), bookmark = mine.find((item) => item.kind === "bookmark");
   const reflection = mine.find((item) => item.kind === "reflection");
-  const [writing, setWriting] = useState(false), [draft, setDraft] = useState(reflection?.kind === "reflection" ? reflection.text : ""), [busy, setBusy] = useState(false);
+  const [writing, setWriting] = useState(startWriting && signedIn), [draft, setDraft] = useState(reflection?.kind === "reflection" ? reflection.text : ""), [busy, setBusy] = useState(false);
   const reference = formatReference(range), text = verseText(verse);
   const link = () => new URL(readerHref(version, chapterRef, verse.number), shareBase || document.baseURI).toString();
 
