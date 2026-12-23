@@ -37,9 +37,11 @@ const fromEvent = (event: SetupEvent | null, giveUrl: string, notes: NotesDoc | 
 
 export function LivestreamSetup({ tenantId, community, event, giveUrl, notes, notesOn, prayerOn, controlRoom }: {
   tenantId: string; community: { id: string; slug: string; name: string }; event: SetupEvent | null; giveUrl: string; notes: NotesDoc | null;
-  /** Sermon notes, prayer requests and the control room are on in this environment. */ notesOn: boolean; prayerOn: boolean; controlRoom: boolean }) {
+  /** Sermon notes and prayer requests are on in this environment; the control room is open to this person. */ notesOn: boolean; prayerOn: boolean; controlRoom: boolean }) {
   const t = useTranslations("Livestream"), states = useTranslations("CommunityLive.states"), common = useTranslations("ComponentsAppShell"), time = useLiveTime(), request = useRequest(), router = useRouter();
   const [draft, setDraft] = useState<Draft>(() => fromEvent(event, giveUrl, notes, time.zone)), [saved, setSaved] = useState(event), [savedGive, setSavedGive] = useState(giveUrl);
+  // Sent only when changed here: a note this person can't open, or one in the trash, must not be taken away by saving a title.
+  const [savedNotes, setSavedNotes] = useState(notes?.id ?? null);
   const [panel, setPanel] = useState<Panel>(null), [picking, setPicking] = useState(false), [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false), [uploading, setUploading] = useState(false), [error, setError] = useState("");
   const [preview, setPreview] = useState<string | null>(null), file = useRef<HTMLInputElement>(null);
@@ -74,12 +76,13 @@ export function LivestreamSetup({ tenantId, community, event, giveUrl, notes, no
     setBusy(true); setError("");
     const endpoint = `/api/communities/${community.slug}/live`;
     const body = { title: draft.title.trim(), videoUrl: draft.videoUrl.trim(), scheduledStart: saved && started ? saved.scheduled_start : startIso, scheduledEnd: saved?.scheduled_end ?? null,
-      state, commentsMode: draft.commentsMode, version: saved?.version ?? 0, ...(notesOn ? { notesDocId: draft.notes?.id ?? null } : {}),
+      state, commentsMode: draft.commentsMode, version: saved?.version ?? 0, ...(notesOn && (draft.notes?.id ?? null) !== savedNotes ? { notesDocId: draft.notes?.id ?? null } : {}),
       options: { coverFileId: draft.coverFileId, prayersEnabled: draft.prayers, reminderMinutes: draft.reminder } };
     const result = await request<SetupEvent>(saved ? `${endpoint}/${saved.id}` : endpoint, { method: saved ? "PUT" : "POST", body });
     if (!result.ok) { setBusy(false); setError(result.error); return; }
     const next = result.data;
     setSaved(next);
+    setSavedNotes(draft.notes?.id ?? null);
     if (draft.giveUrl !== savedGive) {
       const give = await request<{ url: string | null }>(`${endpoint}/${next.id}/donation-link`, { method: "PUT", body: { url: draft.giveUrl || null } });
       if (!give.ok) { setBusy(false); setError(give.error); return; }
@@ -144,7 +147,7 @@ export function LivestreamSetup({ tenantId, community, event, giveUrl, notes, no
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] lg:items-start lg:gap-8">
     <div className="flex min-w-0 flex-col gap-4">
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-    <LiveCover src={coverSrc}>
+    <LiveCover src={coverSrc} seed={saved?.id ?? community.id}>
       {/* The wrapper holds the corner: phone buttons are positioned for their own tap area. */}
       <div className="absolute end-3 bottom-3"><Button type="button" variant="secondary" className="min-h-11 rounded-full" disabled={uploading || cancelled} onClick={() => file.current?.click()}><Camera aria-hidden="true" />{t(uploading ? "uploading" : "changeCover")}</Button></div>
       <input ref={file} type="file" accept={coverAccept} className="sr-only" tabIndex={-1} aria-label={t("changeCover")} onChange={(e) => { void chooseCover(e.target.files?.[0]); e.target.value = ""; }} />
@@ -173,7 +176,7 @@ export function LivestreamSetup({ tenantId, community, event, giveUrl, notes, no
     {/* The computer's live preview of the watching page: what a member sees, from what is typed. */}
     <aside aria-label={t("preview")} className="sticky top-4 hidden flex-col gap-3 rounded-2xl border bg-card p-4 shadow-soft lg:flex" data-live-preview-pane="">
       <p className="text-xs font-medium text-muted-foreground">{t("preview")}</p>
-      <LiveCover src={coverSrc} />
+      <LiveCover src={coverSrc} seed={saved?.id ?? community.id} />
       <div><p className="text-lg font-bold break-words">{draft.title || t("titleField")}</p><p className="truncate text-sm text-muted-foreground">{[community.name, startIso ? time.when(startIso) : ""].filter(Boolean).join(" · ")}</p></div>
       <div className="flex gap-2" aria-hidden="true">
         {chips.map((chip) => <span key={chip.id} className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-muted text-sm font-medium"><chip.icon className="size-4" />{chip.label}</span>)}
@@ -190,6 +193,8 @@ export function LivestreamSetup({ tenantId, community, event, giveUrl, notes, no
       {panel && <PhoneSheetContent fit title={t(`panels.${panel}`)} closeLabel={common("phoneBack")} className="overflow-y-auto" data-live-panel={panel}>
         {panel === "menu" ? <div className="flex flex-col">
           {state === "draft" && <button type="button" className={phoneSheetOption} disabled={busy} onClick={() => { setPanel(null); void save("draft"); }}><Save aria-hidden="true" />{t("saveDraft")}</button>}
+          {/* Without the control room, starting and ending are here. */}
+          {saved && !controlRoom && (state === "scheduled" || state === "live") && <button type="button" className={phoneSheetOption} disabled={busy} onClick={() => { setPanel(null); void save(state === "live" ? "ended" : "live"); }}><RadioTower aria-hidden="true" />{t(state === "live" ? "endStream" : "goLive")}</button>}
           {saved && controlRoom && !cancelled && <button type="button" className={phoneSheetOption} onClick={() => { setPanel(null); go(`/communities/${community.slug}/live/control-room?event=${saved.id}`); }}><RadioTower aria-hidden="true" />{t("openControlRoom")}</button>}
           {saved && (state === "draft" || state === "scheduled") && <button type="button" className={`${phoneSheetOption} text-destructive`} onClick={() => { setPanel(null); setConfirming(true); }}><Trash2 aria-hidden="true" />{t("cancelStream")}</button>}
         </div> : <form className={"flex flex-col gap-4 " + builderFields} onSubmit={(e) => { e.preventDefault(); setPanel(null); }}>

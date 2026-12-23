@@ -7,6 +7,7 @@ import { useTranslations } from "next-intl";
 import { Ellipsis, ExternalLink, FileText, Gift, RadioTower } from "lucide-react";
 
 import { BuilderHeader } from "@/components/builder/builder-phone";
+import { CalmCover } from "@/components/cards/calm-cover";
 import { LessonVideoPlayer } from "@/components/catalog/lesson-video";
 import { LiveComments } from "@/components/communities/live/live-comments";
 import { LivePrayerSheet } from "@/components/communities/live/live-prayer-sheet";
@@ -90,7 +91,7 @@ export function LiveStream({ slug, community, event, others, notes, pageHref, co
         <div className="min-w-0 space-y-3 lg:col-span-2">
           {state === "cancelled" ? <EmptyState icon={RadioTower} title={t("cancelled")} />
             : <div className="relative">
-              <LessonVideoPlayer key={event.id} video={{ provider: "youtube", id: event.videoId }} embedSrc={liveEmbedUrl(event.videoId)} title={event.title} poster={event.cover ?? undefined} />
+              <LessonVideoPlayer key={event.id} video={{ provider: "youtube", id: event.videoId }} embedSrc={liveEmbedUrl(event.videoId)} title={event.title} poster={event.cover ?? undefined} art={<CalmCover seed={event.id} />} />
               {state === "live" && <span className="pointer-events-none absolute start-2.5 top-2.5 rounded-lg bg-[var(--live-red)] px-2 py-0.5 text-xs font-bold text-[var(--live-red-fg)]">{t("states.live").toUpperCase()}</span>}
             </div>}
           {state !== "live" && state !== "cancelled" && <p className="text-sm text-muted-foreground lg:hidden">{[t(`states.${state}`), when].join(" · ")}</p>}

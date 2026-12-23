@@ -4,7 +4,6 @@ import { AccessState } from "@/components/access-state";
 import { LivestreamHome } from "@/components/livestream/livestream-home";
 import { uuidInput } from "@/lib/contact-input";
 import { communityLiveEnabled } from "@/server/community-live";
-import { communityLiveControlEnabled } from "@/server/community-live-control";
 import { listMinistryLive } from "@/server/community-live-ministry";
 import { pageSession } from "@/server/page-session";
 import { AccessError } from "@/server/permissions";
@@ -16,5 +15,5 @@ export default async function LivestreamPage({ params }: { params: Promise<{ ten
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
   const data = await listMinistryLive(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!data) return <AccessState />;
-  return <LivestreamHome tenantId={tenantId} communities={data.communities} events={data.events} controlRoom={communityLiveControlEnabled()} />;
+  return <LivestreamHome tenantId={tenantId} communities={data.communities} events={data.events} />;
 }

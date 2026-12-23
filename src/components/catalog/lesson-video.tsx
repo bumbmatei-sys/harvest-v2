@@ -9,8 +9,8 @@ import { videoEmbedUrl, type LessonVideo } from "@/lib/lesson-video";
  * play. The frame then loads the privacy-friendly embed address built from the stored provider and id only, with autoplay, a sandbox and the origin
  * as the only referrer.
  */
-export function LessonVideoPlayer({ video, title, embedSrc, poster }: { video: LessonVideo; title: string;
-  /** Our own picture behind the play button (a livestream's cover); nothing from the video's host. */ poster?: string;
+export function LessonVideoPlayer({ video, title, embedSrc, poster, art }: { video: LessonVideo; title: string;
+  /** Our own picture behind the play button (a livestream's cover); nothing from the video's host. */ poster?: string; /** A drawing behind the play button where there is no picture. */ art?: React.ReactNode;
   /** A caller-built embed address (Community Live: no autoplay parameter, per the Live spec); the frame then does not request autoplay either. */
   embedSrc?: string }) {
   const t = useTranslations("CatalogPublic");
@@ -27,8 +27,9 @@ export function LessonVideoPlayer({ video, title, embedSrc, poster }: { video: L
       {/* A signed, short-lived address: next/image cannot cache it. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {poster && <img src={poster} alt="" className="absolute inset-0 -z-10 size-full object-cover" />}
+      {!poster && art && <span aria-hidden="true" className="absolute inset-0 -z-10">{art}</span>}
       <span aria-hidden="true" className="flex size-16 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm"><Play className="size-7 translate-x-0.5" /></span>
-      <span className={poster ? "rounded-full bg-background/80 px-3 py-1 text-sm font-medium" : "text-sm font-medium"}>{t("playVideo")}</span>
+      <span className={poster || art ? "rounded-full bg-background/80 px-3 py-1 text-sm font-medium" : "text-sm font-medium"}>{t("playVideo")}</span>
     </button>
     <p className="text-xs text-muted-foreground">{t("videoNotice")}</p>
   </div>;

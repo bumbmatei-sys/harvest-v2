@@ -23,7 +23,7 @@ const card = "overflow-hidden rounded-2xl border bg-card shadow-soft";
 const rowLink = "flex min-h-16 min-w-0 flex-1 items-center gap-3 px-3 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50";
 
 /** Live now, coming up and earlier streams across the ministry's communities this person manages. */
-export function LivestreamHome({ tenantId, communities, events, controlRoom }: { tenantId: string; communities: MinistryLiveCommunity[]; events: MinistryLiveEvent[]; /** The control room is on here. */ controlRoom: boolean }) {
+export function LivestreamHome({ tenantId, communities, events }: { tenantId: string; communities: MinistryLiveCommunity[]; events: MinistryLiveEvent[]; }) {
   const t = useTranslations("Livestream"), common = useTranslations("ComponentsAppShell"), time = useLiveTime(), router = useRouter(), request = useRequest();
   const [picking, setPicking] = useState(false), [creating, setCreating] = useState(false), [name, setName] = useState(""), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [menu, setMenu] = useState<MinistryLiveEvent | null>(null);
@@ -59,6 +59,7 @@ export function LivestreamHome({ tenantId, communities, events, controlRoom }: {
     router.refresh();
   }
 
+  const room = (event: MinistryLiveEvent) => communities.some((item) => item.slug === event.communitySlug && item.controlRoom);
   const add = <PhoneRoundButton label={t("new")} onClick={start} data-live-new=""><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>;
   return <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-4 lg:p-6" data-phone-fullscreen="" data-builder-screen="" data-live-home="">
     <div className="contents lg:hidden"><BuilderHeader title={t("title")} backHref={`/workspaces/${tenantId}/home`} menu={add} /></div>
@@ -69,13 +70,13 @@ export function LivestreamHome({ tenantId, communities, events, controlRoom }: {
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 
     {live.map((event) => <section key={event.id} aria-label={t("liveNow")} className="flex flex-col gap-3" data-live-now="">
-      <LiveCover src={cover(event)} live>
+      <LiveCover src={cover(event)} seed={event.id} live>
         <div className="absolute inset-x-0 bottom-0 bg-[linear-gradient(transparent,var(--background)_55%)] p-3 pt-8 text-foreground">
           <p className="truncate text-lg font-bold">{event.title}</p>
           <p className="truncate text-xs">{event.viewers === null ? event.communityName : t("watching", { community: event.communityName, count: event.viewers })}</p>
         </div>
       </LiveCover>
-      <Button asChild data-round="" className={builderMainButton}><Link href={controlRoom ? `/communities/${event.communitySlug}/live/control-room?event=${event.id}` : watch(event)} prefetch={false}>{t(controlRoom ? "openControlRoom" : "watch")}</Link></Button>
+      <Button asChild data-round="" className={builderMainButton}><Link href={room(event) ? `/communities/${event.communitySlug}/live/control-room?event=${event.id}` : edit(event)} prefetch={false}>{t(room(event) ? "openControlRoom" : "setUpStream")}</Link></Button>
     </section>)}
 
     {coming.length > 0 && <section aria-labelledby="live-coming" className="flex flex-col gap-2">
@@ -98,7 +99,7 @@ export function LivestreamHome({ tenantId, communities, events, controlRoom }: {
       <h2 id="live-again" className="px-1 text-sm font-semibold">{t("watchAgain")}</h2>
       <ul className={card}>{again.map((event) => <li key={event.id} className="flex items-center border-b border-[var(--hv-row-line)] last:border-b-0">
         <Link href={watch(event)} prefetch={false} className={rowLink} data-live-past="">
-          <LiveCover src={cover(event)} className="w-16 shrink-0 rounded-[10px] [&_svg]:size-4" />
+          <LiveCover src={cover(event)} seed={event.id} className="w-16 shrink-0 rounded-[10px] [&_svg]:size-4" />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15px] font-semibold">{event.title}</span>
             <span className="block truncate text-xs text-muted-foreground">{[time.day(event.scheduled_start, { day: "numeric", month: "long" }), many ? event.communityName : ""].filter(Boolean).join(" · ")}</span>
@@ -131,7 +132,7 @@ export function LivestreamHome({ tenantId, communities, events, controlRoom }: {
     <PhoneSheet open={Boolean(menu)} onOpenChange={(open) => { if (!open) setMenu(null); }}>
       {menu && <PhoneSheetContent fit title={menu.title} closeLabel={common("phoneBack")}>
         <Link href={watch(menu)} prefetch={false} className={phoneSheetOption}>{t("watch")}</Link>
-        {menu.state === "ended" && controlRoom && <button type="button" className={phoneSheetOption} disabled={busy} onClick={() => void replay(menu)}>{t("shareReplay")}</button>}
+        {menu.state === "ended" && room(menu) && <button type="button" className={phoneSheetOption} disabled={busy} onClick={() => void replay(menu)}>{t("shareReplay")}</button>}
       </PhoneSheetContent>}
     </PhoneSheet>
   </div>;

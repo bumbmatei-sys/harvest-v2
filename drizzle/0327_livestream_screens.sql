@@ -140,3 +140,40 @@ BEGIN
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.community_live_options(text,uuid,uuid,boolean,integer), public.community_live_cover(text,uuid), public.community_live_reminders(text[]) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.community_live_options(text,uuid,uuid,boolean,integer), public.community_live_cover(text,uuid), public.community_live_reminders(text[]) TO harvest_app;
+--> statement-breakpoint
+-- The same people everywhere: owners, admins and a collaborator who manages Communities. It reads the grant as the function's owner, so it answers the
+-- same whether or not the caller has a ministry set (the member-facing reads have none).
+CREATE FUNCTION public.community_live_ministry_manager(p_tenant uuid) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE prior text:=coalesce(current_setting('app.tenant_id',true),''); allowed boolean;
+BEGIN
+ -- access_role reads a grant only with its ministry set: set it for this one question and put it back.
+ PERFORM set_config('app.tenant_id',p_tenant::text,true);
+ SELECT EXISTS (SELECT 1 FROM public.workspace_members w WHERE w.tenant_id=p_tenant AND w.user_id=nullif(current_setting('app.user_id',true),'')
+  AND public.access_role(w.tenant_id,w.user_id,'communities',w.role_id) IN ('owner','admin')) INTO allowed;
+ PERFORM set_config('app.tenant_id',prior,true);
+ RETURN allowed;
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.community_live_ministry_manager(uuid) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.community_live_ministry_manager(uuid) TO harvest_app;--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.community_live_can_manage(p_tenant uuid, p_community uuid) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+ SELECT public.community_live_ministry_manager(p_tenant)
+ OR EXISTS (SELECT 1 FROM public.community_memberships m WHERE m.tenant_id=p_tenant AND m.community_id=p_community AND m.user_id=nullif(current_setting('app.user_id',true),'') AND m.status='active' AND m.role IN ('owner','admin'))
+$$;--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.community_live_manager_context(p_slug text, OUT o_tenant uuid, OUT o_community uuid) RETURNS record
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE actor text:=nullif(current_setting('app.user_id',true),'');
+BEGIN
+ IF actor IS NULL THEN RAISE EXCEPTION 'live_access_denied' USING ERRCODE='42501'; END IF;
+ PERFORM set_config('app.community_resolve_slug',coalesce(p_slug,''),true);
+ SELECT c.tenant_id,c.id INTO o_tenant,o_community FROM public.communities c WHERE c.slug=p_slug;
+ IF NOT FOUND THEN RAISE EXCEPTION 'live_not_found' USING ERRCODE='42501'; END IF;
+ PERFORM set_config('app.community_definer_tenant',o_tenant::text,true);
+ PERFORM set_config('app.live_community',o_community::text,true);
+ -- Lock the effective authorization row so revocation cannot race a write.
+ PERFORM 1 FROM public.workspace_members w WHERE w.tenant_id=o_tenant AND w.user_id=actor AND public.community_live_ministry_manager(o_tenant) FOR SHARE;
+ IF FOUND THEN RETURN; END IF;
+ PERFORM 1 FROM public.community_memberships m WHERE m.tenant_id=o_tenant AND m.community_id=o_community AND m.user_id=actor AND m.status='active' AND m.role IN ('owner','admin') FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'live_access_denied' USING ERRCODE='42501'; END IF;
+END $$;

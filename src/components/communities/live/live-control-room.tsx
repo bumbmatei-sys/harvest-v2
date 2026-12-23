@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Check, CircleAlert, Ellipsis, RadioTower, Trash2, X } from "lucide-react";
 import { BuilderHeader, builderMainButton } from "@/components/builder/builder-phone";
+import { CalmCover } from "@/components/cards/calm-cover";
 import { LessonVideoPlayer } from "@/components/catalog/lesson-video";
 import { LivePrayerQueue } from "@/components/communities/live/live-prayer-queue";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -142,7 +143,7 @@ export function LiveControlRoom({ slug, initial, prayer, video, backHref, watchH
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
 
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] lg:items-start lg:gap-6">
-      {video && <div className="max-lg:hidden" data-live-preview=""><LessonVideoPlayer key={event.id} video={{ provider: "youtube", id: video.videoId }} embedSrc={liveEmbedUrl(video.videoId)} title={event.title} poster={video.cover ?? undefined} /></div>}
+      {video && <div className="max-lg:hidden" data-live-preview=""><LessonVideoPlayer key={event.id} video={{ provider: "youtube", id: video.videoId }} embedSrc={liveEmbedUrl(video.videoId)} title={event.title} poster={video.cover ?? undefined} art={<CalmCover seed={event.id} />} /></div>}
       {/* On a computer the queue runs the full height beside the video. */}
       <div className="flex min-w-0 flex-col gap-4 lg:h-[calc(100dvh-13rem)] lg:overflow-y-auto lg:pe-1">
         <div className="grid grid-cols-3 gap-2.5">

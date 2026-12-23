@@ -3,6 +3,7 @@ vi.mock("server-only", () => ({}));
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
 import { listLiveEvents, liveTimeZone, publishLiveNotes, readLiveNotes, saveLiveEvent } from "../../src/server/community-live";
+import { getLiveControlRoom } from "../../src/server/community-live-control";
 import { listMinistryLive } from "../../src/server/community-live-ministry";
 import { createCommunity } from "../../src/server/communities";
 import { createDoc } from "../../src/server/docs";
@@ -74,4 +75,39 @@ it("takes published sermon notes back: saving without a document leaves a member
   await expect(readLiveNotes(f.db, people.member, slug, made.id)).resolves.toBeTruthy();
   await saveLiveEvent(f.db, people.owner, slug, made.id, stream({ title: "With notes", version: 1, notesDocId: null, options: undefined }));
   await expect(readLiveNotes(f.db, people.member, slug, made.id)).rejects.toMatchObject({ status: 404 });
+});
+
+it("gives a collaborator who manages Communities the same page, and one with view only nothing", async () => {
+  await f.admin.query("update workspace_members set role_id='collaborator' where tenant_id=$1 and user_id=$2", [people.tenant, people.viewer]);
+  await f.admin.query("insert into workspace_member_access(tenant_id,user_id,area,level,granted_by) values($1,$2,'communities','manage',$3)", [people.tenant, people.viewer, people.owner]);
+  const page = await listMinistryLive(f.db, people.viewer, people.tenant);
+  expect(page.communities.map((item) => item.slug)).toEqual([slug]);
+  // A stream that has started keeps its start time.
+  const start = soon(10);
+  const made = await saveLiveEvent(f.db, people.viewer, slug, null, stream({ scheduledStart: start, title: "By a helper", options: undefined })) as { id: string; version: number };
+  const live = await saveLiveEvent(f.db, people.viewer, slug, made.id, stream({ scheduledStart: start, title: "By a helper", state: "live", version: 1, options: undefined })) as { version: number };
+  vi.stubEnv("HARVEST_COMMUNITY_CHAT", "enabled");
+  vi.stubEnv("HARVEST_COMMUNITY_LIVE_COMMENTS", "enabled");
+  vi.stubEnv("HARVEST_COMMUNITY_LIVE_CONTROL_ROOM", "enabled");
+  // Chat moderation is not theirs: the page stays whole without the control room.
+  await expect(getLiveControlRoom(f.db, people.viewer, slug, made.id)).rejects.toMatchObject({ status: 404 });
+  expect((await listMinistryLive(f.db, people.viewer, people.tenant)).communities.map((item) => item.controlRoom)).toEqual([false]);
+  expect((await listMinistryLive(f.db, people.owner, people.tenant)).communities.map((item) => item.controlRoom)).toEqual([true]);
+  const ended = await saveLiveEvent(f.db, people.viewer, slug, made.id, stream({ scheduledStart: start, title: "By a helper", state: "ended", version: live.version, options: undefined })) as { state: string };
+  expect(ended.state).toBe("ended");
+  expect((await listMinistryLive(f.db, people.viewer, people.tenant)).events.map((item) => item.title)).toContain("By a helper");
+  const draft = await saveLiveEvent(f.db, people.viewer, slug, null, stream({ title: "Still a draft", state: "draft", options: undefined })) as { id: string };
+  expect((await listLiveEvents(f.db, people.viewer, slug, draft.id))[0].state).toBe("draft");
+
+  await f.admin.query("update workspace_member_access set level='view' where tenant_id=$1 and user_id=$2", [people.tenant, people.viewer]);
+  await expect(listMinistryLive(f.db, people.viewer, people.tenant)).rejects.toThrow();
+  await expect(saveLiveEvent(f.db, people.viewer, slug, null, stream({ title: "Not allowed", options: undefined }))).rejects.toMatchObject({ status: 404 });
+});
+
+it("keeps published notes when a save does not speak of them", async () => {
+  const doc = await createDoc(f.db, people.owner, people.tenant, { title: "Kept notes" }) as { id: string };
+  const made = await saveLiveEvent(f.db, people.owner, slug, null, stream({ title: "Kept", notesDocId: doc.id, options: undefined })) as { id: string };
+  await publishLiveNotes(f.db, people.owner, slug, made.id, { action: "publish" });
+  await saveLiveEvent(f.db, people.owner, slug, made.id, stream({ title: "Kept, renamed", version: 1, options: undefined }));
+  await expect(readLiveNotes(f.db, people.member, slug, made.id)).resolves.toBeTruthy();
 });

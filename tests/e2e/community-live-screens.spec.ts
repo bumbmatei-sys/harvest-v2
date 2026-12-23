@@ -160,6 +160,9 @@ test("Livestream: set up, watch, comment, pray, run the control room and end", a
     // On a phone the field sits at the bottom of the screen.
     const box = (await m.locator("[data-live-comments] [data-cp-pill]").boundingBox())!;
     expect(844 - (box.y + box.height)).toBeLessThanOrEqual(24);
+    expect(844 - (box.y + box.height)).toBeGreaterThanOrEqual(11);
+    const arrow = (await m.locator("[data-live-comments] [data-cp-send]").boundingBox())!;
+    expect(Math.abs(arrow.y + arrow.height / 2 - (box.y + box.height / 2))).toBeLessThanOrEqual(1.5);
 
     // Prayer: both switches start off; the drawer says who reads it and for how long.
     const prayer = m.locator("[data-live-prayer-sheet]"), request = "Please pray for my mother, she has surgery on Tuesday.";

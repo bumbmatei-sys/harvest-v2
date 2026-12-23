@@ -25,9 +25,9 @@ export function RailFace({ icon, name, active = false, children }: { icon: React
 }
 
 /** The kit's icon rail (round buttons, the open one filled) in an inset sidebar; shared by the community shell and the member shell. */
-export function IconRailSidebar({ items, endItems = [], isActive, label, home, labels, footer, ...props }: React.ComponentProps<typeof Sidebar> & { items: RailItem[]; /** Items pinned to the bottom of the rail (the profile). */ endItems?: RailItem[]; isActive: (item: RailItem) => boolean; label: (item: RailItem) => string; home: { href: string; label: string }; labels: RailLabels; /** Drawn under the pinned items. */ footer?: React.ReactNode }) {
+export function IconRailSidebar({ items, endItems = [], isActive, label, home, labels, footer, roomy = false, ...props }: React.ComponentProps<typeof Sidebar> & { items: RailItem[]; /** Items pinned to the bottom of the rail (the profile). */ endItems?: RailItem[]; isActive: (item: RailItem) => boolean; label: (item: RailItem) => string; home: { href: string; label: string }; labels: RailLabels; /** Drawn under the pinned items. */ footer?: React.ReactNode; /** Space between entries, so each name reads with its own icon; a long rail scrolls. */ roomy?: boolean }) {
   const list = (rows: RailItem[], name: string) => <nav aria-label={name}>
-    <SidebarMenu className="items-stretch gap-0.5 px-0.5 [@media(max-height:959px)]:gap-0">
+    <SidebarMenu className={cn("items-stretch gap-0.5 px-0.5 [@media(max-height:959px)]:gap-0", roomy && "gap-3 [@media(max-height:959px)]:gap-2.5")}>
       {rows.map((item) => <SidebarMenuItem key={item.id}><RailLink item={item} active={isActive(item)} label={label} labels={labels} /></SidebarMenuItem>)}
     </SidebarMenu>
   </nav>;

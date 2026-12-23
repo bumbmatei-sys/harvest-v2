@@ -2169,7 +2169,7 @@
     "noTasksYet": "No tasks yet",
     "noTasksYetHelp": "Add a follow-up for your team.",
     "noTasksYetViewer": "Tasks your team adds will appear here",
-        "noMatchingTasks": "No matching tasks",
+    "noMatchingTasks": "No matching tasks",
     "noMatchingTasksHelp": "Try another search or reset the filters.",
     "nothingAssignedToYou": "Nothing assigned to you",
     "nothingAssignedToYouHelp": "Open tasks assigned to you will appear here.",
@@ -15624,7 +15624,11 @@
       "percent": "{value}%",
       "noProjectTasks": "No tasks yet",
       "document": "Document",
-      "pinKinds": { "person": "Person", "project": "Project", "form": "Form" }
+      "pinKinds": {
+        "person": "Person",
+        "project": "Project",
+        "form": "Form"
+      }
     },
     "savedDraft": "Saved draft",
     "listing": {
@@ -18802,6 +18806,9 @@
     "leaveTitle": "Leave without saving?",
     "leaveBody": "What you changed here will be lost.",
     "stay": "Stay",
-    "leave": "Leave"
+    "leave": "Leave",
+    "goLive": "Go live",
+    "endStream": "End livestream",
+    "setUpStream": "Manage livestream"
   }
 }
