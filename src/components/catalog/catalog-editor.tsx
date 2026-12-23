@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Archive, Circle, CircleCheck, Ellipsis, ExternalLink, Undo2, Users } from "lucide-react";
@@ -27,6 +27,9 @@ import { CatalogFilePicker } from "@/components/catalog/catalog-file-picker";
 import { ListInDiscover } from "@/components/discover/list-in-discover";
 import { CatalogPreview } from "@/components/catalog/catalog-preview";
 import { LessonListEditor } from "@/components/catalog/lesson-list-editor";
+import { ProductBuilderPhone } from "@/components/catalog/product-builder-phone";
+import { useAutosave } from "@/components/builder/use-autosave";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { ProgressSummaryCard } from "@/components/catalog/progress-summary";
 import { SalesPageEditor, type SalesLanding, type SalesReview } from "@/components/catalog/sales-page-editor";
 import type { ProgressSummary } from "@/lib/course-progress";
@@ -70,6 +73,20 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const dirty = !sameForm(form, saved);
   const { destination, setDestination, leave } = useUnsavedChangesGuard(dirty || busy);
   const state: CatalogState = item?.state ?? "draft", editable = writable && state !== "archived";
+  // A saved product on a phone is edited in the shared builder, which saves as you go (drafts only; a published one is changed after Unpublish, as before).
+  const phone = useMediaQuery("(max-width: 1023.98px)"), builder = phone && kind === "download" && item !== null;
+  // The cover saves by its own route and moves the version too: the two never run together, and both read the newest one here.
+  const [coverBusy, setCoverBusy] = useState(false), version = useRef(initial?.version ?? 0);
+  useEffect(() => { version.current = Math.max(version.current, item?.version ?? 0); }, [item?.version]);
+  const autosave = useAutosave({ value: form, dirty, enabled: builder && state === "draft" && editable && !busy && !coverBusy && !conflict && problems(kind, form).length === 0, save: async (sent) => {
+    if (!item) return false;
+    const result = await request<Saved>(`/api/workspaces/${tenantId}/catalog/${item.id}`, { method: "PUT", body: { version: version.current, draft: draftPayload(kind, sent) } });
+    if (!result.ok) { fail(result); return false; }
+    version.current = result.data.version;
+    setItem((current) => current && { ...current, title: sent.title.trim(), slug: sent.slug, summary: sent.summary.trim(), visibility: sent.visibility, version: result.data.version });
+    setSaved(sent); setError("");
+    return true;
+  } });
   const found = problems(kind, form), checklist = useMemo(() => publishChecklist(kind, form, files), [kind, form, files]);
   const listLabel = shared(kind === "course" ? "coursesTitle" : "productsTitle");
   const listHref = `/workspaces/${tenantId}/${kind === "course" ? "courses" : "products"}`, endpoint = `/api/workspaces/${tenantId}/catalog`;
@@ -104,6 +121,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   }
   async function run(action: "save" | CatalogState) {
     setBusy(true); setError(""); setNotice(""); setConflict(false);
+    await autosave.settle();
     const current = await save();
     if (current && action !== "save" && action !== current.state) {
       const moved = await request<Moved>(`${endpoint}/${current.id}/state`, { method: "PUT", body: { version: current.version, state: action } });
@@ -178,15 +196,50 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const breadcrumb = <Breadcrumb className="max-lg:hidden"><BreadcrumbList><BreadcrumbItem><BreadcrumbLink asChild><Link href={listHref}>{listLabel}</Link></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator />
     <BreadcrumbItem><BreadcrumbPage>{title}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>;
 
-  return <EditorShell breadcrumb={breadcrumb} title={title} status={status} actions={actions} steps={steps} current={step} onStep={(id) => setStep(id as EditorStepId)}
-    stepsLabel={t("stepsLabel")} previewLabel={t("preview")} sidebar={sidebar} phoneSteps={phoneSteps} preview={<CatalogPreview kind={kind} title={form.title} summary={form.summary} slug={form.slug} host={host}
-      coverSrc={item?.coverFileId && writable ? editorCoverSrc(tenantId, item.id, item.coverFileId) : null} />}>
-    {phoneMenu}
+  const alerts = <>
     {!writable && <Alert><AlertDescription>{t("readOnly")}</AlertDescription></Alert>}
     {state === "archived" && <Alert><AlertDescription>{t("archived")}</AlertDescription></Alert>}
     {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}
       {conflict && <Button variant="outline" className="min-h-11" onClick={() => { if (dirty) setDestination(location.href); else location.reload(); }}>{t("reload")}</Button>}</AlertDescription></Alert>}
     {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
+  </>;
+  const accessPanel = <>
+        <AccessStats stats={accessStats} ofLabel={(limit) => t("access.of", { limit })} shareLabel={(percent) => t("access.share", { percent })} />
+        <Card><CardHeader><CardTitle><h3 className="text-base font-semibold">{t("access.title")}</h3></CardTitle></CardHeader>
+          <CardContent className="flex flex-wrap items-center justify-between gap-3">
+            <p className="flex min-w-0 items-center gap-2 break-words" data-access-summary=""><Users className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />{t(`access.choices.${choiceOf(form.visibility)}`)}</p>
+            <Button type="button" variant="outline" className="min-h-11 lg:min-h-9" onClick={() => setAccessOpen(true)}>{t(editable ? "access.change" : "access.view")}</Button>
+          </CardContent></Card>
+        <AccessDialog open={accessOpen} onOpenChange={setAccessOpen} value={choiceOf(form.visibility)} canDraft={editable && state === "published"} disabled={!editable}
+          communities={communities.map((community) => ({ ...community, members: memberCounts[community.id] }))} linked={new Set(shelves)} busy={shelfBusy}
+          shelvesReady={state === "published" && !!item} linkReady={state === "published" && !!item && form.visibility !== "hidden"} link={shareLink}
+          onToggle={(community, on) => void toggleShelf(community, on)}
+          onApply={(choice) => { if (choice === "draft") void run("draft"); else if (state === "published" && item) void republish(choice); else set("visibility", visibilityOf[choice]); }} />
+  </>;
+  const salesPanel = item && sales ? <SalesPageEditor tenantId={tenantId} itemId={item.id} initial={sales.landing} reviews={sales.reviews} images={sales.images} disabled={!editable} />
+    : <Alert><AlertDescription>{t("sales.needsItem")}</AlertDescription></Alert>;
+
+  if (builder && item) return <>
+    <ProductBuilderPhone tenantId={tenantId} item={item} form={form} files={files} editable={editable} dirty={dirty} saving={autosave.saving} busy={busy} host={host} backHref={listHref} status={status} alerts={alerts}
+      accessLabel={t(`access.choices.${choiceOf(form.visibility)}`)}
+      problems={checklist.filter((check) => !check.done).map((check) => ({ key: check.id, text: t(`checks.${check.id}`), at: stepOfCheck(check.id) === "details" ? "details" as const : "files" as const }))}
+      set={set} onTitle={(value) => { set("title", value); if (follows && state === "draft") set("slug", nextAddress(form.slug, value, true)); }} onAddress={(value) => { setFollows(false); set("slug", value); }} onFiles={setFiles}
+      settle={autosave.settle} onCoverBusy={setCoverBusy} version={() => version.current}
+      onCover={(coverFileId, next) => { version.current = next; setItem((current) => current && { ...current, coverFileId, version: next }); }}
+      onSave={() => void run("save")} onPublish={() => void run("published")} onUnpublish={() => void run("draft")} onArchive={() => setArchiving(true)}
+      access={accessPanel} sales={salesPanel} discover={<ListInDiscover key={`${state}:${item.visibility}`} tenantId={tenantId} type="product" id={item.id} canEdit={editable} />}
+      library={<CatalogFilePicker tenantId={tenantId} value={form.fileIds} onChange={(next) => set("fileIds", next)} files={files} onFiles={setFiles} disabled={!editable} />}
+      preview={<CatalogPreview kind={kind} title={form.title} summary={form.summary} slug={form.slug} host={host} coverSrc={item.coverFileId && writable ? editorCoverSrc(tenantId, item.id, item.coverFileId) : null} />} />
+    <ConfirmDialog tone="destructive" open={archiving} onOpenChange={setArchiving} title={t("archiveTitle")} description={t("archiveBody")} cancelLabel={t("cancel")} confirmLabel={t("archive")}
+      onConfirm={async () => { await run("archived"); setArchiving(false); }} />
+    <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(open) => { if (!open) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
+  </>;
+
+  return <EditorShell breadcrumb={breadcrumb} title={title} status={status} actions={actions} steps={steps} current={step} onStep={(id) => setStep(id as EditorStepId)}
+    stepsLabel={t("stepsLabel")} previewLabel={t("preview")} sidebar={sidebar} phoneSteps={phoneSteps} preview={<CatalogPreview kind={kind} title={form.title} summary={form.summary} slug={form.slug} host={host}
+      coverSrc={item?.coverFileId && writable ? editorCoverSrc(tenantId, item.id, item.coverFileId) : null} />}>
+    {phoneMenu}
+    {alerts}
     <WizardLayout steps={steps} current={step} onStepChange={(id) => setStep(id as EditorStepId)} stepsLabel={t("stepsLabel")} stepper={false} focusOnStepChange={hosted}>
       {step === "details" && <CatalogDetailsStep kind={kind} title={form.title} slug={form.slug} summary={form.summary} editable={editable} addressLocked={state === "published"}
         invalid={{ title: attempted && found.includes("title"), address: attempted && found.includes("address") }}
@@ -200,22 +253,8 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
         ? <LessonListEditor value={form} onChange={(next) => { setNotice(""); setForm((current) => ({ ...current, ...next })); }} onLabels={(next) => set("labels", next)}
           disabled={!editable} problems={attempted} tenantId={tenantId} files={files} onFiles={setFiles} />
         : <CatalogFilePicker tenantId={tenantId} value={form.fileIds} onChange={(next) => set("fileIds", next)} files={files} onFiles={setFiles} disabled={!editable} />)}
-      {step === "access" && <>
-        <AccessStats stats={accessStats} ofLabel={(limit) => t("access.of", { limit })} shareLabel={(percent) => t("access.share", { percent })} />
-        <Card><CardHeader><CardTitle><h3 className="text-base font-semibold">{t("access.title")}</h3></CardTitle></CardHeader>
-          <CardContent className="flex flex-wrap items-center justify-between gap-3">
-            <p className="flex min-w-0 items-center gap-2 break-words" data-access-summary=""><Users className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />{t(`access.choices.${choiceOf(form.visibility)}`)}</p>
-            <Button type="button" variant="outline" className="min-h-11 lg:min-h-9" onClick={() => setAccessOpen(true)}>{t(editable ? "access.change" : "access.view")}</Button>
-          </CardContent></Card>
-        <AccessDialog open={accessOpen} onOpenChange={setAccessOpen} value={choiceOf(form.visibility)} canDraft={editable && state === "published"} disabled={!editable}
-          communities={communities.map((community) => ({ ...community, members: memberCounts[community.id] }))} linked={new Set(shelves)} busy={shelfBusy}
-          shelvesReady={state === "published" && !!item} linkReady={state === "published" && !!item && form.visibility !== "hidden"} link={shareLink}
-          onToggle={(community, on) => void toggleShelf(community, on)}
-          onApply={(choice) => { if (choice === "draft") void run("draft"); else if (state === "published" && item) void republish(choice); else set("visibility", visibilityOf[choice]); }} />
-      </>}
-      {step === "sales" && (item && sales
-        ? <SalesPageEditor tenantId={tenantId} itemId={item.id} initial={sales.landing} reviews={sales.reviews} images={sales.images} disabled={!editable} />
-        : <Alert><AlertDescription>{t("sales.needsItem")}</AlertDescription></Alert>)}
+      {step === "access" && accessPanel}
+      {step === "sales" && salesPanel}
       {step === "publish" && progress && <ProgressSummaryCard summary={progress} />}
       {step === "publish" && <ul className="space-y-2" aria-label={t("checklist")}>
         {checklist.map((check) => <li key={check.id} className="flex min-h-11 flex-wrap items-center gap-3 rounded-md border px-3">

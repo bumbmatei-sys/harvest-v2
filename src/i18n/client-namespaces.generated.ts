@@ -54,7 +54,7 @@ export const scopeNamespaces = {
   "workspaces/[tenantId]/ministers": ["MinisterProfile","Ministers"],
   "workspaces/[tenantId]/newsletter": ["Calendar","ComponentsCopyButton","ComponentsDataTable","CrmForms","CrmReports","Events","LinkedRecords","NewsletterAnalytics","NewsletterAudience","NewsletterAutomations","NewsletterCampaigns","NewsletterEmail.addressMissing","NewsletterEmail.clicksCounted","NewsletterEmail.fallbackFirstName","NewsletterEmail.fallbackMinistry","NewsletterEmail.unsubscribe","NewsletterEmail.watchVideo","NewsletterForms","NewsletterPhone.dashboard","NewsletterSender","RichText","SocialAnalytics.cards","SocialAnalytics.detail","SocialAnalytics.postMetrics","SocialAnalytics.series","SocialPhone.queue","SocialPublish.nav","SocialPublish.planner"],
   "workspaces/[tenantId]/pages": ["WebsiteHub"],
-  "workspaces/[tenantId]/products": ["Catalog","CatalogLanding","CatalogPublic","ComponentsDataTable","ComponentsStickySaveBar","DiscoverScreens","Docs","LinkedRecords","ShareLink"],
+  "workspaces/[tenantId]/products": ["Builder","Catalog","CatalogLanding","CatalogPublic","ComponentsDataTable","ComponentsStickySaveBar","DiscoverScreens","Docs","ImageSlot","LinkedRecords","ShareLink"],
   "workspaces/[tenantId]/reading-plans": ["Bible","ReadingPlanEditor"],
   "workspaces/[tenantId]/requests": [],
   "workspaces/[tenantId]/settings": ["ComponentsMinistrySettingsForm","ComponentsStickySaveBar","ComponentsTimeZoneCombobox"],

@@ -11668,7 +11668,27 @@
       "done": "Done"
     },
     "purchasedEmpty": "Nothing purchased yet",
-    "explore": "Explore Discover"
+    "explore": "Explore Discover",
+    "builder": {
+      "productTitle": "Your product",
+      "details": "Title, text and address",
+      "header": "Cover and title",
+      "cover": "cover",
+      "addTitle": "Add a title",
+      "addSummary": "Add a short text",
+      "files": "Files",
+      "addFile": "Add file",
+      "upload": "Upload",
+      "fromFiles": "From Files",
+      "replace": "Replace file",
+      "search": "Search",
+      "full": "No more than {max} files.",
+      "discover": "Discover",
+      "published": "Published",
+      "publishTitle": "Publish",
+      "close": "Close",
+      "previewNote": "How visitors see it"
+    }
   },
   "Ads": {
     "title": "Ads",
