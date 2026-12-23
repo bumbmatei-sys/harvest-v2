@@ -457,3 +457,38 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 }
 /* A 44px touch height around the 26px switch (the library rounds to 43). */
 .lg-switch::before { top: -10px; bottom: -10px; }
+
+/* The gliding glass selection (ui/glass-selection.tsx). While it is drawn (`data-glass-on`), it carries the chosen item's fill, so the item itself draws
+   none, and the items lie above it. */
+[data-glass-on] > :not([data-glass-selection], .absolute) { position: relative; z-index: 1; }
+[data-glass-on][data-glass-on] :is([data-chip], [data-slot="toggle-group-item"]):is([aria-current]:not([aria-current="false"]), [aria-pressed="true"], [aria-checked="true"], [data-state="on"]),
+[data-glass-on][data-glass-on] :is([data-chip], [data-slot="toggle-group-item"]):is([aria-current]:not([aria-current="false"]), [aria-pressed="true"], [aria-checked="true"], [data-state="on"])::before { background: transparent !important; }
+[data-glass-on] [data-slot="tabs-trigger"][data-state="active"] [data-slot="tabs-trigger-pill"] { background: transparent !important; }
+[data-glass-on] > [data-dock-chosen] { background-image: none !important; }
+/* Never the keyboard ring, which is a box-shadow. */
+[data-glass-on] > [data-dock-chosen]:not(:focus-visible) { box-shadow: none !important; }
+/* The ring on the chosen bar item takes the pill's own text colour: the theme's ring colour is too close to the pill (3:1 needed, dark above all). */
+[data-phone-tabs] > [data-dock-chosen]:focus-visible { --tw-ring-color: var(--hv-dock-active-fg); }
+/* In dark the material would lift the bar and the round + to grey: keep the lit edge and the gliding selection, and the mockup's near-black fill. */
+:is([data-theme="dark"], .dark) [data-glass-rim] .lg-glass { background-color: transparent !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+[data-glass-on][data-glass-on] :is([aria-current]:not([aria-current="false"]), [data-state="on"]) [data-glass-target] { background: transparent !important; box-shadow: none !important; }
+/* While a tapped link's page loads, its item reads as chosen and the one being left reads as not. */
+[data-glass-moving][data-glass-moving] > [data-dock-chosen]:not([data-glass-pending]) { color: var(--hv-dock-icon) !important; }
+[data-glass-moving] > [data-dock-chosen]:not([data-glass-pending]) svg { filter: none !important; }
+[data-glass-moving][data-glass-moving] > [data-phone-tab][data-glass-pending] { color: var(--hv-dock-active-fg) !important; }
+[data-glass-moving] > [data-phone-tab][data-glass-pending] svg:first-child { filter: var(--hv-dock-icon-glow) !important; }
+[data-glass-moving][data-glass-moving] [data-community-tab]:not([data-glass-pending]) { color: var(--control-muted) !important; }
+[data-glass-moving][data-glass-moving] [data-community-tab][data-glass-pending] { color: var(--control-fg) !important; }
+
+/* Buttons as light glass (founder, 22 Dec 2026): each keeps its own colour and size; a lit top edge, and on the see-through ones a soft frost of what is
+   behind. Text links, ghost buttons and list rows stay plain. The real Glisse material is kept for the bars, switchers and round + (it costs more). 
+   The edge is a background image, never a box-shadow: these rules are unlayered and would take the focus ring and the buttons' own shadows with them. */
+@media (prefers-reduced-motion: no-preference) and (prefers-reduced-transparency: no-preference) {
+  /* A compact button (44px target) draws its pill on ::before, so the glass goes there; elsewhere on the button itself. */
+  :where(:not([data-density="compact"] *)):where([data-button]:not([data-chip], .h-auto)):is([data-variant="default"], [data-variant="destructive"], [data-variant="secondary"], [data-variant="outline"]) { background-image: linear-gradient(to bottom, var(--hv-tile-glint, transparent) 0 1px, transparent 1px calc(100% - 1px), color-mix(in srgb, var(--foreground) 6%, transparent) calc(100% - 1px)); }
+  :where(:not([data-density="compact"] *)):where([data-button]:not([data-chip], .h-auto)):is([data-variant="secondary"], [data-variant="outline"]) { -webkit-backdrop-filter: blur(8px) saturate(1.4); backdrop-filter: blur(8px) saturate(1.4); }
+  [data-density="compact"] [data-button]:is([data-variant="default"], [data-variant="destructive"], [data-variant="secondary"], [data-variant="outline"]):not([data-chip], .h-auto, [data-round])::before { background-image: linear-gradient(to bottom, var(--hv-tile-glint, transparent) 0 1px, transparent 1px); }
+  /* Joined header buttons: the light glass on each segment, both halves one piece with their thin gap. CSS, not the library's material: that one
+     bends what is inside a button (the avatar) and cannot follow the segments' two corner sizes. */
+  :root[data-phone-curve] .phone-header-curve .phone-actions > * { background: color-mix(in srgb, var(--hv-segment) 80%, transparent) !important; background-image: linear-gradient(to bottom, var(--hv-tile-glint, transparent) 0 1px, transparent 1px calc(100% - 1px), color-mix(in srgb, var(--foreground) 6%, transparent) calc(100% - 1px)) !important; outline: 1px solid color-mix(in srgb, var(--foreground) 10%, transparent); outline-offset: -1px; -webkit-backdrop-filter: blur(8px) saturate(1.4); backdrop-filter: blur(8px) saturate(1.4); }
+}

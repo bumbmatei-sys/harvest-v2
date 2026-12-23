@@ -5,6 +5,8 @@ import { useTranslations } from "next-intl";
 import { Check } from "lucide-react";
 import { ArrowDownIcon, ArrowUpIcon, BibleIcon, GridIcon } from "@/lib/phone-icons";
 import { cn } from "@/lib/utils";
+import { GlassSelection } from "@/components/ui/glass-selection";
+import { GlassRim } from "@/components/ui/glass-rim";
 import { resetScrollChrome, useScrollChrome } from "./scroll-chrome";
 import { PHONE_MEMORY_EVENT, readLastTool, type DockMode } from "@/lib/phone-memory";
 import type { PhoneApp, PhoneTone } from "@/lib/phone-apps";
@@ -69,8 +71,9 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
     <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-[100px] bg-[linear-gradient(transparent,color-mix(in_srgb,var(--hv-fade)_94%,transparent)_75%)] lg:hidden" />
     <div ref={root} data-phone-dock="" data-app-dock={mode} data-unified-dock=""
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex items-end gap-2.5 pb-[calc(15px+env(safe-area-inset-bottom))] pl-[calc(15px+env(safe-area-inset-left))] pr-[calc(15px+env(safe-area-inset-right))] lg:hidden">
-      <div data-app-dock-panel="" data-phone-tabs-slot="" data-expanded={expanded ? "" : undefined} className={cn("pointer-events-auto min-w-0 flex-1 overflow-hidden border border-[var(--hv-dock-line)] shadow-[var(--hv-dock-shadow)] backdrop-blur-[24px]",
+      <div data-app-dock-panel="" data-phone-tabs-slot="" data-expanded={expanded ? "" : undefined} className={cn("pointer-events-auto relative min-w-0 flex-1 overflow-hidden border border-[var(--hv-dock-line)] shadow-[var(--hv-dock-shadow)] backdrop-blur-[24px]",
         expanded ? "rounded-t-[24px] rounded-b-[31px] bg-[var(--hv-dock-open)]" : "rounded-[31px] bg-[var(--hv-dock)]")}>
+        <GlassRim />
         {expanded && <>
           <div className="flex items-center justify-between px-[15px] pt-px text-xs text-[var(--hv-count)]">
             <span>{editing ? t("phoneAppsEditHint") : title}</span>
@@ -96,16 +99,17 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
             })}
           </ul>
         </>}
-        <nav aria-label={t("phoneMenu")} data-phone-tabs="" className="flex h-[58px] items-center gap-0.5 px-1.5 py-[5px]">
+        <nav aria-label={t("phoneMenu")} data-phone-tabs="" className="relative flex h-[58px] items-center gap-0.5 px-1.5 py-[5px]">
+          <GlassSelection items="[data-dock-chosen]" className="bg-[image:var(--hv-dock-active)] shadow-[var(--hv-dock-glow)]" />
           {fixed.map((app) => {
             const Icon = app.icon, cls = cn("relative flex h-full min-w-0 flex-1 items-center justify-center rounded-[25px] text-xs text-[var(--hv-dock-icon)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45",
               app.active && !expanded && "bg-[image:var(--hv-dock-active)] text-[var(--hv-dock-active-fg)] shadow-[var(--hv-dock-glow)] [&_svg:first-child]:[filter:var(--hv-dock-icon-glow)]");
             const body = <><Icon aria-hidden="true" className="size-[23px] stroke-[1.75]" />{app.unread && <span data-unread-dot="" aria-hidden="true" className="absolute top-[5px] right-[17%] size-[7px] rounded-full border border-[var(--hv-dock-open)] bg-[var(--hv-dot)]" />}</>;
             return app.href === null
               ? <button key={app.id} type="button" disabled aria-label={t("phoneAppsComingSoon", { app: name(app) })} className={cls}>{body}</button>
-              : <Link key={app.id} href={app.href} prefetch={false} aria-label={name(app)} aria-current={app.active ? "page" : undefined} data-phone-tab={app.id} className={cls}>{body}</Link>;
+              : <Link key={app.id} href={app.href} prefetch={false} aria-label={name(app)} aria-current={app.active ? "page" : undefined} data-phone-tab={app.id} data-dock-chosen={app.active && !expanded ? "" : undefined} className={cls}>{body}</Link>;
           })}
-          <button ref={tools} type="button" aria-label={t("phoneAppsOpen")} aria-expanded={expanded} data-app-tools="" onClick={toggle}
+          <button ref={tools} type="button" aria-label={t("phoneAppsOpen")} aria-expanded={expanded} data-app-tools="" data-dock-chosen={current?.active || expanded ? "" : undefined} onClick={toggle}
             className={cn("relative flex h-full min-w-0 flex-1 items-center justify-center gap-[3px] rounded-[25px] text-[var(--hv-dock-icon)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
               (current?.active || expanded) && "bg-[image:var(--hv-dock-active)] text-[var(--hv-dock-active-fg)] shadow-[var(--hv-dock-glow)] [&_svg:first-child]:[filter:var(--hv-dock-icon-glow)]")}>
             <CurrentIcon aria-hidden="true" className="size-[22px] stroke-[1.75]" />{expanded ? <ArrowUpIcon className="size-[13px]" /> : <ArrowDownIcon className="size-[13px]" />}
@@ -118,4 +122,4 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
 }
 
 /** The round + beside the dock: the dock's own button, opening the create sheet it is given (the existing create menu until the universal sheet lands). */
-export const dockPlusClass = "grid size-[58px] shrink-0 place-items-center rounded-full border border-[var(--hv-dock-line)] bg-[var(--hv-dock-plus)] text-[var(--hv-tab-active)] shadow-[var(--hv-dock-shadow)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";
+export const dockPlusClass = "relative grid size-[58px] shrink-0 place-items-center rounded-full border border-[var(--hv-dock-line)] bg-[var(--hv-dock-plus)] text-[var(--hv-tab-active)] shadow-[var(--hv-dock-shadow)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50";

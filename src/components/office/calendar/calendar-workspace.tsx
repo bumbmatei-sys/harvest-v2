@@ -317,7 +317,7 @@ export function CalendarWorkspace({ tenantId, api, connection, noticeVersion, so
         <div className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <ToggleGroup type="single" spacing={1} value={view} onValueChange={(value) => { if (value) go({ view: value === "month" ? null : value }); }} aria-label={t("viewLabel")} className="w-max" data-testid="view-switch">
             {calendarViews.filter((value) => value !== "availability" || availabilityOn).map((value) => <ToggleGroupItem key={value} value={value} aria-label={t(`views.${value}`)} data-testid={`view-${value}`}
-              className="group h-11 shrink-0 rounded-full border-0 bg-transparent px-0 shadow-none before:hidden"><span className={chip}>{t(`views.${value}`)}</span></ToggleGroupItem>)}
+              className="group h-11 shrink-0 rounded-full border-0 bg-transparent px-0 shadow-none before:hidden"><span data-glass-target="" className={chip}>{t(`views.${value}`)}</span></ToggleGroupItem>)}
           </ToggleGroup>
         </div>
         <PhoneRoundButton label={t("newEvent")} onClick={() => setForm({ item: null })} data-testid="new-event"><CalendarPlus aria-hidden="true" className="size-[18px]" /></PhoneRoundButton>
