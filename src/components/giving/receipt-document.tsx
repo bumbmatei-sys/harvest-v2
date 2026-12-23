@@ -2,6 +2,7 @@
 "use client";
 import Link from "next/link";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { printableDay } from "@/lib/calendar-day";
 import {
   ChevronLeft,
   Download,
@@ -45,7 +46,7 @@ export function ReceiptDocument({ kind, title, date, ministry, donorName, sectio
   const lines = sections.flatMap((section) => section.entries);
   const gift = kind === "receipt" ? lines[0] : null;
   const itemCount = lines.filter((entry) => entry.kind === "gift").length;
-  const day = (value: string) => format.dateTime(dayDate(value), { dateStyle: "medium" });
+  const day = (value: string) => format.dateTime(printableDay(dayDate(value)), { dateStyle: "medium" });
   const label = (entry: GivingEntry) => entry.kind === "reversal" ? (entry.reason === "refunded" ? t("receipt.refund") : t("receipt.reversal")) : destination(entry);
 
   return (

@@ -108,3 +108,46 @@ for (const [width, height] of [[390, 844], [320, 640], [1440, 900]] as const) {
     });
   }
 }
+
+// A calendar day has no time zone: what is chosen is what is shown, saved and shown again, east and west of Greenwich.
+for (const zone of ["Europe/Bucharest", "America/Los_Angeles"]) {
+  test.describe(`in ${zone}`, () => {
+    test.use({ timezoneId: zone, viewport: { width: 1440, height: 900 } });
+    test("a day reads the same everywhere it is shown", async ({ page }) => {
+      await signIn(page, `zone-${randomUUID()}@example.invalid`);
+      const post = async (path: string, data: unknown) => (await page.request.post(path, { headers: { origin, "idempotency-key": randomUUID() }, data })).json();
+      const tenant = (await post("/api/workspaces", { name: "Synthetic Date Church", audience: "church" })).tenantId as string;
+      const fund = await post(`/api/workspaces/${tenant}/fundraising`, { title: "General giving", goalCents: "500000", currency: "EUR" });
+      await post(`/api/workspaces/${tenant}/fundraising/${fund.id}/gifts`, { amountCents: "2500", giftDate: "2026-11-21", confirmed: true });
+      await page.goto(`/workspaces/${tenant}/home`);
+      const plus = page.locator("[data-sidebar-create]");
+      await expect.poll(() => plus.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps")))).toBe(true);
+      await plus.click();
+      await page.locator('[data-create-kind="event"]').click();
+      const form = page.locator('[data-quick-create="event"]');
+      const date = form.getByRole("button", { name: "Date", exact: true });
+      const before = (await date.getAttribute("data-date-field"))!;
+      const next = new Date(`${before}T12:00:00Z`);
+      next.setUTCDate(next.getUTCDate() + 1);
+      const chosen = next.toISOString().slice(0, 10), words = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" }).format(next);
+      await date.click();
+      const calendar = page.locator('[data-slot="popover-content"]');
+      // The number on a day is the day it chooses.
+      await calendar.locator("tbody td:not([data-outside])").getByRole("button").filter({ hasText: new RegExp(`^${next.getUTCDate()}$`) }).click();
+      await expect(date).toHaveAttribute("data-date-field", chosen);
+      await expect(date).toHaveText(words);
+      await date.click();
+      await expect(calendar.locator('[data-selected-single="true"]')).toHaveText(String(next.getUTCDate()));
+      await expect(calendar.locator(".rdp-month_caption")).toHaveText(new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", year: "numeric" }).format(next));
+      await page.keyboard.press("Escape");
+      await form.getByLabel("Name").fill("Synthetic picnic");
+      const saved = page.waitForRequest((request) => request.method() === "PUT" && /\/events\/[0-9a-f-]{36}$/.test(request.url()));
+      await form.getByRole("button", { name: "Save draft", exact: true }).click();
+      const body = (await saved).postDataJSON() as { startsAt: string };
+      expect(new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(body.startsAt))).toBe(chosen);
+      // A stored day in a money list.
+      await page.goto(`/workspaces/${tenant}/giving/gifts`);
+      await expect(page.locator("main")).toContainText("Nov 21, 2026");
+    });
+  });
+}

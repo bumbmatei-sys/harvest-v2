@@ -4,6 +4,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { printableDay } from "@/lib/calendar-day";
 import { UserRound, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -668,7 +669,7 @@ export function StatementMatchDialog({ tenantId, payment, initial, open, onOpenC
     return () => { live = false; };
   }, [person, payment.currency, request, tenantId]);
   const choose = (next: Person) => { setPerson(next); setSchedule(""); setSchedules(null); };
-  const day = (value: string) => format.dateTime(dayDate(value), { dateStyle: "medium" });
+  const day = (value: string) => format.dateTime(printableDay(dayDate(value)), { dateStyle: "medium" });
 
   return <FormDialog open={open} onOpenChange={onOpenChange} title={t("import.changeTitle")} submitLabel={t("import.confirm")} busyLabel={t("import.confirming")}
     description={t("import.changePayment", { payer: payment.label, amount: formatCents(payment.amountCents, payment.currency, locale), date: day(payment.giftDate) })}

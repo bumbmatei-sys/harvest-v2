@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Calendar, usePreloadCalendar } from "@/components/lazy-calendar";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { printableDay } from "@/lib/calendar-day";
 import { weekDays } from "@/lib/church-services";
 import { clockLocaleFrom } from "@/lib/clock";
 import { cn } from "@/lib/utils";
@@ -58,7 +59,7 @@ export function DatePicker({ id, name, value, defaultValue, onChange, required, 
         <Button ref={trigger} id={id} type="button" variant="outline" disabled={disabled} data-date-field={current} aria-describedby={shown}
           className={cn("min-h-11 w-full justify-between font-normal lg:min-h-9", !day && "text-muted-foreground", className)}>
           {/* A label names the button, so the chosen day is read as its description. */}
-          <span id={shown}>{day ? format.dateTime(day, { dateStyle: "medium" }) : t("pickDate")}</span>
+          <span id={shown}>{day ? format.dateTime(printableDay(day), { dateStyle: "medium" }) : t("pickDate")}</span>
           <CalendarIcon aria-hidden="true" className="text-muted-foreground" />
         </Button>
       </PopoverTrigger>

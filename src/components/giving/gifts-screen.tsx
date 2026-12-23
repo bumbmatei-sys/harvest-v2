@@ -9,6 +9,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { printableDay } from "@/lib/calendar-day";
 import { Download, Eye, FileText, HandCoins, MoreHorizontal, PencilLine, PiggyBank, Plus, Search, TriangleAlert, Undo2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRequest } from "@/hooks/use-request";
@@ -137,11 +138,11 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
         </div>,
         destination: <span className="text-muted-foreground">{destination(entry)}</span>,
         status: <StatusBadge tone={badge.tone} label={badge.label} dot />,
-        date: <span className="text-muted-foreground tabular-nums">{format.dateTime(dayDate(entry.date), { dateStyle: "medium" })}</span>,
+        date: <span className="text-muted-foreground tabular-nums">{format.dateTime(printableDay(dayDate(entry.date)), { dateStyle: "medium" })}</span>,
         amount: <div className="text-right font-medium">{amount(entry)}</div>,
         actions: <div className="flex justify-end">
           <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" className="max-lg:size-11" aria-label={t("actionsFor", { name: `${title(entry)} ${format.dateTime(dayDate(entry.date), { dateStyle: "medium" })}` })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
+            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" className="max-lg:size-11" aria-label={t("actionsFor", { name: `${title(entry)} ${format.dateTime(printableDay(dayDate(entry.date)), { dateStyle: "medium" })}` })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
               <DropdownMenuItem className="max-lg:min-h-11" onSelect={() => setOpen(entry)}><Eye aria-hidden="true" />{t("view")}</DropdownMenuItem>
               {menuItems(entry)}
