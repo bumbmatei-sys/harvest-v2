@@ -13,10 +13,10 @@ const ministry = {
   giving: ["fundraising", "gifts", "recurringGifts", "givingImport", "receiptSettings", "waysToGive"],
   social: ["socialPublish", "planner", "ads", "autoDm", "content"],
   newsletter: ["newsletterCampaigns", "newsletterSender", "newsletterAutomations"],
-  forms: ["crmForms", "signupForms"], communities: ["communities"], courses: ["courses"],
+  forms: ["crmForms", "signupForms"], communities: ["communities"], courses: ["courses"], readingPlans: ["readingPlans"],
   store: ["products", "storeDashboard", "storeAccess"], events: ["events"],
   docs: ["documents"], files: ["files", "browser"],
-  website: ["websiteHub", "churchProfile", "linkInBio", "articles", "discover"],
+  website: ["websiteHub", "churchProfile", "articles", "discover"], page: ["linkInBio", "publishPages"],
   reports: ["crmReports", "socialDashboard", "socialAnalytics", "newsletterDashboard", "newsletterAnalytics", "storeAnalytics"],
 };
 const personal = {
@@ -64,7 +64,7 @@ const priority: Partial<Record<CompactId, string[]>> = {
   people: ["person", "organization", "pipeline"], projects: ["campaign", "task"], tasks: ["task"],
   finance: ["gift", "expense"], giving: ["gift", "fundraiser"], calendar: ["event"], events: ["event"],
   docs: ["document"], files: ["upload"], social: ["socialPost", "adCampaign", "autoDm"],
-  website: ["linkInBio", "article"], newsletter: ["newsletter", "automation"],
+  website: ["article"], page: ["linkInBio"], newsletter: ["newsletter", "automation"],
   courses: ["course"], store: ["digitalProduct"], forms: ["form"], communities: ["community"],
   bible: ["note", "bookmark"], notes: ["note"], inbox: ["message"], connect: ["message"],
 };

@@ -42,7 +42,7 @@ for (const scheme of ["light", "dark"] as const) {
       // Not verified yet: the ministry receives nothing, so Inbox has no Requests row.
       await page.setViewportSize({ width: 1440, height: 900 });
       const answered = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith("/inquiries"));
-      await page.goto(`/workspaces/${tenant}/church-profile`);
+      await page.goto(`/workspaces/${tenant}/home`);
       expect(await (await answered).json()).toEqual({ open: null });
       await page.getByRole("button", { name: "Show Inbox sections" }).click();
       await expect(page.getByRole("link", { name: /^Requests/ })).toHaveCount(0);
@@ -71,7 +71,7 @@ for (const scheme of ["light", "dark"] as const) {
 
       // The Inbox shows Requests with the number waiting.
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.goto(`/workspaces/${tenant}/church-profile`);
+      await page.goto(`/workspaces/${tenant}/home`);
       await page.getByRole("button", { name: "Show Inbox sections" }).click();
       await page.getByRole("link", { name: "Requests (1)" }).click();
       await page.setViewportSize({ width: 390, height: 844 });

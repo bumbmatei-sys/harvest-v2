@@ -4282,6 +4282,8 @@ export const docNotifications = pgTable("doc_notifications", {
 // SECURITY DEFINER functions (public page, photo, click, message), never straight to a table. Policies, grants and the functions are in the migration.
 export const bioPages = pgTable("bio_pages", {
   handleLocked: boolean("handle_locked").notNull().default(false),
+  // 0300: 'unlisted' works by its link but is never indexed or listed in a directory. Draft is `status`.
+  visibility: text("visibility").$type<"public" | "unlisted">().notNull().default("public"),
   profileLogoId: uuid("profile_logo_id"), profileCoverId: uuid("profile_cover_id"),
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
@@ -4298,9 +4300,33 @@ export const bioPages = pgTable("bio_pages", {
   createdBy: text("created_by").notNull().references(() => users.id),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(), updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [unique("bio_pages_tenant_id_uq").on(t.tenantId, t.id), unique("bio_pages_tenant_uq").on(t.tenantId), uniqueIndex("bio_pages_handle_uq").on(t.handle),
-  check("bio_pages_handle", sql`public.valid_bio_handle(${t.handle})`), check("bio_pages_status", sql`${t.status} in ('draft','published')`),
+  check("bio_pages_handle", sql`public.valid_bio_handle(${t.handle})`), check("bio_pages_visibility", sql`${t.visibility} in ('public','unlisted')`), check("bio_pages_status", sql`${t.status} in ('draft','published')`),
   check("bio_pages_draft", sql`jsonb_typeof(${t.draft})='object' and ${t.draft}->>'kind'='bio-v1' and pg_column_size(${t.draft})<=65536`),
   check("bio_pages_published", sql`(${t.status}='published') = (${t.published} is not null) and (${t.published} is null or (jsonb_typeof(${t.published})='object' and pg_column_size(${t.published})<=65536))`)]);
+// 0300: the one namespace of public addresses (/@handle): a ministry's link in bio and blog, and a person's page. Written only by the database
+// (triggers and definer functions). A row with no owner is held: the address was published once and may not be taken over.
+export const publicAddresses = pgTable("public_addresses", {
+  handle: text("handle").primaryKey(),
+  /** The handle with look-alike characters folded, so one address cannot imitate another owner's. */
+  skeleton: text("skeleton").notNull(),
+  tenantId: uuid("tenant_id").references(() => workspaces.tenantId, { onDelete: "set null" }),
+  userId: text("user_id").references(() => users.id, { onDelete: "cascade" }),
+  bio: boolean("bio").notNull().default(false),
+  blog: boolean("blog").notNull().default(false),
+  /** Another ministry whose blog already used this handle before the registry: it takes the address over if the holder leaves it. */
+  sharedBlogTenantId: uuid("shared_blog_tenant_id").references(() => workspaces.tenantId, { onDelete: "set null" }),
+  /** A person's address once their web page was on with it: it can no longer change. */
+  locked: boolean("locked").notNull().default(false),
+  /** When a person confirmed their public web page; null while it is off (the default). */
+  webConfirmedAt: timestamp("web_confirmed_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [index("public_addresses_skeleton_idx").on(t.skeleton), index("public_addresses_tenant_idx").on(t.tenantId),
+  uniqueIndex("public_addresses_user_uq").on(t.userId), check("public_addresses_owner", sql`${t.tenantId} is null or ${t.userId} is null`)]);
+// A deleted person's address, blocked for 90 days: a hash of its folded form and an end date, nothing that names them. Removed by retention.
+export const publicAddressHolds = pgTable("public_address_holds", {
+  hash: text("hash").primaryKey(),
+  until: timestamp("until", { withTimezone: true }).notNull(),
+}, (t) => [index("public_address_holds_until_idx").on(t.until)]);
 export const bioFiles = pgTable("bio_files", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull(), pageId: uuid("page_id").notNull(),
@@ -5918,9 +5944,23 @@ export const personalPrayers = pgTable("personal_prayers", {
 // in the verified directory; the app role cannot insert directly.
 export const churchFollows = pgTable("church_follows", {
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  tenantId: uuid("tenant_id").notNull().references(() => churchDirectoryEntries.tenantId, { onDelete: "cascade" }),
+  // 0289: any ministry may be followed, not only a church listed in the directory.
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 }, t => [primaryKey({ columns: [t.userId, t.tenantId] }), index("church_follows_tenant_idx").on(t.tenantId)]);
+// 0289: a person's saved community posts. Only the reference is kept; the text is read live under the community's own rules.
+export const communityPostSaves = pgTable("community_post_saves", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  postId: uuid("post_id").notNull().references(() => communityPosts.id, { onDelete: "cascade" }),
+  // The community's address is fixed once published, so it can be kept to read the post again.
+  communitySlug: text("community_slug").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, t => [primaryKey({ columns: [t.userId, t.postId] }), index("community_post_saves_user_idx").on(t.userId, t.createdAt), index("community_post_saves_post_idx").on(t.postId)]);
+// 0289: up to when a person has read their activity feed. The feed itself is computed, never stored.
+export const activityReads = pgTable("activity_reads", {
+  userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
+  readUntil: timestamp("read_until", { withTimezone: true }).notNull(),
+});
 // Personal reminders (migration 0266, R5-8): private to the person, row-level security by user. `dueOn` and `dueTime` are the person's own calendar day and clock time (no time zone), as "I prayed today".
 export const personalReminders = pgTable("personal_reminders", {
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
@@ -5928,12 +5968,14 @@ export const personalReminders = pgTable("personal_reminders", {
   title: text("title").notNull(),
   dueOn: date("due_on", { mode: "string" }).notNull(),
   dueTime: text("due_time"),
+  location: text("location"),
   doneAt: timestamp("done_at", { withTimezone: true }),
   version: integer("version").default(1).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 }, t => [primaryKey({ columns: [t.userId, t.id] }), index("personal_reminders_user_due_idx").on(t.userId, t.dueOn),
-  check("personal_reminders_title", sql`char_length(${t.title}) between 1 and 200`), check("personal_reminders_time", sql`${t.dueTime} is null or ${t.dueTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`)]);
+  check("personal_reminders_title", sql`char_length(${t.title}) between 1 and 200`), check("personal_reminders_time", sql`${t.dueTime} is null or ${t.dueTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`),
+  check("personal_reminders_location", sql`${t.location} is null or char_length(${t.location}) between 1 and 200`)]);
 // Saved personal items. Exactly one generated key links each pin to its owner's source row.
 export const personalPins = pgTable("personal_pins", {
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
@@ -5974,6 +6016,36 @@ export const ministryPlanChanges = pgTable("ministry_plan_changes", {
   check("ministry_plan_change_from", sql`${t.fromPlan} in ('free', 'starter', 'pro', 'organization')`),
   check("ministry_plan_change_to", sql`${t.toPlan} in ('free', 'starter', 'pro', 'organization')`)]);
 
+/** A ministry's reading plan (0275): the ministry edits `draft`; readers see `published`, set only by Harvest staff approval. Passage references only. */
+export const readingPlans = pgTable("reading_plans", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
+  id: uuid("id").defaultRandom().notNull(),
+  draft: jsonb("draft").notNull(),
+  status: text("status", { enum: ["draft", "submitted", "approved", "rejected", "suspended"] }).default("draft").notNull(),
+  published: jsonb("published"),
+  reviewReason: text("review_reason"),
+  version: integer("version").default(1).notNull(),
+  createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, t => [
+  primaryKey({ columns: [t.tenantId, t.id] }),
+  unique("reading_plans_id").on(t.id),
+  check("reading_plans_status", sql`${t.status} in ('draft', 'submitted', 'approved', 'rejected', 'suspended') and ${t.version} > 0`),
+  check("reading_plans_size", sql`jsonb_typeof(${t.draft}) = 'object' and pg_column_size(${t.draft}) <= 262144`),
+]);
+/** The plans a person follows and the days they have read. Owner-only; no scores or streaks. */
+export const personalReadingPlans = pgTable("personal_reading_plans", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  planId: uuid("plan_id").notNull().references(() => readingPlans.id, { onDelete: "cascade" }),
+  done: integer("done").array().default(sql`'{}'`).notNull(),
+  startedAt: timestamp("started_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, t => [
+  primaryKey({ columns: [t.userId, t.planId] }),
+  check("personal_reading_plans_done", sql`cardinality(${t.done}) <= 366`),
+  index("personal_reading_plans_plan_idx").on(t.planId),
+]);
 /** A person's opt-in minister profile (U06, 0276). Owner-only rows; directory reads go through definer functions. `suspended_at` is set by Harvest staff only. */
 export const ministerProfiles = pgTable("minister_profiles", {
   userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
@@ -6017,6 +6089,29 @@ export const homeChurches = pgTable("home_churches", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [index("home_churches_tenant_idx").on(t.tenantId)]);
+
+/** A person's saved verses: bookmarks, highlights and reflections. References only, never the Scripture text. Owner-only (0290). */
+export const personalBibleSaved = pgTable("personal_bible_saved", {
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  id: uuid("id").defaultRandom().notNull(),
+  kind: text("kind", { enum: ["bookmark", "highlight", "reflection"] }).notNull(),
+  version: text("version").notNull(),
+  book: text("book").notNull(),
+  chapter: integer("chapter").notNull(),
+  verse: integer("verse").notNull(),
+  endVerse: integer("end_verse").notNull(),
+  color: text("color", { enum: ["sage", "sand", "blue", "violet", "rose"] }),
+  body: text("body"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, t => [
+  primaryKey({ columns: [t.userId, t.id] }),
+  check("personal_bible_saved_kind", sql`${t.kind} in ('bookmark', 'highlight', 'reflection')`),
+  check("personal_bible_saved_passage", sql`${t.version} ~ '^[A-Z0-9]{2,12}$' and ${t.book} ~ '^[A-Z0-9]{3}$' and ${t.chapter} between 1 and 200 and ${t.verse} between 1 and 200 and ${t.endVerse} between ${t.verse} and 200`),
+  check("personal_bible_saved_content", sql`(${t.kind} = 'highlight') = (${t.color} is not null) and (${t.color} is null or ${t.color} in ('sage', 'sand', 'blue', 'violet', 'rose')) and (${t.kind} = 'reflection') = (${t.body} is not null) and (${t.body} is null or char_length(${t.body}) between 1 and 5000)`),
+  uniqueIndex("personal_bible_saved_mark_idx").on(t.userId, t.kind, t.version, t.book, t.chapter, t.verse, t.endVerse).where(sql`${t.kind} <> 'reflection'`),
+  index("personal_bible_saved_chapter_idx").on(t.userId, t.version, t.book, t.chapter),
+]);
 
 /** A ministry's private shortlist of ministers (0285). Written and read only through definer functions. */
 export const ministerShortlists = pgTable("minister_shortlists", {

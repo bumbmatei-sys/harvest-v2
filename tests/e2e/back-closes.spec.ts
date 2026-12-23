@@ -218,3 +218,37 @@ test("saves made while a form is open leave no dead Back presses", async ({ page
   await page.goBack();
   await expect(page).toHaveURL(/\/crm\/people$/);
 });
+
+test("free app: Back from Settings stays in the app, whether it opened as a page or as the pop-up", async ({ page }) => {
+  test.setTimeout(300_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page, `free-back-${randomUUID()}@example.invalid`);
+  // A new account is asked a few things first; this one skips them.
+  await page.goto("/account/welcome");
+  await page.getByRole("button", { name: "Skip" }).click();
+  await page.getByRole("button", { name: "Explore on my own" }).click();
+  await expect(page.locator("[data-free-account]").first()).toBeVisible();
+  await page.goto("/discover");
+  await page.goto("/account/welcome");
+  // The account sheet's Settings row is a page of its own here: one Back returns, the next one leaves.
+  await page.locator("[data-free-account]").first().click();
+  await page.getByRole("dialog").getByRole("button", { name: /^Settings/ }).click();
+  await expect(page).toHaveURL(/\/account\/preferences$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/account\/welcome$/);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/discover/);
+  // The pop-up on the profile page: section, list, closed, then away.
+  await page.goto("/account/welcome");
+  await page.goto("/profile?settings=appearance");
+  const popup = page.getByRole("dialog", { name: "Settings", exact: true });
+  await expect(popup).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(/settings=home/);
+  await page.goBack();
+  await expect(popup).toHaveCount(0);
+  await expect(page).toHaveURL(/\/profile$/);
+  await page.goBack();
+  await expect(page).toHaveURL(/\/account\/welcome$/);
+});

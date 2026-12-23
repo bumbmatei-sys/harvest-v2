@@ -1,29 +1,34 @@
 /** Layout and behaviour modelled on bumbmatei-sys/chat-app (Shadcn UI Kit, premium, founder-supplied 19 Nov 2026): components/settings-dialog.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
+import { useRouter } from "next/navigation";
 import { useCallback, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { phoneSettingsQuery, sectionsForContext, settingsHome, type SettingsContext, type SettingsSection, type SettingsSectionId } from "@/lib/settings-sections";
+import { phoneSettingsQuery, settingsHome, type SettingsContext, type SettingsSection, type SettingsSectionId } from "@/lib/settings-sections";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useBackLayer } from "@/hooks/use-back-layer";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { SettingsSearch } from "@/components/settings/settings-search";
+import { SettingsUnsaved } from "@/components/settings/settings-unsaved";
+import { SettingsSearch, SettingsSideResults } from "@/components/settings/settings-search";
+import { Input } from "@/components/ui/input";
 import { SettingsViewTabs } from "@/components/settings/settings-view-tabs";
 import { DataPanel, ModulesPanel, NotificationsPanel, PersonalDataScreen, PersonalLinksPanel, PrivacyPanel, SecurityPanel } from "@/components/settings/settings-more-panels";
-import { SettingsHome } from "@/components/settings/settings-home";
+import { navEntries, visibleTo } from "@/lib/navigation";
+import { ChurchProfileScreen } from "@/components/settings/screens/church-screen";
+import { SettingsHome, useRootRows } from "@/components/settings/settings-home";
 import { cn } from "@/lib/utils";
 import { ReferenceChrome } from "@/components/settings/settings-list";
 import { SettingsHeader } from "@/components/settings/settings-header";
-import { SettingsNav } from "@/components/settings/settings-nav";
+import { rowKey, SettingsSideList } from "@/components/settings/settings-side-list";
 import type { SettingsShell } from "@/components/settings/settings-host";
 import { isSocialPlatform } from "@/lib/social/platforms";
 import { platformLabels } from "@/lib/social/labels";
 import { ConnectionsScreens } from "@/components/settings/screens/connections-screens";
 import { ProfilePanel } from "@/components/settings/profile-panel";
 import { ProfilePage } from "@/components/settings/screens/profile-page";
-import { MinistryBrandingScreen, MinistryDetailsPage, MinistryGeneralScreen, MinistryLocationsScreen, MinistryPublicScreen, type MinistryShell } from "@/components/settings/screens/ministry-screens";
+import { MinistryBrandingScreen, MinistryDetailsPage, MinistryGeneralScreen, MinistryLocationsScreen, MinistryPublicScreen, MinistrySocialScreen, type MinistryShell } from "@/components/settings/screens/ministry-screens";
 import { ComingSoonScreen, isComingSoon } from "@/components/settings/screens/coming-soon-screen";
 import { HelpScreens } from "@/components/settings/screens/help-screens";
 import { CalendarScreen } from "@/components/settings/screens/calendar-screen";
@@ -46,57 +51,74 @@ type Props = {
  * opened from it full screen with the round back button. Radix traps focus and closes on Escape; the desktop section list handles the arrow keys.
  */
 export function SettingsDialog({ open, section, screen, item, home, sections, shell, onSection, onClose, onCloseAutoFocus }: Props) {
-  const t = useTranslations("SettingsDialog"), headingId = `${useId()}-heading`, phone = useMediaQuery(phoneSettingsQuery);
+  const t = useTranslations("SettingsDialog"), headingId = `${useId()}-heading`, phone = useMediaQuery(phoneSettingsQuery), wide = useMediaQuery("(min-width: 1024px)");
+  const [query, setQuery] = useState(""), router = useRouter();
+  // A closed pop-up forgets what was searched for.
+  if (!open && query) setQuery("");
+  const follow = (href: string) => guard(() => router.push(href));
   const list = phone && home, detail = phone && !home;
   // Full-screen headers say what the root row says.
-  const phoneName = (id: SettingsSectionId) => phone && (id === "ministry" || id === "data" || id === "modules") ? t(`phoneNames.${id}`) : t(`sectionNames.${id}`);
   // The Coming soon screen is one screen for every such row: its title is the row's, and back returns to the list.
+  // A screen that is one centred column: its title takes the cards' left edge, and the side list is the way back, not a link above the title.
+  const column = section === "ministry" && screen === "church" && !item;
   const soon = section === "help" && screen === "soon" && isComingSoon(item) ? item : null;
   // A screen opened from the root list goes back to the list; opened from inside its section it goes back there.
   const [rootKey, setRootKey] = useState<string | null>(null), fromRoot = screen !== null && item === null && rootKey === `${section}/${screen}`;
   // The view (Ministry or Personal) the list shows: a ministry's, while one is open; a section of the other view opens that view, so a deep link or a search result lands where it belongs.
   const [itemTitle, setItemTitle] = useState<string | null>(null), hasMinistry = sections.some((item) => item.group === "ministry"), [chosen, setChosen] = useState<SettingsContext>(hasMinistry ? "ministry" : "personal"), [searching, setSearching] = useState(false);
   const current = sections.find((item) => item.id === section);
-  const view: SettingsContext = !hasMinistry ? "personal" : current?.group === "activity" ? "personal" : current?.group === "ministry" ? "ministry" : chosen;
-  const shown = sectionsForContext(sections, view);
+  const { groups: ministryRows } = useRootRows({ sections, view: "ministry", shell, hints: false }), { groups: personalRows } = useRootRows({ sections, view: "personal", shell, hints: false });
+  // The open page decides the view (a deep link or a search result lands in its own list); the phone's root list keeps the chosen tab. A "coming soon" page
+  // belongs to the list its row is on.
+  const soonInMinistry = soon !== null && ministryRows.some((group) => group.rows.some((row) => row.id === soon));
+  const view: SettingsContext = !hasMinistry ? "personal" : list || !current ? chosen : current.group === "ministry" || soonInMinistry ? "ministry" : "personal";
   // Unsaved edits in a panel: closing the pop-up or opening another section first asks, so a stray Escape or click cannot drop them.
   // The flag lives in a ref as well as state: a panel reports it from an effect, so a key press right after typing (Escape) must still see the edit, not last render's value.
   const dirtyRef = useRef(false), [pending, setPending] = useState<(() => void) | null>(null);
   const [unsaved, setUnsaved] = useState(false);
   const setDirty = useCallback((next: boolean) => { dirtyRef.current = next; setUnsaved(next); }, []);
-  const guard = useCallback((proceed: () => void) => { if (dirtyRef.current) setPending(() => proceed); else proceed(); }, []);
+  const guard = useCallback((proceed: () => void) => { if (dirtyRef.current) setPending(() => proceed); else proceed(); }, [setPending]);
   // The pop-up's entries are the address (settings-host); only with unsaved edits does Back get a layer of its own, so it asks like the X does.
   useBackLayer({ open: open && unsaved, onOpenChange: (next) => { if (!next) guard(onClose); } });
-  return <ReferenceChrome.Provider value><Dialog open={open} backCloses={false} onOpenChange={(next) => { if (!next) guard(onClose); }}>
+  // On a wide screen choosing a view opens its first section, so the list and the content always belong together.
+  const listed = (view === "ministry" ? ministryRows : personalRows).flatMap((group) => group.rows).map(rowKey);
+  function showView(next: SettingsContext) {
+    setChosen(next);
+    const first = (next === "ministry" ? ministryRows : personalRows).flatMap((group) => group.rows).map(rowKey).find((key) => key !== null);
+    if (first && next !== view) guard(() => onSection(first));
+  }
+  return <SettingsUnsaved.Provider value={setDirty}><ReferenceChrome.Provider value><Dialog open={open} backCloses={false} onOpenChange={(next) => { if (!next) guard(onClose); }}>
     <DialogContent data-settings-dialog data-settings-view={list ? "list" : detail ? "section" : undefined} showCloseButton={!phone} onCloseAutoFocus={onCloseAutoFocus}
-      // A phone opens like a native screen: focus rests on the screen itself, not on its first row (which would show a focus ring on Profile).
-      onOpenAutoFocus={(event) => { if (phone) { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); } }}
+      // Opens like a native screen: focus rests on the screen itself, not on its first row or tab (which would show a focus frame after a mouse click).
+      onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement).focus(); }}
       className={cn("st-root outline-none top-0 left-0 h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-0 p-0 pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] [&>[data-slot=dialog-close]]:top-[calc(0.25rem+env(safe-area-inset-top))] [&>[data-slot=dialog-close]]:right-[calc(0.25rem+env(safe-area-inset-right))] md:[&>[data-slot=dialog-close]]:top-1 md:[&>[data-slot=dialog-close]]:right-1 sm:max-w-none md:p-0 md:top-[50%] md:left-[50%] md:h-[min(40rem,calc(100dvh-4rem))] md:w-full md:max-w-4xl md:translate-x-[-50%] md:translate-y-[-50%] md:flex-row md:rounded-lg md:border flex", detail && "pt-0")}>
       {phone ? <DialogHeader className="sr-only"><DialogTitle>{t("title")}</DialogTitle><DialogDescription>{t("description")}</DialogDescription></DialogHeader>
-        : <div className="flex shrink-0 flex-col border-b bg-muted/40 md:w-60 md:border-b-0 md:border-e">
+        : <div className="flex shrink-0 flex-col border-b bg-muted/40 md:w-64 md:border-b-0 md:border-e">
           <DialogHeader className="px-4 pt-3 pe-14 md:px-5 md:pt-5 md:pe-5"><DialogTitle className="text-lg">{t("title")}</DialogTitle>
             <DialogDescription className="sr-only">{t("description")}</DialogDescription></DialogHeader>
           <div className="flex items-center gap-1 px-2 md:px-3">
-            {hasMinistry && <SettingsViewTabs view={view} onView={setChosen} className="flex-1" />}
-            <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 md:size-9" aria-label={t("search.open")} onClick={() => setSearching(true)}><Search aria-hidden="true" className="size-4" /></Button>
+            {hasMinistry && <SettingsViewTabs view={view} onView={showView} className="flex-1" />}
+            {!wide && <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 md:size-9" aria-label={t("search.open")} onClick={() => setSearching(true)}><Search aria-hidden="true" className="size-4" /></Button>}
           </div>
-          <SettingsNav sections={shown} section={section} onSection={(next) => { if (next !== section) guard(() => onSection(next)); }} />
+          {wide && <div className="px-3 pt-3"><Input type="search" className="min-h-11" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("search.placeholder")} aria-label={t("search.placeholder")} autoComplete="off" data-settings-side-search="" /></div>}
+          {wide && query.trim() ? <SettingsSideResults query={query} sections={sections} shell={shell} onSelect={(next) => guard(() => { setQuery(""); onSection(next); })} onFollow={follow} /> : <SettingsSideList sections={sections} view={view} shell={shell} current={section && (soon ? `help/soon/${soon}` : screen ? `${section}/${screen}` : section)}
+            onSelect={(next) => guard(() => onSection(next))} onFollow={follow} />}
         </div>}
       {list && <SettingsHeader title={t("title")} onBack={() => guard(onClose)} backLabel={t("home.close")} closeIcon onSearch={() => setSearching(true)} searchLabel={t("search.open")} testId="settings-top-bar" />}
       {list && <div className="min-h-0 min-w-0 flex-1 overflow-y-auto"><SettingsHome sections={sections} shell={shell} view={view} onView={setChosen} onSection={(next) => { setRootKey(next); onSection(next); }} /></div>}
-      {detail && section && <SettingsHeader title={soon ? t(`rootRows.${soon}`) : item && itemTitle ? itemTitle : item && section === "connections" && isSocialPlatform(item) ? platformLabels[item] : item ? t(section === "members" ? "memberDetails" : section === "ministries" ? "membershipDetails" : "locationDetails") : screen ? t(`screens.${section}/${screen}`) : phoneName(section)} backLabel={soon ? t("home.back") : item && section !== "members" && section !== "ministries" ? t(`screens.${section}/${screen}`) : screen && !fromRoot ? phoneName(section) : t("home.back")} onBack={() => guard(() => onSection(soon ? settingsHome : item && section !== "members" && section !== "ministries" ? `${section}/${screen}` : (screen && !fromRoot) || item ? section : settingsHome))} onSearch={() => setSearching(true)} searchLabel={t("search.open")} testId="settings-back-bar" />}
+      {detail && section && <SettingsHeader title={soon ? t(`rootRows.${soon}`) : item && itemTitle ? itemTitle : item && section === "connections" && isSocialPlatform(item) ? platformLabels[item] : item ? t(section === "members" ? "memberDetails" : section === "ministries" ? "membershipDetails" : "locationDetails") : screen ? t(`screens.${section}/${screen}`) : t(`sectionNames.${section}`)} backLabel={soon ? t("home.back") : item && section !== "members" && section !== "ministries" ? t(`screens.${section}/${screen}`) : screen && !fromRoot ? t(`sectionNames.${section}`) : t("home.back")} onBack={() => guard(() => onSection(soon ? settingsHome : item && section !== "members" && section !== "ministries" ? `${section}/${screen}` : (screen && !fromRoot) || item ? section : settingsHome))} onSearch={() => setSearching(true)} searchLabel={t("search.open")} testId="settings-back-bar" />}
       {!list && <section aria-labelledby={headingId} className={cn("min-h-0 min-w-0 flex-1 overflow-y-auto p-4 md:p-6", detail && "pt-1")} data-settings-content>
         {section && <>
-          {!phone && screen && <Button type="button" variant="ghost" className="-ms-2 mb-1 min-h-11 gap-1 px-2 text-muted-foreground" onClick={() => guard(() => onSection(section))}><ArrowLeft aria-hidden="true" className="size-4" />{t(`sectionNames.${section}`)}</Button>}
-          <h2 id={headingId} className={cn("mb-5 text-xl font-semibold tracking-tight", detail && "sr-only")}>{soon ? t(`rootRows.${soon}`) : screen ? t(`screens.${section}/${screen}`) : t(`sectionNames.${section}`)}</h2>
+          {!phone && screen && !column && !listed.includes(soon ? `help/soon/${soon}` : `${section}/${screen}`) && <Button type="button" variant="ghost" className="-ms-2 mb-1 min-h-11 gap-1 px-2 text-muted-foreground" onClick={() => guard(() => onSection(section))}><ArrowLeft aria-hidden="true" className="size-4" />{t(`sectionNames.${section}`)}</Button>}
+          <h2 id={headingId} className={cn("mb-5 text-xl font-semibold tracking-tight", column && "mx-auto w-full max-w-xl", detail && "sr-only")}>{soon ? t(`rootRows.${soon}`) : screen ? t(`screens.${section}/${screen}`) : t(`sectionNames.${section}`)}</h2>
           {section === "profile" && !screen && <ProfilePage communities={shell.settings.communities?.length ?? null} onOpen={(key) => guard(() => onSection(key))} />}
-          {section === "account" && !screen && <AccountPage onOpen={(key) => guard(() => onSection(key))} />}
+          {section === "account" && !screen && <AccountPage accountId={shell.settings.accountId} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "profile" && screen === "communities" && <ProfilePanel communities={shell.settings.communities ?? []} userId={shell.settings.userId} guard={guard} onDirtyChange={setDirty} />}
           {section === "account" && screen === "email" && <EmailChangeScreen />}
           {section === "account" && screen === "language" && <LanguageRegionScreen />}
           {section === "account" && screen === "purchases" && <PersonalLinksPanel kind="purchases" />}
           {section === "appearance" && <AppearanceScreen />}
-          {section === "ministry" && shell.tenantId && <MinistryScreens item={item} ministry={{ tenantId: shell.tenantId, name: shell.ministryName ?? "", role: shell.role ?? "", audience: shell.audience ?? null, timeZone: shell.timeZone, linkInBio: shell.features.includes("linkInBio"), organizations: !shell.features.includes("organizationsOff"), pipelines: !shell.features.includes("pipelinesOff") }} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}
+          {section === "ministry" && shell.tenantId && <MinistryScreens item={item} ministry={{ tenantId: shell.tenantId, name: shell.ministryName ?? "", role: shell.role ?? "", audience: shell.audience ?? null, timeZone: shell.timeZone, linkInBio: shell.features.includes("linkInBio"), organizations: !shell.features.includes("organizationsOff"), pipelines: !shell.features.includes("pipelinesOff") }} screen={screen} onOpen={(key) => guard(() => onSection(key))} onLeave={onSection} />}
           {section === "plan" && shell.tenantId && <PlanPanel tenantId={shell.tenantId} />}
           {section === "members" && shell.tenantId && <MembersScreens ministry={{ tenantId: shell.tenantId, ministryName: shell.ministryName ?? "", role: shell.role ?? "", email: shell.email }} screen={screen} item={item} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "connections" && shell.tenantId && <ConnectionsScreens shell={{ ...shell, tenantId: shell.tenantId }} screen={screen} item={item} onOpen={(key) => guard(() => onSection(key))} />}
@@ -108,21 +130,28 @@ export function SettingsDialog({ open, section, screen, item, home, sections, sh
           {section === "modules" && shell.tenantId && <ModulesPanel shell={shell} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "data" && shell.tenantId && <DataPanel shell={shell} screen={screen} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "saved" && <PersonalLinksPanel kind="saved" />}
-          {soon && <ComingSoonScreen id={soon} owner={shell.role === "owner"} tenantId={shell.tenantId} email={shell.email} onOpen={(key) => guard(() => onSection(key))} />}
+          {soon && <ComingSoonScreen id={soon} owner={shell.role === "owner"} tenantId={shell.tenantId} email={shell.email} receiptsHref={receiptsHref(shell)} onOpen={(key) => guard(() => onSection(key))} />}
           {section === "help" && !soon && <HelpScreens screen={screen} ministry={sections.some((s) => s.id === "ministry")} onOpen={(key) => guard(() => onSection(key))} />}
         </>}
       </section>}
     </DialogContent>
-    <SettingsSearch open={searching} onOpenChange={setSearching} sections={sections} role={shell.role} features={shell.features} phoneShell={phone ? shell : null} onSelect={(next) => guard(() => onSection(next))} />
+    <SettingsSearch open={searching} onOpenChange={setSearching} sections={sections} role={shell.role} audience={shell.audience} features={shell.features} phoneShell={phone ? shell : null} onSelect={(next) => guard(() => onSection(next))} />
     <ConfirmDialog tone="neutral" open={pending !== null} onOpenChange={(next) => { if (!next) setPending(null); }} title={t("discardTitle")} description={t("discardBody")}
       cancelLabel={t("keepEditing")} confirmLabel={t("discard")} onConfirm={() => { const proceed = pending; setPending(null); setDirty(false); proceed?.(); }} />
-  </Dialog></ReferenceChrome.Provider>;
+  </Dialog></ReferenceChrome.Provider></SettingsUnsaved.Provider>;
 }
 
-function MinistryScreens({ ministry, screen, item, onOpen }: { ministry: MinistryShell; screen: string | null; item: string | null; onOpen: (key: string) => void }) {
-  if (screen === "public") return <MinistryPublicScreen ministry={ministry} />;
+function MinistryScreens({ ministry, screen, item, onOpen, onLeave }: { ministry: MinistryShell; screen: string | null; item: string | null; onOpen: (key: string) => void; onLeave: (key: string) => void }) {
+  if (screen === "social") return <MinistrySocialScreen ministry={ministry} />;
+  if (screen === "church") return <ChurchProfileScreen ministry={ministry} onOpen={onOpen} />;
+  if (screen === "public") return <MinistryPublicScreen ministry={ministry} onOpen={onOpen} />;
   if (screen === "branding") return <MinistryBrandingScreen ministry={ministry} />;
-  if (screen === "locations") return <MinistryLocationsScreen ministry={ministry} item={item} onOpen={onOpen} />;
+  if (screen === "locations") return <MinistryLocationsScreen ministry={ministry} item={item} onOpen={onOpen} onLeave={onLeave} />;
   if (screen === "general") return <MinistryGeneralScreen ministry={ministry} />;
   return <MinistryDetailsPage ministry={ministry} onOpen={onOpen} />;
+}
+
+function receiptsHref(shell: SettingsShell) {
+  const entry = navEntries.find((item) => item.id === "receiptSettings");
+  return entry && shell.tenantId && visibleTo(entry, shell.role, shell.audience, shell.features) ? `/workspaces/${shell.tenantId}${entry.path}` : undefined;
 }

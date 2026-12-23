@@ -29,9 +29,14 @@ export default async function WebsitePage({ params }: { params: Promise<{ tenant
   ]);
   const root = `/workspaces/${tenantId}`, rows: WebsiteRow[] = [];
   const published = Boolean(profile && "published" in profile && profile.published);
-  if (can(workspace.role, ministryPageManage)) rows.push({ id: "page", title: t("publicPage"), detail: published ? creatorLink(tenantId).replace(/^https?:\/\//, "") : t("notPublished"),
+  const church = workspace.audience === "church";
+  // Where "Your page" is on it is the one public page: it comes first, and the second row is the profile kept in Settings, as on Publish > Pages.
+  if (summary?.bio) {
+    const pages = await getTranslations("PublishPages");
+    rows.push({ id: "bio", title: pages("yourPage"), detail: summary.bio.published ? t("published") : t("draft"), href: `${root}/link-in-bio`, editedAt: summary.bio.editedAt });
+    if (can(workspace.role, ministryPageManage)) rows.push({ id: "page", title: pages(church ? "churchProfile" : "ministryProfile"), detail: published ? t("published") : t("notPublished"), href: `${root}/site?settings=ministry/${church ? "church" : "public"}` });
+  } else if (can(workspace.role, ministryPageManage)) rows.push({ id: "page", title: t("publicPage"), detail: published ? creatorLink(tenantId).replace(/^https?:\/\//, "") : t("notPublished"),
     href: `${root}/church-profile` });
-  if (summary?.bio) rows.push({ id: "bio", title: t("linkInBio"), detail: summary.bio.published ? t("published") : t("draft"), href: `${root}/link-in-bio`, editedAt: summary.bio.editedAt });
   if (summary?.journal) rows.push({ id: "journal", title: t("journal"), detail: t("articles", { count: summary.journal.articles }), href: `${root}/blog`, editedAt: summary.journal.editedAt });
   return <WebsiteHub rows={rows} publicPage={published ? `/creators/${encodeURIComponent(tenantId)}` : null} />;
 }

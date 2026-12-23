@@ -36,12 +36,18 @@ export async function searchChurchDirectory(db: Database, input: unknown) {
   return { items, next: row.items.length > pageSize ? items.at(-1)?.ministryId ?? null : null };
 }
 
+/** 0286: an unlisted page is in no directory, whether the church opts in or claims its listing. */
+function refuseUnlisted(error: unknown): never {
+  if ((error as { cause?: { constraint?: string } }).cause?.constraint === "directory_page_unlisted") throw new AccessError(409, message("Errors.pageUnlisted"), { reason: "page_unlisted" });
+  throw error;
+}
+
 export async function setChurchDirectoryOptIn(db: Database, user: string, rawTenant: string, input: unknown) {
   const tenant = z.uuid().parse(rawTenant);
   const { optedIn } = optInInput.parse(input);
   const { rows: [row] } = await withUser(db, user, tx => tx.execute<{ allowed: boolean }>(
     sql`select public.church_directory_opt_in(${tenant}::uuid, ${optedIn}) as allowed`,
-  ));
+  )).catch(refuseUnlisted);
   if (!row.allowed) throw new AccessError(404, message("Errors.thisViewIsNotAvailable"));
   return { optedIn };
 }
@@ -74,7 +80,7 @@ export const readChurchListing = (db: Database, user: string, tenant: string) =>
 export const confirmChurchListing = (db: Database, user: string, tenant: string) => ownerListing(db, user, tenant, "confirm");
 export async function claimChurchListing(db: Database, user: string, tenant: string, input: unknown) {
   const { method, evidence } = listingClaim.parse(input);
-  const listing = await ownerListing(db, user, tenant, "claim", method, evidence);
+  const listing = await ownerListing(db, user, tenant, "claim", method, evidence).catch(refuseUnlisted);
   if (!listing.published) throw new AccessError(409, message("ChurchListing.publishFirst"));
   return listing;
 }

@@ -39,7 +39,7 @@ for (const scheme of ["light", "dark"] as const) {
       expect((await owner.request.put(`/api/workspaces/${id}/profile`, { headers, data: { version: 0, published: true, fields: { name: open(name) },
         locations: [{ name: "Hall", address1: "1 Example Road", city: "Valletta", country: "Malta", primary: true, visibility: "public" }] } })).ok()).toBe(true);
 
-      await owner.goto(`/workspaces/${id}/church-profile`);
+      await owner.goto(`/workspaces/${id}/home?settings=ministry/church`);
       const card = owner.locator("[data-church-listing]");
       await expect(card).toHaveAttribute("data-church-listing", "off");
       await card.getByLabel("Website address").fill("church.example.invalid");
@@ -72,7 +72,7 @@ for (const scheme of ["light", "dark"] as const) {
       await expect(owner.getByRole("link", { name: /Confirm your church listing/ }).filter({ visible: true })).toBeVisible();
       await audit(owner, "church-listing-home", scheme);
       await expect(owner.getByRole("link", { name: /Confirm your church listing/ }).filter({ visible: true })).toBeVisible();
-      await owner.goto(`/workspaces/${id}/church-profile`);
+      await owner.goto(`/workspaces/${id}/home?settings=ministry/church`);
       await card.getByRole("button", { name: "Details are still correct" }).click();
       await expect(card).toHaveAttribute("data-church-listing", "listed");
 

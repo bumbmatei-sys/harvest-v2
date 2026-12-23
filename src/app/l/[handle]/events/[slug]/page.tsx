@@ -1,3 +1,4 @@
+import { bioIsUnlisted } from "@/server/public-address";
 import { bioLink } from "@/lib/site-address";
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
@@ -18,7 +19,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { handle, slug } = await params;
   const event = await publicMinistryEvent(getDb(), handle, slug);
   if (!event) return { title: "Not found", robots: { index: false, follow: false } };
-  return { alternates: { canonical: `${bioLink(handle)}/events/${encodeURIComponent(slug)}` }, title: event.title, description: event.description.slice(0, 160) || undefined, referrer: "no-referrer" };
+  const unlisted = await bioIsUnlisted(getDb(), handle);
+  return { robots: unlisted ? { index: false, follow: false } : undefined, alternates: { canonical: `${bioLink(handle)}/events/${encodeURIComponent(slug)}` }, title: event.title, description: event.description.slice(0, 160) || undefined, referrer: "no-referrer" };
 }
 
 export default async function PublicEventPage({ params }: Props) {

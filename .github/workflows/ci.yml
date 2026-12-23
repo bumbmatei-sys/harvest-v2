@@ -60,6 +60,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run ${{ matrix.check }}
+        env:
+          # The type check inside `next build` needs more than Node's default 4 GB (22 Dec 2026: 4.0 GB on ui-rework, 4.7 GB with U05).
+          NODE_OPTIONS: --max-old-space-size=8192
 
   database:
     name: migrations and RLS
@@ -102,6 +105,8 @@ jobs:
     env:
       E2E_SERVER: production
       HARVEST_UNIFIED_NAV: disabled
+      # The earlier Ministry page editor stays where "Your page" is off; its spec runs here.
+      HARVEST_LINK_IN_BIO: disabled
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -110,7 +115,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium || (sleep 30 && npx playwright install --with-deps chromium)
-      - run: npx playwright test --trace off --reporter=list tests/e2e/shell-slice2.spec.ts tests/e2e/sidebar-declutter.spec.ts tests/e2e/unified-nav-desktop.spec.ts
+      - run: npx playwright test --trace off --reporter=list tests/e2e/shell-slice2.spec.ts tests/e2e/sidebar-declutter.spec.ts tests/e2e/unified-nav-desktop.spec.ts tests/e2e/ministry-page.spec.ts
         env:
           FILE_GRANT_SECRET: harvest-e2e-public-fixture-signing-value
 

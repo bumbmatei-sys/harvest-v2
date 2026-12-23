@@ -105,7 +105,7 @@ function Host({ shell, returnRef }: { shell: SettingsShell; returnRef: React.Ref
       if (writeSection(shown)) { travelling.current = true; writing.current = null; }
     }
   });
-  const { section: named, screen: namedScreen, detail: namedDetail } = splitSettingsKey(shown), section = openSection(named, sections), screen = section !== null && section === named && namedScreen !== null && screenAllowed(`${section}/${namedScreen}`, shell.role, shell.features) ? namedScreen : null, detail = screen !== null ? namedDetail : null;
+  const { section: named, screen: namedScreen, detail: namedDetail } = splitSettingsKey(shown), section = openSection(named, sections), screen = section !== null && section === named && namedScreen !== null && screenAllowed(`${section}/${namedScreen}`, shell.role, shell.features, shell.audience) ? namedScreen : null, detail = screen !== null ? namedDetail : null;
   // Mounted from the first opening on (closing then animates as before); until then nothing of the pop-up is drawn or downloaded on the critical path.
   const [opened, setOpened] = useState(false);
   if (section !== null && !opened) setOpened(true);
@@ -118,11 +118,13 @@ function Host({ shell, returnRef }: { shell: SettingsShell; returnRef: React.Ref
 /** Provides the opener and renders the pop-up. The search-params reader sits in its own Suspense boundary so static pages still build. */
 export function SettingsProvider({ shell, children }: { shell: SettingsShell; children: ReactNode }) {
   const returnRef = useRef<HTMLElement | null>(null);
+  // Desktop opens on the first section of the view it starts in: the ministry's for those who run one.
+  const first = settingsViewer({ role: shell.role, hasMinistry: Boolean(shell.tenantId) }).staff ? "ministry" : "profile";
   const open = useCallback<SettingsOpener["open"]>((section, from) => {
     returnRef.current = from ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     // A phone without a named section opens on the list; a named one has the list under it.
-    writeSection(section ?? (window.matchMedia(phoneSettingsQuery).matches ? settingsHome : "profile"));
-  }, []);
+    writeSection(section ?? (window.matchMedia(phoneSettingsQuery).matches ? settingsHome : first));
+  }, [first]);
   const value = useMemo<SettingsOpener>(() => ({ open }), [open]);
   return <SettingsContext.Provider value={value}>
     {children}
