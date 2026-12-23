@@ -1,6 +1,7 @@
 /** Derived from Shadcn UI Kit item tables19 (premium), registry retrieved 2026-12-17, approved 2026-11-16 (People screen layout). Local changes: docs/ui-sources.md. */
 "use client";
 import { useTranslations } from "next-intl";
+import type { ContactKind } from "@/lib/contact-kinds";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Check, ChevronDown, Layers, RotateCcw, Save, SlidersHorizontal, Trash2, Star } from "lucide-react";
@@ -44,10 +45,13 @@ export function ViewChips({ views, current, className }: { views: ViewSummary[];
  * ChipRow. Each chip replaces the list's conditions with its one filter; All clears them. The saved views move into the More menu
  * (ListViewOptions) and the consent filters stay in the filter popover.
  */
-export function PeopleChips({ tags, followUps = false, className }: { tags: readonly PeopleTag[]; followUps?: boolean; className?: string }) {
+/** The kind chips' labels, only for kinds somebody has. */
+const kindLabels = (t: (key: `kindChips.${ContactKind}`) => string, kinds: readonly ContactKind[]) => Object.fromEntries(kinds.map((kind) => [kind, t(`kindChips.${kind}`)])) as Partial<Record<ContactKind, string>>;
+
+export function PeopleChips({ tags, kinds = [], followUps = false, className }: { tags: readonly PeopleTag[]; kinds?: readonly ContactKind[]; followUps?: boolean; className?: string }) {
   const t = useTranslations("Crm");
   const { state, navigate } = useListState();
-  return <ChipRow label={t("phoneTags")} labelHidden fadeEnd className={className} chips={peopleChips(tags, state, { all: t("phoneAll"), starred: t("starred"), ...(followUps ? { followUps: t("followUps") } : {}) }).map((chip) => ({
+  return <ChipRow label={t("phoneTags")} labelHidden fadeEnd className={className} chips={peopleChips(tags, state, { all: t("phoneAll"), starred: t("starred"), kinds: kindLabels(t, kinds), ...(followUps ? { followUps: t("followUps") } : {}) }).map((chip) => ({
     id: chip.id, label: chip.label, active: chip.active, icon: chip.kind === "starred" ? Star : undefined, onSelect: () => navigate({ filters: chip.filter ? [chip.filter] : [], sources: [] }, { view: null }),
   }))} />;
 }
@@ -56,21 +60,24 @@ export function PeopleChips({ tags, followUps = false, className }: { tags: read
  * The desktop saved lists as tabs (founder, 17 Dec 2026, People screen layout): All first, then Starred on People, then the ministry's saved lists.
  * Each opens its list; Starred is the People chip preset. The phone keeps the chips (PeopleChips, ViewChips) and the More menu rows.
  */
-export function ListTabs({ views, current, modified, peopleTags, className }: { views: ViewSummary[]; current: ViewSummary; modified: boolean; peopleTags?: readonly PeopleTag[]; className?: string }) {
+export function ListTabs({ views, current, modified, peopleTags, peopleKinds = [], className }: { views: ViewSummary[]; current: ViewSummary; modified: boolean; peopleTags?: readonly PeopleTag[]; peopleKinds?: readonly ContactKind[]; className?: string }) {
   const t = useTranslations("Crm");
   const { state, navigate } = useListState();
   const first = views.find((view) => view.kind === "system");
-  const starred = peopleTags ? peopleChips(peopleTags, state, { all: t("phoneAll"), starred: t("starred") }).find((chip) => chip.kind === "starred") : undefined;
+  const presets = peopleTags ? peopleChips(peopleTags, state, { all: t("phoneAll"), starred: t("starred"), kinds: kindLabels(t, peopleKinds) }) : [];
+  const starred = presets.find((chip) => chip.kind === "starred"), kinds = presets.filter((chip) => chip.kind === "personKind");
   const label = (view: ViewSummary) => (view.id === first?.id ? t("phoneAll") : view.kind === "system" ? t(`systemViews.${view.name}`) : view.name);
   // An edited saved list keeps its tab; filters or a search added to the default list (no saved list open) leave no tab selected.
-  const active = starred?.active ? "starred" : modified && current.id === first?.id ? "" : current.id;
+  const activeKind = kinds.find((chip) => chip.active);
+  const active = starred?.active ? "starred" : activeKind ? activeKind.id : modified && current.id === first?.id ? "" : current.id;
   const tabs = [...(first ? [{ id: first.id, label: label(first), onSelect: () => navigate(first.state, { view: first.id }) }] : []),
     ...(starred ? [{ id: "starred", label: starred.label, onSelect: () => navigate({ filters: starred.filter ? [starred.filter] : [], sources: [] }, { view: null }) }] : []),
+    ...kinds.map((chip) => ({ id: chip.id, label: chip.label, onSelect: () => navigate({ filters: chip.filter ? [chip.filter] : [], sources: [] }, { view: null }) })),
     // The ministry's own saved lists; the built-in lists stay in the list menu (they would crowd the row).
     ...views.filter((view) => view.kind !== "system" && view.id !== first?.id).map((view) => ({ id: view.id, label: label(view), onSelect: () => navigate(view.state, { view: view.id }) }))];
   // The kit's segment toggle (tables19): an outline ToggleGroup of joined small items; choosing the open one keeps it chosen.
   return <ToggleGroup type="single" variant="outline" size="sm" spacing={0} value={active} onValueChange={(value) => { if (value) tabs.find((tab) => tab.id === value)?.onSelect(); }}
-    aria-label={t("savedLists")} className={cn("hidden min-w-0 max-w-[55%] overflow-x-auto lg:flex", className)}>
+    aria-label={t("savedLists")} className={cn("hidden min-w-0 max-w-[40%] flex-nowrap overflow-x-auto [scrollbar-width:none] lg:flex xl:max-w-[55%] [&>*]:shrink-0", className)}>
     {tabs.map((tab) => <ToggleGroupItem key={tab.id} value={tab.id}>{tab.label}</ToggleGroupItem>)}
   </ToggleGroup>;
 }
