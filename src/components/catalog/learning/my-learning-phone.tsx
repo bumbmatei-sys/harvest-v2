@@ -29,7 +29,7 @@ export function MyLearningPhone({ courses }: { courses: MyCourse[] }) {
     <PersonalRowList app="learning" title={t("title")} rows={rows} placeholder={p("searchPlaceholder")} searchLabel={p("search")}
       more={[{ id: "explore", label: t("explore"), icon: Compass, href: "/discover?type=course" }]}
       chips={{ label: p("filters"), chips: [chip("all", p("all")), chip("recent", p("recent")), chip("inProgress", t("inProgress")), chip("completed", t("completed"))] }}
-      empty={courses.length === 0 ? <EmptyState icon={GraduationCap} size="compact" title={t("empty")} headingLevel={2} action={<Button asChild className="min-h-11"><Link href="/discover?type=course">{t("explore")}</Link></Button>} />
+      empty={courses.length === 0 ? <EmptyState illustration="emptyCourses" title={t("empty")} headingLevel={2} action={<Button asChild className="min-h-11"><Link href="/discover?type=course">{t("explore")}</Link></Button>} />
         : <EmptyState icon={GraduationCap} title={p("noMatch")} headingLevel={2} size="compact" />} noMatch={<EmptyState icon={GraduationCap} title={p("noMatch")} headingLevel={2} size="compact" />} />
   </div>;
 }

@@ -375,7 +375,7 @@ test("office mail: paging, partial page, failures, drafts conflict, reconnect an
   await expect(page.getByTestId("body-unavailable")).toContainText("not available");
   state.thread404 = true;
   await rows.nth(1).click();
-  await expect(page.getByText("This message is no longer available.")).toBeVisible();
+  await expect(page.getByText("This message is no longer available")).toBeVisible();
   state.thread404 = false;
   await page.goto(mail); await expect(rows).toHaveCount(3);
 
