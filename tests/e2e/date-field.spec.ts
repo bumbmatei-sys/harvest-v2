@@ -175,6 +175,8 @@ for (const [zone, dst, instants] of [
         await pickDay(form.getByRole("button", { name: "Date", exact: true }), dst);
         await expect(form.getByRole("button", { name: "Date", exact: true })).toHaveAttribute("data-date-field", dst);
         await form.getByLabel("Name").fill("Synthetic night watch");
+        await form.getByLabel("Starts").fill("10:00");
+        await form.getByLabel("Ends").fill("11:00");
         const saved = page.waitForResponse((response) => response.request().method() === "PUT" && /\/events\/[0-9a-f-]{36}$/.test(response.url()));
         await form.getByRole("button", { name: "Save draft", exact: true }).click();
         const response = await saved, body = response.request().postDataJSON() as { startsAt: string };
