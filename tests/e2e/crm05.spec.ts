@@ -114,7 +114,7 @@ test("CRM-05: follow-up task from a deal, my tasks, completion, notes and the un
   await expect(timeline.getByText("Synthetic: board approved the match.")).toBeVisible();
   await expect(timeline.getByText(/completed Synthetic follow-up call/)).toBeVisible();
   await expect(timeline.getByText(/added task Synthetic follow-up call/)).toBeVisible();
-  await expect(timeline.getByText(/created this deal in New/)).toBeVisible();
+  await expect(timeline.getByText(/created this journey card in New/)).toBeVisible();
   await both(page, "deal-timeline");
 
   // A note on the person survives a reload and sits in the person's timeline with the task history.

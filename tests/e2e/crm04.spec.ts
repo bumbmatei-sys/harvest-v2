@@ -92,7 +92,7 @@ test("CRM-04: pipelines, deals, board moves, list, deal detail, related deals, s
   // Create a deal through the dialog, linked to a company picked from the workspace.
   await page.getByRole("button", { name: "Add journey card" }).first().click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByLabel("Deal name").fill("Synthetic roof appeal");
+  await dialog.getByLabel("Journey card name").fill("Synthetic roof appeal");
   await dialog.getByLabel("Amount (USD)").fill("12000");
   await dialog.getByRole("button", { name: "Choose organization" }).click();
   await page.getByPlaceholder("Search organizations").fill("Grace");
@@ -112,8 +112,6 @@ test("CRM-04: pipelines, deals, board moves, list, deal detail, related deals, s
   await page.reload();
   await expect(card(page, "Synthetic youth camp sponsor").getByText("Needs attention")).toBeVisible();
   await expect(page.getByRole("button", { name: "Needs attention 1" })).toBeVisible();
-  // Open value 18,500; weighted 12,000 × 10% + 4,000 × 50% + 2,500 × 75% = 5,075.
-  await expect(page.getByText("Open $18,500")).toBeVisible();
   // No values, weighting or probability on screen (founder, 13 Dec 2026).
   await expect(page.getByRole("main")).not.toContainText(/weighted|probability|\d+%/i);
   await both(page, "board");

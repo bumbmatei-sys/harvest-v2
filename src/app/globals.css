@@ -242,7 +242,7 @@
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] > [data-phone-body] { padding-top: 16px; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] :is([data-phone-slot="lead"], [data-phone-slot="actions"]) { margin-bottom: 32px; }
   /* One pipeline has no title to show: its stage chips and filter sit on the header row beside the ••• (founder, U03-03). */
-  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head][data-one-pipeline]:not(:has([data-phone-slot="lead"])) [data-phone-slot="chips"] { grid-column: 1; grid-row: 1; margin: 0 0 32px; padding-right: 0; position: relative; z-index: 1; align-self: center; min-width: 0; }
+  [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head][data-one-pipeline]:not(:has([data-phone-slot="lead"])) [data-phone-slot="chips"] { grid-column: 1; grid-row: 1; margin: 0 0 32px; padding-right: 0; position: sticky; top: calc(var(--phone-list-top, 0px) + 16px); z-index: 6; align-self: center; min-width: 0; }
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head] [data-phone-slot="chips-end"] { align-self: start; min-height: 45px; align-items: center; }
   /* A search with no ••• beside it runs to the right gutter; actions nested in a screen's own row (Calendar's title row) are not beside it. */
   [data-phone-shell="list"][data-unified-phone][data-unified-phone] [data-phone-list-head]:not(:has(> [data-phone-slot="actions"], > [data-phone-flat] > [data-phone-slot="actions"], > [data-phone-flat] > [data-phone-flat] > [data-phone-slot="actions"])) [data-phone-slot="lead"] { grid-column: 1 / -1; }
