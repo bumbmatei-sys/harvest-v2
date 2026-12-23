@@ -43,7 +43,8 @@ export function CreateLinkDialog({ endpoint, formVersions, campaigns, phoneTrigg
     <DialogContent data-phone-form={phoneTrigger ? "" : undefined} className={cn("max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[520px]", phoneTrigger && phoneFormDialog)}>
       <DialogHeader><DialogTitle>{t("createTitle")}</DialogTitle><DialogDescription>{t("createDescription")}</DialogDescription></DialogHeader>
       <form id={id} action={(form) => void submit(form)}>
-        <FieldGroup>
+        {/* One height for every field. */}
+        <FieldGroup className="[&_input]:h-11 [&_select]:h-11">
           {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
           {campaigns && <Field><FieldLabel htmlFor={`${id}-campaign`}>{ministry("campaign")}</FieldLabel>
             <NativeSelect id={`${id}-campaign`} name="campaignId" required defaultValue={campaigns[0]?.id ?? ""} className="min-h-11">

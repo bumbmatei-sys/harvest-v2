@@ -49,14 +49,14 @@ export function CompanyPeople({ tenantId, company, people, writable }: { tenantI
   // Phones: a person row like People's (avatar, name, then role and email on one line with an ellipsis); the table starts at the md width.
   const phoneRows: PhoneItem[] = people.map((person) => ({ id: person.id, bareIcon: true, title: person.name, href: `/workspaces/${tenantId}/crm/people/${person.id}`,
     icon: <Avatar className="size-10" aria-hidden="true"><AvatarFallback className="text-xs text-muted-foreground">{initials(person.name)}</AvatarFallback></Avatar>,
-    badge: person.isPrimary ? <StatusBadge label={t("primary")} /> : undefined, meta: [person.title, person.email].filter(Boolean).join(" · ") || t("noRoleRecorded"),
+    badge: person.isPrimary ? <StatusBadge label={t("primary")} /> : undefined, meta: [person.title, person.email].filter(Boolean).join(" · ") || undefined,
     actions: writable ? actions(person, "icon") : undefined }));
   const rows: DataTableRow[] = people.map((person) => ({ id: person.id, label: person.name, className: "h-11", cells: {
     name: <><Link href={`/workspaces/${tenantId}/crm/people/${person.id}`} className="inline-flex min-w-0 max-w-full items-center gap-2.5 rounded-sm font-medium outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">
       <Avatar className="size-7 shrink-0" aria-hidden="true"><AvatarFallback className="text-xs text-muted-foreground">{initials(person.name)}</AvatarFallback></Avatar><span className="min-w-0 flex-1 truncate">{person.name}</span>
       {person.isPrimary && <StatusBadge label={t("primary")} className="hidden shrink-0 @lg:inline-flex" />}</Link>
-      <span className="mt-0.5 block truncate pl-9.5 text-xs text-muted-foreground @md:hidden group-data-[layout=cards]/results:hidden">{person.title || t("noRoleRecorded")}</span></>,
-    role: person.title || t("noRoleRecorded"),
+      <span className="mt-0.5 block truncate pl-9.5 text-xs text-muted-foreground @md:hidden group-data-[layout=cards]/results:hidden">{person.title}</span></>,
+    role: person.title ?? "",
     email: person.email ?? t("notProvided"),
     actions: actions(person, "icon-sm"),
   } }));

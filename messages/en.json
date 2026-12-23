@@ -16593,13 +16593,13 @@
     "filesOf": "Files of {name}"
   },
   "StoreAnalytics": {
+    "missing": "–",
     "title": "Store analytics",
     "range": "Last 30 days",
     "enrolments": "Enrolments",
     "joins": "Community joins",
     "withheld": "Shown from 5 people",
     "perDay": "Joins and enrolments",
-    "noDays": "Shown from 5 people",
     "top": "Top products",
     "topRange": "Joins and enrolments in the last 30 days",
     "kinds": {

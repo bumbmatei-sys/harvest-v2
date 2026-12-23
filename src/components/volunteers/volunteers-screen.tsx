@@ -87,7 +87,7 @@ export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roste
     {/* Header: the CRM list header (eyebrow, title with count, actions); on a phone the count line and the round add button. */}
     <div {...phoneListFlat} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 max-lg:flex-nowrap lg:items-end">
       <div {...phoneListFlat} className="min-w-0">
-        <h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("title")}{tab === "rota" && <Badge variant="secondary" className="rounded-md tabular-nums">{format.number(shown.length, "integer")}</Badge>}</h1>
+        <h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("title")}{tab === "rota" && shown.length > 0 && <Badge variant="secondary" className="rounded-md tabular-nums">{format.number(shown.length, "integer")}</Badge>}</h1>
         {/* As on the other phone lists, the unified menu reads the count out but does not draw it. */}
         {count && <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden"><span className="[[data-unified-phone]_&]:sr-only">{count}</span></p>}</div>
       {canAdd && <div data-density="compact" data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1 lg:gap-2">
