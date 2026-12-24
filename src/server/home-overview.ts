@@ -56,7 +56,7 @@ export type OverviewCommunity = { id: string; name: string; picture: string | nu
 export type OverviewTrend = { week: string; value: number | null }[];
 export type OverviewGiving = { currency: string; totalCents: string; gifts: number; trend: OverviewTrend };
 export type OverviewFocus = { id: string; kind: "task" | "campaignTask" | "event"; title: string; at: string | null; allDay: boolean; overdue: boolean; href: string; /** The task's project or campaign name, when it has one. */ context?: string; /** The phone Calendar only: when it was added or last edited. */ updatedAt?: string };
-export type OverviewNotification = { id: string; kind: "task_assigned" | "task_due" | "task_overdue"; taskId: string | null; taskTitle: string; actorName: string | null; createdAt: string; unread: boolean };
+export type OverviewNotification = { id: string; kind: "task_assigned" | "task_due" | "task_overdue"; taskId: string | null; taskTitle: string; actorName: string | null; /** A task made by an automatic step: no person assigned it. */ automatic?: boolean; createdAt: string; unread: boolean };
 /** Absent keys are blocks this member may not see; an empty list or zero is shown as such (or hidden by the page when empty). */
 export type MinistryHomeOverview = {
   timeZone: string;
@@ -187,7 +187,7 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
   if (blocks.notifications) {
     const { items, unread } = await listNotifications(db, actor, tenantId);
     home.notifications = { unread, items: items.slice(0, noticeLimit).map((item) => ({ id: item.id, kind: item.kind as OverviewNotification["kind"], taskId: item.taskId,
-      taskTitle: item.taskTitle, actorName: item.actorName, createdAt: item.createdAt.toISOString(), unread: item.readAt === null })) };
+      taskTitle: item.taskTitle, actorName: item.actorName, automatic: item.kind === "task_assigned" && item.actorUserId === null, createdAt: item.createdAt.toISOString(), unread: item.readAt === null })) };
   }
   return home;
 }

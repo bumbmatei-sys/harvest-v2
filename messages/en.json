@@ -7080,7 +7080,8 @@
         "locations": "Locations and service times",
         "general": "General preferences",
         "social": "Social media links",
-        "church": "Church profile"
+        "church": "Church profile",
+        "automatic": "Automatic steps"
       },
       "general": {
         "regionalPreferences": "Regional preferences",
@@ -7328,7 +7329,8 @@
       "modules/volunteers": "Volunteers",
       "modules/files": "Files",
       "modules/website": "Website",
-      "ministry/church": "Church profile"
+      "ministry/church": "Church profile",
+      "ministry/automatic": "Automatic steps"
     },
     "sectionNames": {
       "profile": "Profile",
@@ -7508,7 +7510,8 @@
         "ministry/social": "social media links instagram facebook youtube tiktok threads website",
         "data/danger": "danger zone transfer ownership export delete",
         "help/soon": "coming soon",
-        "ministry/church": "church profile pastor services denomination public"
+        "ministry/church": "church profile pastor services denomination public",
+        "ministry/automatic": "automatic steps automation follow-up task report draft stop"
       },
       "results": "Matching settings"
     },
@@ -7607,7 +7610,8 @@
       "purchases": "Purchases and receipts",
       "legal": "Terms and privacy",
       "about": "About Harvest",
-      "locationsShort": "Locations"
+      "locationsShort": "Locations",
+      "automatic": "Automatic steps"
     },
     "linked": "{count} linked",
     "rootGroups": {
@@ -15906,7 +15910,8 @@
       "accepted": "Referral accepted",
       "declined": "Referral declined",
       "withdrawn": "Referral withdrawn",
-      "live_reminder": "Starting soon"
+      "live_reminder": "Starting soon",
+      "task_made": "Made automatically"
     },
     "kindSettings": {
       "alwaysOn": "Always on",
@@ -15963,7 +15968,8 @@
     "notice": {
       "task_assigned": "Assigned by {actor}",
       "task_due": "Task due",
-      "task_overdue": "Task overdue"
+      "task_overdue": "Task overdue",
+      "task_made": "Made automatically"
     },
     "someone": "Someone",
     "unread": "Unread",
@@ -19532,5 +19538,28 @@
     "kindMinistry": "Ministry",
     "kindMissionary": "Missionary",
     "kindIn": "{kind} in {city}"
+  },
+  "AutomaticSteps": {
+    "steps": {
+      "followup_task": "A new follow-up gets a task",
+      "project_report": "A finished project gets a report draft"
+    },
+    "stopAll": "Stop all",
+    "stopTitle": "Stop all automatic steps?",
+    "cancel": "Cancel",
+    "stopFailed": "Could not stop. Try again.",
+    "history": "History",
+    "removed": "Removed",
+    "loading": "Loading",
+    "retry": "Try again",
+    "made": {
+      "followUpTask": "Follow up with a new person",
+      "reportTitle": "Report: {project}",
+      "reportOutline": "What happened\n\nWho took part\n\nMoney\n\nNext steps"
+    },
+    "ran": {
+      "followup_task": "Task made",
+      "project_report": "Report draft made"
+    }
   }
 }

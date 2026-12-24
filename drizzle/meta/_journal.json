@@ -2185,6 +2185,13 @@
       "when": 1798118160380,
       "tag": "0343_crm_form_public_ministry",
       "breakpoints": true
+    },
+    {
+      "idx": 344,
+      "version": "7",
+      "when": 1798120201349,
+      "tag": "0344_automatic_steps",
+      "breakpoints": true
     }
   ]
 }
