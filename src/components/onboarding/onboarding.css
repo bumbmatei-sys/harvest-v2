@@ -26,7 +26,7 @@
 .ob-welcome > span { display: flex; align-items: center; gap: 12px; padding: 12px 8px 6px; }
 .ob-welcome > span > span:first-child { flex: 1; min-width: 0; }
 .ob-welcome b { display: block; font-size: 1.15rem; }
-.ob-welcome small, .ob-plans small, .ob-plan-grid small, .ob-free small { display: block; color: var(--muted-foreground); font-size: .875rem; }
+.ob-welcome small { display: block; color: var(--muted-foreground); font-size: .875rem; }
 .ob-go { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); flex: none; }
 .ob-go svg { width: 20px; height: 20px; }
 /* The pictured steps (the founder's drawing, ministry-final): the landscape over the whole top with one picture, round Back, white dots and Skip on it, and a sheet. */
@@ -98,26 +98,53 @@
 .ob-camera svg { width: 14px; height: 14px; }
 .ob-avatar[data-empty] { background: color-mix(in oklab, var(--primary) 12%, var(--card)); color: var(--primary); }
 .ob-avatar[data-empty] > svg, .ob-avatar[data-empty] > span:not(.ob-camera) > svg { width: 44px; height: 44px; }
-.ob-plan-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+/* The plan page (docs/design/reference/onboarding-new/plan-page): on a phone one plan is open and the others are rows. */
+.ob-plan-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
 .ob .ob-plan-head b { font-size: 1.35rem; }
 .ob .ob-dot { width: 24px; height: 24px; border-radius: 999px; background: var(--card); border: 7px solid var(--primary); flex: none; }
-.ob-plan-grid { display: none; list-style: none; margin: 0; padding: 0; }
-.ob-plan-grid ul { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: .9375rem; }
-.ob-plan-grid ul li { display: flex; gap: 10px; align-items: flex-start; }
-.ob-plan-grid ul svg { width: 17px; height: 17px; color: var(--primary); flex: none; margin-top: 3px; }
+.ob :is(.ob-plan-list, .ob-plan-grid) em { font-style: normal; font-size: .75rem; font-weight: 600; background: var(--muted); border-radius: 10px; padding: 6px 8px; white-space: nowrap; }
+.ob-plan-list, .ob-plan-grid { list-style: none; margin: 0; padding: 0; }
+.ob-plan-grid { display: none; }
+.ob-plan-list > li { position: relative; background: var(--card); border: 2px solid transparent; border-radius: 22px; scroll-margin: 12px 0 104px; }
+.ob-plan-list > li[data-open] { margin-block: 12px; }
+.ob-plan-list > li[data-open]:first-child { margin-top: 0; }
+.ob-plan-list > li[data-open]:last-child { margin-bottom: 0; }
+.ob-plan-list > li[data-open][data-plan="free"] { border-color: var(--primary); }
+/* Rows next to each other are one card, so the lift is drawn around the whole shape. */
+.ob-plan-list { filter: drop-shadow(var(--shadow-soft)); }
+.ob-plan-list > li:not([data-open]) + li:not([data-open]) { border-top-left-radius: 0; border-top-right-radius: 0; }
+.ob-plan-list > li:not([data-open]):has(+ li:not([data-open])) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.ob-plan-list > li:not([data-open]) + li:not([data-open])::before { content: ""; position: absolute; top: -2px; left: 68px; right: 12px; border-top: 1px solid var(--border); }
+.ob-plan-list button { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; width: 100%; min-height: 62px; padding: 7px 10px; text-align: start; border-radius: inherit; }
+.ob-plan-list button img { width: 46px; height: 46px; object-fit: cover; border-radius: 12px; }
+.ob-plan-name { flex: 1; min-width: 0; }
+.ob-plan-name b { display: block; font-size: 1rem; line-height: 1.3; }
+.ob-plan-name small, .ob-plan-grid small { display: block; color: var(--muted-foreground); font-size: .875rem; line-height: 1.35; }
+.ob-plan-name small { font-size: .8125rem; }
+.ob-plan-list button > svg { width: 18px; height: 18px; flex: none; color: var(--muted-foreground); }
+.ob-plan-list > li[data-open] button { padding: 8px 8px 0; }
+.ob-plan-list > li[data-open] button img { width: 100%; height: 128px; border-radius: 16px; margin-bottom: 10px; }
+.ob-plan-list > li[data-open] button > svg { display: none; }
+.ob-plan-list > li[data-open] .ob-plan-name { padding-inline-start: 10px; }
+.ob-plan-list > li[data-open] .ob-plan-name b { font-size: 1.35rem; }
+.ob-plan-list > li[data-open] :is(em, .ob-dot) { margin-inline-end: 10px; }
+.ob-plan-panel { display: grid; grid-template-rows: 0fr; }
+.ob-plan-panel > div { overflow: hidden; min-height: 0; }
+.ob-plan-list > li[data-open] .ob-plan-panel { grid-template-rows: 1fr; }
+.ob-plan-panel .ob-ticks { margin-top: 8px; padding: 0 16px 12px; gap: 6px; line-height: 1.3; }
+[data-onboarding="plan"] .ob-screen { gap: 8px; }
+@media (prefers-reduced-motion: no-preference) {
+  .ob-plan-panel { transition: grid-template-rows .24s ease; }
+  .ob-plan-list button img { transition: height .24s ease; }
+}
+/* The button stays at the bottom, over the page's own colour. */
+[data-onboarding="plan"] .ob-foot { z-index: 3; bottom: 0; margin-inline: -16px; margin-bottom: calc(-1 * max(20px, env(safe-area-inset-bottom))); padding: 12px 16px max(20px, env(safe-area-inset-bottom)); background: var(--background); }
 .ob-later { text-align: center; }
 .ob h1:focus { outline: none; }
-.ob-free { border-color: var(--primary); border-width: 2px; }
-.ob-free ul, .ob-ticks { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: .9375rem; }
-.ob-free li, .ob-ticks li { display: flex; gap: 10px; align-items: flex-start; }
-.ob-free li svg, .ob-ticks li svg { width: 17px; height: 17px; color: var(--primary); flex: none; margin-top: 3px; }
-.ob-plans { padding: 4px 14px; }
-.ob-plans button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 60px; text-align: start; }
-.ob-plans button + button { border-top: 1px solid var(--border); }
-.ob-plans button > span { flex: 1; min-width: 0; }
-.ob-plans em, .ob-plan-grid em, .ob-badge { font-style: normal; font-size: .75rem; font-weight: 600; background: var(--muted); border-radius: 10px; padding: 4px 9px; white-space: nowrap; }
-.ob .ob-badge { align-self: center; margin: 0 auto; width: fit-content; }
-.ob-plans button > svg { width: 18px; height: 18px; color: var(--muted-foreground); }
+.ob-free { border-color: var(--primary); }
+.ob-ticks { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: .9375rem; }
+.ob-ticks li { display: flex; gap: 10px; align-items: flex-start; }
+.ob-ticks li svg { width: 17px; height: 17px; color: var(--primary); flex: none; margin-top: 3px; }
 .ob-ask { display: contents; }
 .ob-pair { display: flex; flex-direction: column; gap: 12px; }
 /* Computer: the phone on the left, whole, and the step beside it. */
@@ -136,13 +163,18 @@
   .ob-art svg.ob-scene { height: 100%; }
   .ob-form { flex: 0 0 auto; }
   .ob-foot { position: static; margin-top: 0; }
-  [data-onboarding="plan"] .ob-screen { max-width: 1340px; padding-inline: 40px; --ob-top: max(16px, calc((100dvh - 700px) / 2)); }
+  [data-onboarding="plan"] .ob-screen { max-width: 1340px; padding-inline: 40px; --ob-top: max(16px, min(56px, calc((100dvh - 700px) / 2))); gap: 6px; }
   [data-onboarding="plan"] h1 { text-align: center; font-size: 2.6rem; }
   [data-onboarding="plan"] .ob-plan-lead { text-align: center; font-size: 1.1rem; }
-  [data-onboarding="plan"] div.ob-free, [data-onboarding="plan"] .ob-plans { display: none; }
-  .ob-plan-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; margin-top: 28px; }
-  .ob-plan-grid > li { min-width: 0; min-height: 320px; padding: 24px 18px; }
-  [data-onboarding="plan"] .ob-foot { order: 1; margin: 20px auto 0; width: 280px; }
+  .ob-plan-list { display: none; }
+  .ob-plan-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(12px, 1.4vw, 20px); margin-top: 20px; }
+  .ob-plan-grid > li { display: flex; flex-direction: column; min-width: 0; padding: 8px; border-width: 2px; }
+  .ob-plan-grid > li > img { width: 100%; height: auto; aspect-ratio: 9 / 5; object-fit: cover; border-radius: 16px; }
+  .ob-plan-grid > li > div { padding: 14px clamp(2px, .7vw, 10px) 8px; }
+  .ob-plan-grid .ob-ticks { margin-top: 14px; gap: 8px; font-size: .875rem; line-height: 1.35; }
+  .ob-plan-grid .ob-ticks li { gap: 8px; }
+  .ob-plan-grid .ob-ticks li svg { width: 15px; height: 15px; margin-top: 2px; }
+  [data-onboarding="plan"] .ob-foot { order: 1; margin: 8px auto 0; width: 280px; padding: 0; }
   [data-onboarding="plan"] .ob-later { order: 2; }
   [data-onboarding="plan"] .ob-alert { order: 3; text-align: center; }
   [data-onboarding="welcome"] .ob-screen { --ob-top: 0px; }
@@ -158,11 +190,3 @@
 @media (max-width: 1023px) and (max-height: 700px) {
   :is([data-onboarding="type"], [data-onboarding="goal"]) .ob-art svg.ob-scene { top: 46px; height: calc(100% - 62px); }
 }
-/* A narrow computer: every "Coming soon" sits under its plan's name, so the four cards read the same. */
-@media (min-width: 1024px) and (max-width: 1279px) {
-  .ob-plan-grid > li:not(.ob-free) .ob-plan-head { flex-direction: column; align-items: flex-start; }
-}
-[data-slot="phone-sheet"] p.ob-badge { align-self: center; width: fit-content; margin-inline: auto; }
-[data-slot="phone-sheet"] .ob-ticks { list-style: none; padding: 0; margin: 12px 4px 0; display: flex; flex-direction: column; gap: 10px; }
-[data-slot="phone-sheet"] .ob-ticks li { display: flex; gap: 10px; align-items: flex-start; }
-[data-slot="phone-sheet"] .ob-ticks svg { width: 17px; height: 17px; color: var(--primary); flex: none; margin-top: 3px; }

@@ -15,15 +15,14 @@ import { signInDestination } from "@/lib/sign-in-destination";
 import { browserTimeZone } from "@/lib/time-zone";
 import { personalHomePath, ministryHomePath } from "@/lib/ministry-landing";
 import { suggestHandle } from "@/lib/link-in-bio";
-import { planCatalog, planLimit, type PlanId } from "@/lib/plan-catalog";
 import { uploadCatalogFile } from "@/components/catalog/catalog-file-picker";
 import { useRequest } from "@/hooks/use-request";
-import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {goalIds, ministrySlides, ministrySteps, personalSlides, RESEND_SECONDS, typeAudience, typeIds, validEmail, type GoalId, type Step, type TypeId, goalPictures, personalPictures, tourPictures, typePictures } from "@/lib/first-run";
 import { cn } from "@/lib/utils";
 import { firstRunKey } from "@/lib/first-run-storage";
+import { PlanCards } from "./plan-step";
 import { StepPicture, type Picture } from "./step-picture";
 import { goalTiles, tileIcon, typeTiles, type ArtIcon } from "./art";
 import "./onboarding.css";
@@ -39,7 +38,6 @@ type Props = {
   returnTo?: string;
 };
 
-const paidPlans = ["starter", "pro", "organization"] as const;
 /** The Welcome drawings, rendered from the approved design pages (public/onboarding). */
 const drawing = (name: string) => ({ light: `/onboarding/${name}-light.webp`, dark: `/onboarding/${name}-dark.webp` });
 type Kept = { step: Step; work: boolean; slide: number; email: string; name: string; city: string; type: TypeId | null; goal: GoalId | null; org: string; handle: string | null };
@@ -75,7 +73,7 @@ const ministryAnswers: readonly Step[] = ["type", "goal", "name", "plan"];
 const initials = (value: string) => value.trim().split(/\s+/).slice(0, 2).map((word) => word[0]?.toUpperCase() ?? "").join("");
 
 export function FirstRun({ start, userId, email: knownEmail = "", name: knownName = "", home = personalHomePath, returnTo }: Props) {
-  const t = useTranslations("Onboarding"), plans = useTranslations("Plans"), request = useRequest();
+  const t = useTranslations("Onboarding"), request = useRequest();
   const [kept, setKept] = useState<Kept>({ step: start === "welcome" ? "welcome" : "profile", work: false, slide: 0, email: knownEmail, name: knownName, city: "", type: null, goal: null, org: "", handle: null });
   const { step, work, slide, email, name, city, type, goal, org } = kept;
   const keep = useCallback((change: Partial<Kept>) => setKept((current) => ({ ...current, ...change })), []);
@@ -83,7 +81,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
   // Whose typed text this is, once someone is signed in.
   const owner = useRef(userId ?? null);
   const [code, setCode] = useState(""), [invalid, setInvalid] = useState(false), [resendAt, setResendAt] = useState(0), [now, setNow] = useState(() => Date.now());
-  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [logo, setLogo] = useState<File | null>(null), [plan, setPlan] = useState<PlanId | null>(null);
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [logo, setLogo] = useState<File | null>(null);
   const [address, setAddress] = useState<{ open: boolean; available: boolean; handle: string } | null>(null);
   const logoUrl = useMemo(() => logo ? URL.createObjectURL(logo) : "", [logo]);
   useEffect(() => () => { if (logoUrl) URL.revokeObjectURL(logoUrl); }, [logoUrl]);
@@ -139,7 +137,6 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
     return () => window.removeEventListener("popstate", back);
   }, [signedIn, keep, slide]);
   useEffect(() => { if (invalid && !busy) { codeRef.current?.focus(); codeRef.current?.select(); } }, [invalid, busy]);
-  const planRow = useRef<HTMLButtonElement | null>(null);
 
   const go = useCallback((to: Step) => { setError(""); keep({ step: to }); window.scrollTo(0, 0); }, [keep]);
   const slides = work ? ministrySlides : personalSlides;
@@ -247,17 +244,6 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
   }
 
   const dots = (at: typeof ministrySteps[number]) => work ? { dot: ministrySteps.indexOf(at), dots: ministrySteps.length } : {};
-  const lines = (id: PlanId) => {
-    const limit = (meter: Parameters<typeof planLimit>[1]) => planLimit(id, meter);
-    const count = (meter: Parameters<typeof planLimit>[1]) => Number(limit(meter));
-    if (id === "free") return [t("plan.freePeople", { people: count("contacts"), tasks: count("tasks") }), t("plan.freeOne"), t("plan.freeGiving")];
-    // Each plan's lines as the drawing words them, with the figures from the plan catalog; a line whose feature is not there is left out.
-    const social = t("plan.social", { accounts: count("socialAccounts"), automations: count("automations") });
-    if (id === "starter") return [...limit("contacts") === "unlimited" ? [t("plan.unlimited")] : [], t("plan.outreach"), ...planCatalog[id].features.websiteBuilder ? [t("plan.website")] : []];
-    if (id === "pro") return [...planCatalog[id].features.customRoles ? [t("plan.rolesAdmins", { count: count("seats") })] : [], ...limit("activeEvents") === "unlimited" ? [t("plan.unlimitedContent")] : [], social];
-    return [...planCatalog[id].features.multiCampus ? [t("plan.campusAdmins", { count: count("seats") })] : [], social];
-  };
-
   let screen: ReactNode, picture: Picture | null = null;
   switch (step) {
     case "welcome":
@@ -354,21 +340,10 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
       screen = <>
         <Top back={() => go("name")} {...dots("plan")} />
         <h1 tabIndex={-1}>{t("plan.title")}</h1><p className="ob-plan-lead">{t("plan.lead")}</p>
-        <div className="ob-card ob-free"><span className="ob-plan-head"><b>{plans("names.free")}</b><span className="ob-dot" aria-hidden="true" /></span><small>{t("plan.freeFor")}</small><ul>{lines("free").map((line) => <li key={line}><Check aria-hidden="true" />{line}</li>)}</ul></div>
-        <div className="ob-card ob-plans">{paidPlans.map((id) => <button key={id} type="button" onClick={(event) => { planRow.current = event.currentTarget; setPlan(id); }}>
-          <span><b>{plans(`names.${id}`)}</b><small>{t(`plan.for.${id}`)}</small></span><em>{plans("comingSoon")}</em><ChevronRight aria-hidden="true" /></button>)}</div>
-        {/* A computer shows the four plans side by side, each with its lines. */}
-        <ul className="ob-plan-grid">{(["free", ...paidPlans] as const).map((id) => <li key={id} className={cn("ob-card", id === "free" && "ob-free")}>
-          <span className="ob-plan-head"><b>{plans(`names.${id}`)}</b>{id === "free" ? <span className="ob-dot" aria-hidden="true" /> : <em>{plans("comingSoon")}</em>}</span>
-          <small>{id === "free" ? t("plan.freeFor") : t(`plan.for.${id}`)}</small><ul>{lines(id).map((line) => <li key={line}><Check aria-hidden="true" />{line}</li>)}</ul></li>)}</ul>
+        <PlanCards />
         <p className="ob-small ob-later">{t("plan.later")}</p>
         <Problem error={error} />
-        <div className="ob-foot"><Main type="button" disabled={busy} onClick={() => void createMinistry()}>{t("plan.start")}</Main></div>
-        <PhoneSheet open={plan !== null} onOpenChange={(open) => { if (!open) { setPlan(null); requestAnimationFrame(() => planRow.current?.focus()); } }}>
-          {plan && <PhoneSheetContent fit title={plans(`names.${plan}`)} closeLabel={t("plan.close")} className="mx-auto max-w-md">
-            <p className="ob-badge">{plans("comingSoon")}</p><ul className="ob-ticks">{lines(plan).map((line) => <li key={line}><Check aria-hidden="true" />{line}</li>)}</ul>
-          </PhoneSheetContent>}
-        </PhoneSheet></>;
+        <div className="ob-foot"><Main type="button" disabled={busy} onClick={() => void createMinistry()}>{t("plan.start")}</Main></div></>;
       break;
   }
 

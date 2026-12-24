@@ -42,6 +42,47 @@ async function lowPhone(page: Page, name: string) {
   expect(Boolean(dots && picture && picture.y + picture.height * 64 / 368 >= dots.y + dots.height), `${name}: drawing under the dots`).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
 }
+/** The plan page against its drawing: a phone opens one plan at a time, a computer shows four whole cards of one height. */
+async function planPage(page: Page) {
+  const rows = page.locator(".ob-plan-list > li"), open = page.locator(".ob-plan-list > li[data-open]");
+  await expect(open).toHaveAttribute("data-plan", "free");
+  await expect(open).toContainText("1 admin, 100 people, 50 tasks");
+  await shot(page, "plan");
+  for (const [plan, name, line] of [["starter", "Starter", "10 events, courses, forms and products"], ["pro", "Pro", "15 admins, each with their own role"], ["organization", "Max", "50 admins, several church locations"], ["free", "Free", "500 MB for files"]] as const) {
+    const row = page.getByRole("button", { name: new RegExp(`^${name} `) });
+    await row.click();
+    await expect(row).toHaveAttribute("aria-expanded", "true");
+    await expect(row).toBeFocused();
+    await expect(open).toHaveAttribute("data-plan", plan);
+    await expect(open).toContainText(line);
+    await expect(page.locator(".ob-plan-list button[aria-expanded='true']")).toHaveCount(1);
+    await expect.poll(() => rows.evaluateAll((items) => items.map((item) => item.getAttribute("data-plan")).join())).toBe("free,starter,pro,organization");
+    // The opened card's top is in view, above the docked button.
+    await expect.poll(async () => {
+      const [card, button] = await Promise.all([open.boundingBox(), page.getByRole("button", { name: "Start with Free" }).boundingBox()]);
+      return Boolean(card && button && card.y >= -1 && card.y + Math.min(card.height, 200) <= button.y);
+    }, `${plan} in view`).toBe(true);
+    await shot(page, `plan-open-${plan}`);
+  }
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.screenshot({ path: `${shots}/plan-360x640.png` });
+  // At the end of the page the last line is clear of the docked button.
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  const [later, button] = await Promise.all([page.locator(".ob-later").boundingBox(), page.getByRole("button", { name: "Start with Free" }).boundingBox()]);
+  expect(Boolean(later && button && later.y + later.height <= button.y), "the last line is above the button").toBe(true);
+  for (const width of [1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.screenshot({ path: `${shots}/plan-grid-${width}.png`, fullPage: true });
+    const boxes = await page.locator(".ob-plan-grid > li").evaluateAll((cards) => cards.map((card) => {
+      const box = card.getBoundingClientRect();
+      return { height: Math.round(box.height), whole: box.left >= 0 && box.right <= innerWidth && [...card.querySelectorAll("*")].every((part) => part.getBoundingClientRect().right <= box.right + 0.5) };
+    }));
+    expect(boxes.length).toBe(4);
+    expect(boxes.every((box) => box.whole), `plan cards whole at ${width}`).toBe(true);
+    expect(new Set(boxes.map((box) => box.height)).size, `plan cards one height at ${width}`).toBe(1);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+}
 async function visitor(browser: Browser, email: string) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce", deviceScaleFactor: Number(process.env.HARVEST_SHOTS_SCALE ?? 2) }), page = await context.newPage();
   const [a, b, c] = createHash("sha256").update(email).digest();
@@ -192,22 +233,7 @@ test("a ministry: eight pages, profile, type, goal, name with logo and free addr
     await expect(page.getByLabel("Your address")).toHaveValue(handle);
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByRole("heading", { name: "Choose your plan" })).toBeVisible();
-    await expect(page.getByText("100 people and 50 tasks").filter({ visible: true })).toBeVisible();
-    await shot(page, "plan");
-    // The narrowest computer: every card and its "Coming soon" whole, inside the window and inside the card.
-    for (const height of [768, 640]) {
-      await page.setViewportSize({ width: 1024, height });
-      await page.screenshot({ path: `${shots}/plan-1024x${height}.png`, fullPage: true });
-      expect(await page.locator(".ob-plan-grid > li").evaluateAll((cards) => cards.every((card) => {
-        const box = card.getBoundingClientRect();
-        return box.left >= 0 && box.right <= innerWidth && [...card.querySelectorAll("*")].every((part) => part.getBoundingClientRect().right <= box.right + 0.5);
-      })), `plan cards 1024x${height}`).toBe(true);
-    }
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByRole("button", { name: /Starter/ }).click();
-    await expect(page.getByRole("dialog")).toContainText("Coming soon");
-    await shot(page, "plan-starter");
-    await page.getByRole("dialog").getByRole("button", { name: "Close" }).click();
+    await planPage(page);
     await page.getByRole("button", { name: "Start with Free" }).dblclick();
     await expect(page).toHaveURL(/\/workspaces\/[0-9a-f-]{36}\/home/);
     const tenant = page.url().match(/workspaces\/([0-9a-f-]{36})/)![1];

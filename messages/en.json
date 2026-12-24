@@ -957,8 +957,8 @@
     "names": {
       "free": "Free",
       "starter": "Starter",
-      "pro": "Professional",
-      "organization": "Organization"
+      "pro": "Pro",
+      "organization": "Max"
     },
     "current": "Current plan",
     "comingSoon": "Coming soon",
@@ -17645,26 +17645,29 @@
     "plan": {
       "title": "Choose your plan",
       "lead": "Start free. Bigger plans open soon.",
-      "freeFor": "To begin with",
       "later": "You can change your plan later in Settings.",
       "start": "Start with Free",
-      "close": "Close",
       "createFailed": "We couldn’t create your ministry. Please try again.",
-      "freePeople": "{people} people and {tasks} tasks",
-      "freeOne": "One event, community, course and form at a time",
-      "freeGiving": "Giving, receipts and church directory",
-      "unlimited": "Unlimited people, tasks and projects",
-      "outreach": "Newsletters and social media",
-      "website": "Your own website and address",
       "for": {
+        "free": "To begin with",
         "starter": "To run your ministry",
         "pro": "To grow your ministry",
-        "organization": "For several locations"
+        "organization": "The most of everything"
       },
-      "rolesAdmins": "{count} admins with their own roles",
-      "unlimitedContent": "Unlimited events, courses and communities",
-      "social": "{accounts} social accounts, {automations} automations",
-      "campusAdmins": "{count} admins and several campuses"
+      "freeBasics": "{admins, plural, one {# admin} other {# admins}}, {people, number} people, {tasks, number} tasks",
+      "freeOne": "{count, number} project, event, course and form",
+      "communities": "{count, plural, one {# community} other {# communities}}, {members, number} members",
+      "communitiesUnlimited": "Unlimited communities, {members, number} members",
+      "freeGiving": "Giving records and church directory",
+      "files": "{size} for files",
+      "admins": "{count, number} admins",
+      "rolesAdmins": "{count, number} admins, each with their own role",
+      "campusAdmins": "{count, number} admins, several church locations",
+      "unlimited": "Unlimited people, tasks and projects",
+      "content": "{count, number} events, courses, forms and products",
+      "contentUnlimited": "Unlimited events, courses and forms",
+      "newsletter": "{count, number} newsletter emails a month",
+      "social": "{accounts, plural, one {# social account} other {# social accounts}}, {automations, number} automations"
     }
   },
   "MyConnect": {

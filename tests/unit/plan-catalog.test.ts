@@ -6,7 +6,8 @@ import { planEnforcementEnabled } from "../../src/server/plans";
 describe("plan catalog (PR #589 section 3)", () => {
   it("matches the agreed limits for every meter", () => {
     expect(planCatalog.free.label).toBe("Free");
-    expect(planCatalog.pro.label).toBe("Professional");
+    expect(planCatalog.pro.label).toBe("Pro");
+    expect(planCatalog.organization.label).toBe("Max");
     const expected = {
       seats: [1, 3, 15, 50],
       contacts: [100, "unlimited", "unlimited", "unlimited"],
