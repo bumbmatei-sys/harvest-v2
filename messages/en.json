@@ -5306,7 +5306,13 @@
     "unsaved": "Not saved yet",
     "published": "Published",
     "retry": "Try again",
-    "copyFailed": "Could not copy the link."
+    "copyFailed": "Could not copy the link.",
+    "showIn": "Show in communities",
+    "noCommunity": "Not in a community",
+    "newCommunity": "New community",
+    "communityName": "Community name",
+    "createCommunity": "Create community",
+    "members_count": "{count, plural, one {# member} other {# members}}"
   },
   "PublicEvent": {
     "free": "Free",
