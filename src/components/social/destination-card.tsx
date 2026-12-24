@@ -47,6 +47,8 @@ export function DestinationCard({ connection, type, state, count, attachments, p
   const video = ready.find((item) => item.kind === "video"), frame = (options.format === "reel" ? connection.mediaCapabilities.reel : connection.mediaCapabilities.post)?.frame;
   const over = count.limit !== null && count.used > count.limit, errors = preview?.errors.filter((code) => !code.startsWith("MEDIA_") && !code.startsWith("ALT_")) ?? [];
   const counter = count.limit === null ? t("counterNone", { used: count.used }) : t(count.rule === "estimate" ? "counterEstimate" : "counter", { used: count.used, limit: count.limit });
+  const settings = ready.length > 0 || comment || platform === "reddit" || platform === "pinterest" || platform === "discord" || (post && (reel || short));
+  if (bare && !settings && !errors.length) return null;
   // What this network has beyond the post itself, in a line under its name.
   const extras = [options.format ? t(options.format) : "", options.title, options.subreddit, options.boardId ? t("board") : "", options.channelId ? t("channel") : "",
     options.coverTimeMs !== null || options.coverFileId ? t("cover") : "", state.mediaKeys !== null ? t("items", { count: state.mediaKeys.length, max: maxItems ?? state.mediaKeys.length }) : ""].filter(Boolean);
@@ -93,7 +95,6 @@ export function DestinationCard({ connection, type, state, count, attachments, p
       {platform === "reddit" && <Block title={t("subreddit")}><Input aria-label={t("subreddit")} value={options.subreddit} onChange={(event) => set({ subreddit: event.target.value })} className="min-h-11 lg:min-h-9" /></Block>}
       {platform === "pinterest" && <Block title={t("board")}><Input aria-label={t("board")} value={options.boardId} onChange={(event) => set({ boardId: event.target.value })} className="min-h-11 lg:min-h-9" /></Block>}
       {platform === "discord" && <Block title={t("channel")}><Input aria-label={t("channel")} inputMode="numeric" value={options.channelId} onChange={(event) => set({ channelId: event.target.value })} className="min-h-11 lg:min-h-9" /></Block>}
-      {!ready.length && !comment && !((!bare && requiresTitle.has(platform)) || platform === "reddit" || platform === "pinterest" || platform === "discord") && !(post && (reel || short)) && <p className="text-xs text-muted-foreground">{t("nothingMore")}</p>}
     </CollapsibleContent>
   </Collapsible>;
 }

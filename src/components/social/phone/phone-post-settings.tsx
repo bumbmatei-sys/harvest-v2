@@ -107,7 +107,9 @@ export function PhonePostSettings({ tenantId, state, connections, mode, autoDm, 
         <SettingCard id={`${id}-link`} icon={Link2} title={o("link")} description={link.length ? line(link) : connections.length === 0 ? o("pickAccount") : o("linkNone")} disabled={link.length === 0}>
           <Input id={`${id}-link`} type="url" inputMode="url" aria-label={o("link")} value={shared.linkUrl} onChange={(event) => set({ linkUrl: event.target.value })} className="min-h-11" />
         </SettingCard>
-        <AutoDmRow id={`${id}-autodm`} tenantId={tenantId} connections={connections} type={state.type} value={autoDm} onChange={onAutoDm} />
+        <div className="rounded-2xl border bg-card px-4 empty:hidden">
+          <AutoDmRow id={`${id}-autodm`} tenantId={tenantId} connections={connections} type={state.type} value={autoDm} onChange={onAutoDm} />
+        </div>
       </div>
     </div>
   );

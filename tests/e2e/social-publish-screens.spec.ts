@@ -212,9 +212,9 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   const options = async () => { const toggle = page.getByTestId("composer").getByRole("button", { name: "Post options" }); if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click(); };
   const menuItem = async (name: string) => { await page.getByRole("button", { name: "More actions" }).click(); return page.getByRole("menuitem", { name }); };
   const choose = async (name: string) => (await menuItem(name)).click();
-  await options();
-  await expect(page.getByTestId("type-note")).toContainText("Article: connect a blog to use this.");
-  await expect(page.getByRole("radio", { name: "Article" })).toBeDisabled();
+  // Nothing chosen yet: there are no options to open, and no greyed-out Article anywhere.
+  await expect(page.getByTestId("composer").getByRole("button", { name: "Post options" })).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: "Article" })).toHaveCount(0);
   const ring = (platform: string) => page.locator(`button[data-platform="${platform}"]`);
   await expect(ring("twitter")).toHaveAttribute("aria-checked", "false");
   const sunday = "Come and see: Sunday worship at 10am, all are welcome.";
@@ -316,8 +316,8 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
     await row("First comment").getByRole("textbox").fill("Directions are in our bio.");
     await row("Auto repost").getByRole("switch").click();
     await row("Auto repost").getByLabel("Every (days)").fill("14");
-    await expect(row("Link")).toHaveAttribute("data-state", "unavailable");
-    await expect(row("Link")).toContainText("Not available for the selected accounts.");
+    // A setting none of the chosen accounts has is not shown.
+    await expect(row("Link")).toHaveCount(0);
     await ensureOpen("instagram");
     await expect(cardOf("instagram").getByLabel("Include photo-wide.jpg")).toBeChecked();
     await expect(cardOf("instagram").getByRole("radio", { name: "Reel" })).toBeVisible();

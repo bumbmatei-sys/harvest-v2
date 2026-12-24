@@ -24,7 +24,7 @@ export function ComposerPreview({ state, connections, previews, picked: chosen, 
   const preview = current ? previews.find((item) => item.account.id === current.id) : undefined;
   const text = platform ? destinationText(state, platform) : state.content, media = platform ? destinationMedia(state, platform) : rootAttachments(state).filter((item) => item.phase === "ready");
   const count = platform ? ringFor(state, platform) : null, author = (current ?? selected[0])?.displayName ?? ministryName ?? t("you");
-  return <section className={bare ? "space-y-3" : "space-y-3 rounded-xl border bg-card p-3"} data-testid="composer-preview" aria-label={t("title")}>
+  return <section className={bare ? "space-y-3" : "space-y-3 rounded-[20px] border border-border/60 bg-card p-4 shadow-soft"} data-testid="composer-preview" aria-label={t("title")}>
     {selected.length > 0 && <ToggleGroup type="single" value={current ? current.id : "all"} onValueChange={(value) => { if (value) setPicked(value); }} aria-label={t("tabs")} className="w-full justify-start">
       <ToggleGroupItem value="all" className="min-h-11 flex-none px-3 lg:min-h-8">{t("all")}</ToggleGroupItem>
       {selected.map((connection) => <ToggleGroupItem key={connection.id} value={connection.id} aria-label={platformLabels[connection.platform]} className="min-h-11 min-w-11 flex-none px-3 lg:min-h-8 lg:min-w-8">
@@ -34,9 +34,10 @@ export function ComposerPreview({ state, connections, previews, picked: chosen, 
       <span>{current ? t("previewOn", { platform: platformLabels[current.platform] }) : t("main")}</span>
       {count && nearLimit(count) && <CountLine count={count} testId="preview-count" />}
     </div>
-    <article className={bare ? "space-y-3 rounded-2xl border bg-card p-3" : "space-y-3 rounded-lg border p-3"}>
+    <article className={bare ? "space-y-3 rounded-2xl border bg-card p-3" : "space-y-3 rounded-2xl border border-border/60 p-3"}>
       <header className="flex items-center gap-2"><span className="inline-flex size-8 items-center justify-center rounded-full bg-muted text-xs font-semibold" aria-hidden="true">{author.slice(0, 1).toUpperCase()}</span>
         <p className="min-w-0 flex-1 truncate text-sm font-semibold">{author}</p>{platform && <PlatformLogo colored platform={platform} className="size-4 text-muted-foreground" />}</header>
+      {platform && state.type === "post" && destinationThread(state, platform).length > 0 && <p className="text-xs text-muted-foreground" data-testid="preview-first-part">{threadText("part", { index: 1, total: destinationThread(state, platform).length + 1 })}</p>}
       {text ? <p className="whitespace-pre-wrap break-words text-sm" data-testid="preview-text">{text}</p> : <p className="text-sm text-muted-foreground" data-testid="preview-empty">{t("noText")}</p>}
       {platform && state.type === "post" && destinationThread(state, platform).map((part, index, all) => <div key={part.key} className="border-t pt-2" data-testid="preview-part">
         <p className="text-xs text-muted-foreground">{threadText("part", { index: index + 2, total: all.length + 1 })}</p><p className="whitespace-pre-wrap break-words text-sm">{part.text}</p><Pictures items={partAttachments(state, part).filter((item) => item.phase === "ready")} /></div>)}

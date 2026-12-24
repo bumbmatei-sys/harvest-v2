@@ -146,9 +146,11 @@ test("phone composer: accounts, tabs, own text, attachments, post settings and s
     await expect(page.getByTestId("phone-sync-line")).toContainText("Same as the others");
     await expect(chip("twitter")).not.toHaveAttribute("data-own", "true");
     await expect(page.getByTestId("phone-synced-text")).toHaveText(sunday);
-    // The desktop's per-platform options stay under "More for X".
-    await composer.getByRole("button", { name: /More for X/ }).click();
-    await expect(composer.getByTestId("destination-card")).toBeVisible();
+    // X has nothing of its own to set, so no card; Facebook has its first comment under "More for Facebook".
+    await expect(composer.getByTestId("destination-card")).toHaveCount(0);
+    await chip("facebook").click();
+    await composer.getByRole("button", { name: /More for Facebook/ }).click();
+    await expect(composer.getByTestId("destination-card").getByRole("textbox", { name: "First comment for Facebook" })).toBeVisible();
     // YouTube needs a title: Required, a counter and a red border until it is filled.
     await chip("youtube").click();
     const title = composer.getByTestId("phone-card-title");

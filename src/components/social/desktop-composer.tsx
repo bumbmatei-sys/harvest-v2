@@ -23,7 +23,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import type { ComposerAutoDm } from "@/lib/social/auto-dm-composer";
 import type { ConnectionView, DestinationPreview } from "@/lib/social/api";
-import { destinationOf, destinationText, ringFor, rootAttachments, type ComposerState, type DestinationState } from "@/lib/social/composer-state";
+import { destinationOf, destinationText, ringFor, rootAttachments, sharedSupport, type ComposerState, type DestinationState } from "@/lib/social/composer-state";
 import { platformLabels } from "@/lib/social/labels";
 import { addThreadPart, customize, editPlatformText, hasOwnText, resetToShared, restoreDestination, setThreadParts, threadOffered, threadPartCount, threadParts } from "@/lib/social/phone-composer";
 import { maxThreadParts, supportsThread, type SocialPlatform } from "@/lib/social/platforms";
@@ -101,8 +101,8 @@ export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFa
                 <PopoverContent className="w-64"><div className="grid grid-cols-6 gap-1" role="group" aria-label={t("emoji")}>{emoji.map((value) => <button key={value} type="button"
                   onClick={() => change((now) => platform && custom ? editPlatformText(now, platform, destinationText(now, platform) + value) : { ...now, content: now.content + value })}
                   className="min-h-11 rounded-md text-xl outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-9">{value}</button>)}</div></PopoverContent></Popover>
-              <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("firstComment")} onClick={comment}><MessageSquare aria-hidden="true" /></Button>
-              <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("options")} aria-expanded={openMore} onClick={() => setOpenMore((value) => !value)}><SlidersHorizontal aria-hidden="true" /></Button>
+              {!current && selected.some((connection) => sharedSupport(connection, state.type, mode).firstComment) && <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("firstComment")} onClick={comment}><MessageSquare aria-hidden="true" /></Button>}
+              {selected.length > 0 && <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("options")} aria-expanded={openMore} onClick={() => setOpenMore((value) => !value)}><SlidersHorizontal aria-hidden="true" /></Button>}
             </>}>
             {threadShown ? <PhoneThread media={threadMedia} parts={parts} onChange={(next) => change((value) => setThreadParts(value, platform, next))}
               label={(index, total) => threadText("part", { index: index + 1, total })} placeholder={() => t("placeholder")} count={(text) => threadPartCount(text, platform ? [platform] : chosen, state.type, "none")} />
@@ -117,16 +117,12 @@ export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFa
         </section>
         {current && <DestinationCard bare connection={current} type={state.type} state={destinationOf(state, current.platform)} count={ringFor(state, current.platform)} attachments={rootAttachments(state)} sharedComment={state.shared.firstCommentOn ? state.shared.firstComment : ""}
           preview={previews.find((item) => item.account.id === current.id)} open onOpenChange={() => undefined} onChange={(next) => onDestination(current.platform, next)} />}
-        {openMore && <div className="space-y-3 rounded-[20px] border border-border/60 bg-card p-4" data-testid="post-options">
-          <div className="space-y-1">
-            <ToggleGroup type="single" variant="outline" value={state.type} aria-label={t("postType")} onValueChange={(value) => { if (value) setState((now) => ({ ...now, type: value as ComposerState["type"] })); }}>
-              <ToggleGroupItem value="post" className="min-h-11 px-4 lg:min-h-9">{t("types.post")}</ToggleGroupItem>
-              <ToggleGroupItem value="article" disabled className="min-h-11 px-4 lg:min-h-9">{t("types.article")}</ToggleGroupItem>
-              <ToggleGroupItem value="story" disabled={!typeSupported("story")} className="min-h-11 px-4 lg:min-h-9">{t("types.story")}</ToggleGroupItem>
-            </ToggleGroup>
-            <p className="text-xs text-muted-foreground" data-testid="type-note">{t("articleNote")}{!typeSupported("story") && ` ${t("storyNote")}`}</p>
-          </div>
-          <OptionRows tenantId={tenantId} autoDm={autoDm} onAutoDm={onAutoDm} connections={selected} type={state.type} mode={mode} shared={state.shared} onShared={(shared) => change((value) => ({ ...value, shared }))}
+        {openMore && selected.length > 0 && <div className="space-y-3 rounded-[20px] border border-border/60 bg-card p-4 shadow-soft empty:hidden" data-testid="post-options">
+          {(typeSupported("story") || state.type !== "post") && <ToggleGroup type="single" variant="outline" value={state.type} aria-label={t("postType")} onValueChange={(value) => { if (value) setState((now) => ({ ...now, type: value as ComposerState["type"] })); }}>
+            <ToggleGroupItem value="post" className="min-h-11 px-4 lg:min-h-9">{t("types.post")}</ToggleGroupItem>
+            <ToggleGroupItem value="story" disabled={!typeSupported("story")} className="min-h-11 px-4 lg:min-h-9">{t("types.story")}</ToggleGroupItem>
+          </ToggleGroup>}
+          <OptionRows hideFirstComment={current !== null} tenantId={tenantId} autoDm={autoDm} onAutoDm={onAutoDm} connections={selected} type={state.type} mode={mode} shared={state.shared} onShared={(shared) => change((value) => ({ ...value, shared }))}
             tiktok={tiktok ? destinationOf(state, "tiktok").options : undefined} onTiktok={(patch) => onDestination("tiktok", { ...destinationOf(state, "tiktok"), options: { ...destinationOf(state, "tiktok").options, ...patch } })} />
         </div>}
         <button type="button" onClick={onWhen} data-testid="when-row" className="flex min-h-16 w-full items-center gap-3 rounded-[20px] border border-border/60 bg-card px-4 text-start shadow-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
