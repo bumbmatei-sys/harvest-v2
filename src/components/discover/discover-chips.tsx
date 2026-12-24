@@ -2,14 +2,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { chipLook, chipLookOn } from "@/components/ui/chip-look";
 import { GlassSelection } from "@/components/ui/glass-selection";
 import { cn } from "@/lib/utils";
 
-export type Chip = { id: string; label: string; active: boolean; count?: number; href?: string; onSelect?: () => void; /** A chip that stands for something switched on, where a tap switches it off again. */ removable?: boolean; /** A chip that opens something (a filter panel): every tap opens it, also while it looks chosen. */ opener?: boolean; testId?: string; /** Classes for this one chip (one that is shown from a certain width only). */ className?: string; /** A small icon before the label (the People Starred chip's star). */ icon?: React.ComponentType<{ "aria-hidden"?: boolean; className?: string }> };
+export type Chip = { id: string; label: string; active: boolean; /** A thin line before this chip: a second kind of choice in the same row. */ divider?: boolean; count?: number; href?: string; /** A link chip whose screen already holds every view: once the page is ready it only changes the address (at once, also offline). */ local?: boolean; onSelect?: () => void; /** A chip that stands for something switched on, where a tap switches it off again. */ removable?: boolean; /** A chip that opens something (a filter panel): every tap opens it, also while it looks chosen. */ opener?: boolean; testId?: string; /** Classes for this one chip (one that is shown from a certain width only). */ className?: string; /** A small icon before the label (the People Starred chip's star). */ icon?: React.ComponentType<{ "aria-hidden"?: boolean; className?: string }> };
 
 /**
  * A labelled row of filter chips (type, category or price). Chips with an `href` are links (the page URL is the state); the others are toggle buttons. The row scrolls
@@ -52,7 +52,7 @@ export function ChipRow({ label, chips, className, labelHidden = false, fadeEnd 
     >
       {!labelHidden && <span aria-hidden="true" className="text-muted-foreground me-1 shrink-0 text-xs">{label}</span>}
       <GlassSelection className="bg-foreground/10" />
-      {chips.map((chip) => <FilterChip key={chip.id} chip={chip} />)}
+      {chips.map((chip) => <Fragment key={chip.id}>{chip.divider && <span aria-hidden="true" data-chip-divider="" className="bg-border mx-1 h-5 w-px shrink-0" />}<FilterChip chip={chip} /></Fragment>)}
       {end}
     </nav>
   );
@@ -74,7 +74,11 @@ export function FilterChip({ chip, current, scroll, className, ...props }: { chi
     {chip.count !== undefined && <span className={cn("text-xs", !chip.active && "text-muted-foreground")}>{chip.count}</span>}</>;
   return chip.href
     ? <Button variant={chip.active ? "secondary" : "outline"} size="responsive" data-chip="" data-testid={chip.testId} className={look} asChild {...props}>
-      <Link href={chip.href} scroll={scroll} prefetch={false} aria-current={chip.active ? "page" : undefined}>{inner}</Link>
+      <Link href={chip.href} scroll={scroll} prefetch={false} aria-current={chip.active ? "page" : undefined} onClick={chip.local ? (event) => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+        event.preventDefault();
+        if (!chip.active) window.history.pushState(null, "", chip.href);
+      } : undefined}>{inner}</Link>
     </Button>
     : <Button type="button" variant={chip.active ? "secondary" : "outline"} size="responsive" aria-pressed={current || chip.opener ? undefined : chip.active} aria-haspopup={chip.opener ? "dialog" : undefined} aria-current={current && chip.active ? current : undefined}
       onClick={chipTap(chip)} data-chip="" data-testid={chip.testId} className={look} {...props}>{inner}</Button>;

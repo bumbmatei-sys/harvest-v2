@@ -2,8 +2,11 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { EarlyTap } from "@/components/early-tap";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
+import { useHydrated } from "@/hooks/use-hydrated";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { answersComplete, QuestionFields } from "@/components/forms/question-fields";
 import { useCrmRequest } from "@/components/crm/request";
@@ -25,6 +28,7 @@ function currentAnswers(questions: Question[], answers: Answers): Answers {
 /** The applicant's own actions: withdraw a pending application, or edit answers after the community asked for more. */
 export function ApplicationActions({ application }: { application: MyApplication }) {
   const t = useTranslations("MyCommunities"), request = useCrmRequest(), router = useRouter();
+  const ready = useHydrated();
   const [open, setOpen] = useState(false), [answers, setAnswers] = useState(() => currentAnswers(application.joinQuestions, application.answers)), [busy, setBusy] = useState(false), [error, setError] = useState("");
   async function send(body: Record<string, unknown>) {
     setBusy(true); setError("");
@@ -37,7 +41,7 @@ export function ApplicationActions({ application }: { application: MyApplication
   return <div className="flex flex-wrap gap-2">
     {error && !open && <Alert variant="destructive" role="alert" className="w-full"><AlertDescription>{error}</AlertDescription></Alert>}
     {application.status === "info_requested" && <Dialog open={open} onOpenChange={(next) => { setOpen(next); setError(""); }}>
-      <DialogTrigger asChild><Button className="min-h-11">{t("editAnswers")}</Button></DialogTrigger>
+      <EarlyTap><DialogTrigger asChild><Button className="min-h-11">{t("editAnswers")}</Button></DialogTrigger></EarlyTap>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader><DialogTitle>{application.name}</DialogTitle></DialogHeader>
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
@@ -47,6 +51,6 @@ export function ApplicationActions({ application }: { application: MyApplication
           onClick={() => void send({ action: "resubmit", questionsVersion: application.currentQuestionsVersion, answers })}>{t("resubmit")}</Button></DialogFooter>
       </DialogContent>
     </Dialog>}
-    <Button variant="outline" className="min-h-11" disabled={busy} onClick={() => void send({ action: "withdraw" })}>{t("withdraw")}</Button>
+    <Button variant="outline" className="min-h-11" disabled={busy || !ready} aria-busy={!ready || undefined} onClick={() => void send({ action: "withdraw" })}>{!ready && <Spinner decorative size="sm" />}{t("withdraw")}</Button>
   </div>;
 }

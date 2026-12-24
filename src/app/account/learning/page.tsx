@@ -35,7 +35,7 @@ export default async function MyLearning() {
   const courses = await listMyLearning(getDb(), session.user.id);
   // The free app's shell: the rail on desktop (Library current), the top bar and dock on phones (Library tab, Learning page).
   const create = unifiedNavEnabled() ? await freeCreateOptions(getDb(), session.user.id) : undefined;
-  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "library", page: "learning", signedIn: true, name: session.user.name, returnTo: "/account/learning", create };
+  const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "library", page: "learning", title: (await getTranslations("FreeShell"))("pageTitle.library"), signedIn: true, name: session.user.name, returnTo: "/account/learning", create };
   const brand = (await getTranslations("Invitations"))("personalBrand");
   return <DiscoverFrame signedIn tab="library" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={cn(freePhoneHeaderClass(phone.unified), toolHeaderClass)}

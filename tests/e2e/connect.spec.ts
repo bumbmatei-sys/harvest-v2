@@ -63,8 +63,10 @@ test("guest landing → resources → leave: no identity, tracking, or backgroun
     await expect(page.getByRole("heading", { name: "A place to begin." })).toBeVisible();
     await expect(page).toHaveTitle("Welcome · Harvest Connect");
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
-    await expect(page.getByRole("button", { name: "Coming soon" })).toHaveCount(2);
-    for (const button of await page.getByRole("button", { name: "Coming soon" }).all()) await expect(button).toBeDisabled();
+    // Guests only see what works (docs/plans/connect-qr-links.md, founder 13 Dec): with intake off, no disabled cards and no "coming soon".
+    await expect(page.getByRole("main")).not.toContainText(/coming soon|available later|off until launch/i);
+    await expect(page.getByRole("heading", { name: "Connect with someone" })).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Make yourself at home" })).toHaveCount(0);
     await expectPublicLayout(page);
     if (name === "mobile") expect(requests.filter(({ path }) => path.startsWith("/resources/start"))).toEqual([]);
     await page.keyboard.press("Tab");

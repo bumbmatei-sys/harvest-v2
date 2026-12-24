@@ -31,6 +31,7 @@ import { requestChurchLink } from "@/server/church-network";
 import { createCommunity } from "@/server/communities";
 import { saveMinistryProfile } from "@/server/ministry-profile";
 import { addBookmark } from "@/server/office-browser";
+import { createService, saveServiceOrder } from "@/server/services";
 
 const bioStorage = () => eventStorage();
 /** A bio page with a photo, banner and gallery picture, and a listed course for Discover. */
@@ -117,6 +118,12 @@ function bookmark(body?: unknown) {
     const row = await addBookmark(db, permitted ? actor.user! : people.owner, people.tenant, { url: `https://example.invalid/${randomUUID()}` });
     return { params: { bookmarkId: row.id }, body };
   };
+}
+const seedService = async ({ db, people }: MatrixFixture) =>
+  (await createService(db, people.owner, people.tenant, { title: "Synthetic matrix service", startsAt: "2027-01-03T09:00:00.000Z", from: null })).id;
+/** A fresh service for each caller, owned by the ministry's owner. */
+function service(body?: unknown) {
+  return async (fixture: MatrixFixture) => ({ params: { serviceId: await seedService(fixture) }, body });
 }
 function bioRow(path: string, method: MatrixCase<Records>["method"], status: number,
   prepare: (fixture: MatrixFixture, records: Records, actor: Actor) => Promise<{ params?: Record<string, string>; body?: unknown }>): MatrixCase<Records> {
@@ -328,4 +335,14 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
   row("/volunteers/invitations", "PUT", p("volunteers:manage", 404), 400),
   row("/volunteers", "GET", p("volunteers:manage", 404), 200, undefined, [auditLogs], new URLSearchParams({ from: "2026-12-01", to: "2026-12-31" })),
   row("/volunteers", "POST", p("volunteers:participate", 404), 200, { action: "availability", date: "2026-12-20", unavailable: true }),
+  // Service planning (U03-15): owners and admins.
+  row("/services", "GET", p("members:write", 403), 200),
+  row("/services", "POST", p("members:write", 403), 200, { title: "Synthetic matrix service", startsAt: "2027-01-03T09:00:00.000Z", from: null }),
+  { ...row("/services/[serviceId]", "GET", p("members:write", 403), 200), prepare: service() } as MatrixCase<Records>,
+  { ...row("/services/[serviceId]", "PUT", p("members:write", 403), 409), prepare: service({ title: "Synthetic", startsAt: "2027-01-03T09:00:00.000Z", arriveMinutes: 45, version: 999, parts: [] }) } as MatrixCase<Records>,
+  { ...row("/services/[serviceId]/share", "POST", p("members:write", 403), 409), prepare: service({ version: 999 }) } as MatrixCase<Records>,
+  { ...row("/services/[serviceId]", "DELETE", p("members:write", 403), 200), prepare: service() } as MatrixCase<Records>,
+  { ...row("/service-orders", "POST", p("members:write", 403), 200), prepare: async (fixture: MatrixFixture) => ({ body: { name: "Synthetic order", serviceId: await seedService(fixture) } }) } as MatrixCase<Records>,
+  { ...row("/service-orders/[orderId]", "DELETE", p("members:write", 403), 200), prepare: async (fixture: MatrixFixture) => ({ params: {
+    orderId: (await saveServiceOrder(fixture.db, fixture.people.owner, fixture.people.tenant, { name: "Synthetic order", serviceId: await seedService(fixture) })).id } }) } as MatrixCase<Records>,
 ];

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { SettingsLink } from "@/components/settings/settings-link";
 import { useCallback, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeft, ShieldAlert } from "lucide-react";
@@ -31,7 +32,7 @@ export function RuleScreen({ tenantId, ruleId, you }: { tenantId: string; ruleId
   const existing = ruleId ? data.rules.find((rule) => rule.id === ruleId) ?? null : null;
   if (ruleId && !existing) return frame(<EmptyState illustration="notFound" solid title={t("notFoundTitle")} description={t("notFound")} />);
   if (!existing && data.accounts.length === 0) return frame(<EmptyState icon={UserCog} solid title={t("noAccountsTitle")} description={t("noAccounts")}
-    action={<Button asChild size="responsive"><Link href={`/workspaces/${tenantId}/social/accounts`} prefetch={false}>{t("goToAccounts")}</Link></Button>} />);
+    action={<Button asChild size="responsive"><SettingsLink section="connections" href={`/workspaces/${tenantId}/social/accounts`}>{t("goToAccounts")}</SettingsLink></Button>} />);
   return <div className="min-w-0 space-y-4" data-testid="auto-dm-rule">
     <AutoDmHeader title={existing ? existing.name : t("newRule")} subtitle={existing ? t("rule.subtitle", { version: existing.version }) : t("rule.newSubtitle")}>
       {existing && <StatusBadge tone={existing.enabled ? "success" : "neutral"} dot label={existing.enabled ? t("list.on") : t("list.off")} />}{back}</AutoDmHeader>

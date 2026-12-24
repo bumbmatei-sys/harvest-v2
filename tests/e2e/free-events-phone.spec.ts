@@ -171,6 +171,38 @@ test("free app Events: Upcoming, Going and Past across joined communities", asyn
     await expect(resources).toBeVisible();
     expect((await resources.boundingBox())!.width, `resources ${width} fills the sheet`).toBeGreaterThan(width - 200);
   }
+  // A tap made before the page is ready (a slow network) counts once, and only if it was the last thing tapped on this page.
+  await member.setViewportSize({ width: 1440, height: 900 });
+  let sent = 0;
+  member.on("request", (request) => { if (request.method() === "PUT" && request.url().endsWith("/rsvp")) sent += 1; });
+  // The scripts are held until the test lets them through, so every tap below is made before the page is ready.
+  let release = () => {}, gate = Promise.resolve();
+  await member.route("**/_next/static/**/*.js*", async (route) => { await gate; await route.continue(); });
+  const early = member.locator("[data-personal-events-desktop]").getByRole("group", { name: "Your response" }).first();
+  const going = early.getByRole("button", { name: "Going", exact: true }), notGoing = early.getByRole("button", { name: "Not going" });
+  const open = async () => { gate = new Promise<void>((done) => { release = done; }); await member.goto("/account/events", { waitUntil: "commit" }); await expect(early).toBeVisible(); };
+  const settle = async () => { release(); await member.waitForLoadState("networkidle"); await member.waitForTimeout(1000); };
+  await open();
+  await notGoing.click();
+  release();
+  await expect(notGoing).toHaveAttribute("aria-pressed", "true");
+  await settle();
+  expect(sent).toBe(1);
+  // Something else tapped afterwards: the answer is forgotten.
+  await open();
+  await going.click();
+  await member.locator("[data-personal-events-desktop] h1").first().click();
+  await settle();
+  expect(sent).toBe(1);
+  // Leaving before the page is ready: nothing happens.
+  await open();
+  await going.click();
+  await member.locator("[data-personal-events-desktop]").getByRole("link", { name: "Past" }).click();
+  await expect(member).toHaveURL(/view=past/);
+  await settle();
+  expect(sent).toBe(1);
+  await member.unroute("**/_next/static/**/*.js*");
+
   await member.setViewportSize({ width: 390, height: 844 });
   await member.goto("/account/events?view=past");
 

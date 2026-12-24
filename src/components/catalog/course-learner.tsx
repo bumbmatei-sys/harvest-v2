@@ -1,5 +1,6 @@
 /** Derived from bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/courses/course-detail/page.tsx. Harvest changes: docs/ui-sources.md. */
 "use client";
+import "@/components/docs/docs-prose.css";
 import Link from "next/link";
 import { useState, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
@@ -99,7 +100,7 @@ function SidePanel({ slug, summary, children }: { slug: string; summary: string;
 function LessonOverview({ slug, lesson, ready }: { slug: string; lesson: LearnerLesson; /** false until the screen is chosen: the lesson files are read only then. */ ready: boolean }) {
   const t = useTranslations("CatalogPublic");
   return <div className="space-y-4 lg:space-y-6" data-lesson-overview="">
-    <div className="leading-relaxed"><RichTextView doc={lesson.body} /></div>
+    <div className="leading-relaxed"><RichTextView doc={lesson.body} format="doc" /></div>
     {lesson.scripture && <section aria-labelledby={`scripture-${lesson.id}`} className="space-y-2 rounded-xl border-s-4 border-primary/40 bg-muted/40 px-4 py-3" data-lesson-scripture="">
       <h3 id={`scripture-${lesson.id}`} className="text-sm font-semibold">{t("scripture")}</h3>
       <p className="leading-relaxed whitespace-pre-line break-words">{lesson.scripture}</p>
@@ -173,7 +174,7 @@ export function CourseLearner({ slug, title, lessons, currentId, view = "overvie
     <div className="mx-auto max-w-7xl space-y-4 lg:space-y-6">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <CatalogCover src={coverSrc} kind="course" className="size-11 shrink-0 rounded-lg border lg:size-12" />
+          <CatalogCover src={coverSrc} kind="course" seed={slug} className="size-11 shrink-0 rounded-lg border lg:size-12" />
           <div className="min-w-0">
             <p className="text-sm text-muted-foreground"><Link href={`/courses/${slug}`} className="underline-offset-4 hover:underline">{t("backToCourse")}</Link></p>
             <h1 className="text-xl font-bold tracking-tight break-words lg:text-2xl">{title}</h1>

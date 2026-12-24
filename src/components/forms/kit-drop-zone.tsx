@@ -11,7 +11,7 @@ export function DropZone({ title, hint, htmlFor, className }: { title: string; h
   const Root = htmlFor ? "label" : "div";
   return (
     <Root {...(htmlFor ? { htmlFor, "aria-hidden": true } : { "aria-disabled": true })} data-drop-zone=""
-      className={cn("flex h-auto flex-col items-center gap-3 rounded-2xl border border-dashed bg-transparent px-4 py-6 text-center font-normal", htmlFor ? "min-h-11 cursor-pointer hover:bg-accent/40 [:focus-visible+&]:ring-[3px] [:focus-visible+&]:ring-ring/50" : "opacity-80", className)}>
+      className={cn("flex h-auto flex-col items-center gap-3 rounded-2xl border border-dashed bg-transparent px-4 py-6 text-center font-normal lg:flex-row lg:gap-3 lg:rounded-[12px] lg:py-3 lg:text-start", htmlFor ? "min-h-11 cursor-pointer hover:bg-accent/40 [:focus-visible+&]:ring-[3px] [:focus-visible+&]:ring-ring/50" : "opacity-80", className)}>
       <span className="bg-muted flex size-10 items-center justify-center rounded-full border">
         <CloudUploadIcon className="size-4" aria-hidden="true" />
       </span>

@@ -97,7 +97,12 @@ export default async function MinistryHomePage({ params, searchParams }: { param
     : row.overdue ? `${format.dateTime(new Date(row.at), { month: "short", day: "numeric", timeZone: home.timeZone })}, ${clock(new Date(row.at), home.timeZone)}` : clock(new Date(row.at), home.timeZone);
   const focus: FocusRow[] = (home.focus ?? []).map((row) => ({ context: row.context, at: row.at, allDay: row.allDay, id: row.id, kind: row.kind, title: row.title, overdue: row.overdue, href: row.href,
     time: row.kind === "event" && row.at ? when(row) : undefined, meta: row.overdue ? t("focusOverdue", { when: when(row) }) : row.kind === "event" ? t("focusEvent", { when: when(row) }) : row.allDay ? t("focusToday") : t("focusDue", { when: when(row) }) }));
-  const notices = home.notifications && home.notifications.items.length > 0 ? home.notifications : null;
+  // Nothing twice (founder): a task already listed in My work, open on this Home, is not repeated under Needs attention.
+  const inMyWork = new Set(unified && body && !layout.hiddenGroups.includes("myWork") && !layout.collapsedGroups.includes("myWork")
+    ? (home.focus ?? []).filter((row) => row.kind === "task").map((row) => row.id) : []);
+  const noticeItems = home.notifications?.items.filter((item) => !item.taskId || !inMyWork.has(item.taskId)) ?? [];
+  const repeated = (home.notifications?.items.filter((item) => item.unread).length ?? 0) - noticeItems.filter((item) => item.unread).length;
+  const notices = home.notifications && noticeItems.length > 0 ? { items: noticeItems, unread: Math.max(0, home.notifications.unread - repeated) } : null;
   const communities = home.communities?.length ? home.communities : null;
   // Only a member who may read none of the sections gets the page-wide empty state; otherwise each section shows, empty or not.
   const empty = home.communities === undefined && figures.length === 0 && !home.notifications && home.focus === undefined && recent.length === 0;
@@ -164,9 +169,8 @@ export default async function MinistryHomePage({ params, searchParams }: { param
       // The reference's end column: the time of day, or "Overdue" in red.
       end: row.overdue ? b("workOverdue") : row.at && !row.allDay ? clock(new Date(row.at), home.timeZone) : b("workToday"),
       overdue: row.overdue, href: row.href }));
-    const projects = body.projects?.map((project) => { const total = project.open + project.done;
-      return { id: project.id, name: project.name, percent: total === 0 ? 0 : Math.round((project.done / total) * 100), href: `${root}/crm/tasks?project=${project.id}&assignee=all`,
-        subtitle: total === 0 ? b("noProjectTasks") : b("projectTaskCount", { count: total }) }; }) ?? null;
+    const projects = body.projects?.map((project) => ({ id: project.id, name: project.name, percent: project.total === 0 ? 0 : Math.round((project.done / project.total) * 100), href: `${root}/campaigns/${project.id}`,
+      subtitle: project.tasks === 0 ? b("noProjectTasks") : b("projectTaskCount", { count: project.tasks }) })) ?? null;
     homeBody = <MinistryHomeBody attention={home.listing && { title: t(home.listing.hidden ? "listing.hidden" : "listing.due"), subtitle: t("listing.type"), href: churchListingHref(root) }} tenantId={tenantId} quick={quickCards} apps={apps} favorites={favorites} collapsed={layout.collapsedGroups} order={homeGroupOrder(layout.groupOrder)} hidden={layout.hiddenGroups}
       defaults={defaultFavorites(workspace.audience).filter((id) => apps.some((app) => app.id === id))} work={work}
       projects={projects} recent={home.focus === undefined && recent.length === 0 ? null : recent.map((row) => ({ id: row.key, title: row.title, subtitle: row.meta, href: row.href }))}

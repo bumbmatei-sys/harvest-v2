@@ -26,7 +26,7 @@ import { publicHref } from "@/lib/discover-ui";
 import { PersonalHomeBody, type PersonalGroup } from "@/components/home/personal-home-body";
 import { resolveFreePhoneNavigation } from "@/lib/navigation";
 import { resolveCompactPhone } from "@/lib/compact-phone-navigation";
-import { defaultPersonalFavorites, personalApps } from "@/lib/phone-apps";
+import { defaultPersonalFavorites, personalApps, shownFavorites, type PersonalAppId } from "@/lib/phone-apps";
 import { getPersonalHome } from "@/server/personal-home";
 import { HomeLine, HomeTile } from "@/components/home/home-group";
 import { avatarTone } from "@/lib/avatar-tone";
@@ -91,7 +91,7 @@ export default async function Welcome({searchParams}:{searchParams:Promise<{from
   const applies=hasExtras||!owns?<>{profile.onboarding==="skipped"&&<Button asChild variant="outline" className="min-h-11"><Link href={setupHref}>{setup("finishSetup")}</Link></Button>}{source!=="/resources/start"&&<Button asChild variant="outline" className="min-h-11"><Link href={source} prefetch={false}>{t("return")}</Link></Button>}{!owns&&<Button asChild variant="ghost" className="min-h-11"><Link href="/workspaces/new" prefetch={false}>{start("startMinistry")}</Link></Button>}</>:null;
   return <DiscoverFrame signedIn tab="home" serves={Promise.resolve(serving!==null)} brand={t("personalBrand")} phoneHeader={<FreePhoneHeader {...phone}/>} headerClassName={freePhoneHeaderClass(phone.unified)}
    mainClassName={`pt-4 pb-10 lg:py-8 ${phoneDockPadding}`} after={<FreePhoneDock {...phone}/>}>
-   {await personalHome({userId:session.user.id,name:profile.name,title:t("welcomeTitle"),extras,hasExtras,phone,serving,desktop:{applies}})}
+   {await personalHome({userId:session.user.id,name:profile.name,title:(await getTranslations("ComponentsAppShell"))("phoneHome"),extras,hasExtras,phone,serving,desktop:{applies}})}
   </DiscoverFrame>;
  }
  return <PersonalAccount><PublicFrame personal notice={false} {...frame}><div className="max-lg:hidden">{welcome}</div><div className="lg:hidden">{await personalHome({userId:session.user.id,name:profile.name,title:t("welcomeTitle"),extras,hasExtras,phone,serving})}</div></PublicFrame></PersonalAccount>;
@@ -181,12 +181,14 @@ async function personalHome({userId,name,title,extras,hasExtras,phone,serving,de
    left={<HomeTile app="events"/>} subtitle={b("eventLine",{day:format.dateTime(new Date(event.startsAt),{weekday:"short",day:"numeric",month:"short",timeZone:event.timeZone}),time:format.dateTime(new Date(event.startsAt),{hour:"numeric",minute:"2-digit",timeZone:event.timeZone})})}/></li>)}</ul>{seeAll("/account/events")}</>:<HomeEmptyCard id="events" text={t("noEvents")} link={{href:"/account/events",label:t("discoverEvents")}}/>});
   groups.push({id:"recentlySaved",title:b("recentlySaved"),node:saved.length?<><ul>{saved.map((row,index)=><li key={row.key} className={index>1?"max-lg:hidden":undefined}><HomeLine href={row.href} title={row.title} subtitle={row.subtitle} left={<Bookmark aria-hidden="true" className="text-muted-foreground size-5 shrink-0"/>}/></li>)}</ul>{seeAll("/account/saved")}</>:<HomeEmptyCard id="saved" text={b("noSaved")} link={bibleScreensEnabled()?{href:"/bible",label:t("openBible")}:undefined}/>});
   // The same apps, ids, labels and routes as the phone grid: the compact navigation model for the free app plus its two screens outside it (R1's phone-apps).
-  const shell=await getTranslations("ComponentsAppShell"),prefs=await getPersonalHome(db,userId).catch(()=>({favorites:null,collapsedGroups:[]}));
+  const shell=await getTranslations("ComponentsAppShell"),prefs=await getPersonalHome(db,userId).catch(()=>({favorites:null,collapsedGroups:[],welcomeClosed:true}));
   const {nav,search}=resolveFreePhoneNavigation({tab:phone.tab,page:phone.page,signedIn:phone.signedIn,discover:phone.discover,create:phone.create,unified:phone.unified});
   const model=resolveCompactPhone({mode:"personal",nav,search});
   const dock=personalApps(model,"/account/welcome",phone.apps),apps=[...dock.fixed,...dock.apps].filter((app)=>app.pinnable&&app.href).map((app)=>({id:app.id,label:shell(`phoneApps.${app.label}`),href:app.href!}));
-  const favorites=(prefs.favorites??[...defaultPersonalFavorites]).filter((id)=>apps.some((app)=>app.id===id));
-  const body=<PersonalHomeBody owner={userId} verse={verse} groups={groups} favorites={favorites} collapsed={prefs.collapsedGroups} apps={apps} church={phone.apps?.churches?await myChurch(db,userId):undefined} serving={serving}/>;
+  const favorites=shownFavorites(prefs.favorites??defaultPersonalFavorites).filter((id):id is PersonalAppId=>apps.some((app)=>app.id===id));
+  // The one-time welcome card (U03): until the person closes it. Profiles that existed before it count as closed (0319).
+  const welcome=prefs.welcomeClosed?undefined:{church:Boolean(phone.apps?.churches),bible:bibleScreensEnabled(),discover:communitiesEnabled()};
+  const body=<PersonalHomeBody owner={userId} verse={verse} groups={groups} favorites={favorites} collapsed={prefs.collapsedGroups} apps={apps} church={phone.apps?.churches?await myChurch(db,userId):undefined} serving={serving} welcome={welcome}/>;
   if(!desktop)return <div data-personal-home="" data-unified-phone=""><HomeDashboard title={title} blocks={[{id:"home-body",on:"phone",node:body},...blocks.filter((block)=>block.id==="extras")]}/></div>;
   // The greeting comes first in the page, so keyboard and screen reader order match what is seen.
   const hello=await getTranslations("PersonalHome");

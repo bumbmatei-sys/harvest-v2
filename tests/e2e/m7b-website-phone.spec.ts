@@ -100,7 +100,9 @@ test("phone Newsletter: dashboard, campaigns and automations follow the prototyp
   // ---- Campaign editor: no breadcrumb on the phone (shell back arrow and title pill) ----------------------------------------------------------
   await rows.first().getByRole("link").first().click();
   await expect(page).toHaveURL(/\/newsletter\/campaigns\/[0-9a-f-]{36}$/);
-  await expect(page.locator("[data-phone-back]")).toBeVisible();
+  // The editor is the builder screen: its own header with Back, and the shell's header and dock are away.
+  await expect(page.locator("[data-builder-screen] header").getByRole("link", { name: "Back" })).toBeVisible();
+  await expect(page.locator("[data-shell-header]")).toBeHidden();
   await expect(page.locator("main nav[aria-label=breadcrumb]:visible")).toHaveCount(0);
   await shot(page, "newsletter-editor-390-light");
 

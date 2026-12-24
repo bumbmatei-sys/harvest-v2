@@ -1,4 +1,4 @@
-import { provisionDepartments } from "./campaign-boards";
+import { addStarters, provisionDepartments } from "./campaign-boards";
 import { randomUUID } from "node:crypto";
 import { checkCapacity } from "./plans";
 import { and, desc, eq, isNull, notInArray, sql } from "drizzle-orm";
@@ -6,10 +6,12 @@ import type { Database, Transaction } from "../db/client";
 import { auditLogs, campaignDraftAssignments, campaignDrafts, campaigns, workspaceMembers } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import {
-  campaignArchiveInput, campaignArchiveLock, campaignStatusInput, campaignTemplates, createDraftInput, defaultBudget, defaultOutreach, draftClientKey, placeIssues, saveInput, validateDraft,
-  versionInput, wizardSteps, type DataStep, type DraftSnapshot, type Issue,
+  campaignArchiveInput, campaignArchiveLock, campaignStatusInput, campaignTemplates, createDraftInput, defaultBudget, defaultOutreach, draftClientKey, placeIssues, saveInput, validateDraft, toolsStep,
+  versionInput, finishInput, wizardSteps, type DataStep, type DraftSnapshot, type Issue,
 } from "../lib/campaign-wizard";
-import { message } from "../i18n/messages";
+import { startersFor } from "../lib/campaign-starters";
+import { meterRoom } from "./plans";
+import { message, type MessageKey } from "../i18n/messages";
 import { insertCampaign } from "./campaigns";
 import { createDraftForm } from "./crm-forms";
 import { insertWizardDraftLink } from "./connect-links";
@@ -40,7 +42,7 @@ async function assignmentsOf(tx: Transaction, tenantId: string, draftId: string)
 }
 async function view(tx: Transaction, row: DraftRow) {
   const issues: Issue[] = validateDraft(snapshot(row));
-  return { ...row, assignments: await assignmentsOf(tx, row.tenantId, row.id), invitations: await invitationsOf(tx, row.tenantId, row.id), issues, ready: issues.length === 0 };
+  return { ...row, taskRoom: await meterRoom(tx, row.tenantId, "tasks"), assignments: await assignmentsOf(tx, row.tenantId, row.id), invitations: await invitationsOf(tx, row.tenantId, row.id), issues, ready: issues.length === 0 };
 }
 // No row lock: the update policies hide a closed draft from a locking read, which would turn "already finished" into "not found". Every write below
 // is a conditional update on the version and status instead, so concurrent writers still serialise.
@@ -155,7 +157,7 @@ export async function discardDraft(db: Database, userId: string, workspace: stri
  * those stay on the finished draft until the setup that reads them exists.
  */
 export async function finishDraft(db: Database, userId: string, workspace: string, draft: string, raw: unknown) {
-  const id = uuidInput.parse(draft), { version } = versionInput.parse(raw);
+  const id = uuidInput.parse(draft), { version, starters } = finishInput.parse(raw);
   return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:write", async (tx, tenantId, role) => {
     const current = await visibleDraft(tx, tenantId, id);
     if (current.status === "finished") return { draft: await view(tx, current), campaignId: current.campaignId as string };
@@ -170,7 +172,7 @@ export async function finishDraft(db: Database, userId: string, workspace: strin
     const campaign = await insertCampaign(tx, userId, tenantId, {
       name: current.name, type: current.type, description: current.description, mission: current.mission, country: current.country,
       cityRegion: current.cityRegion, startDate: current.startDate, endDate: current.endDate, timeZone: current.timeZone, structure: current.structure,
-    }, `wizard-${id}`, { owner, coverFileId: current.coverFileId });
+    }, `wizard-${id}`, { owner, coverFileId: current.coverFileId, tools: current.modules });
     // Public Campaign Registration gets one unpublished registration form, but only when the person finishing may create forms (owners and admins); the id
     // is chosen here and recorded by the same update that wins the finish, so a losing or repeated finish creates none.
     const registrationFormId = current.outreach.registration && can(role, "crm:forms_manage") ? randomUUID() : null;
@@ -184,11 +186,25 @@ export async function finishDraft(db: Database, userId: string, workspace: strin
       throw stale();
     }
     await provisionDepartments(tx, tenantId, campaign.id, userId, row.departments);
+    await addStarters(tx, tenantId, campaign.id, userId, startersFor(row.type, row.departments).filter((item) => starters.includes(item.key))
+      .map((item) => ({ ...item, title: message(`CampaignStarters.${item.key}` as MessageKey) })), row.startDate);
     // Only the finish that won the update gets here, so a retry or a second tab never adds a second link.
     if (current.outreach.qrResponse) await insertWizardDraftLink(tx, userId, tenantId, campaign.id);
     if (registrationFormId) await createDraftForm(tx, tenantId, userId, { id: registrationFormId, title: message("Campaigns.registrationFormTitle", { name: campaign.name }).slice(0, 200) });
     await audit(tx, tenantId, userId, "campaign.draft.finish", id, { campaign: campaign.id });
     return { draft: await view(tx, row as DraftRow), campaignId: campaign.id };
+  });
+}
+
+/** Which tools the project page shows. Owners and admins, on a live campaign; changes only the list. */
+export async function setCampaignTools(db: Database, userId: string, workspace: string, campaign: string, raw: unknown) {
+  const id = uuidInput.parse(campaign), { modules } = toolsStep.parse(raw);
+  return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:activate", async (tx, tenantId) => {
+    const [row] = await tx.update(campaigns).set({ tools: modules, updatedAt: new Date() })
+      .where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, id), isNull(campaigns.archivedAt))).returning({ id: campaigns.id, tools: campaigns.tools });
+    if (!row) throw new AccessError(404, message("Campaigns.notFound"));
+    await audit(tx, tenantId, userId, "campaign.tools", id);
+    return row;
   });
 }
 

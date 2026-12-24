@@ -1,6 +1,7 @@
 "use client";
+import { composeHref, dropWork, keepWork, readWork, type ComposeBack } from "@/lib/social/compose-return";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -29,6 +30,7 @@ import { notify } from "@/lib/toast";
 const ruleOf = (view: AutoDmRuleView): AutoDmRule => ({ name: view.name, trigger: view.trigger, postId: view.postId, postRef: view.postRef, entryKey: view.entryKey, match: view.match,
   response: view.response, purpose: view.purpose, serviceOnly: view.serviceOnly, cooldownMinutes: view.cooldownMinutes, recipientDaily: view.recipientDaily, ruleDaily: view.ruleDaily, hours: view.hours, handoffUserId: view.handoffUserId });
 const templateKey = (rule: AutoDmRule) => JSON.stringify([rule.response.text, rule.response.publicReply, rule.response.followup?.text ?? null]);
+type KeptRule = { rule: AutoDmRule; connectionId: string; attestedFor: string | null; mediaName: string | null; version: number | null };
 const mediaTypes: Record<string, number> = { "image/jpeg": 8_000_000, "image/png": 8_000_000, "video/mp4": 16_000_000 };
 
 /**
@@ -40,10 +42,17 @@ export function RuleEditor({ tenantId, you, existing, accounts, onChanged }: {
 }) {
   const t = useTranslations("SocialAutoDm"), labels = useRuleLabels(), reason = useAutoDmReason(), router = useRouter(), api = useMemo(() => autoDmApi(tenantId), [tenantId]);
   const [initial, setInitial] = useState<{ rule: AutoDmRule; connectionId: string }>(() => ({ rule: existing ? ruleOf(existing) : blankRule(), connectionId: existing?.connectionId ?? accounts[0]?.id ?? "" }));
-  const [rule, setRule] = useState(initial.rule), [connectionId, setConnectionId] = useState(initial.connectionId);
-  const [attestedFor, setAttestedFor] = useState<string | null>(initial.rule.serviceOnly ? templateKey(initial.rule) : null);
+  // Work set aside while a post was being written (New post), with the new post picked. It is used once.
+  const back = useMemo<ComposeBack>(() => ({ kind: "rule", ruleId: existing?.id ?? null }), [existing?.id]), params = useSearchParams();
+  const [kept] = useState(() => readWork<KeptRule>(tenantId, back));
+  // The version the set-aside work was based on: saving with it lets a colleague's newer version raise the normal conflict instead of being overwritten.
+  const [basedOn, setBasedOn] = useState<number | null>(kept?.version ?? null);
+  const [rule, setRule] = useState<AutoDmRule>(() => { const post = params.get("post"); const value = kept?.rule ?? initial.rule; return post && value.trigger === "comment" ? { ...value, postId: post, postRef: null } : value; });
+  const [connectionId, setConnectionId] = useState(kept?.connectionId ?? initial.connectionId);
+  const [attestedFor, setAttestedFor] = useState<string | null>(kept ? kept.attestedFor : initial.rule.serviceOnly ? templateKey(initial.rule) : null);
+  useEffect(() => { dropWork(tenantId, back); }, [tenantId, back]);
   const [current, setCurrent] = useState<StepId>("trigger"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [hoursOpen, setHoursOpen] = useState(false), [reviewing, setReviewing] = useState(false), [testing, setTesting] = useState(false);
-  const [mediaName, setMediaName] = useState<string | null>(null), [uploading, setUploading] = useState(false), [mediaError, setMediaError] = useState("");
+  const [mediaName, setMediaName] = useState<string | null>(kept?.mediaName ?? null), [uploading, setUploading] = useState(false), [mediaError, setMediaError] = useState("");
   const account = accounts.find((item) => item.id === connectionId) ?? null;
   const posts = usePostChoices(tenantId, connectionId, rule.trigger === "comment");
   const effective: AutoDmRule = useMemo(() => ({ ...rule, serviceOnly: rule.purpose === "service" && attestedFor === templateKey(rule) }), [rule, attestedFor]);
@@ -58,10 +67,14 @@ export function RuleEditor({ tenantId, you, existing, accounts, onChanged }: {
     if (id && (steps as readonly string[]).includes(id)) requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
   }, []);
 
+  function writePost() {
+    keepWork(tenantId, back, { rule, connectionId, attestedFor, mediaName, version: basedOn ?? existing?.version ?? null } satisfies KeptRule);
+    router.push(composeHref(tenantId, back));
+  }
   function changeConnection(id: string) {
     setConnectionId(id);
     const next = accounts.find((item) => item.id === id);
-    setRule((value) => { const cleared = { ...value, postId: null, postRef: value.postRef === null ? null : "" }; return next && next.triggers[value.trigger] === "unavailable" ? withTrigger(cleared, "comment") : cleared; });
+    setRule((value) => { const cleared = { ...value, postId: value.postId === null ? null : "", postRef: value.postRef === null ? null : "" }; return next && next.triggers[value.trigger] === "unavailable" ? withTrigger(cleared, "comment") : cleared; });
   }
   async function attach(file: File | null) {
     setMediaError("");
@@ -80,9 +93,9 @@ export function RuleEditor({ tenantId, you, existing, accounts, onChanged }: {
     setBusy(true); setError("");
     try {
       const wasOn = existing?.enabled ?? false;
-      const done = existing ? await api.edit(existing.id, existing.version, parsed.data) : await api.create(connectionId, parsed.data);
+      const done = existing ? await api.edit(existing.id, basedOn ?? existing.version, parsed.data) : await api.create(connectionId, parsed.data);
       const nextRule = ruleOf(done.rule);
-      setInitial({ rule: nextRule, connectionId }); setRule(nextRule); setAttestedFor(nextRule.serviceOnly ? templateKey(nextRule) : null);
+      setBasedOn(null); setInitial({ rule: nextRule, connectionId }); setRule(nextRule); setAttestedFor(nextRule.serviceOnly ? templateKey(nextRule) : null);
       onChanged(done.rule);
       notify.success(existing ? (wasOn ? t("editor.savedOff") : t("editor.saved")) : t("editor.created"));
       if (!existing) router.push(`/workspaces/${tenantId}/social/auto-dm/${done.rule.id}`);
@@ -102,7 +115,7 @@ export function RuleEditor({ tenantId, you, existing, accounts, onChanged }: {
     {error && <Alert variant="destructive" role="alert" data-testid="editor-error"><AlertDescription>{error}</AlertDescription></Alert>}
     <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="min-w-0 space-y-4">
-        {card("trigger", 1, <TriggerStep rule={rule} update={update} accounts={accounts} connectionId={connectionId} onConnection={changeConnection} locked={!!existing} posts={posts} issues={issues.trigger} />)}
+        {card("trigger", 1, <TriggerStep rule={rule} update={update} accounts={accounts} connectionId={connectionId} onConnection={changeConnection} locked={!!existing} posts={posts} issues={issues.trigger} onNewPost={writePost} />)}
         {card("match", 2, <MatchStep rule={rule} update={update} issues={issues.match} />)}
         {card("response", 3, <ResponseStep rule={rule} update={update} issues={issues.response} attested={effective.serviceOnly} onAttest={(value) => setAttestedFor(value ? templateKey(rule) : null)}
           mediaName={mediaName} onMedia={(file) => void attach(file)} uploading={uploading} mediaError={mediaError} />)}

@@ -31,7 +31,7 @@ function RowInner({ item, end }: { item: SettingsListRow; end?: React.ReactNode 
   return <>
     <ItemMedia className={cn(tile, item.destructive && "bg-transparent text-destructive")}><item.icon className="size-4" aria-hidden="true" /></ItemMedia>
     {/* The label keeps its full width; a long value (a ministry name, an email) is the part that truncates. */}
-    <ItemContent className={cn("min-w-0", item.value && "flex-none")}><ItemTitle className={cn("max-w-full", item.kind !== "switch" && "truncate", item.destructive && "text-destructive")}>{item.label}</ItemTitle></ItemContent>
+    <ItemContent className={cn("min-w-0", item.value && "flex-none")}><ItemTitle className={cn("max-w-full", item.kind !== "switch" && "truncate", item.destructive && "text-destructive")}>{item.label}</ItemTitle>{item.detail && <span className="text-xs text-muted-foreground">{item.detail}</span>}</ItemContent>
     {(item.value || end) && <ItemActions className={cn("min-w-0 gap-2", item.value && "flex-1 justify-end")}>
       {item.value && <span className="min-w-0 truncate text-sm text-muted-foreground" data-settings-value="">{item.value}</span>}
       {end}

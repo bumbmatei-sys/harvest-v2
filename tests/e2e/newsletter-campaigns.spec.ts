@@ -4,15 +4,16 @@ import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { tabItem, unifiedNavOn } from "./helpers/unified-nav";
+import { asReader } from "./helpers/newsletter-reader";
 
 const expect = baseExpect.configure({ timeout: 30000 });
-// Newsletter campaigns: list with templates, the block editor (add, reorder with buttons and the keyboard, edit text, brand kit), preview, test send, Send step.
+// Newsletter campaigns: list with templates, the one-screen editor (add, move and drag parts, edit in place, brand kit), the reader view, test send and the Send drawer.
 test.use({ actionTimeout: 30000, reducedMotion: "reduce" });
 const evidence = "docs/screenshots/newsletter-campaigns";
 const sizes = [["phone", 360, 800], ["tablet", 768, 1024], ["desktop", 1280, 900]] as const;
 
 async function shoot(page: Page, name: string, prepare?: () => Promise<void>) {
-  if (await page.locator("[data-save-status]").count()) await expect(page.locator('[data-save-status="saved"]')).toBeVisible();
+  if (await page.locator("[data-save-status]").count()) await expect(page.locator('[data-save-status="saved"]')).toBeAttached();
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     await page.reload(); await page.waitForTimeout(400);
@@ -27,8 +28,16 @@ async function shoot(page: Page, name: string, prepare?: () => Promise<void>) {
   }
   await page.setViewportSize({ width: 1280, height: 900 });
 }
-const order = (page: Page) => page.locator("[data-block-canvas] ol > li").evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.blockType));
+const order = (page: Page) => page.locator("[data-email-canvas] li[data-block]").evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.blockType));
 const preview = (page: Page) => page.frameLocator('iframe[title="Email preview"]').first();
+const canvas = (page: Page) => page.locator("[data-email-canvas]");
+const row = (page: Page, id: string) => page.locator(`[data-editor-row="${id}"]`).first();
+const part = (page: Page, type: string) => canvas(page).locator(`li[data-block-type="${type}"]`);
+/** Taps a part and opens its fields from the toolbar. */
+async function options(page: Page, type: string, name: string) {
+  await part(page, type).click({ position: { x: 4, y: 4 } });
+  await page.getByRole("button", { name: `${name}: all options` }).click();
+}
 
 test("campaigns: templates, block editor, brand kit, preview, test send and the Send step", async ({ page }) => {
   test.setTimeout(600000);
@@ -76,56 +85,66 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
   await expect(page).toHaveURL(/\/newsletter\/campaigns\/[0-9a-f-]{36}$/);
   const editorUrl = page.url();
   if (process.env.HARVEST_SHELL_MODES !== "disabled") await expect(page.getByRole("link", { name: "Back to campaigns" })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Subject", exact: true })).toHaveValue("Weekly update");
+  await expect(row(page, "mail")).toContainText("Weekly update");
   expect(await order(page)).toEqual(["header", "hero", "text", "columns", "quote", "event", "footer"]);
-  await expect(preview(page).getByText("This week at Grace Community Church")).toBeVisible();
+  await expect(part(page, "hero").getByRole("textbox", { name: "Heading" })).toHaveValue("This week at Grace Community Church");
   await shoot(page, "write");
 
-  // Add (menu), reorder with the buttons and the keyboard, undo.
-  await page.getByRole("button", { name: "Add block", exact: true }).click();
-  await page.getByRole("combobox", { name: "Search blocks" }).fill("divider");
-  await page.getByRole("option", { name: "Divider" }).click();
-  const afterAdd = await order(page);
-  expect(afterAdd).toHaveLength(8);
-  await page.getByRole("button", { name: "Move Quote or scripture up" }).click();
-  expect((await order(page)).slice(3, 5)).toEqual(["quote", "columns"]);
+  // Add (More), move with the buttons and the keyboard, undo.
+  await page.locator('[data-add="more"]').click();
+  await page.getByRole("button", { name: "Divider" }).click();
+  expect(await order(page)).toHaveLength(8);
+  await options(page, "quote", "Quote or scripture");
+  await page.getByRole("button", { name: "Move up" }).click();
+  await page.keyboard.press("Escape");
+  expect((await order(page)).indexOf("quote")).toBeLessThan((await order(page)).indexOf("columns"));
   await page.getByRole("button", { name: "Undo", exact: true }).click();
-  expect((await order(page)).slice(3, 5)).toEqual(["columns", "quote"]);
-  const handle = page.getByRole("button", { name: "Drag Quote or scripture" });
-  await handle.focus();
-  await page.keyboard.press("Space"); await page.waitForTimeout(250); await page.keyboard.press("ArrowUp"); await page.waitForTimeout(250); await page.keyboard.press("Space");
-  await page.keyboard.press("ArrowUp"); await page.waitForTimeout(250); await page.keyboard.press("Space");
-  await expect.poll(async () => (await order(page)).slice(3, 5)).toEqual(["quote", "columns"]);
+  expect((await order(page)).indexOf("columns")).toBeLessThan((await order(page)).indexOf("quote"));
+  await part(page, "quote").click({ position: { x: 4, y: 4 } });
+  await page.getByRole("button", { name: "Drag Quote or scripture" }).focus();
+  // One arrow is enough, also when the place above has to be scrolled in; what is said to a screen reader follows it.
+  const above = (await part(page, "columns").getAttribute("data-block"))!, said = page.locator('[id^="DndLiveRegion"]');
+  await page.keyboard.press("Space"); await page.waitForTimeout(250);
+  await page.keyboard.press("ArrowUp");
+  await expect.poll(async () => (await said.allTextContents()).join(" "), { timeout: 10_000 }).toContain(`over droppable area ${above}`);
+  await page.keyboard.press("Space");
+  await expect.poll(async () => (await order(page)).indexOf("quote") < (await order(page)).indexOf("columns")).toBe(true);
 
-  // Edit: subject, the hero heading (the preview follows), and a rich text block.
+  // Edit: the subject in its drawer, the hero heading where it stands (the reader view follows), a secure link, and a text part.
+  await row(page, "mail").click();
   await page.getByRole("textbox", { name: "Subject", exact: true }).fill("Grace news this week");
-  await page.getByRole("button", { name: "Edit Hero" }).click();
-  await page.getByLabel("Heading", { exact: true }).fill("Hello from <b>Grace</b>");
-  await expect(preview(page).getByText("Hello from <b>Grace</b>")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await part(page, "hero").getByRole("textbox", { name: "Heading" }).fill("Hello from <b>Grace</b>");
+  await options(page, "hero", "Hero");
   await page.getByLabel("Button link").fill("http://insecure.test");
   await expect(page.getByText("Use a secure https link.")).toBeVisible();
-  await expect(page.locator('[data-save-status="invalid"]')).toBeVisible();
+  await expect(page.locator('[data-save-status="invalid"]')).toBeAttached();
   await page.getByLabel("Button link").fill("https://example.com/events");
-  await page.getByRole("button", { name: "Edit Text", exact: true }).click();
-  await page.getByRole("textbox", { name: "Email text" }).fill("A short welcome from {{firstName}}.");
-  await expect(preview(page).getByText("A short welcome from Ana.")).toBeVisible();
-  await expect(page.locator('[data-save-status="saved"]')).toBeVisible();
+  await page.keyboard.press("Escape");
+  await part(page, "text").click({ position: { x: 4, y: 4 } });
+  await canvas(page).getByRole("textbox", { name: "Email text" }).fill("A short welcome from {{firstName}}.");
+  await expect(page.locator('[data-save-status="saved"]')).toBeAttached();
+  await asReader(page, async () => {
+    await expect(preview(page).getByText("Hello from <b>Grace</b>")).toBeVisible();
+    await expect(preview(page).getByText("A short welcome from Ana.")).toBeVisible();
+    // The reader view still has both widths.
+    await page.getByRole("button", { name: "Mobile" }).click();
+    await expect(page.locator('iframe[data-device="mobile"]')).toBeVisible();
+    await page.getByRole("button", { name: "Desktop" }).click();
+  });
 
-  // Brand kit: a colour and a font change the preview.
-  await page.getByRole("button", { name: "Design", exact: true }).click();
-  await page.getByRole("textbox", { name: "Main colour" }).last().fill("#7a1f3d");
+  // Brand kit: a colour, a font and the address change the email.
+  await row(page, "design").click();
+  await page.getByRole("textbox", { name: "Main color" }).last().fill("#7a1f3d");
   await page.getByLabel("Font").selectOption("verdana");
   await page.getByLabel("Mailing address").fill("12 Mill Road, Springfield");
-  await expect(preview(page).locator("body")).toContainText("12 Mill Road, Springfield");
-  expect(await preview(page).locator("td[style*='#7a1f3d']").count()).toBeGreaterThan(0);
   await page.getByRole("button", { name: "Save brand kit" }).click();
   await expect(page.getByText("Brand kit saved.")).toBeVisible();
   await page.keyboard.press("Escape");
+  await expect(canvas(page)).toContainText("12 Mill Road, Springfield");
+  await asReader(page, async () => { expect(await preview(page).locator("td[style*='#7a1f3d']").count()).toBeGreaterThan(0); });
 
-  // Preview widths and the test send to the test inbox.
-  await page.getByRole("button", { name: "Mobile" }).click();
-  await expect(page.locator('iframe[data-device="mobile"]')).toBeVisible();
-  await page.getByRole("button", { name: "Desktop" }).click();
+  // Test send to the test inbox.
   const sent = page.waitForResponse((r) => r.url().includes("/test-sink"));
   await page.getByRole("button", { name: "Send me a test" }).click();
   const response = await sent;
@@ -133,45 +152,51 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
   expect(await response.json()).toEqual({ test: true, mailbox: "synthetic", state: "accepted" });
   await expect(page.getByText("Test sent to the test inbox.")).toBeVisible();
 
-  // Templates picker replaces the body after a confirmation.
-  await page.getByRole("button", { name: "Templates", exact: true }).click();
+  // Templates replace the email after a confirmation.
+  await row(page, "templates").click();
   await page.locator('[role="dialog"] [data-template="welcome"]').getByRole("button", { name: "Use Welcome" }).click();
   await page.getByRole("button", { name: "Replace", exact: true }).click();
-  await expect(page.locator('[data-save-status="saved"]')).toBeVisible();
+  await expect(page.locator('[data-save-status="saved"]')).toBeAttached();
   expect((await order(page))[1]).toBe("hero");
-  await expect(preview(page).getByText("Welcome, Ana")).toBeVisible();
+  await asReader(page, async () => { await expect(preview(page).getByText("Welcome, Ana")).toBeVisible(); });
 
-  // Send step: live count, when, inbox check, and a disabled Send.
-  await page.getByRole("navigation", { name: "Campaign steps" }).getByRole("button", { name: /^Send/ }).click();
-  await expect(page.getByText("Choose at least one list.")).toBeVisible();
+  // Next: only what is missing is listed, a tap opens it, and nothing can be scheduled yet.
+  await page.locator("[data-next]").click();
+  await expect(page.locator("[data-sending-off]")).toContainText("Sending is off");
+  for (const item of ["sender", "links"]) await expect(page.locator(`[data-blocking="${item}"]`)).toBeVisible();
+  // What has its own row says it there, once.
+  await expect(page.locator('[data-editor-row="send-audience"] [data-missing-row]')).toHaveText("Nobody chosen yet");
+  await expect(page.locator('[data-editor-row="send-when"] [data-missing-row]')).toHaveText("No time chosen yet");
+  for (const item of ["audience", "time"]) await expect(page.locator(`[data-blocking="${item}"]`)).toHaveCount(0);
+  await expect(page.locator('[data-blocking="sender"]')).toContainText("Set up who it comes from");
+  await expect(page.locator('[data-blocking="unsubscribe"]')).toHaveCount(0);
+  await expect(page.locator("[data-schedule-button]")).toBeDisabled();
+  await page.locator('[data-editor-row="send-audience"]').click();
   await page.getByRole("checkbox", { name: "Weekly list" }).check();
   await expect(page.locator("[data-recipient-count]")).toContainText("people will receive it.");
   await expect(page.locator("[data-recipient-count]")).toContainText("Unsubscribed and bounced people are skipped automatically.");
-  await page.getByRole("radio", { name: "Pick a time" }).check();
+  // Closing it goes back to Send.
+  await page.keyboard.press("Escape");
+  await page.locator('[data-blocking="links"]').getByRole("button").click();
+  await expect(page.locator("[data-editor-drawer=part]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.locator('[data-editor-row="send-when"]').click();
   await expect(page.locator("[data-schedule-picker]").first()).toBeVisible();
-  await expect(page.locator('[data-check="address"]')).toHaveAttribute("data-level", "pass");
-  await expect(page.locator('[data-check="links"]')).toHaveAttribute("data-level", "fail");
   await expect(page.locator("[data-time-zone]")).toContainText("UTC");
-  // Review: the checklist names what blocks scheduling (no sender, no time, a button without a link) and says sending is off.
-  await page.locator("[data-review-button]").click();
-  await expect(page.locator("[data-sending-off]")).toContainText("Sending is off");
-  for (const item of ["sender", "time", "links"]) await expect(page.locator(`[data-item="${item}"]`)).toHaveAttribute("data-level", "fail");
-  await expect(page.locator('[data-item="unsubscribe"]')).toHaveAttribute("data-level", "pass");
-  await expect(page.locator("[data-schedule-button]")).toBeDisabled();
-  await expect(page.locator('[data-test-result="sent"]')).toBeVisible();
-  await page.locator('[data-fix="time"]').click();
-  await expect(page.locator("[data-schedule-picker]").first()).toBeVisible();
-  await expect(page.locator('[data-save-status="saved"]')).toBeVisible();
-  await shoot(page, "send");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("[data-editor-drawer=send]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator('[data-save-status="saved"]')).toBeAttached();
+  await shoot(page, "send", async () => { await page.locator("[data-next]").click(); });
 
-  // The campaign is in the list; search and sort work, and the saved draft reloads with its content.
+  // It was never renamed by hand, so it is listed under its subject. The campaign is in the list; search and sort work, and the saved draft reloads with its content.
   await page.goto(`/workspaces/${tenant}/newsletter/campaigns`);
-  await expect(page.getByRole("link", { name: "Weekly update" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Grace news this week" })).toBeVisible();
   await page.getByRole("searchbox", { name: "Search campaigns" }).fill("zzz");
   await expect(page.getByText("No campaigns match your search")).toBeVisible();
-  await page.getByRole("searchbox", { name: "Search campaigns" }).fill("weekly");
+  await page.getByRole("searchbox", { name: "Search campaigns" }).fill("grace");
   await page.getByLabel("Sort").selectOption("status");
   await page.goto(editorUrl);
-  await expect(page.getByRole("textbox", { name: "Subject", exact: true })).toHaveValue("Grace news this week");
+  await expect(row(page, "mail")).toContainText("Grace news this week");
   expect(errors).toEqual([]);
 });

@@ -94,7 +94,7 @@ export function ImageSlot({ shape, url, label, tenantId, disabled = false, onFil
     </div>
     {/* The badge is placed by its own box: a phone button keeps itself `relative` for its 44px target. */}
     {filled && <span className={cn("absolute", shape === "cover" ? "end-2 bottom-2" : "-end-2 -bottom-2")}>
-      <Button type="button" variant="secondary" size={pill ? "default" : "icon"} disabled={disabled || busy} onClick={() => setMenu(true)} aria-label={title} data-image-change="" className={cn("rounded-full border shadow-soft", pill ? "min-h-11 gap-2 px-4 text-sm font-medium" : "size-11")}><Camera aria-hidden="true" className="size-5" />{pill && title}</Button>
+      <Button type="button" variant="secondary" size={pill ? "default" : "icon"} disabled={disabled || busy} onClick={() => setMenu(true)} aria-label={title} data-image-change="" {...(pill ? { "data-round": "" } : {})} className={cn("rounded-full border shadow-soft", pill ? "min-h-11 gap-2 px-4 text-sm font-medium" : "size-11")}><Camera aria-hidden="true" className="size-5" />{pill && title}</Button>
     </span>}
     <input ref={input} type="file" accept={coverAccept} className="sr-only" tabIndex={-1} aria-label={t("upload")} disabled={disabled || busy}
       onChange={(event) => { const file = event.target.files?.[0]; event.target.value = ""; take(file); }} />

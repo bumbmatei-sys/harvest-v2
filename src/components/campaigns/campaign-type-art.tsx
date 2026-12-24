@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 type CampaignType = typeof campaignTypes[number];
 // Each type's artwork family: one of the palette's five art slots (`--art-1..5-*` in every theme of the registry).
-const slots: Record<CampaignType, number> = { evangelistic_crusade: 1, mission_trip: 2, conference: 3, local_outreach: 4, custom_project: 5 };
+const slots: Record<CampaignType, number> = { evangelistic_crusade: 1, mission_trip: 2, conference: 3, local_outreach: 4, custom_project: 5, fundraiser: 3, church_planting: 4, course_launch: 2 };
 
 const ink = { stroke: "var(--ink)", fill: "none", strokeWidth: 1.5, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 const inkFill = (opacity: number): CSSProperties => ({ fill: "var(--ink)", fillOpacity: opacity, stroke: "none" });
@@ -90,6 +90,8 @@ function Custom() {
 
 const motifs: Record<CampaignType, () => ReactNode> = {
   evangelistic_crusade: Crusade, mission_trip: Mission, conference: Conference, local_outreach: Outreach, custom_project: Custom,
+  // The three later types reuse the closest drawing and colour family (no new art without approval).
+  fundraiser: Conference, church_planting: Outreach, course_launch: Mission,
 };
 
 /** The CSS variables for one type's colour family, set on the art's root so every layer reads them. */

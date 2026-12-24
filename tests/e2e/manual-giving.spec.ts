@@ -105,7 +105,7 @@ test("gifts: record, correct and refund a general gift; receipt and statement wi
   await expect(table.getByRole("row").filter({ hasText: "Winter outreach" })).toContainText("€25.00");
 
   // Correct the $50 gift to $60: the original is reversed, a correction and a new gift follow.
-  await table.getByRole("row").filter({ hasText: "Building fund" }).filter({ hasText: "$50.00" }).getByRole("button", { name: /^Actions for Gift/ }).click();
+  await table.getByRole("row").filter({ hasText: "Building fund" }).filter({ hasText: "$50.00" }).getByRole("button", { name: /^Actions for Ana Popescu/ }).click();
   await page.getByRole("menuitem", { name: "Correct" }).click();
   const correct = page.getByRole("dialog", { name: "Correct a gift" });
   await correct.getByLabel("Correct amount").fill("60");
@@ -117,7 +117,7 @@ test("gifts: record, correct and refund a general gift; receipt and statement wi
   await expect(table.getByRole("row").filter({ hasText: "+$60.00" })).toContainText("Recorded");
 
   // Refund the EUR gift: confirm, then it shows reversed with its correction row.
-  await table.getByRole("row").filter({ hasText: "Winter outreach" }).filter({ hasText: "+€25.00" }).getByRole("button", { name: /^Actions for Gift/ }).click();
+  await table.getByRole("row").filter({ hasText: "Winter outreach" }).filter({ hasText: "+€25.00" }).getByRole("button", { name: /^Actions for Ana Popescu/ }).click();
   await page.getByRole("menuitem", { name: "Refund" }).click();
   await page.getByRole("alertdialog").getByRole("button", { name: "Refund" }).click();
   await expect(table.getByRole("row").filter({ hasText: "-€25.00" })).toHaveCount(1);
@@ -137,7 +137,7 @@ test("gifts: record, correct and refund a general gift; receipt and statement wi
   expect(saved).toContain("Ana Popescu");
 
   // The detail sheet: a reversed gift keeps only its receipt.
-  await table.getByRole("row").filter({ hasText: "+$60.00" }).getByRole("button", { name: "Gift", exact: true }).click();
+  await table.getByRole("row").filter({ hasText: "+$60.00" }).getByRole("button", { name: "Ana Popescu", exact: true }).click();
   const sheet = page.locator("[data-ledger-entry]");
   await expect(sheet.getByRole("button", { name: "Refund" })).toBeVisible();
   await page.screenshot({ path: `${dir}/gifts-1440-detail-light.png` });

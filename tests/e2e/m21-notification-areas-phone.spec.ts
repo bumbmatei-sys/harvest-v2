@@ -7,7 +7,7 @@ import { smallTouchTargets } from "./helpers/touch-targets";
 
 // Harvest Mobile M21 (founder approval of 11 Dec 2026, area 9, reuse only): the phone Settings list's Notifications group (Eden 38) gains one switch per
 // area after the task reminders, stored by the existing area preferences route. At 390 and 360, light and dark (axe, 44px targets, no sideways scroll);
-// a member sees no Ministry admin switch; desktop 1440 keeps the side list with no Notifications group. The app icon and assistant language rows are not
+// nobody sees a Ministry admin switch; desktop 1440 keeps the side list with no Notifications group. The app icon and assistant language rows are not
 // built (founder: a web app limit; the language waits for M9). Synthetic data only. Screenshots go to M21_SHOTS; never committed.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
@@ -64,13 +64,13 @@ test("M21 on phones: notification switches per area in the Settings list; member
     const names = await labels(page);
     expect(names.slice(0, 2)).toEqual(["Task due reminders", "Overdue task reminders"]);
     // An owner reads every area; each switch shows only where its feature is on in this run.
-    expect(names.slice(2).filter((name) => ["Task assignments", "Volunteers", "Ministry admin"].includes(name))).toEqual(["Task assignments", "Volunteers", "Ministry admin"]);
+    expect(names.slice(2).filter((name) => ["Task assignments", "Volunteers", "Ministry admin"].includes(name))).toEqual(["Task assignments", "Volunteers"]);
     // The reference's other ministry rows are listed after the switches, with nothing to press yet.
     const later = ["New contacts and responses", "Follow-up reminders", "Donations", "Project updates"];
-    expect(names.slice(2).every((name) => ["Communities", "Office", "Social", "Task assignments", "Volunteers", "Ministry admin", ...later].includes(name))).toBe(true);
+    expect(names.slice(2).every((name) => ["Communities", "Office", "Social", "Task assignments", "Volunteers", ...later].includes(name))).toBe(true);
     // No app icon or assistant language rows (founder defaults).
     await expect(settings(page).getByText(/App icon|language/i)).toHaveCount(0);
-    for (const id of ["area-taskAssignments", "area-volunteers", "area-ministryAdministration"]) expect((await row(page, id).boundingBox())!.height, id).toBeGreaterThanOrEqual(44);
+    for (const id of ["area-taskAssignments", "area-volunteers"]) expect((await row(page, id).boundingBox())!.height, id).toBeGreaterThanOrEqual(44);
     await group(page, "notifications").scrollIntoViewIfNeeded();
     await audit(page, `settings-${width}`);
   }
@@ -90,7 +90,7 @@ test("M21 on phones: notification switches per area in the Settings list; member
   await expect(volunteers()).toBeChecked();
   await expect.poll(async () => (await areas(page, tenant)).volunteers).toBe(true);
 
-  // A member: reminders and their own areas; no Ministry admin switch.
+  // A member: reminders and their own areas.
   const ruth = await member(browser, page, tenant);
   await ruth.page.goto(`${root}/crm/people?settings=notifications`); await ready(ruth.page);
   await expect(row(ruth.page, "area-volunteers").getByRole("switch")).toBeEnabled();

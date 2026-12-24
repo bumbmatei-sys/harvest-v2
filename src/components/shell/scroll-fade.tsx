@@ -24,6 +24,8 @@ export function ScrollFade({ current, className, children }: { /** The open entr
     const box = ref.current, open = box?.querySelector<HTMLElement>('[aria-current="page"]');
     if (!box || !open) return;
     const area = box.getBoundingClientRect(), row = open.getBoundingClientRect();
+    // It already shows with the list at the top: stay there, so the first entry is never cut under the header.
+    if (row.bottom - area.top + box.scrollTop <= box.clientHeight) { box.scrollTop = 0; return; }
     // Below the open entry there is room for one more, so its name is never in the fade and the next entry shows.
     const below = Math.max(fade, row.height);
     if (row.top < area.top + fade) box.scrollTop -= area.top + fade - row.top;

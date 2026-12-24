@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
 import { Bell, BellOff, BookOpen, CalendarCheck, CalendarDays, Check, ChevronRight, Church, Ellipsis, Flag, Globe, Home, Link2, Mail, Languages, MapPin, Navigation, Phone, Share2, Trash2, UsersRound } from "lucide-react";
 
+import { EarlyTap } from "@/components/early-tap";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { NetworkMark } from "@/components/link-in-bio/bio-icons";
 import { BioCover } from "@/components/link-in-bio/bio-header";
@@ -178,7 +179,7 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
       <div className={cn("flex items-center justify-center gap-2", destination && "lg:contents")}>
         {mine
           ? <p className="flex min-h-12 flex-1 items-center justify-center gap-1.5 text-sm text-muted-foreground"><Check aria-hidden="true" className="size-4" />{t("yourHome")}</p>
-          : <Button type="button" variant="outline" className="min-h-12 flex-1" disabled={busy} onClick={() => home ? setAsking(true) : void send("PUT")}><Home aria-hidden="true" />{t("setHome")}</Button>}
+          : <EarlyTap><Button type="button" variant="outline" className="min-h-12 flex-1" disabled={busy} onClick={() => home ? setAsking(true) : void send("PUT")}><Home aria-hidden="true" />{t("setHome")}</Button></EarlyTap>}
         {/* Following is only for churches in the directory. */}
         {(church.listed || following || mine) && <DropdownMenu>
           <DropdownMenuTrigger asChild><Button type="button" variant="outline" size="icon" className="size-12 shrink-0" aria-label={t("more")} disabled={busy}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
@@ -238,7 +239,7 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
         </Section>}
         {hasContact && <Section title={t("contact")} className="order-6">
           {contact.length > 0 && <Rows rows={contact} />}
-          {mayAsk && <div className={cn("p-3", contact.length > 0 && "border-t")}><Button type="button" variant="secondary" className="min-h-11 w-full" onClick={() => setPurpose("contact")}>{requests("contact")}</Button></div>}
+          {mayAsk && <div className={cn("p-3", contact.length > 0 && "border-t")}><EarlyTap><Button type="button" variant="secondary" className="min-h-11 w-full" onClick={() => setPurpose("contact")}>{requests("contact")}</Button></EarlyTap></div>}
           {links.length > 0 && <ul className={cn("flex flex-wrap justify-center gap-2 p-3", contact.length > 0 && "border-t")} data-church-socials="">{links.map((link) => {
             const network = networkOf(link.url);
             return <li key={link.url}><a href={link.url} target="_blank" rel="nofollow noopener noreferrer" referrerPolicy="no-referrer"

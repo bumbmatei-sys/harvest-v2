@@ -78,7 +78,7 @@ test("Connect: chats across communities, chips, new chat, and a row opens the co
     await page.setViewportSize({ width: 390, height: 844 });
     await chips.getByRole("button", { name: "Direct" }).click();
     await expect(rows).toHaveCount(1);
-    await chips.getByRole("button", { name: "Community" }).click();
+    await chips.getByRole("button", { name: "Groups" }).click();
     await expect(rows.first()).toHaveAttribute("data-kind", "channel");
     await chips.getByRole("button", { name: "Unread" }).click();
     await expect(rows).toHaveCount(2);

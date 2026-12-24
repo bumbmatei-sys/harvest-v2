@@ -127,7 +127,7 @@ export function CommunityClassroom({ items }: { items: ShelfItem[] }) {
                       </p>}
                     </div>
                     <span className="flex flex-col items-end gap-1 sm:order-last">
-                      <CardPrice price={course.price} />
+                      <CardPrice paid={course.paid} owned={course.enrolled} />
                       <ShelfBadges item={course} />
                     </span>
                     <div className="col-span-2 sm:col-span-1">

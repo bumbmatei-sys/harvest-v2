@@ -1,5 +1,6 @@
 "use client";
 import { useTranslations } from "next-intl";
+import type { NextStepAction } from "@/lib/next-step";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Merge } from "lucide-react";
@@ -21,8 +22,9 @@ type Preview = {
  * Explicit merge (owners and admins): pick the duplicate, read exactly what moves to this person,
  * then confirm. Nothing merges from a suggestion alone, and the merged person is erased.
  */
-export function MergeDialog({ tenantId, contactId, contactName, preset = null, compact = false, headerMenu = false, pinned = false }: {
+export function MergeDialog({ tenantId, contactId, contactName, preset = null, compact = false, headerMenu = false, pinned = false, next }: {
   tenantId: string; contactId: string; contactName: string; preset?: { id: string; name: string } | null; compact?: boolean; /** With `headerMenu`: whether this person is pinned to Home. */ pinned?: boolean; /** The record's own action: a button on wide screens, the header's ••• below that. */ headerMenu?: boolean;
+  /** "Next step" entries, first in that menu on a phone. */ next?: NextStepAction[];
 }) {
   const t = useTranslations("Merge");
   const router = useRouter();
@@ -51,7 +53,7 @@ export function MergeDialog({ tenantId, contactId, contactName, preset = null, c
   }
   const counts = preview ? (["links", "consents", "tasks", "notes", "deals", "values", "activities"] as const).filter((key) => preview[key] > 0) : [];
   return <Dialog open={open} onOpenChange={change}>
-    {headerMenu && <RecordPinMenu tenantId={tenantId} kind="person" id={contactId} pinned={pinned}>
+    {headerMenu && <RecordPinMenu tenantId={tenantId} kind="person" id={contactId} pinned={pinned} next={next}>
       <DropdownMenuItem className="min-h-11 lg:hidden" onSelect={() => change(true)}><Merge aria-hidden="true" />{t("merge")}</DropdownMenuItem>
     </RecordPinMenu>}
     <DialogTrigger asChild>{compact
@@ -63,7 +65,7 @@ export function MergeDialog({ tenantId, contactId, contactName, preset = null, c
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
         <RecordPicker endpoint={`/api/workspaces/${tenantId}/contacts`} toItem={(row) => ({ id: String(row.id), label: String(row.name) })} exclude={[contactId]}
           title={t("choose")} placeholder={t("searchPeople")} emptyLabel={t("noPeopleFound")}
-          trigger={<Button className="min-h-11" type="button" variant="outline" size="sm">{preview ? t("change") : t("choose")}</Button>}
+          trigger={<Button className="min-h-11" type="button" variant="outline" size="sm" data-form-button="">{preview ? t("change") : t("choose")}</Button>}
           onSelect={(item) => { void load(item.id); }} />
         {loading && <p className="text-muted-foreground" aria-live="polite">{t("loading")}</p>}
         {preview && <div className="space-y-3" aria-live="polite">

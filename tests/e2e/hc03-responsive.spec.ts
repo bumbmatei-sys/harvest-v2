@@ -93,7 +93,8 @@ for (const viewport of [{ name: "mobile", width: 390, height: 844 }, { name: "ta
       await openDialog(trigger, "dialog"); await page.keyboard.press("Escape");
       await expect(page.getByRole("dialog")).toHaveCount(0); await expect(trigger).toBeFocused();
       const create = await openDialog(trigger, "dialog");
-      await create.getByLabel("Internal name").fill("Synthetic main screen");
+      await create.getByLabel("Name", { exact: true }).fill("Synthetic main screen");
+      await create.getByRole("button", { name: "More details" }).click();
       await create.getByLabel("Public title").fill("Synthetic local resources");
       await dialogEvidence(create, "create", "Create draft");
       await page.keyboard.press("Enter"); await expect(create).toBeHidden();
@@ -106,36 +107,36 @@ for (const viewport of [{ name: "mobile", width: 390, height: 844 }, { name: "ta
       // Main's bottom contains the lower organizer and lifecycle action groups.
       await page.getByRole("main").evaluate((node) => node.scrollTo(0, node.scrollHeight));
       for (const name of ["Preview", "Present"]) await expect(card.getByRole("link", { name, exact: true })).toBeInViewport();
-      for (const name of ["Download", "Pause", "Rotate code", "Archive"]) await expect(card.getByRole("button", { name, exact: true })).toBeInViewport();
+      for (const name of ["Download", "Pause", "Replace code", "Retire link"]) await expect(card.getByRole("button", { name, exact: true })).toBeInViewport();
       metrics.liveShell = await expectFullWidthShell(page);
       await capture(page, "owner-actions", card);
       await card.getByRole("button", { name: "Download", exact: true }).focus(); await page.keyboard.press("Enter");
       await expect(page.getByRole("menu")).toBeVisible();
       await page.keyboard.press("Escape"); await expect(card.getByRole("button", { name: "Download", exact: true })).toBeFocused();
-      const rotate = await openDialog(card.getByRole("button", { name: "Rotate code", exact: true }), "alertdialog");
-      await dialogEvidence(rotate, "rotate", "Rotate code");
+      const rotate = await openDialog(card.getByRole("button", { name: "Replace code", exact: true }), "alertdialog");
+      await dialogEvidence(rotate, "rotate", "Replace code");
       await page.keyboard.press("Enter"); await expect(rotate).toBeHidden();
-      await expect(card.getByText("Rotated once")).toBeVisible();
+      await expect(card.getByText("Replaced once")).toBeVisible();
       const memberContext = await browser.newContext({ viewport: { width: viewport.width, height: viewport.height }, colorScheme: scheme, reducedMotion: "reduce" });
       try {
         const member = await memberContext.newPage();
         const email = await signIn(member);
         expect((await page.request.put(`/api/workspaces/${tenant}/members`, { headers: { origin }, data: { email, role: "member" } })).status()).toBe(200);
         await member.goto(root);
-        await expect(member.getByText("Only owners and admins can publish, pause, rotate or archive links.")).toBeVisible();
+        await expect(member.getByText("Only owners and admins can publish, pause, replace or retire links.")).toBeVisible();
         await member.getByRole("main").evaluate((node) => node.scrollTo(0, node.scrollHeight));
         for (const name of ["Preview", "Present"]) await expect(member.getByRole("link", { name, exact: true })).toBeInViewport();
         await expect(member.getByRole("button", { name: "Download", exact: true })).toBeInViewport();
-        for (const name of ["Rotate code", "Archive", "Pause", "Change expiry"]) await expect(member.getByRole("button", { name, exact: true })).toHaveCount(0);
+        for (const name of ["Replace code", "Retire link", "Pause", "Change expiry"]) await expect(member.getByRole("button", { name, exact: true })).toHaveCount(0);
         metrics.memberShell = await expectFullWidthShell(member);
         await capture(member, "member-actions", member.getByRole("listitem").filter({ has: member.getByRole("heading", { name: "Synthetic main screen" }) }));
         const [link] = (await (await page.request.get(api)).json()).links as { id: string }[];
         expect((await member.request.post(`${api}/${link.id}/actions`, { headers: { origin }, data: { action: "archive" } })).status()).toBe(403);
       } finally { await memberContext.close(); }
-      const archive = await openDialog(card.getByRole("button", { name: "Archive", exact: true }), "alertdialog");
-      await dialogEvidence(archive, "archive", "Archive link");
+      const archive = await openDialog(card.getByRole("button", { name: "Retire link", exact: true }), "alertdialog");
+      await dialogEvidence(archive, "archive", "Retire link");
       await page.keyboard.press("Enter"); await expect(archive).toBeHidden();
-      await expect(page.getByRole("heading", { name: "Archived links" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Ended links" })).toBeVisible();
       await writeFile(join(evidence, `metrics-${suffix}.json`), `${JSON.stringify(metrics, null, 2)}\n`);
     });
   }

@@ -86,8 +86,9 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   // Before anything: every section shows, empty (founder rule, 4 Dec 2026).
   await member.goto("/account/welcome");
   const home = member.locator("[data-personal-home]");
-  await expect(home.locator("[data-home-empty=communities]")).toHaveText("No communities yet", { useInnerText: true });
-  await expect(home.locator("[data-home-empty=learning]")).toHaveText("No courses yet", { useInnerText: true });
+  await expect(home.locator("[data-home-empty=communities]")).toContainText("No communities yet");
+  await expect(home.locator("[data-home-empty=communities]").getByRole("link", { name: "Find a community" })).toBeVisible();
+  await expect(home.locator("[data-home-empty=learning]")).toContainText("No courses yet");
   if (!unifiedNavOn) await expect(home.locator("[data-home-empty=notifications]")).toHaveText("You are all caught up", { useInnerText: true });
   await audit(member, "home-empty");
   // The + is on every signed-in screen (navigation reference, 19 Dec 2026): with no community yet it still creates a reminder and a prayer.
@@ -133,7 +134,7 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   }
   // Desktop's welcome content is not drawn on a phone; its title stays for screen readers.
   await expect(member.getByRole("link", { name: "Manage my profile" })).toBeHidden();
-  await expect(member.getByRole("heading", { name: "Welcome to Harvest", level: 1 })).toHaveClass(/sr-only/);
+  await expect(member.getByRole("heading", { name: "Home", exact: true, level: 1 })).toHaveClass(/sr-only/);
   await audit(member, "home");
   // The app shell, not a guest page: no public footer line, and the Overview pages (Activity since FA-8).
   await expect(member.getByText("Resources are free. No signup required.")).toHaveCount(0);
@@ -227,7 +228,7 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   // Desktop 1440 (founder, 22 Dec 2026): the same Home inside the member shell, with the sidebar; no page of buttons.
   await member.setViewportSize({ width: 1440, height: 1000 });
   await member.goto("/account/welcome");
-  await expect(member.getByRole("heading", { name: "Welcome to Harvest", level: 1 })).toHaveCount(1);
+  await expect(member.getByRole("heading", { name: "Home", exact: true, level: 1 })).toHaveCount(1);
   if (unifiedNavOn) {
     await expect(member.locator("[data-personal-home-body]")).toBeVisible();
     await expect(member.locator('[data-slot="sidebar"]').getByRole("link", { name: "Profile", exact: true })).toBeVisible();

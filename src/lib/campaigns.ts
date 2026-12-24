@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-export const campaignTypes = ["evangelistic_crusade", "mission_trip", "conference", "local_outreach", "custom_project"] as const;
+export const campaignTypes = ["evangelistic_crusade", "mission_trip", "conference", "local_outreach", "fundraiser", "church_planting", "course_launch", "custom_project"] as const;
 export const campaignStructures = ["single", "multi", "online_hybrid"] as const;
 const optionalText = (max: number) => z.string().trim().max(max).nullish().transform((value) => value || null);
 const optionalDate = z.iso.date().nullish().transform((value) => value ?? null);

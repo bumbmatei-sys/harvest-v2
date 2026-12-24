@@ -75,13 +75,15 @@ export function getCrmReport(db: Database, userId: string, workspace: string, pe
     const completedRows = toRows(completedCells, ["completed"]), completedRelease = releaseRows(regions, completedRows);
     const openRows = toRows(openCells, ["overdue", "onTime"]), openRelease = releaseRows([0], openRows);
     const openTotal = openRows.reduce((total, row) => total + leafTotal([0], row, "n"), 0);
+    // "Fewer than 5" protects facts about other people. A member's report counts only their own tasks, so nothing in it is withheld. The ministry's
+    // report keeps the rule for every task figure: showing some and hiding others would give another person's number away.
     const report: CrmReport = {
       period, scope: ministry ? "ministry" : "own", timeZone, generatedAt: now.toISOString(), minimumGroup: 5,
       window: { start: window.start.toISOString(), end: window.end.toISOString() },
       deals: { created, won, open: shownDeal("open"), lost: shownDeal("lost"), conversionPercent: created !== null && won !== null ? percent(won, created) : null },
       tasks: {
-        completed: completedRelease.totalShown ? leafTotal(regions, completedRows[0]!, "n") : null, open: openRelease.totalShown ? openTotal : null,
-        overdue: openRelease.hidden.has("overdue") ? null : leafTotal([0], openRows[0]!, "n"), onTime: openRelease.hidden.has("onTime") ? null : leafTotal([0], openRows[1]!, "n"),
+        completed: !ministry || completedRelease.totalShown ? leafTotal(regions, completedRows[0]!, "n") : null, open: !ministry || openRelease.totalShown ? openTotal : null,
+        overdue: ministry && openRelease.hidden.has("overdue") ? null : leafTotal([0], openRows[0]!, "n"), onTime: ministry && openRelease.hidden.has("onTime") ? null : leafTotal([0], openRows[1]!, "n"),
       },
     };
     if (!ministry) return report;

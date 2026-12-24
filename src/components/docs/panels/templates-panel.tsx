@@ -1,7 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { MoreHorizontal, Search } from "lucide-react";
+import { MoreHorizontal, Search, Plus } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -68,7 +68,8 @@ export function TemplatesPanel({ tenantId, docId, pageId, canEdit, pageVersion, 
   }
   async function remove(row: TemplateRow) { const r = await call("DELETE", `/../templates/${row.id}`); if (!r.ok) setError(r.error); void load(); }
   const mine = rows.filter((r) => !r.builtin), starters = rows.filter((r) => r.builtin);
-  const section = (title: string, list: TemplateRow[], emptyText?: string) => <section className="px-4 py-3" aria-label={title}><h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{title}</h3>
+  const section = (title: string, list: TemplateRow[], emptyText?: string, lead?: React.ReactNode) => <section className="px-4 py-3" aria-label={title}><h3 className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">{title}</h3>
+    {lead}
     {list.length === 0 ? (emptyText && <p className="py-2 text-center text-sm text-muted-foreground">{emptyText}</p>) : <ul className="space-y-2">{list.map((r) => <li key={r.id} className="flex items-center gap-3 rounded-lg border p-2" data-template={r.id}>
       <Illustration name={templateCover[r.category] ?? "coverBlank"} size="sm" className="size-11" />
       <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{r.name}</span><span className="block truncate text-xs text-muted-foreground">{r.pages > 1 ? t("templateMeta", { by: r.builtin ? t("byHarvest") : t("byPerson", { name: r.authorName ?? "" }), pages: t("pageCount", { count: r.pages }) }) : r.builtin ? t("byHarvest") : t("byPerson", { name: r.authorName ?? "" })}</span></span>
@@ -84,7 +85,9 @@ export function TemplatesPanel({ tenantId, docId, pageId, canEdit, pageVersion, 
     </div>
     {error && <div className="px-4 pt-3"><Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert></div>}
     {category !== "mine" && section(t("starterTemplates"), starters)}
-    {(category === "all" || category === "mine" || mine.length > 0) && section(t("myMinistry"), mine, t("noMinistryTemplates"))}
+    {(category === "all" || category === "mine" || mine.length > 0) && section(t("myMinistry"), mine, canEdit ? t("noMinistryTemplates") : t("templatesNeedEditor"),
+      // A picker never ends in "none yet": "New template" is the first row, saving this document as one.
+      canEdit && <Button type="button" variant="outline" className="mb-2 min-h-11 w-full justify-start" data-create-new="" onClick={() => { onSave(); openSave("save", rows); }}><Plus aria-hidden="true" />{t("newTemplate")}</Button>)}
     <ConfirmDialog open={confirm !== null} onOpenChange={(o) => !o && setConfirm(null)} tone="neutral" title={t("replaceTitle")} description={t("replaceBody")} confirmLabel={t("replaceThisPage")} cancelLabel={t("cancel")}
       onConfirm={async () => { if (confirm) await apply(confirm, "replace_page"); }} />
   </PanelShell>;

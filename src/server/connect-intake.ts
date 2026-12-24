@@ -4,7 +4,7 @@ import { and, desc, eq, isNull, max, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, campaigns, forms, formVersions, privacyNoticeVersions } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
-import { intakeDefinition, intakeRights, intakeSetup, intakeSubmission, type IntakeManifest } from "../lib/connect-intake";
+import { intakeDefinition, intakeDraft, intakeRights, intakeSetup, intakeSubmission, type IntakeManifest } from "../lib/connect-intake";
 import { normalizeShortCode, publicCodePattern } from "../lib/connect-links";
 import { message } from "../i18n/messages";
 import { syntheticIntakeEnabled } from "./connect-intake-mode";
@@ -119,8 +119,24 @@ export async function listIntakeForms(db: Database, userId: string, workspace: s
     return tx.select({ id: formVersions.id, formId: forms.id, name: forms.name, version: formVersions.version, status: formVersions.status,
       definition: formVersions.definition, purposes: formVersions.offeredPurposes, notice: privacyNoticeVersions.body, retentionDays: formVersions.pendingRetentionDays })
       .from(formVersions).innerJoin(forms,and(eq(forms.tenantId,formVersions.tenantId),eq(forms.id,formVersions.formId)))
-      .innerJoin(privacyNoticeVersions,and(eq(privacyNoticeVersions.tenantId,formVersions.tenantId),eq(privacyNoticeVersions.id,formVersions.noticeVersionId)))
+      .leftJoin(privacyNoticeVersions,and(eq(privacyNoticeVersions.tenantId,formVersions.tenantId),eq(privacyNoticeVersions.id,formVersions.noticeVersionId)))
       .where(and(eq(formVersions.tenantId,tenantId),isNull(forms.archivedAt),sql`${formVersions.definition}->>'kind' in ('connect-intake-v1','connect-intake-v2')`)).orderBy(desc(formVersions.createdAt)).limit(100);
+  });
+}
+/**
+ * A form made from the link picker: a name and a ready template, saved as a draft. It has no privacy notice, so it can collect nothing: the database
+ * publishes a link only with a published version, and going live still runs through publishIntakeForm (notice, publish rights, intake switch).
+ */
+export async function createIntakeDraft(db: Database, userId: string, workspace: string, campaign: string, raw: unknown) {
+  const input = intakeDraft.parse(raw);
+  return withTenant(db,userId,uuidInput.parse(workspace),"connect:publish",async(tx,tenantId) => {
+    const [parent] = await tx.select({ id: campaigns.id }).from(campaigns).where(and(eq(campaigns.tenantId,tenantId),eq(campaigns.id,uuidInput.parse(campaign)),isNull(campaigns.archivedAt)));
+    if (!parent) throw unavailable();
+    const [form] = await tx.insert(forms).values({ tenantId, name: input.name, createdBy: userId }).returning({ id: forms.id });
+    const [created] = await tx.insert(formVersions).values({ tenantId, formId: form.id, version: 1, createdBy: userId,
+      definition: { kind: "connect-intake-v2", syntheticOnly: true, preferredName: true, followUpChannel: "email" } }).returning({ id: formVersions.id });
+    await tx.insert(auditLogs).values({ tenantId,actorId:userId,action:"connect.form.create",targetId:created.id });
+    return { id: created.id, formId: form.id };
   });
 }
 export async function publishIntakeForm(db: Database, userId: string, workspace: string, campaign: string, raw: unknown) {
@@ -137,11 +153,15 @@ export async function publishIntakeForm(db: Database, userId: string, workspace:
       const [created] = await tx.insert(forms).values({ tenantId, name: input.name, createdBy: userId }).returning({ id: forms.id });formId=created.id;
     }
     const [{ latest }] = await tx.select({ latest: max(formVersions.version) }).from(formVersions).where(and(eq(formVersions.tenantId,tenantId),eq(formVersions.formId,formId)));
-    const version = (latest ?? 0)+1;
+    // A draft made from the link picker is published in place: links already hold its id.
+    const [draft] = await tx.select({ id: formVersions.id, version: formVersions.version }).from(formVersions)
+      .where(and(eq(formVersions.tenantId,tenantId),eq(formVersions.formId,formId),eq(formVersions.status,"draft")));
+    const version = draft?.version ?? (latest ?? 0)+1;
     const [notice] = await tx.insert(privacyNoticeVersions).values({ tenantId,noticeKey:`hc05-${formId}`,version,locale:"en",
       body:`Synthetic test notice: ${input.notice}${input.definition.kind === "connect-intake-v3" ? " After your verified account claim, your name and verified email are automatically added to this organizer’s contact list. Newsletter and follow-up choices remain separate; a contact record grants no messaging permission, membership or enrollment." : ""}`,bodySha256:"0".repeat(64),createdBy:userId }).returning({id:privacyNoticeVersions.id});
-    const [created] = await tx.insert(formVersions).values({ tenantId,formId,version,definition:input.definition,offeredPurposes:input.purposes,
-      noticeVersionId:notice.id,pendingRetentionDays:input.retentionDays,createdBy:userId }).returning({id:formVersions.id});
+    const fields = { definition: input.definition, offeredPurposes: input.purposes, noticeVersionId: notice.id, pendingRetentionDays: input.retentionDays };
+    const [created] = draft ? await tx.update(formVersions).set(fields).where(and(eq(formVersions.tenantId,tenantId),eq(formVersions.id,draft.id))).returning({id:formVersions.id})
+      : await tx.insert(formVersions).values({ tenantId,formId,version,createdBy:userId,...fields }).returning({id:formVersions.id});
     await tx.update(formVersions).set({status:"published",publishedBy:userId}).where(and(eq(formVersions.tenantId,tenantId),eq(formVersions.id,created.id)));
     await tx.insert(auditLogs).values({tenantId,actorId:userId,action:"connect.form.publish",targetId:created.id});
     return { id:created.id, version };

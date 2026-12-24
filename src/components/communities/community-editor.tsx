@@ -29,13 +29,14 @@ import { ChatChannelsEditor, type ChatSettings } from "@/components/communities/
 import { ForumCategoriesEditor, type ForumCategory } from "@/components/communities/forum-categories-editor";
 import { CommunityInvites, type CommunityInvite } from "@/components/communities/community-invites";
 import { CommunityShelfEditor, type ShelfOption } from "@/components/communities/community-shelf-editor";
-import { CommunityLiveStep, type LiveStepEvent } from "@/components/communities/live/community-live-step";
 import { EventCoverPicker, type CoverChange } from "@/components/events/event-cover-picker";
 import { useEventCoverUrl } from "@/components/events/use-event-cover-url";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { MemberInviteSetting } from "@/components/communities/member-invite-setting";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SearchableSelect } from "@/components/searchable-select";
+import { NameSheet } from "@/components/quick-create/name-sheet";
+import { forumLimits } from "@/lib/forum";
 import { QuestionListEditor } from "@/components/forms/question-list-editor";
 import { RulesListEditor } from "@/components/communities/rules-list-editor";
 import { CommunityApplications, type ApplicationQueue } from "@/components/communities/community-applications";
@@ -70,12 +71,14 @@ const fieldParts: Partial<Record<CommunityField, CommunityPart>> = { description
 /** A choice as drawn: its name, and under it what it means. */
 const Named = ({ title, sub }: { title: string; sub: string }) => <span className="min-w-0 flex-1 py-2"><span className="block text-[15px] leading-snug">{title}</span><span className="block text-[13px] leading-snug text-muted-foreground">{sub}</span></span>;
 
-function Row({ part, icon, tone, title, sub, onOpen }: { part: CommunityPart; icon: LucideIcon; tone: PhoneTone; title: string; sub: string; onOpen: (part: CommunityPart) => void }) {
-  return <button type="button" onClick={() => onOpen(part)} data-editor-row={part} className="flex min-h-14 w-full items-center gap-3 border-b border-[var(--hv-row-line)] py-2 text-start outline-none last:border-b-0 focus-visible:ring-[3px] focus-visible:ring-ring/50">
-    <AppTile app={{ icon, tone }} className="size-9" />
+/** A row opens its drawer; with `href` it is a link to the page that does the work (the ministry's Livestream page). */
+function Row({ part, icon, tone, title, sub, href, onOpen }: { part: CommunityPart; icon: LucideIcon; tone: PhoneTone; title: string; sub: string; href?: string; onOpen: (part: CommunityPart) => void }) {
+  const look = "flex min-h-14 w-full items-center gap-3 border-b border-[var(--hv-row-line)] py-2 text-start outline-none last:border-b-0 focus-visible:ring-[3px] focus-visible:ring-ring/50";
+  const inside = <><AppTile app={{ icon, tone }} className="size-9" />
     <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{title}</span><span className="block truncate text-[13px] text-muted-foreground">{sub}</span></span>
-    <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
-  </button>;
+    <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" /></>;
+  return href ? <Link href={href} prefetch={false} data-editor-row={part} className={look}>{inside}</Link>
+    : <button type="button" onClick={() => onOpen(part)} data-editor-row={part} className={look}>{inside}</button>;
 }
 const card = "rounded-[20px] bg-card px-3 shadow-soft";
 /** One choice of a list, as drawn: the name, and its mark at the end. */
@@ -106,10 +109,13 @@ export function CommunityEditor({ initial, members, invites, applications, categ
   /** C13/C16: the Classroom and Products step (free catalogue gate); absent, the step stays "Coming soon". */
   shelf?: { tenantId: string; items: ShelfOption[]; writable: boolean } | null;
   /** Community Live L2: the community's streams while the Live gate is on; absent, the Live step is left out. */
-  live?: { events: LiveStepEvent[]; writable: boolean; notesTenant?: string | null } | null; endpoint: string; listHref: string; host: string; writable: boolean;
+  live?: { /** The ministry's Livestream page, where streams are set up. */ href: string } | null; endpoint: string; listHref: string; host: string; writable: boolean;
   /** The ministry id when unified Discover is open (non-production gate): the opt-in becomes the shared List in Discover card. Absent, the original checkbox stays. */
   discoverTenant?: string; discoverListing?: OwnListing }) {
   const t = useTranslations("CommunityEditor"), screens = useTranslations("CommunityScreens"), app = useTranslations("Builder"), request = useCrmRequest(), router = useRouter();
+  // Categories made from the intro picker, until the server list includes them.
+  const [madeCategories, setMadeCategories] = useState<ForumCategory[]>([]), [newCategory, setNewCategory] = useState<string | null>(null);
+  const allCategories = [...categories, ...madeCategories.filter((made) => !categories.some((c) => c.id === made.id))];
   const [data, setData] = useState(initial), [fields, setFields] = useState(() => fieldsOf(initial));
   const [open, setOpen] = useState<CommunityPart | "pictures" | "preview" | null>(null);
   const [history, setHistory] = useState<{ past: Fields[]; future: Fields[] }>({ past: [], future: [] }), typed = useRef({ key: "", at: 0 });
@@ -173,6 +179,12 @@ export function CommunityEditor({ initial, members, invites, applications, categ
   }
 
   function fail(result: { status: number; error: string }) { setConflict(result.status === 409); setError(result.error); }
+  async function createCategory(name: string) {
+    const result = await request<ForumCategory>(`${endpoint}/categories`, { method: "POST", body: { name, emoji: null, hostsOnly: false } });
+    if (!result.ok) return result.error;
+    setMadeCategories((list) => [...list, result.data]);
+    set("introCategoryId", result.data.id);
+  }
   // The saved row is kept beside what is on the screen; the screen is never written over.
   const latest = useRef(initial);
   useEffect(() => { latest.current = data; }, [data]);
@@ -214,16 +226,15 @@ export function CommunityEditor({ initial, members, invites, applications, categ
   // The drawers with their own lists save at once; the rows read them again when the drawer closes. While they are being read, `?step=` is left alone:
   // changing the address under a refresh makes the router load the whole page again.
   const [refreshing, startRefresh] = useTransition();
-  const close = () => { if (open === "channels" || open === "members" || open === "live" || open === "products") startRefresh(() => router.refresh()); setOpen(null); };
+  const close = () => { if (open === "channels" || open === "members" || open === "products") startRefresh(() => router.refresh()); setOpen(null); };
   const partIds: CommunityPart[] = ["about", "join", "before", "channels", "members", ...(live ? ["live" as const] : []), ...(shelf ? ["products" as const] : []), "welcome", "safety"];
-  useStepParam({ steps: [...partIds, ...Object.keys(oldNames)].map((id) => ({ id })), current: !refreshing && open && open !== "pictures" && open !== "preview" ? open : "", onStep: (id) => setOpen(oldNames[id] ?? id as CommunityPart), focus: () => {} });
+  useStepParam({ steps: [...partIds.filter((part) => part !== "live"), ...Object.keys(oldNames)].map((id) => ({ id })), current: !refreshing && open && open !== "pictures" && open !== "preview" ? open : "", onStep: (id) => setOpen(oldNames[id] ?? id as CommunityPart), focus: () => {} });
 
   const published = data.status === "published";
   const openPage = published ? { href: `/communities/${data.slug}`, label: t("openPage") } : undefined;
   const stateLine = [t(`status.${data.status}`), autosave.failed || error ? t("one.notSaved") : autosave.saving || (dirty && !published) || (busy && dirty) ? t("saving") : dirty ? t("one.unsaved") : t("one.saved")].join(", ");
   const admissions = admissionKeys.filter((key) => fields[key]).map((key) => t(`one.ways.${key}`));
   const waiting = applications?.applications.filter((row) => row.status === "pending").length ?? 0;
-  const next = live?.events.find((event) => event.state !== "ended");
   const linked = shelf?.items.filter((item) => item.linked) ?? [];
   const questionCount = cleanQuestions(fields.joinQuestions).filter((q) => q.label).length, ruleCount = cleanRules(fields.rulesList).length;
   const subs: Record<CommunityPart, string> = {
@@ -232,7 +243,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
     before: questionCount || ruleCount ? t("one.beforeSub", { questions: questionCount, rules: ruleCount }) : t("one.nothing"),
     channels: t("one.channelsSub", { posts: categories.length, chat: chat?.channels.filter((channel) => !channel.archived).length ?? 0 }),
     members: writable ? t("one.membersSub", { people: members.filter((m) => m.status === "active").length, waiting }) : t("one.managersOnly"),
-    live: next ? next.title : t("one.noStream"),
+    live: t("openLivestream"),
     products: linked.length ? t("one.shelfSub", { count: linked.length }) : t("one.nothing"),
     welcome: fields.welcomeMessage?.trim() || t("one.noWelcome"),
     safety: fields.holdFirstPosts ? t("one.holds") : t("one.postsNow"),
@@ -241,7 +252,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
     live: t("one.live"), products: t("one.products"), welcome: t("previewWelcome"), safety: t("one.safety") };
   const looks: Record<CommunityPart, [LucideIcon, PhoneTone]> = { about: [Info, "blue"], join: [Users, "blue"], before: [CircleHelp, "violet"], channels: [Hash, "green"], members: [UserRound, "orange"],
     live: [Radio, "rose"], products: [Package, "teal"], welcome: [Smile, "violet"], safety: [ShieldCheck, "green"] };
-  const row = (part: CommunityPart) => <Row key={part} part={part} icon={looks[part][0]} tone={looks[part][1]} title={titles[part]} sub={subs[part]} onOpen={openRow} />;
+  const row = (part: CommunityPart) => <Row key={part} part={part} icon={looks[part][0]} tone={looks[part][1]} title={titles[part]} sub={subs[part]} href={part === "live" ? live?.href : undefined} onOpen={openRow} />;
 
   const menu = <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
     <DropdownMenuContent align="end" className="w-52">
@@ -349,7 +360,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
               <RadioGroup value={fields.forumPosting ?? "everyone"} onValueChange={(value) => set("forumPosting", value as NonNullable<Fields["forumPosting"]>)} disabled={!writable} className={cn(card, "gap-0")} aria-label={t("forumPosting")}>
                 {(["everyone", "hosts"] as const).map((value) => <Label key={value} htmlFor={`community-forum-posting-${value}`} className={choice}><span className="flex-1">{t(`forumPostingValues.${value}`)}</span><RadioGroupItem id={`community-forum-posting-${value}`} value={value} /></Label>)}
               </RadioGroup></fieldset>
-            <ForumCategoriesEditor endpoint={endpoint} initial={categories} writable={writable} title={t("forumCategories")} />
+            <ForumCategoriesEditor endpoint={endpoint} initial={allCategories} writable={writable} title={t("forumCategories")} />
             {chat && <div className="space-y-2"><h3 className={heading}>{t("chatChannels")}</h3><ChatChannelsEditor slug={data.slug} initial={chat} members={members} /></div>}
           </>}
           {drawer === "members" && (!writable ? <p className="text-sm text-muted-foreground">{t("membersManagersOnly")}</p> : <>
@@ -359,16 +370,17 @@ export function CommunityEditor({ initial, members, invites, applications, categ
                 profileHref: published && member.status === "active" ? `/communities/${data.slug}/members/${encodeURIComponent(member.userId)}` : undefined }))} />} />
             {applications && (fields.allowApply || applications.applications.length > 0) && <CommunityApplications endpoint={endpoint} initial={applications} />}
           </>)}
-          {drawer === "live" && live && <CommunityLiveStep slug={data.slug} initial={live.events} writable={live.writable} notesTenant={live.notesTenant ?? null} />}
           {drawer === "products" && shelf && <CommunityShelfEditor tenantId={shelf.tenantId} communityId={data.id} initial={shelf.items} writable={shelf.writable} />}
           {drawer === "welcome" && <>
             <Field><FieldLabel htmlFor="community-welcome">{t("welcomeMessage")}</FieldLabel>
               <Textarea id="community-welcome" rows={4} value={fields.welcomeMessage ?? ""} maxLength={1000} disabled={!writable} onChange={(e) => set("welcomeMessage", e.target.value)} /></Field>
             <Field><FieldLabel htmlFor="community-intro-category">{t("introCategory")}</FieldLabel>
-              <Select value={fields.introCategoryId ?? "none"} disabled={!writable} onValueChange={(value) => set("introCategoryId", value === "none" ? null : value)}>
-                <SelectTrigger id="community-intro-category" className="min-h-12 w-full"><SelectValue /></SelectTrigger>
-                <SelectContent><SelectItem value="none">{t("noIntroCategory")}</SelectItem>{categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.emoji ? `${c.emoji} ` : ""}{c.name}</SelectItem>)}</SelectContent>
-              </Select></Field>
+              <SearchableSelect id="community-intro-category" className={cn("min-h-12 w-full", !writable && "pointer-events-none opacity-50")} value={fields.introCategoryId ?? undefined}
+                onChange={(value) => set("introCategoryId", value ?? null)} options={allCategories.map((c) => ({ value: c.id, label: c.emoji ? `${c.emoji} ${c.name}` : c.name }))}
+                allLabel={t("noIntroCategory")} placeholder={t("noIntroCategory")} searchLabel={t("searchCategories")} emptyLabel={t("noCategoryMatch")}
+                createNew={writable ? { label: t("newCategory"), onSelect: (name) => setNewCategory(name) } : undefined} />
+              <NameSheet open={newCategory !== null} onOpenChange={(next_) => !next_ && setNewCategory(null)} title={t("newCategory")} label={t("categoryName")}
+                initial={newCategory ?? ""} maxLength={forumLimits.categoryName} submitLabel={t("createCategory")} onSubmit={createCategory} /></Field>
           </>}
           {drawer === "safety" && <>
             <Label htmlFor="community-hold-first" className={cn(choice, card)}><span className="flex-1">{t("holdFirstPosts")}</span>
