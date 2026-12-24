@@ -81,9 +81,11 @@ test("Connect on phones: QR & links, link detail, Responses, response detail and
       const box = (await form.boundingBox())!;
       expect(box.width).toBeGreaterThanOrEqual(width - 1);
       // Only the field where a mistake shows to visitors explains itself; the close button is round.
-      await expect(form.getByText("Shown above the welcome", { exact: false })).toBeVisible();
+      // That field is the public title, folded under "More details".
+      await form.getByRole("button", { name: "More details" }).click();
+      await expect(form.getByText("Shown on the public page", { exact: false })).toBeVisible();
       await expect(form.getByText("For your team only", { exact: false })).toBeHidden();
-      expect(await form.locator(":scope > [data-slot=dialog-close]").evaluate((button) => parseFloat(getComputedStyle(button).borderTopLeftRadius))).toBeGreaterThan(20);
+      expect(await form.locator("[data-sheet-dismiss]").evaluate((button) => parseFloat(getComputedStyle(button).borderTopLeftRadius))).toBeGreaterThan(20);
       await checkScreen(page, "link-new");
       await form.locator("[data-sheet-dismiss]").click();
       await expect(form).toHaveCount(0);
