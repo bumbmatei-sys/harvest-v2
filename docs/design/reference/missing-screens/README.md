@@ -7,6 +7,7 @@ Drawings (sample data, phone, `?theme=dark` for dark):
 - `screens-1.html?s=` `team`, `add`, `person` (a project's team), `edit` (a project's details), `answers`, `answer` (form answers), `shift`, `cancel` (cancel a volunteer shift)
 - `screens-2.html?s=` `reports`, `report` (reported private messages), `show` (event in communities), `cancelled` (public page of a cancelled event), `join` (online event), `unsub`, `done` (stop newsletter emails), `requests`, `request` (privacy requests)
 - `screens-3.html?s=` `event` (my registration with the check-in code), `wait` (waiting list on a public event), `lists`, `list`, `board` (task lists and the board), `approve` (send a social post for approval), `pledges`, `givers`, `notif` (personal notifications), `blocked`, `devices`
+- `computer.html?s=` `news`, `vol`, `money` (newsletter list, volunteers and gifts at 1440 in the new look), `note`, `labels` (team notes and labels in the social inbox, phone)
 
 Rules the drawings do not show:
 
