@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { openAccountMenu } from "./helpers/account-menu";
 import { expect, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 
@@ -238,12 +239,11 @@ test("free app: Back from Settings stays in the app, whether it opened as a page
   await page.goto("/account/welcome");
   await page.getByRole("button", { name: "Skip" }).click();
   await page.getByRole("button", { name: "Explore on my own" }).click();
-  await expect(page.locator("[data-free-account]").first()).toBeVisible();
+  await expect(page.locator("[data-free-phone-header] [data-phone-identity]").first()).toBeVisible();
   await page.goto("/discover");
   await page.goto("/account/welcome");
   // The account sheet's Settings row opens the pop-up over Home: one Back closes it, the next one leaves.
-  await page.locator("[data-free-account]").first().click();
-  await page.getByRole("dialog").getByRole("button", { name: /^Settings/ }).click();
+  await (await openAccountMenu(page)).getByRole("button", { name: /^Settings/ }).click();
   await expect(page.getByRole("dialog", { name: "Settings", exact: true })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("dialog")).toHaveCount(0);
