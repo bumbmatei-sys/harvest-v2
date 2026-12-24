@@ -173,7 +173,10 @@ export function itemLimit(connection: Pick<ConnectionView, "mediaCapabilities">,
 }
 export { mediaKind, mediaRulesFor };
 
-/** Restores the editor from a stored document. Attachments come back as placeholders: the draft stores file ids, not names or previews. */
+/**
+ * Restores the editor from a stored document. Attachments come back as placeholders: the draft stores file ids only, and `showDraftFiles` fills in
+ * what the files are once they are read.
+ */
 export function stateFromDocument(document: ComposerInput, connections: readonly (Caps & { id: string })[] = []): ComposerState {
   const attachments: Attachment[] = [];
   const restore = (item: ComposerAttachment) => {
@@ -217,4 +220,14 @@ export function stateFromDocument(document: ComposerInput, connections: readonly
     state.destinations[platform] = { ...own, options: { ...own.options, ...options } };
   }
   return state;
+}
+
+/** A reopened draft's files get their name, type and picture. One that was not sent back (it is gone) stays the plain placeholder. */
+export function showDraftFiles(state: ComposerState, found: readonly { id: string; name: string; mime: string; size: number; url: string; width?: number; height?: number; durationMs?: number }[]): ComposerState {
+  const byId = new Map(found.map((file) => [file.id, file]));
+  return { ...state, attachments: state.attachments.map((item) => {
+    const file = item.previewUrl === null && item.fileId ? byId.get(item.fileId) : undefined;
+    return file ? { ...item, name: file.name, mime: file.mime, size: file.size, kind: mediaKind(file.mime), previewUrl: file.url,
+      width: file.width, height: file.height, durationMs: file.durationMs } : item;
+  }) };
 }

@@ -77,7 +77,7 @@ test("on a computer: a moved post keeps its pictures, Undo brings the order back
   await expect(rows).toHaveCount(2);
   await page.getByTestId("composer-preview").getByRole("radio", { name: "X", exact: true }).click();
   await page.getByTestId("version-line").getByRole("button", { name: "Write its own text" }).click();
-  await rows.nth(1).getByRole("button", { name: /^Remove Attachment/ }).click();
+  await rows.nth(1).getByRole("button", { name: "Remove second.png" }).click();
   await expect(rows.nth(1).getByTestId("phone-media-item")).toHaveCount(0);
   await save(page);
   const document = await read(own);
@@ -105,7 +105,7 @@ test("on a phone: a network's own pictures belong to it alone", async ({ page })
   await expect(composer.getByRole("button", { name: "Remove third.png" })).toBeVisible();
   await expect(page.getByText("Wait for uploads to finish.")).toHaveCount(0);
   // Off with the shared picture, on this network only.
-  await composer.getByRole("button", { name: /^Remove Attachment 1/ }).first().click();
+  await composer.getByRole("button", { name: "Remove first.png" }).first().click();
   await composer.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("menuitem", { name: "Save draft" }).click();
   await expect.poll(async () => (await read(id)).variants.twitter?.media?.map((item: { fileId: string }) => item.fileId)).toEqual([c]);
