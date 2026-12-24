@@ -3,10 +3,12 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Archive, ArchiveRestore, ArrowLeft, Check, ChevronRight, Ellipsis, Pin, PinOff, SlidersHorizontal, UsersRound } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, Check, ChevronRight, Ellipsis, Pin, PinOff, Plus, SlidersHorizontal, UsersRound } from "lucide-react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useHomePin } from "@/components/home/use-home-pin";
 import { openProjectTab } from "@/components/campaigns/project-tabs";
+import { NextStep, NextStepForm } from "@/components/next-step/next-step";
+import type { NextStepAction } from "@/lib/next-step";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { ShellHeaderPortal } from "@/components/shell-header-slot";
@@ -28,10 +30,11 @@ type Step = "menu" | "status" | "tools" | "archive";
  * Tools, View team, pin, Archive or Restore and Back to projects. From 1024px it is a menu, and Tools opens as a centred dialog. Changing status only
  * flips the campaign's state; nothing is published or sent, and a project without its place, dates and time zone is refused with the server's message.
  */
-export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, canArchive, archived, teamEnabled, tools, usedTools, canChangeTools, backHref, pinned }: {
+export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, canArchive, archived, teamEnabled, tools, usedTools, canChangeTools, backHref, pinned, next = [] }: {
   tenantId: string; campaignId: string; status: "draft" | "active"; canChangeStatus: boolean; canArchive: boolean; archived: boolean; teamEnabled: boolean;
-  tools: string[] | null; /** Tools that already hold something: shown whatever the list says. */ usedTools: string[]; canChangeTools: boolean; backHref: string; pinned: boolean;
+  tools: string[] | null; /** Tools that already hold something: shown whatever the list says. */ usedTools: string[]; canChangeTools: boolean; backHref: string; pinned: boolean; /** "Next step" entries: a button beside ••• on a computer, first in the drawer on a phone. */ next?: NextStepAction[];
 }) {
+  const n = useTranslations("NextStep"), [stepping, setStepping] = useState<NextStepAction | null>(null);
   const t = useTranslations("CampaignProject"), c = useTranslations("Campaigns"), a = useTranslations("CampaignWizard.activate"), m = useTranslations("CampaignWizard.modules"), request = useRequest(), router = useRouter();
   const [open, setOpen] = useState(false), [step, setStep] = useState<Step>("menu"), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   const desktop = useMediaQuery("(min-width: 1024px)");
@@ -60,6 +63,8 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
     <PhoneSheetContent fit title={t(step === "menu" ? "options" : step === "status" ? "statusSheet" : step === "tools" ? "tools" : "archive")} closeLabel={t("close")} className="overflow-y-auto" data-project-sheet="">
       {step === "menu" ? <ItemGroup>
         {problem}
+        {next.map((action) => !("href" in action) && <div key={action.label} role="listitem"><Item size="sm" asChild><button type="button" className="min-h-11 w-full text-start" data-project-next={action.label} onClick={() => { setOpen(false); setStepping(action); }}>
+          <ItemContent><ItemTitle>{n(`actions.${action.label}`)}</ItemTitle></ItemContent><ItemActions><Plus className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions></button></Item></div>)}
         {canChangeStatus && <div role="listitem"><Item size="sm" asChild><button type="button" className="w-full text-start" onClick={() => setStep("status")}>
           <ItemContent><ItemTitle>{t("changeStatus")}</ItemTitle><ItemDescription>{c(`statuses.${status}`)}</ItemDescription></ItemContent>{chevron}</button></Item></div>}
         {canChangeTools && <div role="listitem"><Item size="sm" asChild><button type="button" className="w-full text-start" onClick={editTools}>
@@ -91,7 +96,7 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
     </PhoneSheetContent>
   </PhoneSheet>;
   if (desktop) return <>
-    <ShellHeaderPortal><DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="ms-auto size-9 rounded-full" aria-label={t("options")} data-project-options=""><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
+    <ShellHeaderPortal><div className="ms-auto flex items-center gap-2"><NextStep tenantId={tenantId} actions={next} className="h-9 min-h-9" /><DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-9 rounded-full" aria-label={t("options")} data-project-options=""><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56" data-project-menu="">
         {canChangeStatus && <><DropdownMenuLabel>{t("changeStatus")}</DropdownMenuLabel>
           {(["draft", "active"] as const).map((value) => <DropdownMenuItem key={value} disabled={busy} onSelect={() => void choose(value, fail)}><Check aria-hidden="true" className={value === status ? undefined : "invisible"} />{c(`statuses.${value}`)}</DropdownMenuItem>)}
@@ -103,7 +108,7 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
           ? <DropdownMenuItem disabled={busy} onSelect={() => void setArchived(false, fail)}><ArchiveRestore aria-hidden="true" />{t("restore")}</DropdownMenuItem>
           : <DropdownMenuItem onSelect={() => setConfirming(true)}><Archive aria-hidden="true" />{t("archive")}</DropdownMenuItem>)}
         <DropdownMenuItem asChild><Link href={backHref}><ArrowLeft aria-hidden="true" />{t("backToProjects")}</Link></DropdownMenuItem>
-      </DropdownMenuContent></DropdownMenu></ShellHeaderPortal>
+      </DropdownMenuContent></DropdownMenu></div></ShellHeaderPortal>
     {sheet}
     <ConfirmDialog tone="neutral" open={confirming} onOpenChange={setConfirming} title={t("archive")} description={t("archiveConsequence")} cancelLabel={t("cancel")} confirmLabel={t("archive")}
       onConfirm={async () => { let failure = ""; await setArchived(true, (message) => { failure = message; }); return failure || undefined; }} />
@@ -112,5 +117,6 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
     {/* The shared round header button, so the header keeps its height when the button arrives. */}
     <ShellHeaderPortal><div className="ms-auto flex shrink-0"><PhoneRoundButton label={t("options")} data-project-options="" onClick={show}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></div></ShellHeaderPortal>
     {sheet}
+    {stepping && <NextStepForm tenantId={tenantId} action={stepping} onClose={() => setStepping(null)} />}
   </>;
 }

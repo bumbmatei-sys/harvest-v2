@@ -19,7 +19,7 @@ export type DraftView = {
   startDate: string | null; endDate: string | null; timeZone: string | null; structure: Structure | null; departments: string[]; modules: string[];
   budget: { currency: string; estimatedBudgetMinor: number | null; fundraisingEnabled: boolean; fundraisingGoalMinor: number | null; onlineDonations: boolean };
   outreach: { registration: boolean; qrResponse: boolean; accountInvites: boolean; communityDiscovery: boolean; followUp: boolean; churchReferrals: boolean };
-  assignments: { userId: string; department: string; role: string }[]; invitations: InvitationView[]; issues: Issue[]; ready: boolean; campaignId: string | null; coverFileId: string | null;
+  assignments: { userId: string; department: string; role: string }[]; invitations: InvitationView[]; issues: Issue[]; ready: boolean; campaignId: string | null; coverFileId: string | null; /** Tasks the plan still has room for; null or absent when nothing limits it. */ taskRoom?: number | null;
 };
 
 /** The steps this screen edits so far (the others are listed in the shell but not yet available). */

@@ -187,6 +187,16 @@ export async function campaignIncome(tx: Transaction, tenantId: string, campaign
   return result.rows[0].cents;
 }
 
+/** A project's gifts, one total per currency that has any: currencies are never added up or converted. */
+export async function campaignIncomeByCurrency(tx: Transaction, tenantId: string, campaignId: string) {
+  const result = await tx.execute<{ currency: string; cents: string }>(sql`
+    select currency, sum(amount_cents)::text as cents
+    from (${filteredLedger(tenantId, { campaignId, type: "income" })}) entries
+    group by currency order by currency
+  `);
+  return result.rows.map((row) => ({ currency: row.currency, raisedCents: row.cents }));
+}
+
 const rowColumns = sql`id, entry_type as type, kind, entry_date::text as date, category, "campaignId", "fundraisingId",
   "correctionOf", currency, amount_cents::text as "amountCents", note, version, to_jsonb("voidedAt") as "voidedAt", to_jsonb(recorded_at) as "createdAt"`;
 const ledgerOrder = sql`entry_date desc, entry_type, id`;

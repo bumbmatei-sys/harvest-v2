@@ -383,6 +383,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/follow-up` | GET, PATCH | GET, PATCH |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/links` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/overview` | GET | GET |
+| `/api/workspaces/[tenantId]/campaigns/[campaignId]/report` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/status` | POST | POST |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/summary` | GET | GET |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/team` | GET, POST | GET, POST |

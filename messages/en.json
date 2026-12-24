@@ -10794,8 +10794,8 @@
       "noDepartments": "No departments included.",
       "noTools": "No tools enabled.",
       "notAvailable": "Not available yet.",
-      "nothingPublished": "Creating the project publishes nothing and sends nothing.",
-      "finish": "Finish — Create Project",
+      "nothingPublished": "Nothing is published or sent yet.",
+      "finish": "Create project",
       "finishing": "Creating…",
       "created": "Project created.",
       "failed": "The project could not be created. Nothing was published.",
@@ -10806,7 +10806,10 @@
       "goal": "Fundraising goal",
       "online": "Online donations",
       "yes": "Yes",
-      "no": "No"
+      "no": "No",
+      "starters": "Start with these",
+      "starterRoom": "{tasks, plural, one {# task} other {# tasks}}, {room} left in your plan",
+      "milestoneIn": "Milestone · {department}"
     },
     "checklist": {
       "title": "Setup checklist",
@@ -13575,7 +13578,8 @@
       "overview": "Overview",
       "tasks": "Tasks",
       "team": "Team",
-      "budget": "Budget"
+      "budget": "Budget",
+      "report": "Report"
     },
     "tasksProgress": "{done} of {total} tasks completed",
     "tasksCompleted": "Tasks completed",
@@ -19327,5 +19331,97 @@
     "goLive": "Go live",
     "endStream": "End livestream",
     "setUpStream": "Manage livestream"
+  },
+  "NextStep": {
+    "button": "Next step",
+    "back": "Back",
+    "actions": {
+      "followUp": "Schedule follow-up",
+      "recordGift": "Record gift",
+      "thankYou": "Say thank you",
+      "prepare": "Add a task to prepare",
+      "followUpTask": "Add a task",
+      "addEvent": "Add event",
+      "addFundraiser": "Add fundraiser",
+      "assignVolunteers": "Assign volunteers",
+      "openDonor": "Open donor",
+      "inviteToServe": "Invite to serve",
+      "addToProject": "Add to a project"
+    },
+    "what": {
+      "prepare": "Prepare {name}",
+      "followUp": "Follow up {name}",
+      "thankYou": "Thank you for the gift"
+    },
+    "serve": {
+      "team": "Team",
+      "project": "Project",
+      "newProject": "New project",
+      "noTeams": "Add a team first",
+      "firstTeam": "Volunteers",
+      "projectTeam": "{project} · {team}"
+    }
+  },
+  "CampaignStarters": {
+    "venue_confirmed": "Venue confirmed",
+    "publicity_starts": "Publicity starts",
+    "volunteers_trained": "Volunteers trained",
+    "book_venue": "Book the venue",
+    "prayer_plan": "Plan the prayer cover",
+    "invite_churches": "Invite local churches",
+    "plan_follow_up": "Plan the follow-up",
+    "travel_booked": "Travel booked",
+    "funds_raised": "Funds raised",
+    "travel_documents": "Check travel documents",
+    "partner_update": "Send partners an update",
+    "packing_list": "Make the packing list",
+    "registration_opens": "Registration opens",
+    "programme_final": "Program final",
+    "invite_speakers": "Invite speakers",
+    "volunteer_rota": "Fill the volunteer schedule",
+    "safety_check": "Check safety and first aid",
+    "outreach_day": "Outreach day",
+    "pick_location": "Choose the location",
+    "recruit_team": "Recruit the team",
+    "follow_up_plan": "Plan the follow-up",
+    "kickoff": "Kick-off",
+    "set_goals": "Set the goals",
+    "assign_roles": "Give everyone a role"
+  },
+  "ProjectReport": {
+    "version": "Report {version}",
+    "statuses": {
+      "draft": "Draft",
+      "review": "In review",
+      "finished": "Finished"
+    },
+    "summary": "What happened",
+    "save": "Save draft",
+    "submit": "Send to review",
+    "reopen": "Reopen",
+    "finish": "Finish report",
+    "start": "Start the report",
+    "none": "No report yet",
+    "finishedOn": "Finished {date} by {name}",
+    "tasks": "Tasks done",
+    "milestones": "Milestones reached",
+    "events": "Events",
+    "team": "Team",
+    "askedFollowUp": "Asked for follow-up",
+    "connected": "Connected",
+    "planned": "Planned budget",
+    "spent": "Spent",
+    "raised": "Raised",
+    "of": "{done} of {total}",
+    "fewerThanFive": "Fewer than 5",
+    "sendBack": "Send back",
+    "giftsIncluded": "Gifts are included in the report",
+    "figuresUnavailable": "The figures can't be read right now. Nothing was saved.",
+    "leaveTitle": "Leave without saving?",
+    "leaveBody": "What you wrote has not been saved.",
+    "stay": "Stay",
+    "leave": "Leave",
+    "finishedDate": "Finished {date}",
+    "more": "More"
   }
 }

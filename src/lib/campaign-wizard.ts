@@ -105,6 +105,8 @@ export const saveInput = z.object({ version: z.number().int().min(1), step: z.en
     return { version: value.version, step: value.step as DataStep, data: parsed.data as Record<string, unknown> };
   });
 export const versionInput = z.object({ version: z.number().int().min(1) }).strict();
+/** Finish: the version seen, and the starter items left ticked. */
+export const finishInput = z.object({ version: z.number().int().min(1), starters: z.array(z.string().max(40)).max(40).default([]) }).strict();
 export const createDraftInput = z.object({ type: z.enum(campaignTypes).nullish().transform((value) => value ?? null) }).strict();
 export const draftClientKey = z.string().min(1).max(200).regex(/^[A-Za-z0-9._:-]+$/);
 export const campaignStatusInput = z.object({ status: z.enum(["draft", "active"]) }).strict();

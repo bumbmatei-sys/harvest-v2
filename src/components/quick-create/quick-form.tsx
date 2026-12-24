@@ -20,7 +20,7 @@ import { useFormLayout } from "@/hooks/use-form-layout";
 export const quickFormClass = "flex flex-col gap-[15px] pt-1 pb-2 [&_input]:h-12 [&_select]:h-12 [&_[data-date-field]]:h-12 [&_input[type=time]]:appearance-none [&_input[type=time]]:text-start";
 
 export function QuickSheet({ fit = false, long = false, context, secondary, title, submitLabel, busyLabel, busy, error, onClose, onSubmit, children, formId, submitDisabled }: {
-  /** The drawer stays as tall as its form, also while a picker is open over it. */ fit?: boolean;
+  /** On a phone the drawer is as tall as its form (up to 80% of the screen), also while a picker is open over it. */ fit?: boolean;
   /** A longer form: on desktop it opens at the right side instead of in the dialog. */ long?: boolean;
   /** The muted line under the title ("Grace Church · Team note"). */ context?: string; /** A second, quieter button under the main one. */ secondary?: React.ReactNode;
   /** Keeps the button off while the form still lacks something it needs (a Reminder waits for the signed-in person, so it is never saved unassigned). */ submitDisabled?: boolean;
@@ -50,7 +50,7 @@ export function QuickSheet({ fit = false, long = false, context, secondary, titl
     </DialogContent>
   </Dialog>;
   return <PhoneSheet open onOpenChange={change}>
-    <PhoneSheetContent fit={fit} title={title} closeLabel={t("phoneBack")} busy={busy} className="max-h-[92dvh]" data-quick-create={formId}>
+    <PhoneSheetContent fit={fit} title={title} closeLabel={t("phoneBack")} busy={busy} className={fit ? "max-h-[80dvh] overflow-y-auto" : "max-h-[92dvh]"} data-quick-create={formId}>
       {body}
     </PhoneSheetContent>
   </PhoneSheet>;
@@ -62,8 +62,8 @@ export function QuickField({ id, label, optional, children }: { id: string; labe
 }
 
 /** The rarely used fields, folded. Hidden rather than removed, so what was typed there is still sent. */
-export function QuickMore({ children }: { children: React.ReactNode }) {
-  const t = useTranslations("QuickCreate"), [open, setOpen] = React.useState(false);
+export function QuickMore({ children, defaultOpen = false }: { children: React.ReactNode; /** Open from the start, when something in it was filled in for the person. */ defaultOpen?: boolean }) {
+  const t = useTranslations("QuickCreate"), [open, setOpen] = React.useState(defaultOpen);
   return <>
     <Button type="button" variant="ghost" className="min-h-11 justify-start px-0 text-sm" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
       {t("moreDetails")}{open ? <ChevronUp aria-hidden="true" className="size-4" /> : <ChevronDown aria-hidden="true" className="size-4" />}
