@@ -2178,4 +2178,4 @@ The Month / Year switch of the pricing screens is drawn as one joined pill in th
 
 The personal first day (`/account/welcome`) reuses `FirstStepsCard` with the shared `CalmCover` (dusk); "Show First steps" is `src/components/home/show-first-steps.tsx` in the ministry and account settings. No kit code.
 
-The ministry card's menu also holds "Change goal": the installed `DropdownMenu` radio items, with the first-run goal names (U09-05).
+The ministry card's menu also holds "Change goal": the installed `DropdownMenu` check items (one goal checked at a time), with the first-run goal names (U09-05).

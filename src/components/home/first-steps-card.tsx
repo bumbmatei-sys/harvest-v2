@@ -8,7 +8,7 @@ import { Check, ChevronRight, Ellipsis, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CalmCover } from "@/components/cards/calm-cover";
 import { Card, CardContent } from "@/components/ui/card";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { Progress } from "@/components/ui/progress";
 import { useRequest } from "@/hooks/use-request";
@@ -45,9 +45,9 @@ export function FirstStepsCard({ seed, variant, saveUrl, doneTitle, steps, goals
         <div className="flex items-center gap-1">
           <span className="text-sm text-muted-foreground tabular-nums">{t("count", { done, total })}</span>
           <DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="-me-2 size-11 rounded-full" aria-label={t("more")}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
+            <DropdownMenuContent align="end" sheetTitle={t("title")}>
               {goals && <><DropdownMenuLabel>{goals.title}</DropdownMenuLabel>
-                <DropdownMenuRadioGroup value={goals.current ?? ""} onValueChange={(goal) => void choose(goal)}>{goals.options.map((option) => <DropdownMenuRadioItem key={option.id} value={option.id} className="min-h-11">{option.label}</DropdownMenuRadioItem>)}</DropdownMenuRadioGroup>
+                {goals.options.map((option) => <DropdownMenuCheckboxItem key={option.id} checked={goals.current === option.id} onCheckedChange={() => { if (goals.current !== option.id) void choose(option.id); }} className="min-h-11">{option.label}</DropdownMenuCheckboxItem>)}
                 <DropdownMenuSeparator /></>}
               <DropdownMenuItem className="min-h-11" onSelect={() => void hide()}><EyeOff aria-hidden="true" />{t("hide")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
         </div>
