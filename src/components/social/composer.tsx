@@ -26,7 +26,7 @@ import { DeliveryResults } from "@/components/social/delivery-results";
 import { DraftsPanel } from "@/components/social/drafts-panel";
 import { SettingsLink } from "@/components/settings/settings-link";
 import { ReviewDialog } from "@/components/social/review-dialog";
-import { ScheduleDialog } from "@/components/social/schedule-dialog";
+import { PhoneScheduleSheet } from "@/components/social/phone/phone-schedule-sheet";
 import { ScheduleManager } from "@/components/social/schedule-manager";
 import { SocialHeader } from "@/components/social/social-nav";
 import { useReason } from "@/components/social/use-reason";
@@ -52,7 +52,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   const [busy, setBusy] = useState<"" | "save" | "schedule" | "publish">("");
   const [error, setError] = useState(""), [notice, setNotice] = useState<{ kind: "saved" | "scheduled"; id?: string } | null>(null);
   const [scheduleOpen, setScheduleOpen] = useState(false), [manageOpen, setManageOpen] = useState(false), [draftsOpen, setDraftsOpen] = useState(false);
-  const [manageNew, setManageNew] = useState(false), [asking, setAsking] = useState<"when" | "schedule">("schedule"), [savedText, setSavedText] = useState("");
+  const [manageNew, setManageNew] = useState(false), [savedText, setSavedText] = useState("");
   const [saveFailed, setSaveFailed] = useState(false), [tried, setTried] = useState(false), [askLeave, setAskLeave] = useState(false);
   // Counts the posts opened in this screen: the editor starts fresh for each, so Undo never brings another post's words back.
   const [opened, setOpened] = useState(0);
@@ -87,8 +87,8 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
       if (stored.status !== "draft") { setError(t("notEditable")); setShownDraft(initialDraftId); return; }
       const restored = stateFromDocument(stored.document, data.connections);
       setState(restored); setAutoDm({ ...emptyComposerAutoDm(), ...stored.document.kept?.autoDm });
-      if (stored.document.kept?.when) setWhenTarget({ kind: "time", ...stored.document.kept.when }); setDraft({ id: stored.id, version: stored.version }); draftRef.current = { id: stored.id, version: stored.version };
-      setSavedText(JSON.stringify(buildDocument(restored, data.connections, stored.document.kept?.autoDm, stored.document.kept?.when))); setSaveFailed(false); setOpened((value) => value + 1); setDraftsOpen(false); setShownDraft(initialDraftId);
+      setWhenTarget(stored.document.kept?.when ? { kind: "time", ...stored.document.kept.when } : null); setDraft({ id: stored.id, version: stored.version }); draftRef.current = { id: stored.id, version: stored.version };
+      setSavedText(JSON.stringify(buildDocument(restored, data.connections, stored.document.kept?.autoDm, stored.document.kept?.when && { scheduledFor: stored.document.kept.when.scheduledFor, timezone: stored.document.kept.when.timezone }))); setSaveFailed(false); setOpened((value) => value + 1); setDraftsOpen(false); setShownDraft(initialDraftId);
     }).catch(() => { setError(t("draftMissing")); setShownDraft(initialDraftId); });
   }, [api, data.connections, data.state, initialDraftId, t]);
 
@@ -98,6 +98,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   const pickedRef = useRef(pickedTime);
   useEffect(() => { pickedRef.current = pickedTime; });
   const [now] = useState(() => Date.now());
+  const pick = (target: { scheduledFor: string; timezone: string } | null) => setWhenTarget(target && { kind: "time", ...target });
   const passed = !!pickedTime && Date.parse(pickedTime.scheduledFor) <= now;
   const document = useMemo(() => buildDocument(state, data.connections, autoDm), [state, data.connections, autoDm]);
   const documentKey = JSON.stringify(document);
@@ -231,7 +232,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
     try {
       const done = await api.change(draft.id, { action: "publishNow", version: review.version, reviewToken: review.token, timezone: browserTimeZone() });
       void createAutoDmRules(done.draft.destinations);
-      setResult({ id: done.draft.id, version: done.draft.version, deliveries: done.draft.destinations }); setReview(null); setState(emptyComposer(state.type)); setDraft(null); draftRef.current = null; setSavedText(""); setOpened((value) => value + 1); setPreviews([]); data.reload();
+      setResult({ id: done.draft.id, version: done.draft.version, deliveries: done.draft.destinations }); setReview(null); setWhenTarget(null); setState(emptyComposer(state.type)); setDraft(null); draftRef.current = null; setSavedText(""); setOpened((value) => value + 1); setPreviews([]); data.reload();
     } catch (cause) { throw new Error(describe(cause)); }
   }
   // Results of a publish arrive from the worker: keep the list fresh while anything is still going out.
@@ -304,7 +305,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   const reasonFor = (connection: (typeof data.connections)[number]) => connection.availability === "unavailable" ? t("accountNeedsAttention") : connection.capabilities.postTypes[state.type] === "unavailable" ? t("typeUnsupported", { platform: platformLabels[connection.platform] }) : undefined;
   // Below 1024px the composer is the full-screen phone layout (Harvest Mobile M7); same state, checks and server calls.
   if (phone) return <>
-    <PhoneComposer key={opened} picked={pickedTime ? { ...pickedTime, label: joinParts([formatWhen(pickedTime.scheduledFor, pickedTime.timezone, locale), passed ? t("timePassed") : ""], ". "), passed } : null} tenantId={tenantId} ministryName={ministryName} editing={draft !== null} saved={draft !== null && savedText === writtenNow} saveFailed={saveFailed} onTried={() => setTried(true)} emoji={emoji} connections={data.connections} schedules={data.schedules} draftCount={data.drafts.length}
+    <PhoneComposer key={opened} onPick={pick} picked={pickedTime ? { ...pickedTime, label: joinParts([formatWhen(pickedTime.scheduledFor, pickedTime.timezone, locale), passed ? t("timePassed") : ""], ". "), passed } : null} tenantId={tenantId} ministryName={ministryName} editing={draft !== null} saved={draft !== null && savedText === writtenNow} saveFailed={saveFailed} onTried={() => setTried(true)} emoji={emoji} connections={data.connections} schedules={data.schedules} draftCount={data.drafts.length}
       state={state} setState={setState} selected={selected} mode={mode} previews={shownPreviews} autoDm={autoDm} onAutoDm={setAutoDm}
       blockedText={blockedText} off={off} busy={busy !== ""} error={error} notice={noticeView} results={resultsView}
       schedule={schedule} onSchedule={setSchedule} onManage={() => setManageOpen(true)} onDrafts={() => setDraftsOpen(true)} onNewSchedule={newSchedule} onDay={onDay}
@@ -317,20 +318,20 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   // Schedule does what the When row says; with nothing to go by yet it asks first.
   const scheduleNow = () => {
     // A time that has gone by is asked for again.
-    if (passed) { setAsking("schedule"); setScheduleOpen(true); }
+    if (passed) setScheduleOpen(true);
     else if (whenTarget) void doSchedule(whenTarget).catch(() => undefined);
     else if (data.schedules.length) void doSchedule({ kind: "next", ...(schedule ? { scheduleId: schedule } : {}) }).catch(() => undefined);
-    else { setAsking("schedule"); setScheduleOpen(true); }
+    else setScheduleOpen(true);
   };
   return <>
     <DesktopComposer key={opened} tenantId={tenantId} ministryName={ministryName} editing={draft !== null} saved={draft !== null && savedText === writtenNow} saveFailed={saveFailed} onTried={() => setTried(true)} connections={data.connections} state={state} setState={setState} selected={selected} mode={mode} previews={shownPreviews}
       autoDm={autoDm} onAutoDm={setAutoDm} blockedText={blockedText} off={off} busy={busy !== ""} error={error} notice={noticeView} results={resultsView} emoji={emoji} when={when}
-      onWhen={() => { setAsking("when"); setScheduleOpen(true); }} onSchedule={scheduleNow} onSaveDraft={saveDraft} onPublishNow={startPublish} onDrafts={() => setDraftsOpen(true)} draftCount={data.drafts.length}
+      onWhen={() => setScheduleOpen(true)} onSchedule={scheduleNow} onSaveDraft={saveDraft} onPublishNow={startPublish} onDrafts={() => setDraftsOpen(true)} draftCount={data.drafts.length}
       onManage={() => setManageOpen(true)} onToggle={toggle} reasonFor={reasonFor} typeSupported={typeSupported} onDestination={setDestination}
       onFiles={addFiles} onMove={moveAttachment} onRemove={removeAttachment} onAlt={(key, altText) => patchAttachment(key, { altText })} />
-    <ScheduleDialog key={String(scheduleOpen)} open={scheduleOpen} onOpenChange={setScheduleOpen} title={t("scheduleTitle")} confirmLabel={asking === "when" ? t("setTime") : t("scheduleConfirm")}
-      initialIso={whenTarget?.kind === "time" ? whenTarget.scheduledFor : undefined} onNew={newSchedule} schedules={data.schedules} scheduleId={schedule || undefined}
-      onConfirm={async (target) => { if (asking === "schedule") { await doSchedule(target); return; } setWhenTarget(target); if (target.kind === "next") setSchedule(target.scheduleId ?? ""); }} />
+    <PhoneScheduleSheet key={String(scheduleOpen)} open={scheduleOpen} onOpenChange={setScheduleOpen} schedules={data.schedules} scheduleId={schedule} onScheduleId={setSchedule}
+      onManage={() => setManageOpen(true)} onNew={newSchedule} onDay={onDay} picked={pickedTime && !passed ? pickedTime : null} onPick={pick}
+      blocked={off} onConfirm={doSchedule} onSaveDraft={saveDraft} onPublishNow={startPublish} />
     {overlays}
   </>;
 }

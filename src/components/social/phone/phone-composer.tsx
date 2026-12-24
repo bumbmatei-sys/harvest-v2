@@ -47,7 +47,7 @@ export type PhoneComposerProps = {
   state: ComposerState; setState: (update: (current: ComposerState) => ComposerState) => void; selected: readonly ConnectionView[]; mode: "none" | "image" | "video";
   previews: readonly DestinationPreview[]; autoDm: ComposerAutoDm; onAutoDm: (next: ComposerAutoDm) => void;
   blockedText: string; off: boolean; busy: boolean; error: string; notice: React.ReactNode; results: React.ReactNode;
-  /** The text on screen is the stored draft. */ saved?: boolean; saveFailed: boolean; onTried: () => void; schedule: string; onSchedule: (id: string) => void; onManage: () => void; onNewSchedule: () => void; /** The day "Write for this day" asked for (yyyy-MM-dd). */ onDay?: string | null; onDrafts: () => void; /** A time kept with the draft, not yet used. */ picked: { scheduledFor: string; timezone: string; label: string; passed: boolean } | null;
+  /** The text on screen is the stored draft. */ saved?: boolean; saveFailed: boolean; onTried: () => void; schedule: string; onSchedule: (id: string) => void; onManage: () => void; onNewSchedule: () => void; /** The day "Write for this day" asked for (yyyy-MM-dd). */ onDay?: string | null; onDrafts: () => void; /** A time kept with the draft, not yet used. */ picked: { scheduledFor: string; timezone: string; label: string; passed: boolean } | null; onPick: (target: { scheduledFor: string; timezone: string } | null) => void;
   onFiles: (files: File[], inPart?: boolean) => string[]; onMove: (from: number, to: number) => void; onRemove: (key: string) => void; onAlt: (key: string, text: string) => void;
   onToggle: (id: string) => void; onSaveDraft: () => void; onPublishNow: () => void; onConfirmSchedule: (target: Target) => Promise<void>;
   typeSupported: (type: ComposerState["type"]) => boolean; reasonFor: (connection: ConnectionView) => string | undefined;
@@ -82,6 +82,7 @@ export function PhoneComposer(props: PhoneComposerProps) {
   const accountText = line.kind === "none" ? t("chooseAccounts") : line.more > 0 ? t("accountsMore", { first: line.first, second: line.second ?? "", count: line.more }) : line.second ? t("accountsTwo", { first: line.first, second: line.second }) : t("accountsOne", { first: line.first });
   const author = props.ministryName ?? selected[0]?.displayName ?? composer("accounts");
   const count = current ? ringFor(state, current.platform) : null;
+  const own = current ? hasOwnText(state, current.platform) : false;
   const chosen = selected.map((connection) => connection.platform);
   const parts = threadParts(state, current ? current.platform : null), active = Math.min(activePart, parts.length - 1);
   const threadOn = current ? state.type === "post" && supportsThread(current.platform) : threadOffered(state.type, chosen);
@@ -94,6 +95,13 @@ export function PhoneComposer(props: PhoneComposerProps) {
   // A count only as the limit comes near, and only where the post itself does not show one (thread posts and network tabs do).
   const counter = !current && parts.length === 1 && nearLimit(activeCount) ? counts("of", { used: activeCount.used, limit: activeCount.limit! }) : "";
   const settingsOn = settingsInUse(state, props.autoDm);
+  // A network's own version has its own pictures: added here they belong to it alone, and removing one here leaves the others' as they are.
+  const writing = current && own ? current.platform : null;
+  const ownKeys = writing ? destinationOf(state, writing).mediaKeys ?? rootAttachments(state).map((item) => item.key) : [];
+  const ownItems = ownKeys.flatMap((key) => state.attachments.filter((item) => item.key === key));
+  const setOwnKeys = (platform: SocialPlatform, change: (keys: string[]) => string[]) => setState((value) => { const held = destinationOf(value, platform);
+    return { ...value, destinations: { ...value.destinations, [platform]: { ...held, mediaKeys: change(held.mediaKeys ?? rootAttachments(value).map((item) => item.key)) } } }; });
+  const addFiles = (files: File[]) => { const keys = props.onFiles(files, !!writing); if (writing) setOwnKeys(writing, (held) => [...held, ...keys]); };
   const options = (platform: SocialPlatform, patch: Partial<DestinationOptions>) => { const own = destinationOf(state, platform); props.onDestination(platform, { ...own, options: { ...own.options, ...patch } }); };
   const [panelOpen, setPanelOpen] = useState<Record<string, boolean>>({});
   // Dictation (M17): the browser's own speech recognition types into the shared text.
@@ -105,7 +113,6 @@ export function PhoneComposer(props: PhoneComposerProps) {
   </div>;
 
   const preview = current ? props.previews.find((item) => item.account.id === current.id) : undefined;
-  const own = current ? hasOwnText(state, current.platform) : false;
   return <div className="group/composer fixed inset-0 z-40 flex flex-col bg-background" data-testid="phone-composer" data-density="comfortable" data-tab={current ? current.platform : "shared"}>
     <header className="phone-header-curve relative z-10 mb-3 flex min-h-14 shrink-0 items-center gap-2 px-4 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-1">
       <PhoneRoundButton asChild label={t("close")}><Link href={`/workspaces/${tenantId}/social/planner`} prefetch={false}><ArrowLeft aria-hidden="true" className="size-[18px] rtl:rotate-180" /></Link></PhoneRoundButton>
@@ -158,7 +165,7 @@ export function PhoneComposer(props: PhoneComposerProps) {
       </> : <>
         <div className="flex min-h-11 items-center justify-between gap-2 text-sm" data-testid="phone-sync-line">
           <span className="min-w-0 truncate whitespace-nowrap text-muted-foreground">{own ? version("own", { platform: platformLabels[current.platform] }) : version("same")}</span>
-          <Button type="button" variant="ghost" size="responsive" className="shrink-0" onClick={() => setState((value) => own ? resetToShared(value, current.platform) : customize(value, current.platform))}>{own ? version("useSharedShort") : version("writeOwn")}</Button>
+          <Button type="button" variant="secondary" size="responsive" className="shrink-0 rounded-full" onClick={() => setState((value) => own ? resetToShared(value, current.platform) : customize(value, current.platform))}>{own ? version("useSharedShort") : version("writeOwn")}</Button>
         </div>
         <section className="flex flex-col gap-3" data-testid="phone-platform-card" aria-label={platformLabels[current.platform]}>
           {(titleRequired(current.platform) || state.type === "article") && <TitleField platform={current.platform} value={destinationOf(state, current.platform).options.title} onChange={(title) => options(current.platform, { title })} />}
@@ -179,11 +186,14 @@ export function PhoneComposer(props: PhoneComposerProps) {
         </section>
       </>}
       {!current && <PhoneMediaStrip attachments={rootAttachments(state)} onMove={props.onMove} onRemove={props.onRemove} onAlt={props.onAlt} />}
+      {writing && <PhoneMediaStrip attachments={ownItems} onAlt={props.onAlt}
+        onRemove={(key) => { if (state.attachments.find((item) => item.key === key)?.inPart) props.onRemove(key); else setOwnKeys(writing, (held) => held.filter((entry) => entry !== key)); }}
+        onMove={(from, to) => setOwnKeys(writing, (held) => { const next = [...held], [moved] = next.splice(from, 1); next.splice(to, 0, moved); return next; })} />}
       <div className={cn("sticky bottom-0 z-10 flex items-center gap-2 bg-card pt-1", previewing && "hidden")} data-testid="phone-toolbar">
-        {!current && <PhoneAttachMenu onFiles={(files) => { props.onFiles(files); }} />}
-        {!current && <Popover><PopoverTrigger asChild><Button type="button" variant="secondary" size="icon-responsive" className="rounded-full" aria-label={composer("emoji")}><Laugh aria-hidden="true" className="size-5" /></Button></PopoverTrigger>
+        {(!current || writing) && <PhoneAttachMenu onFiles={addFiles} />}
+        {(!current || writing) && <Popover><PopoverTrigger asChild><Button type="button" variant="secondary" size="icon-responsive" className="rounded-full" aria-label={composer("emoji")}><Laugh aria-hidden="true" className="size-5" /></Button></PopoverTrigger>
           <PopoverContent side="top" align="start" className="w-64"><div className="grid grid-cols-6 gap-1" role="group" aria-label={composer("emoji")}>{props.emoji.map((value) => <button key={value} type="button"
-            onClick={() => setState((current) => ({ ...current, content: current.content + value }))} className="min-h-11 rounded-md text-xl outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50">{value}</button>)}</div></PopoverContent></Popover>}
+            onClick={() => setState((now) => writing ? editPlatformText(now, writing, destinationText(now, writing) + value) : { ...now, content: now.content + value })} className="min-h-11 rounded-md text-xl outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50">{value}</button>)}</div></PopoverContent></Popover>}
         {!current && selected.some((connection) => sharedSupport(connection, state.type, props.mode).firstComment) && <Button type="button" variant="secondary" size="icon-responsive" className="rounded-full" aria-label={composer("firstComment")} onClick={() => setView("settings")}><MessageSquare aria-hidden="true" className="size-5" /></Button>}
         {!current && threadOn && <Button type="button" variant="secondary" size="icon-responsive" className="rounded-full" aria-label={t("addToThread")} data-testid="phone-add-thread" aria-disabled={parts.length >= maxThreadParts || undefined}
           onClick={() => { if (parts.length < maxThreadParts) addPart(null); }}><ListPlus aria-hidden="true" className="size-5" /></Button>}
@@ -219,7 +229,7 @@ export function PhoneComposer(props: PhoneComposerProps) {
     <PhoneAccountSheet open={accountsOpen} onOpenChange={setAccountsOpen} tenantId={tenantId} connections={props.connections} selected={state.connectionIds} onToggle={props.onToggle}
       type={state.type} onType={(type) => setState((value) => ({ ...value, type }))} typeSupported={props.typeSupported} reasonFor={props.reasonFor} />
     <PhoneScheduleSheet key={String(scheduleOpen)} open={scheduleOpen} onOpenChange={setScheduleOpen} schedules={props.schedules} scheduleId={props.schedule} onScheduleId={props.onSchedule}
-      onManage={() => { setScheduleOpen(false); props.onManage(); }} onNew={() => { setScheduleOpen(false); props.onNewSchedule(); }} onDay={props.onDay} picked={props.picked && !props.picked.passed ? props.picked : null} blocked={props.off} onConfirm={props.onConfirmSchedule} onSaveDraft={props.onSaveDraft} onPublishNow={props.onPublishNow} />
+      onManage={() => { setScheduleOpen(false); props.onManage(); }} onNew={() => { setScheduleOpen(false); props.onNewSchedule(); }} onDay={props.onDay} picked={props.picked && !props.picked.passed ? props.picked : null} onPick={props.onPick} blocked={props.off} onConfirm={props.onConfirmSchedule} onSaveDraft={props.onSaveDraft} onPublishNow={props.onPublishNow} />
     <Sheet open={previewOpen} onOpenChange={setPreviewOpen}><SheetContent side="bottom" className="rounded-t-[25px]" aria-describedby={undefined}>
       <SheetHeader><SheetTitle className="text-[17px]">{t("preview")}</SheetTitle></SheetHeader>
       <div className="px-4 pb-4"><ComposerPreview state={state} connections={props.connections} previews={props.previews} /></div>

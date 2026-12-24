@@ -5,7 +5,7 @@ import * as React from "react";
 import { CalendarCheck, CalendarClock, CalendarDays, Check, ChevronDown, ChevronRight, FilePen, Send, Settings2, Plus } from "lucide-react";
 import { PhoneSheetCheck, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { useTranslations } from "next-intl";
-import { Calendar } from "@/components/ui/calendar";
+import { DateField } from "@/components/date-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -21,19 +21,25 @@ const pad = (value: number) => String(value).padStart(2, "0");
 const dayKey = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 
 /**
- * "Schedule post" (prototype open-schedule, Eden 16): the posting schedule menu, two radio rows (the schedule's next free slot, or a day on the kit's
+ * "Schedule post" (prototype open-schedule, Eden 16; a centred window on a computer): the posting schedule menu, two radio rows (the schedule's next free slot, or a day on the kit's
  * bordered calendar with a time and time zone), the zone when it is not this device's, Save as draft and Publish now (through the existing review step), and Confirm.
  */
-export function PhoneScheduleSheet({ open, onOpenChange, schedules, scheduleId, onScheduleId, onManage, onNew, onDay, picked, blocked, onConfirm, onSaveDraft, onPublishNow }: {
+export function PhoneScheduleSheet({ open, onOpenChange, schedules, scheduleId, onScheduleId, onManage, onNew, onDay, picked, onPick, blocked, onConfirm, onSaveDraft, onPublishNow }: {
   open: boolean; onOpenChange: (open: boolean) => void; schedules: readonly Schedule[]; scheduleId: string; onScheduleId: (id: string) => void; onManage: () => void; onNew: () => void; onDay?: string | null;
   /** A time kept with the draft: shown chosen, used only when Schedule is pressed. */ picked?: { scheduledFor: string } | null;
+  /** A date and time chosen here is kept with the draft, confirmed or not; null when "next slot" is chosen instead. */
+  onPick?: (target: { scheduledFor: string; timezone: string } | null) => void;
   blocked: boolean; onConfirm: (target: Target) => Promise<void>; onSaveDraft: () => void; onPublishNow: () => void;
 }) {
   const t = useTranslations("SocialPublish.phone"), s = useTranslations("SocialPublish.schedule");
   const [mode, setMode] = React.useState<"next" | "time">(onDay || picked ? "time" : "next");
   const [start] = React.useState(() => picked ? localValue(picked.scheduledFor, browserTimeZone()).split("T") : null);
   const [zone, setZone] = React.useState(browserTimeZone), zones = React.useMemo(() => timeZones(browserTimeZone()), []);
-  const [date, setDate] = React.useState<Date | undefined>(() => start ? new Date(`${start[0]}T00:00`) : onDay ? new Date(`${onDay}T00:00`) : undefined), [time, setTime] = React.useState(start ? start[1].slice(0, 5) : onDay ? "09:00" : "");
+  const [date, setDate] = React.useState(start?.[0] ?? onDay ?? ""), [time, setTime] = React.useState(start ? start[1].slice(0, 5) : onDay ? "09:00" : "");
+  function record(next: { date: string; time: string; zone: string }) {
+    const instant = next.date && next.time ? instantFrom(`${next.date}T${next.time}`, next.zone) : null;
+    if (instant) onPick?.({ scheduledFor: instant, timezone: next.zone });
+  }
   const [busy, setBusy] = React.useState(false), [error, setError] = React.useState("");
   const [today] = React.useState(() => dayKey(new Date()));
   // One schedule is simply "the schedule": "Any schedule" is only offered when there is a choice.
@@ -46,7 +52,7 @@ export function PhoneScheduleSheet({ open, onOpenChange, schedules, scheduleId, 
     setError("");
     let target: Target;
     if (mode === "time") {
-      const instant = date && time ? instantFrom(`${dayKey(date)}T${time}`, zone) : null;
+      const instant = date && time ? instantFrom(`${date}T${time}`, zone) : null;
       if (!instant) { setError(s("chooseTime")); return; }
       if (new Date(instant).getTime() <= Date.now()) { setError(s("inThePast")); return; }
       target = { kind: "time", scheduledFor: instant, timezone: zone };
@@ -77,7 +83,7 @@ export function PhoneScheduleSheet({ open, onOpenChange, schedules, scheduleId, 
             </DropdownMenu>
           </div>
           <div role="radiogroup" aria-label={s("how")} className="space-y-1">
-            <button type="button" role="radio" aria-checked={mode === "next"} className={row} onClick={() => setMode("next")}>
+            <button type="button" role="radio" aria-checked={mode === "next"} className={row} onClick={() => { setMode("next"); onPick?.(null); }}>
               <CalendarClock aria-hidden="true" className="size-5 shrink-0" />
               <span className="min-w-0 flex-1"><span className="block text-base">{t("nextSlot")}</span>
                 <span className="block truncate text-sm text-muted-foreground">{current ? t("nextSlotIn", { schedule: current.name }) : t("nextSlotAny")}</span></span>
@@ -92,15 +98,12 @@ export function PhoneScheduleSheet({ open, onOpenChange, schedules, scheduleId, 
           </div>
           {mode === "time" && <fieldset className="space-y-3" data-testid="phone-schedule-time">
             <legend className="sr-only">{t("chooseTime")}</legend>
-            <div className="flex justify-center rounded-lg border">
-              <Calendar mode="single" selected={date} onSelect={setDate} disabled={(candidate) => dayKey(candidate) < today}
-                className="rounded-lg [--cell-size:--spacing(11)]" />
-            </div>
+            <DateField label={t("date")} required min={today} value={date} onChange={(value) => { setDate(value); record({ date: value, time, zone }); }} />
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1"><Label htmlFor="phone-schedule-time">{t("time")}</Label>
-                <Input id="phone-schedule-time" type="time" className="min-h-11" value={time} onChange={(event) => setTime(event.target.value)} /></div>
+                <Input id="phone-schedule-time" type="time" className="min-h-11" value={time} onChange={(event) => { setTime(event.target.value); record({ date, time: event.target.value, zone }); }} /></div>
               <div className="space-y-1"><Label htmlFor="phone-schedule-zone">{s("timeZone")}</Label>
-                <NativeSelect id="phone-schedule-zone" value={zone} onChange={(event) => setZone(event.target.value)} className="min-h-11 w-full">
+                <NativeSelect id="phone-schedule-zone" value={zone} onChange={(event) => { setZone(event.target.value); record({ date, time, zone: event.target.value }); }} className="min-h-11 w-full">
                   {zones.map((value) => <NativeSelectOption key={value} value={value}>{value}</NativeSelectOption>)}</NativeSelect></div>
             </div>
           </fieldset>}

@@ -49,7 +49,9 @@ export const destinationThread = (state: ComposerState, platform: SocialPlatform
 };
 export const destinationMedia = (state: ComposerState, platform: SocialPlatform) => {
   const keys = destinationOf(state, platform).mediaKeys;
-  return state.attachments.filter(item => item.phase === "ready" && (keys === null ? !item.inPart : keys.includes(item.key)));
+  // A network that chose its own pictures has them in its own order.
+  const items = keys === null ? state.attachments.filter(item => !item.inPart) : keys.flatMap(key => state.attachments.filter(item => item.key === key));
+  return items.filter(item => item.phase === "ready");
 };
 /** The post's own pictures (the first post of a thread), in every phase. */
 export const rootAttachments = (state: Pick<ComposerState, "attachments">) => state.attachments.filter(item => !item.inPart);

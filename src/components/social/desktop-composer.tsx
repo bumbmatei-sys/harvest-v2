@@ -89,9 +89,9 @@ export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFa
           </div>
           {platform && <div className="flex flex-wrap items-center justify-between gap-2" data-testid="version-line">
             <p className="flex items-center gap-2 text-sm font-medium"><PlatformLogo colored platform={platform} className="size-4" />{custom ? own("own", { platform: platformLabels[platform] }) : own("same")}</p>
-            <Button type="button" variant="ghost" size="responsive" onClick={() => {
+            <Button type="button" variant="secondary" size="responsive" className="rounded-full" onClick={() => {
               if (custom) { setUndone({ platform, before: state.destinations[platform] }); change((value) => resetToShared(value, platform)); }
-              else { setUndone(null); change((value) => customize(value, platform)); } }}>{custom ? own("useShared") : own("writeOwn")}</Button>
+              else { setUndone(null); change((value) => customize(value, platform)); } }}>{custom ? own("useSharedShort") : own("writeOwn")}</Button>
           </div>}
           {undone && undone.platform === platform && !custom && <div className="flex flex-wrap items-center justify-between gap-2" data-testid="version-undo"><p className="text-sm text-muted-foreground">{own("usingShared")}</p>
             <Button type="button" variant="ghost" size="responsive" onClick={() => { const { platform: network, before } = undone; change((value) => restoreDestination(value, network, before)); setUndone(null); }}>{threadText("undo")}</Button></div>}

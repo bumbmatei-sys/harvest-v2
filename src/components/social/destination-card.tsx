@@ -50,7 +50,7 @@ export function DestinationCard({ connection, type, state, count, attachments, p
   // What this network has beyond the post itself, in a line under its name.
   const extras = [options.format ? t(options.format) : "", options.title, options.subreddit, options.boardId ? t("board") : "", options.channelId ? t("channel") : "",
     options.coverTimeMs !== null || options.coverFileId ? t("cover") : "", state.mediaKeys !== null ? t("items", { count: state.mediaKeys.length, max: maxItems ?? state.mediaKeys.length }) : ""].filter(Boolean);
-  return <Collapsible open={open} onOpenChange={onOpenChange} className="rounded-lg border bg-card" data-testid="destination-card" data-platform={platform}>
+  return <Collapsible open={open} onOpenChange={onOpenChange} className={bare ? "rounded-[18px] border border-border/60 bg-card shadow-soft" : "rounded-lg border bg-card"} data-testid="destination-card" data-platform={platform}>
     <CollapsibleTrigger className="flex min-h-14 w-full items-center gap-3 rounded-lg px-3 py-2 text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
       <PlatformLogo colored platform={platform} className="size-4 shrink-0" />
       <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{bare ? t("moreFor", { platform: label }) : label}</span>

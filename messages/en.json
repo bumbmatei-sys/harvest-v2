@@ -5530,7 +5530,6 @@
       "firstComment": "First comment",
       "options": "Post options",
       "when": "When",
-      "setTime": "Set time",
       "chooseATime": "Choose a time",
       "saveFailed": "Couldn't save",
       "tryAgain": "Try again",
@@ -5654,7 +5653,6 @@
       "how": "When",
       "setTime": "Set a time",
       "nextSlot": "Next free slot",
-      "dateTime": "Date and time",
       "timeZone": "Time zone",
       "schedule": "Schedule",
       "automatic": "Automatic",
@@ -5662,7 +5660,9 @@
       "inThePast": "Choose a time in the future.",
       "chooseTime": "Choose a date and time.",
       "failed": "Could not schedule. Try again.",
-      "newSchedule": "New schedule"
+      "newSchedule": "New schedule",
+      "date": "Date",
+      "time": "Time"
     },
     "schedules": {
       "title": "Posting schedules",
@@ -6022,7 +6022,7 @@
       "dictationFailed": "Dictation stopped. Try again.",
       "addToThread": "Add to thread",
       "addToThreadHint": "Add to the thread...",
-      "threadPart": "{index}/{total}",
+      "threadPart": "{index} of {total}",
       "threadPost": "Post {index} of {total} · {platform}",
       "threadMove": "Move {label}",
       "threadRemove": "Remove {label}",
@@ -6054,7 +6054,6 @@
       "same": "Same as the others",
       "own": "Own version for {platform}",
       "writeOwn": "Write its own text",
-      "useShared": "Use the shared text again",
       "usingShared": "Using the shared text.",
       "textFor": "Text for {platform}",
       "useSharedShort": "Use shared text"
@@ -15486,7 +15485,13 @@
     "settings": "Notification settings",
     "reminders": "Reminders",
     "allSettings": "All settings",
-    "titles": { "giving": "Recurring gift expected", "ownership": "Ministry ownership", "social": "Social post", "referral": "Church referral", "roster": "Serving" },
+    "titles": {
+      "giving": "Recurring gift expected",
+      "ownership": "Ministry ownership",
+      "social": "Social post",
+      "referral": "Church referral",
+      "roster": "Serving"
+    },
     "kinds": {
       "task_assigned": "Assigned by {actor}",
       "task_due": "Task due",

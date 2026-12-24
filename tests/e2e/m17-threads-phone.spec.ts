@@ -76,8 +76,8 @@ test("phone composer threads: add, write and remove posts; own thread per platfo
   expect(Math.round((await add.boundingBox())!.width)).toBe(44);
   await add.click();
   await expect(parts).toHaveCount(2);
-  await expect(parts.nth(0)).toContainText("1/2");
-  await expect(parts.nth(1)).toContainText("2/2");
+  await expect(parts.nth(0)).toContainText("1 of 2");
+  await expect(parts.nth(1)).toContainText("2 of 2");
   await expect(parts.nth(1).getByRole("textbox")).toHaveAttribute("placeholder", "Add to the thread...");
   await expect(parts.nth(1).getByRole("textbox")).toBeFocused();
   await parts.nth(1).getByRole("textbox").fill("Week one: hope.");
@@ -97,11 +97,11 @@ test("phone composer threads: add, write and remove posts; own thread per platfo
   await audit(page, "shared-thread");
 
   // Each post has its drag handle (the reorder itself is covered by the unit test of reorderThreadParts).
-  await expect(composer.getByRole("button", { name: "Move 3/3", exact: true })).toHaveAttribute("aria-roledescription", "sortable");
+  await expect(composer.getByRole("button", { name: "Move 3 of 3", exact: true })).toHaveAttribute("aria-roledescription", "sortable");
   // Remove the middle post: the rest renumber.
-  await composer.getByRole("button", { name: "Remove 2/3", exact: true }).click();
+  await composer.getByRole("button", { name: "Remove 2 of 3", exact: true }).click();
   await expect(parts).toHaveCount(2);
-  await expect(parts.nth(1)).toContainText("2/2");
+  await expect(parts.nth(1)).toContainText("2 of 2");
   await expect(parts.nth(1).getByRole("textbox")).toHaveValue("Week two: peace.");
 
   // ---- Platform tabs (Eden 05, 06): synced shows the shared thread; "Add to thread" gives X its own thread and its chip the dot ---------

@@ -1,7 +1,7 @@
 import { mkdir, readFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { deflateSync } from "node:zlib";
-import { expect as base, test, type Page } from "./helpers/test";
+import { expect as base, test, type Page, type Locator } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { Client } from "pg";
 import { origin, signIn } from "./helpers/session";
@@ -94,6 +94,18 @@ async function tapTargets(page: Page, selector: string) {
 
 // Releases this spec's fake accounts when it ends (see helpers/social-accounts.ts).
 const releaseAfter = releaseSocialConnectionsAfterEach();
+
+/** The window's date (the shared date field's calendar) and time, from "yyyy-mm-ddThh:mm". */
+async function pickMoment(page: Page, scope: Locator, moment: string) {
+  const [day, time] = moment.split("T");
+  await scope.locator("[data-date-field]").click();
+  // The calendar is loaded on demand: wait for its month before deciding whether to turn the page.
+  await expect(page.getByRole("grid", { name: /\d{4}$/ })).toBeVisible();
+  const cell = page.locator(`[data-day="${day}"]`).last();
+  if (!(await cell.isVisible())) await page.getByRole("button", { name: /next month/i }).click();
+  await cell.click();
+  await scope.getByLabel("Time", { exact: true }).fill(time);
+}
 
 test("social publish: accounts, composer with rings and media, review, queue, calendar and drafts", async ({ page }) => {
   test.setTimeout(900_000);
@@ -365,18 +377,17 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   await page.getByLabel("Post text").fill("Midweek prayer meeting, Wednesday 7pm.");
   await page.getByTestId("when-row").click();
   const scheduleDialog = page.getByRole("dialog", { name: "Schedule post" });
+  await scheduleDialog.getByRole("radio", { name: /Choose a date and time/ }).click();
   await scheduleDialog.getByLabel("Time zone").selectOption("UTC");
-  await scheduleDialog.getByLabel("Date and time").fill(local(future));
+  await pickMoment(page, scheduleDialog, local(future));
   await snap(page, "schedule-dialog-1280-light");
-  await scheduleDialog.getByRole("button", { name: "Set time" }).click();
-  await page.getByTestId("composer-header").getByRole("button", { name: "Schedule", exact: true }).click();
+  await scheduleDialog.getByRole("button", { name: "Schedule", exact: true }).click();
   await expect(page.getByTestId("composer-notice")).toContainText("Post scheduled.");
   await ring("twitter").click(); await ring("bluesky").click();
   await page.getByLabel("Post text").fill("Youth night this Friday!");
   await page.getByTestId("when-row").click();
-  await scheduleDialog.getByRole("radio", { name: "Next free slot" }).click();
-  await scheduleDialog.getByRole("button", { name: "Set time" }).click();
-  await page.getByTestId("composer-header").getByRole("button", { name: "Schedule", exact: true }).click();
+  await scheduleDialog.getByRole("radio", { name: /Next available slot/ }).click();
+  await scheduleDialog.getByRole("button", { name: "Schedule", exact: true }).click();
   await expect(page.getByTestId("composer-notice")).toContainText("Post scheduled.");
 
   // ---- Queue ----------------------------------------------------------------------------------------------------------------------
@@ -406,7 +417,7 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   const move = page.getByRole("dialog", { name: "Change time" });
   const later = new Date(future.getTime() + 86_400_000); later.setUTCHours(11, 30, 0, 0);
   await move.getByLabel("Time zone").selectOption("UTC");
-  await move.getByLabel("Date and time").fill(local(later));
+  await pickMoment(page, move, local(later));
   await move.getByRole("button", { name: "Move" }).click();
   await expect(page.getByText("Post moved").first()).toBeVisible();
   await expect(page.getByTestId("queue-item").filter({ hasText: "Midweek prayer" })).toContainText(/11:30/);
@@ -461,7 +472,7 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   const when = page.getByRole("dialog", { name: "Change time" });
   const next = new Date(later.getTime() + 2 * 86_400_000); next.setUTCHours(8, 15, 0, 0);
   await when.getByLabel("Time zone").selectOption("UTC");
-  await when.getByLabel("Date and time").fill(local(next));
+  await pickMoment(page, when, local(next));
   await when.getByRole("button", { name: "Move" }).click();
   await expect(page.getByText("Post moved").first()).toBeVisible();
   // Filters: account and status.

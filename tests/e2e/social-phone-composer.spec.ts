@@ -137,7 +137,8 @@ test("phone composer: accounts, tabs, own text, attachments, post settings and s
     await expect(page.getByTestId("phone-card-counter")).toHaveCount(0);
     await expect(chip("twitter")).toHaveAttribute("data-own", "true");
     await expect(chip("twitter").getByTestId("own-text-dot")).toBeVisible();
-    await expect(page.getByTestId("phone-attach")).toHaveCount(0);
+    // Its own version has the same picture and emoji tools as the shared post.
+    await expect(page.getByTestId("phone-attach")).toHaveCount(1);
     await tapTargets(composer, "platform tab");
     await axe(page, `platform tab ${scheme}`);
     await shot("platform-tab", scheme);

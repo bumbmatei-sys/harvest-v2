@@ -230,3 +230,25 @@ test("on a computer: a picked time is kept with the draft, shown again, and neve
   await page.getByTestId("composer-header").getByRole("button", { name: "Schedule" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
 });
+
+test("on a computer: one draft's picked time never follows into another, and a draft with a time opens as saved", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const tenant = await ministry(page), compose = `/workspaces/${tenant}/social/compose`;
+  const connection = (await (await page.request.get(`/api/workspaces/${tenant}/social/connections`)).json()).connections[0].id as string;
+  const make = async (content: string, kept?: object) => (await (await page.request.post(`/api/workspaces/${tenant}/social/drafts`, { headers: { origin }, data: { type: "post", content, media: [], connectionIds: [connection], variants: {}, ...(kept ? { kept } : {}) } })).json()).draft.id as string;
+  const plain = await make("No time yet.");
+  const timed = await make("Saturday post.", { when: { scheduledFor: new Date(Date.now() + 3 * 86_400_000).toISOString(), timezone: "UTC" } });
+  await page.goto(`${compose}?draft=${timed}`);
+  await expect(page.getByTestId("when-row")).not.toContainText("Choose a time");
+  await expect(page.getByTestId("save-state")).toHaveText("Saved");
+  await page.getByTestId("composer-header").getByRole("button", { name: /^Drafts/ }).click();
+  await page.locator(`a[href$="draft=${plain}"]`).click();
+  await expect(page.getByLabel("Post text")).toHaveValue("No time yet.");
+  await expect(page.getByTestId("when-row")).toContainText("Choose a time");
+  await expect(page.getByTestId("save-state")).toHaveText("Saved");
+  // Scheduling asks: the other draft's time is not there to be used.
+  await page.getByTestId("composer-header").getByRole("button", { name: "Schedule" }).click();
+  await expect(page.getByTestId("phone-schedule-sheet")).toBeVisible();
+  expect((await (await page.request.get(`/api/workspaces/${tenant}/social/drafts/${plain}`)).json()).draft).toMatchObject({ status: "draft", destinations: [] });
+});
