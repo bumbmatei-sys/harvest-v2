@@ -58,6 +58,12 @@ test("a course's author: own switch, byline, author page", async ({ browser }) =
   await page.goBack();
   await expect(screen.locator("[data-builder-author]")).toContainText("Pastor");
   await shot("builder");
+  // The computer editor's preview names the chosen author, also after a reload.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.reload();
+  await expect(page.locator("[data-preview-by]").first()).toHaveText("By Anna Meyer");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
   const read = await (await page.request.get(`/api/workspaces/${tenant}/catalog/${made.id}`)).json() as { version: number };
   expect((await page.request.put(`/api/workspaces/${tenant}/catalog/${made.id}/state`, { headers: { origin }, data: { version: read.version, state: "published" } })).status()).toBe(200);
   await page.goto(`/courses/${slug}`);
@@ -74,6 +80,10 @@ test("a course's author: own switch, byline, author page", async ({ browser }) =
   await page.goto("/account/profile");
   await page.locator("[data-shown-as-author]").getByRole("button", { name: "Stop showing me in Grace Community Church" }).click();
   await expect(page.locator("[data-shown-as-author]")).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/workspaces/${tenant}/products/${made.id}`);
+  await expect(page.locator("[data-preview-by]").first()).toHaveText("By Grace Community Church");
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/courses/${slug}`);
   await expect(page.locator("[data-catalog-phone-creator]")).not.toContainText("Anna Meyer");
   await context.close();
