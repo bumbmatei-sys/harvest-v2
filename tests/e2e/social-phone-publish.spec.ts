@@ -228,7 +228,7 @@ test("phone Publish and Scheduled follow the prototype: start card, drafts, sche
   await page.goto(url);
   await expect(page.getByTestId("queue-list").locator("[data-queue-column]")).toHaveCount(3);
   await expect(page.getByTestId("phone-queue")).toHaveCount(0);
-  await expect(page.getByTestId("social-toolbar")).toBeVisible();
+  await expect(page.getByTestId("planner-header")).toBeVisible();
   await page.goto(publishUrl);
   await expect(page.getByTestId("queue-list").locator("[data-queue-column]")).toHaveCount(3);
   await expect(page.getByTestId("phone-publish")).toHaveCount(0);

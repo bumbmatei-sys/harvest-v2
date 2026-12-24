@@ -1,5 +1,6 @@
 import { getDb } from "../db/client";
 import { message } from "../i18n/messages";
+import { crmFormMinistry } from "./crm-form-ministry";
 import { syntheticCrmFormsKey } from "./crm-form-mode";
 import { crmFormManifest, resolveCrmForm, submitCrmForm, type CrmFormCharge } from "./crm-form-submission";
 import { crmFormVisitorKey } from "./crm-form-visitor";
@@ -47,7 +48,7 @@ async function handleCrmForm(request: Request, context: CrmFormContext, submit: 
       return Response.json({ error: "rate_limited" }, { status: 429, headers: { "Retry-After": "60" } });
     }
     if (!submit) {
-      const manifest = crmFormManifest(form, slug, key);
+      const manifest = { ...crmFormManifest(form, slug, key), ministry: await crmFormMinistry(db, slug) };
       if (!manifest.newsletter) return Response.json(manifest);
       // A newsletter sign-up page shows the wording that applies now: newsletter-consent-v2, which adds the clicks line to the consent statement,
       // while the ministry counts link clicks, and the form's frozen wording otherwise. The submission must name the wording it showed.

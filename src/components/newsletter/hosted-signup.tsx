@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { FormCover, PublicForm } from "@/components/forms/public-form";
+import { useFormSender } from "@/components/forms/use-form-sender";
 import type { FormAnswers, FormDefinition } from "@/lib/crm-forms";
 
 type Manifest = {
@@ -25,7 +26,7 @@ export function HostedSignup({ slug, embed = false }: { slug: string; embed?: bo
   const t = useTranslations("NewsletterForms.hosted");
   const [state, setState] = useState<"loading" | "ready" | "unavailable" | "busy">("loading"), [manifest, setManifest] = useState<Manifest | null>(null);
   const load = useCallback(async () => {
-    const response = await fetch(`/f/${encodeURIComponent(slug)}`, { headers: { Accept: "application/json" } });
+    const response = await fetch(`/api/f/${encodeURIComponent(slug)}`, { headers: { Accept: "application/json" } });
     if (response.status === 429) return "busy" as const;
     const data = response.ok ? await response.json() as Manifest : null;
     return data?.newsletter ? data : null;
@@ -41,19 +42,13 @@ export function HostedSignup({ slug, embed = false }: { slug: string; embed?: bo
     return () => { live = false; };
   }, [load]);
 
+  const send = useFormSender<Manifest>(slug, useCallback(async () => await load() ?? "unavailable" as const, [load]), setManifest);
   const submit = useCallback(async (answers: FormAnswers) => {
     if (!manifest) return;
-    const response = await fetch(`/f/${encodeURIComponent(slug)}/submit`, { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ proof: manifest.proof, answers, wording: manifest.newsletter!.wordingVersion }) });
-    // 409: the consent wording changed since the page loaded (the ministry turned link-click counting on or off). Show the new wording to agree to.
-    if (response.status === 409) {
-      const fresh = await load().catch(() => null);
-      if (fresh && fresh !== "busy") setManifest(fresh);
-    }
-    if (!response.ok) throw new Error(String(response.status));
+    await send(manifest, answers);
     const target = manifest.settings.redirectUrl;
     if (target) window.location.assign(target);
-  }, [manifest, slug, load]);
+  }, [manifest, send]);
 
   const plain = cn("mx-auto w-full max-w-2xl", !embed && "px-4 py-8 sm:py-12");
   if (state === "loading") return <p role="status" className={cn(plain, "text-sm text-muted-foreground")}>{t("loading")}</p>;
@@ -63,7 +58,6 @@ export function HostedSignup({ slug, embed = false }: { slug: string; embed?: bo
     endTitle: manifest.endTitle, endBody: manifest.endBody, blocks: manifest.blocks.map((block) => ({ ...block, mapTo: null })),
     settings: { ownerId: null, labels: [], landing: "build", ...manifest.settings }, newsletter: { listIds: [], ...manifest.newsletter! },
   };
-  // Keyed by the wording, so a page that reloads a changed wording starts again with the box unticked.
   return (
     <section className={cn("w-full", !embed && "px-4 py-14 lg:py-24")}>
       <Card className="bg-muted/50 mx-auto max-w-4xl">
@@ -85,7 +79,7 @@ export function HostedSignup({ slug, embed = false }: { slug: string; embed?: bo
             </div>
           </div>
 
-          <PublicForm key={manifest.newsletter!.wordingVersion} form={definition} ministryName={manifest.ministryName} idPrefix="signup" preview={false} onSubmit={submit}
+          <PublicForm form={definition} ministryName={manifest.ministryName} idPrefix="signup" preview={false} onSubmit={submit}
             header={false} frameClassName="flex flex-col gap-4 rounded-2xl border p-6" />
         </CardContent>
       </Card>

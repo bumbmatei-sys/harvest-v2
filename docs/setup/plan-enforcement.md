@@ -1,6 +1,10 @@
 # Ministry plan enforcement
 
-Ministry plans (Free, Starter, Professional, Organization) set how many records a ministry may hold and which paid features it includes. The catalog is
+> **New numbers approved on 24 December 2026, not yet in the code:** names Pro and Max, storage 25 and 50 GB, newsletter 10,000 and 11,000, one shared pool of
+> external connections (0 / 2 / 4 / 8) in place of social accounts, and notification emails. See the [pricing PRD](../prd/freemium-pricing-business-model.md) and the
+> [roadmap](../plans/plans-and-addons-roadmap.md), steps 1 and 4. The text below describes what the code does today.
+
+Ministry plans (Free, Starter, Pro, Max; the stored id of Max is `organization`) set how many records a ministry may hold and which paid features it includes. The catalog is
 `src/lib/plan-catalog.ts`; the usage and capacity service is `src/server/plans.ts`; the data is migration `0244_ministry_plans` (`ministry_plans` and
 `ministry_plan_changes`). The catalog follows `docs/prd/freemium-pricing-business-model.md` section 3 (PR #589).
 
@@ -13,7 +17,7 @@ Ministry plans (Free, Starter, Professional, Organization) set how many records 
 
 - Off is the default everywhere, so production behaves as it did before this change. Production is hard-off in code: with `HARVEST_ENV=production`,
   enforcement is refused whatever `HARVEST_PLAN_ENFORCEMENT` says, until the founder approves a production activation (a code change, not a variable).
-- Staging may set `enforced` to test the Free, Starter, Professional and Organization limits end to end.
+- Staging may set `enforced` to test the Free, Starter, Pro and Max limits end to end.
 - The switch never switches on a feature that is hard-off elsewhere (for example `HARVEST_COMMUNITIES`, the newsletter automation flag or
   `OFFICE_INTEGRATION_ENABLED`). A plan only adds a refusal; it cannot enable anything.
 

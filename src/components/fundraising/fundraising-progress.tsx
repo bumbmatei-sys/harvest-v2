@@ -25,24 +25,25 @@ export function FundraisingProgress({ row }: { row: Pick<FundraisingRow, "goalCe
 
   return (
     <div className="space-y-3">
-    <div className="grid w-full gap-4 sm:grid-cols-2 lg:grid-cols-3" data-fundraising-stats>
+    {/* On a phone the figures stand in one row, the number alone. */}
+    <div className={cn("grid w-full gap-4 max-sm:gap-2 sm:grid-cols-2 lg:grid-cols-3", data.length > 1 && "max-sm:grid-cols-3")} data-fundraising-stats>
       {data.map((item) => {
         const high = item.percentage !== null && item.percentage >= 100;
         return (
           <Card key={item.name}>
-            <CardContent className="space-y-3">
-              <p className="text-muted-foreground text-sm">{item.name}</p>
-              <p className="text-xl font-semibold tracking-tight tabular-nums">
+            <CardContent className="space-y-3 max-sm:space-y-1 max-sm:px-2.5">
+              <p className="text-muted-foreground truncate text-sm max-sm:text-xs">{item.name}</p>
+              <p className="text-xl font-semibold tracking-tight tabular-nums max-sm:text-[15px] max-sm:break-words">
                 {item.stat}
                 {item.limit && (
-                <span className="text-muted-foreground text-sm font-normal">
+                <span className="text-muted-foreground text-sm font-normal max-sm:sr-only">
                   {" "}
                   {t("ofLimit", { limit: item.limit })}
                 </span>
                 )}
               </p>
               {item.percentage !== null ? (
-              <div className="space-y-2">
+              <div className="space-y-2 max-sm:sr-only">
                 <Progress
                   value={Math.min(item.percentage, 100)}
                   aria-label={t("ofGoal", { percent: item.percentage })}
@@ -64,7 +65,7 @@ export function FundraisingProgress({ row }: { row: Pick<FundraisingRow, "goalCe
                 </p>
               </div>
               ) : (
-                item.note && <p className="text-muted-foreground text-xs tabular-nums">{item.note}</p>
+                item.note && <p className="text-muted-foreground text-xs tabular-nums max-sm:sr-only">{item.note}</p>
               )}
             </CardContent>
           </Card>

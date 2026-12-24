@@ -1,7 +1,7 @@
 /** Derived from Shadcn UI Kit item profile-block11 (premium), registry retrieved 2026-11-28, approved 2026-11-27 and again on the 5 Dec 2026 phone Settings list: the round avatar with the name and email under it; the rows are list-block2 through the shared SettingsList. Matched to the founder's settings layout reference (docs/design/reference/settings/settings-reference.html, 22 Dec 2026): a card for the open ministry or the person, the Ministry and Personal tabs, the reference's row groups. Local changes: docs/ui-sources.md. */
 "use client";
 import { useState } from "react";
-import { AtSign, Bell, Building2, CalendarDays, ChartColumn, Church, CircleHelp, CreditCard, Database, DollarSign, FileText, Globe, History, Image as ImageIcon, Info, KeyRound, LayoutGrid, Link2, Lock, LogOut, Mail, MapPin, Network, Palette, ReceiptText, Send, ShieldCheck, SlidersHorizontal, Trash2, UserRound, UserRoundCheck, UsersRound, type LucideIcon } from "lucide-react";
+import { AtSign, Bell, Building2, CalendarDays, ChartColumn, Church, CircleHelp, CreditCard, Database, DollarSign, FileText, Globe, History, Image as ImageIcon, Info, KeyRound, LayoutGrid, Link2, Lock, LogOut, Mail, MapPin, Network, Palette, ReceiptText, Send, ShieldCheck, SlidersHorizontal, Trash2, UserRound, UserRoundCheck, UsersRound, Workflow, type LucideIcon } from "lucide-react";
 import { ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ProfileAvatar } from "@/components/phone-nav/phone-header";
@@ -53,6 +53,7 @@ export function useRootRows({ sections, view, shell, hints: needed }: { sections
     ] },
     { id: "general", rows: [
       { id: "general", icon: SlidersHorizontal, show: has("ministry"), open: "ministry/general", value: shell.timeZone ?? "UTC" },
+      { id: "automatic", icon: Workflow, show: has("ministry") && (role === "owner" || role === "admin"), open: "ministry/automatic" },
       { id: "modules", icon: LayoutGrid, show: has("modules"), open: "modules", value: has("modules") ? String(settingsModules.length) : undefined },
       { id: "connections", icon: Link2, show: has("connections"), open: "connections", value: hints.linked ? t("linked", { count: hints.linked }) : undefined },
     ] },

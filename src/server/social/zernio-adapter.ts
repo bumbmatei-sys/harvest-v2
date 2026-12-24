@@ -6,7 +6,7 @@ import type { InboxEntry, InboxItemQuery, InboxListQuery, InboxMessage, InboxRea
 import { isMediaFetchFailure, SocialProviderError, type SocialProvider, type SocialSender } from "./port";
 import { verifyBodySignature } from "./webhook-signature";
 import { inboxCapabilities, isSocialPlatform, supportsThread, type SocialPlatform } from "../../lib/social/platforms";
-import { deliveryKey, type Comment, type CommentReplyRequest, type Conversation, type InboundEvent, type InboundEventKind, type Message, type Page, type PageQuery,
+import { type MediaRef, deliveryKey, type Comment, type CommentReplyRequest, type Conversation, type InboundEvent, type InboundEventKind, type Message, type Page, type PageQuery,
   type PostStatusResult, type ProviderPostStatus, type PublishRequest, type PublishResult, type SendMessageRequest, type SendResult, type SocialAccount,
   type SocialAccountHealth, type SocialCredential } from "./types";
 
@@ -265,14 +265,15 @@ export class ZernioAdapter implements SocialProvider, SocialSender {
       ...(coverUrl ? { video_cover_image_url: coverUrl } : {}),
       ...(request.media.every(media => media.kind === "image") ? { description: request.content } : {}),
     } : undefined;
-    const mediaItems = request.media.map(media => ({
+    const item = (media: MediaRef) => ({
       type: media.kind, url: media.url, ...(media.altText !== undefined ? { altText: media.altText } : {}),
       ...(media.subtitles?.length ? { subtitles: media.subtitles } : {}),
       ...(media.thumbnailUrl && (platform === "facebook" || platform === "youtube" || platform === "linkedin") ? { thumbnail: media.thumbnailUrl } : {}),
-    }));
+    });
+    const mediaItems = request.media.map(item);
     // A thread: every post goes in the thread items, the first being the root with the attachments; the top-level content is then only the provider's label.
     const threaded = !!request.thread?.length && draftType === "post" && supportsThread(platform);
-    if (threaded) settings.threadItems = [{ content: request.content, ...(mediaItems.length ? { mediaItems } : {}) }, ...request.thread!.map(content => ({ content }))];
+    if (threaded) settings.threadItems = [{ content: request.content, ...(mediaItems.length ? { mediaItems } : {}) }, ...request.thread!.map(part => typeof part === "string" ? { content: part } : { content: part.content, mediaItems: part.media.map(item) })];
     const target = { platform, accountId: request.accountRef, ...(Object.keys(settings).length ? { platformSpecificData: settings } : {}) };
     const body: Record<string, unknown> = {
       content: draftType === "article" ? "" : request.content, platforms: [target],

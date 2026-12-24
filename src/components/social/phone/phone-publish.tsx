@@ -33,7 +33,7 @@ export function PhonePublish({ tenantId, zone, schedules, schedule, onSchedule, 
       <div className="flex items-center gap-3">
         <PhoneScheduleMenu className="min-w-0 flex-1" schedules={schedules} value={schedule} onChange={onSchedule} onNew={onNewSchedule} onManage={onManage} />
         {connections.length > 0 && <span className="text-muted-foreground flex shrink-0 items-center gap-2.5" data-testid="publish-accounts">
-          {connections.slice(0, 3).map((connection) => <span key={connection.id} className="inline-flex"><PlatformLogo platform={connection.platform} className="size-[18px]" />
+          {connections.slice(0, 3).map((connection) => <span key={connection.id} className="inline-flex"><PlatformLogo colored platform={connection.platform} className="size-[18px]" />
             <span className="sr-only">{connection.displayName ?? platformLabels[connection.platform]}</span></span>)}
         </span>}
         <Button asChild size="responsive" className="h-11 shrink-0 rounded-full px-5 text-base"><Link href={newPostHref} prefetch={false} data-testid="publish-new-post">{p("newPost")}</Link></Button>
