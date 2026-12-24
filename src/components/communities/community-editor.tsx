@@ -83,7 +83,9 @@ const fieldsOf = (c: EditableCommunity): Fields => ({ name: c.name, slug: c.slug
   holdFirstPosts: c.holdFirstPosts, bannedWords: c.bannedWords, welcomeMessage: c.welcomeMessage, introCategoryId: c.introCategoryId, forumPosting: c.forumPosting ?? "everyone" });
 const same = (a: Fields, b: Fields) => (Object.keys(a) as (keyof Fields)[]).every((key) => equal(a[key], b[key]));
 
-export function CommunityEditor({ initial, members, invites, applications, categories, chat, shelf, live, endpoint, listHref, host, writable, discoverTenant, discoverListing, harvestPause }: {
+export function CommunityEditor({ initial, members, invites, applications, categories, chat, shelf, live, endpoint, listHref, host, writable, discoverTenant, discoverListing, harvestPause, initialStep = "basics" }: {
+  /** Where the editor opens: a course or product made from the shelf comes back to it. */
+  initialStep?: CommunityEditorStep;
   /** 0184: Harvest staff paused this community; owners and admins see the staff reason. */
   harvestPause?: HarvestPause | null; initial: EditableCommunity; members: CommunityMember[]; invites: CommunityInvite[];
   applications: ApplicationQueue | null; categories: ForumCategory[]; chat?: ChatSettings | null;
@@ -98,7 +100,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
   const [madeCategories, setMadeCategories] = useState<ForumCategory[]>([]), [newCategory, setNewCategory] = useState<string | null>(null);
   const allCategories = [...categories, ...madeCategories.filter((made) => !categories.some((c) => c.id === made.id))];
   const [data, setData] = useState(initial), [fields, setFields] = useState(() => fieldsOf(initial));
-  const [step, setStep] = useState<CommunityEditorStep>("basics");
+  const [step, setStep] = useState<CommunityEditorStep>(initialStep);
   // The address follows the title until the owner edits it by hand; a published address never changes here.
   const [slugFollows, setSlugFollows] = useState(() => slugFollowsName(initial));
   const [rulesOn, setRulesOn] = useState(initial.rulesList.length > 0), [questionsOn, setQuestionsOn] = useState(initial.joinQuestions.length > 0);

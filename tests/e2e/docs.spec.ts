@@ -625,6 +625,25 @@ test("editor: an icon picked while a save is on its way goes with the exit save"
   await expect(page.getByRole("button", { name: "Page icon" })).toHaveText(icon);
 });
 
+test("editor: closing with a change too large to send while leaving asks first, and nothing is asked once it is saved", async ({ page }) => {
+  test.setTimeout(180000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const tenant = await workspace(page);
+  const doc = await (await post(page, `/api/workspaces/${tenant}/docs`, { title: "" })).json() as { id: string };
+  await page.goto(`/workspaces/${tenant}/docs/${doc.id}`);
+  await expect(body(page)).toBeVisible();
+  // What the browser would ask when the page is closed: the handler's own answer, read without leaving.
+  const asks = () => page.evaluate(() => { const event = new Event("beforeunload", { cancelable: true }); window.dispatchEvent(event); return event.defaultPrevented; });
+  await body(page).click();
+  await page.keyboard.insertText("Short and saved.");
+  await saved(page);
+  expect(await asks()).toBe(false);
+  await page.keyboard.insertText(" Grace and peace.".repeat(2500));
+  expect(await asks()).toBe(true);
+  await saved(page);
+  expect(await asks()).toBe(false);
+});
+
 test("editor on a phone: top bar, pages drawer, keyboard toolbar and menu drawer with 44px targets", async ({ page }) => {
   test.setTimeout(240000);
   await page.setViewportSize({ width: 360, height: 800 });

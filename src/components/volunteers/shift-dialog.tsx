@@ -2,7 +2,7 @@
 "use client";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { ClockIcon } from "lucide-react";
+import { ClockIcon, Plus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { phoneFormDialog } from "@/lib/phone-form";
 import { blankShift, shiftBody, shiftDraft, shiftIssues, type RosterRole, type RosterSlot, type ShiftDraft, type ShiftIssue } from "@/lib/volunteer-roster-ui";
@@ -16,8 +16,8 @@ import { Spinner } from "@/components/ui/spinner";
 import type { RosterAct } from "./volunteers-screen";
 
 /** Create or edit one shift: title, team, start and end in the ministry's time zone, and how many people. */
-export function ShiftDialog({ open, onOpenChange, slot, roles, day, timeZone, act }: {
-  open: boolean; onOpenChange: (open: boolean) => void; slot: RosterSlot | null; roles: RosterRole[]; day: string; timeZone: string; act: RosterAct;
+export function ShiftDialog({ open, onOpenChange, slot, roles, day, timeZone, act, onNewTeam }: {
+  open: boolean; onOpenChange: (open: boolean) => void; slot: RosterSlot | null; roles: RosterRole[]; day: string; timeZone: string; act: RosterAct; onNewTeam: () => void;
 }) {
   const t = useTranslations("Volunteers");
   const fresh = () => slot ? shiftDraft(slot, timeZone) : blankShift(roles[0]?.id ?? "", day);
@@ -46,6 +46,8 @@ export function ShiftDialog({ open, onOpenChange, slot, roles, day, timeZone, ac
       <DialogHeader><DialogTitle>{slot ? t("form.editTitle") : t("form.newTitle")}</DialogTitle></DialogHeader>
       <form onSubmit={(event) => void save(event)} noValidate className="space-y-6">
         <FieldGroup className="gap-5">
+          {/* A shift needs a team: with none yet, making one is the first thing to do. */}
+          {!options.length && <Button type="button" variant="outline" className="min-h-11 justify-start" onClick={onNewTeam} data-shift-new-team=""><Plus aria-hidden="true" />{t("newRole")}</Button>}
           <Field data-invalid={issue("title") ? true : undefined}>
             <FieldLabel htmlFor="shift-title">{t("form.title")}</FieldLabel>
             <Input id="shift-title" className="min-h-11 lg:min-h-9" maxLength={120} disabled={ofService} value={draft.title} aria-invalid={issue("title") ? true : undefined} onChange={(event) => set({ title: event.target.value })} />

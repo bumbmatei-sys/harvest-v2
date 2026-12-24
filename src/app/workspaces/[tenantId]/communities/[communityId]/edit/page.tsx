@@ -18,7 +18,7 @@ import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { listCommunityShelf } from "@/server/free-catalog";
 import { communityLiveEnabled } from "@/server/community-live";
 
-export default async function CommunityEditPage({ params }: { params: Promise<{ tenantId: string; communityId: string }> }) {
+export default async function CommunityEditPage({ params, searchParams }: { params: Promise<{ tenantId: string; communityId: string }>; searchParams: Promise<{ step?: string | string[] }> }) {
   if (!communitiesEnabled()) notFound();
   const session = await pageSession(), { tenantId, communityId } = await params;
   if (!z.uuid().safeParse(tenantId).success || !z.uuid().safeParse(communityId).success) return <AccessState />;
@@ -50,6 +50,7 @@ export default async function CommunityEditPage({ params }: { params: Promise<{ 
   const listing = listings?.items.find((item) => item.type === "community" && item.id === communityId);
   const shelf = shelfItems ? { tenantId, items: shelfItems, writable: can(workspace.role, "catalog:manage") } : null;
   const live = communityLiveEnabled() ? { href: `/workspaces/${tenantId}/livestream` } : null;
-  return <CommunityEditor live={live} harvestPause={takedown?.hidden ? { reason: takedown.reason, appeal: takedown.appeal } : null} chat={chat} shelf={shelf} initial={community} members={members ?? []} invites={invites ?? []} applications={applications} categories={categories ?? []} host={workspace.name}
+  const initialStep = shelf && (await searchParams).step === "products" ? "products" : undefined;
+  return <CommunityEditor initialStep={initialStep} live={live} harvestPause={takedown?.hidden ? { reason: takedown.reason, appeal: takedown.appeal } : null} chat={chat} shelf={shelf} initial={community} members={members ?? []} invites={invites ?? []} applications={applications} categories={categories ?? []} host={workspace.name}
     endpoint={`/api/workspaces/${tenantId}/communities/${communityId}`} listHref={`/workspaces/${tenantId}/communities`} writable={writable} discoverTenant={discoverOpen ? tenantId : undefined} discoverListing={listing} />;
 }

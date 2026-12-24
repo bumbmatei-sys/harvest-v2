@@ -187,6 +187,18 @@ export function DocEditor({ origin, tenantId, detail, page, userId, blogOffered 
     return () => { window.removeEventListener("pagehide", send); document.removeEventListener("visibilitychange", hide); send(); };
   }, [api, fieldsToSave, flush, locked, page.id, rights.write, serialize]);
 
+  // A change too large to send while the page is leaving (lib/keepalive) would be lost by closing now, so the browser asks first. Nothing is asked
+  // when everything is saved, or when the pending change is small enough to go with the page. Nothing is stored on the device.
+  useEffect(() => {
+    if (!rights.write || locked) return;
+    const ask = (event: BeforeUnloadEvent) => {
+      const fields = conflict.current ? null : fieldsToSave(surface.current?.getContent());
+      if (fields && !keepaliveFits(JSON.stringify({ version: version.current, overtakes: 1, ...fields }))) { event.preventDefault(); event.returnValue = ""; }
+    };
+    window.addEventListener("beforeunload", ask);
+    return () => window.removeEventListener("beforeunload", ask);
+  }, [fieldsToSave, locked, rights.write]);
+
   /** A style change is saved at once through the shared save (so the status shows Saving, then Saved) and is also sent if the page is left first. */
   async function changeStyle(next: PageStyle) {
     setStyle(next); pendingStyle.current = next;
