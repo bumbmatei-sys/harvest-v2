@@ -2094,6 +2094,62 @@
       "when": 1798021000000,
       "tag": "0330_reading_plans_design",
       "breakpoints": true
+    },
+    {
+      "idx": 331,
+      "version": "7",
+      "when": 1798092529387,
+      "tag": "0331_campaign_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 332,
+      "version": "7",
+      "when": 1798092530387,
+      "tag": "0332_project_team_serving",
+      "breakpoints": true
+    },
+    {
+      "idx": 333,
+      "version": "7",
+      "when": 1798092531387,
+      "tag": "0333_linked_drafts",
+      "breakpoints": true
+    },
+    {
+      "idx": 334,
+      "version": "7",
+      "when": 1798092532387,
+      "tag": "0334_livestream_screens",
+      "breakpoints": true
+    },
+    {
+      "idx": 335,
+      "version": "7",
+      "when": 1798092533387,
+      "tag": "0335_notification_mutes",
+      "breakpoints": true
+    },
+    {
+      "idx": 336,
+      "version": "7",
+      "when": 1798092534387,
+      "tag": "0336_project_types_tools",
+      "breakpoints": true
+    },
+    {
+      "idx": 337,
+      "version": "7",
+      "when": 1798092535387,
+      "tag": "0337_authors",
+      "breakpoints": true
+    },
+    {
+      "idx": 338,
+      "version": "7",
+      "when": 1798092536387,
+      "tag": "0338_author_consent",
+      "breakpoints": true
     }
   ]
 }
