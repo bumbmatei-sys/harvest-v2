@@ -62,12 +62,12 @@ export function NotificationsScreen({ initial, initialEvents = [], reminders = [
       { id: "all", label: t("all"), active: filter === "all", onSelect: () => setFilter("all") },
       { id: "unread", label: t("unread"), active: filter === "unread", onSelect: () => setFilter("unread") },
     ]} />
-    {<div className="flex min-h-11 items-center justify-between gap-3">
+    <div className="flex min-h-11 items-center justify-between gap-3">
       <p className="text-xs text-muted-foreground" role="status" data-notifications-unread="">{t("unreadCount", { count: unread })}</p>
       <Button type="button" variant="ghost" className="min-h-11 px-2 text-xs font-normal text-muted-foreground" disabled={unread === 0 || busy} onClick={() => void markAllRead()}>
         <CheckCheck aria-hidden="true" />{shared("markAll")}
       </Button>
-    </div>}
+    </div>
     {error && <p role="alert" className="text-xs text-destructive">{t("markFailed")}</p>}
     {reminders.length > 0 && <ul className="divide-y rounded-2xl border bg-card shadow-soft" data-plan-reminders="">{reminders.map((plan) => <li key={plan.planId}>
       <Link href={`/bible/plans/${plan.planId}/overview`} prefetch={false} className="flex min-h-14 items-center gap-3 px-4 py-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">

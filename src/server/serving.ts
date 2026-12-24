@@ -181,15 +181,16 @@ export function listServingInvitations(db: Database, actor: string, workspace: s
     const roleId = uuid.parse(role);
     await expire(tx, tenantId);
     // One of the two is ever set: who accepted, or the member a leader picked.
-    const rows = await tx.select({ row: volunteerInvitations, name: users.name }).from(volunteerInvitations)
+    const rows = await tx.select({ row: volunteerInvitations, name: users.name, member: workspaceMembers.userId }).from(volunteerInvitations)
       .leftJoin(users, eq(users.id, sql`coalesce(${volunteerInvitations.acceptedBy}, ${volunteerInvitations.invitedMemberId})`))
+      .leftJoin(workspaceMembers, and(eq(workspaceMembers.tenantId, volunteerInvitations.tenantId), eq(workspaceMembers.userId, volunteerInvitations.invitedMemberId)))
       .where(and(eq(volunteerInvitations.tenantId, tenantId), eq(volunteerInvitations.roleId, roleId)))
       .orderBy(desc(volunteerInvitations.createdAt), asc(volunteerInvitations.id)).limit(100);
     // A minister who has not accepted yet is named as on their minister profile: that is all the ministry has seen of them.
     const ministers = new Map((await tx.execute<{ account_id: string; display_name: string }>(sql`select * from public.inquiry_minister_names(${tenantId}::uuid)`)).rows
       .map((row) => [row.account_id, row.display_name]));
-    return rows.map(({ row, name }) => ({ id: row.id, createdAt: row.createdAt.toISOString(),
-      ...(row.status === "pending" ? { state: "pending" as const, ...(row.invitedMemberId ? { name: ministers.get(row.invitedMemberId) ?? name ?? "" } : { email: row.email }),
+    return rows.map(({ row, name, member }) => ({ id: row.id, createdAt: row.createdAt.toISOString(),
+      ...(row.status === "pending" ? { state: "pending" as const, ...(row.invitedMemberId ? { name: ministers.get(row.invitedMemberId) ?? (member ? name : null) ?? "" } : { email: row.email }),
           expiresAt: row.expiresAt.toISOString(), canResend: row.sendCount < SENDS }
         : row.status === "accepted" ? { state: "accepted" as const, name: name ?? "" } : { state: "notAccepted" as const }) }));
   });

@@ -80,11 +80,11 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
           <ItemContent><ItemTitle>{archived ? t("restore") : t("archive")}</ItemTitle><ItemDescription>{archived ? t("restoreHint") : t("archiveHint")}</ItemDescription></ItemContent>{chevron}</button></Item></div>}
         <div role="listitem"><Item size="sm" asChild><Link href={backHref}>
           <ItemContent><ItemTitle>{t("backToProjects")}</ItemTitle><ItemDescription>{t("backHint")}</ItemDescription></ItemContent>{chevron}</Link></Item></div>
-      </ItemGroup> : step === "archive" ? <div className="space-y-3">
+      </ItemGroup> : step === "archive" ? <div className="space-y-3" data-density="comfortable">
         {problem}
         <p className="text-sm text-muted-foreground" data-archive-consequence="">{consequence}</p>
-        <Button type="button" className="min-h-11 w-full" disabled={busy} onClick={() => void setArchived(true)}>{t("archive")}</Button>
-        <Button type="button" variant="outline" className="min-h-11 w-full" disabled={busy} onClick={() => { setError(""); setStep("menu"); }}>{t("cancel")}</Button>
+        <Button type="button" className="h-12 w-full rounded-full" disabled={busy} onClick={() => void setArchived(true)}>{t("archive")}</Button>
+        <Button type="button" variant="secondary" className="h-12 w-full rounded-full" disabled={busy} onClick={() => { setError(""); setStep("menu"); }}>{t("cancel")}</Button>
       </div> : step === "tools" ? <div className="space-y-2">
         {problem}
         <div className="divide-y">{pageTools.map((key) => { const held = usedTools.includes(key);

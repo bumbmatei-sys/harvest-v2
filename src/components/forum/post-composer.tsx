@@ -33,7 +33,6 @@ import {
 } from "@/components/ui/dialog";
 import { RichTextEditor, usePreloadRichTextEditor } from "@/components/rich-text/lazy-rich-text-editor";
 import { useCrmRequest } from "@/components/crm/request";
-import { ConfirmDialog } from "@/components/confirm-dialog";
 import { NamesQuestion } from "@/components/names-question";
 import { uploadCommunityFile, type UploadError } from "@/components/forum/upload";
 import { ItemPicker, type PickedItem } from "@/components/forum/item-picker";
@@ -350,7 +349,7 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
         </div>
       </DialogContent>
       {seed && <NamesQuestion open={asking} onOpenChange={setAsking} confirm={names("post")} notYet={names("back")} onConfirm={async () => { await submit(true); setAsking(false); }} />}
-      {seed && <ConfirmDialog open={leaving} onOpenChange={setLeaving} title={names("discardTitle")} confirmLabel={names("discard")} cancelLabel={names("keepWriting")} onConfirm={async () => close(false)} />}
+      {seed && <NamesQuestion open={leaving} onOpenChange={setLeaving} title={names("discardTitle")} confirm={names("discard")} notYet={names("keepWriting")} onConfirm={async () => close(false)} />}
     </Dialog>
   );
 }

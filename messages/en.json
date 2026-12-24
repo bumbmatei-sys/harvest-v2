@@ -19524,6 +19524,7 @@
     "welcome_students": "Welcome the learners"
   },
   "ProjectReport": {
+    "filesFull": "A report takes up to {count} files",
     "version": "Report {version}",
     "statuses": {
       "draft": "Draft",

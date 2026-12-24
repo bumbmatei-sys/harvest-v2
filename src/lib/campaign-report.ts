@@ -1,6 +1,8 @@
 import { z } from "zod";
 
 /** A project report's figures, counted from the real records. A count under five about people who asked for follow-up is not given (`null`). */
+/** The most files one report takes as evidence. */
+export const reportFileLimit = 20;
 export type ReportFigures = {
   tasks: { done: number; total: number };
   milestones: { reached: number; total: number };
@@ -26,7 +28,7 @@ export type CampaignReportView = { open: ReportView | null; finished: ReportView
 export const reportAction = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("start") }),
   z.strictObject({ action: z.literal("revise") }),
-  z.strictObject({ action: z.enum(["save", "submit", "reopen", "finish"]), revision: z.number().int().min(1), summary: z.string().trim().max(5000).optional(), evidence: z.array(z.uuid()).max(20).optional() }),
+  z.strictObject({ action: z.enum(["save", "submit", "reopen", "finish"]), revision: z.number().int().min(1), summary: z.string().trim().max(5000).optional(), evidence: z.array(z.uuid()).max(reportFileLimit).optional() }),
 ]);
 /** Counts of people are shown only from five up (zero is nothing to hide). */
 export const suppressed = (count: number) => count === 0 || count >= 5 ? count : null;

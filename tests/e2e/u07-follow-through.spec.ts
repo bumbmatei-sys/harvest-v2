@@ -23,7 +23,7 @@ for (const width of [390, 1440]) {
     expect((await page.request.post(`/api/workspaces/${tenant}/campaigns/${project}/boards/tasks`, { headers, data: { title: "Book the hall", board: "general" } })).status()).toBe(201);
     await page.goto(`/workspaces/${tenant}/campaigns/${project}`);
     await expect(async () => {
-      await page.locator("[data-project-options]").filter({ visible: true }).click({ timeout: 2_000 });
+      if (!await page.getByRole(width === 390 ? "dialog" : "menu").isVisible()) await page.locator("[data-project-options]").filter({ visible: true }).click({ timeout: 2_000 });
       await expect(page.getByRole(width === 390 ? "dialog" : "menu")).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 60_000 });
     if (width === 390) await page.locator("[data-project-sheet]").getByRole("button", { name: /^Archive project/ }).click();
@@ -133,13 +133,17 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(person.getByText("You're all caught up")).toHaveCount(0);
     const answered = () => person.waitForResponse((response) => response.url().endsWith("/api/account/ministry-questions"));
     await questions.getByRole("listitem").filter({ hasText: "Young Adults" }).getByRole("button", { name: "No", exact: true }).click();
-    await expect(questions).not.toContainText("Young Adults");
+    await expect(questions).toContainText("Answered no");
     // Taken back in time, nothing was said.
     await person.getByRole("button", { name: "Undo" }).click();
     await expect(questions).toContainText("Young Adults");
+    // Left during the wait, the No is sent at once and stays said.
     const sent = answered();
     await questions.getByRole("listitem").filter({ hasText: "Young Adults" }).getByRole("button", { name: "No", exact: true }).click();
+    await expect(questions).toContainText("Answered no");
+    await person.evaluate(() => window.dispatchEvent(new Event("pagehide")));
     expect((await sent).ok()).toBe(true);
+    await expect(questions).not.toContainText("Young Adults");
     await questions.getByRole("button", { name: "Yes", exact: true }).click();
     await expect(person).toHaveURL(/\/communities\/morning-fellowship-/);
 

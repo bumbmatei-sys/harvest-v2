@@ -57,7 +57,7 @@ export function LinkedRecords({ tenantId, campaignId, record, drafts = true, bar
   const change = useCallback(async (row: Row, linked: boolean) => {
     const project = campaignId ?? row.id, target = campaignId ? { kind: row.kind, targetId: row.id } : { kind: recordKind, targetId: recordId };
     const result = recordKind === "event" ? await request(`${base}/campaigns/${project}/events`, { method: "PUT", body: { eventId: recordId, linked } })
-      : await request(`${base}/campaigns/${project}/links`, { method: "PUT", body: { ...target, linked } });
+      : await request(`${base}/campaigns/${project}/links`, { method: "PUT", body: { ...target, linked, ...(linked && row.partner && campaignId ? { partner: true } : {}) } });
     setVersion((current) => current + 1);
     return result.ok ? null : result.error;
   }, [base, campaignId, recordKind, recordId, request]);
