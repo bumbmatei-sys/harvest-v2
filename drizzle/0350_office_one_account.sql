@@ -28,7 +28,7 @@ ALTER TABLE public.office_releases FORCE ROW LEVEL SECURITY;--> statement-breakp
 REVOKE ALL ON public.office_releases FROM PUBLIC, harvest_app;--> statement-breakpoint
 -- The definer functions below run as the migration owner, under forced row security: their own policies, open only while they say so.
 DO $$ DECLARE open text := $on$ current_setting('app.office_release', true) = 'on' $on$; BEGIN
-  EXECUTE format('CREATE POLICY office_releases_owner ON public.office_releases TO %I USING (true) WITH CHECK (true)', current_user);
+  EXECUTE format('CREATE POLICY office_releases_owner ON public.office_releases TO %I USING (%s) WITH CHECK (%s)', current_user, open, open);
   EXECUTE format('CREATE POLICY office_release_connections_read ON public.office_connections FOR SELECT TO %I USING (%s)', current_user, open);
   EXECUTE format('CREATE POLICY office_release_connections_delete ON public.office_connections FOR DELETE TO %I USING (%s)', current_user, open);
   EXECUTE format('CREATE POLICY office_release_attempts_read ON public.office_connect_attempts FOR SELECT TO %I USING (%s)', current_user, open);
@@ -116,7 +116,7 @@ DECLARE prior text := current_setting('app.office_release', true); result jsonb;
 BEGIN
   PERFORM set_config('app.office_release', 'on', true);
   WITH due AS (
-    SELECT r.id FROM public.office_releases r WHERE r.next_try_at <= now() ORDER BY r.next_try_at, r.id LIMIT greatest(0, least(p_limit, 100)) FOR UPDATE SKIP LOCKED
+    SELECT r.id FROM public.office_releases r WHERE r.next_try_at <= now() ORDER BY r.next_try_at, r.id LIMIT greatest(0, least(p_limit, 100)) FOR UPDATE OF r SKIP LOCKED
   ), claimed AS (
     UPDATE public.office_releases r SET tries = r.tries + 1, next_try_at = now() + make_interval(mins => least(power(2, least(r.tries, 10))::int, 360))
       FROM due WHERE r.id = due.id RETURNING r.*
@@ -142,8 +142,11 @@ BEGIN
 END $$;--> statement-breakpoint
 CREATE FUNCTION public.office_release_done(p_id uuid) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE prior text := current_setting('app.office_release', true);
 BEGIN
+  PERFORM set_config('app.office_release', 'on', true);
   DELETE FROM public.office_releases WHERE id = p_id;
+  PERFORM set_config('app.office_release', coalesce(prior, ''), true);
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.office_release_claim(integer), public.office_account_in_use(text, text), public.office_release_done(uuid) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.office_release_claim(integer), public.office_account_in_use(text, text), public.office_release_done(uuid) TO harvest_app;
