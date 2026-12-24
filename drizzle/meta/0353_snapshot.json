@@ -1,5 +1,5 @@
 {
-  "id": "a652e17d-4de4-41a8-8c3f-82979ab3a26b",
+  "id": "880128f5-2517-43d1-949f-f47aadcc4f25",
   "prevId": "f5958f4c-36ea-4fb3-bc89-fc8a969ad38d",
   "version": "7",
   "dialect": "postgresql",
@@ -12004,6 +12004,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "next_item_id": {
+          "name": "next_item_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -12042,6 +12048,21 @@
             "author_user_id"
           ],
           "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "catalog_item_next_fk": {
+          "name": "catalog_item_next_fk",
+          "tableFrom": "catalog_items",
+          "tableTo": "catalog_items",
+          "columnsFrom": [
+            "tenant_id",
+            "next_item_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
             "id"
           ],
           "onDelete": "set null",
@@ -12092,6 +12113,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "catalog_item_next": {
+          "name": "catalog_item_next",
+          "value": "\"catalog_items\".\"next_item_id\" is null or (\"catalog_items\".\"kind\" = 'course' and \"catalog_items\".\"next_item_id\" <> \"catalog_items\".\"id\")"
+        },
         "catalog_item_labels": {
           "name": "catalog_item_labels",
           "value": "(\"catalog_items\".\"kind\" = 'course' or (\"catalog_items\".\"level_label\" is null and \"catalog_items\".\"section_label\" is null and \"catalog_items\".\"lesson_label\" is null))\n    and (\"catalog_items\".\"level_label\" is null or (length(trim(\"catalog_items\".\"level_label\")) between 1 and 24 and \"catalog_items\".\"level_label\" = btrim(\"catalog_items\".\"level_label\") and \"catalog_items\".\"level_label\" !~ '[[:cntrl:]]'))\n    and (\"catalog_items\".\"section_label\" is null or (length(trim(\"catalog_items\".\"section_label\")) between 1 and 24 and \"catalog_items\".\"section_label\" = btrim(\"catalog_items\".\"section_label\") and \"catalog_items\".\"section_label\" !~ '[[:cntrl:]]'))\n    and (\"catalog_items\".\"lesson_label\" is null or (length(trim(\"catalog_items\".\"lesson_label\")) between 1 and 24 and \"catalog_items\".\"lesson_label\" = btrim(\"catalog_items\".\"lesson_label\") and \"catalog_items\".\"lesson_label\" !~ '[[:cntrl:]]'))"
@@ -20835,7 +20860,7 @@
       "checkConstraints": {
         "community_reaction_emoji": {
           "name": "community_reaction_emoji",
-          "value": "\"community_message_reactions\".\"emoji\" in ('👍','❤️','🙏','😊','🎉','👏','💡','🔥','😮','😢','✅','🙌')"
+          "value": "\"community_message_reactions\".\"emoji\" in ('\ud83d\udc4d','\u2764\ufe0f','\ud83d\ude4f','\ud83d\ude0a','\ud83c\udf89','\ud83d\udc4f','\ud83d\udca1','\ud83d\udd25','\ud83d\ude2e','\ud83d\ude22','\u2705','\ud83d\ude4c')"
         }
       },
       "isRLSEnabled": false

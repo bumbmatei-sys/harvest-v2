@@ -4,6 +4,7 @@ import { afterAll, beforeAll, expect, it } from "vitest";
 import { testDatabase } from "../database";
 import { users } from "../../src/db/schema";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
+import { nextCourseAfter, nextCourseChoice, setNextCourse } from "../../src/server/next-course";
 import { createCatalogItem, enrolInCatalogItem, setCatalogState, updateCatalogItem } from "../../src/server/free-catalog";
 import { getLanding, landingPhoto, listLandingImages, publicLanding, saveLanding, saveReview, setReviewHidden } from "../../src/server/catalog-landing";
 import { deleteMyAccount } from "../../src/server/account-deletion";
@@ -227,4 +228,20 @@ it("withholds a draft price from ministry members even if they know its ID", asy
     sql`select public.catalog_staff_card_prices(${tenant}::uuid,array[${draftId}::uuid]) as price`));
   expect((await read(member)).rows[0].price).toEqual({});
   expect((await read(owner)).rows[0].price).toMatchObject({ [draftId]: { cents: 2900 } });
+});
+
+it("offers one next course of the same ministry, only when learners may see it, and enrolls nobody (U07-04)", async () => {
+  const next = await createCatalogItem(f.db, owner, tenant, { kind: "course", slug: "pray-further", title: "Pray further", visibility: "listed", lessons: [{ title: "One", body: lesson, published: true }] });
+  await expect(setNextCourse(f.db, member, tenant, courseId, { nextId: next.id })).rejects.toMatchObject({ status: expect.any(Number) });
+  await expect(setNextCourse(f.db, other, foreign, courseId, { nextId: next.id })).rejects.toMatchObject(notFound);
+  await expect(setNextCourse(f.db, owner, tenant, courseId, { nextId: courseId })).rejects.toMatchObject(notFound);
+  await setNextCourse(f.db, owner, tenant, courseId, { nextId: next.id });
+  expect((await nextCourseChoice(f.db, owner, tenant, courseId)).nextId).toBe(next.id);
+  // A draft is chosen but not shown.
+  expect(await nextCourseAfter(f.db, "pray-daily")).toBeNull();
+  await setCatalogState(f.db, owner, tenant, next.id, { version: next.version, state: "published" });
+  expect(await nextCourseAfter(f.db, "pray-daily")).toEqual({ slug: "pray-further", title: "Pray further" });
+  expect((await f.admin.query("select count(*)::int as n from catalog_enrolments where item_id = $1", [next.id])).rows[0].n).toBe(0);
+  await setNextCourse(f.db, owner, tenant, courseId, { nextId: null });
+  expect(await nextCourseAfter(f.db, "pray-daily")).toBeNull();
 });

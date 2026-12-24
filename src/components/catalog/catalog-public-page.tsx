@@ -7,6 +7,7 @@ import { getDb } from "@/db/client";
 import { optionalSession } from "@/server/page-session";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { getCatalogContent, getPublicCatalogItem } from "@/server/free-catalog";
+import { nextCourseAfter } from "@/server/next-course";
 import { publicLanding, publicOutline } from "@/server/catalog-landing";
 import { discoverListingId, moreFromCreator } from "@/server/creator-page";
 import { CoursePage } from "@/components/catalog/course-page/course-page";
@@ -82,6 +83,8 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
   const p = await getTranslations("CatalogPhone");
   // Someone who has it is not offered it again: the page's two buttons continue the course or go to the files.
   const done = content && kind === "course" ? progressOf(slug, content.lessons, content.completed ?? []) : null;
+  // U07-04: only after the last lesson, and only an offer: enrolling stays the learner's own step on that course's page.
+  const after = done?.percent === 100 ? await nextCourseAfter(getDb(), slug) : null;
   // No button that leads nowhere: a priced item the person does not have offers none.
   const closed = paid && !content;
   // Someone who got it while it was free keeps it when a price is set later: they are never told it is not open.
@@ -90,7 +93,7 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
   const ctaHref = done ? done.href : content ? "#catalog-files" : "#buy";
   const action = content
     ? kind === "course"
-      ? <CourseProgress slug={slug} lessons={content.lessons} completed={content.completed ?? []} />
+      ? <CourseProgress slug={slug} lessons={content.lessons} completed={content.completed ?? []} after={after} />
       : <p className="text-sm text-muted-foreground">{t("owned")}</p>
     : closed ? null : <EnrolButton slug={slug} kind={kind} signedIn={Boolean(session)} signInHref={signIn} />;
   const mine = Boolean(content) && kind === "course";
@@ -147,7 +150,8 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
       progress={done ? <div className="space-y-2" data-course-progress="">
         <p className="flex justify-between gap-3 text-sm text-muted-foreground tabular-nums"><span>{cp("lessonsDone", { done: done.done, total: done.total })}</span><span>{cp("percent", { percent: done.percent })}</span></p>
         <Progress value={done.percent} aria-label={t("percentComplete", { percent: done.percent })} />
-        <Button asChild variant="outline" className="min-h-11 rounded-full"><Link href="/account/notes" prefetch={false}>{t("myNotes")}</Link></Button></div> : undefined} />;
+        <Button asChild variant="outline" className="min-h-11 rounded-full"><Link href="/account/notes" prefetch={false}>{t("myNotes")}</Link></Button>
+        {after && <NextCourseLink slug={after.slug} title={after.title} label={t("nextCourse")} />}</div> : undefined} />;
     if (base) return <div className="min-w-0" data-catalog-ministry="">{course}</div>;
     return <DiscoverFrame signedIn={Boolean(session)} tab={mine ? "library" : "discover"} brand={brand} pageHeader={<LandingNav host={landing.host} signInHref={session ? null : signIn} />}
       headerClassName="max-lg:hidden" mainClassName="pt-1 pb-0 lg:py-8" footerClassName="max-lg:hidden"
@@ -169,7 +173,8 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
       : paid ? null
         : <EnrolButton slug={slug} kind={kind} signedIn={Boolean(session)} signInHref={signIn} />;
   const lead = done ? <div className="space-y-1.5"><p className="text-sm font-medium tabular-nums">{t("percentComplete", { percent: done.percent })}</p>
-    <Progress value={done.percent} aria-label={t("percentComplete", { percent: done.percent })} /></div> : undefined;
+    <Progress value={done.percent} aria-label={t("percentComplete", { percent: done.percent })} />
+    {after && <NextCourseLink slug={after.slug} title={after.title} label={t("nextCourse")} />}</div> : undefined;
   const phone = <PhoneProductPage data={data} action={phoneAction} lead={lead} reviewForm={reviewForm}
     body={landing.body ? <RichTextView format="doc" doc={landing.body} className="min-h-0! text-base" /> : undefined}
     files={kind === "download" && content ? <section aria-labelledby="catalog-phone-files" className="space-y-3"><h2 id="catalog-phone-files" className="text-base font-medium">{t("files")}</h2>
@@ -188,7 +193,7 @@ function progressOf(slug: string, lessons: { id: string }[], completed: string[]
 }
 
 /** The enrolled learner's stored progress: a percentage of published lessons and a link to where they left off (or to the first lesson). */
-async function CourseProgress({ slug, lessons, completed }: { slug: string; lessons: { id: string }[]; completed: string[] }) {
+async function CourseProgress({ slug, lessons, completed, after }: { slug: string; lessons: { id: string }[]; completed: string[]; after: { slug: string; title: string } | null }) {
   const t = await getTranslations("CatalogPublic");
   const done = lessons.filter((lesson) => completed.includes(lesson.id)).length, percent = percentComplete(done, lessons.length);
   const next = continueLesson(lessons, completed), href = `/courses/${slug}/learn${next ? `?lesson=${next}` : ""}`;
@@ -198,5 +203,12 @@ async function CourseProgress({ slug, lessons, completed }: { slug: string; less
       <p className="text-sm font-medium tabular-nums">{t("percentComplete", { percent })}</p></div>
     <Button asChild className="min-h-11 w-full"><Link href={href}><BookOpen aria-hidden="true" />{t(done > 0 ? "continue" : "start")}</Link></Button>
     <Button asChild variant="outline" className="min-h-11 w-full"><Link href="/account/notes" prefetch={false}>{t("myNotes")}</Link></Button>
+    {after && <NextCourseLink slug={after.slug} title={after.title} label={t("nextCourse")} />}
   </>;
+}
+
+/** The one course offered after this one: a plain link to its page. */
+function NextCourseLink({ slug, title, label }: { slug: string; title: string; label: string }) {
+  return <Link href={`/courses/${slug}`} prefetch={false} data-next-course-offer="" className="flex min-h-14 flex-col justify-center rounded-xl border bg-card px-4 py-2 shadow-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+    <span className="text-xs text-muted-foreground">{label}</span><span className="truncate text-sm font-medium">{title}</span></Link>;
 }

@@ -12218,7 +12218,8 @@
       "author": "Author",
       "notSaved": "Not saved yet",
       "saveChanges": "Save changes",
-      "lessonCount": "{count, plural, one {# lesson} other {# lessons}}"
+      "lessonCount": "{count, plural, one {# lesson} other {# lessons}}",
+      "nextCourse": "Next course"
     },
     "lessonScreen": {
       "header": "{label} {number}",
@@ -12270,6 +12271,10 @@
       "mine": "Shown as author",
       "stop": "Stop",
       "stopNamed": "Stop showing me in {ministry}"
+    },
+    "nextCourse": {
+      "title": "Next course",
+      "none": "None"
     }
   },
   "Ads": {
@@ -13589,7 +13594,8 @@
       "lesson": "Lesson",
       "video": "Video",
       "reading": "Reading"
-    }
+    },
+    "nextCourse": "Next course"
   },
   "CampaignInvitation": {
     "pageTitle": "Project invitation",

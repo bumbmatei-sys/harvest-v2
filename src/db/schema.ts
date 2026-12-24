@@ -3356,7 +3356,12 @@ export const catalogItems = pgTable("catalog_items", {
   authorUserId: text("author_user_id").references(() => users.id, { onDelete: "set null" }),
   // 0130: a course's own names for its levels, sections and lessons ("Module", "Week"). Null is the default label.
   levelLabel: text("level_label"), sectionLabel: text("section_label"), lessonLabel: text("lesson_label"),
+  // 0353 (U07-04): a course of the same ministry offered to a learner who finishes this one. Offered only; nobody is enrolled by it.
+  nextItemId: uuid("next_item_id"),
 }, (t) => [
+  // The SQL migration limits SET NULL to next_item_id.
+  foreignKey({ name: "catalog_item_next_fk", columns: [t.tenantId, t.nextItemId], foreignColumns: [t.tenantId, t.id] }).onDelete("set null"),
+  check("catalog_item_next", sql`${t.nextItemId} is null or (${t.kind} = 'course' and ${t.nextItemId} <> ${t.id})`),
   primaryKey({ columns: [t.tenantId, t.id] }), unique().on(t.tenantId, t.id, t.kind),
   check("catalog_item_labels", sql`(${t.kind} = 'course' or (${t.levelLabel} is null and ${t.sectionLabel} is null and ${t.lessonLabel} is null))
     and (${t.levelLabel} is null or (length(trim(${t.levelLabel})) between 1 and 24 and ${t.levelLabel} = btrim(${t.levelLabel}) and ${t.levelLabel} !~ '[[:cntrl:]]'))
