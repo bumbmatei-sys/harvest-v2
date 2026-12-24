@@ -275,6 +275,8 @@ test("a reload keeps the step and the text; another person in the same tab sees 
     // Back held on the profile, then on to the questions: Back still finds the profile, also after a reload.
     await page.goBack();
     await expect(page.getByLabel("Name")).toHaveValue("Ana Silva");
+    // The new screen's heading takes focus on the next frame: a key pressed before that could land on it instead of the field.
+    await expect(page.getByRole("heading", { level: 1, name: "Tell us who you are" })).toBeFocused();
     await page.getByLabel("Name").press("Enter");
     await expect(page.getByRole("heading", { name: "What describes you best?" })).toBeVisible();
     await page.reload();

@@ -70,9 +70,8 @@ for (const [size, width, height] of [["390", 390, 844], ["1440", 1440, 900]] as 
     await person.goto("/account/welcome");
     await expect(person).toHaveURL(/\/account\/onboarding$/);
     await hydrated(person);
-    await person.getByLabel("Display name", { exact: true }).fill(name);
+    await person.getByLabel("Name", { exact: true }).fill(name);
     await person.getByRole("button", { name: "Continue", exact: true }).click();
-    await person.getByRole("button", { name: "Explore on my own", exact: true }).click();
     await expect(person).toHaveURL(/\/account\/welcome$/);
 
     // Find the church and connect with it.
