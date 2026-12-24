@@ -1,6 +1,6 @@
 import { socialMediaMimes } from "./media";
 import { platformCharacterCounters, type CharacterCount } from "./characters";
-import { destinationOf, destinationText, destinationThread, threadKey, type ComposerState, type DestinationState, type ThreadPart } from "./composer-state";
+import { destinationOf, destinationText, destinationThread, rootAttachments, threadKey, type ComposerState, type DestinationState, type ThreadPart } from "./composer-state";
 import type { ComposerAutoDm } from "./auto-dm-composer";
 import { maxThreadParts, supportsThread, type DraftType, type SocialPlatform } from "./platforms";
 
@@ -18,15 +18,38 @@ export const titleLimit = (platform: SocialPlatform) => platform === "youtube" ?
 /** True when this platform has its own text (the dot after the chip's glyph). */
 export const hasOwnText = (state: ComposerState, platform: SocialPlatform) => destinationOf(state, platform).custom;
 
+/** True when this network has a picture list of its own that differs from the shared one (ticked off on the phone, or left from its own version). */
+export const hasOwnMedia = (state: ComposerState, platform: SocialPlatform) => {
+  const keys = destinationOf(state, platform).mediaKeys;
+  return keys !== null && !sameKeys(keys, state.media);
+};
+/** The first post's pictures as this network has them: its own picks, else the shared ones. */
+export const ownMediaKeys = (state: ComposerState, platform: SocialPlatform) => destinationOf(state, platform).mediaKeys ?? state.media;
+/** Changes one network's pictures alone. */
+export function setOwnMedia(state: ComposerState, platform: SocialPlatform, change: (keys: string[]) => string[]): ComposerState {
+  const own = destinationOf(state, platform);
+  const keys = change(ownMediaKeys(state, platform));
+  // A list equal to the shared one is no list of its own: a picture added to the shared post later belongs to this network too.
+  return { ...state, destinations: { ...state.destinations, [platform]: { ...own, mediaKeys: sameKeys(keys, state.media) ? null : keys } } };
+}
+/** The files the network's card lists: the shared first post's, and any the network has beyond them. */
+export const cardAttachments = (state: ComposerState, platform: SocialPlatform) => [...rootAttachments(state),
+  ...ownMediaKeys(state, platform).filter((key) => !state.media.includes(key)).flatMap((key) => state.attachments.filter((item) => item.key === key))];
+/** Filled-in shared settings that none of the chosen accounts takes: kept, and said so. */
+export function unusedSettings(shared: ComposerState["shared"], applies: { firstComment: boolean; repost: boolean; madeWithAi: boolean; link: boolean; autoDm: boolean }, autoDm?: ComposerAutoDm) {
+  const filled = { firstComment: shared.firstCommentOn && shared.firstComment.trim() !== "", repost: shared.repostOn, madeWithAi: shared.madeWithAi, link: shared.linkUrl.trim() !== "",
+    autoDm: !!autoDm && (autoDm.on || autoDm.keyword.trim() !== "" || autoDm.reply.trim() !== "") };
+  return (Object.keys(filled) as (keyof typeof filled)[]).filter((key) => filled[key] && !applies[key]);
+}
 /** "Customize": the platform gets its own text, starting from the shared post. */
 export function customize(state: ComposerState, platform: SocialPlatform): ComposerState {
   const own = destinationOf(state, platform);
   return { ...state, destinations: { ...state.destinations, [platform]: { ...own, whole: false, custom: true, content: destinationText(state, platform), thread: supportsThread(platform) ? state.thread.map((part) => ({ ...part, key: threadKey() })) : [] } } };
 }
-/** "Reset to shared": the platform follows the shared post again and its own text is dropped. */
+/** "Reset to shared": the platform follows the shared post again; its own text and its own pictures are dropped. */
 export function resetToShared(state: ComposerState, platform: SocialPlatform): ComposerState {
   const own = destinationOf(state, platform);
-  return { ...state, destinations: { ...state.destinations, [platform]: { ...own, whole: false, custom: false, content: "", thread: [] } } };
+  return { ...state, destinations: { ...state.destinations, [platform]: { ...own, whole: false, custom: false, content: "", thread: [], mediaKeys: null } } };
 }
 /** Undoes "Use the shared text again" for that network alone: what other networks say since then stays. */
 export function restoreDestination(state: ComposerState, platform: SocialPlatform, before: DestinationState | undefined): ComposerState {

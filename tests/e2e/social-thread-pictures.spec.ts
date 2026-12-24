@@ -111,3 +111,49 @@ test("on a phone: a network's own pictures belong to it alone", async ({ page })
   await expect.poll(async () => (await read(id)).variants.twitter?.media?.map((item: { fileId: string }) => item.fileId)).toEqual([c]);
   expect((await read(id)).media).toEqual([{ fileId: a }]);
 });
+
+test("on a computer: a network's own tab shows and changes its own pictures", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const { tenant, api, a, c, draft, read } = await setup(page);
+  const uploaded = (status: string) => ({ id: c, name: "third.png", mime: "image/png", size: 1000, status, mediaMetadata: status === "ready" ? { width: 1080, height: 1080 } : null });
+  await page.route(`**${api}/media`, (route) => route.fulfill({ status: 201, json: { file: uploaded("pending"), upload: { kind: "single" } } }));
+  await page.route(`**${api}/media/*/parts`, (route) => route.fulfill({ json: { upload: { url: `${origin}/__put`, method: "PUT", headers: {} } } }));
+  await page.route("**/__put", (route) => route.fulfill({ status: 200, headers: { etag: '"abc"' }, body: "" }));
+  await page.route(`**${api}/media/*/confirm`, (route) => route.fulfill({ json: { file: uploaded("ready") } }));
+  const id = await draft();
+  await page.goto(`/workspaces/${tenant}/social/compose?draft=${id}`);
+  const composer = page.getByTestId("composer");
+  await expect(composer.getByTestId("phone-thread-part")).toHaveCount(2);
+  await page.getByTestId("composer-preview").getByRole("radio", { name: "X", exact: true }).click();
+  // Following the shared post: no picture tools of its own.
+  await expect(composer.getByTestId("media-item")).toHaveCount(0);
+  await expect(composer.getByRole("button", { name: "Add media" })).toHaveCount(0);
+  await page.getByTestId("version-line").getByRole("button", { name: "Write its own text" }).click();
+  await expect(composer.getByTestId("media-item")).toHaveCount(1);
+  await composer.getByTestId("media-input").setInputFiles({ name: "third.png", mimeType: "image/png", buffer: png(320, 180, [233, 196, 106], [38, 70, 83]) });
+  await expect(composer.getByTestId("media-item")).toHaveCount(2);
+  await expect(page.getByText("Wait for uploads to finish.")).toHaveCount(0);
+  await composer.getByTestId("media-item").first().getByRole("button", { name: /^Remove/ }).click();
+  await save(page);
+  const stored = await read(id);
+  expect(stored.media).toEqual([{ fileId: a }]);
+  expect(stored.variants.twitter.media).toEqual([{ fileId: c }]);
+});
+
+test("on a phone: post settings with no account chosen lead to choosing one", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { tenant } = await setup(page);
+  await page.goto(`/workspaces/${tenant}/social/compose`);
+  const composer = page.getByTestId("phone-composer");
+  await composer.getByTestId("phone-settings").click();
+  const settings = page.getByTestId("phone-post-settings");
+  await expect(settings.getByTestId("unused-settings")).toHaveCount(0);
+  await expect(settings.getByRole("link", { name: "Connect another account" })).toHaveCount(0);
+  await settings.getByRole("button", { name: "Choose accounts" }).click();
+  await expect(page.getByTestId("phone-account-sheet")).toBeVisible();
+  // Done leads back to where the person came from.
+  await page.getByTestId("phone-account-sheet").getByRole("button", { name: "Done" }).click();
+  await expect(settings).toBeVisible();
+});

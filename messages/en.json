@@ -5716,11 +5716,8 @@
       "postType": "Post type",
       "types": {
         "post": "Post",
-        "article": "Article",
         "story": "Story"
       },
-      "articleNote": "Article: connect a blog to use this.",
-      "storyNote": "Story: none of your accounts supports stories.",
       "accounts": "Accounts",
       "text": "Post text",
       "emoji": "Add emoji",
@@ -6178,9 +6175,6 @@
     },
     "options": {
       "appliesTo": "Applies to",
-      "pickAccount": "Pick an account first.",
-      "unavailable": "Not available for the selected accounts.",
-      "linkNone": "Not available for the selected accounts. Links stay in the text.",
       "firstComment": "First comment",
       "repost": "Auto repost",
       "madeWithAi": "Made with AI",
@@ -6207,7 +6201,8 @@
       "autoDmFlagged": "Likely promotional wording: {words}.",
       "autoDmAttest": "This reply only answers the comment. It has no offers, sales or fundraising asks.",
       "autoDmNote": "A rule is created when the post is scheduled. Turn it on in Auto-DM once the post is live.",
-      "autoDmOpen": "Open Auto-DM"
+      "autoDmOpen": "Open Auto-DM",
+      "unused": "Not used for these accounts, but kept: {names}."
     },
     "phone": {
       "frame": "New post",
@@ -6243,7 +6238,6 @@
       "accountsPage": "Social accounts",
       "back": "Back",
       "settingsTitle": "Post settings",
-      "firstCommentSection": "First comment",
       "madeWithAiNote": "Adds the AI label where the platform supports it. Can't be removed after posting.",
       "appliesTo": "Applies to {platforms}",
       "accountSheet": "Select accounts",
@@ -6262,7 +6256,6 @@
       "saveDraft": "Save as draft",
       "publishNow": "Publish now",
       "confirm": "Schedule",
-      "mediaActions": "Move {name}",
       "authorLabel": "{action}: {accounts}",
       "titleCount": "{used}/{limit}",
       "labelFor": "{label} · {platform}",
@@ -6281,7 +6274,8 @@
       "threadCounter": "{part} · {count}",
       "write": "Write",
       "writeOrPreview": "Write or preview",
-      "threadPicture": "Add a picture to {label}"
+      "threadPicture": "Add a picture to {label}",
+      "connectForSettings": "Connect another account"
     },
     "thread": {
       "tooLong": "Too long for {platform}: {over} over",
@@ -6308,7 +6302,9 @@
       "writeOwn": "Write its own text",
       "usingShared": "Using the shared text.",
       "textFor": "Text for {platform}",
-      "useSharedShort": "Use shared text"
+      "useSharedShort": "Use shared text",
+      "ownPictures": "{platform} has its own pictures",
+      "useSharedPictures": "Use the shared pictures"
     },
     "count": {
       "of": "{used} of {limit}",
