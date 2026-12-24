@@ -144,8 +144,9 @@ for (const zone of ["Europe/Bucharest", "America/Los_Angeles", "Pacific/Auckland
       await form.getByLabel("Name").fill("Synthetic picnic");
       const saved = page.waitForRequest((request) => request.method() === "PUT" && /\/events\/[0-9a-f-]{36}$/.test(request.url()));
       await form.getByRole("button", { name: "Save draft", exact: true }).click();
-      const body = (await saved).postDataJSON() as { startsAt: string };
-      expect(new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(body.startsAt))).toBe(chosen);
+      // An event is on the ministry's own clock, wherever the reader is: at the same moment it can be another day where they are.
+      const body = (await saved).postDataJSON() as { startsAt: string; timeZone: string };
+      expect(new Intl.DateTimeFormat("en-CA", { timeZone: body.timeZone }).format(new Date(body.startsAt))).toBe(chosen);
       // A stored day in a money list.
       await page.goto(`/workspaces/${tenant}/giving/gifts`);
       await expect(page.locator("main")).toContainText("Nov 21, 2026");
