@@ -97,7 +97,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
         {c.authorId !== me && !c.held && !c.harvestHidden && <ReportDialog slug={context.slug} targetType="comment" targetId={c.id} name={name} compact harvest />}
       </div>
     </div>; })}
-    {comments.length === 0 && <div className="cp-card cp-empty"><Ic name="chat" /><h3 className="cp-h3">{tpp("noComments")}</h3><p className="cp-p">{tpp("noCommentsBody")}</p></div>}
+    {comments.length === 0 && <div className="cp-card cp-empty"><Ic name="chat" /><h3 className="cp-h3">{tpp("noComments")}</h3>{canReply && <p className="cp-p">{tpp("noCommentsBody")}</p>}</div>}
     {canReply && <CommentBar slug={context.slug} postId={post.id} label={tpp("commentLabel")} placeholder={tpp("writeComment")} send={tpp("send")} />}
   </div>;
   return <>{phone}<div className="max-lg:hidden"><div data-surface="sunken" className="min-w-0 p-4 lg:p-6"><div className="mx-auto w-full min-w-0 space-y-3 lg:max-w-2xl">

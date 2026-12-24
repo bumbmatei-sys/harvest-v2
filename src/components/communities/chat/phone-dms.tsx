@@ -32,7 +32,7 @@ export function PhoneDmList({ chats, current, blockedIds, onSelect, onNew, suppo
         <Ava id="community-support" name={support.title} />
         <span className="cp-grow"><strong>{support.title}</strong><small className="cp-small">{support.line}</small></span>
         {support.unread > 0 && <span className="cp-badge" aria-label={t("unreadCount", { count: support.unread })}>{support.unread > 99 ? t("many") : support.unread}</span>}</button>}
-    </nav> : <div className="cp-card cp-empty"><Ic name="mail" /><h3 className="cp-h3">{p("noneTitle")}</h3><p className="cp-p">{chats.length ? p("noneFound") : p("none")}</p></div>}
+    </nav> : <div className="cp-card cp-empty"><Ic name="mail" /><h3 className="cp-h3">{p("noneTitle")}</h3><p className="cp-p">{chats.length ? p("noneFound") : p(onNew ? "none" : "noneClosed")}</p></div>}
     {children}
   </div>;
 }

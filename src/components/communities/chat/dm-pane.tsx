@@ -179,7 +179,7 @@ export function DmPane({ slug, me, conversation, policy, blocked, online, focuse
         <p className="text-sm text-muted-foreground">{t("youBlocked", { name })}</p>
         <Button variant="outline" className="min-h-11" onClick={onUnblock}>{t("unblock")}</Button>
       </div>
-      : !conversation.canSend ? <p role="status" className="shrink-0 border-t px-4 py-3 text-sm text-muted-foreground">{support ? support.closed : t(archived ? "readOnlyArchived" : policy === "channels_only" ? "readOnlyOff" : "readOnly")}</p>
+      : !conversation.canSend ? <p role="status" className="shrink-0 border-t px-4 py-3 text-sm text-muted-foreground" data-cp-composer=""><span className="block max-lg:px-4 max-lg:py-3" data-cp-pill="">{support ? support.closed : t(archived ? "readOnlyArchived" : policy === "channels_only" ? "readOnlyOff" : "readOnly")}</span></p>
       : <ChatComposer members={[]} mentionable={false} label={edit ? t("edit") : t("message")} draft={composerDraft} busy={busy} blocked={!online}
         mode={edit ? "edit" : "send"} onCancel={edit ? () => setEdit(undefined) : undefined} onSend={() => void send()}
         onChange={next => { if (edit) setEdit({ ...edit, draft: next }); else setDraft(next); }} />}
