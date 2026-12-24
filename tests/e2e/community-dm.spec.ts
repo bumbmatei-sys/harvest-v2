@@ -230,6 +230,38 @@ test("private messages: admin start, member rules, neutral refusals, block, repo
     }
     await sam.getByRole("button", { name: "Back to messages" }).click();
     await expect(sam.getByRole("heading", { name: "Messages", exact: true, level: 2 })).toBeFocused();
+
+    // The hosts' side: the reported message is listed without its words, opening it shows what was kept, and a mute ends the report.
+    mkdirSync("audit-shots", { recursive: true });
+    await owner.setViewportSize({ width: 1440, height: 900 });
+    await owner.goto(`/communities/${slug}/moderation`);
+    const reports = owner.getByRole("table", { name: "Reports" });
+    await expect(reports.getByText("Private message").first()).toBeVisible();
+    await expect(owner.getByText("Peace, Samuel")).toHaveCount(0);
+    await owner.screenshot({ path: "audit-shots/community-dm-reports-1440.png" });
+    const sheet = owner.getByRole("dialog", { name: "Private message" });
+    for (const [width, height] of [[390, 844], [1440, 900]] as const) {
+      await owner.setViewportSize({ width, height });
+      await owner.goto(`/communities/${slug}/moderation`);
+      if (width === 390) {
+        await expect(owner.locator("[data-slot=data-table-card]")).toHaveCount(1);
+        await owner.screenshot({ path: "audit-shots/community-dm-reports-390.png" });
+      }
+      await expect(async () => {
+        await owner.getByRole("button", { name: "Review private message reported by Samuel Cole" }).click({ timeout: 2_000 });
+        await expect(sheet).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 20_000 });
+      await expect(sheet.locator("[data-reported]")).toContainText("Peace, Samuel. Are you at study on Thursday?");
+      await expect(sheet.getByText("Reported it, harassment")).toBeVisible();
+      await expect(sheet.getByRole("radio", { name: "Warn Ruth Adams" })).toBeChecked();
+      await expect(sheet.getByRole("button", { name: "Send warning" })).toBeDisabled();
+      await audit(owner);
+      await owner.screenshot({ path: `audit-shots/community-dm-report-${width}.png` });
+    }
+    await sheet.getByText("Mute for 7 days", { exact: true }).click();
+    await sheet.getByRole("button", { name: "Mute for 7 days" }).click();
+    await expect(sheet).toBeHidden();
+    await expect(owner.getByRole("button", { name: "Review private message reported by Samuel Cole" })).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally {
     await ruthContext.close();

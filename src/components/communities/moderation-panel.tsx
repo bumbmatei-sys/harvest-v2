@@ -24,16 +24,17 @@ import { activeTab, memberInitials } from "@/lib/community-members";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { canActOn, canDecideAppeal, communityRank, moderationLimits, muteDays } from "@/lib/moderation";
 import type { AppealItem, HeldItem, HistoryEntry, ModerationMember, QueueItem } from "@/server/community-moderation";
+import { DmReportSheet, type DmReport } from "./dm-report-sheet";
 import { EditHistory } from "./edit-history";
 
 import type { ChatHeld } from "@/lib/chat-view";
 
-type Props = { slug: string; me: string; role: string; queue: QueueItem[]; held: HeldItem[]; chatHeld?: ChatHeld[]; members: ModerationMember[]; history: HistoryEntry[]; appeals: AppealItem[] };
+type Props = { slug: string; me: string; role: string; queue: QueueItem[]; held: HeldItem[]; chatHeld?: ChatHeld[]; members: ModerationMember[]; history: HistoryEntry[]; appeals: AppealItem[]; dmReports?: DmReport[] };
 
 /** C12a: the hosts' moderation page. Studio Admin style: tabs, tables, a review sheet and row menus. */
-export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members, history, appeals }: Props) {
+export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members, history, appeals, dmReports = [] }: Props) {
   const t = useTranslations("Moderation"), ks = useTranslations("CommunityScreens.moderation"), format = useFormatter(), moment = useMoment(), request = useCrmRequest(), router = useRouter();
-  const [heldSource, setHeldSource] = useState("forum");
+  const [heldSource, setHeldSource] = useState("forum"), [dmReviewing, setDmReviewing] = useState<string | null>(null);
   const [tab, setTab] = useState("reports"), [reviewing, setReviewing] = useState<string | null>(null), [search, setSearch] = useState("");
   const [banning, setBanning] = useState<ModerationMember | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [warning, setWarning] = useState<ModerationMember | null>(null), [warnReason, setWarnReason] = useState("");
@@ -56,8 +57,10 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
 
   // Reports: type tabs (the queue is already one list per report; tabs only narrow it).
   const reportTypes = ["post", "comment", "member", "message"] as const, [reportType, setReportType] = useState("all");
-  const reportTabs = [{ value: "all", label: ks("all"), count: queue.length }, ...reportTypes.filter((type) => queue.some((q) => q.targetType === type))
-    .map((type) => ({ value: type, label: ks(`types.${type}` as "types.post"), count: queue.filter((q) => q.targetType === type).length }))];
+  const openReports = queue.length + dmReports.length;
+  const reportTabs = [{ value: "all", label: ks("all"), count: openReports }, ...reportTypes.filter((type) => queue.some((q) => q.targetType === type))
+    .map((type) => ({ value: type, label: ks(`types.${type}` as "types.post"), count: queue.filter((q) => q.targetType === type).length })),
+    ...(dmReports.length ? [{ value: "dm", label: t("dm.title"), count: dmReports.length }] : [])];
   const reportActive = activeTab(reportTabs, reportType);
   const reportColumns: DataTableColumn[] = [{ id: "item", header: t("item"), card: "title", className: "max-w-72" }, { id: "type", header: t("type") }, { id: "reasons", header: t("reasons") },
     { id: "reports", header: t("reports"), align: "end" }, { id: "first", header: t("firstReported") }, { id: "actions", ...actionsHeader }];
@@ -67,6 +70,12 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
     reasons: <div className="flex flex-wrap gap-1">{q.reasons.map((r) => <Badge key={r} variant="secondary">{t(`reasonLabels.${r}`)}</Badge>)}</div>,
     reports: <span className="tabular-nums">{q.reports}</span>, first: <span className="whitespace-nowrap">{date(q.firstReportedAt)}</span>,
     actions: <Button variant="outline" className="min-h-11" onClick={() => setReviewing(q.reportId)} aria-label={t("reviewNamed", { name: itemLabel(q) || t(`targets.${q.targetType}`) })}>{t("review")}</Button>,
+  } }));
+  // Reported private messages: the words stay closed until a host opens one.
+  const dmRows: DataTableRow[] = dmReports.filter(() => reportActive === "all" || reportActive === "dm").map((r) => ({ id: r.id, label: t("dm.title"), cells: {
+    item: <span>{t("dm.title")}</span>, type: <Badge variant="outline">{t("dm.title")}</Badge>, reasons: <Badge variant="secondary">{t(`reasonLabels.${r.reason}`)}</Badge>,
+    reports: <span className="tabular-nums">{format.number(1)}</span>, first: <span className="whitespace-nowrap">{date(r.createdAt)}</span>,
+    actions: <Button variant="outline" className="min-h-11" onClick={() => setDmReviewing(r.id)} aria-label={t("dm.reviewFrom", { name: r.reporterName?.trim() || t("unnamed") })}>{t("review")}</Button>,
   } }));
 
   const heldColumns: DataTableColumn[] = [{ id: "item", header: t("item"), card: "title", className: "max-w-72" }, { id: "author", header: t("author") }, { id: "why", header: t("why") },
@@ -143,15 +152,15 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     <Tabs value={tab} onValueChange={setTab}>
       <TabsList>
-        <TabsTrigger value="reports">{t("tabs.reports")}{queue.length > 0 && <Badge variant="secondary" className="ml-1">{queue.length}</Badge>}</TabsTrigger>
+        <TabsTrigger value="reports">{t("tabs.reports")}{openReports > 0 && <Badge variant="secondary" className="ml-1">{openReports}</Badge>}</TabsTrigger>
         <TabsTrigger value="held">{t("tabs.held")}{(held.length + (chatHeld?.length ?? 0)) > 0 && <Badge variant="secondary" className="ml-1">{held.length + (chatHeld?.length ?? 0)}</Badge>}</TabsTrigger>
         <TabsTrigger value="members">{t("tabs.members")}</TabsTrigger>
         <TabsTrigger value="appeals">{t("tabs.appeals")}{openAppeals > 0 && <Badge variant="secondary" className="ml-1">{openAppeals}</Badge>}</TabsTrigger>
         <TabsTrigger value="history">{t("tabs.history")}</TabsTrigger>
       </TabsList>
 
-      <TabsContent value="reports" className="mt-4"><DataTable label={t("tabs.reports")} columns={reportColumns} rows={reportRows}
-        tabs={queue.length > 0 ? { label: ks("reportTypes"), value: reportActive, onValueChange: setReportType, items: reportTabs } : undefined}
+      <TabsContent value="reports" className="mt-4"><DataTable label={t("tabs.reports")} columns={reportColumns} rows={[...reportRows, ...dmRows]}
+        tabs={openReports > 0 ? { label: ks("reportTypes"), value: reportActive, onValueChange: setReportType, items: reportTabs } : undefined}
         empty={emptyState("emptyReports", Flag)} /></TabsContent>
 
       <TabsContent value="held" className="mt-4"><DataTable label={t("tabs.held")} columns={heldColumns} rows={heldSource === "chat" ? chatHeldRows : forumHeldRows} empty={emptyState("emptyHeld", Hourglass)}
@@ -191,6 +200,8 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
         </SheetFooter></>}
       </SheetContent>
     </Sheet>
+
+    <DmReportSheet slug={slug} report={dmReports.find((r) => r.id === dmReviewing) ?? null} onClose={() => setDmReviewing(null)} onDone={() => { setDmReviewing(null); router.refresh(); }} />
 
     <Sheet open={currentAppeal !== null} onOpenChange={(next) => { if (!next) setAppealId(null); }}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-lg">{currentAppeal && <>

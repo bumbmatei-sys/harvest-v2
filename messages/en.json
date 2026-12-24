@@ -4982,7 +4982,20 @@
       "approved": "Approved",
       "declined": "Declined"
     },
-    "formerMember": "Former member"
+    "formerMember": "Former member",
+    "dm": {
+      "title": "Private message",
+      "reviewFrom": "Review private message reported by {name}",
+      "close": "Close",
+      "loading": "Loading",
+      "messages": "Messages",
+      "reportedIt": "Reported it, {reason, select, spam {spam} harassment {harassment} inappropriate {inappropriate} other {another reason}}",
+      "choose": "What to do",
+      "warn": "Warn {name}",
+      "ban": "Remove from the community",
+      "messageTo": "Message to {name}",
+      "keep": "Nothing wrong here"
+    }
   },
   "CommunityUnsubscribe": {
     "metaTitle": "Community email",
