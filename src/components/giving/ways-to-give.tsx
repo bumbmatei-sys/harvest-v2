@@ -3,93 +3,73 @@
 
 import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
-import { ExternalLink } from "lucide-react";
+import { ChevronRight, ExternalLink } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle
-} from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { CopyButton } from "@/components/copy-button";
-import { GivingMark } from "@/components/giving/giving-logos";
+import { Card } from "@/components/ui/card";
+import { GivingTile } from "@/components/giving/giving-logos";
+import { GivingDetails } from "@/components/giving/ways-to-give-details";
 import { ReportGiving } from "@/components/giving/ways-to-give-report";
-import { formatIban, type GivingPublicMethod } from "@/lib/ways-to-give";
+import { givingHref, shortGivingUrl, type GivingPublicMethod } from "@/lib/ways-to-give";
+
+export type GivingLook = "list" | "tiles";
+
+/** What a way says under its button text: its own line, else the handle, else what tapping it shows. A bank transfer's note is the reference, not a line. */
+export function useGivingLine() {
+  const t = useTranslations("WaysToGive.public");
+  return (method: Pick<GivingPublicMethod, "kind" | "note" | "handle" | "url">) => method.kind === "bank_transfer" ? t("bankLine")
+    : method.note ?? (method.kind === "zelle" ? t("zelleLine") : method.handle ?? (method.url ? shortGivingUrl(method.url) : ""));
+}
+
+/** One row of the public card, also the "How it looks" preview of the add drawer. */
+export function GivingRowBody({ method }: { method: Pick<GivingPublicMethod, "kind" | "label" | "note" | "handle" | "url"> }) {
+  const line = useGivingLine();
+  const Icon = givingHref(method) ? ExternalLink : ChevronRight;
+  return <><GivingTile kind={method.kind} />
+    <span className="min-w-0 flex-1 text-start"><span className="block font-semibold break-words">{method.label}</span><span className="block truncate text-[13px] text-muted-foreground">{line(method)}</span></span>
+    <Icon aria-hidden="true" className="size-[18px] shrink-0 text-muted-foreground" /></>;
+}
 
 /**
- * The public "Ways to give" block as the kit's payment method card: one tile per enabled method (its brand mark, generic for a bank transfer and brands
- * without a verified mark, see giving-logos.tsx), the chosen method's copyable account details and its Give link (new tab), and the note that gifts go
- * directly to the ministry. One component for the link-in-bio page, the owner preview and any public page that embeds it. `inert` makes links
- * non-navigating (previews). Nothing is fetched and nothing is paid here.
+ * The public Give card (founder drawings, 24 Dec 2026): "Gifts go straight to the ministry", then each way as a row or a tile. A way with a link opens the
+ * service in a new tab; Zelle and a bank transfer open the details to copy. One component for the public page, the give page and the previews; `inert`
+ * makes it non-navigating (previews). Nothing is fetched and nothing is paid here.
  */
-export function WaysToGive({ methods, title, ministryName, inert = false, headingLevel = 2, reportUrl }: {
-  methods: GivingPublicMethod[]; title?: string; ministryName: string; inert?: boolean; headingLevel?: 2 | 3 | 4;
+export function WaysToGive({ methods, title, ministryName, look = "list", inert = false, headingLevel = 2, reportUrl }: {
+  methods: GivingPublicMethod[]; title?: string; ministryName: string; look?: GivingLook; inert?: boolean; headingLevel?: 2 | 3 | 4;
   /** The page's own report route (link in bio: `/l/{handle}/report`). Omitted in previews: no Report button. */
   reportUrl?: string;
 }) {
-  const t = useTranslations("WaysToGive.public"), id = useId();
-  const [selected, setSelected] = useState(methods[0]?.id ?? "");
+  const t = useTranslations("WaysToGive"), id = useId();
+  const [open, setOpen] = useState<GivingPublicMethod | null>(null);
   if (!methods.length) return null;
-  const method = methods.find((item) => item.id === selected) ?? methods[0];
   const Heading = `h${headingLevel}` as "h2" | "h3" | "h4";
-  const inertProps = inert ? { tabIndex: -1, onClick: (event: React.MouseEvent) => event.preventDefault() } : {};
-  const detail = (key: string, label: string, value: string, copy: string, mono = false) => (
-    <div key={key} className="grid gap-2">
-      <Label htmlFor={`${id}-${key}`}>{label}</Label>
-      <div className="flex items-center gap-2">
-        <Input id={`${id}-${key}`} readOnly value={value} className={mono ? "min-h-11 font-mono lg:min-h-9" : "min-h-11 lg:min-h-9"} />
-        <CopyButton value={copy} label={t("copy", { item: label })} />
-      </div>
-    </div>
-  );
+  const tiles = look === "tiles";
 
-  return (
-    <Card role="region" aria-labelledby={`${id}-title`} className="w-full" data-ways-to-give>
-      <CardHeader>
-        <CardTitle><Heading id={`${id}-title`}>{title || t("title")}</Heading></CardTitle>
-        <CardDescription data-giving-notice>{t("notice", { ministry: ministryName.trim() || t("theMinistry") })}</CardDescription>
-      </CardHeader>
-      <CardContent className="grid gap-6">
-        <RadioGroup value={method.id} onValueChange={setSelected} aria-label={title || t("title")} className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-          {methods.map((item) => (
-          <div key={item.id} data-giving-method={item.kind}>
-            <RadioGroupItem value={item.id} id={`${id}-${item.id}`} className="peer sr-only" aria-label={item.label && item.label !== t(`kinds.${item.kind}`) ? t("methodName", { platform: t(`kinds.${item.kind}`), label: item.label }) : t(`kinds.${item.kind}`)} />
-            <Label
-              htmlFor={`${id}-${item.id}`}
-              className="border-muted hover:bg-muted hover:text-accent-foreground peer-data-[state=checked]:border-primary [&:has([data-state=checked])]:border-primary flex h-full min-h-11 flex-col items-center justify-between rounded-md border bg-transparent p-4 text-center break-words">
-              <GivingMark kind={item.kind} label={t(`kinds.${item.kind}`)} className="mb-3 size-6" />
-              {t(`kinds.${item.kind}`)}
-              {item.label && item.label !== t(`kinds.${item.kind}`) && <span className="text-muted-foreground text-xs font-normal">{item.label}</span>}
-            </Label>
-          </div>
-          ))}
-        </RadioGroup>
-        {(method.handle || method.iban || method.note) && <>
-          {method.handle && detail("handle", t("handle"), method.handle, method.handle)}
-          {method.iban && detail("iban", t("iban"), formatIban(method.iban), method.iban, true)}
-          {(method.bic || method.accountHolder) && <div className="grid gap-4 sm:grid-cols-2">
-            {method.bic && detail("bic", t("bic"), method.bic, method.bic, true)}
-            {method.accountHolder && detail("holder", t("accountHolder"), method.accountHolder, method.accountHolder)}
-          </div>}
-          {method.note && detail("note", t("reference"), method.note, method.note)}
-        </>}
-      </CardContent>
-      {(method.url || (reportUrl && !inert)) && (
-      <CardFooter className="flex-col gap-2">
-        {method.url && <Button asChild className="min-h-11 w-full lg:min-h-9">
-          <a href={method.url} target="_blank" rel="noopener noreferrer" {...inertProps}>
-            {t("give")}<ExternalLink aria-hidden="true" /><span className="sr-only">{t("newTab")}</span>
-          </a>
-        </Button>}
-        {reportUrl && !inert && <div className="flex w-full justify-end"><ReportGiving url={reportUrl} /></div>}
-      </CardFooter>
-      )}
+  function item(method: GivingPublicMethod) {
+    const body = tiles
+      ? <><GivingTile kind={method.kind} size="lg" /><span className="text-[13px] font-medium break-words">{t(`kinds.${method.kind}`)}</span></>
+      : <GivingRowBody method={method} />;
+    const shared = { className: tiles ? "flex min-h-11 w-full flex-col items-center gap-1.5 rounded-xl p-1 text-center outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      : "flex min-h-[66px] w-full items-center gap-3 px-3.5 py-2.5 outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50" };
+    const name = method.label === t(`kinds.${method.kind}`) ? undefined : t("public.methodName", { platform: t(`kinds.${method.kind}`), label: method.label });
+    const href = givingHref(method);
+    return href
+      ? <a {...shared} href={href} target="_blank" rel="noopener noreferrer" aria-label={tiles ? name : undefined} {...(inert ? { tabIndex: -1, onClick: (event: React.MouseEvent) => event.preventDefault() } : {})}>
+        {body}<span className="sr-only">{t("public.newTab")}</span></a>
+      : <button type="button" {...shared} aria-haspopup="dialog" aria-label={tiles ? name : undefined} tabIndex={inert ? -1 : undefined} onClick={() => { if (!inert) setOpen(method); }}>{body}</button>;
+  }
+
+  return <div className="w-full" data-ways-to-give>
+    <Card role="region" aria-labelledby={`${id}-title`} className="gap-0 overflow-hidden rounded-[20px] py-0 text-start shadow-soft">
+      <div className="px-4 pt-4 pb-1.5">
+        <Heading id={`${id}-title`} className="text-lg font-semibold tracking-tight">{title || t("public.title")}</Heading>
+        <p className="text-sm text-muted-foreground" data-giving-notice>{t("public.notice", { ministry: ministryName.trim() || t("public.theMinistry") })}</p>
+      </div>
+      <ul className={tiles ? "grid grid-cols-3 gap-x-2 gap-y-4 px-3.5 pt-3.5 pb-5" : "[&>li+li]:relative [&>li+li]:before:absolute [&>li+li]:before:inset-x-3.5 [&>li+li]:before:top-0 [&>li+li]:before:border-t [&>li+li]:before:border-border [&>li+li]:before:content-['']"}>
+        {methods.map((method) => <li key={method.id} data-giving-method={method.kind}>{item(method)}</li>)}
+      </ul>
     </Card>
-  );
+    {reportUrl && !inert && <div className="flex justify-end"><ReportGiving url={reportUrl} /></div>}
+    <GivingDetails method={open} onClose={() => setOpen(null)} />
+  </div>;
 }

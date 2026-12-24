@@ -1,6 +1,7 @@
 import { addressLine } from "./directions";
 import { z } from "zod";
 import type { GivingPublicMethod } from "./ways-to-give";
+import { keptLines } from "./service-times";
 import { validVideo, videoProviders, type LessonVideo } from "./lesson-video";
 
 // Link in bio: one public page per ministry (docs/plans/link-in-bio.md). Everything here is pure: the draft definition, its limits, the handle rules and the
@@ -116,7 +117,7 @@ export const bioBlockSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("community"), id: blockId, hidden: z.boolean(), tab, communityId: z.uuid() }).strict(),
   z.object({ type: z.literal("newsletter"), id: blockId, hidden: z.boolean(), tab, slug: signupSlug, formId: z.uuid().optional() }).strict(),
   // Ways to give (CW-10): the ministry's enabled giving methods, managed under Operations > Giving. At most one.
-  z.object({ type: z.literal("giving"), id: blockId, hidden: z.boolean(), tab, title: trimmed(bioLimits.messageTitle) }).strict(),
+  z.object({ type: z.literal("giving"), id: blockId, hidden: z.boolean(), tab, title: trimmed(bioLimits.messageTitle), /** Rows (the default) or logo tiles. */ look: z.enum(["list", "tiles"]).optional(), /** Ways switched off on this page. */ off: z.array(z.uuid()).max(20).optional() }).strict(),
   // Rework PR 2 (founder decision 25 Nov). Products and courses: the ministry's own published catalog items, resolved on every public read.
   z.object({ type: z.literal("catalog"), id: blockId, hidden: z.boolean(), tab, title: plain(bioLimits.messageTitle).transform((value) => value.trim()), itemIds: uuidList(bioLimits.catalogItems) }).strict(),
   // PDFs and ebooks: download products shown as file rows; the files stay behind the product's own page and its sign-in.
@@ -276,7 +277,7 @@ export type BioViewBlock =
   | { type: "community"; id: string; name: string; tagline: string | null; slug: string }
   | { type: "newsletter"; id: string; slug: string }
   | { type: "message"; id: string; title: string }
-  | { type: "giving"; id: string; title: string; methods: GivingPublicMethod[] }
+  | { type: "giving"; id: string; title: string; look?: "list" | "tiles"; methods: GivingPublicMethod[] }
   | { type: "catalog" | "files"; id: string; title: string; items: BioCatalogCard[] }
   | { type: "form"; id: string; title: string; slug: string }
   | { type: "video"; id: string; title: string; video: LessonVideo }
@@ -307,7 +308,7 @@ function place(raw: unknown): BioPlace {
   const row = (raw ?? {}) as Record<string, unknown>;
   const services = (Array.isArray(row.services) ? row.services : []) as BioPlace["services"];
   return { name: word(row.name), address: addressLine({ address1: word(row.address1), address2: word(row.address2), city: word(row.city), region: word(row.region), postalCode: word(row.postalCode ?? row.postal_code), country: word(row.country) }),
-    times: services.length ? [] : lines(row.serviceTimes ?? row.service_times), services };
+    times: keptLines(lines(row.serviceTimes ?? row.service_times), services), services };
 }
 /** A block filled from the facts; nothing when there is nothing public to say. */
 export function factBlock(block: BioFactBlock, facts: BioFacts | null | undefined): BioViewBlock[] {
@@ -325,10 +326,10 @@ export function factBlock(block: BioFactBlock, facts: BioFacts | null | undefine
     const places = raw.map(place).filter((item) => item.address !== "");
     return places.length ? [{ type: "locations", ...head, places }] : [];
   }
-  // One list, by the church page's rule: planned services win. A location's typed lines show only while it has none, and the ministry-wide lines only while
-  // no location has any, so a visitor never reads two lists that may disagree. A location is named only where there are several.
-  const places = raw.map(place), planned = places.some((item) => item.services.length > 0);
-  const groups = [{ place: "", times: planned ? [] : lines(facts?.serviceTimes), services: [] as BioPlace["services"] }, ...places.map((item) => ({ place: places.length > 1 ? item.name : "", times: item.times, services: item.services }))]
+  // One list, by the church page's rule (lib/service-times.ts): a planned service replaces only the typed lines of its weekday, for the location's own lines
+  // and for the ministry-wide ones. A location is named only where there are several.
+  const places = raw.map(place), planned = places.flatMap((item) => item.services);
+  const groups = [{ place: "", times: keptLines(lines(facts?.serviceTimes), planned), services: [] as BioPlace["services"] }, ...places.map((item) => ({ place: places.length > 1 ? item.name : "", times: item.times, services: item.services }))]
     .filter((group) => group.times.length > 0 || group.services.length > 0);
   return groups.length ? [{ type: "services", ...head, groups }] : [];
 }
@@ -371,3 +372,6 @@ export function suggestedBlockTypes(audience: string | null, has: { catalog: boo
   if (audience === "evangelist_missionary") return ["about", "message", "giving", "contacts", "share"] as const;
   return ["about", "contacts", "giving", "message"] as const;
 }
+
+/** The ways a giving block shows: every enabled one except those switched off on this page. */
+export const shownGiving = <T extends { id: string }>(methods: T[], off: string[] | undefined) => off?.length ? methods.filter((method) => !off.includes(method.id)) : methods;
