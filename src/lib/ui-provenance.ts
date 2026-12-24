@@ -829,3 +829,12 @@ export const pageCardsReference = {
   approvedOn: "2026-12-23",
   files: ["src/components/cards/card-parts.tsx", "src/components/cards/rows.tsx", "src/components/cards/media-cards.tsx", "src/components/cards/word-cards.tsx"],
 } as const;
+
+/** The visitor form's screens and pictures, from the approved drawings (docs/design/reference/form-page): no new kit item. */
+export const visitorFormReference = {
+  item: "form page drawings",
+  registry: "founder-mockup",
+  approvedBy: "founder",
+  approvedOn: "2026-12-23",
+  files: ["src/components/forms/visitor-frame.tsx", "src/components/forms/form-art.tsx", "src/components/forms/hosted-form.tsx"],
+} as const;

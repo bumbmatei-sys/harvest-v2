@@ -1,3 +1,4 @@
+import { message } from "../i18n/messages";
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
@@ -40,7 +41,10 @@ export function crmFormManifest(form: PublishedForm, slug: string, key: Buffer, 
   const { title, description, cover, logoUrl, endTitle, endBody, blocks, settings } = form.definition;
   const { buttonLabel, startLabel, showResubmit, spamCheck, layout, theme, background, buttonColor, hiddenCampaign, hiddenSource, redirectUrl } = settings;
   return {
-    title, description, cover, logoUrl, endTitle, endBody, ministryName: form.ministryName, notice: { ...form.notice, purpose: "form_response_processing" },
+    title, description, cover, logoUrl, endTitle, endBody, ministryName: form.ministryName,
+    // The question that holds the visitor's name, and whether the ministry wrote its own words for the end.
+    nameField: blocks.find(block => block.mapTo === "name")?.id ?? null,
+    ownEnd: { title: endTitle !== message("CrmForms.defaults.endTitle"), body: endBody !== message("CrmForms.defaults.endBody") }, notice: { ...form.notice, purpose: "form_response_processing" },
     blocks: blocks.filter(block => block.type !== "upload").map(({ id, type, label, required, options, text }) => ({ id, type, label, required, options, text })),
     settings: { buttonLabel, startLabel, showResubmit, spamCheck, layout, theme, background, buttonColor, hiddenCampaign, hiddenSource, redirectUrl },
     // The frozen sign-up texts, so the hosted page shows exactly what this publication was approved with. The lists stay on the server.

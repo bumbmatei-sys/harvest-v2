@@ -8521,7 +8521,8 @@
       "progress": "Question {current} of {total}",
       "back": "Back",
       "next": "Next",
-      "submitFailed": "Could not send your details. Try again."
+      "submitFailed": "Could not send your details. Try again.",
+      "changed": "This form has changed. Check it and send again."
     },
     "settings": {
       "after": {
@@ -19801,5 +19802,24 @@
     "reachServing": "See it under Serving",
     "reachNone": "Can't see it (no account)",
     "reachNobody": "Nobody has been asked yet."
+  },
+  "HostedForm": {
+    "pageTitle": "Form",
+    "madeWith": "Made with Harvest",
+    "loading": "Loading the form",
+    "thanks": "Thank you",
+    "thanksNamed": "Thank you, {name}",
+    "hasAnswers": "{ministry} has your answers.",
+    "weHaveAnswers": "We have your answers.",
+    "visit": "Visit our page",
+    "again": "Fill in again",
+    "closedTitle": "This form isn’t open",
+    "closedLine": "Ask the person who shared it for a new link.",
+    "retry": "Try again",
+    "busy": "Try again in a few minutes",
+    "kindChurch": "Church",
+    "kindMinistry": "Ministry",
+    "kindMissionary": "Missionary",
+    "kindIn": "{kind} in {city}"
   }
 }

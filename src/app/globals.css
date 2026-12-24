@@ -555,6 +555,15 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 
 /* The calm cover is a picture: the same in every palette, a little dimmed in the dark. */
 :is([data-theme="dark"], .dark) [data-calm-cover] { filter: brightness(0.84) saturate(0.92); }
+
+/* The visitor's form address: the landscape dims in the dark, a long answer grows with no drag corner, the consent is a plain row, and the send button
+   is 52px and round. */
+:is([data-theme="dark"], .dark) [data-visitor-cover] [data-calm-cover] { filter: brightness(0.62) saturate(0.9); }
+[data-visitor] textarea { field-sizing: content; resize: none; }
+[data-visitor] [data-block-type="consent"] { border: 0; background: transparent; padding: 4px 2px; }
+[data-visitor] [data-public-form] { background: transparent; }
+[data-visitor] [data-public-form] button[type="submit"] { min-height: 52px; border-radius: 9999px; font-size: 1rem; font-weight: 600; }
+
 /* A 44px touch height around the 26px switch (the library rounds to 43). */
 .lg-switch::before { top: -10px; bottom: -10px; }
 

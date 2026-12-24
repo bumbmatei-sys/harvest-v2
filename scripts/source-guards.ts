@@ -266,14 +266,14 @@ export function inspectCrmFormsBoundary(file: string, source: string): BoundaryV
   if (file === publication && !/if \(!syntheticCrmFormsKey\(\)\) throw new AccessError\(404, [^\n]+\);\s*await lockCrmForm\(/.test(source)) {
     return rule("Hosted CRM form transitions must check synthetic mode before locking the form");
   }
-  if (file.startsWith("src/app/f/") && !/return respondToCrmForm\(request, context, (?:true|false)\);/.test(source)) {
+  if (file.startsWith("src/app/api/f/") && !/return respondToCrmForm\(request, context, (?:true|false)\);/.test(source)) {
     return rule("Hosted CRM forms must enter through the gated Node handler");
   }
   return [];
 }
 
 export function checkCrmFormsBoundary() {
-  return ["src/server/crm-form-mode.ts", "src/server/crm-form-http.ts", "src/server/crm-form-publication.ts", ...sourceFiles("src/app/f")]
+  return ["src/server/crm-form-mode.ts", "src/server/crm-form-http.ts", "src/server/crm-form-publication.ts", ...sourceFiles("src/app/api/f")]
     .flatMap(file => inspectCrmFormsBoundary(file, readFileSync(file, "utf8")));
 }
 

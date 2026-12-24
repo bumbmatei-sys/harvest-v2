@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import { notify } from "@/lib/toast";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useCrmRequest } from "@/components/crm/request";
+import { useDefaultEnd, VisitorForm } from "@/components/forms/hosted-form";
 import { PublicForm } from "@/components/forms/public-form";
 import { useHomePin } from "@/components/home/use-home-pin";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
@@ -65,6 +66,7 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
   const pin = useHomePin(tenantId, "form", formId, pinned ?? false);
   const t = useTranslations("CrmForms"), tb = useTranslations("CrmForms.bar");
   const next = useTranslations("NextStep"), [stepping, setStepping] = useState<NextStepAction | null>(null);
+  const th = useTranslations("HostedForm"), defaultEnd = useDefaultEnd();
   const request = useCrmRequest();
   const [history, setHistory] = useState(() => startHistory(initial)), form = history.present;
   const signup = Boolean(newsletter);
@@ -150,10 +152,12 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
   const views = signup ? ["build", "settings", "preview", "share", "signups"] as const : ["build", "settings", "preview"] as const;
   const viewIcons = { build: Pencil, settings: SlidersHorizontal, preview: Eye, share: Share2, signups: Users };
   const StatusIcon = shown === "saving" ? Loader2 : shown === "saved" ? Check : CircleAlert;
+  // A form that keeps the starting text shows here the line a visitor reads; typing makes it the ministry's own.
+  const shownEnd = form.endBody === defaultEnd ? (ministryName ? th("hasAnswers", { ministry: ministryName }) : th("weHaveAnswers")) : form.endBody;
   const endFields = <>
     <Input aria-label={t("end.title")} className="h-auto min-h-12 border-0 border-b rounded-none px-0 text-3xl font-semibold shadow-none focus-visible:ring-0 md:text-3xl max-lg:bg-transparent max-lg:dark:bg-transparent" value={form.endTitle} maxLength={formLimits.title} onChange={(e) => change((f) => ({ ...f, endTitle: e.target.value }), "end-title")} />
-    <Textarea aria-label={t("end.body")} rows={4} className="min-h-0 resize-none border-0 border-b rounded-none px-0 shadow-none focus-visible:ring-0 max-lg:bg-transparent max-lg:dark:bg-transparent" value={form.endBody} maxLength={formLimits.description} onChange={(e) => change((f) => ({ ...f, endBody: e.target.value }), "end-body")} />
-    <Button type="button" variant="outline" className="min-h-11" onClick={() => change((f) => ({ ...f, endBody: `${f.endBody}${f.endBody && !f.endBody.endsWith(" ") ? " " : ""}{name}` }))}>{t("end.insertName")}</Button>
+    <Textarea aria-label={t("end.body")} rows={4} className="min-h-0 resize-none border-0 border-b rounded-none px-0 shadow-none focus-visible:ring-0 max-lg:bg-transparent max-lg:dark:bg-transparent" value={shownEnd} maxLength={formLimits.description} onChange={(e) => change((f) => ({ ...f, endBody: e.target.value }), "end-body")} />
+    <Button type="button" variant="outline" className="min-h-11" onClick={() => change((f) => ({ ...f, endBody: `${shownEnd}${shownEnd && !shownEnd.endsWith(" ") ? " " : ""}{name}` }))}>{t("end.insertName")}</Button>
   </>;
 
   return <div className="min-w-0 space-y-4" data-crm-form-editor>
@@ -234,14 +238,16 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
     </TabsContent>
 
     <TabsContent value="settings" className="min-w-0"><div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <div inert className="min-w-0 max-lg:hidden" aria-hidden="true"><PublicForm form={form} ministryName={ministryName} idPrefix="settings-preview" /></div>
+      <div inert className="min-w-0 max-lg:hidden" aria-hidden="true">{newsletter ? <PublicForm form={form} ministryName={ministryName} idPrefix="settings-preview" />
+        : <div className="mx-auto max-w-sm"><VisitorForm form={form} ministryName={ministryName ?? null} logoUrl={form.logoUrl} idPrefix="settings-preview" preview embedded /></div>}</div>
       <div className="min-w-0 space-y-3">
         <FormSettingsPanel form={form} destinations={destinations} members={members} invite={invite} onSettings={changeSettings} onDestination={destinationChange} newsletter={newsletter ? { tenantId, lists: newsletter.lists, onChange: change } : undefined} endPage={mobile ? { title: t("pages.end"), fields: endFields } : undefined} />
         <LinkedRecords tenantId={tenantId} record={{ kind: "form", id: formId }} />
       </div>
     </div></TabsContent>
 
-    <TabsContent value="preview"><div className="mx-auto w-full max-w-3xl" data-preview-tab><PublicForm form={form} ministryName={ministryName} idPrefix="preview" /></div></TabsContent>
+    <TabsContent value="preview"><div className={cn("mx-auto w-full", newsletter ? "max-w-3xl" : "max-w-sm")} data-preview-tab>{newsletter ? <PublicForm form={form} ministryName={ministryName} idPrefix="preview" />
+      : <VisitorForm form={form} ministryName={ministryName ?? null} logoUrl={form.logoUrl} idPrefix="preview" preview embedded />}</div></TabsContent>
     {newsletter && <>
       <TabsContent value="share"><NewsletterSharePanel tenantId={tenantId} formId={formId} title={form.title} address={address} published={published && available} pending={pending} /></TabsContent>
       <TabsContent value="signups"><NewsletterSignupsPanel tenantId={tenantId} formId={formId} initial={newsletter.counts} /></TabsContent></>}
