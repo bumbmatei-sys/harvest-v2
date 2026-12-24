@@ -37,7 +37,8 @@ export function CourseSaveButton({ id, saved: initial, signInHref }: { id: strin
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on the way back from sign-in
   }, [signInHref]);
   if (signInHref) return <Button asChild variant="outline" className={look}><Link href={signInHref} prefetch={false}><Bookmark aria-hidden="true" />{t("save")}</Link></Button>;
-  return <Button type="button" variant="outline" aria-pressed={saved} className={look} onClick={() => set(!saved)} data-course-save="">
+  // The button's own words say its state, so it carries no pressed state beside them; a failed save is also read aloud.
+  return <><Button type="button" variant="outline" className={look} onClick={() => set(!saved)} data-course-save="">
     {saved ? <BookmarkCheck aria-hidden="true" /> : <Bookmark aria-hidden="true" />}{t(failed ? "saveFailed" : saved ? "saved" : "save")}
-  </Button>;
+  </Button><span role="status" className="sr-only">{failed ? t("saveFailed") : ""}</span></>;
 }

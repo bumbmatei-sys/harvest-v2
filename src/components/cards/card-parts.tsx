@@ -1,6 +1,7 @@
 /** Harvest-owned, from the approved public-page drawings (docs/design/reference/public-page): the parts every card shares. No kit code of its own. */
 import type { ComponentProps, ReactNode } from "react";
 import { CalmCover } from "@/components/cards/calm-cover";
+import { CoverImage } from "@/components/cards/cover-image";
 import { cn } from "@/lib/utils";
 
 /** Where a card goes. Anything an anchor takes, so a preview can pass `tabIndex={-1}` and stop the click, and a page can count it. */
@@ -24,8 +25,7 @@ export function CardTitle({ link, children, level = 3, className }: { link?: Car
 export function CardPicture({ picture, seed, className }: { picture?: string | null; seed: string; className?: string }) {
   return <div className={cn("relative overflow-hidden bg-muted", className)}>
     {picture
-      // eslint-disable-next-line @next/next/no-img-element -- a same-origin file route: no remote image and no optimizer
-      ? <img src={picture} alt="" loading="lazy" decoding="async" className="size-full object-cover" />
+      ? <CoverImage seed={seed} src={picture} loading="lazy" decoding="async" className="size-full object-cover" />
       : <CalmCover seed={seed} />}
   </div>;
 }

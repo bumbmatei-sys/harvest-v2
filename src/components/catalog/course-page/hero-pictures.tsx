@@ -2,9 +2,10 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { CoverImage } from "@/components/cards/cover-image";
 import { Carousel, CarouselContent, CarouselItem, type CarouselApi } from "@/components/ui/carousel";
 
-export function HeroPictures({ images, className }: { images: string[]; className: string }) {
+export function HeroPictures({ images, seed, className }: { images: string[]; seed: string; className: string }) {
   const t = useTranslations("CatalogLanding.gallery");
   const [api, setApi] = useState<CarouselApi>(), [current, setCurrent] = useState(0);
   useEffect(() => {
@@ -18,8 +19,7 @@ export function HeroPictures({ images, className }: { images: string[]; classNam
     <Carousel setApi={setApi} opts={{ loop: true }} aria-label={t("label")} className="h-full [&>div]:h-full">
       <CarouselContent className="h-full">
         {images.map((image, index) => <CarouselItem key={image} className="relative h-full" aria-roledescription="slide" aria-label={t("slide", { index: index + 1, count: images.length })}>
-          {/* eslint-disable-next-line @next/next/no-img-element -- a signed redirect from the server, not optimisable */}
-          <img src={image} alt={t(index === 0 ? "cover" : "photo")} className="size-full object-cover" {...(index === 0 ? { "data-catalog-cover-image": "" } : {})} />
+          <CoverImage seed={seed} src={image} alt={t(index === 0 ? "cover" : "photo")} className="size-full object-cover" {...(index === 0 ? { "data-catalog-cover-image": "" } : {})} />
         </CarouselItem>)}
       </CarouselContent>
     </Carousel>

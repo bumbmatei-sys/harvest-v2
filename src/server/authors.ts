@@ -15,7 +15,8 @@ const isAuthor = and(eq(workspaceMembers.tenantId, workspaceAuthors.tenantId), e
 export type AuthorChoices = { chosen: string | null; own: { userId: string; name: string; shown: boolean; line: string; /** Their role can be shown; others are not offered the switch. */ eligible: boolean }; authors: { userId: string; name: string; line: string }[] };
 export type PublicAuthor = { name: string; line: string | null; bio: string | null; photo: string | null };
 
-const ownInput = z.object({ shown: z.boolean(), line: z.string().trim().max(60) }).strict();
+/** Either part alone: saving the line never carries an older answer to "Show me" along. */
+const ownInput = z.object({ shown: z.boolean().optional(), line: z.string().trim().max(60).optional() }).strict();
 const changeInput = z.object({ authorUserId: z.string().min(1).max(200).nullable().optional(), own: ownInput.optional() }).strict();
 const notFound = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));
 function open(tenant: string, item: string) {
@@ -44,10 +45,11 @@ export async function setItemAuthor(db: Database, user: string, tenant: string, 
   const input = changeInput.parse(raw);
   await withTenant(db, user, tenant, "catalog:manage", async (tx, scope) => {
     if (input.own) {
-      const values = { shown: input.own.shown, line: input.own.line || null, updatedAt: new Date() };
+      const { shown, line } = input.own;
+      const values = { ...(shown === undefined ? {} : { shown }), ...(line === undefined ? {} : { line: line || null }), updatedAt: new Date() };
       // Update first: only these columns are writable, and a row is created only the first time.
       const updated = await tx.update(workspaceAuthors).set(values).where(and(eq(workspaceAuthors.tenantId, scope), eq(workspaceAuthors.userId, user))).returning({ userId: workspaceAuthors.userId });
-      if (!updated.length) await tx.execute(sql`insert into workspace_authors (tenant_id, user_id, shown, line) values (${scope}, ${user}, ${values.shown}, ${values.line}) on conflict (tenant_id, user_id) do nothing`);
+      if (!updated.length && shown !== undefined) await tx.execute(sql`insert into workspace_authors (tenant_id, user_id, shown, line) values (${scope}, ${user}, ${shown}, ${line || null}) on conflict (tenant_id, user_id) do nothing`);
     }
     if (input.authorUserId !== undefined) {
       if (input.authorUserId !== null) {

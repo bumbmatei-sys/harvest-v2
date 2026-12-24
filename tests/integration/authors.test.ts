@@ -47,7 +47,11 @@ it("shows a person only by their own choice, to the public only for a published 
   // The app role cannot read the rows outside the ministry.
   expect((await f.db.execute(sql`select * from workspace_authors`)).rows).toEqual([]);
 
-  await setItemAuthor(f.db, admin, tenant, item, { own: { shown: false, line: "Pastor" } });
+  // The line alone never changes the person's yes or no, in either direction, and the switch alone keeps the line.
+  expect((await setItemAuthor(f.db, admin, tenant, item, { own: { line: "Elder" } })).own).toMatchObject({ shown: true, line: "Elder" });
+  expect((await setItemAuthor(f.db, admin, tenant, item, { own: { shown: false } })).own).toMatchObject({ shown: false, line: "Elder" });
+  expect((await setItemAuthor(f.db, admin, tenant, item, { own: { line: "Pastor" } })).own).toMatchObject({ shown: false, line: "Pastor" });
+  expect((await setItemAuthor(f.db, owner, tenant, item, { own: { line: "Nobody yet" } })).own).toMatchObject({ shown: false, line: "" });
   expect(await publicAuthor(f.db, slug)).toBeNull();
   expect((await getItemAuthor(f.db, owner, tenant, item)).chosen).toBeNull();
   expect(await publicAuthorWithItems(f.db, slug)).toBeNull();

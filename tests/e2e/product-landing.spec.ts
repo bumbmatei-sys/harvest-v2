@@ -240,13 +240,13 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   }).toBe(6);
   await save.getByRole("textbox", { name: "Six-digit code", exact: true }).fill(code);
   const kept = save.locator("[data-course-save]");
-  await expect(kept).toHaveAttribute("aria-pressed", "true");
+  await expect(kept).toHaveText("Saved");
   await expect(save).toHaveURL(new RegExp(`/courses/${slug}$`));
   await save.reload();
-  await expect(kept).toHaveAttribute("aria-pressed", "true");
+  await expect(kept).toHaveText("Saved");
   // Two quick taps while the first answer is slow: the last one is what stays.
   await kept.click();
-  await expect(kept).toHaveAttribute("aria-pressed", "false");
+  await expect(kept).toHaveText("Save");
   await save.waitForLoadState("networkidle");
   await save.route("**/api/discover/saves", async (route) => { if (route.request().method() === "POST") await new Promise((done) => setTimeout(done, 1_500)); await route.continue(); });
   const removed = save.waitForResponse((response) => response.url().includes("/api/discover/saves") && response.request().method() === "DELETE");
@@ -256,13 +256,13 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   await kept.click();
   await removed;
   await save.reload();
-  await expect(kept).toHaveAttribute("aria-pressed", "false");
+  await expect(kept).toHaveText("Save");
   await saver.close();
   await outsider.page.setViewportSize({ width: 1440, height: 900 });
   await outsider.page.goto(`/courses/${slug}?save=1`);
-  await expect(outsider.page.locator("[data-course-save]")).toHaveAttribute("aria-pressed", "true");
+  await expect(outsider.page.locator("[data-course-save]")).toHaveText("Saved");
   await outsider.page.reload();
-  await expect(outsider.page.locator("[data-course-save]")).toHaveAttribute("aria-pressed", "true");
+  await expect(outsider.page.locator("[data-course-save]")).toHaveText("Saved");
   await expect(outsider.page).not.toHaveURL(/save=1/);
   for (const context of [visitor, one.context, two.context, outsider.context]) await context.close();
   expect(errors).toEqual([]);

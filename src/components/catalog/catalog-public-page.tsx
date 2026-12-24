@@ -8,11 +8,10 @@ import { optionalSession } from "@/server/page-session";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
 import { getCatalogContent, getPublicCatalogItem } from "@/server/free-catalog";
 import { publicLanding, publicOutline } from "@/server/catalog-landing";
-import { moreFromCreator } from "@/server/creator-page";
+import { discoverListingId, moreFromCreator } from "@/server/creator-page";
 import { CoursePage } from "@/components/catalog/course-page/course-page";
 import { CourseSaveButton } from "@/components/catalog/course-page/save-button";
 import { discoverGateOpen, discoverRouteDeps } from "@/server/discover/gate";
-import { searchDiscover } from "@/server/discover/public";
 import { listDiscoverSaveKeys } from "@/server/discover/saves";
 import { appOrigin } from "@/lib/site-address";
 import { publicAuthor } from "@/server/authors";
@@ -85,6 +84,8 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
   const done = content && kind === "course" ? progressOf(slug, content.lessons, content.completed ?? []) : null;
   // No button that leads nowhere: a priced item the person does not have offers none.
   const closed = paid && !content;
+  // Someone who got it while it was free keeps it when a price is set later: they are never told it is not open.
+  const offer = paid && content ? null : price;
   const cta = done ? p(done.started ? "continue" : "open") : content ? t("download") : closed ? null : landing.cta.label || l("getIt");
   const ctaHref = done ? done.href : content ? "#catalog-files" : "#buy";
   const action = content
@@ -105,7 +106,7 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
       {/* On wide screens the box takes no height in the grid (so the text rows keep their own height) and stays in view while the text scrolls. */}
       <aside className="min-w-0 lg:relative lg:col-start-2 lg:row-span-6 lg:row-start-1">
         <div className="lg:absolute lg:inset-0"><div className="lg:sticky lg:top-6">
-          <LandingBuyBox title={landing.title} price={price} action={action} featured={featured}
+          <LandingBuyBox title={landing.title} price={offer} action={action} featured={featured}
             included={landing.included} host={landing.host} />
         </div></div>
       </aside>
@@ -131,18 +132,16 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
       ? <Button asChild className="min-h-12 w-full rounded-full"><Link href={done.href}>{cp("continue")}</Link></Button>
       : paid ? <p className="py-2 text-center text-sm text-muted-foreground" role="note">{cp("closed")}</p>
         : <div className="[&_[data-slot=button]]:min-h-12 [&_[data-slot=button]]:rounded-full"><EnrolButton slug={slug} kind="course" signedIn={Boolean(session)} signInHref={signIn} /></div>;
-    // Save uses Discover's own saving, so it is offered where the course is listed there; the search applies Discover's visibility rule.
+    // Save uses Discover's own saving, so it is offered where Discover lists the course (the database answers with Discover's own rule).
     let save: React.ReactNode;
     if (discoverGateOpen()) {
-      const viewer = session?.user.id ?? null;
-      const listed = await searchDiscover(getDb(), new URLSearchParams({ q: landing.title.slice(0, 80), type: "course" }), discoverRouteDeps(), viewer)
-        .then((page) => page.items.find((entry) => entry.slug === slug)).catch(() => undefined);
+      const viewer = session?.user.id ?? null, listed = await discoverListingId(getDb(), slug).catch(() => null);
       if (listed) {
         const kept = viewer ? await listDiscoverSaveKeys(getDb(), viewer, discoverRouteDeps()).catch(() => []) : [];
-        save = <CourseSaveButton id={listed.id} saved={kept.includes(`course:${listed.id}`)} signInHref={session ? null : `/sign-in?personal=1&next=${encodeURIComponent(`${here}?save=1`)}`} />;
+        save = <CourseSaveButton id={listed} saved={kept.includes(`course:${listed}`)} signInHref={session ? null : `/sign-in?personal=1&next=${encodeURIComponent(`${here}?save=1`)}`} />;
       }
     }
-    const course = <CoursePage slug={slug} landing={landing} lessons={outline} hasCover={Boolean(item.hasCover)} price={paid ? "closed" : "free"} more={others?.items ?? []}
+    const course = <CoursePage slug={slug} landing={landing} lessons={outline} hasCover={Boolean(item.hasCover)} price={paid ? content ? "mine" : "closed" : "free"} more={others?.items ?? []}
       link={`${appOrigin()}${here}`} backHref={base ?? "/discover"} reviewForm={reviewForm} action={start}
       save={save}
       progress={done ? <div className="space-y-2" data-course-progress="">
@@ -159,7 +158,7 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
   const data: PhoneProductData = { kind, slug, title: landing.title, intro: landing.subtitle || landing.summary, host: landing.host,
     author: landing.shownAuthor ?? null,
     creatorHref: landing.shownAuthor ? authorPagePath(kind, slug) : landing.author ? `/creators/${landing.author.tenantId}` : null, coverSrc: item.hasCover ? publicCoverSrc(slug) : null,
-    price, included: landing.included, faq: landing.faq, reviews: landing.reviews, rating: landing.rating,
+    price: offer, included: landing.included, faq: landing.faq, reviews: landing.reviews, rating: landing.rating,
     stats: [...(landing.stats.modules > 0 ? [l("meta.modules", { count: landing.stats.modules })] : []), ...(landing.stats.lessons > 0 ? [l("meta.lessons", { count: landing.stats.lessons })] : []),
       ...(landing.stats.files > 0 ? [l("meta.files", { count: landing.stats.files })] : [])] };
   // The footer keeps the page's existing access step: a course the person has continues, a download they have lists its files above, a free item enrols or

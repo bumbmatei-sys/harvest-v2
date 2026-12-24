@@ -22,7 +22,7 @@ const pageSize = 6;
 
 export type PhoneProductData = {
   kind: CatalogKind; slug: string; title: string; intro: string; host: string; creatorHref: string | null; /** The chosen author, shown instead of the ministry. */ author?: { name: string; line: string | null; photoSrc: string | null } | null; coverSrc: string | null;
-  price: string; included: string[]; stats: string[];
+  /** Null for someone who already has it. */ price: string | null; included: string[]; stats: string[];
   faq: PublicLanding["faq"]; reviews: LandingReview[]; rating: PublicLanding["rating"];
 };
 
@@ -61,9 +61,9 @@ export function PhoneProductPage({ data, body, files, action, lead, reviewForm }
           : <p className="flex min-w-0 items-center gap-2.5" data-catalog-phone-creator="">{creator}</p>}
         {data.rating.average !== null && <div className="flex items-center gap-2 text-xs text-muted-foreground"><Stars value={data.rating.average} />
           <span>{l("meta.ratingLine", { average: data.rating.average.toFixed(1), count: data.rating.count })}</span></div>}
-        <p className="flex flex-wrap items-baseline gap-x-2" data-catalog-phone-price="">
+        {data.price && <p className="flex flex-wrap items-baseline gap-x-2" data-catalog-phone-price="">
           <span className="text-xl font-semibold tabular-nums">{data.price}</span>
-        </p>
+        </p>}
       </div>
 
       {tabs.length > 1 && <ChipRow label={t("tabsLabel")} labelHidden chips={tabs.map((entry) => ({ id: entry.id, label: entry.label, active: tab === entry.id, onSelect: () => setTab(entry.id) }))} />}
@@ -99,9 +99,9 @@ export function PhoneProductPage({ data, body, files, action, lead, reviewForm }
 
     {action && <div className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden" data-catalog-phone-footer="">
       <div className="flex items-center gap-4">
-        <div className="min-w-0 shrink-0 basis-[38%]" data-catalog-phone-lead="">{lead ?? <>
+        {(lead || data.price) && <div className="min-w-0 shrink-0 basis-[38%]" data-catalog-phone-lead="">{lead ?? <>
           <p className="truncate text-lg leading-tight font-semibold tabular-nums">{data.price}</p>
-        </>}</div>
+        </>}</div>}
         <div className="min-w-0 flex-1 [&_[data-slot=button]]:rounded-full">{action}</div>
       </div>
     </div>}

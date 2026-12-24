@@ -54,6 +54,10 @@ export type LandingPrice = { currency: LandingCurrency; cents: number; oldCents:
 export function catalogCardPrice(price: LandingPrice | null, freeLabel = "Free") {
   return { price, paid: price !== null, priceLabel: price ? formatMoney(price.cents, price.currency) : freeLabel };
 }
+/** The same for anyone but the ministry's staff: while selling is closed it says only that there is a price, never the amount. */
+export function openCardPrice(price: LandingPrice | null, freeLabel = "Free") {
+  return { price: null, paid: price !== null, priceLabel: price ? "" : freeLabel };
+}
 export type LandingReview = { name: string; rating: number; body: string; updatedAt: string };
 /**
  * The item's author when they have a public author page in the item's ministry (/creators/{tenantId}/authors/{id}, the same rule as that page), else null.

@@ -104,8 +104,7 @@ export async function publicAuthorPage(db: Database, rawTenant: string, rawAutho
   const named = page.items.find(item => item.author)?.author
     ?? (await publicCatalogDirectory(db, tenant.data, { author: author.data, limit: 1 })).items[0]?.author;
   if (!named) throw missing();
-  // Selling is closed: the author page's data carries no price.
-  return { author: named, items: page.items.map((item) => item.paid ? { ...item, price: null, priceLabel: "" } : item), next: page.next };
+  return { author: named, items: page.items, next: page.next };
 }
 
 const moreLimit = z.coerce.number().int().min(1).max(12).default(6);
@@ -125,5 +124,13 @@ export async function moreFromCreator(db: Database, rawSlug: string, query: unkn
   const { rows: [{ data }] } = await db.execute<{ data: { items: DiscoverCard[] } | null }>(sql`
     select public.catalog_more_from_creator(${slug.data}, ${parsed.data.limit}) as data`);
   if (!data) throw missing();
-  return { ...data, items: withoutAmounts(data.items) };
+  return { ...data, items: withoutAmounts(await withCatalogCovers(db, await withCommunityPictures(db, data.items))) };
+}
+
+/** The id Discover lists a course or product under, or null while it does not list it: what Save on the item's own page needs. */
+export async function discoverListingId(db: Database, rawSlug: string): Promise<string | null> {
+  const slug = slugShape.safeParse(rawSlug);
+  if (!freeCatalogEnabled() || !slug.success) return null;
+  const { rows: [row] } = await db.execute<{ id: string | null }>(sql`select public.catalog_discover_id(${slug.data}) as id`);
+  return row?.id ?? null;
 }

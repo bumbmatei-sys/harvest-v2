@@ -20,6 +20,8 @@ test("a priced download shows no amount and no dead button", async ({ page, brow
   const fileId = created.file.id;
   const item = await send("post", `${api}/catalog`, { kind: "download", slug, title: "Prayer guide", summary: "A printable guide.", visibility: "public", fileIds: [fileId] });
   await send("put", `${api}/catalog/${item.id}/state`, { version: item.version, state: "published" });
+  // Someone gets it while it is still free.
+  await send("post", `/api/catalog/${slug}/enrolment`, {});
   const { landing } = (await (await page.request.get(`${api}/catalog/${item.id}/landing`)).json()) as { landing: Record<string, unknown> };
   const day = 86_400_000;
   await send("put", `${api}/catalog/${item.id}/landing`, { ...landing, price: { cents: 4900, currency: "EUR" }, sale: { cents: 2900, startsAt: new Date(Date.now() - day).toISOString(), endsAt: new Date(Date.now() + 2 * day).toISOString() } });
@@ -34,6 +36,13 @@ test("a priced download shows no amount and no dead button", async ({ page, brow
     const html = await anon.content();
     expect(html).not.toMatch(/€\s?(49|29)\b|cents\\?"?:\s?(4900|2900)/);
     await expect(anon.locator("body")).not.toContainText("Sale ends");
+    // The two public data addresses say there is a price, and never how much.
+    for (const path of [`/api/catalog/${slug}`, `/api/public/ministries/${tenantId}/catalog`]) expect(await (await anon.request.get(path)).text()).not.toMatch(/"cents"|€/);
     await context.close();
+    // Who already has it keeps it, and is never told it is not open.
+    await page.setViewportSize({ width, height });
+    await page.goto(`/products/${slug}`);
+    await expect(page.getByText("You have this download.").filter({ visible: true }).first()).toBeVisible();
+    await expect(page.getByText("Not open yet").filter({ visible: true })).toHaveCount(0);
   }
 });

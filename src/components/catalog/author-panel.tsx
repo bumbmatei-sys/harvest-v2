@@ -23,12 +23,17 @@ export function useItemAuthor(tenantId: string, itemId: string | null) {
     void request<AuthorChoices>(url, { method: "GET" }).then((result) => { if (result.ok) setData(result.data); setFailed(!result.ok); });
   }, [request, url, attempt]);
   const retry = () => { setFailed(false); setAttempt((n) => n + 1); };
-  async function save(change: { authorUserId?: string | null; own?: { shown: boolean; line: string } }) {
+  // One request after another, so an older answer never lands on top of a newer choice.
+  const queue = useRef<Promise<void>>(Promise.resolve());
+  function save(change: { authorUserId?: string | null; own?: { shown?: boolean; line?: string } }, /** The line saves in the background: it never locks the switch. */ quiet = false) {
     if (!url) return;
-    setBusy(true); setError("");
-    const result = await request<AuthorChoices>(url, { method: "PUT", body: change });
-    if (result.ok) setData(result.data); else setError(result.error);
-    setBusy(false);
+    if (!quiet) setBusy(true);
+    setError("");
+    queue.current = queue.current.then(async () => {
+      const result = await request<AuthorChoices>(url, { method: "PUT", body: change });
+      if (result.ok) setData(result.data); else setError(result.error);
+      if (!quiet) setBusy(false);
+    });
   }
   return { data, error, busy, failed, retry, save };
 }
@@ -47,12 +52,17 @@ export function AuthorPanel({ author, ministry, editable }: { author: ItemAuthor
   const pending = useRef<ReturnType<typeof setTimeout>>(undefined);
   function saveLine(value: string) {
     clearTimeout(pending.current);
-    if (data?.own.shown && value.trim() !== data.own.line) void save({ own: { shown: true, line: value.trim() } });
+    if (data?.own.shown && value.trim() !== data.own.line) save({ own: { line: value.trim() } }, true);
   }
   function typed(value: string) {
     setLine(value);
     clearTimeout(pending.current);
     pending.current = setTimeout(() => saveLine(value), 800);
+  }
+  // The switch takes the typed line with it and stops the waiting save: "off" is the last word.
+  function show(shown: boolean, value: string) {
+    clearTimeout(pending.current);
+    save({ own: { shown, line: value.trim() } });
   }
   if (!data) return failed
     ? <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("loadFailed")}
@@ -62,7 +72,7 @@ export function AuthorPanel({ author, ministry, editable }: { author: ItemAuthor
   return <div className="flex flex-col gap-4" data-author-panel="">
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     <ul className="overflow-hidden rounded-xl border" aria-label={t("choose")}>{choices.map((row) => <li key={row.userId ?? "ministry"} className="border-b border-[var(--hv-row-line)] last:border-b-0">
-      <button type="button" aria-pressed={data.chosen === row.userId} disabled={!editable || busy} onClick={() => void save({ authorUserId: row.userId })}
+      <button type="button" aria-pressed={data.chosen === row.userId} disabled={!editable || busy} onClick={() => save({ authorUserId: row.userId })}
         className="flex min-h-14 w-full items-center gap-3 px-3 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50">
         <AuthorAvatar name={row.name} userId={row.userId} />
         <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{row.name}</span><span className="block truncate text-xs text-muted-foreground">{row.line}</span></span>
@@ -71,7 +81,7 @@ export function AuthorPanel({ author, ministry, editable }: { author: ItemAuthor
     {/* The person's own choice: nobody is shown until they switch it on themselves. */}
     {data.own.eligible && <div className="flex flex-col gap-3 rounded-xl border p-3">
       <div className="flex min-h-11 items-center gap-3"><span className="flex-1 text-sm font-medium">{t("showMe")}</span>
-        <Switch aria-label={t("showMe")} checked={data.own.shown} disabled={!editable || busy || (!data.own.shown && !data.own.name.trim())} onCheckedChange={(shown) => void save({ own: { shown, line: line ?? data.own.line } })} /></div>
+        <Switch aria-label={t("showMe")} checked={data.own.shown} disabled={!editable || busy || (!data.own.shown && !data.own.name.trim())} onCheckedChange={(shown) => show(shown, line ?? data.own.line)} /></div>
       <p className="text-xs text-muted-foreground">{t("showNote")}</p>
       {/* A page needs a name; the way to add one is right here. */}
       {!data.own.name.trim() && <Button asChild variant="outline" className="min-h-11"><Link href="/account/profile">{t("addName")}</Link></Button>}

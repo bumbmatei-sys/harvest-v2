@@ -4,6 +4,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { AlignLeft, Check, ChevronRight, Play } from "lucide-react";
 import { CalmCover } from "@/components/cards/calm-cover";
+import { CoverImage } from "@/components/cards/cover-image";
 import { LandingReviews } from "@/components/catalog/landing/landing-reviews";
 import { RichTextView } from "@/components/rich-text/rich-text-view";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
@@ -23,8 +24,7 @@ const card = "bg-card shadow-soft rounded-2xl";
 function Picture({ src, seed, className, cover }: { src: string | null; /** The course's address: it picks the landscape shown without a photo. */ seed: string; className: string; /** The course's own cover. */ cover?: boolean }) {
   return <div className={`relative overflow-hidden bg-muted ${className}`}>
     {src
-      // eslint-disable-next-line @next/next/no-img-element -- a signed redirect from the server, not optimisable
-      ? <img src={src} alt="" className="absolute inset-0 size-full object-cover" {...(cover ? { "data-catalog-cover-image": "" } : {})} />
+      ? <CoverImage seed={seed} src={src} className="absolute inset-0 size-full object-cover" {...(cover ? { "data-catalog-cover-image": "" } : {})} />
       : <CalmCover seed={seed} className="absolute inset-0" />}
   </div>;
 }
@@ -34,7 +34,7 @@ function Heading({ id, children }: { id: string; children: React.ReactNode }) {
 }
 
 export type CoursePageProps = {
-  slug: string; landing: PublicLanding; lessons: OutlineLesson[]; hasCover: boolean; price: "free" | "closed"; more: DiscoverCard[];
+  slug: string; landing: PublicLanding; lessons: OutlineLesson[]; hasCover: boolean; price: "free" | "closed" | "mine"; more: DiscoverCard[];
   link: string; backHref: string; reviewForm?: React.ReactNode;
   /** The one action: start, continue, or the line that paid courses are not open. Drawn twice, once per width. */ action: React.ReactNode;
   progress?: React.ReactNode;
@@ -65,7 +65,7 @@ export async function CoursePage({ slug, landing, lessons, hasCover, price, more
   return <div className="min-w-0 pb-[calc(6.25rem+env(safe-area-inset-bottom))] lg:pb-0" data-slot="catalog-landing" data-course-page="">
     <ScrollHeader title={landing.title} back={t("back")} share={t("share")} shareTitle={t("shareTitle")} link={link} fallback={backHref} />
     <div className="relative max-lg:-mx-4 max-lg:-mt-[calc(0.25rem+env(safe-area-inset-top))]">
-      {pictures.length > 1 ? <HeroPictures images={pictures} className="h-72 lg:h-80 lg:rounded-3xl" /> : <Picture cover seed={slug} src={cover} className="h-72 lg:h-80 lg:rounded-3xl" />}
+      {pictures.length > 1 ? <HeroPictures images={pictures} seed={slug} className="h-72 lg:h-80 lg:rounded-3xl" /> : <Picture cover seed={slug} src={cover} className="h-72 lg:h-80 lg:rounded-3xl" />}
       <div className="absolute inset-x-4 top-[calc(0.75rem+env(safe-area-inset-top))] z-10 flex justify-between lg:hidden">
         <CourseBackButton label={t("back")} fallback={backHref} />
         <CourseShareButton round link={link} title={t("shareTitle")} label={t("share")} />
@@ -141,7 +141,7 @@ export async function CoursePage({ slug, landing, lessons, hasCover, price, more
         <div className={`${card} sticky top-6 -mt-40 overflow-hidden`} data-course-card="">
           <Picture seed={slug} src={cover} className="h-40" />
           <div className="space-y-4 p-5">
-            <p className="text-2xl font-semibold">{price === "free" ? t("free") : t("closedTitle")}</p>
+            <p className="text-2xl font-semibold">{price === "mine" ? t("mine") : price === "free" ? t("free") : t("closedTitle")}</p>
             <ul className="space-y-2">{checks.map((item) => <li key={item} className="flex items-start gap-2 text-sm"><Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />{item}</li>)}</ul>
             {action}
             <div className={save ? "grid grid-cols-2 gap-3" : ""}>

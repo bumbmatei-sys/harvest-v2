@@ -54,6 +54,21 @@ test("a course's author: own switch, byline, author page", async ({ browser }) =
   await expect(panel.getByRole("button", { name: /Pastor/ })).toHaveAttribute("aria-pressed", "true");
   expect((await new AxeBuilder({ page }).withTags(axeTags).analyze()).violations).toEqual([]);
   await shot("choose");
+  // Typing and switching off at once: the waiting save of the line never switches the person back on.
+  const answers: string[] = [], onAnswer = (response: import("@playwright/test").Response) => { if (response.url().endsWith("/author") && response.request().method() === "PUT") answers.push(response.request().postData() ?? ""); };
+  page.on("response", onAnswer);
+  const line = panel.getByLabel("Your line (optional)"), showMe = panel.getByRole("switch", { name: "Show me as an author" });
+  await line.pressSequentially(" too");
+  await showMe.evaluate((node: HTMLElement) => node.click());
+  await expect(showMe).not.toBeChecked();
+  await page.waitForTimeout(1_200);
+  await expect(showMe).not.toBeChecked();
+  expect(answers.at(-1)).toContain('"shown":false');
+  page.off("response", onAnswer);
+  await showMe.click();
+  await line.fill("Pastor");
+  await panel.getByRole("button", { name: /Pastor/ }).click();
+  await expect(panel.getByRole("button", { name: /Pastor/ })).toHaveAttribute("aria-pressed", "true");
   await page.goBack();
   await expect(screen.locator("[data-builder-author]")).toContainText("Pastor");
   await shot("builder");

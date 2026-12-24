@@ -34,11 +34,11 @@ function FeatureList({ features }: { features: string[] }) {
 }
 
 /**
- * The buy box: the price line ("Free", or "Not open yet" while selling is closed; no amount, sale or buy button), the free enrol or get step (`action`,
+ * The buy box: the price line ("Free", or "Not open yet" while selling is closed; no amount, sale or buy button; none for someone who has it), the free enrol or get step (`action`,
  * null where there is nothing to do), one featured review, the numbered "What's included" list and "By". It stays in view beside the text on wide screens.
  */
 export function LandingBuyBox({ title, price, action, featured, included, host }: {
-  title: string; price: string; action: React.ReactNode; featured: LandingReview | null; included: string[]; host: string }) {
+  title: string; price: string | null; action: React.ReactNode; featured: LandingReview | null; included: string[]; host: string }) {
   const t = useTranslations("CatalogLanding.buy"), l = useTranslations("CatalogLanding");
   return (
     <Card className="border-primary relative z-10" data-slot="landing-buy-box" id="buy" aria-labelledby="landing-buy-title">
@@ -48,8 +48,8 @@ export function LandingBuyBox({ title, price, action, featured, included, host }
         </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col">
-        <p className="text-3xl font-bold tracking-tight">{price}</p>
-        {action && <div className="mt-6">{action}</div>}
+        {price && <p className="text-3xl font-bold tracking-tight">{price}</p>}
+        {action && <div className={price ? "mt-6" : undefined}>{action}</div>}
         {featured && <>
           <Separator className="my-6" />
           <figure className="space-y-2">
