@@ -1,9 +1,9 @@
 // Conversions between doc content and portable formats. Pure (no database); used by the export and import routes and by the print and public views.
 import { parseDocument } from "htmlparser2";
-import { marked } from "marked";
+import { marked, type Token } from "marked";
 import type { ChildNode, Element } from "domhandler";
 import { docHighlightColors } from "./theme-registry";
-import { docText, safeDocHref, type DocContent, type DocNode } from "./docs";
+import { docText, safeDocHref, safeLessonHref, type DocContent, type DocNode } from "./docs";
 
 const esc = (value: string) => value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 const hex = /^#[0-9a-f]{6}$/i;
@@ -19,7 +19,7 @@ function inlineHtml(node: DocNode): string {
     else if (mark.type === "underline") out = `<u>${out}</u>`;
     else if (mark.type === "strike") out = `<s>${out}</s>`;
     else if (mark.type === "code") out = `<code>${out}</code>`;
-    else if (mark.type === "link") { const href = safeDocHref(mark.attrs?.href); if (href) out = `<a href="${esc(href)}" rel="nofollow noopener noreferrer ugc">${out}</a>`; }
+    else if (mark.type === "link") { const href = safeLessonHref(mark.attrs?.href); if (href) out = `<a href="${esc(href)}" rel="nofollow noopener noreferrer ugc">${out}</a>`; }
     else if (mark.type === "textStyle" && typeof mark.attrs?.color === "string" && hex.test(mark.attrs.color)) out = `<span style="color:${mark.attrs.color}">${out}</span>`;
     else if (mark.type === "badge" && typeof mark.attrs?.color === "string" && hex.test(mark.attrs.color)) out = mark.attrs.strong === true ? `<span data-badge style="background-color:${mark.attrs.color};color:black;border-radius:4px;padding:0 4px">${out}</span>` : `<span data-badge style="border:1px solid ${mark.attrs.color};border-radius:4px;padding:0 4px">${out}</span>`;
     else if (mark.type === "highlight" && typeof mark.attrs?.color === "string" && hex.test(mark.attrs.color)) out = `<mark style="background-color:${mark.attrs.color};color:black">${out}</mark>`;
@@ -207,9 +207,13 @@ export function htmlToBlocks(html: string): DocNode[] {
   const out = blocks(bodyEl ? bodyEl.children : body ? body.children : dom.children);
   return out.length ? out : [{ type: "paragraph" }];
 }
+/** A bare email address in the text stays text: only a link someone wrote (`[..](mailto:..)` or `<..>`) becomes one. */
+export function keepBareEmails(token: Token) {
+  if (token.type === "link" && token.href.startsWith("mailto:") && !/^[[<]/.test(token.raw)) Object.assign(token, { type: "text", tokens: undefined });
+}
 export function markdownToBlocks(markdown: string): DocNode[] {
   if (markdown.length > importLimits.chars) throw new Error("IMPORT_TOO_LARGE");
-  return htmlToBlocks(marked.parse(markdown, { async: false, gfm: true }) as string);
+  return htmlToBlocks(marked.parse(markdown, { async: false, gfm: true, walkTokens: keepBareEmails }) as string);
 }
 export type ImportedPage = { title: string; content: DocContent };
 /** One page, or (split) one page per top-level heading: the heading becomes the page title, the blocks up to the next heading its text. Text before the first heading becomes the first page. */

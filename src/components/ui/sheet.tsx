@@ -149,6 +149,8 @@ function SheetContent({
       <SheetOverlay className={overlayClassName} />
       <SheetPrimitive.Content
         data-slot="sheet-content"
+        // Drawers and side panels hold forms; a left sheet is the menu.
+        data-form-look={side === "bottom" || side === "right" ? "" : undefined}
         className={cn(
           "fixed z-50 flex flex-col gap-4 bg-popover shadow-lg transition ease-in-out data-[state=closed]:animate-out data-[state=closed]:duration-300 data-[state=open]:animate-in data-[state=open]:duration-500",
           sheetSideClasses[side],
@@ -164,6 +166,10 @@ function SheetContent({
         onEscapeKeyDown={(event) => {
           // The sheet hears Escape even while the question is open over it: there it means "keep editing".
           if (asking) { event.preventDefault(); setAsking(false); return }
+          // The same for a question that something inside asked ("Remove the cover?"): Escape answers it with its own Cancel and the sheet stays.
+          const own = node.current
+          const over = own && [...document.querySelectorAll<HTMLElement>('[role="alertdialog"][data-state="open"]')].find((dialog) => !dialog.contains(own) && !!(own.compareDocumentPosition(dialog) & Node.DOCUMENT_POSITION_FOLLOWING))
+          if (over) { event.preventDefault(); over.querySelector<HTMLElement>('[data-slot="alert-dialog-cancel"]')?.click(); return }
           onEscapeKeyDown?.(event); if (!event.defaultPrevented && !mayLeave()) event.preventDefault()
         }}
         onInteractOutside={(event) => { onInteractOutside?.(event); if (!event.defaultPrevented && !mayLeave()) event.preventDefault() }}

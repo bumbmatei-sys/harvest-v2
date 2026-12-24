@@ -5,7 +5,7 @@ import { ArrowRightIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 /** The final call to action: the owner's quote, the price line and the button to the buy box (it scrolls there; buying happens in the buy box). */
-export function LandingCta({ quote, priceLine, label, href, secondary }: { quote: string; priceLine: string; label: string; href: string; secondary?: { label: string; href: string } }) {
+export function LandingCta({ quote, priceLine, label, href, secondary }: { quote: string; priceLine: string; label: string | null; href: string; secondary?: { label: string; href: string } }) {
   return (
     <section className="relative w-full overflow-hidden rounded-2xl border px-4 py-16 sm:px-6 sm:py-32 lg:px-8" aria-labelledby="landing-cta">
       <div className="relative z-10 space-y-4 text-center">
@@ -16,9 +16,9 @@ export function LandingCta({ quote, priceLine, label, href, secondary }: { quote
           {priceLine}
         </p>
         <div className="flex flex-wrap justify-center gap-3">
-          <Button size="lg" className="min-h-11" asChild>
+          {label && <Button size="lg" className="min-h-11" asChild>
             <Link href={href}>{label}</Link>
-          </Button>
+          </Button>}
           {secondary && <Button variant="link" size="lg" className="min-h-11" asChild>
             <Link href={secondary.href}>
               {secondary.label}

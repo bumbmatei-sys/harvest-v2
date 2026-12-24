@@ -220,22 +220,25 @@ it("paginates with a bounded cursor", async () => {
   await q(`insert into ministry_payment_accounts (tenant_id, account_id, provider, legal_name, currency, country)
     values ($1, 'synthetic-cloud-currency', 'fake', 'Synthetic ministry', 'EUR', 'FR')`, [a]);
   const ministryDefault = await forUser("d-member");
-  expect(ministryDefault.items.slice(0, 4).map((item) => item.currency)).toEqual([null, "EUR", "EUR", "EUR"]);
+  // The ministry's currency still orders the results; no amount or currency comes back while selling is closed.
+  const byName = (...at: number[]) => at.map((index) => rows[index].n);
+  expect(ministryDefault.items.slice(0, 4).map((item) => item.name)).toEqual(byName(0, 23, 24, 25));
+  for (const item of ministryDefault.items.slice(1)) expect(item).toMatchObject({ priceCents: null, currency: null });
   expect((await forUser("d-member", { cursor: ministryDefault.next! })).items).toHaveLength(3);
-  expect((await forUser("d-member", { currency: "RON" })).items[1].currency).toBe("RON");
-  expect((await forUser("d-other")).items[1].currency).toBe("USD");
+  expect((await forUser("d-member", { currency: "RON" })).items[1].name).toBe(rows[26].n);
+  expect((await forUser("d-other")).items[1].name).toBe(rows[1].n);
   const listings = new Request("http://localhost/api/discover/listings?type=product&sort=price_asc");
   getSession.mockResolvedValueOnce({ user: { id: "d-member" } });
   const signedIn = await getListings(listings);
   expect(signedIn.status).toBe(200);
   expect(signedIn.headers.get("Cache-Control")).toBe("private, no-store");
-  expect((await signedIn.json()).items[1].currency).toBe("EUR");
+  expect((await signedIn.json()).items[1].name).toBe(rows[23].n);
   getSession.mockResolvedValueOnce(null);
-  expect((await (await getListings(listings)).json()).items[1].currency).toBe("USD");
+  expect((await (await getListings(listings)).json()).items[1].name).toBe(rows[1].n);
 
 
   await q("update users set locale = 'ro-RO' where id = 'd-reader'");
-  expect((await forUser("d-reader")).items[1].currency).toBe("RON");
+  expect((await forUser("d-reader")).items[1].name).toBe(rows[26].n);
   await q("delete from ministry_payment_accounts where tenant_id = $1", [a]);
 
   const page1 = await search({ type: "product", sort: "price_asc" });
@@ -244,12 +247,11 @@ it("paginates with a bounded cursor", async () => {
   expect(page2.items).toHaveLength(3); expect(page2.next).toBeNull();
   expect([...page1.items, ...page2.items].map(i => i.name)).toEqual(rows.map(r => r.n));
   expect(page1.items[0]).toMatchObject({ free: true, priceCents: 0, currency: null });
-  expect(page1.items.at(-1)).toMatchObject({ priceCents: 1, currency: "EUR" });
-  expect(page2.items.map((item) => item.currency)).toEqual(["EUR", "EUR", "RON"]);
+  expect(page1.items.at(-1)).toMatchObject({ free: false, priceCents: null, currency: null });
   await expect(search({ type: "product", sort: "price_asc", currency: "EUR", cursor: page1.next! }))
     .rejects.toMatchObject({ status: 422 });
   const euros = await search({ type: "product", sort: "price_asc", currency: "EUR" });
-  expect(euros.items.slice(0, 4).map((item) => item.currency)).toEqual([null, "EUR", "EUR", "EUR"]);
+  expect(euros.items.slice(0, 4).map((item) => item.name)).toEqual(byName(0, 23, 24, 25));
   const down1 = await search({ type: "product", sort: "price_desc" }), down2 = await search({ type: "product", sort: "price_desc", cursor: down1.next! });
   expect([...down1.items, ...down2.items].map(i => i.name))
     .toEqual([...rows.slice(0, 23).reverse(), ...rows.slice(23, 26).reverse(), rows[26]].map(r => r.n));

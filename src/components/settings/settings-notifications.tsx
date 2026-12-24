@@ -2,6 +2,7 @@
 "use client";
 import { useTranslations } from "next-intl";
 import { BellRing, Briefcase, CalendarClock, HandHeart, ListChecks, MessagesSquare, Send, Settings } from "lucide-react";
+import { NoticeKindSwitches } from "@/components/notifications/notice-kind-switches";
 import { SettingsList, type SettingsListRow } from "@/components/settings/settings-list";
 import { useTaskNotifications, type TaskReminderKey } from "@/hooks/use-task-notifications";
 import { useNotificationAreas, type NotificationArea } from "@/hooks/use-notification-areas";
@@ -12,7 +13,7 @@ const areaIcons: Record<NotificationArea, typeof BellRing> = { communities: Mess
 
 /**
  * The Notifications group (Harvest Mobile M21; Eden 38: one card of switch rows): `lead` rows first (the task reminders), then one switch per area
- * (Communities, Office, Social, Task assignments, Volunteers, Ministry admin) on the area preferences route. Turning an area off also stops that
+ * (Communities, Office, Social, Task assignments, Volunteers) on the area preferences route. Turning an area off also stops that
  * area's email.
  */
 export function NotificationList({ tenantId, areas, lead = [], leadError = "", label, note, plain = false, extra = [] }: { /** Rows after the switches (the ones coming soon). */ extra?: SettingsListRow[]; tenantId: string; areas: readonly NotificationArea[]; lead?: SettingsListRow[]; leadError?: string; /** Rows without icon tiles (the Settings screen). */ plain?: boolean; /** The group heading (the Settings screen names the ministry); the phone list says Notifications. */ label?: string; /** A quiet line under the card. */ note?: string }) {
@@ -47,5 +48,9 @@ export function WithTaskReminders({ tenantId, areas, label, note, plain, extra }
 /** The notification switches the viewer's role and features allow: task reminders first where tasks are readable, then one switch per area. */
 export function NotificationSwitches({ tenantId, role, features, label, note, plain, extra }: { extra?: SettingsListRow[]; tenantId: string; role?: string; features: readonly NavFeature[]; label?: string; note?: string; plain?: boolean }) {
   const areas = notificationAreasFor({ role, features });
-  return showsTaskReminders({ hasMinistry: true, role }) ? <WithTaskReminders tenantId={tenantId} areas={areas} label={label} note={note} plain={plain} extra={extra} /> : <NotificationList tenantId={tenantId} areas={areas} label={label} note={note} plain={plain} extra={extra} />;
+  return <>
+    {showsTaskReminders({ hasMinistry: true, role }) ? <WithTaskReminders tenantId={tenantId} areas={areas} label={label} note={note} plain={plain} extra={extra} /> : <NotificationList tenantId={tenantId} areas={areas} label={label} note={note} plain={plain} extra={extra} />}
+    {/* 0335: one switch per kind, under the area switches. */}
+    <NoticeKindSwitches tenantId={tenantId} />
+  </>;
 }

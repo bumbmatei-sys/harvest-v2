@@ -1,0 +1,35 @@
+import { readFileSync } from "node:fs";
+import { expect, test } from "./helpers/test";
+import { signIn } from "./helpers/session";
+
+// The street map's one file, as in the other map specs. Without it the screen takes the map away again as soon as the first tile is asked for.
+const extract = readFileSync("tests/fixtures/map/city.pmtiles");
+
+test("a map that cannot be downloaded leaves the Churches screen in place and can be tried again", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn(page);
+  await page.route("**/map-dev/city.pmtiles", (route) => {
+    const [, start, end] = /bytes=(\d+)-(\d+)/.exec(route.request().headers()["range"] ?? "") ?? [];
+    if (!start) return route.fulfill({ status: 416 });
+    const last = Math.min(Number(end), extract.length - 1);
+    return route.fulfill({ status: 206, body: extract.subarray(Number(start), last + 1), contentType: "application/octet-stream",
+      headers: { "content-range": `bytes ${start}-${last}/${extract.length}`, "accept-ranges": "bytes" } });
+  });
+  let fail = true;
+  // Only the map's own parts: a file whose address or own code names the pins' layer.
+  await page.route("**/_next/static/**/*.js*", async (route) => {
+    const response = await route.fetch();
+    if (fail && (/maplibre/.test(route.request().url()) || (await response.text()).includes("data-church-cluster"))) return route.abort();
+    await route.fulfill({ response });
+  });
+  await page.goto("/account/churches");
+  const failed = page.locator("[data-map-failed]");
+  await expect(failed).toContainText("Couldn't load the map");
+  await expect(page.locator("[data-church-list]").getByRole("searchbox")).toBeVisible();
+  fail = false;
+  await failed.getByRole("button", { name: "Try again" }).click();
+  await expect(failed).toHaveCount(0);
+  // Loaded, so it stays: a canvas alone is also there for a moment on a map that is about to be taken away.
+  await expect(page.locator("[data-church-map-all] [data-map-loaded] canvas").first()).toBeAttached({ timeout: 30_000 });
+});

@@ -116,7 +116,10 @@ test("Header curve: every phone header has no line and a rounded top under it", 
       const search = document.querySelector<HTMLElement>('[data-phone-list-head] [data-phone-slot="lead"]');
       const filler = document.createElement("div"); filler.style.height = "900px";
       (document.querySelector("[data-phone-list-head]") ?? document.querySelector("#main-content [data-shell-content]") ?? document.querySelector("#main-content")!).appendChild(filler);
-      const before = [header.getBoundingClientRect().top, search?.getBoundingClientRect().top ?? 0];
+      // Connect's Chats / Communities row sits above the search and scrolls away, so the search rises by that row and then stays.
+      const views = [...document.querySelectorAll<HTMLElement>("[data-phone-views]")].find((el) => el.getClientRects().length > 0);
+      const row = views ? Math.round(views.getBoundingClientRect().height - 16) : 0;
+      const before = [header.getBoundingClientRect().top, (search?.getBoundingClientRect().top ?? 0) - row];
       window.scrollTo(0, 300); document.querySelector("#main-content")!.scrollTo(0, 300);
       await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
       if (window.scrollY + document.querySelector("#main-content")!.scrollTop < 100) return ["did not scroll"];

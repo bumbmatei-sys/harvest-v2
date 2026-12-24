@@ -1,0 +1,79 @@
+name: Map tiles upload (staging)
+# Cuts the whole world up to zoom 10 out of a named Protomaps build and puts it in the private staging bucket under a new name
+# (docs/plans/street-map-tiles.md). Manual only, from main only. It never overwrites a file and deploys nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      build_date:
+        description: 'Protomaps build date, YYYYMMDD (https://build.protomaps.com)'
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: map-tiles-upload
+  cancel-in-progress: false
+env:
+  PMTILES_VERSION: '1.31.2'
+  PMTILES_SHA256: '3ed7dbf4ec2e6dfe5e25b6f70d1ffc932729f93c86db353bf514dd71010a312f'
+  MAXZOOM: '10'
+  # Stop above 5 GB: the free storage is 10 GB and the previous file stays until it is deleted.
+  MAX_BYTES: '5000000000'
+jobs:
+  upload:
+    if: ${{ github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: cloudflare-staging
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Name the file from the build date and read the bucket name
+        env:
+          BUILD_DATE: ${{ inputs.build_date }}
+        run: |
+          [[ "$BUILD_DATE" =~ ^20[0-9]{6}$ ]] || { echo "build_date must be YYYYMMDD"; exit 1; }
+          bucket=$(jq -r '.CF07_STAGING_MAP_BUCKET // ""' cloudflare/staging.json)
+          [[ "$bucket" =~ ^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$ ]] || { echo "CF07_STAGING_MAP_BUCKET is not set in cloudflare/staging.json"; exit 1; }
+          { echo "BUCKET=$bucket"; echo "FILE=streets-${BUILD_DATE:0:4}-${BUILD_DATE:4:2}.pmtiles"; echo "SOURCE=https://build.protomaps.com/$BUILD_DATE.pmtiles"; } >> "$GITHUB_ENV"
+      - name: Get go-pmtiles (pinned version and checksum)
+        run: |
+          curl -sSfL -o pmtiles.tar.gz "https://github.com/protomaps/go-pmtiles/releases/download/v$PMTILES_VERSION/go-pmtiles_${PMTILES_VERSION}_Linux_x86_64.tar.gz"
+          echo "$PMTILES_SHA256  pmtiles.tar.gz" | sha256sum --check
+          mkdir tool && tar -xzf pmtiles.tar.gz -C tool pmtiles
+      - name: Extract up to the highest zoom
+        run: |
+          tool/pmtiles extract "$SOURCE" "$FILE" --maxzoom="$MAXZOOM"
+          size=$(stat -c %s "$FILE")
+          echo "$FILE is $size bytes"
+          test "$size" -le "$MAX_BYTES" || { echo "Over $MAX_BYTES bytes; nothing was uploaded"; exit 1; }
+      - name: Upload under the new name (the S3 way, in parts)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+        run: |
+          # R2's S3 keys are derived from the API token: the token's id, and the SHA-256 of its value. Both are masked.
+          verify() { curl -sS -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/$1/tokens/verify" | jq -r '.result.id // empty'; }
+          key_id=$(verify user)
+          [ -n "$key_id" ] || key_id=$(verify "accounts/$CLOUDFLARE_ACCOUNT_ID")
+          [ -n "$key_id" ] || { echo "::error::The API token could not be verified"; exit 1; }
+          secret=$(printf %s "$CLOUDFLARE_API_TOKEN" | sha256sum | cut -d' ' -f1)
+          echo "::add-mask::$key_id"
+          echo "::add-mask::$secret"
+          export AWS_ACCESS_KEY_ID="$key_id" AWS_SECRET_ACCESS_KEY="$secret"
+          s3=(aws --endpoint-url "https://$CLOUDFLARE_ACCOUNT_ID.r2.cloudflarestorage.com")
+          denied="::error::The API token cannot write to the R2 bucket $BUCKET (it needs R2 write rights)"
+          if found=$("${s3[@]}" s3api head-object --bucket "$BUCKET" --key "$FILE" 2>&1); then
+            echo "::error::$FILE already exists; a file is never overwritten"; exit 1
+          fi
+          grep -q "(404)" <<<"$found" || { echo "$denied"; exit 1; }
+          probe="probe-$GITHUB_RUN_ID"
+          "${s3[@]}" s3api put-object --bucket "$BUCKET" --key "$probe" >/dev/null 2>&1 || { echo "$denied"; exit 1; }
+          "${s3[@]}" s3api delete-object --bucket "$BUCKET" --key "$probe" >/dev/null
+          "${s3[@]}" s3 cp "$FILE" "s3://$BUCKET/$FILE" --content-type application/octet-stream --no-progress
+          "${s3[@]}" s3api head-object --bucket "$BUCKET" --key "$FILE" --query ContentLength
+          echo "Uploaded. Set CF07_STAGING_MAP_FILE to $FILE in cloudflare/staging.json, merge to main, then deploy staging."

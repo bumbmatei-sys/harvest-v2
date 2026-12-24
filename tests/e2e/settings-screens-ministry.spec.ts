@@ -71,6 +71,22 @@ test("renaming the ministry and editing its details saves by itself", async ({ p
   await expect(content(page).getByText("GC", { exact: true })).toHaveCount(0);
 });
 
+test("a rename never loads the draft again over what is being typed", async ({ page }) => {
+  const tenant = await ministry(page);
+  await open(page, tenant, "ministry");
+  // Any further read of the page is held until the typing is done: a reload on rename would then land on top of it.
+  let release = () => {};
+  const held = new Promise<void>((done) => { release = done; });
+  await page.route(`**/api/workspaces/${tenant}/profile`, async (route) => { if (route.request().method() === "GET") await held; await route.continue(); });
+  await content(page).getByLabel("Ministry name").fill("Grace Fellowship");
+  await expect.poll(async () => (await (await page.request.get("/api/workspaces")).text()).includes("Grace Fellowship")).toBe(true);
+  await content(page).getByLabel("Website").fill("https://example.org");
+  release();
+  await expect.poll(async () => (await profile(page, tenant)).settings?.website?.value).toBe("https://example.org");
+  await expect(content(page).getByLabel("Website")).toHaveValue("https://example.org");
+  await expect(content(page).getByLabel("Ministry name")).toHaveValue("Grace Fellowship");
+});
+
 test("public identity: the address shows /@handle, can be changed before publication, and public fields follow the switches", async ({ page }) => {
   const tenant = await ministry(page);
   await open(page, tenant, "ministry");

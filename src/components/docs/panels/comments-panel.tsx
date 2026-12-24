@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useMoment } from "@/components/reader-zone";
 import { AtSign, Check, MessageSquare, RotateCcw, Send, Trash2, UserRound, X } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -17,7 +18,7 @@ import { NotificationsBell } from "@/components/docs/panels/notifications-bell";
 export function CommentsPanel({ tenantId, docId, pageId, userId, canComment, canManage, getSelection, onJump, onClose }: {
   tenantId: string; docId: string; pageId: string; userId: string; canComment: boolean; canManage: boolean; getSelection: () => string; onJump: (quote: string) => void; onClose: () => void;
 }) {
-  const t = useTranslations("Docs"), format = useFormatter(), data = useComments(tenantId, docId, pageId), { people, error, patch, remove } = data;
+  const t = useTranslations("Docs"), moment = useMoment(), data = useComments(tenantId, docId, pageId), { people, error, patch, remove } = data;
   const [tab, setTab] = useState<Tab>("open"), [text, setText] = useState(""), [mentions, setMentions] = useState<string[]>([]);
   const [assignee, setAssignee] = useState(""), [quote, setQuote] = useState(""), [replyTo, setReplyTo] = useState<string | null>(null), [busy, setBusy] = useState(false), [pickerOpen, setPickerOpen] = useState(false);
   const name = (id: string) => people.find((p) => p.userId === id)?.name ?? "";
@@ -29,7 +30,7 @@ export function CommentsPanel({ tenantId, docId, pageId, userId, canComment, can
     setBusy(false);
     if (ok) { setText(""); setMentions([]); setAssignee(""); setQuote(""); setReplyTo(null); }
   }
-  const when = (iso: string) => format.dateTime(new Date(iso), { dateStyle: "medium", timeStyle: "short" });
+  const when = (iso: string) => moment(new Date(iso), { dateStyle: "medium", timeStyle: "short" });
   const mention = (p: Person) => { setText((v) => `${v}${v && !v.endsWith(" ") ? " " : ""}@${p.name} `); setMentions((m) => [...new Set([...m, p.userId])]); setPickerOpen(false); };
   const empty = tab === "open" ? t("commentsEmptyOpen") : tab === "assigned" ? t("commentsEmptyAssigned") : t("commentsEmptyResolved");
   const composer = (parentId?: string) => <div className="space-y-2" data-discard-guard="">

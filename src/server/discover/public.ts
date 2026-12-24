@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { withoutAmounts } from "../../lib/discover-ui";
 import { z } from "zod";
 import { and, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 import { communityMemberships, entitlements } from "../../db/schema";
@@ -85,7 +86,7 @@ export async function searchDiscover(db: Database, rawQuery: URLSearchParams | u
       ? `p.${Buffer.from(JSON.stringify([scope, seen + discoverPageSize, result.priceCursor])).toString("base64url")}`
       : encodeCursor(offset + discoverPageSize)
     : null;
-  return { items: await withCatalogCovers(db, await withCommunityPictures(db, result.items)),
+  return { items: withoutAmounts(await withCatalogCovers(db, await withCommunityPictures(db, result.items))),
     facets: { community: 0, course: 0, product: 0, ...result.facets }, next };
 }
 
@@ -109,7 +110,7 @@ export async function recommendDiscover(db: Database, user: string | null, type:
   assertDiscoverEnabled(deps);
   const run = async (tx: Parameters<Parameters<Database["transaction"]>[0]>[0], seed: string[]) =>
     (await tx.execute<{ v: DiscoverCard[] }>(sql`select public.discover_recommend(${type ?? null}, ${`{${seed.join(",")}}`}::uuid[], ${limit}) as v`)).rows[0].v;
-  if (!user) return { items: await withCatalogCovers(db, await withCommunityPictures(db, await db.transaction(tx => run(tx, [])))), personal: false };
+  if (!user) return { items: withoutAmounts(await withCatalogCovers(db, await withCommunityPictures(db, await db.transaction(tx => run(tx, []))))), personal: false };
   const picked = await withUser(db, user, async (tx) => {
     const joined = await tx.select({ id: communityMemberships.communityId }).from(communityMemberships)
       .where(and(eq(communityMemberships.userId, user), eq(communityMemberships.status, "active"))).limit(250);
@@ -119,6 +120,6 @@ export async function recommendDiscover(db: Database, user: string | null, type:
     const seed = [...new Set([...joined, ...enrolled].map(r => r.id))];
     return { items: await run(tx, seed), personal: seed.length > 0 };
   });
-  return { items: await withCatalogCovers(db, await withCommunityPictures(db, picked.items)), personal: picked.personal };
+  return { items: withoutAmounts(await withCatalogCovers(db, await withCommunityPictures(db, picked.items))), personal: picked.personal };
 }
 void DiscoverValidationError;

@@ -39,7 +39,7 @@ export function CoursesListTable({ courses }: { courses: MyCourse[] }) {
               <li key={course.slug}>
                 <Link href={continueHref(course)} prefetch={false} className="hover:bg-muted flex min-h-11 flex-col gap-3 px-(--card-pad) py-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" data-my-course={course.slug}>
                   <div className="flex items-center gap-3">
-                    <CatalogCover src={cover(course)} kind="course" className="aspect-video w-16 shrink-0 rounded-md border" />
+                    <CatalogCover src={cover(course)} kind="course" seed={course.slug} className="aspect-video w-16 shrink-0 rounded-md border" />
                     <span className="flex min-w-0 grow flex-col">
                       <strong className="font-medium break-words">{course.title}</strong>
                       <span className="text-muted-foreground text-xs">{t("lessonsDone", { done: course.completed, total: course.lessons })}</span>
@@ -69,7 +69,7 @@ export function CoursesListTable({ courses }: { courses: MyCourse[] }) {
                   <TableCell>
                     <div className="flex min-w-0 items-center gap-3">
                       <div className="bg-muted flex w-16 shrink-0 items-center justify-center overflow-hidden rounded-md border">
-                        <CatalogCover src={cover(course)} kind="course" className="aspect-video w-full" />
+                        <CatalogCover src={cover(course)} kind="course" seed={course.slug} className="aspect-video w-full" />
                       </div>
                       <div className="truncate font-medium">{course.title}</div>
                     </div>

@@ -6,7 +6,7 @@ import { message } from "../i18n/messages";
 import { handleProblem } from "../lib/link-in-bio";
 import type { PublicEvent } from "../lib/public-ministry";
 import { AccessError } from "./permissions";
-import { eventsEnabled, withEventActor } from "./events";
+import { eventsEnabled, shareWithSeries, withEventActor } from "./events";
 import { withUser } from "./tenancy";
 
 /**
@@ -36,6 +36,7 @@ export async function setEventPublicPage(db: Database, user: string, tenantId: s
   const result = await withEventActor(db, user, tenant.data, async (tx) => (await tx.execute<{ result: Outcome<EventPublicPage> }>(
     sql`select public.event_public_page_set(${tenant.data}::uuid, ${event.data}::uuid, ${input.listed}, ${input.online}, ${input.showLocation}) as result`)).rows[0].result);
   if (result.outcome !== "ok") throw missing();
+  await shareWithSeries(db, user, tenant.data, event.data, "listing");
   return result.data;
 }
 
@@ -70,18 +71,34 @@ export async function publicMinistryEvent(db: Database, handle: string, slug: st
   return event ? publicEvent(event) : null;
 }
 
-const rsvpInput = z.object({ state: z.enum(["going", "not_going"]) }).strict();
+const rsvpInput = z.object({ state: z.enum(["going", "not_going"]), all: z.boolean().optional() }).strict();
 /**
  * A signed-in visitor answers Going or Not going to a listed public event: only their own row, capacity checked under the event lock in the database
  * (`event_public_rsvp`), no membership, contact, consent or message is created. Anything not open to visitors answers the same 404 as an unknown event.
  */
 export async function rsvpPublicEvent(db: Database, user: string, handle: string, slug: string, raw: unknown) {
-  const { state } = rsvpInput.parse(raw);
+  const { state, all } = rsvpInput.parse(raw);
   if (!eventsEnabled() || handleProblem(handle) !== null) throw missing();
-  const result = await withUser(db, user, async (tx) => (await tx.execute<{ result: { outcome: "ok"; rsvp: "going" | "not_going" } | { outcome: "full" | "not_found" } }>(
-    sql`select public.event_public_rsvp(${handle}, ${slug}, ${state}) as result`)).rows[0].result);
-  if (result.outcome === "not_found") throw missing();
-  return result;
+  // "All dates" answers each listed date of a repeating event still to come, each under the same rules, earliest first.
+  const others = all ? (await publicMinistryEvent(db, handle, slug))?.dates?.filter((date) => !date.cancelled).map((date) => date.slug) : undefined;
+  const slugs = others?.includes(slug) ? others : [slug];
+  const results = await withUser(db, user, async (tx) => {
+    const answers: ({ outcome: "ok"; rsvp: "going" | "not_going" } | { outcome: "full" | "not_found" })[] = [];
+    for (const date of slugs) answers.push((await tx.execute<{ result: (typeof answers)[number] }>(sql`select public.event_public_rsvp(${handle}, ${date}, ${state}) as result`)).rows[0].result);
+    return answers;
+  });
+  const here = results[slugs.indexOf(slug)];
+  if (here.outcome === "not_found") throw missing();
+  if (results.length === 1) return here;
+  // All dates: how many took the answer and how many were full, whatever the date on screen did.
+  const answered = results.filter((answer) => answer.outcome === "ok").length, full = results.filter((answer) => answer.outcome === "full").length;
+  return { outcome: answered ? "ok" as const : "full" as const, rsvp: state, answered, full, here: here.outcome };
+}
+
+/** A signed-in visitor's own answers: a single event's one, or those on a series' listed dates, so they are told before an answer for all dates replaces one. */
+export async function publicAnswers(db: Database, user: string, handle: string, slug: string): Promise<{ slug: string; state: string }[]> {
+  if (!eventsEnabled() || handleProblem(handle) !== null) throw missing();
+  return withUser(db, user, async (tx) => (await tx.execute<{ answers: { slug: string; state: string }[] }>(sql`select public.event_public_answers(${handle}, ${slug}) as answers`)).rows[0].answers);
 }
 
 // Listed event slugs take precedence. Older links used the visible bio block ID.

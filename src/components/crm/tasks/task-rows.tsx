@@ -97,7 +97,7 @@ export function TaskRows({ tenantId, tasks, members, currentUserId, writable, no
         task.opportunityId && task.dealName ? { href: `${base}/deals/${task.opportunityId}`, label: task.dealName, kind: "deal" as const } : null,
       ].filter((item) => item !== null);
       return <li key={task.id} className="relative flex min-w-0 items-start gap-3 py-3 first:pt-0 last:pb-0 max-lg:min-h-11 phone-list:min-h-12 phone-list:items-center phone-list:first:py-3 phone-list:last:py-3">
-        <Checkbox className="relative z-10 mt-0.5 border-muted-foreground/50 phone-list:size-5 phone-list:rounded-full max-lg:after:absolute max-lg:after:-inset-3 max-lg:after:content-['']" checked={status === "done"} disabled={!writable || ticked !== undefined} aria-label={status === "done" ? t("reopenTask", { task: task.title }) : t("completeTask", { task: task.title })}
+        <Checkbox className="relative z-10 mt-0.5 size-5 rounded-full border-muted-foreground/50 max-lg:after:absolute max-lg:after:-inset-3 max-lg:after:content-['']" checked={status === "done"} disabled={!writable || ticked !== undefined} aria-label={status === "done" ? t("reopenTask", { task: task.title }) : t("completeTask", { task: task.title })}
           onCheckedChange={(checked) => void toggle(task, checked === true)} />
         <div className="min-w-0 flex-1">
           <p className={cn("text-sm font-medium [overflow-wrap:anywhere]", status === "done" && "text-muted-foreground line-through")}>{task.title}</p>

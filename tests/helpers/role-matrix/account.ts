@@ -1,16 +1,16 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
-import { accountExportRequests, activityReads, churchFollows, churchListingReports, communityPostSaves, homeChurches, inquiries, inquiryBlocks, ministerProfiles, personalBibleSaved, personalNotes, personalPins, personalPrayers, personalReadingPlans, personalReminders, publicAddresses, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
+import { accountExportRequests, activityReads, churchFollows, churchListingReports, communityPostSaves, homeChurches, inquiries, inquiryBlocks, ministerProfiles, personalBibleSaved, personalNotes, personalPins, personalPrayers, personalReadingPlans, personalReminders, personalSavedPlans, publicAddresses, eventNotices, userProfiles, users, workspaceMembers, workspaces, notificationMutes, workspaceAuthors } from "@/db/schema";
 import { email, type Actor } from "./fixture";
 import { blankMinisterProfile } from "@/lib/minister-profile";
 import { seedMinister } from "./ministers";
-import type { MatrixCase } from "./cases";
+import { permit, type MatrixCase } from "./cases";
 
 type Ministries = { tenant: string; other: string };
 const account = { staff: [], allSignedIn: true, denied: 404 } as const;
 /** An approved plan, written directly: review is covered by reading-plans.test.ts. */
 async function publishedPlan(admin: { query: (text: string, values: unknown[]) => Promise<{ rows: { id: string }[] }> }, tenant: string) {
-  const plan = JSON.stringify({ title: "Synthetic plan", description: "", days: [{ passages: [{ book: "JHN", chapter: 1 }] }] });
+  const plan = JSON.stringify({ title: "Synthetic plan", description: "", days: [{ id: randomUUID(), passages: [{ book: "JHN", chapter: 1 }] }] });
   return (await admin.query("insert into reading_plans (tenant_id, draft, published, status) values ($1,$2,$2,'approved') returning id", [tenant, plan])).rows[0].id;
 }
 const pin = { itemType: "prayer", itemId: "00000000-0000-4000-8000-000000000067" };
@@ -49,6 +49,12 @@ export const accountCases: MatrixCase<Ministries>[] = [
   { path: "/api/account/reading-plans/[planId]", method: "DELETE", ...account, tables: [personalReadingPlans],
     prepare: () => ({ params: { planId: "00000000-0000-4000-8000-000000000004" } }),
     verify: text => expect(JSON.parse(text)).toEqual({ planId: "00000000-0000-4000-8000-000000000004", following: false }) },
+  { path: "/api/account/reading-plans/[planId]/saved", method: "PUT", ...account, tables: [personalSavedPlans],
+    prepare: async ({ admin, people }) => ({ params: { planId: await publishedPlan(admin, people.tenant) } }),
+    verify: text => expect(JSON.parse(text)).toMatchObject({ saved: true }) },
+  { path: "/api/account/reading-plans/[planId]/saved", method: "DELETE", ...account, tables: [personalSavedPlans],
+    prepare: () => ({ params: { planId: "00000000-0000-4000-8000-000000000004" } }),
+    verify: text => expect(JSON.parse(text)).toEqual({ planId: "00000000-0000-4000-8000-000000000004", saved: false }) },
   { path: "/api/account/events", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual({ events: [] }) },
   // Nobody in the matrix registered for this event, so every signed-in caller gets the same 404; my-events.test.ts covers a registrant's download.
@@ -63,6 +69,9 @@ export const accountCases: MatrixCase<Ministries>[] = [
     prepare: () => ({ body: { id: "00000000-0000-4000-8000-000000000001", action: "decline" } }) },
   { path: "/api/account/serving/invitations", method: "PUT", ...account, status: 404, tables: [users],
     prepare: () => ({ body: { action: "away", ministryId: "00000000-0000-4000-8000-000000000001", date: "2027-12-24" } }) },
+  // A service whose team the caller is not on reads as not there.
+  { path: "/api/account/serving/services/[serviceId]", method: "GET", ...account, status: 404,
+    prepare: () => ({ params: { serviceId: "00000000-0000-4000-8000-000000000002" }, query: new URLSearchParams({ ministry: "00000000-0000-4000-8000-000000000001" }) }) },
   { path: "/api/account/calendar", method: "GET", ...account,
     prepare: () => ({ query: new URLSearchParams({ from: "2026-12-01", to: "2026-12-31" }) }),
     verify: text => expect(JSON.parse(text)).toEqual({ reminders: [], prayers: [], events: [] }) },
@@ -96,6 +105,12 @@ export const accountCases: MatrixCase<Ministries>[] = [
     verify: text => expect(JSON.parse(text)).toEqual({ items: [] }) },
   { path: "/api/account/activity/feed", method: "POST", ...account, tables: [activityReads],
     verify: text => expect(JSON.parse(text)).toMatchObject({ readUntil: expect.any(String) }) },
+  // The person's own yes to being shown as an author; it is taken back per ministry, by someone who is in it.
+  { path: "/api/account/authors", method: "GET", ...account,
+    verify: text => expect(JSON.parse(text)).toEqual([]) },
+  { path: "/api/account/authors", method: "PUT", ...permit("workspace:read", 403), tables: [workspaceAuthors],
+    prepare: ({ people }) => ({ body: { tenantId: people.tenant } }),
+    verify: text => expect(JSON.parse(text)).toEqual([]) },
   { path: "/api/account/minister-profile", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual({ profile: null }) },
   { path: "/api/account/minister-profile", method: "PUT", ...account, tables: [ministerProfiles],
@@ -167,13 +182,21 @@ export const accountCases: MatrixCase<Ministries>[] = [
     verify: (text) => expect(JSON.parse(text)).toEqual([]) },
   { path: "/api/account/resources", method: "GET", ...account,
     verify: (text) => expect(JSON.parse(text)).toEqual([]) },
+  { path: "/api/account/notifications", method: "GET", ...account,
+    verify: (text) => expect(JSON.parse(text)).toMatchObject({ unread: 0, items: [], events: [] }) },
+  { path: "/api/account/notifications", method: "POST", ...account, tables: [eventNotices],
+    prepare: () => ({ body: { ids: "all" } }) },
+  { path: "/api/account/notifications/kinds", method: "GET", ...account,
+    verify: (text) => expect(JSON.parse(text)).toMatchObject({ muted: [] }) },
+  { path: "/api/account/notifications/kinds", method: "PUT", ...account, tables: [notificationMutes],
+    prepare: () => ({ body: { kind: "event_changed", on: false } }) },
   { path: "/api/account/notifications/unread", method: "GET", ...account,
     verify: (text) => expect(JSON.parse(text)).toEqual({ unread: 0 }) },
   { path: "/api/account/home-prefs", method: "GET", ...account,
     verify: (text) => expect(JSON.parse(text)).toMatchObject({ collapsedGroups: [] }) },
   { path: "/api/account/home-prefs", method: "PUT", ...account, tables: [userProfiles],
     prepare: () => ({ body: { favorites: ["bible", "notes"] } }),
-    verify: (text) => expect(JSON.parse(text)).toEqual({ favorites: ["bible", "notes"], collapsedGroups: [] }) },
+    verify: (text) => expect(JSON.parse(text)).toEqual({ favorites: ["bible", "notes"], collapsedGroups: [], welcomeClosed: false }) },
   { path: "/api/account/profile", method: "GET", ...account,
     verify: (text, _, actor) => expect(JSON.parse(text)).toMatchObject({ email: email(actor.user!), name: actor.user }) },
   { path: "/api/account/profile", method: "PUT", ...account, tables: profileTables,

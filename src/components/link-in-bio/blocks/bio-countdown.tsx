@@ -1,7 +1,8 @@
 /** Derived from Shadcn UI Kit item product-cards5 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (Link in bio rework). Visual reference only; local changes: docs/ui-sources.md. */
 "use client";
 import { useEffect, useState } from "react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useReaderWhen } from "@/components/reader-zone";
 import { ExternalLink } from "lucide-react";
 
 const parts = (ms: number) => ({ days: Math.floor(ms / 86_400_000), hours: Math.floor(ms / 3_600_000) % 24, minutes: Math.floor(ms / 60_000) % 60, seconds: Math.floor(ms / 1000) % 60 });
@@ -11,12 +12,12 @@ const parts = (ms: number) => ({ days: Math.floor(ms / 86_400_000), hours: Math.
  * moment has passed it says so and shows the owner's link when there is one. The numbers tick once a second and are not announced.
  */
 export function BioCountdown({ title, at, url, inert }: { title: string; at: string; url: string; inert?: { tabIndex?: number; onClick?: (event: React.MouseEvent) => void } }) {
-  const t = useTranslations("LinkInBio.public"), format = useFormatter();
+  const t = useTranslations("LinkInBio.public"), readerWhen = useReaderWhen();
   const target = Date.parse(at);
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => { const first = setTimeout(() => setNow(Date.now()), 0), timer = setInterval(() => setNow(Date.now()), 1000); return () => { clearTimeout(first); clearInterval(timer); }; }, []);
   const left = now === null ? null : Math.max(0, target - now), started = left === 0;
-  const when = Number.isNaN(target) ? "" : format.dateTime(new Date(target), { dateStyle: "medium", timeStyle: "short" });
+  const when = Number.isNaN(target) ? "" : readerWhen(new Date(target));
   return <section aria-label={title} className="space-y-3 rounded-2xl bg-card p-4 text-card-foreground shadow-soft" data-bio-countdown>
     <div><h2 className="break-words text-base font-semibold">{title}</h2><p className="text-sm text-muted-foreground"><time dateTime={at}>{when}</time></p></div>
     {started ? <p className="text-sm font-medium" data-bio-countdown-started>{t("countdownStarted")}</p>

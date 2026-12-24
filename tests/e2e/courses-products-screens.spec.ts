@@ -70,11 +70,11 @@ test("owner flow: pick a type, build a course with ordered lessons, publish, she
 
   // Lessons: add, write, reorder, publish one; Save keeps the order across a reload.
   await openStep(page, "Lessons");
-  await page.getByRole("button", { name: "Add lesson" }).click();
+  await page.getByRole("button", { name: "Add text lesson" }).click();
   await page.getByLabel("Title of lesson 1").fill("Welcome");
   await page.getByRole("textbox", { name: "Content of lesson 1" }).click();
   await page.keyboard.type("Start here.");
-  await page.getByRole("button", { name: "Add lesson" }).click();
+  await page.getByRole("button", { name: "Add text lesson" }).click();
   await page.getByLabel("Title of lesson 2").fill("Prayer");
   await page.getByRole("button", { name: "Move lesson 1 down" }).click();
   await expect(page.getByLabel("Title of lesson 1")).toHaveValue("Prayer");
@@ -90,7 +90,7 @@ test("owner flow: pick a type, build a course with ordered lessons, publish, she
   await expect(page.getByLabel("Title of lesson 2")).toHaveValue("Welcome");
 
   // A lesson without a title is refused before any request.
-  await page.getByRole("button", { name: "Add lesson" }).click();
+  await page.getByRole("button", { name: "Add text lesson" }).click();
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Give every lesson a title." })).toBeVisible();
   await page.getByRole("button", { name: "Remove lesson 3" }).click();
@@ -122,7 +122,7 @@ test("owner flow: pick a type, build a course with ordered lessons, publish, she
   await page.waitForURL(new RegExp(`${root}/[0-9a-f-]{36}$`));
   await hydrated(page);
   await openStep(page, "Files");
-  await expect(page.getByText("No files chosen")).toBeVisible();
+  await expect(page.getByText("No files yet")).toBeVisible();
   // The sign-in helper pins x-forwarded-for on the whole context; the storage stand-in's CORS preflight does not allow it, so the browser upload would be refused.
   await page.context().setExtraHTTPHeaders({});
   await page.getByLabel("Choose a file to upload").setInputFiles({ name: "guide.txt", mimeType: "text/plain", buffer: Buffer.from("Study guide\n".repeat(200)) });
@@ -218,7 +218,11 @@ test("screens: axe, no sideways scroll and screenshots at 360, 768 and 1280 in l
         else if (name === "picker") await expect(page.locator("[data-catalog-type]")).toHaveCount(2);
         else await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
         if (name !== "list" && name !== "picker") await hydrated(page);
-        if (name === "course-lessons") { await openStep(page, "Lessons"); await expect(page.locator(width < 1024 ? "[data-lesson-row]" : "[data-lesson]")).toHaveCount(3); } // phones: lesson rows (M8)
+        // Phones: a saved course is the one-screen builder with a row per lesson; desktop keeps its Lessons step.
+        if (name === "course-lessons") {
+          if (width < 1024) await expect(page.locator("[data-builder-block]")).toHaveCount(3);
+          else { await openStep(page, "Lessons"); await expect(page.locator("[data-lesson]")).toHaveCount(3); }
+        }
         if (name === "download-new") { await page.getByLabel("Title", { exact: true }).fill("Welcome guide files"); }
         await page.mouse.move(0, 0);
         await settleForAxe(page);

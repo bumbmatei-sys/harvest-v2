@@ -108,10 +108,10 @@ test("Reports on unified phone: list of reports, the overview with summary and b
   await expect(root.locator("[data-report-breakdown]")).toHaveCount(4);
 
   // Expanding a breakdown shows the existing report table card inline.
-  await root.getByRole("button", { name: "Show details for Deals by outcome" }).click();
+  await root.getByRole("button", { name: "Show details for Journey cards by outcome" }).click();
   await expect(root.getByTestId("report-card-deals")).toBeVisible();
   await audit(page, "reports-unified-expanded", "[data-report-detail]");
-  await root.getByRole("button", { name: "Hide details for Deals by outcome" }).click();
+  await root.getByRole("button", { name: "Hide details for Journey cards by outcome" }).click();
   await expect(root.getByTestId("report-card-deals")).toHaveCount(0);
 
   // Owner CSV exports sit in the detail's More menu.

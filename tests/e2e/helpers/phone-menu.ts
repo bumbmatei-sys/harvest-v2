@@ -24,7 +24,7 @@ export async function phoneMenuKeyboardAndTargets(page: Page, presses = 250) {
  */
 export async function openRecordTab(page: Page, name: "Overview" | "Activity" | "Consent history") {
   if (page.viewportSize()!.width < 1024) {
-    const tab = page.getByRole("navigation", { name: /^(Record|Deal) sections$/ }).getByRole("button", { name, exact: true });
+    const tab = page.getByRole("navigation", { name: /^(Record|Journey card) sections$/ }).getByRole("button", { name, exact: true });
     await tab.click();
     await expect(tab).toHaveAttribute("aria-pressed", "true");
   } else if (name === "Consent history") await page.getByRole("tab", { name, exact: true }).click();

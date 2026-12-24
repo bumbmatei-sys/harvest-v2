@@ -1,6 +1,14 @@
 # Street map tiles in production
 
-The app draws OpenStreetMap vector tiles (Protomaps format) in its own colours from **one PMTiles file on our own storage behind our own address**. Nothing below exists yet: creating it in Cloudflare needs the founder's go. Until then `NEXT_PUBLIC_MAP_TILES` is unset and the map is a plain ground with pins.
+**Staging (founder, 23 Dec 2026):** the free version, the whole world up to zoom 10 (about 3.8 GB), in the private bucket `harvest-staging-map`. Zoom 14 comes later. Nothing is set up for production.
+
+1. Run **Map tiles upload (staging)** by hand from `main` with a build date (`.github/workflows/map-tiles-upload.yml`). It makes `streets-<yyyy-mm>.pmtiles` and never overwrites a file.
+2. Set `CF07_STAGING_MAP_FILE` in `cloudflare/staging.json` to that name and merge to `main`.
+3. Run **Cloudflare staging** (deploy). The build then points the map at `/map/tiles/<file>`, and the Worker answers it from the bucket (`src/worker/map-tiles.ts`).
+
+The upload signs in to R2 with the existing `CLOUDFLARE_API_TOKEN` (no new secret), which needs R2 write rights on the bucket.
+
+The app draws OpenStreetMap vector tiles (Protomaps format) in its own colours from **one PMTiles file on our own storage behind our own address**. Until a file is named, `NEXT_PUBLIC_MAP_TILES` is unset and the map is a plain ground with pins.
 
 ## What it needs
 
@@ -39,6 +47,8 @@ Protomaps publishes a new build daily. Monthly or quarterly is enough for church
 The file name changes with each version, so ranges can be cached for a year. Cloudflare's edge cache does not hold single objects of this size, so the Worker caches **each range answer** (Cache API, keyed by file name and range); browsers cache them too. If reads ever cost enough to matter, the next step is the Protomaps Worker that serves `/{z}/{x}/{y}` tiles from the same file.
 
 A byte range says roughly which area someone is looking at, so the Worker **must not log the `Range` header**.
+
+**Before production:** check what Workers Logs keeps per request, and turn invocation logs off (`observability.logs.invocation_logs = false`) or leave the Range header out. Request logs (which part of the map was viewed) must be settled before production.
 
 ## Licence
 

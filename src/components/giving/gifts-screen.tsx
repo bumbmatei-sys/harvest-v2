@@ -1,15 +1,18 @@
 /** Harvest-owned composition, no kit code of its own: the header, DataTable columns and phone rows follow the ledger screen (tables16 layout and list-block7 rows, approved 2026-12-05), the detail is the shared LedgerEntrySheet (list-block4 rows) and the forms are form-layout8's dialogs (approved 2026-11-27). Notes: docs/ui-sources.md. */
 "use client";
+import { useUnifiedMenu } from "@/components/phone-nav/unified-menu";
 import { useRemembered } from "@/hooks/use-remembered";
 import { usePhoneList } from "@/hooks/use-phone-list";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { ChipRow } from "@/components/discover/discover-chips";
+import { ToolViewChips } from "@/components/phone-nav/tool-view-chips";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { Download, Eye, FileText, HandCoins, MoreHorizontal, PencilLine, PiggyBank, Plus, Search, TriangleAlert, Undo2 } from "lucide-react";
+import { printableDay } from "@/lib/calendar-day";
+import { Download, Eye, FileText, MoreHorizontal, PencilLine, PiggyBank, Plus, Search, TriangleAlert, Undo2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRequest } from "@/hooks/use-request";
 import { useCreateIntent } from "@/hooks/use-create-intent";
@@ -43,14 +46,14 @@ type State = "recorded" | "reversed";
 export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
   tenantId: string; initial: LedgerPage; campaigns: { id: string; name: string }[]; fundraising: { id: string; title: string }[];
 }) {
-  const t = useTranslations("ManualGiving"), l = useTranslations("Ledger"), g = useTranslations("ComponentsAppShell");
+  const t = useTranslations("ManualGiving"), l = useTranslations("Ledger");
   const format = useFormatter(), locale = useLocale(), request = useRequest(), router = useRouter();
   const ledger = `/api/workspaces/${tenantId}/giving/ledger`, giving = `/api/workspaces/${tenantId}/giving`;
   const [page, setPage] = useState(initial), [state, setState] = useState<"ready" | "loading" | "error">("ready"), [more, setMore] = useState(false);
-  const [recent, setRecent] = useState(false), unified = useUnifiedPhone();
+  const [recent, setRecent] = useState(false), unified = useUnifiedPhone(), menu = useUnifiedMenu();
   const [query, setQuery] = useRemembered<string>("search", ""), [open, setOpen] = useState<LedgerEntry | null>(null);
   const [creating, setCreating] = useState(false), [correcting, setCorrecting] = useState<LedgerEntry | null>(null), [refunding, setRefunding] = useState<LedgerEntry | null>(null);
-  const seq = useRef(0), search = useRef("");
+  const seq = useRef(0), search = useRef(""), byRecorded = useRef(false);
   useCreateIntent("gift", () => setCreating(true));
 
   const campaignNames = useMemo(() => new Map(campaigns.map((campaign) => [campaign.id, campaign.name])), [campaigns]);
@@ -65,7 +68,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
     return [fund, entry.campaignId ? campaignNames.get(entry.campaignId) : null, entry.note].filter(Boolean).join(" · ") || t("general");
   }, [campaignNames, fundraisingTitles, t]);
   const campaignName = useCallback((entry: LedgerEntry) => (entry.campaignId && campaignNames.get(entry.campaignId)) || null, [campaignNames]);
-  const title = useCallback((entry: LedgerEntry) => l(`kinds.${entry.kind as "gift"}`), [l]);
+  const title = useCallback((entry: LedgerEntry) => entry.kind === "gift" && entry.donorName !== undefined ? entry.donorName ?? t("anonymous") : l(`kinds.${entry.kind as "gift"}`), [l, t]);
   const general = (entry: LedgerEntry) => entry.kind === "gift" && entry.fundraisingId === null && states.get(entry.id) === "recorded";
   const receiptHref = (entry: LedgerEntry) => `/workspaces/${tenantId}/giving/gifts/${entry.id}/receipt`;
   const fundraisingHref = (entry: LedgerEntry) => `/workspaces/${tenantId}/giving/fundraising/${entry.fundraisingId}`;
@@ -73,7 +76,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
   const load = useCallback(async (offset = 0) => {
     const mine = ++seq.current;
     if (offset) setMore(true); else setState("loading");
-    const result = await request<LedgerPage>(`${ledger}${ledgerQuery({ type: "income" }, { offset }, search.current)}`, { method: "GET" });
+    const result = await request<LedgerPage>(`${ledger}${ledgerQuery({ type: "income" }, { offset }, search.current, byRecorded.current ? "recorded" : undefined)}`, { method: "GET" });
     if (mine !== seq.current) return;
     setMore(false);
     if (!result.ok) { setState("error"); return; }
@@ -89,7 +92,14 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
     const timer = window.setTimeout(() => { search.current = needle; void load(); }, 300);
     return () => window.clearTimeout(timer);
   }, [needle, load]);
-  const shown = useMemo(() => unified && recent ? [...page.entries].sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? "")) : page.entries, [page.entries, unified, recent]);
+  // Recent is the server's order over every gift (latest recorded first), not a reshuffle of the rows already here.
+  useEffect(() => {
+    if (recent === byRecorded.current) return;
+    byRecorded.current = recent;
+    const timer = window.setTimeout(() => void load(), 0);
+    return () => window.clearTimeout(timer);
+  }, [recent, load]);
+  const shown = page.entries;
   const count = page.count;
   const stateBadge = (entry: LedgerEntry) => {
     if (entry.kind !== "gift") return { tone: "neutral" as const, label: l("kinds.reversal") };
@@ -119,7 +129,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
   </>;
 
   const columns: DataTableColumn[] = [
-    { id: "gift", header: t("columns.gift"), card: "title" },
+    { id: "gift", header: t("columns.gift"), card: "title", className: "w-full max-w-0" },
     { id: "destination", header: t("columns.destination"), showFrom: "@md" },
     { id: "status", header: t("columns.status"), showFrom: "@lg" },
     { id: "date", header: t("columns.date") },
@@ -137,11 +147,11 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
         </div>,
         destination: <span className="text-muted-foreground">{destination(entry)}</span>,
         status: <StatusBadge tone={badge.tone} label={badge.label} dot />,
-        date: <span className="text-muted-foreground tabular-nums">{format.dateTime(dayDate(entry.date), { dateStyle: "medium" })}</span>,
+        date: <span className="text-muted-foreground tabular-nums">{format.dateTime(printableDay(dayDate(entry.date)), { dateStyle: "medium" })}</span>,
         amount: <div className="text-right font-medium">{amount(entry)}</div>,
         actions: <div className="flex justify-end">
           <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" className="max-lg:size-11" aria-label={t("actionsFor", { name: `${title(entry)} ${format.dateTime(dayDate(entry.date), { dateStyle: "medium" })}` })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
+            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" className="max-lg:size-11" aria-label={t("actionsFor", { name: `${title(entry)} ${format.dateTime(printableDay(dayDate(entry.date)), { dateStyle: "medium" })}` })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
               <DropdownMenuItem className="max-lg:min-h-11" onSelect={() => setOpen(entry)}><Eye aria-hidden="true" />{t("view")}</DropdownMenuItem>
               {menuItems(entry)}
@@ -176,7 +186,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
 
   return <PhoneListHead className="min-w-0 space-y-4" data-gifts-screen="">
     <div {...phoneListFlat} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 max-lg:flex-nowrap lg:items-end">
-      <div {...phoneListFlat} className="min-w-0"><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground max-lg:hidden"><HandCoins className="size-3.5" aria-hidden="true" />{g("giving")}</div>
+      <div {...phoneListFlat} className="min-w-0">
         <h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("title")}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(page.count, "integer")}</Badge></h1>
         <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count })}</span></p></div>
       <div data-density="compact" data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1 lg:gap-2">
@@ -194,7 +204,7 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
     <div {...phoneListFlat} className="hidden space-y-3 phone-list:block" data-density="compact">
       <div {...phoneListSlot("lead")} className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("phoneSearch")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
-      {unified && <div {...phoneListSlot("chips")}><ChipRow label={t("showList")} labelHidden className="mx-0 px-0" chips={[
+      {menu && <div {...phoneListSlot("chips")}><ChipRow label={t("showList")} labelHidden className="mx-0 px-0" chips={[
         { id: "all", label: t("chipAll"), active: !recent, onSelect: () => setRecent(false) },
         { id: "recent", label: t("chipRecent"), active: recent, onSelect: () => setRecent(true) },
       ]} /></div>}
@@ -205,7 +215,8 @@ export function GiftsScreen({ tenantId, initial, campaigns, fundraising }: {
         : shown.length ? <div className="space-y-3"><LedgerPhoneRows entries={shown} title={title} caption={destination} label={t("listLabel")} onOpen={setOpen} />{loadMore}</div> : phoneList && empty}
     </div>
 
-    <div className="phone-list:hidden">
+    <div className="space-y-3 phone-list:hidden">
+      <ToolViewChips view={recent ? "recent" : "all"} onView={(next) => setRecent(next === "recent")} label={t("showList")} />
       <DataTable label={t("listLabel")} columns={columns} rows={tableRows} state={state} error={failed} loadingLabel={t("loading")}
         toolbar={{ search: <InputGroup className="w-full max-lg:min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
           <InputGroupInput type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="max-lg:min-h-11" /></InputGroup> }}

@@ -30,7 +30,7 @@ import { VerseActions } from "./verse-actions";
 type Loaded = { ref: ChapterRef; chapter: BibleChapter | null; saved: readonly BibleSavedItem[] };
 
 /** Sets the reading theme's colour variables on the page root while the reader is open (the frame reads them for its background). */
-function useReadingTheme(settings: ReadingSettings | null) {
+export function useReadingTheme(settings: ReadingSettings | null) {
   useEffect(() => {
     if (!settings) return;
     const root = document.documentElement, vars = readingThemeVars(settings.theme);

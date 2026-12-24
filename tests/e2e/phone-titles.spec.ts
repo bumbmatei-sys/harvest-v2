@@ -12,7 +12,7 @@ async function title(page: Page) {
     const shown = (node: Element) => { const box = node.getBoundingClientRect(), css = getComputedStyle(node); return box.width > 1 && box.height > 1 && css.visibility !== "hidden" && !node.closest(".sr-only, [class*='max-lg:sr-only']"); };
     // A header with a title row must carry the title there.
     const row = document.querySelector("[data-phone-header-row]");
-    const nodes = row && shown(row) ? [row.querySelector("[data-phone-destination]")] : [...document.querySelectorAll("[data-phone-title], [data-account-phone-header] p, h1")];
+    const nodes = row && shown(row) ? [row.querySelector("[data-phone-destination]")] : [...document.querySelectorAll("[data-phone-title], [data-account-phone-header] p, [data-builder-title], h1")];
     return nodes.map((node) => (node && shown(node) ? node.textContent?.trim() ?? "" : "")).find(Boolean) ?? "";
   });
 }

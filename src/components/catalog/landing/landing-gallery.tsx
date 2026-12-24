@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
  * The landing's images: the cover, then the about photo when there is one. Two images get the kit's main slider with arrows and the thumbnail row under it
  * (on the shared embla carousel, not swiper); one image is shown plain; none shows the course or download art.
  */
-export default function LandingGallery({ images, kind, className }: { images: string[]; kind: CatalogKind; className?: string }) {
+export default function LandingGallery({ images, kind, seed, className }: { images: string[]; kind: CatalogKind; seed: string; className?: string }) {
   const t = useTranslations("CatalogLanding.gallery");
   const [api, setApi] = useState<CarouselApi>();
   const [current, setCurrent] = useState(0);
@@ -26,7 +26,7 @@ export default function LandingGallery({ images, kind, className }: { images: st
     return () => { api.off("select", select); };
   }, [api]);
 
-  if (images.length < 2) return <CatalogCover src={images[0] ?? null} kind={kind} className={cn("aspect-video h-auto w-full rounded-xl border", className)} />;
+  if (images.length < 2) return <CatalogCover src={images[0] ?? null} kind={kind} seed={seed} className={cn("aspect-video h-auto w-full rounded-xl border", className)} />;
 
   return (
     <div className={cn("space-y-4", className)} data-slot="landing-gallery">

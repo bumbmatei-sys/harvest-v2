@@ -40,20 +40,20 @@ export function BuilderChoices<T extends string>({ chips, id, label, value, onCh
 export function BuilderHeader({ onRetry, title, savedNote, status, backHref, onBack, onPreview, menu }: { title: string; savedNote?: string; status?: ReactNode; backHref?: string; onBack?: () => void; /** Saving failed: offered beside the note. */ onRetry?: () => void; onPreview?: () => void; menu?: ReactNode }) {
   const t = useTranslations("Builder");
   const arrow = <ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" />;
-  return <header className="phone-header-curve sticky top-0 z-20 -mx-4 -mt-4 flex items-center gap-2.5 bg-background px-3.5 pt-3 pb-3">
-    {backHref ? <PhoneRoundButton asChild label={t("back")}><Link href={backHref}>{arrow}</Link></PhoneRoundButton> : <PhoneRoundButton label={t("back")} onClick={onBack}>{arrow}</PhoneRoundButton>}
-    {/* The empty box keeps the title in the middle: two buttons on the right, one on the left. */}
-    {(onPreview && menu) && <span aria-hidden="true" className="w-8 shrink-0 max-[359px]:hidden" />}
-    <div className="min-w-0 flex-1 text-center">
+  // Equal sides around the middle: the title is in the middle of the screen whenever it fits, with any buttons or none; only a long one moves or is cut.
+  return <header className="phone-header-curve sticky top-0 z-20 -mx-4 -mt-4 grid grid-cols-[minmax(max-content,1fr)_minmax(0,auto)_minmax(max-content,1fr)] items-center gap-x-2.5 bg-background px-3.5 pt-3 pb-3">
+    <div className="flex justify-start">
+    {backHref ? <PhoneRoundButton asChild label={t("back")}><Link href={backHref}>{arrow}</Link></PhoneRoundButton> : <PhoneRoundButton label={t("back")} onClick={onBack}>{arrow}</PhoneRoundButton>}</div>
+    <div className="min-w-0 text-center">
       {/* The list shell hides every h1 on a phone, so the title people see sits beside the one screen readers read. */}
       <h1 className="sr-only">{title}</h1>
       <div aria-hidden="true" data-builder-title="" className="truncate text-base leading-tight font-semibold">{title}</div>
-      <p data-phone-keep="" className="flex items-center justify-center gap-1.5 truncate text-xs text-muted-foreground">{status}<span role="status" className="truncate">{savedNote}</span>{onRetry && <button type="button" onClick={onRetry} data-builder-retry="" className="relative font-semibold text-foreground underline underline-offset-2 after:absolute after:-inset-3.5">{t("retry")}</button>}</p>
+      <p data-phone-keep="" className="flex flex-wrap items-center justify-center gap-x-1.5 text-center text-xs text-muted-foreground">{status}<span role="status" className="whitespace-nowrap">{savedNote}</span>{onRetry && <button type="button" onClick={onRetry} data-builder-retry="" className="relative font-semibold text-foreground underline underline-offset-2 after:absolute after:-inset-3.5">{t("retry")}</button>}</p>
     </div>
-    {(onPreview || menu) && <PhoneHeaderActions>
+    <div className="flex justify-end">{(onPreview || menu) && <PhoneHeaderActions>
       {onPreview && <PhoneRoundButton label={t("preview")} onClick={onPreview} data-bio-preview-open=""><Eye aria-hidden="true" className="size-5" /></PhoneRoundButton>}
       {menu}
-    </PhoneHeaderActions>}
+    </PhoneHeaderActions>}</div>
   </header>;
 }
 
@@ -61,7 +61,7 @@ export type BuilderRow = { id: string; label: string; summary: string; hidden: b
 /** `group` is the heading the tile sits under, already translated. `add` adds the thing and returns its row id. */
 export type BuilderAddOption = { key: string; group: string; name: string; icon: LucideIcon; tone: PhoneTone; /** Why it cannot be added now. */ disabled?: string; add: () => string;
   /** When set, tapping opens a drawer with this instead: pick one that exists or make one. `done` closes it and shows the new row. */ choose?: (done: (id: string) => void) => ReactNode };
-export type BuilderSection = { id: string; title: string; meta?: string; icon: LucideIcon; tone: PhoneTone; body: ReactNode };
+export type BuilderSection = { id: string; title: string; meta?: string; icon: LucideIcon; tone: PhoneTone; body: ReactNode; /** Opened from somewhere else on the screen (the header), so it has no row in the list. */ unlisted?: boolean };
 /** One thing that stops publishing, and where tapping it goes: a row's drawer, a section's drawer, the Add drawer, or (none) back to the page. */
 export type BuilderProblem = { key: string; text: string; row?: string; section?: string; add?: boolean; /** Anywhere else: called once the drawer is closed. */ go?: () => void };
 
@@ -111,7 +111,8 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
   const t = useTranslations("Builder"), app = useTranslations("ComponentsAppShell");
   const [editing, setEditing] = useState<string | null>(null), [menuFor, setMenuFor] = useState<string | null>(null), [adding, setAdding] = useState(false);
   const [section, setSection] = useState<string | null>(null), [query, setQuery] = useState(""), [choosing, setChoosing] = useState<string | null>(null);
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  // An arrow key scrolls at once: with a gliding page, letting go before it has settled would leave the row where it was.
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, scrollBehavior: "auto" }));
   const items = rows.items, current = items.find((row) => row.id === editing), chosen = items.find((row) => row.id === menuFor), panel = sections.find((item) => item.id === section);
   const position = items.findIndex((row) => row.id === menuFor);
   const needle = query.trim().toLowerCase(), found = add.options.filter((option) => !needle || option.name.toLowerCase().includes(needle));
@@ -194,11 +195,11 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
         </li>)}
       </ul>}
       {!add.inline && <Button type="button" variant="outline" className="min-h-11 rounded-full" disabled={Boolean(add.full)} onClick={() => setAdding(true)} data-builder-add="" data-round=""><Plus aria-hidden="true" />{add.label}</Button>}
-      {add.secondary && <Button type="button" variant="outline" className="min-h-11 rounded-xl" onClick={add.secondary.onClick} data-builder-add-secondary=""><Plus aria-hidden="true" />{add.secondary.label}</Button>}
+      {add.secondary && <Button type="button" variant="ghost" className="min-h-11 rounded-full text-muted-foreground" onClick={add.secondary.onClick} data-builder-add-secondary="" data-round=""><Plus aria-hidden="true" />{add.secondary.label}</Button>}
       {add.full && <p className="px-1 text-xs text-muted-foreground">{add.full}</p>}
     </section>
 
-    <ul className={card}>{sections.map((item) => <li key={item.id} className="border-b border-[var(--hv-row-line)] last:border-b-0">
+    <ul className={card}>{sections.filter((item) => !item.unlisted).map((item) => <li key={item.id} className="border-b border-[var(--hv-row-line)] last:border-b-0">
       <button type="button" onClick={() => { remember(); setSection(item.id); }} data-builder-section={item.id} className="flex min-h-14 w-full items-center gap-3 px-3 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50">
         <AppTile app={{ icon: item.icon, tone: item.tone }} className="size-8" />
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{item.title}</span>
@@ -228,7 +229,7 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
     </PhoneSheet>
 
     <PhoneSheet open={adding} onOpenChange={setAdding}>
-      <PhoneSheetContent title={add.label} closeLabel={app("phoneBack")} className="h-[80dvh] overflow-y-auto" data-builder-add-drawer="">
+      <PhoneSheetContent fit={add.options.length <= 8} title={add.label} closeLabel={app("phoneBack")} className={cn("overflow-y-auto", add.options.length > 8 && "h-[80dvh]")} data-builder-add-drawer="">
         {/* A search box only where there is something to search through. */}
         {add.options.length > 8 && <div className="relative mb-3">
           <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />

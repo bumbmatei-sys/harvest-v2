@@ -48,7 +48,10 @@ export const inboxApi = (tenantId: string) => ({
     ? socialRequest<Conversation>(tenantId, `/inbox/items/${id}/conversation`, { method: "POST", body: { cursor }, signal })
     : socialRequest<Conversation>(tenantId, `/inbox/items/${id}/conversation`, { signal }),
   change: (id: string, version: number, change: ItemChange | LinkContactChange | LinkProjectChange) => socialRequest<{ id: string; version: number }>(tenantId, `/inbox/items/${id}`, { method: "PATCH", body: { version, change } }),
-  /** One change for up to 25 items (the phone's "Mark all read"); each result says whether it applied. */
+  /** Marks everything this person has not read, and says what that was; `unread` takes those marks off again. */
+  readAll: () => socialRequest<{ ids: string[] }>(tenantId, "/inbox/bulk", { method: "POST", body: { all: true, change: { action: "read", value: true } } }),
+  unread: (ids: string[]) => socialRequest<{ ids: string[] }>(tenantId, "/inbox/bulk", { method: "POST", body: { ids, change: { action: "read", value: false } } }),
+  /** One change for up to 25 items; each result says whether it applied. */
   bulk: (items: { id: string; version: number }[], change: ItemChange) => socialRequest<{ results: { id: string; version?: number; status: "updated" | "unavailable" | "stale" }[] }>(tenantId, "/inbox/bulk", { method: "POST", body: { items, change } }),
   /** A task made from the conversation; the server links the conversation's person to it. */
   followUp: (id: string, version: number, task: { title: string; dueAt?: string; assigneeUserId: string | null }) => socialRequest<{ task: { id: string }; itemVersion: number }>(tenantId, `/inbox/items/${id}/follow-up`, { method: "POST", body: { version, task } }),

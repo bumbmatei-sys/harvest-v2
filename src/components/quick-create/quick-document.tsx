@@ -21,7 +21,7 @@ export function QuickDocument({ tenantId, onClose }: { tenantId: string; onClose
     if (!result.ok) return setError(result.error);
     onClose(); router.push(`/workspaces/${tenantId}/docs/${result.data.id}`);
   }
-  return <QuickSheet long formId="document" title={t("documentTitle")} submitLabel={t("createDocument")} busyLabel={t("creating")} busy={busy} error={error} onClose={onClose} onSubmit={(data) => void submit(data)}>
+  return <QuickSheet formId="document" title={t("documentTitle")} submitLabel={t("createDocument")} busyLabel={t("creating")} busy={busy} error={error} onClose={onClose} onSubmit={(data) => void submit(data)}>
     <QuickField id="qd-title" label={t("title")}><Input id="qd-title" name="title" required maxLength={200} autoComplete="off" /></QuickField>
     <QuickField id="qd-details" label={t("details")} optional={t("optional")}><Textarea id="qd-details" name="details" maxLength={5000} /></QuickField>
     <QuickField id="qd-kind" label={t("documentKind")}>

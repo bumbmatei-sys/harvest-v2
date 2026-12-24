@@ -66,6 +66,8 @@ export function createAppWorker(pages: PageHandler) {
 function appHandler(pages: PageHandler) {
   return {
     async fetch(request: Request, env: WorkerBindings, ctx: ExecutionContext): Promise<Response> {
+      // The street map's tile file is public and needs no sign-in, database or request runtime.
+      if (new URL(request.url).pathname.startsWith("/map/tiles/")) return (await import("./map-tiles")).serveMapTiles(request, env.MAP_TILES, ctx);
       let runtime: Runtime;
       try { runtime = await loadRuntime(); } catch {
         console.error("worker_runtime_unavailable");

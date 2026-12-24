@@ -100,6 +100,15 @@ export async function checkCapacity(tx: Scope, tenantId: string, meter: MeterId,
   return { meter, used: used + delta, limit, state: meterState(used + delta, limit) };
 }
 
+/** How many more of `meter` the plan has room for; null when nothing limits it. `lock` holds the meter until the transaction ends, to then create them. */
+export async function meterRoom(tx: Scope, tenantId: string, meter: MeterId, lock = false, env: Record<string, string | undefined> = process.env): Promise<number | null> {
+  if (!planEnforcementEnabled(env)) return null;
+  if (lock) await tx.execute(sql`select pg_advisory_xact_lock(hashtext('ministry_plan_meter'), hashtext(${tenantId}::text || ':' || ${meter}))`);
+  const { plan, override } = await ministryPlan(tx, tenantId);
+  const limit: Limit = override ? "unlimited" : planLimit(plan, meter);
+  return limit === "unlimited" ? null : Math.max(0, limit - await measureMeter(tx, tenantId, meter));
+}
+
 /** Refuses a paid-only feature the plan does not include. Enforcement off, or a staff override, refuses nothing. */
 export async function requireFeature(tx: Scope, tenantId: string, feature: FeatureId, env: Record<string, string | undefined> = process.env) {
   if (!planEnforcementEnabled(env)) return;

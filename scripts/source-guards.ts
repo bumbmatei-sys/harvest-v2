@@ -2,7 +2,7 @@ import ts from "typescript";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-export type Violation = { rule: "i18n" | "color" | "consent-gate"; line: number; text: string };
+export type Violation = { rule: "i18n" | "color" | "consent-gate" | "day"; line: number; text: string };
 const userAttributes = /^(?:aria-label|aria-description|alt|title|placeholder|label|tooltip|description)$/;
 const rawColor = /#[\da-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch)\s*\(/i;
 // `(?<!-)`: the section accent tokens (`text-accent-blue`, theme-registry SECTION_ACCENTS) are theme utilities, not Tailwind's `accent-blue` palette class.
@@ -25,7 +25,12 @@ export function inspectSource(source: string, file = "component.tsx"): Violation
       rendered(node.left); rendered(node.right);
     } else if (ts.isParenthesizedExpression(node)) rendered(node.expression);
   }
+  // A calendar day held as local midnight must not reach the app's formatter, which prints in UTC (src/lib/calendar-day.ts).
+  const localMidnight = (node: ts.Expression) =>
+    (ts.isCallExpression(node) && /^(?:dayDate|fromIso|parseISO|startOfDay)$/.test(node.expression.getText(sf)))
+    || (ts.isNewExpression(node) && node.expression.getText(sf) === "Date" && ((node.arguments?.length ?? 0) > 1 || /T00:00:00[`"']$/.test(node.arguments?.[0]?.getText(sf) ?? "")));
   function visit(node: ts.Node) {
+    if (ts.isCallExpression(node) && /\.(?:dateTime|dateTimeRange)$/.test(node.expression.getText(sf)) && node.arguments[0] && localMidnight(node.arguments[0])) report("day", node, node.getText(sf));
     if (ts.isJsxText(node)) report("i18n", node, node.text);
     if (ts.isJsxAttribute(node) && userAttributes.test(node.name.getText(sf))) {
       if (node.initializer && ts.isStringLiteral(node.initializer)) rendered(node.initializer);

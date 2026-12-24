@@ -106,12 +106,12 @@ describe("phone Settings list", () => {
 describe("notification areas on the phone Settings list (M21)", () => {
   const all = ["communities", "social", "office"] as const;
   it("lists every area for an owner with every feature on, in a fixed order", () => {
-    expect(notificationAreasFor({ role: "owner", features: all })).toEqual(["communities", "office", "social", "taskAssignments", "volunteers", "ministryAdministration"]);
+    expect(notificationAreasFor({ role: "owner", features: all })).toEqual(["communities", "office", "social", "taskAssignments", "volunteers"]);
   });
   it("leaves out an area whose feature is off", () => {
-    expect(notificationAreasFor({ role: "owner", features: [] })).toEqual(["taskAssignments", "volunteers", "ministryAdministration"]);
+    expect(notificationAreasFor({ role: "owner", features: [] })).toEqual(["taskAssignments", "volunteers"]);
   });
-  it("gives a member no Ministry admin switch and no area their role cannot reach", () => {
+  it("gives nobody a Ministry admin switch and a member no area their role cannot reach", () => {
     const member = notificationAreasFor({ role: "member", features: all });
     expect(member).not.toContain("ministryAdministration");
     expect(member).toContain("communities");

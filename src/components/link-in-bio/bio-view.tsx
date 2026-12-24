@@ -45,7 +45,7 @@ function runs(blocks: BioViewBlock[]) {
  * one row of icons, main action), then the owner's tabs (swipeable on a phone, `SwipeTabs`) or a single page. Built from Harvest components and Tailwind; it sizes by its own container so the phone-framed preview and a real phone
  * stack the same way. `preview` makes every control inert (no navigation, no counting, no form posts) and takes the images from the editor.
  */
-export function BioPageView({ view, handle, preview = false, photoUrl = null, coverUrl = null, galleryUrls, shareUrl = "", follow }: { view: BioView; handle: string; preview?: boolean; shareUrl?: string; photoUrl?: string | null; coverUrl?: string | null; /** The server's Follow button, on the live page. */ follow?: React.ReactNode;
+export function BioPageView({ view, handle, preview = false, photoUrl = null, coverUrl = null, galleryUrls, shareUrl = "", follow, givePage = false }: { view: BioView; handle: string; preview?: boolean; shareUrl?: string; photoUrl?: string | null; coverUrl?: string | null; /** The server's Follow button, on the live page. */ follow?: React.ReactNode; /** The ministry has a published give page. */ givePage?: boolean;
   /** The editor's signed previews of gallery pictures, by id (the public page uses its own redirect). */
   galleryUrls?: Record<string, string | null> }) {
   const t = useTranslations("LinkInBio.public"), tn = useTranslations("LinkInBio");
@@ -128,9 +128,9 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
   const beside = wide ? (view.tabs[0]?.blocks ?? []).filter((item) => besideTypes.has(item.type)) : [];
   const moved = new Set(beside.map((item) => item.id));
 
-  // Give leads to the ministry's own giving page. Its giving details are public only while the page carries a giving block (bio_public_giving), so that is
-  // what shows the button; the server adds what needs a visitor (Follow).
-  const gives = view.tabs.some((x) => x.blocks.some((item) => item.type === "giving"));
+  // Give leads to the ministry's own giving page: shown when the page carries a giving block (only then are giving details public, bio_public_giving) or a
+  // give page is published. Nothing here makes anything public; the server adds what needs a visitor (Follow).
+  const gives = givePage || view.tabs.some((x) => x.blocks.some((item) => item.type === "giving"));
   const buttons = (gives || follow) && <>
     {gives && <Button asChild className="h-12 rounded-full text-base font-semibold"><a href={`/@${encodeURIComponent(handle)}/give`} {...inert}><Heart aria-hidden="true" />{t("give")}</a></Button>}
     {follow}

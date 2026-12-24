@@ -5,7 +5,7 @@ import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { unifiedNavOn } from "./helpers/unified-nav";
 
-// Create on desktop (founder, 22 Dec 2026): the same forms as the phone's, in the shared dialog or the right side sheet, never a bottom sheet.
+// Create on desktop (founder, 22 Dec 2026): the same forms as the phone's, in the shared centred dialog, never a bottom sheet or a side panel.
 // Synthetic data only. Screenshots go to QC_SHOTS (default audit-shots/), never committed.
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
@@ -27,7 +27,7 @@ async function audit(page: Page, name: string, width: number) {
 }
 
 for (const width of [1280, 1440]) {
-  test(`Desktop Create at ${width}: short forms in the dialog, long ones at the right side, saving the same way`, async ({ page }) => {
+  test(`Desktop Create at ${width}: every form in the centred dialog, saving the same way`, async ({ page }) => {
     test.setTimeout(400_000);
     await mkdir(dir, { recursive: true });
     await page.setViewportSize({ width, height: 900 });
@@ -45,17 +45,10 @@ for (const width of [1280, 1440]) {
       await expect(form).toBeVisible();
       return form;
     };
-    // Where it sits: a long form touches the right edge and the full height; a short one is centred and clear of both.
+    // Where it sits: centred and clear of both edges.
     const place = async (form: ReturnType<Page["locator"]>) => { await page.waitForTimeout(400); const box = (await form.boundingBox())!; return { right: Math.round(width - box.x - box.width), height: Math.round(box.height), left: Math.round(box.x) }; };
 
-    for (const kind of ["gift", "event", "community", "task", "fundraiser", "person", "expense", "project", "document"]) {
-      const form = await open(kind);
-      const at = await place(form);
-      expect(at.right, kind).toBe(0);
-      expect(at.height, kind).toBe(900);
-      await audit(page, kind, width);
-    }
-    for (const kind of ["reminder", "followUp", "course", "invite"]) {
+    for (const kind of ["gift", "event", "community", "task", "fundraiser", "person", "expense", "project", "document", "reminder", "followUp", "course", "invite"]) {
       // The phone-only rows are offered on desktop too.
       const form = await open(kind);
       const at = await place(form);
