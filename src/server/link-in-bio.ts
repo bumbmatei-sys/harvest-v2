@@ -1,3 +1,6 @@
+import { latestBlogPosts, publicBioArticles } from "./blog";
+import { blogEnabled } from "./blog-mode";
+import { blogLimits } from "../lib/blog";
 import { givePageEnabled } from "./give-page-mode";
 import { churchDirectoryListingEnabled } from "./church-directory";
 import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
@@ -11,7 +14,7 @@ import { auditLogs, bioClicks, bioMessages, bioPages, bioPageViews, ministryProf
 import { message } from "../i18n/messages";
 import { isBrandTheme } from "../lib/theme-registry";
 import { bioDefinitionSchema, bioHandleSchema, bioLimits, bioNetworks, safeHttpsUrl, bioMessageSchema, emptyBioDefinition, fieldIssues, handleProblem, publishIssues, shownTabs, suggestHandle,
-  type BioCatalogCard, type BioDefinition, type BioView, type BioViewBlock, factBlock, blockShown, shownGiving } from "../lib/link-in-bio";
+  type BioCatalogCard, type BioDefinition, type BioView, type BioViewBlock, factBlock, blockShown, type BioArticle, shownGiving } from "../lib/link-in-bio";
 import type { GivingPublicMethod } from "../lib/ways-to-give";
 import { bioMessagesKey, linkInBioEnabled } from "./link-in-bio-mode";
 import { syntheticCrmFormsKey } from "./crm-form-mode";
@@ -388,7 +391,10 @@ export async function deleteBioMessage(db: Database, user: string, workspace: st
 }
 
 /** What the owner may pick from: this ministry's communities and its currently published sign-up forms. */
-export type BioChoices = { communities: { id: string; name: string; status: string }[]; signups: { slug: string; title: string }[]; giving?: GivingPublicMethod[]; /** A published fundraiser has its own public page. */ givePage?: boolean; /** Visitors can follow ministries. */ follows?: boolean; /** This person may add ways to give. */ canAddGiving?: boolean;
+const bioArticle = (post: { slug: string; title: string; excerpt: string; publishedAt: string; coverId: string | null; readingMinutes: number }): BioArticle =>
+  ({ slug: post.slug, title: post.title, excerpt: post.excerpt, publishedAt: post.publishedAt, coverId: post.coverId, minutes: post.readingMinutes });
+
+export type BioChoices = { /** The ministry's newest published articles (at most twelve) and the address of its article pages. */ articles?: BioArticle[]; blog?: string | null; /** This person may write articles. */ canWriteArticles?: boolean; communities: { id: string; name: string; status: string }[]; signups: { slug: string; title: string }[]; giving?: GivingPublicMethod[]; /** A published fundraiser has its own public page. */ givePage?: boolean; /** Visitors can follow ministries. */ follows?: boolean; /** This person may add ways to give. */ canAddGiving?: boolean;
   /** 0134: the ministry's products and courses (any state; only published, not hidden ones reach visitors) and its live hosted forms other than sign-ups. */
   catalog?: { id: string; kind: "course" | "download"; slug: string; title: string; summary: string; state: string; visibility: string }[]; forms?: { slug: string; title: string }[];
   /** Forms never published yet, which the builder can put on the page; whether this person may make forms, and whether a form can go live here. */
@@ -398,7 +404,7 @@ export type BioChoices = { communities: { id: string; name: string; status: stri
   draftSignups?: { formId: string; title: string }[]; lists?: { id: string; name: string }[]; canCreateSignups?: boolean };
 export async function bioChoices(db: Database, user: string, workspace: string): Promise<BioChoices> {
   requireLinkInBioEnabled();
-  return withTenant(db, user, uuid.parse(workspace), "bio:manage", async (tx, tenantId, role) => {
+  const choices = await withTenant(db, user, uuid.parse(workspace), "bio:manage", async (tx, tenantId, role) => {
     const list = await tx.select({ id: communities.id, name: communities.name, status: communities.status }).from(communities).where(eq(communities.tenantId, tenantId)).orderBy(communities.name);
     const { rows } = await tx.execute<{ slug: string; title: string }>(sql`
       select a.slug, coalesce(nullif(p.definition->>'title', ''), f.name) as title from crm_form_addresses a
@@ -433,8 +439,11 @@ export async function bioChoices(db: Database, user: string, workspace: string):
     // As on the live page: a published fundraiser with its own public page brings the Give button.
     const givePage = givePageEnabled() && (await tx.execute(sql`select 1 from fundraising_pages f join fundraising_campaigns c on c.tenant_id = f.tenant_id and c.id = f.fundraising_id
       where f.tenant_id = ${tenantId} and c.status = 'published' limit 1`)).rows.length > 0;
-    return { communities: list, signups: rows, giving, canAddGiving: waysToGiveEnabled() && can(role, "giving:manage"), givePage, follows: churchDirectoryListingEnabled(), catalog, forms, draftForms, canCreateForms: can(role, "crm:forms_manage"), formsCanPublish: syntheticCrmFormsKey() !== null, draftSignups, lists, canCreateSignups, goneForms };
+    return { canWriteArticles: blogEnabled() && can(role, "blog:manage"), communities: list, signups: rows, giving, canAddGiving: waysToGiveEnabled() && can(role, "giving:manage"), givePage, follows: churchDirectoryListingEnabled(), catalog, forms, draftForms, canCreateForms: can(role, "crm:forms_manage"), formsCanPublish: syntheticCrmFormsKey() !== null, draftSignups, lists, canCreateSignups, goneForms };
   });
+  // Read once that transaction has given its connection back: the published-only reader opens its own.
+  const published = await latestBlogPosts(db, uuid.parse(workspace), { limit: blogLimits.latest });
+  return { ...choices, articles: published.map(bioArticle), blog: published[0]?.handle ?? null };
 }
 
 // ---- Public side ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -459,6 +468,9 @@ export async function lookupPublicBio(db: Database, handle: string, env: Record<
   const { definition } = { definition: parsed.data };
   const messages = bioMessagesKey(env) !== null;
   const giving = definition.blocks.some((block) => block.type === "giving" && !block.hidden) ? await bioGivingMethods(db, handle, env) : [];
+  // Only published articles, read now: a new one follows "latest" and an unpublished or deleted one is gone without publishing the page again.
+  const articles = new Map(await Promise.all(definition.blocks.flatMap((block) => block.type === "articles" && !block.hidden
+    ? [publicBioArticles(db, handle, block.mode === "chosen" ? block.slugs : null).then((found) => [block.id, found] as const)] : [])));
   const project = (block: BioDefinition["blocks"][number]): BioViewBlock[] => {
     if (block.hidden) return [];
     switch (block.type) {
@@ -485,6 +497,10 @@ export async function lookupPublicBio(db: Database, handle: string, env: Record<
       case "share": return [{ type: "share", id: block.id, title: block.title }];
       case "text": return block.body.trim() ? [{ type: "text", id: block.id, title: block.title, body: block.body }] : [];
       case "countdown": return [{ type: "countdown", id: block.id, title: block.title, at: block.at, url: block.url }];
+      case "articles": {
+        const found = articles.get(block.id);
+        return found ? [{ type: "articles", id: block.id, title: block.title, blog: found.handle, seeAll: block.seeAll && found.total > found.posts.length, posts: found.posts.map(bioArticle) }] : [];
+      }
     }
   };
   // A hidden tab, and a tab with nothing to show, never reach the visitor.

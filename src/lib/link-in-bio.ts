@@ -107,6 +107,9 @@ export const bioPr3BlockSchemas = [
   // A Share button: the page address to copy or share, and its QR code to download.
   z.object({ type: z.literal("share"), id: blockId, hidden: z.boolean(), tab, title: trimmed(bioLimits.messageTitle) }).strict(),
   // A countdown to a moment (UTC), with an optional https link once it has started.
+  // Articles (founder drawings, 24 Dec): the newest three published articles, or up to three chosen ones in the owner's order, with "See all".
+  z.object({ type: z.literal("articles"), id: blockId, hidden: z.boolean(), tab, title: trimmed(bioLimits.messageTitle), mode: z.enum(["latest", "chosen"]),
+    slugs: z.array(z.string().regex(/^[a-z0-9](?:[a-z0-9-]{0,78}[a-z0-9])?$/)).max(3), seeAll: z.boolean() }).strict(),
   z.object({ type: z.literal("countdown"), id: blockId, hidden: z.boolean(), tab, title: trimmed(bioLimits.label), at: z.iso.datetime({ offset: true }), url: z.union([z.literal(""), httpsUrl]) }).strict(),
 ] as const;
 export const bioBlockSchema = z.discriminatedUnion("type", [
@@ -270,6 +273,9 @@ export function fieldIssues(definition: BioDefinition): Record<string, "url" | "
 }
 
 // ---- What a visitor sees (public page and the live preview) ---------------------------------------------------------------------------------------
+/** A published article as the page shows it: no body and no author. */
+export type BioArticle = { slug: string; title: string; excerpt: string; publishedAt: string; coverId: string | null; minutes: number };
+
 export type BioViewBlock =
   | { type: "link"; id: string; label: string; url: string; icon: BioIcon | null }
   | { type: "event"; id: string; title: string; when: string; url: string }
@@ -288,6 +294,8 @@ export type BioViewBlock =
   | { type: "share"; id: string; title: string }
   | { type: "text"; id: string; title: string; body: string }
   | { type: "countdown"; id: string; title: string; at: string; url: string }
+  /** `blog` is the address of the ministry's article pages; `seeAll` is true only where there is more to see than the block shows. */
+  | { type: "articles"; id: string; title: string; blog: string; seeAll: boolean; posts: BioArticle[] }
   | { type: "about"; id: string; title: string; text: string; denomination: string }
   | { type: "services"; id: string; title: string; groups: { place: string; times: string[]; services: BioPlace["services"] }[] }
   | { type: "locations"; id: string; title: string; places: BioPlace[] }

@@ -310,6 +310,15 @@ export async function publicBlogImage(db: Database, handle: string, fileId: stri
   return definer(db, sql`select public.blog_public_image(${handle}, ${fileId}::uuid) as v`);
 }
 
+/** The page's Articles block for a visitor: up to three published articles of the ministry whose page has this address, and how many it has in all. */
+export async function publicBioArticles(db: Database, bioHandle: string, slugs: readonly string[] | null): Promise<{ handle: string; total: number; posts: BlogCard[] } | null> {
+  if (!blogEnabled()) return null;
+  const chosen = slugs?.filter((s) => blogSlugProblem(s) === null) ?? null;
+  if (chosen && chosen.length === 0) return null;
+  const raw = await definer<{ handle: string; total: number; posts: RawCard[] }>(db, sql`select public.bio_public_articles(${bioHandle}, ${chosen ? sql`array[${sql.join(chosen.map((s) => sql`${s}`), sql`, `)}]::text[]` : sql`null::text[]`}) as v`);
+  return raw ? { handle: raw.handle, total: raw.total, posts: raw.posts.map(card) } : null;
+}
+
 /**
  * Interface for the link-in-bio "blog" block: a ministry's newest published articles (`limit`, 1 to 12), or the chosen ones by address in the given order.
  * Published content only, so the public page and the owner's preview can both call it. An empty list when the ministry has no blog or the module is off.
@@ -319,7 +328,7 @@ export async function latestBlogPosts(db: Database, tenantId: string, options: {
   const limit = Math.min(blogLimits.latest, Math.max(1, Math.trunc(options.limit ?? 3)));
   const slugs = (options.slugs ?? []).filter((s) => blogSlugProblem(s) === null).slice(0, blogLimits.latest);
   const raw = await definer<(RawCard & { handle: string })[]>(db, sql`select public.blog_public_latest(${tenantId}::uuid, ${limit}, ${slugs.length ? sql`array[${sql.join(slugs.map((s) => sql`${s}`), sql`, `)}]::text[]` : sql`null::text[]`}) as v`);
-  return (raw ?? []).map((r) => { const c = card(r); return { handle: r.handle, slug: c.slug, title: c.title, excerpt: c.excerpt, publishedAt: c.publishedAt, coverId: c.coverId, path: `/blog/${r.handle}/${c.slug}` }; });
+  return (raw ?? []).map((r) => { const c = card(r); return { handle: r.handle, slug: c.slug, title: c.title, excerpt: c.excerpt, publishedAt: c.publishedAt, coverId: c.coverId, readingMinutes: c.readingMinutes, path: `/blog/${r.handle}/${c.slug}` }; });
 }
 
 /** A new article's address from its title, made unique within the ministry (for the editor's first save). */

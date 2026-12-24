@@ -2203,3 +2203,7 @@ No new kit item. `src/components/builder/` (the phone builder every editor share
 ## Ways to give and the Give card (founder drawings, 24 Dec 2026)
 
 `docs/design/reference/giving/` replaces the earlier layouts of these kit-derived files; no new kit item was installed. `ways-to-give-manager.tsx` (list-block29 rows: tile, name, switch; drag with `@dnd-kit`, preview in the Harvest `PreviewCard`), `ways-to-give.tsx` (payment-methods1 card, now rows or tiles), `ways-to-give-add.tsx` (dashboard-modal22 fields). `ways-to-give-details.tsx` and `ways-to-give-panel.tsx` are Harvest compositions of `PhoneDrawer`, `Dialog` and `CopyButton`. Brand tile colors: `givingTileColors` in the theme registry.
+
+## Articles block and article list (founder drawings, 24 Dec 2026)
+
+Harvest-owned compositions from `docs/design/reference/public-page/blocks.html`: `bio-articles.tsx`, `article-row.tsx`, `article-block-fields.tsx` (shared phone drawer or Dialog, `@dnd-kit` for the order) and `blog-article-list.tsx`. No kit item installed.

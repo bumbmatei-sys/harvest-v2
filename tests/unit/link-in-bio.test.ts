@@ -318,3 +318,13 @@ describe("Service times block (review of #949)", () => {
     expect(factBlock({ type: "services", id: "block001", title: "" }, { serviceTimes: general, locations: [{ name: "Hall" }] })).toMatchObject([{ groups: [{ place: "", times: general, services: [] }] }]);
   });
 });
+
+describe("Articles block (founder drawings, 24 Dec 2026)", () => {
+  const block = { type: "articles", id: "block001", hidden: false, tab: "home", title: "Articles", mode: "chosen", slugs: ["first-one", "second-one"], seeAll: true };
+  it("keeps the latest or up to three chosen articles", () => {
+    expect(bioBlockSchema.safeParse(block).success).toBe(true);
+    expect(bioBlockSchema.safeParse({ ...block, slugs: ["a1", "b2", "c3", "d4"] }).success).toBe(false);
+    expect(bioBlockSchema.safeParse({ ...block, slugs: ["Not A Slug"] }).success).toBe(false);
+    expect(bioBlockSchema.safeParse({ ...block, mode: "all" }).success).toBe(false);
+  });
+});
