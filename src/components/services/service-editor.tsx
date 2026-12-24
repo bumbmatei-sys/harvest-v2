@@ -114,7 +114,8 @@ export function ServiceEditor({ tenantId, service, roles, team }: { tenantId: st
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const { starts, ends } = partTimes(draft.startsAt, draft.parts);
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  // An arrow key scrolls at once: with a gliding page, letting go before it has settled would leave the row where it was.
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, scrollBehavior: "auto" }));
   const set = (next: Partial<Draft>) => setDraft((current) => ({ ...current, ...next }));
   const move = (from: number, to: number) => set({ parts: arrayMove(draft.parts, from, to) });
   function dragEnd({ active, over }: DragEndEvent) {
