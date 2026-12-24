@@ -42,7 +42,8 @@ export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFa
   const t = useTranslations("SocialPublish.composer"), own = useTranslations("SocialPublish.version"), threadText = useTranslations("SocialPublish.thread");
   const [picked, setPicked] = useState("all"), [openMore, setOpenMore] = useState(false);
   const history = useTextHistory(state, setState), change = history.change;
-  const [presses, setPresses] = useState(0), reasonLine = useRef<HTMLParagraphElement>(null);
+  // The reason is in the warning color only until the next change to the post.
+  const [presses, setPresses] = useState(0), [pressedFor, setPressedFor] = useState<ComposerState | null>(null), reasonLine = useRef<HTMLParagraphElement>(null);
   useEffect(() => { if (presses) reasonLine.current?.scrollIntoView({ block: "nearest" }); }, [presses]);
   const current = selected.find((connection) => connection.id === picked) ?? null, platform = current?.platform ?? null;
   const chosen = selected.map((connection) => connection.platform);
@@ -83,7 +84,7 @@ export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFa
             <DropdownMenuItem className="min-h-11" onSelect={onManage}><Settings2 aria-hidden="true" />{t("manageSchedules")}</DropdownMenuItem>
             <DropdownMenuItem asChild className="min-h-11"><SettingsLink section="connections" href={`/workspaces/${tenantId}/social/accounts`}><UserCog aria-hidden="true" />{t("accountsPage")}</SettingsLink></DropdownMenuItem>
           </DropdownMenuContent></DropdownMenu>
-        <Button type="button" size="responsive" className="rounded-full px-6" aria-disabled={off || undefined} onClick={() => { if (off) { onTried(); setPresses((count) => count + 1); } else onSchedule(); }}>{t("schedule")}</Button>
+        <Button type="button" size="responsive" className="rounded-full px-6" aria-disabled={off || undefined} onClick={() => { if (off) { onTried(); setPresses((count) => count + 1); setPressedFor(state); } else onSchedule(); }}>{t("schedule")}</Button>
       </div>
     </header>
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
@@ -129,7 +130,7 @@ export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFa
         </section>
         {/* Under the card: it comes and goes while writing, and above the card it pushed the accounts out from under the pointer. After a press on
             Schedule it is brought into view in the warning color, so the press never seems to do nothing. */}
-        {blockedText && <p ref={reasonLine} role="status" className={presses ? "text-sm font-medium text-warning" : "text-sm text-muted-foreground"} data-testid="blocked-reason">{blockedText}</p>}
+        {blockedText && <p ref={reasonLine} role="status" className={pressedFor === state ? "text-sm font-medium text-warning" : "text-sm text-muted-foreground"} data-testid="blocked-reason">{blockedText}</p>}
         {current && <DestinationCard bare choosePictures={false} connection={current} type={state.type} state={destinationOf(state, current.platform)} count={ringFor(state, current.platform)} attachments={cardAttachments(state, current.platform)} sharedComment={state.shared.firstCommentOn ? state.shared.firstComment : ""}
           preview={previews.find((item) => item.account.id === current.id)} open onOpenChange={() => undefined} onChange={(next) => onDestination(current.platform, next)} />}
         {openMore && selected.length > 0 && <div className="space-y-3 rounded-[20px] border border-border/60 bg-card p-4 shadow-soft empty:hidden" data-testid="post-options">

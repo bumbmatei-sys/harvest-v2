@@ -46,6 +46,9 @@ test("on a computer: a failed save says so, leaving keeps a draft, and another d
   await expect(page.getByTestId("blocked-reason")).toHaveClass(/text-warning/);
 
   await page.getByLabel("Post text").fill("Lunch after the service on Sunday.");
+  // The next change puts the line back to grey; it is still there.
+  await expect(page.getByTestId("blocked-reason")).not.toHaveClass(/text-warning/);
+  await expect(page.getByTestId("blocked-reason")).toBeVisible();
   await breakSaving(page);
   await page.getByRole("button", { name: "More actions" }).click();
   await page.getByRole("menuitem", { name: "Save draft" }).click();
