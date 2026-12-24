@@ -23,6 +23,14 @@ export function personalFirstSteps(db: Database, userId: string) {
   });
 }
 
+/** Whether this person gets First steps at all (hidden or finished too): it is their first day, so the older welcome card is never theirs. */
+export function hasPersonalFirstSteps(db: Database, userId: string) {
+  return withUser(db, userId, async (tx) => {
+    const [row] = await tx.select({ state: userProfiles.firstSteps }).from(userProfiles).where(eq(userProfiles.userId, userId));
+    return Boolean(row?.state);
+  });
+}
+
 export function personalFirstStepsHidden(db: Database, userId: string) {
   return withUser(db, userId, async (tx) => {
     const [row] = await tx.select({ state: userProfiles.firstSteps }).from(userProfiles).where(eq(userProfiles.userId, userId));

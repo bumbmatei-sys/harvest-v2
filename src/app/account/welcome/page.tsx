@@ -1,7 +1,7 @@
 import { getResume } from "@/server/onboarding-resume";
 import { FinishSetupCard } from "@/components/home/finish-setup-card";
 import { FirstStepsCard } from "@/components/home/first-steps-card";
-import { personalFirstSteps } from "@/server/personal-first-steps";
+import { hasPersonalFirstSteps, personalFirstSteps } from "@/server/personal-first-steps";
 import Link from "next/link";
 import { clockLocale } from "@/server/clock-locale";
 import { Bookmark } from "lucide-react";
@@ -194,7 +194,8 @@ async function personalHome({userId,name,title,extras,hasExtras,phone,serving,de
   const dock=personalApps(model,"/account/welcome",phone.apps),apps=[...dock.fixed,...dock.apps].filter((app)=>app.pinnable&&app.href).map((app)=>({id:app.id,label:shell(`phoneApps.${app.label}`),href:app.href!}));
   const favorites=shownFavorites(prefs.favorites??defaultPersonalFavorites).filter((id):id is PersonalAppId=>apps.some((app)=>app.id===id));
   // The one-time welcome card (U03): until the person closes it. Profiles that existed before it count as closed (0319).
-  const welcome=prefs.welcomeClosed?undefined:{church:Boolean(phone.apps?.churches),bible:bibleScreensEnabled(),discover:communitiesEnabled()};
+  // A person with First steps has that as their first day instead, also after hiding or finishing it (24 Dec 2026).
+  const welcome=prefs.welcomeClosed||await hasPersonalFirstSteps(db,userId).catch(()=>true)?undefined:{church:Boolean(phone.apps?.churches),bible:bibleScreensEnabled(),discover:communitiesEnabled()};
   // The first days of a new account (the founder's drawing, "First day, personal"): the next step and First steps, above the rest of Home.
   const starting=await personalFirstSteps(db,userId);
   let startCard:React.ReactNode=null,churchInSteps=false;
