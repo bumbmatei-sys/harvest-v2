@@ -109,8 +109,8 @@ test("CRM reports: owner totals, member scope, periods, suppression and access",
   await page.getByRole("button", { name: "About these figures" }).click();
   await expect(page.getByTestId("report-about")).toContainText("Connect follow-up cases");
   await page.keyboard.press("Escape");
-  // Closing hands the focus back to its button a moment later: the arrow keys below must not lose the period to that.
-  await expect(page.getByTestId("report-about")).toBeHidden();
+  // The box gives the focus back to its button as it closes; wait for that before moving on by keyboard.
+  await expect(page.getByTestId("report-about")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "About these figures" })).toBeFocused();
   // Unknown, CSV, Connect and Forms sources have no contacts: zero is shown as zero.
   await expect(page.getByTestId("report-table-sources").getByRole("row", { name: /Forms/ })).toContainText("0");
