@@ -75,7 +75,6 @@ export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFa
         <Button type="button" size="responsive" className="rounded-full px-6" aria-disabled={off || undefined} onClick={() => { if (off) onTried(); else onSchedule(); }}>{t("schedule")}</Button>
       </div>
     </header>
-    {blockedText && <p role="status" className="text-sm text-muted-foreground" data-testid="blocked-reason">{blockedText}</p>}
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {notice}
     {results}
@@ -115,6 +114,8 @@ export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFa
           {threadOn && parts.length < maxThreadParts && <PhoneThreadAdd onAdd={() => change((value) => addThreadPart(value, platform))} />}
           {!platform && <ThreadHelp state={state} platforms={chosen} onChange={(next) => change(() => next)} onOpenNetwork={openNetwork} />}
         </section>
+        {/* Under the card: it comes and goes while writing, and above the card it pushed the accounts out from under the pointer. */}
+        {blockedText && <p role="status" className="text-sm text-muted-foreground" data-testid="blocked-reason">{blockedText}</p>}
         {current && <DestinationCard bare connection={current} type={state.type} state={destinationOf(state, current.platform)} count={ringFor(state, current.platform)} attachments={rootAttachments(state)} sharedComment={state.shared.firstCommentOn ? state.shared.firstComment : ""}
           preview={previews.find((item) => item.account.id === current.id)} open onOpenChange={() => undefined} onChange={(next) => onDestination(current.platform, next)} />}
         {openMore && selected.length > 0 && <div className="space-y-3 rounded-[20px] border border-border/60 bg-card p-4 shadow-soft empty:hidden" data-testid="post-options">
