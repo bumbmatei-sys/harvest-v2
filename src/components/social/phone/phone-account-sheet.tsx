@@ -4,13 +4,8 @@
 import { Check, ChevronRight, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
+import { Sheet } from "@/components/ui/sheet";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { SettingsLink } from "@/components/settings/settings-link";
 import { PlatformLogo } from "@/components/social/platform-logo";
@@ -30,12 +25,8 @@ export function PhoneAccountSheet({ open, onOpenChange, tenantId, connections, s
   const t = useTranslations("SocialPublish.phone"), composer = useTranslations("SocialPublish.composer");
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent fit side="bottom" className="rounded-t-[25px]" data-testid="phone-account-sheet">
-        <SheetHeader>
-          <SheetTitle className="text-[17px]">{t("accountSheet")}</SheetTitle>
-          <SheetDescription>{t("accountSheetNote")}</SheetDescription>
-        </SheetHeader>
-        <div className="space-y-3 px-4">
+      <PhoneSheetContent title={t("accountSheet")} closeLabel={t("close")} className="overflow-y-auto" data-testid="phone-account-sheet">
+        <div className="space-y-3">
           <div className="space-y-1">
             <ToggleGroup type="single" variant="outline" value={type} aria-label={composer("postType")} onValueChange={(value) => { if (value) onType(value as ComposerState["type"]); }}>
               <ToggleGroupItem value="post" className="px-4">{composer("types.post")}</ToggleGroupItem>
@@ -51,22 +42,22 @@ export function PhoneAccountSheet({ open, onOpenChange, tenantId, connections, s
                 <button type="button" role="checkbox" aria-checked={on} aria-disabled={reason ? true : undefined} data-testid="phone-account-row" data-platform={connection.platform}
                   onClick={() => { if (!reason) onToggle(connection.id); }}
                   className={cn("flex min-h-16 w-full items-center gap-3 px-4 py-2 text-left outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50", reason && "opacity-60")}>
-                  <PlatformLogo platform={connection.platform} className="size-5 shrink-0" />
+                  <PlatformLogo colored platform={connection.platform} className="size-5 shrink-0" />
                   <span className="min-w-0 flex-1"><span className="block truncate text-base">{platformLabels[connection.platform]}</span>
                     <span className="block truncate text-sm text-muted-foreground">{reason ?? connection.displayName ?? platformLabels[connection.platform]}</span></span>
                   <span aria-hidden="true" className={cn("flex size-7 shrink-0 items-center justify-center rounded-full border-2", on ? "border-foreground bg-foreground text-background" : "border-muted-foreground/50")}>{on && <Check className="size-4" />}</span>
                 </button>
               </li>;
             })}
-            <li><SettingsLink section="connections" href={`/workspaces/${tenantId}/social/accounts`} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50">
+            <li><SettingsLink section="connections" data-testid="connect-account" href={`/workspaces/${tenantId}/social/accounts`} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50">
               <Plus className="size-5 shrink-0" aria-hidden="true" /><span className="flex-1">{composer("connectAnother")}</span><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
             </SettingsLink></li>
           </ul>
         </div>
-        <div className="border-t p-4">
-          <Button type="button" size="responsive" className="w-full rounded-full" onClick={() => onOpenChange(false)}>{t("done")}</Button>
+        <div className="sticky bottom-[calc(-24px-env(safe-area-inset-bottom))] -mx-4 bg-[var(--hv-sheet)] px-4 pt-3 pb-1">
+          <Button type="button" size="lg" className="h-12 w-full rounded-full" onClick={() => onOpenChange(false)}>{t("done")}</Button>
         </div>
-      </SheetContent>
+      </PhoneSheetContent>
     </Sheet>
   );
 }

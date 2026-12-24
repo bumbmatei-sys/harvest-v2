@@ -46,11 +46,12 @@ test("Auto-DM and ads lead to a new post and back with nothing lost, the schedul
   await page.getByRole("button", { name: "New post" }).click();
   await page.getByLabel("Post text").fill("Prayer night is on Friday.");
   await page.getByRole("button", { name: "Schedule", exact: true }).click();
-  await page.getByRole("radio", { name: "Next free slot" }).click();
-  await page.getByRole("button", { name: "New schedule" }).click();
+  await page.getByRole("radio", { name: /Next available slot/ }).click();
+  await page.getByTestId("phone-schedule-menu").click();
+  await page.getByRole("menuitem", { name: "New schedule" }).click();
   await page.getByLabel("Name", { exact: true }).fill("Weekly");
   await page.getByRole("dialog").last().getByRole("button", { name: "Save", exact: false }).click();
-  await expect(page.getByRole("dialog").getByRole("combobox", { name: "Schedule" })).toHaveValue(/.+/);
+  await expect(page.getByTestId("phone-schedule-menu")).toHaveText("Weekly");
   await page.getByRole("dialog").getByRole("button", { name: "Schedule", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${root}/auto-dm/new\\?post=`));
   await expect(page.getByLabel("Rule name")).toHaveValue("Prayer night guide");

@@ -95,8 +95,8 @@ test("phone composer dictation: the mic types what is said, stops, and is hidden
   await page.evaluate(() => (window as unknown as { __speak: (t: string, f: boolean) => void }).__speak("all are welcome", true));
   await expect(text).toHaveValue("Sunday worship at 10am. all are welcome");
   await audit(page, "listening");
-  // The shared counter follows the dictated text (it is ordinary shared text).
-  await expect(composer.getByTestId("phone-counter")).toHaveText(String("Sunday worship at 10am. all are welcome".length));
+  // Dictated text is ordinary shared text: far from any limit, so no count is shown.
+  await expect(composer.getByTestId("phone-counter")).toHaveText("");
   await stopButton.click();
   await expect(mic).toHaveAttribute("aria-pressed", "false");
   await expect(text).toHaveValue("Sunday worship at 10am. all are welcome");

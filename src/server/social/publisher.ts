@@ -1,11 +1,11 @@
-import { publishOptionsInput, type DeliveryPayload } from "../../lib/social/composer";
+import { partMedia, partText, publishOptionsInput, type ComposerAttachment, type DeliveryPayload } from "../../lib/social/composer";
 import { mediaKind, type MediaMetadata } from "../../lib/social/media";
-import { destinationErrors, inspectAttachments } from "./compose-validation";
+import { destinationErrors, inspectAttachments, inspectThread } from "./compose-validation";
 import { credentialBinding, openCredential } from "./credential-envelope";
 import { isMediaFetchFailure, SocialProviderError, type SocialProvider } from "./port";
 import { postingMediaLifetime, postingMediaUrl } from "./posting-media";
 import { classifyFailure, retryDelaySeconds } from "./state";
-import { socialPlatforms, socialProviders, type MediaRef, type SocialPlatform, type SocialProviderId } from "./types";
+import { socialPlatforms, socialProviders, type MediaRef, type PublishRequest, type SocialPlatform, type SocialProviderId } from "./types";
 
 // The posting worker. It runs as the harvest_worker database role: no table privileges, only narrow definer functions.
 // The provider call happens OUTSIDE any transaction. Delivery is at-most-once by construction:
@@ -67,17 +67,20 @@ export async function runSocialPublisher(pool: Queryable, providerFor: ProviderF
           let media = c.media;
           let coverUrl: string | undefined;
           const delivery = c.delivery;
+          let posts: PublishRequest["thread"];
           if (delivery) {
             const result = await pool.query<{ files: AuthorizedFile[] | null }>("select public.social_publish_media($1, $2, $3) as files", [c.tenantId, c.postId, c.lockToken]);
             const files = result.rows[0].files;
             if (!files) { await complete(c, "failed", null, "CONNECTION_UNAVAILABLE", 0); continue; }
             const byId = new Map(files.map(file => [file.id, { ...file, ...file.metadata }]));
+            const thread = delivery.thread ?? [];
             const checked = inspectAttachments(c.platform, delivery.type, delivery.options, delivery.media, byId);
-            if (checked.results.some(file => !file.accepted) || checked.subtitles.some(file => !file.accepted) || checked.issues.length || (checked.cover && !checked.cover.accepted)) {
+            if (checked.results.some(file => !file.accepted) || checked.subtitles.some(file => !file.accepted) || checked.issues.length || (checked.cover && !checked.cover.accepted) ||
+              inspectThread(c.platform, delivery.type, thread, byId).length) {
               await complete(c, "failed", null, "MEDIA_UNAVAILABLE", 0);
               continue;
             }
-            if (destinationErrors(c.platform, delivery.type, c.content, delivery.options, checked.media, delivery.thread ?? []).errors.length) {
+            if (destinationErrors(c.platform, delivery.type, c.content, delivery.options, checked.media, thread).errors.length) {
               await complete(c, "failed", null, "PROVIDER_REJECTED", 0);
               continue;
             }
@@ -104,14 +107,18 @@ export async function runSocialPublisher(pool: Queryable, providerFor: ProviderF
               const urls = new Map(signed.map(([id, release]) => [id, release.url]));
               coverUrl = delivery.options?.coverFileId ? urls.get(delivery.options.coverFileId) : undefined;
               const subtitles = checked.subtitles.map(track => ({ url: urls.get(track.fileId)!, language: track.language }));
+              const reference = (attachment: ComposerAttachment): MediaRef => ({
+                kind: mediaKind(byId.get(attachment.fileId)!.mime), url: urls.get(attachment.fileId)!,
+                ...(attachment.altText !== undefined ? { altText: attachment.altText } : {}),
+              });
               media = delivery.media.map(attachment => {
-                const kind = mediaKind(byId.get(attachment.fileId)!.mime);
-                return { kind, url: urls.get(attachment.fileId)!,
-                  ...(attachment.altText !== undefined ? { altText: attachment.altText } : {}),
-                  ...(kind === "video" && coverUrl ? { thumbnailUrl: coverUrl } : {}),
-                  ...(kind === "video" && subtitles.length ? { subtitles } : {}),
+                const item = reference(attachment);
+                return { ...item,
+                  ...(item.kind === "video" && coverUrl ? { thumbnailUrl: coverUrl } : {}),
+                  ...(item.kind === "video" && subtitles.length ? { subtitles } : {}),
                 };
               });
+              posts = thread.map(part => partMedia(part).length ? { content: partText(part), media: partMedia(part).map(reference) } : partText(part));
             } catch {
               await complete(c, "retry", null, "MEDIA_URL_EXPIRED", retryDelaySeconds(c.attempts));
               continue;
@@ -120,7 +127,7 @@ export async function runSocialPublisher(pool: Queryable, providerFor: ProviderF
           const publishOptions = delivery?.options ? publishOptionsInput.omit({ repost: true, coverFileId: true, subtitles: true }).strip().parse(delivery.options) : undefined;
           const sent = await provider.publishPost(credential, {
             idempotencyKey: c.idempotencyKey, accountRef: c.accountRef, platform: c.platform, content: c.content, media,
-            ...(delivery ? { draftType: delivery.type, options: publishOptions, coverUrl, ...(delivery.thread?.length ? { thread: delivery.thread } : {}) } : {}),
+            ...(delivery ? { draftType: delivery.type, options: publishOptions, coverUrl, ...(posts?.length ? { thread: posts } : {}) } : {}),
           });
           if (sent.status === "published") await complete(c, "published", sent.postRef, null, 0, sent.postUrl ?? null);
           else if (sent.status === "failed" || sent.status === "partial" || sent.status === "cancelled") await complete(c, "failed", sent.postRef, sent.status === "partial" ? "PARTIAL_PUBLISH" :
