@@ -231,6 +231,23 @@ test("private messages: admin start, member rules, neutral refusals, block, repo
     await sam.getByRole("button", { name: "Back to messages" }).click();
     await expect(sam.getByRole("heading", { name: "Messages", exact: true, level: 2 })).toBeFocused();
 
+    // A phone's way into Moderation: the community's menu, with a dot while something is open. A member gets neither.
+    await owner.setViewportSize({ width: 390, height: 844 });
+    await sam.goto(`/communities/${slug}/home`);
+    await sam.locator("[data-community-phone-header]").getByRole("button", { name: "Community menu", exact: true }).click();
+    await expect(sam.getByRole("dialog").getByRole("button", { name: /^Moderation/ })).toHaveCount(0);
+    await expect(sam.locator("[data-moderation-dot]")).toHaveCount(0);
+    await owner.goto(`/communities/${slug}/home`);
+    await expect(owner.locator("[data-moderation-dot]")).toBeVisible();
+    mkdirSync("audit-shots", { recursive: true });
+    await expect(async () => {
+      await owner.getByRole("button", { name: "Menu, something to review" }).click({ timeout: 2_000 });
+      await expect(owner.getByRole("dialog").getByRole("button", { name: /Moderation.*1 to review/ })).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
+    await owner.screenshot({ path: "audit-shots/community-dm-menu-390.png" });
+    await owner.getByRole("dialog").getByRole("button", { name: /^Moderation/ }).click();
+    await expect(owner).toHaveURL(new RegExp(`/communities/${slug}/moderation$`));
+
     // The hosts' side: the reported message is listed without its words, opening it shows what was kept, and a mute ends the report.
     mkdirSync("audit-shots", { recursive: true });
     await owner.setViewportSize({ width: 1440, height: 900 });

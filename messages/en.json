@@ -17709,7 +17709,9 @@
       "calendarSync": "Calendar sync",
       "activity": "Activity",
       "activityUnread": "{count, plural, one {# new} other {# new}}",
-      "profile": "Member profile"
+      "profile": "Member profile",
+      "moderation": "Moderation",
+      "toReview": "{count} to review"
     },
     "notifyOn": "Announcements and replies",
     "notifyOff": "Off",
@@ -17913,7 +17915,8 @@
       "noneFound": "Try another name.",
       "none": "Start one with the New button."
     },
-    "manageCommunity": "Manage community"
+    "manageCommunity": "Manage community",
+    "menuToReview": "Menu, something to review"
   },
   "PublicMinistry": {
     "linkCopied": "Link copied",

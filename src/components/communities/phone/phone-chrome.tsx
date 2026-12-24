@@ -26,7 +26,7 @@ import type { CommunityPhone } from "@/server/community-phone";
 export type SheetName = "menu" | "members" | "rules" | "invite" | "notifications" | "activity" | "search" | "manage" | `profile:${string}` | `product:${string}`;
 export type PhoneConfig = CommunityPhone & {
   slug: string; name: string; base: string; chat: boolean; events: boolean; link?: string; invite: boolean; canLeave: boolean; canManage: boolean; canSetUp: boolean;
-  back: { href: string; label: string }; chatBadge: number; messagesBadge: number; notifications?: { unread: number; prefs: NotificationPrefs };
+  back: { href: string; label: string }; chatBadge: number; messagesBadge: number; /** Hosts: open reports and held items (null for everyone else). */ moderation: number | null; notifications?: { unread: number; prefs: NotificationPrefs };
 };
 type Context = PhoneConfig & { open: (sheet: SheetName) => void };
 const PhoneContext = React.createContext<Context | null>(null);
@@ -71,7 +71,7 @@ export function PhoneHeader({ section }: { section: string | null }) {
       </button>
       <PhoneHeaderActions>
         <button type="button" className="cp-btn cp-icon" aria-label={t("search")} onClick={() => phone.open("search")}><Ic name="search" /></button>
-        <button type="button" className="cp-btn cp-icon" aria-label={t("menu")} onClick={() => phone.open("menu")}><Ic name="more" /></button>
+        <button type="button" className="cp-btn cp-icon relative" aria-label={phone.moderation ? t("menuToReview") : t("menu")} onClick={() => phone.open("menu")}><Ic name="more" />{!!phone.moderation && <span className="cp-dot" aria-hidden="true" data-moderation-dot="" />}</button>
       </PhoneHeaderActions>
     </div>
     {onHome && <nav className="cp-topTabs" aria-label={t("tabsLabel")}>
@@ -186,6 +186,7 @@ function Sheets({ phone, sheet, setSheet: setSheetRaw }: { phone: Context; sheet
       {(invites.on || phone.link) && <Row icon="link" title={t("sheet.invite")} onClick={() => setSheet("invite")} />}
       {prefs && <Row icon="forum" title={t("sheet.activity")} desc={phone.notifications?.unread ? t("sheet.activityUnread", { count: phone.notifications.unread }) : undefined} onClick={() => setSheet("activity")} />}
       {prefs && <Row icon="bell" title={t("sheet.notifications")} desc={notificationsOn ? t("notifyOn") : t("notifyOff")} onClick={() => setSheet("notifications")} />}
+      {phone.moderation !== null && <Row icon="shield" title={t("sheet.moderation")} desc={phone.moderation ? t("sheet.toReview", { count: phone.moderation }) : undefined} onClick={() => go(`${phone.base}/moderation`)} />}
       <Row icon="forum" title={x("answers")} onClick={() => go(`/communities/${encodeURIComponent(phone.slug)}/answers`)} />
       {phone.canManage && <Row icon="edit" title={t("manageProducts")} desc={t("hostControls")} onClick={() => setSheet("manage")} />}
       {phone.canSetUp && <Row icon="edit" title={t("manageCommunity")} onClick={() => go(`/account/communities/manage/${encodeURIComponent(phone.slug)}`)} />}
