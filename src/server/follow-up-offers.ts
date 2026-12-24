@@ -17,7 +17,7 @@ import { withTenant, withUser } from "./tenancy";
 // here with the asker's own access, so nobody can offer what they cannot see.
 export type FollowUpOfferKind = typeof followUpOfferKinds[number];
 export type FollowUpOfferTarget = { kind: FollowUpOfferKind; id: string; title: string };
-export type FollowUpOffer = { id: string; kind: FollowUpOfferKind; targetId: string; title: string; status: "waiting" | "yes" | "no" | "withdrawn" };
+export type FollowUpOffer = { id: string; kind: FollowUpOfferKind; targetId: string; title: string; status: "waiting" | "yes" | "no" | "withdrawn" | "unavailable" };
 export type MinistryQuestion = { id: string; kind: FollowUpOfferKind; title: string; ministry: string };
 
 export const followUpOfferInput = z.strictObject({ kind: z.enum(followUpOfferKinds), targetId: uuidInput });
@@ -51,10 +51,10 @@ async function published(tx: Transaction, tenantId: string, only?: { kind: Follo
 export async function followUpOffers(db: Database, userId: string, workspace: string, caseId: string) {
   const id = uuidInput.parse(caseId), tenant = uuidInput.parse(workspace);
   return withTenant(db, userId, tenant, "followup:work", async (tx, tenantId) => {
-    const state = (await tx.execute<{ result: { canAsk: boolean; offers: FollowUpOffer[] } }>(sql`select public.followup_offers_for_case(${tenantId}::uuid, ${id}::uuid) as result`)).rows[0].result;
-    const asked = new Set(state.offers.map((offer) => `${offer.kind}:${offer.targetId}`));
+    const state = (await tx.execute<{ result: { canAsk: boolean; offers: FollowUpOffer[]; taken: string[] } }>(sql`select public.followup_offers_for_case(${tenantId}::uuid, ${id}::uuid) as result`)).rows[0].result;
+    const asked = new Set(state.taken);
     const targets = state.canAsk ? (await published(tx, tenantId)).filter((item) => !asked.has(`${item.kind}:${item.id}`)).map(({ kind, id: target, title }) => ({ kind, id: target, title })) : [];
-    return { ...state, targets };
+    return { canAsk: state.canAsk, offers: state.offers, targets };
   }).catch(followUpError);
 }
 

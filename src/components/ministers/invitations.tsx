@@ -88,7 +88,7 @@ export function InvitePanel({ base, ministerId, ministerName, serving }: { base:
       <Body item={latest} />
       {latest.status === "sent" && <Button type="button" variant="outline" className="min-h-11" onClick={() => void withdraw()}>{t("withdraw")}</Button>}
       {/* They agreed to talk; a role on a team is a second invitation, which staff sends and they accept. */}
-      {latest.status === "accepted" && serving && <Button type="button" className="min-h-11" data-invite-team="" onClick={() => setTeaming(true)}>{steps("inviteToTeam")}</Button>}
+      {latest.status === "accepted" && serving && <Button type="button" className="min-h-11 lg:self-start" data-invite-team="" onClick={() => setTeaming(true)}>{steps("inviteToTeam")}</Button>}
     </Card>}
     {latest?.status !== "sent" && <Button type="button" variant={latest ? "outline" : "default"} className="min-h-11 w-full lg:w-auto" onClick={() => { setProblem(""); setReview(false); setOpen(true); }}>
       <Send aria-hidden="true" />{t(latest ? "inviteAgain" : "invite")}</Button>}

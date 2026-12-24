@@ -5214,7 +5214,7 @@
     "campaignFilter": "Showing one project",
     "allCampaigns": "All projects",
     "plan": {
-      "title": "Next step",
+      "title": "Plan",
       "next": "Next action",
       "due": "Due date",
       "none": "Not set",
@@ -5226,7 +5226,7 @@
       }
     },
     "offer": {
-      "title": "Offer a next step",
+      "title": "Invite to something",
       "field": "Ask about",
       "choose": "Choose",
       "ask": "Ask",
@@ -5239,7 +5239,8 @@
         "waiting": "Waiting",
         "yes": "Yes",
         "no": "No",
-        "withdrawn": "Withdrawn"
+        "withdrawn": "Withdrawn",
+        "unavailable": "No longer available"
       }
     }
   },
@@ -19914,7 +19915,10 @@
       "plan": "Read the plan {title}?"
     },
     "yes": "Yes",
-    "no": "No"
+    "no": "No",
+    "title": "Questions for you",
+    "saidNo": "Answered no",
+    "undo": "Undo"
   },
   "NamesQuestion": {
     "question": "Does this name or show someone who didn't agree?",

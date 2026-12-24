@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import type { FollowUpCaseState, FollowUpNextAction } from "@/lib/follow-up-cases";
 import { caseReference, followUpTone, queueHref, type QueueTab } from "@/lib/follow-up-ui";
 
-export type QueueRow = { id: string; state: FollowUpCaseState; contactId: string; assigneeId: string | null; stateChangedAt: string; dueOn?: string | null; nextAction?: FollowUpNextAction | null };
+export type QueueRow = { id: string; state: FollowUpCaseState; contactId: string; assigneeId: string | null; stateChangedAt: string; name?: string; dueOn?: string | null; nextAction?: FollowUpNextAction | null };
 
 const link = "inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline lg:min-h-0";
 
@@ -33,6 +33,10 @@ export function FollowUpQueue({ tenantId, rows, tabs, state, campaign, nextCurso
   const assignee = (id: string | null) => id === null ? t("unassigned") : id === currentUserId ? t("you") : names.get(id) ?? t("anotherMember");
   // "Call, Dec 28": a plain day, so it is printed as that day wherever the reader is.
   const planned = (row: QueueRow) => [row.nextAction ? t(`plan.actions.${row.nextAction}`) : "", row.dueOn ? format.dateTime(new Date(`${row.dueOn}T12:00:00Z`), { month: "short", day: "numeric", timeZone: "UTC" }) : ""].filter(Boolean).join(", ");
+  // The person's name with the case code small under it; only the code for someone who may not open the contact.
+  const titled = (row: QueueRow) => { const code = t("caseNumber", { reference: caseReference(row.id) });
+    return row.name ? <><span className="block truncate">{row.name}</span><span className="block truncate text-xs font-normal text-muted-foreground">{code}</span></> : <span className="block truncate">{code}</span>; };
+  const label = (row: QueueRow) => [row.name, t("caseNumber", { reference: caseReference(row.id) })].filter(Boolean).join(", ");
   const columns: DataTableColumn[] = [
     { id: "case", header: t("columns.case"), card: "title" },
     { id: "state", header: t("columns.state") },
@@ -41,8 +45,8 @@ export function FollowUpQueue({ tenantId, rows, tabs, state, campaign, nextCurso
     { id: "next", header: t("plan.title"), showFrom: "@lg" },
     { id: "updated", header: t("columns.updated"), showFrom: "@lg" },
   ];
-  const tableRows: DataTableRow[] = rows.map((row) => ({ id: row.id, label: t("caseNumber", { reference: caseReference(row.id) }), cells: {
-    case: <Link className={link} href={`${base}/${row.id}`}>{t("caseNumber", { reference: caseReference(row.id) })}</Link>,
+  const tableRows: DataTableRow[] = rows.map((row) => ({ id: row.id, label: label(row), cells: {
+    case: <Link className={link} href={`${base}/${row.id}`}><span className="min-w-0">{titled(row)}</span></Link>,
     state: <StatusBadge tone={followUpTone(row.state)} label={t(`states.${row.state}`)} dot />,
     contact: <Link className={link} href={`/workspaces/${tenantId}/crm/people/${row.contactId}`}>{t("openContact")}</Link>,
     assignee: assignee(row.assigneeId),
@@ -62,12 +66,13 @@ export function FollowUpQueue({ tenantId, rows, tabs, state, campaign, nextCurso
   // case with its state and owner and the date. No completion checkbox: a case closes through its own reviewed state moves on the case page.
   const chips = tabs.map((value) => ({ id: value, label: t(value === "all" ? "tabs.all" : `states.${value}`), active: state === value, href: queueHref(base, { state: value, campaign }) }));
   const phone = <div {...phoneListFlat} data-density="compact" className="hidden space-y-3 phone-list:block">
-    <div {...phoneListSlot("chips")}><ChipRow label={t("filterByState")} labelHidden className="mx-0 px-0" chips={chips} /></div>
+    {/* No search on this list: the state chips take its place, so the header's button shares their row. */}
+    <div {...phoneListSlot("lead")} className="min-w-0"><ChipRow label={t("filterByState")} labelHidden className="mx-0 px-0" chips={chips} /></div>
     <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground">{nextCursor ? ministry("followUpCountMore", { count: rows.length }) : ministry("followUpCount", { count: rows.length })}</p>
     {rows.length ? <ul aria-label={t("queueLabel")} className="divide-y" data-phone-rows data-follow-up-rows="">{rows.map((row) => <li key={row.id}>
       {/* The link is named by the case number alone (as on desktop); the owner, date and state are its description. */}
-      <Link href={`${base}/${row.id}`} aria-label={t("caseNumber", { reference: caseReference(row.id) })} aria-describedby={`case-${row.id}-owner case-${row.id}-date case-${row.id}-state`} className="flex min-h-16 items-center gap-3 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <span className="min-w-0 flex-1 space-y-0.5"><span className="block truncate text-sm font-medium">{t("caseNumber", { reference: caseReference(row.id) })}</span>
+      <Link href={`${base}/${row.id}`} aria-label={label(row)} aria-describedby={`case-${row.id}-owner case-${row.id}-date case-${row.id}-state`} className="flex min-h-16 items-center gap-3 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        <span className="min-w-0 flex-1 space-y-0.5"><span className="block text-sm font-medium">{titled(row)}</span>
           <span id={`case-${row.id}-owner`} className="block truncate text-xs text-muted-foreground">{[assignee(row.assigneeId), planned(row)].filter(Boolean).join(" · ")}</span>
           <span className="flex items-center gap-1 text-xs text-muted-foreground"><CalendarDays aria-hidden="true" className="size-3.5" /><time id={`case-${row.id}-date`} dateTime={row.stateChangedAt}>{format.dateTime(new Date(row.stateChangedAt), "date")}</time></span></span>
         <span id={`case-${row.id}-state`} className="contents"><StatusBadge tone={followUpTone(row.state)} label={t(`states.${row.state}`)} dot /></span>

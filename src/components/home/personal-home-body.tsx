@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Bookmark, BookMarked, Plus, SlidersHorizontal, ChevronRight } from "lucide-react";
+import { Bookmark, BookMarked, MessageCircleQuestion, Plus, SlidersHorizontal, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useCustomizeHomeRequest } from "./customize-home-event";
 import { nameInitials } from "@/lib/personal-home";
@@ -12,6 +12,7 @@ import type { VerseOfTheDay } from "@/lib/bible/verse-of-the-day";
 import type { PersonalAppId, PersonalGroupId } from "@/lib/phone-apps";
 import { PhoneSheet, PhoneSheetClose, PhoneSheetContent, PhoneSheetTrigger, PhoneSheetCheck, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { HomeGroup, HomeLine, HomeTile } from "./home-group";
+import { AppTile } from "@/components/phone-nav/app-dock";
 import { savePersonalHomePrefs, type PersonalPrefs } from "./home-prefs";
 import { WelcomeCard, type WelcomeStarts } from "./welcome-card";
 
@@ -112,7 +113,7 @@ export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavor
         {verse && <VerseCard verse={verse} />}
         {notSaved && <p role="alert" className="text-destructive text-sm">{t("couldNotSavePrefs")}</p>}
         {questions > 0 && <div data-home-questions="" className={cn("-mx-4 border-t border-[var(--hv-row-line)] px-[15px] py-1.5 lg:col-span-6 lg:py-3", card)}>
-          <HomeLine href="/account/notifications" title={t("questions")} subtitle={t("questionsWaiting", { count: questions })} left={<HomeTile app="churches" />} />
+          <HomeLine href="/account/notifications" title={t("questions")} subtitle={t("questionsWaiting", { count: questions })} left={<AppTile app={{ icon: MessageCircleQuestion, tone: "violet" }} />} />
         </div>}
         {(churchRow !== undefined || serving) && <div data-home-side={stacked ? "stacked" : "rows"} className={stacked ? "contents lg:col-span-2 lg:flex lg:flex-col lg:gap-4" : "contents lg:col-span-6 lg:flex lg:flex-col lg:gap-4"}>
         {churchRow !== undefined && <div data-home-church="" className={cn("-mx-4 border-t border-[var(--hv-row-line)] px-[15px] py-1.5 lg:flex lg:flex-1 lg:items-center lg:py-3", card)}>

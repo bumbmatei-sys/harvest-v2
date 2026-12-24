@@ -86,7 +86,7 @@ it("invites a minister who accepted onto a team by account, and only an invitati
   await expect(invite(member, accepted.id)).rejects.toMatchObject({ status: 404 });
   const { id } = await invite(pastor, accepted.id);
   const list = await listServingInvitations(f.db, pastor, church, team);
-  expect(list).toEqual([expect.objectContaining({ state: "pending", name: "iq-listed" })]);
+  expect(list).toEqual([expect.objectContaining({ state: "pending", name: "Listed Person" })]);
   expect(JSON.stringify(list)).not.toContain("example.invalid");
   expect((await servingMine(f.db, listed)).invitations).toEqual([expect.objectContaining({ id, team: "Teaching team" })]);
   expect((await f.admin.query("select count(*)::int as n from volunteers where tenant_id = $1", [church])).rows[0].n).toBe(0);

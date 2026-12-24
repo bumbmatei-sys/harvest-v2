@@ -12,7 +12,7 @@ import { useRequest } from "@/hooks/use-request";
 import type { FollowUpOffer, FollowUpOfferTarget } from "@/server/follow-up-offers";
 
 const kinds = ["community", "course", "plan"] as const;
-const tones = { waiting: "info", yes: "success", no: "neutral", withdrawn: "neutral" } as const;
+const tones = { waiting: "info", yes: "success", no: "neutral", withdrawn: "neutral", unavailable: "warning" } as const;
 
 export function FollowUpOfferCard({ tenantId, caseId, canAsk, offers, targets }: { tenantId: string; caseId: string; canAsk: boolean; offers: FollowUpOffer[]; targets: FollowUpOfferTarget[] }) {
   const t = useTranslations("FollowUp.offer"), request = useRequest(), router = useRouter();

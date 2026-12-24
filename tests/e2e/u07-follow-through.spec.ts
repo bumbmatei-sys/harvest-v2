@@ -129,8 +129,17 @@ for (const scheme of ["light", "dark"] as const) {
     await person.setViewportSize({ width: 1440, height: 900 });
     await person.screenshot({ path: `${dir}/u07-offer-person-1440-${scheme}.png` });
     await person.setViewportSize({ width: 390, height: 844 });
+    // While a question waits the list never says all is read.
+    await expect(person.getByText("You're all caught up")).toHaveCount(0);
+    const answered = () => person.waitForResponse((response) => response.url().endsWith("/api/account/ministry-questions"));
     await questions.getByRole("listitem").filter({ hasText: "Young Adults" }).getByRole("button", { name: "No", exact: true }).click();
     await expect(questions).not.toContainText("Young Adults");
+    // Taken back in time, nothing was said.
+    await person.getByRole("button", { name: "Undo" }).click();
+    await expect(questions).toContainText("Young Adults");
+    const sent = answered();
+    await questions.getByRole("listitem").filter({ hasText: "Young Adults" }).getByRole("button", { name: "No", exact: true }).click();
+    expect((await sent).ok()).toBe(true);
     await questions.getByRole("button", { name: "Yes", exact: true }).click();
     await expect(person).toHaveURL(/\/communities\/morning-fellowship-/);
 
