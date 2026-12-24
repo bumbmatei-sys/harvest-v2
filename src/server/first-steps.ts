@@ -2,9 +2,10 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
 import { ministryFirstSteps, workspaces } from "../db/schema";
-import { firstStepIds, stepPaths, type StepId } from "../lib/first-steps";
+import { firstStepIds, stepNeeds, stepPaths, type StepId } from "../lib/first-steps";
 import { goalIds, type GoalId } from "../lib/first-run";
-import { AccessError } from "./permissions";
+import { AccessError, can } from "./permissions";
+import type { NavFeature } from "../lib/navigation";
 import { message } from "../i18n/messages";
 import { withTenant } from "./tenancy";
 
@@ -15,9 +16,9 @@ const manages = (role: string) => role === "owner" || role === "admin";
 
 /**
  * The card for an owner or admin of a ministry made at the start (0348): null for anyone else, for ministries from before (no row), when hidden and when every
- * step is done. The ticks are one query over the ministry's own records; nothing is stored.
+ * step is done. The ticks are one query over the ministry's own records; nothing is stored. `features` are the areas switched on here (all, when not given).
  */
-export function firstSteps(db: Database, userId: string, workspace: string): Promise<FirstSteps | null> {
+export function firstSteps(db: Database, userId: string, workspace: string, features?: readonly NavFeature[]): Promise<FirstSteps | null> {
   return withTenant(db, userId, uuid.parse(workspace), "workspace:read", async (tx, tenantId, role) => {
     if (!manages(role)) return null;
     const [row] = await tx.select({ goal: ministryFirstSteps.goal, hiddenAt: ministryFirstSteps.hiddenAt, audience: workspaces.audience })
@@ -39,8 +40,12 @@ export function firstSteps(db: Database, userId: string, workspace: string): Pro
       public.ministry_plan_count(${tenantId}::uuid, 'communityMembers') > 1 as "invite",
       ${exists("bio_pages", " and status = 'published'")} as "page",
       ${exists("catalog_items", " and kind = 'course'")} as "course",
-      ${exists("newsletter_campaigns")} as "partners"`)).rows;
-    const steps = firstStepIds(row.goal, row.audience).map((id) => ({ id, done: Boolean(done?.[id]), href: `/workspaces/${tenantId}/${stepPaths[id]}` }));
+      ${exists("newsletter_campaigns")} as "partners",
+      ${exists("ministry_locations", " and (jsonb_array_length(service_times) > 0 or jsonb_array_length(services) > 0)")} or ${exists("ministry_profile_fields", " and field = 'serviceTimes'")} as "times",
+      ${exists("campaigns")} as "project",
+      ${exists("campaigns", " and type = 'mission_trip'")} as "trip"`)).rows;
+    const open = (id: StepId) => { const { permission, feature } = stepNeeds[id]; return can(role, permission) && (!feature || !features || features.includes(feature)); };
+    const steps = firstStepIds(row.goal, row.audience, open).map((id) => ({ id, done: Boolean(done?.[id]), href: `/workspaces/${tenantId}/${stepPaths[id]}` }));
     return steps.every((step) => step.done) ? null : { goal: row.goal, steps };
   });
 }

@@ -8,6 +8,7 @@ import { firstSteps, firstStepsHidden, changeFirstSteps } from "../../src/server
 import { getPlanWish, setPlanWish } from "../../src/server/plan-wishes";
 import { saveOnboarding, skipOnboarding } from "../../src/server/account-profile";
 import { personalFirstSteps, personalFirstStepsHidden, setPersonalFirstStepsHidden } from "../../src/server/personal-first-steps";
+import { createCampaign } from "../../src/server/campaigns";
 import { deleteMyAccount } from "../../src/server/account-deletion";
 import { resumeSteps, wishIntervals, wishPlans } from "../../src/lib/onboarding-store";
 import { planIds } from "../../src/lib/plan-catalog";
@@ -95,7 +96,7 @@ it("shows first steps to the ministry's owner and admins only, and hides them fo
   // Either may change the goal; the list follows it. Only the known goals are accepted, one change at a time.
   const before = (await firstSteps(f.db, "ana", tenant))!.goal!;
   await changeFirstSteps(f.db, "ben", tenant, { goal: "events" });
-  expect((await firstSteps(f.db, "ana", tenant))?.steps.map((step) => step.id)).toEqual(["event", "people", "share", "team"]);
+  expect((await firstSteps(f.db, "ana", tenant))?.steps.map((step) => step.id)).toEqual(["event", "times", "people", "share"]);
   await expect(changeFirstSteps(f.db, "ana", tenant, { goal: "other" })).rejects.toThrow();
   await expect(changeFirstSteps(f.db, "ana", tenant, { goal: "events", hidden: true })).rejects.toThrow();
   await changeFirstSteps(f.db, "ana", tenant, { goal: before });
@@ -112,10 +113,20 @@ it("ticks each step from the ministry's own records, as an admin who belongs to 
   const done = async () => Object.fromEntries((await firstSteps(f.db, "ben", tenant))!.steps.map((step) => [step.id, step.done]));
   const goals = [...goalIds, null];
   const seen: Record<string, boolean> = {};
-  for (const goal of goals) {
-    await f.admin.query("update ministry_first_steps set goal = $2 where tenant_id = $1", [tenant, goal]);
-    Object.assign(seen, await done());
+  // Every type and goal: each step's tick is asked as that admin, without a refusal.
+  const type = (await f.admin.query("select audience from workspaces where tenant_id = $1", [tenant])).rows[0].audience as string | null;
+  for (const audience of [...audiences, null]) {
+    await f.admin.query("update workspaces set audience = $2 where tenant_id = $1", [tenant, audience]);
+    for (const goal of goals) {
+      await f.admin.query("update ministry_first_steps set goal = $2 where tenant_id = $1", [tenant, goal]);
+      Object.assign(seen, await done());
+    }
   }
+  await f.admin.query("update workspaces set audience = $2 where tenant_id = $1", [tenant, type]);
+  // A closed area is left out and replaced; four stay.
+  const closed = await firstSteps(f.db, "ben", tenant, []);
+  expect(closed!.steps).toHaveLength(4);
+  expect(closed!.steps.map((step) => step.id).filter((id) => ["event", "share", "ways", "gift", "receipt", "community", "post", "invite", "page", "course", "partners"].includes(id))).toEqual([]);
   // Every step of every goal can be asked without a refusal, and starts open except the team (two were added above).
   expect(Object.entries(seen).filter(([, value]) => value).map(([id]) => id)).toEqual(["team"]);
   await f.admin.query("update ministry_first_steps set goal = 'events' where tenant_id = $1", [tenant]);
@@ -124,6 +135,21 @@ it("ticks each step from the ministry's own records, as an admin who belongs to 
   expect((await done()).share).toBe(false);
   await f.admin.query("update events set status = 'published', published_at = now() where tenant_id = $1", [tenant]);
   expect((await done()).share).toBe(true);
+  // What was done stays ticked when the goal or the type changes.
+  await f.admin.query("update ministry_first_steps set goal = 'connect' where tenant_id = $1", [tenant]);
+  expect((await done()).times).toBe(false);
+  await f.admin.query("insert into ministry_profiles(tenant_id) values ($1) on conflict do nothing", [tenant]);
+  await f.admin.query("insert into ministry_locations(tenant_id,name,address1,city,country,service_times) values ($1,'Main','1 Road','Lisbon','PT','[\"Sunday 10:00\"]')", [tenant]);
+  expect((await done()).times).toBe(true);
+  await f.admin.query("update workspaces set audience = 'evangelist_missionary' where tenant_id = $1", [tenant]);
+  expect((await done()).trip).toBe(false);
+  const trip = await createCampaign(f.db, "ana", tenant, { name: "Trip", type: "mission_trip" }, "first-steps-trip");
+  expect(trip).toBeTruthy();
+  expect((await done()).trip).toBe(true);
+  await f.admin.query("update ministry_first_steps set goal = 'events' where tenant_id = $1", [tenant]);
+  expect((await done()).trip).toBe(true);
+  await f.admin.query("update workspaces set audience = $2 where tenant_id = $1", [tenant, type]);
+  expect((await done()).event).toBe(true);
 });
 
 it("lets only the owner say 'Tell me when it opens' for an existing ministry, and take it back", async () => {

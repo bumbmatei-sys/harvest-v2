@@ -76,7 +76,7 @@ export default async function MinistryHomePage({ params, searchParams }: { param
   const session = await pageSession(), { tenantId } = await params;
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
   const denied = (error: unknown) => { if (error instanceof AccessError) return null; throw error; };
-  const gettingStarted = await firstSteps(getDb(), session.user.id, tenantId).catch(() => null);
+  const gettingStarted = await firstSteps(getDb(), session.user.id, tenantId, enabledNavFeatures()).catch(() => null);
   const words = await getTranslations("FirstSteps"), goalWords = await getTranslations("Onboarding");
   const firstCard = gettingStarted ? <FirstStepsCard seed={tenantId} variant="sea" saveUrl={`/api/workspaces/${tenantId}/first-steps`} doneTitle={words("ministry")}
     goals={{ title: words("changeGoal"), current: gettingStarted.goal, options: goalIds.map((id) => ({ id, label: goalWords(`goal.goals.${id}`) })) }}

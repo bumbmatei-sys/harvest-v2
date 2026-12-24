@@ -18443,6 +18443,18 @@
       "partners": {
         "title": "Write to your partners",
         "hint": "Your first newsletter"
+      },
+      "times": {
+        "title": "Add your service times",
+        "hint": "So people know when to come"
+      },
+      "project": {
+        "title": "Start your first project",
+        "hint": "Tasks and people in one place"
+      },
+      "trip": {
+        "title": "Plan your first trip",
+        "hint": "Team, budget and tasks"
       }
     },
     "personal": {

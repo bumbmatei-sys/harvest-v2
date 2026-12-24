@@ -470,6 +470,15 @@ test("answers left halfway are finished on another device; the new ministry show
     await second.page.screenshot({ path: `${shots}/first-steps-menu.png` });
     await second.page.getByRole("menuitemcheckbox", { name: "Organize church events" }).click();
     await expect(steps.locator('[data-first-step="event"]')).toBeVisible();
+    // A church's own step, and the trip link: the type is shown as chosen and nothing is made by opening it.
+    await expect(steps.locator('[data-first-step="times"]')).toBeVisible();
+    const writes: string[] = [];
+    second.page.on("request", (request) => { if (request.method() === "POST" && request.url().includes("/campaigns")) writes.push(request.url()); });
+    await second.page.goto(`/workspaces/${tenant}/campaigns/new?type=mission_trip`);
+    await expect(second.page.getByRole("radio", { checked: true })).toHaveCount(1);
+    await expect(second.page.getByRole("radio", { checked: true })).toContainText("Mission Trip");
+    expect(writes).toEqual([]);
+    await second.page.goto(`/workspaces/${tenant}/home`);
     await steps.getByRole("button", { name: "More" }).click();
     const hidden = second.page.waitForResponse((response) => response.url().endsWith("/first-steps") && response.request().method() === "PUT");
     await second.page.getByRole("menuitem", { name: "Hide First steps" }).click();
