@@ -1,6 +1,7 @@
 /** Derived from Shadcn UI Kit item tables19 (premium), registry retrieved 2026-12-17, approved 2026-11-16 (People screen layout). Local changes: docs/ui-sources.md. */
 "use client";
 import { useTranslations } from "next-intl";
+import { useNarrow } from "@/components/phone-nav/narrow";
 import type { ContactKind } from "@/lib/contact-kinds";
 import { useRef, useState } from "react";
 import { ArrowDown, ArrowDownUp, ArrowUp, Check, Search, Star, X } from "lucide-react";
@@ -17,7 +18,6 @@ import { ListTabs, PeopleChips, ViewChips, ViewMenu, type ViewSummary } from "./
 import { isChipFilter, peopleChips, type PeopleTag } from "@/lib/people-chips";
 import { PhoneSheetClose, PhoneSheetCheck, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
-import { usePhoneList } from "@/hooks/use-phone-list";
 
 export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visibleColumns, related, views, currentView, modified, writable, searchLabel, searchPlaceholder, phoneSearchPlaceholder, sourceAccess = false, leading, peopleTags, peopleKinds, followUps, phoneCount }: {
   tenantId: string; objectType: ObjectType; fields: FieldMeta[]; sorts: { value: string; label: string }[]; sourceAccess?: boolean; /** A lens (newsletter Audience) puts its actions on the view bar line, right aligned; its filter then sits beside the search and Sort and Columns stay right. */ leading?: React.ReactNode;
@@ -28,7 +28,7 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
 }) {
   const t = useTranslations("Crm");
   const { state, navigate } = useListState();
-  const phoneList = usePhoneList();
+  const narrow = useNarrow();
   const [query, setQuery] = useState(state.q), [seen, setSeen] = useState(state.q);
   // Phones (below md): the search starts as an icon in the toolbar row and opens as a full-width field on the line below (it never squeezes).
   const [searchOpen, setSearchOpen] = useState(false);
@@ -87,7 +87,7 @@ export function ListToolbar({ tenantId, objectType, fields, sorts, columns, visi
         <label className="flex h-11 items-center lg:h-auto">
         <InputGroup className="h-8 border-transparent lg:h-9 bg-muted phone-list:h-auto phone-list:rounded-[12px] phone-list:border-border phone-list:bg-card">
           <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-          <InputGroupInput type="search" name="q" aria-label={searchLabel} ref={searchRef} onBlur={() => { if (!query) setSearchOpen(false); }} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={phoneList && phoneSearchPlaceholder ? phoneSearchPlaceholder : searchPlaceholder} maxLength={100} className="text-base md:text-xs lg:text-sm phone-list:h-11" />
+          <InputGroupInput type="search" name="q" aria-label={searchLabel} ref={searchRef} onBlur={() => { if (!query) setSearchOpen(false); }} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={narrow && phoneSearchPlaceholder ? phoneSearchPlaceholder : searchPlaceholder} maxLength={100} className="text-base md:text-xs lg:text-sm phone-list:h-11" />
           {query && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" aria-label={t("clearSearch")} onClick={() => { setQuery(""); navigate({ q: "" }); }}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
         </InputGroup>
         </label>

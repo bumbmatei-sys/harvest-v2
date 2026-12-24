@@ -1,5 +1,7 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/file-manager/page.tsx and app/dashboard/(auth)/apps/file-manager/components/file-manager.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
+import { useNarrow } from "@/components/phone-nav/narrow";
+import { useUnifiedMenu } from "@/components/phone-nav/unified-menu";
 import { useBackLayer } from "@/hooks/use-back-layer";
 import { useRemembered } from "@/hooks/use-remembered";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
@@ -147,7 +149,7 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled, initial
   const toggle = (id: string) => { setSelection((current) => toggleSource(current, id, sources.map((source) => source.id))); home(); };
 
   // The unified phone drops the "only ready files can be downloaded" line (the status column says it); the 25-file cap note stays, it is a constraint.
-  const unifiedPhone = useUnifiedPhone();
+  const unifiedPhone = useUnifiedPhone(), menu = useUnifiedMenu(), narrow = useNarrow();
   const [phoneView, setPhoneView] = useFilesPhoneView();
   // Below 1024px (where the table becomes rows); the desktop keeps the folder cards, table and storage card.
   const flatPhone = useIsMobile() && unifiedPhone;
@@ -208,9 +210,9 @@ export function FilesScreen({ tenantId, files, canUpload, officeEnabled, initial
     <div {...phoneListFlat} className="flex flex-wrap items-center gap-3">
       <div {...phoneListSlot("lead")} className="relative min-w-0 flex-1 sm:max-w-sm">
         <Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-        <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} maxLength={300} aria-label={t("search")} placeholder={unifiedPhone ? t("phoneSearch") : t("searchPlaceholder")} className="h-11 ps-10 lg:h-9 lg:ps-9" data-testid="files-search" />
+        <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} maxLength={300} aria-label={t("search")} placeholder={menu && narrow ? t("phoneSearch") : t("searchPlaceholder")} className="h-11 ps-10 lg:h-9 lg:ps-9" data-testid="files-search" />
       </div>
-      <div {...phoneListSlot("chips")} className="flex min-w-0 items-center gap-3 phone-list:block"><ChipRow label={t("views")} labelHidden className="mx-0 px-0" chips={flatPhone ? [...tool.chips, ...(nav ? [{ id: "folder", label: nav.path.at(-1)?.name ?? nav.source.name, icon: X, active: true, removable: true, testId: "tool-filter",
+      <div {...phoneListSlot("chips")} className="flex min-w-0 items-center gap-3 phone-list:block"><ChipRow label={t("views")} labelHidden className="mx-0 px-0" chips={menu && narrow ? [...tool.chips, ...(nav ? [{ id: "folder", label: nav.path.at(-1)?.name ?? nav.source.name, icon: X, active: true, removable: true, testId: "tool-filter",
         // One level up from a nested folder, else back to the list.
         onSelect: () => nav.path.length > 1 ? setNav({ source: nav.source, path: nav.path.slice(0, -1) }) : home() }] : [])] : [
         { id: "home", label: t("recent"), active: !explorer, onSelect: home },

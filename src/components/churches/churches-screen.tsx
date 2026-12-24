@@ -266,8 +266,8 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
     <InputGroupInput type="search" aria-label={t("search")} placeholder={t("searchPlaceholder")} value={text} maxLength={120} onChange={(event) => setText(event.target.value)} className="h-11" />
   </InputGroup>;
   // On a phone the same action is the last thing in the chip row, so one row stands before the first church.
-  const locateChip = <Button type="button" variant="outline" size="icon" className="size-11 rounded-full" aria-label={t("useLocation")} disabled={locating} onClick={() => void locate()}>
-    {locating ? <Spinner /> : <LocateFixed aria-hidden="true" />}</Button>;
+  const locateChip = <EarlyTap><Button type="button" variant="outline" size="icon" className="size-11 rounded-full" aria-label={t("useLocation")} disabled={locating} onClick={() => void locate()}>
+    {locating ? <Spinner /> : <LocateFixed aria-hidden="true" />}</Button></EarlyTap>;
   const locateButton = <EarlyTap><button type="button" className="flex min-h-11 shrink-0 items-center gap-2 self-start rounded-md px-1 text-sm font-medium text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50" disabled={locating} onClick={() => void locate()}>
     {locating ? <Spinner /> : <LocateFixed aria-hidden="true" className="size-4" />}{t("useLocation")}</button></EarlyTap>;
   const choices = view === "all" && inArea && <Button type="button" variant="outline" className="min-h-11" onClick={() => void narrow(chosen.current, radius)}>{t("showAll")}</Button>;
@@ -304,7 +304,7 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
         {km === null ? t("anyDistance") : distance(km, locale)}</DropdownMenuCheckboxItem>)}
     </DropdownMenuContent>
   </DropdownMenu>;
-  const chipRow = <ChipRow label={t("chipsLabel")} labelHidden chips={[...chips, filterChip]} end={<>{distanceChip}{view === "all" && !position && <span className="shrink-0 lg:hidden">{locateChip}</span>}</>} className="mx-0 px-0.5 py-1 -my-1 lg:flex-nowrap lg:gap-1" />;
+  const chipRow = <ChipRow label={t("chipsLabel")} labelHidden chips={[...chips, filterChip]} end={<>{distanceChip}{view === "all" && !position && <span className="shrink-0 lg:hidden">{locateChip}</span>}</>} className="mx-0 px-0.5 py-1 -my-1 max-sm:gap-x-0.5! max-sm:[&_[data-chip]]:px-2! max-lg:[&_[data-chip]]:min-w-11 lg:flex-nowrap lg:gap-1" />;
   // Names come from the browser; the list is only read once the panel is open.
   const languages = filtering ? languageCodes.map((code) => [code, languageName(code, locale)] as const).sort((a, b) => a[1].localeCompare(b[1], locale)) : [];
   const day = (value: number) => new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, value)));

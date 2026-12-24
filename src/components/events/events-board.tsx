@@ -1,8 +1,9 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/apps/calendar/components/agenda-view.tsx; code written for Harvest, no kit code copied. */
 "use client";
+import { useUnifiedMenu } from "@/components/phone-nav/unified-menu";
 import { useRemembered } from "@/hooks/use-remembered";
 import { usePhoneList } from "@/hooks/use-phone-list";
-import { useUnifiedPhone } from "@/hooks/use-unified-phone";
+import { useNarrow } from "@/components/phone-nav/narrow";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -41,7 +42,7 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
   const t = useTranslations("Events"), locale = useLocale(), router = useRouter();
   const [selected, setSelected] = useState<Date | null>(null), hydrated = useHydrated();
   const day = parseDate(date, new Date(now)), [query, setQuery] = useRemembered<string>("search", "");
-  const phoneList = usePhoneList(), unified = useUnifiedPhone(), [recent, setRecent] = useState(false);
+  const phoneList = usePhoneList(), menu = useUnifiedMenu(), unified = useNarrow() && menu, [recent, setRecent] = useState(false);
   // "all" is the unified phone's alone: until it is known to be one (and on desktop) the list is the upcoming one.
   const filter = phone?.filter === "all" ? (unified ? "all" : "upcoming") : phone?.filter ?? "upcoming", needle = query.trim().toLowerCase(), pastEvents = phone?.past;
   const events = useMemo(() => {
@@ -62,16 +63,18 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
       {joinParts([t("repeat.short", { frequency: event.series.frequency }), t("repeat.count", { count: event.series.dates })])}</p>}</li>;
   const switcher = <ChipRow label={t("viewLabel")} labelHidden className={cn("mx-0 px-0", phone && "phone-list:hidden")}
     chips={eventsViews.map((item) => ({ id: item, label: t(item === "calendar" ? "month" : item), active: view === item, href: href(item) }))} />;
+  // The chips say "All" from the first paint on a phone with the unified menu (the list below waits to know the width).
+  const picked = menu && phone?.filter === "all" ? "all" : filter;
   // Phone list header places (PhoneListHead): the search with the page's + and More, the chips, then the count line.
   const phoneHead = phone?.menu ? <div {...phoneListFlat} className="hidden phone-list:contents"><div {...phoneListSlot("lead")}>{phone.menu}</div></div> : phone && <div {...phoneListFlat} className="hidden phone-list:contents" data-density="compact">
     <div {...phoneListSlot("lead")} className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
       <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("searchPlaceholder")} className="min-h-11 rounded-[12px] border-border bg-card ps-9 dark:bg-card" /></div>
     {view === "list" && <div {...phoneListSlot("chips")}><ChipRow label={t("filtersLabel")} labelHidden className="mx-0 px-0"
-      chips={unified ? [
-        { id: "all", label: t("all"), active: filter === "all" && !recent, onSelect: () => { setRecent(false); if (filter !== "all") router.push(base); } },
+      chips={menu ? [
+        { id: "all", label: t("all"), active: picked === "all" && !recent, onSelect: () => { setRecent(false); if (picked !== "all") router.push(base); } },
         { id: "recent", label: t("recent"), active: recent, onSelect: () => setRecent(true) },
         // The filter picked from •••, so it is visible; All clears it.
-        ...(filter === "all" ? [] : [{ id: filter, label: t(`filters.${filter}`), active: true, removable: true, onSelect: () => router.push(base) }]),
+        ...(picked === "all" ? [] : [{ id: picked, label: t(`filters.${picked}`), active: true, removable: true, onSelect: () => router.push(base) }]),
       ] : eventsFilters.map((value) => ({ id: value, label: t(`filters.${value}`), active: filter === value, href: value === "upcoming" ? base : `${base}?filter=${value}` }))} /></div>}
     {view === "list" && <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: events.length })}</span></p>}
   </div>;
@@ -128,7 +131,7 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
     {switcher}
     {listFilters}
     {view === "list" ? (events.length === 0
-      ? phone ? (phoneList ? <div className="hidden phone-list:block">{phoneEmpty}</div>
+      ? phone ? (phoneList || unified ? <div className="hidden phone-list:block">{phoneEmpty}</div>
         : <div className="phone-list:hidden">{desktopEmpty}</div>)
         : desktopEmpty
       : useUnifiedRows ? <EventsPhoneRows events={events} detail={detail} now={now} label={t("title")} />
