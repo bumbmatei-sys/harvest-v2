@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 951 |
+| Explicit API methods | 954 |
 | Role matrix | 841 |
-| Not covered by ministry roles | 110 |
+| Not covered by ministry roles | 113 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -132,6 +132,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/ministers/[ministerId]` | GET | GET |
 | `/api/account/ministers/[ministerId]/photo` | GET | GET |
 | `/api/account/ministers/[ministerId]/report` | POST | POST |
+| `/api/account/ministry-address` | GET | — |
 | `/api/account/ministry-questions` | POST | POST |
 | `/api/account/notes` | GET, POST | GET, POST |
 | `/api/account/notifications` | GET, POST | GET, POST |
@@ -278,6 +279,8 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/discover/listings` | GET | — |
 | `/api/discover/reports` | POST | POST |
 | `/api/discover/saves` | POST, DELETE | POST, DELETE |
+| `/api/f/[slug]` | GET | — |
+| `/api/f/[slug]/submit` | POST | — |
 | `/api/feeds/communities/[file]` | GET | — |
 | `/api/feeds/social/[file]` | GET | — |
 | `/api/files/public/[tenantId]/[fileId]` | GET | — |
@@ -786,6 +789,7 @@ These methods follow the authorization contract listed in the table. The invento
 | Route | Methods | Reason |
 | --- | --- | --- |
 | `/api/account/email` | POST, PUT | The signed-in person's own address; fresh sign-in, a code to the new address. [Integration cases](../../tests/integration/account-email.test.ts) |
+| `/api/account/ministry-address` | GET | The signed-in person asks whether a public address is free for a ministry they are about to create; a yes or no, never who has it; rate limited; no ministry role applies. |
 | `/api/account/photo` | PUT, DELETE | The signed-in person's own photo only. [Integration cases](../../tests/integration/account-photo.test.ts) |
 | `/api/account/photo/[userId]` | GET | Served to the person and to people who share a ministry or community. [Integration cases](../../tests/integration/account-photo.test.ts) |
 | `/api/auth/[...all]` | GET, POST | Better Auth endpoint, session and origin policy |
@@ -817,6 +821,8 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/connect/rights` | POST | Signed subject capability |
 | `/api/discover` | GET | Public discovery |
 | `/api/discover/listings` | GET | Public discovery |
+| `/api/f/[slug]` | GET | Public hosted form (published only) |
+| `/api/f/[slug]/submit` | POST | Public hosted form submission |
 | `/api/feeds/communities/[file]` | GET | Private calendar addressed by a revocable bearer token |
 | `/api/feeds/social/[file]` | GET | Public feed file |
 | `/api/files/public/[tenantId]/[fileId]` | GET | Public file visibility |

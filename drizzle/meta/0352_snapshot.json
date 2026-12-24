@@ -1,6 +1,6 @@
 {
   "id": "f5958f4c-36ea-4fb3-bc89-fc8a969ad38d",
-  "prevId": "24f19f95-ff03-4b1a-b2b7-eb8303dfd42e",
+  "prevId": "3fcf733e-7e52-4112-9099-2de27e473400",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -37014,10 +37014,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "followup_case_next_action": {
-          "name": "followup_case_next_action",
-          "value": "\"followup_cases\".\"next_action\" in ('call', 'message', 'meet')"
-        },
         "followup_case_state": {
           "name": "followup_case_state",
           "value": "\"followup_cases\".\"state\" in ('requested', 'awaiting_assignment', 'assigned', 'attempted', 'no_response', 'connected', 'closed', 'withdrawn')"
@@ -37033,243 +37029,10 @@
         "followup_case_version": {
           "name": "followup_case_version",
           "value": "\"followup_cases\".\"version\" >= 1"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.followup_offers": {
-      "name": "followup_offers",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
         },
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "case_id": {
-          "name": "case_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "target_id": {
-          "name": "target_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "path": {
-          "name": "path",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ministry": {
-          "name": "ministry",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'waiting'"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "answered_at": {
-          "name": "answered_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "followup_offers_once": {
-          "name": "followup_offers_once",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "kind",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "target_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "followup_offers_case_idx": {
-          "name": "followup_offers_case_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "case_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "followup_offers_person_idx": {
-          "name": "followup_offers_person_idx",
-          "columns": [
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "followup_offers_user_id_users_id_fk": {
-          "name": "followup_offers_user_id_users_id_fk",
-          "tableFrom": "followup_offers",
-          "tableTo": "users",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "followup_offers_created_by_users_id_fk": {
-          "name": "followup_offers_created_by_users_id_fk",
-          "tableFrom": "followup_offers",
-          "tableTo": "users",
-          "columnsFrom": [
-            "created_by"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "followup_offers_case_fk": {
-          "name": "followup_offers_case_fk",
-          "tableFrom": "followup_offers",
-          "tableTo": "followup_cases",
-          "columnsFrom": [
-            "tenant_id",
-            "case_id"
-          ],
-          "columnsTo": [
-            "tenant_id",
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "followup_offers_tenant_id_id_pk": {
-          "name": "followup_offers_tenant_id_id_pk",
-          "columns": [
-            "tenant_id",
-            "id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "followup_offer_kind": {
-          "name": "followup_offer_kind",
-          "value": "\"followup_offers\".\"kind\" in ('community', 'course', 'plan')"
-        },
-        "followup_offer_status": {
-          "name": "followup_offer_status",
-          "value": "\"followup_offers\".\"status\" in ('waiting', 'yes', 'no', 'withdrawn')"
-        },
-        "followup_offer_text": {
-          "name": "followup_offer_text",
-          "value": "length(\"followup_offers\".\"title\") between 1 and 200 and length(\"followup_offers\".\"ministry\") between 1 and 200"
-        },
-        "followup_offer_path": {
-          "name": "followup_offer_path",
-          "value": "\"followup_offers\".\"path\" ~ '^/(communities|courses|bible/plans)/[a-z0-9/-]+$'"
+        "followup_case_next_action": {
+          "name": "followup_case_next_action",
+          "value": "\"followup_cases\".\"next_action\" in ('call', 'message', 'meet')"
         }
       },
       "isRLSEnabled": false
@@ -59517,6 +59280,243 @@
         "workspace_audience": {
           "name": "workspace_audience",
           "value": "\"workspaces\".\"audience\" is null or \"workspaces\".\"audience\" in ('church', 'ministry_nonprofit', 'evangelist_missionary', 'creator')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.followup_offers": {
+      "name": "followup_offers",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "case_id": {
+          "name": "case_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "target_id": {
+          "name": "target_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "title": {
+          "name": "title",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "path": {
+          "name": "path",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ministry": {
+          "name": "ministry",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'waiting'"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "answered_at": {
+          "name": "answered_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "followup_offers_once": {
+          "name": "followup_offers_once",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "target_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "followup_offers_case_idx": {
+          "name": "followup_offers_case_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "case_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "followup_offers_person_idx": {
+          "name": "followup_offers_person_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "followup_offers_user_id_users_id_fk": {
+          "name": "followup_offers_user_id_users_id_fk",
+          "tableFrom": "followup_offers",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "followup_offers_created_by_users_id_fk": {
+          "name": "followup_offers_created_by_users_id_fk",
+          "tableFrom": "followup_offers",
+          "tableTo": "users",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "followup_offers_case_fk": {
+          "name": "followup_offers_case_fk",
+          "tableFrom": "followup_offers",
+          "tableTo": "followup_cases",
+          "columnsFrom": [
+            "tenant_id",
+            "case_id"
+          ],
+          "columnsTo": [
+            "tenant_id",
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "followup_offers_tenant_id_id_pk": {
+          "name": "followup_offers_tenant_id_id_pk",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "followup_offer_kind": {
+          "name": "followup_offer_kind",
+          "value": "\"followup_offers\".\"kind\" in ('community', 'course', 'plan')"
+        },
+        "followup_offer_status": {
+          "name": "followup_offer_status",
+          "value": "\"followup_offers\".\"status\" in ('waiting', 'yes', 'no', 'withdrawn')"
+        },
+        "followup_offer_text": {
+          "name": "followup_offer_text",
+          "value": "length(\"followup_offers\".\"title\") between 1 and 200 and length(\"followup_offers\".\"ministry\") between 1 and 200"
+        },
+        "followup_offer_path": {
+          "name": "followup_offer_path",
+          "value": "\"followup_offers\".\"path\" ~ '^/(communities|courses|bible/plans)/[a-z0-9/-]+$'"
         }
       },
       "isRLSEnabled": false

@@ -126,7 +126,7 @@ Approved for the CRM reports slice (`docs/acceptance/crm-reports.md`); they sett
 
 ## Provider, newsletter and activation follow-ups (founder, 23 Nov)
 
-- **Composio vs Zernio:** stay on Zernio for social, blog publishing and Office (mail, calendar, files). Composio may be added later only for the AI assistant's extra tools, behind approvals. Open question: whether Zernio counts mail, calendar and files connections as billable accounts (to confirm with Zernio before Office is enabled).
+- **Composio vs Zernio:** stay on Zernio for social, blog publishing and Office (mail, calendar, files). Composio may be added later only for the AI assistant's extra tools, behind approvals. Answered on 24 Dec 2026 from the provider's documentation: a Google or Microsoft account counts once, whichever of mail, calendar and files it grants. Decision and plan: [plans, prices and providers](2026-12-24-pricing-and-provider-strategy.md).
 - **Newsletter navigation naming (updated later 23 Nov, replaces the earlier "Emails" label):** the newsletter screens may be labelled "Campaigns", but only under Public > Newsletter, never in Operations. The Operations Campaigns module (the CRM/operations wizard that creates a crusade or evangelistic event) is separate. The Write and Send steps live in the shell's editing sidebar (shared EditorShell hosted mode), not in an in-page column.
 - **Email cover image:** later, together with image upload (images are https links only for now). Reuse the event cover picker pattern.
 - **Mailing address before sending:** before sending is ever enabled, the server must enforce a non-empty brand mailing address at review and at send. Until then the renderer prints "Mailing address not set".

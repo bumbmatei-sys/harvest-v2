@@ -25,8 +25,8 @@ The founder rejected app screenshots and drawn phone screens for the ministry, a
 - Computer: the same picture on the left with its landscape filling that half, the sheet's content on the right. The whole picture is always visible at 1024, 1280, 1440 and 1920 wide and 700 high: it gets smaller, never cut.
 
 ## Plan step
-- Free is chosen from the start and is the only plan that can be used. Starter, Professional and Organization say "Coming soon"; a tap opens what they contain, with "I want Starter". That keeps the wish only (the ministry stays on Free, nothing is charged) and Harvest tells the person in the app when the plan opens. It can be changed or taken back in Settings > Plan and usage.
-- **No prices** until the founder approves them for the public (`docs/prd/freemium-pricing-business-model.md` calls them a hypothesis). No payment form, no card, no trial countdown.
+- Free is chosen from the start and is the only plan that can be used. Starter, Pro and Max say "Coming soon"; a tap opens what they contain, with "I want Starter". That keeps the wish only (the ministry stays on Free, nothing is charged) and Harvest tells the person in the app when the plan opens. It can be changed or taken back in Settings > Plan and usage.
+- **Prices:** the founder approved the prices on 24 December (`docs/prd/freemium-pricing-business-model.md`, section 2) and wants them on the pricing screens. They come after the drawing with prices is approved; the page without prices stays until then. No payment form, no card, no trial countdown.
 - The lines come from `src/lib/plan-catalog.ts`, never typed in twice; a test compares them. Leave out a line when the feature is not there.
 - `changeMinistryPlan` is not called from here.
 

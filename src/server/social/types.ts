@@ -23,8 +23,8 @@ export type PublishRequest = {
   draftType?: DraftType;
   options?: PublishOptions;
   coverUrl?: string;
-  /** The posts after the first, published with it as one thread; the media go with the first post. Thread platforms only. */
-  thread?: readonly string[];
+  /** The posts after the first, published with it as one thread; `media` goes with the first post and each later post carries its own. Thread platforms only. */
+  thread?: readonly (string | { content: string; media: readonly MediaRef[] })[];
   /** Omitted means publish now. Harvest-owned scheduling always omits it. */
   scheduledFor?: Date;
 };

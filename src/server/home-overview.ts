@@ -70,7 +70,7 @@ export type MinistryHomeOverview = {
   /** A church's directory listing that waits for its yearly confirmation, or is hidden for want of it. Owners and admins only. */
   listing?: { hidden: boolean; since: string };
 };
-const focusLimit = 5, scheduleLimit = 30, communityLimit = 8, noticeLimit = 3;
+const focusLimit = 5, scheduleLimit = 30, communityLimit = 8;
 /** Weeks in a figure card's trend line. */
 export const trendWeeks = 12;
 const moveDay = (day: string, by: number) => new Date(Date.parse(`${day}T00:00:00Z`) + by * 86_400_000).toISOString().slice(0, 10);
@@ -186,7 +186,8 @@ export async function ministryHomeOverview(db: Database, actor: string, workspac
   }
   if (blocks.notifications) {
     const { items, unread } = await listNotifications(db, actor, tenantId);
-    home.notifications = { unread, items: items.slice(0, noticeLimit).map((item) => ({ id: item.id, kind: item.kind as OverviewNotification["kind"], taskId: item.taskId,
+    // Every one of the newest twenty: Home leaves out repeats of My work and then takes the newest few (lib/home-notices).
+    home.notifications = { unread, items: items.map((item) => ({ id: item.id, kind: item.kind as OverviewNotification["kind"], taskId: item.taskId,
       taskTitle: item.taskTitle, actorName: item.actorName, automatic: item.kind === "task_assigned" && item.actorUserId === null, createdAt: item.createdAt.toISOString(), unread: item.readAt === null })) };
   }
   return home;
