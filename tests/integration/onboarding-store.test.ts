@@ -6,6 +6,8 @@ import { createWorkspace } from "../../src/server/workspaces";
 import { clearResume, getResume, saveResume } from "../../src/server/onboarding-resume";
 import { firstSteps, firstStepsHidden, setFirstStepsHidden } from "../../src/server/first-steps";
 import { getPlanWish, setPlanWish } from "../../src/server/plan-wishes";
+import { saveOnboarding, skipOnboarding } from "../../src/server/account-profile";
+import { personalFirstSteps, personalFirstStepsHidden, setPersonalFirstStepsHidden } from "../../src/server/personal-first-steps";
 import { deleteMyAccount } from "../../src/server/account-deletion";
 import { resumeSteps, wishIntervals, wishPlans } from "../../src/lib/onboarding-store";
 import { planIds } from "../../src/lib/plan-catalog";
@@ -129,6 +131,29 @@ it("lets only the owner say 'Tell me when it opens' for an existing ministry, an
   await setPlanWish(f.db, "ana", tenant, { plan: null });
   expect(await count("plan_wishes")).toBe(0);
   await setPlanWish(f.db, "ana", tenant, { plan: "pro", interval: "year" });
+});
+
+it("gives the personal First steps to accounts that begin with the first run, never to older ones, and ticks them from real records", async () => {
+  for (const id of ["new-person", "skipper", "older"]) await f.admin.query("insert into users(id,name,email,email_verified) values ($1,$1,$2,true)", [id, `${id}@example.invalid`]);
+  // An account from before has its profile finished already: saving it again never brings the card.
+  await f.admin.query("insert into user_profiles(user_id, onboarding_completed_at) values ('older', now())");
+  await saveOnboarding(f.db, "older", { name: "Older", cityRegion: null });
+  expect(await personalFirstSteps(f.db, "older")).toBeNull();
+  await setPersonalFirstStepsHidden(f.db, "older", { hidden: false });
+  expect(await personalFirstSteps(f.db, "older")).toBeNull();
+  await skipOnboarding(f.db, "skipper");
+  expect(await personalFirstSteps(f.db, "skipper")).not.toBeNull();
+  await saveOnboarding(f.db, "new-person", { name: "New Person", cityRegion: "Lisbon" });
+  expect(await personalFirstSteps(f.db, "new-person")).toEqual({ city: "Lisbon", done: { plan: false, church: false, community: false } });
+  const tenant = (await f.admin.query("select tenant_id from workspaces where name = 'Grace Church'")).rows[0].tenant_id as string;
+  await f.admin.query("insert into church_follows(user_id, tenant_id) values ('new-person', $1)", [tenant]);
+  expect((await personalFirstSteps(f.db, "new-person"))!.done).toEqual({ plan: false, church: true, community: false });
+  await setPersonalFirstStepsHidden(f.db, "new-person", { hidden: true });
+  expect(await personalFirstSteps(f.db, "new-person")).toBeNull();
+  expect(await personalFirstStepsHidden(f.db, "new-person")).toBe(true);
+  // A later profile save does not undo the hiding.
+  await saveOnboarding(f.db, "new-person", { name: "New Person", cityRegion: null });
+  expect(await personalFirstStepsHidden(f.db, "new-person")).toBe(true);
 });
 
 it("'Download my data' has them; deleting the account removes the answers and detaches the wish", async () => {

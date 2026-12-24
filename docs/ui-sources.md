@@ -2175,3 +2175,5 @@ The plan page (`src/components/onboarding/plan-step.tsx`, founder's yes on 24 De
 Pricing screens (founder approval of 24 Dec 2026, `docs/design/reference/pricing`): the onboarding plan page and Settings > Plan and usage (`src/components/plan/plan-panel.tsx`, `plan-price.tsx`, `plan-lines.ts`) use the installed shadcn Card, Button, Badge, Progress and ToggleGroup. No kit code.
 
 The Month / Year switch of the pricing screens is drawn as one joined pill in the founder's approved drawing of 24 December 2026: the one named exception to the 22 December rule against joined option rows (`src/components/plan/plan-price.tsx`, listed in `tests/unit/option-rows.test.ts`).
+
+The personal first day (`/account/welcome`) reuses `FirstStepsCard` with the shared `CalmCover` (dusk); "Show First steps" is `src/components/home/show-first-steps.tsx` in the ministry and account settings. No kit code.

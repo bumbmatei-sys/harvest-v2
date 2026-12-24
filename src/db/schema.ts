@@ -41,6 +41,8 @@ export const userProfiles = pgTable("user_profiles", {
   personalCollapsedGroups: text("personal_collapsed_groups").array().notNull().default(sql`'{}'::text[]`),
   onboardingCompletedAt: timestamp("onboarding_completed_at", { withTimezone: true }),
   onboardingSkippedAt: timestamp("onboarding_skipped_at", { withTimezone: true }),
+  /** 0350: the personal Home's "First steps". Null for accounts from before it. */
+  firstSteps: text("first_steps").$type<"shown" | "hidden">(),
   communityCalendarHash: text("community_calendar_hash"),
   communityCalendarCreatedAt: timestamp("community_calendar_created_at", { withTimezone: true }),
   // Settings rework: the person's own photo, a small re-encoded WebP kept on the profile row so it is deleted and exported with it. The app role
@@ -50,6 +52,7 @@ export const userProfiles = pgTable("user_profiles", {
   photoHash: text("photo_hash"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("user_profiles_community_calendar_hash_idx").on(t.communityCalendarHash).where(sql`${t.communityCalendarHash} is not null`),
+  check("user_profile_first_steps", sql`${t.firstSteps} is null or ${t.firstSteps} in ('shown', 'hidden')`),
   check("user_profile_community_calendar", sql`(${t.communityCalendarHash} is null and ${t.communityCalendarCreatedAt} is null)
     or (${t.communityCalendarHash} is not null and ${t.communityCalendarCreatedAt} is not null and ${t.communityCalendarHash} ~ '^[0-9a-f]{64}$')`),
   check("user_profile_bio", sql`length(${t.bio}) between 1 and 500`),

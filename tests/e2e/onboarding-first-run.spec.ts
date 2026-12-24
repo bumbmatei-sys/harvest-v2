@@ -196,6 +196,25 @@ test("a person: welcome, the five pages, code, profile, then Home; back and relo
     await page.goto("/welcome", { waitUntil: "commit" });
     await expect(page).toHaveURL(/\/account\/welcome/);
     await expect(page.locator("[data-onboarding]")).toHaveCount(0);
+    // The first day: the next step with its picture and First steps; hidden with •••, brought back in Settings.
+    await page.goto("/account/welcome");
+    const card = page.locator("[data-first-steps]").filter({ visible: true });
+    await expect(card.locator("[data-next-step]")).toContainText("Choose a reading plan");
+    await expect(card).toContainText("Create your profile");
+    await expect(card.locator('[data-first-step="community"]')).toBeVisible();
+    await shot(page, "personal-first-day");
+    const hidden = page.waitForResponse((response) => response.url().endsWith("/api/account/first-steps") && response.request().method() === "PUT");
+    await card.getByRole("button", { name: "More" }).click();
+    await page.getByRole("menuitem", { name: "Hide First steps" }).click();
+    expect((await hidden).ok()).toBe(true);
+    await page.reload();
+    await expect(page.locator("[data-first-steps]")).toHaveCount(0);
+    await page.goto("/account/welcome?settings=account");
+    const back = page.waitForResponse((response) => response.url().endsWith("/api/account/first-steps") && response.request().method() === "PUT");
+    await page.getByRole("button", { name: "Show First steps" }).click();
+    expect((await back).ok()).toBe(true);
+    await page.goto("/account/welcome");
+    await expect(card).toBeVisible();
     // An old link to the earlier last page lands on a real one.
     await page.goto("/welcome/ready?goal=bible", { waitUntil: "commit" });
     await expect(page).toHaveURL(/\/account\/welcome/);

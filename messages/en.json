@@ -18443,6 +18443,22 @@
         "title": "Write to your partners",
         "hint": "Your first newsletter"
       }
+    },
+    "personal": {
+      "profile": "Create your profile",
+      "plan": {
+        "title": "Choose a reading plan",
+        "hint": "A few minutes a day"
+      },
+      "church": {
+        "title": "Find your church",
+        "hint": "Churches around you",
+        "near": "Near {city}"
+      },
+      "community": {
+        "title": "Join a community",
+        "hint": "Talk and pray together"
+      }
     }
   }
 }

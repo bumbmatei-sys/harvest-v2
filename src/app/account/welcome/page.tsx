@@ -1,5 +1,7 @@
 import { getResume } from "@/server/onboarding-resume";
 import { FinishSetupCard } from "@/components/home/finish-setup-card";
+import { FirstStepsCard } from "@/components/home/first-steps-card";
+import { personalFirstSteps } from "@/server/personal-first-steps";
 import Link from "next/link";
 import { clockLocale } from "@/server/clock-locale";
 import { Bookmark } from "lucide-react";
@@ -190,8 +192,20 @@ async function personalHome({userId,name,title,extras,hasExtras,phone,serving,de
   const model=resolveCompactPhone({mode:"personal",nav,search});
   const dock=personalApps(model,"/account/welcome",phone.apps),apps=[...dock.fixed,...dock.apps].filter((app)=>app.pinnable&&app.href).map((app)=>({id:app.id,label:shell(`phoneApps.${app.label}`),href:app.href!}));
   const favorites=(prefs.favorites??[...defaultPersonalFavorites]).filter((id)=>apps.some((app)=>app.id===id));
+  // The first days of a new account (the founder's drawing, "First day, personal"): the next step and First steps, above the rest of Home.
+  const starting=await personalFirstSteps(db,userId);
+  let startCard:React.ReactNode=null;
+  if(starting){
+    const words=await getTranslations("FirstSteps.personal");
+    const steps=[
+      ...(bibleScreensEnabled()?[{id:"plan",title:words("plan.title"),hint:words("plan.hint"),href:"/bible/plans",done:starting.done.plan}]:[]),
+      ...(phone.apps?.churches?[{id:"church",title:words("church.title"),hint:starting.city?words("church.near",{city:starting.city}):words("church.hint"),href:"/account/churches",done:starting.done.church}]:[]),
+      {id:"community",title:words("community.title"),hint:words("community.hint"),href:"/discover?type=community",done:starting.done.community},
+    ];
+    if(steps.some((step)=>!step.done))startCard=<div className="mb-4"><FirstStepsCard seed={userId} variant="dusk" saveUrl="/api/account/first-steps" doneTitle={words("profile")} steps={steps}/></div>;
+  }
   const body=<PersonalHomeBody owner={userId} verse={verse} groups={groups} favorites={favorites} collapsed={prefs.collapsedGroups} apps={apps} church={phone.apps?.churches?await myChurch(db,userId):undefined} serving={serving}/>;
-  if(!desktop)return <div data-personal-home="" data-unified-phone=""><HomeDashboard title={title} blocks={[{id:"home-body",on:"phone",node:body},...blocks.filter((block)=>block.id==="extras")]}/></div>;
+  if(!desktop)return <div data-personal-home="" data-unified-phone=""><HomeDashboard title={title} blocks={[{id:"home-body",on:"phone",node:<>{startCard}{body}</>},...blocks.filter((block)=>block.id==="extras")]}/></div>;
   // The greeting comes first in the page, so keyboard and screen reader order match what is seen.
   const hello=await getTranslations("PersonalHome");
   return <div data-personal-home="" data-unified-phone="" className="mx-auto flex w-full max-w-[1200px] flex-col gap-4">
@@ -199,7 +213,7 @@ async function personalHome({userId,name,title,extras,hasExtras,phone,serving,de
    <DesktopHomeHeader title={first?hello("greeting",{name:first}):hello("greetingNoName")} description={hello("greetingLine")}
     bellLabel={notices.unread?hello("bellUnread",{count:notices.unread}):hello("bell")} unread={notices.unread}/>
    {desktop.setup&&<div className="hidden lg:block">{desktop.setup}</div>}
-   <section data-home-block="home-body" className="min-w-0">{body}</section>
+   <section data-home-block="home-body" className="min-w-0">{startCard}{body}</section>
    {hasExtras&&<section data-home-block="extras" className="lg:hidden">{extras}</section>}
    {desktop.applies&&<div data-home-applies="" className="hidden flex-wrap gap-2 lg:flex">{desktop.applies}</div>}
   </div>;

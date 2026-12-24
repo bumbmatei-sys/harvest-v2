@@ -11,24 +11,25 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { Progress } from "@/components/ui/progress";
 import { useRequest } from "@/hooks/use-request";
-import type { StepId } from "@/lib/first-steps";
 import { notify } from "@/lib/toast";
 
-/** The next step, large, with one button, and the short list. The ministry itself is the first, done. ••• hides it for the ministry; Settings brings it back. */
-export function FirstStepsCard({ tenantId, steps }: { tenantId: string; steps: { id: StepId; done: boolean; href: string }[] }) {
+export type CardStep = { id: string; title: string; hint: string; href: string; done: boolean };
+
+/** The next step, large, with one button, and the short list. What brought the person here is the first, done. ••• hides it for the ministry; Settings brings it back. Ministry and personal Home. */
+export function FirstStepsCard({ seed, variant, saveUrl, doneTitle, steps }: { seed: string; variant: "sea" | "dusk"; /** Where hiding is saved. */ saveUrl: string; doneTitle: string; steps: CardStep[] }) {
   const t = useTranslations("FirstSteps"), request = useRequest(), [hidden, setHidden] = useState(false);
   if (hidden) return null;
   const next = steps.find((step) => !step.done)!, done = steps.filter((step) => step.done).length + 1, total = steps.length + 1;
   async function hide() {
     setHidden(true);
-    const result = await request(`/api/workspaces/${tenantId}/first-steps`, { method: "PUT", body: { hidden: true } });
+    const result = await request(saveUrl, { method: "PUT", body: { hidden: true } });
     if (!result.ok) { setHidden(false); notify.error(result.error); }
   }
   return <div className="space-y-3 max-lg:mb-1.5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0" data-first-steps="">
     <Card className="gap-0 overflow-hidden p-0 shadow-soft" data-next-step="">
-      <div className="h-[132px]"><CalmCover seed={tenantId} variant="sea" /></div>
+      <div className="h-[132px]"><CalmCover seed={seed} variant={variant} /></div>
       <CardContent className="flex items-center justify-between gap-3 px-4 py-3.5">
-        <div className="min-w-0"><p className="text-[17px] font-semibold tracking-tight">{t(`steps.${next.id}.title`)}</p><p className="text-sm text-muted-foreground">{t("next")}</p></div>
+        <div className="min-w-0"><p className="text-[17px] font-semibold tracking-tight">{next.title}</p><p className="text-sm text-muted-foreground">{t("next")}</p></div>
         <Button asChild data-round="" className="h-11 shrink-0 rounded-full px-6 text-[15px] font-semibold"><Link href={next.href} prefetch={false} data-first-step-start="">{t("start")}</Link></Button>
       </CardContent>
     </Card>
@@ -43,14 +44,14 @@ export function FirstStepsCard({ tenantId, steps }: { tenantId: string; steps: {
       </div>
       <Progress value={(done / total) * 100} aria-label={t("count", { done, total })} className="mb-1 [&>[data-slot=progress-indicator]]:rounded-full" />
       <ItemGroup className="gap-0 divide-y">
-        <Row done title={t("ministry")} />
-        {steps.map((step) => <Row key={step.id} done={step.done} title={t(`steps.${step.id}.title`)} hint={t(`steps.${step.id}.hint`)} href={step.done ? undefined : step.href} id={step.id} />)}
+        <Row done title={doneTitle} />
+        {steps.map((step) => <Row key={step.id} done={step.done} title={step.title} hint={step.hint} href={step.done ? undefined : step.href} id={step.id} />)}
       </ItemGroup>
     </CardContent></Card>
   </div>;
 }
 
-function Row({ done, title, hint, href, id }: { done?: boolean; title: string; hint?: string; href?: string; id?: StepId }) {
+function Row({ done, title, hint, href, id }: { done?: boolean; title: string; hint?: string; href?: string; id?: string }) {
   const t = useTranslations("FirstSteps");
   const body = <>
     <ItemMedia>{done ? <span className="grid size-7 place-items-center rounded-full bg-success text-background"><Check aria-hidden="true" className="size-4" /><span className="sr-only">{t("done")}</span></span>
