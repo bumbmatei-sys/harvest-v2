@@ -7,7 +7,7 @@ import { discoverAdmin } from "./helpers/discover";
 
 // The course page as drawn (docs/design/reference/learning): one tree for phone and computer. Synthetic data only. Pictures at double sharpness go
 // to COURSE_SHOTS.
-const shots = process.env.COURSE_SHOTS ?? "test-results/course-page-shots";
+const shots = process.env.COURSE_SHOTS ?? "audit-shots/course-page";
 
 test("a course page: facts, lessons without ids, teacher, one free action; a priced course has no price or buy button", async ({ page, browser }) => {
   test.setTimeout(600_000);
