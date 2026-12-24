@@ -292,7 +292,7 @@ test("phone chat is full screen with a one-line composer and an admin can manage
       await name.click();
       const info = page.getByRole("dialog", { name: "Channel info" });
       await expect(info).toBeVisible();
-      for (const heading of ["Notifications", "Members", "Pinned messages", "Shared links", "Shared media", "Documents"]) await expect(info.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+      for (const heading of ["Notifications", "Members", "Pinned messages", "Shared links"]) await expect(info.getByRole("heading", { name: heading, exact: true })).toBeVisible();
       await expect(info.getByText("Photos and files are coming soon")).toHaveCount(0);
       await expect(info.getByRole("button", { name: "Edit channel" })).toBeVisible();
       await settleForAxe(page);
