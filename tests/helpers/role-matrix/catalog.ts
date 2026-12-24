@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
 import {
   catalogItems, catalogLandings, catalogLessonAttachments, catalogLessons, catalogLevels, catalogReviews, catalogSections, readingPlans, readingPlanCoverFiles,
-  discoverControls, discoverListings,
+  discoverControls, discoverListings, workspaceAuthors,
 } from "@/db/schema";
 import { saveLanding, saveReview } from "@/server/catalog-landing";
 import { createReadingPlan } from "@/server/reading-plans";
@@ -103,6 +103,12 @@ export const catalogCases: MatrixCase<Records>[] = [...areaCases<Records>("/cata
       await saveReview(fixture.db, userId, row.slug, { rating: 5, body: "Synthetic learner review" });
       return { ...own(fixture, records), params: { itemId: row.id, userId }, body: { hidden: true } };
     },
+  },
+  { path: item + "/author", method: "GET", ...manage, denied: 403, prepare: own, foreign: otherItem,
+    verify: (text) => expect(JSON.parse(text)).toMatchObject({ chosen: null, own: { shown: false } }) },
+  {
+    path: item + "/author", method: "PUT", ...manage, denied: 403, tables: [catalogItems, workspaceAuthors],
+    prepare: async (fixture, records) => ({ ...own(fixture, records), params: { itemId: (await course(fixture)).id }, body: { authorUserId: null } }),
   },
   {
     path: item + "/progress", method: "GET", ...manage, prepare: own, foreign: otherItem,

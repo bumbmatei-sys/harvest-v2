@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 916 |
-| Role matrix | 807 |
-| Not covered by ministry roles | 109 |
+| Explicit API methods | 941 |
+| Role matrix | 831 |
+| Not covered by ministry roles | 110 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -103,6 +103,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | --- | --- | --- |
 | `/api/account/activity` | GET | GET |
 | `/api/account/activity/feed` | GET, POST | GET, POST |
+| `/api/account/authors` | GET, PUT | GET, PUT |
 | `/api/account/bible/saved` | GET, POST, DELETE | GET, POST, DELETE |
 | `/api/account/bible/saved/upload` | POST | POST |
 | `/api/account/calendar` | GET | GET |
@@ -160,6 +161,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/bible/versions` | GET | — |
 | `/api/campaign-invitations/accept` | POST | — |
 | `/api/catalog/[slug]` | GET | — |
+| `/api/catalog/[slug]/author-photo` | GET | — |
 | `/api/catalog/[slug]/content` | GET | — |
 | `/api/catalog/[slug]/cover` | GET | — |
 | `/api/catalog/[slug]/enrolment` | POST | — |
@@ -401,6 +403,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/campaigns/picker` | GET | GET |
 | `/api/workspaces/[tenantId]/catalog` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/catalog/[itemId]` | GET, PUT | GET, PUT |
+| `/api/workspaces/[tenantId]/catalog/[itemId]/author` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/catalog/[itemId]/cover` | GET | GET |
 | `/api/workspaces/[tenantId]/catalog/[itemId]/landing` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/catalog/[itemId]/landing/reviews/[userId]` | PUT | PUT |
@@ -787,6 +790,7 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/bible/versions` | GET | Public, published Bible text only |
 | `/api/campaign-invitations/accept` | POST | Recipient-bound invitation token |
 | `/api/catalog/[slug]` | GET | Public listing visibility and the signed-in learner's access |
+| `/api/catalog/[slug]/author-photo` | GET | Public listing visibility and the author's own yes to being shown |
 | `/api/catalog/[slug]/content` | GET | Learner enrolment and item availability |
 | `/api/catalog/[slug]/cover` | GET | Public listing visibility and private-item access |
 | `/api/catalog/[slug]/enrolment` | POST | Learner account and item availability |

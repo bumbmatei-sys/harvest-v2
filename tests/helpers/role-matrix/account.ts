@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
-import { accountExportRequests, activityReads, churchFollows, churchListingReports, communityPostSaves, homeChurches, inquiries, inquiryBlocks, ministerProfiles, personalBibleSaved, personalNotes, personalPins, personalPrayers, personalReadingPlans, personalReminders, personalSavedPlans, publicAddresses, eventNotices, userProfiles, users, workspaceMembers, workspaces, notificationMutes } from "@/db/schema";
+import { accountExportRequests, activityReads, churchFollows, churchListingReports, communityPostSaves, homeChurches, inquiries, inquiryBlocks, ministerProfiles, personalBibleSaved, personalNotes, personalPins, personalPrayers, personalReadingPlans, personalReminders, personalSavedPlans, publicAddresses, eventNotices, userProfiles, users, workspaceMembers, workspaces, notificationMutes, workspaceAuthors } from "@/db/schema";
 import { email, type Actor } from "./fixture";
 import { blankMinisterProfile } from "@/lib/minister-profile";
 import { seedMinister } from "./ministers";
-import type { MatrixCase } from "./cases";
+import { permit, type MatrixCase } from "./cases";
 
 type Ministries = { tenant: string; other: string };
 const account = { staff: [], allSignedIn: true, denied: 404 } as const;
@@ -102,6 +102,12 @@ export const accountCases: MatrixCase<Ministries>[] = [
     verify: text => expect(JSON.parse(text)).toEqual({ items: [] }) },
   { path: "/api/account/activity/feed", method: "POST", ...account, tables: [activityReads],
     verify: text => expect(JSON.parse(text)).toMatchObject({ readUntil: expect.any(String) }) },
+  // The person's own yes to being shown as an author; it is taken back per ministry, by someone who is in it.
+  { path: "/api/account/authors", method: "GET", ...account,
+    verify: text => expect(JSON.parse(text)).toEqual([]) },
+  { path: "/api/account/authors", method: "PUT", ...permit("workspace:read", 403), tables: [workspaceAuthors],
+    prepare: ({ people }) => ({ body: { tenantId: people.tenant } }),
+    verify: text => expect(JSON.parse(text)).toEqual([]) },
   { path: "/api/account/minister-profile", method: "GET", ...account,
     verify: text => expect(JSON.parse(text)).toEqual({ profile: null }) },
   { path: "/api/account/minister-profile", method: "PUT", ...account, tables: [ministerProfiles],

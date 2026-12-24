@@ -24,8 +24,11 @@ ALTER TABLE public.notification_mutes ENABLE ROW LEVEL SECURITY;--> statement-br
 ALTER TABLE public.notification_mutes FORCE ROW LEVEL SECURITY;--> statement-breakpoint
 REVOKE ALL ON public.notification_mutes FROM PUBLIC, harvest_app;--> statement-breakpoint
 GRANT SELECT, INSERT, DELETE ON public.notification_mutes TO harvest_app;--> statement-breakpoint
+-- A row for a ministry is written only by one of its members; what is stored stays readable and removable by its own person.
 CREATE POLICY notification_mutes_own ON public.notification_mutes TO harvest_app
-  USING (user_id = nullif(current_setting('app.user_id', true), '')) WITH CHECK (user_id = nullif(current_setting('app.user_id', true), ''));--> statement-breakpoint
+  USING (user_id = nullif(current_setting('app.user_id', true), ''))
+  WITH CHECK (user_id = nullif(current_setting('app.user_id', true), '') AND (tenant_id IS NULL
+    OR EXISTS (SELECT FROM public.workspace_members m WHERE m.tenant_id = notification_mutes.tenant_id AND m.user_id = notification_mutes.user_id)));--> statement-breakpoint
 SELECT public.account_guard_table('public.notification_mutes', 'user_id');--> statement-breakpoint
 -- One gate for every notice table. It runs after their own guards (the name sorts last) and drops the row when its recipient switched that kind off.
 -- TG_ARGV[0] is the recipient column, TG_ARGV[1] the prefix its kinds carry here.
