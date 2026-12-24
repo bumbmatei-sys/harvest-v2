@@ -268,7 +268,11 @@ test("reading plans: find, save, start, read a day, settings and stop", async ({
     await page.goto(`/bible/plans/${planId}/read?day=${day}`);
     await expect(page.locator("[data-plan-part]").nth(2)).toHaveAttribute("data-ready", "true");
     await page.locator("[data-plan-scroller]").focus();
-    for (let part = 1; part <= 3; part += 1) await page.getByRole("button", { name: "Next part" }).press("Enter");
+    // Each press waits for the reader to arrive: a second press while it is still moving aims at the same part again.
+    for (let part = 1; part <= 3; part += 1) {
+      await page.getByRole("button", { name: "Next part" }).press("Enter");
+      if (part < 3) await expect(page.locator("[data-plan-part-count]")).toHaveText(`${part + 1} of 3`);
+    }
     await expect.poll(() => saved - before).toBe(3);
     await expect(page.locator("[data-plan-day-done]")).toContainText(day === 3 ? "Plan complete" : "Day 2 complete");
   }

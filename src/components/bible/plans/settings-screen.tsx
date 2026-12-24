@@ -1,6 +1,6 @@
 /** Harvest-owned composition: the shared PhoneDetailHeader, shadcn Item, Switch, Input, Progress and Button. Notes: docs/ui-sources. */
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { Lock } from "lucide-react";
@@ -23,12 +23,15 @@ const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 export function SettingsScreen({ plan }: { plan: PlanSettings }) {
   const t = useTranslations("ReadingPlans"), format = useFormatter(), router = useRouter(), { busy, send } = usePlanRequest();
   const [on, setOn] = useState(plan.reminderAt !== null), [time, setTime] = useState(plan.reminderAt ?? "08:00"), [confirm, setConfirm] = useState(false);
+  // The last time the server took, kept here: the page's own refresh after a save must not decide whether a typed time still needs saving.
+  const saved = useRef(plan.reminderAt);
   const url = `/api/account/reading-plans/${plan.id}`;
   const read = plan.done.filter((day) => day <= plan.total).length;
   const date = (day: string) => format.dateTime(asDate(day), { day: "numeric", month: "short", year: "numeric" });
   async function remind(next: boolean, at: string) {
     setOn(next); setTime(at);
-    if (!await send(url, "PATCH", { reminder: next ? { at, zone: zone() } : null })) { setOn(plan.reminderAt !== null); setTime(plan.reminderAt ?? "08:00"); return; }
+    if (!await send(url, "PATCH", { reminder: next ? { at, zone: zone() } : null })) { setOn(saved.current !== null); setTime(saved.current ?? "08:00"); return; }
+    saved.current = next ? at : null;
     router.refresh();
   }
   async function stop() {
@@ -52,7 +55,7 @@ export function SettingsScreen({ plan }: { plan: PlanSettings }) {
         </div>
         {on && <div className="flex min-h-11 items-center justify-between gap-3 border-t pt-2">
           <Label htmlFor="plan-reminder-time" className="text-sm">{t("reminderTime")}</Label>
-          <Input id="plan-reminder-time" type="time" className="h-11 w-32" value={time} disabled={busy} onChange={(event) => setTime(event.target.value)} onBlur={() => { if (time && time !== plan.reminderAt) void remind(true, time); }} />
+          <Input id="plan-reminder-time" type="time" className="h-11 w-32" value={time} disabled={busy} onChange={(event) => setTime(event.target.value)} onBlur={(event) => { const typed = event.target.value; if (typed && typed !== saved.current) void remind(true, typed); }} />
         </div>}
       </div>
       <div className={`${card} space-y-2`}>
