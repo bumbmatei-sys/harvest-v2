@@ -73,6 +73,11 @@ async function linksOf(tx: Transaction, tenantId: string, access: string, campai
   return { links, kinds: linkKinds.filter((kind) => sources[kind].allowed(access)) };
 }
 
+/** The project's linked files this person may see, inside the caller's authorized transaction. */
+export async function projectFilesOf(tx: Transaction, tenantId: string, access: string, campaignId: string) {
+  return (await linksOf(tx, tenantId, access, campaignId)).links.filter((link) => link.kind === "file").map((link) => ({ id: link.targetId, name: link.label }));
+}
+
 export function listCampaignLinks(db: Database, userId: string, workspace: string, campaign: string) {
   const id = uuidInput.parse(campaign);
   return withTenant(db, userId, uuidInput.parse(workspace), "campaigns:read", async (tx, tenantId, _role, access) => {

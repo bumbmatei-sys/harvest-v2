@@ -1,5 +1,5 @@
 {
-  "id": "880128f5-2517-43d1-949f-f47aadcc4f25",
+  "id": "a9ae5edf-dffa-478d-a9e2-f11eda098445",
   "prevId": "f5958f4c-36ea-4fb3-bc89-fc8a969ad38d",
   "version": "7",
   "dialect": "postgresql",
@@ -9784,6 +9784,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
+        },
+        "evidence": {
+          "name": "evidence",
+          "type": "uuid[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
         }
       },
       "indexes": {
@@ -9875,6 +9882,10 @@
       },
       "policies": {},
       "checkConstraints": {
+        "campaign_report_evidence": {
+          "name": "campaign_report_evidence",
+          "value": "cardinality(\"campaign_reports\".\"evidence\") <= 20"
+        },
         "campaign_report_state": {
           "name": "campaign_report_state",
           "value": "\"campaign_reports\".\"status\" in ('draft', 'review', 'finished') and char_length(\"campaign_reports\".\"summary\") <= 5000 and (\"campaign_reports\".\"status\" = 'finished') = (\"campaign_reports\".\"figures\" is not null)"

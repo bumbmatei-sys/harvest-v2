@@ -21,4 +21,7 @@ BEGIN
   RETURN result;
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.catalog_next_course(text) FROM PUBLIC;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION public.catalog_next_course(text) TO harvest_app;
+GRANT EXECUTE ON FUNCTION public.catalog_next_course(text) TO harvest_app;--> statement-breakpoint
+ALTER TABLE "campaign_reports" ADD COLUMN "evidence" uuid[] DEFAULT '{}' NOT NULL;--> statement-breakpoint
+ALTER TABLE "campaign_reports" ADD CONSTRAINT "campaign_report_evidence" CHECK (cardinality("campaign_reports"."evidence") <= 20);--> statement-breakpoint
+GRANT UPDATE (evidence) ON public.campaign_reports TO harvest_app;

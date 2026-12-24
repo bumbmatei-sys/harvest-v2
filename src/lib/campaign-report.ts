@@ -15,13 +15,18 @@ export type ReportView = {
   figures: ReportFigures;
   /** Money raised, one line per currency with gifts; null for a reader who may not see gifts (the gifts are still in the report). */
   raised: { currency: string; raisedCents: string }[] | null;
+  /** The evidence files this reader may see. */
+  evidence: ReportFile[];
 };
-export type CampaignReportView = { open: ReportView | null; finished: ReportView[]; write: boolean; finish: boolean };
+export type ReportFile = { id: string; name: string };
+export type CampaignReportView = { open: ReportView | null; finished: ReportView[]; write: boolean; finish: boolean;
+  /** The project's files this person may see, to pick evidence from while a report is a draft. */
+  files: ReportFile[] };
 
 export const reportAction = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("start") }),
   z.strictObject({ action: z.literal("revise") }),
-  z.strictObject({ action: z.enum(["save", "submit", "reopen", "finish"]), revision: z.number().int().min(1), summary: z.string().trim().max(5000).optional() }),
+  z.strictObject({ action: z.enum(["save", "submit", "reopen", "finish"]), revision: z.number().int().min(1), summary: z.string().trim().max(5000).optional(), evidence: z.array(z.uuid()).max(20).optional() }),
 ]);
 /** Counts of people are shown only from five up (zero is nothing to hide). */
 export const suppressed = (count: number) => count === 0 || count >= 5 ? count : null;

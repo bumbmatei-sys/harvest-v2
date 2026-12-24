@@ -6342,7 +6342,10 @@ export const campaignReports = pgTable("campaign_reports", {
   createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }), finishedBy: text("finished_by").references(() => users.id, { onDelete: "set null" }),
   finishedAt: timestamp("finished_at", { withTimezone: true }), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  // 0353 (U07-05): files of the project picked as evidence for this version. Ids only; names are read under the reader's own file access.
+  evidence: uuid("evidence").array().notNull().default(sql`'{}'`),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
+  check("campaign_report_evidence", sql`cardinality(${t.evidence}) <= 20`),
   foreignKey({ columns: [t.tenantId, t.campaignId], foreignColumns: [campaigns.tenantId, campaigns.id] }).onDelete("cascade"),
   unique("campaign_reports_version").on(t.tenantId, t.campaignId, t.version),
   uniqueIndex("campaign_reports_open").on(t.tenantId, t.campaignId).where(sql`${t.status} <> 'finished'`),

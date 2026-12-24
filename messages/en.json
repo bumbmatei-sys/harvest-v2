@@ -19757,7 +19757,8 @@
     "stay": "Stay",
     "leave": "Leave",
     "finishedDate": "Finished {date}",
-    "more": "More"
+    "more": "More",
+    "evidence": "Evidence"
   },
   "Services": {
     "title": "Services",
