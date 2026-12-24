@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { formatIban, givingFieldIssues, givingKindRules, givingKinds, givingPlatforms, givingReportSchema, givingHandle, givingMethodInputSchema, givingUrl, publicGivingMethods, validBic, validIban } from "../../src/lib/ways-to-give";
-import { bioDefinitionSchema, emptyBioDefinition, fieldIssues } from "../../src/lib/link-in-bio";
+import { formatIban, givingFieldIssues, givingHref, givingKindForLink, shortGivingUrl, givingKindRules, givingKinds, givingPlatforms, givingReportSchema, givingHandle, givingMethodInputSchema, givingUrl, publicGivingMethods, validBic, validIban } from "../../src/lib/ways-to-give";
+import { bioDefinitionSchema, emptyBioDefinition, fieldIssues, shownGiving } from "../../src/lib/link-in-bio";
 import { navEntries, resolveModeNavigation } from "../../src/lib/navigation";
 import { can } from "../../src/lib/permissions";
 import { permissionArea, roleToken } from "../../src/lib/access-areas";
@@ -125,5 +125,41 @@ describe("link-in-bio block, navigation and access", () => {
   it("is off in production", () => {
     expect(waysToGiveEnabled({ NODE_ENV: "development" })).toBe(true);
     for (const env of [{ NODE_ENV: "production" }, { VERCEL_ENV: "production" }, { HARVEST_ENV: "production" }]) expect(waysToGiveEnabled(env)).toBe(false);
+  });
+});
+
+describe("a pasted link (founder drawings, 24 Dec 2026)", () => {
+  it("is recognized by its host, with or without https://", () => {
+    expect(givingKindForLink("https://wise.com/pay/business/example")).toEqual({ kind: "wise", url: "https://wise.com/pay/business/example" });
+    expect(givingKindForLink("  paypal.me/example ")).toEqual({ kind: "paypal", url: "https://paypal.me/example" });
+    expect(givingKindForLink("https://example.churchcenter.com/giving")?.kind).toBe("planning_center");
+  });
+  it("is refused on any other host", () => {
+    for (const value of ["https://example.org/give", "https://wise.com.example.org/pay", "http://wise.com/pay", "javascript:alert(1)", ""]) expect(givingKindForLink(value), value).toBeNull();
+  });
+  it("shows without scheme, www or trailing slash", () => expect(shortGivingUrl("https://www.paypal.me/example/")).toBe("paypal.me/example"));
+});
+
+describe("the name on a Zelle account and the ways a page shows", () => {
+  const zelle = { kind: "zelle", label: "Zelle", handle: "give@example.org", enabled: true } as const;
+  it("keeps the name for Zelle and refuses it for a service that has none", () => {
+    expect(givingMethodInputSchema.parse({ ...zelle, accountHolder: "Example Church" }).accountHolder).toBe("Example Church");
+    expect(givingMethodInputSchema.parse(zelle).accountHolder).toBeNull();
+    expect(givingFieldIssues({ kind: "wise", label: "Wise", url: "https://wise.com/pay/x", accountHolder: "Example Church", enabled: true }).accountHolder).toBe("not_allowed");
+  });
+  it("leaves out the ways switched off on the page", () => {
+    const methods = [{ id: "a" }, { id: "b" }];
+    expect(shownGiving(methods, undefined)).toEqual(methods);
+    expect(shownGiving(methods, ["a"])).toEqual([{ id: "b" }]);
+  });
+});
+
+describe("where a way opens", () => {
+  it("is its link, else the service's own address for the username; Zelle and a bank transfer only show details", () => {
+    expect(givingHref({ kind: "wise", url: "https://wise.com/pay/x", handle: null })).toBe("https://wise.com/pay/x");
+    for (const [kind, handle, href] of [["venmo", "@example", "https://venmo.com/u/example"], ["revolut", "@example", "https://revolut.me/example"], ["cash_app", "$Example", "https://cash.app/$Example"]] as const)
+      expect(givingUrl(kind, givingHref({ kind, url: null, handle })!)).toBe(href);
+    expect(givingHref({ kind: "zelle", url: null, handle: "give@example.org" })).toBeNull();
+    expect(givingHref({ kind: "bank_transfer", url: null, handle: null })).toBeNull();
   });
 });

@@ -4823,7 +4823,7 @@ export const givingMethods = pgTable("giving_methods", {
   check("giving_methods_bic", sql`${t.bic} is null or ${t.bic} ~ '^[A-Z]{4}[A-Z]{2}[A-Z0-9]{2}([A-Z0-9]{3})?$'`),
   check("giving_methods_shape", sql`case
     when ${t.kind} = 'bank_transfer' then ${t.iban} is not null and ${t.accountHolder} is not null and ${t.url} is null and ${t.handle} is null
-    when ${t.kind} = 'zelle' then ${t.handle} is not null and ${t.url} is null and ${t.iban} is null and ${t.bic} is null and ${t.accountHolder} is null
+    when ${t.kind} = 'zelle' then ${t.handle} is not null and ${t.url} is null and ${t.iban} is null and ${t.bic} is null
     when ${t.kind} in ('venmo','revolut','cash_app') then (${t.url} is null) <> (${t.handle} is null) and ${t.iban} is null and ${t.bic} is null and ${t.accountHolder} is null
     else ${t.url} is not null and ${t.handle} is null and ${t.iban} is null and ${t.bic} is null and ${t.accountHolder} is null end`)]);
 // Harvest staff takedown of a ministry's public giving details (CW-10). Written only by the staff definers; owners and admins read their own row. While hidden,

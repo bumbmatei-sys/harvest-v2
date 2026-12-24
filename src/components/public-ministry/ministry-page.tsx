@@ -21,7 +21,7 @@ type Tab = typeof tabs[number];
 
 /** The page frame shared by the ministry page and the give flow: header with back/leaf, share and Give, then the content, then the floating pill. */
 export function PublicFrame({ title, back, share, shareUrl, children, pill, giveHref, handle, centered = false }: {
-  /** The title sits in the middle on a phone (a detail screen, between Back and Share). */ centered?: boolean; title: string; back?: string | (() => void); share: string; shareUrl: string; children: React.ReactNode; pill: React.ReactNode; giveHref?: string | null; handle: string;
+  /** The title sits in the middle on a phone (a detail screen, between Back and Share). */ centered?: boolean; title: string; back?: string | (() => void); share: string; shareUrl: string; children: React.ReactNode; /** The bar at the bottom; none on the give page. */ pill?: React.ReactNode; giveHref?: string | null; handle: string;
 }) {
   const t = useTranslations("PublicMinistry");
   const [open, setOpen] = useState(false);
@@ -38,7 +38,7 @@ export function PublicFrame({ title, back, share, shareUrl, children, pill, give
       </header>
       {children}
     </div>
-    <footer className="fixed bottom-[calc(10px+env(safe-area-inset-bottom))] left-1/2 z-30 flex w-[calc(100%-24px)] max-w-[728px] -translate-x-1/2 items-center gap-2.5 rounded-[30px] border border-border bg-card/95 py-2 pr-2 pl-[17px] shadow-soft backdrop-blur-xl">{pill}</footer>
+    {pill && <footer className="fixed bottom-[calc(10px+env(safe-area-inset-bottom))] left-1/2 z-30 flex w-[calc(100%-24px)] max-w-[728px] -translate-x-1/2 items-center gap-2.5 rounded-[30px] border border-border bg-card/95 py-2 pr-2 pl-[17px] shadow-soft backdrop-blur-xl">{pill}</footer>}
     <Dialog open={open} onOpenChange={setOpen}><DialogContent className="max-sm:top-auto max-sm:bottom-0 max-sm:max-w-none max-sm:translate-y-0 max-sm:rounded-b-none">
       <DialogHeader><DialogTitle>{t("shareTitle")}</DialogTitle><DialogDescription className="sr-only">{t("shareBody")}</DialogDescription></DialogHeader>
       <div className="flex items-center gap-2"><Input readOnly aria-label={t("shareTitle")} value={shareUrl} className="min-h-11" data-handle={handle} onFocus={(e) => e.currentTarget.select()} /><CopyButton value={shareUrl} label={t("copyLink")} /></div>

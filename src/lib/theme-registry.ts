@@ -3113,6 +3113,12 @@ export const givingBrandFill: Record<string, string> = {
 export const givingBrandHex: Record<string, string> = {
   paypal: "#002991", wise: "#9FE870", venmo: "#008CFF", zelle: "#6D1ED4", revolut: "#191C1F", cash_app: "#00C244", gofundme: "#00B964", every_org: "#2BD7B0", justgiving: "#AD29B6", patreon: "#000000", ko_fi: "#FF6433", buy_me_a_coffee: "#FFDD00",
 };
+/** The brand tiles of the Ways to give screens (founder drawings, 24 Dec 2026): each brand's colour behind its mark. Kinds without a mark use the theme's own tile. */
+export const givingTileColors: Record<string, { fill: string; mark: string }> = {
+  paypal: { fill: "#002991", mark: "#fff" }, wise: { fill: "#9FE870", mark: "#163300" }, venmo: { fill: "#008CFF", mark: "#fff" }, zelle: { fill: "#6D1ED4", mark: "#fff" },
+  revolut: { fill: "#191C1F", mark: "#fff" }, cash_app: { fill: "#00C244", mark: "#fff" }, gofundme: { fill: "#00B964", mark: "#fff" }, every_org: { fill: "#2BD7B0", mark: "#000" },
+  justgiving: { fill: "#AD29B6", mark: "#fff" }, patreon: { fill: "#000000", mark: "#fff" }, ko_fi: { fill: "#FF6433", mark: "#fff" }, buy_me_a_coffee: { fill: "#FFDD00", mark: "#000" },
+};
 /** Mailbox provider marks for Office mail (Gmail and Outlook), in their published brand colours. */
 export const mailMarkColors = {
   gmail: { blue: "#4285F4", green: "#34A853", yellow: "#FBBC04", red: "#EA4335", darkRed: "#C5221F" },

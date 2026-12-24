@@ -36,7 +36,7 @@ export const givingKinds = ["paypal", "wise", "venmo", "zelle", "revolut", "cash
 export type GivingKind = "paypal" | "wise" | "venmo" | "zelle" | "revolut" | "cash_app" | "bank_transfer" | GivingPlatform;
 export const givingLimits = { methods: 20, label: 60, url: 2048, handle: 64, holder: 100, note: 140, reportNote: 500 } as const;
 
-type KindRule = { url: "required" | "optional" | "none"; handle: "required" | "optional" | "none"; hosts?: readonly string[]; bank?: true };
+type KindRule = { url: "required" | "optional" | "none"; handle: "required" | "optional" | "none"; hosts?: readonly string[]; bank?: true; /** An optional "name on the account" beside the handle. */ holder?: true };
 /**
  * Exact host allow-lists for every link (no wildcard, no lookalike). Venmo, Revolut and Cash App take a link or a handle (exactly one); Zelle takes a handle
  * (email or phone) only; a bank transfer takes account details only; every giving platform takes a link on its own hosts.
@@ -45,7 +45,7 @@ export const givingKindRules: Record<GivingKind, KindRule> = {
   paypal: { url: "required", handle: "none", hosts: ["paypal.me", "www.paypal.me", "paypal.com", "www.paypal.com"] },
   wise: { url: "required", handle: "none", hosts: ["wise.com", "www.wise.com"] },
   venmo: { url: "optional", handle: "optional", hosts: ["venmo.com", "www.venmo.com", "account.venmo.com"] },
-  zelle: { url: "none", handle: "required" },
+  zelle: { url: "none", handle: "required", holder: true },
   revolut: { url: "optional", handle: "optional", hosts: ["revolut.me"] },
   cash_app: { url: "optional", handle: "optional", hosts: ["cash.app"] },
   bank_transfer: { url: "none", handle: "none", bank: true },
@@ -70,6 +70,22 @@ export function givingUrl(kind: GivingKind, value: string): string | null {
   if (!(rule.hosts ?? []).includes(url.hostname) && !subdomainOk) return null;
   return url.href;
 }
+
+/** Which kind a pasted link belongs to (by its host, from the same allow-lists) and the normalised address. Null: no listed service. A missing `https://` is added. */
+export function givingKindForLink(value: string): { kind: GivingKind; url: string } | null {
+  const text = value.trim(), link = /^[a-z][a-z0-9+.-]*:/i.test(text) ? text : `https://${text}`;
+  for (const kind of givingKinds) { const url = givingUrl(kind, link); if (url) return { kind, url }; }
+  return null;
+}
+/** Where a way opens: its link, else the service's own address for the username. Zelle and a bank transfer have none: their details are copied. */
+export function givingHref(method: { kind: GivingKind; url: string | null; handle: string | null }): string | null {
+  if (method.url) return method.url;
+  const name = method.handle?.replace(/^[@$]/, "");
+  if (!name) return null;
+  return method.kind === "venmo" ? `https://venmo.com/u/${name}` : method.kind === "revolut" ? `https://revolut.me/${name}` : method.kind === "cash_app" ? `https://cash.app/$${name}` : null;
+}
+/** A link as people read it: no scheme, no "www.", no trailing slash. */
+export const shortGivingUrl = (url: string) => url.replace(/^https:\/\/(www\.)?/, "").replace(/\/$/, "");
 
 // ---- Handles ---------------------------------------------------------------------------------------------------------------------------------------------
 const email = z.email().max(254);
@@ -148,7 +164,7 @@ export const givingMethodInputSchema = z.object({
   } else {
     if (input.iban) issue("iban", "not_allowed");
     if (input.bic) issue("bic", "not_allowed");
-    if (input.accountHolder) issue("accountHolder", "not_allowed");
+    if (input.accountHolder) { if (rule.holder) accountHolder = input.accountHolder; else issue("accountHolder", "not_allowed"); }
   }
   return { kind: input.kind, label: input.label, url, handle, iban, bic, accountHolder, note: input.note, enabled: input.enabled };
 });

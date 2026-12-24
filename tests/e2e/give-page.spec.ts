@@ -83,10 +83,10 @@ test("owner publishes the give page, a visitor sees it, and the amount hides whe
   await expect(guest.locator("[data-give-raised]")).toHaveText("$3,750.00");
   await expect(guest.getByText("75% of goal")).toBeVisible();
   await expect(guest.locator("[data-ways-to-give]")).toContainText("Give online");
-  await expect(guest.locator("[data-ways-to-give]")).toContainText("PayPal");
+  await expect(guest.locator("[data-ways-to-give]")).toContainText("paypal.me/gracechurch");
   // The same method rendering as link in bio: brand logos for platforms, the generic bank icon for bank transfer.
   for (const kind of ["paypal", "revolut", "wise"]) await expect(guest.locator(`[data-ways-to-give] [data-giving-logo="${kind}"]`)).toBeVisible();
-  await expect(guest.locator('[data-ways-to-give] [data-giving-generic="bank_transfer"]')).toBeVisible();
+  await expect(guest.locator('[data-ways-to-give] [data-giving-tile="bank_transfer"]')).toBeVisible();
   await expect(guest.locator("[data-giving-report]")).toBeVisible();
   await expect(guest.locator("[data-give-notice]")).toHaveText("Gifts go directly to Grace Community Church. Harvest doesn't process payments.");
   await expect(guest.locator("body")).not.toContainText("Synthetic Supporter");

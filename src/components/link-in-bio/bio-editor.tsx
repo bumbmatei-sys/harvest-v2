@@ -1,4 +1,7 @@
 "use client";
+import { PhoneSheetClose } from "@/components/phone-nav/phone-sheet";
+import { GiveBlockFields } from "@/components/link-in-bio/give-block-fields";
+import type { GivingPublicMethod } from "@/lib/ways-to-give";
 import Link from "next/link";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
@@ -51,7 +54,7 @@ import { BioBlockFields } from "@/components/link-in-bio/blocks/bio-block-fields
 import { MinistryDetailsStep } from "@/components/link-in-bio/ministry-details-step";
 import { BioProfileStep } from "@/components/link-in-bio/bio-profile-step";
 import { followSettings, liveSettings, type BioSettingsIdentity } from "@/lib/link-in-bio-settings";
-import { bioHandleLocked, bioIcons, bioPhotoAligns, bioPath, bioLimits, bioSchemes, fieldIssues, handleProblem, isLegacyTabId, oneLine, newBlockId, moveItem, publishIssues, shownTabs,
+import { shownGiving, bioHandleLocked, bioIcons, bioPhotoAligns, bioPath, bioLimits, bioSchemes, fieldIssues, handleProblem, isLegacyTabId, oneLine, newBlockId, moveItem, publishIssues, shownTabs,
   factBlock, isFactBlock, savableDefinition, type BioBlock, type BioFacts, type BioDefinition, type BioTabId, type BioView, type BioViewBlock, type HandleProblem , suggestedBlockTypes } from "@/lib/link-in-bio";
 import { cn } from "@/lib/utils";
 import { validVideo } from "@/lib/lesson-video";
@@ -75,7 +78,7 @@ export function draftView(definition: BioDefinition, choices: BioChoices, minist
       case "community": { const c = choices.communities.find((x) => x.id === block.communityId); return c ? [{ type: "community", id: block.id, name: c.name, tagline: null, slug: "" }] : []; }
       case "newsletter": return [{ type: "newsletter", id: block.id, slug: block.slug }];
       case "message": return [{ type: "message", id: block.id, title: block.title || "…" }];
-      case "giving": return choices.giving?.length ? [{ type: "giving", id: block.id, title: block.title || "…", methods: choices.giving }] : [];
+      case "giving": { const methods = shownGiving(choices.giving ?? [], block.off); return methods.length ? [{ type: "giving", id: block.id, title: block.title || "…", look: block.look, methods }] : []; }
       case "catalog": case "files": {
         const items = block.itemIds.flatMap((id) => { const c = choices.catalog?.find((x) => x.id === id); return c && (block.type === "catalog" || c.kind === "download") ? [{ id, kind: c.kind, slug: c.slug, title: c.title, summary: c.summary }] : []; });
         return items.length ? [{ type: block.type, id: block.id, title: block.title, items }] : [];
@@ -145,6 +148,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
   const initialFields: Fields = { handle: initial.handle, definition: followSettings(initial.draft, settings) };
   const [data, setData] = useState(initial), [saved, setSaved] = useState(initialFields), [fields, setFields] = useState(initialFields);
   const [step, setStep] = useState<Step>("profile"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [stale, setStale] = useState(false);
+  const [addedGiving, setAddedGiving] = useState<GivingPublicMethod[]>([]);
   const [coverBusy, setCoverBusy] = useState(false), [confirmUnpublish, setConfirmUnpublish] = useState(false), [touched, setTouched] = useState(false);
   // Phones get the one-screen builder (docs/design/page-builder.md); wider screens keep the step editor.
   const phone = useIsMobile(), [publishOpen, setPublishOpen] = useState(false), [justPublished, setJustPublished] = useState(false), [shareOpen, setShareOpen] = useState(false), [previewOpen, setPreviewOpen] = useState(false), [opened] = useState(() => Date.now());
@@ -350,7 +354,8 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
   // The preview shows what the page will: its own value, else the Settings one.
   const shown = useMemo(() => ({ ...definition, name: definition.name || live.name || "", bio: definition.bio || (definition.subtitle ? "" : live.bio ?? ""),
     socials: definition.socials.length ? definition.socials : live.socials }), [definition, live]);
-  const view = useMemo(() => draftView(shown, choices, ministryName, brandTheme, Boolean(photoSrc), Boolean(coverSrc), blockFacts), [shown, choices, ministryName, brandTheme, photoSrc, coverSrc, blockFacts]);
+  const liveChoices = useMemo(() => (addedGiving.length ? { ...choices, giving: [...(choices.giving ?? []), ...addedGiving] } : choices), [choices, addedGiving]);
+  const view = useMemo(() => draftView(shown, liveChoices, ministryName, brandTheme, Boolean(photoSrc), Boolean(coverSrc), blockFacts), [shown, liveChoices, ministryName, brandTheme, photoSrc, coverSrc, blockFacts]);
   const forced = definition.scheme === "auto" ? undefined : definition.scheme;
   const preview = <div className="mx-auto w-full max-w-[22rem]" data-bio-preview>
     <div className="overflow-hidden rounded-[2rem] border-[6px] border-foreground/80 shadow-sm">
@@ -382,11 +387,8 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
         <Field><FieldLabel htmlFor={`m-${block.id}`}>{t("blocks.messageTitle")}</FieldLabel>
           <Input id={`m-${block.id}`} className="min-h-11" maxLength={bioLimits.messageTitle} value={block.title} onChange={(e) => patchBlock(block.id, { title: e.target.value })} /></Field>
         <p className="self-end text-sm text-muted-foreground">{data.messagesAvailable ? t("blocks.messageHint") : t("blocks.messageOff")}</p></>);
-      case "giving": return wrap(<>
-        <Field data-invalid={bad === "required" || undefined}><FieldLabel htmlFor={`g-${block.id}`}>{t("blocks.messageTitle")}</FieldLabel>
-          <Input id={`g-${block.id}`} className="min-h-11" maxLength={bioLimits.messageTitle} value={block.title} aria-invalid={bad === "required" || undefined} onChange={(e) => patchBlock(block.id, { title: e.target.value })} />{bad === "required" && <FieldError>{t("links.labelProblem")}</FieldError>}</Field>
-        <p className="flex flex-wrap items-center gap-2 self-end text-sm text-muted-foreground"><span>{t("blocks.givingCount", { count: choices.giving?.length ?? 0 })}</span>
-          <Link href={`/workspaces/${tenantId}/giving/ways-to-give`} className="inline-flex min-h-11 items-center font-medium text-foreground underline-offset-4 hover:underline">{t("blocks.givingManage")}</Link></p></>);
+      case "giving": return wrap(<GiveBlockFields block={block} problem={bad === "required"} tenantId={tenantId} methods={liveChoices.giving ?? []} canAdd={Boolean(choices.canAddGiving)}
+        onChange={(patch) => patchBlock(block.id, patch)} onAdded={(method) => setAddedGiving((list) => [...list, method])} />);
       case "event": return wrap(<>
         <Field data-invalid={bad === "required" || undefined}><FieldLabel htmlFor={`et-${block.id}`}>{t("blocks.eventTitle")}</FieldLabel>
           <Input id={`et-${block.id}`} className="min-h-11" maxLength={bioLimits.eventTitle} value={block.title} aria-invalid={bad === "required" || undefined} onChange={(e) => patchBlock(block.id, { title: e.target.value })} /></Field>
@@ -496,7 +498,8 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
       return blockFields(block, invalid(block.id), (inner) => <div className="contents" onBlur={(event) => { if ((event.target as unknown as HTMLInputElement).value?.trim()) visit(block.id); }}>{past && <OlderTextNotice what={label(past.kind === "block" ? past.block : block)} onUse={() => takeOlder(past)} onDiscard={() => forgetOlder(past.id)} />}{inner}
         {tabOptions && <Field><FieldLabel htmlFor={`tab-${block.id}`}>{t("blocks.tab")}</FieldLabel>
           <NativeSelect id={`tab-${block.id}`} className="min-h-11 w-full" value={block.tab} onChange={(e) => patchBlock(block.id, { tab: e.target.value as BioTabId })}>
-            {tabOptions.map((tab) => <option key={tab.id} value={tab.id}>{tab.name}</option>)}</NativeSelect></Field>}</div>);
+            {tabOptions.map((tab) => <option key={tab.id} value={tab.id}>{tab.name}</option>)}</NativeSelect></Field>}
+        {phone && block.type === "giving" && <PhoneSheetClose asChild><Button type="button" data-accent-action="" className="min-h-[52px] w-full rounded-full text-base">{t("blocks.giveDone")}</Button></PhoneSheetClose>}</div>);
     };
     // Page views (aggregate, per UTC day, last 30 days; #506): a day without a row had no views (0), a withheld small count is unknown (null).
     const viewed = new Map(data.pageViews.map((row) => [row.day, row.views]));

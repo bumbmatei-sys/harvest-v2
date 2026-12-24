@@ -87,7 +87,7 @@ test("public ministry page", async ({ page, browser }) => {
   await page.getByLabel("Label").first().fill("Watch services");
   await page.getByLabel("Link (https)").first().fill("https://example.org/watch");
   await page.getByRole("button", { name: "Add block" }).click();
-  await page.getByRole("menuitem", { name: /Ways to give/ }).click();
+  await page.getByRole("menuitem", { name: /^Give/ }).click();
   await step(page, "Publish").click();
   await page.getByLabel("Address name").fill(handle);
   await expect(page.getByText("Available.")).toBeVisible();
@@ -151,38 +151,16 @@ test("public ministry page", async ({ page, browser }) => {
   await own.getByRole("button", { name: "Not going", exact: true }).click();
   await expect(own.getByText("You answered Not going.")).toBeVisible();
   await own.close();
-  // Give: the page's Give button opens the two-step flow. Step 1 takes no personal data; the currency comes from the fund; step 2 shows the real ways to give.
+  // Give: the page's Give button opens the ministry's own ways to give, with no amount step. An older address with an amount opens the same page.
   await pub.goto(`/@${handle}/ministry`);
   await pub.getByRole("link", { name: "Give" }).first().click();
-  await expect(pub.getByRole("heading", { name: "Choose your gift", level: 1 })).toBeVisible();
-  await expect(pub.getByLabel("Direct my gift to")).toBeVisible();
-  await expect(pub.getByText("Gift amount")).toBeVisible();
-  await expect(pub.locator("[data-give-total]")).toHaveText("50");
-  // The server-rendered page may be clicked before it hydrates; retry until the toggle takes.
-  await expect(async () => {
-    await pub.getByRole("button", { name: "Monthly" }).click();
-    await expect(pub.getByRole("button", { name: "Monthly" })).toHaveAttribute("aria-pressed", "true", { timeout: 1500 });
-  }).toPass();
-  await pub.getByRole("button", { name: "100", exact: true }).click();
-  await expect(pub.locator("[data-give-total]")).toHaveText("100 / month");
-  await pub.getByLabel("Direct my gift to").selectOption({ label: "Local outreach" });
-  await audit(pub, "give-step1");
-  await expect(pub.getByText("Helps teams reach families in the city.")).toBeVisible();
-  await expect(pub.getByText("Gift in EUR")).toBeVisible();
-  await expect(pub.locator("[data-give-total]")).toHaveText("€100.00 / month");
-  await pub.getByLabel("Enter an amount").fill("0");
-  await pub.getByRole("button", { name: "Continue" }).click();
-  await expect(pub.locator("#give-error")).toContainText("at least 1");
-  await pub.getByLabel("Enter an amount").fill("40.5");
-  await pub.getByRole("button", { name: "Continue" }).click();
-  await expect(pub.getByRole("heading", { name: "Ways to give", level: 1 })).toBeFocused();
-  await expect(pub.getByText("Use the reference: Local outreach")).toBeVisible();
+  await expect(pub.getByRole("heading", { name: "Open Fields Ministry", level: 1 })).toBeVisible();
   await expect(pub.locator("[data-ways-to-give]")).toContainText("PayPal");
-  // Nothing is collected: no name, email or card field exists anywhere in the flow.
-  await expect(pub.locator("input[type=email], input[autocomplete^=cc-]")).toHaveCount(0);
-  await audit(pub, "give-step2");
-  await pub.getByRole("button", { name: "Back" }).click();
-  await expect(pub.getByRole("heading", { name: "Choose your gift", level: 1 })).toBeFocused();
+  // Nothing is collected: no name, email or card field exists on the page.
+  await expect(pub.locator("main input")).toHaveCount(0);
+  await audit(pub, "give");
+  await pub.goto(`/@${handle}/give?amount=40&fund=local-outreach`);
+  await expect(pub.locator("[data-ways-to-give]")).toContainText("PayPal");
   await pub.goto(`/@${handle}/ministry`);
   // Share dialog shows the public link with Copy.
   await pub.getByRole("button", { name: "Share" }).click();

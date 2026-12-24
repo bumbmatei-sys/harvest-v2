@@ -1,6 +1,6 @@
 import { Landmark, Link2 } from "lucide-react";
 import { givingKinds, type GivingKind } from "@/lib/ways-to-give";
-import { givingBrandFill } from "@/lib/theme-registry";
+import { givingBrandFill, givingTileColors } from "@/lib/theme-registry";
 import { cn } from "@/lib/utils";
 
 /**
@@ -66,3 +66,14 @@ export const givingKindMarks = Object.fromEntries(givingKinds.map((kind) => {
   Mark.displayName = `GivingMark(${kind})`;
   return [kind, Mark];
 })) as unknown as Record<GivingKind, (props: { className?: string }) => React.JSX.Element>;
+
+const tileSizes = { sm: "size-8 rounded-[9px] [&_svg]:size-[17px]", md: "size-[42px] rounded-xl [&_svg]:size-[22px]", lg: "size-14 rounded-[17px] [&_svg]:size-7" };
+/** The square brand tile of the Ways to give screens (founder drawings, 24 Dec 2026): the mark on the brand's colour; a neutral tile where there is no mark. Decorative: the name is always beside it. */
+export function GivingTile({ kind, size = "md", icon: Icon, className }: { kind?: GivingKind; size?: keyof typeof tileSizes; /** A tile that is not a kind (More, Your page). */ icon?: React.ComponentType<{ className?: string }>; className?: string }) {
+  const logo = kind ? logoOf(kind) : null, colors = kind ? givingTileColors[kind] : undefined;
+  const Generic = Icon ?? (kind === "bank_transfer" ? Landmark : Link2);
+  return <span aria-hidden="true" data-giving-tile={kind} className={cn("inline-flex shrink-0 items-center justify-center", tileSizes[size], logo && colors ? "dark:ring-1 dark:ring-inset dark:ring-border" : "bg-muted text-foreground", className)}
+    style={logo && colors ? { backgroundColor: colors.fill } : undefined}>
+    {logo && colors ? <svg viewBox="0 0 24 24" data-giving-logo={kind}><path d={logo.path} style={{ fill: colors.mark }} /></svg> : <Generic />}
+  </span>;
+}

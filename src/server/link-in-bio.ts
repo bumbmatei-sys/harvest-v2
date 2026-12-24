@@ -9,7 +9,7 @@ import { auditLogs, bioClicks, bioMessages, bioPages, bioPageViews, ministryProf
 import { message } from "../i18n/messages";
 import { isBrandTheme } from "../lib/theme-registry";
 import { bioDefinitionSchema, bioHandleSchema, bioLimits, bioNetworks, safeHttpsUrl, bioMessageSchema, emptyBioDefinition, fieldIssues, handleProblem, publishIssues, shownTabs, suggestHandle,
-  type BioCatalogCard, type BioDefinition, type BioView, type BioViewBlock, factBlock, blockShown } from "../lib/link-in-bio";
+  type BioCatalogCard, type BioDefinition, type BioView, type BioViewBlock, factBlock, blockShown, shownGiving } from "../lib/link-in-bio";
 import type { GivingPublicMethod } from "../lib/ways-to-give";
 import { bioMessagesKey, linkInBioEnabled } from "./link-in-bio-mode";
 import { syntheticCrmFormsKey } from "./crm-form-mode";
@@ -20,6 +20,7 @@ import { can } from "../lib/permissions";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 import { bioGivingMethods, managerGivingPreview } from "./ways-to-give";
+import { waysToGiveEnabled } from "./ways-to-give-mode";
 import { suppressSmall } from "../lib/connect-retention";
 import { bioViewVisitor } from "./link-in-bio-visitor";
 import { workerSettings } from "./worker-settings";
@@ -385,7 +386,7 @@ export async function deleteBioMessage(db: Database, user: string, workspace: st
 }
 
 /** What the owner may pick from: this ministry's communities and its currently published sign-up forms. */
-export type BioChoices = { communities: { id: string; name: string; status: string }[]; signups: { slug: string; title: string }[]; giving?: GivingPublicMethod[];
+export type BioChoices = { communities: { id: string; name: string; status: string }[]; signups: { slug: string; title: string }[]; giving?: GivingPublicMethod[]; /** This person may add ways to give. */ canAddGiving?: boolean;
   /** 0134: the ministry's products and courses (any state; only published, not hidden ones reach visitors) and its live hosted forms other than sign-ups. */
   catalog?: { id: string; kind: "course" | "download"; slug: string; title: string; summary: string; state: string; visibility: string }[]; forms?: { slug: string; title: string }[];
   /** Forms never published yet, which the builder can put on the page; whether this person may make forms, and whether a form can go live here. */
@@ -427,7 +428,7 @@ export async function bioChoices(db: Database, user: string, workspace: string):
     const goneForms = archived.map((form) => form.id);
     const canCreateSignups = newsletterEnabled() && can(role, "newsletter:manage");
     const lists = canCreateSignups ? (await tx.execute<{ id: string; name: string }>(sql`select id::text as id, name from newsletter_lists where tenant_id = ${tenantId} and archived_at is null order by created_at, id limit 100`)).rows : [];
-    return { communities: list, signups: rows, giving, catalog, forms, draftForms, canCreateForms: can(role, "crm:forms_manage"), formsCanPublish: syntheticCrmFormsKey() !== null, draftSignups, lists, canCreateSignups, goneForms };
+    return { communities: list, signups: rows, giving, canAddGiving: waysToGiveEnabled() && can(role, "giving:manage"), catalog, forms, draftForms, canCreateForms: can(role, "crm:forms_manage"), formsCanPublish: syntheticCrmFormsKey() !== null, draftSignups, lists, canCreateSignups, goneForms };
   });
 }
 
@@ -461,7 +462,7 @@ export async function lookupPublicBio(db: Database, handle: string, env: Record<
       case "community": { const card = row.result!.communities[block.communityId]; return card ? [{ type: "community", id: block.id, name: card.name, tagline: card.tagline, slug: card.slug }] : []; }
       case "newsletter": return row.result!.signups.includes(block.slug) ? [{ type: "newsletter", id: block.id, slug: block.slug }] : [];
       case "message": return messages ? [{ type: "message", id: block.id, title: block.title }] : [];
-      case "giving": return giving.length ? [{ type: "giving", id: block.id, title: block.title, methods: giving }] : [];
+      case "giving": { const methods = shownGiving(giving, block.off); return methods.length ? [{ type: "giving", id: block.id, title: block.title, look: block.look, methods }] : []; }
       case "catalog": case "files": {
         // A file row is a download product; a course is never listed under PDFs and ebooks.
         const items = block.itemIds.flatMap((id) => { const card = row.result!.catalog?.[id]; return card && (block.type === "catalog" || card.kind === "download") ? [{ id, ...card }] : []; });

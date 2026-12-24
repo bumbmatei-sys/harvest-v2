@@ -704,7 +704,7 @@ The founder approved eleven kit items for the Giving screens on **27 Nov 2026** 
 | `stat-card17` | `src/components/fundraising/give-progress.tsx` | 33 of 67 (49%) | Small-group suppression shows the goal only; no footer (no public figures besides raised and goal). |
 | `form-layout14` | `src/components/fundraising/give-page-section.tsx` | 141 of 277 (50%) | Cover row is `EventCoverPicker` (scanned upload); link row, preview dialog; no avatar, handle check, markdown toolbar or booking email. |
 | `list-block29` | `src/components/giving/ways-to-give-manager.tsx` | 80 of 190 (42%) | Real methods with order, show switch and remove; no stock bars; preview card beside the list. |
-| `dashboard-modal22` | `src/components/giving/ways-to-give-method-dialog.tsx` | 50 of 148 (33%) | Fields follow the chosen type (`givingKindRules`); the tile shows the type's mark instead of an upload zone. |
+| `dashboard-modal22` | `src/components/giving/ways-to-give-add.tsx` | adapted | Founder drawings of 24 Dec 2026: paste a link or choose a brand tile, then the few fields of the kind, in the shared phone drawer (drawer1) or Dialog. |
 | `payment-methods1` | `src/components/giving/ways-to-give.tsx` | 25 of 90 (27%) | The kit's card number, expiry and CVC fields are not used (no payment is taken here); copyable details and the Give link instead. |
 | `dashboard-modal14` | `src/components/giving/ways-to-give-report.tsx` | 48 of 105 (45%) | Harvest's five report reasons, optional note, honeypot, sent and rate-limit states. |
 | `product-details1` | `src/components/fundraising/give-page-view.tsx` | 13 of 62 (20%) | The kit file is mostly sample product copy, rating and cart; the right column holds the progress card and Ways to give. |
@@ -2199,3 +2199,7 @@ No new kit item. `src/components/image-slot.tsx` composes the installed shadcn `
 
 No new kit item. `src/components/builder/` (the phone builder every editor shares) composes the shared phone drawer, round header buttons, colour tiles, `ImageSlot` and the installed shadcn parts
 (brief: `docs/design/page-builder.md`). Phones only; wider screens keep the step editor until the desktop layout is built.
+
+## Ways to give and the Give card (founder drawings, 24 Dec 2026)
+
+`docs/design/reference/giving/` replaces the earlier layouts of these kit-derived files; no new kit item was installed. `ways-to-give-manager.tsx` (list-block29 rows: tile, name, switch; drag with `@dnd-kit`, preview in the Harvest `PreviewCard`), `ways-to-give.tsx` (payment-methods1 card, now rows or tiles), `ways-to-give-add.tsx` (dashboard-modal22 fields). `ways-to-give-details.tsx` and `ways-to-give-panel.tsx` are Harvest compositions of `PhoneDrawer`, `Dialog` and `CopyButton`. Brand tile colors: `givingTileColors` in the theme registry.

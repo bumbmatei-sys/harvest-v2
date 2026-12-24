@@ -1,0 +1,6 @@
+ALTER TABLE "giving_methods" DROP CONSTRAINT "giving_methods_shape";--> statement-breakpoint
+ALTER TABLE "giving_methods" ADD CONSTRAINT "giving_methods_shape" CHECK (case
+    when "giving_methods"."kind" = 'bank_transfer' then "giving_methods"."iban" is not null and "giving_methods"."account_holder" is not null and "giving_methods"."url" is null and "giving_methods"."handle" is null
+    when "giving_methods"."kind" = 'zelle' then "giving_methods"."handle" is not null and "giving_methods"."url" is null and "giving_methods"."iban" is null and "giving_methods"."bic" is null
+    when "giving_methods"."kind" in ('venmo','revolut','cash_app') then ("giving_methods"."url" is null) <> ("giving_methods"."handle" is null) and "giving_methods"."iban" is null and "giving_methods"."bic" is null and "giving_methods"."account_holder" is null
+    else "giving_methods"."url" is not null and "giving_methods"."handle" is null and "giving_methods"."iban" is null and "giving_methods"."bic" is null and "giving_methods"."account_holder" is null end);

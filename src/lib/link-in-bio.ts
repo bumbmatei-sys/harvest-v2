@@ -116,7 +116,7 @@ export const bioBlockSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("community"), id: blockId, hidden: z.boolean(), tab, communityId: z.uuid() }).strict(),
   z.object({ type: z.literal("newsletter"), id: blockId, hidden: z.boolean(), tab, slug: signupSlug, formId: z.uuid().optional() }).strict(),
   // Ways to give (CW-10): the ministry's enabled giving methods, managed under Operations > Giving. At most one.
-  z.object({ type: z.literal("giving"), id: blockId, hidden: z.boolean(), tab, title: trimmed(bioLimits.messageTitle) }).strict(),
+  z.object({ type: z.literal("giving"), id: blockId, hidden: z.boolean(), tab, title: trimmed(bioLimits.messageTitle), /** Rows (the default) or logo tiles. */ look: z.enum(["list", "tiles"]).optional(), /** Ways switched off on this page. */ off: z.array(z.uuid()).max(20).optional() }).strict(),
   // Rework PR 2 (founder decision 25 Nov). Products and courses: the ministry's own published catalog items, resolved on every public read.
   z.object({ type: z.literal("catalog"), id: blockId, hidden: z.boolean(), tab, title: plain(bioLimits.messageTitle).transform((value) => value.trim()), itemIds: uuidList(bioLimits.catalogItems) }).strict(),
   // PDFs and ebooks: download products shown as file rows; the files stay behind the product's own page and its sign-in.
@@ -276,7 +276,7 @@ export type BioViewBlock =
   | { type: "community"; id: string; name: string; tagline: string | null; slug: string }
   | { type: "newsletter"; id: string; slug: string }
   | { type: "message"; id: string; title: string }
-  | { type: "giving"; id: string; title: string; methods: GivingPublicMethod[] }
+  | { type: "giving"; id: string; title: string; look?: "list" | "tiles"; methods: GivingPublicMethod[] }
   | { type: "catalog" | "files"; id: string; title: string; items: BioCatalogCard[] }
   | { type: "form"; id: string; title: string; slug: string }
   | { type: "video"; id: string; title: string; video: LessonVideo }
@@ -368,3 +368,6 @@ export function suggestedBlockTypes(audience: string | null, has: { catalog: boo
   if (audience === "evangelist_missionary") return ["about", "message", "giving", "contacts", "share"] as const;
   return ["about", "contacts", "giving", "message"] as const;
 }
+
+/** The ways a giving block shows: every enabled one except those switched off on this page. */
+export const shownGiving = <T extends { id: string }>(methods: T[], off: string[] | undefined) => off?.length ? methods.filter((method) => !off.includes(method.id)) : methods;

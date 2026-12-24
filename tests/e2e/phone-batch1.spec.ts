@@ -104,18 +104,11 @@ test("giving on phones: Fundraising cards and detail, Ways to give and Recurring
   await page.keyboard.press("Escape");
   await audit(page, "fundraiser-detail", [390, 360], "main");
 
-  // ---- Ways to give: Harvest's external accounts list under the phone list header.
+  // ---- Ways to give: one full screen with back and the round add button (founder drawings, 24 Dec 2026).
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${root}/giving/ways-to-give`);
-  await expect(main.locator("[data-phone-count]")).toHaveText("2 ways to give · 2 shown");
-  expect(await phoneListOrderProblems(page)).toEqual([]);
   await expect(main.locator("[data-giving-row]")).toHaveCount(2);
-  await main.getByRole("searchbox", { name: "Search ways to give" }).fill("bank");
-  await expect(main.locator("[data-giving-row]")).toHaveCount(1);
-  await main.getByRole("searchbox", { name: "Search ways to give" }).fill("");
-  await pick("Hidden");
-  await expect(main.getByText("No ways to give match")).toBeVisible();
-  await main.getByRole("button", { name: "All", exact: true }).click();
+  await expect(page.locator("[data-shell-header] [data-list-add]")).toBeVisible();
   await audit(page, "ways-to-give", [390, 360]);
 
   // ---- Recurring gifts: the same header; the desktop totals and toolbar are dropped on phones.
