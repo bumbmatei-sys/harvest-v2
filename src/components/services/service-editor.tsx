@@ -167,7 +167,7 @@ export function ServiceEditor({ tenantId, service, roles }: { tenantId: string; 
     </div>
 
     <PhoneSheet open={Boolean(editing)} onOpenChange={(open) => { if (!open) setEditing(null); }}>
-      {editing && <PhoneSheetContent fit title={editing.fresh ? t("addPart") : t("editPart")} closeLabel={common("phoneBack")} className="max-h-[94dvh] overflow-y-auto" data-service-part-drawer="" dirty={JSON.stringify(editing.part) !== JSON.stringify(editing.was)}>
+      {editing && <PhoneSheetContent fit title={editing.fresh ? t("addPart") : t("editPart")} closeLabel={common("phoneBack")} className="overflow-y-auto" data-service-part-drawer="" dirty={JSON.stringify(editing.part) !== JSON.stringify(editing.was)}>
         <form className={cn("flex flex-col gap-2 pt-1 [&_[data-slot=label]]:gap-1.5", builderFields)} onSubmit={(event) => { event.preventDefault(); keep(); }}>
           <div role="radiogroup" aria-label={t("kind")} className="grid grid-cols-5 gap-1.5">
             {partKinds.map((kind) => <button key={kind} type="button" role="radio" aria-checked={editing.part.kind === kind} onClick={() => change({ kind })}

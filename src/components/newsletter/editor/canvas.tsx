@@ -106,7 +106,8 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
   const insert = useTranslations("NewsletterCampaigns.editor"), names = useMemo(() => ({ firstName: insert("firstName"), ministryName: insert("ministryName") }), [insert]);
   const keepEditor = useCallback((next: Editor | null) => setEditor(next), []);
   const brand = { ...defaultBrand, ...doc.brand };
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  // An arrow key scrolls at once: with a gliding page, letting go before it has settled would leave the part where it was.
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, scrollBehavior: "auto" }));
   const ids = doc.blocks.map((block) => block.id);
   const dragEnd = ({ active, over }: DragEndEvent) => { if (over && active.id !== over.id) onReorder(ids.indexOf(String(active.id)), ids.indexOf(String(over.id))); };
   const merge = useCallback((value: string) => value.replace(/\{\{(firstName|ministryName)\}\}/g, (_, key) => key === "firstName" ? firstName : ministryName), [firstName, ministryName]);
