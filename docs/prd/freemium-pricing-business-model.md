@@ -221,7 +221,7 @@ The founder approved the order of work and these six points:
 | # | Subject | Decided |
 |---|---|---|
 | 1 | X charges per post ($0.015, or $0.20 with a link) | X stays off at launch. A prepaid X balance may come later |
-| 2 | The 70% goal | 70% at normal use, never under 65%. Holds at a newsletter rate of $0.10 per 1,000; at $0.16 the rarest worst case is up to 1.5 points under it, to decide once the rate is known |
+| 2 | The 70% goal | 70% at normal use, never under 65%. Holds at a newsletter rate of $0.10 per 1,000; at $0.16 the rarest worst case is up to 1.7 points under it, to decide once the rate is known |
 | 3 | Included each month, Starter / Pro / Max | Social messages 1,000 / 2,500 / 5,000; Auto-DM runs 100 / 250 / 500; managed ads 10 / 25 / 50 |
 | 4 | Packs | Valid for 12 months |
 | 5 | Failed payment or a smaller plan | 14 days to sort things out |

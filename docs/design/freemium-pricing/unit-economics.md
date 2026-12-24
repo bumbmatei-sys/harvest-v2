@@ -43,7 +43,7 @@
 
 The first five rows add up. The founder's estimate did not hold the included social messages, automation runs and managed ads approved on 24 December; at full use they cost $0.40, $1.00 and $2.00 a month, about 2 points.
 
-**The floor of 65% is just missed in the worst case.** A ministry that uses everything, pays from Europe with 20% tax, while newsletters cost $0.16 per 1,000: Starter 64.5% by the month and 63.3% by the year, Max 64.8% by the year. At $0.10 per 1,000 every plan stays above 65% (lowest: Starter by the year, 65.3%). A ministry that uses half is far above it.
+**The floor of 65% is just missed in the worst case.** A ministry that uses everything, pays from Europe with 20% tax, while newsletters cost $0.16 per 1,000: Starter 64.5% by the month and 63.3% by the year, Max 64.8% by the year. At $0.10 per 1,000 every plan stays above 65% (lowest: Starter by the year, 65.1%). A ministry that uses half is far above it.
 
 ## 3. The early-stage price has a ceiling
 
@@ -113,9 +113,9 @@ Mix of paying ministries: 70% Starter, 25% Pro, 5% Max. Monthly billing, US card
 The founder's goal: **70% or more at measured normal use, and never under 65%.**
 
 - Normal use: every plan is far above 70% once Harvest has a few hundred connections. As a whole, Harvest passes 70% between 100 and 200 paying ministries at 60% use, before the cost of free ministries.
-- Floor: holds if newsletters cost $0.10 per 1,000. At $0.16 the worst case is 0.1 to 1.5 points under it for Starter (by the month and by the year) and Max (by the year).
+- Floor: holds if newsletters cost $0.10 per 1,000. At $0.16 the worst case is 0.2 to 1.7 points under it for Starter (by the month and by the year) and Max (by the year).
 - While Harvest is small, connections push every plan lower (the last two rows of table 2). The founder accepted no price change for that; the extra is capped at $218 a month in total.
 
-So no price or allowance changes now. First look up the newsletter rate of our own account. Only if it is $0.16 does the founder choose: accept 1.5 points in a rare case, or lower an included amount.
+So no price or allowance changes now. First look up the newsletter rate of our own account. Only if it is $0.16 does the founder choose: accept up to 1.7 points in a rare case, or lower an included amount.
 
 The levers, cheapest first: confirm the $0.10 rate, fix the triple Office connection, keep X off, bill recurring add-ons with the plan, ask the provider for a volume agreement, and measure the free plan.
