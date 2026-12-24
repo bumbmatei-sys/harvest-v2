@@ -2205,3 +2205,7 @@ No new kit item. `src/components/builder/` (the phone builder every editor share
 `src/components/onboarding/art.ts` and `step-picture.tsx`: the founder's approved drawings (`docs/design/reference/onboarding-new/ministry-final` and `personal-final`), ported from their `draw.cjs` with types added. No kit code. `tests/unit/onboarding-art.test.ts` compares every picture with the drawing pages. The pictures keep their own colours in both themes (dark only dims the landscape), so this one file is exempt from the colour guard. The social network marks are the path data the drawings read from `pl.txt`.
 
 The plan page (`src/components/onboarding/plan-step.tsx`, founder's yes on 24 Dec 2026): look, plan names (Free, Starter, Pro, Max) and the four pictures (`public/onboarding/plan-*.webp`, the drawing's files unchanged) from `docs/design/reference/onboarding-new/plan-page`. No kit code. Figures come from `src/lib/plan-catalog.ts`. "Tell me when it opens" waits for the table that stores it; no dead button.
+
+## Missing screens: the guest's side of events (founder's drawings, `docs/design/reference/missing-screens`, 24 December 2026)
+
+No new kit item. `my-registration.tsx` uses the shared phone detail header, `Card`, `AppTile`, `Button`, `StatusBadge` and the check-in code of "My pass"; `cancelled-event.tsx` uses the shared visitor event view; `join-online.tsx` and the waiting list use the shared `Button` and `AppTile`; the cancel message is the shared `Textarea` in the existing `ConfirmDialog` and series sheet.

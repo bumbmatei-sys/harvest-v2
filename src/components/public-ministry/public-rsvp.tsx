@@ -7,14 +7,18 @@ import { Switch } from "@/components/ui/switch";
 import { tapArea } from "@/lib/tap-area";
 import { cn } from "@/lib/utils";
 import { request } from "@/hooks/use-request";
+import { Clock } from "lucide-react";
+import { JoinOnline } from "@/components/events/join-online";
+import { AppTile } from "@/components/phone-nav/app-dock";
 
-type Answer = "going" | "not_going";
+type Answer = "going" | "not_going" | "waitlisted";
 /**
  * RSVP on a public event. A signed-out visitor is sent to sign in and back to the event; a signed-in one answers through the ministry's existing RSVP rules
  * (members only). Nothing is sent to anyone.
  */
-export function PublicRsvp({ handle, slug, signedIn, signInHref, repeats = false, dock = false }: { handle: string; slug: string; signedIn: boolean; signInHref: string; /** More dates can be answered at once. */ repeats?: boolean; /** On a phone the answer buttons stay at the bottom of the screen, above the home bar. */ dock?: boolean }) {
+export function PublicRsvp({ handle, slug, signedIn, signInHref, repeats = false, dock = false, waitlist = false, full = false, online = false }: { /** A full event keeps a waiting list. */ waitlist?: boolean; full?: boolean; online?: boolean; handle: string; slug: string; signedIn: boolean; signInHref: string; /** More dates can be answered at once. */ repeats?: boolean; /** On a phone the answer buttons stay at the bottom of the screen, above the home bar. */ dock?: boolean }) {
   const t = useTranslations("PublicMinistry");
+  const [isFull, setFull] = useState(full);
   const [busy, setBusy] = useState(false), [message, setMessage] = useState(""), [shownByButton, setShownByButton] = useState(false), [answered, setAnswered] = useState<Answer | null>(null);
   // One date by default; "all dates" is a choice.
   const [all, setAll] = useState(false);
@@ -28,7 +32,7 @@ export function PublicRsvp({ handle, slug, signedIn, signInHref, repeats = false
     if (!result.ok) { setKnown("failed"); return; }
     setEarlier(result.data);
     const mine = result.data.find((answer) => answer.slug === slug)?.state;
-    setAnswered(mine === "going" || mine === "not_going" ? mine : null);
+    setAnswered(mine === "going" || mine === "not_going" || mine === "waitlisted" ? mine : null);
     setKnown("ready");
   }), [address, slug]);
   useEffect(() => {
@@ -40,21 +44,34 @@ export function PublicRsvp({ handle, slug, signedIn, signInHref, repeats = false
     const replaced = all && confirming !== state ? earlier.filter((answer) => answer.slug !== slug && answer.state !== state).length : 0;
     if (replaced) { setConfirming(state); setMessage(t("rsvpReplaces", { count: replaced })); return; }
     setBusy(true); setMessage(""); setConfirming(null); setShownByButton(false);
-    const result = await request<{ outcome: "ok" | "full"; rsvp?: Answer; answered?: number; full?: number; here?: "ok" | "full" }>(address, { method: "POST", body: { state, ...(all ? { all: true } : {}) } });
+    const result = await request<{ outcome: "ok" | "full" | "open"; rsvp?: Answer; answered?: number; full?: number; here?: "ok" | "full" }>(address, { method: "POST", body: { state, ...(all ? { all: true } : {}) } });
     if (!result.ok) setMessage(result.status === 404 ? t("rsvpMembers") : t("rsvpFailed"));
     else if (result.data.answered !== undefined) {
       if (result.data.here === "ok") setAnswered(state); else setAnswered(null);
       setAll(false);
       const dates = result.data.answered ? t(state === "going" ? "rsvpGoingDates" : "rsvpNotGoingDates", { count: result.data.answered }) : "";
       setMessage([dates, result.data.full ? t("rsvpSomeFull", { count: result.data.full }) : ""].filter(Boolean).join(" "));
-    } else if (result.data.outcome === "full") setMessage(t("rsvpFull"));
+    } else if (result.data.outcome === "full") { setFull(true); setMessage(t("rsvpFull")); }
+    // A seat is free after all: the answer to give is Going.
+    else if (result.data.outcome === "open") { setFull(false); setMessage(t("waitOpen")); }
     // The blue button already says it: the sentence is for screen readers.
-    else { setAnswered(state); setShownByButton(true); setMessage(t("rsvpSaved", { answer: t(state === "going" ? "rsvpGoing" : "rsvpNotGoing") })); }
+    else { setAnswered(state); setShownByButton(true); setMessage(state === "waitlisted" ? t("waiting") : t("rsvpSaved", { answer: t(state === "going" ? "rsvpGoing" : "rsvpNotGoing") })); }
     // What is stored now, for the next "all dates": full dates kept their old answer and unanswered ones have one.
     if (result.ok) await read();
     setBusy(false);
   }
+  if (answered === "waitlisted") return <div className="grid gap-2" data-public-rsvp data-waiting="">
+    <div className="flex items-center gap-3 rounded-[18px] border border-border bg-card px-3 py-2.5 shadow-soft"><AppTile app={{ icon: Clock, tone: "orange" }} className="size-9" />
+      <span className="min-w-0"><span className="block text-sm font-medium">{t("waiting")}</span><span className="block text-xs text-muted-foreground">{t("waitingHint")}</span></span></div>
+    <div className={cn("grid gap-2", docked)}>
+      {!isFull && <Button type="button" data-round="" className="min-h-12 rounded-full font-semibold" disabled={busy} onClick={() => void answer("going")}>{t("takeSeat")}</Button>}
+      <Button type="button" variant="outline" data-round="" className="min-h-12 rounded-full font-semibold" disabled={busy} onClick={() => void answer("not_going")}>{t("waitLeave")}</Button>
+    </div>
+    <p role="status" className="min-h-5 text-sm text-muted-foreground">{message === t("waiting") ? "" : message}</p>
+  </div>;
   return <div className="grid gap-2" data-public-rsvp>
+    {online && answered === "going" && <JoinOnline address={`/@${encodeURIComponent(handle)}/events/${encodeURIComponent(slug)}/link`} />}
+    {waitlist && isFull && answered !== "going" && <Button type="button" data-round="" className="min-h-12 rounded-full font-semibold" disabled={busy} onClick={() => void answer("waitlisted")}>{t("waitJoin")}</Button>}
     {repeats && <Label className="flex min-h-14 items-center justify-between gap-3 rounded-[18px] border border-border bg-card px-4 shadow-soft">{t("allDates")}<Switch className={tapArea.switch} checked={all} disabled={busy} onCheckedChange={(value) => { setAll(value); setConfirming(null); setMessage(""); setShownByButton(false); }} /></Label>}
     <div className={cn("grid grid-cols-2 gap-2", docked)} data-rsvp-buttons="">
       {(["going", "not_going"] as const).map((state) => <Button key={state} type="button" variant={answered === state ? "default" : "outline"} data-round="" className="min-h-12 rounded-full font-semibold" disabled={busy || (all && known !== "ready")} aria-pressed={answered === state}

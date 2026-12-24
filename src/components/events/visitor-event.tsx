@@ -40,7 +40,8 @@ function Line({ icon, tone, title, detail, end, href, label }: { icon: LucideIco
 
 export type VisitorDate = { key: string; startsAt: string; cancelled: boolean; current: boolean; href?: string };
 
-export function VisitorEvent({ cover, title, ministry, startsAt, endsAt, timeZone, place, directionsHref, onAddToCalendar, repeats, dates, description, children, heading: Heading = "h2", wide = false, framed = false }: {
+export function VisitorEvent({ cover, title, ministry, startsAt, endsAt, timeZone, place, directionsHref, onAddToCalendar, repeats, dates, description, children, heading: Heading = "h2", wide = false, framed = false, eyebrow, notice }: {
+  /** A state above the title ("Cancelled"), in place of the price chip, and the words that go before the date. */ eyebrow?: ReactNode; notice?: ReactNode;
   cover: ReactNode; title: string; ministry: { name: string; logoUrl: string | null }; startsAt: string | null; endsAt: string | null; timeZone: string;
   place: string | null; directionsHref?: string; onAddToCalendar?: () => void; repeats?: string; dates?: VisitorDate[]; description: string; children?: ReactNode; heading?: "h1" | "h2";
   /** The public page on a computer: cover and words on the left, date, dates and answer in a card on the right. The editor's preview stays one column. */ wide?: boolean;
@@ -75,9 +76,10 @@ export function VisitorEvent({ cover, title, ministry, startsAt, endsAt, timeZon
   </nav>;
   const words = description && <p className="text-sm whitespace-pre-line break-words">{description}</p>;
   const column = "grid min-w-0 content-start gap-3 bg-background px-4";
-  if (!wide) return <PreviewCard framed={framed} data-visitor-event="" cover={cover} chip={t("free")}>
+  if (!wide) return <PreviewCard framed={framed} data-visitor-event="" cover={cover} chip={eyebrow ? undefined : t("free")}>
+    {eyebrow && <div>{eyebrow}</div>}
     <Heading className="text-2xl font-bold tracking-tight break-words">{title}</Heading>
-    {host}{facts}{others}{words}{children}
+    {host}{notice}{facts}{others}{words}{children}
   </PreviewCard>;
   // One column on a phone; from 1024px two, the answer card beside the cover and the words.
   return <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-8 lg:px-4" data-visitor-event="">

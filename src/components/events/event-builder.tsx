@@ -27,6 +27,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Switch } from "@/components/ui/switch";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
@@ -82,6 +83,8 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
   const [data, setData] = useState<EventItem | null>(initial), [saved, setSaved] = useState(initialFields), [fields, setFields] = useState(initialFields);
   const [page, setPage] = useState<EventPublicPage>(initialPage ?? hidden), [pageBusy, setPageBusy] = useState(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [stale, setStale] = useState(false);
+  // The words guests read on a cancelled event; optional.
+  const [guestNote, setGuestNote] = useState("");
   const [panel, setPanel] = useState<Panel>(intent === "share" ? "who" : null), [coverBusy, setCoverBusy] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(intent === "cancel" && !initial?.series), [endHelp, setEndHelp] = useState(intent === "end" && !!initial?.series);
   const [ask, setAsk] = useState<"save" | "publish" | "cancel" | "end" | null>(intent === "cancel" && initial?.series ? "cancel" : null), [revision, setRevision] = useState(0);
@@ -199,14 +202,16 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
     if (!now) return;
     setBusy(true); setError(""); setStale(false);
     if (scope === "one") {
-      const result = await request<EventItem>(endpoint, { method: "PATCH", body: { action: "cancel", version: now.version } });
+      const result = await request<EventItem>(endpoint, { method: "PATCH", body: { action: "cancel", version: now.version, ...(guestNote.trim() ? { message: guestNote.trim() } : {}) } });
       if (result.ok) { keep(result.data); setRevision((value) => value + 1); setNotice(events("cancelledNoticeOwner")); } else fail(result);
     } else {
-      const result = await request<SeriesChange>(`${endpoint}/series`, { method: "PATCH", body: { action: "cancel", scope, version: now.version } });
+      const result = await request<SeriesChange>(`${endpoint}/series`, { method: "PATCH", body: { action: "cancel", scope, version: now.version, ...(guestNote.trim() ? { message: guestNote.trim() } : {}) } });
       if (result.ok) { follow(result.data.event); setNotice(events("repeat.cancelled", { count: result.data.changed ?? 0 })); } else fail(result);
     }
     setConfirmCancel(false); setBusy(false);
   }
+  const guestField = <div className="grid gap-2"><Label htmlFor="event-guest-note">{events("cancelMessage")}</Label>
+    <Textarea id="event-guest-note" maxLength={500} value={guestNote} onChange={(event) => setGuestNote(event.target.value)} /></div>;
   async function listing(next: Partial<EventPublicPage>) {
     setPageBusy(true); setError("");
     const { listed, online, showLocation } = { ...page, ...next };
@@ -380,10 +385,10 @@ export function EventBuilder({ tenantId, ministry, eventId, initial, initialFiel
           {panel !== "preview" && panel !== "linked" && panel !== "posts" && <div className="sticky -bottom-6 z-10 -mx-4 -mb-6 bg-[var(--hv-sheet)] px-4 pt-2 pb-6 lg:-bottom-5 lg:-mx-5 lg:-mb-5 lg:px-5 lg:pb-5"><Button type="button" data-round="" className={builderMainButton} onClick={() => setPanel(null)}>{t("done")}</Button></div>}
         </div></PhoneSheetContent>}
     </PhoneSheet>
-    <ConfirmDialog tone="destructive" open={confirmCancel} onOpenChange={setConfirmCancel} title={events("cancelTitle")} description={events("cancelBody")} cancelLabel={events("keepEvent")} confirmLabel={events("cancelEvent")} onConfirm={() => cancel()} />
+    <ConfirmDialog tone="destructive" open={confirmCancel} onOpenChange={setConfirmCancel} title={events("cancelTitle")} description={events("cancelBody")} cancelLabel={events("keepEvent")} confirmLabel={events("cancelEvent")} onConfirm={() => cancel()}>{guestField}</ConfirmDialog>
     <ConfirmDialog tone="neutral" open={endHelp} onOpenChange={setEndHelp} title={events("repeat.change")} description={events("repeat.changeHow")} cancelLabel={events("repeat.close")}
       confirmLabel={events("repeat.endSeries")} onConfirm={() => { setEndHelp(false); setAsk("end"); }} />
-    <SeriesScopeSheet open={ask !== null} title={ask === "cancel" || ask === "end" ? events("repeat.cancelTitle") : events("repeat.saveTitle")} confirm={ask === "cancel" || ask === "end" ? events("repeat.cancel") : events("repeat.save")}
+    <SeriesScopeSheet field={ask === "cancel" || ask === "end" ? guestField : undefined} open={ask !== null} title={ask === "cancel" || ask === "end" ? events("repeat.cancelTitle") : events("repeat.saveTitle")} confirm={ask === "cancel" || ask === "end" ? events("repeat.cancel") : events("repeat.save")}
       destructive={ask === "cancel" || ask === "end"} one={ask === "cancel" || (ask !== "end" && (!series || !seriesEnd))} onClose={() => setAsk(null)}
       onPreview={(scope) => impactOf(ask ?? "save", scope)}
       onConfirm={(scope) => { const action = ask; setAsk(null); if (action === "cancel" || action === "end") void cancel(scope); else if (action) void run(action, scope); }} />

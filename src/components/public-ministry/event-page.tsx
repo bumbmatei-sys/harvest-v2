@@ -49,7 +49,7 @@ export function EventPage({ model, event, coverUrl, landscape, ended }: { model:
           href: date.cancelled ? undefined : `${base}/events/${encodeURIComponent(date.slug)}` }))}>
         {event.going !== null && <p className="text-xs text-muted-foreground">{t("goingOf", { going: event.going, capacity: event.capacity ?? 0, hasCapacity: event.capacity === null ? "no" : "yes" })}</p>}
         {ended ? <p className="text-sm text-muted-foreground">{t("eventEnded")}</p>
-          : <PublicRsvp handle={model.handle} slug={event.slug} signedIn={model.signedIn} signInHref={`/sign-in?next=${encodeURIComponent(path)}`} repeats={(event.dates?.filter((date) => !date.cancelled).length ?? 0) > 1} dock />}
+          : <PublicRsvp handle={model.handle} slug={event.slug} waitlist={Boolean(event.waitlist) && event.capacity !== null} full={Boolean(event.full)} online={event.online} signedIn={model.signedIn} signInHref={`/sign-in?next=${encodeURIComponent(path)}`} repeats={(event.dates?.filter((date) => !date.cancelled).length ?? 0) > 1} dock />}
       </VisitorEvent>
     </main>
   </div>;

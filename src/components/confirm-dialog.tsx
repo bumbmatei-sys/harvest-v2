@@ -14,7 +14,9 @@ import { runConfirm, type ConfirmResult } from "@/lib/confirm-flow";
  * from the tab order, so keyboard focus stays where it is) and the dialog cannot be dismissed. A thrown error or a
  * returned message keeps it open. All text comes from the caller; it never fetches or decides permissions.
  */
-export function ConfirmDialog({ trigger, open, onOpenChange, tone = "destructive", title, description, confirmLabel, cancelLabel, busyLabel, failedLabel, onConfirm, returnFocusRef, keepFirst = false, otherLabel, onOther }: {
+export function ConfirmDialog({ trigger, open, onOpenChange, tone = "destructive", title, description, confirmLabel, cancelLabel, busyLabel, failedLabel, onConfirm, returnFocusRef, keepFirst = false, otherLabel, onOther , children}: {
+  /** One small field the answer goes with (a message to the people affected). */
+  children?: React.ReactNode;
   /** A second way out that keeps the work ("Hide it instead"). */
   otherLabel?: string; onOther?: () => void;
   /** Staying is the expected choice (leaving would lose work): Cancel is the filled button. */
@@ -53,6 +55,7 @@ export function ConfirmDialog({ trigger, open, onOpenChange, tone = "destructive
       onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}
       onCloseAutoFocus={(event) => { const target = returnFocusRef?.current; if (target) { event.preventDefault(); target.focus(); } }}>
       <AlertDialogHeader><AlertDialogTitle>{title}</AlertDialogTitle>{description && <AlertDialogDescription>{description}</AlertDialogDescription>}</AlertDialogHeader>
+      {children}
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
       <span role="status" className="sr-only">{busy ? (busyLabel ?? confirmLabel) : ""}</span>
       <AlertDialogFooter className={otherLabel ? "flex-col sm:flex-col" : undefined}>
