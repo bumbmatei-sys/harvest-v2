@@ -1,5 +1,6 @@
 /** Derived from Shadcn UI Kit item dashboard-shell8 (premium), registry retrieved 2026-11-16, approved 2026-11-16 (Kit PR 2); its Quick Create button (nav-main) retrieved and approved 2026-12-04 for the desktop Create button. Local changes: docs/ui-sources.md. */
 "use client";
+import { UnifiedMenuProvider } from "@/components/phone-nav/unified-menu";
 import { DesktopSearch } from "@/components/shell/desktop-search";
 import { MinistryHeader } from "@/components/shell/ministry-header";
 import { RailFace, railEntry } from "@/components/shell/icon-rail";
@@ -493,6 +494,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
       </div>
       <SidebarRail />
     </Sidebar>
+    <UnifiedMenuProvider value={Boolean(unifiedPhone || plainPhone)}>
     <SidebarInset data-phone-shell={phoneShell ? (pills ? "list" : "page") : undefined} data-unified-phone={unifiedPhone || plainPhone ? "" : undefined} className="min-h-0 min-w-0 overflow-hidden lg:my-2 lg:mr-2 lg:rounded-xl lg:border">
       {/* With the phone menu on, below lg the header is the founder's prototype top bar: the account avatar (the profile menu), the open tab's
           section pills, the bell and a search button. No breadcrumb or sidebar trigger on the phone; desktop is unchanged (its own bell). */}
@@ -544,6 +546,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
         </div>
       </main>
     </SidebarInset>
+    </UnifiedMenuProvider>
     <SidePane />
     {dock && selected && workspace && <MinistryPhoneDock ministryName={workspace.name} tenantId={selected} user={userKey(memoryUser ?? email)} audience={workspace.audience} nav={dock} pathname={navPath} favorites={homeFavorites} create={allCreate} />}
   </AppFrame>;
