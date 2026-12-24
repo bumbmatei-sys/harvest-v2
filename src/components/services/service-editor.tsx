@@ -195,7 +195,7 @@ export function ServiceEditor({ tenantId, service, roles }: { tenantId: string; 
           </div>
           <Label className="flex flex-col items-stretch gap-2">{t("note")}<Textarea rows={2} className="min-h-16! resize-none" value={editing.part.note} maxLength={2000} onChange={(event) => change({ note: event.target.value })} /></Label>
           <Label className="flex min-h-11 items-center justify-between gap-3">{t("teamCanSee")}<Switch checked={editing.part.noteShared} onCheckedChange={(noteShared) => change({ noteShared })} /></Label>
-          {!editing.fresh && <div className="mb-3 grid grid-cols-3 gap-2" data-service-part-actions="">
+          {!editing.fresh && <div className="mb-5 grid grid-cols-3 gap-2" data-service-part-actions="">
             <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2" disabled={position <= 0} onClick={() => shift(-1)}><ArrowUp aria-hidden="true" />{t("moveUp")}</Button>
             <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2" disabled={position === draft.parts.length - 1} onClick={() => shift(1)}><ArrowDown aria-hidden="true" />{t("moveDown")}</Button>
             <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2 text-destructive" onClick={() => remove(editing.part)}><Trash2 aria-hidden="true" />{t("removePart")}</Button>
