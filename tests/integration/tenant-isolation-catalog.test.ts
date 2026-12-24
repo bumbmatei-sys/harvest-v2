@@ -33,6 +33,8 @@ const mailbox = { a: randomUUID(), b: randomUUID() };
 const given: Record<string, Record<string, string>> = {
   campaign_draft_invitations: { status: "'pending'" },
   campaign_drafts: { departments: "'{x}'" },
+  // A money line is written only while its report waits for its finish (0331).
+  campaign_reports: { status: "'review'" },
   campaign_responses: { status: "'verified'" },
   communities: { status: "'published'", chat_enabled: "true" },
   community_dm_participants: { left_at: "null" },
@@ -42,6 +44,8 @@ const given: Record<string, Record<string, string>> = {
   contacts: { merged_into_id: "null" },
   entitlements: { resource_type: "'community'" },
   giving_statement_rows: { gift_id: "null" },
+  // Only a claim whose draft is not made yet can be removed (0333).
+  linked_drafts: { target_id: "null" },
   office_connections: { kind: "'calendar'" },
   blog_external_destinations: { authorization: "'authorized'", health: "'healthy'" },
 };
@@ -54,6 +58,7 @@ const newRow: Record<string, Record<string, unknown>> = {
   blog_external_jobs: { operation: "check" },
   campaign_draft_invitations: { status: "pending", responded_at: null, accepted_by: null, department: "x" },
   campaign_drafts: { status: "draft", version: 1, campaign_id: null, finished_at: null },
+  campaign_reports: { status: "draft" },
   community_notifications: { kind: "application" },
 };
 

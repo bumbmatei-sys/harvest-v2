@@ -149,12 +149,32 @@ describe("follow-up tasks", () => {
   });
   it("withholds a total whose region holds fewer than five completions", async () => {
     expect((await report("owner", "thisMonth")).tasks.completed).toBeNull();
-    expect((await report("member-a", "thisMonth")).tasks.completed).toBeNull();
+    // A member's report counts only their own tasks, and nobody's own figure is withheld from them.
+    expect((await report("member-a", "thisMonth")).tasks.completed).toBe(10);
   });
   it("shows a live overdue snapshot and hides the pair when a complementary cell is needed", async () => {
     expect((await report("owner", "last30")).tasks).toMatchObject({ overdue: 8, onTime: 6, open: 14 });
-    expect((await report("member-a", "last30")).tasks).toMatchObject({ overdue: null, onTime: null, open: 7 });
+    expect((await report("member-a", "last30")).tasks).toMatchObject({ overdue: 5, onTime: 2, open: 7 });
     expect((await report("member-a2", "last30")).tasks).toMatchObject({ overdue: 0, onTime: 0, open: 0 });
+  });
+});
+
+describe("small task figures in a ministry's report", () => {
+  it("stay withheld from an admin even when every task is their own, and after someone else adds one; a member sees their own", async () => {
+    const db = fixture.db;
+    const ministry = (await createLegacyWorkspace(db, "owner-b", "Reports own tasks")).tenantId;
+    await putMember(db, "owner-b", ministry, "member-a@example.test", "member");
+    const make = (user: string, due?: string) => createTask(db, "owner-b", ministry, { title: "Synthetic own", assigneeUserId: user, ...(due ? { dueAt: due } : {}) });
+    const finish = async (user: string) => { const task = await make(user); await updateTask(db, "owner-b", ministry, task.id, { status: "done", version: task.version }); };
+    const mine = async () => (await getCrmReport(db, "owner-b", ministry, "last30", new Date())).tasks;
+    for (let n = 0; n < 3; n++) { await finish("owner-b"); await make("owner-b", "2026-01-05T10:00"); await make("owner-b"); }
+    const hidden = { completed: null, overdue: null, onTime: null };
+    expect(await mine()).toMatchObject(hidden);
+    await finish("member-a");
+    await make("member-a", "2026-01-05T10:00");
+    await make("member-a");
+    expect(await mine()).toMatchObject(hidden);
+    expect((await getCrmReport(db, "member-a", ministry, "last30", new Date())).tasks).toMatchObject({ completed: 1, open: 2, overdue: 1, onTime: 1 });
   });
 });
 

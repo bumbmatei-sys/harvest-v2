@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
 import {
-  campaignLinks,
+  campaignLinks, campaignReports,
   taskProjects, campaignBudgetLines, campaignChecklistItems, campaignDraftAssignments, campaignDraftInvitations,
   campaignDrafts, ministryExpenses, campaignFollowupTeam, campaigns, crmTasks, volunteers, volunteerRoles,
 } from "@/db/schema";
@@ -196,6 +196,12 @@ export const campaignCases = areaCases<Records>("/campaigns", [
     }),
   },
   {
+    path: campaignPath + "/tools", method: "PUT", ...manage, tables: [campaigns],
+    prepare: async (fixture, records) => ({
+      ...campaign(records), params: { campaignId: await newCampaign(fixture) }, body: { modules: ["tasks_boards"] },
+    }),
+  },
+  {
     path: campaignPath + "/archive", method: "POST", staff: managers, denied: 403, tables: [campaigns],
     prepare: async (fixture, records) => ({
       ...campaign(records), params: { campaignId: await newCampaign(fixture) }, body: { archived: true },
@@ -210,6 +216,8 @@ export const campaignCases = areaCases<Records>("/campaigns", [
   },
   { path: campaignPath + "/connect-metrics", method: "GET", ...followup, prepare: ownCampaign },
   { path: campaignPath + "/links", method: "GET", ...read, prepare: ownCampaign, foreign: foreignCampaign },
+  { path: campaignPath + "/report", method: "GET", ...read, prepare: ownCampaign, foreign: foreignCampaign },
+  { path: campaignPath + "/report", method: "POST", ...write, tables: [campaignReports], prepare: (_, records) => ({ ...campaign(records), body: { action: "start" } }) },
   {
     // Adding needs campaigns:write and the right to read what is linked, a person record here: a Projects grant alone reads no person, so no grant passes.
     path: campaignPath + "/links", method: "PUT", ...write, grants: ["campaigns"], tables: [campaignLinks],

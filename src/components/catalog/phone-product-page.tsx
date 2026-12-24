@@ -10,7 +10,7 @@ import type { LandingReview, PublicLanding } from "@/lib/catalog-landing";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { CatalogCover } from "./catalog-cover";
 import { LandingRatingSummary } from "./landing/landing-rating-summary";
@@ -21,7 +21,7 @@ const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2)
 const pageSize = 6;
 
 export type PhoneProductData = {
-  kind: CatalogKind; title: string; intro: string; host: string; creatorHref: string | null; coverSrc: string | null;
+  kind: CatalogKind; title: string; intro: string; host: string; creatorHref: string | null; /** The chosen author, shown instead of the ministry. */ author?: { name: string; line: string | null; photoSrc: string | null } | null; coverSrc: string | null;
   price: string; oldPrice: string | null; priceNote: string; included: string[]; stats: string[];
   faq: PublicLanding["faq"]; reviews: LandingReview[]; rating: PublicLanding["rating"];
 };
@@ -40,9 +40,10 @@ export function PhoneProductPage({ data, body, files, action, lead, reviewForm }
     ...(data.reviews.length || reviewForm ? [{ id: "reviews" as const, label: t("reviews") }] : [])];
   const [tab, setTab] = useState<Tab>("overview"), [shown, setShown] = useState(pageSize);
   const back = () => (window.history.length > 1 ? router.back() : router.push("/discover"));
+  const who = data.author?.name ?? data.host;
   const creator = <>
-    <Avatar aria-hidden="true" className="size-8"><AvatarFallback>{initials(data.host)}</AvatarFallback></Avatar>
-    <span className="min-w-0 truncate text-sm">{data.host}</span>
+    <Avatar aria-hidden="true" className="size-8">{data.author?.photoSrc && <AvatarImage src={data.author.photoSrc} alt="" />}<AvatarFallback>{initials(who)}</AvatarFallback></Avatar>
+    <span className="min-w-0"><span className="block truncate text-sm">{who}</span>{data.author?.line && <span className="block truncate text-xs text-muted-foreground">{data.author.line}</span>}</span>
   </>;
 
   return <div className="-mx-4 -mt-[calc(0.25rem+env(safe-area-inset-top))] pb-[calc(6rem+env(safe-area-inset-bottom))]" data-catalog-phone="">

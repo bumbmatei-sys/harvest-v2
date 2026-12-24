@@ -42,5 +42,5 @@ export function MyCommunitiesPhoneEmpty({ searched }: { searched: boolean }) {
   const t = useTranslations("MyCommunities.phone");
   if (!usePhoneList()) return null;
   return <EmptyState {...(searched ? { icon: UsersRound } : { illustration: "emptyCommunity" as const })} title={t(searched ? "noMatch" : "empty")} headingLevel={2}
-    action={<Button asChild className="min-h-11"><Link href="/discover?type=community" prefetch={false}>{t("explore")}</Link></Button>} />;
+    action={<Button asChild size="responsive"><Link href="/discover?type=community" prefetch={false}>{t("explore")}</Link></Button>} />;
 }

@@ -206,7 +206,7 @@ test("phone Reports, Forms, Imports, Docs and Storage details; desktop unchanged
     await page.keyboard.press("Escape");
     if (full) {
       await formBar.getByRole("button", { name: "More actions" }).click();
-      await expect(page.getByRole("menuitem")).toHaveText(["Open form", "Copy link", "Unpublish", "Pin to Home"]);
+      await expect(page.getByRole("menuitem")).toHaveText(["Add a task", "Open form", "Copy link", "Unpublish", "Pin to Home"]);
       await page.keyboard.press("Escape");
       await main.locator("[data-add-question]").click();
       const drawer = page.getByRole("dialog", { name: "Add question" });

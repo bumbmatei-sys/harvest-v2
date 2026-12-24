@@ -3,7 +3,8 @@ import { useRemembered } from "@/hooks/use-remembered";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useMoment } from "@/components/reader-zone";
 import { Archive, Copy, Eye, Link2, MoreHorizontal, Pencil, Plus, Search } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -30,7 +31,7 @@ const tones: Record<SignupFormSummary["status"], StatusTone> = { draft: "neutral
 
 /** The Sign-up forms list. A new form starts from the newsletter preset of the shared forms builder; everything else about editing happens there. */
 export function SignupFormsList({ origin, tenantId, forms, lists, hostedAvailable }: { origin: string; tenantId: string; forms: SignupFormSummary[]; lists: ListChoice[]; hostedAvailable: boolean }) {
-  const t = useTranslations("NewsletterForms"), format = useFormatter(), router = useRouter(), request = useRequest();
+  const t = useTranslations("NewsletterForms"), moment = useMoment(), router = useRouter(), request = useRequest();
   const [query, setQuery] = useRemembered<string>("search", ""), [error, setError] = useState(""), [creating, setCreating] = useState(false), [busy, setBusy] = useState(false);
   const [archiving, setArchiving] = useState<SignupFormSummary | null>(null);
   const base = `/workspaces/${tenantId}/newsletter/forms`;
@@ -69,7 +70,7 @@ export function SignupFormsList({ origin, tenantId, forms, lists, hostedAvailabl
     lists: form.lists.length ? form.lists.map((list) => list.name).join(", ") : t("list.noLists"),
     status: <StatusBadge tone={tones[form.status]} label={t(`status.${form.status}`)} />,
     signups: <span className="tabular-nums">{form.signups}</span>,
-    last: form.lastSignupAt ? format.dateTime(new Date(form.lastSignupAt), { dateStyle: "medium", timeStyle: "short" }) : t("list.never"),
+    last: form.lastSignupAt ? moment(new Date(form.lastSignupAt), { dateStyle: "medium", timeStyle: "short" }) : t("list.never"),
     actions: <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("list.menu", { name: form.title })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         <DropdownMenuItem className="min-h-11" onSelect={() => router.push(`${base}/${form.id}`)}><Pencil aria-hidden="true" />{t("list.edit")}</DropdownMenuItem>

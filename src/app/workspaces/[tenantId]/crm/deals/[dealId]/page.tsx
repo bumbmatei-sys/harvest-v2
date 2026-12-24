@@ -64,7 +64,7 @@ export default async function DealPage({ params }: { params: Promise<{ tenantId:
       {tracker.steps.length > 1 && <Card data-record-overview><CardContent><StatusTracker steps={tracker.steps} current={deal.stageId} tone={tracker.tone} label={t("stageProgress")} /></CardContent></Card>}
       {deal.archivedAt && <Alert><AlertDescription className="flex flex-wrap items-center gap-3">{t("archivedDealNotice")}{can(workspace.role, "opportunities:write") && <RecordProvider endpoint={`/api/workspaces/${tenantId}/crm/deals/${dealId}`} version={deal.version} writable><DealArchiveControl archived board={board} /></RecordProvider>}</AlertDescription></Alert>}
       {!can(workspace.role, "opportunities:write") && <Alert><AlertDescription>{t("viewOnlyDeal")}</AlertDescription></Alert>}
-      {late && <Alert data-record-overview className="border-warning/40 bg-warning-tint gap-x-2! px-2.5 shadow-soft"><Clock className="text-warning" aria-hidden="true" />
+      {late && <Alert data-record-overview className="border-warning/40 bg-warning-tint items-center gap-x-2! px-2.5 shadow-soft [&>svg]:translate-y-0"><Clock className="text-warning" aria-hidden="true" />
         <AlertDescription className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1 text-xs text-foreground">{t("staleDealNotice")}{writable && <ChangeDateButton label={t("changeDate")} />}</AlertDescription></Alert>}
       <StaleNotice />
       <RecordGrid

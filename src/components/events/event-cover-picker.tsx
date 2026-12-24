@@ -94,7 +94,7 @@ export function EventCoverPicker({ endpoint, saved, coverFileId, version, url, o
           : <div className="flex flex-col items-center justify-center gap-1 px-4 text-center">
             <span className="mb-2 flex size-11 shrink-0 items-center justify-center rounded-full border bg-background" aria-hidden="true"><ImageIcon className="size-4 opacity-60" /></span>
             {saved ? <>
-              <p className="text-sm font-medium">{t("drop")}</p>
+              <p className="text-sm font-medium"><span className="pointer-coarse:hidden">{t("drop")}</span><span className="hidden pointer-coarse:inline">{t("choose")}</span></p>
               <p className="text-xs text-muted-foreground">{t("limits", { mb: coverMaxMb })}</p>
               <Button type="button" variant="outline" className="mt-3 min-h-11" disabled={locked} onClick={pick}><UploadIcon className="-ms-1 size-4 opacity-60" aria-hidden="true" />{t("select")}</Button>
             </> : <p className="text-sm text-muted-foreground">{t("saveFirst")}</p>}

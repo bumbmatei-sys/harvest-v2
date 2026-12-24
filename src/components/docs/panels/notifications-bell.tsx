@@ -1,7 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useMoment } from "@/components/reader-zone";
 import { Bell } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -23,11 +24,11 @@ export function useDocsNotifications(tenantId: string) {
 }
 
 function NotificationItems({ tenantId, items, onOpen }: { tenantId: string; items: NotificationRow[] | undefined; onOpen: () => void }) {
-  const t = useTranslations("Docs"), format = useFormatter();
+  const t = useTranslations("Docs"), moment = useMoment();
   if (items && items.length === 0) return <p className="p-4 text-sm text-muted-foreground">{t("noNotifications")}</p>;
   return <ul className="max-h-80 overflow-y-auto">{items?.map((n) => <li key={n.id}><Link href={docHref(tenantId, n.docId, n.pageId ?? undefined)} onClick={onOpen} className="block min-h-11 px-3 py-2 text-sm hover:bg-accent">
     <span className={n.readAt ? "" : "font-medium"}>{t(`notification.${n.kind}`, { name: n.actorName, doc: n.docTitle || t("untitled") })}</span>
-    <span className="block text-xs text-muted-foreground">{format.dateTime(new Date(n.createdAt), { dateStyle: "medium", timeStyle: "short" })}</span></Link></li>)}</ul>;
+    <span className="block text-xs text-muted-foreground">{moment(new Date(n.createdAt), { dateStyle: "medium", timeStyle: "short" })}</span></Link></li>)}</ul>;
 }
 
 /** The Docs bell: mentions, replies, assignments and shares, in the app only. */

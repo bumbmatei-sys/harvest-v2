@@ -149,7 +149,9 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
   await expect(bars).toContainText("Rent");
   await expect(usd).toContainText("$800.00");
   await expect(usd.locator("div").first()).toContainText("$0.00");
+  await page.locator("[data-ledger-more]").click();
   const href = await page.locator("[data-ledger-export]").getAttribute("href");
+  await page.keyboard.press("Escape");
   expect(href).toContain("type=expense");
   expect(href).toContain("category=Rent");
   const csv = await page.request.get(href!);
@@ -232,6 +234,13 @@ test("ledger: desktop and phone, light and dark; add, edit and void an expense; 
     // The phone + menu's Expense opens the Add expense form on that screen.
     await phone.goto(`/workspaces/${tenant}/giving/ledger?create=expense`);
     await expect(phone.getByRole("dialog", { name: "Add expense" })).toBeVisible();
+    // Add expense on the phone is the same drawer as from +; what it saves shows in the list at once.
+    await expect(phone.locator('[data-quick-create="expense"]')).toBeVisible();
+    await phone.getByRole("dialog").getByLabel("Amount").fill("12.50");
+    await phone.getByRole("dialog").getByLabel("Category").fill("Synthetic candles");
+    await phone.getByRole("dialog").getByRole("button", { name: "Add expense" }).click();
+    await expect(phone.locator('[data-quick-create="expense"]')).toHaveCount(0);
+    await expect(phone.locator("[data-ledger-phone]")).toContainText("Synthetic candles");
   } else {
     // With the earlier phone menu the project ledger opens its expense form itself: Create's row is "Expense".
     await phone.goto(`/workspaces/${tenant}/giving/ledger?create=expense`);
@@ -268,8 +277,11 @@ test("finance on a wide screen: income and no project still shows the balance an
   await expect(page.getByRole("link", { name: "Record gift" })).toHaveAttribute("href", `/workspaces/${tenant}/giving/gifts?create=gift`);
   await expect(page.locator("main [data-phone-more]")).toBeHidden();
   // No project yet: nothing to view by project.
+  // Two buttons in the header; the rest sits under •••.
+  await page.locator("[data-ledger-more]").click();
   await expect(page.locator("[data-ledger-projects]")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "New project" })).toHaveAttribute("href", `/workspaces/${tenant}/campaigns/new`);
+  await expect(page.getByRole("menuitem", { name: "New project" })).toHaveAttribute("href", `/workspaces/${tenant}/campaigns/new`);
+  await page.keyboard.press("Escape");
   await audit(page, "finance-no-project-1440", false);
   // A budget category reads by its name, never its code: the table, the chart, and the phone's rows.
   expect((await post(page, `/api/workspaces/${tenant}/giving/ledger/expenses`, { amountCents: "4000", currency: "EUR", date: "2026-11-22", category: "travel_transport" }, { "Idempotency-Key": randomUUID() })).ok()).toBe(true);
@@ -315,6 +327,7 @@ test("finance on a wide screen: income and no project still shows the balance an
   await page.goto(`/workspaces/${tenant}/giving/ledger`);
   expect((await post(page, `/api/workspaces/${tenant}/campaigns`, { name: "Winter outreach", type: "conference" }, { "Idempotency-Key": randomUUID() })).status()).toBe(201);
   await page.reload();
+  await page.locator("[data-ledger-more]").click();
   await page.locator("[data-ledger-projects]").click();
   await expect(page.locator("[data-money-screen]")).toBeVisible();
 });
@@ -328,8 +341,10 @@ test("finance on a wide screen: an empty ministry shows its ledger, not a projec
   await page.goto(`/workspaces/${tenant}/giving/ledger`);
   await expect(page.getByText("No entries yet").locator("visible=true")).toBeVisible();
   await expect(page.locator("[data-money-screen]")).toHaveCount(0);
-  await expect(page.getByRole("link", { name: "New project" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Record gift" })).toBeVisible();
+  await page.locator("[data-ledger-more]").click();
+  await expect(page.getByRole("menuitem", { name: "New project" })).toBeVisible();
+  await page.keyboard.press("Escape");
   await audit(page, "finance-empty-1280", false);
 });
 

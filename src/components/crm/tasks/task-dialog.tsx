@@ -111,8 +111,8 @@ export function TaskDialog({ tenantId, members, currentUserId, task: listed = nu
   const picker = (kind: "contact" | "company", value: Relation) => {
     const label = kind === "contact" ? t("person") : t("company");
     // With Organizations off the form offers none: a link already there is shown, read-only, and saved as it is.
-    if (kind === "company" && !organizations) return value && <div className="flex min-h-9 items-center gap-2 rounded-md border px-2 max-lg:min-h-11"><Building2 className="size-4 text-muted-foreground" aria-hidden="true" /><span className="min-w-0 flex-1 truncate text-sm">{value.label}</span></div>;
-    return <div className="flex min-h-9 items-center gap-2 rounded-md border px-2 max-lg:min-h-11">
+    if (kind === "company" && !organizations) return value && <div data-form-row="" className="flex min-h-9 items-center gap-2 rounded-md border px-2 max-lg:min-h-11"><Building2 className="size-4 text-muted-foreground" aria-hidden="true" /><span className="min-w-0 flex-1 truncate text-sm">{value.label}</span></div>;
+    return <div data-form-row="" className="flex min-h-9 items-center gap-2 rounded-md border px-2 max-lg:min-h-11">
       {kind === "contact" ? <UserRound className="size-4 text-muted-foreground" aria-hidden="true" /> : <Building2 className="size-4 text-muted-foreground" aria-hidden="true" />}
       <span className={value ? "min-w-0 flex-1 truncate text-sm" : "min-w-0 flex-1 truncate text-sm text-muted-foreground"}>{value?.label ?? (kind === "contact" ? t("noPerson") : t("noCompany"))}</span>
       <RecordPicker endpoint={`/api/workspaces/${tenantId}/${kind === "contact" ? "contacts" : "companies"}`} toItem={(row) => ({ id: String(row.id), label: String(row.name) })} exclude={value ? [value.id] : []}
@@ -179,7 +179,7 @@ export function TaskDialog({ tenantId, members, currentUserId, task: listed = nu
         {subtasks && <SubtaskFields value={subtasks} onChange={setEdited} />}
         {failed && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-2">{failed}<Button type="button" variant="outline" className="min-h-11" onClick={() => void reload()}>{t("reload")}</Button></AlertDescription></Alert>}
         <fieldset className="space-y-2"><legend className="mb-2 text-sm font-medium">{t("linkedTo")}</legend>
-          {links.deal && <div className="flex min-h-9 items-center gap-2 rounded-md border px-2 text-sm"><Kanban className="size-4 text-muted-foreground" aria-hidden="true" /><span className="min-w-0 flex-1 truncate">{links.deal.label}</span>
+          {links.deal && <div data-form-row="" className="flex min-h-9 items-center gap-2 rounded-md border px-2 text-sm"><Kanban className="size-4 text-muted-foreground" aria-hidden="true" /><span className="min-w-0 flex-1 truncate">{links.deal.label}</span>
             <Button type="button" size="icon-sm" variant="ghost" className="max-lg:size-11" aria-label={t("removeRecord", { kind: t("deal") })} onClick={() => setLinks((current) => ({ ...current, deal: null }))}><X aria-hidden="true" /></Button></div>}
           {picker("contact", links.contact)}{picker("company", links.company)}
           <p className="text-xs text-muted-foreground">{t("linkedToHelp")}</p>

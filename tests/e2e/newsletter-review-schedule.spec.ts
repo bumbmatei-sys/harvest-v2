@@ -1,3 +1,5 @@
+import { defaultBrand } from "../../src/lib/email/blocks";
+import { templateDocument } from "../../src/lib/email/templates";
 import { mkdir } from "node:fs/promises";
 import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -13,11 +15,12 @@ const evidence = "docs/screenshots/newsletter-review";
 const sizes = [["phone", 360, 800], ["tablet", 768, 1024], ["desktop", 1280, 900]] as const;
 const zone = "America/Chicago";
 
-async function shoot(page: Page, name: string) {
+async function shoot(page: Page, name: string, prepare?: () => Promise<void>) {
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     for (const [label, width, height] of sizes) {
       await page.setViewportSize({ width, height });
+      await prepare?.();
       await settleForAxe(page);
       expect((await new AxeBuilder({ page }).exclude("iframe").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -41,12 +44,8 @@ function tomorrowAt(time: string) {
   return `${day}T${time}`;
 }
 
-test("newsletter review: checklist, schedule, change time and cancel with sending off", async ({ page }) => {
-  test.setTimeout(600000);
-  await mkdir(evidence, { recursive: true });
-  const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.setViewportSize({ width: 1280, height: 900 });
+/** A ministry that can send: a synthetic sender, a mailing address and one consented subscriber on the "Weekly list". */
+async function ready(page: Page, mailDomain = "review.example.test") {
   await signIn(page);
   const headers = { origin };
   const tenant = (await (await page.request.post("/api/workspaces", { headers, timeout: 120_000, data: { name: "Grace Community Church", audience: "church", timeZone: zone } })).json()).tenantId as string;
@@ -55,9 +54,9 @@ test("newsletter review: checklist, schedule, change time and cancel with sendin
   const ok = async (response: Awaited<ReturnType<Page["request"]["post"]>>): Promise<ApiResult> => { expect(response.status(), await response.text()).toBeLessThan(300); return await response.json() as ApiResult; };
 
   // Synthetic sender: a test domain, a from and a reply-to address confirmed with the test code, and a mailing address.
-  const domain = await ok(await page.request.post(`${api}/sender-domains`, { headers, timeout: 120_000, data: { domain: "review.example.test" } }));
+  const domain = await ok(await page.request.post(`${api}/sender-domains`, { headers, timeout: 120_000, data: { domain: mailDomain } }));
   await ok(await page.request.post(`${api}/sender-domains/${domain.id}/verify`, { headers, timeout: 120_000, data: {} }));
-  for (const [address, purpose] of [["hello@review.example.test", "sender"], ["replies@review.example.test", "reply-to"]] as const) {
+  for (const [address, purpose] of [[`hello@${mailDomain}`, "sender"], [`replies@${mailDomain}`, "reply-to"]] as const) {
     const created = await ok(await page.request.post(`${api}/sender-identities`, { headers, timeout: 120_000, data: { address, purpose } }));
     const id = created.identity.id as string;
     const { code } = await (await page.request.get(`${api}/sender-identities/${id}/test-code`, { timeout: 120_000 })).json();
@@ -72,12 +71,23 @@ test("newsletter review: checklist, schedule, change time and cancel with sendin
   const subscriber = (await ok(await page.request.post(`${api}/subscribers`, { headers, timeout: 120_000, data: { contactId: person } }))).id as string;
   await ok(await page.request.put(`${api}/lists/${list}/subscribers/${subscriber}`, { headers, timeout: 120_000, data: { state: "subscribed", version: 0 } }));
 
+  return { tenant, api, headers, ok, list };
+}
+
+test("newsletter review: checklist, schedule, change time and cancel with sending off", async ({ page }) => {
+  test.setTimeout(600000);
+  await mkdir(evidence, { recursive: true });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const { tenant, api, headers, ok } = await ready(page);
+
   // A campaign from a template; its buttons get links so only the scheduling choices are left.
   await page.goto(`/workspaces/${tenant}/newsletter/campaigns`);
   await page.locator('section [data-template="weekly-update"]').getByRole("button", { name: "Use Weekly update" }).click();
   await expect(page).toHaveURL(/\/newsletter\/campaigns\/[0-9a-f-]{36}$/);
   const campaignId = page.url().split("/").at(-1)!;
-  await expect(page.locator('[data-save-status="saved"]')).toBeVisible();
+  await expect(page.locator('[data-save-status="saved"]')).toBeAttached();
   const current = await (await page.request.get(`${api}/campaigns/${campaignId}`, { timeout: 120_000 })).json();
   const doc = current.content as { brand: Record<string, unknown>; blocks: Record<string, unknown>[] };
   doc.brand.address = "100 Main Street, Springfield";
@@ -89,66 +99,109 @@ test("newsletter review: checklist, schedule, change time and cancel with sendin
     senderId: null, replyToId: null, selection: { listIds: [], segmentIds: [] }, content: doc, version: current.version } }));
   await page.reload();
 
-  // Send step: audience, addresses and a time in the ministry's zone.
-  const steps = page.getByRole("navigation", { name: "Campaign steps" });
-  await steps.getByRole("button", { name: /^Send/ }).click();
+  // Audience, addresses and a time in the ministry's zone, each in its drawer.
+  await page.locator('[data-editor-row="audience"]').click();
   await page.getByRole("checkbox", { name: "Weekly list" }).check();
   await expect(page.locator("[data-recipient-count]")).toContainText("1 of 1 people will receive it.");
+  await page.keyboard.press("Escape");
+  await page.locator('[data-editor-row="mail"]').click();
   await page.locator("#nl-senderId").selectOption({ label: "hello@review.example.test" });
   await page.locator("#nl-replyToId").selectOption({ label: "replies@review.example.test" });
-  await page.getByRole("radio", { name: "Pick a time" }).check();
+  await page.keyboard.press("Escape");
+  await page.locator('[data-editor-row="when"]').click();
   await expect(page.locator("[data-time-zone]")).toContainText(zone);
   await pick(page, "nl-at", "Time", tomorrowAt("09:00"));
-  await expect(page.locator('[data-save-status="saved"]')).toBeVisible();
-  await page.locator("[data-review-button]").click();
+  await page.keyboard.press("Escape");
+  await expect(page.locator('[data-save-status="saved"]')).toBeAttached();
+  await page.locator("[data-next]").click();
 
-  // Review: nothing blocks, the summary matches, a test goes to the test inbox.
-  await expect(page.locator("[data-sending-off]")).toContainText("Sending is off");
-  await expect(page.locator("[data-blocking]")).toHaveAttribute("data-blocking", "0");
-  await expect(page.locator('[data-summary="audience"]')).toHaveText("Weekly list");
-  await expect(page.locator('[data-summary="recipients"]')).toHaveText("1 of 1 people will receive it.");
-  await expect(page.locator('[data-summary="preheader"]')).toHaveText("This week at Grace");
-  await expect(page.locator('[data-summary="from"]')).toContainText("hello@review.example.test");
-  await expect(page.locator('[data-summary="when"]')).toContainText(`9:00 AM (${zone})`);
-  await page.locator("[data-review-step]").getByRole("button", { name: "Send me a test" }).click();
-  await expect(page.locator('[data-test-result="sent"]')).toContainText("Test sent to the test inbox");
-  await shoot(page, "ready");
+  // Next: nothing is missing, the button names the people the server counted, and a test goes to the test inbox.
+  await expect(page.locator("[data-sending-off]")).toContainText("Sending is off, so nobody receives it yet.");
+  await expect(page.locator("[data-missing]")).toHaveCount(0);
+  await expect(page.locator('[data-editor-row="send-audience"]')).toContainText("Weekly list");
+  await expect(page.locator('[data-editor-row="send-audience"]')).toContainText("1 person said yes to emails");
+  await expect(page.locator('[data-editor-row="send-when"]')).toContainText("9:00 AM");
+  await expect(page.locator("[data-schedule-button]")).toHaveText("Schedule for 1 person");
+  await page.locator('[data-editor-row="send-test"]').click();
+  await expect(page.locator('[data-editor-row="send-test"]')).toContainText("Test sent to the test inbox");
+  const drawer = async () => { if (!(await page.locator("[data-send-panel=send]").count())) await page.locator("[data-next]").click(); await expect(page.locator("[data-send-panel=send]")).toBeVisible(); };
+  await shoot(page, "ready", drawer);
   await kitShots(page, "review-step");
 
   // Schedule: the server review is confirmed in a dialog, then the email is queued, not sent.
   await page.locator("[data-schedule-button]").click();
-  const confirm = page.getByRole("alertdialog", { name: "Schedule this email?" });
+  const confirm = page.getByRole("alertdialog", { name: "Schedule for 1 person?" });
   await expect(confirm).toContainText("1 of 1 people");
-  await expect(confirm).toContainText("Sending is off");
+  await expect(confirm).toContainText("Sending is off, so nobody receives it yet.");
   await confirm.getByRole("button", { name: "Schedule" }).click();
   await expect(page.locator('[data-dispatch-state="scheduled"]')).toBeVisible();
   await expect(page.locator('[data-scheduled="time"]')).toHaveText("9:00 AM");
   await expect(page.locator('[data-scheduled="zone"]')).toHaveText(zone);
-  await expect(page.locator('[data-summary="when"]')).toContainText(`9:00 AM (${zone})`);
+  // A scheduled email is fixed: neither the keyboard nor the phone menu can undo or redo it.
+  await page.locator("body").click({ position: { x: 2, y: 2 } });
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(page.locator('[data-editor-row="audience"]')).toContainText("Weekly list");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "More options" }).click();
+  await expect(page.getByRole("menuitem", { name: "Rename" })).toBeVisible();
+  for (const name of ["Undo", "Redo"]) await expect(page.getByRole("menuitem", { name })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1280, height: 900 });
   const scheduled = await (await page.request.get(`${api}/campaigns/${campaignId}`, { timeout: 120_000 })).json();
   expect(scheduled).toMatchObject({ state: "scheduled", timezone: zone });
-  // A scheduled email is frozen: reloading opens Review, and Write shows why it cannot change.
+  // A scheduled email is frozen: the status stands above the email, which says why it cannot change.
   await page.reload();
   await expect(page.locator('[data-dispatch-state="scheduled"]')).toBeVisible();
+  await expect(page.locator("[data-locked]")).toContainText("Cancel the schedule to make changes.");
+  await expect(page.locator("[data-next]")).toHaveCount(0);
   await shoot(page, "scheduled");
   await kitShots(page, "review-scheduled");
-  await steps.getByRole("button", { name: /^Write/ }).click();
-  await expect(page.locator("[data-locked]")).toContainText("Cancel the schedule to make changes.");
-  await steps.getByRole("button", { name: /^Review/ }).click();
 
   // Change the time, then cancel.
   await page.getByRole("button", { name: "Change time" }).click();
   await pick(page, "nl-new-at", "New time", tomorrowAt("18:30"));
   await page.getByRole("button", { name: "Save new time" }).click();
   await expect(page.locator('[data-scheduled="time"]')).toHaveText("6:30 PM");
-  await expect(page.locator('[data-summary="when"]')).toContainText(`6:30 PM (${zone})`);
   expect((await (await page.request.get(`${api}/campaigns/${campaignId}`, { timeout: 120_000 })).json()).version).toBe(scheduled.version + 1);
-  await page.getByRole("button", { name: "Cancel schedule" }).click();
-  await page.getByRole("alertdialog", { name: "Cancel this schedule?" }).getByRole("button", { name: "Cancel schedule" }).click();
+  await page.getByRole("button", { name: "Cancel sending" }).click();
+  await page.getByRole("alertdialog", { name: "Cancel this schedule?" }).getByRole("button", { name: "Cancel sending" }).click();
   await expect(page.locator('[data-dispatch-state="cancelled"]')).toBeVisible();
   await shoot(page, "cancelled");
   await page.getByRole("button", { name: "Duplicate as a new draft" }).click();
   await expect(page).not.toHaveURL(new RegExp(campaignId));
-  await expect(page.locator('[data-save-status="saved"]')).toBeVisible();
+  await expect(page.locator('[data-save-status="saved"]')).toBeAttached();
   expect(errors).toEqual([]);
 });
+
+for (const [what, address, writes] of [["that nothing is filled into", "100 Main Street, Springfield", 0], ["written before the ministry had an address", "", 1]] as const) {
+  test(`a finished draft ${what} is opened and scheduled`, async ({ page }) => {
+    test.setTimeout(400_000);
+    const { tenant, api, headers, ok, list } = await ready(page, `ready-${writes}.example.test`);
+    const senders = (await (await page.request.get(`${api}/sender-setup`)).json()) as { identities: { id: string; purpose: string }[] };
+    const identity = (purpose: string) => senders.identities.find((item) => item.purpose === purpose)!.id;
+    const content = templateDocument("weekly-update", { ...defaultBrand, address });
+    for (const block of content.blocks) {
+      if ("buttonUrl" in block) block.buttonUrl = "https://example.test/more";
+      if (block.type === "social") block.links = block.links.map((link) => ({ ...link, url: "https://example.test/social" }));
+    }
+    const id = (await ok(await page.request.post(`${api}/campaigns`, { headers, timeout: 120_000, data: { name: "Ready letter", subject: "Ready letter", preheader: null, selection: { listIds: [list], segmentIds: [] }, content } }))).id;
+    const stored = async () => (await (await page.request.get(`${api}/campaigns/${id}`)).json()) as { version: number; state: string; name: string; subject: string; content: unknown };
+    const current = await stored();
+    await ok(await page.request.patch(`${api}/campaigns/${id}`, { headers, timeout: 120_000, data: { name: current.name, subject: current.subject, preheader: "This week at Grace", senderId: identity("sender"), replyToId: identity("reply-to"),
+      selection: { listIds: [list], segmentIds: [] }, content, version: current.version } }));
+    let patches = 0;
+    page.on("request", (request) => { if (request.method() === "PATCH" && request.url().endsWith(id)) patches++; });
+    await page.goto(`/workspaces/${tenant}/newsletter/campaigns/${id}`);
+    await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+    await page.locator("[data-next]").click();
+    await page.locator('[data-editor-row="send-when"]').click();
+    await pick(page, "nl-at", "Time", tomorrowAt("09:00"));
+    await page.keyboard.press("Escape");
+    await page.locator("[data-schedule-button]").click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Schedule" }).click();
+    await expect(page.locator('[data-dispatch-state="scheduled"]')).toBeVisible();
+    await expect(page.locator("[data-review-error]")).toHaveCount(0);
+    expect(patches).toBe(writes);
+  });
+}

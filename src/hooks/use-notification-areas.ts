@@ -5,6 +5,8 @@ import { useRequest } from "@/hooks/use-request";
 /** The per-area notification switches (migration 0207), in the order the phone Settings list shows them. */
 export const notificationAreas = ["communities", "office", "social", "taskAssignments", "volunteers", "ministryAdministration"] as const;
 export type NotificationArea = typeof notificationAreas[number];
+/** Fired on the window after an area switch is saved, for the rows it also turns off. */
+export const notificationAreasChanged = "harvest:notification-areas";
 type Answer = { preferences: Record<NotificationArea, boolean> };
 
 /**
@@ -25,7 +27,7 @@ export function useNotificationAreas(tenantId: string) {
   const setArea = useCallback(async (area: NotificationArea, value: boolean) => {
     setData((current) => current && { ...current, [area]: value });
     const result = await request<Answer>(endpoint, { method: "PUT", body: { [area]: value } });
-    if (result.ok) { setData(result.data.preferences); setError(""); return; }
+    if (result.ok) { setData(result.data.preferences); setError(""); window.dispatchEvent(new Event(notificationAreasChanged)); return; }
     setData((current) => current && { ...current, [area]: !value });
     setError(result.error);
   }, [request, endpoint]);

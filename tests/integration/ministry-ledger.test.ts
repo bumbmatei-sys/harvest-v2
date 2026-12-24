@@ -14,7 +14,7 @@ import { createCampaign } from "../../src/server/campaigns";
 import { correctGift, createFundraising, recordGift, recordPledge } from "../../src/server/fundraising";
 import { changeMinistryExpense, createMinistryExpense, exportMinistryLedger, listMinistryLedger } from "../../src/server/ministry-ledger";
 import { withTenant } from "../../src/server/tenancy";
-import { createWorkspace, putMember } from "../../src/server/workspaces";
+import { createWorkspace, putMember, updateWorkspaceTimeZone } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
 import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 
@@ -338,4 +338,35 @@ it("compares only filtered ledger spend with the matching campaign budget curren
   expect((await query(outsider, tenant)).status).toBe(403);
   expect((await query(member, tenant)).status).toBe(403);
   expect((await query(collaborator, tenant)).status).toBe(403);
+});
+
+it("dates a ministry's own records by its time zone's day, not the server's", async () => {
+  const db = fixture.db;
+  const ministry = (await createLegacyWorkspace(db, owner, "Ledger far east")).tenantId;
+  await updateWorkspaceTimeZone(db, owner, ministry, { timeZone: "Pacific/Kiritimati" });
+  const fund = (await createFundraising(db, owner, ministry, { title: "Far east", goalCents: "1000", currency: "EUR" }, randomUUID())).id;
+  const gift = await recordGift(db, owner, ministry, fund, { amountCents: "600", giftDate: "2026-11-20", confirmed: true }, randomUUID());
+  // Noon UTC on 31 December is already 1 January in Kiritimati (UTC+14).
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-31T12:00:00Z"));
+  try {
+    await correctGift(db, owner, ministry, fund, gift.id, { reason: "wrong_amount", confirmed: true }, randomUUID());
+    const page = await listMinistryLedger(db, owner, ministry, {});
+    expect(page.entries.map((entry) => entry.date).sort()).toEqual(["2026-11-20", "2027-01-01"]);
+    expect(page.currentMonth).toBe("2027-01");
+    expect(page.monthly.at(-1)).toMatchObject({ month: "2027-01", incomeCents: "-600" });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("names the giver on a gift row only for a reader of donors", async () => {
+  const db = fixture.db;
+  const ministry = (await createLegacyWorkspace(db, owner, "Ledger givers")).tenantId;
+  const fund = (await createFundraising(db, owner, ministry, { title: "Givers", goalCents: "1000", currency: "EUR" }, randomUUID())).id;
+  await recordGift(db, owner, ministry, fund, { amountCents: "600", giftDate: "2026-02-10", supporterName: "Synthetic Giver", confirmed: true }, randomUUID());
+  await expense({ date: "2026-02-11" }, owner, ministry);
+  const rows = (await listMinistryLedger(db, owner, ministry, {})).entries;
+  expect(rows.find((row) => row.kind === "gift")).toMatchObject({ donorName: "Synthetic Giver" });
+  expect(rows.find((row) => row.kind === "expense")).not.toHaveProperty("donorName");
 });

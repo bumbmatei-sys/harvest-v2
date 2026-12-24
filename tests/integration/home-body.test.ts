@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { testDatabase } from "../database";
-import { createTask, updateTask } from "../../src/server/crm-tasks";
+import { createCampaign } from "../../src/server/campaigns";
 import { createTaskProject } from "../../src/server/task-projects";
 import { getHomeLayout, saveHomeFavorites } from "../../src/server/home-layout";
 import { ministryHomeBody, myFollowUpCount, upcomingEventCount } from "../../src/server/home-body";
@@ -41,13 +41,11 @@ describe("ministry Home body reads", () => {
     expect(await upcomingEventCount(f.db, owner, tenant)).toBe(7);
     expect(await upcomingEventCount(f.db, guest, tenant).catch(() => null)).toBeNull();
   });
-  it("counts a project's open and done tasks for its progress", async () => {
-    const project = await createTaskProject(f.db, owner, tenant, { name: "Easter outreach" });
-    await createTask(f.db, owner, tenant, { title: "Open one", projectId: project.id });
-    const done = await createTask(f.db, owner, tenant, { title: "Done one", projectId: project.id });
-    await updateTask(f.db, owner, tenant, done.id, { status: "done", version: done.version });
+  it("shows the projects of the Projects screen, not task lists", async () => {
+    await createTaskProject(f.db, owner, tenant, { name: "Sunday service list" });
+    const project = await createCampaign(f.db, owner, tenant, { name: "Easter outreach", type: "conference" }, randomUUID());
     const body = await ministryHomeBody(f.db, owner, tenant);
-    expect(body.projects).toEqual([{ id: project.id, name: "Easter outreach", color: expect.anything(), open: 1, done: 1 }]);
+    expect(body.projects).toEqual([{ id: project.id, name: "Easter outreach", tasks: 0, done: expect.any(Number), total: expect.any(Number) }]);
     expect(body.followUps).toBe(0);
   });
   it("answers null for a member who may not read the module", async () => {

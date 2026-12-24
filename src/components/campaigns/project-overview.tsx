@@ -19,8 +19,8 @@ const tiles = { tasks: { icon: CircleCheck, tab: "tasks", label: "tasksDone" }, 
  * The project's Overview: four tappable stat tiles (each opens its tab, the events tile a sheet), the upcoming milestones with date boxes (each opens a
  * sheet with a button to Tasks) and the project details. Tiles whose tab the person cannot read do nothing.
  */
-export function ProjectOverview({ tiles: figures, events, milestones, description, lead, tabs }: {
-  tiles: OverviewTile[]; events: OverviewEvent[] | null; milestones: OverviewMilestone[]; description: string; lead: string; tabs: string[];
+export function ProjectOverview({ tiles: figures, events, milestones, showMilestones, description, lead, tabs }: {
+  tiles: OverviewTile[]; events: OverviewEvent[] | null; milestones: OverviewMilestone[]; showMilestones: boolean; description: string; lead: string; tabs: string[];
 }) {
   const t = useTranslations("CampaignProject"), format = useFormatter();
   const [sheet, setSheet] = useState<"events" | { milestone: OverviewMilestone } | null>(null);
@@ -37,7 +37,7 @@ export function ProjectOverview({ tiles: figures, events, milestones, descriptio
           : <div key={figure.id} className="flex">{card}</div>;
       })}
     </div>
-    <Card data-project-milestones=""><CardHeader><CardTitle><h2 className="flex items-center gap-2 text-base font-semibold"><Flag className="size-4 text-muted-foreground" aria-hidden="true" />{t("upcomingMilestones")}</h2></CardTitle></CardHeader><CardContent className="px-2">
+    {showMilestones && <Card data-project-milestones=""><CardHeader><CardTitle><h2 className="flex items-center gap-2 text-base font-semibold"><Flag className="size-4 text-muted-foreground" aria-hidden="true" />{t("upcomingMilestones")}</h2></CardTitle></CardHeader><CardContent className="px-2">
       {milestones.length ? <ItemGroup>{milestones.map((entry) => <div key={entry.id} role="listitem"><Item size="sm" asChild>
         <button type="button" className="w-full text-start" onClick={() => setSheet({ milestone: entry })}>
           <ItemMedia className="size-11 flex-col rounded-lg border bg-muted text-xs leading-none tabular-nums" data-date-box="">
@@ -46,7 +46,7 @@ export function ProjectOverview({ tiles: figures, events, milestones, descriptio
           <ItemContent><ItemTitle className="break-words">{entry.title}</ItemTitle><ItemDescription>{entry.department}</ItemDescription></ItemContent>
           <ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions>
         </button></Item></div>)}</ItemGroup> : <p className="px-2 py-3 text-sm text-muted-foreground">{t("noMilestones")}</p>}
-    </CardContent></Card>
+    </CardContent></Card>}
     <Card data-project-details=""><CardHeader><CardTitle><h2 className="flex items-center gap-2 text-base font-semibold"><Info className="size-4 text-muted-foreground" aria-hidden="true" />{t("details")}</h2></CardTitle></CardHeader><CardContent className="space-y-2">
       <p className="whitespace-pre-wrap break-words text-sm">{description || t("noDescription")}</p>
       <p className="text-xs text-muted-foreground">{t("leadLine", { name: lead })}</p>

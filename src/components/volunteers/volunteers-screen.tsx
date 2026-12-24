@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { useFormatter, useTranslations } from "next-intl";
 import { printableDay } from "@/lib/calendar-day";
-import { ArrowLeftRight, CalendarDays, CalendarX2, ChevronLeft, ChevronRight, Plus, Search, UserCheck, UsersRound } from "lucide-react";
+import { ArrowLeftRight, CalendarDays, CalendarX2, ChevronLeft, ChevronRight, Plus, Search, UsersRound } from "lucide-react";
 import { useRequest } from "@/hooks/use-request";
 import { notify } from "@/lib/toast";
 import { addDays, conflictKey, dayDate, slotsByDay, type Roster, type RosterNames, type RosterRange, type RosterSlot, type RosterTab, type RosterWarning } from "@/lib/volunteer-roster-ui";
@@ -37,7 +37,7 @@ export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roste
   tenantId: string; tab: RosterTab; tabs: RosterTab[]; day: string; today: string; range: RosterRange; roster: Roster; names: RosterNames; me: string;
   manage: boolean; people: boolean; projects: boolean; timeZone: string; servingUrl: string;
 }) {
-  const t = useTranslations("Volunteers"), shell = useTranslations("ComponentsAppShell"), format = useFormatter(), request = useRequest(), router = useRouter();
+  const t = useTranslations("Volunteers"), format = useFormatter(), request = useRequest(), router = useRouter();
   const base = `/workspaces/${tenantId}/volunteers`, api = `/api/workspaces/${tenantId}/volunteers`;
   const [query, setQuery] = useRemembered<string>("search", ""), [view, setView] = useRemembered<"list" | "week">("view", "list", ["list", "week"]);
   const [creating, setCreating] = useState<"shift" | "role" | null>(null), [editing, setEditing] = useState<RosterSlot | null>(null);
@@ -87,7 +87,7 @@ export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roste
   return <PhoneListHead className="min-w-0 space-y-4">
     {/* Header: the CRM list header (eyebrow, title with count, actions); on a phone the count line and the round add button. */}
     <div {...phoneListFlat} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 max-lg:flex-nowrap lg:items-end">
-      <div {...phoneListFlat} className="min-w-0"><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground max-lg:hidden"><UserCheck className="size-3.5" aria-hidden="true" />{shell("workspace")}</div>
+      <div {...phoneListFlat} className="min-w-0">
         <h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("title")}{tab === "rota" && <Badge variant="secondary" className="rounded-md tabular-nums">{format.number(shown.length, "integer")}</Badge>}</h1>
         {/* As on the other phone lists, the unified menu reads the count out but does not draw it. */}
         {count && <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden"><span className="[[data-unified-phone]_&]:sr-only">{count}</span></p>}</div>

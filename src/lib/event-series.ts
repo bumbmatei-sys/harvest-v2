@@ -14,3 +14,23 @@ export function latestUntil(day: string) {
   at.setUTCFullYear(at.getUTCFullYear() + SERIES_MAX_YEARS);
   return at.toISOString().slice(0, 10);
 }
+
+/** The days of a series from its first one to `until`, by the rule the database uses (0328), so they can be shown before they are made. */
+export function seriesDays(frequency: SeriesFrequency, first: string, until: string, limit = 2000): string[] {
+  const start = new Date(`${first}T00:00:00Z`), date = start.getUTCDate(), weekday = start.getUTCDay(), days = [first];
+  for (let n = 1; days.length < limit; n++) {
+    let next: Date;
+    if (frequency === "weekly" || frequency === "biweekly") next = new Date(start.getTime() + (frequency === "weekly" ? 7 : 14) * n * 86_400_000);
+    else {
+      const month = Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + n, 1), from = new Date(month).getUTCDay();
+      const last = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + n + 1, 0)), nth = Math.floor((date - 1) / 7);
+      const day = frequency === "monthly_date" ? Math.min(date, last.getUTCDate())
+        : nth < 4 ? 1 + ((weekday - from + 7) % 7) + 7 * nth : last.getUTCDate() - ((last.getUTCDay() - weekday + 7) % 7);
+      next = new Date(month + (day - 1) * 86_400_000);
+    }
+    const iso = next.toISOString().slice(0, 10);
+    if (iso > until) break;
+    days.push(iso);
+  }
+  return days;
+}

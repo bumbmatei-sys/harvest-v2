@@ -3,7 +3,9 @@
 
 import { useState } from "react";
 import { Ellipsis, Search, VolumeX } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { dayKey } from "@/lib/event-view";
+import { useMoment, useReaderZone } from "@/components/reader-zone";
 import { dmName, type DmConversation } from "@/lib/dm-view";
 import UserAvatar from "@/components/user-avatar";
 import { ChatListRow } from "@/components/chat/chat-list-row";
@@ -32,10 +34,10 @@ function ChatListItem({
   actions: DmRowActions;
 }) {
   const t = useTranslations("CommunityDm");
-  const format = useFormatter();
+  const moment = useMoment(), readerZone = useReaderZone();
   const name = dmName(chat, t("formerMember"));
   const when = chat.lastMessageAt ? new Date(chat.lastMessageAt) : null;
-  const sameDay = when && when.toISOString().slice(0, 10) === new Date().toISOString().slice(0, 10);
+  const sameDay = when && dayKey(when.toISOString(), readerZone) === dayKey(new Date().toISOString(), readerZone);
   const unreadMessageCount = chat.muted ? 0 : chat.unread;
 
   return (
@@ -46,7 +48,7 @@ function ChatListItem({
       name={name}
       time={when && (
         <time dateTime={when.toISOString()} className="text-xs text-muted-foreground shrink-0">
-          {format.dateTime(when, sameDay ? { timeStyle: "short" } : { dateStyle: "medium" })}
+          {moment(when, sameDay ? { timeStyle: "short" } : { dateStyle: "medium" })}
         </time>
       )}
       preview={

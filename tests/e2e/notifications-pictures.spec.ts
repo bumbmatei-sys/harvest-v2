@@ -21,6 +21,12 @@ test("notifications picture", async ({ page }) => {
     await expect(async () => { await bell.click(); await expect(page.locator("[data-phone-notifications-page] [data-notification-rows]").first()).toBeVisible({ timeout: 3_000 }); }).toPass({ timeout: 60_000 });
     await page.waitForTimeout(1000);
     await page.screenshot({ path: `audit-shots/notifications-${name}-${mode}.png` });
+    // ••• opens "Notification settings": a switch per kind, the must-know ones locked on.
+    await page.locator("[data-notification-settings]").click();
+    const settings = page.getByRole("dialog", { name: "Notification settings" });
+    await expect(settings.getByRole("switch", { name: /Task assigned to you/ })).toBeVisible({ timeout: 30_000 });
+    await expect(settings.getByRole("switch", { name: /Ownership transfer/ })).toBeDisabled();
+    await page.screenshot({ path: `audit-shots/notification-settings-${name}-${mode}.png` });
   }
 
   // My own list: two coming events I am going to, then a time change, so the event trigger writes the notices itself.

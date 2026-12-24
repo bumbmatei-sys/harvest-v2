@@ -89,7 +89,8 @@ export function CatalogFilePicker({ tenantId, value, onChange, files, onFiles, d
   const busy = stage !== "";
   return <div className="space-y-5">
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-    <section aria-labelledby="catalog-files-chosen" className="space-y-3">
+    {/* Nothing chosen and nothing to choose from: the library's one line says it. */}
+    {(chosen.length > 0 || available.length > 0) && <section aria-labelledby="catalog-files-chosen" className="space-y-3">
       <h3 id="catalog-files-chosen" className="text-base font-semibold">{heading}</h3>
       {chosen.length === 0
         ? <EmptyState icon={Paperclip} title={t("noneChosen")} size="compact" solid />
@@ -113,7 +114,7 @@ export function CatalogFilePicker({ tenantId, value, onChange, files, onFiles, d
             </span>
           </li>)}
         </ol>}
-    </section>
+    </section>}
     {!disabled && <section aria-labelledby="catalog-files-library" className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 id="catalog-files-library" className="text-base font-semibold">{t("library")}</h3>
@@ -124,7 +125,7 @@ export function CatalogFilePicker({ tenantId, value, onChange, files, onFiles, d
       </div>
       {busy && <div role="status" className="space-y-2"><p className="text-sm text-muted-foreground">{t(`phase.${stage}`)}</p>{stage === "uploading" && <Progress value={progress} aria-label={t("phase.uploading")} />}</div>}
       {available.length === 0
-        ? <EmptyState icon={FileText} title={t("libraryEmpty")} size="compact" />
+        ? <EmptyState icon={FileText} title={t(chosen.length ? "libraryEmpty" : "noneYet")} size="compact" />
         : <ul aria-label={t("library")} className="divide-y rounded-lg border bg-card">
           {available.map((file) => <li key={file.id} className="flex flex-wrap items-center gap-3 p-3">
             <FileText className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />

@@ -37,7 +37,7 @@ export default async function FormEditorPage({ params }: { params: Promise<{ ten
   noteRecentOpen(session.user.id, tenantId, "form", formId);
   const [destinations, members] = await Promise.all([destinationOptions(db, session.user.id, tenantId), assignableMembers(db, session.user.id, tenantId)]);
   const pinned = await isHomePinned(db, session.user.id, tenantId, "form", formId);
-  return <FormEditor pinned={pinned} origin={appOrigin()} ministryName={workspace.name} tenantId={tenantId} formId={formId} initial={form.definition} revision={form.definition.revision} destinations={destinations.options} members={members}
+  return <FormEditor pinned={pinned} canAddTask={can(workspace.role, "tasks:write")} origin={appOrigin()} ministryName={workspace.name} tenantId={tenantId} formId={formId} initial={form.definition} revision={form.definition.revision} destinations={destinations.options} members={members}
     invite={can(workspace.role, "members:write") ? { tenantId, owner: workspace.role === "owner" } : null}
     responseCount={form.responseCount} publication={form.publication} unpublishedChanges={form.unpublishedChanges} hostedAvailable={syntheticCrmFormsKey() !== null} />;
 }

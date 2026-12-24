@@ -71,7 +71,7 @@ export function giftReceipt(db: Database, user: string, workspace: string, entry
     const header = await receiptHeader(tx, tenant);
     const number = await receiptNumber(tx, tenant, { entryId: id });
     await tx.insert(auditLogs).values({ tenantId: tenant, actorId: user, action: "giving.receipt.read", targetId: id });
-    return { ...header, number, donorName, gift };
+    return { ...header, number, donorName, donorId: contactId, gift };
   });
 }
 

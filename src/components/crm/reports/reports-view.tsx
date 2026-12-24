@@ -110,7 +110,7 @@ export function ReportsView({ tenantId, initial, links = { giving: null, project
   return <>
   {!hydrated && <div className="hidden space-y-3 [[data-unified-phone]_&]:max-lg:block" aria-hidden="true" data-reports-loading=""><Skeleton className="h-11 w-full" /><Skeleton className="h-24 w-full" /></div>}
   <div className="flex flex-col gap-6 [[data-unified-phone]_&]:max-lg:hidden" data-testid="reports-page" data-period={report.period} data-scope={report.scope} data-ready={ready ? "true" : undefined} aria-busy={!ready || undefined}>
-    <header className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3 max-lg:sr-only">
+    <header className="flex flex-wrap items-end justify-start gap-x-6 gap-y-3 max-lg:sr-only">
       <div className="min-w-0">
         <h1 className="flex flex-wrap items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("title")}
           <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className="-ms-1 size-11 text-muted-foreground" aria-label={t("about")}><Info aria-hidden="true" /></Button></PopoverTrigger>

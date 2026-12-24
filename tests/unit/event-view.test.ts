@@ -92,3 +92,17 @@ describe("a day in an event row", () => {
     expect(formatDay("2026-12-31T20:00:00Z", "Pacific/Auckland", "en", now)).toBe("Fri, Jan 1, 2027");
   });
 });
+
+describe("clock changes", () => {
+  it("reads a time the clocks skip as the next one that exists (spring)", () => {
+    for (const local of ["2027-03-14T02:00", "2027-03-14T02:30"]) expect(fromLocalInput(local, "America/Los_Angeles")).toBe("2027-03-14T10:00:00.000Z");
+    expect(fromLocalInput("2027-03-14T03:00", "America/Los_Angeles")).toBe("2027-03-14T10:00:00.000Z");
+    expect(fromLocalInput("2027-03-14T01:00", "America/Los_Angeles")).toBe("2027-03-14T09:00:00.000Z");
+    expect(fromLocalInput("2027-03-28T03:30", "Europe/Bucharest")).toBe("2027-03-28T01:00:00.000Z");
+  });
+  it("takes the first of the two when the clocks go back (autumn)", () => {
+    expect(fromLocalInput("2027-11-07T01:30", "America/Los_Angeles")).toBe("2027-11-07T08:30:00.000Z");
+    expect(fromLocalInput("2027-10-31T03:30", "Europe/Bucharest")).toBe("2027-10-31T00:30:00.000Z");
+    expect(fromLocalInput("2027-11-07T02:00", "America/Los_Angeles")).toBe("2027-11-07T10:00:00.000Z");
+  });
+});

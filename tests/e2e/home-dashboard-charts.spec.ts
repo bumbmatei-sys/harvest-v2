@@ -42,7 +42,7 @@ const day = (offset = 0) => new Date(Date.now() + offset * 86_400_000).toISOStri
 const lastMonthDay = () => { const now = new Date(); return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 15)).toISOString().slice(0, 10); };
 const utcMonth = () => new Date().toISOString().slice(0, 7);
 
-test("desktop Home dashboard and campaign charts: real figures, empty states, permissions-shaped blocks, light and dark with axe", async ({ page }) => {
+test("desktop Home dashboard and campaign charts: real figures, empty states, permissions-shaped blocks, light and dark with axe", async ({ page, browser }) => {
   test.setTimeout(600_000);
   await mkdir(dir, { recursive: true });
   const errors: string[] = [];
@@ -72,6 +72,11 @@ test("desktop Home dashboard and campaign charts: real figures, empty states, pe
   const me = ((await (await page.request.get(`${api}/crm/tasks?assignee=any`)).json()) as { members: { id: string }[] }).members[0].id;
   expect((await post(page, `${api}/crm/tasks`, { title: "Call the new family", assigneeUserId: me, dueAt: new Date(Date.now() - 26 * 3_600_000).toISOString() })).status()).toBe(201);
   expect((await post(page, `${api}/crm/tasks`, { title: "Plan the welcome lunch", assigneeUserId: me, dueAt: new Date(Date.now() + 3 * 86_400_000).toISOString() })).status()).toBe(201);
+  // A colleague gives a task for next week: it is not in today's work, so it stands under Needs attention (what My work lists is not repeated there).
+  const other = await browser.newContext(), colleague = await other.newPage(), email = await signIn(colleague, `dash-colleague-${randomUUID()}@example.test`);
+  expect((await page.request.put(`${api}/members`, { headers: { origin }, data: { email, role: "admin" } })).status()).toBe(200);
+  expect((await post(colleague, `${api}/crm/tasks`, { title: "Order the welcome gifts", assigneeUserId: me, dueAt: new Date(Date.now() + 8 * 86_400_000).toISOString() })).status()).toBe(201);
+  await other.close();
 
   const campaign = await (await post(page, `${api}/campaigns`, { name: "Synthetic Spring Outreach", type: "local_outreach" }, { "Idempotency-Key": randomUUID() })).json();
   const capi = `${api}/campaigns/${campaign.id}`;
@@ -122,6 +127,8 @@ test("desktop Home dashboard and campaign charts: real figures, empty states, pe
   await expect(main.locator("[data-home-focus]")).toBeHidden();
   // Two columns from 1280: the right one starts level with the first chart and its cards follow each other with one gap, whatever their heights.
   if (unifiedNavOn) {
+    await expect(main.locator('[data-home-block="notifications"]')).toContainText("Order the welcome gifts");
+    await expect(main.locator('[data-home-block="notifications"]')).not.toContainText("Call the new family");
     const box = async (id: string) => (await main.locator(`[data-home-block="${id}"]`).boundingBox())!;
     const people = await box("people"), events = await box("events"), attention = await box("notifications"), giving = await box("giving");
     expect(Math.abs(people.y - events.y), "the columns start together").toBeLessThanOrEqual(1);

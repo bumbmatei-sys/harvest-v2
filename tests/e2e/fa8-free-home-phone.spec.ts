@@ -87,7 +87,8 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
     await expect(home.locator("[data-home-bell]")).toHaveAccessibleName("Notifications");
     await expect(home.locator("[data-home-bell] [data-unread-dot]")).toBeHidden();
   }
-  await expect(home.locator("[data-home-empty=events]")).toHaveText("Nothing coming up", { useInnerText: true });
+  await expect(home.locator("[data-home-empty=events]")).toContainText("Nothing coming up");
+  await expect(home.locator("[data-home-empty=events]").getByRole("link", { name: "Discover events" })).toBeVisible();
   // Home has no page picker (founder's navigation reference): its other pages are reached from the grid and search.
   await member.locator("[data-phone-identity]").click();
   await expect(member.locator("[data-phone-switcher]")).toBeVisible();
@@ -171,7 +172,7 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
   // Activity: the note, the course progress and the membership, with All, Ministries and Communities chips.
   await member.goto("/account/activity"); // Home has no page picker: Activity is reached from the grid and Home's cards
   await expect(member).toHaveURL(/\/account\/activity$/);
-  await expect(member.getByRole("heading", { name: "Your activity", level: 1 })).toBeVisible();
+  await expect(member.getByRole("heading", { name: "Activity", level: 1 })).toBeVisible();
   const chips = member.getByRole("navigation", { name: "Show" });
   await expect(chips.getByRole("link")).toHaveText(["All", "Ministries", "Communities"]);
   const rows = member.locator("[data-activity-row]");

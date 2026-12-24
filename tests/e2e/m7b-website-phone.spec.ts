@@ -100,7 +100,9 @@ test("phone Newsletter: dashboard, campaigns and automations follow the prototyp
   // ---- Campaign editor: no breadcrumb on the phone (shell back arrow and title pill) ----------------------------------------------------------
   await rows.first().getByRole("link").first().click();
   await expect(page).toHaveURL(/\/newsletter\/campaigns\/[0-9a-f-]{36}$/);
-  await expect(page.locator("[data-phone-back]")).toBeVisible();
+  // The editor is the builder screen: its own header with Back, and the shell's header and dock are away.
+  await expect(page.locator("[data-builder-screen] header").getByRole("link", { name: "Back" })).toBeVisible();
+  await expect(page.locator("[data-shell-header]")).toBeHidden();
   await expect(page.locator("main nav[aria-label=breadcrumb]:visible")).toHaveCount(0);
   await shot(page, "newsletter-editor-390-light");
 
@@ -147,36 +149,38 @@ test("phone Link in bio and Articles follow the prototype; desktop unchanged", a
   await signIn(page);
   const tenant = await ministry(page), root = `/workspaces/${tenant}`;
 
-  // ---- Link in bio: the summary card, Edit opens the four steps (no breadcrumb), Done returns, Preview in the drawer -------------------------
+  // ---- Link in bio: the one-screen builder (no breadcrumb, no bottom bar), Preview in the drawer, Back returns to it -------------------------
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${root}/link-in-bio`);
-  const summary = page.locator("[data-bio-summary]");
-  const bioReady = async () => { await expect(summary).toBeVisible(); };
+  const builder = page.locator("[data-builder-screen]");
+  const bioReady = async () => { await expect(builder).toBeVisible(); };
   await bioReady();
-  await expect(summary).toContainText("Grace Community Church");
+  await expect(builder).toContainText("Grace Community Church");
+  await expect(page.locator("main nav[aria-label=breadcrumb]:visible")).toHaveCount(0);
+  await expect(page.locator("[data-phone-dock]")).toBeHidden();
+  await checkPhone(page, "bio-builder", bioReady);
   // Page views and link clicks from the owner view (aggregate, last 30 days).
-  await expect(summary.getByTestId("stat-card")).toHaveCount(2);
-  await expect(summary.getByTestId("stat-card").first()).toHaveAttribute("data-metric", "Page views");
-  await checkPhone(page, "bio-summary", bioReady);
-  await page.locator("[data-bio-preview-open]").click();
+  await builder.locator('[data-builder-section="numbers"]').click();
+  const numbers = page.locator('[data-builder-panel="numbers"]');
+  await expect(numbers.getByTestId("stat-card")).toHaveCount(2);
+  await expect(numbers.getByTestId("stat-card").first()).toHaveAttribute("data-metric", "Page views");
+  await page.keyboard.press("Escape");
+  await expect(numbers).toHaveCount(0);
   const previewDrawer = page.locator("[data-bio-preview-drawer]");
+  await page.locator("[data-bio-preview-open]").click();
   await expect(previewDrawer).toBeVisible();
   // Truly full screen: the public page edge to edge, no phone frame, under a 44px back arrow.
   await expect(previewDrawer.locator("[data-bio-preview]")).toHaveCount(0);
   expect((await previewDrawer.locator("[data-bio-preview-page]").boundingBox())!.width).toBeGreaterThanOrEqual(389);
   expect((await previewDrawer.getByRole("button", { name: "Back" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await shot(page, "bio-preview-390-light");
-  await page.keyboard.press("Escape");
-  await page.locator("[data-bio-edit]").click();
-  await expect(summary).toHaveCount(0);
-  await expect(page.locator("main nav[aria-label=breadcrumb]:visible")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Messages" })).toHaveCount(0);
-  await checkPhone(page, "bio-editor", async () => { await expect(page.locator("[data-bio-done]")).toBeVisible(); }, { widths: [390] });
+  // The arrow returns to the builder. (The device's own Back closes drawers only with the app-wide change in #866.)
+  await previewDrawer.getByRole("button", { name: "Back" }).click();
+  await expect(previewDrawer).toHaveCount(0);
+  await bioReady();
   await page.locator("[data-bio-more]").click();
   await expect(page.getByRole("menuitem", { name: /Messages/ })).toBeVisible();
   await page.keyboard.press("Escape");
-  await page.locator("[data-bio-done]").click();
-  await expect(summary).toBeVisible();
 
   // ---- Articles: search with More and +, the All / Published / Draft / Scheduled chips, count, rows ---------------------------------------------
   for (let n = 0; n < 2; n++) expect((await post(page, `/api${root}/blog/posts`, {})).ok()).toBe(true);
@@ -210,7 +214,7 @@ test("phone Link in bio and Articles follow the prototype; desktop unchanged", a
   await expect(page.getByRole("button", { name: "Blog settings" })).toBeVisible();
   await shot(page, "articles-1440-light");
   await page.goto(`${root}/link-in-bio`);
-  await expect(page.locator("[data-bio-summary]")).toHaveCount(0);
+  await expect(page.locator("[data-builder-screen]")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Messages" })).toBeVisible();
   await shot(page, "bio-1440-light");
   expect(errors).toEqual([]);

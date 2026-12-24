@@ -81,7 +81,7 @@ test("desktop rail: two entries with chips, and Saved on the profile", async ({ 
   // Home asks a new account to set itself up first.
   expect((await page.request.post("/api/account/onboarding", { headers: { origin }, data: { action: "save", name: "Paul Grant", locale: null, cityRegion: null } })).ok()).toBe(true);
   // Pictures for review (never committed): the rail at 1440 and on a low window, Connect's two views and Home's favourites on the phone.
-  const shots = [["rail-1440", 1440, 900, "/account/connect", "No chats yet"], ["rail-1024", 1024, 768, "/account/communities", "Joined"], ["connect-390", 390, 844, "/account/connect", "No chats yet"],
+  const shots = [["rail-1440", 1440, 900, "/account/connect", "No chats yet"], ["rail-1024", 1024, 768, "/account/communities", "No communities here yet"], ["connect-390", 390, 844, "/account/connect", "No chats yet"],
     ["communities-390", 390, 844, "/account/communities", "No communities here yet"], ["home-390", 390, 844, "/account/welcome", "Favorites"]] as const;
   for (const [name, width, height, path, ready] of shots) {
     await page.setViewportSize({ width, height });

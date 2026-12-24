@@ -226,20 +226,26 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   expect(listing.status(), "opt in").toBeLessThan(300);
   const reviewer = await discoverAdmin();
   try { expect(await reviewer.decide("course", course.id, "approve")).toBe("approved"); } finally { await reviewer.end(); }
+  // Still the ministry: the author has not said yes to being shown.
+  await anon.goto(`/courses/${slug}`);
+  await expect(anon.getByText("By Grace Community Church", { exact: true })).toBeVisible();
+  for (const data of [{ own: { shown: true, line: "" } }, { authorUserId: authorId }]) expect((await page.request.put(`${api}/catalog/${course.id}/author`, { headers: { origin }, data })).ok(), "author").toBe(true);
   await anon.goto(`/courses/${slug}`);
   const byline = anon.getByRole("list", { name: "Creator" }).getByRole("link", { name: "Pastor Ruth Example" });
-  await expect(byline).toHaveAttribute("href", authorPage);
+  await expect(byline).toHaveAttribute("href", `/courses/${slug}/author`);
   // Phones show the compact product page (FA-5): its creator row links to the creator page with a 44px tap target.
   await anon.setViewportSize({ width: 390, height: 844 });
   const creatorRow = anon.locator("[data-catalog-phone-creator]");
-  await expect(creatorRow).toHaveAttribute("href", `/creators/${tenant}`);
+  await expect(creatorRow).toHaveAttribute("href", `/courses/${slug}/author`);
   const target = await creatorRow.boundingBox();
   expect(target && target.height >= 43.5 && target.width >= 43.5, "creator link 44px").toBe(true);
   await anon.setViewportSize({ width: 1440, height: 900 });
   await expect(byline).toBeVisible();
   await byline.click();
-  await expect(anon).toHaveURL(new RegExp(`${authorPage}$`));
+  await expect(anon).toHaveURL(new RegExp(`/courses/${slug}/author$`));
   await expect(anon.getByRole("heading", { name: "Pastor Ruth Example", level: 1 })).toBeVisible();
+  // The older address answers for the same yes.
+  expect((await anon.goto(authorPage))?.status()).toBe(200);
   for (const context of [visitor, one.context, two.context, outsider.context]) await context.close();
   expect(errors).toEqual([]);
 });

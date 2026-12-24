@@ -25,7 +25,7 @@ export const stateTone = defineStatusTones({ draft: "neutral", published: "succe
 /** Editorial metadata, as the list and the item read return it. */
 export type CatalogRow = { id: string; kind: CatalogKind; slug: string; title: string; summary: string; state: CatalogState; visibility: CatalogVisibility; publicationVisibility?: CatalogPublicationVisibility; coverFileId?: string | null; priceLabel?: string; paid?: boolean; price?: LandingPrice | null; version: number; updatedAt: string };
 export type CatalogLesson = { id: string; title: string; body: RichDoc; published: boolean; sectionId?: string; video?: LessonVideo | null; attachmentFileIds?: string[];
-  /** 0212: optional Scripture (plain text) and outline points. */ scripture?: string | null; outline?: string[] | null };
+  /** 0212: optional Scripture (plain text) and outline points. */ scripture?: string | null; outline?: string[] | null; /** How long it takes, shown to learners when set. */ durationMinutes?: number | null };
 /** The item read: owners and admins also get lessons, structure, labels, file ids and the communities that show it; members and viewers get the metadata only. */
 export type CatalogItem = CatalogRow & { lessons?: CatalogLesson[]; levels?: { id: string; title: string }[]; sections?: { id: string; levelId: string | null; title: string }[];
   labels?: CourseLabels; fileIds?: string[]; communityIds?: string[] };
@@ -47,7 +47,7 @@ const key = () => `lesson-${Date.now().toString(36)}-${counter++}`;
 
 /** A lesson in the editor. `key` is stable across reorders; `id` exists once the server has stored the lesson. `section` is its section's key. */
 export type LessonForm = { key: string; id?: string; title: string; published: boolean; body: RichDoc; section: string; videoUrl: string; attachmentFileIds: string[];
-  /** Scripture as typed; the outline one point per line. */ scripture: string; outline: string };
+  /** Scripture as typed; the outline one point per line. */ scripture: string; outline: string; /** Absent: the stored length stays; null clears it. */ durationMinutes?: number | null };
 /** The course's own labels in the form: empty is the default label. */
 export type LabelsForm = Record<keyof CourseLabels, string>;
 export type CatalogForm = { title: string; slug: string; summary: string; visibility: CatalogVisibility; lessons: LessonForm[]; levels: LevelForm[]; sections: SectionForm[];
@@ -65,7 +65,7 @@ export function formFromItem(item: Pick<CatalogItem, "title" | "slug" | "summary
   const structure = ordered({ levels: (item.levels ?? []).map((row) => ({ key: row.id, id: row.id, title: row.title })), sections,
     lessons: (item.lessons ?? []).map((lesson) => ({ key: lesson.id, id: lesson.id, title: lesson.title, published: lesson.published, body: lesson.body,
       section: lesson.sectionId && known.has(lesson.sectionId) ? lesson.sectionId : loose, videoUrl: lesson.video ? videoLink(lesson.video) : "",
-      attachmentFileIds: lesson.attachmentFileIds ?? [], scripture: lesson.scripture ?? "", outline: (lesson.outline ?? []).join("\n") })) });
+      attachmentFileIds: lesson.attachmentFileIds ?? [], scripture: lesson.scripture ?? "", outline: (lesson.outline ?? []).join("\n"), ...(lesson.durationMinutes ? { durationMinutes: lesson.durationMinutes } : {}) })) });
   const labels = item.labels;
   return { title: item.title, slug: item.slug, summary: item.summary, visibility: item.visibility, ...structure,
     labels: { level: labels?.level ?? "", section: labels?.section ?? "", lesson: labels?.lesson ?? "" }, fileIds: item.fileIds ?? [] };
@@ -86,7 +86,7 @@ export function draftPayload(kind: CatalogKind, form: CatalogForm) {
   const id = (row: { id?: string }) => (row.id ? { id: row.id } : {});
   const lessons = (section: string) => form.lessons.filter((lesson) => lesson.section === section).map((lesson) => ({ ...id(lesson), title: lesson.title.trim(),
     published: lesson.published, body: lesson.body, videoUrl: lesson.videoUrl.trim() || null, attachmentFileIds: lesson.attachmentFileIds,
-    scripture: lesson.scripture.trim() || null, outline: outlinePoints(lesson.outline) }));
+    scripture: lesson.scripture.trim() || null, outline: outlinePoints(lesson.outline), ...(lesson.durationMinutes === undefined ? {} : { durationMinutes: lesson.durationMinutes }) }));
   const sections = (level: string | null) => form.sections.filter((row) => !form.levels.length || row.level === level)
     .map((row) => ({ ...id(row), title: row.title.trim(), lessons: lessons(row.key) }));
   const labels = Object.fromEntries(labelKinds.map((kind) => [kind, form.labels[kind].trim() || null]));
@@ -148,6 +148,8 @@ export function fileSizeFormat(size: number): [number, { style: "unit"; unit: st
   const { value, unit } = fileSize(size);
   return [value, { style: "unit", unit, unitDisplay: unit === "byte" ? "long" : "short" }];
 }
+/** A short file size: "45 B", "3 KB", "1.2 MB". The symbols are the same in every language; the number is formatted by the caller. */
+export const sizeSymbol = { byte: "B", kilobyte: "KB", megabyte: "MB" } as const;
 /** A file size as a number and an Intl unit, for `format.number(value, { style: "unit", unit })`. */
 export function fileSize(size: number): { value: number; unit: "byte" | "kilobyte" | "megabyte" } {
   if (size < 1024) return { value: size, unit: "byte" };

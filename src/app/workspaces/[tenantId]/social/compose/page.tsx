@@ -6,6 +6,7 @@ import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
 import { AccessState } from "@/components/access-state";
 import { Composer } from "@/components/social/composer";
+import { DraftOrigin } from "@/components/linked-drafts/draft-origin";
 
 type Props = { params: Promise<{ tenantId: string }>; searchParams: Promise<{ draft?: string; text?: string }> };
 
@@ -17,5 +18,7 @@ export default async function ComposePage({ params, searchParams }: Props) {
   const workspace = await getWorkspace(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!workspace || !can(workspace.role, "social:schedule")) return <AccessState />;
   const { draft, text } = await searchParams;
-  return <Composer tenantId={tenantId} ministryName={workspace.name} initialDraftId={draft && uuidInput.safeParse(draft).success ? draft : null} initialText={(text ?? "").slice(0, 2000)} />;
+  const draftId = draft && uuidInput.safeParse(draft).success ? draft : null;
+  return <>{draftId && <DraftOrigin tenantId={tenantId} target="social" targetId={draftId} className="mb-3 grid gap-2" />}
+    <Composer tenantId={tenantId} ministryName={workspace.name} initialDraftId={draftId} initialText={(text ?? "").slice(0, 2000)} /></>;
 }
