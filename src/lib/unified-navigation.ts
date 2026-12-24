@@ -41,6 +41,7 @@ export const destinationDefs: readonly DestinationDef[] = [
     { id: "people", label: "people", toolsFrom: "imports", pages: ["people", "companies", "pipelines", { id: "volunteers", screen: "phone", label: "volunteersRota" }, { id: "volunteers", screen: "desktop" }, "volunteersTeams", "volunteersRequests", "volunteersAvailability", "ministers", "imports", "newsletterAudience", { id: "crmReports", screen: "phone" }] },
     // Campaigns live in Projects. Tasks is the desktop's My tasks; the phone keeps it here, beside the projects it serves.
     { id: "projects", label: "navProjects", pages: ["campaigns", { id: "tasks", screen: "phone" }] },
+    { id: "services", label: "services", pages: ["services"] },
     { id: "communities", label: "communities", pages: ["communities", "livestream"] },
     { id: "connections", label: "navConnections", pages: ["connectLinks", "responses", "crmForms", "signupForms", "followUp", "referrals"] },
   ] },
