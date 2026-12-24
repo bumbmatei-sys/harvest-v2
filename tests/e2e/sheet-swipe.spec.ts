@@ -214,7 +214,7 @@ test("a desktop bottom sheet keeps its own height", async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await prayers(page);
-  // The header's round + and the empty screen's own button both open it.
-  await page.getByRole("button", { name: addPrayer }).filter({ visible: true }).first().click();
+  // The empty screen has a button of its own beside the header's (#918); this one is the header's.
+  await page.getByRole("button", { name: "New prayer", exact: true }).filter({ visible: true }).click();
   expect((await still(page.locator("[data-prayer-form]"))).height).toBeLessThan(900 * 0.7);
 });
