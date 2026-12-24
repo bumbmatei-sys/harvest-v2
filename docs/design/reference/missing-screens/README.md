@@ -9,6 +9,8 @@ Drawings (sample data, phone, `?theme=dark` for dark):
 - `screens-3.html?s=` `event` (my registration with the check-in code), `wait` (waiting list on a public event), `lists`, `list`, `board` (task lists and the board), `approve` (send a social post for approval), `pledges`, `givers`, `notif` (personal notifications), `blocked`, `devices`
 - `computer.html?s=` `news`, `vol`, `money` (newsletter list, volunteers and gifts at 1440 in the new look), `note`, `labels` (team notes and labels in the social inbox, phone)
 
+- `screens-4.html?s=` phone: `fu`, `case` (follow-up), `arch`, `gone` (archive a community), `limit`, `consent`, `source`; computer: `dfu`, `dcase`, `pipe`, `fields`, `forms`, `content`, `mini`; tablet at 820: `tvol`, `tnews` (the pattern for every list at 768 to 1023)
+
 Rules the drawings do not show:
 
 - Computer: same content in the shared page and the shared window. All parts come from the shared Harvest components, no new ones.
@@ -22,6 +24,12 @@ Rules the drawings do not show:
 - Notifications: show a switch only for a kind the database can really mute.
 - Blocked people are shown by the name they use in that community, to the person who blocked them only.
 - A device shows a browser and system name in plain words, never an address on the internet.
+- Follow-up: a person's name and what they wrote appear only for someone who may open that person or that answer today; anyone else keeps "Follow-up request". Every state the server knows stays reachable (the others are in the menu). "May be called" shows only real consent.
+- Archiving a community: owners only. Members can read, nobody can post, comment, join or buy; it leaves Discover and the public page; paid access and courses keep working; "Bring back" restores it. Nothing is deleted.
+- Limit reached: "See plans" only for owners; everyone else reads "Ask an owner". "Remove" only when the person may remove one.
+- Record permission: only the kinds of consent that exist, with the notice text the server stores today.
+- Connected drives: one drive per person until the server allows more; the privacy notice text stays the approved one.
+- Counts such as "On 212 people" or "12 people" show only if the server can count them within the reader's permission; otherwise leave them out.
 
 ## Findings
 
