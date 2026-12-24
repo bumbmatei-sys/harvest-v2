@@ -79,6 +79,6 @@ it("keeps an open case workable after its project is archived (WF-01)", async ()
     await transitionFollowUpCase(db(), "d-owner", ctx.tenantA, c.caseId, { to: "awaiting_assignment", version: 1 });
     await assignFollowUpCase(db(), "d-owner", ctx.tenantA, c.caseId, { assigneeId: "d-member", version: 2 });
     await planFollowUpCase(db(), "d-member", ctx.tenantA, c.caseId, { dueOn: "2027-02-01", nextAction: "meet", version: 3 });
-    expect((await ctx.caseRow(c.caseId)).state).toBe("assigned");
+    expect((await ctx.caseRow(c.caseId))?.state).toBe("assigned");
   } finally { await setCampaignArchived(db(), "d-owner", ctx.tenantA, campaign, { archived: false }); }
 });
