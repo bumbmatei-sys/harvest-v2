@@ -476,6 +476,8 @@ test("church profile: languages and access are on the church page only when tick
   await expect(content(page).getByLabel("Add a language")).toHaveCount(0);
   await expect.poll(async () => (await profile(page, tenant)).settings?.languages?.value?.length).toBe(10);
   for (const name of ["German", "Spanish", "French", "Hungarian", "Italian", "Dutch", "Polish", "Portuguese"]) await content(page).getByRole("button", { name: `Remove ${name}` }).click();
+  // Stored before the page is left, or the last removal is cut off with it.
+  await expect.poll(async () => (await profile(page, tenant)).settings?.languages?.value).toEqual(["ro", "en"]);
   // Taking the last one away removes the fact, not "no".
   await open(page, tenant, "ministry/church");
   await content(page).getByRole("button", { name: "Remove Romanian" }).click();
