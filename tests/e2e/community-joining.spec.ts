@@ -117,8 +117,8 @@ test("discover, join with rules, invitations and my communities", async ({ page,
     const link = await inviteDialog.getByLabel("Invitation link").inputValue();
     expect(link).toMatch(new RegExp(`/communities/${teamSlug}\\?invite=[a-f0-9]{64}$`));
     await inviteDialog.getByRole("button", { name: "Done", exact: true }).click();
-    await expect(page.getByRole("table", { name: "Invitations" }).getByText("Pending")).toBeVisible();
-    await shoot(page, "invites", async () => { await openPart(page, "members"); await expect(page.getByRole("table", { name: "Invitations" })).toBeVisible(); });
+    await expect(page.getByRole("list", { name: "Invitations" }).getByText("Pending")).toBeVisible();
+    await shoot(page, "invites", async () => { await openPart(page, "members"); await expect(page.getByRole("list", { name: "Invitations" })).toBeVisible(); });
 
     // Someone else holding the link is refused with the neutral message.
     await stranger.page.goto(link);
@@ -151,7 +151,7 @@ test("discover, join with rules, invitations and my communities", async ({ page,
     const revoked = await inviteDialog.getByLabel("Invitation link").inputValue();
     await inviteDialog.getByRole("button", { name: "Done", exact: true }).click();
     await page.getByRole("button", { name: /^Revoke invitation for / }).click();
-    await expect(page.getByRole("table", { name: "Invitations" }).getByText("Revoked")).toBeVisible();
+    await expect(page.getByRole("list", { name: "Invitations" }).getByText("Revoked")).toBeVisible();
     expect((await stranger.page.goto(revoked))?.status()).toBe(404);
   } finally { await invited.context.close(); await stranger.context.close(); }
   expect(errors).toEqual([]);

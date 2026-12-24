@@ -68,7 +68,7 @@ async function shots(page: Page, name: string, width: number, ready: () => Promi
   await scheme(page, "light");
 }
 
-test("public community picture: the public page and the Discover card, initials without one, light and dark", async ({ page, browser }) => {
+test("public community picture: the public page and the Discover card, a letter without one, light and dark", async ({ page, browser }) => {
   test.setTimeout(600_000);
   await mkdir(dir, { recursive: true });
   const errors: string[] = [];
@@ -102,7 +102,7 @@ test("public community picture: the public page and the Discover card, initials 
   const visitor = await browser.newContext({ reducedMotion: "reduce" }), guest = await visitor.newPage();
   guest.on("pageerror", (error) => errors.push(error.message));
 
-  await test.step("public page: the picture beside the name; the other community shows its initials", async () => {
+  await test.step("public page: the picture beside the name; the other community shows its first letter", async () => {
     for (const width of [390, 1440]) await shots(guest, "public-page", width, async () => {
       await guest.goto(`/communities/${withPicture.slug}`);
       await expect(guest.getByRole("heading", { level: 1, name: "Harvest Youth" })).toBeVisible();
@@ -114,7 +114,7 @@ test("public community picture: the public page and the Discover card, initials 
       await guest.goto(`/communities/${without.slug}`);
       await expect(guest.getByRole("heading", { level: 1, name: "Prayer Circle" })).toBeVisible();
       await expect(guest.locator("[data-community-picture]")).toHaveCount(0);
-      await expect(guest.locator("main").getByText("PC", { exact: true })).toBeVisible();
+      await expect(guest.locator("main").getByText("P", { exact: true })).toBeVisible();
       // The picture route answers a visitor with a redirect; the page's HTML never carries a storage key.
       expect(await guest.content()).not.toContain(`workspaces/${tenant}/communities`);
       expect((await guest.request.get(`/communities/${without.slug}/picture`, { maxRedirects: 0 })).status()).toBe(404);

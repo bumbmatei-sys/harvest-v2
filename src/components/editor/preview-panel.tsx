@@ -57,7 +57,8 @@ export function EditorPreviewPanel({ surface, frameLabel, tabs, tab, onTab, view
   const frame: PreviewFrameContext = { device: effective, bare };
   return <div data-editor-preview-panel data-surface={surface} className={cn("flex min-w-0 flex-col gap-3", fill && "h-full min-h-0")}>
     <Tabs value={tab} onValueChange={onTab} className={cn("gap-3", fill && "min-h-0 flex-1")}>
-      <div className="flex flex-wrap items-center justify-center gap-1 [&_[role=radio]]:text-xs [&_[role=tab]]:px-2 [&_[role=tab]]:text-xs" data-editor-preview-controls>
+      {/* One size for every control in the row: 44px below a computer's width, 36px from it. */}
+      <div className="flex flex-wrap items-center justify-center gap-1 [&_[data-slot=tabs-list]]:!my-0 [&_[data-slot=tabs-list]]:!h-11 lg:[&_[data-slot=tabs-list]]:!h-9 [&_[role=tab]]:!my-0 [&_[role=tab]]:!h-11 [&_[role=tab]]:!py-0 [&_[role=tab]]:text-xs lg:[&_[role=tab]]:!h-9 [&_[data-slot=tabs-trigger-pill]]:!px-2.5 [&_[role=radio]]:!h-11 [&_[role=radio]]:rounded-full [&_[role=radio]]:text-xs lg:[&_[role=radio]]:!h-9" data-editor-preview-controls>
         <TabsList aria-label={t("previewTabs")}>
           {tabs.map((item) => <TabsTrigger key={item.id} value={item.id}>{item.label}</TabsTrigger>)}
         </TabsList>
@@ -70,7 +71,7 @@ export function EditorPreviewPanel({ surface, frameLabel, tabs, tab, onTab, view
           <ToggleGroupItem value="desktop" aria-label={t("desktop")} className="px-2"><Monitor aria-hidden="true" /></ToggleGroupItem>
         </ToggleGroup>}
         {fields.length > 0 && <DropdownMenu>
-          <DropdownMenuTrigger asChild><Button variant="outline" size="icon" aria-label={t("editThis")} title={t("editThis")} className="size-11 lg:size-8"><Pencil aria-hidden="true" /></Button></DropdownMenuTrigger>
+          <DropdownMenuTrigger asChild><Button variant="outline" size="icon" aria-label={t("editThis")} title={t("editThis")} className="size-11 rounded-full lg:size-9"><Pencil aria-hidden="true" /></Button></DropdownMenuTrigger>
           <DropdownMenuContent align="end" onCloseAutoFocus={(event) => { const field = picked.current; if (!field) return; picked.current = null; event.preventDefault(); onEdit(field); }}>
             {fields.map((field) => <DropdownMenuItem key={field.id} className="min-h-11 lg:min-h-8" onSelect={() => { picked.current = field.id; }}>{field.label}</DropdownMenuItem>)}
           </DropdownMenuContent>

@@ -21,7 +21,7 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { MemberList } from "@/components/communities/member-list";
+import { EditorMembers } from "@/components/communities/editor-members";
 import { CommunityLivePreview } from "@/components/communities/community-preview";
 import { CalmCover } from "@/components/cards/calm-cover";
 import { BannedWordsEditor } from "@/components/communities/banned-words-editor";
@@ -35,7 +35,6 @@ import { useEventCoverUrl } from "@/components/events/use-event-cover-url";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { MemberInviteSetting } from "@/components/communities/member-invite-setting";
-import { SupportAccessSwitch } from "@/components/communities/support-access-switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { QuestionListEditor } from "@/components/forms/question-list-editor";
 import { RulesListEditor } from "@/components/communities/rules-list-editor";
@@ -354,11 +353,10 @@ export function CommunityEditor({ initial, members, invites, applications, categ
             {chat && <div className="space-y-2"><h3 className={heading}>{t("chatChannels")}</h3><ChatChannelsEditor slug={data.slug} initial={chat} members={members} /></div>}
           </>}
           {drawer === "members" && (!writable ? <p className="text-sm text-muted-foreground">{t("membersManagersOnly")}</p> : <>
-            <MemberList label={screens("members.listLabel")} audience="manage" unnamedLabel={t("unnamed")}
+            <CommunityInvites endpoint={endpoint} initial={invites} roster={(invite) => <EditorMembers slug={data.slug} invite={invite}
               members={members.map((member) => ({ id: member.userId, name: member.name, role: member.role, status: member.status,
-                action: chat && published && member.role === "moderator" && member.status === "active"
-                  ? <SupportAccessSwitch slug={data.slug} userId={member.userId} name={member.name} initial={!!member.canManageSupport} /> : undefined }))} />
-            <CommunityInvites endpoint={endpoint} initial={invites} />
+                support: chat && published && member.role === "moderator" && member.status === "active" ? !!member.canManageSupport : undefined,
+                profileHref: published && member.status === "active" ? `/communities/${data.slug}/members/${encodeURIComponent(member.userId)}` : undefined }))} />} />
             {applications && (fields.allowApply || applications.applications.length > 0) && <CommunityApplications endpoint={endpoint} initial={applications} />}
           </>)}
           {drawer === "live" && live && <CommunityLiveStep slug={data.slug} initial={live.events} writable={live.writable} notesTenant={live.notesTenant ?? null} />}

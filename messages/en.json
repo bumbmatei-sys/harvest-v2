@@ -3893,7 +3893,10 @@
       "changesSaved": "Changes saved.",
       "addCover": "Add cover"
     },
-    "previewByInvitation": "By invitation"
+    "previewByInvitation": "By invitation",
+    "memberLine": "{role}, {status}",
+    "memberActions": "Actions for {name}",
+    "viewProfile": "View profile"
   },
   "CommunityPage": {
     "rules": "Community rules",

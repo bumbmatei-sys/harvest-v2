@@ -96,7 +96,7 @@ test("create, edit, guard, conflict and publish a community; viewers are read-on
   await header.getByRole("button", { name: "More actions" }).click();
   await expect(page.getByRole("menuitem", { name: "Unpublish" })).toBeVisible();
   await page.keyboard.press("Escape");
-  const people = async () => { await openPart(page, "members"); await expect(page.getByRole("cell", { name: "Owner", exact: true })).toBeVisible(); await expect(page.getByRole("cell", { name: "No name", exact: true })).toBeVisible(); };
+  const people = async () => { await openPart(page, "members"); const roster = page.getByRole("list", { name: "Members" }); await expect(roster.getByText("Owner", { exact: true })).toBeVisible(); await expect(roster.getByText("No name", { exact: true })).toBeVisible(); };
   await people();
   await shoot(page, "editor-published", people);
 
@@ -144,7 +144,7 @@ test("create, edit, guard, conflict and publish a community; viewers are read-on
     // The member roster is for owners and admins only.
     await openPart(viewer, "members");
     await expect(viewer.locator("[data-editor-drawer]").getByText("Only owners and admins can see members.", { exact: true })).toBeVisible();
-    await expect(viewer.getByRole("cell", { name: "Owner", exact: true })).toHaveCount(0);
+    await expect(viewer.getByRole("list", { name: "Members" })).toHaveCount(0);
     await closePart(viewer);
     expect((await viewer.request.patch(`/api/workspaces/${tenant}/communities/${communityId}`, { headers: { origin }, data: { version: 99, name: "Viewer" } })).status()).toBe(403);
     expect((await viewer.request.post(`/api/workspaces/${tenant}/communities`, { headers: { origin }, data: { name: "No", slug: "viewer-no" } })).status()).toBe(403);
@@ -181,6 +181,9 @@ test("pictures: the one-screen editor and its drawers on a phone and a computer,
       expect(await page.evaluate(() => (window as unknown as { kept?: boolean }).kept)).toBe(true);
       await expect(page.locator(`[data-editor-drawer=${part}]`)).toBeVisible();
       await shots(`-${part}`);
+      // The preview's controls are one row of one height.
+      if (part === "join" && width >= 1280) { await closePart(page); const heights = await page.locator("[data-editor-preview-controls] :is([data-slot=tabs-trigger-pill], [role=radio], button[title])").evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().height)));
+        expect([...new Set(heights)]).toEqual([36]); await openPart(page, part); }
       await closePart(page);
     }
   }

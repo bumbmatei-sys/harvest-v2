@@ -3,11 +3,10 @@ import { useTranslations } from "next-intl";
 import { PreviewCard } from "@/components/builder/preview-card";
 import { CalmCover } from "@/components/cards/calm-cover";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { memberInitials } from "@/lib/community-members";
 import type { CommunityField } from "@/lib/editor-preview";
 import { cn } from "@/lib/utils";
 
-/** `picture`: the community picture's image address (public page: its signed-redirect route), or null/absent for the initials.
+/** `picture`: the community picture's image address (public page: its signed-redirect route), or null/absent for its first letter.
  *  `coverUrl`: the uploaded cover, which only members may see; without it the community has the calm landscape made from its address. */
 export type CommunityPageViewData = { slug: string; name: string; tagline: string | null; description: string | null; rulesList: string[]; hostName: string;
   joining: "open" | "apply" | "invite"; picture?: string | null; coverUrl?: string | null };
@@ -26,10 +25,10 @@ export function CommunityPageView({ data, join, preview = false, framed = false,
     {/* eslint-disable-next-line @next/next/no-img-element -- a signed address on Harvest's own file route */}
     {data.coverUrl ? <img src={data.coverUrl} alt="" className="size-full object-cover" data-community-cover="" /> : <CalmCover seed={data.slug} />}</div>;
   return <PreviewCard framed={framed} data-community-page="" cover={cover} chip={t("free")} className={className}>
-    {/* The community picture in the phone Home tile's rounded square (Shadcn UI Kit avatar5, approved 2026-12-03); initials without one. */}
+    {/* The community picture in the phone Home tile's rounded square (Shadcn UI Kit avatar5, approved 2026-12-03); the first letter without one, as in the editor. */}
     <Avatar aria-hidden="true" className="-mt-14 size-16 rounded-[18px] border-4 border-background">
       {data.picture && <AvatarImage src={data.picture} alt="" className="object-cover" data-community-picture />}
-      <AvatarFallback className="rounded-[14px] text-lg font-semibold">{memberInitials(data.name)}</AvatarFallback>
+      <AvatarFallback className="rounded-[14px] bg-primary text-lg font-semibold text-primary-foreground">{(data.name.trim()[0] ?? "").toUpperCase()}</AvatarFallback>
     </Avatar>
     <Title {...mark("name")} className="text-2xl font-bold tracking-tight break-words">{data.name}</Title>
     <div className="flex min-w-0 items-center gap-2">
