@@ -211,34 +211,32 @@ test("also publish to connected blogs: empty state, modes, statuses, update, Har
     await audit(page, "publish-harvest-page-off", openPublish);
 
     // ---- Planner: each blog copy has its own chip at its blog time; a chip opens the article ----------------------------
-    // WordPress shares the article's time (it sits in the overlap list); Wix has its own time the same evening.
+    // WordPress shares the article's time (it is part of the article's card); Wix has its own time the same evening.
     const planner = `/workspaces/${tenant}/social/planner?view=calendar&mode=week&week=${at.toISOString().slice(0, 10)}`;
     const wixChip = () => page.getByRole("button", { name: new RegExp(`Wix copy, Queued, ${title}`) }).first();
     const plannerReady = async () => { await expect(wixChip()).toBeVisible({ timeout: 180_000 }); };
     await page.goto(planner);
     await plannerReady();
-    await page.getByTestId("overlap-more").first().click();
-    await expect(page.getByTestId("overlap-row").filter({ hasText: title }).getByText(new RegExp(`WordPress copy, Scheduled, ${title}`))).toBeAttached();
-    await expect(page.getByTestId("overlap-row").filter({ hasText: title }).getByText(new RegExp(`Article, Scheduled`))).toBeAttached();
-    await page.keyboard.press("Escape");
+    // The copy that goes out with the article is part of the article's card, named there.
+    const articleChip = () => page.getByRole("button", { name: new RegExp(`Article, WordPress copy, Scheduled, .*${title}`) }).first();
+    await expect(articleChip()).toBeVisible();
     // Desktop evidence of both chips: the 9 AM group opened, then the evening copy.
     for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" }); await page.reload(); await plannerReady();
       await wixChip().scrollIntoViewIfNeeded(); await settleForAxe(page);
       await page.screenshot({ path: `${evidence}/planner-week-evening-desktop-${scheme}.png` });
-      await page.getByTestId("overlap-more").first().scrollIntoViewIfNeeded(); await page.getByTestId("overlap-more").first().click();
-      await expect(page.getByTestId("overlap-list")).toBeVisible(); await settleForAxe(page);
-      await page.screenshot({ path: `${evidence}/planner-week-overlap-desktop-${scheme}.png` });
-      await page.keyboard.press("Escape");
+      await articleChip().scrollIntoViewIfNeeded(); await settleForAxe(page);
+      await page.screenshot({ path: `${evidence}/planner-week-morning-desktop-${scheme}.png` });
     }
     // Phones: the day agenda lists the article and each copy as rows that open the article.
     const phoneReady = async () => {
       await page.setViewportSize({ width: 360, height: 800 });
       await page.getByRole("button", { name: new RegExp(`^${at.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" })}`) }).click();
-      await expect(page.getByTestId("planner-blog-row").filter({ hasText: "WordPress copy" })).toBeVisible();
-      await expect(page.getByTestId("planner-blog-row").filter({ hasText: "Wix copy" })).toBeVisible();
-      await expect(page.getByTestId("planner-blog-row").filter({ hasText: "Article" })).toBeVisible();
-      await expect(page.getByTestId("planner-blog-row").filter({ hasText: "Shopify copy" })).toHaveCount(0);
+      // The phone's day shows cards: the article with the blogs it goes to at the same time, and a card of its own for a copy at another time.
+      const cards = page.getByTestId("planner-card");
+      await expect(cards.filter({ hasText: "WordPress" })).toHaveAttribute("data-kind", "article");
+      await expect(cards.filter({ hasText: "Wix" })).toHaveAttribute("data-kind", "copy");
+      await expect(cards.filter({ hasText: "Shopify" })).toHaveCount(0);
     };
     await phoneReady();
     await audit(page, "planner-agenda", phoneReady);
