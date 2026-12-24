@@ -12,6 +12,7 @@ export const builderLooks: Record<BioBlock["type"], { icon: LucideIcon; tone: Ph
   event: { icon: CalendarDays, tone: "rose", group: "action" }, form: { icon: ClipboardList, tone: "lime", group: "action" }, live: { icon: Radio, tone: "rose", group: "action" },
   countdown: { icon: Clock, tone: "orange", group: "action" },
   articles: { icon: Newspaper, tone: "blue", group: "content" },
+  events: { icon: CalendarDays, tone: "rose", group: "content" },
   community: { icon: Users, tone: "violet", group: "ministry" }, about: { icon: Info, tone: "blue", group: "ministry" }, services: { icon: CalendarClock, tone: "gold", group: "ministry" },
   locations: { icon: MapPin, tone: "green", group: "ministry" }, contacts: { icon: Contact, tone: "teal", group: "ministry" }, contact: { icon: Contact, tone: "teal", group: "ministry" },
   location: { icon: MapPin, tone: "green", group: "ministry" },

@@ -1,6 +1,8 @@
 "use client";
 import { PhoneSheetClose } from "@/components/phone-nav/phone-sheet";
 import { ArticleBlockFields } from "@/components/link-in-bio/article-block-fields";
+import { EventBlockFields } from "@/components/link-in-bio/event-block-fields";
+import { pickedEvents } from "@/lib/bio-events";
 import { previewFrame } from "@/components/builder/preview-card";
 import { GiveBlockFields } from "@/components/link-in-bio/give-block-fields";
 import type { GivingPublicMethod } from "@/lib/ways-to-give";
@@ -8,7 +10,7 @@ import Link from "next/link";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { tapArea } from "@/lib/tap-area";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
@@ -98,6 +100,10 @@ export function draftView(definition: BioDefinition, choices: BioChoices, minist
       case "articles": {
         const posts = block.mode === "chosen" ? block.slugs.flatMap((slug) => choices.articles?.find((post) => post.slug === slug) ?? []) : (choices.articles ?? []).slice(0, 3);
         return posts.length ? [{ type: "articles", id: block.id, title: block.title, blog: choices.blog ?? "", seeAll: block.seeAll && (choices.articles?.length ?? 0) > posts.length, posts }] : [];
+      }
+      case "events": {
+        const events = pickedEvents(block, choices.events ?? []);
+        return events.length ? [{ type: "events", id: block.id, title: block.title, seeAll: block.seeAll && (choices.events?.length ?? 0) > events.length, events }] : [];
       }
       case "countdown": return Number.isNaN(Date.parse(block.at)) ? [] : [{ type: "countdown", id: block.id, title: block.title || "…", at: block.at, url: block.url }];
     }
@@ -322,6 +328,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
     { type: "gallery", make: (id) => ({ type: "gallery", id, hidden: false, tab: firstTab, title: "", fileIds: [] }) },
     { type: "share", make: (id) => ({ type: "share", id, hidden: false, tab: firstTab, title: t("blocks.share") }) },
     { type: "articles", make: (id) => ({ type: "articles", id, hidden: false, tab: firstTab, title: t("blocks.articles"), mode: "latest", slugs: [], seeAll: true }) },
+    { type: "events", make: (id) => ({ type: "events", id, hidden: false, tab: firstTab, title: t("blocks.events"), mode: "latest", slugs: [], seeAll: true }) },
     { type: "countdown", make: (id) => ({ type: "countdown", id, hidden: false, tab: firstTab, title: "", at: new Date(opened + 7 * 86_400_000).toISOString().slice(0, 16) + ":00.000Z", url: "" }) },
   ];
 
@@ -363,6 +370,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
     socials: definition.socials.length ? definition.socials : live.socials }), [definition, live]);
   // Older articles found by search are kept after the newest ones, so "Latest" stays as it is.
   const [foundArticles, setFoundArticles] = useState<BioArticle[]>([]);
+  const addFound = useCallback((post: BioArticle) => setFoundArticles((list) => list.some((other) => other.slug === post.slug) ? list : [...list, post]), []);
   const liveChoices = useMemo(() => {
     if (!addedGiving.length && !foundArticles.length) return choices;
     const articles = [...(choices.articles ?? [])];
@@ -404,7 +412,9 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
         <p className="self-end text-sm text-muted-foreground">{data.messagesAvailable ? t("blocks.messageHint") : t("blocks.messageOff")}</p></>);
       case "giving": return wrap(<GiveBlockFields block={block} problem={bad === "required"} tenantId={tenantId} methods={liveChoices.giving ?? []} canAdd={Boolean(choices.canAddGiving)}
         onChange={(patch) => patchBlock(block.id, patch)} onAdded={(method) => setAddedGiving((list) => [...list, method])} />);
-      case "articles": return wrap(<ArticleBlockFields block={block} tenantId={tenantId} articles={liveChoices.articles ?? []} onFound={(post) => setFoundArticles((list) => [...list, post])} blog={choices.blog ?? ""} canWrite={Boolean(choices.canWriteArticles)}
+      case "articles": return wrap(<ArticleBlockFields block={block} tenantId={tenantId} articles={liveChoices.articles ?? []} onFound={addFound} blog={choices.blog ?? ""} canWrite={Boolean(choices.canWriteArticles)}
+        onChange={(patch) => patchBlock(block.id, patch)} />);
+      case "events": return wrap(<EventBlockFields block={block} tenantId={tenantId} events={choices.events ?? []} canCreate={Boolean(choices.canCreateEvents)}
         onChange={(patch) => patchBlock(block.id, patch)} />);
       case "event": return wrap(<>
         <Field data-invalid={bad === "required" || undefined}><FieldLabel htmlFor={`et-${block.id}`}>{t("blocks.eventTitle")}</FieldLabel>
@@ -518,7 +528,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
             {tabOptions.map((tab) => <option key={tab.id} value={tab.id}>{tab.name}</option>)}</NativeSelect></Field>}
         {phone && block.type === "giving" && <PhoneSheetClose asChild><Button type="button" data-accent-action="" className="min-h-[52px] w-full rounded-full text-base">{t("blocks.giveDone")}</Button></PhoneSheetClose>}
         {/* The articles fields are taller than the drawer: Done stays in view, with room under it. */}
-        {phone && block.type === "articles" && <div className="sticky bottom-0 z-10 bg-[var(--hv-sheet)] pt-2 after:absolute after:inset-x-0 after:top-full after:h-10 after:bg-[var(--hv-sheet)]">
+        {phone && (block.type === "articles" || block.type === "events") && <div className="sticky bottom-0 z-10 bg-[var(--hv-sheet)] pt-2 after:absolute after:inset-x-0 after:top-full after:h-10 after:bg-[var(--hv-sheet)]">
           <PhoneSheetClose asChild><Button type="button" className="min-h-[52px] w-full rounded-full bg-foreground text-base text-background hover:bg-foreground/85" data-article-done="">{t("blocks.giveDone")}</Button></PhoneSheetClose></div>}</div>);
     };
     // Page views (aggregate, per UTC day, last 30 days; #506): a day without a row had no views (0), a withheld small count is unknown (null).
