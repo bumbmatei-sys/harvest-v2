@@ -5922,19 +5922,8 @@
       "unavailable": "Unavailable",
       "loadFailed": "Could not load accounts.",
       "retry": "Try again",
-      "available": "Available",
-      "health": {
-        "healthy": "Healthy",
-        "degraded": "Degraded",
-        "failing": "Failing",
-        "unknown": "Not checked"
-      },
       "checked": "Checked {time}",
-      "capabilities": "What this account can do",
-      "enabled": "Enable {name}",
-      "enabledLabel": "Enabled",
-      "checkHealth": "Check health",
-      "updated": "Account updated",
+      "capabilities": "What it can do",
       "addTest": "Add test account",
       "addTestLead": "Adds a synthetic account that never sends anything.",
       "platform": "Platform",
@@ -5944,7 +5933,14 @@
       "addFailed": "Could not add the account.",
       "unavailableState": "Unavailable",
       "notAvailableBody": "Publishing is not available for your account right now.",
-      "subtitle": "The accounts this ministry has connected."
+      "subtitle": "The accounts this ministry has connected.",
+      "connect": "Connect an account",
+      "needsAttention": "Needs attention",
+      "off": "Not used for posting",
+      "working": "Working",
+      "notChecked": "Not checked yet",
+      "use": "Use for posting",
+      "checkAgain": "Check again"
     },
     "capabilities": {
       "post": "Post",

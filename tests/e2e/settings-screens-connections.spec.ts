@@ -43,7 +43,7 @@ for (const scheme of ["light", "dark"] as const) {
     await audit(page, "connections", scheme);
     await content(page).getByRole("button", { name: new RegExp(`^${network}`) }).click();
     await expect(page).toHaveURL(new RegExp(`settings=connections(%2F|/)social(%2F|/)${network.toLowerCase()}`));
-    await expect(content(page).getByTestId("account-card")).toHaveCount(1);
+    await expect(content(page).getByTestId("accounts-list").locator("[data-account]")).toHaveCount(1);
     await page.getByTestId("settings-back-bar").getByRole("button").first().click();
     await expect(content(page).getByRole("button", { name: new RegExp(`^${network}.*Connected`) })).toBeVisible();
     await content(page).getByRole("button", { name: "Church network" }).click();

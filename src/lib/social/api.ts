@@ -40,7 +40,7 @@ export type ApprovalView = { id: string; draftId: string | null; postId: string 
 export type Target = { kind: "time"; scheduledFor: string; timezone: string } | { kind: "next"; scheduleId?: string };
 
 export class SocialApiError extends Error {
-  constructor(readonly status: number, readonly code: string | null, readonly details: Record<string, unknown> = {}) { super(code ?? String(status)); }
+  constructor(readonly status: number, readonly code: string | null, readonly details: Record<string, unknown> = {}, /** The server's own sentence, when it sent one. */ readonly said: string | null = null) { super(code ?? String(status)); }
   /** The server answers one neutral 404 for a disabled integration, a missing record and a role without access. */
   get unavailable() { return this.status === 404; }
   get conflict() { return this.status === 409; }
@@ -57,7 +57,7 @@ export async function socialRequest<T>(tenantId: string, path: string, init: { m
     throw new SocialApiError(0, "NETWORK");
   }
   const data = await response.json().catch(() => null) as { error?: string; details?: { code?: string } & Record<string, unknown>; code?: string } | null;
-  if (!response.ok) throw new SocialApiError(response.status, data?.details?.code ?? data?.code ?? null, data?.details ?? {});
+  if (!response.ok) throw new SocialApiError(response.status, data?.details?.code ?? data?.code ?? null, data?.details ?? {}, data?.error ?? null);
   return data as T;
 }
 export const socialApi = (tenantId: string) => ({

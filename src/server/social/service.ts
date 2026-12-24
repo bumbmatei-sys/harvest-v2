@@ -99,6 +99,12 @@ export async function setConnectionEnabled(db: Database, userId: string, workspa
   assertEnabled(deps);
   const id = uuidInput.parse(connectionId);
   return withTenant(db, userId, uuidInput.parse(workspace), "social:connect", async (tx, tenantId) => {
+    // Turning an account back on takes a place in the plan again: otherwise off, add another, on would pass the limit. Blogs do not count.
+    if (enabled) {
+      const [off] = await tx.select({ platform: socialConnections.platform }).from(socialConnections)
+        .where(and(eq(socialConnections.tenantId, tenantId), eq(socialConnections.id, id), eq(socialConnections.status, "disabled"))).for("update");
+      if (off && !isExternalBlogPlatform(off.platform)) await checkCapacity(tx, tenantId, "socialAccounts", 1);
+    }
     const [row] = await tx.update(socialConnections).set({ status: enabled ? "active" : "disabled", updatedAt: sql`now()`, version: sql`${socialConnections.version} + 1` })
       .where(and(eq(socialConnections.tenantId, tenantId), eq(socialConnections.id, id), inArray(socialConnections.status, ["active", "disabled"]))).returning();
     if (!row) throw unavailable();
