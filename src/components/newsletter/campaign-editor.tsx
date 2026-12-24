@@ -202,10 +202,15 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
     };
     // Moving on (to the subject, say) hands the words over at once, and the cursor stays where the person put it.
     holder?.addEventListener("blur", hand);
+    // Someone already doing the next thing (another part, the menu, a move) keeps the page where it is; words typed for the new part are not that.
+    let elsewhere = false;
+    const next = (event: Event) => { if (event.target !== holder) elsewhere = true; }, inputs = ["pointerdown", "keydown", "wheel"] as const;
+    for (const type of inputs) document.addEventListener(type, next, { capture: true, passive: true });
     // Once the drawer has gone and the page can scroll again.
     setTimeout(() => {
+      for (const type of inputs) document.removeEventListener(type, next, { capture: true });
       const added = document.querySelector<HTMLElement>(`[data-email-canvas] [data-block="${block.id}"]`);
-      if (!handed) added?.scrollIntoView({ block: "center" });
+      if (!handed && !elsewhere) added?.scrollIntoView({ block: "center" });
       // The writing box is loaded the first time it is needed, so wait for it.
       const take = (left: number) => { if (handed) return;
         const box = added?.querySelector<HTMLElement & { editor?: { state: { doc: { content: { size: number } } }; commands: { setTextSelection: (at: number) => void }; view: { focus: () => void } } }>("[contenteditable=true]");
