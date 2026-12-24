@@ -75,7 +75,7 @@ function Meter({ usage }: { usage: MeterUsageView }) {
   const used = usage.meter === "storageBytes" ? amount(usage.meter, usage.used) : format.number(usage.used);
   const value = isNotIncluded(usage) ? t("notIncluded") : !limited ? t("noLimit", { used }) : t("usedOf", { used, limit: amount(usage.meter, usage.limit as number) });
   const state = !limited || usage.state === "ok" ? null : usage.state;
-  return <div className="relative flex flex-col gap-2 px-4 py-3 max-sm:[&+*]:before:absolute max-sm:[&+*]:before:inset-x-4 max-sm:[&+*]:before:top-0 max-sm:[&+*]:before:border-t sm:rounded-xl sm:bg-card sm:shadow-soft" data-plan-meter={usage.meter}>
+  return <div className="relative flex flex-col gap-2 px-4 py-3 max-sm:[&+*]:before:absolute max-sm:[&+*]:before:inset-x-4 max-sm:[&+*]:before:top-0 max-sm:[&+*]:before:border-t max-sm:[&+*]:before:border-border sm:rounded-xl sm:bg-card sm:shadow-soft" data-plan-meter={usage.meter}>
     <div className="flex flex-wrap items-baseline justify-between gap-x-3"><span className="text-[15px]">{name}</span>
       <span className={cn("text-sm text-muted-foreground tabular-nums", state === "warn80" && "text-warning", (state === "warn95" || state === "full") && "text-destructive")}>
         {state ? t("pair", { first: value, second: t(`state.${state}`) }) : value}</span></div>
@@ -105,7 +105,7 @@ function Plans({ tenantId, current, interval, onInterval }: { tenantId: string; 
     <Card className="gap-0 overflow-hidden border-0 p-0 shadow-soft">
       <ul className="m-0 list-none p-0">{planIds.map((id) => {
         const shown = price(id), best = id === recommendedPlan, expanded = open === id;
-        return <li key={id} data-plan-card={id} className={cn("relative [&+li]:before:absolute [&+li]:before:start-[68px] [&+li]:before:end-3.5 [&+li]:before:top-0 [&+li]:before:border-t", best && "bg-primary/10")}>
+        return <li key={id} data-plan-card={id} className={cn("relative [&+li]:before:absolute [&+li]:before:start-[68px] [&+li]:before:end-3.5 [&+li]:before:top-0 [&+li]:before:border-t [&+li]:before:border-border", best && "bg-primary/10")}>
           <button type="button" aria-expanded={expanded} aria-controls={`plan-${id}`} onClick={() => setOpen(expanded ? null : id)}
             className="flex min-h-16 w-full items-center gap-3 px-2.5 py-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset max-[374px]:gap-2 max-[374px]:px-2">
             {/* eslint-disable-next-line @next/next/no-img-element -- a small local file with a fixed size. */}
@@ -139,7 +139,7 @@ function Extras({ free }: { free: boolean }) {
   return <section data-plan-extras="">
     <Heading action={<Badge variant="secondary" className="bg-muted text-muted-foreground">{t("comingSoon")}</Badge>}>{t("extras.title")}</Heading>
     <Card className="gap-0 border-0 p-0 shadow-soft">
-      <ul className="m-0 list-none p-0">{planExtras.map((extra) => <li key={extra.id} className="relative px-4 py-3 [&+li]:before:absolute [&+li]:before:inset-x-4 [&+li]:before:top-0 [&+li]:before:border-t">
+      <ul className="m-0 list-none p-0">{planExtras.map((extra) => <li key={extra.id} className="relative px-4 py-3 [&+li]:before:absolute [&+li]:before:inset-x-4 [&+li]:before:top-0 [&+li]:before:border-t [&+li]:before:border-border">
         <b className="block text-[15px] font-semibold">{name(extra)}</b>
         <span className="text-[13px] text-muted-foreground"><strong className="text-foreground">{dollars(extra.cents)}</strong> {extra.once ? t("extras.once", { months: packMonths }) : t("price.aMonth")}</span>
       </li>)}</ul>
