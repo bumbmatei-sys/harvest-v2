@@ -51,6 +51,20 @@ async function shoot(page: Page, name: string, prepare?: () => Promise<void>) {
 }
 const preview = (page: Page) => page.frameLocator('iframe[title="Email preview"]').first();
 const picker = (page: Page, scope: string) => page.locator(`[data-image-picker="${scope}"]`);
+const partDrawer = (page: Page) => page.locator('[data-editor-drawer="part"]');
+/** Closes a drawer, opens the reader view (the rendered email), checks it and closes it again. */
+async function asReader(page: Page, check: () => Promise<void>) {
+  await page.getByRole("button", { name: "More options", exact: true }).click();
+  await page.getByRole("menuitem", { name: "See it as Ana" }).click();
+  await check();
+  await page.keyboard.press("Escape");
+}
+const openCover = (page: Page) => page.locator("[data-add-cover], [data-email-canvas] > div:first-child [data-canvas-picture]").first().click();
+/** Taps a part and opens its fields from the toolbar. */
+async function options(page: Page, type: string, name: string) {
+  await page.locator(`[data-email-canvas] li[data-block-type="${type}"]`).click({ position: { x: 4, y: 4 } });
+  await page.getByRole("button", { name: `${name}: all options` }).click();
+}
 
 test("newsletter images: cover, image block, library, alt rule, video thumbnail, errors and persistence", async ({ page }) => {
   test.setTimeout(600000);
@@ -71,6 +85,7 @@ test("newsletter images: cover, image block, library, alt rule, video thumbnail,
 
   // Cover: wrong type and oversize never start an upload.
   const cover = picker(page, "nl-cover");
+  await openCover(page);
   await expect(cover.getByTestId("image-zone")).toBeVisible();
   await cover.getByTestId("image-input").setInputFiles({ name: "photo.gif", mimeType: "image/gif", buffer: Buffer.from("GIF89a") });
   await expect(cover.getByTestId("image-error")).toContainText("Use a JPG, PNG or WebP image.");
@@ -88,35 +103,42 @@ test("newsletter images: cover, image block, library, alt rule, video thumbnail,
   await expect(page.getByText("Fix the highlighted fields to save.")).toBeVisible();
   await cover.getByLabel("Image description").fill("Our church on a sunny morning");
   await expect(page.locator('[data-save-status="saved"]')).toBeVisible();
-  const coverImage = preview(page).locator('img[alt="Our church on a sunny morning"]');
-  await expect(coverImage).toBeVisible();
-  await expect.poll(() => coverImage.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
-  await expect(coverImage).toHaveAttribute("width", "600");
+  await page.keyboard.press("Escape");
+  await asReader(page, async () => {
+    const coverImage = preview(page).locator('img[alt="Our church on a sunny morning"]');
+    await expect(coverImage).toBeVisible();
+    await expect.poll(() => coverImage.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+    await expect(coverImage).toHaveAttribute("width", "600");
+  });
 
   // Image block: pick the uploaded cover from the library, then mark it decorative.
-  await page.getByRole("button", { name: "Add block", exact: true }).click();
-  await page.getByRole("combobox", { name: "Search blocks" }).fill("image");
-  await page.getByRole("option", { name: "Image", exact: true }).click();
-  const block = page.locator('[data-block-type="image"] [data-block-editor] [data-image-picker]');
+  await page.locator('[data-add="picture"]').click();
+  await options(page, "image", "Image");
+  const block = partDrawer(page).locator("[data-image-picker]");
   await block.getByRole("button", { name: "Library" }).click();
   await expect(page.getByTestId("image-library").getByRole("button")).toHaveCount(1);
   await page.getByRole("button", { name: "Use cover.png" }).click();
   await expect(block.getByTestId("image-preview")).toBeVisible();
   await expect(block.getByText("Describe the image, or mark it decorative.")).toBeVisible();
   await block.getByLabel("Image description").fill("Sunday gathering");
-  await page.locator('[data-block-type="image"] [data-block-editor]').getByLabel("Image link (optional)").fill("https://example.com/visit");
-  await expect(preview(page).locator('a[href="https://example.com/visit"] img[alt="Sunday gathering"]')).toBeVisible();
+  await partDrawer(page).getByLabel("Image link (optional)").fill("https://example.com/visit");
+  await page.keyboard.press("Escape");
+  await asReader(page, async () => { await expect(preview(page).locator('a[href="https://example.com/visit"] img[alt="Sunday gathering"]')).toBeVisible(); });
+  await options(page, "image", "Image");
   await block.getByRole("switch", { name: "Decorative image (no description)" }).click();
   await expect(block.getByText("Describe the image, or mark it decorative.")).toHaveCount(0);
-  await expect(preview(page).locator('a[href="https://example.com/visit"] img[alt=""]')).toBeVisible();
+  await page.keyboard.press("Escape");
+  await asReader(page, async () => { await expect(preview(page).locator('a[href="https://example.com/visit"] img[alt=""]')).toBeVisible(); });
+  await options(page, "image", "Image");
   await block.getByRole("switch", { name: "Decorative image (no description)" }).click();
   await block.getByLabel("Image description").fill("Sunday gathering");
+  await page.keyboard.press("Escape");
 
   // Video block: a link, a suggestion offered for a known host (never fetched here), an uploaded thumbnail, a play button in the email.
-  await page.getByRole("button", { name: "Add block", exact: true }).click();
-  await page.getByRole("combobox", { name: "Search blocks" }).fill("video");
-  await page.getByRole("option", { name: "Video", exact: true }).click();
-  const video = page.locator('[data-block-type="video"] [data-block-editor]');
+  await page.locator('[data-add="more"]').click();
+  await page.getByRole("button", { name: "Video", exact: true }).click();
+  await options(page, "video", "Video");
+  const video = partDrawer(page);
   await video.getByLabel("Video link").fill("http://insecure.example/watch");
   await expect(video.getByText("Use a secure https link.")).toBeVisible();
   await video.getByLabel("Video link").fill("https://www.youtube.com/watch?v=dQw4w9WgXcQ");
@@ -125,27 +147,36 @@ test("newsletter images: cover, image block, library, alt rule, video thumbnail,
   await expect(video.getByTestId("image-preview")).toBeVisible();
   await video.getByLabel("Image description").fill("Sunday service video");
   await expect(video.getByRole("button", { name: "Use the video's thumbnail" })).toHaveCount(0);
-  await expect(preview(page).locator('a[href="https://www.youtube.com/watch?v=dQw4w9WgXcQ"]').first()).toBeVisible();
-  await expect(preview(page).getByText("▶")).toBeVisible();
-  await expect(preview(page).getByText("Watch the video")).toBeVisible();
-  const html = await page.locator('iframe[title="Email preview"]').first().getAttribute("srcdoc");
-  expect(html).not.toContain("img.youtube.com");
-  expect(html).toContain("background-image:url('/api/files/public/");
+  await page.keyboard.press("Escape");
+  await asReader(page, async () => {
+    await expect(preview(page).locator('a[href="https://www.youtube.com/watch?v=dQw4w9WgXcQ"]').first()).toBeVisible();
+    await expect(preview(page).getByText("▶")).toBeVisible();
+    await expect(preview(page).getByText("Watch the video")).toBeVisible();
+    const html = await page.locator('iframe[title="Email preview"]').first().getAttribute("srcdoc");
+    expect(html).not.toContain("img.youtube.com");
+    expect(html).toContain("background-image:url('/api/files/public/");
+  });
 
   // Library now shows both images; a different video host needs an uploaded thumbnail (no suggestion).
+  await options(page, "video", "Video");
   await video.getByLabel("Video link").fill("https://vk.com/video-1_2");
   await expect(video.getByRole("button", { name: "Use the video's thumbnail" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
 
-  await shoot(page, "editor-cover-image-video", () => page.getByRole("button", { name: "Edit Video" }).click());
+  await shoot(page, "editor-cover-image-video", async () => { if (!(await video.count())) await options(page, "video", "Video"); });
 
   // Persistence: reload; cover, image and video thumbnail come back and render from the server.
   await page.goto(editorUrl);
+  await openCover(page);
   await expect(picker(page, "nl-cover").getByTestId("image-preview")).toBeVisible();
-  await expect(preview(page).locator('img[alt="Our church on a sunny morning"]')).toBeVisible();
+  await page.keyboard.press("Escape");
+  await asReader(page, async () => { await expect(preview(page).locator('img[alt="Our church on a sunny morning"]')).toBeVisible(); });
+  await openCover(page);
   await picker(page, "nl-cover").getByRole("button", { name: "Remove" }).click();
   await expect(picker(page, "nl-cover").getByTestId("image-preview")).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await expect(page.locator('[data-save-status="saved"]')).toBeVisible();
-  await expect(preview(page).locator('img[alt="Our church on a sunny morning"]')).toHaveCount(0);
+  await asReader(page, async () => { await expect(preview(page).locator('img[alt="Our church on a sunny morning"]')).toHaveCount(0); });
 
   // The test send renders through the server and only ever to the synthetic sink.
   await page.getByRole("button", { name: "Send me a test" }).click();

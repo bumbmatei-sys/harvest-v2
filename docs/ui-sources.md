@@ -721,7 +721,6 @@ The founder approved nine kit items for these screens on **27 Nov 2026** (`src/l
 | `list-block13` | `src/components/download-my-data.tsx` | 31 of 69 (44%) | One document row; the download logic (POST, 429 message, file save) is unchanged Harvest code. |
 | `dashboard-modal13` | `src/components/delete-account-form.tsx` | 19 of 85 (22%) | A 51-line demo against the full delete flow (lists, sole-owner alert, re-sign-in, typed DELETE), all kept. |
 | `list-block4` | `src/components/newsletter/review-summary.tsx` | 29 of 43 (67%) | Campaign rows instead of order rows; no copy buttons. |
-| `list-block30` | `src/components/newsletter/review-checklist.tsx` | 54 of 90 (60%) | Every failing check is highlighted with its fix; no line-through or reset link. |
 | `stat-card12` | `src/components/newsletter/review-status.tsx` | 83 of 144 (57%) | Scheduled date, time and zone as the figures; recipients bar; Change time, Cancel schedule, Duplicate. |
 | `date-picker-example1` | `src/components/newsletter/schedule-time-picker.tsx` | 8 of 49 (16%) | A 14-line demo; a time field, the ministry's zone and the 60-day limit are added. |
 | `dashboard-modal24` | `src/components/newsletter/consent-wording-panel.tsx` | 33 of 53 (62%) | No dialog shell, copy input or footer; the wording version badge stays. |

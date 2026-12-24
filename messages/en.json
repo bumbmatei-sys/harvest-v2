@@ -502,7 +502,8 @@
     "navStages": "Stages",
     "navPipelines": "Pipelines",
     "navYourListings": "Your listings",
-    "services": "Services"
+    "services": "Services",
+    "newsletters": "Newsletters"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -9926,8 +9927,8 @@
     "design": {
       "title": "Brand kit",
       "logo": "Logo link",
-      "primary": "Main colour",
-      "accent": "Accent colour",
+      "primary": "Main color",
+      "accent": "Accent color",
       "canvas": "Background",
       "font": "Font",
       "buttonStyle": "Button style",
@@ -10064,18 +10065,16 @@
       "altLabel": "Image description"
     },
     "review": {
-      "offTitle": "Sending is off",
-      "offBody": "Nothing is delivered yet. A scheduled email waits in the queue and nobody receives it until sending is turned on.",
       "statusTitle": "Status",
       "scheduledFor": "{when} ({zone})",
-      "queued": "Queued. Sending is off, so nobody receives it at this time.",
+      "queued": "Sending is off, so nobody receives it yet.",
       "cancelledBody": "The schedule was cancelled. Nobody received this email.",
       "newTime": "New date and time",
       "zone": "Times are in the ministry's time zone: {zone}.",
       "changeTime": "Change time",
       "saveTime": "Save new time",
       "keepTime": "Keep current time",
-      "cancelSchedule": "Cancel schedule",
+      "cancelSchedule": "Cancel sending",
       "duplicate": "Duplicate as a new draft",
       "copyName": "{name} (copy)",
       "summary": "Summary",
@@ -10088,7 +10087,7 @@
       "replyTo": "Reply to",
       "when": "When",
       "whenNow": "Now",
-      "noTime": "No time chosen",
+      "noTime": "No time chosen yet",
       "missing": "Not set",
       "noAudience": "No list chosen",
       "counting": "Counting",
@@ -10136,7 +10135,7 @@
         "sender": {
           "pass": "From and reply-to addresses chosen.",
           "warn": "",
-          "fail": "Choose a verified from and reply-to address."
+          "fail": "Set up who it comes from"
         },
         "time": {
           "pass": "Time is in the next 60 days.",
@@ -10166,19 +10165,15 @@
       "testSent": "Test sent to the test inbox at {time}.",
       "testFailed": "The last test could not be sent.",
       "sendTest": "Send me a test",
-      "sendNow": "Send now",
-      "nowOff": "Sending is off. Pick a time to schedule it.",
       "schedule": "Schedule",
-      "scheduleHint": "You confirm the details before it is queued.",
-      "fixFirst": "Fix the problems above to schedule.",
-      "confirmTitle": "Schedule this email?",
-      "confirmBody": "{eligible} of {selected} people, {when} ({zone}). Sending is off, so it waits in the queue.",
+      "confirmTitle": "Schedule for {count, plural, one {# person} other {# people}}?",
+      "confirmBody": "{eligible} of {selected} people, {when} ({zone}). Sending is off, so nobody receives it yet.",
       "confirm": "Schedule",
       "back": "Back",
       "scheduling": "Scheduling",
       "cancelTitle": "Cancel this schedule?",
-      "cancelDescription": "The email leaves the queue. You can duplicate it later.",
-      "cancelConfirm": "Cancel schedule",
+      "cancelDescription": "It will not be sent. You can duplicate it later.",
+      "cancelConfirm": "Cancel sending",
       "keepScheduled": "Keep it",
       "errors": {
         "IDENTITY_REQUIRED": "Choose a from and reply-to address.",
@@ -10203,7 +10198,13 @@
       "checklistProgress": "Checks passed",
       "ready": "Ready",
       "notReady": "Not ready",
-      "statusPercent": "{percent}%"
+      "statusPercent": "{percent}%",
+      "saidYes": "{count, plural, one {# person said yes to emails} other {# people said yes to emails}}",
+      "offShort": "Sending is off, so nobody receives it yet.",
+      "seeAs": "See it as {name}",
+      "scheduleFor": "Schedule for {count, plural, one {# person} other {# people}}",
+      "nobody": "Nobody chosen yet",
+      "nobodyCan": "Nobody chosen can be emailed yet"
     },
     "phone": {
       "more": "More actions",
@@ -10216,6 +10217,64 @@
       },
       "count": "{count, plural, one {# campaign} other {# campaigns}}",
       "search": "Search newsletter…"
+    },
+    "one": {
+      "title": "Newsletter",
+      "noAudience": "Choose who gets it",
+      "people": "{count, plural, one {# person} other {# people}}",
+      "counting": "Counting…",
+      "noSubject": "Add a subject",
+      "noPreview": "Add a preview line",
+      "when": "When",
+      "chooseBefore": "Choose before sending",
+      "more": "More options",
+      "rename": "Rename",
+      "seeAs": "See it as {name}",
+      "next": "Next",
+      "add": "Add",
+      "addToEmail": "Add to the email",
+      "designHint": "Colors and letters",
+      "audience": "Who gets it",
+      "mail": "Subject and sender",
+      "send": "Send",
+      "device": {
+        "computer": "Computer view",
+        "phone": "Phone view"
+      },
+      "leaveTitle": "Leave without saving?",
+      "leaveBody": "Your last change is still being saved.",
+      "leave": "Leave",
+      "stay": "Stay",
+      "startWithTemplate": "Start with a template"
+    },
+    "canvas": {
+      "addPicture": "Add a picture",
+      "parts": "{count, plural, one {# part} other {# parts}} of the email",
+      "toolbar": "{label} tools",
+      "options": "{label}: all options",
+      "remove": "Delete {label}",
+      "noAddress": "Add your mailing address in Design",
+      "unsubscribe": "Unsubscribe",
+      "lastPart": "An email needs at least one part.",
+      "up": "Move up",
+      "down": "Move down",
+      "drag": "Drag {label}",
+      "addCover": "Add a cover picture",
+      "duplicate": "Duplicate",
+      "writeHere": "Write something here."
+    },
+    "add": {
+      "text": "Text",
+      "picture": "Picture",
+      "button": "Button",
+      "event": "Event",
+      "article": "Article",
+      "more": "More",
+      "newEvent": "New event",
+      "newArticle": "New article",
+      "readMore": "Read more",
+      "loadFailed": "Couldn't be loaded.",
+      "retry": "Try again"
     }
   },
   "NewsletterAudience": {

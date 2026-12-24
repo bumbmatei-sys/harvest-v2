@@ -11,6 +11,13 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { safeHref, type RichDoc } from "@/lib/rich-text";
 import { cn } from "@/lib/utils";
 
+/** The allow-listed formats, shared with editors that draw their own toolbar (the newsletter's in-place text). */
+export const richTextExtensions = () => [StarterKit.configure({
+  code: false, codeBlock: false, horizontalRule: false, heading: { levels: [2, 3] },
+  link: { openOnClick: false, autolink: true, defaultProtocol: "https", protocols: ["http", "https", "mailto"],
+    HTMLAttributes: { rel: "nofollow noopener noreferrer ugc", target: "_blank" } },
+})];
+
 /**
  * Shared Harvest rich-text editor (Tiptap). Only the allow-listed formats are available: headings 2–3, bold, italic,
  * strike, lists, quotes and links. Output is JSON; the server sanitizes it again before saving.
@@ -21,11 +28,7 @@ export function RichTextEditor({ value, onChange, label, disabled = false, autoF
   const t = useTranslations("RichText");
   const editor = useEditor({
     immediatelyRender: false, editable: !disabled, autofocus: autoFocus && "start",
-    extensions: [StarterKit.configure({
-      code: false, codeBlock: false, horizontalRule: false, heading: { levels: [2, 3] },
-      link: { openOnClick: false, autolink: true, defaultProtocol: "https", protocols: ["http", "https", "mailto"],
-        HTMLAttributes: { rel: "nofollow noopener noreferrer ugc", target: "_blank" } },
-    })],
+    extensions: richTextExtensions(),
     content: value ?? undefined,
     editorProps: { attributes: { "aria-label": label, role: "textbox", "aria-multiline": "true",
       class: "min-h-40 max-h-[60dvh] overflow-y-auto rounded-b-md px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:font-semibold [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_blockquote]:border-l-2 [&_blockquote]:pl-4 [&_a]:underline [&_p]:my-1" } },
