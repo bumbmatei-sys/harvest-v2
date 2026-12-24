@@ -77,7 +77,9 @@ export default async function MinistryHomePage({ params, searchParams }: { param
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
   const denied = (error: unknown) => { if (error instanceof AccessError) return null; throw error; };
   const gettingStarted = await firstSteps(getDb(), session.user.id, tenantId).catch(() => null);
-  const firstCard = gettingStarted ? <FirstStepsCard tenantId={tenantId} steps={gettingStarted.steps} /> : null;
+  const words = await getTranslations("FirstSteps");
+  const firstCard = gettingStarted ? <FirstStepsCard seed={tenantId} variant="sea" saveUrl={`/api/workspaces/${tenantId}/first-steps`} doneTitle={words("ministry")}
+    steps={gettingStarted.steps.map((step) => ({ ...step, title: words(`steps.${step.id}.title`), hint: words(`steps.${step.id}.hint`) }))} /> : null;
   const [home, recentItems, dash, workspace, savedLayout, body, pins] = await Promise.all([ministryHomeOverview(getDb(), session.user.id, tenantId).catch(denied),
     listRecentItems(getDb(), session.user.id, tenantId).catch(denied), workspaceHome(getDb(), session.user.id, tenantId, new Date(), homePageParts).catch(denied),
     getWorkspace(getDb(), session.user.id, tenantId).catch(denied), getHomeLayout(getDb(), session.user.id, tenantId).catch(denied),

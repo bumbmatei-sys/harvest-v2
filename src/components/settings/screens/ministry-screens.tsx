@@ -2,7 +2,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Building2, CalendarDays, ChevronRight, Copy, Eye, Globe, ImagePlus, Kanban, ListChecks, Link2, MapPin, Lock, Palette, PenLine, Plus, Star, Trash2, AtSign, UserRound, Hash, Search, Church, Workflow } from "lucide-react";
+import { Building2, CalendarDays, ChevronRight, Copy, Eye, Globe, ImagePlus, Kanban, Link2, MapPin, Lock, Palette, PenLine, Plus, Star, Trash2, AtSign, UserRound, Hash, Search, Church, Workflow } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { FilePicker } from "@/components/docs/file-picker";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -12,6 +12,7 @@ import { SocialLinkRows } from "@/components/settings/social-link-rows";
 import { FieldError } from "@/components/ui/field";
 import { SavedStatus } from "@/components/settings/saved-status";
 import { PublishProfileRow } from "@/components/settings/publish-row";
+import { ShowFirstSteps } from "@/components/home/show-first-steps";
 import { SettingsList } from "@/components/settings/settings-list";
 import { OrgTile } from "@/components/settings/org-tile";
 import { MinistryPagePreview } from "@/components/ministry-page/ministry-page-preview";
@@ -170,26 +171,9 @@ export function MinistryGeneralScreen({ ministry }: { ministry: MinistryShell })
     <p className="st-note">{t("general.note")}</p>
     <SettingsList groups={[{ id: "regional", rows: soon(Globe, ["currency", "defaultLanguage", "dateFormat", "weekStart"]) }, { id: "defaults", label: t("general.defaults"), rows: soon(Palette, ["landingPage", "suggestions"]) }]} />
     <PeopleFeatureSwitches ministry={ministry} />
-    <ShowFirstSteps tenantId={ministry.tenantId} />
+    <ShowFirstSteps url={`/api/workspaces/${ministry.tenantId}/first-steps`} />
     <SavedStatus state={zoneSave.state} />
   </div>;
-}
-
-/** Brings the hidden "First steps" card back to the ministry's Home; nothing shows when it was not hidden. */
-function ShowFirstSteps({ tenantId }: { tenantId: string }) {
-  const t = useTranslations("FirstSteps"), request = useRequest(), [hidden, setHidden] = useState(false);
-  useEffect(() => {
-    let live = true;
-    void request<{ hidden: boolean }>(`/api/workspaces/${tenantId}/first-steps`, { method: "GET" }).then((result) => { if (live && result.ok) setHidden(result.data.hidden); });
-    return () => { live = false; };
-  }, [tenantId, request]);
-  if (!hidden) return null;
-  async function show() {
-    setHidden(false);
-    const result = await request(`/api/workspaces/${tenantId}/first-steps`, { method: "PUT", body: { hidden: false } });
-    if (!result.ok) { setHidden(true); notify.error(result.error); }
-  }
-  return <SettingsList groups={[{ id: "first-steps", rows: [{ id: "first-steps", kind: "open", icon: ListChecks, label: t("show"), onSelect: () => void show() }] }]} />;
 }
 
 /** People features: Organizations and Pipelines in the menus, search and Create. Owners and admins switch them; nothing is deleted. */
