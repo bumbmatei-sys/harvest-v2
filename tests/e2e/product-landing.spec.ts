@@ -245,9 +245,10 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   await save.reload();
   await expect(kept).toHaveText("Saved");
   // Two quick taps while the first answer is slow: the last one is what stays.
+  const unsaved = save.waitForResponse((response) => response.url().includes("/api/discover/saves") && response.request().method() === "DELETE");
   await kept.click();
   await expect(kept).toHaveText("Save");
-  await save.waitForLoadState("networkidle");
+  expect((await unsaved).ok()).toBe(true);
   await save.route("**/api/discover/saves", async (route) => { if (route.request().method() === "POST") await new Promise((done) => setTimeout(done, 1_500)); await route.continue(); });
   const removed = save.waitForResponse((response) => response.url().includes("/api/discover/saves") && response.request().method() === "DELETE");
   const posted = save.waitForRequest((request) => request.url().includes("/api/discover/saves") && request.method() === "POST");
