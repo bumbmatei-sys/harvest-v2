@@ -19824,7 +19824,12 @@
     "made": {
       "followUpTask": "Follow up with a new person",
       "reportTitle": "Report: {project}",
-      "reportOutline": "What happened\n\nWho took part\n\nMoney\n\nNext steps"
+      "reportHeadings": {
+        "happened": "What happened",
+        "people": "Who took part",
+        "money": "Money",
+        "next": "Next steps"
+      }
     },
     "ran": {
       "followup_task": "Task made",
