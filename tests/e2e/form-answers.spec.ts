@@ -13,6 +13,8 @@ async function look(page: Page, name: string) {
   for (const scheme of ["light", "dark"] as const) for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     await page.setViewportSize({ width, height });
+    // The theme follows the browser's setting a moment later; the picture waits for it.
+    await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
     await settleForAxe(page);
     expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations, `${name} ${scheme} ${width}`).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -88,6 +90,8 @@ test("answers to a hosted form: list, search, export, one answer and Follow up",
   expect(file).toContain("Maria Ochoa");
 
   await list.locator("[data-answer-row]").filter({ hasText: "Maria Ochoa" }).click();
+  // The first load of the page takes a while on a development server.
+  await expect(page).toHaveURL(new RegExp(`/answers/[0-9a-f-]+$`), { timeout: 30000 });
   const one = page.locator("[data-form-answer]");
   await expect(one).toContainText("Mornings are best.");
   await expect(one).toContainText("In People since today");

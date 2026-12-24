@@ -210,7 +210,7 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
     <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3 max-lg:hidden">
       {/* The count is plain text, so it and the state do not read as two options to choose between. */}
       {signup ? <span className="text-sm text-muted-foreground" data-responses>{tb("signupCount", { count: newsletter!.counts.total })}</span>
-        : <Link href={`/workspaces/${tenantId}/crm/forms/${formId}/answers`} prefetch={false} className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground" data-responses>{tb("responses", { count: responseCount })}</Link>}
+        : <Link href={`/workspaces/${tenantId}/crm/forms/${formId}/answers`} prefetch={false} className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground hover:underline" data-responses>{tb("responses", { count: responseCount })}</Link>}
       <Badge variant={published ? "default" : "secondary"} className="h-6 px-2.5 text-xs font-normal" data-publication-state={publication?.state ?? "draft"}>{stateLabel}</Badge>
       <TabsList className="order-last w-full sm:order-none sm:w-auto" aria-label={tb("views")}>{views.map((value) => <TabsTrigger key={value} value={value} className="flex-1 sm:flex-none sm:px-5">{tb(value)}</TabsTrigger>)}</TabsList>
       <div className="flex items-center gap-2 phone-page:hidden">
