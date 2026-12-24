@@ -891,6 +891,18 @@ export const crmNotificationPreferences = pgTable("crm_notification_preferences"
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.userId] })]);
 export const notificationAreaKeys = ["communities", "office", "social", "taskAssignments", "volunteers", "ministryAdministration"] as const;
+/** 0335: a notice kind this person switched off (no row, told). `tenantId` null for their own kinds (events). */
+export const notificationMutes = pgTable("notification_mutes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  tenantId: uuid("tenant_id").references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+}, (t) => [
+  unique("notification_mute_once").on(t.userId, t.tenantId, t.kind).nullsNotDistinct(),
+  check("notification_mute_kind", sql`${t.kind} in ('task_assigned','giving_reminder','volunteer_reminder','serving_accepted','serving_declined','serving_unavailable','doc_mention','doc_reply','doc_assigned','doc_shared','social_requested','referral_sent','referral_withdrawn','event_changed','live_reminder')`),
+  check("notification_mute_not_locked", sql`NOT public.notification_kind_locked(${t.kind})`),
+  check("notification_mute_scope", sql`(${t.tenantId} is null) = (${t.kind} in ('event_changed','live_reminder'))`),
+]);
 export const notificationAreaPreferences = pgTable("notification_area_preferences", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),

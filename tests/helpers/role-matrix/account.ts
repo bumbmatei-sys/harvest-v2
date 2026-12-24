@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
-import { accountExportRequests, activityReads, churchFollows, churchListingReports, communityPostSaves, homeChurches, inquiries, inquiryBlocks, ministerProfiles, personalBibleSaved, personalNotes, personalPins, personalPrayers, personalReadingPlans, personalReminders, personalSavedPlans, publicAddresses, eventNotices, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
+import { accountExportRequests, activityReads, churchFollows, churchListingReports, communityPostSaves, homeChurches, inquiries, inquiryBlocks, ministerProfiles, personalBibleSaved, personalNotes, personalPins, personalPrayers, personalReadingPlans, personalReminders, personalSavedPlans, publicAddresses, eventNotices, userProfiles, users, workspaceMembers, workspaces, notificationMutes } from "@/db/schema";
 import { email, type Actor } from "./fixture";
 import { blankMinisterProfile } from "@/lib/minister-profile";
 import { seedMinister } from "./ministers";
@@ -177,6 +177,10 @@ export const accountCases: MatrixCase<Ministries>[] = [
     verify: (text) => expect(JSON.parse(text)).toMatchObject({ unread: 0, items: [], events: [] }) },
   { path: "/api/account/notifications", method: "POST", ...account, tables: [eventNotices],
     prepare: () => ({ body: { ids: "all" } }) },
+  { path: "/api/account/notifications/kinds", method: "GET", ...account,
+    verify: (text) => expect(JSON.parse(text)).toMatchObject({ muted: [] }) },
+  { path: "/api/account/notifications/kinds", method: "PUT", ...account, tables: [notificationMutes],
+    prepare: () => ({ body: { kind: "event_changed", on: false } }) },
   { path: "/api/account/notifications/unread", method: "GET", ...account,
     verify: (text) => expect(JSON.parse(text)).toEqual({ unread: 0 }) },
   { path: "/api/account/home-prefs", method: "GET", ...account,
