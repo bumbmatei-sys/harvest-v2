@@ -16,6 +16,8 @@ async function check(page: Page, title: string) {
   const main = window.locator('button[type="submit"]');
   await expect(main, `${title}: one main button`).toHaveCount(1);
   expect((await main.boundingBox())!.width, `${title}: full width`).toBeGreaterThan(box.width * 0.8);
+  // Docked: the main button is on the screen without scrolling.
+  await expect.poll(async () => { const at = (await main.boundingBox())!; return at.y + at.height <= page.viewportSize()!.height; }, { message: `${title}: button on screen` }).toBe(true);
   await expect(window.getByRole("button", { name: "Cancel", exact: true }), `${title}: no Cancel`).toHaveCount(0);
   await expect(window.locator('input[type="datetime-local"], input[type="date"]'), `${title}: shared date field`).toHaveCount(0);
   await page.keyboard.press("Escape");

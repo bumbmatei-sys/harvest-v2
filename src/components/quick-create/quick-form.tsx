@@ -15,6 +15,9 @@ import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-shee
 /** A quick form's layout. Its fields, choices and button take the shared form look of every drawer and dialog (globals.css, `data-form-look`). */
 export const quickFormClass = "flex flex-col gap-[15px] pt-1 pb-2 [&_input]:h-12 [&_select]:h-12 [&_[data-date-field]]:h-12 [&_input[type=time]]:appearance-none [&_input[type=time]]:text-start";
 
+/* The offsets undo the sheet's own bottom padding (24px and the safe area on a phone, 20px from 1024px), so nothing shows under the docked footer. */
+const quickFooterClass = "sticky z-10 -mx-4 flex flex-col gap-[15px] bg-[var(--hv-sheet)] px-4 pt-2 bottom-[calc(-24px-env(safe-area-inset-bottom))] -mb-[calc(32px+env(safe-area-inset-bottom))] pb-[calc(24px+env(safe-area-inset-bottom))] lg:-mx-5 lg:-bottom-5 lg:-mb-7 lg:px-5 lg:pb-5";
+
 export function QuickSheet({ fit = false, context, secondary, title, submitLabel, busyLabel, busy, error, onClose, onSubmit, children, formId, submitDisabled, noValidate = false }: {
   /** For a form that checks its own fields and says what is wrong. */ noValidate?: boolean;
   /** On a phone the drawer is as tall as its form (up to 80% of the screen), also while a picker is open over it. */ fit?: boolean;
@@ -30,9 +33,12 @@ export function QuickSheet({ fit = false, context, secondary, title, submitLabel
   const body = <form className={quickFormClass} noValidate={noValidate} onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); onSubmit(new FormData(event.currentTarget)); }}>
         {context && <p data-quick-context="" className="text-muted-foreground text-xs">{context}</p>}
         {children}
+        {/* The button stays at the bottom of the window while a long form scrolls under it, so it is never below the edge (founder, 24 Dec 2026). */}
+        <div data-quick-footer="" className={quickFooterClass}>
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
         <Button type="submit" size="lg" className="h-12 w-full bg-foreground text-sm font-semibold text-background hover:bg-foreground/90 disabled:opacity-40" disabled={busy || submitDisabled}>{busy ? busyLabel : submitLabel}</Button>
         {secondary}
+        </div>
       </form>;
   return <PhoneSheet open onOpenChange={change}>
     <PhoneSheetContent fit={fit} title={title} closeLabel={t("phoneBack")} busy={busy} className={fit ? "max-h-[80dvh] overflow-y-auto" : "max-h-[92dvh]"} data-quick-create={formId}>
