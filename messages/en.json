@@ -16047,7 +16047,7 @@
       "date": "Date",
       "method": "Method",
       "reference": "Reference",
-      "destination": "Campaign or fund",
+      "destination": "Project or fund",
       "status": "Status",
       "item": "Gift",
       "amount": "Amount",
@@ -16081,7 +16081,7 @@
     "fundraisingOnly": "Correct gifts of a fundraising campaign on its page.",
     "openFundraising": "Open fundraising campaign",
     "sections": {
-      "destination": "Campaign or fund",
+      "destination": "Project or fund",
       "donor": "Donor",
       "schedule": "Schedule"
     },
@@ -18334,7 +18334,7 @@
     "donor": "Donor",
     "anonymous": "Anonymous",
     "fund": "Fund or project",
-    "noFund": "No campaign",
+    "noFund": "No project",
     "received": "Received",
     "method": "Method",
     "otherMethod": "Other method",
