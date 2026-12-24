@@ -156,8 +156,8 @@ export const navEntries: readonly NavEntry[] = [
   { id: "volunteersAvailability", area: "volunteers", group: "workspace", mode: "operations", label: "volunteersAvailability", icon: CalendarX2, path: "/volunteers?tab=availability", match: (pathname) => /\/volunteers\?(?:.*&)?tab=availability(?:&|$)/.test(pathname), permission: "volunteers:manage", phoneOnly: true, unifiedOnly: true },
   // Service planning (U03-15): its own section, for whoever manages volunteers.
   { id: "services", area: "volunteers", group: "workspace", mode: "operations", label: "services", icon: ListMusic, path: "/services", match: under("/services"),
-    // Owners and admins only, as the service tables' row rule: members:write is the owner/admin permission no collaborator grant reaches.
-    permission: "members:write",
+    // As the service tables' row rule: owners, admins and a collaborator with Volunteers = manage.
+    permission: "volunteers:manage",
     // After Campaigns on the phone, as Volunteers is.
     phoneRank: 1999 },
   // Across the ministry's communities the person manages; hidden unless the server reports Live enabled (never in production).
