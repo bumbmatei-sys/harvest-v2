@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { hc13Fixture } from "./hc13-fixture";
 import { answerMinistryQuestion, askFollowUpOffer, followUpOffers, myMinistryQuestions } from "../../src/server/follow-up-offers";
-import { assignFollowUpCase, transitionFollowUpCase } from "../../src/server/follow-up-cases";
+import { assignFollowUpCase, planFollowUpCase, transitionFollowUpCase } from "../../src/server/follow-up-cases";
+import { setCampaignArchived } from "../../src/server/campaign-wizard";
 
 vi.mock("server-only", () => ({}));
 let ctx: Awaited<ReturnType<typeof hc13Fixture>>;
@@ -68,4 +69,16 @@ it("asks nobody without an account, and the application cannot read the table", 
   expect((await followUpOffers(db(), "d-owner", ctx.tenantA, c.caseId)).canAsk).toBe(false);
   expect(await status(askFollowUpOffer(db(), "d-owner", ctx.tenantA, c.caseId, { kind: "community", targetId: group }))).toBe(409);
   await expect(ctx.f.db.execute("select * from followup_offers")).rejects.toThrow();
+});
+
+it("keeps an open case workable after its project is archived (WF-01)", async () => {
+  const c = await ctx.seedCase();
+  const campaign = (await ctx.f.admin.query("select campaign_id from followup_cases where id = $1", [c.caseId])).rows[0].campaign_id as string;
+  await setCampaignArchived(db(), "d-owner", ctx.tenantA, campaign, { archived: true });
+  try {
+    await transitionFollowUpCase(db(), "d-owner", ctx.tenantA, c.caseId, { to: "awaiting_assignment", version: 1 });
+    await assignFollowUpCase(db(), "d-owner", ctx.tenantA, c.caseId, { assigneeId: "d-member", version: 2 });
+    await planFollowUpCase(db(), "d-member", ctx.tenantA, c.caseId, { dueOn: "2027-02-01", nextAction: "meet", version: 3 });
+    expect((await ctx.caseRow(c.caseId)).state).toBe("assigned");
+  } finally { await setCampaignArchived(db(), "d-owner", ctx.tenantA, campaign, { archived: false }); }
 });
