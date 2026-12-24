@@ -28,7 +28,8 @@ import { ListInDiscover } from "@/components/discover/list-in-discover";
 import { CatalogPreview } from "@/components/catalog/catalog-preview";
 import { LessonListEditor } from "@/components/catalog/lesson-list-editor";
 import { CatalogBuilderPhone } from "@/components/catalog/catalog-builder-phone";
-import { useLessonBack } from "@/components/catalog/use-lesson-back";
+import { AuthorPanel, useItemAuthor } from "@/components/catalog/author-panel";
+import { useBackLayer } from "@/hooks/use-back-layer";
 import { LessonScreen } from "@/components/catalog/lesson-screen";
 import { parseVideoLink } from "@/lib/lesson-video";
 import { refusedLessonLink } from "@/lib/docs";
@@ -59,9 +60,8 @@ type Moved = { id: string; version: number; state: CatalogState };
  * sends it with the expected version (a stale version is "changed elsewhere, reload"), and Publish saves first. Creating the draft opens the editor for it.
  * Owners and admins edit; everyone else reads. Free only: there is no price, checkout or coupon. The server decides everything; this only guides.
  */
-export function CatalogEditor({ tenantId, kind, initial, communities, files: initialFiles, host, writable, creator = null, everPublished = false, progress = null, sales = null, memberCounts = {}, shareLink = "" }: {
+export function CatalogEditor({ tenantId, kind, initial, communities, files: initialFiles, host, writable, everPublished = false, progress = null, sales = null, memberCounts = {}, shareLink = "" }: {
   /** The course was published at some time: learners may have progress in it. */ everPublished?: boolean;
-  /** Who made the item, while they still belong to the ministry. */ creator?: { userId: string; name: string } | null;
   tenantId: string; kind: CatalogKind; initial: CatalogItem | null; communities: Shelf[]; files: CatalogFile[]; host: string; writable: boolean;
   /** The Sales page step (landing, reviews and the ready images for the photo); owners and admins of a saved item. */
   sales?: { landing: SalesLanding; reviews: SalesReview[]; images: { id: string; name: string }[] } | null;
@@ -84,8 +84,10 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const state: CatalogState = item?.state ?? "draft", editable = writable && state !== "archived";
   // A saved course or product on a phone is edited in the shared builder, which saves as you go (drafts only; a published one is changed after Unpublish, as before).
   const phone = useMediaQuery("(max-width: 1023.98px)"), builder = phone && item !== null;
+  const author = useItemAuthor(tenantId, writable && initial ? initial.id : null);
   const [openLesson, setOpenLesson] = useState<string | null>(null), [videoLessons, setVideoLessons] = useState<ReadonlySet<string>>(() => new Set());
-  useLessonBack(openLesson !== null, () => setOpenLesson(null));
+  // The device's Back closes the open lesson (the app-wide back layers).
+  useBackLayer({ open: openLesson !== null, onOpenChange: (open) => { if (!open) setOpenLesson(null); } });
   // The cover saves by its own route and moves the version too: the two never run together, and both read the newest one here.
   const [coverBusy, setCoverBusy] = useState(false), version = useRef(initial?.version ?? 0);
   useEffect(() => { version.current = Math.max(version.current, item?.version ?? 0); }, [item?.version]);
@@ -347,7 +349,13 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
 
   if (builder && item) return <>
     {removeDialog}
-    <CatalogBuilderPhone kind={kind} tenantId={tenantId} creator={creator} askRemove={guarded ? askRemove : undefined} restoreLesson={restoreLesson}
+    <CatalogBuilderPhone kind={kind} tenantId={tenantId} askRemove={guarded ? askRemove : undefined} restoreLesson={restoreLesson}
+      author={<AuthorPanel author={author} ministry={host} editable={editable} />}
+      authorRow={(() => {
+        // Until the choice is known no name is shown: a wrong one would be worse than none.
+        if (!author.data) return { name: shared(author.failed ? "author.loadFailed" : "author.loading"), line: shared("author.author"), userId: null };
+        const chosen = author.data.authors.find((row) => row.userId === author.data!.chosen); return chosen ? { name: chosen.name, line: chosen.line || shared("author.author"), userId: chosen.userId } : { name: host, line: shared("author.ministry"), userId: null };
+      })()}
       setStructure={setStructure} onOpenLesson={setOpenLesson} onVideoLesson={(key) => setVideoLessons((keys) => new Set(keys).add(key))}
       structure={kind === "course" ? <LessonListEditor structureOnly value={form} onChange={setStructure} onLabels={(next) => set("labels", next)} disabled={!editable} problems={attempted} tenantId={tenantId} files={files} onFiles={setFiles} /> : undefined}
       linked={kind === "course" ? <LinkedRecords tenantId={tenantId} record={{ kind: "course", id: item.id }} /> : undefined}
@@ -388,6 +396,8 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
         cover={writable && <CatalogCoverField tenantId={tenantId} itemId={item?.id ?? null} coverFileId={item?.coverFileId ?? null} version={item?.version ?? 0} files={files} onFiles={setFiles}
           disabled={!editable} onSaved={({ coverFileId, version }) => { setNotice(""); setError(""); setItem((current) => current && { ...current, coverFileId, version }); }} />}
         status={status} access={t(`access.choices.${choiceOf(form.visibility)}`)} onAccess={() => setStep("access")} />}
+      {step === "details" && item && writable && <Card><CardHeader><CardTitle><h3 className="text-base font-semibold">{shared("builder.author")}</h3></CardTitle></CardHeader>
+        <CardContent><AuthorPanel author={author} ministry={host} editable={editable} /></CardContent></Card>}
       {step === "details" && kind === "course" && item && <LinkedRecords tenantId={tenantId} record={{ kind: "course", id: item.id }} />}
       {step === "content" && (kind === "course"
         ? <LessonListEditor askRemove={guarded ? askRemove : undefined} value={form} onChange={(next) => { setNotice(""); setForm((current) => ({ ...current, ...next })); }} onLabels={(next) => set("labels", next)}

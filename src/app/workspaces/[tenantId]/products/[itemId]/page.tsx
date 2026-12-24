@@ -6,7 +6,7 @@ import { pageSession } from "@/server/page-session";
 import { noteRecentOpen } from "@/server/recent-open";
 import { getWorkspace } from "@/server/workspaces";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
-import { getCatalogCreator, getCatalogDraft, getCatalogProgress, wasEverPublished } from "@/server/free-catalog";
+import { getCatalogDraft, getCatalogProgress, wasEverPublished } from "@/server/free-catalog";
 import { activeMemberCounts, listCommunities } from "@/server/communities";
 import { listFiles } from "@/server/files/service";
 import { AccessError, can } from "@/server/permissions";
@@ -43,9 +43,8 @@ export default async function CatalogItemPage({ params }: { params: Promise<{ te
   // The Sales page step: the landing as saved, its reviews (hidden ones too) and the ready images the photo can use. Owners and admins only.
   const [landing, images] = writable ? await Promise.all([getLanding(db, session.user.id, tenantId, itemId).catch(denied), listLandingImages(db, session.user.id, tenantId).catch(denied)]) : [null, null];
   const sales = landing ? JSON.parse(JSON.stringify({ landing: landing.landing, reviews: landing.reviews, images: images ?? [] })) as SalesData : null;
-  const creator = writable ? await getCatalogCreator(db, session.user.id, tenantId, itemId).catch(denied) : null;
   const everPublished = writable && item.kind === "course" ? await wasEverPublished(db, session.user.id, tenantId, itemId).catch(denied) : false;
-  return <CatalogEditor everPublished={everPublished ?? true} creator={creator} progress={progress} memberCounts={memberCounts} shareLink={catalogLink(item.kind, item.slug)} tenantId={tenantId} kind={item.kind} host={workspace.name} writable={writable}
+  return <CatalogEditor everPublished={everPublished ?? true} progress={progress} memberCounts={memberCounts} shareLink={catalogLink(item.kind, item.slug)} tenantId={tenantId} kind={item.kind} host={workspace.name} writable={writable}
     initial={JSON.parse(JSON.stringify(item)) as CatalogItem} communities={(communities ?? []).map(({ id, name }) => ({ id, name }))}
     files={JSON.parse(JSON.stringify(files ?? [])) as CatalogFile[]} sales={sales} />;
 }

@@ -560,7 +560,6 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 @media (max-width: 767px) {
   :root:has([data-builder-screen]) :is([data-phone-dock], [data-phone-dock-fade], [data-shell-header]) { display: none; }
 }
-
 /* The gliding glass selection (ui/glass-selection.tsx). While it is drawn (`data-glass-on`), it carries the chosen item's fill, so the item itself draws
    none, and the items lie above it. */
 [data-glass-on] > :not([data-glass-selection], .absolute) { position: relative; z-index: 1; }

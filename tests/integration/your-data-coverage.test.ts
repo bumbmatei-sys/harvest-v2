@@ -21,6 +21,7 @@ const exported = {
     personal_reading_plans: "user_id",
     personal_saved_plans: "user_id",
     minister_profiles: "user_id",
+    workspace_authors: "user_id",
     public_addresses: "user_id",
     minister_reports: "reporter_id",
     inquiries: "sender_id",
@@ -140,7 +141,8 @@ const reviewedNotExported = {
     bio_pages: "created_by",
     blog_posts: "scheduled_by updated_by",
     blog_settings: "created_by",
-    catalog_items: "created_by",
+    // author_user_id (0322) is which member an item shows; it means nothing without that person's own workspace_authors row, which is exported and deleted.
+    catalog_items: "author_user_id created_by",
     catalog_reviews: "hidden_by",
     doc_attachments: "attached_by",
     doc_comments: "assignee_id author_id resolved_by",

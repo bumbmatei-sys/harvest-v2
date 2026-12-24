@@ -2,11 +2,12 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { Ellipsis, ExternalLink, Eye, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, FolderOpen, Globe, Megaphone, Pencil, Save, Undo2, Upload, Users, Archive, Type, ListTree, Play, AlignLeft, TrendingUp, Link as LinkIcon, type LucideIcon } from "lucide-react";
+import { Ellipsis, ExternalLink, Eye, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, FolderOpen, Globe, Megaphone, Pencil, Save, Undo2, Upload, Users, Archive, Type, ChevronRight, UserRound, ListTree, Play, AlignLeft, TrendingUp, Link as LinkIcon, type LucideIcon } from "lucide-react";
 import { BuilderPhone, type BuilderProblem, type BuilderSection } from "@/components/builder/builder-phone";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { Landscape } from "@/components/brand/landscape";
 import { ImageSlot } from "@/components/image-slot";
+import { AuthorAvatar } from "@/components/catalog/author-panel";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { uploadCatalogFile } from "@/components/catalog/catalog-file-picker";
@@ -53,7 +54,7 @@ export function readingMinutes(body: unknown) {
 
 export type CatalogBuilderProps = {
   kind: CatalogKind; tenantId: string; item: CatalogItem; form: CatalogForm; files: CatalogFile[]; editable: boolean; dirty: boolean; /** "Saving…", "Not saved yet" or "Saved". */ savedNote: string; busy: boolean;
-  backHref: string; status: React.ReactNode; /** Who made it, shown under the title when known. */ creator: { userId: string; name: string } | null; alerts: React.ReactNode; accessLabel: string; /** The address people would open. */ shareLink: string; problems: BuilderProblem[];
+  backHref: string; status: React.ReactNode; alerts: React.ReactNode; accessLabel: string; /** The address people would open. */ shareLink: string; problems: BuilderProblem[];
   set: <K extends keyof CatalogForm>(key: K, value: CatalogForm[K]) => void; onTitle: (title: string) => void; onAddress: (slug: string) => void; onFiles: (files: CatalogFile[]) => void;
   onCover: (coverFileId: string | null, version: number) => void;
   /** A running autosave is waited for, none starts while a cover saves, and the cover sends the newest version. */
@@ -62,7 +63,7 @@ export type CatalogBuilderProps = {
   /** The bodies of the drawers the editor owns. */ access: ReactNode; sales: ReactNode; discover: ReactNode; preview: ReactNode; library?: ReactNode;
   /** A course learners may have progress in: removing a lesson asks first. */ askRemove?: (key: string, then: () => void) => void;
   /** Courses: the structure and its setter, the lesson to open, and the extra drawers (sections and names, linked projects, learner progress). */
-  setStructure?: (next: CourseStructure) => void; /** Puts one removed lesson back where it was, leaving every other change. */ restoreLesson?: (lesson: LessonForm, at: number) => void; onOpenLesson?: (key: string) => void; onVideoLesson?: (key: string) => void; structure?: ReactNode; linked?: ReactNode; progress?: ReactNode;
+  /** Who it shows as its author. */ author: ReactNode; authorRow: { name: string; line: string; userId: string | null }; setStructure?: (next: CourseStructure) => void; /** Puts one removed lesson back where it was, leaving every other change. */ restoreLesson?: (lesson: LessonForm, at: number) => void; onOpenLesson?: (key: string) => void; onVideoLesson?: (key: string) => void; structure?: ReactNode; linked?: ReactNode; progress?: ReactNode;
 };
 
 export function CatalogBuilderPhone(props: CatalogBuilderProps) {
@@ -156,7 +157,8 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
         <Input id="product-address" className="min-h-11" dir="ltr" value={form.slug} maxLength={60} readOnly={!editable || published} onChange={(event) => props.onAddress(event.target.value.toLowerCase())} />
         <p className="text-xs break-all text-muted-foreground">{address}</p></Field>
     </> },
-    ...(course ? [{ id: "structure", title: b("structure"), icon: ListTree, tone: "indigo" as PhoneTone, body: props.structure }] : []),
+    ...(course ? [{ id: "structure", title: b("structure"), meta: b("lessonCount", { count: form.lessons.length }), icon: ListTree, tone: "indigo" as PhoneTone, body: props.structure }] : []),
+    { id: "author", title: b("author"), meta: props.authorRow.name, icon: UserRound, tone: "violet", body: props.author },
     { id: "sales", title: t("steps.sales"), icon: Megaphone, tone: "fuchsia", body: props.sales },
     { id: "access", title: course ? b("whoCanJoin") : t("steps.access"), meta: props.accessLabel, icon: Users, tone: "green", body: props.access },
     ...(published ? [{ id: "discover", title: b("discover"), icon: Globe, tone: "teal" as PhoneTone, body: props.discover }] : []),
@@ -177,16 +179,19 @@ export function CatalogBuilderPhone(props: CatalogBuilderProps) {
       alerts={<>{props.alerts}{uploadError && <Alert variant="destructive" role="alert"><AlertDescription>{uploadError}</AlertDescription></Alert>}</>}
       header={(open) => <section className="flex flex-col gap-1" aria-label={b("header")} data-builder-header="">
         <ImageSlot ratio={2} pill shape="cover" label={b("cover")} tenantId={tenantId} disabled={!editable} url={item.coverFileId && !coverGone ? editorCoverSrc(tenantId, item.id, item.coverFileId) : null}
-          onUrlFailed={() => setCoverGone(true)} onFile={coverFile} onRemove={item.coverFileId ? () => cover(null) : undefined} onUndo={() => cover(previous.current)} />
+          onUrlFailed={() => setCoverGone(true)} onFile={coverFile} onRemove={item.coverFileId ? () => cover(null) : undefined} onUndo={() => cover(previous.current)}>
+          {/* No picture yet: the shared calm landscape; the drawn house is never used. */}
+          <Landscape kind={2} className="absolute inset-0 size-full [&+button]:m-auto [&+button]:inset-0 [&+button]:h-fit [&+button]:w-fit [&+button]:rounded-full [&+button]:bg-background/85 [&+button]:px-4 [&+button]:py-2" />
+        </ImageSlot>
         <button type="button" onClick={() => open("details")} data-builder-profile="" className="flex min-h-11 w-full flex-col items-start gap-1 rounded-lg px-1 pt-2 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
           <span className="flex max-w-full items-center gap-2 text-[27px] leading-tight font-bold tracking-tight"><span className="break-words">{form.title || b("addTitle")}</span><Pencil aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /></span>
           <span className="line-clamp-3 text-base text-muted-foreground">{form.summary || b("addSummary")}</span>
         </button>
-        {props.creator && <div className="flex min-h-14 items-center gap-3 px-1" data-builder-author="">
-          <Avatar aria-hidden="true" className="size-10"><AvatarImage src={`/api/account/photo/${encodeURIComponent(props.creator.userId)}`} alt="" />
-            <AvatarFallback>{props.creator.name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("")}</AvatarFallback></Avatar>
-          <span className="min-w-0"><span className="block truncate text-sm font-semibold">{props.creator.name}</span><span className="block text-xs text-muted-foreground">{b("author")}</span></span>
-        </div>}
+        <button type="button" onClick={() => open("author")} data-builder-author="" className="flex min-h-14 w-full items-center gap-3 rounded-lg px-1 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <AuthorAvatar name={props.authorRow.name} userId={props.authorRow.userId} />
+          <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{props.authorRow.name}</span><span className="block truncate text-xs text-muted-foreground">{props.authorRow.line}</span></span>
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
+        </button>
       </section>}
       rows={{ title: course ? b("lessons") : b("files"), items: rows, onClosed: () => undefined,
         onOpen: course ? props.onOpenLesson : undefined,

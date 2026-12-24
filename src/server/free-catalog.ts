@@ -3,7 +3,7 @@ import { checkCapacity } from "./plans";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, catalogItems, catalogLessonAttachments, catalogLessons, catalogLevels, catalogSections, catalogFiles, communities, communityProductLinks, files, users, workspaceMembers } from "../db/schema";
+import { auditLogs, catalogItems, catalogLessonAttachments, catalogLessons, catalogLevels, catalogSections, catalogFiles, communities, communityProductLinks, files } from "../db/schema";
 import { catalogPublicationVisibilities, legacyCatalogVisibility, type CatalogKind, type CatalogPublicationVisibility } from "../lib/catalog";
 import { catalogCardPrice, type LandingAuthor, type LandingPrice } from "../lib/catalog-landing";
 import { coverMimes } from "../lib/forum";
@@ -326,16 +326,6 @@ export function wasEverPublished(db: Database, user: string, tenant: string, id:
     const [row] = await tx.select({ id: auditLogs.id }).from(auditLogs)
       .where(and(eq(auditLogs.tenantId, scope), eq(auditLogs.targetId, id), sql`${auditLogs.metadata} ->> 'state' = 'published'`)).limit(1);
     return Boolean(row);
-  });
-}
-
-/** The person who made a course or product, while they still belong to the ministry: shown as its author until authors are chosen. */
-export function getCatalogCreator(db: Database, user: string, tenant: string, id: string) {
-  return ministry(db, user, tenant, false, async (tx, scope) => {
-    const [row] = await tx.select({ userId: users.id, name: users.name }).from(catalogItems)
-      .innerJoin(workspaceMembers, and(eq(workspaceMembers.tenantId, catalogItems.tenantId), eq(workspaceMembers.userId, catalogItems.createdBy)))
-      .innerJoin(users, eq(users.id, workspaceMembers.userId)).where(itemScope(scope, id));
-    return row?.name.trim() ? row : null;
   });
 }
 

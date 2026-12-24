@@ -80,6 +80,13 @@ test("phone: untitled lessons, undo, duplicates, publishing and changes to a pub
   await saved(lesson);
   expect((await read()).lessons[0].title).toBe("Why we meet");
 
+  // With the cursor in the text the writing bar is up: Save sits in the header, and a tap on it saves.
+  await lesson.getByRole("textbox", { name: "Write the lesson" }).click();
+  await page.keyboard.type("Typed with the bar up");
+  await expect(lesson.locator("[data-lesson-save-top]")).toBeVisible();
+  await lesson.locator("[data-lesson-save-top]").click();
+  await expect.poll(async () => JSON.stringify((await read()).lessons[0]), { timeout: 30_000 }).toContain("Typed with the bar up");
+
   // What is typed while a save is on its way stays, and counts as not saved yet.
   await page.route(`**/catalog/${id}`, async (route) => { if (route.request().method() === "PUT") await new Promise((done) => setTimeout(done, 2_500)); await route.continue(); });
   await lesson.getByLabel("Lesson title").fill("While saving");

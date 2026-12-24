@@ -11086,9 +11086,6 @@
       "website": "Website"
     },
     "blocks": {
-      "text": "Text",
-      "textTitle": "Heading",
-      "textBody": "Text",
       "about": "About",
       "services": "Service times",
       "suggested": "Add suggested sections",
@@ -11170,6 +11167,9 @@
       "galleryProblem": "This photo could not be added. Use a JPG, PNG or WebP image up to 10 MB.",
       "locations": "Locations",
       "contacts": "Contact",
+      "text": "Text",
+      "textTitle": "Heading",
+      "textBody": "Text",
       "link": "Link",
       "tab": "Tab"
     },
@@ -11329,8 +11329,6 @@
       "heading": "Publish",
       "address": "Address",
       "handle": "Address name",
-      "handleUnchecked": "Couldn't check this address.",
-      "handleRetry": "Try again",
       "handleChecking": "Checking…",
       "handleAvailable": "Available.",
       "handleLocked": "Your address is permanent once published.",
@@ -11351,7 +11349,9 @@
       "visibilities": {
         "public": "Public",
         "unlisted": "Unlisted: only people with the link"
-      }
+      },
+      "handleUnchecked": "Couldn't check this address.",
+      "handleRetry": "Try again"
     },
     "tabs": {
       "home": "Home",
@@ -11427,18 +11427,12 @@
       "last30": "Last 30 days",
       "period": "the previous period"
     },
-    "older": {
-      "title": "You have older unsaved text",
-      "use": "Use it",
-      "discard": "Discard"
-    },
     "formChooser": {
       "new": "New form",
       "list": "List",
       "listName": "Newsletter",
       "goesTo": "People join the list “{list}” after confirming by email.",
       "cannotCreateSignup": "Someone with Newsletter rights can create one.",
-      "gone": "This form was archived and visitors don’t see it. Remove the block or add another.",
       "draft": "Draft",
       "starter": "Start with",
       "addToPage": "Add to page",
@@ -11447,16 +11441,15 @@
       "notPublished": "Not published yet",
       "alsoPublishes": "Published with the page",
       "staysOff": "Stays off until forms are switched on",
-      "needsRights": "Stays off until someone with Forms rights publishes"
+      "needsRights": "Stays off until someone with Forms rights publishes",
+      "gone": "This form was archived and visitors don’t see it. Remove the block or add another."
     },
     "builder": {
       "content": "Content",
       "searchBlocks": "Search blocks",
       "publishTitle": "What visitors will see",
-      "live": "Your page is live",
-      "permanent": "You can’t change the address after publishing.",
-      "copied": "Link copied",
       "groups": {
+        "links": "Links",
         "content": "Content",
         "action": "Actions",
         "ministry": "Ministry"
@@ -11471,7 +11464,15 @@
       "profileSection": "Name and icons",
       "numbers": "Views and clicks",
       "fix": "Fix {label}",
-      "address": "Page address"
+      "address": "Page address",
+      "live": "Your page is live",
+      "permanent": "You can’t change the address after publishing.",
+      "copied": "Link copied"
+    },
+    "older": {
+      "title": "You have older unsaved text",
+      "use": "Use it",
+      "discard": "Discard"
     }
   },
   "NewsletterAutomations": {
@@ -12081,9 +12082,10 @@
       "saved": "Saved",
       "addSection": "Add {label}",
       "videoMinutes": "Video · {minutes} min",
+      "author": "Author",
       "notSaved": "Not saved yet",
       "saveChanges": "Save changes",
-      "author": "Author"
+      "lessonCount": "{count, plural, one {# lesson} other {# lessons}}"
     },
     "lessonScreen": {
       "header": "{label} {number}",
@@ -12118,6 +12120,23 @@
       "none": "Learners' progress and notes in it are removed too.",
       "confirm": "Remove",
       "hide": "Hide it instead"
+    },
+    "author": {
+      "loading": "Loading authors",
+      "choose": "Author shown",
+      "ministry": "Ministry",
+      "author": "Author",
+      "showMe": "Show me as an author",
+      "showNote": "Your name, photo and short bio can then appear on courses and products.",
+      "line": "Your line (optional)",
+      "linePlaceholder": "Pastor",
+      "save": "Save",
+      "addName": "Add your name first",
+      "loadFailed": "Couldn't load the author",
+      "retry": "Try again",
+      "mine": "Shown as author",
+      "stop": "Stop",
+      "stopNamed": "Stop showing me in {ministry}"
     }
   },
   "Ads": {

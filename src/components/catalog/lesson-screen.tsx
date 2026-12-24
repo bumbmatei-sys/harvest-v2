@@ -4,7 +4,7 @@ import "@/components/docs/docs-prose.css";
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { ArrowDown, ArrowUp, BookOpen, ChevronRight, Clock, Copy, Ellipsis, Eye, FileText, Link2, ListOrdered, Paperclip, Play, Plus, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, Check, ChevronRight, Clock, Copy, Ellipsis, Eye, FileText, Link2, ListOrdered, Paperclip, Play, Plus, Trash2, X } from "lucide-react";
 import { BuilderHeader, builderMainButton } from "@/components/builder/builder-phone";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
@@ -64,7 +64,11 @@ export function LessonScreen({ onSaveChanges, saveBusy, tenantId, lesson, number
 
   return <div className="flex min-w-0 flex-col gap-4 pb-28" data-builder-screen="" data-lesson-screen="">
     <BuilderHeader title={header} savedNote={savedNote} onBack={onBack} onPreview={() => setSheet("preview")}
-      menu={!disabled ? <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("more")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+      menu={!disabled ? <>
+        {/* While the writing bar is up it covers the dock, so Save moves up here. */}
+        {onSaveChanges && <PhoneRoundButton label={b("saveChanges")} disabled={saveBusy} onClick={onSaveChanges} onMouseDown={(event) => event.preventDefault()} data-lesson-save-top=""
+          className="hidden! [:root:has([data-docs-keyboard-bar])_&]:inline-flex!"><Check aria-hidden="true" className="size-5" /></PhoneRoundButton>}
+        <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("more")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-52" sheetTitle={t("more")}>
             {video && <DropdownMenuItem className="min-h-11" onSelect={() => setLinking(true)}><Link2 aria-hidden="true" />{t("changeLink")}</DropdownMenuItem>}
             {!showVideo && <DropdownMenuItem className="min-h-11" onSelect={() => setLinking(true)}><Play aria-hidden="true" />{l("addVideo")}</DropdownMenuItem>}
@@ -73,7 +77,7 @@ export function LessonScreen({ onSaveChanges, saveBusy, tenantId, lesson, number
             <DropdownMenuItem className="min-h-11" disabled={!canDown} onSelect={() => onMove(1)}><ArrowDown aria-hidden="true" />{t("moveDown")}</DropdownMenuItem>
             <DropdownMenuItem className="min-h-11" onSelect={onDuplicate}><Copy aria-hidden="true" />{t("duplicate")}</DropdownMenuItem>
             <DropdownMenuItem variant="destructive" className="min-h-11" onSelect={() => { if (askRemove) { askRemove(); return; } const undo = onRemove(); notify.success(t("removed"), { action: { label: t("undo"), onClick: undo } }); }}><Trash2 aria-hidden="true" />{t("remove")}</DropdownMenuItem>
-          </DropdownMenuContent></DropdownMenu> : undefined} />
+          </DropdownMenuContent></DropdownMenu></> : undefined} />
     {alerts}
 
     {showVideo && <div data-lesson-video="">
@@ -119,7 +123,7 @@ export function LessonScreen({ onSaveChanges, saveBusy, tenantId, lesson, number
         className="flex min-h-13 w-full items-center gap-3 text-[15px] font-semibold text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45"><Plus aria-hidden="true" className="size-5" />{b("addFile")}</button></li>}
     </ul>
 
-    {onSaveChanges && <div className="fixed inset-x-0 bottom-0 z-20 px-4 pb-[calc(12px+env(safe-area-inset-bottom))]">
+    {onSaveChanges && <div className="fixed inset-x-0 bottom-0 z-20 px-4 pb-[calc(12px+env(safe-area-inset-bottom))] [:root:has([data-docs-keyboard-bar])_&]:hidden">
       <Button type="button" className={builderMainButton} disabled={saveBusy} onClick={onSaveChanges} data-lesson-save="" data-round="">{b("saveChanges")}</Button></div>}
     <PhoneSheet open={sheet === "files"} onOpenChange={(open) => { if (!open) setSheet(null); }}>
       <PhoneSheetContent title={a("title")} closeLabel={b("close")} className="h-[85dvh] overflow-y-auto">
