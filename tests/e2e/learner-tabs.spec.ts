@@ -104,8 +104,8 @@ test("lesson views, the About tab, Scripture and Outline in the editor, and the 
   await hydrated(owner);
   await openStep(owner, "Lessons");
   await openLesson(owner);
-  await expect(owner.getByLabel("Scripture")).toHaveValue("Psalm 23:1-3\nThe Lord is my shepherd; I shall not want.");
-  await expect(owner.getByLabel("Outline")).toHaveValue("Green pastures\nStill waters\nPaths of righteousness");
+  await expect(owner.getByRole("textbox", { name: "Scripture", exact: true })).toHaveValue("Psalm 23:1-3\nThe Lord is my shepherd; I shall not want.");
+  await expect(owner.getByRole("textbox", { name: "Outline", exact: true })).toHaveValue("Green pastures\nStill waters\nPaths of righteousness");
 
   // Phones (FA-6): the lesson is a full-screen detail view with its own back bar (no top bar pill and no dock); the views stay 44px tall.
   await learner.setViewportSize({ width: 390, height: 844 });
