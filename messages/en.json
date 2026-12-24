@@ -11421,7 +11421,9 @@
       "shareClose": "Close",
       "share": "Share",
       "give": "Give",
-      "madeWith": "Made with Harvest"
+      "madeWith": "Made with Harvest",
+      "follow": "Follow",
+      "getDirections": "Get directions"
     },
     "mode": {
       "unavailable": "Your page is not available in this environment."
@@ -14018,7 +14020,7 @@
     "hiddenNoReason": "Your giving details are not shown on any public page.",
     "report": {
       "button": "Report",
-      "title": "Report these giving details",
+      "title": "Report this page",
       "reason": "Reason",
       "note": "Details (optional)",
       "send": "Send report",
@@ -14035,7 +14037,7 @@
         "inappropriate": "Inappropriate content",
         "other": "Something else"
       },
-      "question": "What is wrong with these giving details?"
+      "question": "What is wrong with this page?"
     },
     "staff": {
       "title": "Ways to give reports",

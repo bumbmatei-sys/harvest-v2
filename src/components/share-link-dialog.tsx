@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Check, Copy } from "lucide-react";
 import { copyText } from "@/lib/copy-text";
+import { PhoneDrawer } from "@/components/phone-drawer";
+import { useFormLayout } from "@/hooks/use-form-layout";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
@@ -16,6 +19,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
  */
 export function ShareLinkDialog({ open, onOpenChange, link, title, note }: { open: boolean; onOpenChange: (open: boolean) => void; link: string; title: string; note?: string }) {
   const t = useTranslations("ShareLink");
+  const phone = useFormLayout(open, useMediaQuery("(max-width: 767px)"));
   const [copied, setCopied] = useState(false), [failed, setFailed] = useState(false), timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   async function copy() {
@@ -23,12 +27,7 @@ export function ShareLinkDialog({ open, onOpenChange, link, title, note }: { ope
     setFailed(result === "failed"); setCopied(result === "copied");
     clearTimeout(timer.current); timer.current = setTimeout(() => { setCopied(false); setFailed(false); }, 1800);
   }
-  return <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent className="sm:max-w-md" data-share-dialog="">
-      <DialogHeader>
-        <DialogTitle>{title}</DialogTitle>
-        <DialogDescription className={note ? undefined : "sr-only"}>{note ?? t("note")}</DialogDescription>
-      </DialogHeader>
+  const body = <>
       <Field>
         <FieldLabel htmlFor="share-link" className="sr-only">{t("label")}</FieldLabel>
         <InputGroup className="min-h-11 lg:min-h-9">
@@ -48,6 +47,17 @@ export function ShareLinkDialog({ open, onOpenChange, link, title, note }: { ope
         </InputGroup>
       </Field>
       <p role="status" className="sr-only">{failed ? t("failed") : copied ? t("copied") : ""}</p>
+  </>;
+  if (phone) return <PhoneDrawer open={open} onOpenChange={onOpenChange} title={title} data-share-dialog="">
+    <div className="grid gap-3 px-4 pt-1 pb-[max(1.25rem,env(safe-area-inset-bottom))]">{note && <p className="text-sm text-muted-foreground">{note}</p>}{body}</div>
+  </PhoneDrawer>;
+  return <Dialog open={open} onOpenChange={onOpenChange}>
+    <DialogContent className="sm:max-w-md" data-share-dialog="">
+      <DialogHeader>
+        <DialogTitle>{title}</DialogTitle>
+        <DialogDescription className={note ? undefined : "sr-only"}>{note ?? t("note")}</DialogDescription>
+      </DialogHeader>
+      {body}
     </DialogContent>
   </Dialog>;
 }

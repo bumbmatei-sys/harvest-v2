@@ -557,6 +557,7 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 :is([data-theme="dark"], .dark) [data-calm-cover] { filter: brightness(0.84) saturate(0.92); }
 /* The public page's tabs are one segmented bar (the public page drawings), not the app's row of chips; its panels have room for the cards' shadows. */
 [data-bio-page] [data-slot="tabs-list"] { display: flex; width: 100%; height: 52px; margin: 0; padding: 4px; gap: 0; border-radius: 9999px; background: var(--muted); }
+@container (min-width: 768px) { [data-bio-page] [data-slot="tabs-list"] { max-width: 340px; } }
 [data-bio-page] [data-slot="tabs-trigger"] { flex: 1 0 auto; height: 44px; margin: 0; padding: 0; font-size: 0.875rem; }
 [data-bio-page] [data-slot="tabs-trigger-pill"] { border: 0; }
 [data-bio-page] [data-slot="tabs-trigger"][data-state="active"] [data-slot="tabs-trigger-pill"] { background: var(--card); box-shadow: var(--shadow-soft); }
@@ -568,7 +569,8 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 /* The public page's video and giving blocks, in the look of its other cards. */
 [data-bio-video] [data-lesson-video-facade] { border: 0; border-radius: 0; }
 [data-bio-video] [data-lesson-video-facade] > span:first-child { background: color-mix(in srgb, var(--foreground) 70%, transparent); color: var(--background); }
-[data-bio-video] [data-lesson-video-facade] + p { padding: 8px 16px 0; }
+[data-bio-video] [data-lesson-video-facade] ~ p, [data-bio-video] [data-lesson-video-frame] ~ p { padding: 4px 16px 12px; }
+[data-bio-video] h2:has(+ p) { padding-bottom: 0; }
 [data-bio-video] [data-lesson-video-frame] { border: 0; }
 [data-bio-video] :has(> [data-lesson-video-frame]) { border: 0; border-radius: 0; }
 [data-bio-giving] [data-ways-to-give] { border: 0; border-radius: 1rem; }

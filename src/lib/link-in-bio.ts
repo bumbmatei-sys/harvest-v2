@@ -180,7 +180,7 @@ export const bioDefinitionSchema = z.object({
 export type BioDefinition = z.infer<typeof bioDefinitionSchema>;
 
 export const emptyBioDefinition = (name = ""): BioDefinition => ({ kind: "bio-v1", name: name.slice(0, bioLimits.name), subtitle: "", bio: "", details: [], tabs: bioTabIds.map((id) => ({ id, label: "", hidden: false })),
-  layout: "tabs", cover: true, photoAlign: "center", iconStyle: "outline", scheme: "auto", buttons: "filled", socials: [], blocks: [] });
+  layout: "tabs", cover: true, photoAlign: "center", iconStyle: "color", scheme: "auto", buttons: "filled", socials: [], blocks: [] });
 
 /** Whether a block reaches visitors: not hidden and, with tabs, on a tab that exists and is shown. Mirrors the database function `bio_block_shown`. */
 export function blockShown(definition: Pick<BioDefinition, "tabs" | "layout">, block: { hidden: boolean; tab: string }) {

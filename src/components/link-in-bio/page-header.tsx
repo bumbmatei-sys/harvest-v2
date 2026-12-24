@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 export function PageCover({ cover, seed, shareUrl, name }: { cover: string | null; seed: string; /** Set on the live page: a round button that shows the link. */ shareUrl?: string; name: string }) {
   const t = useTranslations("LinkInBio.public");
   const [open, setOpen] = useState(false);
-  return <div className="relative h-52 w-full overflow-hidden @3xl:h-72 @3xl:rounded-b-[18px]" data-bio-cover={cover ? "image" : "gradient"}>
+  return <div className="relative h-52 w-full overflow-hidden @3xl:h-72" data-bio-cover={cover ? "image" : "gradient"}>
     {cover ? <img src={cover} alt="" className="size-full object-cover" /> : <CalmCover seed={seed} />}
     {shareUrl && <>
       <button type="button" onClick={() => setOpen(true)} aria-label={t("share")}
@@ -37,7 +37,7 @@ export function PageHeader({ view, photo, preview, Title, children }: { view: Bi
     </header>
     {view.socials.length > 0 && <ul className={cn("flex flex-wrap gap-2.5", centre && "justify-center")} data-bio-socials data-bio-icon-style={view.iconStyle}>{view.socials.map((social) => <li key={social.network}>
       <a href={social.url} target="_blank" rel="nofollow noopener noreferrer ugc" {...inert} aria-label={t("socialLabel", { name: view.name, network: t(`networks.${social.network}`) })}
-        className="flex size-11 items-center justify-center rounded-full bg-card text-card-foreground shadow-soft outline-none transition-colors hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        className="flex size-11 items-center justify-center rounded-full bg-foreground/8 text-foreground outline-none transition-colors hover:bg-foreground/12 focus-visible:ring-[3px] focus-visible:ring-ring/50">
         <NetworkMark network={social.network} colored={view.iconStyle === "color"} /></a></li>)}</ul>}
     {children && <div className="mt-1 flex w-full gap-2.5 [&>*]:flex-1">{children}</div>}
   </div>;
