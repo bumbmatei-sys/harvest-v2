@@ -9,7 +9,7 @@ import { settleForAxe } from "./helpers/settle";
 const expect = check.configure({ timeout: 30_000 });
 const headers = { origin };
 const shots = process.env.ONBOARDING_SHOTS ?? "audit-shots/onboarding";
-test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
+test.use({ actionTimeout: 30_000, reducedMotion: "reduce", deviceScaleFactor: 2 });
 
 async function shot(page: Page, name: string) {
   await page.mouse.move(0, 0);
@@ -19,6 +19,8 @@ async function shot(page: Page, name: string) {
       await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
       await page.evaluate((value) => { document.documentElement.dataset.theme = value; document.documentElement.classList.toggle("dark", value === "dark"); }, mode);
       await settleForAxe(page);
+      // The phone header's bell is a chunk of its own: wait for it, or the round button is pictured empty.
+      if (width === 390) await expect(page.locator("[data-phone-notifications] svg, a[href='/account/notifications'] svg").filter({ visible: true }).first()).toBeVisible();
       await page.screenshot({ path: `${shots}/${name}-${width}-${mode}.png` });
     }
   }
