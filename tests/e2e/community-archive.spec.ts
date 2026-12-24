@@ -86,6 +86,7 @@ test("an owner archives a community and brings it back", async ({ page: owner, b
     await picture(member, "archived-chat-390");
     await member.goto(`/communities/${slug}/messages`);
     await expect(member.getByRole("button", { name: "New message", exact: true })).toHaveCount(0);
+    await expect(member.locator("[data-community-archived]")).toContainText("This community is archived.");
     await picture(member, "archived-messages-390");
     // The server refuses a new channel too, even for the owner.
     const channel = await owner.request.post(`/api/communities/${slug}/chat/channels`, { headers, data: { name: "Late", emoji: null, description: null, posting: "members", accessMode: "all", minRole: "member", slowModeSeconds: 0, position: 1, archived: false } });

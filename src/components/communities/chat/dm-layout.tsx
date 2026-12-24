@@ -2,7 +2,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, MoreVertical, Plus, Users, Volume2, VolumeX } from "lucide-react";
+import { Archive, ArrowLeft, MoreVertical, Plus, Users, Volume2, VolumeX } from "lucide-react";
 import { PhoneSheet, Row } from "@/components/communities/phone/ui";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -42,7 +42,7 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
   /** Owners and admins can always start a conversation; members only while the community allows it. */
   host: boolean;
 }) {
-  const t = useTranslations("CommunityDm");
+  const t = useTranslations("CommunityDm"), tArchive = useTranslations("CommunityArchive");
   const base = `/api/communities/${slug}/chat/dms`;
   const [data, setData] = useState(initial);
   const [selected, setSelected] = useState(initialConversation);
@@ -163,6 +163,7 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
       </div>
       <div className={cn(chrome && "max-lg:hidden")}><ChatViewTabs slug={slug} current="messages" unreadMessages={unreadMessages} /></div>
       {support.available && <div className="max-lg:hidden"><MessagesSegments value={view} onChange={setView} supportUnread={support.unread} /></div>}
+      {archived && <Alert className="mx-4 mt-3 mb-1 w-auto" data-community-archived=""><Archive aria-hidden="true" /><AlertDescription>{tArchive("memberNotice")}</AlertDescription></Alert>}
       {canStart && <PhoneRoundButton dock label={t("newMessage")} onClick={() => compose()} data-dm-new="" data-scroll-chrome="bottom"
         className={cn("fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 size-14 lg:hidden", "hidden")}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
       {error && !conversation && <Alert role="alert" variant="destructive" className="mx-4 mb-2 w-auto"><AlertDescription>{error}</AlertDescription></Alert>}
