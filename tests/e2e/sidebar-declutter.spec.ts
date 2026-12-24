@@ -192,7 +192,8 @@ test("unified desktop sidebar: Create, Discover, five destinations with section 
   await expect(destinations).toHaveCount(5);
   for (const destination of await destinations.all()) await expect(destination.locator(":scope > a > svg")).toHaveCount(1);
   const pages = menu.locator('[data-sidebar="menu-sub-button"]');
-  expect(await pages.count()).toBe(4);
+  // People, Projects, Services, Communities, Connections.
+  expect(await pages.count()).toBe(5);
   await expect(pages.locator("svg")).toHaveCount(0);
   await expect(menu.locator('[data-sidebar="menu-sub"]').first()).toHaveCSS("border-left-width", "1px");
   const people = menu.getByRole("link", { name: "People", exact: true });

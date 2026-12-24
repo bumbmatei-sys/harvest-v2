@@ -48,9 +48,9 @@ test("campaign type art: every card has header art, accessible at three widths i
         await page.locator("[data-shell-content]").getByRole("button", { name: "Back", exact: true }).click();
       }
       await expect(step).toBeVisible();
-      await expect(page.getByRole("radio")).toHaveCount(5);
-      await expect(page.locator("[data-campaign-type-art]")).toHaveCount(5);
-      await expect(page.locator('[data-campaign-type-art][aria-hidden="true"]')).toHaveCount(5);
+      await expect(page.getByRole("radio")).toHaveCount(8);
+      await expect(page.locator("[data-campaign-type-art]")).toHaveCount(8);
+      await expect(page.locator('[data-campaign-type-art][aria-hidden="true"]')).toHaveCount(8);
       await expect(page.getByRole("radio", { name: /Mission Trip/ })).toHaveAttribute("aria-checked", "true");
       if (scheme === "dark") await expectNoLightEdges(page, 'button:has([data-campaign-type-art]), [data-slot="card"], [data-slot="accent-icon"]');
       // The art has real height and fills its card's width.

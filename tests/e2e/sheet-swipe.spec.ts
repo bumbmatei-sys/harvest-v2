@@ -15,6 +15,8 @@ async function swipe(cdp: CDPSession, from: { x: number; y: number }, to: { x: n
   for (let i = 1; i <= steps; i++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [point(i)] }); await new Promise((done) => setTimeout(done, ms / steps)); }
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 }
+// An empty Prayer screen offers "Add a prayer"; with one there it is "New prayer".
+const addPrayer = /^(New prayer|Add a prayer)$/;
 /** The sheet once it has stopped moving. */
 async function still(sheet: Locator) {
   await expect(sheet).toBeVisible();
@@ -34,7 +36,7 @@ async function prayers(page: Page) {
 test("a short form sheet ends under its button, springs back from a short drag, closes on a swipe, and asks before losing what was typed", async ({ page }) => {
   test.setTimeout(180_000);
   const cdp = await prayers(page), sheet = page.locator("[data-prayer-form]"), question = page.getByRole("alertdialog", { name: "Discard your changes?" });
-  const open = async () => { await page.getByRole("button", { name: "New prayer" }).tap(); return still(sheet); };
+  const open = async () => { await page.getByRole("button", { name: addPrayer }).filter({ visible: true }).tap(); return still(sheet); };
 
   let box = await open();
   // Founder, 23 Dec 2026 (supersedes "bottom sheets open at 80%"): as tall as the content, up to 80%, and on the bottom edge.
@@ -75,7 +77,7 @@ test("a short form sheet ends under its button, springs back from a short drag, 
 test("content that is scrolled scrolls instead of closing, and the grip still closes", async ({ page }) => {
   test.setTimeout(180_000);
   const cdp = await prayers(page), sheet = page.locator("[data-prayer-form]");
-  await page.getByRole("button", { name: "New prayer" }).tap();
+  await page.getByRole("button", { name: addPrayer }).filter({ visible: true }).tap();
   await still(sheet);
   // Make the sheet's content longer than the sheet, then scroll it down.
   await sheet.evaluate((node) => { const filler = document.createElement("div"); filler.style.cssText = "height:900px;flex-shrink:0"; node.append(filler); node.scrollTop = 300; });
@@ -105,7 +107,7 @@ test("nothing is asked about a field the app cleared or took away, and 'Keep edi
   test.setTimeout(180_000);
   await prayers(page);
   const sheet = page.locator("[data-prayer-form]"), question = page.getByRole("alertdialog");
-  const open = async () => { await page.getByRole("button", { name: "New prayer" }).tap(); await still(sheet); };
+  const open = async () => { await page.getByRole("button", { name: addPrayer }).filter({ visible: true }).tap(); await still(sheet); };
   await open();
   const title = sheet.getByRole("textbox", { name: "Prayer for" });
   await title.fill("Synthetic healing");
@@ -171,7 +173,7 @@ test("a half-written reflection, which is not in a form, is asked about too", as
 test("a second finger during a pull puts the sheet back", async ({ page }) => {
   test.setTimeout(180_000);
   const cdp = await prayers(page), sheet = page.locator("[data-prayer-form]");
-  await page.getByRole("button", { name: "New prayer" }).tap();
+  await page.getByRole("button", { name: addPrayer }).filter({ visible: true }).tap();
   const box = await still(sheet), x = 195, y = box.y + 14;
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y, id: 1 }] });
   for (let i = 1; i <= 5; i++) await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + i * 20, id: 1 }] });
@@ -185,7 +187,7 @@ test("a second finger during a pull puts the sheet back", async ({ page }) => {
 test("pinch zoomed, a drag moves around the page and leaves the sheet alone", async ({ page }) => {
   test.setTimeout(180_000);
   const cdp = await prayers(page), sheet = page.locator("[data-prayer-form]");
-  await page.getByRole("button", { name: "New prayer" }).tap();
+  await page.getByRole("button", { name: addPrayer }).filter({ visible: true }).tap();
   const box = await still(sheet);
   await cdp.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
   await swipe(cdp, { x: 100, y: (box.y + 14) / 2 }, { x: 100, y: (box.y + 14) / 2 + 200 });
@@ -212,6 +214,6 @@ test("a desktop bottom sheet keeps its own height", async ({ page }) => {
   test.setTimeout(180_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await prayers(page);
-  await page.getByRole("button", { name: "New prayer" }).click();
+  await page.getByRole("button", { name: addPrayer }).filter({ visible: true }).click();
   expect((await still(page.locator("[data-prayer-form]"))).height).toBeLessThan(900 * 0.7);
 });

@@ -215,7 +215,7 @@ test("CRM-03: custom fields, saved views, filters, columns and keyboard grid edi
   expect((await api(page, "put", `${apiRoot}/members`, { email: viewerEmail, role: "collaborator", grants: { crm: "view" } })).status).toBe(200);
   // The owner's personal view is private: for the viewer it is simply not available.
   await viewer.goto(`${root}/crm/people?view=${viewId}`);
-  await expect(viewer.getByText("That list is not available, so the default list is shown.")).toBeVisible();
+  await expect(viewer.getByText("That list is not available, so the default list is shown.").filter({ visible: true })).toBeVisible();
   await expect(viewer.getByRole("grid", { name: "People" }).getByRole("row")).toHaveCount(5);
   // Built-in views still apply; viewers can browse but never save.
   await viewer.getByRole("button", { name: /^All people/ }).click();

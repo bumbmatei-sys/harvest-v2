@@ -411,7 +411,7 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   expect((await page.request.put(`/api/workspaces/${tenantId}/members`, { headers: { origin }, data: { email: viewerEmail, role: "viewer" } })).status()).toBe(200);
   expect((await page.request.put(`/api/workspaces/${tenantId}/members`, { headers: { origin }, data: { email: viewerEmail, role: "collaborator", grants: { crm: "view" } } })).status()).toBe(200);
   await viewer.goto(base);
-  await expect(viewer.getByText("You have view-only access.", { exact: false })).toBeVisible();
+  await expect(viewer.getByText("You have view-only access.", { exact: false }).filter({ visible: true })).toBeVisible();
   await expect(viewer.getByRole("button", { name: "Add person", exact: true })).toHaveCount(0);
   expect((await viewer.request.post(api, { headers: { origin }, data: { name: "Forbidden" } })).status()).toBe(403);
   expect((await viewer.request.patch(`${api}/${contactId}`, { headers: { origin }, data: { name: "Forbidden", version: 1 } })).status()).toBe(403);

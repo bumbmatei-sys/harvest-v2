@@ -36,7 +36,7 @@ test("Header actions: every inner corner of the joined buttons is rounded", asyn
   for (const mode of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
     await page.goto("/bible?v=KJV&ref=JHN.1");
-    await expect(page.locator("[data-reader-version]")).toBeVisible();
+    await expect(page.locator("[data-reader-version]").filter({ visible: true })).toBeVisible();
     await page.evaluate((next) => { const html = document.documentElement; html.dataset.theme = next; html.classList.toggle("dark", next === "dark"); }, mode);
     await settleForAxe(page);
     await page.waitForTimeout(400);
