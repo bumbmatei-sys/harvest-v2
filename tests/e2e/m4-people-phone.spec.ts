@@ -55,6 +55,8 @@ test("phone People, Organizations, records and Pipelines follow the prototype, l
   await mkdir(dir, { recursive: true });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
+  // A message used without one of its values only shows as a console error (the dev overlay's red badge).
+  page.on("console", (entry) => { if (entry.text().includes("FORMATTING_ERROR")) errors.push(entry.text()); });
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
   const tenant = (await (await post(page, "/api/workspaces", { name: "Grace Community Church", audience: "church" })).json()).tenantId as string;
@@ -177,32 +179,34 @@ test("phone People, Organizations, records and Pipelines follow the prototype, l
   await expect(main.getByRole("navigation", { name: "Record sections" }).getByRole("button")).toHaveText(["Overview", "Activity"]);
   await checkScreen(page, "organization");
 
-  // Pipelines (no search on the page): the pipeline picker with the round add on its row, the stage chips with the filter sheet, the count line,
-  // then the open and weighted figures; the board scrolls sideways inside itself.
+  // Pipelines (no search on the page): the pipeline picker with the round add on its row, the stage chips with the filter sheet, the count line;
+  // the board scrolls sideways inside itself.
   await page.goto(`${root}/crm/pipelines`);
-  await expect(main.locator("[data-phone-count]")).toHaveText("2 deals");
+  await expect(main.locator("[data-phone-count]")).toHaveText("2 journey cards");
   expect(await phoneListOrderProblems(page, { lead: false })).toEqual([]);
-  expect((await main.locator('[data-home-figure="open"]').boundingBox())!.y).toBeGreaterThan((await main.locator('[data-phone-slot="chips"]').boundingBox())!.y);
-  await expect(main.locator('[data-home-figure="open"]')).toContainText("$1,200");
+  await expect(main.locator("[data-home-figure]")).toHaveCount(0); // no values or weighting on screen (founder, 13 Dec 2026)
   const stages = main.getByRole("navigation", { name: "Filter by stage" });
   await expect(stages.getByRole("button").first()).toHaveText("All");
   await checkScreen(page, "pipelines");
-  await main.getByRole("button", { name: "Filter deals" }).click();
-  const sheet = page.getByRole("dialog", { name: "Filter deals" });
+  await main.getByRole("button", { name: "Filter journey cards" }).click();
+  const sheet = page.getByRole("dialog", { name: "Filter journey cards" });
   await sheet.getByLabel("View").selectOption("list");
-  await sheet.getByRole("button", { name: "Show deals" }).click();
+  await sheet.getByRole("button", { name: "Show journey cards" }).click();
   await expect(page).toHaveURL(/mode=list/);
-  await expect(main.getByRole("table", { name: "Deals" }).or(main.locator("table")).first()).toBeVisible();
+  await expect(main.getByRole("table", { name: "Journey cards" }).or(main.locator("table")).first()).toBeVisible();
   await page.goto(`${root}/crm/pipelines`);
-  if (unifiedNavOn) await main.locator("[data-list-add]").first().evaluate((button) => (button as HTMLElement).click()); else await main.getByRole("button", { name: "New deal" }).click(); // unified: the header add is hidden, the blue button runs it
+  if (unifiedNavOn) await main.locator("[data-list-add]").first().evaluate((button) => (button as HTMLElement).click()); else await main.getByRole("button", { name: "Add journey card" }).click(); // unified: the header add is hidden, the blue button runs it
   await checkScreen(page, "new-deal", { dock: false });
   await page.keyboard.press("Escape");
 
   // A deal: its name under the header, Overview and Activity.
   await page.goto(`${root}/crm/deals/${deal}`);
-  await expect(page.locator("[data-phone-title]")).toHaveText("Deal");
+  await expect(page.locator("[data-phone-title]")).toHaveText("Journey card");
   await expect(main.getByRole("heading", { level: 1, name: "Hope Church partnership" })).toBeVisible();
   await checkScreen(page, "deal");
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.screenshot({ path: `${dir}/m4-deal-320-light.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
 
   // Create dialogs fill the screen with 44px fields; settings pages keep 44px controls.
   await page.goto(`${root}/crm/people?create=person`);
@@ -211,7 +215,64 @@ test("phone People, Organizations, records and Pipelines follow the prototype, l
   expect(box.width).toBeGreaterThanOrEqual(389);
   await checkScreen(page, "new-person", { dock: false });
   await page.goto(`${root}/crm/settings/pipelines`);
+  await expect(page.locator("[data-phone-title]").filter({ visible: true })).toHaveText("Stages");
   await checkScreen(page, "pipeline-settings");
+  // Stages reorder by the drag handle (keyboard here) and the new order is saved.
+  const stageRows = page.getByRole("list", { name: "Stages of Pipeline" }), first = stageRows.locator("[data-stage-row]").first();
+  await expect(first).toContainText("New");
+  await stageRows.getByRole("button", { name: "Drag New" }).focus();
+  await page.keyboard.press("Space");
+  await expect(page.locator('[id^="DndLiveRegion"]')).toContainText("New at position 1 of 6.");
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator('[id^="DndLiveRegion"]')).toContainText("New at position 2 of 6.");
+  // The list shows the new order at once; reload only when the save has answered.
+  const saved = () => page.waitForResponse((response) => response.request().method() === "PUT" && /\/pipelines\/[^/]+\/stages$/.test(response.url()) && response.ok());
+  let answered = saved();
+  await page.keyboard.press("Space");
+  await expect(first).toContainText("Contacted");
+  await answered;
+  await page.reload();
+  await expect(first).toContainText("Contacted");
+  await stageRows.getByRole("button", { name: "Actions for New" }).click();
+  answered = saved();
+  await page.getByRole("menuitem", { name: "Move up" }).click();
+  await expect(first).toContainText("New");
+  await answered;
+  // Leaving at once after a move does not lose it: the save finishes without the page.
+  await stageRows.getByRole("button", { name: "Actions for New" }).click();
+  const sent = page.waitForRequest((request) => request.method() === "PUT" && request.url().endsWith("/stages"));
+  await page.getByRole("menuitem", { name: "Move down" }).click();
+  await sent;
+  await page.goto("about:blank");
+  await expect.poll(async () => ((await (await page.request.get(`/api${root}/crm/pipelines`)).json()) as { stages: { name: string }[] }[])[0].stages[0].name).toBe("Contacted");
+  await page.goto(`${root}/crm/settings/pipelines`);
+  // A failed save puts the old order back and says so.
+  await page.route("**/pipelines/*/stages", (route) => route.abort());
+  await stageRows.getByRole("button", { name: "Actions for New" }).click();
+  await page.getByRole("menuitem", { name: "Move up" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "connect" })).toBeVisible();
+  await expect(first).toContainText("Contacted");
+  await page.unroute("**/pipelines/*/stages");
+  // Adding a stage is the phone's bottom sheet with a round close.
+  await stageRows.getByRole("button", { name: "Add stage" }).click();
+  await expect(page.locator('[data-slot="phone-sheet"]').getByLabel("Stage name")).toBeVisible();
+  await page.screenshot({ path: `${dir}/m4-stage-form-390-light.png` });
+  await page.locator("[data-sheet-dismiss]").click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  // At 320 a long pipeline name wraps inside its card and keeps its menu on screen.
+  const renamed = "Synthetic partnership and outreach follow-up pipeline";
+  await page.setViewportSize({ width: 320, height: 740 });
+  await stageRows.getByRole("button", { name: "Actions for New" }).waitFor();
+  await page.getByRole("button", { name: "Actions for Pipeline", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Rename pipeline" }).click();
+  await page.getByRole("dialog").getByLabel("Pipeline name").fill(renamed);
+  await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  const menu = page.getByRole("button", { name: `Actions for ${renamed}` });
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  expect(await page.getByRole("list", { name: `Stages of ${renamed}` }).evaluate((list) => list.getBoundingClientRect().right <= innerWidth)).toBe(true);
+  await page.screenshot({ path: `${dir}/m4-stages-320-light.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
 
   // Desktop keeps the Studio Admin layout: no phone tabs, every record region side by side.
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -225,7 +286,7 @@ test("phone People, Organizations, records and Pipelines follow the prototype, l
     ["pipelines", "/crm/pipelines"], ["people", "/crm/people"], ["organizations", "/crm/companies"],
     ["organization", "/crm/companies", () => main.getByRole("link", { name: "Hope Church" }).first().click().then(() => expect(main.getByRole("heading", { level: 1, name: "Hope Church" })).toBeVisible())],
     ["deal", `/crm/deals/${deal}`], ["new-person", "/crm/people?create=person", () => expect(page.getByRole("dialog")).toBeVisible()],
-    ["new-deal", "/crm/pipelines", () => main.getByRole("button", { name: "New deal" }).click()], ["pipeline-settings", "/crm/settings/pipelines"],
+    ["new-deal", "/crm/pipelines", () => main.getByRole("button", { name: "Add journey card" }).click()], ["pipeline-settings", "/crm/settings/pipelines"],
   ];
   for (const [name, path, open] of desktop) {
     await page.goto(`${root}${path}`);

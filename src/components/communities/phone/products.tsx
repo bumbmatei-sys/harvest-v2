@@ -41,6 +41,8 @@ export function useProductText() {
 }
 export function Price({ item }: { item: ShelfItem }) {
   const text = useProductText();
+  // Someone who already has a priced item is told nothing about its price: "Not open yet" is about getting it.
+  if (item.paid && item.enrolled) return null;
   return item.paid ? <span className="cp-price">{text.closed}</span> : <span className="cp-included">{text.included}</span>;
 }
 const progressOf = (item: ShelfItem) => item.kind === "course" && item.lessonCount ? Math.round(((item.completedCount ?? 0) / item.lessonCount) * 100) : null;

@@ -45,6 +45,12 @@ jobs:
           cache: npm
       - run: npm ci
         if: ${{ inputs.action == 'deploy' }}
+      - name: Point the build at the street map, only when a file is named
+        if: ${{ inputs.action == 'deploy' && env.CF07_STAGING_MAP_FILE != '' }}
+        # The setting is read at build time. prepare-staging.ts checks the same name before the deploy.
+        run: |
+          [[ "$CF07_STAGING_MAP_FILE" =~ ^streets-[0-9]{4}-[0-9]{2}\.pmtiles$ ]] || { echo "Invalid CF07_STAGING_MAP_FILE"; exit 1; }
+          echo "NEXT_PUBLIC_MAP_TILES=/map/tiles/$CF07_STAGING_MAP_FILE" >> "$GITHUB_ENV"
       - name: Build for Workers (pinned tooling and cookie patch)
         if: ${{ inputs.action == 'deploy' }}
         run: scripts/cf-build.sh

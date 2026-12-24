@@ -28,7 +28,7 @@ type RawParams = Record<string, string | string[] | undefined>;
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 /** Lenient page-URL parse: an unknown or malformed value is dropped (the page never answers 422 to a hand-edited link). */
 export function parseFilters(params: RawParams): DiscoverFilters {
-  const q = one(params.q)?.trim().slice(0, 80), type = one(params.type), category = one(params.category), language = one(params.language), free = one(params.free), sort = one(params.sort), saved = one(params.saved);
+  const q = one(params.q)?.replaceAll("\0", "").trim().slice(0, 80), type = one(params.type), category = one(params.category), language = one(params.language), free = one(params.free), sort = one(params.sort), saved = one(params.saved);
   return {
     ...(q ? { q } : {}),
     ...(discoverTypes.includes(type as DiscoverType) ? { type: type as DiscoverType } : {}),

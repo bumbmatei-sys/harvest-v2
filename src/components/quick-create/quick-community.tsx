@@ -1,6 +1,7 @@
 "use client";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { DropZone } from "@/components/forms/kit-drop-zone";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
@@ -19,6 +20,7 @@ type Typed = { name: string; tagline: string; join: keyof typeof access; picture
 /** Community: a hidden draft through `POST .../communities`; who can join and the picture follow, each through the editor's own call. */
 export function QuickCommunity({ tenantId, onClose }: { tenantId: string; onClose: () => void }) {
   const t = useTranslations("QuickCreate"), request = useRequest();
+  const [picture, setPicture] = useState("");
   const base = `/api/workspaces/${tenantId}/communities`;
   const typed = useRef<Typed>({ name: "", tagline: "", join: "invite", picture: null }), tried = useRef("");
   const state = useDraftSave({ addressed: true, resumeKey: `${tenantId}:community`, listUrl: `/workspaces/${tenantId}/communities`, editorUrl: (id) => `/workspaces/${tenantId}/communities/${id}/edit`, onClose });
@@ -48,7 +50,7 @@ export function QuickCommunity({ tenantId, onClose }: { tenantId: string; onClos
       return !first.ok && first.status === 409 ? create(withSuffix(address(v.name))) : first;
     }, steps, openEditor, v.name);
   }
-  return <QuickSheet long formId="community" title={t("communityTitle")} submitLabel={t("saveDraft")} busyLabel={t("saving")} busy={state.busy} submitDisabled={state.blocked} error={state.error} onClose={onClose} onSubmit={(form) => submit(form, false)}
+  return <QuickSheet formId="community" title={t("communityTitle")} submitLabel={t("saveDraft")} busyLabel={t("saving")} busy={state.busy} submitDisabled={state.blocked} error={state.error} onClose={onClose} onSubmit={(form) => submit(form, false)}
     secondary={state.draft || state.blocked ? null : <OpenEditorButton busy={state.busy} onOpen={(form) => submit(form, true)} />}>
     <fieldset disabled={state.draft !== null} className="contents">
       <QuickField id="qc-name" label={t("name")}><Input id="qc-name" name="name" required maxLength={80} autoComplete="off" /></QuickField>
@@ -56,7 +58,8 @@ export function QuickCommunity({ tenantId, onClose }: { tenantId: string; onClos
       <QuickField id="qc-join" label={t("whoCanJoin")}><NativeSelect id="qc-join" name="join" defaultValue="invite" className="w-full">
         {(["invite", "apply", "open"] as const).map((value) => <NativeSelectOption key={value} value={value}>{t(`join.${value}`)}</NativeSelectOption>)}
       </NativeSelect></QuickField>
-      <QuickField id="qc-picture" label={t("picture")} optional={t("optional")}><Input id="qc-picture" name="picture" type="file" accept={coverAccept} className="pt-2.5" /></QuickField>
+      <QuickField id="qc-picture" label={t("picture")} optional={t("optional")}><Input id="qc-picture" name="picture" type="file" accept={coverAccept} className="sr-only" onChange={(event) => setPicture(event.currentTarget.files?.[0]?.name ?? "")} />
+        <DropZone htmlFor="qc-picture" title={picture || t("choosePicture")} hint={t("pictureTypes")} /></QuickField>
     </fieldset>
     {state.link}
   </QuickSheet>;

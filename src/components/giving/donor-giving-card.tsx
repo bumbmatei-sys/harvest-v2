@@ -5,6 +5,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { printableDay } from "@/lib/calendar-day";
 import { FileText, Plus, ScrollText } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -44,7 +45,7 @@ export function DonorGivingCard({ tenantId, contact, history, names, campaigns }
   const states = React.useMemo(() => giftStateMap(history.entries), [history.entries]);
   const gifts = history.entries.filter((entry) => entry.kind === "gift").reverse();
   const rows = filter === "all" ? gifts : gifts.filter((gift) => states.get(gift.id) === filter);
-  const day = (value: string) => format.dateTime(dayDate(value), { dateStyle: "medium" });
+  const day = (value: string) => format.dateTime(printableDay(dayDate(value)), { dateStyle: "medium" });
   const years = givingYears(history.entries);
 
   return (

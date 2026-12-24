@@ -2,6 +2,7 @@
 import { startTransition, useOptimistic } from "react";
 import { useSearchParams } from "next/navigation";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 
 export type ProjectTab = { id: string; label: string };
 
@@ -28,7 +29,7 @@ export function ProjectTabs({ label, tabs, panels }: { label: string; tabs: Proj
     });
   }
   return <Tabs value={tab} onValueChange={select} className="gap-4" data-project-tab={tab}>
-    <div className="sticky top-0 z-10 -mx-4 bg-background px-4 py-1 lg:mx-0 lg:px-0" data-project-tabs-bar=""><TabsList aria-label={label} className="w-full">{tabs.map((entry) => <TabsTrigger key={entry.id} value={entry.id} className="flex-1">{entry.label}</TabsTrigger>)}</TabsList></div>
+    <div className={cn("sticky top-0 z-10 -mx-4 bg-background px-4 py-1 lg:mx-0 lg:px-0", tabs.length < 2 && "sr-only")} data-project-tabs-bar=""><TabsList aria-label={label} className="w-full">{tabs.map((entry) => <TabsTrigger key={entry.id} value={entry.id} className="flex-1">{entry.label}</TabsTrigger>)}</TabsList></div>
     {tabs.map((entry) => <TabsContent key={entry.id} value={entry.id} forceMount className="space-y-4 data-[state=inactive]:hidden" data-project-panel={entry.id}>{panels[entry.id]}</TabsContent>)}
   </Tabs>;
 }

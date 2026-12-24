@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useMoment } from "@/components/reader-zone";
 import { History } from "lucide-react";
 import { useCrmRequest } from "@/components/crm/request";
 import { RichTextView } from "@/components/rich-text/rich-text-view";
@@ -14,7 +15,7 @@ type Version = Omit<RevisionVersion, "savedAt"> & { savedAt: string };
 
 /** C12b: hosts read the previous versions of a post or reply. Content renders as text or through RichTextView, never as HTML. */
 export function EditHistory({ slug, targetType, targetId, name, compact = false }: { slug: string; targetType: "post" | "comment"; targetId: string; name: string; compact?: boolean }) {
-  const t = useTranslations("EditHistory"), format = useFormatter(), request = useCrmRequest();
+  const t = useTranslations("EditHistory"), moment = useMoment(), request = useCrmRequest();
   const [versions, setVersions] = useState<Version[] | null>(null), [error, setError] = useState("");
   async function load(open: boolean) {
     if (!open) return;
@@ -36,7 +37,7 @@ export function EditHistory({ slug, targetType, targetId, name, compact = false 
         {versions && <ol className="space-y-3">{versions.map((v) => <li key={v.id} className="space-y-2 rounded-lg border p-3">
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={v.current ? "secondary" : "outline"}>{v.current ? t("current") : t("earlier")}</Badge>
-            <span className="text-sm text-muted-foreground">{format.dateTime(new Date(v.savedAt), { dateStyle: "medium", timeStyle: "short" })}</span>
+            <span className="text-sm text-muted-foreground">{moment(new Date(v.savedAt), { dateStyle: "medium", timeStyle: "short" })}</span>
           </div>
           {v.title && <p className="font-medium break-words">{v.title}</p>}
           {v.body ? <RichTextView doc={v.body} /> : <p className="text-sm whitespace-pre-line break-words">{v.text}</p>}

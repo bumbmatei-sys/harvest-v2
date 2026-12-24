@@ -55,16 +55,17 @@ for (const [from, to] of [[834, 1194], [1194, 834]]) test(`Turning a tablet from
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Riverside Chapel", audience: "church" } })).json()).tenantId as string;
   await page.goto(`/workspaces/${tenant}/crm/tasks`);
-  const form = page.getByRole("dialog").filter({ has: page.locator("#task-title") });
+  const form = page.locator('[data-quick-create="task"]');
   await expect(async () => {
     await page.getByRole("button", { name: "Add task" }).filter({ visible: true }).first().click();
     await expect(form).toBeVisible({ timeout: 2_000 });
   }).toPass();
   await form.getByLabel("Title").fill("Typed before turning");
-  await form.getByLabel(/^Details/).fill("And these notes");
+  await form.getByRole("button", { name: "More details" }).click();
+  await form.getByLabel(/^Notes/).fill("And these notes");
   await page.setViewportSize({ width: to, height: from === 834 ? 834 : 1194 });
   await expect(form.getByLabel("Title")).toHaveValue("Typed before turning");
-  await expect(form.getByLabel(/^Details/)).toHaveValue("And these notes");
-  await form.getByRole("button", { name: /^Create/ }).click();
+  await expect(form.getByLabel(/^Notes/)).toHaveValue("And these notes");
+  await form.getByRole("button", { name: "Create task" }).click();
   await expect(form).toBeHidden();
 });

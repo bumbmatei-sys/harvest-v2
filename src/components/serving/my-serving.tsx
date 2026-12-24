@@ -2,7 +2,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { CalendarCheck, Ellipsis, HeartHandshake, LogOut, UsersRound, X } from "lucide-react";
+import { CalendarCheck, Ellipsis, HandHeart, LogOut, UsersRound, X } from "lucide-react";
+import { ServingIcon } from "@/lib/phone-icons";
 import { useRequest } from "@/hooks/use-request";
 import { notify } from "@/lib/toast";
 import type { ServingMine } from "@/server/serving";
@@ -71,7 +72,7 @@ export function MyServing({ ministryId, invitationsOnly = false, withOutside = f
   if (!data) return homeOffer;
   const invitations = data.invitations.filter((item) => !ministryId || item.ministryId === ministryId);
   const ministries = data.ministries.filter((item) => (!ministryId || item.ministryId === ministryId) && (!invitationsOnly || (withOutside && !item.member)));
-  if (!invitations.length && !ministries.length) return homeOffer || invitationsOnly || ministryId ? homeOffer : <EmptyState icon={HeartHandshake} title={screen("empty")} size="compact" />;
+  if (!invitations.length && !ministries.length) return homeOffer || invitationsOnly || ministryId ? homeOffer : <EmptyState icon={HandHeart} title={screen("empty")} size="compact" />;
 
   return <div className="space-y-6" data-my-serving="">
     {homeOffer}
@@ -94,7 +95,7 @@ function InvitationCard({ invitation, busy, change, answered }: { invitation: In
   const answer = (action: "accept" | "decline" | "block") => change("POST", { id: invitation.id, action, adult }, t(action === "accept" ? "accepted" : "declined")).then((ok) => { if (ok) void answered(invitation, action); });
   return <Card className="gap-4 p-4" data-serving-invitation={invitation.team}>
     <div className="flex items-start gap-3">
-      <AppTile app={{ icon: HeartHandshake, tone: "blue" }} className="size-10 rounded-xl" />
+      <AppTile app={{ icon: ServingIcon, tone: "blue" }} className="size-10 rounded-xl" />
       <div className="min-w-0 flex-1">
         <h2 className="text-sm font-semibold">{t("invitedTo", { team: invitation.team })}</h2>
         <p className="text-xs text-muted-foreground">{invitation.invitedBy ? t("from", { ministry: invitation.ministryName, name: invitation.invitedBy }) : invitation.ministryName}</p>
@@ -172,7 +173,7 @@ function MinistryServing({ ministry, heading, busy, change }: { ministry: Minist
       <h3 className="text-sm font-semibold">{t("away")}</h3>
       <form className="flex items-center gap-2" onSubmit={(event) => { event.preventDefault(); if (date) void change("PUT", { action: "away", ministryId, date }, t("saved")).then((ok) => { if (ok) setDate(""); }); }}>
         <Input type="date" aria-label={t("awayDate")} min={today} value={date} onChange={(event) => setDate(event.target.value)} className="min-h-11 flex-1 lg:min-h-9 lg:max-w-48" />
-        <Button type="submit" variant="outline" className="min-h-11 lg:min-h-9" disabled={!date || busy}>{t("addDate")}</Button>
+        <Button type="submit" variant="link" className="min-h-11 lg:min-h-9" disabled={!date || busy}>{t("addDate")}</Button>
       </form>
       {ministry.unavailable.length > 0 && <ul className="flex flex-wrap gap-2">{ministry.unavailable.map((day) => {
         const label = format.dateTime(new Date(`${day}T12:00:00Z`), { day: "numeric", month: "short", timeZone: "UTC" });

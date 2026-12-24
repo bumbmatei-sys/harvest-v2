@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useRequest } from "@/hooks/use-request";
+import { noticeReads } from "@/lib/notice-cache";
 
 export type TaskNotice = { id: string; kind: "task_assigned" | "task_due" | "task_overdue"; taskId: string | null; taskTitle: string; taskStatus: string; readAt: string | null; createdAt: string; actorName: string | null;
   /** A recurring gift with no gift recorded for its due date (manual giving); the notice opens Recurring gifts. */
@@ -11,7 +12,7 @@ export type TaskNotifications = { items: TaskNotice[]; unread: number; overdue: 
 /** How long a read started by one bell serves the other bell and later page changes (speed, 14 Dec: each section change asked twice). */
 export const noticeReuseMs = 30_000;
 type NoticeRead = Promise<Awaited<ReturnType<ReturnType<typeof useRequest>>>>;
-const recentReads = new Map<string, { at: number; read: NoticeRead }>();
+const recentReads = noticeReads as Map<string, { at: number; read: NoticeRead }>;
 /** Starts a read of the notices, or reuses one started under `noticeReuseMs` ago that has not failed. `fresh` always reads again (after a change). */
 function readNotices(request: ReturnType<typeof useRequest>, endpoint: string, fresh: boolean): NoticeRead {
   const recent = recentReads.get(endpoint);

@@ -8,7 +8,6 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
-import { EmptyState } from "@/components/empty-state";
 import { PhoneItemList, type PhoneItem } from "@/components/phone-nav/phone-item-list";
 import { StatusBadge } from "@/components/status-badge";
 import { ContactForm } from "@/components/contact-form";
@@ -35,7 +34,7 @@ export function CompanyPeople({ tenantId, company, people, writable }: { tenantI
   }
   const linkPerson = writable && <RecordPicker endpoint={`/api/workspaces/${tenantId}/contacts`} exclude={people.map((person) => person.id)} align="end"
     toItem={(row) => ({ id: String(row.id), label: String(row.name), hint: (row.identifiers as { kind: string; value: string }[] | undefined)?.find((item) => item.kind === "email")?.value ?? null })}
-    trigger={<Button variant="outline" size="sm"><UserPlus aria-hidden="true" />{t("linkPerson")}</Button>}
+    trigger={<Button variant="outline" size="responsive"><UserPlus aria-hidden="true" />{t("linkPerson")}</Button>}
     title={t("linkPerson")} placeholder={t("searchPeople")} emptyLabel={t("noPeopleFound")} onSelect={(item) => link(item.id)} />;
   const addPerson = writable && <ContactForm tenantId={tenantId} company={company} variant="outline" />;
   const columns: DataTableColumn[] = [
@@ -64,8 +63,9 @@ export function CompanyPeople({ tenantId, company, people, writable }: { tenantI
     {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
     {people.length ? <>
       <PhoneItemList label={t("people")} items={phoneRows} flat className="-mx-3.5 md:hidden" />
-      <div className="max-md:hidden"><DataTable label={t("people")} columns={columns} rows={rows} fixed /></div>
+      <div className="max-md:hidden"><DataTable label={t("people")} columns={columns} rows={rows} fixed bordered={false} /></div>
       {writable && <div className="flex flex-wrap gap-2">{linkPerson}{addPerson}</div>}
-    </> : <EmptyState size="compact" title={t("noPeopleAtThisCompany")} description={writable ? t("linkSomeoneYouAlreadyKnowOrAddANewPerson") : t("nobodyHasBeenLinkedYet")} action={linkPerson || undefined} secondary={addPerson || undefined} />}
+    </> : <div className="flex min-h-13 flex-wrap items-center justify-between gap-2 py-1"><p className="text-sm text-muted-foreground">{t("noPeopleAtThisCompany")}</p>
+      {writable && <div className="flex flex-wrap gap-2">{linkPerson}{addPerson}</div>}</div>}
   </div>;
 }

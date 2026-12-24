@@ -1,4 +1,5 @@
 "use client";
+import { useAccountsChanged } from "@/components/social/accounts-changed";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { SocialApiError } from "@/lib/social/api";
 import { autoDmApi, type AutoDmAccountView, type AutoDmRuleView, type RuleReport } from "@/lib/social/auto-dm-api";
@@ -18,10 +19,12 @@ export function useAutoDmData(tenantId: string): AutoDmData {
   useEffect(() => {
     const controller = new AbortController();
     void api.list(controller.signal).then((response) => setData({ state: "ready", rules: response.rules, accounts: response.accounts.filter((account) => account.platform === "instagram" || account.platform === "facebook") }))
-      .catch((error: unknown) => { if (!controller.signal.aborted) setData((current) => ({ ...current, state: error instanceof SocialApiError && error.unavailable ? "unavailable" : "error" })); });
+      .catch((error: unknown) => { // A failed re-read keeps what is on screen (and what is being typed there).
+        if (!controller.signal.aborted) setData((current) => current.state === "ready" ? current : { ...current, state: error instanceof SocialApiError && error.unavailable ? "unavailable" : "error" }); });
     return () => controller.abort();
   }, [api, version]);
   const reload = useCallback(() => setVersion((value) => value + 1), []);
+  useAccountsChanged(reload);
   const replace = useCallback((rule: AutoDmRuleView) => setData((current) => ({ ...current, rules: current.rules.some((item) => item.id === rule.id) ? current.rules.map((item) => item.id === rule.id ? rule : item) : [...current.rules, rule] })), []);
   return { ...data, reload, replace };
 }

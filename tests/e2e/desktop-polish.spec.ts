@@ -45,15 +45,15 @@ test("desktop polish: store, events, audience, forms and connect at 1280", async
 
   await page.goto(`${root}/events/new`);
   const ticked = page.locator("[data-slot=editor-step-indicator][data-state=done]").filter({ visible: true });
-  await expect(page.getByLabel("Title", { exact: true })).toBeVisible();
-  await expect(ticked).toHaveCount(0);
-  const preview = page.locator("[data-event-preview-time]").filter({ visible: true }).first();
-  await expect(preview).toContainText(/[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}, \d{4}/);
+  await expect(page.locator("#event-title")).toBeVisible();
+  // The visitor's view beside the rows says the day in words.
+  const preview = page.locator("[data-event-live-preview]");
+  await expect(preview).toContainText(/[A-Z][a-z]+day, [A-Z][a-z]+ \d{1,2}/);
   await expect(preview).not.toContainText(/\d{4}-\d{2}-\d{2}/);
   // The field is drawn before the page is interactive, so a fill can be lost: repeat it until the draft shows it.
   await expect(async () => {
-    await page.getByLabel("Title", { exact: true }).fill("Sunday gathering");
-    await expect(ticked).toHaveCount(1, { timeout: 2_000 });
+    await page.locator("#event-title").fill("Sunday gathering");
+    await expect(preview.getByText("Sunday gathering")).toBeVisible({ timeout: 2_000 });
   }).toPass();
   await noSideways();
 

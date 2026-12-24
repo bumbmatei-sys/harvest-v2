@@ -30,7 +30,7 @@ const stackNow = (): string[] | undefined => window.history.state?.[settingsStac
 /** The entries this pop-up pushed, kept too in memory: the router rewrites history.state on some of its own updates. */
 const pushed = { stack: [] as string[] };
 /** Writes `next` into the address, pushing or going back over the pop-up's entries. True when the browser has to travel first (popstate follows). */
-function writeSection(next: string | null): boolean {
+function writeSection(next: string | null, over = false): boolean {
   const stack = stackNow() ?? pushed.stack;
   const step = settingsStep(stack, next, window.matchMedia(phoneSettingsQuery).matches, settingsHome);
   if (step.kind === "back") {
@@ -48,7 +48,7 @@ function writeSection(next: string | null): boolean {
   }
   let keys = stack;
   // Opened from a sheet or menu: that one's entry is being left (it closes with this), so it becomes the first of these instead of staying under them.
-  let take = Boolean(window.history.state?.harvestLayer) && (!stack.length || backLayers().onStaleEntry());
+  let take = !over && Boolean(window.history.state?.harvestLayer) && (!stack.length || backLayers().onStaleEntry());
   for (const key of step.keys) {
     keys = [...keys, key];
     window.history[take ? "replaceState" : "pushState"]({ [settingsStackKey]: keys }, "", sectionUrl(key));
@@ -124,10 +124,10 @@ export function SettingsProvider({ shell, children }: { shell: SettingsShell; ch
   const returnRef = useRef<HTMLElement | null>(null);
   // Desktop opens on the first section of the view it starts in: the ministry's for those who run one.
   const first = settingsViewer({ role: shell.role, hasMinistry: Boolean(shell.tenantId) }).staff ? "ministry" : "profile";
-  const open = useCallback<SettingsOpener["open"]>((section, from) => {
+  const open = useCallback<SettingsOpener["open"]>((section, from, over) => {
     returnRef.current = from ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     // A phone without a named section opens on the list; a named one has the list under it.
-    writeSection(section ?? (window.matchMedia(phoneSettingsQuery).matches ? settingsHome : first));
+    writeSection(section ?? (window.matchMedia(phoneSettingsQuery).matches ? settingsHome : first), over);
   }, [first]);
   const value = useMemo<SettingsOpener>(() => ({ open }), [open]);
   return <SettingsContext.Provider value={value}>

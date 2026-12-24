@@ -35,6 +35,7 @@ function actionKind(request: OfficeRequest): ConnectionKind | undefined {
   switch (request.action) {
     case "marker":
     case "reviewMail":
+    case "cancelSend":
     case "sendMail": return "mail";
     case "fileLink": return "files";
     case "eventLink": return "calendar";
@@ -78,7 +79,7 @@ export function runOffice(db: Database, actor: string, workspace: string, data: 
 type ConnectionAction = Exclude<OfficeRequest, { action: "startConnect" | "finishConnect" | "health" | "disconnect" }>;
 function runConnectionAction(db: Database, actor: string, workspace: string, request: ConnectionAction, deps: OfficeDeps): Promise<OfficeResult | typeof changedElsewhere> {
   const kind = actionKind(request);
-  return withOffice(db, actor, workspace, kind ? `office:${kind}` : "office:connect", deps, async (tx, tenant, { provider, credential, review, testDelivery }) => {
+  return withOffice(db, actor, workspace, kind ? `office:${kind}` : "office:connect", deps, async (tx, tenant, { provider, credential, review, testDelivery, demoOutbox }) => {
     const { action, input } = request;
     const row = await officeConnection(tx, tenant, actor, request.connectionId, false);
     if (kind && row.kind !== kind) throw unavailable();
@@ -108,9 +109,10 @@ function runConnectionAction(db: Database, actor: string, workspace: string, req
       }).from(officeContactReferences).where(condition).orderBy(officeContactReferences.itemRef) }));
     }
 
-    const sender = testDelivery && provider instanceof FakeOfficeProvider ? provider : null;
+    // Tests and local development deliver into the in-memory demo mailbox only; a real provider is never a sender here.
+    const sender = (testDelivery || demoOutbox) && provider instanceof FakeOfficeProvider ? provider : null;
     if (calendarWrites.has(action) && !calendarWritesOn(deps)) return finish({ state: "disabled" }, writeEventRef);
-    if ((action === "reviewMail" || action === "sendMail") && !OFFICE_MAIL_SEND_ENABLED && !sender) {
+    if ((action === "reviewMail" || action === "sendMail" || action === "cancelSend") && !OFFICE_MAIL_SEND_ENABLED && !sender) {
       return finish({ state: "disabled" });
     }
     if (!account || row.provider !== provider.id || row.health === "reconnect_needed") return finish({ state: "reconnect_needed" });
@@ -129,6 +131,10 @@ function runConnectionAction(db: Database, actor: string, workspace: string, req
           throw new AccessError(409, message("Office.reviewRequired"));
         }
         return finish(available(await sender.simulateDelivery(credential, account, input.content, input.reviewToken)));
+      }
+      if (action === "cancelSend") {
+        if (!sender) return finish({ state: "disabled" });
+        return finish(available(await sender.cancelDelivery(credential, account, input.scheduledRef)));
       }
       if (action === "marker") {
         await provider.thread(credential, account, input.threadRef);

@@ -25,10 +25,10 @@ export function RailFace({ icon, name, active = false, children }: { icon: React
 }
 
 /** The kit's icon rail (round buttons, the open one filled) in an inset sidebar; shared by the community shell and the member shell. */
-export function IconRailSidebar({ items, endItems = [], isActive, label, home, labels, footer, ...props }: React.ComponentProps<typeof Sidebar> & { items: RailItem[]; /** Items pinned to the bottom of the rail (the profile). */ endItems?: RailItem[]; isActive: (item: RailItem) => boolean; label: (item: RailItem) => string; home: { href: string; label: string }; labels: RailLabels; /** Drawn under the pinned items. */ footer?: React.ReactNode }) {
+export function IconRailSidebar({ items, endItems = [], isActive, label, home, labels, footer, roomy = false, ...props }: React.ComponentProps<typeof Sidebar> & { /** Clear air between entries, at any height: the list scrolls instead (the personal rail, founder, 23 Dec 2026). */ roomy?: boolean; items: RailItem[]; /** Items pinned to the bottom of the rail (the profile). */ endItems?: RailItem[]; isActive: (item: RailItem) => boolean; label: (item: RailItem) => string; home: { href: string; label: string }; labels: RailLabels; /** Drawn under the pinned items. */ footer?: React.ReactNode }) {
   const list = (rows: RailItem[], name: string) => <nav aria-label={name}>
-    <SidebarMenu className="items-stretch gap-0.5 px-0.5 [@media(max-height:959px)]:gap-0">
-      {rows.map((item) => <SidebarMenuItem key={item.id}><RailLink item={item} active={isActive(item)} label={label} labels={labels} /></SidebarMenuItem>)}
+    <SidebarMenu className={cn("items-stretch px-0.5", roomy ? "gap-3" : "gap-0.5 [@media(max-height:959px)]:gap-0")}>
+      {rows.map((item) => <SidebarMenuItem key={item.id}><RailLink item={item} active={isActive(item)} label={label} labels={labels} roomy={roomy} /></SidebarMenuItem>)}
     </SidebarMenu>
   </nav>;
   return (
@@ -51,16 +51,19 @@ export function IconRailSidebar({ items, endItems = [], isActive, label, home, l
       <SidebarContent className="overflow-hidden">
         <ScrollFade current={items.find(isActive)?.id}>{list(items, labels.navigation)}</ScrollFade>
       </SidebarContent>
-      {(endItems.length > 0 || footer) && <SidebarFooter className="gap-0.5 px-0.5 pb-2">{endItems.length > 0 && list(endItems, labels.endNavigation ?? labels.navigation)}{footer}</SidebarFooter>}
+      {(endItems.length > 0 || footer) && <SidebarFooter className={cn("px-0.5 pb-2", roomy ? "gap-3 pt-3" : "gap-0.5")}>{endItems.length > 0 && list(endItems, labels.endNavigation ?? labels.navigation)}{footer}</SidebarFooter>}
     </Sidebar>
   );
 }
 
-function RailLink({ item, active, label, labels }: { item: RailItem; active: boolean; label: (item: RailItem) => string; labels: RailLabels }) {
-  if (item.soon || !item.href) return <SidebarMenuButton asChild className={cn(railEntry, "cursor-not-allowed opacity-60 hover:text-muted-foreground")}>
+/** A roomy entry keeps 4px between its circle and its name, also on a low window. */
+export const railEntryRoomy = "gap-1! py-0.5!";
+
+function RailLink({ item, active, label, labels, roomy }: { item: RailItem; active: boolean; label: (item: RailItem) => string; labels: RailLabels; roomy: boolean }) {
+  if (item.soon || !item.href) return <SidebarMenuButton asChild className={cn(railEntry, roomy && railEntryRoomy, "cursor-not-allowed opacity-60 hover:text-muted-foreground")}>
     <span aria-disabled="true"><RailFace icon={<item.icon aria-hidden="true" />} name={label(item)} /><span className="sr-only">{labels.comingSoon}</span></span>
   </SidebarMenuButton>;
-  return <SidebarMenuButton asChild isActive={active} className={railEntry}>
+  return <SidebarMenuButton asChild isActive={active} className={cn(railEntry, roomy && railEntryRoomy)}>
     <Link href={item.href} prefetch={false} aria-current={active ? "page" : undefined}>
       <RailFace icon={<item.icon aria-hidden="true" />} name={label(item)} active={active}><RailBadge item={item} labels={labels} /></RailFace>
     </Link>

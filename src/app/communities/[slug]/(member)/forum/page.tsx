@@ -2,6 +2,7 @@
 import { ChipRow } from "@/components/discover/discover-chips";
 import { communityPostLink } from "@/lib/site-address";
 import { notFound } from "next/navigation";
+import { readerZone } from "@/server/reader-zone";
 import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { getDb } from "@/db/client";
@@ -36,6 +37,8 @@ export default async function ForumPage({ params, searchParams }: Props) {
   const category = query.category && /^[0-9a-f-]{36}$/.test(query.category) ? query.category : undefined, sort = query.sort === "best" ? "best" : "new";
   const { context, posts, hasMore } = await listPosts(getDb(), session.user.id, slug, { category, sort, page }).catch(orPublicPage(slug));
   const t = await getTranslations("CommunityForum"), format = await getFormatter(), base = `/communities/${context.slug}/forum`;
+  // Muted until a moment: on the reader's clock, the zone named until their browser has told us it.
+  const zone = await readerZone(), mutedWhen = { dateStyle: "medium", timeStyle: "short", timeZone: zone ?? "UTC" } as const;
   const warnings = await myWarnings(getDb(), session.user.id, slug);
   const saved = new Set(await savedPostIds(getDb(), session.user.id));
   // C15a: "Introduce yourself" opens the composer on the introductions category.
@@ -57,7 +60,7 @@ export default async function ForumPage({ params, searchParams }: Props) {
     </div>
     <WarningAlerts slug={context.slug} warnings={warnings} />
     <nav aria-label={t("categories")} className="cp-scroll">{chips.map((c) => <Link key={c.id ?? "all"} href={href({ category: c.id })} prefetch={false} aria-current={category === c.id ? "page" : undefined} className={cn("cp-btn cp-chip", category === c.id && "cp-active")}>{c.id ? c.name : tp("all")}</Link>)}</nav>
-    {context.mutedUntil && <Alert className="mb-4"><AlertDescription>{t("mutedUntil", { date: format.dateTime(context.mutedUntil, { dateStyle: "medium", timeStyle: "short" }) })}</AlertDescription></Alert>}
+    {context.mutedUntil && <Alert className="mb-4"><AlertDescription>{t("mutedUntil", { date: format.dateTime(context.mutedUntil, mutedWhen) })}</AlertDescription></Alert>}
     {posts.length === 0 ? <Empty icon="forum" title={tp("emptyTitle")} desc={tp("emptyBody")} />
       : posts.map((post) => <PhonePostCard key={post.id} slug={context.slug} menu={menuFor(post)}
         post={{ id: post.id, title: post.title, excerpt: post.excerpt, authorId: post.authorId, authorName: post.authorName ?? t("unnamed"), pinned: post.pinned, likes: post.likes, liked: post.liked, likesOff: post.likesOff, comments: post.comments,
@@ -85,7 +88,7 @@ export default async function ForumPage({ params, searchParams }: Props) {
       </div>
       {canPost && <PostComposer key={composeIn ?? "new"} openOn="desktop" slug={context.slug} categories={context.categories} defaultCategory={composeIn ?? category}
         canModerate={context.canModerate} author={me} defaultOpen={Boolean(composeIn)} people={people} />}
-      {context.mutedUntil && <Alert><AlertDescription>{t("mutedUntil", { date: format.dateTime(context.mutedUntil, { dateStyle: "medium", timeStyle: "short" }) })}</AlertDescription></Alert>}
+      {context.mutedUntil && <Alert><AlertDescription>{t("mutedUntil", { date: format.dateTime(context.mutedUntil, mutedWhen) })}</AlertDescription></Alert>}
       {posts.length === 0 ? <EmptyState illustration="emptyCommunity" title={t("empty")} />
         : <ul className="space-y-4">{posts.map((post, index) => <li key={post.id}>
           {post.pinned && index === 0 && <p className="mb-2 text-sm text-muted-foreground lg:hidden" data-forum-pinned="">{t("pinned")}</p>}<PostCard slug={context.slug} post={post} category={categoryName(post.categoryId)}

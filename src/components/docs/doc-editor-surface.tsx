@@ -112,7 +112,7 @@ export function DocEditorSurface({ content, readOnly, theme, showToolbar, focusB
   return <>
     {above}
     {editor && showToolbar && <div className="shrink-0 border-b bg-card max-lg:hidden" data-docs-toolbar-bar><EditorToolbar editor={editor} extras={toolbarExtras} basic={basic} linkHref={linkHref} /></div>}
-    {editor && showToolbar && <KeyboardBar short={shortBar} editor={editor} onPlus={() => { slashRange.current = null; setInserting(true); }} onPicture={basic || noMedia ? undefined : insertMedia.picture} />}
+    {editor && showToolbar && <KeyboardBar short={shortBar} linkHref={linkHref} editor={editor} onPlus={() => { slashRange.current = null; setInserting(true); }} onPicture={basic || noMedia ? undefined : insertMedia.picture} />}
     {editor && showToolbar && <InsertDrawer open={inserting} onOpenChange={setInserting} onPick={pick} onMedia={insertMedia} exclude={slashExclude} noMedia={basic || noMedia} />}
     <div className="min-h-0 flex-1 overflow-y-auto" data-docs-scroll>
       <div className={bodyClassName}>

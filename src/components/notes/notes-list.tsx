@@ -57,7 +57,7 @@ export function NotesList({ rows, folders }: { rows: NoteRow[]; folders: { id: s
   const chip = (id: Filter) => ({ id, label: t(id === "favorites" ? "favorites" : id), active: filter === id, onSelect: () => setFilter(id) });
   const presentation = phoneAppPresentation("notes");
   return <div data-notes-list="">
-    <ToolScreen search={{ value: query, onChange: setQuery, label: t("search"), placeholder: t("searchPlaceholder") }} more={actions} moreTitle={t("title")}>
+    <ToolScreen search={{ value: query, onChange: setQuery, label: t("search"), placeholder: t("searchPlaceholder") }} more={actions} moreTitle={shell("phoneApps.notes")}>
       <ChipRow label={t("filters")} labelHidden className="mx-0 px-0" chips={[chip("all"), chip("recent"), chip("favorites")]} />
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{t("folderFailed")}</AlertDescription></Alert>}
       {/* One flat list under the chips; a chosen folder is named above it. */}

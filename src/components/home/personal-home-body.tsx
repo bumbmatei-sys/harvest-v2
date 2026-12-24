@@ -13,6 +13,7 @@ import type { PersonalAppId, PersonalGroupId } from "@/lib/phone-apps";
 import { PhoneSheet, PhoneSheetClose, PhoneSheetContent, PhoneSheetTrigger, PhoneSheetCheck, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { HomeGroup, HomeLine, HomeTile } from "./home-group";
 import { savePersonalHomePrefs, type PersonalPrefs } from "./home-prefs";
+import { WelcomeCard, type WelcomeStarts } from "./welcome-card";
 
 export type PersonalApp = { id: string; label: string; href: string };
 /** The person's home church for the row above Favorites; `null` while they have none. */
@@ -73,8 +74,10 @@ function VerseCard({ verse }: { verse: VerseOfTheDay }) {
  * The personal Home body on phones (UI rework R2, the founder's navigation reference): the verse of the day, then collapsible Favorites, Continue learning,
  * My communities, Upcoming events and Recently saved, and Customize Home. The groups' contents are server-rendered and passed in; every tap opens the real screen.
  */
-export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavorites, collapsed: initialCollapsed, apps, church, serving }: {
+export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavorites, collapsed: initialCollapsed, apps, church, serving, welcome }: {
   owner: string; verse: VerseOfTheDay | null; groups: PersonalGroup[]; favorites: PersonalAppId[]; collapsed: PersonalGroupId[]; apps: PersonalApp[];
+  /** The one-time welcome card, for a person who has not closed it. */
+  welcome?: WelcomeStarts;
   /** Undefined while the church directory is off (no row), `null` with no home church ("Find a church"), otherwise that church. */
   church?: HomeChurch | null;
   /** The next shift (or what waits for an answer), only for a person who has one: nobody else sees serving on Home. */
@@ -85,26 +88,34 @@ export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavor
   const customizeAsked = useCustomizeHomeRequest(() => setCustomizing(true)), customizing = customizeSheet || (customizeAsked && !askClosed);
   const save = (prefs: PersonalPrefs) => { setNotSaved(false); void savePersonalHomePrefs(prefs).catch(() => setNotSaved(true)); };
   const open = (id: PersonalGroupId) => !collapsed.includes(id);
+  const [welcomeOpen, setWelcomeOpen] = React.useState(Boolean(welcome)), [welcomeFailed, setWelcomeFailed] = React.useState(false);
+  const closeWelcome = () => {
+    setWelcomeFailed(false); setWelcomeOpen(false);
+    savePersonalHomePrefs({ welcomeClosed: true }).catch(() => { setWelcomeOpen(true); setWelcomeFailed(true); });
+  };
+  // "Find a church" is on the welcome card while it is open, so the empty church row waits until it is closed; a chosen home church always shows.
+  const churchRow = welcomeOpen && welcome?.church && church === null ? undefined : church;
   const toggle = (id: PersonalGroupId, show: boolean) => { const next = show ? collapsed.filter((item) => item !== id) : [...collapsed, id]; setCollapsed(next); save({ collapsedGroups: next }); };
   const toggleApp = (id: string) => {
     const next = favorites.includes(id as PersonalAppId) ? favorites.filter((item) => item !== id) : [...favorites, id as PersonalAppId];
     setFavorites(next); save({ favorites: next });
   };
   // Beside the verse only when there are two rows to stack; one alone is a normal row under it.
-  const stacked = Boolean(verse && serving && church !== undefined);
+  const stacked = Boolean(verse && serving && churchRow !== undefined);
   const shown = favorites.flatMap((id) => apps.filter((app) => app.id === id));
   return (
     <BibleClientProvider owner={owner}>
       <div data-personal-home-body className={cn("flex flex-col gap-1.5", columns)}>
+        {welcomeOpen && welcome && <WelcomeCard {...welcome} failed={welcomeFailed} onClose={closeWelcome} className="mb-3 lg:col-span-6 lg:mb-0" />}
         {verse && <VerseCard verse={verse} />}
         {notSaved && <p role="alert" className="text-destructive text-sm">{t("couldNotSavePrefs")}</p>}
-        {(church !== undefined || serving) && <div data-home-side={stacked ? "stacked" : "rows"} className={stacked ? "contents lg:col-span-2 lg:flex lg:flex-col lg:gap-4" : "contents lg:col-span-6 lg:flex lg:flex-col lg:gap-4"}>
-        {church !== undefined && <div data-home-church="" className={cn("-mx-4 border-t border-[var(--hv-row-line)] px-[15px] py-1.5 lg:flex lg:flex-1 lg:items-center lg:py-3", card)}>
-          <HomeLine href={church?.href ?? "/account/churches"} title={church?.name ?? t("findChurch")}
-            left={church?.logoUrl
+        {(churchRow !== undefined || serving) && <div data-home-side={stacked ? "stacked" : "rows"} className={stacked ? "contents lg:col-span-2 lg:flex lg:flex-col lg:gap-4" : "contents lg:col-span-6 lg:flex lg:flex-col lg:gap-4"}>
+        {churchRow !== undefined && <div data-home-church="" className={cn("-mx-4 border-t border-[var(--hv-row-line)] px-[15px] py-1.5 lg:flex lg:flex-1 lg:items-center lg:py-3", card)}>
+          <HomeLine href={churchRow?.href ?? "/account/churches"} title={churchRow?.name ?? t("findChurch")}
+            left={churchRow?.logoUrl
               // eslint-disable-next-line @next/next/no-img-element -- a same-origin file route: no remote image and no optimizer
-              ? <img src={church.logoUrl} alt="" className="size-8 shrink-0 rounded-[9px] object-cover" />
-              : church ? <span aria-hidden="true" data-home-church-initials="" className="bg-muted text-foreground grid size-8 shrink-0 place-items-center rounded-[9px] text-xs font-semibold">{nameInitials(church.name)}</span>
+              ? <img src={churchRow.logoUrl} alt="" className="size-8 shrink-0 rounded-[9px] object-cover" />
+              : churchRow ? <span aria-hidden="true" data-home-church-initials="" className="bg-muted text-foreground grid size-8 shrink-0 place-items-center rounded-[9px] text-xs font-semibold">{nameInitials(churchRow.name)}</span>
               : <HomeTile app="churches" />} />
         </div>}
         {serving && <div data-home-serving="" className={cn("-mx-4 border-t border-[var(--hv-row-line)] px-[15px] py-1.5 lg:flex lg:flex-1 lg:items-center lg:py-3", card)}>

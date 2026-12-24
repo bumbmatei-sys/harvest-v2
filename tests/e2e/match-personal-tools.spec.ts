@@ -15,8 +15,8 @@ test("Events, Learning, Library and Communities share the tool header", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page);
   expect((await page.request.put("/api/account/profile", { headers: { origin }, data: { name: "Paul Grant", locale: null, cityRegion: null } })).ok()).toBe(true);
-  for (const [name, path, title, search] of [["events", "/account/events", "Events", "Search events"], ["learning", "/account/learning", "Learning", "Search your learning"],
-    ["library", "/account/resources", "Library", "Search resources"], ["communities", "/account/communities", "Communities", "Search communities"]] as const) {
+  for (const [name, path, title, search] of [["events", "/account/events", "Events", "Search events"], ["learning", "/account/learning", "Library", "Search your library"],
+    ["library", "/account/resources", "Library", "Search resources"], ["communities", "/account/communities", "Connect", "Search communities"]] as const) {
     await page.goto(path);
     await expect(page.locator("[data-free-phone-header] [data-phone-destination]")).toHaveText(title);
     await expect(page.getByRole("searchbox", { name: search })).toBeVisible();

@@ -118,7 +118,7 @@ test("Saved pins: filter, search, link, rollback on failed unpin, and unpin", as
   await expect(rows).toHaveCount(1);
   await expect(screen.getByRole("heading", { name: "Prayers · 1" }).filter({ visible: true })).toBeVisible();
   // The notes link belongs to All only.
-  await expect(screen.getByRole("link", { name: "Your notes" })).toHaveCount(0);
+  await expect(screen.getByRole("link", { name: "Notes", exact: true })).toHaveCount(0);
   await chips.getByRole("button", { name: "All" }).click();
   await screen.locator("[data-desktop-search]").getByRole("searchbox").fill("mentor");
   await expect(rows).toHaveCount(1);

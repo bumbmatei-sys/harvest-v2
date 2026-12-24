@@ -20,6 +20,7 @@ import { initials, noPhoto } from "./no-photo";
 import { CourseBackButton, CourseShareButton } from "./share-button";
 
 const card = "bg-card shadow-soft rounded-2xl";
+const ministryLink = "rounded-sm outline-none underline-offset-4 hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50";
 
 function Picture({ src, seed, className, cover }: { src: string | null; /** The course's address: it picks the landscape shown without a photo. */ seed: string; className: string; /** The course's own cover. */ cover?: boolean }) {
   return <div className={`relative overflow-hidden bg-muted ${className}`}>
@@ -58,6 +59,8 @@ export async function CoursePage({ slug, landing, lessons, hasCover, price, more
     ...(videos && videos < lessons.length ? [t("checkVideosTexts")] : videos ? [t("checkVideos")] : lessons.length ? [t("checkTexts")] : []),
     t("checkNotes"), t("checkDevices"),
   ];
+  // The ministry's own page, where it has a public one; with or without a teacher.
+  const ministryHref = landing.author ? `/creators/${landing.author.tenantId}` : null;
   const intro = landing.subtitle || landing.summary;
   const about = landing.about;
   const hasAbout = Boolean(about.heading || about.body || about.photo);
@@ -76,10 +79,11 @@ export async function CoursePage({ slug, landing, lessons, hasCover, price, more
         <header className="space-y-3">
           <div className="hidden items-center gap-3 lg:flex">
             <Avatar aria-hidden="true" className="size-11"><AvatarFallback className={noPhoto}>{initials(landing.host)}</AvatarFallback></Avatar>
-            <div><p className="text-sm font-semibold">{landing.host}</p><p className="text-xs text-muted-foreground">{t("course")}</p></div>
+            <div><p className="text-sm font-semibold">{ministryHref ? <Link href={ministryHref} prefetch={false} className={ministryLink}>{landing.host}</Link> : landing.host}</p><p className="text-xs text-muted-foreground">{t("course")}</p></div>
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-balance break-words lg:text-4xl">{landing.title}</h1>
-          <p className="text-muted-foreground lg:hidden" data-course-by="">{t("byMinistry", { name: landing.host })}</p>
+          <p className="text-muted-foreground lg:hidden" data-course-by="">{ministryHref
+            ? <Link href={ministryHref} prefetch={false} className={`-my-2.5 inline-flex min-h-11 items-center ${ministryLink}`}>{t("byMinistry", { name: landing.host })}</Link> : t("byMinistry", { name: landing.host })}</p>
           {rating !== null && <div className="hidden items-center gap-2 text-sm text-muted-foreground lg:flex"><Stars value={rating} />{l("meta.ratingLine", { average: rating.toFixed(1), count: landing.rating.count })}</div>}
           {facts.length > 0 && <ul className="flex gap-3 lg:hidden" data-course-facts="">
             {facts.map((fact) => <li key={fact.label} className={`${card} min-w-0 flex-1 px-2 py-3 text-center`}><span className="block text-lg font-semibold tabular-nums">{fact.value}</span><span className="block text-xs text-muted-foreground">{fact.label}</span></li>)}

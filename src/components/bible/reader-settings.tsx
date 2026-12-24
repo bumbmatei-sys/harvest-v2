@@ -2,7 +2,7 @@
 "use client";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Settings } from "lucide-react";
+import { Settings, X } from "lucide-react";
 import { frame, SelectedCheck, tile } from "@/components/appearance-picker";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -33,8 +33,14 @@ export function ReaderSettingsSheet({ open, onOpenChange, settings, onChange }: 
   const t = useTranslations("Bible");
   const group = "grid w-full grid-cols-3", item = "min-h-11";
   return <Sheet open={open} onOpenChange={onOpenChange}>
-    <SheetContent side="bottom" aria-describedby={undefined} data-reader-settings="" className="max-h-[88dvh] overflow-y-auto pb-[max(1rem,env(safe-area-inset-bottom))] lg:mx-auto lg:max-w-xl lg:rounded-t-2xl">
-      <SheetHeader className="pb-1"><SheetTitle>{t("fontsAndSettings")}</SheetTitle></SheetHeader>
+    <SheetContent side="bottom" showCloseButton={false} aria-describedby={undefined} data-reader-settings="" className="max-h-[88dvh] overflow-y-auto pb-[max(1rem,env(safe-area-inset-bottom))] lg:mx-auto lg:max-w-xl lg:rounded-t-2xl">
+      <SheetHeader className="grid grid-cols-[44px_1fr_44px] items-center gap-2 px-4 pt-3 pb-2">
+        <span aria-hidden="true" />
+        <SheetTitle className="truncate text-center text-[17px] font-[650] tracking-[-0.4px]">{t("fontsAndSettings")}</SheetTitle>
+        <button type="button" className="grid size-11 place-items-center" aria-label={t("close")} data-sheet-dismiss="" onClick={() => onOpenChange(false)}>
+          <span className="grid size-[34px] place-items-center rounded-full bg-[var(--hv-close,var(--muted))]"><X className="size-5 stroke-[1.75]" aria-hidden="true" /></span>
+        </button>
+      </SheetHeader>
       <div className="flex flex-col gap-5 px-4 pb-2">
         <div className="grid grid-cols-2 gap-2" role="group" aria-label={t("textSize")}>
           <Button type="button" variant="outline" className="h-12 rounded-xl text-sm" aria-label={t("smaller")} disabled={settings.fontSize <= FONT_SIZE.min} onClick={() => onChange({ fontSize: stepFontSize(settings.fontSize, -1) })} data-size-down="">{t("sizeGlyph")}</Button>

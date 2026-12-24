@@ -3,6 +3,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getFormatter, getTranslations } from "next-intl/server";
+import { getWorkspace } from "@/server/workspaces";
+import type { DateTimeFormatOptions } from "next-intl";
+import { takesPlace } from "@/lib/reader-zone";
+import { timeZoneOrDefault } from "@/lib/time-zone";
+import { readerZone } from "@/server/reader-zone";
 import { ArrowLeft, Eye, Info, MonitorPlay, QrCode } from "lucide-react";
 import { getDb } from "@/db/client";
 import { listConnectLinks, type ConnectLink } from "@/server/connect-links";
@@ -41,13 +46,17 @@ export default async function ConnectLinksPage({ params }: { params: Promise<{ t
   const format = await getFormatter(), permissions = data.permissions;
   const root = `/workspaces/${tenantId}/campaigns/${campaignId}/connect`, api = `/api/workspaces/${tenantId}/campaigns/${campaignId}/connect/links`;
   const active = data.links.filter((link) => link.status !== "archived"), archived = data.links.filter((link) => link.status === "archived");
-  const date = (value: Date) => format.dateTime(value, { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const workspace = await getWorkspace(getDb(), session.user.id, tenantId), zone = await readerZone();
+  const date = (value: Date) => format.dateTime(value, takesPlace(value, timeZoneOrDefault(workspace.timeZone), zone) as DateTimeFormatOptions);
 
   function row(link: ConnectLink) {
     const view = linkView(link), name = link.label ?? t("untitled");
     const checks = [
       { key: "checkCampaign" as const, state: "pass" as const },
-      link.formVersionId ? { key: "checkForm" as const, state: link.formStatus === "published" ? "pass" as const : "fail" as const } : { key: "checkNoForm" as const, state: "info" as const },
+      !link.formVersionId ? { key: "checkNoForm" as const, state: "info" as const }
+        : link.formStatus !== "draft" ? { key: "checkForm" as const, state: link.formStatus === "published" ? "pass" as const : "fail" as const }
+        : syntheticIntakeEnabled() ? { key: "checkFormDraft" as const, state: "fail" as const, href: `${root}/forms?form=${link.formVersionId}` }
+        : { key: "checkFormOff" as const, state: "fail" as const },
       link.publicTitle ? { key: "checkTitle" as const, state: "pass" as const } : { key: "checkNoTitle" as const, state: "info" as const },
       { key: "checkResponses" as const, state: "info" as const },
     ];
@@ -65,7 +74,7 @@ export default async function ConnectLinksPage({ params }: { params: Promise<{ t
           {link.publicTitle && <p className="break-words text-sm">{t("publicTitleLine", { title: link.publicTitle })}</p>}
           <div><p className="mb-1 text-xs text-muted-foreground">{t("shortUrl")}</p>{link.status !== "archived" && <CopyLink value={view.urls.short} display={view.urls.shortDisplay} />}{link.status === "archived" && <code className="break-all font-mono text-sm text-muted-foreground line-through">{view.urls.shortDisplay}</code>}</div>
           <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
-            <li>{link.formVersionId ? (link.formStatus === "retired" ? t("formRetired", { version: link.formVersion ?? 0 }) : t("formLine", { name: link.formName ?? "", version: link.formVersion ?? 0 })) : t("noForm")}</li>
+            <li>{link.formVersionId ? (link.formStatus === "retired" ? t("formRetired", { version: link.formVersion ?? 0 }) : link.formStatus === "draft" ? t("formDraftOption", { name: link.formName ?? "" }) : t("formLine", { name: link.formName ?? "", version: link.formVersion ?? 0 })) : t("noForm")}</li>
             <li>{t("locales.en")}</li>
             <li>{link.expiresAt ? t("expires", { date: date(link.expiresAt) }) : t("noExpiry")}</li>
             <li>{t("rotations", { count: link.codeGeneration - 1 })}</li>
@@ -94,7 +103,7 @@ export default async function ConnectLinksPage({ params }: { params: Promise<{ t
         <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
         <p className="text-sm text-muted-foreground">{t("description")}</p>
       </div>
-      <div className="flex flex-wrap gap-2">{permissions.publish && syntheticIntakeEnabled() && <Button asChild variant="outline" className="min-h-11"><Link href={`${root}/forms`}>{intakeT("settingsLink")}</Link></Button>}{data.permissions.manage && <CreateLinkDialog endpoint={api} formVersions={data.formVersions} />}</div>
+      <div className="flex flex-wrap gap-2">{permissions.publish && syntheticIntakeEnabled() && <Button asChild variant="outline" className="min-h-11"><Link href={`${root}/forms`}>{intakeT("settingsLink")}</Link></Button>}{data.permissions.manage && <CreateLinkDialog endpoint={api} formVersions={data.formVersions} canNewForm={permissions.publish} />}</div>
     </div>
     <Alert><Info aria-hidden="true" /><AlertDescription>{syntheticIntakeEnabled()?intakeT("adminNotice"):t("responsesNotice")}</AlertDescription></Alert>
     {!data.permissions.publish && <p className="text-sm text-muted-foreground">{t("viewerNote")}</p>}

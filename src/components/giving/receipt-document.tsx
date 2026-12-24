@@ -2,6 +2,7 @@
 "use client";
 import Link from "next/link";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { printableDay } from "@/lib/calendar-day";
 import {
   ChevronLeft,
   Download,
@@ -11,6 +12,9 @@ import {
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { NextStep } from "@/components/next-step/next-step";
+import type { NextStepAction } from "@/lib/next-step";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ReceiptDonorCard } from "./receipt-donor-card";
 import {
@@ -35,17 +39,17 @@ export type ReceiptSection = { number: string; currency: string; totalCents: str
  * date, the ministry's name and address, method and reference) beside the summary card (one total per currency), then the lines table and the donor
  * card, then the ministry's message and editable footer. Print hides everything but the document (globals.css `[data-print-document]`).
  */
-export function ReceiptDocument({ kind, title, date, ministry, donorName, sections, message, footer, pdfHref, back, footerHref, names }: {
+export function ReceiptDocument({ kind, title, date, ministry, donorName, sections, message, footer, pdfHref, back, footerHref, names, next }: {
   kind: "receipt" | "statement"; title: string; date: string | null; ministry: ReceiptMinistry; donorName: string | null; sections: ReceiptSection[];
   message: string; footer: string; pdfHref: string; back: { href: string; label: string }; footerHref: string | null;
-  names: GivingNames;
+  names: GivingNames; /** What usually follows this gift. On a phone these, Print and the footer sit in the round menu. */ next?: { tenantId: string; actions: NextStepAction[] };
 }) {
   const t = useTranslations("ManualGiving"), format = useFormatter(), locale = useLocale();
   const destination = (entry: GivingEntry) => givingDestination(entry, names) ?? t("general");
   const lines = sections.flatMap((section) => section.entries);
   const gift = kind === "receipt" ? lines[0] : null;
   const itemCount = lines.filter((entry) => entry.kind === "gift").length;
-  const day = (value: string) => format.dateTime(dayDate(value), { dateStyle: "medium" });
+  const day = (value: string) => format.dateTime(printableDay(dayDate(value)), { dateStyle: "medium" });
   const label = (entry: GivingEntry) => entry.kind === "reversal" ? (entry.reason === "refunded" ? t("receipt.refund") : t("receipt.reversal")) : destination(entry);
 
   return (
@@ -56,14 +60,18 @@ export function ReceiptDocument({ kind, title, date, ministry, donorName, sectio
             <ChevronLeft />
           </Link>
         </Button>
-        <div className="flex flex-wrap gap-2 max-lg:w-full max-lg:[&>*]:min-h-11 max-lg:[&>*]:flex-1">
-          {footerHref && <Button asChild variant="ghost">
+        <div className="flex flex-wrap gap-2 max-lg:w-full max-lg:[&>*]:min-h-11 max-lg:[&>*]:flex-auto">
+          {next && <NextStep tenantId={next.tenantId} actions={next.actions} phone={{ more: <>
+            {footerHref && <DropdownMenuItem asChild className="min-h-11"><Link href={footerHref}><Pencil aria-hidden="true" />{t("receipt.editFooter")}</Link></DropdownMenuItem>}
+            <DropdownMenuItem className="min-h-11" onSelect={() => window.print()}><Printer aria-hidden="true" />{t("receipt.print")}</DropdownMenuItem>
+          </> }} />}
+          {footerHref && <Button asChild variant="ghost" className={next && "max-lg:hidden"}>
             <Link href={footerHref}>
               <Pencil />
               {t("receipt.editFooter")}
             </Link>
           </Button>}
-          <Button variant="outline" type="button" onClick={() => window.print()}>
+          <Button variant="outline" type="button" className={next && "max-lg:hidden"} onClick={() => window.print()}>
             <Printer />
             {t("receipt.print")}
           </Button>
@@ -76,7 +84,7 @@ export function ReceiptDocument({ kind, title, date, ministry, donorName, sectio
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2 lg:gap-6">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:gap-6">
         <Card>
           <CardHeader>
             <CardTitle><h1 className="text-base font-semibold" data-phone-heading={kind === "receipt" ? t("receipt.title") : t("receipt.statementTitle", { year: title })}>{kind === "receipt" ? t("receipt.number", { number: title }) : t("receipt.statementTitle", { year: title })}</h1></CardTitle>
@@ -156,6 +164,7 @@ export function ReceiptDocument({ kind, title, date, ministry, donorName, sectio
                         {/* A phone keeps the gift and its amount; the date and status sit under the name. */}
                         <span className="text-muted-foreground text-xs sm:hidden">{[day(item.date), item.kind === "reversal" ? null : item.reversed ? t("states.reversed") : t("states.recorded")].filter(Boolean).join(" · ")}</span>
                         {kind === "statement" && item.methodLabel && <span className="text-muted-foreground truncate text-xs">{item.methodLabel}</span>}
+                        {item.reversed && <span className="text-muted-foreground text-xs sm:hidden">{t("states.reversed")}</span>}
                       </div>
                     </TableCell>
                     <TableCell className="text-muted-foreground tabular-nums max-sm:hidden">

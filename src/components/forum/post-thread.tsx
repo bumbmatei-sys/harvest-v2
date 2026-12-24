@@ -1,7 +1,8 @@
 /** Derived from Shadcn UI Kit item social-media-post3 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (Community screens). Kit code; local changes: docs/ui-sources.md. */
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { Moment } from "@/components/reader-zone";
 import { PinIcon } from "lucide-react";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -30,7 +31,7 @@ export function PostThread({ slug, post, category, menu, meta, detail, footer, c
   detail: { body: ReactNode; likeDisabled: boolean; replyTarget?: string };
   /** The reply box, or why replying is closed. */ footer?: ReactNode;
   /** The replies (PostComments). */ children?: ReactNode }) {
-  const t = useTranslations("CommunityForum"), format = useFormatter();
+  const t = useTranslations("CommunityForum");
   const author = forumAuthorName(t, post.authorId, post.authorName), details = post.postDetails;
   return (
     <article aria-label={post.title} className="min-w-0">
@@ -52,7 +53,7 @@ export function PostThread({ slug, post, category, menu, meta, detail, footer, c
               </div>
               {details && <div className="text-muted-foreground text-xs"><PostDetailsByline slug={slug} details={details} /></div>}
               <p className="text-muted-foreground flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
-                <span>{format.dateTime(post.createdAt, { dateStyle: "full", timeStyle: "short" })}</span>
+                <span><Moment at={post.createdAt} options={{ dateStyle: "full", timeStyle: "short" }} /></span>
                 {post.pinned && <Badge variant="secondary" className="px-1.5 py-0"><PinIcon className="size-3" aria-hidden="true" />{t("pinned")}</Badge>}
                 {post.held && <Badge variant="outline" className="px-1.5 py-0">{t("awaitingReview")}</Badge>}
                 {post.harvestHidden && <HiddenByHarvest />}
@@ -125,7 +126,7 @@ export function PostComments({ count, children }: { count: number; children: Rea
 /** One reply: avatar, name and date, its like on the right, the text, then its badges and actions. */
 export function PostComment({ authorId, authorName, body, createdAt, like, badges, actions }: { authorId: string | null; authorName: string | null; body: string; createdAt: Date;
   like?: ReactNode; badges?: ReactNode; actions?: ReactNode }) {
-  const t = useTranslations("CommunityForum"), format = useFormatter(), name = forumAuthorName(t, authorId, authorName);
+  const t = useTranslations("CommunityForum"), name = forumAuthorName(t, authorId, authorName);
   return (
     <li className="flex w-full gap-3">
       <Avatar>
@@ -136,7 +137,7 @@ export function PostComment({ authorId, authorName, body, createdAt, like, badge
           <div className="space-y-0.5">
             <p className="text-sm font-semibold">{name}</p>
             <p className="text-muted-foreground text-xs">
-              {format.dateTime(createdAt, { dateStyle: "medium", timeStyle: "short" })}
+              <Moment at={createdAt} options={{ dateStyle: "medium", timeStyle: "short" }} />
             </p>
           </div>
           <div className="flex items-center gap-2">

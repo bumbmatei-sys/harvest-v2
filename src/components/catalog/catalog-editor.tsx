@@ -41,6 +41,7 @@ import { SalesPageEditor, type SalesLanding, type SalesReview } from "@/componen
 import type { ProgressSummary } from "@/lib/course-progress";
 import { useRequest } from "@/hooks/use-request";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
+import { useUnsavedWords } from "@/lib/unsaved-words";
 import {
   addressFollowsTitle, blankForm, draftPayload, editorCoverSrc, editorSteps, formFromItem, nextAddress, problems, publicPath, publishChecklist, sameForm, stateTone, stepOfCheck, validOutline,
   type CatalogFile, type CatalogForm, type CourseStructure, type LessonForm, type CatalogItem, type CatalogKind, type CatalogState, type EditorStepId,
@@ -79,6 +80,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const [archiving, setArchiving] = useState(false), [shelfBusy, setShelfBusy] = useState<string | null>(null), [accessOpen, setAccessOpen] = useState(false);
   const dirty = !sameForm(form, saved);
   const { destination, setDestination, leave } = useUnsavedChangesGuard(dirty || busy);
+  useUnsavedWords(dirty);
   const state: CatalogState = item?.state ?? "draft", editable = writable && state !== "archived";
   // A saved course or product on a phone is edited in the shared builder, which saves as you go (drafts only; a published one is changed after Unpublish, as before).
   const phone = useMediaQuery("(max-width: 1023.98px)"), builder = phone && item !== null;
@@ -296,6 +298,8 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
           </CardContent></Card>
         {/* The figures about communities only once one is chosen. */}
         {shownIds.length > 0 && <AccessStats stats={accessStats} ofLabel={(limit) => t("access.of", { limit })} shareLabel={(percent) => t("access.share", { percent })} />}
+        {/* The figures about communities only once one is chosen. */}
+        {shownIds.length > 0 && <AccessStats stats={accessStats} ofLabel={(limit) => t("access.of", { limit })} shareLabel={(percent) => t("access.share", { percent })} />}
         <AccessDialog open={accessOpen} onOpenChange={setAccessOpen} value={choiceOf(form.visibility)} canDraft={editable && state === "published"} disabled={!editable}
           communities={communities.map((community) => ({ ...community, members: memberCounts[community.id] }))} linked={new Set(shelves)} busy={shelfBusy}
           shelvesReady={state === "published" && !!item} linkReady={state === "published" && !!item && form.visibility !== "hidden"} link={shareLink}
@@ -358,7 +362,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
       setStructure={setStructure} onOpenLesson={setOpenLesson} onVideoLesson={(key) => setVideoLessons((keys) => new Set(keys).add(key))}
       structure={kind === "course" ? <LessonListEditor structureOnly value={form} onChange={setStructure} onLabels={(next) => set("labels", next)} disabled={!editable} problems={attempted} tenantId={tenantId} files={files} onFiles={setFiles} /> : undefined}
       linked={kind === "course" ? <LinkedRecords tenantId={tenantId} record={{ kind: "course", id: item.id }} /> : undefined}
-      progress={kind === "course" && progress ? <ProgressSummaryCard summary={progress} bare /> : undefined} item={item} form={form} files={files} editable={editable} dirty={dirty} savedNote={saveNote} busy={busy} backHref={listHref} status={status} alerts={alerts}
+      progress={kind === "course" && progress && state === "published" ? <ProgressSummaryCard summary={progress} bare /> : undefined} item={item} form={form} files={files} editable={editable} dirty={dirty} savedNote={saveNote} busy={busy} backHref={listHref} status={status} alerts={alerts}
       accessLabel={t(`access.short.${choiceOf(form.visibility)}`)} shareLink={shareLink}
       problems={[
         ...checklist.filter((check) => !check.done).map((check) => ({ key: check.id, text: t(`checks.${check.id}`), ...(stepOfCheck(check.id) === "details" ? { section: "details" }

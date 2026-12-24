@@ -34,14 +34,16 @@ import { ChatChannelsEditor, type ChatSettings } from "@/components/communities/
 import { ForumCategoriesEditor, type ForumCategory } from "@/components/communities/forum-categories-editor";
 import { CommunityInvites, type CommunityInvite } from "@/components/communities/community-invites";
 import { CommunityShelfEditor, type ShelfOption } from "@/components/communities/community-shelf-editor";
-import { CommunityLiveStep, type LiveStepEvent } from "@/components/communities/live/community-live-step";
 import { EventCoverPicker, type CoverChange } from "@/components/events/event-cover-picker";
 import { useEventCoverUrl } from "@/components/events/use-event-cover-url";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { MemberInviteSetting } from "@/components/communities/member-invite-setting";
 import { SupportAccessSwitch } from "@/components/communities/support-access-switch";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SearchableSelect } from "@/components/searchable-select";
+import { NameSheet } from "@/components/quick-create/name-sheet";
+import { forumLimits } from "@/lib/forum";
+import { cn } from "@/lib/utils";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { QuestionFields } from "@/components/forms/question-fields";
 import { QuestionListEditor } from "@/components/forms/question-list-editor";
@@ -88,10 +90,13 @@ export function CommunityEditor({ initial, members, invites, applications, categ
   /** C13/C16: the Classroom and Products step (free catalogue gate); absent, the step stays "Coming soon". */
   shelf?: { tenantId: string; items: ShelfOption[]; writable: boolean } | null;
   /** Community Live L2: the community's streams while the Live gate is on; absent, the Live step is left out. */
-  live?: { events: LiveStepEvent[]; writable: boolean; notesTenant?: string | null } | null; endpoint: string; listHref: string; host: string; writable: boolean;
+  live?: { /** The ministry's Livestream page, where streams are set up. */ href: string } | null; endpoint: string; listHref: string; host: string; writable: boolean;
   /** The ministry id when unified Discover is open (non-production gate): the opt-in becomes the shared List in Discover card. Absent, the original checkbox stays. */
   discoverTenant?: string; discoverListing?: OwnListing }) {
   const t = useTranslations("CommunityEditor"), screens = useTranslations("CommunityScreens"), request = useCrmRequest();
+  // Categories made from the intro picker, until the server list includes them.
+  const [madeCategories, setMadeCategories] = useState<ForumCategory[]>([]), [newCategory, setNewCategory] = useState<string | null>(null);
+  const allCategories = [...categories, ...madeCategories.filter((made) => !categories.some((c) => c.id === made.id))];
   const [data, setData] = useState(initial), [fields, setFields] = useState(() => fieldsOf(initial));
   const [step, setStep] = useState<CommunityEditorStep>("basics");
   // The address follows the title until the owner edits it by hand; a published address never changes here.
@@ -135,6 +140,12 @@ export function CommunityEditor({ initial, members, invites, applications, categ
   const set = <K extends keyof Fields>(key: K, value: Fields[K]) => { setNotice(""); setFields((previous) => ({ ...previous, [key]: value })); };
 
   function fail(result: { status: number; error: string }) { setConflict(result.status === 409); setError(result.error); }
+  async function createCategory(name: string) {
+    const result = await request<ForumCategory>(`${endpoint}/categories`, { method: "POST", body: { name, emoji: null, hostsOnly: false } });
+    if (!result.ok) return result.error;
+    setMadeCategories((list) => [...list, result.data]);
+    set("introCategoryId", result.data.id);
+  }
   async function save(): Promise<EditableCommunity | null> {
     if (!dirty) return data;
     const changes = Object.fromEntries((Object.keys(fields) as (keyof Fields)[]).filter((key) => !equal(fields[key], data[key]))
@@ -248,7 +259,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
                 <RadioGroupItem id={`community-forum-posting-${value}`} value={value} />{t(`forumPostingValues.${value}`)}</Label>)}
             </RadioGroup></FormSection>
         </CardContent></Card>
-        <ForumCategoriesEditor endpoint={endpoint} initial={categories} writable={writable} title={t("forumCategories")} />
+        <ForumCategoriesEditor endpoint={endpoint} initial={allCategories} writable={writable} title={t("forumCategories")} />
         <Card><CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3"><CardTitle><h3 className="text-base font-semibold">{t("chatChannels")}</h3></CardTitle>
           {!chat && <Badge variant="secondary">{t("comingSoon")}</Badge>}</CardHeader>
           {chat && <CardContent><ChatChannelsEditor slug={data.slug} initial={chat} members={members} /></CardContent>}</Card>
@@ -264,10 +275,12 @@ export function CommunityEditor({ initial, members, invites, applications, categ
           <Field><FieldLabel htmlFor="community-welcome">{t("welcomeMessage")}</FieldLabel>
             <Textarea id="community-welcome" rows={3} value={fields.welcomeMessage ?? ""} maxLength={1000} disabled={!writable} onChange={(e) => set("welcomeMessage", e.target.value)} /></Field>
           <Field><FieldLabel htmlFor="community-intro-category">{t("introCategory")}</FieldLabel>
-            <Select value={fields.introCategoryId ?? "none"} disabled={!writable} onValueChange={(value) => set("introCategoryId", value === "none" ? null : value)}>
-              <SelectTrigger id="community-intro-category" className="min-h-11 w-full sm:w-72"><SelectValue /></SelectTrigger>
-              <SelectContent><SelectItem value="none">{t("noIntroCategory")}</SelectItem>{categories.map((c) => <SelectItem key={c.id} value={c.id}>{c.emoji ? `${c.emoji} ` : ""}{c.name}</SelectItem>)}</SelectContent>
-            </Select></Field>
+            <SearchableSelect id="community-intro-category" className={cn("w-full sm:w-72 lg:min-h-11", !writable && "pointer-events-none opacity-50")} value={fields.introCategoryId ?? undefined}
+              onChange={(value) => set("introCategoryId", value ?? null)} options={allCategories.map((c) => ({ value: c.id, label: c.emoji ? `${c.emoji} ${c.name}` : c.name }))}
+              allLabel={t("noIntroCategory")} placeholder={t("noIntroCategory")} searchLabel={t("searchCategories")} emptyLabel={t("noCategoryMatch")}
+              createNew={writable ? { label: t("newCategory"), onSelect: (name) => setNewCategory(name) } : undefined} />
+            <NameSheet open={newCategory !== null} onOpenChange={(open) => !open && setNewCategory(null)} title={t("newCategory")} label={t("categoryName")}
+              initial={newCategory ?? ""} maxLength={forumLimits.categoryName} submitLabel={t("createCategory")} onSubmit={createCategory} /></Field>
         </CardContent></Card>}
       {step === "people" && !writable && <p className="text-sm text-muted-foreground">{t("membersManagersOnly")}</p>}
       {step === "people" && writable && <div className="space-y-4">
@@ -278,7 +291,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
         <CommunityInvites endpoint={endpoint} initial={invites} />
         {applications && (fields.allowApply || applications.applications.length > 0) && <CommunityApplications endpoint={endpoint} initial={applications} />}
       </div>}
-      {step === "live" && live && <CommunityLiveStep slug={data.slug} initial={live.events} writable={live.writable} notesTenant={live.notesTenant ?? null} />}
+      {step === "live" && live && <Button asChild variant="outline" className="min-h-11"><Link href={live.href} prefetch={false}><Radio aria-hidden="true" />{t("openLivestream")}</Link></Button>}
       {step === "products" && shelf && <CommunityShelfEditor tenantId={shelf.tenantId} communityId={data.id} initial={shelf.items} writable={shelf.writable} />}
       {step === "publish" && <ul className="space-y-2" aria-label={t("checklist")}>
         {checklist.map((item) => <li key={item.key} className="flex min-h-11 items-center gap-3 rounded-md border px-3">

@@ -11,12 +11,15 @@ const exported = {
     blog_posts: "created_by",
     // The project links the account made (0295).
     campaign_links: "created_by",
+    // Project reports the account started or finished (0331).
+    campaign_reports: "created_by finished_by",
     catalog_enrolments: "user_id",
     catalog_notes: "user_id",
     personal_notes: "user_id",
     personal_bible_saved: "user_id",
     personal_pins: "user_id",
     personal_reading_plans: "user_id",
+    personal_saved_plans: "user_id",
     minister_profiles: "user_id",
     workspace_authors: "user_id",
     public_addresses: "user_id",
@@ -53,6 +56,10 @@ const exported = {
     office_browser_settings: "user_id",
     home_layouts: "user_id",
     home_pins: "user_id",
+    event_notices: "recipient_user_id",
+    notification_mutes: "user_id",
+    services: "created_by",
+    service_orders: "created_by",
     community_points_hidden_members: "user_id",
     community_posts: "author_id",
     community_support_threads: "assigned_to member_id",
@@ -181,6 +188,7 @@ const reviewedNotExported = {
     entitlements: "granted_by revoked_by",
     event_files: "uploader_id",
     community_picture_files: "uploader_id",
+    reading_plan_cover_files: "uploader_id",
     events: "created_by",
     form_versions: "created_by published_by",
     forms: "created_by",
@@ -339,6 +347,7 @@ const tablesWithoutClassifiedUserColumns = [
   "verifications",
   // People, consent and ministry records.
   "ads_leads",
+  "campaign_report_money",
   "bio_messages",
   // The plan of a ministry: no person is named (the owner who last changed it is in ministry_plan_changes).
   "ministry_plans",
@@ -447,7 +456,11 @@ const tablesWithoutClassifiedUserColumns = [
   "community_daily_counts",
   "community_email_feedback_grants",
   "community_event_links",
+  // Where a draft came from (record ids and a fingerprint); no person.
+  "linked_drafts",
   "event_public_pages",
+  // The rule of a repeating event (how often, until when); no person.
+  "event_series",
   "community_event_replays",
   "community_harvest_report_quotas",
   "community_live_donation_links",
@@ -491,6 +504,7 @@ const tablesWithoutClassifiedUserColumns = [
   "social_inbox_item_labels",
   "social_inbox_labels",
   "social_post_media_grants",
+  "service_parts",
   "volunteer_roles",
   "volunteer_roster_grants",
   "volunteer_slots",

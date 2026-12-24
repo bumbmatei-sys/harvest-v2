@@ -53,7 +53,7 @@ async function claimFollowUp(guest: Page, email: string, shortCode: string) {
   await guest.getByRole("button", { name: "Continue securely" }).click();
   await guest.getByRole("button", { name: "Confirm this request for my account" }).click();
   await guest.getByRole("button", { name: "Skip", exact: true }).click(); await expect(guest).toHaveURL(/\/account\/welcome\?from=%2Fc%2F/);
-  await expect(guest.getByRole("heading", { name: "Welcome to Harvest" })).toBeVisible();
+  await expect(guest.getByRole("heading", { name: "Home", exact: true, level: 1 })).toBeVisible();
 }
 
 type Contact = { id: string; name: string; sourceKinds: string[] };

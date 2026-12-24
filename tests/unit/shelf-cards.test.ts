@@ -4,6 +4,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it, vi } from "vitest";
 import messages from "../../messages/en.json";
 import { CardPrice } from "../../src/components/catalog/card-price";
+import { Price } from "../../src/components/communities/phone/products";
 import { ShelfAction } from "../../src/components/communities/shelf-action";
 import { openCardPrice, type LandingPrice } from "../../src/lib/catalog-landing";
 import type { ShelfItem } from "../../src/server/community-shelf";
@@ -24,6 +25,14 @@ describe("a community's shelf cards while selling is closed", () => {
     expect(card(item(euro))).toContain(">Not open yet<");
     expect(card(item(euro))).not.toMatch(/Free|49/);
     expect(card(item(euro, true))).toBe("");
+  });
+  it("says the same on the phone's cards: no price line for someone who has it", () => {
+    const phone = (one: ShelfItem) => draw(createElement(Price, { item: one }));
+    expect(phone(item(euro))).toContain(">Not open yet<");
+    expect(phone(item(euro))).not.toMatch(/49/);
+    expect(phone(item(euro, true))).toBe("");
+    expect(phone(item(null))).not.toContain("Not open yet");
+    expect(phone(item(null, true))).not.toContain("Not open yet");
   });
   it("offers to start or get only what is free, and goes on for someone who has it", () => {
     for (const kind of ["course", "download"] as const) {

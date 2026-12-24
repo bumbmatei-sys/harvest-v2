@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
+import { useMoment } from "@/components/reader-zone";
 import { Flag, History, Hourglass, MoreHorizontal, Scale, Search, Users, type LucideIcon } from "lucide-react";
 import { useCrmRequest } from "@/components/crm/request";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -31,7 +32,7 @@ type Props = { slug: string; me: string; role: string; queue: QueueItem[]; held:
 
 /** C12a: the hosts' moderation page. Studio Admin style: tabs, tables, a review sheet and row menus. */
 export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members, history, appeals }: Props) {
-  const t = useTranslations("Moderation"), ks = useTranslations("CommunityScreens.moderation"), format = useFormatter(), request = useCrmRequest(), router = useRouter();
+  const t = useTranslations("Moderation"), ks = useTranslations("CommunityScreens.moderation"), format = useFormatter(), moment = useMoment(), request = useCrmRequest(), router = useRouter();
   const [heldSource, setHeldSource] = useState("forum");
   const [tab, setTab] = useState("reports"), [reviewing, setReviewing] = useState<string | null>(null), [search, setSearch] = useState("");
   const [banning, setBanning] = useState<ModerationMember | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
@@ -103,7 +104,7 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
     name: <span className="flex min-w-0 items-center gap-3"><Avatar><AvatarFallback aria-hidden="true">{memberInitials(m.name)}</AvatarFallback></Avatar><span className="min-w-0 break-words font-medium">{name}</span></span>,
     role: t(`roles.${m.role}` as "roles.member"),
     status: m.status === "banned" ? <Badge variant="destructive">{t("banned")}</Badge>
-      : m.mutedUntil ? <Badge variant="secondary" className="h-auto whitespace-normal">{t("mutedUntil", { date: format.dateTime(new Date(m.mutedUntil), { dateStyle: "medium", timeStyle: "short" }) })}</Badge>
+      : m.mutedUntil ? <Badge variant="secondary" className="h-auto whitespace-normal">{t("mutedUntil", { date: moment(new Date(m.mutedUntil), { dateStyle: "medium", timeStyle: "short" }) })}</Badge>
       : <Badge variant="outline">{t("active")}</Badge>,
     warnings: <span className="tabular-nums">{m.warnings}</span>,
     actions: (allowed || canUnban) ? <DropdownMenu><DropdownMenuTrigger asChild>
@@ -132,7 +133,7 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
   const historyColumns: DataTableColumn[] = [{ id: "date", header: t("date"), className: "whitespace-normal" }, { id: "host", header: t("host"), className: "whitespace-normal" },
     { id: "action", header: t("action"), card: "title", className: "whitespace-normal" }, { id: "subject", header: t("subject"), className: "whitespace-normal" }];
   const historyRows: DataTableRow[] = history.map((h) => ({ id: h.id, label: t(`history.${h.action}` as "history.ban", { days: Number(h.detail.days ?? 0) }), cells: {
-    date: format.dateTime(new Date(h.createdAt), { dateStyle: "medium", timeStyle: "short" }), host: h.actorName === null ? t("formerMember") : h.actorName.trim() || t("unnamed"),
+    date: moment(new Date(h.createdAt), { dateStyle: "medium", timeStyle: "short" }), host: h.actorName === null ? t("formerMember") : h.actorName.trim() || t("unnamed"),
     action: t(`history.${h.action}` as "history.ban", { days: Number(h.detail.days ?? 0) }),
     subject: t("subjectWithType", { name: h.subjectName?.trim() || t("unnamed"), type: t(`targets.${h.targetType}` as "targets.post") }),
   } }));

@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -15,6 +16,7 @@ import { runCommunityEmail, unsubscribeByToken, withWorkerLock } from "../../src
 import { COMMUNITY_EMAIL_LIVE_DELIVERY, sendLiveCommunityEmail, testMailboxSender, type CommunityMail } from "../../src/server/community-email-sender";
 import { verifyUnsubscribe } from "../../src/lib/community-email-token";
 import { acceptCommunityEmailFeedback, communityEmailFeedback, communityEmailSuppressions, removeSoftCommunityEmailSuppression } from "../../src/server/community-email-feedback";
+import { callAs } from "../helpers/definer-call";
 
 // C15b worker: queues, renders, sends to a local test mailbox, records results, never double-sends, unsubscribes by token.
 let f: Awaited<ReturnType<typeof testDatabase>>, a: string, club: string, dir: string, mailbox: string;
@@ -227,4 +229,13 @@ it("verifies feedback, deduplicates events, and suppresses the exact send-time a
   const sent: CommunityMail[] = [];
   await runCommunityEmail(f.workerPool, async (mail) => { sent.push(mail); }, { origin, secret });
   expect(sent.map((mail) => mail.to)).toEqual(["w-one@example.invalid"]);
+});
+
+it("removing a soft suppression refuses another ministry's owner inside the database function", async () => {
+  const id = crypto.randomUUID();
+  await f.admin.query(`insert into community_email_suppressions(id, tenant_id, address_hash, masked_address, reason, blocked_at)
+    values ($1, $2, repeat('a', 64), 's***@example.invalid', 'soft_bounce', now())`, [id, a]);
+  const remove = sql`select public.community_email_remove_soft_suppression(${a}::uuid, ${id}::uuid) as removed`;
+  await expect(callAs(f.db, { user: "w-outsider", ministry: a }, remove)).rejects.toMatchObject({ cause: { code: "42501" } });
+  expect(await callAs(f.db, { user: "w-owner", ministry: a }, remove)).toEqual([{ removed: true }]);
 });

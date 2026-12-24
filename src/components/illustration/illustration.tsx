@@ -1,24 +1,20 @@
-import type { CSSProperties } from "react";
+import { useId, type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 import { illustrations, type IllustrationName } from "./illustrations";
 
 /**
- * Harvest's illustration system, drawn in code (founder exception, 11 Dec 2026; docs/ui-sources.md): thin round-capped lines in `--illustration-line`, one gold
- * accent shape in `--illustration-accent` and a soft round disc in `--illustration-backdrop`, so every picture follows the theme and Day/Night. Decorative only:
- * hidden from assistive technology. No hooks and no SVG ids, so it renders the same on the server, the client, in static markup and many times on one page.
+ * Harvest's illustration system, drawn in code (founder exception, 11 Dec 2026; style "option A", 23 Dec 2026): little pieces of the app itself on a softly coloured
+ * tile, colours from the `--pic-*` theme tokens so light and dark both follow. Decorative only: hidden from assistive technology, no movement. Ids are unique per use.
  */
 export const illustrationSizes = { sm: 64, md: 120, lg: 192 } as const;
 export type IllustrationSize = keyof typeof illustrationSizes;
-// Line width in grid units, so lines draw about 1.2px small, 1.5px at the default size and about 1.9px large.
-const strokeWidth: Record<IllustrationSize, number> = { sm: 2.2, md: 1.5, lg: 1.2 };
+// The part of the 160 by 150 reference grid that holds the tile and its shadows: the picture is a little wider than it is tall.
+const view = { x: 6, y: 14, width: 148, height: 128 };
 
 export function Illustration({ name, size = "md", className, style }: { name: IllustrationName; size?: IllustrationSize; className?: string; style?: CSSProperties }) {
-  const Art = illustrations[name], px = illustrationSizes[size];
-  return <svg viewBox="0 0 120 120" width={px} height={px} aria-hidden="true" role="presentation" focusable="false" data-illustration={name} data-size={size}
+  const Art = illustrations[name], height = illustrationSizes[size], id = `pic${useId().replace(/[^\w-]/g, "")}`;
+  return <svg viewBox={`${view.x} ${view.y} ${view.width} ${view.height}`} width={Math.round((height * view.width) / view.height)} height={height} aria-hidden="true" role="presentation" focusable="false" data-illustration={name} data-size={size}
     className={cn("shrink-0", className)} style={style}>
-    <circle cx="60" cy="60" r="52" style={{ fill: "var(--illustration-backdrop)" }} />
-    <g style={{ fill: "none", stroke: "var(--illustration-line)", strokeWidth: strokeWidth[size], strokeLinecap: "round", strokeLinejoin: "round" }}>
-      <Art />
-    </g>
+    <Art id={id} />
   </svg>;
 }

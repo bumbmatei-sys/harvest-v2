@@ -42,6 +42,7 @@ import { mapsHref } from "@/lib/maps-link";
 import type { RichDoc } from "@/lib/rich-text";
 import { videoEmbed } from "@/lib/video-embed";
 import { cn } from "@/lib/utils";
+import { useVisualViewport } from "@/hooks/use-visual-viewport";
 import { prefersReducedMotion } from "@/lib/motion";
 
 export type ComposerCategory = { id: string; name: string; emoji: string | null; hostsOnly: boolean };
@@ -57,20 +58,6 @@ const imageTypes = "image/jpeg,image/png,image/webp";
 type Panel = "location" | "feeling" | "people" | "attach" | "video" | "pick" | null;
 /** Where a feed-card shortcut opens the window: the composer, the photo chooser, the attach list or the event picker. */
 type Start = "compose" | "photo" | "attach" | "event";
-
-/** The window follows the visible viewport on phones, so the icon row stays just above the on-screen keyboard. */
-function useVisualViewport(active: boolean) {
-  const [box, setBox] = useState<{ height: number; top: number } | null>(null);
-  useEffect(() => {
-    const view = typeof window === "undefined" ? null : window.visualViewport;
-    if (!active || !view) return;
-    const update = () => setBox({ height: view.height, top: view.offsetTop });
-    update();
-    view.addEventListener("resize", update); view.addEventListener("scroll", update);
-    return () => { view.removeEventListener("resize", update); view.removeEventListener("scroll", update); };
-  }, [active]);
-  return box ? { "--composer-vh": `${box.height}px`, "--composer-top": `${box.top}px` } as CSSProperties : undefined;
-}
 
 /** The kit's "Create Post" window for the forum. New posts open from the card at the top of the feed; edits open from a post's menu (defaultOpen and onClose, no card). */
 export function PostComposer({ slug, categories, defaultCategory, initial, canModerate, author, defaultOpen = false, onClose, people = [], canLink = canModerate, phoneWrite = false, openOn }: { slug: string;
@@ -88,7 +75,8 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
   const [open, setOpen] = useState(defaultOpen && !openOn), [form, setForm] = useState(fresh), [busy, setBusy] = useState(false), [uploading, setUploading] = useState(false), [error, setError] = useState("");
   const [panel, setPanel] = useState<Panel>(null), [pickKind, setPickKind] = useState<ForumItemKind>("event"), [personQuery, setPersonQuery] = useState("");
   const photoInput = useRef<HTMLInputElement>(null), fileInput = useRef<HTMLInputElement>(null);
-  const viewport = useVisualViewport(open);
+  const box = useVisualViewport(open);
+  const viewport = box ? { "--composer-vh": `${box.height}px`, "--composer-top": `${box.top}px` } as CSSProperties : undefined;
   useEffect(() => {
     if (!defaultOpen || !openOn) return;
     const frame = requestAnimationFrame(() => { if (window.matchMedia("(min-width: 1024px)").matches === (openOn === "desktop")) setOpen(true); });

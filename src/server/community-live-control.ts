@@ -31,7 +31,7 @@ export type LiveControlEvent = {
 type LiveReportSummary = { commentId: string; rev: string; state: "visible" | "held" | "hidden"; count: number; reasons: string[]; firstReportedAt: string };
 type LiveControlRoom = {
   communityId: string; canManage: boolean; activeEvent: LiveControlEvent | null; selectedEvent: LiveControlEvent | null;
-  schedule: LiveControlEvent[]; queues: { heldCount: number; reportedCommentCount: number; held: LiveComment[]; reports: LiveReportSummary[] };
+  schedule: LiveControlEvent[]; queues: { prayerCount: number; heldCount: number; reportedCommentCount: number; held: LiveComment[]; reports: LiveReportSummary[] };
 };
 
 export function communityLiveControlEnabled(env: Record<string, string | undefined> = process.env) {

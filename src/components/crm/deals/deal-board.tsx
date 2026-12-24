@@ -14,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useCrmRequest } from "../request";
 import { StaleBadge, StageDot } from "./stage-badge";
 
-export type BoardStage = { id: string; name: string; kind: StageKind; probability: number | null; color: StageColor };
+export type BoardStage = { id: string; name: string; kind: StageKind; color: StageColor };
 export type BoardDeal = { id: string; name: string; stageId: string; amount: string | null; expectedCloseDate: string | null; companyName: string | null; contactName: string | null; version: number };
 
 /**
@@ -69,9 +69,7 @@ export function DealBoard({ tenantId, stages, deals, totals, writable, today }: 
   const columns: KanbanColumn[] = stages.map((stage) => {
     const cards = items.filter((item) => item.stageId === stage.id), loaded = deals.filter((item) => item.stageId === stage.id);
     const count = (totals[stage.id]?.count ?? 0) + cards.length - loaded.length;
-    const sum = (totals[stage.id]?.amount ?? 0) + cards.reduce((value, item) => value + Number(item.amount ?? 0), 0) - loaded.reduce((value, item) => value + Number(item.amount ?? 0), 0);
-    return { id: stage.id, title: stage.name, count, label: t("stageColumn", { stage: stage.name, count }), empty: t("noDealsInStage"), marker: <StageDot color={stage.color} />,
-      meta: <>{sum > 0 ? money(sum) : null}{stage.probability !== null && <span>{t("probabilityValue", { value: stage.probability })}</span>}</> };
+    return { id: stage.id, title: stage.name, count, label: t("stageColumn", { stage: stage.name, count }), empty: t("noDealsInStage"), marker: <StageDot color={stage.color} /> };
   });
   const cards = items.map((deal) => ({ ...deal, column: deal.stageId, label: t("dealCardLabel", { deal: deal.name, stage: stageOf(deal.stageId)?.name ?? "" }) }));
   return <div className="space-y-2">
