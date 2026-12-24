@@ -174,14 +174,16 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await expect(section(page, "Profile")).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("Escape");
 
-  // ---- The Planner's Social accounts button opens Connections --------------------------------------------------------------------------------
+  // ---- The Planner's ••• > Social accounts opens Connections ------------------------------------------------------------------------------------
   await page.goto(`${base}/social/planner`); await ready(page);
-  await page.getByRole("link", { name: "Social accounts", exact: true }).click();
+  await page.getByTestId("planner-header").getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Social accounts", exact: true }).click();
   await expect(dialog(page)).toBeVisible();
   await expect(page).toHaveURL(/social\/planner\?settings=connections/);
   await sectionReady(page, "Connections");
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toHaveCount(0);
+  await expect(page.getByRole("menu")).toHaveCount(0);
 
   // ---- Public sidebar: Social media, Newsletter, Website and Courses and products groups are live -------------------------------------------------------------------
   if (unifiedNavOn) {
