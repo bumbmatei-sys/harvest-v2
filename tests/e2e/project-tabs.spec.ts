@@ -20,6 +20,8 @@ async function member(browser: Browser, name: string) {
   const email = await signIn(page, `${name}-${randomUUID()}@example.test`);
   return { context, page, email };
 }
+/** "Tools" under the project's •••: a row of the phone's drawer, an item of the menu from 1024px. */
+const toolsEntry = (page: Page) => page.getByRole("button", { name: "Tools" }).or(page.getByRole("menuitem", { name: "Tools" }));
 async function colorMode(page: Page, mode: "light" | "dark") {
   await page.evaluate((value) => localStorage.setItem("harvest-color-mode", value), mode);
   await page.reload();
@@ -113,6 +115,14 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
         expect(Math.abs(second!.y - first!.y)).toBeLessThan(2);
       }
       await expect(page.locator("[data-project-milestones]")).toContainText("Launch weekend");
+      if (size.width >= 1024) {
+        // At 1024, four cards in a row, a long figure name wraps and is never cut.
+        await page.setViewportSize({ width: 1024, height: size.height });
+        const cut = await metrics.locator("p span").evaluateAll((spans) => spans.filter((span) => span.scrollWidth > span.clientWidth).map((span) => span.textContent));
+        expect(cut).toEqual([]);
+        await page.screenshot({ path: `${shots}/${name}-overview-1024.png`, fullPage: true });
+        await page.setViewportSize({ width: size.width, height: size.height });
+      }
       await clean(page);
       await page.screenshot({ path: `${shots}/${name}-overview.png`, fullPage: true });
 
@@ -123,6 +133,8 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
         await expect(panel).toBeVisible();
         await expect(page.locator("[data-project-panel=overview]")).toBeHidden();
         if (label === "Tasks") await expect(panel).toContainText("Plan the prayer walk");
+        // On a phone the board picker has its own row, so the board's name is not cut.
+        if (label === "Tasks" && size.width < 640) expect((await panel.locator("#campaign-board").boundingBox())!.width).toBeGreaterThan(size.width - 80);
         if (label === "Team") await expect(panel.locator("[data-team-member]")).toContainText("Prayer & Intercession · Leader");
         if (label === "Budget") { await expect(panel).toContainText("Planned"); await expect(panel).toContainText("$5,000"); await expect(panel).toContainText("$1,250"); await expect(panel.getByRole("button", { name: "Add expense" })).toBeVisible(); await expect(panel.locator("[data-budget-lines]")).toContainText("Budget remaining"); await expect(panel.getByRole("link", { name: "Record gift" })).toHaveAttribute("href", `${root}/giving/ledger?tab=budget&campaign=${campaign.id}&record=gift`); await expect(panel.getByRole("link", { name: "Record expense" })).toHaveAttribute("href", `${root}/giving/ledger?tab=budget&campaign=${campaign.id}&record=expense`); }
         await clean(page);
@@ -201,12 +213,12 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
     // The tools decide what the screen shows: an owner turns Budget off and back on from the header's menu; a member is not offered the choice.
     await plain.page.goto(url);
     await plain.page.getByRole("button", { name: "Project options" }).click();
-    await expect(plain.page.getByRole("button", { name: "Tools" })).toHaveCount(0);
+    await expect(toolsEntry(plain.page)).toHaveCount(0);
     await plain.page.keyboard.press("Escape");
     // A tool that already holds something cannot be hidden: the budget has lines, so its switch is locked and says why.
     await page.goto(url);
     await page.getByRole("button", { name: "Project options" }).click();
-    await page.getByRole("button", { name: "Tools" }).click();
+    await toolsEntry(page).click();
     const sheet = page.locator("[data-project-sheet]");
     await expect(sheet.getByRole("switch", { name: "Budget", exact: true })).toBeDisabled();
     await expect(sheet.getByText("Has data, stays shown").first()).toBeVisible();
@@ -228,7 +240,7 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
       const tabs = page.getByRole("tablist", { name: "Project sections" });
       const budgetTool = async (on: boolean) => {
         await page.getByRole("button", { name: "Project options" }).click();
-        await page.getByRole("button", { name: "Tools" }).click();
+        await toolsEntry(page).click();
         const toggle = sheet.getByRole("switch", { name: "Budget", exact: true });
         await expect(toggle).toHaveAttribute("aria-checked", String(!on));
         await toggle.click();

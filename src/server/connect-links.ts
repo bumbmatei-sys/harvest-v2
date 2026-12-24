@@ -31,7 +31,7 @@ async function linkRows(tx: Transaction, tenantId: string, campaignId: string, l
   const retired = tx.select({ linkId: campaignResponseLinkCodes.linkId, retired: count().as("retired") }).from(campaignResponseLinkCodes)
     .where(and(eq(campaignResponseLinkCodes.tenantId, tenantId), isNotNull(campaignResponseLinkCodes.retiredAt), eq(campaignResponseLinkCodes.kind, "qr")))
     .groupBy(campaignResponseLinkCodes.linkId).as("retired");
-  return tx.select({ ...linkColumns, formStatus: formVersions.status, formVersion: formVersions.version, formName: forms.name,
+  return tx.select({ ...linkColumns, formStatus: formVersions.status, formVersion: formVersions.version, formName: forms.name, formId: forms.id,
     retiredCodes: sql<number>`coalesce(${retired.retired}, 0)::int` })
     .from(campaignResponseLinks)
     .leftJoin(formVersions, and(eq(formVersions.tenantId, campaignResponseLinks.tenantId), eq(formVersions.id, campaignResponseLinks.formVersionId)))
