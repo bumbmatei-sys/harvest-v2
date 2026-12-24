@@ -25,9 +25,10 @@
 ## 3. One catalog, one public copy
 
 1. **Source:** `src/lib/plan-catalog.ts`, pure data: plan ids, display names, order, monthly price in cents, the yearly discount, limits, features, add-ons, sales fees and a state per plan and add-on: `open`, `coming_soon` or `hidden`.
-2. **Public copy:** the app builds `public-plans.json` from it with a list of allowed fields. Internal figures such as cost, margin and the AI ceiling are never in it. A test fails when an unlisted field appears.
-3. **Address:** `GET /api/public/plans` on the app, no sign-in, no personal data, cached at the edge, readable by the website's address only through CORS.
-4. **Version:** a whole number that rises when anything public changes, with the date and a fingerprint of the content. A test fails when the content changes and the version does not.
+2. **Public copy:** the app builds `public-plans.json` from it with a list of allowed fields. A test fails when an unlisted field appears.
+   **Private figures never stand in the catalog itself.** The browser loads that file, so everything in it reaches every visitor. AI ceilings, costs, margins and provider prices live in a server-only file next to it, and a test fails when browser code can reach that file.
+3. **Address:** `GET /api/public/plans` on the app, public to everyone, no sign-in, no personal data, cached at the edge. CORS lets the scripts of the website and its test address read it; that list is a setting. CORS does not hide the address and nothing relies on that.
+4. **Version:** a whole number that rises when anything public changes, with the date and a fingerprint of the content. The code keeps a list of all versions with date, fingerprint and prices. A test fails when the content changes without a new entry, or when an old entry is altered.
 
 ```
 { "schema": 1, "version": 3, "publishedAt": "…", "fingerprint": "…", "currency": "USD",
@@ -44,7 +45,7 @@ The website keeps a checked-in copy, and its build writes the prices into the pa
 | Situation | What the visitor sees |
 |---|---|
 | App answers, same version | The page as built |
-| App answers, newer version | The new prices, put in place before the plan buttons can be used |
+| App answers, version or fingerprint differs, newer or older | The app's prices, put in place before the plan buttons can be used. The app is always right, also after it was rolled back |
 | App does not answer within 2 seconds | The page as built |
 | App does not answer and the copy is older than 30 days | Free stays. Paid plans show their contents and "See today's price in the app" |
 
@@ -56,15 +57,15 @@ A daily check and every website pull request compare the copy with the app. A di
 
 ### A. A paid plan chosen on the website
 
-1. The button opens `https://app.theharvestos.com/start?plan=pro&interval=year&v=3`.
+1. The button opens `https://app.theharvestos.com/start?plan=pro&interval=year&v=3`. The app's address is a build setting of the website, so a test site never sends people to the live app.
 2. `/start` accepts only known plans and intervals. Anything else counts as no choice. It keeps the choice, then removes it from the address.
-3. The person creates an account or signs in.
+3. The person creates an account or signs in with the six-digit code, then returns to `/start`, which decides with the table in D. `/start` becomes one more exact shape in the allowed return addresses (`src/lib/sign-in-destination.ts`); no other address is allowed by it. Today that file ignores `/start`, and someone with a finished profile would land on Home without the choice.
 4. Ministry onboarding starts, with "ministry" already chosen; it can be changed to personal.
 5. The plan page opens on the chosen plan, marked "Your choice", with month or year as chosen. Both can be changed.
 6. **While paid plans are closed:** the ministry starts on Free. The wish is saved and an in-app notice comes when the plan opens. A wish gives nothing.
 7. **Once open:** "Continue with Pro" shows the price, tax and the amount due today. Payment happens on the provider's page. The plan starts only after the provider's signed message is checked by the server; coming back from the payment page proves nothing.
 
-If the price rose or fell between the click and the plan page, the page says "The price has changed" with both prices. The button never continues with a price the person has not seen.
+If the price rose or fell between the click and the plan page, the page says "The price has changed" with both prices. The old price comes from the app's list of versions, never from the link. An unknown version shows today's price only. The button never continues with a price the person has not seen.
 
 ### B. Start for free
 
@@ -78,19 +79,22 @@ The same onboarding and the same plans. Nobody is sent to the website.
 
 | Who opens the link | What opens |
 |---|---|
-| Signed in, no ministry | The question "for me" or "for my ministry", with ministry chosen |
+| Signed out, with or without an account | Sign-in or sign-up, then `/start` again and the matching row below |
+| Signed in, owns no ministry | The question "for me" or "for my ministry", with ministry chosen |
+| Signed in, owns no ministry, but helps in one | A choice: start a ministry of your own on this plan, or go to the ministry you help in. There, only its owner can change the plan |
 | Owner on Free or a smaller plan | Settings, Plan and usage, with the chosen plan open |
 | Owner already on that plan | The same page; the plan is marked "Your plan" and has no buy button |
 | Owner on a bigger plan | The same page, with what the smaller plan would change |
-| Member, not the owner | Their ministry's home, with "Only the owner can change the plan" |
+| Owner of several ministries (some older accounts) | "Which ministry is this for?", then the matching row above |
 
 Settings has everything after that: bigger or smaller plan, month or year, extras, usage, card, billing details, invoices, cancel and start again. No website visit is needed.
 
 ## 5. Rules for the choice
 
-- It is a wish, not a right. Only `ministry_plans`, written by the server, decides what a ministry has.
-- Before sign-up it lives in a host-only, `HttpOnly`, `Secure`, `SameSite=Lax` cookie for 7 days, holding plan, interval and version only. The return path carries it too, so an email link opened on another device still works.
-- After sign-up it moves to the server (`plan_wishes`, planned with onboarding part 2) and the cookie is deleted.
+- It is a wish, not a right. What a ministry has is its plan in `ministry_plans` plus its add-on grants, both written by the server only, as in the [billing design](../superpowers/specs/2026-12-24-addons-consumption-billing-design.md).
+- Before sign-up it lives in a host-only, `HttpOnly`, `Secure`, `SameSite=Lax` cookie for 7 days, holding plan, interval and version only. It is `HttpOnly`, so the server reads it on `/start` and on the welcome page and passes the choice to the onboarding.
+- At the first signed-in visit to `/start` the wish is saved for the **person** (`plan_wishes`, planned with onboarding part 2) and the cookie is deleted. It belongs to the person until their ministry is made, then to that ministry. Choosing "for me" keeps no wish.
+- Signing out deletes the cookie too, so the next person on a shared computer never sees "Your choice".
 - A newer choice replaces the older one. A choice made in the app wins over the cookie.
 - Price, state and permission are read again from the catalog on the server before a checkout opens. Prices, totals and statuses sent by the browser are ignored.
 - One open checkout and one active subscription per ministry, held by the database. A double tap returns the same checkout.
@@ -99,7 +103,9 @@ Settings has everything after that: bigger or smaller plan, month or year, extra
 
 ## 6. Before launch
 
-Prices are shown. Starter, Pro and Max say "Coming soon" on the website, in onboarding and in Settings. Free accounts can be created. The code that opens a checkout does not exist in this phase, and later stays hard-off in production until the founder approves billing.
+Prices are shown. Starter, Pro and Max say "Coming soon" on the website, in onboarding and in Settings. Free accounts can be created on the test address. The code that opens a checkout does not exist in this phase, and later stays hard-off in production until the founder approves billing.
+
+**Before the website is public** these gates, which already stand, must be passed: the unbuilt privacy items for collecting real people's data ([activation gates](../decisions/hc-02-activation-gates.md)), the production migrations with their own approval, and the app's repository made private before any marketing. A public website with "Start for free" is marketing and real sign-up.
 
 `state` in the catalog changes only what is shown. It cannot switch billing on by itself: that needs the separate billing switch and the founder's approval.
 
@@ -111,7 +117,7 @@ Prices are shown. Starter, Pro and Max say "Coming soon" on the website, in onbo
 | Public copy has allowed fields only; version rises with the content | App, every pull request |
 | Website copy equals the app's public copy; built page equals the copy; no price typed by hand in HTML or scripts | Website, every pull request and daily |
 | Names, plan order and "Coming soon" match across both | Both |
-| Unknown plan, changed price, old version, wrong interval, other person's ministry, member who is not the owner | App tests |
+| Unknown plan or interval, changed price, older and unknown version, signed out with an account, member elsewhere, several ministries, another person's ministry, sign-out on a shared computer | App tests |
 | Journeys A to D on phone and computer with made-up accounts, both sites started locally, no provider | One test run across both, before each step goes further |
 | Double tap, late or repeated provider message, message for another ministry | App tests with the fake billing provider |
 
@@ -127,7 +133,7 @@ App pull requests go to `ui-rework`; website pull requests go to that repository
 | 4 | App | `/start`, keeping the choice, "Your choice", existing customers | 2, onboarding part 2 |
 | 5 | Website | Build step, checked-in copy, pricing page, links, checks | 3, yes on the screens |
 | 6 | Both | Whole journey tested with made-up accounts | 4, 5 |
-| 7 | Website | Test address, then `theharvestos.com` | 6, founder's yes for each |
+| 7 | Website | Test address, then `theharvestos.com` | 6, the gates in section 6, founder's yes for each |
 | 8 | App | Confirmation, checkout and Settings actions with the fake billing provider (steps 9 to 11) | 6 |
 | 9 | App | Provider test mode, then live billing (step 18) | 8, company opened, legal texts, founder's yes for each |
 
