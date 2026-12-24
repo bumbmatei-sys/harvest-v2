@@ -112,15 +112,16 @@ export class ZernioOfficeAdapter implements OfficeProvider {
   }
 
   async startConnect(credential: Credential, request: Parameters<OfficeProvider["startConnect"]>[1]) {
-    const { existing, kind, platform, attemptId } = request;
+    const { existing, join, kind, platform, attemptId } = request;
     // The documented connect call takes one scope area per kind ("calendar"). No separate, incremental calendar write scope is documented, so a write grant is not requested.
     if (request.access === "write") throw new OfficeProviderError("UNAVAILABLE");
-    const profileRef = existing?.profileRef ?? parse(profilePayload, await this.call(credential, "/profiles", {
+    // One profile per person and platform in a ministry: a further use or a second attempt never opens another.
+    const profileRef = existing?.profileRef ?? join?.profileRef ?? request.profileRef ?? parse(profilePayload, await this.call(credential, "/profiles", {
       method: "POST", body: { name: "Harvest Office", externalId: attemptId },
       headers: { "Idempotency-Key": attemptId },
     })).profile._id;
     const handoff = parse(z.object({ handoff: z.object({ id: ref, url: httpsUrl, expiresAt: dateTime }) }), await this.call(credential, `/connect/${platform}`, {
-      query: { profileId: profileRef, scopes: providerScope[kind], handoff: true, brandName: "Harvest", reconnectAccountId: existing?.ref },
+      query: { profileId: profileRef, scopes: providerScope[kind], handoff: true, brandName: "Harvest", reconnectAccountId: existing?.ref ?? join?.ref },
     })).handoff;
     return { profileRef, handoffRef: handoff.id, url: handoff.url, expiresAt: new Date(handoff.expiresAt) };
   }

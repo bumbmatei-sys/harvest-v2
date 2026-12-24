@@ -122,7 +122,9 @@ export const available = <T extends object>(data: T) => ({ state: "available", d
 
 export interface OfficeProvider {
   readonly id: OfficeProviderId;
-  startConnect(credential: Credential, request: { attemptId: string; platform: OfficePlatform; kind: ConnectionKind; access?: "write"; existing?: OfficeAccount }): Promise<ConnectAttempt>;
+  /** `existing`: the connection being reconnected. `join`: the person's account of this platform, when another use is added to it: the same account is
+   * asked for one permission more. A different account chosen at the provider is a second account, never a silent swap. */
+  startConnect(credential: Credential, request: { attemptId: string; platform: OfficePlatform; kind: ConnectionKind; access?: "write"; existing?: OfficeAccount; join?: { ref: string; profileRef: string }; profileRef?: string }): Promise<ConnectAttempt>;
   finishConnect(credential: Credential, request: { platform: OfficePlatform; kind: ConnectionKind; profileRef: string; handoffRef: string; expectedRef?: string }): Promise<ConnectResult>;
   health(credential: Credential, account: OfficeAccount): Promise<Health>;
   disconnect(credential: Credential, account: OfficeAccount): Promise<void>;

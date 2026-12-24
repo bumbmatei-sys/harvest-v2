@@ -2587,7 +2587,8 @@ export const officeConnections = pgTable("office_connections", {
   unique("office_connection_owner_key").on(t.tenantId, t.ownerUserId, t.id),
   uniqueIndex("office_connection_personal_kind_idx").on(t.tenantId, t.ownerUserId, t.kind).where(sql`${t.platform} is not null and ${t.kind} <> 'files'`),
   uniqueIndex("office_connection_personal_files_platform_idx").on(t.tenantId, t.ownerUserId, t.kind, t.platform).where(sql`${t.platform} is not null and ${t.kind} = 'files'`),
-  uniqueIndex("office_connection_provider_account_idx").on(t.provider, t.externalAccountRef).where(sql`${t.platform} is not null`),
+  // One account serves several uses of one person in one ministry, so this is no unique index: a trigger (office_one_account) keeps an account to its person.
+  index("office_connection_provider_account_idx").on(t.provider, t.externalAccountRef).where(sql`${t.platform} is not null`),
   foreignKey({ name: "office_connection_member_fk", columns: [t.tenantId, t.ownerUserId], foreignColumns: [workspaceMembers.tenantId, workspaceMembers.userId] }).onDelete("cascade"),
   check("office_connection_kind", sql`${t.kind} in ('mail', 'calendar', 'files')`),
   check("office_connection_provider", sql`${t.provider} in ('fake', 'zernio')`),
@@ -2598,6 +2599,29 @@ export const officeConnections = pgTable("office_connections", {
     and ((${t.platform} is null and ${t.profileRef} is null and ${t.noticeVersion} is null and ${t.grants} = 0 and ${t.health} = 'reconnect_needed')
       or (${t.platform} is not null and ${t.platform} in ('google','microsoft') and ${t.profileRef} is not null and length(${t.profileRef}) between 1 and 200 and ${t.noticeVersion} is not null and ${t.noticeVersion} > 0))
     and (${t.health} <> 'healthy' or ${t.grants} <> 0)`),
+]);
+
+/** Accounts still to be disconnected at the provider. It outlives the membership and the ministry rows, so it has no foreign keys. Written by database
+ * triggers and read through definer functions only (office_release_claim and friends). */
+export const officeReleases = pgTable("office_releases", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tenantId: uuid("tenant_id").notNull(),
+  ownerUserId: text("owner_user_id").notNull(),
+  provider: text("provider").$type<"fake" | "zernio">().notNull(),
+  platform: text("platform").$type<"google" | "microsoft">().notNull(),
+  profileRef: text("profile_ref").notNull(),
+  kind: text("kind").$type<"mail" | "calendar" | "files">().notNull(),
+  /** Null while only an unfinished handoff is known. */
+  externalAccountRef: text("external_account_ref"),
+  handoffRef: text("handoff_ref"),
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  nextTryAt: timestamp("next_try_at", { withTimezone: true }).notNull().defaultNow(),
+  tries: integer("tries").notNull().default(0),
+}, t => [
+  uniqueIndex("office_release_account_idx").on(t.provider, t.externalAccountRef).where(sql`${t.externalAccountRef} is not null`),
+  index("office_release_due_idx").on(t.nextTryAt),
+  check("office_release_shape", sql`${t.externalAccountRef} is not null or ${t.handoffRef} is not null`),
 ]);
 
 // Events created in Harvest, so only those can be edited or deleted. References and a time only: no title, notes or attendees, and no link to a contact.

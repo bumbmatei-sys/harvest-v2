@@ -9,7 +9,7 @@ import {
   available, calendarWriteGrant, grant, type EventDetail, type FileDetail, type FileExport, type Health, type OfficeAccount, type OfficeProvider,
   type OfficeResult, type ProviderRequest, type SendContent,
 } from "./port";
-import { OfficeProviderError, type Credential } from "./types";
+import { OfficeProviderError, type Credential, type ConnectionKind } from "./types";
 import { driveMime } from "../../lib/docs-drive-import";
 
 const testCredential = { secret: "fake-credential" };
@@ -18,8 +18,8 @@ type Window = { start: string; end: string };
 type Draft = Omit<SendContent, "sendAt"> & { ref: string; version: string; threadRef?: string };
 export type FakeCalendar = { ref: string; name: string; primary?: boolean; readOnly?: boolean; timezone?: string | null };
 const defaultCalendars: FakeCalendar[] = [{ ref: "primary", name: "Personal calendar", primary: true, timezone: "America/New_York" }];
-type FakeAccount = OfficeAccount & {
-  health: Health;
+type FakeAccount = Omit<OfficeAccount, "kind"> & {
+  /** What the account is used for, each with its own health and permission. */ uses: Map<ConnectionKind, Health>;
   calendars: FakeCalendar[];
   events: EventDetail[];
   files: FileDetail[];
@@ -27,7 +27,7 @@ type FakeAccount = OfficeAccount & {
   exports: Map<string, Omit<FileExport, "name" | "mimeType">>;
   drafts: Map<string, Draft>;
 };
-type Attempt = { account: FakeAccount; expiresAt: Date; access?: "write" };
+type Attempt = { account: FakeAccount; kind: ConnectionKind; expiresAt: Date; access?: "write" };
 const missing = () => new OfficeProviderError("NOT_FOUND");
 const conflict = () => new OfficeProviderError("CONFLICT");
 
@@ -70,7 +70,7 @@ export class FakeOfficeProvider implements OfficeProvider {
   private getAccount(credential: Credential, account: OfficeAccount) {
     this.store.authorize(credential);
     const known = this.connected.get(account.ref);
-    if (!known || known.profileRef !== account.profileRef || known.kind !== account.kind || known.platform !== account.platform) throw missing();
+    if (!known || known.profileRef !== account.profileRef || !known.uses.has(account.kind) || known.platform !== account.platform) throw missing();
     return known;
   }
 
@@ -78,14 +78,15 @@ export class FakeOfficeProvider implements OfficeProvider {
     this.store.authorize(credential);
     const now = this.now();
     for (const [ref, attempt] of this.attempts) if (attempt.expiresAt <= now) this.attempts.delete(ref);
-    const known = request.existing ? this.connected.get(request.existing.ref) : undefined;
-    const account: FakeAccount = known ? this.getAccount(credential, request.existing!) : {
-      ref: randomUUID(), profileRef: randomUUID(), platform: request.platform, kind: request.kind,
-      health: { health: "healthy", grants: grant[request.kind] }, calendars: structuredClone(defaultCalendars), events: [], files: [], exports: new Map(), drafts: new Map(),
-      ...request.existing,
+    const held = request.existing ?? request.join;
+    const known = held ? this.connected.get(held.ref) : undefined;
+    if (request.existing && known) this.getAccount(credential, request.existing);
+    const account: FakeAccount = known ?? {
+      ref: held?.ref ?? randomUUID(), profileRef: held?.profileRef ?? request.profileRef ?? randomUUID(), platform: request.platform, uses: new Map(),
+      calendars: structuredClone(defaultCalendars), events: [], files: [], exports: new Map(), drafts: new Map(),
     };
     const expiresAt = new Date(now.getTime() + 30 * 60_000);
-    this.attempts.set(request.attemptId, { account, expiresAt, access: request.access });
+    this.attempts.set(request.attemptId, { account, kind: request.kind, expiresAt, access: request.access });
     return { profileRef: account.profileRef, handoffRef: request.attemptId, expiresAt, url: null };
   }
 
@@ -94,17 +95,26 @@ export class FakeOfficeProvider implements OfficeProvider {
     const attempt = this.attempts.get(request.handoffRef);
     const account = attempt?.account;
     if (!attempt || !account || attempt.expiresAt <= this.now() || account.profileRef !== request.profileRef ||
-      account.platform !== request.platform || account.kind !== request.kind || (request.expectedRef && account.ref !== request.expectedRef)) return { state: "failed" };
-    account.health = { health: "healthy", grants: grant[account.kind] | (attempt.access === "write" ? calendarWriteGrant : 0) };
-    const firstConnection = !this.connected.has(account.ref);
+      account.platform !== request.platform || attempt.kind !== request.kind || (request.expectedRef && account.ref !== request.expectedRef)) return { state: "failed" };
+    const health: Health = { health: "healthy", grants: grant[attempt.kind] | (attempt.access === "write" ? calendarWriteGrant : 0) };
+    const firstUse = !this.connected.get(account.ref)?.uses.has(attempt.kind);
+    account.uses.set(attempt.kind, health);
     this.connected.set(account.ref, account);
-    if (account.kind === "mail" && !this.mailbox.has(account.ref)) this.mailbox.set(account.ref, new FakeMailProvider([account.ref], 100, this.now));
-    if (firstConnection && this.demo) this.seedDemo(credential, account);
-    return { state: "connected", accountRef: account.ref, health: structuredClone(account.health) };
+    if (attempt.kind === "mail" && !this.mailbox.has(account.ref)) this.mailbox.set(account.ref, new FakeMailProvider([account.ref], 100, this.now));
+    if (firstUse && this.demo) this.seedDemo(credential, { ref: account.ref, profileRef: account.profileRef, platform: account.platform, kind: attempt.kind });
+    return { state: "connected", accountRef: account.ref, health: structuredClone(health) };
+  }
+
+  /** How many accounts the provider holds (and would bill). */
+  accountCount() { return this.connected.size; }
+  /** Test hook: at the provider the person picks another account than the one asked for. */
+  chooseAnotherAccount(handoffRef: string) {
+    const attempt = this.attempts.get(handoffRef);
+    if (attempt) attempt.account = { ...attempt.account, ref: randomUUID(), uses: new Map(), files: [], events: [], exports: new Map(), drafts: new Map(), calendars: structuredClone(defaultCalendars) };
   }
 
   async health(credential: Credential, account: OfficeAccount) {
-    return structuredClone(this.getAccount(credential, account).health);
+    return structuredClone(this.getAccount(credential, account).uses.get(account.kind)!);
   }
 
   async disconnect(credential: Credential, account: OfficeAccount) {
@@ -334,6 +344,6 @@ export class FakeOfficeProvider implements OfficeProvider {
   }
 
   setHealth(credential: Credential, account: OfficeAccount, value: Health) {
-    this.getAccount(credential, account).health = structuredClone(value);
+    this.getAccount(credential, account).uses.set(account.kind, structuredClone(value));
   }
 }
