@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { useMoment } from "@/components/reader-zone";
-import { Flag, History, Hourglass, MoreHorizontal, Scale, Search, Users, type LucideIcon } from "lucide-react";
+import { ChevronRight, FileText, Flag, History, Hourglass, Mail, MessageCircle, MoreHorizontal, Scale, Search, User, Users, type LucideIcon } from "lucide-react";
 import { useCrmRequest } from "@/components/crm/request";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -18,8 +18,12 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Label } from "@/components/ui/label";
 import { Sheet, SheetContent, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Textarea } from "@/components/ui/textarea";
+import { ChipRow } from "@/components/discover/discover-chips";
+import { AppTile } from "@/components/phone-nav/app-dock";
+import type { PhoneTone } from "@/lib/phone-apps";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
+import { cn } from "@/lib/utils";
 import { activeTab, memberInitials } from "@/lib/community-members";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { canActOn, canDecideAppeal, communityRank, moderationLimits, muteDays } from "@/lib/moderation";
@@ -34,7 +38,7 @@ type Props = { slug: string; me: string; role: string; queue: QueueItem[]; held:
 /** C12a: the hosts' moderation page. Studio Admin style: tabs, tables, a review sheet and row menus. */
 export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members, history, appeals, dmReports = [] }: Props) {
   const t = useTranslations("Moderation"), ks = useTranslations("CommunityScreens.moderation"), format = useFormatter(), moment = useMoment(), request = useCrmRequest(), router = useRouter();
-  const [heldSource, setHeldSource] = useState("forum"), [dmReviewing, setDmReviewing] = useState<string | null>(null);
+  const [heldSource, setHeldSource] = useState("forum"), [done, setDone] = useState(false), [dmReviewing, setDmReviewing] = useState<string | null>(null);
   const [tab, setTab] = useState("reports"), [reviewing, setReviewing] = useState<string | null>(null), [search, setSearch] = useState("");
   const [banning, setBanning] = useState<ModerationMember | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [warning, setWarning] = useState<ModerationMember | null>(null), [warnReason, setWarnReason] = useState("");
@@ -73,10 +77,37 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
   } }));
   // Reported private messages: the words stay closed until a host opens one.
   const dmRows: DataTableRow[] = dmReports.filter(() => reportActive === "all" || reportActive === "dm").map((r) => ({ id: r.id, label: t("dm.title"), cells: {
-    item: <span>{t("dm.title")}</span>, type: <Badge variant="outline">{t("dm.title")}</Badge>, reasons: <Badge variant="secondary">{t(`reasonLabels.${r.reason}`)}</Badge>,
+    item: <span>{t("dm.title")}</span>, type: null, reasons: <Badge variant="secondary">{t(`reasonLabels.${r.reason}`)}</Badge>,
     reports: <span className="tabular-nums">{format.number(1)}</span>, first: <span className="whitespace-nowrap">{date(r.createdAt)}</span>,
     actions: <Button variant="outline" className="min-h-11" onClick={() => setDmReviewing(r.id)} aria-label={t("dm.reviewFrom", { name: r.reporterName?.trim() || t("unnamed") })}>{t("review")}</Button>,
   } }));
+
+  // The Type column says nothing where every row already names its type.
+  const shownReportColumns = queue.length === 0 ? reportColumns.filter((column) => column.id !== "type") : reportColumns;
+  // Phones: one soft list of every kind of report, open or done (the approved drawing), in place of the table.
+  const tiles: Record<string, { icon: LucideIcon; tone: PhoneTone }> = { dm: { icon: Mail, tone: "blue" }, post: { icon: FileText, tone: "orange" }, comment: { icon: MessageCircle, tone: "orange" },
+    message: { icon: MessageCircle, tone: "green" }, member: { icon: User, tone: "violet" } };
+  const reported = (at: Date | string) => moment(new Date(at), { day: "numeric", month: "short" });
+  const openRows = [...queue.map((q) => ({ id: q.reportId, type: q.targetType as string, title: t(`targets.${q.targetType}`), detail: t("reportedWhen", { reason: q.reasons.map((r) => t(`reasonLabels.${r}`)).join(", "), when: reported(q.firstReportedAt) }),
+    name: t("reviewNamed", { name: itemLabel(q) || t(`targets.${q.targetType}`) }), open: () => setReviewing(q.reportId) })),
+    ...dmReports.map((r) => ({ id: r.id, type: "dm", title: t("dm.title"), detail: t("reportedWhen", { reason: t(`reasonLabels.${r.reason}`), when: reported(r.createdAt) }),
+      name: t("dm.reviewFrom", { name: r.reporterName?.trim() || t("unnamed") }), open: () => setDmReviewing(r.id) }))];
+  const decided = history.filter((h) => h.action.startsWith("report"));
+  const card = "overflow-hidden rounded-[18px] border border-border bg-card shadow-soft", line = "flex min-h-16 w-full items-center gap-3 px-3 py-2 text-start";
+  const phoneReports = <div className="space-y-3 md:hidden" data-phone-reports="">
+    <ChipRow label={ks("reportStates")} labelHidden chips={[{ id: "open", label: t("openCount", { count: openRows.length }), active: !done, onSelect: () => setDone(false) }, { id: "done", label: t("done"), active: done, onSelect: () => setDone(true) }]} />
+    {(done ? decided.length : openRows.length) === 0 ? emptyState("emptyReports", Flag) : <ul className={card} aria-label={t("tabs.reports")}>
+      {done ? decided.map((h) => <li key={h.id} className="border-b border-[var(--hv-row-line)] last:border-b-0"><div className={line}>
+        <AppTile app={tiles[h.targetType === "dm_message" ? "dm" : h.targetType] ?? tiles.post} className="size-9" />
+        <span className="min-w-0 flex-1"><span className="block text-sm font-medium break-words">{t(`history.${h.action}` as "history.ban", { days: Number(h.detail.days ?? 0) })}</span>
+          <span className="block text-xs text-muted-foreground" suppressHydrationWarning>{moment(new Date(h.createdAt), { dateStyle: "medium" })}</span></span></div></li>)
+        : openRows.map((row) => <li key={row.id} className="border-b border-[var(--hv-row-line)] last:border-b-0">
+          <button type="button" aria-label={row.name} onClick={row.open} className={cn(line, "outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50")}>
+            <AppTile app={tiles[row.type] ?? tiles.post} className="size-9" />
+            <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{row.title}</span><span className="block truncate text-xs text-muted-foreground" suppressHydrationWarning>{row.detail}</span></span>
+            <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" /></button></li>)}
+    </ul>}
+  </div>;
 
   const heldColumns: DataTableColumn[] = [{ id: "item", header: t("item"), card: "title", className: "max-w-72" }, { id: "author", header: t("author") }, { id: "why", header: t("why") },
     { id: "date", header: t("date") }, { id: "actions", ...actionsHeader }];
@@ -159,9 +190,9 @@ export function ModerationPanel({ slug, me, role, queue, held, chatHeld, members
         <TabsTrigger value="history">{t("tabs.history")}</TabsTrigger>
       </TabsList>
 
-      <TabsContent value="reports" className="mt-4"><DataTable label={t("tabs.reports")} columns={reportColumns} rows={[...reportRows, ...dmRows]}
+      <TabsContent value="reports" className="mt-4">{phoneReports}<div className="max-md:hidden"><DataTable label={t("tabs.reports")} columns={shownReportColumns} rows={[...reportRows, ...dmRows]}
         tabs={openReports > 0 ? { label: ks("reportTypes"), value: reportActive, onValueChange: setReportType, items: reportTabs } : undefined}
-        empty={emptyState("emptyReports", Flag)} /></TabsContent>
+        empty={emptyState("emptyReports", Flag)} /></div></TabsContent>
 
       <TabsContent value="held" className="mt-4"><DataTable label={t("tabs.held")} columns={heldColumns} rows={heldSource === "chat" ? chatHeldRows : forumHeldRows} empty={emptyState("emptyHeld", Hourglass)}
         tabs={chatHeld ? { label: chat("source"), value: heldSource, onValueChange: setHeldSource, items: [

@@ -4049,7 +4049,8 @@
     "removeDeclined": "Remove",
     "removeNamed": "Remove {name} from your list",
     "decline": "Decline",
-    "declineNamed": "Decline the invitation to {name}"
+    "declineNamed": "Decline the invitation to {name}",
+    "accept": "Accept"
   },
   "CommunityInvites": {
     "invite": "Invite people",
@@ -4997,8 +4998,14 @@
       "warn": "Warn {name}",
       "ban": "Remove from the community",
       "messageTo": "Message to {name}",
-      "keep": "Nothing wrong here"
-    }
+      "keep": "Nothing wrong here",
+      "mute": "Mute",
+      "muteFor": "Mute for",
+      "days": "{count, plural, one {# day} other {# days}}"
+    },
+    "reportedWhen": "{reason}, reported {when}",
+    "openCount": "Open, {count}",
+    "done": "Done"
   },
   "CommunityUnsubscribe": {
     "metaTitle": "Community email",
@@ -5255,7 +5262,8 @@
         "message": "Chat"
       },
       "appealStates": "Appeal state",
-      "resolved": "Resolved"
+      "resolved": "Resolved",
+      "reportStates": "Show reports"
     }
   },
   "EventBuilder": {

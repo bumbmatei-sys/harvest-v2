@@ -240,25 +240,31 @@ test("private messages: admin start, member rules, neutral refusals, block, repo
     await expect(owner.getByText("Peace, Samuel")).toHaveCount(0);
     await owner.screenshot({ path: "audit-shots/community-dm-reports-1440.png" });
     const sheet = owner.getByRole("dialog", { name: "Private message" });
-    for (const [width, height] of [[390, 844], [1440, 900]] as const) {
+    const review = owner.getByRole("button", { name: "Review private message reported by Samuel Cole" });
+    for (const [width, height] of [[390, 844], [1440, 900]] as const) for (const scheme of ["light", "dark"] as const) {
+      await owner.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
       await owner.setViewportSize({ width, height });
       await owner.goto(`/communities/${slug}/moderation`);
-      if (width === 390) {
-        await expect(owner.locator("[data-slot=data-table-card]")).toHaveCount(1);
-        await owner.screenshot({ path: "audit-shots/community-dm-reports-390.png" });
-      }
+      // A phone gets one soft list with "Open" and "Done" above; from a tablet up it is the table.
+      if (width === 390) await expect(owner.locator("[data-phone-reports]").getByRole("button", { name: "Open, 1" })).toBeVisible();
+      await expect(review).toBeVisible();
+      await audit(owner);
+      await owner.screenshot({ path: `audit-shots/community-dm-reports-${width}-${scheme}.png` });
       await expect(async () => {
-        await owner.getByRole("button", { name: "Review private message reported by Samuel Cole" }).click({ timeout: 2_000 });
+        await review.click({ timeout: 2_000 });
         await expect(sheet).toBeVisible({ timeout: 2_000 });
       }).toPass({ timeout: 20_000 });
       await expect(sheet.locator("[data-reported]")).toContainText("Peace, Samuel. Are you at study on Thursday?");
       await expect(sheet.getByText("Reported it, harassment")).toBeVisible();
       await expect(sheet.getByRole("radio", { name: "Warn Ruth Adams" })).toBeChecked();
       await expect(sheet.getByRole("button", { name: "Send warning" })).toBeDisabled();
+      // Both answers are on screen without scrolling.
+      await expect(sheet.getByRole("button", { name: "Nothing wrong here" })).toBeInViewport({ ratio: 1 });
       await audit(owner);
-      await owner.screenshot({ path: `audit-shots/community-dm-report-${width}.png` });
+      await owner.screenshot({ path: `audit-shots/community-dm-report-${width}-${scheme}.png` });
     }
-    await sheet.getByText("Mute for 7 days", { exact: true }).click();
+    await sheet.getByText("Mute", { exact: true }).click();
+    await expect(sheet.getByRole("radio", { name: "7 days" })).toBeChecked();
     await sheet.getByRole("button", { name: "Mute for 7 days" }).click();
     await expect(sheet).toBeHidden();
     await expect(owner.getByRole("button", { name: "Review private message reported by Samuel Cole" })).toHaveCount(0);

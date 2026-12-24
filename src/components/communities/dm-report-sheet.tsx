@@ -12,13 +12,14 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { memberInitials } from "@/lib/community-members";
 import { moderationLimits, muteDays, type ReportReason } from "@/lib/moderation";
 import { cn } from "@/lib/utils";
 
 export type DmReport = { id: string; reason: ReportReason; note: string | null; createdAt: string; needsEscalation: boolean; reporterName: string | null };
 type Evidence = { reporterName: string; subjectId: string | null; reportedMessageId: string; messages: { id: string; name: string; at: string; body: string }[] };
-type Choice = "warn" | "mute1" | "mute7" | "mute30" | "ban";
+type Choice = "warn" | "mute" | "ban";
 
 /** A reported private message. Only what the evidence function returns is shown, and opening it is logged by the database. */
 export function DmReportSheet({ slug, report, onClose, onDone }: { slug: string; report: DmReport | null; onClose: () => void; onDone: () => void }) {
@@ -29,7 +30,7 @@ export function DmReportSheet({ slug, report, onClose, onDone }: { slug: string;
 
 function Content({ slug, report, onDone }: { slug: string; report: DmReport; onDone: () => void }) {
   const t = useTranslations("Moderation"), request = useCrmRequest(), moment = useMoment();
-  const [evidence, setEvidence] = useState<Evidence | null>(null), [choice, setChoice] = useState<Choice>("warn"), [message, setMessage] = useState("");
+  const [evidence, setEvidence] = useState<Evidence | null>(null), [choice, setChoice] = useState<Choice>("warn"), [days, setDays] = useState<number>(7), [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [confirmBan, setConfirmBan] = useState(false);
   const base = `/api/communities/${slug}/chat/dms/reports/${report.id}`;
   useEffect(() => {
@@ -48,10 +49,10 @@ function Content({ slug, report, onDone }: { slug: string; report: DmReport; onD
   }
   const act = () => {
     if (choice === "ban") { setConfirmBan(true); return; }
-    void decide({ decision: "action", moderation: choice === "warn" ? { action: "warn", reason: message.trim() } : { action: "mute", days: Number(choice.slice(4)) } });
+    void decide({ decision: "action", moderation: choice === "warn" ? { action: "warn", reason: message.trim() } : { action: "mute", days } });
   };
   const options: { value: Choice; label: string }[] = [{ value: "warn", label: t("dm.warn", { name: subject }) },
-    ...muteDays.map((days) => ({ value: `mute${days}` as Choice, label: t("mute", { days }) })), { value: "ban", label: t("dm.ban") }];
+    { value: "mute", label: t("dm.mute") }, { value: "ban", label: t("dm.ban") }];
   return <PhoneSheetContent fit title={t("dm.title")} closeLabel={t("dm.close")} className="overflow-y-auto" data-dm-report="">
     <div className={cn("flex flex-col gap-4", builderFields)}>
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
@@ -67,10 +68,12 @@ function Content({ slug, report, onDone }: { slug: string; report: DmReport; onD
         {evidence.subjectId !== null && <>
           <div className="grid gap-2"><p className="text-sm font-medium" aria-hidden="true">{t("dm.choose")}</p>
             <BuilderChoices id="dm-action" label={t("dm.choose")} value={choice} onChange={setChoice} options={options} disabled={busy} /></div>
+          {choice === "mute" && <ToggleGroup type="single" variant="outline" value={String(days)} onValueChange={(next) => { if (next) setDays(Number(next)); }} aria-label={t("dm.muteFor")} className="w-full">
+            {muteDays.map((value) => <ToggleGroupItem key={value} value={String(value)} className="min-h-11 flex-1">{t("dm.days", { count: value })}</ToggleGroupItem>)}</ToggleGroup>}
           {choice === "warn" && <Field><FieldLabel htmlFor="dm-warning">{t("dm.messageTo", { name: subject })}</FieldLabel>
-            <Textarea id="dm-warning" rows={3} value={message} maxLength={moderationLimits.warning} onChange={(event) => setMessage(event.target.value)} /></Field>}
+            <Textarea id="dm-warning" rows={2} value={message} maxLength={moderationLimits.warning} onChange={(event) => setMessage(event.target.value)} /></Field>}
           <Button type="button" data-round="" className={builderMainButton} disabled={busy || (choice === "warn" && !message.trim())} onClick={act}>
-            {choice === "warn" ? t("warnSend") : choice === "ban" ? t("dm.ban") : t("mute", { days: Number(choice.slice(4)) })}</Button>
+            {choice === "warn" ? t("warnSend") : choice === "ban" ? t("dm.ban") : t("mute", { days })}</Button>
         </>}
         <Button type="button" variant="outline" data-round="" className={builderMainButton} disabled={busy} onClick={() => void decide({ decision: "keep" })}>{t("dm.keep")}</Button>
       </>}
