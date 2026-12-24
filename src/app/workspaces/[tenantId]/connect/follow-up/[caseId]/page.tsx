@@ -6,7 +6,7 @@ import { CalendarDays, Link2, ListChecks, ShieldCheck, UserRound } from "lucide-
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
-import { getFollowUpCase } from "@/server/follow-up-cases";
+import { followUpPlans, getFollowUpCase } from "@/server/follow-up-cases";
 import { listAssignableMembers } from "@/server/follow-up-members";
 import { getContact } from "@/server/contacts";
 import { AccessError } from "@/server/permissions";
@@ -22,6 +22,7 @@ import { StatusTracker } from "@/components/status-tracker";
 import { RecordBackLink, RecordGrid, RecordHeader } from "@/components/crm/record-layout";
 import { FollowUpConsent } from "@/components/connect-admin/follow-up-consent";
 import { FollowUpCaseActions } from "@/components/connect-admin/follow-up-case-actions";
+import { FollowUpPlan } from "@/components/connect-admin/follow-up-plan";
 import { FollowUpTimeline } from "@/components/connect-admin/follow-up-timeline";
 import { NextStep } from "@/components/next-step/next-step";
 import { ReferChurchButton } from "@/components/church-referrals/refer-church-button";
@@ -52,6 +53,7 @@ export default async function FollowUpCasePage({ params }: { params: Promise<{ t
       action={<Button asChild variant="outline" size="responsive"><Link href={back}>{t("backToQueue")}</Link></Button>} />;
   }
   const { item } = found;
+  const planned = (await followUpPlans(db, session.user.id, tenantId, [item.id])).get(item.id) ?? { dueOn: null, nextAction: null };
   const assignedToViewer = item.assigneeId === session.user.id;
   const actions = caseActions(workspace.role, item.state, assignedToViewer), controls = consentControls(workspace.role);
   const members = await listAssignableMembers(db, session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return []; throw error; });
@@ -62,6 +64,8 @@ export default async function FollowUpCasePage({ params }: { params: Promise<{ t
   const tracker = caseTracker(item.state), steps = tracker.steps.map((step) => ({ id: step.id, label: t(`states.${step.id}`) }));
   const hasActions = actions.assign || actions.unassign || actions.moves.length > 0;
   const reference = t("caseNumber", { reference: caseReference(item.id) });
+  // Owners and admins, or the person it is assigned to, while the case is open.
+  const canPlan = !["closed", "withdrawn"].includes(item.state) && (workspace.role === "owner" || workspace.role === "admin" || assignedToViewer);
   const row = (icon: React.ReactNode, label: string, value: React.ReactNode) => <div className="flex items-center justify-between gap-3 text-sm"><dt className="flex items-center gap-2 text-muted-foreground">{icon}{label}</dt><dd className="min-w-0 text-right break-words">{value}</dd></div>;
   return <div className="space-y-4">
     <RecordHeader back={<RecordBackLink href={back} label={t("backToQueue")} />}>
@@ -80,6 +84,8 @@ export default async function FollowUpCasePage({ params }: { params: Promise<{ t
           {row(<CalendarDays className="size-4" aria-hidden="true" />, t("columns.updated"), <time dateTime={item.stateChangedAt.toISOString()}>{format.dateTime(item.stateChangedAt, "dateTime")}</time>)}
         </dl></CardContent></Card>}
       context={<>
+        {canPlan && <Card className="gap-3"><CardHeader><CardTitle className="text-sm"><h2>{t("plan.title")}</h2></CardTitle></CardHeader>
+          <CardContent><FollowUpPlan key={`${item.version}:${planned.dueOn}:${planned.nextAction}`} tenantId={tenantId} caseId={item.id} version={item.version} {...planned} /></CardContent></Card>}
         {hasActions && <Card className="gap-3"><CardHeader><CardTitle className="text-sm"><h2>{t("actions")}</h2></CardTitle></CardHeader>
           <CardContent><FollowUpCaseActions tenantId={tenantId} caseId={item.id} version={item.version} assigneeId={item.assigneeId} currentUserId={session.user.id} members={members} actions={actions} /></CardContent></Card>}
         {consent && <Card className="gap-3"><CardHeader><CardTitle className="flex items-center gap-2 text-sm"><ShieldCheck className="size-4 text-muted-foreground" aria-hidden="true" /><h2>{t("consentTitle")}</h2></CardTitle></CardHeader>

@@ -1811,7 +1811,11 @@ export const followUpCases = pgTable("followup_cases", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   stateChangedAt: timestamp("state_changed_at", { withTimezone: true }).notNull().defaultNow(),
   assignedAt: timestamp("assigned_at", { withTimezone: true }),
+  // 0352 (U07-07): what is to be done next and by which day. No free text; written only through followup_plan_case.
+  dueOn: date("due_on"),
+  nextAction: text("next_action").$type<"call" | "message" | "meet">(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
+  check("followup_case_next_action", sql`${t.nextAction} in ('call', 'message', 'meet')`),
   foreignKey({ columns: [t.tenantId, t.campaignId], foreignColumns: [campaigns.tenantId, campaigns.id] }),
   foreignKey({ columns: [t.tenantId, t.responseId], foreignColumns: [campaignResponses.tenantId, campaignResponses.id] }),
   foreignKey({ columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }),

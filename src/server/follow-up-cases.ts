@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
 import { uuidInput } from "../lib/contact-input";
-import { FOLLOW_UP_PAGE_DEFAULT, FOLLOW_UP_PAGE_MAX, campaignFollowUpTeamInput, followUpAssignInput, type CampaignFollowUpCounts, followUpOpenInput, followUpPageInput, followUpTransitionInput, type FollowUpCaseState } from "../lib/follow-up-cases";
+import { FOLLOW_UP_PAGE_DEFAULT, FOLLOW_UP_PAGE_MAX, campaignFollowUpTeamInput, followUpAssignInput, type CampaignFollowUpCounts, followUpOpenInput, followUpPageInput, followUpTransitionInput, type FollowUpCaseState, followUpPlanInput, type FollowUpPlanned } from "../lib/follow-up-cases";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
@@ -121,6 +121,26 @@ export async function transitionFollowUpCase(db: Database, userId: string, works
   return withTenant(db, userId, tenant, "followup:work", async (tx, tenantId) => {
     const result = await tx.execute(sql`select public.transition_followup_case(${tenantId}::uuid, ${id}::uuid, ${data.to}::text, ${data.version}::integer) as result`);
     return fromJson(result.rows[0]?.result as Json);
+  }).catch(mapped);
+}
+
+/** The plans of cases the caller has just read (0352), by id. The read policy decides which of them answer. */
+export async function followUpPlans(db: Database, userId: string, workspace: string, caseIds: string[]): Promise<Map<string, FollowUpPlanned>> {
+  if (!caseIds.length) return new Map();
+  const ids = caseIds.map((value) => uuidInput.parse(value)), tenant = uuidInput.parse(workspace);
+  return withTenant(db, userId, tenant, "followup:work", async (tx, tenantId) => {
+    const result = await tx.execute(sql`select id, due_on::text as due_on, next_action from public.followup_cases
+      where tenant_id = ${tenantId}::uuid and id in (${sql.join(ids.map((value) => sql`${value}::uuid`), sql`, `)})`);
+    return new Map((result.rows as { id: string; due_on: string | null; next_action: FollowUpPlanned["nextAction"] }[]).map((row) => [row.id, { dueOn: row.due_on, nextAction: row.next_action }]));
+  }).catch(mapped);
+}
+
+/** What happens next and by which day. Owner/admin: any open case. The assigned member: their own. */
+export async function planFollowUpCase(db: Database, userId: string, workspace: string, caseId: string, input: unknown) {
+  const id = uuidInput.parse(caseId), tenant = uuidInput.parse(workspace), data = followUpPlanInput.parse(input);
+  return withTenant(db, userId, tenant, "followup:work", async (tx, tenantId) => {
+    await tx.execute(sql`select public.followup_plan_case(${tenantId}::uuid, ${id}::uuid, ${data.dueOn}::date, ${data.nextAction}::text, ${data.version}::integer)`);
+    return { dueOn: data.dueOn, nextAction: data.nextAction };
   }).catch(mapped);
 }
 

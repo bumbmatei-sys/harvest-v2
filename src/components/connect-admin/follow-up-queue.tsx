@@ -10,10 +10,10 @@ import { DataTable, type DataTableColumn, type DataTableRow } from "@/components
 import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
-import type { FollowUpCaseState } from "@/lib/follow-up-cases";
+import type { FollowUpCaseState, FollowUpNextAction } from "@/lib/follow-up-cases";
 import { caseReference, followUpTone, queueHref, type QueueTab } from "@/lib/follow-up-ui";
 
-export type QueueRow = { id: string; state: FollowUpCaseState; contactId: string; assigneeId: string | null; stateChangedAt: string };
+export type QueueRow = { id: string; state: FollowUpCaseState; contactId: string; assigneeId: string | null; stateChangedAt: string; dueOn?: string | null; nextAction?: FollowUpNextAction | null };
 
 const link = "inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline lg:min-h-0";
 
@@ -31,11 +31,14 @@ export function FollowUpQueue({ tenantId, rows, tabs, state, campaign, nextCurso
   const base = `/workspaces/${tenantId}/connect/follow-up`;
   const names = new Map(members.map((member) => [member.id, member.name]));
   const assignee = (id: string | null) => id === null ? t("unassigned") : id === currentUserId ? t("you") : names.get(id) ?? t("anotherMember");
+  // "Call, Dec 28": a plain day, so it is printed as that day wherever the reader is.
+  const planned = (row: QueueRow) => [row.nextAction ? t(`plan.actions.${row.nextAction}`) : "", row.dueOn ? format.dateTime(new Date(`${row.dueOn}T12:00:00Z`), { month: "short", day: "numeric", timeZone: "UTC" }) : ""].filter(Boolean).join(", ");
   const columns: DataTableColumn[] = [
     { id: "case", header: t("columns.case"), card: "title" },
     { id: "state", header: t("columns.state") },
     { id: "contact", header: t("columns.contact"), showFrom: "@md" },
     { id: "assignee", header: t("columns.assignee"), showFrom: "@lg" },
+    { id: "next", header: t("plan.title"), showFrom: "@lg" },
     { id: "updated", header: t("columns.updated"), showFrom: "@lg" },
   ];
   const tableRows: DataTableRow[] = rows.map((row) => ({ id: row.id, label: t("caseNumber", { reference: caseReference(row.id) }), cells: {
@@ -43,6 +46,7 @@ export function FollowUpQueue({ tenantId, rows, tabs, state, campaign, nextCurso
     state: <StatusBadge tone={followUpTone(row.state)} label={t(`states.${row.state}`)} dot />,
     contact: <Link className={link} href={`/workspaces/${tenantId}/crm/people/${row.contactId}`}>{t("openContact")}</Link>,
     assignee: assignee(row.assigneeId),
+    next: planned(row) || "—",
     updated: <time dateTime={row.stateChangedAt}>{format.dateTime(new Date(row.stateChangedAt), "date")}</time>,
   } }));
   const filtered = state !== "all" || campaign !== undefined;
@@ -64,7 +68,7 @@ export function FollowUpQueue({ tenantId, rows, tabs, state, campaign, nextCurso
       {/* The link is named by the case number alone (as on desktop); the owner, date and state are its description. */}
       <Link href={`${base}/${row.id}`} aria-label={t("caseNumber", { reference: caseReference(row.id) })} aria-describedby={`case-${row.id}-owner case-${row.id}-date case-${row.id}-state`} className="flex min-h-16 items-center gap-3 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring">
         <span className="min-w-0 flex-1 space-y-0.5"><span className="block truncate text-sm font-medium">{t("caseNumber", { reference: caseReference(row.id) })}</span>
-          <span id={`case-${row.id}-owner`} className="block truncate text-xs text-muted-foreground">{assignee(row.assigneeId)}</span>
+          <span id={`case-${row.id}-owner`} className="block truncate text-xs text-muted-foreground">{[assignee(row.assigneeId), planned(row)].filter(Boolean).join(" · ")}</span>
           <span className="flex items-center gap-1 text-xs text-muted-foreground"><CalendarDays aria-hidden="true" className="size-3.5" /><time id={`case-${row.id}-date`} dateTime={row.stateChangedAt}>{format.dateTime(new Date(row.stateChangedAt), "date")}</time></span></span>
         <span id={`case-${row.id}-state`} className="contents"><StatusBadge tone={followUpTone(row.state)} label={t(`states.${row.state}`)} dot /></span>
         <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />

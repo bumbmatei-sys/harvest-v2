@@ -3,6 +3,7 @@ import { mkdir } from "node:fs/promises";
 import { expect as base, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { seedFollowUp } from "./helpers/follow-up";
 
 // U07 follow-through. Synthetic records; nothing is sent. Pictures go to U07_SHOTS (default audit-shots/), never committed.
 const expect = base.configure({ timeout: 30_000 });
@@ -36,5 +37,37 @@ for (const width of [390, 1440]) {
     const boards = (await (await page.request.get(`/api/workspaces/${tenant}/campaigns/${project}/boards`)).json()).boards as { tasks: { title: string; status: string }[] }[];
     const tasks = boards.flatMap((board) => board.tasks);
     expect(tasks.find((task) => task.title === "Book the hall")?.status).not.toBe("done");
+  });
+}
+
+for (const width of [390, 1440]) {
+  test(`a follow-up case takes a next action and a due date, shown in the queue at ${width}px`, async ({ page, browser }) => {
+    test.skip(!process.env.TEST_DATABASE_URL, "seeding associated responses needs the local TEST_DATABASE_URL admin connection");
+    test.setTimeout(400_000);
+    await mkdir(dir, { recursive: true });
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    await signIn(page, `through-${randomUUID()}@example.invalid`);
+    const { root, cases } = await seedFollowUp(page, browser, ["Synthetic Person One"]);
+    await page.goto(`${root}/connect/follow-up/${cases[0].id}`);
+    const plan = page.locator("[data-follow-up-plan]");
+    await expect(async () => {
+      await plan.getByLabel("Next action").selectOption("call");
+      await expect(page.locator("[data-follow-up-plan] select")).toHaveValue("call", { timeout: 2_000 });
+      await page.reload();
+      await expect(plan.getByLabel("Next action")).toHaveValue("call", { timeout: 5_000 });
+    }).toPass({ timeout: 90_000 });
+    await plan.locator("#follow-up-due").click();
+    const calendar = page.locator('[data-slot="popover-content"] [data-slot="calendar"]');
+    await expect(calendar).toBeVisible();
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Enter");
+    // Saved: the fields answer again, and nothing runs off the screen.
+    await expect(plan.getByRole("button", { name: "Clear" })).toBeEnabled();
+    expect(await page.evaluate(() => [...document.querySelectorAll("[data-follow-up-plan] *")].every((element) => element.getBoundingClientRect().right <= window.innerWidth))).toBe(true);
+    await settleForAxe(page);
+    await page.screenshot({ path: `${dir}/u07-follow-up-next-${width}.png`, fullPage: true });
+    await page.goto(`${root}/connect/follow-up`);
+    await expect(page.getByText(/Call, [A-Z][a-z]{2} \d{1,2}/).filter({ visible: true })).toBeVisible();
+    await page.screenshot({ path: `${dir}/u07-follow-up-queue-${width}.png` });
   });
 }

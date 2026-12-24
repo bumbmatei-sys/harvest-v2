@@ -5211,7 +5211,19 @@
       "assignee_not_eligible": "Choose an owner, admin or member of this ministry."
     },
     "campaignFilter": "Showing one project",
-    "allCampaigns": "All projects"
+    "allCampaigns": "All projects",
+    "plan": {
+      "title": "Next step",
+      "next": "Next action",
+      "due": "Due date",
+      "none": "Not set",
+      "clear": "Clear",
+      "actions": {
+        "call": "Call",
+        "message": "Message",
+        "meet": "Meet"
+      }
+    }
   },
   "CommunityScreens": {
     "basicsTitle": "Community details",
