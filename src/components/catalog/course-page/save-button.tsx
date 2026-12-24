@@ -13,12 +13,18 @@ export function CourseSaveButton({ id, saved: initial, signInHref }: { id: strin
   const t = useTranslations("CoursePage");
   const [saved, setSaved] = useState(initial), [failed, setFailed] = useState(false);
   const asked = useRef(false);
-  async function set(value: boolean) {
-    setSaved(value); setFailed(false);
-    try {
-      const response = await fetch("/api/discover/saves", { method: value ? "POST" : "DELETE", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ type: "course", id }) });
-      if (!response.ok) throw new Error("SAVE");
-    } catch { setSaved(!value); setFailed(true); }
+  // One request after another, so a quick second tap never overtakes the first; the last tap is what stays.
+  const wanted = useRef(initial), stored = useRef(initial), queue = useRef<Promise<void>>(Promise.resolve());
+  function set(value: boolean) {
+    wanted.current = value; setSaved(value); setFailed(false);
+    queue.current = queue.current.then(async () => {
+      if (wanted.current !== value || stored.current === value) return;
+      try {
+        const response = await fetch("/api/discover/saves", { method: value ? "POST" : "DELETE", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify({ type: "course", id }) });
+        if (!response.ok) throw new Error("SAVE");
+        stored.current = value;
+      } catch { if (wanted.current === value) { wanted.current = stored.current; setSaved(stored.current); setFailed(true); } }
+    });
   }
   useEffect(() => {
     if (signInHref || asked.current) return;
@@ -31,7 +37,7 @@ export function CourseSaveButton({ id, saved: initial, signInHref }: { id: strin
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on the way back from sign-in
   }, [signInHref]);
   if (signInHref) return <Button asChild variant="outline" className={look}><Link href={signInHref} prefetch={false}><Bookmark aria-hidden="true" />{t("save")}</Link></Button>;
-  return <Button type="button" variant="outline" aria-pressed={saved} className={look} onClick={() => void set(!saved)} data-course-save="">
+  return <Button type="button" variant="outline" aria-pressed={saved} className={look} onClick={() => set(!saved)} data-course-save="">
     {saved ? <BookmarkCheck aria-hidden="true" /> : <Bookmark aria-hidden="true" />}{t(failed ? "saveFailed" : saved ? "saved" : "save")}
   </Button>;
 }

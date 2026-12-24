@@ -69,6 +69,12 @@ test("a course page: facts, lessons without ids, teacher, one free action; a pri
       expect(last.y + last.height, "clear of the button").toBeLessThanOrEqual(bar.y - 20);
       // Scrolled, the header band with Back, the course's name and Share stays.
       await expect(anon.locator("[data-course-header]")).toContainText("Foundations of faith");
+      // The shared header band: the band's grey, not the page's colour, with the rounded curve under it, and the circles stand out on it.
+      const band = await anon.locator("[data-course-header]").evaluate((node) => ({ band: getComputedStyle(node).backgroundColor, page: getComputedStyle(document.body).backgroundColor,
+        curve: getComputedStyle(node, "::after").height, circle: getComputedStyle(node.querySelector("button")!).backgroundColor }));
+      expect(band.band).not.toBe(band.page);
+      expect(band.circle).not.toBe(band.band);
+      expect(band.curve).toBe("20px");
       await anon.screenshot({ path: `${shots}/course-390-${scheme}-scrolled.png` });
       await anon.evaluate(() => scrollTo(0, 0));
       await expect(anon.locator("[data-course-page] [data-calm-cover]").first()).toBeAttached();

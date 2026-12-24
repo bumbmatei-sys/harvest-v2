@@ -1,4 +1,4 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import { expect as baseExpect, test, type Browser, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { discoverAdmin } from "./helpers/discover";
@@ -226,6 +226,38 @@ test("owner writes the sales page; visitors see the landing; people who have it 
   // Save, with Discover's saving: a visitor is sent to sign in and back; a person saves and it stays.
   await anon.goto(`/courses/${slug}`);
   await expect(anon.locator("[data-course-card]").getByRole("link", { name: "Save" })).toHaveAttribute("href", `/sign-in?personal=1&next=${encodeURIComponent(`/courses/${slug}?save=1`)}`);
+  // The whole way round with the real sign-in page: back on the course, saved, and the address clean.
+  const saver = await browser.newContext({ viewport: { width: 1440, height: 900 }, extraHTTPHeaders: { "x-forwarded-for": "10.9.8.7" } }), save = await saver.newPage(), email = `saver-${slug}@example.test`;
+  await save.goto(`/courses/${slug}`);
+  await save.locator("[data-course-card]").getByRole("link", { name: "Save" }).click();
+  await expect(save.getByRole("button", { name: "Send sign-in code" })).toBeEnabled();
+  await save.getByLabel("Email address").fill(email);
+  await save.getByRole("button", { name: "Send sign-in code" }).click();
+  let code = "";
+  await expect.poll(async () => {
+    const mails = (await readFile(process.env.HARVEST_E2E_MAILBOX!, "utf8").catch(() => "")).trim().split("\n").filter(Boolean).map((line) => JSON.parse(line) as { to: string; text: string });
+    return (code = mails.find((mail) => mail.to === email)?.text.match(/\b\d{6}\b/)?.[0] ?? "").length;
+  }).toBe(6);
+  await save.getByRole("textbox", { name: "Six-digit code", exact: true }).fill(code);
+  const kept = save.locator("[data-course-save]");
+  await expect(kept).toHaveAttribute("aria-pressed", "true");
+  await expect(save).toHaveURL(new RegExp(`/courses/${slug}$`));
+  await save.reload();
+  await expect(kept).toHaveAttribute("aria-pressed", "true");
+  // Two quick taps while the first answer is slow: the last one is what stays.
+  await kept.click();
+  await expect(kept).toHaveAttribute("aria-pressed", "false");
+  await save.waitForLoadState("networkidle");
+  await save.route("**/api/discover/saves", async (route) => { if (route.request().method() === "POST") await new Promise((done) => setTimeout(done, 1_500)); await route.continue(); });
+  const removed = save.waitForResponse((response) => response.url().includes("/api/discover/saves") && response.request().method() === "DELETE");
+  const posted = save.waitForRequest((request) => request.url().includes("/api/discover/saves") && request.method() === "POST");
+  await kept.click();
+  await posted;
+  await kept.click();
+  await removed;
+  await save.reload();
+  await expect(kept).toHaveAttribute("aria-pressed", "false");
+  await saver.close();
   await outsider.page.setViewportSize({ width: 1440, height: 900 });
   await outsider.page.goto(`/courses/${slug}?save=1`);
   await expect(outsider.page.locator("[data-course-save]")).toHaveAttribute("aria-pressed", "true");
