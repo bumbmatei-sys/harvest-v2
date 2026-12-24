@@ -1,7 +1,7 @@
-import { and, eq, isNull, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, campaigns, campaignDrafts, volunteerRoles, volunteers, workspaceMembers } from "../db/schema";
+import { auditLogs, campaigns, campaignDrafts, volunteerRoles, volunteers, users, workspaceMembers } from "../db/schema";
 import { message } from "../i18n/messages";
 import { departmentKeys, invitationInput } from "../lib/campaign-wizard";
 import { uuidInput } from "../lib/contact-input";
@@ -12,7 +12,7 @@ import { withTenant } from "./tenancy";
 const missing = () => new AccessError(404, message("Campaigns.notFound"));
 const placement = { department: z.enum(departmentKeys), userId: z.string().min(1).max(128) };
 const change = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("add"), ...placement, leader: z.boolean().default(false) }),
+  z.strictObject({ action: z.literal("add"), ...placement, leader: z.boolean().default(false), /** The name the project's first team in this area gets. */ teamName: z.string().trim().min(1).max(120).optional() }),
   z.strictObject({ action: z.literal("remove"), ...placement }),
   z.strictObject({ action: z.literal("setLeader"), ...placement, leader: z.boolean() }),
   z.strictObject({ action: z.literal("invite"), invitation: invitationInput }),
@@ -50,7 +50,15 @@ export function listCampaignTeam(db: Database, actor: string, tenant: string, ca
     const departments = departmentKeys.filter(key => rows.some(r => r.department === key)).map(key => ({
       key, placements: rows.flatMap(r => r.department === key && r.userId ? [{ userId: r.userId, leader: r.leader }] : []),
     }));
-    return { campaignId: id, manage, people: [...people.values()], departments,
+    // For who may change the team: the teams' ids (an email invitation names one) and the members who can be added.
+    const teams = manage ? (await tx.select({ department: volunteerRoles.department, roleId: volunteerRoles.id }).from(volunteerRoles)
+      .where(and(eq(volunteerRoles.tenantId, scope), eq(volunteerRoles.campaignId, id), eq(volunteerRoles.archived, false))))
+      .flatMap((team) => team.department ? [{ department: team.department, roleId: team.roleId }] : []) : [];
+    const candidates = manage ? await tx.select({ userId: workspaceMembers.userId, name: users.name }).from(workspaceMembers)
+      .innerJoin(users, eq(users.id, workspaceMembers.userId))
+      .where(and(eq(workspaceMembers.tenantId, scope), inArray(workspaceMembers.roleId, ["owner", "admin", "member"])))
+      .orderBy(asc(users.name), asc(workspaceMembers.userId)).limit(500) : [];
+    return { campaignId: id, manage, people: [...people.values()], departments, teams, candidates,
       invitations: draft ? await invitationsOf(tx, scope, draft) : [] };
   });
 }
@@ -70,8 +78,11 @@ export async function changeCampaignTeam(db: Database, actor: string, tenant: st
       if (input.action === "invite") return inviteToTeam(tx, scope, actor, draft, id, input.invitation);
       return renewTeamInvitation(tx, scope, actor, draft, input.invitationId, input.action);
     }
-    const [role] = await tx.select().from(volunteerRoles).where(and(eq(volunteerRoles.tenantId, scope),
+    let [role] = await tx.select().from(volunteerRoles).where(and(eq(volunteerRoles.tenantId, scope),
       eq(volunteerRoles.campaignId, id), eq(volunteerRoles.department, input.department))).for("update");
+    // A project made without the wizard has no teams yet; the first person added makes theirs.
+    if (!role && input.action === "add" && input.teamName) [role] = await tx.insert(volunteerRoles)
+      .values({ tenantId: scope, campaignId: id, department: input.department, name: input.teamName }).returning();
     if (!role) throw missing();
     // A member's record and an invited person's (no membership) name the same account.
     const key = and(eq(volunteers.tenantId, scope), eq(volunteers.roleId, role.id), or(eq(volunteers.userId, input.userId), eq(volunteers.accountId, input.userId)), isNull(volunteers.endDate));

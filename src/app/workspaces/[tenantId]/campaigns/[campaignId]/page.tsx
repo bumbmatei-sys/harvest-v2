@@ -35,7 +35,9 @@ import { CampaignBoards } from "@/components/campaigns/campaign-boards";
 import { CampaignBudget } from "@/components/campaigns/campaign-budget";
 import { ProjectSummaryCard } from "@/components/campaigns/project-summary-card";
 import { ProjectTabs } from "@/components/campaigns/project-tabs";
-import { ProjectTeam, type TeamMember } from "@/components/campaigns/project-team";
+import { ProjectTeam, type TeamGroup, type TeamInvite, type TeamTask } from "@/components/campaigns/project-team";
+import { listServingInvitations } from "@/server/serving";
+import { servingPageLink } from "@/lib/site-address";
 import { ProjectOverview, type OverviewTile } from "@/components/campaigns/project-overview";
 import { RestoreProject } from "@/components/campaigns/restore-project";
 import { projectSections, type ModuleKey } from "@/lib/campaign-wizard";
@@ -121,10 +123,19 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
   const boardsT = await getTranslations("CampaignBoards");
   const departmentOf = (board: string | null) => board === null || board === "general" ? boardsT("general") : departmentNames(board as "volunteers");
   const nameOf = new Map(teamPeople.map((person) => [person.userId, person.name]));
-  const members: TeamMember[] = [...new Set(team?.departments.flatMap((department) => department.placements.map((placement) => placement.userId)) ?? [])].map((userId) => ({
-    userId, name: nameOf.get(userId) ?? "", roles: (team?.departments ?? []).flatMap((department) => department.placements.filter((placement) => placement.userId === userId).map((placement) => ({ department: departmentNames(department.key as "volunteers"), leader: placement.leader }))),
-    tasks: allTasks.filter((task) => task.assigneeId === userId).map((task) => ({ id: task.id, title: task.title, status: task.status })),
-  }));
+  const roleOf = new Map(team?.teams.map((entry) => [entry.department, entry.roleId]) ?? []);
+  const groups: TeamGroup[] = (team?.departments ?? []).map((department) => ({ key: department.key, roleId: roleOf.get(department.key) ?? null,
+    placements: department.placements.map((placement) => ({ ...placement, name: nameOf.get(placement.userId) ?? "" })) }));
+  const teamTasks: Record<string, TeamTask[]> = {};
+  for (const task of allTasks) if (task.assigneeId) (teamTasks[task.assigneeId] ??= []).push({ id: task.id, title: task.title, status: task.status });
+  // Invitations from the project wizard, and those made in Volunteers for one of the project's teams.
+  const servingUrl = servingPageLink(), ago = (at: string) => format.relativeTime(new Date(at), serverNow());
+  const canInvite = Boolean(!archived && team?.manage && workspace && can(workspace.role, "volunteers:manage") && can(workspace.role, "campaigns:write"));
+  const invitations: TeamInvite[] = team?.manage ? [
+    ...team.invitations.flatMap((invite) => invite.state === "pending" ? [{ id: invite.id, source: "project" as const, who: invite.label, team: invite.department, when: ago(invite.createdAt), canResend: true }] : []),
+    ...(canInvite ? (await Promise.all(team.teams.map(async (entry) => (await listServingInvitations(getDb(), session.user.id, tenantId, entry.roleId).catch(() => []))
+      .flatMap((invite) => invite.state === "pending" ? [{ id: invite.id, source: "serving" as const, who: ("email" in invite ? invite.email : invite.name) ?? "", team: entry.department, when: ago(invite.createdAt), canResend: invite.canResend }] : [])))).flat() : []),
+  ] : [];
   const upcoming = campaignEvents ? campaignEvents.events.filter((event) => eventPhase(event, serverNow()) === "upcoming").map((event) => ({ id: event.id, title: event.title, startsAt: event.startsAt, timeZone: event.timeZone })) : null;
   const details = [
     [t("location"), [campaign.cityRegion, campaign.country].filter(Boolean).join(", ") || t("notSet")],
@@ -173,7 +184,7 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
   const panels: Record<string, React.ReactNode> = {
     overview,
     ...(boardsView && shows.tasks ? { tasks: <CampaignBoards tenantId={tenantId} campaignId={campaignId} initial={boardsView} today={today} /> } : {}),
-    ...(team && shows.team ? { team: <ProjectTeam members={members} volunteersHref={workspace && can(workspace.role, "volunteers:manage") ? `/workspaces/${tenantId}/volunteers?tab=teams` : null} ministersHref={ministerDirectoryEnabled() && workspace && can(workspace.role, "contacts:read") ? `/workspaces/${tenantId}/ministers` : null} /> } : {}),
+    ...(team && shows.team ? { team: <ProjectTeam tenantId={tenantId} campaignId={campaignId} projectName={campaign.name} manage={!archived && team.manage} canInvite={canInvite} groups={groups} candidates={team.candidates} tasks={teamTasks} invitations={invitations} servingUrl={servingUrl} volunteersHref={workspace && can(workspace.role, "volunteers:manage") ? `/workspaces/${tenantId}/volunteers?tab=teams` : null} ministersHref={ministerDirectoryEnabled() && workspace && can(workspace.role, "contacts:read") ? `/workspaces/${tenantId}/ministers` : null} /> } : {}),
     ...(reportView ? { report: <CampaignReport tenantId={tenantId} campaignId={campaignId} initial={reportView} /> } : {}),
     ...(budgetView && shows.budget ? { budget: <CampaignBudget tenantId={tenantId} campaignId={campaignId} initial={archived ? { ...budgetView, manage: false } : budgetView} raisedCents={raisedCents} ledgerHref={`/workspaces/${tenantId}/giving/ledger?tab=budget&campaign=${campaignId}`} /> } : {}),
   };
@@ -185,7 +196,8 @@ export default async function CampaignPage({ params }: { params: Promise<{ tenan
   ] : [];
   return <div className="space-y-4">
     <Button variant="link" asChild className="h-auto min-h-11 px-0 text-muted-foreground max-lg:hidden lg:min-h-0"><Link href={`/workspaces/${tenantId}/campaigns`}><ArrowLeft className="size-4" aria-hidden="true" />{t("backToCampaigns")}</Link></Button>
-    <ProjectOptions next={nextSteps} tenantId={tenantId} campaignId={campaignId} status={campaign.status} canChangeStatus={canActivate} canArchive={canArchive} archived={archived} teamEnabled={team !== null && shows.team} tools={campaign.tools} usedTools={used} canChangeTools={canActivate} backHref={`/workspaces/${tenantId}/campaigns`} pinned={await isHomePinned(getDb(), session.user.id, tenantId, "project", campaignId)} />
+    <ProjectOptions next={nextSteps} tenantId={tenantId} campaignId={campaignId} status={campaign.status} canChangeStatus={canActivate} canArchive={canArchive} archived={archived} teamEnabled={team !== null && shows.team} tools={campaign.tools} usedTools={used} canChangeTools={canActivate} backHref={`/workspaces/${tenantId}/campaigns`} pinned={await isHomePinned(getDb(), session.user.id, tenantId, "project", campaignId)}
+      details={{ name: campaign.name, description: campaign.description, place: campaign.cityRegion, startDate: campaign.startDate, endDate: campaign.endDate, timeZone: campaign.timeZone }} ministryZone={timeZoneOrDefault(workspace?.timeZone)} />
     <ProjectSummaryCard name={campaign.name} type={t(`types.${campaign.type}`)} status={archived ? project("archived") : t(`statuses.${campaign.status}`)} activeLabel={t("statuses.active")} done={tasksDone} total={allTasks.length}
       progressLabel={project("tasksProgressLong", { done: tasksDone, total: allTasks.length, percent })} people={(shows.team ? teamPeople : []).slice(0, 4).map((person) => person.name || initials(null))}
       moreLabel={shows.team && teamPeople.length > 4 ? project("morePeople", { count: teamPeople.length - 4 }) : null} viewTeamLabel={project("viewTeam")} teamEnabled={team !== null && shows.team} showProgress={shows.tasks}

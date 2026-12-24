@@ -138,7 +138,9 @@ test("CW-01: private list, API create, draft dashboard and two-tenant denials", 
     expect((await other.request.post(api, { headers, data })).status()).toBe(403);
     await other.goto(`${root}/${campaign.id}`);
     await expect(other.getByRole("heading", { name: data.name })).toBeVisible();
-    expect((await page.request.patch(`${api}/${campaign.id}`, { headers: { origin }, data: { status: "active" } })).status()).toBe(405);
+    expect((await page.request.patch(`${api}/${campaign.id}`, { headers: { origin }, data: { status: "active" } })).status()).toBe(400);
+    // Editing a project's details never changes its status.
+    expect((await (await page.request.get(`${api}/${campaign.id}`)).json()).status).toBe("draft");
   } finally { await otherContext.close(); }
   expect(errors).toEqual([]);
 });

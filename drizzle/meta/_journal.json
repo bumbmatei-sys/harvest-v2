@@ -2206,6 +2206,13 @@
       "when": 1798122564112,
       "tag": "0346_campaign_due_dates",
       "breakpoints": true
+    },
+    {
+      "idx": 370,
+      "version": "7",
+      "when": 1798200000000,
+      "tag": "0370_campaign_details",
+      "breakpoints": true
     }
   ]
 }
