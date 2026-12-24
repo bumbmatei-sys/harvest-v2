@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useContext, useEffect, useSyncExternalStore } from "react";
+import { createContext, useContext, useEffect, useRef, useSyncExternalStore } from "react";
 import { narrowCookie } from "@/lib/reader-zone";
 
 const QUERY = "(max-width: 1023.98px)";
@@ -8,7 +8,13 @@ const Narrow = createContext(false);
 
 export function NarrowProvider({ initial, remember, children }: { initial: boolean; /** Written only for a signed-in person. */ remember: boolean; children: React.ReactNode }) {
   const narrow = useSyncExternalStore(subscribe, () => window.matchMedia(QUERY).matches, () => initial);
-  useEffect(() => { if (remember && narrow !== initial) document.cookie = `${narrowCookie}=${narrow ? 1 : 0}; path=/; max-age=31536000; samesite=lax`; }, [narrow, initial, remember]);
+  // What the cookie says now, not what it said when the page was drawn: a tablet turned and turned back is written both times.
+  const written = useRef(initial);
+  useEffect(() => {
+    if (!remember || narrow === written.current) return;
+    document.cookie = `${narrowCookie}=${narrow ? 1 : 0}; path=/; max-age=31536000; samesite=lax`;
+    written.current = narrow;
+  }, [narrow, remember]);
   return <Narrow.Provider value={initial}>{children}</Narrow.Provider>;
 }
 

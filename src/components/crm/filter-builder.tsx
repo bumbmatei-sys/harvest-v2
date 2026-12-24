@@ -80,7 +80,7 @@ export function FilterBuilder(props: FilterBuilderProps) {
         : <div className="flex flex-col items-stretch">{props.phoneMenu}<button type="button" className={phoneSheetOption} onClick={() => props.onOpenChange(true)}><ListFilter aria-hidden="true" />{t("moreFiltersRow")}<ChevronRight aria-hidden="true" className="ms-auto !size-[18px] text-muted-foreground" /></button></div>}
     </PhoneSheetContent>
   </PhoneSheet></div>;
-  return <div ref={setContainer} className="inline-flex [[data-unified-phone]_&]:max-lg:hidden"><Popover open={props.open} onOpenChange={props.onOpenChange}>
+  return <div ref={setContainer} className="inline-flex [[data-phone-shell=list][data-unified-phone]_&]:max-lg:hidden"><Popover open={props.open} onOpenChange={props.onOpenChange}>
     {phone
       ? <PopoverTrigger asChild><PhoneRoundButton label={t("filters")} data-active={active}><SlidersHorizontal aria-hidden="true" className="size-[18px]" /></PhoneRoundButton></PopoverTrigger>
       : <Tooltip open={!props.open && tooltipOpen} onOpenChange={setTooltipOpen}><TooltipTrigger asChild><PopoverTrigger asChild>

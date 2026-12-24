@@ -1,8 +1,8 @@
 "use client";
+import { useNarrow } from "@/components/phone-nav/narrow";
 import { useUnifiedMenu } from "@/components/phone-nav/unified-menu";
 import { useRemembered } from "@/hooks/use-remembered";
 import { usePhoneList } from "@/hooks/use-phone-list";
-import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import Link from "next/link";
 import { useState } from "react";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
@@ -137,7 +137,7 @@ export type JoinedCommunity = { slug: string; name: string; role: "owner" | "adm
  */
 export function JoinedCommunitiesTable({ communities: all, explore, openBase, views }: { communities: JoinedCommunity[]; explore: string; openBase: string; views: CommunityViews }) {
   const t = useTranslations("CommunitiesPage"), v = useTranslations("ViewPills"), chips = useCommunityChips(views, "all", () => {});
-  const [query, setQuery] = useRemembered<string>("search", ""), communities = all.filter((community) => matches(community.name, query)), open = useOpenFromMinistry(), unified = useUnifiedPhone();
+  const [query, setQuery] = useRemembered<string>("search", ""), communities = all.filter((community) => matches(community.name, query)), open = useOpenFromMinistry(), unified = useUnifiedMenu(), phoneRows = useNarrow() && unified;
   const columns: DataTableColumn[] = [{ id: "name", header: t("name"), card: "title" }, { id: "role", header: t("role") }, { id: "open", header: t("open"), srOnlyHeader: true, align: "end", card: "actions" }];
   const rows: DataTableRow[] = communities.map((community) => ({ id: community.slug, label: community.name, cells: {
     name: <span className="inline-flex min-h-11 items-center gap-3 font-medium lg:min-h-0">
@@ -157,9 +157,9 @@ export function JoinedCommunitiesTable({ communities: all, explore, openBase, vi
           subtitle: [t(`roles.${community.role}`)], openLabel: `${t("open")} ${community.name}`,
           onNavigate: (event) => open(event, community.slug, `${openBase}/${encodeURIComponent(community.slug)}`),
         }))} />
-      ) : empty}</div>
+      ) : phoneRows && empty}</div>
     )}
     <ChipRow label={v("communitiesLabel")} labelHidden className="mx-0 px-0 phone-list:hidden" chips={chips} />
-    <div className={unified ? "phone-list:hidden" : undefined}><DataTable label={t("joinedTitle")} columns={columns} rows={rows} empty={!unified && empty} /></div>
+    <div className={unified ? "phone-list:hidden" : undefined}><DataTable label={t("joinedTitle")} columns={columns} rows={rows} empty={!phoneRows && empty} /></div>
   </>;
 }

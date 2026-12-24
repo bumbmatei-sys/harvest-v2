@@ -1,4 +1,5 @@
 "use client";
+import { useNarrow } from "@/components/phone-nav/narrow";
 import { useUnifiedMenu } from "@/components/phone-nav/unified-menu";
 import { useRemembered } from "@/hooks/use-remembered";
 import { useMemo, useState, useSyncExternalStore } from "react";
@@ -25,8 +26,6 @@ import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-
 import { ToolRows, type ToolRow } from "@/components/phone-nav/tool-rows";
 import { toolView, useToolChips, type ToolView } from "@/components/phone-nav/tool-chips";
 import { useOneRowChips } from "@/components/phone-nav/tool-view-chips";
-import { useIsMobile } from "@/hooks/use-mobile";
-import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { useContextualSidebar } from "@/components/editor/editor-context";
 import { useCrmRequest } from "@/components/crm/request";
 import { templateCover } from "@/components/crm/forms/template-icons";
@@ -50,7 +49,7 @@ function usePrefs(tenantId: string) {
 /** The Forms list: templates, then a searchable, sortable table. Favorites and recents are per-browser conveniences. */
 export function FormsList({ tenantId, forms, destinationLabels, backHref, backLabel }: { tenantId: string; forms: FormSummary[]; destinationLabels: Record<string, string>; backHref: string; backLabel: string }) {
   const t = useTranslations("CrmForms"), tt = useTranslations("CrmForms.templates"), format = useFormatter(), router = useRouter(), request = useCrmRequest();
-  const { prefs, favorite, opened } = usePrefs(tenantId), phone = useIsMobile(), menu = useUnifiedMenu(), unified = useUnifiedPhone();
+  const { prefs, favorite, opened } = usePrefs(tenantId), phone = useNarrow(), menu = useUnifiedMenu();
   const [query, setQuery] = useRemembered<string>("search", ""), [sort, setSort] = useRemembered<SortKey>("sort", "edited", ["opened", "edited", "name", "created"]), [error, setError] = useState(""), [show, setShow] = useRemembered<Show>("show", "all", ["all", "published", "draft"]), [view, setView] = useRemembered<ToolView>("view", "all", ["all", "recent", "favorites"]);
   const tb = useTranslations("CrmForms.bar"), tp = useTranslations("CrmForms.phone");
   const base = `/workspaces/${tenantId}/crm/forms`;
@@ -153,9 +152,9 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
       <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{tp("count", { count: shown.length })}</span></p>
     </div>
     {phone && error && <Alert variant="destructive" role="alert" className="hidden phone-list:flex"><AlertDescription>{error}</AlertDescription></Alert>}
-    {/* Rendered on a phone only, so the page never holds two empty states. */}
-    {phone && <div className="hidden phone-list:block">{shown.length
-      ? unified
+    {/* The rows come with the first paint (the stylesheet shows them on a phone only); the words for an empty list are said on a phone only. */}
+    {(phone || shown.length > 0) && <div className="hidden phone-list:block">{shown.length
+      ? menu
         ? <ToolRows app="forms" label={t("tableLabel")} data-forms-phone-rows="" rows={toolRows} />
         : <PhoneItemList label={t("tableLabel")} items={phoneItems} />
       : noneShown}</div>}

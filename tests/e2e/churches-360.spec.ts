@@ -12,4 +12,6 @@ test("at 360 the location button in the Churches chip row is wholly on screen", 
   await page.waitForLoadState("networkidle");
   const row = page.locator("nav", { has: locate }).filter({ visible: true }).first();
   await expect.poll(async () => { const circle = await locate.boundingBox(), edge = await row.boundingBox(); return circle && edge ? circle.x + circle.width - Math.min(edge.x + edge.width, 360) : 999; }).toBeLessThanOrEqual(0.5);
+  // The shortest word still makes a chip a finger can hit.
+  for (const chip of await row.locator("[data-chip]").all()) expect((await chip.boundingBox())!.width, (await chip.textContent()) ?? "").toBeGreaterThanOrEqual(43.5);
 });

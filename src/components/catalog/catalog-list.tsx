@@ -4,7 +4,6 @@ import { useNarrow } from "@/components/phone-nav/narrow";
 import { useUnifiedMenu } from "@/components/phone-nav/unified-menu";
 import { useRemembered } from "@/hooks/use-remembered";
 import { usePhoneList } from "@/hooks/use-phone-list";
-import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
@@ -35,7 +34,7 @@ const pageSize = 50;
  * Members and viewers see the same rows and no create or edit control.
  */
 export function CatalogList({ tenantId, kind, initial, canManage, add, start }: { tenantId: string; kind: KindFilter; initial: CatalogRow[]; canManage: boolean; /** The header's round add button. */ add?: React.ReactNode; /** The start steps, shown on phones while there is nothing to list. */ start?: React.ReactNode }) {
-  const t = useTranslations("Catalog"), request = useRequest(), format = useFormatter(), phoneList = usePhoneList(), unifiedPhone = useUnifiedPhone(), menu = useUnifiedMenu(), narrow = useNarrow();
+  const t = useTranslations("Catalog"), request = useRequest(), format = useFormatter(), phoneList = usePhoneList(), menu = useUnifiedMenu(), narrow = useNarrow();
   const [rows, setRows] = useState(initial), [more, setMore] = useState(initial.length === pageSize), [loading, setLoading] = useState(false), [error, setError] = useState("");
   const [tab, setTab] = useRemembered<KindFilter>("tab", kind, ["all", "course", "download"]), [query, setQuery] = useRemembered<string>("search", "");
   const phoneSearch = t(kind === "course" ? "phoneSearchCourses" : "phoneSearchStore");
@@ -127,7 +126,7 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start }: 
             count line (PhoneListHead, founder 5 Dec 2026), then plain rows with the cover, name, caption, status and a chevron. */}
         {searchLead("relative")}
         {(menu || kind === "all") && <div {...phoneListSlot("chips")}><ChipRow label={t("kindTabs")} labelHidden className="mx-0 px-0" chips={menu ? tool.chips : (["all", "course", "download"] as const).map((value) => ({ id: value, label: t(`tabs.${value}`), active: tab === value, onSelect: () => setTab(value) }))} /></div>}
-        {phoneRows.length ? unifiedPhone
+        {phoneRows.length ? menu
           ? <><ToolRows app={kind === "course" ? "courses" : "store"} label={t(kind === "course" ? "coursesLabel" : "productsLabel")} data-catalog-phone-unified="" rows={phoneRows.map((row) => ({
               id: row.id, title: row.title, href: `${root}/${row.id}`, data: { "data-product-row": row.id },
               subtitle: [row.state !== "published" && t(`states.${row.state}`), ...offer(row), row.visibility !== "listed" && t(`visibilities.${row.visibility}`)],

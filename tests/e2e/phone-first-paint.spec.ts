@@ -86,3 +86,55 @@ test("with people, tasks, events and money in the lists they stand still too, an
   await expect(page.locator("main").getByRole("listitem").first()).toBeVisible();
   await expect(page.locator("[data-events-phone-rows]")).toHaveCount(0);
 });
+
+test("courses, products, forms and joined communities come with the first paint", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const headers = { origin }, tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Hope Church", audience: "church" } })).json()).tenantId as string;
+  const api = `/api/workspaces/${tenant}`, root = `/workspaces/${tenant}`, stamp = Date.now().toString(36);
+  const made = async (path: string, data: unknown) => { const response = await page.request.post(`${api}/${path}`, { headers, data }); expect(response.ok(), path).toBe(true); return await response.json() as { id: string; version: number }; };
+  await made("catalog", { kind: "course", slug: `first-steps-${stamp}`, title: "First steps", summary: "Two short lessons.", visibility: "unlisted", lessons: [] });
+  await made("catalog", { kind: "download", slug: `prayer-guide-${stamp}`, title: "Prayer guide", summary: "Weekly readings.", visibility: "unlisted" });
+  await made("crm/forms", { template: "prayer", destination: { type: "people" } });
+  const community = await made("communities", { name: "Hope Bible Study", slug: `hope-study-${stamp}` });
+  const settings = await (await page.request.patch(`${api}/communities/${community.id}`, { headers, data: { version: community.version, visibility: "listed", allowOpen: true } })).json() as { version: number };
+  await made(`communities/${community.id}/publish`, { version: settings.version, published: true });
+
+  // With the scripts held, the page is what the server drew: the phone's own rows, not a table that is swapped later.
+  const held = "**/_next/static/**/*.js*";
+  const lists = [["courses", "[data-product-row]"], ["products", "[data-product-row]"], ["crm/forms", "[data-form-row]"], ["communities?view=joined", "[data-community-row]"]] as const;
+  for (const [path, row] of lists) {
+    let release = () => {}; const gate = new Promise<void>((done) => { release = done; });
+    await page.route(held, async (route) => { await gate; await route.continue().catch(() => undefined); });
+    await page.goto(`${root}/${path}`, { waitUntil: "commit" });
+    const rows = page.locator(`main ${row}`).filter({ visible: true });
+    await expect(rows.first(), path).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator("main table").filter({ visible: true }), path).toHaveCount(0);
+    const first = await rows.first().boundingBox();
+    release();
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    await page.waitForLoadState("networkidle", { timeout: 20_000 }).catch(() => undefined);
+    await page.waitForTimeout(1200);
+    const ready = await rows.first().boundingBox();
+    expect(Math.abs((ready?.y ?? 9999) - (first?.y ?? 0)), `${path}: the first row moved`).toBeLessThanOrEqual(4);
+  }
+
+  // A page inside Audience has no ••• of its own for filters: its Filters button stays, and opens the filters.
+  await page.goto(`${root}/newsletter/audience/subscribed`);
+  const filters = page.locator("main").getByRole("button", { name: "Filters", exact: true }).filter({ visible: true });
+  await expect(filters).toHaveCount(1);
+  await filters.click();
+  await expect(page.getByRole("dialog", { name: "Filters" })).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // A tablet turned and turned back: what the server is told about the width is the width now.
+  const kept = async () => (await page.context().cookies()).find((cookie) => cookie.name === "harvest-narrow")?.value;
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.goto(`${root}/files`);
+  await page.waitForLoadState("networkidle").catch(() => undefined);
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await expect.poll(kept).toBe("0");
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await expect.poll(kept).toBe("1");
+});
