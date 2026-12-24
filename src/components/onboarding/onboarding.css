@@ -26,7 +26,7 @@
 .ob-welcome > span { display: flex; align-items: center; gap: 12px; padding: 12px 8px 6px; }
 .ob-welcome > span > span:first-child { flex: 1; min-width: 0; }
 .ob-welcome b { display: block; font-size: 1.15rem; }
-.ob-welcome small, .ob-plans small, .ob-free small { display: block; color: var(--muted-foreground); font-size: .875rem; }
+.ob-welcome small, .ob-plans small, .ob-plan-grid small, .ob-free small { display: block; color: var(--muted-foreground); font-size: .875rem; }
 .ob-go { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); flex: none; }
 .ob-go svg { width: 20px; height: 20px; }
 /* The pictured steps (the founder's drawing, ministry-final): the landscape over the whole top with one picture, round Back, white dots and Skip on it, and a sheet. */
@@ -80,6 +80,7 @@
 .ob-ok-mark { width: 20px; height: 20px; flex: none; color: var(--category-green-ink); }
 .ob-small { font-size: .8125rem; color: var(--muted-foreground); }
 .ob .ob-small.ob-ok { color: var(--category-green-ink); }
+.ob .ob-small.ob-warn { color: var(--category-amber-ink); }
 .ob-alert { color: var(--destructive) !important; font-size: .875rem; }
 .ob-code { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
 .ob-code > span { display: grid; place-items: center; height: 60px; font-size: 1.5rem; font-weight: 700; background: var(--card); border: 2px solid transparent; border-radius: 15px; box-shadow: var(--shadow-soft); }
@@ -97,11 +98,11 @@
 .ob-camera svg { width: 14px; height: 14px; }
 .ob-avatar[data-empty] { background: color-mix(in oklab, var(--primary) 12%, var(--card)); color: var(--primary); }
 .ob-avatar[data-empty] > svg, .ob-avatar[data-empty] > span:not(.ob-camera) > svg { width: 44px; height: 44px; }
-.ob-plan-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ob-plan-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .ob .ob-plan-head b { font-size: 1.35rem; }
 .ob .ob-dot { width: 24px; height: 24px; border-radius: 999px; background: var(--card); border: 7px solid var(--primary); flex: none; }
 .ob-plan-grid { display: none; list-style: none; margin: 0; padding: 0; }
-.ob-plan-grid ul { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.ob-plan-grid ul { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: .9375rem; }
 .ob-plan-grid ul li { display: flex; gap: 10px; align-items: flex-start; }
 .ob-plan-grid ul svg { width: 17px; height: 17px; color: var(--primary); flex: none; margin-top: 3px; }
 .ob-later { text-align: center; }
@@ -114,7 +115,7 @@
 .ob-plans button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 60px; text-align: start; }
 .ob-plans button + button { border-top: 1px solid var(--border); }
 .ob-plans button > span { flex: 1; min-width: 0; }
-.ob-plans em, .ob-badge { font-style: normal; font-size: .75rem; font-weight: 600; background: var(--muted); border-radius: 10px; padding: 4px 9px; white-space: nowrap; }
+.ob-plans em, .ob-plan-grid em, .ob-badge { font-style: normal; font-size: .75rem; font-weight: 600; background: var(--muted); border-radius: 10px; padding: 4px 9px; white-space: nowrap; }
 .ob .ob-badge { align-self: center; margin: 0 auto; width: fit-content; }
 .ob-plans button > svg { width: 18px; height: 18px; color: var(--muted-foreground); }
 .ob-ask { display: contents; }
@@ -140,17 +141,22 @@
   [data-onboarding="plan"] .ob-plan-lead { text-align: center; font-size: 1.1rem; }
   [data-onboarding="plan"] div.ob-free, [data-onboarding="plan"] .ob-plans { display: none; }
   .ob-plan-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; margin-top: 28px; }
-  .ob-plan-grid > li { min-height: 320px; padding: 24px; }
+  .ob-plan-grid > li { min-width: 0; min-height: 320px; padding: 24px 18px; }
   [data-onboarding="plan"] .ob-foot { order: 1; margin: 20px auto 0; width: 280px; }
   [data-onboarding="plan"] .ob-later { order: 2; }
   [data-onboarding="plan"] .ob-alert { order: 3; text-align: center; }
   [data-onboarding="welcome"] .ob-screen { --ob-top: 0px; }
-  [data-onboarding="welcome"] .ob-welcome img { max-height: max(140px, calc(100dvh - 370px)); object-fit: cover; }
+  /* A low window makes the pictures smaller, in their own shape: never cut. */
+  [data-onboarding="welcome"] .ob-welcome img { width: auto; max-width: 100%; max-height: max(140px, calc(100dvh - 370px)); margin-inline: auto; }
   [data-onboarding="welcome"] .ob-screen { max-width: 1180px; justify-content: flex-start; padding: 28px 32px; gap: 20px; }
   .ob-ask { display: block; text-align: center; margin-top: 3vh; }
   .ob-ask h1 { font-size: 2.6rem; margin-bottom: 12px; }
   .ob-pair { flex-direction: row; gap: 28px; justify-content: center; }
   .ob-pair .ob-welcome { max-width: 560px; border-radius: 30px; }
+}
+/* A narrow computer: every "Coming soon" sits under its plan's name, so the four cards read the same. */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .ob-plan-grid > li:not(.ob-free) .ob-plan-head { flex-direction: column; align-items: flex-start; }
 }
 [data-slot="phone-sheet"] p.ob-badge { align-self: center; width: fit-content; margin-inline: auto; }
 [data-slot="phone-sheet"] .ob-ticks { list-style: none; padding: 0; margin: 12px 4px 0; display: flex; flex-direction: column; gap: 10px; }

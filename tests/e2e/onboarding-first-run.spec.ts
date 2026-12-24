@@ -90,6 +90,14 @@ test("a person: welcome, the five pages, code, profile, then Home; back and relo
     await page.goto("/welcome");
     await expect(page.locator("[data-onboarding='welcome']")).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(700);
+    // Lower still, the pictures get smaller in their own shape: never cut, never stretched.
+    for (const [width, height] of [[1440, 600], [1024, 640]] as const) {
+      await page.setViewportSize({ width, height });
+      await page.waitForFunction(() => [...document.images].filter((image) => image.offsetParent).every((image) => image.complete && image.naturalWidth > 0));
+      expect(await page.locator(".ob-welcome img").evaluateAll((images) => (images as HTMLImageElement[]).filter((image) => image.offsetParent)
+        .every((image) => Math.abs(image.clientWidth / image.clientHeight - image.naturalWidth / image.naturalHeight) < 0.02)), `welcome pictures ${width}x${height}`).toBe(true);
+      await page.screenshot({ path: `${shots}/welcome-${width}x${height}.png`, fullPage: true });
+    }
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/welcome");
     await expect(page.locator("[data-onboarding='welcome'][data-ready]")).toBeVisible();
@@ -138,6 +146,13 @@ test("a ministry: eight pages, profile, type, goal, name with logo and free addr
     await shot(page, "ministry-profile");
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByRole("heading", { name: "What describes you best?" })).toBeVisible();
+    // Back from the first question is the profile, by the browser's Back and by the round arrow.
+    for (const back of [() => page.goBack(), () => page.getByRole("button", { name: "Back" }).click()]) {
+      await back();
+      await expect(page.getByLabel("Name")).toHaveValue("Ana Mendes");
+      await page.getByRole("button", { name: "Continue" }).click();
+      await expect(page.getByRole("heading", { name: "What describes you best?" })).toBeVisible();
+    }
     for (const [name, id] of [["Church", "church"], ["Evangelist", "evangelist"], ["Missionary", "missionary"], ["Ministry or nonprofit", "ministry"], ["Christian creator", "creator"], ["Something else", "other"]]) {
       await page.getByRole("radio", { name }).click();
       await shot(page, `type-${id}`);
@@ -169,6 +184,16 @@ test("a ministry: eight pages, profile, type, goal, name with logo and free addr
     await expect(page.getByRole("heading", { name: "Choose your plan" })).toBeVisible();
     await expect(page.getByText("100 people and 50 tasks").filter({ visible: true })).toBeVisible();
     await shot(page, "plan");
+    // The narrowest computer: every card and its "Coming soon" whole, inside the window and inside the card.
+    for (const height of [768, 640]) {
+      await page.setViewportSize({ width: 1024, height });
+      await page.screenshot({ path: `${shots}/plan-1024x${height}.png`, fullPage: true });
+      expect(await page.locator(".ob-plan-grid > li").evaluateAll((cards) => cards.every((card) => {
+        const box = card.getBoundingClientRect();
+        return box.left >= 0 && box.right <= innerWidth && [...card.querySelectorAll("*")].every((part) => part.getBoundingClientRect().right <= box.right + 0.5);
+      })), `plan cards 1024x${height}`).toBe(true);
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.getByRole("button", { name: /Starter/ }).click();
     await expect(page.getByRole("dialog")).toContainText("Coming soon");
     await shot(page, "plan-starter");

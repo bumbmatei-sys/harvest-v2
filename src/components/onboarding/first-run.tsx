@@ -205,7 +205,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
       if (!response.ok) { setError(t("profile.saveFailed")); return; }
       if (returnTo) { keepInTab(null); window.location.replace(returnTo); return; }
       // A reload from here on must come back to these questions, so the address is the welcome's.
-      if (work) { if (window.location.pathname !== "/welcome") window.history.replaceState(null, "", "/welcome"); go("type"); } else { keepInTab(null); window.location.replace(home); }
+      if (work) { if (window.location.pathname !== "/welcome") window.history.replaceState(window.history.state, "", "/welcome"); go("type"); } else { keepInTab(null); window.location.replace(home); }
     } catch { setError(t("profile.saveFailed")); }
     finally { sending.current = false; setBusy(false); }
   }
@@ -338,7 +338,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
         {address?.open !== false && <Field id="ob-handle" label={t("name.address")}><span className="ob-address">
           <span className="ob-tile ob-globe" aria-hidden="true"><Globe /></span>
           <span className="ob-address-text"><span className="ob-address-line"><span aria-hidden="true">{t("name.at")}</span><Input id="ob-handle" maxLength={30} autoCapitalize="off" spellCheck={false} value={handle} onChange={(event) => keep({ handle: event.target.value.toLowerCase() })} /></span>
-            <span className={cn("ob-small", checked && (checked.available ? "ob-ok" : "text-destructive"))} role="status">{!handle || !checked ? "" : checked.available ? t("name.free") : t("name.taken")}</span></span>
+            <span className={cn("ob-small", checked && (checked.available ? "ob-ok" : "ob-warn"))} role="status">{!handle || !checked ? "" : checked.available ? t("name.free") : t("name.taken")}</span></span>
           {handle && checked?.available && <Check aria-hidden="true" className="ob-ok-mark" />}
         </span></Field>}
         <div className="ob-foot"><Main disabled={!org.trim() || Boolean(handle) && address?.open === true && !(checked?.available)}>{t("continue")}</Main></div></form>;
