@@ -10,6 +10,7 @@ import { DocContentError, emptyContent, type DocContent } from "../lib/docs";
 import { suggestHandle } from "../lib/link-in-bio";
 import { timeZoneOrDefault } from "../lib/time-zone";
 import { blogEnabled } from "./blog-mode";
+import { givePageEnabled } from "./give-page-mode";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 
@@ -290,12 +291,14 @@ export async function publicBlogIndex(db: Database, handle: string, page = 1): P
 /** One published article with up to three more. Null when it is not published (draft, scheduled, unknown: the same answer). */
 export async function publicBlogPost(db: Database, handle: string, slug: string): Promise<BlogPostView | null> {
   if (!blogEnabled() || !handleOk(handle) || !/^[a-z0-9-]{1,80}$/.test(slug)) return null;
-  const raw = await definer<RawCard & { body: DocContent; seoTitle: string | null; seoDescription: string | null; shareId: string | null; updatedAt: string; blog: { handle: string; title: string }; more: RawCard[] }>(db,
+  const raw = await definer<RawCard & { body: DocContent; seoTitle: string | null; seoDescription: string | null; shareId: string | null; updatedAt: string; blog: { handle: string; title: string }; more: (RawCard & { writer: string | null })[];
+    writer: BlogPostView["writer"]; closing: BlogPostView["closing"] }>(db,
     sql`select public.blog_public_post(${handle}, ${slug}) as v`);
   if (!raw) return null;
   let body: DocContent;
   try { body = sanitizeBlogBody(raw.body); } catch { body = emptyContent(); }
-  return { ...card(raw), body, seoTitle: raw.seoTitle, seoDescription: raw.seoDescription, shareId: raw.shareId, updatedAt: iso(raw.updatedAt)!, blog: raw.blog, more: raw.more.map(card) };
+  return { ...card(raw), body, seoTitle: raw.seoTitle, seoDescription: raw.seoDescription, shareId: raw.shareId, updatedAt: iso(raw.updatedAt)!, blog: raw.blog, summary: raw.excerpt, more: raw.more.map((other) => ({ ...card(other), writer: other.writer })),
+    writer: raw.writer, closing: givePageEnabled() ? raw.closing : null };
 }
 
 /** The feed's blog and newest articles (with bodies). Null for an unknown address. */

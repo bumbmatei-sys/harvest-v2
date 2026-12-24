@@ -6554,6 +6554,8 @@ export const workspaceAuthors = pgTable("workspace_authors", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
   shown: boolean("shown").notNull().default(false),
+  /** 0365: the person's own yes to being named on the ministry's articles, apart from courses and products. */
+  articles: boolean("articles").notNull().default(false),
   line: text("line"),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.userId] }), index("workspace_authors_user_idx").on(t.userId),

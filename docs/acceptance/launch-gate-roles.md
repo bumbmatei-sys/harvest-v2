@@ -4,8 +4,13 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
+<<<<<<< HEAD
 | Explicit API methods | 962 |
 | Role matrix | 849 |
+=======
+| Explicit API methods | 953 |
+| Role matrix | 840 |
+>>>>>>> 8338094e
 | Not covered by ministry roles | 113 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
@@ -35,7 +40,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 - **No pending methods.** Every explicit API method is either in a role matrix or listed under "Not covered" with its reason. The community member routes under `/api/communities/[slug]` run against a published community with an active member, moderator and admin, a pending applicant and a banned member beside the ministry roles; each row names which of those relationships the route serves. Account pages that act on one person's own record (an appeal, an application) allow only that person.
 - **File metadata (founder decision, 11 Dec).** `GET /api/workspaces/[tenantId]/files` needs Files access. Owners, admins, members and viewers keep their access, and so does a collaborator with Office at manage. Any other collaborator or guest receives the neutral 404. The catalog picker list (`?for=catalog`) also serves Catalog managers. Non-members and other ministries keep the 403 every ministry route gives.
 - **Catalog picker scope (reviewer note).** The `?for=catalog` carve-out still shows a Catalog manager the metadata of every ready, non-social file in the ministry, not only files already used by the catalog. The matrix records this answer as it stands; narrowing it is a separate decision.
-- **Gate evidence.** Every method has role evidence or a documented exclusion. Rows marked as switched off answer every signed-in caller with 404 here (ministry payments, church referrals, synthetic intake forms and assisted responses, event check-ins and passes, drive import search and the external blog sign-in), so they prove only that nothing is reachable while off.
+- **Gate evidence.** Every method has role evidence or a documented exclusion. Rows marked as switched off answer every signed-in caller with 404 here (ministry payments, church referrals, synthetic intake forms and assisted responses, event check-ins and passes, drive import search), so they prove only that nothing is reachable while off. The external blog sign-in runs against the synthetic provider outside production (owners and admins) and stays off in production.
 
 ## Area matrices
 
@@ -362,6 +367,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/blog/planner` | GET | GET |
 | `/api/workspaces/[tenantId]/blog/posts` | POST | POST |
 | `/api/workspaces/[tenantId]/blog/posts/[postId]` | GET, PUT, DELETE | GET, PUT, DELETE |
+| `/api/workspaces/[tenantId]/blog/posts/[postId]/author` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/blog/posts/[postId]/destinations` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/blog/posts/[postId]/slug` | GET | GET |
 | `/api/workspaces/[tenantId]/blog/posts/[postId]/state` | POST | POST |
@@ -755,6 +761,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/social/connections/[connectionId]` | PATCH | PATCH |
 | `/api/workspaces/[tenantId]/social/drafts` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/social/drafts/[draftId]` | GET, PATCH | GET, PATCH |
+| `/api/workspaces/[tenantId]/social/drafts/[draftId]/files` | GET | GET |
 | `/api/workspaces/[tenantId]/social/drafts/preview` | POST | POST |
 | `/api/workspaces/[tenantId]/social/inbox` | POST | POST |
 | `/api/workspaces/[tenantId]/social/inbox/accounts/[connectionId]/hours` | GET, PATCH | GET, PATCH |

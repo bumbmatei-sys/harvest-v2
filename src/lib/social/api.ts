@@ -36,6 +36,8 @@ export type PlannerItem = {
   /** The first attached picture or video, when there is one. */
   mediaFileId: string | null;
 };
+/** A file of a stored draft, with its short-lived private address. */
+export type DraftFile = { id: string; name: string; mime: string; size: number; url: string; width?: number; height?: number; durationMs?: number };
 export type ApprovalView = { id: string; draftId: string | null; postId: string | null; status: string; version: number };
 export type Target = { kind: "time"; scheduledFor: string; timezone: string } | { kind: "next"; scheduleId?: string };
 
@@ -73,6 +75,7 @@ export const socialApi = (tenantId: string) => ({
     tenantId, `/planner?${new URLSearchParams(query)}`, { signal }),
   drafts: (signal?: AbortSignal) => socialRequest<{ drafts: DraftSummary[]; nextCursor: string | null }>(tenantId, "/drafts?limit=100", { signal }),
   draft: (id: string, signal?: AbortSignal) => socialRequest<{ draft: DraftView }>(tenantId, `/drafts/${id}`, { signal }),
+  draftFiles: (id: string, signal?: AbortSignal) => socialRequest<{ files: DraftFile[] }>(tenantId, `/drafts/${id}/files`, { signal }),
   saveDraft: (document: ComposerInput) => socialRequest<{ draft: DraftView; destinations: DestinationPreview[] }>(tenantId, "/drafts", { method: "POST", body: document }),
   preview: (document: ComposerInput, signal?: AbortSignal) => socialRequest<{ destinations: DestinationPreview[]; missingMedia: boolean }>(tenantId, "/drafts/preview", { method: "POST", body: document, signal }),
   approvals: (signal?: AbortSignal) => socialRequest<{ approvals: ApprovalView[] }>(tenantId, "/approvals?status=pending", { signal }),

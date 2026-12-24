@@ -191,10 +191,14 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
   off("/api/account/donation-receipts/[receiptId]/manage", "POST"),
   off("/api/church-referrals", "POST"),
   // Blog
-  row("/blog/destinations", "POST", p("social:connect", 404), 404, { action: "start", platform: "wordpress" }),
+  // Outside production a sign-in starts against the synthetic provider. Like the refresh below: owners and admins only.
+  row("/blog/destinations", "POST", { staff: managers, denied: 404 }, 200, { action: "start", platform: "wordpress" }),
   // Refreshing a connected blog follows the social connection policy: the ministry's owners and admins.
   { ...row("/blog/destinations/[connectionId]", "POST", { staff: managers, denied: 404 }, 200, undefined, [blogExternalDestinations]),
     prepare: (_: MatrixFixture, records: Records) => ({ params: { connectionId: records.blogConnection }, body: {} }) } as MatrixCase<Records>,
+  // Whether the article names its writer: read by the blog's managers; saying no is open to them too (saying yes is the writer's own, tested with the page).
+  ...(["GET", "PUT"] as const).map((method) => ({ ...row("/blog/posts/[postId]/author", method, p("blog:manage", 404), 200, method === "PUT" ? { shown: false } : undefined),
+    prepare: (_: MatrixFixture, records: Records) => ({ params: { postId: records.article } }) }) as MatrixCase<Records>),
   // A stale article version: a Website manager reaches the version check (409) and everyone else receives the neutral 404.
   { ...row("/blog/posts/[postId]/destinations", "POST", p("blog:manage", 404), 409, undefined, [blogExternalDeliveries, blogExternalJobs]),
     prepare: async ({ admin }: MatrixFixture, records: Records) => {

@@ -12448,7 +12448,10 @@
       "retry": "Try again",
       "mine": "Shown as author",
       "stop": "Stop",
-      "stopNamed": "Stop showing me in {ministry}"
+      "stopNamed": "Stop showing me in {ministry}",
+      "onCatalog": "Courses and products",
+      "onArticles": "Articles",
+      "stopArticles": "Stop showing me on {ministry}'s articles"
     },
     "nextCourse": {
       "title": "Next course",
@@ -15525,7 +15528,12 @@
       "busy": "Too many requests. Try again in a minute.",
       "by": "{blog}",
       "published": "Published {date}",
-      "backToBlog": "Back to {blog}"
+      "backToBlog": "Back to {blog}",
+      "share": "Share",
+      "linkCopied": "Link copied",
+      "copyFailed": "Could not copy the link.",
+      "give": "Give",
+      "writerMinutes": "{writer}, {minutes}"
     },
     "planner": {
       "article": "Article",
@@ -15542,7 +15550,6 @@
     "external": {
       "title": "Also publish to",
       "empty": "No blogs connected",
-      "connect": "Connect a blog",
       "timing": "Timing",
       "at": "Date and time",
       "on": "on {blog}",
@@ -15581,11 +15588,22 @@
         "excerpt_optional": "The excerpt isn't sent",
         "featured_image_preserved": "The blog keeps its current cover"
       },
-      "planner": "{platform} copy"
+      "planner": "{platform} copy",
+      "connectOne": "Connect",
+      "notConnected": "Not connected",
+      "noBlog": "Connected. No blog found yet.",
+      "again": "Check again",
+      "finish": "Finish connecting",
+      "connected": "{blog} connected",
+      "notYet": "{blog} has not confirmed the sign-in yet.",
+      "cannotKeep": "This browser blocks storage, so the sign-in cannot be finished here.",
+      "startAgain": "Start again"
     },
     "phoneMore": "More actions",
     "phoneCount": "{count, plural, one {# article} other {# articles}}",
-    "phoneSearch": "Search website…"
+    "phoneSearch": "Search website…",
+    "addressUnavailable": "The address could not be made from the title. Try again.",
+    "byline": "Show my name on my articles"
   },
   "MyNotes": {
     "searchPlaceholder": "Search notes…",

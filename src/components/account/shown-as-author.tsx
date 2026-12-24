@@ -7,13 +7,13 @@ import { Button } from "@/components/ui/button";
 import { useRequest } from "@/hooks/use-request";
 import type { MyAuthorChoice } from "@/server/authors";
 
-/** One row per ministry where the person is shown; nothing at all when there is none. */
+/** One row per ministry and kind (courses and products, or articles) where the person is shown; nothing at all when there is none. */
 export function ShownAsAuthor({ initial }: { /** Null when the list could not be read with the page. */ initial: MyAuthorChoice[] | null }) {
   const t = useTranslations("Catalog.author"), request = useRequest();
   const [rows, setRows] = useState(initial), [busy, setBusy] = useState(""), [error, setError] = useState("");
-  async function stop(tenantId: string) {
-    setBusy(tenantId); setError("");
-    const result = await request<MyAuthorChoice[]>("/api/account/authors", { method: "PUT", body: { tenantId } });
+  async function stop({ tenantId, kind }: MyAuthorChoice) {
+    setBusy(`${tenantId}:${kind}`); setError("");
+    const result = await request<MyAuthorChoice[]>("/api/account/authors", { method: "PUT", body: { tenantId, kind } });
     if (result.ok) setRows(result.data); else setError(result.error);
     setBusy("");
   }
@@ -29,9 +29,10 @@ export function ShownAsAuthor({ initial }: { /** Null when the list could not be
   return <section aria-labelledby="shown-as-author" className="max-w-xl space-y-2" data-shown-as-author="">
     <h2 id="shown-as-author" className="text-base font-semibold">{t("mine")}</h2>
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-    <ul className="overflow-hidden rounded-xl border bg-card">{rows.map((row) => <li key={row.tenantId} className="flex min-h-14 items-center gap-3 border-b border-[var(--hv-row-line)] px-3 last:border-b-0">
-      <span className="min-w-0 flex-1 truncate text-sm">{row.ministry}</span>
-      <Button type="button" variant="outline" className="min-h-11" disabled={busy !== ""} aria-label={t("stopNamed", { ministry: row.ministry })} onClick={() => void stop(row.tenantId)}>{t("stop")}</Button>
+    <ul className="overflow-hidden rounded-xl border bg-card">{rows.map((row) => <li key={`${row.tenantId}:${row.kind}`} className="flex min-h-14 items-center gap-3 border-b border-[var(--hv-row-line)] px-3 last:border-b-0">
+      <span className="min-w-0 flex-1"><span className="block truncate text-sm">{row.ministry}</span>
+        <span className="block truncate text-xs text-muted-foreground">{t(row.kind === "articles" ? "onArticles" : "onCatalog")}</span></span>
+      <Button type="button" variant="outline" className="min-h-11" disabled={busy !== ""} aria-label={t(row.kind === "articles" ? "stopArticles" : "stopNamed", { ministry: row.ministry })} onClick={() => void stop(row)}>{t("stop")}</Button>
     </li>)}</ul>
   </section>;
 }
