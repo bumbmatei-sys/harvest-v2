@@ -3,9 +3,9 @@
 Founder decision, 24 December 2026. These are built after `ui-rework` is merged into `main`, not before:
 
 1. **Storage** as one place for all files, with Google Drive and OneDrive (design approved, #954).
-2. **The task board** (drawing `board` in `docs/design/reference/missing-screens/`). Task lists stay in the rework.
+2. **The task board** (drawing `board` in `docs/design/reference/missing-screens/`, added by #972). Task lists stay in the rework.
 3. **Quizzes** in courses.
-4. **Add-on packs** for plans (step 3 of `docs/plans/plans-and-addons-roadmap.md`).
+4. **Add-on packs** for plans (wave 3 of `docs/plans/plans-and-addons-roadmap.md`).
 
 Their approved designs stay valid. Nothing in the rework may link to them as if they existed: no button, no empty section, no "Coming soon" for guests. The app works without them.
 
