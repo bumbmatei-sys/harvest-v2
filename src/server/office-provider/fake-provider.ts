@@ -105,6 +105,18 @@ export class FakeOfficeProvider implements OfficeProvider {
     return { state: "connected", accountRef: account.ref, health: structuredClone(health) };
   }
 
+  /** An open handoff counts as consented: the account is at the provider, whether or not anyone came back to Harvest. */
+  async handoffAccount(credential: Credential, request: Parameters<OfficeProvider["handoffAccount"]>[1]): ReturnType<OfficeProvider["handoffAccount"]> {
+    this.store.authorize(credential);
+    const attempt = this.attempts.get(request.handoffRef);
+    if (!attempt) throw missing();
+    if (attempt.expiresAt <= this.now() || attempt.account.profileRef !== request.profileRef || attempt.account.platform !== request.platform) return { state: "none" };
+    const health: Health = { health: "healthy", grants: grant[attempt.kind] };
+    if (!attempt.account.uses.has(attempt.kind)) attempt.account.uses.set(attempt.kind, health);
+    this.connected.set(attempt.account.ref, attempt.account);
+    return { state: "connected", accountRef: attempt.account.ref };
+  }
+
   /** How many accounts the provider holds (and would bill). */
   accountCount() { return this.connected.size; }
   /** Test hook: at the provider the person picks another account than the one asked for. */

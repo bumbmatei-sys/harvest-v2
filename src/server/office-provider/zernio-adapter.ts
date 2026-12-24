@@ -126,18 +126,26 @@ export class ZernioOfficeAdapter implements OfficeProvider {
     return { profileRef, handoffRef: handoff.id, url: handoff.url, expiresAt: new Date(handoff.expiresAt) };
   }
 
-  async finishConnect(credential: Credential, request: Parameters<OfficeProvider["finishConnect"]>[1]): ReturnType<OfficeProvider["finishConnect"]> {
-    const { profileRef, platform, kind, handoffRef, expectedRef } = request;
+  async handoffAccount(credential: Credential, request: Parameters<OfficeProvider["handoffAccount"]>[1]): ReturnType<OfficeProvider["handoffAccount"]> {
+    const { profileRef, platform, handoffRef } = request;
     const handoff = parse(z.object({
       id: ref, status: z.enum(["waiting", "opened", "connected", "failed", "expired"]), platform: z.string(),
       accounts: z.array(z.object({ id: ref, profileId: ref })).default([]),
     }), await this.call(credential, `/connect/handoffs/${segment(handoffRef)}`));
-    if (handoff.id !== handoffRef || handoff.platform !== platform) return { state: "failed" };
+    if (handoff.id !== handoffRef || handoff.platform !== platform) return { state: "none" };
     if (handoff.status === "waiting" || handoff.status === "opened") return { state: "pending" };
     const [account] = handoff.accounts;
-    if (handoff.status !== "connected" || handoff.accounts.length !== 1 || account.profileId !== profileRef || (expectedRef && account.id !== expectedRef)) return { state: "failed" };
-    const health = await this.health(credential, { ref: account.id, profileRef, kind, platform });
-    return { state: "connected", accountRef: account.id, health };
+    if (handoff.status !== "connected" || handoff.accounts.length !== 1 || account.profileId !== profileRef) return { state: "none" };
+    return { state: "connected", accountRef: account.id };
+  }
+
+  async finishConnect(credential: Credential, request: Parameters<OfficeProvider["finishConnect"]>[1]): ReturnType<OfficeProvider["finishConnect"]> {
+    const { profileRef, platform, kind, expectedRef } = request;
+    const found = await this.handoffAccount(credential, request);
+    if (found.state !== "connected") return { state: found.state === "pending" ? "pending" : "failed" };
+    if (expectedRef && found.accountRef !== expectedRef) return { state: "failed" };
+    const health = await this.health(credential, { ref: found.accountRef, profileRef, kind, platform });
+    return { state: "connected", accountRef: found.accountRef, health };
   }
 
   async health(credential: Credential, account: OfficeAccount): Promise<Health> {

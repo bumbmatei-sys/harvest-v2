@@ -126,6 +126,8 @@ export interface OfficeProvider {
    * asked for one permission more. A different account chosen at the provider is a second account, never a silent swap. */
   startConnect(credential: Credential, request: { attemptId: string; platform: OfficePlatform; kind: ConnectionKind; access?: "write"; existing?: OfficeAccount; join?: { ref: string; profileRef: string }; profileRef?: string }): Promise<ConnectAttempt>;
   finishConnect(credential: Credential, request: { platform: OfficePlatform; kind: ConnectionKind; profileRef: string; handoffRef: string; expectedRef?: string }): Promise<ConnectResult>;
+  /** For releasing only: which account a handoff ended in, without asking anything about that account. NOT_FOUND: the provider forgot the handoff. */
+  handoffAccount(credential: Credential, request: { platform: OfficePlatform; profileRef: string; handoffRef: string }): Promise<{ state: "pending" | "none" } | { state: "connected"; accountRef: string }>;
   health(credential: Credential, account: OfficeAccount): Promise<Health>;
   disconnect(credential: Credential, account: OfficeAccount): Promise<void>;
   thread(credential: Credential, account: OfficeAccount, threadRef: string): Promise<ThreadDetail>;

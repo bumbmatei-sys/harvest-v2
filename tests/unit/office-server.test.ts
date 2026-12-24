@@ -107,6 +107,16 @@ describe("Office provider contract", () => {
     expect(new URL(transport.mock.calls[1][0]).searchParams.get("profileId")).toBe("open-profile");
   });
 
+  it("reads a handoff's account without asking about the account, and passes on a forgotten handoff", async () => {
+    const transport = vi.fn<(url: string, init: RequestInit) => Promise<Response>>()
+      .mockImplementationOnce(async () => json({ id: "handoff", platform: "google", status: "connected", accounts: [{ id: "held-account", profileId: "held-profile" }] }))
+      .mockImplementationOnce(async () => new Response(null, { status: 404 }));
+    const adapter = new ZernioOfficeAdapter(transport), asked = { platform: "google" as const, profileRef: "held-profile", handoffRef: "handoff" };
+    expect(await adapter.handoffAccount(credential, asked)).toEqual({ state: "connected", accountRef: "held-account" });
+    await expect(adapter.handoffAccount(credential, asked)).rejects.toMatchObject({ code: "NOT_FOUND" });
+    expect(transport).toHaveBeenCalledTimes(2);
+  });
+
   it("treats empty, stale, unsupported and denied reads distinctly", async () => {
     const transport = vi.fn<(url: string, init: RequestInit) => Promise<Response>>()
       .mockResolvedValueOnce(json({ data: [], pagination: { nextCursor: "more" }, meta: { filteredClientSide: ["folder"] } }))

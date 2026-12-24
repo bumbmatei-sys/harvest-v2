@@ -30,5 +30,6 @@ export function requireOfficeScreens() { if (!officeGateOpen()) notFound(); }
 /** After someone leaves or loses the Office right: disconnect at the provider at once what the database noted. A failure leaves the note for later. */
 export async function releaseOfficeNow(db: Database) {
   const deps = officeRouteDeps();
-  if (deps) await releaseOfficeAccounts(db, deps).catch(() => undefined);
+  // A few only: this runs inside someone's request. The rest waits for the scheduled runner.
+  if (deps) await releaseOfficeAccounts(db, deps, 3).catch(() => undefined);
 }

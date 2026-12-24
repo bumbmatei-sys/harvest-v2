@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
 import { leaveMinistry, removeMember } from "../../src/server/access";
+import { deleteMyAccount } from "../../src/server/account-deletion";
 import type { OfficeDeps } from "../../src/server/office-provider/connections";
 import { FakeOfficeProvider } from "../../src/server/office-provider/fake-provider";
 import { releaseOfficeAccounts } from "../../src/server/office-provider/release";
@@ -124,6 +125,35 @@ it("leaves nothing connected after a role change, a removal or leaving, also whe
     expect([name, provider.accountCount(), await notes()]).toEqual([name, 0, 0]);
     failing.mockRestore();
   }
+});
+
+it("settles an open handoff the provider has forgotten, and learns the account of one that was finished without asking about it", async () => {
+  await f.admin.query("update workspace_members set role_id='admin' where tenant_id=$1 and user_id=$2", [people.tenant, people.admin]);
+  await fresh();
+  const note = (handoff: string) => f.admin.query(`insert into office_releases(tenant_id,owner_user_id,provider,platform,profile_ref,kind,handoff_ref,expires_at)
+    values($1,$2,'fake','google','profile','mail',$3,$4)`, [people.tenant, people.admin, handoff, new Date(now().getTime() - 3 * 86_400_000)]);
+  await note("forgotten");
+  expect(await releaseOfficeAccounts(f.db, deps)).toBe(1);
+  expect(await notes()).toBe(0);
+  await start("mail");
+  await f.admin.query("delete from office_connect_attempts");
+  const health = vi.spyOn(provider, "health").mockRejectedValue(new OfficeProviderError("UNAVAILABLE"));
+  expect(await releaseOfficeAccounts(f.db, deps)).toBe(1);
+  expect([provider.accountCount(), await notes()]).toEqual([0, 0]);
+  health.mockRestore();
+});
+
+it("leaves no release note of a deleted account's connections behind", async () => {
+  const gone = "one-leaver";
+  await f.admin.query("insert into users(id,name,email) values($1,$1,$2)", [gone, `${gone}@example.test`]);
+  await f.admin.query("insert into workspace_members(tenant_id,user_id,role_id) values($1,$2,'admin')", [people.tenant, gone]);
+  await fresh();
+  await connect("mail", gone);
+  await connect("calendar", gone);
+  await start("files", gone);
+  await deleteMyAccount(f.db, gone, now(), { confirm: "DELETE" }, null, now(), { provider, credential });
+  expect((await f.admin.query("select 1 from office_releases where external_account_ref is not null")).rowCount).toBe(0);
+  expect(provider.accountCount()).toBe(0);
 });
 
 it("never disconnects an account a live connection uses", async () => {
