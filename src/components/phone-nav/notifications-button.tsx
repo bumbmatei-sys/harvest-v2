@@ -2,12 +2,16 @@
 "use client";
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
+import { BellIcon } from "@/lib/phone-icons";
 import { useTranslations } from "next-intl";
 import { useMinistryBell } from "@/components/notifications/ministry-notifications";
 import { PhoneRoundButton } from "./create-button";
 
 // The bell's animated dot needs motion, which nothing else in the shell does: it loads as its own chunk (Phase 8 speed), still rendered on the server.
-const NotificationsBell = dynamic(() => import("./notifications-bell").then((module) => module.NotificationsBell), { loading: () => null });
+// Until it arrives the plain bell, which comes with the header, stands in, so the round button is never empty.
+const NotificationsBell = dynamic(() => import("./notifications-bell").then((module) => module.NotificationsBell), {
+  loading: () => <BellIcon aria-hidden="true" className="size-[18px] [[data-unified-phone]_&]:size-[21px] [[data-unified-phone]_&]:stroke-[1.75]" />,
+});
 
 const OPEN_NOTIFICATIONS = "hv:open-notifications";
 /** Opens the member's notifications from elsewhere in the shell (the account sheet's Notifications row). */
