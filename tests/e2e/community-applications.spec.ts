@@ -1,3 +1,4 @@
+import { editorSaved, openPart } from "./helpers/community-editor";
 import { mkdir } from "node:fs/promises";
 import { expect, test, type Browser, type Locator, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
@@ -47,17 +48,17 @@ test("rules and questions, open join with answers, applications reviewed by the 
   const saveDraft = async () => {
     await Promise.all([
       waitForCommunityResponse(page, "PATCH", `/api${communityPath}`),
-      page.getByRole("button", { name: "Save draft", exact: true }).click(),
+      editorSaved(page),
     ]);
-    await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   };
 
   // The owner builds rules and questions in the Joining step.
   await page.goto(editUrl);
-  const steps = page.getByRole("navigation", { name: "Community setup" });
-  await steps.getByRole("button", { name: /Joining/ }).click();
-  await page.getByLabel("Listed: appears in Discover", { exact: true }).click();
-  await page.getByLabel("Anyone can join", { exact: true }).click();
+  await openPart(page, "join");
+  await page.locator("label[for=community-visibility-listed]").click();
+  await page.locator("label[for=community-allowOpen]").click();
+  await editorSaved(page);
+  await openPart(page, "before");
   await page.getByLabel("Ask new members to agree", { exact: true }).click();
   await page.getByLabel("Rule 1", { exact: true }).fill("Be kind.");
   await page.getByRole("button", { name: "Add rule", exact: true }).click();
@@ -82,7 +83,7 @@ test("rules and questions, open join with answers, applications reviewed by the 
     header.getByRole("button", { name: "Publish", exact: true }).click(),
   ]);
   await expect(page.getByText("Published.", { exact: true })).toBeVisible();
-  await shoot(page, "editor-joining", async () => { await steps.getByRole("button", { name: /Joining/ }).click(); await expect(page.getByLabel("Rule 1", { exact: true })).toHaveValue("Be kind."); });
+  await shoot(page, "editor-joining", async () => { await openPart(page, "before"); await expect(page.getByLabel("Rule 1", { exact: true })).toHaveValue("Be kind."); });
 
   // Open join: questions, then rules, then 18+.
   const member = await person(browser);
@@ -108,15 +109,15 @@ test("rules and questions, open join with answers, applications reviewed by the 
 
   // Approval on: requests become applications.
   await page.goto(editUrl);
-  await steps.getByRole("button", { name: /Joining/ }).click();
-  await page.getByLabel("People apply first", { exact: true }).click();
+  await openPart(page, "join");
+  await page.locator("label[for=community-allowApply]").click();
   await saveDraft();
 
   const apply = async (city: string) => {
     const someone = await person(browser);
     someone.page.on("pageerror", (error) => errors.push(error.message));
     await someone.page.goto(`/communities/${slug}`);
-    await someone.page.getByRole("button", { name: "Apply", exact: true }).click();
+    await someone.page.getByRole("button", { name: "Ask to join", exact: true }).click();
     const dialog = someone.page.getByRole("dialog", { name: "Join Prayer Circle" });
     await dialog.getByLabel(/Your city/).fill(city);
     await dialog.getByLabel("No", { exact: true }).click();
@@ -138,13 +139,13 @@ test("rules and questions, open join with answers, applications reviewed by the 
     // The owner asks the first applicant for more information.
     const review = async (city: string) => {
       await page.goto(editUrl);
-      await steps.getByRole("button", { name: /People/ }).click();
+      await openPart(page, "members");
       const table = page.getByRole("table", { name: "Applications" });
       await table.getByRole("row").filter({ hasText: /Pending|More info requested/ }).first().waitFor();
       for (const row of await table.getByRole("row").all()) {
         if (!(await row.getByRole("button").count())) continue;
         await row.getByRole("button").click();
-        const sheet = page.getByRole("dialog");
+        const sheet = page.locator("[role=dialog]:not([data-editor-drawer])");
         if (await sheet.getByText(city, { exact: true }).count()) return sheet;
         await page.keyboard.press("Escape");
       }
@@ -183,7 +184,7 @@ test("rules and questions, open join with answers, applications reviewed by the 
     sheet = await review("Iasi, Sunday group");
     await expect(sheet.getByLabel("Private note", { exact: true })).toHaveValue("Knows the pastor");
     await shoot(page, "applications-review", async () => { await review("Iasi, Sunday group"); });
-    sheet = page.getByRole("dialog");
+    sheet = page.locator("[role=dialog]:not([data-editor-drawer])");
     await decide(sheet, "Approve");
     await applicant.page.goto(`/communities/${slug}/forum`);
     await expect(applicant.page.getByRole("heading", { name: "All posts", level: 2 })).toBeVisible();
@@ -202,7 +203,7 @@ test("rules and questions, open join with answers, applications reviewed by the 
     await expect(withdrawing.page.getByRole("heading", { name: "No communities here yet" }).filter({ visible: true })).toHaveCount(1);
     await expect(withdrawing.page.getByRole("button", { name: "Withdraw", exact: true })).toHaveCount(0);
     await page.goto(editUrl);
-    await steps.getByRole("button", { name: /People/ }).click();
+    await openPart(page, "members");
     await expect(page.getByText("No applications waiting.", { exact: true })).toBeVisible();
   } finally { for (const p of [applicant, declined, withdrawing]) await p.context.close(); }
   expect(errors).toEqual([]);

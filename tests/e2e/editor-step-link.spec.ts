@@ -3,6 +3,7 @@ import { expect as playwrightExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { closePart, openPart } from "./helpers/community-editor";
 
 // Shell slice S8: `?step=<id>` opens that step of the shared EditorShell (community editor, campaign wizard), falls back for unknown or
 // locked steps, and the address follows every step change without adding history entries.
@@ -21,52 +22,52 @@ async function community(page: Page) {
   return { tenant, url: `/workspaces/${tenant}/communities/${(await created.json()).id}/edit` };
 }
 
-test("community editor: ?step= opens the step, falls back safely and follows step changes", async ({ page }) => {
+test("community editor: ?step= opens that part's drawer, falls back safely and follows what is opened", async ({ page }) => {
   test.setTimeout(240_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.setViewportSize({ width: 1440, height: 1000 });
   const { url } = await community(page);
+  const drawer = (part: string) => page.locator(`[data-editor-drawer=${part}]`);
 
-  // Without the parameter the editor opens on its own first step and the address stays plain.
+  // Without the parameter the screen opens with no drawer and the address stays plain.
   await page.goto(url);
-  await expect(stepHeading(page, "Basics")).toBeVisible();
-  await expect(current(page).first()).toContainText("Basics");
+  await expect(page.locator("[data-community-editor]")).toBeVisible();
+  await expect(page.locator("[data-editor-drawer]")).toHaveCount(0);
   expect(search(page)).toBe("");
 
-  // A known step: it opens, is marked current and its heading takes focus.
+  // A known part opens; the older step names still work.
+  await page.goto(`${url}?step=join`);
+  await expect(drawer("join")).toBeVisible();
   await page.goto(`${url}?step=joining`);
-  await expect(stepHeading(page, "Joining")).toBeFocused();
-  await expect(current(page)).toHaveCount(1);
-  await expect(current(page)).toContainText("Joining");
-  expect(search(page)).toBe("?step=joining");
+  await expect(drawer("join")).toBeVisible();
   await settleForAxe(page);
   expect((await new AxeBuilder({ page }).withTags(axeTags).analyze()).violations).toEqual([]);
 
-  // Changing step replaces the parameter; no history entry is added, so Back leaves the editor.
-  const length = await page.evaluate(() => history.length);
-  await page.getByRole("navigation", { name: "Community setup" }).getByRole("button", { name: /Channels/ }).click();
-  await expect(stepHeading(page, "Channels")).toBeVisible();
+  // Opening another part replaces the parameter. The only history entry is the drawer's own, so Back closes it and stays in the editor.
+  await closePart(page);
+  await openPart(page, "channels");
   await expect(page).toHaveURL(/\?step=channels$/);
-  expect(await page.evaluate(() => history.length)).toBe(length);
-
-  // Reloading keeps the step.
+  await page.goBack();
+  await expect(page.locator("[data-editor-drawer]")).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`${url}$`));
+  await openPart(page, "channels");
+  await expect(page).toHaveURL(/\?step=channels$/);
   await page.reload();
-  await expect(stepHeading(page, "Channels")).toBeFocused();
+  await expect(drawer("channels")).toBeVisible();
+  await closePart(page);
+  expect(search(page)).toBe("");
 
-  // A locked (coming soon) step and an unknown one fall back to the first step and drop the parameter; other parameters stay.
+  // An unknown value opens nothing and is dropped; other parameters stay.
   for (const value of ["messages", "nope", "JOINING"]) {
     await page.goto(`${url}?step=${value}&from=test`);
-    await expect(stepHeading(page, "Basics")).toBeVisible();
     await expect(page).toHaveURL(/\?from=test$/);
-    await expect(current(page)).toContainText("Basics");
+    await expect(page.locator("[data-editor-drawer]")).toHaveCount(0);
   }
 
-  // Phone: the step pills (Harvest Mobile M8) mark the linked step.
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`${url}?step=publish`);
-  await expect(stepHeading(page, "Publish")).toBeFocused();
-  await expect(page.locator("[data-editor-phone-steps] [aria-current=step]")).toHaveText("Publish");
+  await page.goto(`${url}?step=people`);
+  await expect(drawer("members")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(errors).toEqual([]);
 });
