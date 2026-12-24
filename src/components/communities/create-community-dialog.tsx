@@ -13,7 +13,7 @@ import { suggestSlug } from "@/lib/community-editor";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { useCrmRequest } from "@/components/crm/request";
 import { useCreateIntent } from "@/hooks/use-create-intent";
-import { phoneFormDialog } from "@/lib/phone-form";
+import { centredTitle, phoneDrawerDialog } from "@/lib/phone-form";
 
 export function CreateCommunityDialog({ tenantId }: { tenantId: string }) {
   const t = useTranslations("CreateCommunityDialog"), screens = useTranslations("CommunityScreens"), router = useRouter(), request = useCrmRequest();
@@ -28,9 +28,9 @@ export function CreateCommunityDialog({ tenantId }: { tenantId: string }) {
   }
   return <Dialog open={open} onOpenChange={setOpen}>
     <DialogTrigger asChild><Button className="min-h-11"><Plus aria-hidden="true" />{t("open")}</Button></DialogTrigger>
-    {/* Full screen on a phone (Harvest Mobile M8, the shared phone form). */}
-    <DialogContent className={phoneFormDialog} data-phone-form=""><form onSubmit={submit} className="space-y-5">
-      <DialogHeader><DialogTitle>{t("title")}</DialogTitle></DialogHeader>
+    {/* A drawer on a phone (the shared phone form). */}
+    <DialogContent className={phoneDrawerDialog} data-phone-form="" aria-describedby={undefined}><form onSubmit={submit} className="space-y-5">
+      <DialogHeader className={centredTitle}><DialogTitle>{t("title")}</DialogTitle></DialogHeader>
       <Field><FieldLabel htmlFor="new-community-name">{t("name")}</FieldLabel>
         <Input id="new-community-name" className="min-h-11" value={name} maxLength={80} required onChange={(e) => { setName(e.target.value); if (!edited) setSlug(suggestSlug(e.target.value)); }} /></Field>
       <Field><FieldLabel htmlFor="new-community-slug">{t("address")}</FieldLabel>

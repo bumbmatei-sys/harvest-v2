@@ -712,7 +712,6 @@
     "sources": {
       "open": "Sources",
       "title": "Sources",
-      "subtitle": "Where your files come from.",
       "list": "Connected sources",
       "always": "Always on",
       "connected": "Connected",
@@ -1378,14 +1377,13 @@
     "filter": "Filter",
     "filters": "Filters",
     "draftFilters": "Draft filters",
-    "filterCount": "{count, plural, =0 {No conditions} one {# condition} other {# conditions}}",
     "editFilter": "Edit filter {filter}",
     "moreFilters": "+{count} more",
     "contactDetails": "Contact details",
     "contactPermissions": "Contact permissions",
     "addCondition": "Add condition",
     "updateCondition": "Update condition",
-    "clearAll": "Clear all",
+    "clear": "Clear",
     "filterLimit": "Use up to {max} conditions.",
     "filterBy": "Filter by",
     "sortBy": "Sort by",
@@ -1539,7 +1537,7 @@
     "roleAtCompany": "Role at {company}",
     "pageTitle": "{page} · Harvest",
     "person": "Person",
-    "applyFilter": "Apply filter",
+    "showResults": "Show results",
     "ascending": "Ascending",
     "descending": "Descending",
     "builtInViews": "Built-in lists",
@@ -1715,7 +1713,6 @@
     "sourceFilters": {
       "group": "Source",
       "rule": "Source rule",
-      "ruleType": "Rule",
       "mode": "Rule",
       "include": "Include",
       "exclude": "Exclude",
@@ -2169,7 +2166,7 @@
     "noTasksYet": "No tasks yet",
     "noTasksYetHelp": "Add a follow-up for your team.",
     "noTasksYetViewer": "Tasks your team adds will appear here",
-        "noMatchingTasks": "No matching tasks",
+    "noMatchingTasks": "No matching tasks",
     "noMatchingTasksHelp": "Try another search or reset the filters.",
     "nothingAssignedToYou": "Nothing assigned to you",
     "nothingAssignedToYouHelp": "Open tasks assigned to you will appear here.",
@@ -6727,7 +6724,6 @@
       }
     },
     "calendar": {
-      "intro": "Subscribe to Harvest events from your personal calendar.",
       "subscription": "Calendar subscription",
       "sync": "Calendar sync",
       "syncDetail": "Use a private calendar link.",
@@ -6737,7 +6733,6 @@
       "off": "Off"
     },
     "ministries": {
-      "intro": "Your personal account belongs to you, even when you serve in several ministries.",
       "yours": "Your ministries",
       "membership": "Membership",
       "yourRole": "Your role",
@@ -6822,7 +6817,6 @@
       "changeCover": "Change cover",
       "removeCover": "Remove",
       "brandingNote": "Your personal app theme is managed in Personal → Appearance.",
-      "publicIntro": "Your unique Harvest address is shared across your public pages, events and giving links.",
       "identity": "Ministry identity",
       "name": "Ministry name",
       "type": "Ministry type",
@@ -6841,8 +6835,6 @@
       "draft": "Draft",
       "locations": {
         "title": "Locations",
-        "intro": "Add ministry locations or meeting places when relevant.",
-        "introChurch": "Add your campuses, addresses and service times.",
         "primary": "Primary",
         "unnamed": "New location",
         "emptyTitle": "No locations",
@@ -6925,7 +6917,6 @@
         "phone": "Your phone is private by default."
       },
       "social": {
-        "intro": "These are public profile links. Account authorization is managed separately under Connections.",
         "profiles": "Social profiles",
         "other": "Other website",
         "visibility": "Visibility",
@@ -6990,7 +6981,6 @@
       "deviceTimeZone": "Use this device's time zone"
     },
     "connections": {
-      "intro": "Connect the services your ministry uses.",
       "productivity": "Email and productivity",
       "communication": "Communication",
       "website": "Website"
@@ -7344,7 +7334,6 @@
       "administration": "Administration",
       "transferOwnership": "Transfer ownership",
       "importRecords": "Import records",
-      "applicationsIntro": "Configure the tools your ministry uses. Each module has one place for its defaults.",
       "open": {
         "purchases": "Purchases and receipts",
         "saved": "Saved items",
@@ -7363,7 +7352,6 @@
       "auditHistory": "Activity and audit history",
       "dangerZone": "Danger zone",
       "emailFrequency": "Email frequency",
-      "moduleIntro": "Configure the default behavior for {module}. Individual items may have their own settings.",
       "modulePreferences": "{module} preferences",
       "moduleGroups": {
         "more": "More",
@@ -7701,7 +7689,6 @@
   },
   "ChurchNetworkSettings": {
     "linkChurch": "Link a church",
-    "intro": "Manage relationships between your ministry and other churches.",
     "empty": "No linked churches",
     "unnamed": "Ministry without a public name",
     "loadFailed": "Church links could not be loaded.",
@@ -15481,7 +15468,11 @@
       "percent": "{value}%",
       "noProjectTasks": "No tasks yet",
       "document": "Document",
-      "pinKinds": { "person": "Person", "project": "Project", "form": "Form" }
+      "pinKinds": {
+        "person": "Person",
+        "project": "Project",
+        "form": "Form"
+      }
     },
     "savedDraft": "Saved draft",
     "listing": {
@@ -16519,7 +16510,6 @@
     },
     "liaisons": {
       "title": "Referral contacts",
-      "intro": "Choose who receives referrals from linked churches.",
       "find": "Find people",
       "noMatch": "No people match.",
       "chosen": "Chosen",
@@ -18255,13 +18245,13 @@
     "denomination": "Denomination",
     "serviceDay": "Service day",
     "any": "Any",
-    "reset": "Reset",
-    "done": "Done",
     "filterFailed": "Could not filter the churches",
     "language": "Language",
     "accessibility": "Accessibility",
     "openListFiltered": "List · {count, plural, one {# filter on} other {# filters on}}",
-    "showMore": "Show more"
+    "showMore": "Show more",
+    "clear": "Clear",
+    "showResults": "Show results"
   },
   "FilePicker": {
     "loading": "Loading…",

@@ -3,7 +3,6 @@ import { useTranslations } from "next-intl";
 import { useEffect, useId, useRef, useState } from "react";
 import { ArrowLeft, ListFilter, SlidersHorizontal, X, ChevronRight } from "lucide-react";
 import { MAX_FILTERS, MAX_SOURCE_RULES, consentFilterFields, operandsByType, valuelessOperands, validateFilter, type FieldType, type Filter, type FilterField, type Operand, type SourceRule } from "@/lib/crm-fields";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
@@ -64,7 +63,7 @@ type FilterBuilderProps = {
 
 /** One shared, transactional filter panel. Closing unmounts the draft without changing URL state. */
 export function FilterBuilder(props: FilterBuilderProps) {
-  const t = useTranslations("Crm");
+  const t = useTranslations("Crm"), shell = useTranslations("ComponentsAppShell");
   const [container, setContainer] = useState<HTMLDivElement | null>(null), [tooltipOpen, setTooltipOpen] = useState(false);
   // The phone list (below lg, phone menu on): the round sliders button of Tasks and the ledger; elsewhere the square toolbar button.
   const phone = !useMediaQuery("(min-width: 1024px)") && Boolean(container?.closest('[data-phone-shell="list"]'));
@@ -75,8 +74,8 @@ export function FilterBuilder(props: FilterBuilderProps) {
   // The unified phone (founder's People reference): the filter button opens the "Sort & filter" bottom sheet, and "More filters" turns the same sheet into this builder (a full-height page, no popover).
   if (unified) return <div ref={setContainer} className="inline-flex [[data-unified-phone]_&]:hidden"><PhoneSheet open={menuOpen || props.open} onOpenChange={(value) => { setMenuOpen(value); if (!value) props.onOpenChange(false); }}>
     <PhoneSheetTrigger asChild><PhoneRoundButton plain label={t("filters")} data-active={active} data-list-filter=""><SlidersHorizontal aria-hidden="true" /></PhoneRoundButton></PhoneSheetTrigger>
-    <PhoneSheetContent title={props.open ? t("filters") : t("sortAndFilter")} closeLabel={t("cancel")} data-sheet-tall={props.open ? "" : undefined} className={props.open ? "px-0 pb-0 [&>div:first-child]:mb-2" : undefined}>
-      {props.open ? <div className="flex min-h-0 flex-1 flex-col"><FilterSession {...props} session={session} onOpenChange={(value) => { if (!value) setMenuOpen(false); props.onOpenChange(value); }} /></div>
+    <PhoneSheetContent title={props.open ? t("filters") : t("sortAndFilter")} closeLabel={shell("phoneBack")} data-sheet-tall={props.open ? "" : undefined} className={props.open ? "px-0 pb-0 [&>div:first-child]:mb-2" : undefined}>
+      {props.open ? <div className="flex min-h-0 flex-1 flex-col"><FilterSession {...props} inSheet session={session} onOpenChange={(value) => { if (!value) setMenuOpen(false); props.onOpenChange(value); }} /></div>
         : <div className="flex flex-col items-stretch">{props.phoneMenu}<button type="button" className={phoneSheetOption} onClick={() => props.onOpenChange(true)}><ListFilter aria-hidden="true" />{t("moreFiltersRow")}<ChevronRight aria-hidden="true" className="ms-auto !size-[18px] text-muted-foreground" /></button></div>}
     </PhoneSheetContent>
   </PhoneSheet></div>;
@@ -146,18 +145,17 @@ function useFilterSession({ fields, tenantId, filters, sources, sourceAccess, ed
     setNames((current) => ({ ...current, ...picked })); setSourceAt(null); setError("");
     return null;
   }
-  const total = draft.length + draftSources.length;
   const groups = [
     { label: t("contactDetails"), fields: fields.filter((item) => item.builtin && !consentFilterFields.includes(item.key)) },
     { label: t("contactPermissions"), fields: fields.filter((item) => consentFilterFields.includes(item.key)) },
     { label: t("customFields"), fields: fields.filter((item) => !item.builtin) },
   ];
   const inputType: Partial<Record<FieldType, string>> = { number: "number", date: "date" };
-  return { t, id, draft, setDraft, index, setIndex, draftSources, setDraftSources, sourceAt, setSourceAt, sourceChoices, field, setField, op, setOp, text, setText, choices, setChoices, names, setNames, sourceDraft, setSourceDraft, relatedName, setRelatedName, error, setError, pick, edit, candidate, stage, stageSource, total, groups, inputType };
+  return { t, id, draft, setDraft, index, setIndex, draftSources, setDraftSources, sourceAt, setSourceAt, sourceChoices, field, setField, op, setOp, text, setText, choices, setChoices, names, setNames, sourceDraft, setSourceDraft, relatedName, setRelatedName, error, setError, pick, edit, candidate, stage, stageSource, groups, inputType };
 }
 
-function FilterSession({ session, fields, tenantId, sourceAccess, relatedNames, onOpenChange, onApply, chipText, sourceChipText }: FilterBuilderProps & { session: ReturnType<typeof useFilterSession> }) {
-  const { t, id, draft, setDraft, index, setIndex, draftSources, setDraftSources, sourceAt, setSourceAt, sourceChoices, field, setField, op, setOp, text, setText, choices, setChoices, names, setNames, sourceDraft, setSourceDraft, relatedName, setRelatedName, error, setError, pick, edit, candidate, stage, stageSource, total, groups, inputType } = session;
+function FilterSession({ inSheet = false, session, fields, tenantId, sourceAccess, relatedNames, onOpenChange, onApply, chipText, sourceChipText }: FilterBuilderProps & { session: ReturnType<typeof useFilterSession>; /** The phone drawer has its own title. */ inSheet?: boolean }) {
+  const { t, id, draft, setDraft, index, setIndex, draftSources, setDraftSources, sourceAt, setSourceAt, sourceChoices, field, setField, op, setOp, text, setText, choices, setChoices, names, setNames, sourceDraft, setSourceDraft, relatedName, setRelatedName, error, setError, pick, edit, candidate, stage, stageSource, groups, inputType } = session;
   function apply() {
     // A source rule still being edited is staged by its own form; Apply keeps what is staged.
     const next = sourceAt === null ? candidate() : draft; if (!next) return;
@@ -165,7 +163,7 @@ function FilterSession({ session, fields, tenantId, sourceAccess, relatedNames, 
     onApply(next, draftSources, names); onOpenChange(false);
   }
   return <>
-    <div className="flex items-center justify-between border-b px-4 py-3"><h2 className="text-sm font-semibold">{t("filters")}</h2><Badge variant="secondary" className="tabular-nums">{t("filterCount", { count: total })}</Badge></div>
+    {!inSheet && <h2 className="border-b px-4 py-3 text-sm font-semibold">{t("filters")}</h2>}
     <div className="min-h-0 overflow-y-auto">
       {draft.length > 0 && <ul aria-label={t("draftFilters")} className="space-y-1 border-b p-2">{draft.map((filter, at) => {
         const label = chipText(filter, names);
@@ -187,10 +185,10 @@ function FilterSession({ session, fields, tenantId, sourceAccess, relatedNames, 
         <CommandInput aria-label={t("searchFields")} placeholder={t("searchFields")} />
         <CommandList className="max-h-60"><CommandEmpty>{t("noFieldsFound")}</CommandEmpty>
           {groups.filter((group) => group.fields.length > 0).map((group) => <CommandGroup key={group.label} heading={group.label}>{group.fields.map((item) => <CommandItem className="min-h-11 gap-3 lg:min-h-9" key={item.key} value={`${item.label} ${item.key}`} disabled={draft.length >= MAX_FILTERS} onSelect={() => pick(item)}>
-            <span className="min-w-0 flex-1 truncate">{item.label}</span><span className="text-xs text-muted-foreground">{t(`fieldTypes.${item.type}`)}</span>
+            <span className="min-w-0 flex-1 truncate">{item.label}</span>
           </CommandItem>)}</CommandGroup>)}
           {sourceAccess && <CommandGroup heading={t("sourceFilters.group")}><CommandItem className="min-h-11 gap-3 lg:min-h-9" value={`${t("sourceFilters.rule")} source`} disabled={draftSources.length >= MAX_SOURCE_RULES} onSelect={() => { setSourceAt("new"); setError(""); }}>
-            <span className="min-w-0 flex-1 truncate">{t("sourceFilters.rule")}</span><span className="text-xs text-muted-foreground">{t("sourceFilters.ruleType")}</span>
+            <span className="min-w-0 flex-1 truncate">{t("sourceFilters.rule")}</span>
           </CommandItem></CommandGroup>}
         </CommandList>
       </Command> : <form className="space-y-3 p-3" onSubmit={(event) => { event.preventDefault(); apply(); }}>
@@ -215,9 +213,8 @@ function FilterSession({ session, fields, tenantId, sourceAccess, relatedNames, 
       {error && <p role="alert" className="px-3 py-2 text-xs text-destructive">{error}</p>}
     </div>
     <div className="flex flex-wrap items-center gap-2 border-t p-3">
-      <Button variant="ghost" size="responsive" className="mr-auto px-2" onClick={() => { setDraft([]); setDraftSources([]); setField(null); setIndex(null); setSourceAt(null); setError(""); }}>{t("clearAll")}</Button>
-      <Button variant="outline" size="responsive" onClick={() => onOpenChange(false)}>{t("cancel")}</Button>
-      <Button size="responsive" onClick={apply}>{t("applyFilter")}</Button>
+      <Button variant="outline" size="responsive" className="flex-1 rounded-full" onClick={() => { setDraft([]); setDraftSources([]); setField(null); setIndex(null); setSourceAt(null); setError(""); }}>{t("clear")}</Button>
+      <Button size="responsive" className="flex-1 rounded-full" onClick={apply}>{t("showResults")}</Button>
     </div>
   </>;
 }

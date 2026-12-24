@@ -87,14 +87,14 @@ test("HC-06C+D: Connect claim, source rules, channel consent filters and a clear
   await expect(panel.getByRole("option", { name: /^Follow-up email/ })).toBeVisible();
   await expect(panel.getByRole("option", { name: /^Follow-up SMS/ })).toBeVisible();
   await expect(panel.getByText("Advanced filters")).toHaveCount(0);
-  await panel.getByRole("option", { name: /^Source rule\s*Rule$/ }).click();
+  await panel.getByRole("option", { name: /^Source rule$/ }).click();
   await panel.getByRole("checkbox", { name: "Connect", exact: true }).click();
   await expect(panel.getByRole("group", { name: "Campaigns" })).toBeVisible();
   await panel.getByRole("checkbox", { name: "Autumn welcome", exact: true }).click();
   await shoot(page, "source-rule-editor");
   await panel.getByRole("button", { name: "Add rule", exact: true }).click();
   await expect(panel.getByRole("list", { name: "Source" })).toContainText("Autumn welcome");
-  await panel.getByRole("button", { name: "Apply filter", exact: true }).click();
+  await panel.getByRole("button", { name: "Show results", exact: true }).click();
   await expect(page).toHaveURL(/[?&]s=include/);
   await expect(grid.getByRole("row")).toHaveCount(2);
   await expect(grid).toContainText("Synthetic Connect Person");

@@ -10,7 +10,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -20,7 +20,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useCrmRequest } from "../request";
 import { StageDot } from "./stage-badge";
-import { phoneFormDialog } from "@/lib/phone-form";
+import { centredTitle, phoneDrawerDialog } from "@/lib/phone-form";
 
 type Editing = { kind: "pipeline-new" } | { kind: "pipeline-rename"; pipeline: Pipeline } | { kind: "stage-new"; pipeline: Pipeline } | { kind: "stage-edit"; stage: Stage };
 
@@ -131,8 +131,8 @@ function SettingsDialog({ editing, kindLabel, onClose, onSubmit }: { editing: Ed
     if (failure) setProblem(failure); else onClose();
   }
   return <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-    <DialogContent data-phone-form className={cn("max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[440px]", phoneFormDialog)}>
-      <DialogHeader><DialogTitle>{title}</DialogTitle><DialogDescription>{isStage ? t("stageDialogHelp") : t("pipelineDialogHelp")}</DialogDescription></DialogHeader>
+    <DialogContent data-phone-form className={cn("max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[440px]", phoneDrawerDialog)}>
+      <DialogHeader className={centredTitle}><DialogTitle>{title}</DialogTitle><DialogDescription className="sr-only">{isStage ? t("stageDialogHelp") : t("pipelineDialogHelp")}</DialogDescription></DialogHeader>
       <form onSubmit={submit} className="space-y-4">
         {problem && <p role="alert" className="text-xs text-destructive">{problem}</p>}
         <Field className="gap-2"><FieldLabel htmlFor="settings-name">{isStage ? t("stageName") : t("pipelineName")}</FieldLabel>
@@ -152,7 +152,7 @@ function SettingsDialog({ editing, kindLabel, onClose, onSubmit }: { editing: Ed
               {stageColors.map((color) => <Label key={color} className="flex items-center gap-1.5 text-xs font-normal"><RadioGroupItem value={color} /><StageDot color={color} />{t(`stageColors.${color}`)}</Label>)}
             </RadioGroup></fieldset>
         </>}
-        <DialogFooter><DialogClose asChild><Button type="button" variant="ghost" disabled={busy}>{t("cancel")}</Button></DialogClose><Button disabled={busy}>{busy ? t("saving") : t("save")}</Button></DialogFooter>
+        <DialogFooter><Button disabled={busy}>{busy ? t("saving") : t("save")}</Button></DialogFooter>
       </form>
     </DialogContent>
   </Dialog>;

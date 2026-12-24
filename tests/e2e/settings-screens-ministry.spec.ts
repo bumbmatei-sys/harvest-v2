@@ -82,7 +82,7 @@ test("public identity: the address shows /@handle, can be changed before publica
   await expect(content(page).getByLabel("Handle", { exact: true })).toHaveValue("");
   expect(await peek()).toBeNull();
   await expect(content(page).getByRole("button", { name: /^Copy/ })).toBeDisabled();
-  await expect(content(page).getByText("Your unique Harvest address is shared across your public pages, events and giving links.")).toBeVisible();
+  await expect(content(page).locator(".st-intro")).toHaveCount(0);
   await expect(content(page).getByRole("button", { name: "Preview public page" })).toBeVisible();
   await expect(content(page).getByTestId("public-address")).toContainText("/@");
   expect(await content(page).getByTestId("public-address").innerText()).not.toMatch(/^https?:/);
@@ -171,7 +171,7 @@ async function addLocation(page: Page, name: string, city: string) {
 test("locations: add, list, make primary, service times, public switch and remove", async ({ page }) => {
   const tenant = await ministry(page);
   await open(page, tenant, "ministry/locations");
-  await expect(content(page).getByText("Add your campuses, addresses and service times.")).toBeVisible();
+  await expect(content(page).locator(".st-intro")).toHaveCount(0);
   await addLocation(page, "Main campus", "Cluj-Napoca");
   for (const [day, time, name] of [["Sunday", "10:00", "Sunday service"], ["Wednesday", "19:00", "Bible study"]]) {
     await content(page).getByRole("button", { name: "Add service" }).click();

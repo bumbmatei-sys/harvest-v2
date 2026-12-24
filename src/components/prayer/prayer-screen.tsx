@@ -91,7 +91,7 @@ export function PrayerScreen({ initial, open }: { initial: Row[]; /** A prayer t
       </section>
       <ChipRow label={t("chipsLabel")} labelHidden chips={chips} className="mx-0 px-0" />
       <ToolGroup title={t("listTitle")} add={{ label: t("newPrayer"), onClick: openNew }}>
-        {shown.length === 0 ? <EmptyState icon={HeartHandshake} size="compact" title={t(rows.length ? "emptyFiltered" : "empty")} description={rows.length ? undefined : t("emptyDescription")} />
+        {shown.length === 0 ? <EmptyState icon={HeartHandshake} tile={rows.length === 0} size="compact" title={t(rows.length ? "emptyFiltered" : "empty")} description={rows.length ? undefined : t("emptyDescription")} />
           : <ToolRows label={t("listTitle")}>{shown.map((row) => <ToolRow key={row.id} app={tile} title={row.title} subtitle={row.body || t("noDetails")}
             onOpen={() => { setError(""); setOpenId(row.id); }} data={{ "data-testid": "prayer-row", "data-answered": !!row.answeredAt }}
             end={row.answeredAt ? <StatusBadge tone="success" label={t("answered")} />

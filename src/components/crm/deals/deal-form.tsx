@@ -6,14 +6,14 @@ import { Building2, Plus, UserRound, X } from "lucide-react";
 import { AMOUNT } from "@/lib/crm-deals";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { RecordPicker, type PickerItem } from "../record-picker";
 import { useOrganizationsOn } from "@/components/crm/people-features";
 import { useCrmRequest } from "../request";
-import { phoneFormDialog } from "@/lib/phone-form";
+import { centredTitle, phoneDrawerDialog } from "@/lib/phone-form";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { cn } from "@/lib/utils";
 
@@ -62,8 +62,8 @@ export function DealForm({ tenantId, pipelineId, stages, members, company = null
   return <Dialog open={open} onOpenChange={(value) => { if (!busy) reset(value); }}>
     <DialogTrigger asChild><Button size="responsive" variant={variant} className={phoneTrigger ? "phone-list:hidden" : undefined}><Plus aria-hidden="true" />{t("newDeal")}</Button></DialogTrigger>
     {phoneTrigger && <DialogTrigger asChild><PhoneRoundButton label={t("newDeal")} data-list-add className="hidden phone-list:inline-flex"><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></DialogTrigger>}
-    <DialogContent data-phone-form className={cn("max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[480px]", phoneFormDialog)}>
-      <DialogHeader><DialogTitle>{t("newDeal")}</DialogTitle><DialogDescription>{t("newDealDescription")}</DialogDescription></DialogHeader>
+    <DialogContent data-phone-form className={cn("max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[480px]", phoneDrawerDialog)}>
+      <DialogHeader className={centredTitle}><DialogTitle>{t("newDeal")}</DialogTitle><DialogDescription className="sr-only">{t("newDealDescription")}</DialogDescription></DialogHeader>
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
         <Field className="gap-2"><FieldLabel htmlFor="deal-name">{t("dealName")}</FieldLabel><Input id="deal-name" name="name" required maxLength={200} autoFocus /></Field>
@@ -79,7 +79,7 @@ export function DealForm({ tenantId, pipelineId, stages, members, company = null
           {picker("company", companyValue, setCompany)}{picker("person", personValue, setPerson)}
           <p className="text-xs text-muted-foreground">{t("linkedToHelp")}</p>
         </fieldset>
-        <DialogFooter><DialogClose asChild><Button type="button" variant="ghost" disabled={busy}>{t("cancel")}</Button></DialogClose><Button disabled={busy}>{busy ? t("saving") : t("createDeal")}</Button></DialogFooter>
+        <DialogFooter><Button disabled={busy}>{busy ? t("saving") : t("createDeal")}</Button></DialogFooter>
       </form>
     </DialogContent>
   </Dialog>;

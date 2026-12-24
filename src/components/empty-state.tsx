@@ -14,7 +14,7 @@ import type { IllustrationName } from "@/components/illustration/illustrations";
  * shows a drawing, a title, at most one line and its button; nothing found by a search or filter, and an empty section inside a page, show the mockup's
  * 56px icon tile and a title, with no card. A tool without a drawing uses the tile. Both forms keep the same distances.
  */
-export function EmptyState({ icon: Icon, illustration, title, description, action, secondary, size = "standard", headingLevel, solid = false, className }: {
+export function EmptyState({ icon: Icon, illustration, title, description, action, secondary, size = "standard", headingLevel, solid = false, tile = false, className }: {
   icon?: LucideIcon; title: string; description?: string;
   /** A picture from the shared illustration system, shown instead of the icon. */
   illustration?: IllustrationName;
@@ -26,13 +26,15 @@ export function EmptyState({ icon: Icon, illustration, title, description, actio
   headingLevel?: 2 | 3 | 4;
   /** Solid card surface instead of the default dashed outline, from 1024px; a phone draws no box around an empty page. */
   solid?: boolean;
+  /** The coloured app tile at every width, as the phone draws it (the personal tools on a computer). */
+  tile?: boolean;
   className?: string;
 }) {
   const compact = size === "compact";
   return <Empty data-size={size} className={cn("border max-lg:border-0", solid ? "border-solid bg-card max-lg:bg-transparent" : "border-dashed", compact ? "gap-4 p-5 md:p-5" : "min-h-[240px] p-6 md:p-12", "max-lg:gap-3 max-lg:px-5 max-lg:pt-10 max-lg:pb-8", className)}>
     <EmptyHeader>
       {illustration ? <EmptyMedia><Illustration name={illustration} size={compact ? "sm" : "md"} /></EmptyMedia>
-        : Icon && <EmptyMedia variant="icon" className="max-lg:size-14 max-lg:rounded-[17px] max-lg:bg-[var(--hv-tile-blue)] max-lg:text-[var(--hv-tile-fg)] max-lg:[&_svg]:size-7"><Icon aria-hidden="true" /></EmptyMedia>}
+        : Icon && <EmptyMedia variant="icon" className={cn("max-lg:size-14 max-lg:rounded-[17px] max-lg:bg-[var(--hv-tile-blue)] max-lg:text-[var(--hv-tile-fg)] max-lg:[&_svg]:size-7", tile && "lg:size-14 lg:rounded-[17px] lg:bg-[var(--hv-tile-blue)] lg:text-[var(--hv-tile-fg)] lg:[&_svg:not([class*='size-'])]:size-7")}><Icon aria-hidden="true" /></EmptyMedia>}
       <EmptyTitle className={compact ? "text-sm font-semibold" : "text-base font-semibold"} {...(headingLevel ? { role: "heading", "aria-level": headingLevel } : {})}>{title}</EmptyTitle>
       {description && <EmptyDescription>{description}</EmptyDescription>}
     </EmptyHeader>

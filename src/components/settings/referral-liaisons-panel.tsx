@@ -62,7 +62,6 @@ export function ReferralLiaisonsPanel({ tenantId }: { tenantId: string }) {
   const names = candidates.filter((member) => chosen.has(member.userId)).map((member) => member.name || member.email);
 
   return <div data-referral-liaisons-panel="">
-    <p className="st-intro">{t("intro")}</p>
     <section className="st-group" aria-labelledby="referral-liaisons-title">
       <h2 id="referral-liaisons-title" className="st-group-title">{t("title")}</h2>
       <div className="st-card">

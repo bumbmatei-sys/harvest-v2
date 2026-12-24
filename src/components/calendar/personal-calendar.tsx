@@ -147,7 +147,7 @@ export function PersonalCalendar({ openReminder, startDay, clocks = "en-US" }: {
       <ToolGroup title={groupTitle} add={{ label: t("newEvent"), onClick: openNew }}>
         {data === "error" ? <Alert variant="destructive" role="alert"><AlertDescription>{t("loadFailed")} <Button type="button" variant="link" onClick={() => setLoaded(null)}>{t("retry")}</Button></AlertDescription></Alert>
           : data === null ? <div aria-busy="true"><Skeleton className="h-14 w-full" /></div>
-            : shown.length === 0 ? <EmptyState icon={CalendarDays} size="compact" title={t(wanted ? "noMatch" : "freeDay")} description={wanted ? undefined : t("freeDayDescription")} />
+            : shown.length === 0 ? <EmptyState icon={CalendarDays} tile={!wanted} size="compact" title={t(wanted ? "noMatch" : "freeDay")} description={wanted ? undefined : t("freeDayDescription")} />
               : <div data-calendar-list><ToolRows label={groupTitle}>{shown.map(rowOf)}</ToolRows></div>}
         <p className="text-muted-foreground mt-3 text-xs max-lg:hidden">{t("onlyYou")}</p>
       </ToolGroup>
