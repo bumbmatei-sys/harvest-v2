@@ -100,6 +100,16 @@ test("the community bar is the main dock, with create beside it, and changes int
     await expect(page.locator("[data-chat-new]")).toBeVisible();
     await themed(page, "chat-host");
 
+    // Every section of the rail has a way in from the community's menu, in the founder's order, Moderation last.
+    await page.goto(`/communities/${slug}/home`);
+    await page.locator("[data-community-phone-header]").getByRole("button", { name: /^(Community menu|Menu, something to review)$/ }).click();
+    const rows = (await page.getByRole("dialog").getByRole("button").allInnerTexts()).map((text) => text.split("\n")[0]);
+    const order = rows.filter((row) => ["Points", "Members", "Products", "Moderation"].includes(row));
+    expect(order).toEqual(["Points", "Members", "Products", "Moderation"]);
+    await page.screenshot({ path: "audit-shots/dock-menu-390.png" });
+    await page.getByRole("dialog").getByRole("button", { name: "Points", exact: true }).click();
+    await expect(page).toHaveURL(new RegExp(`/communities/${slug}/points$`));
+
     // Leaving and entering: the pill is there in every frame.
     await member.emulateMedia({ colorScheme: "light" });
     await member.goto(`/communities/${slug}/home`);

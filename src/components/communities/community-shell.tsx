@@ -110,7 +110,7 @@ export function CommunityShell({ notes = false, phone = null, canManage = false,
   }
 
   // Phones (founder mockup): the header, tabs, bar and sheets of docs/design/communities-phone; the rest of this file is the desktop shell and the fallback without the member bundle.
-  const config: PhoneConfig | null = phone ? { ...phone, slug, name, base, chat, events, link, invite, canLeave, canManage, canSetUp, back: { href: back.href, label: backLabel }, chatBadge: badge, messagesBadge: dmBadge, moderation, notifications } : null;
+  const config: PhoneConfig | null = phone ? { ...phone, slug, name, base, chat, events, link, invite, canLeave, canManage, canSetUp, back: { href: back.href, label: backLabel }, chatBadge: badge, messagesBadge: dmBadge, moderation, classroom: shelf, live, points, notifications } : null;
   const sectionId = pathname.split("/")[3] ?? null;
   return (
     <CommunityPhoneProvider config={config}>

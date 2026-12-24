@@ -26,7 +26,7 @@ import type { CommunityPhone } from "@/server/community-phone";
 export type SheetName = "menu" | "members" | "rules" | "invite" | "notifications" | "activity" | "search" | "manage" | `profile:${string}` | `product:${string}`;
 export type PhoneConfig = CommunityPhone & {
   slug: string; name: string; base: string; chat: boolean; events: boolean; link?: string; invite: boolean; canLeave: boolean; canManage: boolean; canSetUp: boolean;
-  back: { href: string; label: string }; chatBadge: number; messagesBadge: number; /** Hosts: open reports and held items (null for everyone else). */ moderation: number | null; notifications?: { unread: number; prefs: NotificationPrefs };
+  back: { href: string; label: string }; chatBadge: number; messagesBadge: number; /** Hosts: open reports and held items (null for everyone else). */ moderation: number | null; classroom: boolean; live: boolean; points: boolean; notifications?: { unread: number; prefs: NotificationPrefs };
 };
 type Context = PhoneConfig & { open: (sheet: SheetName) => void };
 const PhoneContext = React.createContext<Context | null>(null);
@@ -173,17 +173,21 @@ function Sheets({ phone, sheet, setSheet: setSheetRaw }: { phone: Context; sheet
         <Row icon="calendar" title={t("sheet.monthCalendar")} onClick={() => go(monthHref())} />
         <Row icon="link" title={t("sheet.calendarSync")} onClick={() => go(`/account/preferences/calendar?from=${encodeURIComponent(phone.slug)}`)} />
       </>}
-      <Row icon="home" title={t("menuPage")} onClick={() => go(`${phone.base}/home`)} />
-      <Row icon="box" title={t("tabs.products")} desc={t("attached", { count: phone.products.length })} onClick={() => go(`${phone.base}/products`)} />
+      {/* Every section of the computer's rail has its way in here (founder, 24 Dec 2026). */}
+      {phone.classroom && <Row icon="course" title={t("sheet.classroom")} onClick={() => go(`${phone.base}/classroom`)} />}
+      {phone.live && <Row icon="video" title={t("sheet.live")} onClick={() => go(`/communities/${encodeURIComponent(phone.slug)}/live`)} />}
+      {phone.points && <Row icon="trophy" title={t("sheet.points")} onClick={() => go(`${phone.base}/points`)} />}
       <Row icon="people" title={t("sheet.members")} onClick={() => setSheet("members")} />
+      <Row icon="box" title={t("tabs.products")} desc={t("attached", { count: phone.products.length })} onClick={() => go(`${phone.base}/products`)} />
+      <Row icon="home" title={t("menuPage")} onClick={() => go(`${phone.base}/home`)} />
       <Row icon="shield" title={t("sheet.rules")} onClick={() => setSheet("rules")} />
       {(invites.on || phone.link) && <Row icon="link" title={t("sheet.invite")} onClick={() => setSheet("invite")} />}
       {prefs && <Row icon="forum" title={t("sheet.activity")} desc={phone.notifications?.unread ? t("sheet.activityUnread", { count: phone.notifications.unread }) : undefined} onClick={() => setSheet("activity")} />}
       {prefs && <Row icon="bell" title={t("sheet.notifications")} desc={notificationsOn ? t("notifyOn") : t("notifyOff")} onClick={() => setSheet("notifications")} />}
-      {phone.moderation !== null && <Row icon="shield" title={t("sheet.moderation")} desc={phone.moderation ? t("sheet.toReview", { count: phone.moderation }) : undefined} onClick={() => go(`${phone.base}/moderation`)} />}
       <Row icon="forum" title={x("answers")} onClick={() => go(`/communities/${encodeURIComponent(phone.slug)}/answers`)} />
       {phone.canManage && <Row icon="edit" title={t("manageProducts")} desc={t("hostControls")} onClick={() => setSheet("manage")} />}
       {phone.canSetUp && <Row icon="edit" title={t("manageCommunity")} onClick={() => go(`/account/communities/manage/${encodeURIComponent(phone.slug)}`)} />}
+      {phone.moderation !== null && <Row icon="shield" title={t("sheet.moderation")} desc={phone.moderation ? t("sheet.toReview", { count: phone.moderation }) : undefined} onClick={() => go(`${phone.base}/moderation`)} />}
       {phone.canLeave && <Row icon="close" title={x("leave")} onClick={() => { close(); setLeaving(true); }} trailing={<span />} />}
       <Row icon="back" title={phone.back.label} onClick={() => go(phone.back.href)} />
     </PhoneSheet>

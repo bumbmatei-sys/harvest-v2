@@ -17711,7 +17711,10 @@
       "activityUnread": "{count, plural, one {# new} other {# new}}",
       "profile": "Member profile",
       "moderation": "Moderation",
-      "toReview": "{count} to review"
+      "toReview": "{count} to review",
+      "classroom": "Classroom",
+      "live": "Live",
+      "points": "Points"
     },
     "notifyOn": "Announcements and replies",
     "notifyOff": "Off",
