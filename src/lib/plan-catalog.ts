@@ -1,5 +1,5 @@
-// Ministry plan catalog (Free, Starter, Professional, Organization): the limits and feature gates of docs/prd/freemium-pricing-business-model.md
-// section 3 (PR #589), with the Professional tier written `pro` as the founder's brief names it (17 Dec 2026).
+// Ministry plan catalog (Free, Starter, Pro, Max; the stored id of Max stays "organization"): the limits and feature gates of docs/prd/freemium-pricing-business-model.md
+// section 3 (PR #589), with the founder's names of 24 Dec 2026.
 //
 // Pure data and arithmetic: no database or environment access, so server code and client components share one source. Limits are per
 // ministry. "unlimited" means no Harvest cap; it never promises unlimited third-party usage. Storage is in decimal bytes (1 GB = 1,000,000,000
@@ -48,7 +48,7 @@ export const planCatalog: Record<PlanId, PlanDefinition> = {
     features: { websiteBuilder: true, customDomain: true, officeIntegrations: true, customRoles: false, multiCampus: false, externalBlogs: true },
   },
   pro: {
-    label: "Professional",
+    label: "Pro",
     limits: {
       seats: 15, contacts: "unlimited", activeProjects: "unlimited", tasks: "unlimited", communities: "unlimited", communityMembers: 5_000,
       courses: "unlimited", digitalProducts: "unlimited", activeEvents: "unlimited", activeForms: "unlimited", qrCodes: "unlimited",
@@ -57,7 +57,7 @@ export const planCatalog: Record<PlanId, PlanDefinition> = {
     features: { websiteBuilder: true, customDomain: true, officeIntegrations: true, customRoles: true, multiCampus: false, externalBlogs: true },
   },
   organization: {
-    label: "Organization",
+    label: "Max",
     limits: {
       seats: 50, contacts: "unlimited", activeProjects: "unlimited", tasks: "unlimited", communities: "unlimited", communityMembers: 20_000,
       courses: "unlimited", digitalProducts: "unlimited", activeEvents: "unlimited", activeForms: "unlimited", qrCodes: "unlimited",
