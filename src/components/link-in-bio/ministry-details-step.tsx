@@ -15,7 +15,7 @@ import { stepParam } from "@/lib/step-param";
 
 type Contact = { value: string; showOnPublicPage: boolean };
 type Read = { details: { denomination?: string; description?: string; website?: string; serviceTimes?: string[]; email?: Contact; phone?: Contact;
-  locations?: { id: string; name: string; address1: string; city: string }[] }; hidden?: string[]; canEditContacts?: boolean };
+  locations?: { id: string; name: string; address1: string; city: string; services?: unknown[] }[] }; hidden?: string[]; canEditContacts?: boolean };
 
 /**
  * The page editor's facts, read only (founder, 22 Dec 2026): Settings holds the one form for them, and Edit opens it over this step. What is marked
@@ -41,11 +41,13 @@ export function MinistryDetailsStep({ tenantId, canEdit, stepped = false }: { te
     <Button type="button" variant="outline" className="min-h-11" onClick={() => setAttempt((value) => value + 1)}>{t("retry")}</Button></AlertDescription></Alert>;
   if (!read) return <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner decorative size="sm" />{t("loading")}</p>;
   const { details, hidden = [], canEditContacts: owner = false } = read;
+  const planned = (details.locations ?? []).some((place) => (place.services?.length ?? 0) > 0);
   const rows: { id: string; label: string; value: string; hidden: boolean }[] = [
     { id: "denomination", label: t("denomination"), value: details.denomination ?? "", hidden: hidden.includes("tradition") },
     { id: "description", label: t("description"), value: details.description ?? "", hidden: hidden.includes("description") },
     { id: "website", label: t("website"), value: details.website ?? "", hidden: hidden.includes("website") },
-    { id: "serviceTimes", label: t("serviceTimes"), value: (details.serviceTimes ?? []).join(", "), hidden: hidden.includes("serviceTimes") },
+    // Planned services win on the page, so the typed lines say so instead of showing a second list.
+    { id: "serviceTimes", label: t("serviceTimes"), value: planned ? t("fromServices") : (details.serviceTimes ?? []).join(", "), hidden: !planned && hidden.includes("serviceTimes") },
     { id: "locations", label: t("locations"), value: (details.locations ?? []).map((place) => [place.name, place.address1, place.city].filter(Boolean).join(", ")).join("; "),
       hidden: (details.locations ?? []).some((place) => hidden.includes(`location:${place.id}`)) },
     { id: "email", label: t("email"), value: details.email?.value ?? "", hidden: Boolean(details.email) && !details.email!.showOnPublicPage },

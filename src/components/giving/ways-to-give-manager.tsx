@@ -22,6 +22,7 @@ import { ShellHeaderPortal } from "@/components/shell-header-slot";
 import { GivingTile } from "@/components/giving/giving-logos";
 import { AddWayPanel } from "@/components/giving/ways-to-give-add";
 import { WaysToGive } from "@/components/giving/ways-to-give";
+import { useEventCoverUrl } from "@/components/events/use-event-cover-url";
 import { useRequest } from "@/hooks/use-request";
 import { formatIban, givingLimits, shortGivingUrl } from "@/lib/ways-to-give";
 import { tapArea } from "@/lib/tap-area";
@@ -32,7 +33,7 @@ import type { GivingMethod, GivingStanding } from "@/server/ways-to-give";
 const detail = (m: GivingMethod) => m.iban ? `${formatIban(m.iban).slice(0, 4)} •••• ${m.iban.slice(-4)}` : m.handle ?? (m.url ? shortGivingUrl(m.url) : "");
 
 /** What the computer's preview shows above the Give card: the ministry as its public page draws it. */
-export type GivingPreviewPage = { view: BioView; handle: string };
+export type GivingPreviewPage = { view: BioView; handle: string; photoFileId: string | null; coverFileId: string | null; follows: boolean };
 
 function Row({ method, busy, onOpen, onToggle }: { method: GivingMethod; busy: boolean; onOpen: () => void; onToggle: (value: boolean) => void }) {
   const t = useTranslations("WaysToGive");
@@ -63,7 +64,12 @@ export function WaysToGiveManager({ tenantId, ministryName, initial, standing, p
   const [editing, setEditing] = useState<GivingMethod | "new" | null>(null);
   const [error, setError] = useState(""), [busy, setBusy] = useState(false);
   const enabled = methods.filter((m) => m.enabled);
-  const tabs = useTranslations("LinkInBio.tabs");
+  const tabs = useTranslations("LinkInBio.tabs"), pub = useTranslations("LinkInBio.public");
+  // The page's own pictures as its owner sees them, also before it is published.
+  const bio = `/api/workspaces/${tenantId}/link-in-bio`;
+  const photo = useEventCoverUrl(`${bio}/photo`, page.photoFileId), banner = useEventCoverUrl(`${bio}/banner`, page.coverFileId);
+  const photoSrc = page.photoFileId ? photo.url : page.view.hasPhoto ? `/@${encodeURIComponent(page.handle)}/photo` : null;
+  const coverSrc = page.coverFileId ? banner.url : page.view.hasCover ? `/@${encodeURIComponent(page.handle)}/banner` : null;
   // The tab that carries the Give block, by name; none where the page has one column or no such block.
   const tab = page.view.tabs.find((x) => x.blocks.some((block) => block.type === "giving"));
   const where = tab ? tab.label || (isLegacyTabId(tab.id) ? tabs(tab.id) : "") : "";
@@ -131,8 +137,11 @@ export function WaysToGiveManager({ tenantId, ministryName, initial, standing, p
           </Card>
         </>}
       </div>
-      <PreviewCard className="hidden max-w-[400px] lg:block" cover={<PageCover cover={page.view.hasCover ? `/@${encodeURIComponent(page.handle)}/banner` : null} seed={page.handle} name={page.view.name} />} data-giving-preview="">
-        <PageHeader view={page.view} photo={page.view.hasPhoto ? `/@${encodeURIComponent(page.handle)}/photo` : null} preview Title="h2" />
+      <PreviewCard className="hidden max-w-[400px] lg:block" cover={<PageCover cover={coverSrc} seed={page.handle} name={page.view.name} />} data-giving-preview="">
+        <PageHeader view={page.view} photo={photoSrc} preview Title="h2">
+          {enabled.length > 0 && !standing.hidden && <Button type="button" tabIndex={-1} data-accent-action="" className="h-12 rounded-full text-base font-semibold">{pub("give")}</Button>}
+          {page.follows ? <Button type="button" variant="outline" tabIndex={-1} className="h-12 rounded-full border-0 bg-card text-base shadow-soft">{pub("follow")}</Button> : null}
+        </PageHeader>
         {enabled.length > 0 && !standing.hidden && <div className="pb-4"><WaysToGive methods={enabled} ministryName={ministryName} inert headingLevel={3} /></div>}
       </PreviewCard>
     </div>

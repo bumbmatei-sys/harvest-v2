@@ -148,11 +148,11 @@ export async function ministryIdentity(db: Database, user: string, workspace: st
 }
 
 /** The ministry's public handle for Settings rows: a read that creates nothing (no page, no reserved handle, no audit entry). Null while there is no page. */
-export async function peekBioHandle(db: Database, user: string, workspace: string): Promise<{ handle: string | null }> {
+export async function peekBioHandle(db: Database, user: string, workspace: string): Promise<{ handle: string | null; photoFileId: string | null; coverFileId: string | null }> {
   requireLinkInBioEnabled();
   return withTenant(db, user, uuid.parse(workspace), "bio:manage", async (tx, tenantId) => {
-    const [row] = await tx.select({ handle: bioPages.handle }).from(bioPages).where(eq(bioPages.tenantId, tenantId));
-    return { handle: row?.handle ?? null };
+    const [row] = await tx.select({ handle: bioPages.handle, photoFileId: bioPages.photoFileId, coverFileId: bioPages.coverFileId }).from(bioPages).where(eq(bioPages.tenantId, tenantId));
+    return { handle: row?.handle ?? null, photoFileId: row?.photoFileId ?? null, coverFileId: row?.coverFileId ?? null };
   });
 }
 

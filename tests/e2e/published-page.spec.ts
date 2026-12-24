@@ -61,7 +61,7 @@ test("a full ministry page has every block in one look, with Give beside Follow 
       block("event", 5, { title: "Open kitchen", when: "Every Saturday 12:00", url: "https://example.org/kitchen" }),
       block("catalog", 6, { title: "Free courses", itemIds: courses }),
       block("video", 7, { title: "The light has come", provider: "youtube", videoId: "dQw4w9WgXcQ" }),
-      block("testimonials", 8, { items: [{ id: "words001", quote: "I came for the soup and stayed for the people.", name: "Miriam Sample", role: "Neighbour" }] }),
+      block("testimonials", 8, { items: [{ id: "words001", quote: "I came for the soup and stayed for the people.", name: "Miriam Sample", role: "Neighbor" }] }),
       block("countdown", 9, { title: "Summer camp opens", at: new Date(Date.now() + 40 * 86_400_000).toISOString(), url: "" }),
       block("text", 10, { title: "How we choose who we help", body: "We ask the street first, then we cook." }),
       block("services", 11, { title: "" }),
@@ -104,6 +104,9 @@ test("a full ministry page has every block in one look, with Give beside Follow 
       // The card and its columns stand in the middle as one group, and each column flows on its own: no block waits for its neighbour.
       const card = (await shown.locator("[data-bio-beside]").boundingBox())!, whole = (await panel.boundingBox())!;
       expect(Math.abs((card.x - 24) - (width - (whole.x + whole.width)))).toBeLessThanOrEqual(2);
+      const made = (await shown.locator("[data-bio-footer] > span").first().boundingBox())!, report = (await shown.locator("[data-bio-footer] [data-giving-report]").boundingBox())!;
+      expect(Math.abs(made.x - (card.x - 24))).toBeLessThanOrEqual(2);
+      expect(Math.abs((report.x + report.width) - (whole.x + whole.width))).toBeLessThanOrEqual(2);
       const boxes = await panel.locator(":scope > *:not([data-wide])").evaluateAll((items) => items.map((item) => { const box = item.getBoundingClientRect(); return { x: Math.round(box.x), top: box.top, bottom: box.bottom }; }));
       const gaps = boxes.flatMap((box) => { const next = boxes.filter((other) => other.x === box.x && other.top >= box.bottom).sort((a, b) => a.top - b.top)[0]; return next ? [next.top - box.bottom] : []; });
       const wides = await panel.locator(":scope > [data-wide]").count();
@@ -136,6 +139,10 @@ test("a full ministry page has every block in one look, with Give beside Follow 
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
   const preview = page.locator("[data-bio-preview] [data-bio-page]").first();
   await expect(preview.getByRole("link", { name: "Give", exact: true })).toBeVisible();
+  // The typed service lines give way to the planned services, in the settings too.
+  await page.goto(`/workspaces/${tenant}/link-in-bio?step=details`);
+  await expect(page.locator('[data-detail="serviceTimes"]')).toContainText("From your services");
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
   // As blue in the preview as on the page: the main buttons and the message's own.
   const blue = await preview.getByRole("link", { name: "Give", exact: true }).evaluate((node) => getComputedStyle(node).backgroundColor);
   await expect.poll(() => preview.locator("[data-bio-message-form] [data-button][data-variant=default]").evaluate((node) => getComputedStyle(node).backgroundColor)).toBe(blue);

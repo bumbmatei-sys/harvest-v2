@@ -11066,7 +11066,8 @@
       "edit": "Edit details",
       "loading": "Loading",
       "failed": "Could not load the details.",
-      "retry": "Try again"
+      "retry": "Try again",
+      "fromServices": "From your services"
     },
     "steps": {
       "profile": "Profile",
