@@ -67,7 +67,7 @@ export function ServiceOrder({ ministryId, serviceId, onAnswered }: { ministryId
             <span className="block text-sm text-muted-foreground">{[...team.names, team.count > team.names.length ? t("others", { count: team.count - team.names.length }) : ""].filter(Boolean).join(", ")}</span>
           </li>)}</ul></div>}
         {shifts.some((shift) => shift.newDate || shift.timeChanged) && <p role="status" className="text-center text-sm font-semibold">{t(shifts.some((shift) => shift.newDate) ? "newDate" : "timeChanged")}</p>}
-        {shifts.length > 0 && <div className="sticky bottom-0 -mx-1 flex gap-2 border-t border-[var(--hv-row-line)] bg-background px-1 pt-3 pb-1" data-serving-answer="">
+        {shifts.length > 0 && <div className="sticky bottom-0 -mx-1 flex gap-2 border-t border-[var(--hv-row-line)] bg-[var(--hv-sheet)] px-1 pt-3 pb-1" data-serving-answer="">
           {(declined || coming) && !changing
             ? <><p role="status" className="flex min-h-11 flex-1 items-center text-[15px] font-semibold">{t(declined ? "asked" : "coming")}</p>
               <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-5" disabled={busy} onClick={reconsider}>{t("change")}</Button></>

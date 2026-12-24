@@ -260,14 +260,14 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
     await expect(page.locator("[data-project-milestones]")).toHaveCount(0);
     await expect(page.locator("[data-metric=tasks], [data-metric=events]")).toHaveCount(0);
     // An open invitation is something the team holds, so its tab stays.
-    await expect(page.getByRole("tablist", { name: "Project sections" }).getByRole("tab")).toHaveText(["Overview", "Team", "Budget"]);
+    await expect(page.getByRole("tablist", { name: "Project sections" }).getByRole("tab")).toHaveText(["Overview", "Team", "Budget", "Report"]);
     await clean(page);
-    // Everything off and nothing recorded: no lone "Overview" pill and no empty setup block.
+    // Everything off and nothing recorded: only the overview and the report, which every project has, and no empty setup block.
     const bare = (await (await post(page, `${api}/campaigns`, { name: "Synthetic bare project", type: "custom_project" }, { "Idempotency-Key": randomUUID() })).json()).id as string;
     expect((await page.request.put(`${api}/campaigns/${bare}/tools`, { headers: { origin }, data: { modules: [] } })).status()).toBe(200);
     await page.goto(`${root}/campaigns/${bare}`);
     await expect(page.locator("[data-project-summary]")).toBeVisible();
-    await expect(page.locator("[data-project-tabs-bar]")).toHaveClass(/sr-only/);
+    await expect(page.getByRole("tablist", { name: "Project sections" }).getByRole("tab")).toHaveText(["Overview", "Report"]);
     await expect(page.getByRole("heading", { name: "Project setup" })).toHaveCount(0);
     await clean(page);
     await page.screenshot({ path: `${shots}/phone-bare.png`, fullPage: true });

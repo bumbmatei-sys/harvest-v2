@@ -35,7 +35,8 @@ export function PhoneStageList({ pipeline, editable, busy, kindLabel, onReorder,
   if (dragged && dragged.from !== savedKey) setDragged(null);
   const live = dragged?.from === savedKey ? dragged.ids.map((id) => saved.find((stage) => stage.id === id)!) : saved;
   const ids = live.map((stage) => stage.id);
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  // An arrow key scrolls at once: with a gliding page, letting go before it has settled would leave the row where it was.
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates, scrollBehavior: "auto" }));
   const name = (id: string | number) => pipeline.stages.find((stage) => stage.id === id)?.name ?? "";
   const place = (id: string | number) => ({ position: ids.indexOf(String(id)) + 1, total: ids.length });
   const announcements: Announcements = {

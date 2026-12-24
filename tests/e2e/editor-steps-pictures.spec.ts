@@ -57,6 +57,9 @@ test("editor steps and member pages: what the design review asked for, on a phon
   await expect(rail).toBeVisible();
   await expect(rail.locator("[data-slot=stepper-attention]")).toHaveCount(0);
   await expect.poll(() => page.getByRole("textbox", { name: "Title" }).evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps")))).toBe(true);
+  // Nothing is asked for while the person is still filling it in; pressing Create draft without a title is what marks the step.
+  await page.locator("[data-slot=sticky-save-bar]").getByRole("button", { name: "Create draft", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveAttribute("aria-invalid", "true");
   await rail.getByRole("button").nth(1).click();
   await expect(rail.getByRole("button").first()).toContainText("Needs attention");
   await expect(rail.getByRole("button").first().locator("[data-slot=stepper-attention]")).toBeVisible();

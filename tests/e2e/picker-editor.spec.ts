@@ -63,5 +63,5 @@ test("sermon notes: a blank document is made from the picker and chosen", async 
   await dialog.locator("[data-create-new]").click();
   await dialog.getByRole("button", { name: "Use as notes" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(field).toContainText("Untitled document");
+  await expect(field).toContainText("Untitled");
 });

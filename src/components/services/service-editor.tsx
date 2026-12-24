@@ -237,7 +237,7 @@ export function ServiceEditor({ tenantId, service, roles, team }: { tenantId: st
     </PhoneSheet>
 
     <PhoneSheet open={Boolean(editing)} onOpenChange={(open) => { if (!open) setEditing(null); }}>
-      {editing && <PhoneSheetContent fit title={editing.fresh ? t("addPart") : t("editPart")} closeLabel={common("phoneBack")} className="max-h-[94dvh] overflow-y-auto" data-service-part-drawer="" dirty={JSON.stringify(editing.part) !== JSON.stringify(editing.was)}>
+      {editing && <PhoneSheetContent fit title={editing.fresh ? t("addPart") : t("editPart")} closeLabel={common("phoneBack")} className="overflow-y-auto" data-service-part-drawer="" dirty={JSON.stringify(editing.part) !== JSON.stringify(editing.was)}>
         <form className={cn("flex flex-col gap-2 pt-1 [&_[data-slot=label]]:gap-1.5", builderFields)} onSubmit={(event) => { event.preventDefault(); keep(); }}>
           <div role="radiogroup" aria-label={t("kind")} className="grid grid-cols-5 gap-1.5">
             {partKinds.map((kind) => <button key={kind} type="button" role="radio" aria-checked={editing.part.kind === kind} onClick={() => change({ kind })}
@@ -265,7 +265,7 @@ export function ServiceEditor({ tenantId, service, roles, team }: { tenantId: st
           </div>
           <Label className="flex flex-col items-stretch gap-2">{t("note")}<Textarea rows={2} className="min-h-16! resize-none" value={editing.part.note} maxLength={2000} onChange={(event) => change({ note: event.target.value })} /></Label>
           <Label className="flex min-h-11 items-center justify-between gap-3">{t("teamCanSee")}<Switch checked={editing.part.noteShared} onCheckedChange={(noteShared) => change({ noteShared })} /></Label>
-          {!editing.fresh && <div className="mb-3 grid grid-cols-3 gap-2" data-service-part-actions="">
+          {!editing.fresh && <div className="mb-5 grid grid-cols-3 gap-2" data-service-part-actions="">
             <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2" disabled={position <= 0} onClick={() => shift(-1)}><ArrowUp aria-hidden="true" />{t("moveUp")}</Button>
             <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2" disabled={position < 0 || position === draft.parts.length - 1} onClick={() => shift(1)}><ArrowDown aria-hidden="true" />{t("moveDown")}</Button>
             <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2 text-destructive" onClick={() => remove(editing.part)}><Trash2 aria-hidden="true" />{t("removePart")}</Button>
