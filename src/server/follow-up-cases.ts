@@ -67,7 +67,7 @@ const fromJson = (json: Json): FollowUpCase => ({ ...json, createdAt: new Date(j
  * One bounded page, oldest first (default 50, at most 200, keyset on created time then id). Owners/admins see every case in the ministry;
  * a member sees only open cases assigned to them (the database policy decides, not this query). No total is ever returned.
  */
-export async function listFollowUpCases(db: Database, userId: string, workspace: string, pageInput: { limit?: number; cursor?: string; state?: FollowUpCaseState; campaignId?: string } = {}) {
+export async function listFollowUpCases(db: Database, userId: string, workspace: string, pageInput: { limit?: number; cursor?: string; state?: FollowUpCaseState; view?: "new" | "mine" | "done"; campaignId?: string } = {}) {
   const page = followUpPageInput.parse(pageInput), tenant = uuidInput.parse(workspace);
   const limit = Math.min(page.limit ?? FOLLOW_UP_PAGE_DEFAULT, FOLLOW_UP_PAGE_MAX), after = page.cursor !== undefined ? decodeCursor(page.cursor) : null;
   if (page.campaignId) {
@@ -83,6 +83,8 @@ export async function listFollowUpCases(db: Database, userId: string, workspace:
   return withTenant(db, userId, tenant, "followup:work", async (tx, tenantId) => {
     const result = await tx.execute(sql`select ${columns}, created_at::text as cursor_key from public.followup_cases
       where tenant_id = ${tenantId}::uuid ${page.state ? sql`and state = ${page.state}` : sql``}
+      ${page.view === "new" ? sql`and state in ('requested', 'awaiting_assignment')` : page.view === "done" ? sql`and state in ('connected', 'closed')`
+        : page.view === "mine" ? sql`and assignee_id = ${userId} and state not in ('closed', 'withdrawn')` : sql``}
       ${after ? sql`and (created_at, id) > (${after[0]}::timestamptz, ${after[1]}::uuid)` : sql``}
       order by created_at, id limit ${limit + 1}`);
     const rows = result.rows as (Row & { cursor_key: string })[], items = rows.slice(0, limit), last = items.at(-1);

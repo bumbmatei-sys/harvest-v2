@@ -26,20 +26,24 @@ export function queueTabs(role: string | undefined): QueueTab[] {
 }
 
 /** URL state of the queue: a state filter and the opaque cursor of the page. Unknown values fall back to the first page of everything. */
-export type QueueQuery = { state: QueueTab; cursor?: string; campaign?: string };
+export const queueViews = ["new", "mine", "done"] as const;
+export type QueueView = typeof queueViews[number];
+export type QueueQuery = { state: QueueTab; view?: QueueView; cursor?: string; campaign?: string };
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** CW-11: `campaign` narrows the list to one campaign and is only honoured for owners and admins (the server refuses it for everyone else). */
 export function parseQueueQuery(raw: Record<string, string | string[] | undefined>, role?: string): QueueQuery {
   const one = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
   const state = one(raw.state), cursor = one(raw.cursor), campaign = one(raw.campaign);
   const known = (followUpCaseStates as readonly string[]).includes(state ?? "") && (role === undefined || queueTabs(role).includes(state as QueueTab));
-  return { state: known ? (state as FollowUpCaseState) : "all", ...(cursor && cursor.length <= 200 && /^[A-Za-z0-9_-]+$/.test(cursor) ? { cursor } : {}),
+  const view = queueViews.find((item) => item === one(raw.view));
+  return { state: known ? (state as FollowUpCaseState) : "all", ...(view && !known && !(campaign && uuidPattern.test(campaign)) ? { view } : {}), ...(cursor && cursor.length <= 200 && /^[A-Za-z0-9_-]+$/.test(cursor) ? { cursor } : {}),
     ...(campaign && uuidPattern.test(campaign) && (role === undefined || canManageFollowUp(role)) ? { campaign: campaign.toLowerCase() } : {}) };
 }
 export function queueHref(base: string, query: QueueQuery) {
   const params = new URLSearchParams();
   if (query.campaign) params.set("campaign", query.campaign);
   if (query.state !== "all") params.set("state", query.state);
+  if (query.view) params.set("view", query.view);
   if (query.cursor) params.set("cursor", query.cursor);
   const text = params.toString();
   return text ? `${base}?${text}` : base;
@@ -91,3 +95,6 @@ export function caseEvents(item: { state: FollowUpCaseState; createdAt: Date; as
   if (item.stateChangedAt.getTime() > item.createdAt.getTime() && !sameAsAssignment) events.push({ kind: "state", at: item.stateChangedAt, state: item.state });
   return events.sort((a, b) => a.at.getTime() - b.at.getTime());
 }
+
+/** How far a case is on the four bars: asked, assigned, called, connected. */
+export const caseStep = (state: FollowUpCaseState) => ({ requested: 0, awaiting_assignment: 0, assigned: 1, attempted: 2, no_response: 2, connected: 3, closed: 3, withdrawn: 0 })[state];

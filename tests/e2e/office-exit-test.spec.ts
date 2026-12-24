@@ -1,5 +1,4 @@
 import { execFile } from "node:child_process";
-import { pressHidden } from "./helpers/unified-nav";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { promisify } from "node:util";
@@ -182,25 +181,29 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
         expect(people.rows).toEqual([expect.objectContaining({ id: contact.id, sourceKinds: expect.arrayContaining(["form", "connect"]) })]);
 
         await staff.goto(queue);
-        // On the unified phone the list header's add is hidden behind the floating button; click it as the floating button does.
-        const openCases = staff.getByRole("button", { name: "Open cases", exact: true });
-        await pressHidden((await openCases.count()) ? openCases : staff.locator("[data-list-add]").first());
-        const caseLink = staff.getByRole("link", { name: /^Case [0-9A-F]{8}$/ });
+        // A phone keeps "Open cases" in the list's menu; a computer shows it beside the title.
+        if (viewport.width < 1024) await staff.locator("[data-follow-up-menu]:visible").click();
+        await staff.getByRole("button", { name: "Open cases", exact: true }).filter({ visible: true }).click();
+        if (viewport.width < 1024) await staff.keyboard.press("Escape");
+        const caseLink = staff.locator("a[data-case]");
         await expect(caseLink).toHaveCount(1);
         const listing = await json<{ items: Case[] }>(staff, "get", cases, 200);
         expect(listing.items).toEqual([expect.objectContaining({ contactId: contact.id, state: "requested", assigneeId: null })]);
         const [item] = listing.items;
         await caseLink.click();
-        await expect(staff.getByRole("link", { name: "Open contact" })).toHaveAttribute("href", `${root}/crm/people/${contact.id}`);
-        await staff.getByRole("button", { name: "Ready for assignment" }).click();
-        await staff.getByLabel("Assign to", { exact: true }).selectOption(staffId);
-        await staff.getByRole("button", { name: "Assign", exact: true }).click();
+        await expect(staff.locator("a[data-case-person]:visible")).toHaveAttribute("href", `${root}/crm/people/${contact.id}`);
+        // "Assign" on a new request readies it and opens who should look after it.
+        await staff.locator("[data-follow-up-case]").getByRole("button", { name: "Assign", exact: true }).filter({ visible: true }).click();
+        const assigning = staff.locator('[data-case-sheet="assign"]');
+        await assigning.getByLabel("Assign to", { exact: true }).selectOption(staffId);
+        await assigning.getByRole("button", { name: "Assign", exact: true }).click();
+        await expect(assigning.getByLabel("Reassign to", { exact: true })).toBeVisible();
+        await staff.keyboard.press("Escape");
         await expect(staff.getByRole("list", { name: "Case progress" }).locator('[aria-current="step"]')).toContainText("Assigned");
         expect(await json(staff, "get", `${cases}/${item.id}`, 200)).toMatchObject({ state: "assigned", assigneeId: staffId });
 
         await owner.goto(queue);
-        const ownerLink = owner.getByRole("link", { name: /^Case [0-9A-F]{8}$/ });
-        const row = ownerLink.locator("xpath=ancestor::*[self::tr or self::li or @role='row'][1]");
+        const row = owner.locator(`a[data-case="${item.id}"]`);
         await expect(row).toContainText(staffName);
         await expect(row).toContainText("Assigned");
         await audit(owner);
@@ -233,12 +236,11 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
       });
 
       await test.step("Staff closes the case and the supported event records establish the order", async () => {
-        await staff.getByRole("button", { name: "Mark attempted" }).click();
-        await staff.getByRole("button", { name: "Mark connected" }).click();
-        await staff.getByRole("button", { name: "Close case", exact: true }).click();
+        await staff.getByRole("button", { name: "Connected", exact: true }).filter({ visible: true }).click();
+        await staff.getByRole("button", { name: "Close case", exact: true }).filter({ visible: true }).click();
         await staff.getByRole("alertdialog").getByRole("button", { name: "Close case" }).click();
         await expect(staff.getByRole("list", { name: "Case events" }).getByRole("listitem")).toHaveText([
-          /Case opened/, /Assigned/, /Closed/,
+          /Closed/, /Assigned/, /Asked for follow-up/,
         ]);
         const closed = await json<Case>(staff, "get", `${cases}/${followUp.id}`, 200);
         expect(closed).toMatchObject({ state: "closed", assigneeId: staffId, contactId: contact.id });

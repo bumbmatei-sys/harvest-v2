@@ -50,11 +50,13 @@ for (const width of [390, 1440]) {
     await signIn(page, `through-${randomUUID()}@example.invalid`);
     const { root, cases } = await seedFollowUp(page, browser, ["Synthetic Person One"]);
     await page.goto(`${root}/connect/follow-up/${cases[0].id}`);
-    const plan = page.locator("[data-follow-up-plan]");
+    const plan = page.locator("[data-follow-up-plan]"), openPlan = async () => { if (await plan.count() === 0) await page.locator('[data-case-row="plan"]:visible').click(); await expect(plan).toBeVisible(); };
     await expect(async () => {
+      await openPlan();
       await plan.getByLabel("Next action").selectOption("call");
       await expect(page.locator("[data-follow-up-plan] select")).toHaveValue("call", { timeout: 2_000 });
       await page.reload();
+      await openPlan();
       await expect(plan.getByLabel("Next action")).toHaveValue("call", { timeout: 5_000 });
     }).toPass({ timeout: 90_000 });
     await plan.locator("#follow-up-due").click();
@@ -98,9 +100,10 @@ for (const scheme of ["light", "dark"] as const) {
         [tenantId, `${name.toLowerCase().replaceAll(" ", "-")}-${randomUUID().slice(0, 8)}`, name]);
     });
     await page.goto(`${root}/connect/follow-up/${cases[0].id}`);
-    const card = page.locator("[data-follow-up-offer]");
+    const card = page.locator("[data-follow-up-offer]"), openOffer = async () => { if (await card.count() === 0) await page.locator('[data-case-row="offer"]:visible').click(); await expect(card).toBeVisible(); };
     for (const name of ["Morning Fellowship", "Young Adults"]) {
       await expect(async () => {
+        await openOffer();
         await card.getByLabel("Ask about").selectOption({ label: name });
         await card.getByRole("button", { name: "Ask", exact: true }).click({ timeout: 2_000 });
         await expect(card.getByRole("listitem").filter({ hasText: name })).toContainText("Waiting", { timeout: 10_000 });
@@ -145,6 +148,7 @@ for (const scheme of ["light", "dark"] as const) {
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.reload();
+    await openOffer();
     await expect(card.getByRole("listitem").filter({ hasText: "Young Adults" })).toContainText("No");
     await expect(card.getByRole("listitem").filter({ hasText: "Morning Fellowship" })).toContainText("Yes");
     await settleForAxe(page);
