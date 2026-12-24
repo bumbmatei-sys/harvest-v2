@@ -1,4 +1,6 @@
 "use client";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, CalendarPlus, CalendarSync, ChevronRight, ListChecks, ListPlus, Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -98,7 +100,8 @@ export function HomeCalendarPhone({ rows, sheet, addEventHref, addTaskHref, cale
           ))}
         </ul>
       ) : (
-        <EmptyState illustration={needle ? undefined : "emptyEvents"} icon={CalendarDays} solid title={needle ? t("noMatch") : rows.length ? t("noneInView") : t("empty")} />
+        <EmptyState illustration={needle ? undefined : "emptyEvents"} icon={CalendarDays} solid title={needle ? t("noMatch") : rows.length ? t("noneInView") : t("empty")}
+          action={!needle && !rows.length && addEventHref ? <Button asChild size="responsive"><Link href={addEventHref}>{t("addEventLabel")}</Link></Button> : undefined} />
       )}
       </div>
       </PhoneListHead>

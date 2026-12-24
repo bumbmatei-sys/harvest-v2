@@ -69,3 +69,17 @@ test("notes, saved, prayer, notifications, calendar, serving, purchases, tasks, 
     }
   }
 });
+
+test("an empty Projects and calendar offer the next step on a phone, and Volunteers draws at full size", async ({ page }) => {
+  test.setTimeout(400_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
+  const empty = page.locator('[data-slot="empty"]').filter({ visible: true });
+  await page.goto(`/workspaces/${tenant}/campaigns`);
+  await expect(empty.getByRole("link", { name: "New project" })).toHaveAttribute("href", `/workspaces/${tenant}/campaigns/new`);
+  await page.goto(`/workspaces/${tenant}/calendar`);
+  await expect(empty.getByRole("link", { name: "Add event" })).toBeVisible();
+  await page.goto(`/workspaces/${tenant}/volunteers`);
+  await expect(empty.locator('svg[data-illustration="emptyServing"]')).toHaveAttribute("data-size", "md");
+});
