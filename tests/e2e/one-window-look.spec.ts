@@ -1,0 +1,74 @@
+import { expect, test } from "./helpers/test";
+import type { Page } from "@playwright/test";
+import { origin, signIn } from "./helpers/session";
+
+// One look for every window: a centred title, a round close, one full-width main button, no Cancel and no browser date-and-time field. One walk over them all.
+test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
+
+const hydrated = async (page: Page, selector: string) => expect.poll(() => page.locator(selector).first().evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps"))), { timeout: 60_000 }).toBe(true);
+
+async function check(page: Page, title: string) {
+  const window = page.getByRole("dialog", { name: title });
+  await expect(window, title).toBeVisible();
+  const heading = window.getByRole("heading", { name: title }).first();
+  const box = (await window.boundingBox())!, head = (await heading.boundingBox())!;
+  expect(Math.abs(head.x + head.width / 2 - (box.x + box.width / 2)), `${title}: title centred`).toBeLessThanOrEqual(3);
+  const main = window.locator('button[type="submit"]');
+  await expect(main, `${title}: one main button`).toHaveCount(1);
+  expect((await main.boundingBox())!.width, `${title}: full width`).toBeGreaterThan(box.width * 0.8);
+  await expect(window.getByRole("button", { name: "Cancel", exact: true }), `${title}: no Cancel`).toHaveCount(0);
+  await expect(window.locator('input[type="datetime-local"], input[type="date"]'), `${title}: shared date field`).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(window, `${title}: closes`).toBeHidden();
+}
+
+test("every add window has the same shape", async ({ page }) => {
+  test.setTimeout(600_000);
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Synthetic Window Church", audience: "church" } })).json()).tenantId as string;
+  const root = `/workspaces/${tenant}`;
+  const api = `/api/workspaces/${tenant}`;
+  const contact = (await (await page.request.post(`${api}/contacts`, { headers: { origin }, data: { name: "Synthetic Person" } })).json()).id as string;
+  const me = ((await (await page.request.get(`${api}/crm/tasks?assignee=any`)).json()) as { members: { id: string }[] }).members[0]!.id;
+  expect((await page.request.post(`${api}/crm/tasks`, { headers: { origin }, data: { title: "Synthetic task", assigneeUserId: me } })).ok()).toBe(true);
+  for (const [width, height] of [[1280, 900], [390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    const phone = width < 1024;
+    // [page, the button that opens the window, the window's title]. On a phone the header's own add is inside the create sheet, so only the computer walks these.
+    const walk: [string, string, string][] = [
+      ["crm/people", "Add person", "New person"],
+      ["crm/companies", "Add organization", "Add an organization"],
+      ["giving/gifts", "Record gift", "Record a gift"],
+      ["giving/ledger", "Add expense", "Add expense"],
+      ["giving/recurring", "Add recurring gift", "Add a recurring gift"],
+      ["volunteers", "New shift", "New shift"],
+      ["giving/ways-to-give", "Add method", "Add a way to give"],
+      ["giving/fundraising", "New fundraising campaign", "New fundraising campaign"],
+      [`crm/people/${contact}`, "Record consent", "Record consent"],
+      ["newsletter/sender", "Add address", "Add address"],
+    ];
+    for (const [path, button, title] of walk) {
+      if (phone && path !== "newsletter/sender") continue;
+      await page.goto(`${root}/${path}`);
+      if (title === "Record consent") {
+        await hydrated(page, '[role="tab"]');
+        await page.getByRole("tab", { name: "Consent history" }).click();
+      }
+      const open = page.getByRole("button", { name: button, exact: true }).filter({ visible: true }).first();
+      await expect(open, path).toBeVisible();
+      await hydrated(page, "main button");
+      await open.click();
+      await check(page, title);
+    }
+  }
+  // Edit task and New team: opened from a row menu or the header's own add.
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto(`${root}/crm/tasks`);
+  await hydrated(page, "main button");
+  await page.getByRole("button", { name: "Edit Synthetic task" }).click();
+  await check(page, "Edit task");
+  await page.goto(`${root}/volunteers?tab=teams`);
+  await hydrated(page, "main button");
+  await page.getByRole("button", { name: "New team", exact: true }).filter({ visible: true }).first().click();
+  await check(page, "New team");
+});

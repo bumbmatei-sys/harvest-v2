@@ -15,7 +15,8 @@ import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-shee
 /** A quick form's layout. Its fields, choices and button take the shared form look of every drawer and dialog (globals.css, `data-form-look`). */
 export const quickFormClass = "flex flex-col gap-[15px] pt-1 pb-2 [&_input]:h-12 [&_select]:h-12 [&_[data-date-field]]:h-12 [&_input[type=time]]:appearance-none [&_input[type=time]]:text-start";
 
-export function QuickSheet({ fit = false, context, secondary, title, submitLabel, busyLabel, busy, error, onClose, onSubmit, children, formId, submitDisabled }: {
+export function QuickSheet({ fit = false, context, secondary, title, submitLabel, busyLabel, busy, error, onClose, onSubmit, children, formId, submitDisabled, noValidate = false }: {
+  /** For a form that checks its own fields and says what is wrong. */ noValidate?: boolean;
   /** On a phone the drawer is as tall as its form (up to 80% of the screen), also while a picker is open over it. */ fit?: boolean;
   /** The muted line under the title ("Grace Church · Team note"). */ context?: string; /** A second, quieter button under the main one. */ secondary?: React.ReactNode;
   /** Keeps the button off while the form still lacks something it needs (a Reminder waits for the signed-in person, so it is never saved unassigned). */ submitDisabled?: boolean;
@@ -26,7 +27,7 @@ export function QuickSheet({ fit = false, context, secondary, title, submitLabel
   // Screens mount the sheet without a Radix trigger, so what had the focus is remembered before the sheet takes it, and given it back afterwards.
   const [opener] = React.useState(() => (typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null)));
   React.useEffect(() => () => { setTimeout(() => { if (opener?.isConnected) opener.focus(); }, 0); }, [opener]);
-  const body = <form className={quickFormClass} noValidate={false} onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); onSubmit(new FormData(event.currentTarget)); }}>
+  const body = <form className={quickFormClass} noValidate={noValidate} onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); onSubmit(new FormData(event.currentTarget)); }}>
         {context && <p data-quick-context="" className="text-muted-foreground text-xs">{context}</p>}
         {children}
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
