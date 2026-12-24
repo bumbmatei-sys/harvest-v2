@@ -19531,7 +19531,10 @@
       "form": "No forms yet",
       "person": "No people yet",
       "project": "No projects yet"
-    }
+    },
+    "partner": "Partner",
+    "markPartner": "Mark as partner",
+    "unmarkPartner": "Not a partner"
   },
   "ServingInvites": {
     "homeChurchAsk": "Set {name} as your home church?",
@@ -19721,7 +19724,22 @@
     "follow_up_plan": "Plan the follow-up",
     "kickoff": "Kick-off",
     "set_goals": "Set the goals",
-    "assign_roles": "Give everyone a role"
+    "assign_roles": "Give everyone a role",
+    "goal_set": "Goal set",
+    "giving_page_ready": "Giving page ready",
+    "write_story": "Write the story",
+    "track_expenses": "Record the expenses",
+    "progress_report": "Write the progress report",
+    "core_team": "Core team formed",
+    "first_gathering": "First gathering",
+    "set_budget": "Set the budget",
+    "visit_area": "Visit the area",
+    "curriculum_ready": "Lessons ready",
+    "course_published": "Course published",
+    "course_page": "Write the course page",
+    "announce_course": "Announce the course",
+    "start_discussion": "Start a discussion",
+    "welcome_students": "Welcome the learners"
   },
   "ProjectReport": {
     "version": "Report {version}",

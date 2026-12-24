@@ -6314,6 +6314,8 @@ export const volunteerInviteBlocks = pgTable("volunteer_invite_blocks", {
 export const campaignLinks = pgTable("campaign_links", {
   tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull().defaultRandom(), campaignId: uuid("campaign_id").notNull(),
   courseId: uuid("course_id"), fileId: uuid("file_id"), docId: uuid("doc_id"), articleId: uuid("article_id"), formId: uuid("form_id"), contactId: uuid("contact_id"),
+  // 0353 (U07-05): a linked person who is a partner of the project. A label only: it gives no access and says nothing about money.
+  partner: boolean("partner").notNull().default(false),
   createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
@@ -6328,6 +6330,7 @@ export const campaignLinks = pgTable("campaign_links", {
   unique("campaign_links_course").on(t.tenantId, t.campaignId, t.courseId), unique("campaign_links_file").on(t.tenantId, t.campaignId, t.fileId),
   unique("campaign_links_doc").on(t.tenantId, t.campaignId, t.docId), unique("campaign_links_article").on(t.tenantId, t.campaignId, t.articleId),
   unique("campaign_links_form").on(t.tenantId, t.campaignId, t.formId), unique("campaign_links_contact").on(t.tenantId, t.campaignId, t.contactId),
+  check("campaign_link_partner", sql`not ${t.partner} or ${t.contactId} is not null`),
   check("campaign_link_one_target", sql`num_nonnulls(${t.courseId}, ${t.fileId}, ${t.docId}, ${t.articleId}, ${t.formId}, ${t.contactId}) = 1`),
 ]);
 

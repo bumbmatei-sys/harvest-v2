@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { BookOpen, Ellipsis, FileText, FolderKanban, Link2, Newspaper, Paperclip, Plus, TextCursorInput, Unlink, UserRound } from "lucide-react";
+import { BookOpen, Ellipsis, FileText, FolderKanban, HeartHandshake, Link2, Newspaper, Paperclip, Plus, TextCursorInput, Unlink, UserRound } from "lucide-react";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useRequest } from "@/hooks/use-request";
 import { notify } from "@/lib/toast";
@@ -22,7 +22,7 @@ import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import type { CampaignLinkKind, CampaignLinkRow } from "@/server/campaign-links";
 
 type Kind = CampaignLinkKind | "project";
-type Row = { kind: Kind; id: string; label: string };
+type Row = { kind: Kind; id: string; label: string; partner?: true };
 const icons = { course: BookOpen, file: Paperclip, doc: FileText, article: Newspaper, form: TextCursorInput, person: UserRound, project: FolderKanban } as const;
 const paths: Record<Kind, (id: string) => string> = {
   course: (id) => `products/${id}`, file: (id) => `files?file=${id}`, doc: (id) => `docs/${id}`, article: (id) => `blog/${id}`, form: (id) => `crm/forms/${id}`, person: (id) => `crm/people/${id}`, project: (id) => `campaigns/${id}`,
@@ -47,7 +47,7 @@ export function LinkedRecords({ tenantId, campaignId, record, drafts = true, bar
       setFailed(!result.ok && !(recordKind && (result.status === 403 || result.status === 404)));
       if (!result.ok) return;
       const data = result.data;
-      setRows(data.links ? data.links.map((link) => ({ kind: link.kind, id: link.targetId, label: link.label })) : (data.projects ?? []).map((project) => ({ kind: "project" as const, id: project.id, label: project.label })));
+      setRows(data.links ? data.links.map((link) => ({ kind: link.kind, id: link.targetId, label: link.label, ...(link.partner ? { partner: link.partner } : {}) })) : (data.projects ?? []).map((project) => ({ kind: "project" as const, id: project.id, label: project.label })));
       setKinds(data.manage ? data.kinds ?? ["project"] : []);
     });
     return () => { current = false; };
@@ -65,6 +65,13 @@ export function LinkedRecords({ tenantId, campaignId, record, drafts = true, bar
     const error = await change(row, false);
     if (error) notify.error(error);
     else notify.success(t("removed"), { duration: 8000, action: { label: t("undo"), onClick: () => void change(row, true).then((failure) => { if (failure) notify.error(failure); }) } });
+  }
+
+  /** A partner is a label on a person of this project, set from the project's own side. */
+  async function markPartner(row: Row) {
+    const result = await request(`${base}/campaigns/${campaignId}/links`, { method: "PUT", body: { kind: "person", targetId: row.id, linked: true, partner: !row.partner } });
+    if (!result.ok) notify.error(result.error);
+    setVersion((current) => current + 1);
   }
 
   if (failed) return <p className="text-sm text-muted-foreground" role="alert">{t("loadFailed")}</p>;
@@ -103,12 +110,12 @@ export function LinkedRecords({ tenantId, campaignId, record, drafts = true, bar
           <ItemMedia className="bg-muted text-accent-sage size-10 !translate-y-0 !self-center rounded-xl [[data-unified-phone]_&]:max-lg:size-9 [[data-unified-phone]_&]:max-lg:bg-[color-mix(in_srgb,var(--accent-blue)_16%,transparent)] [[data-unified-phone]_&]:max-lg:text-accent-blue"><Icon aria-hidden="true" className="size-[19px]" /></ItemMedia>
           <ItemContent className="min-w-0 gap-0.5">
             <ItemTitle className="w-full"><Link href={`/workspaces/${tenantId}/${paths[row.kind](row.id)}`} prefetch={false} className="-my-2 flex min-h-11 min-w-0 items-center underline-offset-4 hover:underline"><span className="truncate">{row.label}</span></Link></ItemTitle>
-            <ItemDescription className="text-xs">{t(`kinds.${row.kind}`)}</ItemDescription>
+            <ItemDescription className="text-xs">{row.partner ? t("partner") : t(`kinds.${row.kind}`)}</ItemDescription>
           </ItemContent>
           {kinds.includes(row.kind) && <ItemActions className="shrink-0">
             <DropdownMenu>
               <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="max-lg:size-11" aria-label={t("actions", { name: row.label })}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-44" sheetTitle={row.label}><DropdownMenuItem className="min-h-11 lg:min-h-8" onSelect={() => void remove(row)}><Unlink aria-hidden="true" />{t("remove")}</DropdownMenuItem></DropdownMenuContent>
+              <DropdownMenuContent align="end" className="w-44" sheetTitle={row.label}>{campaignId && row.kind === "person" && <DropdownMenuItem className="min-h-11 lg:min-h-8" onSelect={() => void markPartner(row)}><HeartHandshake aria-hidden="true" />{t(row.partner ? "unmarkPartner" : "markPartner")}</DropdownMenuItem>}<DropdownMenuItem className="min-h-11 lg:min-h-8" onSelect={() => void remove(row)}><Unlink aria-hidden="true" />{t("remove")}</DropdownMenuItem></DropdownMenuContent>
             </DropdownMenu>
           </ItemActions>}
         </Item>

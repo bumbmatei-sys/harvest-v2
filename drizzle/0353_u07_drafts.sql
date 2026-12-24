@@ -24,4 +24,6 @@ REVOKE ALL ON FUNCTION public.catalog_next_course(text) FROM PUBLIC;--> statemen
 GRANT EXECUTE ON FUNCTION public.catalog_next_course(text) TO harvest_app;--> statement-breakpoint
 ALTER TABLE "campaign_reports" ADD COLUMN "evidence" uuid[] DEFAULT '{}' NOT NULL;--> statement-breakpoint
 ALTER TABLE "campaign_reports" ADD CONSTRAINT "campaign_report_evidence" CHECK (cardinality("campaign_reports"."evidence") <= 20);--> statement-breakpoint
-GRANT UPDATE (evidence) ON public.campaign_reports TO harvest_app;
+GRANT UPDATE (evidence) ON public.campaign_reports TO harvest_app;--> statement-breakpoint
+ALTER TABLE "campaign_links" ADD COLUMN "partner" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "campaign_links" ADD CONSTRAINT "campaign_link_partner" CHECK (not "campaign_links"."partner" or "campaign_links"."contact_id" is not null);

@@ -159,3 +159,14 @@ it("puts the links a person made in their download, and keeps them without a nam
   expect(deleted.v.outcome).toBe("deleted");
   expect((await f.admin.query("select created_by from campaign_links where contact_id=$1", [person])).rows).toEqual([{ created_by: null }]);
 });
+
+it("marks a linked person as a partner and back, only for a person and only by who may link (U07-05)", async () => {
+  const fresh = await one("insert into campaigns (tenant_id, owner_user_id, type, name, idempotency_key, fingerprint) values ($1,'cl-owner','conference','Partner project',$2,repeat('a',64)) returning id", [tenant, randomUUID()]);
+  const contact = await one("insert into contacts (tenant_id, name) values ($1,'Synthetic partner') returning id", [tenant]);
+  await link("cl-owner", "person", contact, true, fresh);
+  const mark = (user: string, partner: boolean, kind = "person", targetId = contact) => changeCampaignLink(f.db, user, tenant, fresh, { kind, targetId, linked: true, partner });
+  expect((await mark("cl-owner", true)).links.find((row) => row.targetId === contact)).toMatchObject({ partner: true });
+  expect(await status(mark("cl-viewer", false))).toBe(403);
+  expect((await mark("cl-owner", false)).links.find((row) => row.targetId === contact)).not.toHaveProperty("partner");
+  await expect(Promise.resolve().then(() => mark("cl-owner", true, "file", file))).rejects.toThrow();
+});
