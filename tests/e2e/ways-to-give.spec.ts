@@ -120,6 +120,15 @@ test("a ministry adds ways to give and a visitor uses them", async ({ page, brow
     expect(sent.status(), await sent.text()).toBeLessThan(300);
   };
   await publish();
+  // Beside the list on a computer: the page's own picture and its two main buttons, as visitors see them.
+  await page.goto(list);
+  const beside = page.locator("[data-giving-preview]");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(beside.locator("[data-bio-photo]")).toBeVisible();
+  await expect(beside.getByRole("button", { name: "Give", exact: true })).toBeVisible();
+  await expect(beside.getByRole("button", { name: "Follow", exact: true })).toBeVisible();
+  await page.screenshot({ path: `${shots}/list-published-1440.png` });
+  await page.setViewportSize({ width: 390, height: 844 });
   const visitor = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
   const pub = await visitor.newPage(), card = pub.locator("[data-ways-to-give]");
   await pub.goto(`/@${handle}`);
