@@ -17,6 +17,14 @@ import { EmptyServing } from "./art/empty-serving";
 import { EmptyPurchases } from "./art/empty-purchases";
 import { EmptyChart } from "./art/empty-chart";
 import { EmptyConnect } from "./art/empty-connect";
+import { EmptyReading } from "./art/empty-reading";
+import { EmptyLive } from "./art/empty-live";
+import { EmptyPoints } from "./art/empty-points";
+import { EmptyAds } from "./art/empty-ads";
+import { EmptyReplies } from "./art/empty-replies";
+import { EmptyNewsletter } from "./art/empty-newsletter";
+import { EmptyCheckIn } from "./art/empty-check-in";
+import { EmptyProducts } from "./art/empty-products";
 import { Success } from "./art/success";
 import { ErrorArt } from "./art/error";
 import { NoAccess } from "./art/no-access";
@@ -65,6 +73,14 @@ export const illustrations = {
   emptyPurchases: EmptyPurchases,
   emptyChart: EmptyChart,
   emptyConnect: EmptyConnect,
+  emptyReading: EmptyReading,
+  emptyLive: EmptyLive,
+  emptyPoints: EmptyPoints,
+  emptyAds: EmptyAds,
+  emptyReplies: EmptyReplies,
+  emptyNewsletter: EmptyNewsletter,
+  emptyCheckIn: EmptyCheckIn,
+  emptyProducts: EmptyProducts,
   success: Success,
   error: ErrorArt,
   noAccess: NoAccess,
@@ -97,7 +113,7 @@ export const isIllustrationName = (value: unknown): value is IllustrationName =>
 
 /** The pictures by where they are used, in the order the preview page shows them. Every name is in exactly one group. */
 export const illustrationGroups = {
-  empty: ["emptyList", "emptyPeople", "emptyFiles", "emptyEvents", "emptyMessages", "emptyGiving", "emptyCourses", "emptyCommunity", "emptySearch", "emptyNotes", "emptySaved", "emptyPrayer", "emptyNotifications", "emptyTasks", "emptyServing", "emptyPurchases", "emptyChart", "emptyConnect"],
+  empty: ["emptyList", "emptyPeople", "emptyFiles", "emptyEvents", "emptyMessages", "emptyGiving", "emptyCourses", "emptyCommunity", "emptySearch", "emptyNotes", "emptySaved", "emptyPrayer", "emptyNotifications", "emptyTasks", "emptyServing", "emptyPurchases", "emptyChart", "emptyConnect", "emptyReading", "emptyLive", "emptyPoints", "emptyAds", "emptyReplies", "emptyNewsletter", "emptyCheckIn", "emptyProducts"],
   status: ["success", "error", "noAccess", "offline", "notFound"],
   docs: ["coverBlank", "coverMeetingNotes", "coverSermonNotes", "coverPlan"],
   forms: ["coverSignUp", "coverPrayerRequest", "coverVolunteer"],
