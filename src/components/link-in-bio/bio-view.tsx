@@ -81,11 +81,12 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
     switch (item.type) {
       case "newsletter": return preview ? <div className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">{t("newsletterPlaceholder")}</div> : <HostedSignup slug={item.slug} />;
       case "message": return <BioMessageForm handle={handle} title={item.title} notice={messageNotice(view.ministryName)} inert={preview} />;
-      case "giving": return <WaysToGive methods={item.methods} title={item.title} ministryName={view.ministryName} inert={preview} reportUrl={preview ? undefined : `/@${encodeURIComponent(handle)}/report`} />;
+      case "giving": return <div data-form-look="" data-accent-action="" data-bio-giving=""><WaysToGive methods={item.methods} title={item.title} ministryName={view.ministryName} inert={preview} reportUrl={preview ? undefined : `/@${encodeURIComponent(handle)}/report`} /></div>;
       case "catalog": return <BioCatalog title={item.title} items={item.items} preview={preview} onOpen={open(item.id)} />;
       case "files": return <BioFileList title={item.title} items={item.items} onOpen={open(item.id)} inert={preview ? { tabIndex: -1 } : undefined} />;
-      case "video": return <section aria-label={item.title || t("videoLabel")} className="space-y-2" onClickCapture={preview ? (event) => event.preventDefault() : () => beacon(handle, item.id)}>
-        {item.title && <h2 className="text-base font-semibold">{item.title}</h2>}{preview ? <div className="flex aspect-video items-center justify-center rounded-lg border bg-muted text-sm text-muted-foreground">{t("videoLabel")}</div> : <LessonVideoPlayer video={item.video} title={item.title || view.name} />}</section>;
+      case "video": return <section aria-label={item.title || t("videoLabel")} className="overflow-hidden rounded-2xl bg-card shadow-soft" data-bio-video="" onClickCapture={preview ? (event) => event.preventDefault() : () => beacon(handle, item.id)}>
+        {preview ? <div className="flex aspect-video items-center justify-center bg-muted text-sm text-muted-foreground">{t("videoLabel")}</div> : <LessonVideoPlayer video={item.video} title={item.title || view.name} />}
+        {item.title && <h2 className="px-4 py-3 text-base font-semibold break-words">{item.title}</h2>}</section>;
       case "contact": return <BioContact email={item.email} phone={item.phone} whatsapp={item.whatsapp} onOpen={open(item.id)} inert={preview ? { tabIndex: -1 } : undefined} />;
       case "location": return <BioLocation label={item.label} address={item.address} onOpen={open(item.id)} inert={preview ? { tabIndex: -1 } : undefined} />;
       case "live": return <a href={item.url} target="_blank" rel="nofollow noopener noreferrer ugc" {...inert} onClick={open(item.id)} data-bio-live
@@ -105,9 +106,10 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
     }
   }
   const panel = (blocks: BioViewBlock[]) => {
-    return <div className="space-y-4">
-      {runs(blocks.filter((item) => !moved.has(item.id))).map((item) => Array.isArray(item) ? <CardRows key={item[0].id}>{item.map(row)}</CardRows>
-        : <div key={item.id} data-bio-block={item.id}>{block(item)}</div>)}
+    const shown = runs(blocks.filter((item) => !moved.has(item.id)));
+    return <div className={cn("grid gap-4", shown.length > 1 && "@3xl:grid-cols-2 @3xl:items-start")} data-bio-panel="">
+      {shown.map((item) => Array.isArray(item) ? <CardRows key={item[0].id}>{item.map(row)}</CardRows>
+        : <div key={item.id} className="min-w-0" data-bio-block={item.id}>{block(item)}</div>)}
     </div>;
   };
 
@@ -126,7 +128,8 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
   const beside = wide ? (view.tabs[0]?.blocks ?? []).filter((item) => besideTypes.has(item.type)) : [];
   const moved = new Set(beside.map((item) => item.id));
 
-  // Give leads to the ministry's own giving page, where the page offers ways to give; the server adds what needs a visitor (Follow).
+  // Give leads to the ministry's own giving page. Its giving details are public only while the page carries a giving block (bio_public_giving), so that is
+  // what shows the button; the server adds what needs a visitor (Follow).
   const gives = view.tabs.some((x) => x.blocks.some((item) => item.type === "giving"));
   const buttons = (gives || follow) && <>
     {gives && <Button asChild className="h-12 rounded-full text-base font-semibold"><a href={`/@${encodeURIComponent(handle)}/give`} {...inert}><Heart aria-hidden="true" />{t("give")}</a></Button>}

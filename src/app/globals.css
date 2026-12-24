@@ -469,6 +469,16 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 [data-bio-page] [data-swipe-tabs] { margin-inline: -16px; }
 [data-bio-page] [data-swipe-tab] { padding: 2px 16px 14px; }
 
+/* The public page's video and giving blocks, in the look of its other cards. */
+[data-bio-video] [data-lesson-video-facade] { border: 0; border-radius: 0; }
+[data-bio-video] [data-lesson-video-facade] > span:first-child { background: color-mix(in srgb, var(--foreground) 70%, transparent); color: var(--background); }
+[data-bio-video] [data-lesson-video-facade] + p { padding: 8px 16px 0; }
+[data-bio-video] [data-lesson-video-frame] { border: 0; }
+[data-bio-video] :has(> [data-lesson-video-frame]) { border: 0; border-radius: 0; }
+[data-bio-giving] [data-ways-to-give] { border: 0; border-radius: 1rem; }
+[data-bio-giving] [data-giving-method] label { border-radius: 0.75rem; }
+[data-bio-giving] [data-button][data-variant="default"] { min-height: 48px; border-radius: 9999px; }
+
 /* A 44px touch height around the 26px switch (the library rounds to 43). */
 .lg-switch::before { top: -10px; bottom: -10px; }
 
