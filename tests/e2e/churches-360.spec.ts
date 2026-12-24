@@ -8,5 +8,8 @@ test("at 360 the location button in the Churches chip row is wholly on screen", 
   await page.goto("/account/churches");
   const locate = page.getByRole("button", { name: "Use my location" }).filter({ visible: true }).first();
   await expect(locate).toBeVisible();
-  await expect.poll(async () => { const box = await locate.boundingBox(); return box ? box.x + box.width : 999; }).toBeLessThanOrEqual(360);
+  // After settling, the whole circle is inside its chip row (and so inside the screen).
+  await page.waitForLoadState("networkidle");
+  const row = page.locator("nav", { has: locate }).filter({ visible: true }).first();
+  await expect.poll(async () => { const circle = await locate.boundingBox(), edge = await row.boundingBox(); return circle && edge ? circle.x + circle.width - Math.min(edge.x + edge.width, 360) : 999; }).toBeLessThanOrEqual(0.5);
 });

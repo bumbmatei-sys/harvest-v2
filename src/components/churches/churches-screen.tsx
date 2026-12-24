@@ -304,7 +304,7 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
         {km === null ? t("anyDistance") : distance(km, locale)}</DropdownMenuCheckboxItem>)}
     </DropdownMenuContent>
   </DropdownMenu>;
-  const chipRow = <ChipRow label={t("chipsLabel")} labelHidden chips={[...chips, filterChip]} end={<>{distanceChip}{view === "all" && !position && <span className="shrink-0 lg:hidden">{locateChip}</span>}</>} className="mx-0 px-0.5 py-1 -my-1 max-lg:gap-0.5 max-lg:[&_[data-chip]]:px-2.5 lg:flex-nowrap lg:gap-1" />;
+  const chipRow = <ChipRow label={t("chipsLabel")} labelHidden chips={[...chips, filterChip]} end={<>{distanceChip}{view === "all" && !position && <span className="shrink-0 lg:hidden">{locateChip}</span>}</>} className="mx-0 px-0.5 py-1 -my-1 max-lg:gap-x-0.5! max-lg:[&_[data-chip]]:px-2! lg:flex-nowrap lg:gap-1" />;
   // Names come from the browser; the list is only read once the panel is open.
   const languages = filtering ? languageCodes.map((code) => [code, languageName(code, locale)] as const).sort((a, b) => a[1].localeCompare(b[1], locale)) : [];
   const day = (value: number) => new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, value)));

@@ -71,7 +71,7 @@ export type CommunityListItem = { id: string; name: string; status: "draft" | "p
 /** The ministry's communities, as a table (cards on legacy phones, flat rows on unified phone). Data and permissions come from the page. */
 export function CommunitiesTable({ tenantId, communities: all, manage, views }: { tenantId: string; communities: CommunityListItem[]; manage: boolean; views: CommunityViews }) {
   const t = useTranslations("CommunitiesPage");
-  const [query, setQuery] = useRemembered<string>("search", ""), communities = all.filter((community) => matches(community.name, query)), phoneList = usePhoneList(), unified = useUnifiedPhone();
+  const [query, setQuery] = useRemembered<string>("search", ""), communities = all.filter((community) => matches(community.name, query)), phoneList = usePhoneList(), unified = useUnifiedPhone(), menu = useUnifiedMenu();
   const [view, setView] = useState<ToolView>("all");
   const shownRows = unified ? toolView(communities, view, (community) => community.updatedAt) : communities;
   const columns: DataTableColumn[] = [
@@ -92,7 +92,7 @@ export function CommunitiesTable({ tenantId, communities: all, manage, views }: 
   return <>
     <CommunitiesPhoneHead views={views} query={query} onQuery={setQuery} count={shownRows.length} add={manage ? `${views.created}?create=community` : null} view={view} onView={setView} />
     <div {...phoneListFlat} className="hidden phone-list:block">{communities.length ? (
-      unified ? (
+      menu ? (
         <ToolRows app="communities" label={t("title")} data-community-rows="" rows={shownRows.map((community) => ({
           id: community.id, title: community.name, href: `/workspaces/${tenantId}/communities/${community.id}/edit`, data: { "data-community-row": community.id },
           subtitle: [community.status !== "published" && t(`statuses.${community.status}`), community.memberCount !== null && t("memberCount", { count: community.memberCount }), community.visibility !== "listed" && t(`visibilities.${community.visibility}`)],

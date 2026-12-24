@@ -16,7 +16,7 @@ import { ArrowDownUp, Bell, Calendar, Check, ListChecks } from "lucide-react";
 import { PhoneQuickCards } from "@/components/phone-nav/phone-quick-cards";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
-import { usePhoneList } from "@/hooks/use-phone-list";
+import { useNarrow } from "@/components/phone-nav/narrow";
 
 /** Moves the list to another URL state (page 1); shared by the toolbar and the phone ••• sheet. */
 function useTaskNavigate(query: TaskQuery) {
@@ -57,7 +57,7 @@ export function TaskToolbar({ query, members, currentUserId, counts }: { query: 
   const t = useTranslations("Tasks");
   const { navigate, pending } = useTaskNavigate(query);
   const pathname = usePathname();
-  const phoneList = usePhoneList();
+  const narrow = useNarrow();
   const organizations = useOrganizationsOn(), pipelines = usePipelinesOn();
   const [text, setText] = useState(query.q), [seen, setSeen] = useState(query.q);
   if (query.q !== seen) { setSeen(query.q); setText(query.q); }
@@ -94,7 +94,7 @@ export function TaskToolbar({ query, members, currentUserId, counts }: { query: 
     <form role="search" {...phoneListSlot("lead")} className="min-w-0 flex-1 basis-52 phone-list:basis-full" onSubmit={(event) => { event.preventDefault(); navigate({ q: text.trim() }); }}>
       <InputGroup className="h-9 border-transparent bg-muted phone-list:h-auto phone-list:rounded-[12px] phone-list:border-border phone-list:bg-card">
         <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-        <InputGroupInput type="search" aria-label={t("searchTasks")} placeholder={phoneList ? t("searchTasksPhone") : t("searchTasksPlaceholder")} value={text} maxLength={100} onChange={(event) => setText(event.target.value)} className="phone-list:h-11" />
+        <InputGroupInput type="search" aria-label={t("searchTasks")} placeholder={narrow ? t("searchTasksPhone") : t("searchTasksPlaceholder")} value={text} maxLength={100} onChange={(event) => setText(event.target.value)} className="phone-list:h-11" />
         {text && <InputGroupAddon align="inline-end"><InputGroupButton size="icon-xs" className="phone-list:size-11" aria-label={t("clearSearch")} onClick={() => { setText(""); navigate({ q: "" }); }}><X aria-hidden="true" /></InputGroupButton></InputGroupAddon>}
       </InputGroup>
     </form>

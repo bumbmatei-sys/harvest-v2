@@ -1,5 +1,6 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied): app/dashboard/(auth)/pages/products/product-list.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
+import { useNarrow } from "@/components/phone-nav/narrow";
 import { useUnifiedMenu } from "@/components/phone-nav/unified-menu";
 import { useRemembered } from "@/hooks/use-remembered";
 import { usePhoneList } from "@/hooks/use-phone-list";
@@ -33,7 +34,7 @@ const pageSize = 50;
  * Members and viewers see the same rows and no create or edit control.
  */
 export function CatalogList({ tenantId, kind, initial, canManage, add, start }: { tenantId: string; kind: KindFilter; initial: CatalogRow[]; canManage: boolean; /** The header's round add button. */ add?: React.ReactNode; /** The start steps, shown on phones while there is nothing to list. */ start?: React.ReactNode }) {
-  const t = useTranslations("Catalog"), request = useRequest(), format = useFormatter(), phoneList = usePhoneList(), unifiedPhone = useUnifiedPhone(), menu = useUnifiedMenu();
+  const t = useTranslations("Catalog"), request = useRequest(), format = useFormatter(), phoneList = usePhoneList(), unifiedPhone = useUnifiedPhone(), menu = useUnifiedMenu(), narrow = useNarrow();
   const [rows, setRows] = useState(initial), [more, setMore] = useState(initial.length === pageSize), [loading, setLoading] = useState(false), [error, setError] = useState("");
   const [tab, setTab] = useRemembered<KindFilter>("tab", kind, ["all", "course", "download"]), [query, setQuery] = useRemembered<string>("search", "");
   const phoneSearch = t(kind === "course" ? "phoneSearchCourses" : "phoneSearchStore");
@@ -111,7 +112,7 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start }: 
   const loadMoreButton = more && !recent ? <div className="flex justify-center"><Button type="button" variant="outline" className="min-h-11" disabled={loading} onClick={() => void loadMore()}>{loading && <Spinner decorative size="sm" />}{t("loadMore")}</Button></div> : null;
   const none = rows.length === 0;
   const searchLead = (className: string) => <div {...phoneListSlot("lead")} className={className}><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-          <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={menu ? phoneSearch : t("search")} placeholder={menu ? phoneSearch : t("search")} className="min-h-11 rounded-[12px] border-border bg-card ps-10 dark:bg-card" /></div>;
+          <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={menu && narrow ? phoneSearch : t("search")} placeholder={menu && narrow ? phoneSearch : t("search")} className="min-h-11 rounded-[12px] border-border bg-card ps-10 dark:bg-card" /></div>;
   return <div {...phoneListFlat} className="min-w-0 space-y-4">
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {(canManage || kind === "all") && actions}

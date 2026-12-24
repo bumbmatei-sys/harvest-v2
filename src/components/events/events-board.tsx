@@ -3,7 +3,7 @@
 import { useUnifiedMenu } from "@/components/phone-nav/unified-menu";
 import { useRemembered } from "@/hooks/use-remembered";
 import { usePhoneList } from "@/hooks/use-phone-list";
-import { useUnifiedPhone } from "@/hooks/use-unified-phone";
+import { useNarrow } from "@/components/phone-nav/narrow";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -41,7 +41,7 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
   const t = useTranslations("Events"), locale = useLocale(), router = useRouter();
   const [selected, setSelected] = useState<Date | null>(null), hydrated = useHydrated();
   const day = parseDate(date, new Date(now)), [query, setQuery] = useRemembered<string>("search", "");
-  const phoneList = usePhoneList(), menu = useUnifiedMenu(), unified = useUnifiedPhone(), [recent, setRecent] = useState(false);
+  const phoneList = usePhoneList(), menu = useUnifiedMenu(), unified = useNarrow() && menu, [recent, setRecent] = useState(false);
   // "all" is the unified phone's alone: until it is known to be one (and on desktop) the list is the upcoming one.
   const filter = phone?.filter === "all" ? (unified ? "all" : "upcoming") : phone?.filter ?? "upcoming", needle = query.trim().toLowerCase(), pastEvents = phone?.past;
   const events = useMemo(() => {
@@ -118,7 +118,7 @@ export function EventsBoard({ events: all, view, month, date, base, detail, now,
     {phoneHead}
     {switcher}
     {view === "list" ? (events.length === 0
-      ? phone ? (phoneList ? <div className="hidden phone-list:block">{phoneEmpty}</div>
+      ? phone ? (phoneList || unified ? <div className="hidden phone-list:block">{phoneEmpty}</div>
         : <div className="phone-list:hidden"><EmptyState illustration="emptyEvents" solid title={t(manage ? "emptyManage" : "emptyUpcoming")} description={t("emptyListHint")} action={emptyAction} /></div>)
         : <EmptyState illustration="emptyEvents" solid title={t(manage ? "emptyManage" : "emptyUpcoming")} description={t("emptyListHint")} action={emptyAction} />
       : useUnifiedRows ? <EventsPhoneRows events={events} detail={detail} now={now} label={t("title")} />

@@ -1,4 +1,7 @@
-import { expect, test } from "./helpers/test";
+import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { promisify } from "node:util";
+import { expect, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 
 // Every main phone screen at 390 with the scripts held: what stands above the fold at first paint must stand there once ready.
@@ -6,31 +9,41 @@ const words = () => [...document.querySelectorAll("nav, [role=tablist]")].flatMa
   const items = [...row.querySelectorAll("[data-chip], [role=tab], [data-phone-tab]")].filter((node) => node.getBoundingClientRect().width > 1 && node.getBoundingClientRect().top < 844);
   return items.length ? [items.map((node) => (node.textContent ?? "").trim().replace(/\s*\d+$/, "")).join(" · ")] : [];
 }).join(" / ");
+// The demo ministry: lists with rows, which an empty one cannot show (cards swapped for rows, a balance arriving late).
+async function seedDemo(email: string) {
+  const mailbox = process.env.HARVEST_E2E_MAILBOX!;
+  const [database, admin, keys] = await Promise.all(["database", "admin", "crm-keys"].map((suffix) => readFile(`${mailbox}.${suffix}`, "utf8")));
+  const { stdout } = await promisify(execFile)(process.execPath, ["node_modules/tsx/dist/cli.mjs", "--import", "./scripts/server-only-node.mjs", "scripts/demo-ministry-seed.ts"], {
+    env: { ...process.env, ...JSON.parse(keys), NODE_ENV: "test", HARVEST_ENV: "test", HARVEST_DEMO_SEED: "1", DATABASE_URL: database, HARVEST_DEMO_ADMIN_URL: admin, HARVEST_DEMO_OWNER_EMAIL: email },
+    timeout: 240_000 });
+  return JSON.parse(stdout.trim().split("\n").at(-1)!) as { tenantId: string };
+}
 const snapshot = () => [...document.querySelectorAll("button, a[href], input, h1, h2, h3, [role=tab]")].flatMap((node) => {
   const box = node.getBoundingClientRect(), style = getComputedStyle(node);
   if (box.width < 2 || box.height < 2 || box.top >= 844 || box.bottom <= 0 || box.right <= 0 || box.left >= 390 || style.visibility === "hidden" || node.closest("[data-sonner-toaster]")) return [];
-  const name = (node.getAttribute("aria-label") || node.textContent || node.getAttribute("placeholder") || node.tagName).trim().replace(/\s+/g, " ").slice(0, 40);
-  return [{ key: `${node.tagName} ${name}`, x: Math.round(box.left), y: Math.round(box.top) }];
+  // The unseen form copy of a checkbox (aria-hidden, no opacity) is not something a person sees move.
+  if (node.getAttribute("aria-hidden") === "true" && style.opacity === "0") return [];
+  const words = node.tagName === "INPUT" ? `${node.getAttribute("aria-label") ?? ""} [${node.getAttribute("placeholder") ?? ""}]` : node.getAttribute("aria-label") || node.textContent || node.tagName;
+  // The bell keeps its place while its count arrives: "Notifications" becomes "Notifications, 3 unread".
+  return [{ key: `${node.tagName} ${words.trim().replace(/\s+/g, " ").replace(/^(Notifications), \d+ unread$/, "$1").slice(0, 40)}`, x: Math.round(box.left), y: Math.round(box.top) }];
 });
 
-test("main phone screens stand still between first paint and ready, chips and tabs in the same words and order", async ({ page }) => {
-  test.setTimeout(1_800_000);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await signIn(page);
-  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
+// The screens that stand still (23 Dec 2026). Known to move and owned or waiting elsewhere, so not listed: social inbox, newsletter, blog, link in bio,
+// the personal calendar (its day is the browser's), Churches (the map's own style decides the layout) and Profile.
+const ministry = ["home", "crm/people", "crm/tasks", "crm/companies", "crm/pipelines", "crm/reports", "crm/forms", "crm/imports", "campaigns", "giving/ledger", "giving/gifts", "giving/recurring", "giving/fundraising", "giving/ways-to-give",
+  "events", "volunteers", "files", "docs", "calendar", "social/dashboard", "social/publish", "pages", "communities", "courses", "store", "social/ads", "connect/links", "connect/follow-up", "content", "reading-plans", "social/auto-dm", "products"];
+const personal = ["welcome", "events", "communities", "connect", "learning", "resources", "saved", "notes", "prayer", "serving", "activity"];
+
+/** Opens each path with the scripts held, then lets them run, and says what moved. */
+async function jumps(page: Page, paths: string[]) {
   let release = () => {}, gate = Promise.resolve();
   await page.route("**/_next/static/**/*.js*", async (route) => { await gate; await route.continue().catch(() => undefined); });
-  const w = `/workspaces/${tenant}`;
-  // The screens that stand still (23 Dec 2026). Known to move and owned or waiting elsewhere, so not listed: social inbox, newsletter, blog, link in bio,
-  // the personal calendar (its day is the browser's), Churches (the map's own style decides the layout) and Profile.
-  const paths = ["home", "crm/people", "crm/tasks", "crm/companies", "crm/pipelines", "crm/reports", "crm/forms", "crm/imports", "campaigns", "giving/ledger", "giving/gifts", "giving/recurring", "giving/fundraising", "giving/ways-to-give",
-    "events", "volunteers", "files", "docs", "calendar", "social/dashboard", "social/publish", "pages", "communities", "courses", "store", "social/ads", "connect/links", "connect/follow-up", "content", "reading-plans", "social/auto-dm", "products"]
-    .map((path) => `${w}/${path}`).concat(["welcome", "events", "communities", "connect", "learning", "resources", "saved", "notes", "prayer", "serving", "activity"].map((path) => `/account/${path}`), "/discover");
   const jumping: string[] = [];
   for (const path of paths) {
+    const name = path.replace(/^\/workspaces\/[0-9a-f-]+/, "~");
     gate = new Promise<void>((done) => { release = done; });
     const response = await page.goto(path, { waitUntil: "commit" }).catch(() => null);
-    if (!response || response.status() >= 400) { jumping.push(`${path} did not open (${response?.status()})`); release(); continue; }
+    if (!response || response.status() >= 400) { jumping.push(`${name} did not open (${response?.status()})`); release(); continue; }
     await page.waitForFunction(() => document.readyState !== "loading" && document.body.innerText.length > 0, undefined, { timeout: 60_000 }).catch(() => undefined);
     await page.waitForTimeout(700);
     const before = await page.evaluate(snapshot), said = await page.evaluate(words);
@@ -46,7 +59,30 @@ test("main phone screens stand still between first paint and ready, chips and ta
     });
     const now = await page.evaluate(words);
     if (now !== said) moved.push(`chips "${said}" became "${now}"`);
-    if (moved.length) jumping.push(`${path.replace(w, "~")}: ${moved.slice(0, 8).join(" | ")}`);
+    if (moved.length) jumping.push(`${name}: ${moved.slice(0, 8).join(" | ")}`);
   }
-  expect(jumping).toEqual([]);
+  return jumping;
+}
+
+test("main phone screens stand still between first paint and ready, chips and tabs in the same words and order", async ({ page }) => {
+  test.setTimeout(1_800_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Hope Church", audience: "church" } })).json()).tenantId as string;
+  expect(await jumps(page, [...ministry.map((path) => `/workspaces/${tenant}/${path}`), ...personal.map((path) => `/account/${path}`), "/discover"])).toEqual([]);
+});
+
+test("with people, tasks, events and money in the lists they stand still too, and the computer keeps its own screens", async ({ page }) => {
+  test.setTimeout(1_800_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { tenantId } = await seedDemo(await signIn(page)), at = (path: string) => `/workspaces/${tenantId}/${path}`;
+  expect(await jumps(page, ministry.map(at))).toEqual([]);
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+  // The computer, straight after the phone: its own search words, and event cards, not the phone's rows.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(at("files"));
+  await expect(page.getByTestId("files-search")).toHaveAttribute("placeholder", "Search files and folders");
+  await page.goto(at("events"));
+  await expect(page.locator("main").getByRole("listitem").first()).toBeVisible();
+  await expect(page.locator("[data-events-phone-rows]")).toHaveCount(0);
 });
