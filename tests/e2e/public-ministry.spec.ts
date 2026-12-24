@@ -222,9 +222,14 @@ test("public ministry page", async ({ page, browser }) => {
   await expect(me.getByRole("button", { name: "Mark all read" })).toHaveCount(0);
   await expect(rows.first()).not.toContainText("New");
   await me.goto("/account/churches");
-  // The filter chips answer only once the page's scripts have run: wait for that before the tap.
-  await me.waitForFunction(() => [...document.querySelectorAll("button[data-chip]")].some((chip) => Object.keys(chip).some((key) => key.startsWith("__reactProps"))));
-  await me.getByRole("button", { name: "Following", exact: true }).click();
+  // Once the page is ready a chip only changes the address, so it answers at once, also with no connection.
+  await me.waitForFunction(() => [...document.querySelectorAll("a[data-chip]")].some((chip) => Object.keys(chip).some((key) => key.startsWith("__reactProps"))));
+  // The map is still loading at first: the connection goes only once the page is quiet.
+  await me.waitForLoadState("networkidle");
+  await me.context().setOffline(true);
+  await me.getByRole("link", { name: "Following", exact: true }).click();
+  await expect(me).toHaveURL(/show=following/);
+  await me.context().setOffline(false);
   const row = me.getByTestId("ministry-row");
   await expect(row).toContainText("Open Fields Ministry");
   await accountAudit(me, "churches-following");

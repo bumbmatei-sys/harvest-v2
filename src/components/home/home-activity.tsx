@@ -3,16 +3,11 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import {
-  FileText,
-  HeartHandshake,
-  ListChecks,
-  Mail,
-  Newspaper,
-  UsersRound,
-  type LucideIcon, ChevronRight } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 
+import { AppTile } from "@/components/phone-nav/app-dock";
+import { phoneAppPresentation } from "@/lib/phone-apps";
 import { dayKey } from "@/lib/event-view";
 import { formatMinor } from "@/lib/money";
 import { Button } from "@/components/ui/button";
@@ -20,19 +15,12 @@ import { Spinner } from "@/components/ui/spinner";
 import { useRequest } from "@/hooks/use-request";
 import type { ActivityKind, ActivityPage, ActivityRow } from "@/server/home-activity";
 
-const icons: Record<ActivityKind, LucideIcon> = {
-  member_joined: UsersRound,
-  newsletter_sent: Mail,
-  gift_recorded: HeartHandshake,
-  doc_updated: FileText,
-  article_updated: Newspaper,
-  task_completed: ListChecks,
-};
+/** Each kind sits in its own app's coloured tile. */
+const apps: Record<ActivityKind, string> = { member_joined: "communities", newsletter_sent: "newsletter", gift_recorded: "giving", doc_updated: "docs", article_updated: "website", task_completed: "tasks" };
 
 /**
- * The ministry activity feed on phones (Home › Overview › Activity). The kit's grouped timeline (a section per day, an icon by each row, a
- * button that loads older activity) laid out as the prototype's rows (`activity()` in harvest-mobile core.js): a rounded icon tile, the day,
- * the title and one muted line, divided rows. Each row opens the record. "See more" reads the next page with the feed's cursor.
+ * The ministry activity feed on phones (Home › Overview › Activity). The kit's grouped timeline (a section per day, each kind's app tile by each row, a
+ * button that loads older activity): the day once as a heading, then the title and one muted line, rows divided by a hairline. Each row opens the record. "See more" reads the next page with the feed's cursor.
  */
 export function HomeActivity({ tenantId, initial }: { tenantId: string; initial: ActivityPage }) {
   const t = useTranslations("MinistryHome.activity");
@@ -75,25 +63,22 @@ export function HomeActivity({ tenantId, initial }: { tenantId: string; initial:
     <div data-home-activity className="flex flex-col">
       {groups.map((group) => (
         <section key={group.key} aria-labelledby={`activity-${group.key}`} className="flex flex-col">
-          <h2 id={`activity-${group.key}`} className="sr-only [[data-unified-phone]_&]:max-lg:not-sr-only [[data-unified-phone]_&]:max-lg:mt-[18px] [[data-unified-phone]_&]:max-lg:mb-[9px] [[data-unified-phone]_&]:max-lg:text-base [[data-unified-phone]_&]:max-lg:font-bold [[data-unified-phone]_&]:max-lg:tracking-[-0.4px]">{group.label}</h2>
-          <ol className="divide-y border-b [[data-unified-phone]_&]:max-lg:overflow-hidden [[data-unified-phone]_&]:max-lg:rounded-[17px] [[data-unified-phone]_&]:max-lg:border [[data-unified-phone]_&]:max-lg:bg-card">
+          {/* The day once, over its rows; soft rows, no box. */}
+          <h2 id={`activity-${group.key}`} className="mt-[18px] mb-1 text-base font-bold tracking-[-0.4px]">{group.label}</h2>
+          <ol className="divide-y divide-[var(--hv-row-line)]">
             {group.items.map((row) => {
-              const Icon = icons[row.kind];
               return (
                 <li key={row.key}>
                   <Link
                     href={row.href}
-                    className="hover:bg-muted/50 flex items-start gap-[13px] py-[17px] outline-none transition-colors focus-visible:bg-muted/50 [[data-unified-phone]_&]:max-lg:items-center [[data-unified-phone]_&]:max-lg:gap-[11px] [[data-unified-phone]_&]:max-lg:p-[13px]"
+                    className="hover:bg-muted/50 flex min-h-14 items-center gap-[11px] rounded-lg py-[13px] outline-none transition-colors focus-visible:bg-muted/50"
                   >
-                    <span className="bg-muted text-accent-sage flex h-[41px] w-[39px] shrink-0 items-center justify-center rounded-xl [[data-unified-phone]_&]:max-lg:size-9 [[data-unified-phone]_&]:max-lg:bg-[color-mix(in_srgb,var(--accent-blue)_16%,transparent)] [[data-unified-phone]_&]:max-lg:text-accent-blue">
-                      <Icon aria-hidden="true" className="size-[19px]" />
-                    </span>
+                    <AppTile app={phoneAppPresentation(apps[row.kind])} className="size-9 rounded-xl [&>svg]:size-[19px]" />
                     <div className="flex min-w-0 flex-1 flex-col">
-                      <span className="text-muted-foreground text-xs [[data-unified-phone]_&]:max-lg:hidden">{group.label}</span>
                       <p className="text-[15px] font-semibold leading-snug [[data-unified-phone]_&]:max-lg:text-sm [[data-unified-phone]_&]:max-lg:font-[550] [[data-unified-phone]_&]:max-lg:leading-[1.35]">{t(`kinds.${row.kind}`)}</p>
                       <p className="text-muted-foreground mt-1 text-sm break-words [[data-unified-phone]_&]:max-lg:mt-[3px] [[data-unified-phone]_&]:max-lg:text-xs">{line(row)}</p>
                     </div>
-                    <ChevronRight aria-hidden="true" className="text-muted-foreground hidden size-4 shrink-0 [[data-unified-phone]_&]:max-lg:block" />
+                    <ChevronRight aria-hidden="true" className="text-muted-foreground size-4 shrink-0 rtl:rotate-180" />
                   </Link>
                 </li>
               );

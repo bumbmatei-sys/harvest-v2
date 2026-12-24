@@ -8,9 +8,6 @@ export const themeRegistry = {
   "original": {
     "labelKey": "original",
     "light": {
-      "--illustration-line": "#434f3d",
-      "--illustration-accent": "#8e6e42",
-      "--illustration-backdrop": "#e1e5e3",
       "--shell-canvas": "#f6f7f7",
       "--shell-panel": "#f6f7f7",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -107,9 +104,6 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
-      "--illustration-line": "#b2c5ae",
-      "--illustration-accent": "#d5bd9d",
-      "--illustration-backdrop": "#373e3e",
       "--shell-canvas": "#16181b",
       "--shell-panel": "#16181b",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -209,9 +203,6 @@ export const themeRegistry = {
   "terracotta": {
     "labelKey": "terracotta",
     "light": {
-      "--illustration-line": "#693e34",
-      "--illustration-accent": "#7f7a8b",
-      "--illustration-backdrop": "#e6dcd6",
       "--shell-canvas": "#faf9f5",
       "--shell-panel": "#faf9f5",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -308,9 +299,6 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
-      "--illustration-line": "#ddb7ae",
-      "--illustration-accent": "#8b8899",
-      "--illustration-backdrop": "#453d38",
       "--shell-canvas": "#262624",
       "--shell-panel": "#262624",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -410,9 +398,6 @@ export const themeRegistry = {
   "sage-garden": {
     "labelKey": "sageGarden",
     "light": {
-      "--illustration-line": "#464f4d",
-      "--illustration-accent": "#6b7280",
-      "--illustration-backdrop": "#e3e5e4",
       "--shell-canvas": "#f8f7f4",
       "--shell-panel": "#f8f7f4",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -509,9 +494,6 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
-      "--illustration-line": "#a6b2ae",
-      "--illustration-accent": "#6e7583",
-      "--illustration-backdrop": "#292c2a",
       "--shell-canvas": "#0a0a0a",
       "--shell-panel": "#0a0a0a",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -611,9 +593,6 @@ export const themeRegistry = {
   "amber-slate": {
     "labelKey": "amberSlate",
     "light": {
-      "--illustration-line": "#773e1e",
-      "--illustration-accent": "#9e7c31",
-      "--illustration-backdrop": "#ece1dd",
       "--shell-canvas": "#e8ebed",
       "--shell-panel": "#e8ebed",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -710,9 +689,6 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
-      "--illustration-line": "#ebad7d",
-      "--illustration-accent": "#e2b146",
-      "--illustration-backdrop": "#413632",
       "--shell-canvas": "#1a1a1a",
       "--shell-panel": "#1a1a1a",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -812,9 +788,6 @@ export const themeRegistry = {
   "emerald": {
     "labelKey": "emerald",
     "light": {
-      "--illustration-line": "#3d4f2e",
-      "--illustration-accent": "#b37308",
-      "--illustration-backdrop": "#dde3e0",
       "--shell-canvas": "#fcfcfc",
       "--shell-panel": "#fcfcfc",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -911,9 +884,6 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
-      "--illustration-line": "#b0bc81",
-      "--illustration-accent": "#fbbf24",
-      "--illustration-backdrop": "#2a312e",
       "--shell-canvas": "#121212",
       "--shell-panel": "#121212",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1013,9 +983,6 @@ export const themeRegistry = {
   "indigo-mono": {
     "labelKey": "indigoMono",
     "light": {
-      "--illustration-line": "#314997",
-      "--illustration-accent": "#3f5ec2",
-      "--illustration-backdrop": "#e0e4ef",
       "--shell-canvas": "#fafafa",
       "--shell-panel": "#fafafa",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1112,9 +1079,6 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
-      "--illustration-line": "#a3b1e2",
-      "--illustration-accent": "#5a75cb",
-      "--illustration-backdrop": "#2e3038",
       "--shell-canvas": "#000000",
       "--shell-panel": "#000000",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1214,9 +1178,6 @@ export const themeRegistry = {
   "amber-hearth": {
     "labelKey": "amberHearth",
     "light": {
-      "--illustration-line": "#684431",
-      "--illustration-accent": "#818181",
-      "--illustration-backdrop": "#eae2de",
       "--shell-canvas": "#ffffff",
       "--shell-panel": "#ffffff",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1313,9 +1274,6 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
-      "--illustration-line": "#d89f7d",
-      "--illustration-accent": "#888888",
-      "--illustration-backdrop": "#352820",
       "--shell-canvas": "#121113",
       "--shell-panel": "#121113",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1415,9 +1373,6 @@ export const themeRegistry = {
   "darkmatter": {
     "labelKey": "darkmatter",
     "light": {
-      "--illustration-line": "#684431",
-      "--illustration-accent": "#818181",
-      "--illustration-backdrop": "#eae2de",
       "--shell-canvas": "#ffffff",
       "--shell-panel": "#ffffff",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1514,9 +1469,6 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
-      "--illustration-line": "#d89f7d",
-      "--illustration-accent": "#888888",
-      "--illustration-backdrop": "#352820",
       "--shell-canvas": "#121113",
       "--shell-panel": "#121113",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1616,9 +1568,6 @@ export const themeRegistry = {
   "meridian-blue": {
     "labelKey": "meridianBlue",
     "light": {
-      "--illustration-line": "#315063",
-      "--illustration-accent": "#4a7c59",
-      "--illustration-backdrop": "#e0e4ea",
       "--shell-canvas": "#eef0f3",
       "--shell-panel": "#eef0f3",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1715,9 +1664,6 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
-      "--illustration-line": "#a7bec9",
-      "--illustration-accent": "#6b9b78",
-      "--illustration-backdrop": "#323943",
       "--shell-canvas": "#14171c",
       "--shell-panel": "#14171c",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1817,9 +1763,6 @@ export const themeRegistry = {
   "linen": {
     "labelKey": "linen",
     "light": {
-      "--illustration-line": "#40468b",
-      "--illustration-accent": "#7d828e",
-      "--illustration-backdrop": "#e2e3f1",
       "--shell-canvas": "#fdfdfd",
       "--shell-panel": "#fdfdfd",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -1916,9 +1859,6 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
-      "--illustration-line": "#c4cbfb",
-      "--illustration-accent": "#e0e8fe",
-      "--illustration-backdrop": "#3c3d4a",
       "--shell-canvas": "#1a1a1e",
       "--shell-panel": "#1a1a1e",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -2018,9 +1958,6 @@ export const themeRegistry = {
   "honey-glow": {
     "labelKey": "honeyGlow",
     "light": {
-      "--illustration-line": "#614929",
-      "--illustration-accent": "#8f6d3d",
-      "--illustration-backdrop": "#e7e4df",
       "--shell-canvas": "#ffffff",
       "--shell-panel": "#ffffff",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -2117,9 +2054,6 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
-      "--illustration-line": "#f0c07d",
-      "--illustration-accent": "#97774b",
-      "--illustration-backdrop": "#41311b",
       "--shell-canvas": "#120e08",
       "--shell-panel": "#120e08",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -2219,9 +2153,6 @@ export const themeRegistry = {
   "honey-glow-gold": {
     "labelKey": "honeyGlowGold",
     "light": {
-      "--illustration-line": "#494646",
-      "--illustration-accent": "#1a4eda",
-      "--illustration-backdrop": "#e7e1cf",
       "--shell-canvas": "#fffcf0",
       "--shell-panel": "#fffcf0",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -2318,9 +2249,6 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
-      "--illustration-line": "#e6c173",
-      "--illustration-accent": "#4f77e3",
-      "--illustration-backdrop": "#3d3320",
       "--shell-canvas": "#18181b",
       "--shell-panel": "#18181b",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -2420,9 +2348,6 @@ export const themeRegistry = {
   "taranom-emerald-gold": {
     "labelKey": "taranomEmeraldGold",
     "light": {
-      "--illustration-line": "#2e543c",
-      "--illustration-accent": "#8f763d",
-      "--illustration-backdrop": "#dde6e3",
       "--shell-canvas": "#fafbf9",
       "--shell-panel": "#fafbf9",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -2519,9 +2444,6 @@ export const themeRegistry = {
       "--art-5-ink": "#ffffff"
     },
     "dark": {
-      "--illustration-line": "#a6c3b0",
-      "--illustration-accent": "#99824e",
-      "--illustration-backdrop": "#2c3f39",
       "--shell-canvas": "#0f1a16",
       "--shell-panel": "#0f1a16",
       "--shell-shadow": "0 1px 2px rgb(0 0 0 / 5%)",
@@ -2662,7 +2584,7 @@ export const phoneChrome = {
     // The app dock and grid (founder's navigation reference, 19 Dec 2026): the mockup is the Original dark theme; these are its light twin on the same structure.
     "--hv-dock": "#fffffff0", "--hv-dock-line": "#dfe2e6", "--hv-dock-open": "#ffffff", 
     "--hv-dock-plus": "#ffffff", "--hv-dock-icon": "#5b6169", "--hv-slot": "#eef0f3", "--hv-fade": "#fafafb", "--hv-dock-shadow": "0 7px 26px #1720331f",
-    "--hv-tile-fg": "#ffffff", "--hv-tile-glint": "#ffffff30", "--hv-tile-blue": "#5a7ee6", "--hv-tile-violet": "#7a5de0", "--hv-tile-rose": "#d4617a", "--hv-tile-teal": "#2f9a96", "--hv-tile-orange": "#c47831", "--hv-tile-gold": "#b5862a", "--hv-tile-slate": "#7c8190", "--hv-tile-green": "#34a085", "--hv-tile-fuchsia": "#b24bbb", "--hv-tile-sky": "#2b88bd", "--hv-tile-lime": "#5b8f2a", "--hv-tile-indigo": "#5a5fd6",
+    "--hv-tile-fg": "#ffffff", "--hv-date-band": "#8a2a3a", "--hv-tile-glint": "#ffffff30", "--hv-tile-blue": "#5a7ee6", "--hv-tile-violet": "#7a5de0", "--hv-tile-rose": "#d4617a", "--hv-tile-teal": "#2f9a96", "--hv-tile-orange": "#c47831", "--hv-tile-gold": "#b5862a", "--hv-tile-slate": "#7c8190", "--hv-tile-green": "#34a085", "--hv-tile-fuchsia": "#b24bbb", "--hv-tile-sky": "#2b88bd", "--hv-tile-lime": "#5b8f2a", "--hv-tile-indigo": "#5a5fd6",
   },
   dark: {
     ...dockAccent,
@@ -2679,7 +2601,7 @@ export const phoneChrome = {
     
     "--hv-dock-plus": "var(--card)", "--hv-dock-icon": "var(--muted-foreground)", "--hv-slot": "var(--muted)",
     "--hv-fade": "var(--background)", "--hv-dot": "color-mix(in srgb, var(--primary) 80%, var(--foreground))", "--hv-dock-shadow": "0 7px 26px #00000070",
-    "--hv-tile-fg": "#ffffff", "--hv-tile-glint": "#ffffff30", "--hv-tile-blue": "#678af0", "--hv-tile-violet": "#8365e8", "--hv-tile-rose": "#df7088", "--hv-tile-teal": "#3d9d9b", "--hv-tile-orange": "#d08133", "--hv-tile-gold": "#c1892a", "--hv-tile-slate": "#797e8e", "--hv-tile-green": "#3aa489", "--hv-tile-fuchsia": "#c868d3", "--hv-tile-sky": "#3f95c9", "--hv-tile-lime": "#6f9f30", "--hv-tile-indigo": "#7479e6",
+    "--hv-tile-fg": "#ffffff", "--hv-date-band": "#8a2a3a", "--hv-tile-glint": "#ffffff30", "--hv-tile-blue": "#678af0", "--hv-tile-violet": "#8365e8", "--hv-tile-rose": "#df7088", "--hv-tile-teal": "#3d9d9b", "--hv-tile-orange": "#d08133", "--hv-tile-gold": "#c1892a", "--hv-tile-slate": "#797e8e", "--hv-tile-green": "#3aa489", "--hv-tile-fuchsia": "#c868d3", "--hv-tile-sky": "#3f95c9", "--hv-tile-lime": "#6f9f30", "--hv-tile-indigo": "#7479e6",
   },
 } as const;
 /** The Home's first quick card: a quiet gradient in the theme's colour, deeper in Day so the white text keeps its contrast; the tile colours are the shared `--hv-tile-*`. */
@@ -2692,6 +2614,14 @@ const phoneChromeThemed = { ...phoneChrome.dark,
   // The phone header must read apart from the content in every palette; a card colour equals the background in some.
   "--hv-header": "color-mix(in srgb, var(--foreground) 6%, var(--background))" } as const;
 const cssVars = (vars: Record<string, string>) => Object.entries(vars).map(([name, value]) => `${name}:${value}`).join(";");
+/** The drawings' colours (founder, 23 Dec 2026, "option A"): the approved reference's hues in every palette; only the cards, bars, tile strength and shadow change in dark. */
+const pictureTokens = {
+  shared: { "--pic-0284c7": "#0284c7", "--pic-059669": "#059669", "--pic-065f46": "#065f46", "--pic-0d9488": "#0d9488", "--pic-10b981": "#10b981", "--pic-2563eb": "#2563eb", "--pic-312e81": "#312e81", "--pic-334155": "#334155", "--pic-4f46e5": "#4f46e5", "--pic-6366f1": "#6366f1", "--pic-7c3aed": "#7c3aed", "--pic-7dd3fc": "#7dd3fc", "--pic-94a3b8": "#94a3b8", "--pic-a5b4fc": "#a5b4fc", "--pic-bae6fd": "#bae6fd", "--pic-c4b5fd": "#c4b5fd", "--pic-d1fae5": "#d1fae5", "--pic-d97706": "#d97706", "--pic-e0e7ff": "#e0e7ff", "--pic-e11d48": "#e11d48", "--pic-ea580c": "#ea580c", "--pic-ede9fe": "#ede9fe", "--pic-ef4444": "#ef4444", "--pic-f59e0b": "#f59e0b", "--pic-f97316": "#f97316", "--pic-fff": "#fff", "--pic-white-25": "rgba(255,255,255,.25)", "--pic-white-40": "rgba(255,255,255,.4)", "--pic-white-60": "rgba(255,255,255,.6)", "--pic-flood": "#0f172a" },
+  light: { "--pic-base": "#eef1f6", "--pic-card": "#fff", "--pic-line": "#e2e8f0", "--pic-muted": "#94a3b8", "--pic-glass": "rgba(255,255,255,.7)", "--pic-tile": "0.13", "--pic-shadow": "0.16" },
+  dark: { "--pic-base": "#1f2024", "--pic-card": "#f1f5f9", "--pic-line": "#cbd5e1", "--pic-muted": "#64748b", "--pic-glass": "rgba(255,255,255,.75)", "--pic-tile": "0.26", "--pic-shadow": "0.45" },
+};
+const pictureCss = [`:root{${cssVars({ ...pictureTokens.shared, ...pictureTokens.light })}}`, `:root[data-theme="dark"]{${cssVars(pictureTokens.dark)}}`].join("\n");
+
 /** The reference's `--bg`, `--card`, `--line`, search fill and header; muted text is a step lighter than its `#99999f` so it keeps 4.5:1 on a card even at 80% opacity. */
 const originalPhoneDark = { "--surface": "#111113", "--surface-card": "#202023", "--surface-raised": "#19191c", "--surface-sunken": "#29292d", "--surface-tint": "#2c2d31",
   "--border-default": "#2b2b2f", "--text-muted": "#a1a1a7", "--hv-header": "#1b1b1e", "--hv-search-fill": "#29292d", "--hv-chip-active": "#303136", "--hv-chip-line": "#343438" };
@@ -3114,13 +3044,16 @@ const glisseCss = [
   `@supports (color:oklch(from currentColor l c h)){:root,[data-theme]{--lg-on:oklch(from var(--primary) min(l,0.62) c h);--lg-knob:oklch(from var(--primary) 1 0 h)}}`,
 ].join("\n");
 
+/** Livestream: the one clear red for "live" and for ending it, the same in every palette and both modes (white text on it reads at 4.7:1). */
+const liveCss = `:root{--live-red:#e11d48;--live-red-fg:#ffffff}`;
+
 export const themeStyles = BRAND_THEMES.flatMap((brand) => COLOR_MODES.map((mode) => {
   const fallback = brand === DEFAULT_BRAND_THEME && mode === "light" ? ":root," : "";
   // `.theme-preview[data-preview-brand]` draws a palette in the page's mode; adding `data-preview-mode` fixes the mode (the Appearance miniatures).
   const selectors = fallback + ` :root[data-brand-theme="${brand}"][data-theme="${mode}"], [data-theme="${mode}"] .theme-preview[data-preview-brand="${brand}"]:not([data-preview-mode]), .theme-preview.theme-preview[data-preview-brand="${brand}"][data-preview-mode="${mode}"]`;
   const tokens = Object.entries(themeRegistry[brand][mode]).map(([name, value]) => `${name}:${value}`).join(";");
   return `${selectors}{color-scheme:${mode};${tokens}}`;
-})).concat(phoneChromeCss, onboardingChromeCss, settingsChromeCss, communityPhoneStyles, glisseCss).join("\n");
+})).concat(pictureCss, phoneChromeCss, onboardingChromeCss, settingsChromeCss, communityPhoneStyles, glisseCss, liveCss).join("\n");
 
 /** HC-03 printable QR exports: the quiet zone is always white; the standard ink is black. */
 export const qrExportColors = { background: "#ffffff", standardInk: "#000000" } as const;
@@ -3144,15 +3077,10 @@ export const SECTION_ACCENTS = ["sage", "blue", "violet", "sand", "rose"] as con
 export type SectionAccent = typeof SECTION_ACCENTS[number];
 export const SECTION_ACCENT_TOKENS = SECTION_ACCENTS.flatMap((accent) => [`--accent-${accent}`, `--accent-${accent}-soft`] as const);
 export const ART_TOKENS = ART_SLOTS.flatMap((slot) => (["from", "to", "glow", "ink"] as const).map((part) => `--art-${slot}-${part}` as const));
-/**
- * The illustration system (src/components/illustration, founder exception 11 Dec 2026): line colour, the one gold accent and the soft backdrop disc. Derived per theme
- * from its sage accent (warmed toward its sand), its chart-4 series and its card; lines and accent keep 3:1 on the backdrop, the card and the page.
- */
-export const ILLUSTRATION_TOKENS = ["--illustration-line", "--illustration-accent", "--illustration-backdrop"] as const;
 /** The template a new palette fills in (copy into its light and dark objects; every value is a #rrggbb colour). Checked by tests/unit/theme-contract.test.ts. */
-type ExtensionToken = (typeof ACCENT_TOKENS)[number] | (typeof SECTION_ACCENT_TOKENS)[number] | (typeof ART_TOKENS)[number] | (typeof ILLUSTRATION_TOKENS)[number];
+type ExtensionToken = (typeof ACCENT_TOKENS)[number] | (typeof SECTION_ACCENT_TOKENS)[number] | (typeof ART_TOKENS)[number];
 export const PALETTE_EXTENSION_TEMPLATE: Record<ExtensionToken, string> =
-  Object.fromEntries([...ACCENT_TOKENS, ...SECTION_ACCENT_TOKENS, ...ART_TOKENS, ...ILLUSTRATION_TOKENS].map((token) => [token, "#rrggbb"])) as Record<ExtensionToken, string>;
+  Object.fromEntries([...ACCENT_TOKENS, ...SECTION_ACCENT_TOKENS, ...ART_TOKENS].map((token) => [token, "#rrggbb"])) as Record<ExtensionToken, string>;
 
 export const CHART_TOKENS = ["--chart-1", "--chart-2", "--chart-3", "--chart-4", "--chart-5"] as const;
 
@@ -3230,3 +3158,17 @@ export const CALM_COVERS = {
   sand: { sky: ["#a9998c", "#e0c8aa", "#f7e2c0"], light: "#fff4de", land: [["#bfa18a", "#e0c9b0"], ["#a58468", "#c4a68a"], ["#826248", "#a18269"], ["#5b4132", "#422e23"]] },
   green: { sky: ["#7c9a95", "#bdcdbe", "#eef0d8"], light: "#fbfbe6", land: [["#93a894", "#c4ceba"], ["#68866f", "#92a78d"], ["#416250", "#658068"], ["#29463a", "#1a3129"]] },
 } as const;
+
+/** Words on a picture: the shade under them and their own colour. The same in every palette and in light and dark, as the picture under them is. */
+export const ON_PICTURE = { shade: "#000000b8", text: "#ffffff" } as const;
+
+/** Email initials circles: six clear colours, each passing AA with white letters in both themes; the same person always gets the same one. */
+export const mailAvatarColors = ["#be123c", "#1d4ed8", "#047857", "#6d28d9", "#c2410c", "#0e7490"] as const;
+export const mailAvatarInk = "#ffffff";
+/** The amber of a starred conversation. */
+export const mailStarColor = "#f59e0b";
+/** Email file tiles: solid, white letters. */
+export const mailFileColors = { PDF: "#dc2626", XLS: "#047857", DOC: "#1d4ed8", PPT: "#c2410c", IMG: "#6d28d9", ZIP: "#92400e", OTHER: "#475569" } as const;
+
+/** The founder's option A drawing for a guest list (docs/design/reference/drawings): its own colours in every theme; only the tile's strength follows Day/Night. */
+export const GUEST_LIST_DRAWING = { tile: "#ea580c", card: "#ffffff", line: "#e2e8f0", bar: "#94a3b8", tick: "#059669", face: "#ffffff", people: ["#2563eb", "#059669", "#7c3aed"], shadow: "#0f172a" } as const;

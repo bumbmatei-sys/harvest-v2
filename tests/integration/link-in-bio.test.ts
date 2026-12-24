@@ -299,7 +299,7 @@ describe("photo, choices and cross-ministry safety", () => {
     await expect(fixture.admin.query("update bio_pages set photo_file_id=$1 where tenant_id=$2", [randomUUID(), people.tenant])).rejects.toThrow();
   });
   it("offers only this ministry's communities and published sign-up forms", async () => {
-    expect(await bioChoices(db(), people.owner, people.tenant)).toEqual({ communities: [], signups: [], giving: [], catalog: [], forms: [] });
+    expect(await bioChoices(db(), people.owner, people.tenant)).toEqual({ communities: [], signups: [], giving: [], catalog: [], forms: [], draftForms: [], canCreateForms: true, formsCanPublish: false, draftSignups: [], lists: [], canCreateSignups: true, goneForms: [] });
     expect(await status(bioChoices(db(), people.member, people.tenant))).toBe(403);
   });
   it("keeps the anonymous functions out of PUBLIC and pinned to a fixed search path", async () => {
@@ -700,3 +700,67 @@ it("fills Locations and Contact from the public facts, and never from a hidden o
     locations: places.map((place) => ({ ...place, visibility: "staff" as const })) });
   expect(await shown()).toEqual([]);
 });
+
+describe("a form added in the builder goes live with the page, or not at all", () => {
+  const formsOn = () => { vi.stubEnv("HARVEST_CRM_FORMS", "synthetic"); vi.stubEnv("HARVEST_CRM_FORMS_TEST_KEY", "7c".repeat(32)); };
+  const shownForms = async () => (await getPublicBio(db(), (await getBioPage(db(), people.owner, people.tenant)).handle))!.tabs.flatMap((tab) => tab.blocks).filter((block) => block.type === "form");
+  async function publish() {
+    const page = await getBioPage(db(), people.owner, people.tenant);
+    return transitionBioPage(db(), people.owner, people.tenant, { action: "publish", version: page.version });
+  }
+  async function addForm(destination: { type: "people" } | null, id: string) {
+    const { createCrmForm } = await import("../../src/server/crm-forms");
+    const { id: formId } = await createCrmForm(db(), people.owner, people.tenant, { template: "contact", destination });
+    const page = await getBioPage(db(), people.owner, people.tenant);
+    const block = { type: "form" as const, id, hidden: false, tab: "home" as const, title: "Contact", slug: `contact-${id}`, formId };
+    return { formId, block, page: await saveBioDraft(db(), people.owner, people.tenant, { version: page.version, definition: def([link("aaaaaaaa"), block]) }) };
+  }
+  it("waits while forms are off, and does not appear by itself when they go on", async () => {
+    if ((await getBioPage(db(), people.owner, people.tenant)).photoFileId === null) await attachPhoto();
+    const { formId, page } = await addForm({ type: "people" }, "form0001");
+    expect((await bioChoices(db(), people.owner, people.tenant)).draftForms?.map((form) => form.formId)).toContain(formId);
+    const published = await publish();
+    expect(published.draft.blocks.map((block) => block.id)).toEqual(page.draft.blocks.map((block) => block.id));
+    expect(published.unpublishedChanges).toBe(true);
+    expect(await shownForms()).toEqual([]);
+    formsOn();
+    const { getCrmForm } = await import("../../src/server/crm-forms");
+    expect((await getCrmForm(db(), people.owner, people.tenant, formId)).publication).toBeNull();
+    expect(await shownForms()).toEqual([]);
+    await publish();
+    expect((await getCrmForm(db(), people.owner, people.tenant, formId)).publication?.state).toBe("published");
+    expect(await shownForms()).toHaveLength(1);
+  });
+  it("publishes neither the page nor the form when the form cannot go live", async () => {
+    formsOn();
+    const before = (await getPublicBio(db(), (await getBioPage(db(), people.owner, people.tenant)).handle))!;
+    const { formId } = await addForm(null, "form0002");
+    expect(await status(publish())).toBe(400);
+    const { getCrmForm } = await import("../../src/server/crm-forms");
+    expect((await getCrmForm(db(), people.owner, people.tenant, formId)).publication).toBeNull();
+    expect(await getPublicBio(db(), (await getBioPage(db(), people.owner, people.tenant)).handle)).toEqual(before);
+  });
+  it("keeps saving and publishing when a form on the page is given its own address or archived, or its block is hidden", async () => {
+    formsOn();
+    const { transitionCrmForm } = await import("../../src/server/crm-form-publication");
+    const { getCrmForm } = await import("../../src/server/crm-forms");
+    const current = () => getBioPage(db(), people.owner, people.tenant);
+    const { formId, block } = await addForm({ type: "people" }, "form0003");
+    const form = await getCrmForm(db(), people.owner, people.tenant, formId);
+    await transitionCrmForm(db(), people.owner, people.tenant, formId, { action: "publish", slug: "its-own-address", revision: form.definition.revision });
+    const saved = await saveBioDraft(db(), people.owner, people.tenant, { version: (await current()).version, definition: def([link("aaaaaaaa"), block]) });
+    expect(saved.draft.blocks[1]).toMatchObject({ slug: "its-own-address" });
+    await publish();
+    expect((await shownForms()).map((item) => "slug" in item && item.slug)).toEqual(["its-own-address"]);
+    await fixture.admin.query("update forms set archived_at = now() where id = $1", [formId]);
+    await saveBioDraft(db(), people.owner, people.tenant, { version: (await current()).version, definition: def([link("aaaaaaaa"), block]) });
+    expect((await publish()).unpublishedChanges).toBe(false);
+    expect(await shownForms()).toEqual([]);
+    expect((await bioChoices(db(), people.owner, people.tenant)).goneForms).toContain(formId);
+    const hidden = await addForm({ type: "people" }, "form0004");
+    await saveBioDraft(db(), people.owner, people.tenant, { version: (await current()).version, definition: def([link("aaaaaaaa"), { ...hidden.block, hidden: true }]) });
+    expect((await publish()).unpublishedChanges).toBe(false);
+    expect((await getCrmForm(db(), people.owner, people.tenant, hidden.formId)).publication).toBeNull();
+  });
+});
+

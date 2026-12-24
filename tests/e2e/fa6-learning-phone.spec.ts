@@ -68,7 +68,7 @@ test("FA-6: Learning list, course and lesson as phone screens; desktop unchanged
   await expect(list.locator("[data-learning-course]")).toHaveCount(1);
   await expect(list.locator(`[data-learning-course="${first}"]`)).toBeVisible();
   await list.getByRole("button", { name: "All" }).click();
-  await list.getByRole("searchbox", { name: "Search your learning" }).fill("foundations");
+  await list.getByRole("searchbox", { name: "Search your library" }).fill("foundations");
   await expect(list.locator("[data-learning-course]")).toHaveCount(1);
   const row = list.locator(`[data-learning-course="${faith}"]`);
   await expect(row).toContainText("1 of 3 lessons · In progress");

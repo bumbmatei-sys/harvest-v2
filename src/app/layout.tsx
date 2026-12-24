@@ -6,10 +6,14 @@ import { pickMessages } from "@/i18n/pick-messages";
 import "@fontsource/inter/latin-400.css";
 import "@fontsource/inter/latin-500.css";
 import "@fontsource/inter/latin-600.css";
+import { earlyTapBootstrap } from "@/lib/early-tap";
 import { historyGuardBootstrap } from "@/lib/history-guard";
 import { titleFallbackBootstrap } from "@/lib/title-fallback";
 import { themeBootstrap } from "@/lib/theme";
 import { headers } from "next/headers";
+import { ReaderZoneProvider } from "@/components/reader-zone";
+import { hasSignInCookie, narrowScreen, readerZone } from "@/server/reader-zone";
+import { NarrowProvider } from "@/components/phone-nav/narrow";
 import { requestSession } from "@/server/request-session";
 import { getWorkspace } from "@/server/workspaces";
 import { getDb } from "@/db/client";
@@ -48,5 +52,5 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       if (!(error instanceof AccessError)) console.error("workspace_theme_load_failed");
     }
   }
-  return <html lang={locale} data-phone-curve={unifiedNavEnabled() ? "" : undefined} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: historyGuardBootstrap }} /><script dangerouslySetInnerHTML={{ __html: titleFallbackBootstrap(titleFallback) }} /><style dangerouslySetInnerHTML={{ __html: themeStyles }} /><script dangerouslySetInnerHTML={{ __html: themeBootstrap(brandTheme) }} /></head><body><NextIntlClientProvider messages={messages}><ThemeRestore brand={brandTheme} /><RegisterServiceWorker />{webVitalsEnabled() && <WebVitalsLoader version={appVersion()} />}<MotionProvider>{children}</MotionProvider><Toaster /><SignOutConfirmHost /></NextIntlClientProvider></body></html>;
+  return <html lang={locale} data-phone-curve={unifiedNavEnabled() ? "" : undefined} suppressHydrationWarning><head><script dangerouslySetInnerHTML={{ __html: historyGuardBootstrap }} /><script dangerouslySetInnerHTML={{ __html: earlyTapBootstrap }} /><script dangerouslySetInnerHTML={{ __html: titleFallbackBootstrap(titleFallback) }} /><style dangerouslySetInnerHTML={{ __html: themeStyles }} /><script dangerouslySetInnerHTML={{ __html: themeBootstrap(brandTheme) }} /></head><body><NextIntlClientProvider messages={messages}><ThemeRestore brand={brandTheme} /><RegisterServiceWorker />{webVitalsEnabled() && <WebVitalsLoader version={appVersion()} />}<MotionProvider><ReaderZoneProvider initial={await readerZone()} remember={await hasSignInCookie()}><NarrowProvider initial={await narrowScreen()} remember={await hasSignInCookie()}>{children}</NarrowProvider></ReaderZoneProvider></MotionProvider><Toaster /><SignOutConfirmHost /></NextIntlClientProvider></body></html>;
 }

@@ -51,8 +51,10 @@ export function EventsPhoneRows({
         const open = phase === "upcoming" || phase === "live";
         const cancelled = event.status === "cancelled";
         const meta = joinParts([
-          formatDay(event.startsAt, event.timeZone, locale),
+          formatDay(event.startsAt, event.timeZone, locale, now),
           formatTime(event.startsAt, event.timeZone, locale),
+          event.series ? t("repeat.short", { frequency: event.series.frequency }) : undefined,
+          event.series && phase !== "ended" && phase !== "cancelled" ? t("repeat.count", { count: event.series.dates }) : undefined,
           event.location || undefined,
         ]);
 

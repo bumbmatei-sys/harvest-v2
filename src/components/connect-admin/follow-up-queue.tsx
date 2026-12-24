@@ -3,7 +3,7 @@
 import { usePhoneList } from "@/hooks/use-phone-list";
 import Link from "next/link";
 import { useFormatter, useTranslations } from "next-intl";
-import { CalendarDays, ChevronRight, HeartHandshake } from "lucide-react";
+import { CalendarDays, ChevronRight, Clock } from "lucide-react";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
@@ -47,7 +47,7 @@ export function FollowUpQueue({ tenantId, rows, tabs, state, campaign, nextCurso
   } }));
   const filtered = state !== "all" || campaign !== undefined;
   const phoneList = usePhoneList();
-  const empty = <EmptyState icon={HeartHandshake} title={filtered ? t("emptyFiltered") : manage ? t("emptyManage") : t("emptyMember")}
+  const empty = <EmptyState icon={Clock} title={filtered ? t("emptyFiltered") : manage ? t("emptyManage") : t("emptyMember")}
     description={filtered ? undefined : manage ? t("emptyManageHelp") : undefined}
     action={filtered ? <Button asChild variant="outline" size="responsive"><Link href={base}>{t("showAll")}</Link></Button> : undefined} />;
   const pagination = nextCursor || hasCursor ? <nav aria-label={t("pages")} className="flex flex-wrap items-center justify-between gap-2">

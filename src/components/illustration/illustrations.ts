@@ -35,7 +35,7 @@ import { AdObjective } from "./art/ad-objective";
 
 /**
  * The illustration registry (founder exception, 11 Dec 2026: the one set of pictures drawn in code). Each name maps to one small SVG component in ./art,
- * drawn on a 120 by 120 grid inside the shared backdrop disc. `<Illustration name="…" />` renders them; the preview page lists them by group.
+ * drawn on the reference's 160 by 150 grid. `<Illustration name="…" />` renders them; the preview page lists them by group.
  */
 export const illustrations = {
   emptyList: EmptyList,
@@ -71,7 +71,7 @@ export const illustrations = {
   adConversions: AdConversions,
   adAppPromotion: AdAppPromotion,
   adObjective: AdObjective,
-} as const satisfies Record<string, ComponentType>;
+} as const satisfies Record<string, ComponentType<{ id: string }>>;
 
 export type IllustrationName = keyof typeof illustrations;
 export const illustrationNames = Object.keys(illustrations) as IllustrationName[];

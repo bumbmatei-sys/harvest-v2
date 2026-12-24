@@ -13,7 +13,7 @@ export function ProjectMetricCard({ label, icon: Icon, value, of, percent, "data
   const filled = percent == null ? 0 : Math.round((Math.min(100, Math.max(0, percent)) / 100) * ticks);
   return <Card className="w-full gap-3 py-4" data-metric={metric}>
     <CardContent className="space-y-3 px-4">
-      <p className="flex items-center gap-2 text-sm text-muted-foreground"><Icon className="size-4 shrink-0" aria-hidden="true" /><span className="min-w-0 max-lg:break-words lg:truncate">{label}</span></p>
+      <p className="flex items-center gap-2 text-sm text-muted-foreground max-xl:min-h-10"><Icon className="size-4 shrink-0" aria-hidden="true" /><span className="min-w-0 break-words">{label}</span></p>
       <p className="text-xl font-semibold tracking-tight tabular-nums">{value}{of && <span className="text-sm font-normal text-muted-foreground"> {of}</span>}</p>
       {percent != null && <div className="flex h-2.5 items-end gap-0.5" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)} aria-valuetext={`${value} ${of ?? ""}`.trim()}>
         {Array.from({ length: ticks }, (_, index) => <span key={index} className={cn("flex-1 rounded-full", index < filled ? "h-full bg-primary" : "h-1 bg-border")} />)}

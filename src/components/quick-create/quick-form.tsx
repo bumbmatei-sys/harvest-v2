@@ -7,20 +7,19 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useFormLayout } from "@/hooks/use-form-layout";
 
 /**
  * The quick-create sheet (navigation reference, `edit()`): the shared phone sheet with a title, the form's fields stacked, one full-width button in the reference's light variant (`.primary`: foreground fill, background ink, from the theme tokens) and the
  * error above it. Every quick-create form is this shell over its own fields and its own existing service call; nothing else is drawn here.
- * On desktop it is never a bottom sheet (founder, 22 Dec 2026): the shared dialog, or the right side sheet for the longer forms, with the same fields and validation.
+ * On desktop it is never a bottom sheet nor a side panel: the shared centred dialog, like Edit task, with the same fields and validation.
  */
 /** A quick form's layout. Its fields, choices and button take the shared form look of every drawer and dialog (globals.css, `data-form-look`). */
-export const quickFormClass = "flex flex-col gap-[15px] pt-1 pb-2 [&_input]:h-12 [&_select]:h-12";
+export const quickFormClass = "flex flex-col gap-[15px] pt-1 pb-2 [&_input]:h-12 [&_select]:h-12 [&_[data-date-field]]:h-12 [&_input[type=time]]:appearance-none [&_input[type=time]]:text-start";
 
-export function QuickSheet({ long = false, context, secondary, title, submitLabel, busyLabel, busy, error, onClose, onSubmit, children, formId, submitDisabled }: {
-  /** A longer form: on desktop it opens at the right side instead of in the dialog. */ long?: boolean;
+export function QuickSheet({ fit = false, context, secondary, title, submitLabel, busyLabel, busy, error, onClose, onSubmit, children, formId, submitDisabled }: {
+  /** On a phone the drawer is as tall as its form (up to 80% of the screen), also while a picker is open over it. */ fit?: boolean;
   /** The muted line under the title ("Grace Church · Team note"). */ context?: string; /** A second, quieter button under the main one. */ secondary?: React.ReactNode;
   /** Keeps the button off while the form still lacks something it needs (a Reminder waits for the signed-in person, so it is never saved unassigned). */ submitDisabled?: boolean;
   title: string; submitLabel: string; busyLabel: string; busy: boolean; error: string; onClose: () => void; onSubmit: (form: FormData) => void; children: React.ReactNode; formId: string;
@@ -29,19 +28,13 @@ export function QuickSheet({ long = false, context, secondary, title, submitLabe
   const wide = useMediaQuery("(min-width: 1024px)");
   const desktop = !useFormLayout(true, !wide);
   const change = (open: boolean) => { if (!open && !busy) onClose(); };
-  const body = <form className={quickFormClass} noValidate={false} onSubmit={(event) => { event.preventDefault(); onSubmit(new FormData(event.currentTarget)); }}>
+  const body = <form className={quickFormClass} noValidate={false} onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); onSubmit(new FormData(event.currentTarget)); }}>
         {context && <p data-quick-context="" className="text-muted-foreground text-xs">{context}</p>}
         {children}
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
         <Button type="submit" size="lg" className="h-12 w-full bg-foreground text-sm font-semibold text-background hover:bg-foreground/90 disabled:opacity-40" disabled={busy || submitDisabled}>{busy ? busyLabel : submitLabel}</Button>
         {secondary}
       </form>;
-  if (desktop && long) return <Sheet open onOpenChange={change}>
-    <SheetContent side="right" aria-describedby={undefined} className="w-full gap-2 overflow-y-auto sm:max-w-md" data-quick-create={formId}>
-      <SheetHeader className="pb-0"><SheetTitle>{title}</SheetTitle></SheetHeader>
-      <div className="px-4 pb-4">{body}</div>
-    </SheetContent>
-  </Sheet>;
   if (desktop) return <Dialog open onOpenChange={change}>
     <DialogContent aria-describedby={undefined} className="max-h-[90dvh] gap-3 overflow-y-auto sm:max-w-md" data-quick-create={formId}>
       <DialogHeader><DialogTitle>{title}</DialogTitle></DialogHeader>
@@ -49,7 +42,7 @@ export function QuickSheet({ long = false, context, secondary, title, submitLabe
     </DialogContent>
   </Dialog>;
   return <PhoneSheet open onOpenChange={change}>
-    <PhoneSheetContent title={title} closeLabel={t("phoneBack")} busy={busy} className="max-h-[92dvh]" data-quick-create={formId}>
+    <PhoneSheetContent fit={fit} title={title} closeLabel={t("phoneBack")} busy={busy} className={fit ? "max-h-[80dvh] overflow-y-auto" : "max-h-[92dvh]"} data-quick-create={formId}>
       {body}
     </PhoneSheetContent>
   </PhoneSheet>;
@@ -61,8 +54,8 @@ export function QuickField({ id, label, optional, children }: { id: string; labe
 }
 
 /** The rarely used fields, folded. Hidden rather than removed, so what was typed there is still sent. */
-export function QuickMore({ children }: { children: React.ReactNode }) {
-  const t = useTranslations("QuickCreate"), [open, setOpen] = React.useState(false);
+export function QuickMore({ children, defaultOpen = false }: { children: React.ReactNode; /** Open from the start, when something in it was filled in for the person. */ defaultOpen?: boolean }) {
+  const t = useTranslations("QuickCreate"), [open, setOpen] = React.useState(defaultOpen);
   return <>
     <Button type="button" variant="ghost" className="min-h-11 justify-start px-0 text-sm" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
       {t("moreDetails")}{open ? <ChevronUp aria-hidden="true" className="size-4" /> : <ChevronDown aria-hidden="true" className="size-4" />}

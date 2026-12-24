@@ -56,12 +56,12 @@ test("list: folders, create, rename, move (menu and drag), delete rules, search 
   if (process.env.HARVEST_SHELL_MODES !== "disabled") {
     const sidebar = page.locator('[data-sidebar="sidebar"]').first();
     if (unifiedNavOn) {
-      // Unified menu: Docs is a tab of Manage's Files section, between Storage and Browser.
-      expect(await tabNames(page)).toEqual(["Storage", "Docs", "Browser"]);
+      // Unified menu: Docs is a tab of Manage's Files section, after Storage; Browser has its own desktop sidebar row.
+      expect(await tabNames(page)).toEqual(["Files", "Docs"]);
       await expect(await tabItem(page, "Docs")).toHaveAttribute("aria-current", "page");
     } else {
     const office = await sidebar.getByRole("link").evaluateAll((links) => links.map((l) => l.textContent?.trim()));
-    expect(office.slice(office.indexOf("Email"), office.indexOf("Email") + 6)).toEqual(["Email", "Calendar", "Browser", "Tasks", "Docs", "Storage"]);
+    expect(office.slice(office.indexOf("Email"), office.indexOf("Email") + 6)).toEqual(["Email", "Calendar", "Browser", "Tasks", "Docs", "Files"]);
     await expect(sidebar.getByRole("link", { name: "Docs", exact: true })).toHaveAttribute("data-active", "true");
     }
   }
@@ -298,9 +298,13 @@ test("editor: title, autosave, formatting toolbar, slash menu, handles, pages tr
   await tool(page, "Link").click();
   await linkAddress.fill("javascript:alert(1)");
   await addLink.click();
+  // A refused address keeps the box open with the reason, so nothing typed is lost.
+  await expect(linkAddress).toHaveValue("javascript:alert(1)");
+  await expect(page.getByText("This link can't be used")).toBeVisible();
+  await expect(editor.locator("a")).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await expect(linkAddress).toBeHidden();
   await expect(editor).toBeFocused();
-  await expect(editor.locator("a")).toHaveCount(0);
   await page.keyboard.press("Control+a");
   await tool(page, "Link").click();
   await expect(linkAddress).toBeVisible();

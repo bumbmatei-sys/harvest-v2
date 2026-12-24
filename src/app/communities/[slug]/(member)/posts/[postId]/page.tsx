@@ -1,5 +1,8 @@
 import { communityPostLink } from "@/lib/site-address";
 import Link from "next/link";
+import type { DateTimeFormatOptions } from "next-intl";
+import { takesPlace } from "@/lib/reader-zone";
+import { readerZone } from "@/server/reader-zone";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { ArrowLeft, FileText } from "lucide-react";
 import { getDb } from "@/db/client";
@@ -33,6 +36,8 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
   const session = await pageSession("personal"), { slug, postId } = await params, me = session.user.id;
   const { context, post, attachments, comments } = await getPost(getDb(), me, slug, postId).catch(missingPost);
   const t = await getTranslations("CommunityForum"), format = await getFormatter(), files = `/api/communities/${context.slug}/files`;
+  // Muted until a moment: on the reader's clock, the zone named until their browser has told us it.
+  const zone = await readerZone();
   const isAuthor = post.authorId === me, muted = context.mutedUntil, myName = session.user.name?.trim() || t("unnamed");
   const category = context.categories.find((c) => c.id === post.categoryId);
   const canReply = !post.held && !post.commentsOff && !muted;
@@ -48,7 +53,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
         <FileText className="size-4" aria-hidden="true" /><span className="min-w-0 flex-1 truncate">{a.name}</span></a></li>)}</ul></section>}
   </>;
   const footer = post.held ? null : post.commentsOff ? <p className="text-sm text-muted-foreground">{t("commentsClosed")}</p>
-    : muted ? <Alert><AlertDescription>{t("mutedUntil", { date: format.dateTime(muted, { dateStyle: "medium", timeStyle: "short" }) })}</AlertDescription></Alert>
+    : muted ? <Alert><AlertDescription>{t("mutedUntil", { date: format.dateTime(muted, takesPlace(muted, zone ?? "UTC", zone) as DateTimeFormatOptions) })}</AlertDescription></Alert>
     : <ReplyForm slug={context.slug} postId={post.id} me={myName} />;
   const tp = await getTranslations("CommunityPhone.forum"), tpp = await getTranslations("CommunityPhone.post"), now = serverNow();
   const postMenu = <PostMenu slug={context.slug} copyHref={communityPostLink(context.slug, post.id)} post={{ id: post.id, title: post.title, pinned: post.pinned, held: post.held, harvestHidden: post.harvestHidden }} isAuthor={isAuthor} canModerate={context.canModerate} saved={saved}

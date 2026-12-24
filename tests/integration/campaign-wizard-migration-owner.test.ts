@@ -65,6 +65,8 @@ it.each(["fresh", "populated 0088"])("installs the wizard tables as the restrict
     }
     if (scenario === "populated 0088") {
       expect((await admin.query("select status, name from campaigns where id=$1", [campaign])).rows).toEqual([{ status: "draft", name: "Existing" }]);
+      // 0325: an existing campaign gets no tool list, so it keeps showing everything.
+      expect((await admin.query("select tools from campaigns where id=$1", [campaign])).rows).toEqual([{ tools: null }]);
       expect((await admin.query(`select r.department,v.user_id,v.leader from volunteer_roles r left join volunteers v
         on v.tenant_id=r.tenant_id and v.role_id=r.id where r.campaign_id=$1 order by r.department`, [campaign])).rows).toEqual([
         { department: "counseling", user_id: null, leader: null }, { department: "volunteers", user_id: "owner-1", leader: true },

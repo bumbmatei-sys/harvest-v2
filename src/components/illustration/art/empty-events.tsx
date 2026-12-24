@@ -1,12 +1,34 @@
-import { paper, gold, ink } from "./shared";
+import { Shadow } from "./shared";
 
-/** A calendar page with one date circled in gold. */
-export function EmptyEvents() {
+/** Events: a little piece of the app (the approved reference, shape for shape). */
+export function EmptyEvents({ id }: { id: string }) {
   return <>
-    <rect x="30" y="32" width="60" height="56" rx="7" style={paper} />
-    <path d="M30 46 H90" />
-    <path d="M46 26 V37 M74 26 V37" />
-    {[56, 67, 78].flatMap((y) => [42, 54, 66, 78].map((x) => x === 66 && y === 67 ? null : <circle key={`${x}-${y}`} cx={x} cy={y} r="1.8" style={ink} />))}
-    <circle cx="66" cy="67" r="5.5" style={gold} />
+    <defs>
+      <Shadow id={`${id}-s`} />
+    </defs>
+    <rect x="10" y="18" width="140" height="116" rx="28" fill="var(--pic-ea580c)" style={{ opacity: "var(--pic-tile)" }} />
+    <rect x="40" y="32" width="80" height="20" rx="9" fill="var(--pic-card)" opacity="0.55" />
+    <g filter={`url(#${id}-s)`}>
+      <rect x="34" y="42" width="92" height="74" rx="9" fill="var(--pic-card)" />
+    </g>
+    <rect x="34" y="42" width="92" height="18" rx="9" fill="var(--pic-ef4444)" />
+    <rect x="34" y="52" width="92" height="8" rx="0" fill="var(--pic-ef4444)" />
+    <rect x="46" y="49" width="28" height="4" rx="2.0" fill="var(--pic-fff)" />
+    <rect x="48" y="70" width="8" height="8" rx="2.5" fill="var(--pic-line)" />
+    <rect x="62" y="70" width="8" height="8" rx="2.5" fill="var(--pic-line)" />
+    <rect x="76" y="70" width="8" height="8" rx="2.5" fill="var(--pic-line)" />
+    <rect x="90" y="70" width="8" height="8" rx="2.5" fill="var(--pic-line)" />
+    <rect x="104" y="70" width="8" height="8" rx="2.5" fill="var(--pic-line)" />
+    <rect x="48" y="83" width="8" height="8" rx="2.5" fill="var(--pic-line)" />
+    <rect x="62" y="83" width="8" height="8" rx="2.5" fill="var(--pic-line)" />
+    <rect x="76" y="83" width="8" height="8" rx="2.5" fill="var(--pic-line)" />
+    <rect x="104" y="83" width="8" height="8" rx="2.5" fill="var(--pic-line)" />
+    <rect x="48" y="96" width="8" height="8" rx="2.5" fill="var(--pic-line)" />
+    <rect x="62" y="96" width="8" height="8" rx="2.5" fill="var(--pic-line)" />
+    <rect x="76" y="96" width="8" height="8" rx="2.5" fill="var(--pic-line)" />
+    <rect x="90" y="96" width="8" height="8" rx="2.5" fill="var(--pic-line)" />
+    <rect x="104" y="96" width="8" height="8" rx="2.5" fill="var(--pic-line)" />
+    <rect x="86" y="79" width="16" height="16" rx="5" fill="var(--pic-ef4444)" />
+    <path d="M90 87 l3 3 l5.500 -6" stroke="var(--pic-fff)" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
   </>;
 }

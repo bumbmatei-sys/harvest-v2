@@ -147,7 +147,7 @@ test("personal phone header: Personal ▾ on Home, a tool's title and page picke
   await expect(row.locator("[data-phone-destination]")).toHaveText("Personal");
   // The reference's header: the gradient avatar with the online dot, the Home mark as the same avatar, the bell with its count and dot, and the dock's Discover magnifier and Connect chat bubble.
   await expect(row.locator("[data-phone-account] [data-online]")).toBeVisible();
-  await expect(row.getByRole("link", { name: "Notifications, 2 unread" }).locator("[data-unread-dot]")).toBeVisible();
+  await expect(row.getByRole("button", { name: "Notifications, 2 unread" }).locator("[data-unread-dot]")).toBeVisible();
   expect(await row.locator("[data-phone-account] span[aria-hidden='true']").first().evaluate((node) => getComputedStyle(node).backgroundImage)).toContain("linear-gradient");
   // The customize button beside the search pill opens the personal Home's own Customize sheet.
   await page.locator("[data-phone-customize]").click();
@@ -192,8 +192,8 @@ test("phone header measurements, unread dots and the page pickers on Money and S
   await mkdir(dir, { recursive: true });
   await page.setViewportSize({ width: 390, height: 844 });
   // Synthetic unread state: three notices for the bell and unread messages for the dock's Inbox (fetched after hydration).
-  await page.route("**/api/workspaces/*/crm/notifications", (route) => route.request().method() === "GET"
-    ? route.fulfill({ json: { items: [], unread: 3, overdue: 0, preferences: { due: true, overdue: true } } }) : route.continue());
+  await page.route("**/api/workspaces/*/notifications", (route) => route.request().method() === "GET"
+    ? route.fulfill({ json: { items: [], unread: 3 } }) : route.continue());
   await page.route("**/api/workspaces/*/home/unread", (route) => route.fulfill({ json: { unread: true } }));
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;

@@ -91,15 +91,15 @@ test("personal Home body: verse save, favorites, learning, communities with unre
   await member.reload();
   await expect(body.locator("[data-home-verse]").getByRole("button", { name: "Remove saved verse" })).toBeVisible();
   // Favorites: Bible, Learning, Notes, Saved by default; Customize Home changes them.
-  await expect(body.locator("[data-home-favorite]")).toHaveText(["Bible", "Learning", "Notes", "Prayer"]);
+  await expect(body.locator("[data-home-favorite]")).toHaveText(["Bible", "Library", "Notes", "Prayer"]);
   await body.getByRole("button", { name: "Customize Home" }).last().click();
   const sheet = member.getByRole("dialog", { name: "Customize Home" });
   await Promise.all([member.waitForResponse((response) => response.url().endsWith("/api/account/home-prefs") && response.request().method() === "PUT" && response.ok()), sheet.locator('[data-home-customize-app="notes"]').click()]);
   await sheet.getByRole("button", { name: "Done" }).click();
-  await expect(body.locator("[data-home-favorite]")).toHaveText(["Bible", "Learning", "Prayer"]);
+  await expect(body.locator("[data-home-favorite]")).toHaveText(["Bible", "Library", "Prayer"]);
   // The choice is saved on the person's profile: it is still there after a reload.
   await member.reload();
-  await expect(body.locator("[data-home-favorite]")).toHaveText(["Bible", "Learning", "Prayer"]);
+  await expect(body.locator("[data-home-favorite]")).toHaveText(["Bible", "Library", "Prayer"]);
   // The real screens behind each group.
   await expect(body.locator("[data-home-continue]")).toContainText("Walking with God");
   const communities = body.locator('[data-home-group="myCommunities"]');

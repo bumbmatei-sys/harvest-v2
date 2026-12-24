@@ -53,6 +53,25 @@ test("a phone toast sits above the dock and keeps the header clear", async ({ pa
   await expect.poll(async () => { const box = await refusal.boundingBox(); return !!box && box.y >= 0 && box.y + box.height <= 422 && box.x >= 0 && box.x + box.width <= 390; }).toBe(true);
   await page.waitForTimeout(600);
   await shot("sheet-open");
+  // A tall panel: the message starts under its title and close button, never over them.
+  expect((await page.request.post(`/api/workspaces/${tenant}/crm/tasks`, { headers: { origin }, data: { title: "Visit the hospital", assigneeUserId: me } })).ok()).toBe(true);
+  await page.reload();
+  await main.getByRole("checkbox").first().click();
+  await expect(toast).toContainText("Task completed");
+  // A short screen, so the form reaches the top as the tall panels do.
+  await page.setViewportSize({ width: 390, height: 520 });
+  await page.locator("main [data-phone-more]").click();
+  await page.getByRole("dialog").getByRole("button", { name: /^(New|Add) task$/ }).click();
+  const panel = page.getByRole("dialog").last(), message = page.locator("[data-sonner-toast]").filter({ hasText: "Task completed" }).first();
+  const title = panel.getByRole("heading", { name: /^(New|Add) task$/ });
+  await expect(title).toBeVisible();
+  await expect.poll(async () => (await title.boundingBox())!.y, "the panel reaches the top").toBeLessThan(140);
+  await expect.poll(async () => {
+    const box = await message.boundingBox(), head = await title.boundingBox();
+    return !!box && !!head && box.y >= head.y + head.height;
+  }).toBe(true);
+  await page.waitForTimeout(600);
+  await shot("tall-panel");
 });
 
 test("a phone editor without a dock keeps its save bar uncovered", async ({ page }) => {

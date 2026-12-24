@@ -8,6 +8,8 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { NextStep, NextStepForm, NextStepItems } from "@/components/next-step/next-step";
+import type { NextStepAction } from "@/lib/next-step";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -51,17 +53,18 @@ function destinationOf(value: string): FormDestination | null {
  * Drafts autosave. Publish, Unpublish, Copy link and Open call the server's publication endpoint; where the server does not serve hosted
  * forms (production) the controls say so. Editing a published form saves a new draft; the live version stays until the next Publish.
  */
-export function FormEditor({ origin, tenantId, formId, initial, revision, destinations, members, responseCount, publication: initialPublication, unpublishedChanges, hostedAvailable, ministryName, newsletter, initialTab, pinned }: { origin: string;
+export function FormEditor({ canAddTask = false, origin, tenantId, formId, initial, revision, destinations, members, invite, responseCount, publication: initialPublication, unpublishedChanges, hostedAvailable, ministryName, newsletter, initialTab, pinned }: { origin: string;
   /** Given on the forms screen: whether this form is pinned to Home (offers Pin to Home in •••). */ pinned?: boolean;
   /** Present for a newsletter sign-up form: the same builder with the sign-up settings, a share panel and the counts. */
   newsletter?: NewsletterEditorData; initialTab?: Tab;
-  ministryName?: string; tenantId: string; formId: string; initial: FormDefinition; revision: number; destinations: Destination[]; members: Member[];
+  ministryName?: string; /** "Next step": this member may add tasks. */ canAddTask?: boolean; tenantId: string; formId: string; initial: FormDefinition; revision: number; destinations: Destination[]; members: Member[]; invite?: { tenantId: string; owner: boolean } | null;
   responseCount: number; publication: Publication | null; unpublishedChanges: boolean;
   /** False when this environment does not serve hosted forms (production); the controls then say so instead of acting. */
   hostedAvailable: boolean;
 }) {
   const pin = useHomePin(tenantId, "form", formId, pinned ?? false);
   const t = useTranslations("CrmForms"), tb = useTranslations("CrmForms.bar");
+  const next = useTranslations("NextStep"), [stepping, setStepping] = useState<NextStepAction | null>(null);
   const request = useCrmRequest();
   const [history, setHistory] = useState(() => startHistory(initial)), form = history.present;
   const signup = Boolean(newsletter);
@@ -108,8 +111,8 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
 
   useEffect(() => {
     function keys(event: KeyboardEvent) {
-      const target = event.target as HTMLElement | null;
-      if (target && (target.closest("input, textarea, select, [contenteditable=true]"))) return;
+      // A key press can come from the document itself (a closing menu sheet sends Escape there), which is no element.
+      if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable=true]")) return;
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") return;
       event.preventDefault(); setHistory((h) => event.shiftKey ? redo(h) : undo(h));
     }
@@ -160,6 +163,7 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
       <nav aria-label={t("breadcrumb")} className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground phone-page:hidden">
         <Link href={signup ? `/workspaces/${tenantId}/newsletter/forms` : `/workspaces/${tenantId}/crm/forms`} className="inline-flex min-h-11 items-center hover:underline">{signup ? t("newsletter.breadcrumb") : t("forms")}</Link><ChevronRight className="size-4" aria-hidden="true" /><span className="truncate font-medium text-foreground">{form.title}</span></nav>
       <div className="flex items-center gap-1">
+        <NextStep tenantId={tenantId} actions={canAddTask ? [{ label: "followUpTask", kind: "reminder", what: next("what.followUp", { name: form.title }) }] : []} className="me-2" />
         <span role="status" className={cn("me-2 inline-flex items-center gap-1 text-xs", shown === "error" || shown === "conflict" ? "text-destructive" : "text-muted-foreground")} data-save-status={shown}>
           {shown === "saving" ? <Loader2 className="size-3 animate-spin" aria-hidden="true" /> : shown === "saved" ? <Check className="size-3" aria-hidden="true" /> : null}{status}</span>
         <Button type="button" variant="ghost" size="icon" className="size-11" disabled={!history.past.length} aria-label={tb("undo")} onClick={() => setHistory(undo)}><Undo2 aria-hidden="true" /></Button>
@@ -177,6 +181,7 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
       </>}
       <DropdownMenu open={moreOpen} onOpenChange={setMoreOpen}><DropdownMenuTrigger asChild><PhoneRoundButton label={tb("more")} data-form-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
+          {canAddTask && <NextStepItems actions={[{ label: "followUpTask", kind: "reminder", what: next("what.followUp", { name: form.title }) }]} onPick={setStepping} />}
           {published && available ? <DropdownMenuItem asChild className="min-h-11"><a href={publicPath(publication?.slug ?? "")} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{tb("open")}</a></DropdownMenuItem>
             : <DropdownMenuItem className="min-h-11" onSelect={unavailable}><ExternalLink aria-hidden="true" />{tb("open")}</DropdownMenuItem>}
           <DropdownMenuItem className="min-h-11" disabled={!published || !available} onSelect={() => void copyLink()}><Copy aria-hidden="true" />{tb("copyLink")}</DropdownMenuItem>
@@ -188,6 +193,7 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
         // With the Draft label gone, the live and unchanged state shows here; it opens More.
         : mobile && <Button type="button" variant="outline" className="min-h-11 rounded-full px-3" onClick={() => setMoreOpen(true)} data-published-phone="">{tb("published")}</Button>}
     </div></ShellHeaderPortal>
+    {stepping && <NextStepForm tenantId={tenantId} action={stepping} onClose={() => setStepping(null)} />}
     {save === "conflict" && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("errors.conflict")}<Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("errors.reload")}</Button></AlertDescription></Alert>}
     {save === "rejected" && <Alert variant="destructive" role="alert"><AlertDescription>{t("errors.tooLarge")}</AlertDescription></Alert>}
     {save === "error" && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{t("errors.saveFailed")}<Button type="button" variant="outline" className="min-h-11" onClick={() => void flush()}>{t("errors.retry")}</Button></AlertDescription></Alert>}
@@ -230,7 +236,7 @@ export function FormEditor({ origin, tenantId, formId, initial, revision, destin
     <TabsContent value="settings" className="min-w-0"><div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div inert className="min-w-0 max-lg:hidden" aria-hidden="true"><PublicForm form={form} ministryName={ministryName} idPrefix="settings-preview" /></div>
       <div className="min-w-0 space-y-3">
-        <FormSettingsPanel form={form} destinations={destinations} members={members} onSettings={changeSettings} onDestination={destinationChange} newsletter={newsletter ? { lists: newsletter.lists, onChange: change } : undefined} endPage={mobile ? { title: t("pages.end"), fields: endFields } : undefined} />
+        <FormSettingsPanel form={form} destinations={destinations} members={members} invite={invite} onSettings={changeSettings} onDestination={destinationChange} newsletter={newsletter ? { tenantId, lists: newsletter.lists, onChange: change } : undefined} endPage={mobile ? { title: t("pages.end"), fields: endFields } : undefined} />
         <LinkedRecords tenantId={tenantId} record={{ kind: "form", id: formId }} />
       </div>
     </div></TabsContent>

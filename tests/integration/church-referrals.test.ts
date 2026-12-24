@@ -35,6 +35,7 @@ import { withUser } from "../../src/server/tenancy";
 import { exportMyData } from "../../src/server/your-data";
 import { testDatabase } from "../database";
 import { createLegacyWorkspace } from "../helpers/legacy-workspace";
+import { callAs } from "../helpers/definer-call";
 
 const sender = "referral-sender", receiver = "referral-receiver", admin = "referral-recipient-admin";
 const liaison = "referral-liaison", colleague = "referral-colleague", member = "referral-member";
@@ -565,4 +566,40 @@ it("denies base tables and private functions and restores all settings on succes
         .toEqual([{ scope: "", crm: "" }]);
     }
   } finally { await f.admin.query("rollback"); }
+});
+
+it("adds a referral to the CRM from the function only for the receiving ministry's liaison", async () => {
+  const { referral } = await submit();
+  await decideReferral(f.db, liaison, receiving, referral.id, { action: "accept", version: 1 });
+  const contact = (await createContact(f.db, receiver, receiving, { name: "Synthetic already known", email: "referral.contact@example.invalid" })).id;
+  const hash = (await f.admin.query("select lookup_hash from contact_identifiers where tenant_id = $1 and contact_id = $2 and kind = 'email'", [receiving, contact])).rows[0].lookup_hash;
+  // The function also wants the server's "crm_requested" line written in the same transaction, so each caller gets one: what is left to refuse them is who they are.
+  const ask = async (user: string, tenantId: string) => {
+    const client = await f.admin.connect();
+    try {
+      await client.query("begin");
+      await client.query("set local session_replication_role = replica");
+      await client.query("insert into church_referral_audit(tenant_id, referral_id, actor_id, action) values ($1,$2,$3,'crm_requested')", [receiving, referral.id, user]);
+      await client.query("set local session_replication_role = origin");
+      await client.query("set local role harvest_app");
+      await client.query("select set_config('app.user_id', $1, true), set_config('app.tenant_id', $2, true)", [user, tenantId]);
+      return (await client.query("select public.church_referral_add_crm($1,$2,$3,$4,'Synthetic','email','Synthetic',ARRAY[$5]::text[],'x','{}'::jsonb) as added",
+        [tenantId, referral.id, randomUUID(), randomUUID(), hash])).rows[0].added as boolean;
+    } finally { await client.query("rollback"); client.release(); }
+  };
+  expect(await ask(liaison, receiving)).toBe(true);
+  for (const [user, tenantId] of [[stranger, receiving], [stranger, other], [liaison, other], [sender, sending], [member, sending]]) {
+    expect([user, await ask(user, tenantId)]).toEqual([user, false]);
+  }
+});
+
+it("its referral functions answer only the receiving church's own liaison, even when called straight from the database", async () => {
+  const { referral } = await submit();
+  const read = sql`select public.church_referral_action(${receiving}::uuid, ${referral.id}::uuid, 'read', null, false) as result`;
+  const notices = sql`select public.church_referral_notifications(${receiving}::uuid, null) as result`;
+  const answer = async (user: string, query: typeof read) => (await callAs<{ result: unknown }>(f.db, { user, ministry: receiving }, query))[0].result;
+  expect(await answer(liaison, read)).not.toBeNull();
+  expect(Array.isArray(await answer(liaison, notices))).toBe(true);
+  expect(await answer(stranger, read)).toBeNull();
+  expect(await answer(stranger, notices)).toBeNull();
 });

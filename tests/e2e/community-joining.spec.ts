@@ -140,7 +140,7 @@ test("discover, join with rules, invitations and my communities", async ({ page,
     await invited.page.goto(link);
     expect((await invited.page.goto(link))?.status()).toBe(404);
     await invited.page.goto("/account/communities");
-    await expect(invited.page.getByRole("link", { name: "Open", exact: true })).toHaveCount(1);
+    await expect(invited.page.getByRole("link", { name: /^Open / })).toHaveCount(1);
 
     // A revoked invitation stops working.
     await page.reload();

@@ -7,6 +7,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
+import { OwnName } from "@/components/office/mail/mail-avatar";
 import { MailConnect } from "@/components/office/mail/mail-connect";
 import { MailWorkspace } from "@/components/office/mail/mail-workspace";
 import { mailApi, OfficeApiError, type OfficeOverview } from "@/lib/office/mail";
@@ -19,7 +20,7 @@ type Load = { status: "loading" } | { status: "error" } | { status: "unavailable
  * (none, reconnect needed, needs attention, healthy) and shows the inbox only for a healthy mailbox. Sending and everything that leaves the ministry is
  * hard-off on the server and shown disabled here.
  */
-export function OfficeMail({ tenantId }: { tenantId: string }) {
+export function OfficeMail({ tenantId, userName }: { tenantId: string; userName: string }) {
   const t = useTranslations("OfficeMail");
   const notice = useTranslations("Office");
   const api = useMemo(() => mailApi(tenantId), [tenantId]);
@@ -52,5 +53,5 @@ export function OfficeMail({ tenantId }: { tenantId: string }) {
   const { overview } = load, healthy = connection?.health === "healthy" && connection.platform !== null && connection.grants === 1;
   if (!connection || !healthy) return <div><MailConnect api={api} notice={notice("personalConnectionNotice")} noticeVersion={overview.notice.version} connection={connection} onConnected={() => void refresh(true)} onRefresh={reconnect} disconnect={disconnect} /></div>;
   // Phones: the open folder's name heads the list (prototype), so the page title stays for screen readers only.
-  return <div><MailWorkspace key={connection.id} tenantId={tenantId} api={api} connection={connection} disconnect={disconnect} onReconnect={reconnect} /></div>;
+  return <div><OwnName.Provider value={userName}><MailWorkspace key={connection.id} tenantId={tenantId} api={api} connection={connection} disconnect={disconnect} onReconnect={reconnect} /></OwnName.Provider></div>;
 }

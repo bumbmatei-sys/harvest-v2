@@ -8,14 +8,15 @@ import type { Database } from "../db/client";
 import { listPinnedDocs, type FavoriteLink } from "./docs";
 import { AccessError } from "./permissions";
 import { inboxSidebar } from "./social/inbox-read";
-import { listTaskProjects } from "./task-projects";
+import { listCampaigns } from "./campaigns";
 import { withTenant } from "./tenancy";
 
 /**
  * The ministry Home body's own reads (UI rework R2). Each one checks the member's permission for its module and answers `null` when the member may
  * not read it (or the module is off), so the Home shows only what they can open. Nothing here writes.
  */
-export type HomeProject = { id: string; name: string; color: string | null; open: number; done: number };
+/** A project of the Projects screen: `done`/`total` is the same planning checklist its row shows there, `tasks` its task count. */
+export type HomeProject = { id: string; name: string; done: number; total: number; tasks: number };
 /** `messages.source` is where the Messages card opens: the social inbox when the member can read it, else the communities' messages. */
 export type MinistryHomeBody = { followUps: number | null; messages: { count: number; source: "social" | "community" } | null; upcomingEvents: number | null; projects: HomeProject[] | null; pinned: FavoriteLink[] | null };
 
@@ -81,7 +82,8 @@ export async function ministryHomeBody(db: Database, userId: string, workspace: 
     orNull(() => myFollowUpCount(db, userId, workspace)),
     unreadMessages(db, userId, workspace),
     orNull(() => upcomingEventCount(db, userId, workspace)),
-    orNull(async () => (await listTaskProjects(db, userId, workspace)).projects.map(({ id, name, color, open, done }) => ({ id, name, color, open, done }))),
+    orNull(async () => (await listCampaigns(db, userId, workspace, 1, { ongoing: true })).campaigns
+      .map(({ id, name, progress, tasks }) => ({ id, name, tasks, done: progress?.done ?? 0, total: progress?.total ?? 0 }))),
     orNull(() => listPinnedDocs(db, userId, workspace)),
   ]);
   return { followUps, messages, upcomingEvents, projects, pinned };

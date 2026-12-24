@@ -33,6 +33,8 @@ it("members and viewers cannot remove anyone; nobody removes themselves or an ow
   expect(await status(removeMember(f.db, "rl-admin", tenant, "rl-owner"))).toBe(403);
   expect(await status(removeMember(f.db, "rl-owner", tenant, "rl-owner"))).toBe(403);
   expect(await status(removeMember(f.db, "rl-outsider", tenant, "rl-viewer"))).toBe(403);
+  // Another ministry's owner cannot "leave" this one either.
+  expect(await status(leaveMinistry(f.db, "rl-outsider", tenant))).toBe(403);
   expect(await isMember("rl-viewer")).toBe(true);
 });
 it("an unknown target is 404 and another ministry's member cannot be removed", async () => {

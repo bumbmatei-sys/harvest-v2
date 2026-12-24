@@ -2,14 +2,16 @@
 import { QuickField, quickFormClass } from "@/components/quick-create/quick-form";
 import { useEffect, useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Bell, CalendarDays, Check, ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { addDays, dayOf, forgetOpenItem, isDay, reminderSavedEvent, stillAsked, localDay, localTime, sortItems, weekOf, windowAround, withinWindow, type CalendarItem } from "@/lib/personal-calendar";
+import { addDays, dayOf, withoutNewItem, forgetOpenItem, isDay, reminderSavedEvent, stillAsked, localDay, localTime, sortItems, weekOf, windowAround, withinWindow, type CalendarItem } from "@/lib/personal-calendar";
 import { request } from "@/hooks/use-request";
 import { useIsMobile } from "@/hooks/use-mobile";
 import type { PersonalCalendar as Loaded } from "@/server/personal-calendar";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { DatePicker } from "@/components/date-field";
 import { EmptyState } from "@/components/empty-state";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { ResponsivePanel } from "@/components/responsive-panel";
@@ -31,7 +33,7 @@ type View = "day" | "week";
  * adds one. Events read through each joined community's member event list; reminders are the person's own (`/api/account/reminders`, row-level security by user).
  */
 export function PersonalCalendar({ openReminder, startDay, clocks = "en-US" }: { /** A reminder to show at once, on `startDay` (a link from Home, Saved or Activity). */ openReminder?: string; startDay?: string; /** The person's clock convention (`clockLocale`). */ clocks?: string } = {}) {
-  const t = useTranslations("MyCalendar"), locale = useLocale(), settings = useApplicationSettings("calendar");
+  const quick = useTranslations("QuickCreate"), t = useTranslations("MyCalendar"), locale = useLocale(), settings = useApplicationSettings("calendar");
   const [today, setToday] = useState<string | null>(null), [day, setDay] = useState<string | null>(startDay && isDay(startDay) ? startDay : null), [view, setView] = useState<View>("day");
   const [loaded, setLoaded] = useState<{ range: { from: string; to: string }; data: Loaded; stale: boolean } | "error" | null>(null);
   const [query, setQuery] = useState("");
@@ -40,6 +42,10 @@ export function PersonalCalendar({ openReminder, startDay, clocks = "en-US" }: {
   // The reminder being edited, as it was when Edit was tapped: the form and the save use only this, so a failed read or a newer version never turns it into a new one.
   const [editing, setEditing] = useState<{ id: string; version: number; title: string; day: string; time: string | null } | null>(null), [adding, setAdding] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   useEffect(() => { if (openKey === null) forgetOpenItem(); }, [openKey]);
+  // The + sheet's "Personal event" opens the new-event form here.
+  // `?new=1` (the + menu's "Personal event") opens the form and is cleared through the router, so asking again opens it again.
+  const router = useRouter(), asked = useSearchParams().get("new") === "1";
+  useEffect(() => { const open = () => { if (!asked) return; setAdding(true); router.replace(withoutNewItem(window.location.href), { scroll: false }); }; open(); }, [asked, router]);
   useEffect(() => { const check = () => { if (openReminder && !stillAsked(openReminder)) setOpenKey(null); }; check(); }, [openReminder]);
   // The person's own calendar day is known only in the browser.
   useEffect(() => { const start = () => { const now = dayOf(new Date()); setToday(now); setDay((current) => current ?? now); }; start(); }, []);
@@ -68,10 +74,10 @@ export function PersonalCalendar({ openReminder, startDay, clocks = "en-US" }: {
   const data = loaded === null ? null : loaded === "error" ? "error" : loaded.data;
 
   const items = useMemo<CalendarItem[]>(() => data && data !== "error" ? sortItems([
-    ...data.events.map((event): CalendarItem => ({ key: `event:${event.id}`, kind: "event", title: event.title, day: localDay(event.startsAt), time: localTime(event.startsAt), place: event.location, href: event.href })),
+    ...data.events.map((event): CalendarItem => ({ key: `event:${event.id}`, kind: "event", title: event.title, day: localDay(event.startsAt), time: localTime(event.startsAt), place: [event.rsvp === "going" ? null : t(`rsvp.${event.rsvp}`), event.location].filter(Boolean).join(" · ") || null, href: event.href })),
     ...data.prayers.map((prayer): CalendarItem => ({ key: `prayer:${prayer.id}`, kind: "prayer", title: prayer.title, day: prayer.day, time: null, place: null, href: "/account/prayer" })),
     ...data.reminders.map((reminder): CalendarItem => ({ key: `reminder:${reminder.id}`, kind: "reminder", title: reminder.title, day: reminder.dueOn, time: reminder.dueTime, place: reminder.location, id: reminder.id, version: reminder.version, done: !!reminder.doneAt })),
-  ]) : [], [data]);
+  ]) : [], [data, t]);
   if (!day || !today) return <div className="space-y-4" aria-busy="true"><Skeleton className="h-10 w-full" /><Skeleton className="h-16 w-full" /><Skeleton className="h-40 w-full" /></div>;
 
   const wanted = query.trim().toLocaleLowerCase();
@@ -104,7 +110,7 @@ export function PersonalCalendar({ openReminder, startDay, clocks = "en-US" }: {
   const rowOf = (item: CalendarItem) => {
     const subtitle = [item.kind === "prayer" ? t("prayer") : null, fmt(item.day, { weekday: "short", month: "short", day: "numeric" }), clock(item.time), item.place].filter(Boolean).join(" · ");
     const done = item.kind === "prayer" || !!item.done;
-    return <ToolRow key={item.key} app={item.kind === "event" ? phoneAppPresentation("events") : item.kind === "prayer" ? phoneAppPresentation("prayer") : { icon: Bell, tone: "violet" }}
+    return <ToolRow key={item.key} app={item.kind === "event" ? phoneAppPresentation("events") : item.kind === "prayer" ? phoneAppPresentation("prayer") : phoneAppPresentation("reminder")}
       title={item.title} titleClassName={item.done ? "line-through opacity-60" : undefined} subtitle={subtitle}
       href={item.kind === "reminder" ? undefined : item.href as string} onOpen={item.kind === "reminder" ? () => { setError(""); setOpenKey(item.key); } : undefined}
       data={{ "data-testid": "calendar-row", "data-kind": item.kind }}
@@ -174,10 +180,10 @@ export function PersonalCalendar({ openReminder, startDay, clocks = "en-US" }: {
         <form className={quickFormClass} onSubmit={(event) => { event.preventDefault(); void create(new FormData(event.currentTarget)); }}>
           <QuickField id="cal-title" label={t(editing ? "reminder" : "eventName")}><Input id="cal-title" name="title" required maxLength={200} autoComplete="off" defaultValue={editing?.title ?? ""} /></QuickField>
           <div className="grid grid-cols-2 gap-3">
-            <QuickField id="cal-date" label={t("date")}><Input id="cal-date" name="date" type="date" required defaultValue={editing?.day ?? day} /></QuickField>
-            <QuickField id="cal-time" label={t("timeOptional")}><Input id="cal-time" name="time" type="time" defaultValue={editing?.time ?? ""} /></QuickField>
+            <QuickField id="cal-date" label={t("date")}><DatePicker id="cal-date" name="date" required defaultValue={editing?.day ?? day} /></QuickField>
+            <QuickField id="cal-time" label={quick("time")} optional={quick("optional")}><Input id="cal-time" name="time" type="time" defaultValue={editing?.time ?? ""} /></QuickField>
           </div>
-          {!editing && <QuickField id="cal-place" label={t("locationOptional")}><Input id="cal-place" name="location" maxLength={200} autoComplete="off" /></QuickField>}
+          {!editing && <QuickField id="cal-place" label={t("location")} optional={quick("optional")}><Input id="cal-place" name="location" maxLength={200} autoComplete="off" /></QuickField>}
           {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
           <p className="text-muted-foreground text-xs">{t("private")}</p>
           <Button type="submit" disabled={busy} className={sheetPrimary}>{busy ? t("saving") : t(editing ? "saveChanges" : "addToCalendar")}</Button>

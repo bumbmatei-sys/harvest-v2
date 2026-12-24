@@ -91,7 +91,7 @@ export function BlockCanvas({ tenantId, suggestions, blocks, change, selected, s
   }
   const patch = (id: string) => (p: Record<string, unknown>, key?: string) => change((list) => list.map((x) => x.id === id ? { ...x, ...p } as EmailBlock : x), key);
   return <div className="space-y-3" data-block-canvas>
-    <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={end} accessibility={{ announcements }}>
+    <DndContext id="email-blocks" sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis, restrictToParentElement]} onDragEnd={end} accessibility={{ announcements }}>
       <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         <ol className="space-y-3" aria-label={t("blockCount", { count: blocks.length })}>
           {blocks.map((block, index) => <SortableBlock key={block.id} tenantId={tenantId} suggestions={suggestions} block={block} index={index} count={blocks.length} label={types(block.type)} selected={selected === block.id}

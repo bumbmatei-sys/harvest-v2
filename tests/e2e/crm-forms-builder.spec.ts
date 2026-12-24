@@ -52,7 +52,7 @@ test("build a form: add, reorder (buttons and keyboard), undo, settings, preview
   await page.locator('[data-template-card="prayer"]').click();
   await expect(page.getByRole("heading", { name: "Where should submissions be saved?" })).toBeVisible();
   await page.getByRole("button", { name: "Back", exact: true }).click();
-  await expect(page.locator("[data-template]")).toHaveCount(6);
+  await expect(page.locator("[data-template]")).toHaveCount(7);
   await page.locator('[data-template="visitor"]').click();
   await expect(page.getByRole("heading", { name: "Where should submissions be saved?" })).toBeVisible();
   await expect(page.locator("[data-destination]")).toHaveCount(3);

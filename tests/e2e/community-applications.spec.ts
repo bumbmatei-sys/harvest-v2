@@ -198,7 +198,9 @@ test("rules and questions, open join with answers, applications reviewed by the 
       waitForCommunityResponse(withdrawing.page, "PATCH", ownApplicationPath),
       withdrawing.page.getByRole("button", { name: "Withdraw", exact: true }).click(),
     ]);
-    await expect(withdrawing.page.getByText("No applications", { exact: true })).toBeVisible();
+    // Nothing left anywhere: the one empty state, and no application to withdraw.
+    await expect(withdrawing.page.getByRole("heading", { name: "No communities here yet" }).filter({ visible: true })).toHaveCount(1);
+    await expect(withdrawing.page.getByRole("button", { name: "Withdraw", exact: true })).toHaveCount(0);
     await page.goto(editUrl);
     await steps.getByRole("button", { name: /People/ }).click();
     await expect(page.getByText("No applications waiting.", { exact: true })).toBeVisible();

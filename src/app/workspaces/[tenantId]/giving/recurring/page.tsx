@@ -8,6 +8,7 @@ import { listGivingRecurrences } from "@/server/giving-recurrences";
 import { givingNames, givingPeopleNames } from "@/server/giving-page-data";
 import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
+import { timeZoneOrDefault, zonedIsoDate } from "@/lib/time-zone";
 import type { RecurrenceList } from "@/lib/manual-giving";
 import { AccessState } from "@/components/access-state";
 import { RecurringGivers } from "@/components/giving/recurring-givers";
@@ -28,5 +29,5 @@ export default async function RecurringGiftsPage({ params }: { params: Promise<{
   if (!list) return <AccessState />;
   const [people, names] = await Promise.all([givingPeopleNames(db, user, tenantId, list.schedules.flatMap((schedule) => schedule.contactId ? [schedule.contactId] : [])),
     givingNames(db, user, tenantId, workspace.role)]);
-  return <RecurringGivers tenantId={tenantId} list={list} names={people} campaigns={names.campaignList} today={now.toISOString().slice(0, 10)} />;
+  return <RecurringGivers tenantId={tenantId} list={list} names={people} campaigns={names.campaignList} today={zonedIsoDate(now, timeZoneOrDefault(workspace.timeZone))} />;
 }

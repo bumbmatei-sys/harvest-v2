@@ -19,6 +19,8 @@ export type SectionDef = {
   id: string; label: NavLabelKey;
   /** In order. A section opens on its first visible page; the others are the page title's dropdown (never a third persistent bar). */
   pages: readonly PageRef[];
+  /** Path prefixes that mark this section too, for screens that have no entry on this screen size. */
+  also?: readonly string[];
   /** Only this screen lists the section (desktop's My tasks and Reports). */
   screen?: NavScreen;
   /** Named by the founder's target but with no page yet (Inbox All and Team). Never rendered or linked; the module that builds the page removes this. */
@@ -39,7 +41,8 @@ export const destinationDefs: readonly DestinationDef[] = [
     { id: "people", label: "people", toolsFrom: "imports", pages: ["people", "companies", "pipelines", { id: "volunteers", screen: "phone", label: "volunteersRota" }, { id: "volunteers", screen: "desktop" }, "volunteersTeams", "volunteersRequests", "volunteersAvailability", "ministers", "imports", "newsletterAudience", { id: "crmReports", screen: "phone" }] },
     // Campaigns live in Projects. Tasks is the desktop's My tasks; the phone keeps it here, beside the projects it serves.
     { id: "projects", label: "navProjects", pages: ["campaigns", { id: "tasks", screen: "phone" }] },
-    { id: "communities", label: "communities", pages: ["communities"] },
+    { id: "services", label: "services", pages: ["services"] },
+    { id: "communities", label: "communities", pages: ["communities", "livestream"] },
     { id: "connections", label: "navConnections", pages: ["connectLinks", "responses", "crmForms", "signupForms", "followUp", "referrals"] },
   ] },
   { id: "inbox", label: "inbox", icon: Inbox, sections: [
@@ -60,8 +63,11 @@ export const destinationDefs: readonly DestinationDef[] = [
   ] },
   { id: "manage", label: "navManage", icon: LayoutGrid, sections: [
     { id: "finance", label: "navFinance", toolsFrom: "givingImport", pages: ["fundraising", "ledger", "ledgerBudget", "gifts", "recurringGifts", "givingImport", "receiptSettings", "waysToGive"] },
-    { id: "products", label: "products", toolsFrom: "storeAccess", pages: [{ id: "storeDashboard", screen: "phone" }, "courses", "readingPlans", "products", { id: "storeAccess", screen: "phone" }, { id: "storeAnalytics", screen: "phone" }] },
-    { id: "files", label: "navFiles", pages: ["files", "documents", "browser"] },
+    // The Store screens are phone entries; on the desktop they still belong to Products.
+    { id: "products", label: "products", toolsFrom: "storeAccess", also: ["/store"], pages: [{ id: "storeDashboard", screen: "phone" }, "courses", "readingPlans", "products", { id: "storeAccess", screen: "phone" }, { id: "storeAnalytics", screen: "phone" }] },
+    { id: "files", label: "navFiles", pages: ["files", "documents", { id: "browser", screen: "phone" }] },
+    // The desktop sidebar lists Browser as its own row (the phone reaches it from the Files title).
+    { id: "browser", label: "browser", screen: "desktop", pages: ["browser"] },
     { id: "automations", label: "navAutomations", pages: ["autoDm", "newsletterAutomations"] },
     { id: "reports", label: "reports", screen: "desktop", pages: ["crmReports"] },
   ] },
@@ -117,7 +123,8 @@ export function resolveUnifiedNavigation({ tenantId, role, audience, pathname, f
       const landing = live.findIndex((entry) => !entry.exitTo);
       // The desktop lists no phone-only page of the Store (they are chips on its pages), but their section stays the open one there.
       const chip = screen === "desktop" && sectionDef.id === "products" && sectionPageIds(sectionDef, "phone").some((id) => entries.some((entry) => entry.id === id && visibleTo(entry, role, audience, features) && entry.match(pathname)));
-      return { id: sectionDef.id, label: sectionDef.label, href: pages[Math.max(landing, 0)].href, active: chip || pages.some((page) => page.active), pages };
+      const under = sectionDef.also?.some((path) => pathname === `/workspaces/${tenantId}${path}` || pathname.startsWith(`/workspaces/${tenantId}${path}/`)) ?? false;
+      return { id: sectionDef.id, label: sectionDef.label, href: pages[Math.max(landing, 0)].href, active: under || chip || pages.some((page) => page.active), pages };
     }).filter((section): section is UnifiedSection => section !== null);
     if (!sections.length) return null;
     const remembered = sections.find((section) => section.id === last[def.id]);

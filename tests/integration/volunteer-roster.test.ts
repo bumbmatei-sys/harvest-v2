@@ -9,6 +9,7 @@ import { listContacts } from "../../src/server/contacts";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { changeVolunteerRoster, getVolunteerRoster, volunteerNotifications } from "../../src/server/volunteer-roster";
 import { withTenant, withUser } from "../../src/server/tenancy";
+import { callAs } from "../helpers/definer-call";
 
 const owner = "roster-owner", admin = "roster-admin", member = "roster-member", otherMember = "roster-substitute", viewer = "roster-viewer";
 const outsider = "roster-outsider", third = "roster-third";
@@ -280,4 +281,11 @@ it("stops every open record of a person on the team at once", async () => {
   const rows = (await f.admin.query("select id, end_date::text as end from volunteers where tenant_id=$1 and role_id=$2", [tenant, team.id])).rows;
   expect(rows.find((row) => row.id === first)?.end).toBe(shift(-1));
   expect(rows.find((row) => row.id === second)?.end).toBe(shift(-1));
+});
+
+it("the roster function itself answers nothing about a ministry the caller is not of", async () => {
+  const counts = sql`select public.volunteer_change(${tenant}::uuid, 'counts', null, null, null, null) as result`;
+  const answer = async (user: string) => (await callAs<{ result: { outcome: string } }>(f.db, { user, ministry: tenant }, counts))[0].result.outcome;
+  expect(await answer(owner)).toBe("ok");
+  expect(await answer(outsider)).toBe("missing");
 });

@@ -9,6 +9,7 @@ import { pgCode } from "./contacts";
 import { identifierBinding, identifierHashes, lookupHashes, normalizeIdentifier, sealIdentifier } from "./crm-contact-crypto";
 import { AccessError } from "./permissions";
 import { withUser } from "./tenancy";
+import { latestToday } from "../lib/church-referral-ui";
 
 const uuid = z.uuid().transform(value => value.toLowerCase());
 const token = z.string().regex(/^[a-f0-9]{64}$/);
@@ -44,7 +45,7 @@ const consent = z.discriminatedUnion("method", [
   evidence.extend({
     method: z.literal("verbal"),
     inPerson: z.literal(true),
-    date: z.iso.date().refine(value => value <= new Date().toISOString().slice(0, 10)),
+    date: z.iso.date().refine(value => value <= latestToday()),
   }),
 ]);
 const inviteInput = z.object({ receivingTenant: uuid }).strict();

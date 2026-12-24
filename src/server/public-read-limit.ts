@@ -29,10 +29,18 @@ export const publicReadLimits = {
   "bio-qr": 30,
   // Link in bio gallery pictures (a page shows up to 12 per gallery block, and the viewer loads them again).
   "bio-photo": 120,
+  // A public event's picture, streamed through our own address.
+  "event-cover": 120,
   /** The public blog: index, article, feed and pictures share one budget (a page loads several pictures). */
   blog: 120,
   /** Creator and author pages and "More from this creator" under a course or product share one budget. */
   "creator-page": 60,
+  "ministry-profile": 60,
+  /** A list of ministries or a map loads many pictures, and many people can share one address. */
+  "ministry-picture": 600,
+  /** Also the pictures inside emails, which mail providers fetch for many readers from few addresses. */
+  "public-file": 1200,
+  health: 60,
 } as const;
 export type PublicReadScope = keyof typeof publicReadLimits;
 export type PublicReadCharge = RateLimitCharge;

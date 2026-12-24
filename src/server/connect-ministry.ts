@@ -7,7 +7,7 @@ import { responseLinkStatuses } from "../lib/connect-data";
 import { message } from "../i18n/messages";
 import { AccessError, can } from "./permissions";
 import { withTenant } from "./tenancy";
-import { getConnectLink } from "./connect-links";
+import { getConnectLink, linkableForm } from "./connect-links";
 
 // M4b Connect on phones: ministry-wide lists across every campaign (QR codes and links, response metadata).
 // Links read through the same member policy and permission (campaigns:read) as the per-campaign links read.
@@ -70,9 +70,9 @@ export async function listMinistryConnectLinks(db: Database, userId: string, wor
     const choices = manage ? {
       campaigns: await tx.select({ id: campaigns.id, name: campaigns.name }).from(campaigns)
         .where(and(eq(campaigns.tenantId, tenantId), isNull(campaigns.archivedAt))).orderBy(desc(campaigns.createdAt), desc(campaigns.id)).limit(100),
-      formVersions: await tx.select({ id: formVersions.id, version: formVersions.version, formName: forms.name }).from(formVersions)
+      formVersions: await tx.select({ id: formVersions.id, version: formVersions.version, formName: forms.name, draft: sql<boolean>`${formVersions.status} = 'draft'` }).from(formVersions)
         .innerJoin(forms, and(eq(forms.tenantId, formVersions.tenantId), eq(forms.id, formVersions.formId)))
-        .where(and(eq(formVersions.tenantId, tenantId), eq(formVersions.status, "published"), isNull(forms.archivedAt)))
+        .where(and(eq(formVersions.tenantId, tenantId), linkableForm, isNull(forms.archivedAt)))
         .orderBy(forms.name, desc(formVersions.version)).limit(100),
     } : { campaigns: [], formVersions: [] };
     return { items, total, nextCursor: last ? encodeCursor(last.cursorKey, last.id) : null, ...choices,

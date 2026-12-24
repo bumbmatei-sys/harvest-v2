@@ -19,14 +19,14 @@ const columns = {
   description: campaigns.description, mission: campaigns.mission,
   country: campaigns.country, cityRegion: campaigns.cityRegion,
   startDate: campaigns.startDate, endDate: campaigns.endDate, timeZone: campaigns.timeZone,
-  structure: campaigns.structure, coverFileId: campaigns.coverFileId, createdAt: campaigns.createdAt, updatedAt: campaigns.updatedAt,
+  structure: campaigns.structure, tools: campaigns.tools, coverFileId: campaigns.coverFileId, createdAt: campaigns.createdAt, updatedAt: campaigns.updatedAt,
 };
 
 /** The insert both the plain create and the wizard Finish use. The caller owns the transaction and the verified, locked tenant. */
-export async function insertCampaign(tx: Transaction, userId: string, tenantId: string, data: unknown, key: unknown, options: { owner?: string; coverFileId?: string | null } = {}) {
+export async function insertCampaign(tx: Transaction, userId: string, tenantId: string, data: unknown, key: unknown, options: { owner?: string; coverFileId?: string | null; tools?: string[] } = {}) {
   const input = campaignInput.parse(data), idempotencyKey = campaignIdempotencyKey.parse(key), owner = options.owner ?? userId, coverFileId = options.coverFileId ?? null;
   const fingerprint = workFingerprint("campaign.create", { ...input, ownerUserId: owner, ...(coverFileId ? { coverFileId } : {}) });
-  const [inserted] = await tx.insert(campaigns).values({ ...input, tenantId, ownerUserId: owner, coverFileId, idempotencyKey, fingerprint })
+  const [inserted] = await tx.insert(campaigns).values({ ...input, tenantId, ownerUserId: owner, coverFileId, tools: options.tools, idempotencyKey, fingerprint })
     .onConflictDoNothing({ target: [campaigns.tenantId, campaigns.idempotencyKey] }).returning(columns);
   if (inserted) {
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "campaign.create", targetId: inserted.id });

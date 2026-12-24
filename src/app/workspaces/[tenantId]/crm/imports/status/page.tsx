@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getFormatter, getTranslations } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
+import { Moment } from "@/components/reader-zone";
 import { ArrowLeft, FileUp } from "lucide-react";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
@@ -25,7 +26,6 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Read-only import support screen for owners and admins, on `GET /crm/diagnostics`: lifecycle metadata only, no file names or rows. */
 export default async function ImportStatusPage({ params }: { params: Promise<{ tenantId: string }> }) {
   const t = await getTranslations("ImportStatus"), imports = await getTranslations("Imports");
-  const format = await getFormatter();
   const session = await pageSession(), { tenantId } = await params;
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
   const db = getDb();
@@ -33,7 +33,7 @@ export default async function ImportStatusPage({ params }: { params: Promise<{ t
   if (!workspace) return <AccessState />;
   if (!can(workspace.role, "crm:read_diagnostics")) return <Alert><AlertDescription>{t("viewOnly")}</AlertDescription></Alert>;
   const result = await getCrmImportDiagnostics(db, session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
-  const when = (value: string | null) => value ? <time dateTime={value}>{format.dateTime(new Date(value), { dateStyle: "medium", timeStyle: "short" })}</time> : t("none");
+  const when = (value: string | null) => value ? <Moment at={value} options={{ dateStyle: "medium", timeStyle: "short" }} /> : t("none");
   const columns: DataTableColumn[] = [
     { id: "type", header: t("columns.type"), card: "title" }, { id: "status", header: t("columns.status") },
     { id: "started", header: t("columns.started"), showFrom: "@md" }, { id: "updated", header: t("columns.updated"), showFrom: "@lg" }, { id: "finished", header: t("columns.finished"), showFrom: "@lg" },

@@ -18,6 +18,8 @@ function outerUses(node: ts.Node): number {
 }
 
 function together(file: string, text: string) {
+  // Only a `Promise.all` call can be found, so a file without one is not parsed.
+  if (!text.includes("Promise.all")) return [];
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true), found: string[] = [];
   const visit = (node: ts.Node) => {
     if (ts.isCallExpression(node) && node.expression.getText() === "Promise.all" && node.arguments[0]) {
@@ -40,4 +42,5 @@ it("finds two queries started together on one transaction", () => {
 
 it("nothing in the app does that", () => {
   expect(sources("src").flatMap((file) => together(file, readFileSync(file, "utf8")))).toEqual([]);
-});
+  // It reads and parses the whole source tree, which takes longer than the usual limit on a busy runner.
+}, 60_000);

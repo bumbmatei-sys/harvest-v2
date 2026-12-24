@@ -2,6 +2,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
+import { printableDay } from "@/lib/calendar-day";
 import { Copy, Ellipsis, Mail, Send, X } from "lucide-react";
 import { useRequest } from "@/hooks/use-request";
 import { notify } from "@/lib/toast";
@@ -126,7 +127,7 @@ export function TeamInvitations({ context, roleId, open, onOpenChange }: { conte
               {coming.map((slot) => <Label key={slot.id} htmlFor={`invite-${slot.id}`} className="flex min-h-11 cursor-pointer items-center gap-3 font-normal">
                 <Checkbox className="relative after:absolute after:-inset-3.5" id={`invite-${slot.id}`} checked={shifts.includes(slot.id)} onCheckedChange={(checked) => setShifts((current) => checked === true ? [...current, slot.id] : current.filter((id) => id !== slot.id))} />
                 <span className="min-w-0 flex-1 truncate">{slot.title}</span>
-                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{format.dateTime(dayDate(slot.serviceDate), { weekday: "short", day: "numeric", month: "short" })}</span>
+                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{format.dateTime(printableDay(dayDate(slot.serviceDate)), { weekday: "short", day: "numeric", month: "short" })}</span>
               </Label>)}
             </fieldset>}
           </FieldGroup>

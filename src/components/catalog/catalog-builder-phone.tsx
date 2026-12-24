@@ -1,0 +1,236 @@
+/** Harvest-owned: a course or a digital product on a phone, in the shared page builder (builder-phone.tsx): cover, title, short text, lessons or files as rows, the rest in drawers. No kit code; notes in docs/ui-sources.md. */
+"use client";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useFormatter, useTranslations } from "next-intl";
+import { Ellipsis, ExternalLink, Eye, FileArchive, FileAudio, FileImage, FileSpreadsheet, FileText, FileVideo, FolderOpen, Globe, Megaphone, Pencil, Save, Undo2, Upload, Users, Archive, Type, ChevronRight, UserRound, ListTree, Play, AlignLeft, TrendingUp, Link as LinkIcon, type LucideIcon } from "lucide-react";
+import { BuilderPhone, type BuilderProblem, type BuilderSection } from "@/components/builder/builder-phone";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { CalmCover } from "@/components/cards/calm-cover";
+import { ImageSlot } from "@/components/image-slot";
+import { AuthorAvatar } from "@/components/catalog/author-panel";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
+import { uploadCatalogFile } from "@/components/catalog/catalog-file-picker";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { useRequest } from "@/hooks/use-request";
+import { coverMimes } from "@/lib/forum";
+import { editorCoverSrc, fileSize, sizeSymbol, maxFiles, move, newLesson, publicPath, type CatalogFile, type CatalogForm, type CatalogItem, type CatalogKind, type CourseStructure, type LessonForm } from "@/lib/catalog";
+import { addLesson, addSection, canMoveLesson, maxCourseLessons, maxSections, moveLesson, partKey, showsStructure } from "@/lib/course-structure";
+import type { PhoneTone } from "@/lib/phone-apps";
+
+/** The drawing's solid play mark. */
+const SolidPlay = ((props) => <Play {...props} fill="currentColor" />) as LucideIcon;
+
+/** A lesson row opens its own screen; a publish problem opens the row's drawer, which hands over at once. */
+function Open({ id, onOpen }: { id: string; onOpen?: (id: string) => void }) {
+  useEffect(() => { onOpen?.(id); }, [id, onOpen]);
+  return null;
+}
+
+/** A file's tile: its icon and colour by what it is. */
+function looks(mime: string): { icon: LucideIcon; tone: PhoneTone } {
+  if (mime === "application/pdf") return { icon: FileText, tone: "rose" };
+  if (mime.startsWith("audio/")) return { icon: FileAudio, tone: "violet" };
+  if (mime.startsWith("video/")) return { icon: FileVideo, tone: "indigo" };
+  if (mime.startsWith("image/")) return { icon: FileImage, tone: "teal" };
+  if (/sheet|excel|csv/.test(mime)) return { icon: FileSpreadsheet, tone: "green" };
+  if (/zip|compressed/.test(mime)) return { icon: FileArchive, tone: "gold" };
+  return { icon: FileText, tone: "blue" };
+}
+
+/** Reading time from the words, at 200 a minute. */
+export function readingMinutes(body: unknown) {
+  let text = "";
+  const walk = (node: { text?: string; content?: unknown[] }) => { if (node.text) text += `${node.text} `; node.content?.forEach((child) => walk(child as { text?: string; content?: unknown[] })); };
+  walk((body ?? {}) as { text?: string; content?: unknown[] });
+  const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+  return words ? Math.max(1, Math.round(words / 200)) : 0;
+}
+
+export type CatalogBuilderProps = {
+  kind: CatalogKind; tenantId: string; item: CatalogItem; form: CatalogForm; files: CatalogFile[]; editable: boolean; dirty: boolean; /** "Saving…", "Not saved yet" or "Saved". */ savedNote: string; busy: boolean;
+  backHref: string; status: React.ReactNode; alerts: React.ReactNode; accessLabel: string; /** The address people would open. */ shareLink: string; problems: BuilderProblem[];
+  set: <K extends keyof CatalogForm>(key: K, value: CatalogForm[K]) => void; onTitle: (title: string) => void; onAddress: (slug: string) => void; onFiles: (files: CatalogFile[]) => void;
+  onCover: (coverFileId: string | null, version: number) => void;
+  /** A running autosave is waited for, none starts while a cover saves, and the cover sends the newest version. */
+  settle: () => Promise<void>; onCoverBusy: (busy: boolean) => void; version: () => number;
+  onSave: () => void; onPublish: () => void; onUnpublish: () => void; onArchive: () => void;
+  /** The bodies of the drawers the editor owns. */ access: ReactNode; sales: ReactNode; discover: ReactNode; preview: ReactNode; library?: ReactNode;
+  /** A course learners may have progress in: removing a lesson asks first. */ askRemove?: (key: string, then: () => void) => void;
+  /** Courses: the structure and its setter, the lesson to open, and the extra drawers (sections and names, linked projects, learner progress). */
+  /** Who it shows as its author. */ author: ReactNode; authorRow: { name: string; line: string; userId: string | null }; setStructure?: (next: CourseStructure) => void; /** Puts one removed lesson back where it was, leaving every other change. */ restoreLesson?: (lesson: LessonForm, at: number) => void; onOpenLesson?: (key: string) => void; onVideoLesson?: (key: string) => void; structure?: ReactNode; linked?: ReactNode; progress?: ReactNode;
+};
+
+export function CatalogBuilderPhone(props: CatalogBuilderProps) {
+  const { kind, tenantId, item, form, files, editable, dirty, busy, set, onFiles } = props;
+  const course = kind === "course", narrow = useMediaQuery("(max-width: 359px)"), l = useTranslations("Catalog.lessons"), s = useTranslations("Catalog.structure");
+  const t = useTranslations("Catalog.editor"), b = useTranslations("Catalog.builder"), shared = useTranslations("Catalog"), format = useFormatter(), request = useRequest();
+  const address = `${props.shareLink ? new URL(props.shareLink).host : ""}${publicPath(kind, form.slug)}`;
+  const [library, setLibrary] = useState(false), [publishing, setPublishing] = useState(false), [previewing, setPreviewing] = useState(false), [coverGone, setCoverGone] = useState(false), [uploadError, setUploadError] = useState("");
+  const input = useRef<HTMLInputElement>(null), replacing = useRef<string | null>(null), previous = useRef<string | null>(null), chosen = useRef(form.fileIds);
+  useEffect(() => { chosen.current = form.fileIds; }, [form.fileIds]);
+  const published = item.state === "published";
+  const byId = new Map(files.map((file) => [file.id, file]));
+  const size = (file: CatalogFile) => { const { value, unit } = fileSize(file.size); return `${format.number(value)} ${sizeSymbol[unit]}`; };
+
+  async function refresh() {
+    const list = await request<CatalogFile[]>(`/api/workspaces/${tenantId}/files?for=catalog`, { method: "GET" });
+    if (list.ok) onFiles(list.data);
+  }
+  async function cover(next: string | null) {
+    await props.settle();
+    const result = await request<{ version: number; coverFileId: string | null }>(`/api/workspaces/${tenantId}/catalog/${item.id}/publication`, { method: "PUT", body: { version: props.version(), coverFileId: next } });
+    if (!result.ok) return result.error;
+    previous.current = item.coverFileId ?? null; setCoverGone(false);
+    props.onCover(result.data.coverFileId, result.data.version);
+    return null;
+  }
+  async function coverFile(file: File, onProgress: (percent: number) => void) {
+    props.onCoverBusy(true);
+    try {
+      const done = await uploadCatalogFile(request, tenantId, file, { accept: coverMimes, publicPicture: true, onStage: () => undefined, onProgress });
+      await refresh();
+      if (!done.ok) return "problem" in done ? shared(`cover.problems.${done.problem}`, { size: 25 }) : done.error;
+      return await cover(done.id);
+    } finally { props.onCoverBusy(false); }
+  }
+  async function upload(file: File) {
+    setUploadError("");
+    const done = await uploadCatalogFile(request, tenantId, file, { onStage: () => undefined, onProgress: () => undefined });
+    if (input.current) input.current.value = "";
+    await refresh();
+    if (!done.ok) { setUploadError("problem" in done ? shared(`files.problems.${done.problem}`) : done.error); return; }
+    const old = replacing.current;
+    replacing.current = null;
+    set("fileIds", old ? chosen.current.map((id) => (id === old ? done.id : id)) : [...chosen.current, done.id].slice(0, maxFiles));
+  }
+  const pick = (old: string | null) => { replacing.current = old; input.current?.click(); };
+
+  const lessonWord = form.labels.lesson.trim() || s("words.lesson"), lessonName = form.labels.lesson.trim() || s("defaults.lesson"), sectionName = form.labels.section.trim() || s("defaults.section");
+  const where = (lesson: LessonForm) => {
+    if (!showsStructure(form)) return null;
+    const at = form.sections.findIndex((row) => row.key === lesson.section);
+    return form.sections[at]?.title.trim() || s("numbered", { label: sectionName, number: at + 1 });
+  };
+  const summary = (lesson: LessonForm) => {
+    const minutes = readingMinutes(lesson.body);
+    const length = lesson.durationMinutes ?? (lesson.videoUrl.trim() ? 0 : minutes);
+    const type = lesson.videoUrl.trim() ? (length ? b("videoMinutes", { minutes: length }) : b("video")) : length ? b("textMinutes", { minutes: length }) : b("text");
+    return [where(lesson), type, lesson.published ? null : l("draft")].filter(Boolean).join(" · ");
+  };
+  const rows = course ? form.lessons.map((lesson, at) => ({
+    id: lesson.key, label: lesson.title.trim() || s("numbered", { label: lessonName, number: at + 1 }), summary: summary(lesson), hidden: false, problem: false,
+    ...(lesson.videoUrl.trim() ? { icon: SolidPlay, tone: "rose" as PhoneTone } : { icon: AlignLeft, tone: "blue" as PhoneTone }),
+  })) : form.fileIds.map((id) => byId.get(id)).filter((file): file is CatalogFile => Boolean(file)).map((file) => ({
+    id: file.id, label: file.name, summary: size(file), hidden: false, problem: file.status !== "ready", ...looks(file.mime),
+  }));
+  const structureOf = () => ({ levels: form.levels, sections: form.sections, lessons: form.lessons });
+  function addOne(video: boolean) {
+    const lesson = newLesson();
+    props.setStructure?.(addLesson(structureOf(), lesson));
+    if (video) props.onVideoLesson?.(lesson.key);
+    // A new lesson opens at once.
+    props.onOpenLesson?.(lesson.key);
+    return lesson.key;
+  }
+  /** One step at a time, so a lesson crosses into the neighbouring section as the up and down moves do. */
+  function moveBy(id: string, by: number) {
+    let next: CourseStructure = structureOf();
+    const step = by < 0 ? -1 : 1;
+    for (let n = 0; n < Math.abs(by) && canMoveLesson(next, id, step); n += 1) next = moveLesson(next, id, step);
+    props.setStructure?.(next);
+  }
+  const problems = props.problems;
+
+  const sections: BuilderSection[] = [
+    { id: "details", title: b("details"), meta: narrow ? undefined : publicPath(kind, form.slug), icon: Type, tone: "blue", body: <>
+      <Field><FieldLabel htmlFor="product-title">{t("fields.title")}</FieldLabel>
+        <Input id="product-title" className="min-h-11" value={form.title} maxLength={120} disabled={!editable} onChange={(event) => props.onTitle(event.target.value)} /></Field>
+      <Field><FieldLabel htmlFor="product-summary">{t("fields.summaryOptional")}</FieldLabel>
+        <Textarea id="product-summary" rows={4} value={form.summary} maxLength={2000} disabled={!editable} onChange={(event) => set("summary", event.target.value)} /></Field>
+      <Field><FieldLabel htmlFor="product-address">{t("fields.address")}</FieldLabel>
+        <Input id="product-address" className="min-h-11" dir="ltr" value={form.slug} maxLength={60} readOnly={!editable || published} onChange={(event) => props.onAddress(event.target.value.toLowerCase())} />
+        <p className="text-xs break-all text-muted-foreground">{address}</p></Field>
+    </> },
+    ...(course ? [{ id: "structure", title: b("structure"), meta: b("lessonCount", { count: form.lessons.length }), icon: ListTree, tone: "indigo" as PhoneTone, body: props.structure }] : []),
+    // Shown once, as the row under the title.
+    { id: "author", title: b("author"), icon: UserRound, tone: "violet", body: props.author, unlisted: true },
+    { id: "sales", title: t("steps.sales"), icon: Megaphone, tone: "fuchsia", body: props.sales },
+    { id: "access", title: course ? b("whoCanJoin") : t("steps.access"), meta: props.accessLabel, icon: Users, tone: "green", body: props.access },
+    ...(published ? [{ id: "discover", title: b("discover"), icon: Globe, tone: "teal" as PhoneTone, body: props.discover }] : []),
+    ...(props.linked ? [{ id: "linked", title: b("linked"), icon: LinkIcon, tone: "violet" as PhoneTone, body: props.linked }] : []),
+    ...(props.progress ? [{ id: "progress", title: b("progress"), icon: TrendingUp, tone: "gold" as PhoneTone, body: props.progress }] : []),
+  ];
+
+  const menu = <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+    <DropdownMenuContent align="end" className="w-52" sheetTitle={t("moreActions")}>
+      {editable && <DropdownMenuItem className="min-h-11" disabled={busy || !dirty} onSelect={props.onSave}><Save aria-hidden="true" />{t("saveDraft")}</DropdownMenuItem>}
+      {published && <DropdownMenuItem asChild className="min-h-11"><a href={publicPath(kind, form.slug)} target="_blank" rel="noopener"><ExternalLink aria-hidden="true" />{t("openPage")}</a></DropdownMenuItem>}
+      {editable && published && <DropdownMenuItem className="min-h-11" disabled={busy} onSelect={props.onUnpublish}><Undo2 aria-hidden="true" />{t("unpublish")}</DropdownMenuItem>}
+      {editable && <DropdownMenuItem variant="destructive" className="min-h-11" disabled={busy} onSelect={props.onArchive}><Archive aria-hidden="true" />{t("archive")}</DropdownMenuItem>}
+    </DropdownMenuContent></DropdownMenu>;
+
+  return <>
+    <BuilderPhone overlay={{ open: previewing || library, close: () => { setPreviewing(false); setLibrary(false); } }} title={b(course ? "courseTitle" : "productTitle")} status={props.status} savedNote={props.savedNote} backHref={props.backHref} menu={menu} onPreview={() => setPreviewing(true)}
+      alerts={<>{props.alerts}{uploadError && <Alert variant="destructive" role="alert"><AlertDescription>{uploadError}</AlertDescription></Alert>}</>}
+      header={(open) => <section className="flex flex-col gap-1" aria-label={b("header")} data-builder-header="">
+        <ImageSlot ratio={2} pill shape="cover" label={b("cover")} tenantId={tenantId} disabled={!editable} url={item.coverFileId && !coverGone ? editorCoverSrc(tenantId, item.id, item.coverFileId) : null}
+          onUrlFailed={() => setCoverGone(true)} onFile={coverFile} onRemove={item.coverFileId ? () => cover(null) : undefined} onUndo={() => cover(previous.current)}>
+          {/* No picture yet: the shared calm landscape; the drawn house is never used. */}
+          <CalmCover seed={form.slug || kind} className="absolute inset-0 [&+button]:m-auto [&+button]:inset-0 [&+button]:h-fit [&+button]:w-fit [&+button]:rounded-full [&+button]:bg-background/85 [&+button]:px-4 [&+button]:py-2" />
+        </ImageSlot>
+        <button type="button" onClick={() => open("details")} data-builder-profile="" className="flex min-h-11 w-full flex-col items-start gap-1 rounded-lg px-1 pt-2 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <span className="flex max-w-full items-center gap-2 text-[27px] leading-tight font-bold tracking-tight"><span className="break-words">{form.title || b("addTitle")}</span><Pencil aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /></span>
+          <span className="line-clamp-3 text-base text-muted-foreground">{form.summary || b("addSummary")}</span>
+        </button>
+        <button type="button" onClick={() => open("author")} data-builder-author="" className="flex min-h-14 w-full items-center gap-3 rounded-lg px-1 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+          <AuthorAvatar name={props.authorRow.name} userId={props.authorRow.userId} />
+          <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{props.authorRow.name}</span><span className="block truncate text-xs text-muted-foreground">{props.authorRow.line}</span></span>
+          <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
+        </button>
+      </section>}
+      rows={{ title: course ? b("lessons") : b("files"), items: rows, onClosed: () => undefined,
+        onOpen: course ? props.onOpenLesson : undefined,
+        fields: (id) => course ? <Open id={id} onOpen={props.onOpenLesson} /> : <>
+          <p className="text-sm break-all">{byId.get(id)?.name}</p>
+          {editable && <Button type="button" variant="outline" className="min-h-11" onClick={() => pick(id)}><Upload aria-hidden="true" />{b("replace")}</Button>}
+        </>,
+        onMove: (id, by) => { if (course) { moveBy(id, by); return; } const at = chosen.current.indexOf(id); set("fileIds", move(chosen.current, at, at + by)); },
+        onToggle: course ? (id) => props.setStructure?.({ ...structureOf(), lessons: form.lessons.map((lesson) => (lesson.key === id ? { ...lesson, published: !lesson.published } : lesson)) }) : undefined,
+        onRemove: (id) => {
+          if (course) {
+            const before = structureOf(), remove = () => props.setStructure?.({ ...before, lessons: before.lessons.filter((lesson) => lesson.key !== id) });
+            if (props.askRemove) props.askRemove(id, remove); else remove();
+            return () => props.restoreLesson?.(before.lessons.find((lesson) => lesson.key === id)!, before.lessons.findIndex((lesson) => lesson.key === id));
+          }
+          const before = chosen.current; set("fileIds", before.filter((other) => other !== id)); return () => set("fileIds", before);
+        } }}
+      add={course ? { label: b("addLesson", { label: lessonWord }), searchLabel: b("search"), suggested: [], inline: true, full: form.lessons.length >= maxCourseLessons ? b("fullLessons", { max: maxCourseLessons }) : undefined,
+        secondary: editable && form.sections.length < maxSections ? { label: b("addSection", { label: form.labels.section.trim() || s("words.section") }), onClick: () => {
+          props.setStructure?.(addSection(structureOf(), { key: partKey("section"), title: "", level: form.levels[form.levels.length - 1]?.key ?? null }));
+          requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-builder-section="structure"]')?.click());
+        } } : undefined,
+        options: [{ key: "video", group: b("lessons"), name: b("videoLesson", { label: lessonWord }), icon: SolidPlay, tone: "rose", disabled: editable ? undefined : t("readOnly"), add: () => addOne(true) },
+          { key: "text", group: b("lessons"), name: b("textLesson", { label: lessonWord }), icon: AlignLeft, tone: "blue", disabled: editable ? undefined : t("readOnly"), add: () => addOne(false) }] }
+        : { label: b("addFile"), searchLabel: b("search"), suggested: [], full: form.fileIds.length >= maxFiles ? b("full", { max: maxFiles }) : undefined,
+        options: [{ key: "upload", group: b("files"), name: b("upload"), icon: Upload, tone: "blue", disabled: editable ? undefined : t("readOnly"), add: () => { pick(null); return ""; } },
+          { key: "link", group: b("files"), name: b("fromFiles"), icon: FolderOpen, tone: "gold", add: () => { setLibrary(true); return ""; } }] }}
+      sections={sections}
+      publish={{ label: published ? (dirty ? b("saveChanges") : b("published")) : course ? b("publishCourse") : t("publish"), title: b("publishTitle"), disabled: !editable || busy || (published && !dirty), open: publishing,
+        onOpenChange: (open) => { if (published) { if (open) props.onSave(); } else setPublishing(open); }, problems,
+        body: <p className="text-sm break-all text-muted-foreground">{address}</p>,
+        onConfirm: () => { setPublishing(false); props.onPublish(); } }} />
+    <input ref={input} type="file" className="sr-only" tabIndex={-1} aria-label={shared("files.chooseFile")} onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); }} />
+    <PhoneSheet open={library} onOpenChange={setLibrary}>
+      <PhoneSheetContent title={b("fromFiles")} closeLabel={b("close")} className="h-[85dvh] overflow-y-auto">{props.library}</PhoneSheetContent>
+    </PhoneSheet>
+    <PhoneSheet open={previewing} onOpenChange={setPreviewing}>
+      <PhoneSheetContent title={t("preview")} closeLabel={b("close")} className="h-[92dvh] overflow-y-auto"><div className="flex items-center gap-2 pb-2 text-xs text-muted-foreground"><Eye aria-hidden="true" className="size-4" />{b("previewNote")}</div>{props.preview}</PhoneSheetContent>
+    </PhoneSheet>
+  </>;
+}

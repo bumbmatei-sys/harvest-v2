@@ -188,7 +188,7 @@ test("CRM: people and companies create, edit, link, filter, isolate and render i
   await expect(page).toHaveURL(new RegExp(`${root}/crm/people/[0-9a-f-]{36}$`));
   const personId = page.url().split("/").pop()!;
   await expect(page.getByRole("link", { name: "grace@example.test" })).toHaveAttribute("href", "mailto:grace@example.test");
-  await page.getByRole("button", { name: "Edit Phone: Empty" }).click();
+  await page.getByRole("button", { name: "Edit Phone: Add" }).click();
   await page.getByRole("textbox", { name: "Phone" }).fill("12345");
   await page.getByRole("textbox", { name: "Phone" }).press("Enter");
   await expect(page.getByRole("alert").filter({ hasText: "international phone number" })).toBeVisible();
@@ -231,7 +231,7 @@ test("CRM: people and companies create, edit, link, filter, isolate and render i
   const fresh = await api(page, "get", `${apiRoot}/contacts/${personId}`);
   expect((await api(page, "patch", `${apiRoot}/contacts/${personId}`, { social: "@grace", version: fresh.body.version })).status).toBe(200);
   expect((await api(page, "patch", `${apiRoot}/contacts/${personId}`, { social: "@stale", version: fresh.body.version })).status).toBe(409);
-  await page.getByRole("button", { name: "Edit Social handle: Empty" }).click();
+  await page.getByRole("button", { name: "Edit Social handle: Add" }).click();
   await page.getByRole("textbox", { name: "Social handle" }).fill("@older-tab");
   await page.getByRole("textbox", { name: "Social handle" }).press("Enter");
   await expect(page.getByText("Someone else changed this record")).toBeVisible();

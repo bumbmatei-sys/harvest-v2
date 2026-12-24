@@ -2,6 +2,7 @@ import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Page } from "./helpers/test";
 import { signIn } from "./helpers/session";
+import { pickDay } from "./helpers/date-field";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 
@@ -43,7 +44,7 @@ test("Calendar: a free day, then add, finish and delete private reminders; Day a
   const form = page.locator("[data-calendar-form]");
   await form.getByLabel("Event name").fill("Call Paul Grant");
   await form.getByLabel("Time").fill("09:30");
-  await form.getByLabel("Location (optional)").fill("  Main hall  ");
+  await form.getByLabel(/^Location/).fill("  Main hall  ");
   await audit(page, "calendar-form", "[data-calendar-form]");
   await form.getByRole("button", { name: "Add to calendar" }).click();
   await expect(form).toBeHidden();
@@ -68,7 +69,7 @@ test("Calendar: a free day, then add, finish and delete private reminders; Day a
   const tomorrow = await page.evaluate((day) => { const d = new Date(`${day}T12:00:00`); d.setDate(d.getDate() + 1); const p = (n: number) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; }, today);
   await page.getByRole("button", { name: "New event" }).click();
   await form.getByLabel("Event name").fill("Prepare Sunday notes");
-  await form.getByLabel("Date").fill(tomorrow);
+  await pickDay(form.getByLabel("Date"), tomorrow);
   await form.getByRole("button", { name: "Add to calendar" }).click();
   await expect(form).toBeHidden();
   await expect(page.locator(`[data-day="${tomorrow}"]`)).toHaveAttribute("aria-pressed", "true");

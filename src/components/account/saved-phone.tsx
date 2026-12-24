@@ -39,7 +39,7 @@ export type SavedResume = { slug: string; title: string; completed: number; less
 
 const kinds = ["course", "community", "product", "bookmark", "highlight", "note", "prayer", "reminder"] as const;
 type Kind = (typeof kinds)[number];
-const tiles: Record<Kind, string> = { course: "learning", community: "communities", product: "docs", bookmark: "bible", highlight: "bible", note: "notes", prayer: "prayer", reminder: "calendar" };
+const tiles: Record<Kind, string> = { course: "learning", community: "communities", product: "docs", bookmark: "bible", highlight: "bible", note: "notes", prayer: "prayer", reminder: "reminder" };
 const pinHref = { note: "/account/notes", prayer: "/account/prayer", reminder: "/account/calendar" } as const;
 type Entry = { key: string; kind: Kind; title: string; detail: string; text?: string; href: string; url: string; body: Record<string, string> };
 

@@ -133,7 +133,9 @@ test("phone Home: trend lines, community picture, Recently opened and the Activi
     await expect(rows.first()).toContainText("Task completed");
     await expect(rows.first()).toContainText("Thank the new givers");
     await expect(rows.filter({ hasText: "Gift recorded" })).toHaveCount(3);
-    await expect(rows.filter({ hasText: "Today" }).first()).toBeVisible();
+    // The day is a heading once, not on every row.
+    await expect(page.getByRole("heading", { name: "Today", level: 2 })).toHaveCount(1);
+    await expect(rows.filter({ hasText: "Today" })).toHaveCount(0);
     await tapTargets(page);
     await audit(page, "activity");
   });

@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useMoment } from "@/components/reader-zone";
 import { HeartHandshake, RefreshCw } from "lucide-react";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
@@ -20,7 +21,7 @@ type Action = "pray" | "publish" | "unpublish" | "archive";
  * on a timer. Closed requests leave the queue.
  */
 export function LivePrayerQueue({ slug, eventId, onCount }: { slug: string; eventId: string; onCount?: (count: number) => void }) {
-  const t = useTranslations("CommunityLive.prayerQueue"), format = useFormatter(), request = useCrmRequest();
+  const t = useTranslations("CommunityLive.prayerQueue"), moment = useMoment(), request = useCrmRequest();
   const base = `/api/communities/${slug}/live/${eventId}/prayer/review`;
   const [rows, setRows] = useState<Review[] | null>(null), [next, setNext] = useState<string | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading"), [busy, setBusy] = useState(""), [error, setError] = useState("");
@@ -64,7 +65,7 @@ export function LivePrayerQueue({ slug, eventId, onCount }: { slug: string; even
     identity: <StatusBadge tone={row.identity === "anonymous" ? "pending" : "neutral"} label={t(`identity.${row.identity}`)} />,
     state: <StatusBadge tone={row.state === "new" ? "warning" : "info"} label={t(`states.${row.state}`)} dot />,
     wall: t(row.onWall ? "wall.on" : row.wallOptIn ? "wall.asked" : "wall.no"),
-    received: <time dateTime={row.createdAt}>{format.dateTime(new Date(row.createdAt), { dateStyle: "medium", timeStyle: "short" })}</time>,
+    received: <time dateTime={row.createdAt}>{moment(new Date(row.createdAt), { dateStyle: "medium", timeStyle: "short" })}</time>,
     actions: <div className="flex flex-wrap justify-end gap-2">
       {row.state === "new" && <Button variant="outline" className="min-h-11 lg:min-h-8" disabled={busy === row.id} onClick={() => void act(row, "pray")}>{t("actions.pray")}</Button>}
       {row.wallOptIn && !row.onWall && <Button variant="outline" className="min-h-11 lg:min-h-8" disabled={busy === row.id} onClick={() => void act(row, "publish")}>{t("actions.publish")}</Button>}

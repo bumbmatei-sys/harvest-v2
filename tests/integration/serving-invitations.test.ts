@@ -7,9 +7,12 @@ vi.mock("server-only", () => ({}));
 import { testDatabase } from "../database";
 import * as schema from "../../src/db/schema";
 import { deleteMyAccount } from "../../src/server/account-deletion";
+import { changeCampaignTeam, listCampaignTeam } from "../../src/server/campaign-team";
+import { createCampaign } from "../../src/server/campaigns";
 import { createContact, eraseContact } from "../../src/server/contacts";
 import { exportMyData } from "../../src/server/your-data";
-import { changeOwnServing, changeServingInvitation, inviteToServe, listServingInvitations, respondToServing, servingMine, type ServingMail } from "../../src/server/serving";
+import { ministryFeed } from "../../src/server/notification-feed";
+import { changeOwnServing, changeServingInvitation, inviteToServe, listServingInvitations, listServingTeams, respondToServing, servingMine, type ServingMail } from "../../src/server/serving";
 import { withUser } from "../../src/server/tenancy";
 import { changeVolunteerRoster, getVolunteerRoster } from "../../src/server/volunteer-roster";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
@@ -218,8 +221,9 @@ it("leaves out a shift that filled up, lets the person ask off and leave a team,
   expect(await servingMine(f.db, person.id)).toEqual({ invitations: [], ministries: [] });
   expect(await assignments(person.id)).toEqual([]);
   expect(await dates(person.id)).toEqual([]);
-  expect((await f.admin.query("select recipient_user_id from crm_notifications where volunteer_slot_id=$1 and actor_user_id=$2", [open, person.id])).rows)
-    .toEqual([{ recipient_user_id: owner }]);
+  // The manager heard that the person asked off, and then that leaving freed the shift.
+  expect((await f.admin.query("select recipient_user_id, kind from crm_notifications where volunteer_slot_id=$1 and actor_user_id=$2 order by created_at, id", [open, person.id])).rows)
+    .toEqual([{ recipient_user_id: owner, kind: "serving_unavailable" }, { recipient_user_id: owner, kind: "volunteer_changed" }]);
   await expect(changeOwnServing(f.db, person.id, { action: "away", ministryId: tenant, date: day })).rejects.toMatchObject(missing);
 });
 
@@ -359,4 +363,65 @@ it("removes the address of an expired invitation daily, even when no leader look
   expect(result).toMatchObject({ anonymised: 1, errorCode: null });
   expect((await f.admin.query("select id, status, email from volunteer_invitations where role_id=$1 order by status", [role])).rows)
     .toEqual([{ id, status: "expired", email: null }, { id: open.id, status: "pending", email: "serve-open@example.invalid" }]);
+});
+
+it("tells who sent an invitation the answer, and volunteer managers about 'I can't serve' (0321)", async () => {
+  const person = await addUser("serve-notice", "serve-notice@example.invalid");
+  const role = await newTeam("Notice team");
+  const notices = async () => (await f.admin.query("select recipient_user_id as to, actor_user_id as by, kind from crm_notifications where tenant_id=$1 and kind like 'serving\\_%' order by created_at, id", [tenant])).rows;
+  await f.admin.query("delete from crm_notifications where tenant_id=$1 and kind like 'serving\\_%'", [tenant]);
+  const slotId = (await roster({ action: "slot", roleId: role, title: "Notice shift", startsAt, endsAt, needed: 2 })).id!;
+  const yes = await inviteToServe(f.db, owner, tenant, { roleId: role, email: person.email, slotIds: [slotId] }, sender);
+  await accept(person.id, yes.id);
+  expect(await notices()).toEqual([{ to: owner, by: person.id, kind: "serving_accepted" }]);
+  // They are not a member: the list names them from their volunteer record.
+  const name = (await f.admin.query("select name from users where id=$1", [person.id])).rows[0].name;
+  expect((await ministryFeed(f.db, owner, tenant)).items.find((item) => item.kind === "serving_accepted")?.actorName).toBe(name);
+  await changeOwnServing(f.db, person.id, { action: "decline", ministryId: tenant, slotId });
+  expect((await notices()).at(-1)).toEqual({ to: owner, by: person.id, kind: "serving_unavailable" });
+  // Not accepted names nobody, as the invitations list does.
+  const other = await addUser("serve-notice-no", "serve-notice-no@example.invalid");
+  const no = await inviteToServe(f.db, owner, tenant, { roleId: role, email: other.email }, sender);
+  await respondToServing(f.db, other.id, { id: no.id, action: "decline" });
+  expect((await notices()).at(-1)).toEqual({ to: owner, by: null, kind: "serving_declined" });
+  // The app role cannot write one itself.
+  await expect(withUser(f.db, owner, async (tx) => {
+    await tx.execute(sql`select set_config('app.tenant_id',${tenant},true)`);
+    await tx.execute(sql`insert into crm_notifications(tenant_id,recipient_user_id,kind,volunteer_role_id) values(${tenant}::uuid,${owner},'serving_accepted',${role}::uuid)`);
+  })).rejects.toThrow();
+});
+
+it("gives an accepted invitation the role on a project's team, and names the project to the person", async () => {
+  const person = await addUser("serve-project-helper");
+  const project = (await createCampaign(f.db, owner, tenant, { name: "Synthetic outreach", type: "local_outreach" }, randomUUID())).id;
+  await f.admin.query("insert into volunteer_roles(tenant_id,campaign_id,department,name) values($1,$2,'volunteers','Volunteers')", [tenant, project]);
+  const role = (await f.admin.query("select id from volunteer_roles where campaign_id=$1", [project])).rows[0].id;
+  const { id } = await inviteToServe(f.db, owner, tenant, { roleId: role, email: person.email }, sender);
+  expect((await servingMine(f.db, person.id)).invitations).toEqual([expect.objectContaining({ id, team: "Synthetic outreach · Volunteers" })]);
+  const bare = (await createCampaign(f.db, owner, tenant, { name: "Synthetic bare project", type: "local_outreach" }, randomUUID())).id;
+  const choices = await listServingTeams(f.db, owner, tenant);
+  expect(choices.projects.map((row) => row.id)).toEqual(expect.arrayContaining([project, bare]));
+  expect(choices.teams).toEqual(expect.arrayContaining([{ roleId: team, name: "Welcome team", projectId: null, project: null }, { roleId: role, name: "Volunteers", projectId: project, project: "Synthetic outreach" }]));
+  // A project without a team gets its first one with the invitation, or neither.
+  await expect(inviteToServe(f.db, owner, tenant, { newTeam: { projectId: bare, name: "Helpers" }, userId: "nobody" }, sender)).rejects.toMatchObject(missing);
+  expect((await f.admin.query("select 1 from volunteer_roles where campaign_id=$1", [bare])).rows).toEqual([]);
+  await inviteToServe(f.db, owner, tenant, { newTeam: { projectId: bare, name: "Helpers" }, email: person.email }, sender);
+  expect((await f.admin.query("select name, department from volunteer_roles where campaign_id=$1", [bare])).rows).toEqual([{ name: "Helpers", department: "volunteers" }]);
+  await expect(listServingTeams(f.db, member, tenant)).rejects.toMatchObject(missing);
+  await accept(person.id, id);
+  expect((await servingMine(f.db, person.id)).ministries[0].teams).toEqual([{ roleId: role, name: "Synthetic outreach · Volunteers" }]);
+  const roster = await listCampaignTeam(f.db, owner, tenant, project);
+  expect(roster.people).toContainEqual({ userId: person.id, name: `Name ${person.id}` });
+  await changeCampaignTeam(f.db, owner, tenant, project, { action: "remove", department: "volunteers", userId: person.id });
+  expect((await listCampaignTeam(f.db, owner, tenant, project)).people).toEqual([]);
+});
+
+it("never picks a project's archived team: the next first invitation makes a live one", async () => {
+  const projectId = (await createCampaign(f.db, owner, tenant, { name: "Synthetic archived team project", type: "conference" }, randomUUID())).id;
+  const first = (name: string, email: string) => inviteToServe(f.db, owner, tenant, { newTeam: { projectId, name }, email }, sender);
+  await first("Old crew", "serve-archived-a@example.invalid");
+  await f.admin.query("update volunteer_roles set archived=true where tenant_id=$1 and campaign_id=$2", [tenant, projectId]);
+  await first("New crew", "serve-archived-b@example.invalid");
+  const rows = (await f.admin.query("select name, archived from volunteer_roles where tenant_id=$1 and campaign_id=$2 order by name", [tenant, projectId])).rows;
+  expect(rows).toEqual([{ name: "New crew", archived: false }, { name: "Old crew", archived: true }]);
 });

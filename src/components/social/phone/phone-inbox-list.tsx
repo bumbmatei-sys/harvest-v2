@@ -57,13 +57,13 @@ export function PhoneNoteSearch({ search, onSearch }: { search: string; onSearch
  * notes search, other folders, labels; a dot while any of them is set), then one shared chat row per conversation: initials, name and time, a
  * one-line preview, the network and small markers. Opening a row shows the thread full screen. Inbox settings are in the Settings pop-up.
  */
-export function PhoneInboxList({ tenantId, view, filters, search, me, accountCount, platforms, harvest, harvestOnly, onHarvestOnly, settingsHref, onFilters, onSearch, onSelect, onLoadMore, onRetry, onFilterPane, onMarkAllRead }: {
+export function PhoneInboxList({ tenantId, view, filters, search, me, accountCount, platforms, harvest, harvestOnly, onHarvestOnly, settingsHref, onFilters, onSearch, onSelect, onLoadMore, onRetry, onFilterPane, onMarkAllRead, unreadTotal }: {
   tenantId: string; view: ListView; filters: Filters; search: string; me: string; accountCount: number | null;
   /** The networks the ministry has connected (one chip each); empty until the sidebar answers. */
   platforms: readonly SocialPlatform[];
   /** The member's community conversations (the Harvest chip); null when they may not read them. */
   harvest: readonly HarvestRow[] | null; harvestOnly: boolean; onHarvestOnly: (on: boolean) => void; settingsHref: string;
-  onFilters: (filters: Filters) => void; onSearch: (value: string) => void; onSelect: (id: string) => void; onLoadMore: () => void; onRetry: () => void; onFilterPane: () => void; onMarkAllRead: () => void;
+  onFilters: (filters: Filters) => void; onSearch: (value: string) => void; onSelect: (id: string) => void; onLoadMore: () => void; onRetry: () => void; onFilterPane: () => void; onMarkAllRead?: () => void; unreadTotal: number;
 }) {
   const t = useTranslations("SocialInbox"), phone = useTranslations("SocialPhone.inbox"), format = useFormatter(), router = useRouter();
   const searching = search.trim().length > 0;
@@ -94,7 +94,7 @@ export function PhoneInboxList({ tenantId, view, filters, search, me, accountCou
     ...(harvestOnly ? [] : view.status === "ready" ? view.items.map((item): Entry => ({ type: "social", item, at: Date.parse(item.activityAt ?? "") || 0 })) : []),
     ...community.map((row): Entry => ({ type: "harvest", row, at: Date.parse(row.at ?? "") || 0 })),
   ].sort((a, b) => b.at - a.at);
-  const unreadLoaded = (!harvestOnly && view.items.some((item) => !item.readInHarvest)) || community.some((row) => row.unread > 0);
+  const anyUnread = (!harvestOnly && unreadTotal > 0) || community.some((row) => row.unread > 0);
 
   const socialRow = (item: InboxItem) => {
             const platform = platformLabels[item.account.platform], kind = t(`kind.${item.kind}`);
@@ -145,7 +145,7 @@ export function PhoneInboxList({ tenantId, view, filters, search, me, accountCou
       </div>
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[15px] font-semibold">{heading}</h2>
-        <Button type="button" variant="ghost" size="sm" className="text-muted-foreground -me-3 h-11 px-3 text-[13px] font-normal" disabled={!unreadLoaded} onClick={onMarkAllRead} data-testid="mark-all-read">{phone("markAllRead")}</Button>
+        {onMarkAllRead && <Button type="button" variant="ghost" size="sm" className="text-muted-foreground -me-3 h-11 px-3 text-[13px] font-normal" disabled={!anyUnread} onClick={onMarkAllRead} data-testid="mark-all-read">{phone("markAllRead")}</Button>}
       </div>
       {searching && <p className="flex min-h-11 items-center gap-2 text-sm text-muted-foreground" data-testid="search-active">
         <SearchIcon className="size-4 shrink-0" aria-hidden="true" /><span className="min-w-0 flex-1 truncate">{joinParts([t("search.results"), search], ": ")}</span>

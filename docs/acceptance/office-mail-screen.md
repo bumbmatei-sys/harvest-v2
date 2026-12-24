@@ -13,6 +13,14 @@ Operations > Office > Email: the UI for each owner's or admin's own mailbox, on 
 - **Shared inbox frame.** The three-pane layout is now `InboxFrame` (`src/components/inbox/inbox-frame.tsx`), extracted from the social Inbox, which consumes it too (behaviour unchanged, its e2e re-run). The mail folder pane takes over the sidebar through `useContextualSidebar` with the registry exit (`exitTo`), exactly like the social Inbox; with `HARVEST_SHELL_MODES=disabled` it stays inline from 1280px and opens in a sheet below.
 - **Forms one slot higher.** In Operations > People, Forms (`crmForms`) now sits directly above Imports. Unit tests updated; no e2e asserts the order. The Mail entry adds one sidebar link, so the mobile-shell count in `tests/e2e/campaigns.spec.ts` is now 12 in both modes (Mail appears only in the shell-modes sidebar).
 
+## Conversation and list (23 Dec 2026)
+
+The list and conversation were rebuilt as the first slice of `docs/design/email-app.md`: All, Unread and Starred chips, message counts, attachment marks, stacked messages with folded history, safe HTML with blocked remote pictures, and read and star kept as mailbox flags. Reply all, Forward, attachment preview and saving to Files are not built yet.
+
+## Writing (23 Dec 2026)
+
+Second slice: Reply, Reply all, Forward (keeping the message's files) and new mail with To, Cc and Bcc chips, suggestions from the conversation and People, the shared writing toolbar, files from the device where the mailbox can send, drafts listed under their conversation, and Undo for ten seconds after sending. Sending works only into the demo mailbox under `next dev` and in tests; every production build keeps Send disabled. Signature, send later, files from Files and attachment preview are not built yet.
+
 ## Hard-off and deferred
 
 - **Send, reply-send, forward and review are never called.** The Send button is visible, disabled, described by a short notice ("Sending is not available yet. Your draft is kept in your mailbox."). The e2e records every Office request and asserts none of `reviewMail`, `sendMail` or the calendar writes is made. The server returns `disabled` for them (`OFFICE_MAIL_SEND_ENABLED`, `OFFICE_CALENDAR_WRITE_ENABLED`, `OFFICE_INTEGRATION_ENABLED` and `OFFICE_LIVE_NETWORK` remain literal `false`). Calendar and Files screens are not part of this PR.

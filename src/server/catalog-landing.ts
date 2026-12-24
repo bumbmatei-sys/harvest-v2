@@ -149,3 +149,12 @@ export function listLandingImages(db: Database, user: string, tenant: string) {
   return staff(db, user, tenant, (tx, scope) => tx.select({ id: files.id, name: files.name }).from(files)
     .where(and(eq(files.tenantId, scope), eq(files.visibility, "private"), eq(files.status, "ready"), eq(files.socialUpload, false), inArray(files.mime, imageMimes))).orderBy(desc(files.createdAt)).limit(100));
 }
+
+export type OutlineLesson = { title: string; video: boolean; minutes: number | null };
+/** A published course's lessons as anyone who may see the course page sees them: titles, kind and minutes only. */
+export async function publicOutline(db: Database, slug: string, user?: string | null): Promise<OutlineLesson[]> {
+  if (!freeCatalogEnabled() || !slugSchema.safeParse(slug).success) return [];
+  const query = sql`select public.catalog_outline(${slug}) as data`;
+  const rows = user ? await withUser(db, user, (tx) => tx.execute<{ data: OutlineLesson[] | null }>(query)) : await db.execute<{ data: OutlineLesson[] | null }>(query);
+  return rows.rows[0]?.data ?? [];
+}

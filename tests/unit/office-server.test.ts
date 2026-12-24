@@ -28,6 +28,8 @@ describe("Office activation boundary", () => {
     const deps = officeRouteDeps();
     expect(deps?.provider.id).toBe("fake");
     expect(deps?.testDelivery).toBeUndefined();
+    // The demo outbox is for `next dev` alone: not under tests, not on any production build, staging included.
+    expect(deps?.demoOutbox).toBeUndefined();
     vi.stubEnv("VERCEL_ENV", "production");
     expect(officeRouteDeps()).toBeNull();
   });

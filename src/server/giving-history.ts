@@ -39,6 +39,17 @@ export async function giftDonorSearch(tenant: string, q: string) {
     where g.tenant_id = ${tenant} and (coalesce(c.name, ${supporterName}) ilike ${like} ${address ? sql`or ${address}` : sql.empty()}))`;
 }
 
+/** The giver of each of these entries, for a reader of donors: the contact's name (for a reader of contacts), else the name typed on the gift. */
+export async function giftDonorNames(tx: Transaction, tenant: string, ids: string[], contacts: boolean) {
+  if (!ids.length) return new Map<string, string | null>();
+  const { rows } = await tx.execute<{ id: string; name: string | null }>(sql`
+    select g.id::text as id, ${contacts ? sql`coalesce(c.name, ${supporterName})` : supporterName} as name
+    from public.giving_ledger_entries g ${giftAttribution}
+    ${contacts ? sql`left join public.contacts c on (c.tenant_id, c.id) = (g.tenant_id, ${giftContact}) and c.erased_at is null` : sql.empty()}
+    where g.tenant_id = ${tenant} and g.id in (${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)})`);
+  return new Map(rows.map((row) => [row.id, row.name]));
+}
+
 export type GivingEntry = {
   id: string;
   kind: "gift" | "reversal";

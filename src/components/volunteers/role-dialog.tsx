@@ -18,7 +18,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { RosterContext } from "./volunteers-screen";
 
 /** Create or edit a team (a volunteer role): name, an optional department, a description and, for a new team, its first people. Archiving is in the team's menu. */
-export function RoleDialog({ open, onOpenChange, role, context }: { open: boolean; onOpenChange: (open: boolean) => void; role: RosterRole | null; context: RosterContext }) {
+export function RoleDialog({ open, onOpenChange, role, context }: { open: boolean; onOpenChange: (open: boolean) => void; role: RosterRole | null; /** Without the roster (a new team made from a service) there is nobody to pick here. */ context: RosterContext | Pick<RosterContext, "act"> }) {
   const t = useTranslations("Volunteers"), departments = useTranslations("CampaignWizard.departments");
   const fresh = () => ({ name: role?.name ?? "", department: role?.department ?? "", description: role?.description ?? "" });
   const [draft, setDraft] = useState(fresh), [invalid, setInvalid] = useState(false), [busy, setBusy] = useState(false);
@@ -54,7 +54,7 @@ export function RoleDialog({ open, onOpenChange, role, context }: { open: boolea
             <FieldLabel htmlFor="role-description">{t("roleForm.description")}</FieldLabel>
             <Textarea id="role-description" rows={3} maxLength={2000} value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} />
           </Field>
-          {!role && <Field>
+          {!role && "me" in context && <Field>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <FieldTitle>{t("teams.volunteers")}</FieldTitle>
               <div className="flex flex-wrap items-center gap-1">
