@@ -19,7 +19,8 @@ export function useTextHistory(state: ComposerState, setState: (change: (current
     if (!same(before, after)) {
       const now = Date.now();
       if (now - last.current > pause) setPast((all) => [...all, { to: before, from: after }].slice(-depth));
-      else setPast((all) => all.map((step, index) => index === all.length - 1 ? { ...step, from: after } : step));
+      // Pictures added between two typed changes are not part of the step: they go into what it returns to as well.
+      else setPast((all) => all.map((step, index) => index === all.length - 1 ? { to: carryPictures(step.to, step.from, before), from: after } : step));
       last.current = now; setFuture([]);
     }
     setState(next);

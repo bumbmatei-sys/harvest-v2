@@ -25,9 +25,10 @@ export function carryPictures(before: Written, after: Written, current: Written)
   const platforms: (SocialPlatform | null)[] = [null, ...new Set([...Object.keys(before.destinations), ...Object.keys(current.destinations)] as SocialPlatform[])];
   for (const platform of platforms) {
     const made = posts(after, platform), now = posts(current, platform), back = posts(before, platform);
-    // A network that follows the shared post has nothing of its own to carry.
-    if (platform && current.destinations[platform]?.mediaKeys == null && !current.destinations[platform]?.custom) continue;
+    // A network whose first post follows the shared pictures keeps following them: only its own list there, or its own later posts, are carried.
+    const follows = platform !== null && current.destinations[platform]?.mediaKeys == null && after.destinations[platform]?.mediaKeys == null;
     made.forEach((post, index) => {
+      if (follows && index === 0) return;
       const held = now[index]?.media;
       if (!held) return;
       const added = held.filter((key) => !post.media.includes(key)), removed = post.media.filter((key) => !held.includes(key));

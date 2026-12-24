@@ -122,7 +122,7 @@ export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFa
           {threadOn && parts.length < maxThreadParts && <PhoneThreadAdd onAdd={() => change((value) => addThreadPart(value, platform))} />}
           {!platform && <ThreadHelp state={state} platforms={chosen} onChange={(next) => change(() => next)} onOpenNetwork={openNetwork} />}
         </section>
-        {current && <DestinationCard bare connection={current} type={state.type} state={destinationOf(state, current.platform)} count={ringFor(state, current.platform)} attachments={cardAttachments(state, current.platform)} sharedComment={state.shared.firstCommentOn ? state.shared.firstComment : ""}
+        {current && <DestinationCard bare choosePictures={false} connection={current} type={state.type} state={destinationOf(state, current.platform)} count={ringFor(state, current.platform)} attachments={cardAttachments(state, current.platform)} sharedComment={state.shared.firstCommentOn ? state.shared.firstComment : ""}
           preview={previews.find((item) => item.account.id === current.id)} open onOpenChange={() => undefined} onChange={(next) => onDestination(current.platform, next)} />}
         {openMore && selected.length > 0 && <div className="space-y-3 rounded-[20px] border border-border/60 bg-card p-4 shadow-soft empty:hidden" data-testid="post-options">
           {(typeSupported("story") || state.type !== "post") && <ToggleGroup type="single" variant="outline" value={state.type} aria-label={t("postType")} onValueChange={(value) => { if (value) setState((now) => ({ ...now, type: value as ComposerState["type"] })); }}>

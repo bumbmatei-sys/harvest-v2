@@ -136,3 +136,17 @@ test("on a computer: a network's own tab shows and changes its own pictures", as
   expect(stored.media).toEqual([{ fileId: a }]);
   expect(stored.variants.twitter.media).toEqual([{ fileId: c }]);
 });
+
+test("on a phone: post settings with no account chosen lead to choosing one", async ({ page }) => {
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { tenant } = await setup(page);
+  await page.goto(`/workspaces/${tenant}/social/compose`);
+  const composer = page.getByTestId("phone-composer");
+  await composer.getByTestId("phone-settings").click();
+  const settings = page.getByTestId("phone-post-settings");
+  await expect(settings.getByTestId("unused-settings")).toHaveCount(0);
+  await expect(settings.getByRole("link", { name: "Connect another account" })).toHaveCount(0);
+  await settings.getByRole("button", { name: "Choose accounts" }).click();
+  await expect(page.getByTestId("phone-account-sheet")).toBeVisible();
+});

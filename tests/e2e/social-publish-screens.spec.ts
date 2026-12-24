@@ -276,14 +276,14 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   await page.getByRole("button", { name: "Move photo-square.jpg later" }).click();
   await expect(page.getByTestId("media-item").first()).toContainText("photo-wide.jpg");
   const cardOf = (platform: string) => page.locator(`[data-testid="destination-card"][data-platform="${platform}"]`);
-  const ensureOpen = async (platform: string) => { await page.getByTestId("composer-preview").getByRole("radio", { name: platformLabels[platform as keyof typeof platformLabels], exact: true }).click(); await expect(cardOf(platform)).toBeVisible(); };
-  // Accepted and rejected media live in each network's panel, under its preview tab; opening it is part of the check.
+  const ensureOpen = async (platform: string) => { await page.getByTestId("composer-preview").getByRole("radio", { name: platformLabels[platform as keyof typeof platformLabels], exact: true }).click(); await expect(page.getByTestId("version-line")).toBeVisible(); };
+  // On a computer the pictures are the cards in the text box; a network's panel, under its preview tab, only says what that network refuses.
   const status = (platform: string) => cardOf(platform);
   await ensureOpen("instagram");
-  await expect(status("instagram").locator('[data-media-state="accepted"]')).toHaveCount(2);
+  await expect(status("instagram").locator('[data-media-state]')).toHaveCount(0);
   await expect(page.getByTestId("blocked-reason")).toHaveCount(0);
   await ensureOpen("twitter");
-  await expect(status("twitter").locator('[data-media-state="accepted"]')).toHaveCount(2);
+  await expect(status("twitter").locator('[data-media-state]')).toHaveCount(0);
   await page.getByRole("radio", { name: "All", exact: true }).click();
   await page.getByTestId("media-input").setInputFiles([file("sermon-vertical.mp4", "video/mp4", 5000)]);
   await expect(page.getByTestId("media-item")).toHaveCount(3);
@@ -292,7 +292,7 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   await expect(status("twitter").locator('[data-media-state="rejected"]').first()).toContainText("Images and videos cannot be mixed here.");
   await expect(status("twitter")).toContainText("3 / 4 items");
   await ensureOpen("instagram");
-  await expect(status("instagram").locator('[data-media-state="accepted"]')).toHaveCount(3);
+  await expect(status("instagram").locator('[data-media-state]')).toHaveCount(0);
   await expect(page.getByTestId("blocked-reason")).toContainText("Fix");
   await snap(page, "composer-media-rejected-1280-light");
   await tapTargets(page, '[data-testid="media-item"] button');
@@ -307,7 +307,7 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   // Take the video off X: the mix is gone and the post is clean there. Dropping it from the post's other accounts is the person's call.
   await page.getByRole("button", { name: "Remove sermon-vertical.mp4" }).click();
   await ensureOpen("twitter");
-  await expect(status("twitter").locator('[data-media-state="accepted"]')).toHaveCount(2);
+  await expect(status("twitter").locator('[data-media-state]')).toHaveCount(0);
   await expect(page.getByTestId("blocked-reason")).toHaveCount(0);
 
   // ---- Each platform and options ----------------------------------------------------------------------------------------
@@ -322,13 +322,14 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
     // A setting none of the chosen accounts has is not shown.
     await expect(row("Link")).toHaveCount(0);
     await ensureOpen("instagram");
-    await expect(cardOf("instagram").getByLabel("Include photo-wide.jpg")).toBeChecked();
+    // No second list of the pictures with check marks.
+    await expect(cardOf("instagram").getByRole("checkbox")).toHaveCount(0);
     await expect(cardOf("instagram").getByRole("radio", { name: "Reel" })).toBeVisible();
     await ensureOpen("twitter");
     await page.getByTestId("version-line").getByRole("button", { name: "Write its own text" }).click();
     await page.getByRole("textbox", { name: "Text for X" }).fill("Worship Sunday 10am. All welcome.");
-    // Far from the limit, the card says nothing about the count.
-    await expect(cardOf("twitter")).not.toContainText("of 280");
+    // X has nothing of its own to set on a computer (its picture is the card in the text box), so there is no panel for it.
+    await expect(cardOf("twitter")).toHaveCount(0);
     await expect(ring("twitter")).toContainText("33 of 280");
   };
   await setOptions();

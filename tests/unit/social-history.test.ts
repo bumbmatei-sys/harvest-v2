@@ -17,6 +17,12 @@ describe("undo and pictures", () => {
     const restored = carryPictures(post("Hello", ["a"]), post("Hello there", ["a"]), post("Hello there", ["new"]));
     expect([restored.content, restored.media]).toEqual(["Hello", ["new"]]);
   });
+  it("never turns a network that follows the shared pictures into one with its own list", () => {
+    const own = { facebook: { ...emptyDestination(), custom: true, content: "Own words", mediaKeys: null } };
+    const restored = carryPictures(post("One", ["a"], [], own), post("One more", ["a"], [], own), post("One more", ["a", "p"], [], own));
+    expect(restored.media).toEqual(["a", "p"]);
+    expect(restored.destinations.facebook?.mediaKeys).toBeNull();
+  });
   it("keeps a network's own added picture", () => {
     const own = (content: string, mediaKeys: string[] | null) => ({ facebook: { ...emptyDestination(), custom: true, content, mediaKeys } });
     const restored = carryPictures(post("One", ["a"], [], own("Old", null)), post("One", ["a"], [], own("New", null)), post("One", ["a"], [], own("New", ["a", "mine"])));

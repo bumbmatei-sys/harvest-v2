@@ -47,9 +47,9 @@ export function SettingCard({ id, icon: Icon, title, description, checked, onChe
  * per option the desktop has: Made with AI, First comment, Auto repost, Link and the Auto-DM rule. A card none of the selected accounts takes is not
  * shown; what was already filled in there is kept and named in one line.
  */
-export function PhonePostSettings({ tenantId, state, connections, mode, autoDm, onAutoDm, onShared, onOptions, onBack }: {
+export function PhonePostSettings({ tenantId, state, connections, mode, autoDm, onAutoDm, onShared, onOptions, onBack, onChooseAccounts }: {
   tenantId: string; state: ComposerState; connections: readonly ConnectionView[]; mode: "none" | "image" | "video"; autoDm: ComposerAutoDm; onAutoDm: (next: ComposerAutoDm) => void;
-  onShared: (next: SharedOptions) => void; onOptions: (platform: SocialPlatform, patch: Partial<DestinationOptions>) => void; onBack: () => void;
+  onShared: (next: SharedOptions) => void; onOptions: (platform: SocialPlatform, patch: Partial<DestinationOptions>) => void; onBack: () => void; onChooseAccounts: () => void;
 }) {
   const t = useTranslations("SocialPublish.phone"), o = useTranslations("SocialPublish.options"), id = useId();
   const shared = state.shared, set = (patch: Partial<SharedOptions>) => onShared({ ...shared, ...patch });
@@ -92,11 +92,10 @@ export function PhonePostSettings({ tenantId, state, connections, mode, autoDm, 
         </div>}
         {ai.length > 0 && <SettingCard id={`${id}-ai`} icon={Sparkles} title={o("madeWithAi")} description={t("madeWithAiNote")}
           checked={shared.madeWithAi} onCheckedChange={(madeWithAi) => set({ madeWithAi })} />}
-        {first.length > 0 && <><h2 className="px-1 text-sm text-muted-foreground">{t("firstCommentSection")}</h2>
-        <SettingCard id={`${id}-comment`} icon={MessageCircle} title={o("firstComment")} description={line(first)}
+        {first.length > 0 && <SettingCard id={`${id}-comment`} icon={MessageCircle} title={o("firstComment")} description={line(first)}
           checked={shared.firstCommentOn} onCheckedChange={(firstCommentOn) => set({ firstCommentOn })}>
           <Textarea aria-label={o("firstComment")} value={shared.firstComment} onChange={(event) => set({ firstComment: event.target.value })} className="min-h-20 resize-none" />
-        </SettingCard></>}
+        </SettingCard>}
         {repost.length > 0 && <SettingCard id={`${id}-repost`} icon={Repeat2} title={t("labelFor", { label: o("repost"), platform: repost.join(", ") })}
           checked={shared.repostOn} onCheckedChange={(repostOn) => set({ repostOn })}>
           <div className="grid grid-cols-2 gap-2">
@@ -114,8 +113,9 @@ export function PhonePostSettings({ tenantId, state, connections, mode, autoDm, 
         <div className="rounded-2xl border bg-card px-4 empty:hidden">
           <AutoDmRow id={`${id}-autodm`} tenantId={tenantId} connections={connections} type={state.type} value={autoDm} onChange={onAutoDm} />
         </div>
-        {unused.length > 0 && <p className="px-1 text-sm text-muted-foreground" data-testid="unused-settings">{o("unused", { names: unused.map((key) => o(key)).join(", ") })}</p>}
-        {nothing && <Button asChild variant="secondary" size="responsive" className="w-full rounded-full"><SettingsLink section="connections" href={`/workspaces/${tenantId}/social/accounts`}>{t("connectForSettings")}</SettingsLink></Button>}
+        {connections.length > 0 && unused.length > 0 && <p className="px-1 text-sm text-muted-foreground" data-testid="unused-settings">{o("unused", { names: unused.map((key) => o(key)).join(", ") })}</p>}
+        {connections.length === 0 ? <Button type="button" size="responsive" className="w-full rounded-full" onClick={onChooseAccounts}>{t("chooseAccounts")}</Button>
+          : nothing && <Button asChild size="responsive" className="w-full rounded-full"><SettingsLink section="connections" href={`/workspaces/${tenantId}/social/accounts`}>{t("connectForSettings")}</SettingsLink></Button>}
       </div>
     </div>
   );

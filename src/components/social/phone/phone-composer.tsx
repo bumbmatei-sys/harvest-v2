@@ -108,7 +108,8 @@ export function PhoneComposer(props: PhoneComposerProps) {
 
   if (view === "settings") return <div className="fixed inset-0 z-40 flex flex-col bg-background" data-testid="phone-composer">
     <PhonePostSettings tenantId={tenantId} state={state} connections={selected} mode={props.mode} autoDm={props.autoDm} onAutoDm={props.onAutoDm}
-      onShared={(shared) => setState((value) => ({ ...value, shared }))} onOptions={options} onBack={() => setView("compose")} />
+      onShared={(shared) => setState((value) => ({ ...value, shared }))} onOptions={options} onBack={() => setView("compose")}
+      onChooseAccounts={() => { setView("compose"); setAccountsOpen(true); }} />
   </div>;
 
   const preview = current ? props.previews.find((item) => item.account.id === current.id) : undefined;
