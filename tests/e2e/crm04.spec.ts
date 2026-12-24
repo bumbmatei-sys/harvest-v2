@@ -269,7 +269,7 @@ test("CRM-04: pipelines, deals, board moves, list, deal detail, related deals, s
   // Viewer in A: reads the board, cannot create, move or change settings.
   expect((await api(page, "put", `${apiRoot}/members`, { email: otherEmail, role: "viewer" })).status).toBe(200);
   await other.goto(`${root}/crm/pipelines`);
-  await expect(other.getByText("You have view-only access. Ask a ministry owner, admin or member to add or move journey cards.")).toBeVisible();
+  await expect(other.getByText("You have view-only access. Ask a ministry owner, admin or member to add or move journey cards.").filter({ visible: true })).toBeVisible();
   await expect(other.getByRole("button", { name: "Add journey card" })).toHaveCount(0);
   await expect(other.locator("[data-deal-card]")).toHaveCount(3);
   await capture(other, "board-viewer-light");

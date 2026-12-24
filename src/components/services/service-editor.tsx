@@ -244,7 +244,11 @@ export function ServiceEditor({ tenantId, service, roles, team }: { tenantId: st
               className="flex min-h-[68px] flex-col items-center justify-center gap-1 rounded-2xl text-xs font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-checked:bg-selected">
               <AppTile app={partLook[kind]} className="size-9" />{t(`kinds.${kind}`)}</button>)}
           </div>
-          <Label className="flex flex-col items-stretch gap-2">{t("partTitle")}<Input value={editing.part.title} maxLength={120} onChange={(event) => change({ title: event.target.value })} /></Label>
+          {/* Two rows of two, a song's key beside its title and the team beside who does it, so the fullest part still fits a phone with nothing under Done. */}
+          <div className="flex gap-3">
+            <Label className="flex min-w-0 flex-1 flex-col items-stretch gap-2">{t("partTitle")}<Input value={editing.part.title} maxLength={120} onChange={(event) => change({ title: event.target.value })} /></Label>
+            {editing.part.kind === "song" && <Label className="flex w-20 flex-col items-stretch gap-2">{t("songKey")}<Input value={editing.part.songKey ?? ""} maxLength={8} onChange={(event) => change({ songKey: event.target.value })} /></Label>}
+          </div>
           <div className="flex items-center justify-between gap-3">
             <span id="service-minutes" className="text-sm font-medium">{t("minutesLabel")}</span>
             <span className="flex items-center gap-2">
@@ -253,16 +257,15 @@ export function ServiceEditor({ tenantId, service, roles, team }: { tenantId: st
               <Button type="button" variant="secondary" data-round="" className="size-11 rounded-full" aria-label={t("moreMinutes")} disabled={editing.part.minutes >= 600} onClick={() => change({ minutes: editing.part.minutes + 1 })}><Plus aria-hidden="true" /></Button>
             </span>
           </div>
-          <Label className="flex flex-col items-stretch gap-2">{t("who")}<Input value={editing.part.who} maxLength={120} onChange={(event) => change({ who: event.target.value })} /></Label>
-          {(roles.length > 0 || editing.part.kind === "song") && <div className="flex gap-3">
+          <div className="flex gap-3">
+            <Label className="flex min-w-0 flex-1 flex-col items-stretch gap-2">{t("who")}<Input value={editing.part.who} maxLength={120} onChange={(event) => change({ who: event.target.value })} /></Label>
             {roles.length > 0 && <Label className="flex min-w-0 flex-1 flex-col items-stretch gap-2 [&>div]:w-full">{t("team")}<NativeSelect value={editing.part.roleId ?? ""} onChange={(event) => change({ roleId: event.target.value || null })}>
               <NativeSelectOption value="">{t("noTeam")}</NativeSelectOption>{roles.filter((role) => !role.archived || editing.part.roleId === role.id).map((role) => <NativeSelectOption key={role.id} value={role.id}>{role.archived ? t("archivedTeam", { name: role.name }) : role.name}</NativeSelectOption>)}
             </NativeSelect></Label>}
-            {editing.part.kind === "song" && <Label className={cn("flex flex-col items-stretch gap-2", roles.length > 0 ? "w-24" : "flex-1")}>{t("songKey")}<Input value={editing.part.songKey ?? ""} maxLength={8} onChange={(event) => change({ songKey: event.target.value })} /></Label>}
-          </div>}
+          </div>
           <Label className="flex flex-col items-stretch gap-2">{t("note")}<Textarea rows={2} className="min-h-16! resize-none" value={editing.part.note} maxLength={2000} onChange={(event) => change({ note: event.target.value })} /></Label>
           <Label className="flex min-h-11 items-center justify-between gap-3">{t("teamCanSee")}<Switch checked={editing.part.noteShared} onCheckedChange={(noteShared) => change({ noteShared })} /></Label>
-          {!editing.fresh && <div className="grid grid-cols-3 gap-2 lg:mb-2" data-service-part-actions="">
+          {!editing.fresh && <div className="mb-3 grid grid-cols-3 gap-2" data-service-part-actions="">
             <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2" disabled={position <= 0} onClick={() => shift(-1)}><ArrowUp aria-hidden="true" />{t("moveUp")}</Button>
             <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2" disabled={position < 0 || position === draft.parts.length - 1} onClick={() => shift(1)}><ArrowDown aria-hidden="true" />{t("moveDown")}</Button>
             <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full px-2 text-destructive" onClick={() => remove(editing.part)}><Trash2 aria-hidden="true" />{t("removePart")}</Button>
