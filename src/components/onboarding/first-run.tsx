@@ -147,11 +147,13 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
     return () => window.removeEventListener("popstate", back);
   }, [signedIn, keep, slide]);
   useEffect(() => { if (invalid && !busy) { codeRef.current?.focus(); codeRef.current?.select(); } }, [invalid, busy]);
+  const resumeSaves = useRef<Promise<unknown>>(Promise.resolve());
   // The ministry questions are also kept on the server as they are answered, so they can be finished on another device.
   useEffect(() => {
     if (!ready || !signedIn || !work || !isResumeStep(step)) return;
-    const timer = setTimeout(() => void request("/api/account/onboarding/resume", { method: "PUT",
-      body: { audience: type ? typeAudience[type] : null, goal, ministryName: org.trim() || null, step, wishPlan: kept.wish ?? null, wishInterval: kept.wish ? kept.interval ?? "year" : null } }), 400);
+    // One save at a time, in order: a slow earlier one must not land after a later one.
+    const timer = setTimeout(() => { resumeSaves.current = resumeSaves.current.then(() => request("/api/account/onboarding/resume", { method: "PUT",
+      body: { audience: type ? typeAudience[type] : null, goal, ministryName: org.trim() || null, step, wishPlan: kept.wish ?? null, wishInterval: kept.wish ? kept.interval ?? "year" : null } })); }, 400);
     return () => clearTimeout(timer);
   }, [ready, signedIn, work, step, type, goal, org, kept.wish, kept.interval, request]);
 

@@ -1,14 +1,14 @@
 import { getDb } from "@/db/client";
 import { errorResponse, verifiedUser, verifyOrigin } from "@/server/http";
-import { changeFirstSteps, firstStepsHidden } from "@/server/first-steps";
+import { changeFirstSteps, firstStepsSettings } from "@/server/first-steps";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
-/** Whether Settings offers to bring the card back. */
+/** What Settings offers for the card. */
 export async function GET(request: Request, context: { params: Promise<{ tenantId: string }> }) {
   try {
     const user = await verifiedUser(request), { tenantId } = await context.params;
-    return Response.json({ hidden: await firstStepsHidden(getDb(), user, tenantId) }, { headers });
+    return Response.json(await firstStepsSettings(getDb(), user, tenantId), { headers });
   } catch (error) { return errorResponse(error); }
 }
 export async function PUT(request: Request, context: { params: Promise<{ tenantId: string }> }) {

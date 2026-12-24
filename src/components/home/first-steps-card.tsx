@@ -17,7 +17,7 @@ import { notify } from "@/lib/toast";
 export type CardStep = { id: string; title: string; hint: string; href: string; done: boolean };
 
 /** The next step, large, with one button, and the short list. What brought the person here is the first, done. ••• hides it for the ministry; Settings brings it back. Ministry and personal Home. */
-export function FirstStepsCard({ seed, variant, saveUrl, doneTitle, steps, goals }: { /** A ministry can change its goal; the personal card has none. */ goals?: { title: string; current: string | null; options: { id: string; label: string }[] }; seed: string; variant: "sea" | "dusk"; /** Where hiding is saved. */ saveUrl: string; doneTitle: string; steps: CardStep[] }) {
+export function FirstStepsCard({ seed, variant, saveUrl, doneTitle, steps, goals, title }: { /** "Next steps" for the second list. */ title?: string; /** A ministry can change its goal; the personal card has none. */ goals?: { title: string; current: string | null; options: { id: string; label: string }[] }; seed: string; variant: "sea" | "dusk"; /** Where hiding is saved. */ saveUrl: string; doneTitle: string; steps: CardStep[] }) {
   const t = useTranslations("FirstSteps"), request = useRequest(), router = useRouter(), [hidden, setHidden] = useState(false);
   if (hidden) return null;
   const next = steps.find((step) => !step.done)!, done = steps.filter((step) => step.done).length + 1, total = steps.length + 1;
@@ -41,11 +41,11 @@ export function FirstStepsCard({ seed, variant, saveUrl, doneTitle, steps, goals
     </Card>
     <Card className="gap-0 py-3 shadow-soft"><CardContent className="px-4">
       <div className="flex min-h-11 items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold tracking-tight">{t("title")}</h2>
+        <h2 className="text-lg font-semibold tracking-tight">{title ?? t("title")}</h2>
         <div className="flex items-center gap-1">
           <span className="text-sm text-muted-foreground tabular-nums">{t("count", { done, total })}</span>
           <DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="-me-2 size-11 rounded-full" aria-label={t("more")}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="end" sheetTitle={t("title")}>
+            <DropdownMenuContent align="end" sheetTitle={title ?? t("title")}>
               {goals && <><DropdownMenuLabel>{goals.title}</DropdownMenuLabel>
                 {goals.options.map((option) => <DropdownMenuCheckboxItem key={option.id} checked={goals.current === option.id} onCheckedChange={() => { if (goals.current !== option.id) void choose(option.id); }} className="min-h-11">{option.label}</DropdownMenuCheckboxItem>)}
                 <DropdownMenuSeparator /></>}

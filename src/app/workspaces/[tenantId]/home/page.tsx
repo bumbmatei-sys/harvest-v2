@@ -77,9 +77,9 @@ export default async function MinistryHomePage({ params, searchParams }: { param
   const session = await pageSession(), { tenantId } = await params;
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
   const denied = (error: unknown) => { if (error instanceof AccessError) return null; throw error; };
-  const gettingStarted = await firstSteps(getDb(), session.user.id, tenantId).catch(() => null);
+  const gettingStarted = await firstSteps(getDb(), session.user.id, tenantId, enabledNavFeatures()).catch(() => null);
   const words = await getTranslations("FirstSteps"), goalWords = await getTranslations("Onboarding");
-  const firstCard = gettingStarted ? <FirstStepsCard seed={tenantId} variant="sea" saveUrl={`/api/workspaces/${tenantId}/first-steps`} doneTitle={words("ministry")}
+  const firstCard = gettingStarted ? <FirstStepsCard seed={tenantId} variant="sea" title={gettingStarted.list === "next" ? words("nextTitle") : undefined} saveUrl={`/api/workspaces/${tenantId}/first-steps`} doneTitle={words(gettingStarted.list === "next" ? "title" : "ministry")}
     goals={{ title: words("changeGoal"), current: gettingStarted.goal, options: goalIds.map((id) => ({ id, label: goalWords(`goal.goals.${id}`) })) }}
     steps={gettingStarted.steps.map((step) => ({ ...step, title: words(`steps.${step.id}.title`), hint: words(`steps.${step.id}.hint`) }))} /> : null;
   const [home, recentItems, dash, workspace, savedLayout, body, pins] = await Promise.all([ministryHomeOverview(getDb(), session.user.id, tenantId).catch(denied),

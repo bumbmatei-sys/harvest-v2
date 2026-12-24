@@ -19740,6 +19740,8 @@
     "more": "More",
     "hide": "Hide First steps",
     "changeGoal": "Change goal",
+    "noGoal": "Not chosen",
+    "nextTitle": "Next steps",
     "done": "Done",
     "ministry": "Create your ministry",
     "show": "Show First steps",
@@ -19808,6 +19810,26 @@
       "partners": {
         "title": "Write to your partners",
         "hint": "Your first newsletter"
+      },
+      "times": {
+        "title": "Add your service times",
+        "hint": "So people know when to come"
+      },
+      "project": {
+        "title": "Start your first project",
+        "hint": "Tasks and people in one place"
+      },
+      "trip": {
+        "title": "Plan your first trip",
+        "hint": "Team, budget and tasks"
+      },
+      "replies": {
+        "title": "Share your form",
+        "hint": "Ticked by the first reply"
+      },
+      "secondPost": {
+        "title": "Write a second post",
+        "hint": "Keep the conversation going"
       }
     },
     "personal": {
@@ -19824,6 +19846,18 @@
       "community": {
         "title": "Join a community",
         "hint": "Talk and pray together"
+      },
+      "verse": {
+        "title": "Save a verse",
+        "hint": "Keep what speaks to you"
+      },
+      "note": {
+        "title": "Write a note",
+        "hint": "Only you can see it"
+      },
+      "event": {
+        "title": "Join an event",
+        "hint": "Meet people near you"
       }
     }
   },
