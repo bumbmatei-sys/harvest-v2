@@ -119,7 +119,9 @@ export function publishProblems(post: { title: string; slug: string; body: DocCo
 export type BlogCard = { slug: string; title: string; excerpt: string; publishedAt: string; hasCover: boolean; coverId: string | null; readingMinutes: number };
 export type BlogIndexView = { handle: string; title: string; intro: string | null; page: number; pages: number; total: number; posts: BlogCard[] };
 export type BlogPostView = BlogCard & { body: DocContent; seoTitle: string | null; seoDescription: string | null; shareId: string | null; updatedAt: string;
-  blog: { handle: string; title: string }; more: BlogCard[] };
+  blog: { handle: string; title: string }; more: BlogCard[];
+  /** Only a person who agreed to be shown as an author. */ writer: { name: string; line: string | null } | null;
+  /** The public fundraiser of a project the article is linked to. */ closing: { slug: string; title: string; description: string | null } | null };
 export type BlogFeedItem = { slug: string; title: string; excerpt: string; publishedAt: string; updatedAt: string; body: DocContent };
 /** One published post for the link-in-bio "blog" block. */
 export type BlogLatestPost = { handle: string; slug: string; title: string; excerpt: string; publishedAt: string; coverId: string | null; path: string };

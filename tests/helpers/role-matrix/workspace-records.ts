@@ -191,7 +191,8 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
   off("/api/account/donation-receipts/[receiptId]/manage", "POST"),
   off("/api/church-referrals", "POST"),
   // Blog
-  row("/blog/destinations", "POST", p("social:connect", 404), 404, { action: "start", platform: "wordpress" }),
+  // Outside production a sign-in starts against the synthetic provider. Like the refresh below: owners and admins only.
+  row("/blog/destinations", "POST", { staff: managers, denied: 404 }, 200, { action: "start", platform: "wordpress" }),
   // Refreshing a connected blog follows the social connection policy: the ministry's owners and admins.
   { ...row("/blog/destinations/[connectionId]", "POST", { staff: managers, denied: 404 }, 200, undefined, [blogExternalDestinations]),
     prepare: (_: MatrixFixture, records: Records) => ({ params: { connectionId: records.blogConnection }, body: {} }) } as MatrixCase<Records>,

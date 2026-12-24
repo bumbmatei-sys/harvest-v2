@@ -15271,7 +15271,11 @@
       "busy": "Too many requests. Try again in a minute.",
       "by": "{blog}",
       "published": "Published {date}",
-      "backToBlog": "Back to {blog}"
+      "backToBlog": "Back to {blog}",
+      "share": "Share",
+      "linkCopied": "Link copied",
+      "copyFailed": "Could not copy the link.",
+      "give": "Give"
     },
     "planner": {
       "article": "Article",
