@@ -2,13 +2,13 @@ import { mkdir } from "node:fs/promises";
 import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { addMember, api, seedFollowUp, type SeededCase } from "./helpers/follow-up";
-import { signIn } from "./helpers/session";
+import { origin, signIn } from "./helpers/session";
 import { pageLink, tabItem, unifiedNavOn } from "./helpers/unified-nav";
 
 // Kit PR 6: the follow-up queue and case detail (HC-13 screens). Presentation only; the case API and the database policy stay the enforcement.
 // Synthetic data, the local mock mailbox and the local intake mode only: nothing is sent.
 const expect = baseExpect.configure({ timeout: 20_000 });
-test.use({ reducedMotion: "reduce", actionTimeout: 20_000, navigationTimeout: 60_000 });
+test.use({ reducedMotion: "reduce", actionTimeout: 20_000, navigationTimeout: 60_000, deviceScaleFactor: 2 });
 test.skip(!process.env.TEST_DATABASE_URL, "seeding associated responses needs the local TEST_DATABASE_URL admin connection");
 const widths = [360, 390, 768, 1280, 1440] as const;
 const evidence = "docs/screenshots/kit-pr6";
@@ -55,7 +55,7 @@ test("follow-up queue and case: owner, assigned member, other member and viewer 
   await mkdir(evidence, { recursive: true });
   await signIn(page);
   await page.setViewportSize({ width: 1440, height: 1000 });
-  const { tenantId, root, apiRoot, cases } = await seedFollowUp(page, browser, ["Synthetic Person One", "Synthetic Person Two", "Synthetic Person Three", "Synthetic Person Four", "Synthetic Person Five"]);
+  const { tenantId, root, apiRoot, cases } = await seedFollowUp(page, browser, ["Maria Ochoa", "Daniel Price", "Esther Nkem", "Paul Stone", "Lena Koch"]);
   const [c0, c1, c2, c3, c4] = cases as [SeededCase, SeededCase, SeededCase, SeededCase, SeededCase];
   for (const item of cases) expect(item.id, item.person).toMatch(/^[0-9a-f-]{36}$/);
   const queue = `${root}/connect/follow-up`, caseApi = (item: SeededCase) => `${apiRoot}/followup-cases/${item.id}`;
@@ -65,6 +65,9 @@ test("follow-up queue and case: owner, assigned member, other member and viewer 
   const viewer = await addMember(page, browser, "viewer", apiRoot);
   const admin = await addMember(page, browser, "admin", apiRoot);
   try {
+    // Names as people would have them, so the pictures can be judged.
+    for (const [who, name] of [[member1, "Ruth Cole"], [member2, "James Turner"], [admin, "Ana Mendes"]] as const)
+      expect((await who.page.request.put("/api/account/profile", { headers: { origin }, data: { name, locale: null, cityRegion: null } })).ok()).toBe(true);
     const [m1, m2] = [await userId(member1.page), await userId(member2.page)];
     // c0 -> assigned to member 1, c1 -> assigned to member 2, c2 -> waiting for assignment, c3 stays requested, c4 withdrawn.
     for (const item of [c0, c1, c2]) expect((await api(page, "patch", caseApi(item), { to: "awaiting_assignment", version: 1 })).status).toBe(200);
@@ -84,8 +87,8 @@ test("follow-up queue and case: owner, assigned member, other member and viewer 
       await expect(caseLinks(page)).toHaveCount(2); // c2 waiting and c3 requested
       // Every state stays reachable from the menu.
       const states = page.getByRole("navigation", { name: "All states" }), openStates = async () => { await page.locator("[data-follow-up-menu]:visible").click(); await expect(states).toBeVisible(); };
-      await expect(page.getByRole("button", { name: "Open cases", exact: true })).toBeVisible();
       await openStates();
+      await expect(page.getByRole("button", { name: "Open cases", exact: true })).toBeVisible();
       await expect(states.getByRole("link")).toHaveText(["All", "Requested", "Needs assignment", "Assigned", "Attempted", "No response", "Connected", "Closed", "Withdrawn"]);
       await states.getByRole("link", { name: "Needs assignment" }).click();
       await expect(page).toHaveURL(/state=awaiting_assignment/);
@@ -96,7 +99,14 @@ test("follow-up queue and case: owner, assigned member, other member and viewer 
       await expect(page.getByText("No cases in this state").filter({ visible: true })).toBeVisible();
       await page.getByRole("link", { name: "Show all cases" }).click();
       await expect(caseLinks(page)).toHaveCount(5);
+      // The search asks the server, so it finds a person wherever they are in the list.
+      await page.getByRole("textbox", { name: "Search people" }).fill("esther");
+      await expect(page).toHaveURL(/q=esther/);
+      await expect(caseLinks(page)).toHaveCount(1);
+      await page.getByRole("textbox", { name: "Search people" }).fill("");
+      await expect(caseLinks(page)).toHaveCount(5);
       // Opening cases is idempotent: nothing new to open, nothing sent.
+      await openStates();
       await page.getByRole("button", { name: "Open cases", exact: true }).click();
       await expect(page.getByText("No new requests").first()).toBeVisible();
     });
@@ -192,13 +202,15 @@ test("follow-up queue and case: owner, assigned member, other member and viewer 
       const a = admin.page;
       await a.goto(queue);
       await expect(caseLinks(a)).toHaveCount(5);
+      await a.locator("[data-follow-up-menu]:visible").click();
       await expect(a.getByRole("button", { name: "Open cases", exact: true })).toBeVisible();
+      await a.keyboard.press("Escape");
       await a.goto(`${queue}/${c3.id}`);
       await menu(a);
       await expect(sheet(a, "menu").getByRole("button", { name: "Ready for assignment" })).toBeVisible();
       await expect(sheet(a, "menu").getByRole("button", { name: "Withdraw", exact: true })).toBeVisible();
       await close(a);
-      await a.locator('[data-case-row="consent"]:visible').first().click();
+      await a.locator("[data-case-channel]:visible").first().click();
       await expect(a.getByRole("button", { name: /^Record opt-in for/ }).or(a.getByRole("button", { name: /^Record withdrawal for/ }))).toHaveCount(1);
     });
 

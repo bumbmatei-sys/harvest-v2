@@ -12,7 +12,7 @@ import { useRequest } from "@/hooks/use-request";
 import { followUpNextActions, type FollowUpNextAction } from "@/lib/follow-up-cases";
 
 /** The select and the date button drawn alike: one height, one fill, one text size. */
-const field = "h-11 rounded-md border-input bg-card! text-base font-normal shadow-xs md:text-sm lg:h-9";
+const field = "h-12 rounded-[14px] border-0 bg-[var(--hv-field)]! text-base font-normal shadow-none";
 
 export function FollowUpPlan({ tenantId, caseId, version, dueOn, nextAction }: { tenantId: string; caseId: string; version: number; dueOn: string | null; nextAction: FollowUpNextAction | null }) {
   const t = useTranslations("FollowUp"), request = useRequest(), router = useRouter();
@@ -34,7 +34,8 @@ export function FollowUpPlan({ tenantId, caseId, version, dueOn, nextAction }: {
         {followUpNextActions.map((value) => <NativeSelectOption key={value} value={value}>{t(`plan.actions.${value}`)}</NativeSelectOption>)}
       </NativeSelect></Field>
     <Field className="gap-2"><FieldLabel htmlFor="follow-up-due">{t("plan.due")}</FieldLabel>
-      <div className={plan.dueOn ? "grid grid-cols-[minmax(0,1fr)_auto] gap-2" : "grid"}><DatePicker id="follow-up-due" className={field} value={plan.dueOn ?? ""} disabled={busy} onChange={(value) => void save({ ...plan, dueOn: value || null })} />
-        {plan.dueOn && <Button type="button" variant="outline" className="h-11 lg:h-9" disabled={busy} onClick={() => void save({ ...plan, dueOn: null })}>{t("plan.clear")}</Button>}</div></Field>
+      {/* "Clear" sits inside the field, at its end. */}
+      <div className="relative grid"><DatePicker id="follow-up-due" className={plan.dueOn ? `${field} pe-20` : field} value={plan.dueOn ?? ""} disabled={busy} onChange={(value) => void save({ ...plan, dueOn: value || null })} />
+        {plan.dueOn && <Button type="button" variant="ghost" className="absolute end-1 top-0.5 h-11 px-3 text-sm font-semibold" disabled={busy} onClick={() => void save({ ...plan, dueOn: null })}>{t("plan.clear")}</Button>}</div></Field>
   </div>;
 }

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
-import { followUpPlans, getFollowUpCase } from "@/server/follow-up-cases";
+import { followUpPlans, followUpTimeZone, getFollowUpCase } from "@/server/follow-up-cases";
 import { followUpOffers } from "@/server/follow-up-offers";
 import { listAssignableMembers } from "@/server/follow-up-members";
 import { getContact } from "@/server/contacts";
@@ -56,18 +56,26 @@ export default async function FollowUpCasePage({ params }: { params: Promise<{ t
   const person = await getContact(db, session.user.id, tenantId, item.contactId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   const consent = person && person.effectiveConsents.filter((event) => event.purpose === "outreach_follow_up")
     .map((event) => ({ channel: event.channel, status: event.status, occurredAt: event.occurredAt, source: event.source }));
+  const timeZone = await followUpTimeZone(db, session.user.id, tenantId);
   const assigneeName = item.assigneeId === null ? null : assignedToViewer ? t("you") : members.find((member) => member.id === item.assigneeId)?.name ?? t("anotherMember");
   // The person is named for whoever may open the contact; anyone else reads "Follow-up request".
   const name = person?.name ?? null;
   // Owners and admins, or the person it is assigned to, while the case is open.
   const canPlan = !["closed", "withdrawn"].includes(item.state) && (workspace.role === "owner" || workspace.role === "admin" || assignedToViewer);
   const planned_ = [planned.nextAction ? t(`plan.actions.${planned.nextAction}`) : "", planned.dueOn ? format.dateTime(new Date(`${planned.dueOn}T12:00:00Z`), { month: "short", day: "numeric", timeZone: "UTC" }) : ""].filter(Boolean).join(", ");
-  const permissions = consent && consent.filter((event) => event.status === "granted").map((event) => ({ channel: event.channel, since: format.dateTime(event.occurredAt, { month: "long", day: "numeric" }) }));
+  const permissions = consent && consent.filter((event) => event.status === "granted").map((event) => ({ channel: event.channel, since: format.dateTime(event.occurredAt, { month: "long", day: "numeric", timeZone }) }));
+  // The computer's list names each way of reaching someone and what was said about it; only recorded choices count.
+  const channels = consent && (["email", "sms", "social"] as const).flatMap((channel) => {
+    const event = consent.find((item) => item.channel === channel);
+    if (!event && channel === "social") return [];
+    return [{ channel, status: event?.status === "granted" ? "allowed" as const : event?.status === "withdrawn" ? "notAllowed" as const : "notAsked" as const,
+      since: event && event.status !== "unknown" ? format.dateTime(event.occurredAt, { month: "long", day: "numeric", timeZone }) : null }];
+  });
   return <FollowUpCaseView tenantId={tenantId} caseId={item.id} version={item.version} state={item.state} step={caseStep(item.state)} name={name} personHref={person ? `/workspaces/${tenantId}/crm/people/${item.contactId}` : null}
-    asked={t("askedOn", { date: format.dateTime(item.createdAt, { month: "long", day: "numeric" }) })} assigneeId={item.assigneeId} assigneeName={assigneeName} currentUserId={session.user.id} members={members} actions={actions}
-    planned={planned} plannedText={planned_} canPlan={canPlan} offers={asked} permissions={permissions ?? null}
+    asked={t("askedOn", { date: format.dateTime(item.createdAt, { month: "long", day: "numeric", timeZone }) })} assigneeId={item.assigneeId} assigneeName={assigneeName} currentUserId={session.user.id} members={members} actions={actions}
+    planned={planned} plannedText={planned_} canPlan={canPlan} offers={asked} permissions={permissions ?? null} channels={channels ?? null}
     canTask={can(workspace.role, "tasks:write")} canRefer={syntheticReferralsEnabled() && can(workspace.role, "followup:work")}>{{
       consent: consent ? <FollowUpConsent tenantId={tenantId} contactId={item.contactId} events={consent} canGrant={controls.canGrant} canWithdraw={controls.canWithdraw} /> : null,
-      timeline: <FollowUpTimeline events={caseEvents(item)} assignee={assigneeName} />,
+      timeline: <FollowUpTimeline events={caseEvents(item)} assignee={assigneeName} timeZone={timeZone} />,
     }}</FollowUpCaseView>;
 }

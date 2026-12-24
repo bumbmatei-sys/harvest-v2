@@ -1,20 +1,22 @@
 /** Harvest-owned composition of the shared phone header and drawer, avatar and buttons: one follow-up case (drawings screens-4 `case` and `dcase`). Assigning, the plan, permission and "Invite to something" are the case's own parts, each in a drawer. No new kit code. */
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { ChevronRight, Ellipsis, Mail, MessageSquare, Phone, Plus, Send, X } from "lucide-react";
-import { BuilderHeader, builderMainButton } from "@/components/builder/builder-phone";
+import { CalendarDays, ChevronRight, Ellipsis, Mail, MessageSquare, Phone, Plus, Send, User, X } from "lucide-react";
+import { BuilderHeader, builderFields, builderMainButton } from "@/components/builder/builder-phone";
 import { ReferChurchDialog } from "@/components/church-referrals/refer-church-dialog";
 import { ConfirmDialog } from "@/components/confirm-dialog";
+import { InitialsCircle } from "@/components/initials-circle";
 import { NextStepForm } from "@/components/next-step/next-step";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import UserAvatar from "@/components/user-avatar";
 import { useRequest } from "@/hooks/use-request";
+import { stateBadge } from "./follow-up-badge";
 import type { FollowUpCaseState, FollowUpPlanned } from "@/lib/follow-up-cases";
 import { consequentialMoves, type CaseActions } from "@/lib/follow-up-ui";
 import { notify } from "@/lib/toast";
@@ -25,13 +27,14 @@ import { FollowUpOfferCard } from "./follow-up-offer";
 import { FollowUpPlan } from "./follow-up-plan";
 
 export type CasePermission = { channel: "email" | "sms" | "social" | null; since: string };
+export type CaseChannel = { channel: "email" | "sms" | "social"; status: "allowed" | "notAllowed" | "notAsked"; since: string | null };
 export type FollowUpCaseViewProps = {
   tenantId: string; caseId: string; version: number; state: FollowUpCaseState; step: number;
   /** Null for someone who may not open the person. */ name: string | null; personHref: string | null; asked: string;
   assigneeId: string | null; assigneeName: string | null; currentUserId: string; members: { id: string; name: string }[]; actions: CaseActions;
   planned: FollowUpPlanned; plannedText: string; canPlan: boolean;
   offers: { canAsk: boolean; offers: FollowUpOffer[]; targets: FollowUpOfferTarget[] } | null;
-  /** Null when this person's permissions may not be read. */ permissions: CasePermission[] | null;
+  /** Null when this person's permissions may not be read. */ permissions: CasePermission[] | null; channels: CaseChannel[] | null;
   canTask: boolean; canRefer: boolean; children: { consent: React.ReactNode; timeline: React.ReactNode };
 };
 
@@ -39,10 +42,11 @@ const card = "overflow-hidden rounded-2xl border bg-card shadow-soft";
 const row = "flex min-h-16 w-full items-center gap-3 border-b border-[var(--hv-row-line)] px-4 py-2 text-start outline-none last:border-b-0 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50";
 const tile = "flex size-10 shrink-0 items-center justify-center rounded-xl text-[var(--hv-tile-fg)]";
 const channelIcon = { email: Mail, sms: Phone, social: MessageSquare };
+const circle = (name: string) => <InitialsCircle name={name || "?"}>{name ? undefined : <User aria-hidden="true" className="size-4" />}</InitialsCircle>;
 type Panel = "menu" | "assign" | "consent" | "plan" | "offer";
 
 export function FollowUpCaseView(props: FollowUpCaseViewProps) {
-  const { tenantId, caseId, version, state, step, name, personHref, actions, permissions, offers, children } = props;
+  const { tenantId, caseId, version, state, step, name, personHref, actions, permissions, channels, offers, children } = props;
   const t = useTranslations("FollowUp"), referral = useTranslations("ChurchReferrals.refer"), next = useTranslations("NextStep"), common = useTranslations("ComponentsAppShell"), request = useRequest(), router = useRouter();
   const [panel, setPanel] = useState<Panel | null>(null), [busy, setBusy] = useState(false), [error, setError] = useState(""), [task, setTask] = useState(false), [refer, setRefer] = useState(false);
   const back = `/workspaces/${tenantId}/connect/follow-up`;
@@ -80,14 +84,14 @@ export function FollowUpCaseView(props: FollowUpCaseViewProps) {
   const hasMain = notReached || reachable || needsOwner || (state === "connected" && can("closed"));
 
   const personRow = (className: string, sub: string) => personHref
-    ? <Link href={personHref} className={cn(row, className)} data-case-person=""><UserAvatar name={name ?? ""} /><span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{person}</span><span className="block truncate text-xs text-muted-foreground">{sub}</span></span><ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" /></Link>
-    : <div className={cn(row, className)} data-case-person=""><UserAvatar name="" /><span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{person}</span><span className="block truncate text-xs text-muted-foreground">{sub}</span></span></div>;
+    ? <Link href={personHref} className={cn(row, className)} data-case-person="">{circle(name ?? "")}<span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{person}</span><span className="block truncate text-xs text-muted-foreground">{sub}</span></span><ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" /></Link>
+    : <div className={cn(row, className)} data-case-person="">{circle("")}<span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{person}</span><span className="block truncate text-xs text-muted-foreground">{sub}</span></span></div>;
   const tracker = <ol aria-label={t("trackerLabel")} className="grid grid-cols-4 gap-1.5 px-4 py-3">{(["asked", "assigned", "called", "connected"] as const).map((id, index) => <li key={id} aria-current={index === step ? "step" : undefined} className="min-w-0 text-center">
     <span aria-hidden="true" className={cn("block h-1.5 rounded-full", index <= step ? "bg-primary" : "bg-muted")} />
     <span className={cn("mt-1.5 block truncate text-xs", index === step ? "font-semibold" : "text-muted-foreground")}>{t(`steps.${id}`)}</span></li>)}</ol>;
   const assigneeRow = actions.assign || actions.unassign
-    ? <button type="button" className={row} onClick={() => setPanel("assign")} data-case-assignee=""><UserAvatar name={props.assigneeName ?? ""} />{assigneeText()}<ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" /></button>
-    : <div className={row} data-case-assignee=""><UserAvatar name={props.assigneeName ?? ""} />{assigneeText()}</div>;
+    ? <button type="button" className={row} onClick={() => setPanel("assign")} data-case-assignee="">{circle(props.assigneeName ?? "")}{assigneeText()}<ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" /></button>
+    : <div className={row} data-case-assignee="">{circle(props.assigneeName ?? "")}{assigneeText()}</div>;
   function assigneeText() {
     return <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{props.assigneeName ?? t("nobodyYet")}</span><span className="block text-xs text-muted-foreground">{t("looksAfter")}</span></span>;
   }
@@ -96,21 +100,28 @@ export function FollowUpCaseView(props: FollowUpCaseViewProps) {
     <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" /></button>;
   // Only real permission is named: each channel this person said yes to, or that there is none.
   const consentRows = permissions && (permissions.length ? permissions.map((item) => { const Icon = item.channel ? channelIcon[item.channel] : Send;
-    return <div key={item.channel ?? "any"} className="contents">{action(<Icon aria-hidden="true" className="size-5" />, "bg-[var(--hv-tile-green)]", t(`mayBe.${item.channel ?? "any"}`), t("allowedOn", { date: item.since }), "consent", "consent")}</div>; })
+    return <Fragment key={item.channel ?? "any"}>{action(<Icon aria-hidden="true" className="size-5" />, "bg-[var(--hv-tile-green)]", t(`mayBe.${item.channel ?? "any"}`), t("allowedOn", { date: item.since }), "consent", "consent")}</Fragment>; })
     : action(<Send aria-hidden="true" className="size-5" />, "bg-[var(--hv-tile-orange)]", t("noPermission"), t("noPermissionHint"), "consent", "consent"));
-  const planRow = props.canPlan && action(<Phone aria-hidden="true" className="size-5" />, "bg-[var(--hv-tile-blue)]", t("plan.title"), props.plannedText || t("plan.none"), "plan", "plan");
+  const planRow = props.canPlan && action(<CalendarDays aria-hidden="true" className="size-5" />, "bg-[var(--hv-tile-blue)]", t("plan.title"), props.plannedText || t("plan.none"), "plan", "plan");
   const offerRow = offers && (offers.offers.length > 0 || (offers.canAsk && offers.targets.length > 0)) && action(<Plus aria-hidden="true" className="size-5" />, "bg-[var(--hv-tile-violet)]", t("offer.title"),
     offers.offers.length ? offers.offers.map((item) => `${item.title}: ${t(`offer.status.${item.status}`)}`).join(", ") : t("offer.hint"), "offer", "offer");
-  const closeRow = state === "no_response" && can("closed") && <ConfirmDialog tone="neutral" title={t("confirm.closed.title")} description={t("confirm.closed.description")} confirmLabel={t("moves.closed")} cancelLabel={t("cancel")} onConfirm={() => move("closed")}
+  const closeRow = state !== "connected" && can("closed") && <ConfirmDialog tone="neutral" title={t("confirm.closed.title")} description={t("confirm.closed.description")} confirmLabel={t("moves.closed")} cancelLabel={t("cancel")} onConfirm={() => move("closed")}
     trigger={<button type="button" className={row}><span className={cn(tile, "bg-muted-foreground")}><X aria-hidden="true" className="size-5" /></span><span className="min-w-0 flex-1 text-[15px] font-semibold">{t("closeWithout")}</span><ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" /></button>} />;
+    // The computer lists each way of reaching the person, as drawn, with where it stands.
+  const channelRows = channels && channels.map((item) => { const Icon = channelIcon[item.channel];
+    return <button key={item.channel} type="button" className={row} onClick={() => setPanel("consent")} data-case-channel={item.channel}>
+      <span className={cn(tile, item.status === "allowed" ? "bg-[var(--hv-tile-green)]" : "bg-[var(--hv-tile-blue)]")}><Icon aria-hidden="true" className="size-5" /></span>
+      <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{t(`channels.${item.channel}`)}</span>
+        <span className="block truncate text-xs text-muted-foreground">{item.since ? t("sinceDate", { date: item.since }) : t("notAskedYet")}</span></span>
+      <Badge className={item.status === "allowed" ? stateBadge("connected").className : "bg-muted text-foreground"}>{t(`permission.${item.status}`)}</Badge></button>; });
   const problem = error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>;
 
-  return <div className={cn("space-y-4", hasMain && "max-lg:pb-28")} data-phone-fullscreen="" data-builder-screen="" data-follow-up-case="">
+  return <div className={cn("flex flex-col gap-4", hasMain && "max-lg:pb-28")} data-phone-fullscreen="" data-builder-screen="" data-follow-up-case="">
     <div className="contents lg:hidden"><BuilderHeader title={t("title")} backHref={back} menu={<PhoneRoundButton label={t("more")} onClick={() => setPanel("menu")} data-case-menu=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton>} /></div>
     <h1 className="sr-only lg:hidden">{person}</h1>
     <div className="flex flex-wrap items-center justify-between gap-3 max-lg:hidden">
       <h1 className="min-w-0 truncate text-2xl font-bold tracking-tight">{person}</h1>
-      <div className="flex shrink-0 items-center gap-2"><Button type="button" variant="ghost" size="icon" className="size-9 rounded-full" aria-label={t("more")} onClick={() => setPanel("menu")} data-case-menu=""><Ellipsis aria-hidden="true" /></Button>
+      <div className="flex shrink-0 items-center gap-2"><PhoneRoundButton label={t("more")} onClick={() => setPanel("menu")} data-case-menu=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton>
         {buttons("h-11 rounded-full px-6 text-[15px] font-semibold")}</div>
     </div>
     {problem}
@@ -123,8 +134,8 @@ export function FollowUpCaseView(props: FollowUpCaseViewProps) {
           <div className={cn(card, "p-4")}>{children.timeline}</div></section>
       </div>
       <div className="flex min-w-0 flex-col gap-4 max-lg:hidden">
-        <div className={card}>{personRow("", props.asked)}{assigneeRow}</div>
-        {consentRows && <section aria-label={t("contactedBy")} className="flex flex-col gap-2"><h2 className="px-1 text-sm font-medium text-muted-foreground">{t("contactedBy")}</h2><div className={card}>{consentRows}</div></section>}
+        <div className={card}>{personRow("", personHref ? t("openPerson") : props.asked)}{assigneeRow}</div>
+        {channelRows && <section aria-label={t("contactedBy")} className="flex flex-col gap-2"><h2 className="px-1 text-sm font-medium text-muted-foreground">{t("contactedBy")}</h2><div className={card}>{channelRows}</div></section>}
         {(planRow || offerRow) && <div className={card}>{planRow}{offerRow}</div>}
         {closeRow && <div className={card}>{closeRow}</div>}
       </div>
@@ -147,7 +158,11 @@ export function FollowUpCaseView(props: FollowUpCaseViewProps) {
       </PhoneSheetContent>}
       {panel === "consent" && <PhoneSheetContent fit title={t("contactedBy")} closeLabel={common("phoneBack")} className="max-h-[90dvh] overflow-y-auto" data-case-sheet="consent">{children.consent}</PhoneSheetContent>}
       {panel === "plan" && <PhoneSheetContent fit title={t("plan.title")} closeLabel={common("phoneBack")} data-case-sheet="plan">
-        <FollowUpPlan key={`${version}:${props.planned.dueOn}:${props.planned.nextAction}`} tenantId={tenantId} caseId={caseId} version={version} {...props.planned} />
+        {/* No key: an older server answer landing late must not rebuild the drawer and undo what was just picked. */}
+        <div className={cn("flex flex-col gap-4", builderFields)}>
+          <FollowUpPlan tenantId={tenantId} caseId={caseId} version={version} {...props.planned} />
+          <Button type="button" className={cn(builderMainButton, "bg-foreground text-background hover:bg-foreground/90")} onClick={() => setPanel(null)}>{t("done")}</Button>
+        </div>
       </PhoneSheetContent>}
       {panel === "offer" && offers && <PhoneSheetContent fit title={t("offer.title")} closeLabel={common("phoneBack")} data-case-sheet="offer">
         <FollowUpOfferCard tenantId={tenantId} caseId={caseId} {...offers} />

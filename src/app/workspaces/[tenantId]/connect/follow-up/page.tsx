@@ -4,7 +4,7 @@ import { ZodError } from "zod";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
-import { campaignFollowUpTeam, followUpContactNames, followUpPlans, listFollowUpCases } from "@/server/follow-up-cases";
+import { campaignFollowUpTeam, followUpContactNames, followUpTimeZone, followUpPlans, listFollowUpCases } from "@/server/follow-up-cases";
 import { listAssignableMembers } from "@/server/follow-up-members";
 import { AccessError } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
@@ -31,7 +31,7 @@ export default async function FollowUpPage({ params, searchParams }: { params: P
   const workspace = await getWorkspace(db, session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!workspace || !canOpenFollowUp(workspace.role)) return <AccessState />;
   const query = parseQueueQuery(await searchParams, workspace.role);
-  const ask = (cursor?: string) => listFollowUpCases(db, session.user.id, tenantId, { state: query.state === "all" ? undefined : query.state, view: query.view, cursor, campaignId: query.campaign });
+  const ask = (cursor?: string) => listFollowUpCases(db, session.user.id, tenantId, { state: query.state === "all" ? undefined : query.state, view: query.view, q: query.q, cursor, campaignId: query.campaign });
   const listing = await ask(query.cursor).then((page) => ({ page, cursor: query.cursor }), (error: unknown) => {
     if (error instanceof ZodError) return ask().then((page) => ({ page, cursor: undefined })); // a malformed cursor starts over
     throw error;
@@ -45,13 +45,14 @@ export default async function FollowUpPage({ params, searchParams }: { params: P
   const names = await followUpContactNames(db, session.user.id, tenantId, listing.page.items.map((item) => item.contactId));
   const plans = await followUpPlans(db, session.user.id, tenantId, listing.page.items.map((item) => item.id));
   const format = await getFormatter(), now = serverNow();
+  const timeZone = await followUpTimeZone(db, session.user.id, tenantId);
   const names_ = new Map(members.map((member) => [member.id, member.name]));
   const who = (id: string | null) => id === null ? "" : id === session.user.id ? t("you") : names_.get(id) ?? t("anotherMember");
   // "2 hours ago" today, "Yesterday", then the day: how long someone has been waiting, or since their case last moved.
-  const when = (at: Date) => now - at.getTime() < 24 * 3_600_000 ? format.relativeTime(at, now) : format.dateTime(at, { month: "long", day: "numeric" });
+  const when = (at: Date) => now - at.getTime() < 24 * 3_600_000 ? format.relativeTime(at, now) : format.dateTime(at, { month: "long", day: "numeric", timeZone });
   // "Call, Dec 28": a plain day, so it is printed as that day wherever the reader is.
   const planned = (plan: FollowUpPlanned | undefined) => [plan?.nextAction ? t(`plan.actions.${plan.nextAction}`) : "", plan?.dueOn ? format.dateTime(new Date(`${plan.dueOn}T12:00:00Z`), { month: "short", day: "numeric", timeZone: "UTC" }) : ""].filter(Boolean).join(", ");
   return <FollowUpQueue tenantId={tenantId} manage={manage} query={{ ...query, cursor: listing.cursor }} nextCursor={listing.page.nextCursor} hasCursor={listing.cursor !== undefined}
     views={manage ? [...queueViews] : ["done"]} states={queueTabs(workspace.role)}
-    rows={listing.page.items.map((item) => ({ id: item.id, state: item.state, name: names.get(item.contactId) ?? null, who: who(item.assigneeId), when: when(item.assigneeId ? item.stateChangedAt : item.createdAt), planned: planned(plans.get(item.id)) }))} />;
+    rows={listing.page.items.map((item) => ({ id: item.id, state: item.state, name: names.get(item.contactId) ?? null, who: who(item.assigneeId), when: when(item.assigneeId ? item.stateChangedAt : item.createdAt), planned: planned(plans.get(item.id)), asked: t("askedOn", { date: format.dateTime(item.createdAt, { month: "long", day: "numeric", timeZone }) }) }))} />;
 }

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { hc13Fixture } from "./hc13-fixture";
-import { assignFollowUpCase, followUpPlans, planFollowUpCase, transitionFollowUpCase } from "../../src/server/follow-up-cases";
+import { assignFollowUpCase, followUpPlans, listFollowUpCases, planFollowUpCase, transitionFollowUpCase } from "../../src/server/follow-up-cases";
 
 vi.mock("server-only", () => ({}));
 let ctx: Awaited<ReturnType<typeof hc13Fixture>>;
@@ -11,6 +11,24 @@ const status = (promise: Promise<unknown>) => promise.then(() => 200, (error: { 
 const plan = (user: string, caseId: string, version: number, dueOn: string | null = "2027-01-05", nextAction: string | null = "call") => planFollowUpCase(db(), user, ctx.tenantA, caseId, { dueOn, nextAction, version });
 
 const planned = async (user: string, caseId: string) => (await followUpPlans(db(), user, ctx.tenantA, [caseId])).get(caseId);
+
+describe("searching the follow-up list by name", () => {
+  it("looks through every case the caller may see, past the first page, and tells others nothing", async () => {
+    const first = await ctx.seedCase(), second = await ctx.seedCase();
+    const nameOf = async (contactId: string) => (await ctx.f.admin.query("select name from contacts where id=$1", [contactId])).rows[0].name as string;
+    const contactOf = async (caseId: string) => (await ctx.caseRow(caseId))!.contact_id as string;
+    const wanted = await nameOf(await contactOf(second.caseId));
+    const found = async (user: string, q: string) => (await listFollowUpCases(db(), user, ctx.tenantA, { q, limit: 1 })).items.map((item) => item.id);
+    expect(await found("d-owner", wanted.toUpperCase())).toEqual([second.caseId]);
+    expect(await found("d-owner", "%")).toEqual([]);
+    // A member searches only the cases assigned to them.
+    expect(await found("d-member", wanted)).toEqual([]);
+    await transitionFollowUpCase(db(), "d-owner", ctx.tenantA, first.caseId, { to: "awaiting_assignment", version: 1 });
+    await assignFollowUpCase(db(), "d-owner", ctx.tenantA, first.caseId, { assigneeId: "d-member", version: 2 });
+    expect(await found("d-member", await nameOf(await contactOf(first.caseId)))).toEqual([first.caseId]);
+    expect(await status(found("d-viewer", wanted))).toBe(403);
+  });
+});
 
 describe("the next step of a follow-up case (U07-07)", () => {
   it("is set and cleared by an owner or the assigned member, and by nobody else", async () => {

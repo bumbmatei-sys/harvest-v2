@@ -181,10 +181,10 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
         expect(people.rows).toEqual([expect.objectContaining({ id: contact.id, sourceKinds: expect.arrayContaining(["form", "connect"]) })]);
 
         await staff.goto(queue);
-        // A phone keeps "Open cases" in the list's menu; a computer shows it beside the title.
-        if (viewport.width < 1024) await staff.locator("[data-follow-up-menu]:visible").click();
-        await staff.getByRole("button", { name: "Open cases", exact: true }).filter({ visible: true }).click();
-        if (viewport.width < 1024) await staff.keyboard.press("Escape");
+        // "Open cases" is in the list's ••• menu.
+        await staff.locator("[data-follow-up-menu]:visible").click();
+        await staff.getByRole("button", { name: "Open cases", exact: true }).click();
+        await staff.keyboard.press("Escape");
         const caseLink = staff.locator("a[data-case]");
         await expect(caseLink).toHaveCount(1);
         const listing = await json<{ items: Case[] }>(staff, "get", cases, 200);

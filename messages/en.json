@@ -5283,6 +5283,22 @@
     "allowedOn": "Allowed on {date}",
     "noPermission": "No permission to contact",
     "noPermissionHint": "Record it when they say yes",
+    "openPerson": "Open person",
+    "done": "Done",
+    "todayAt": "Today, {time}",
+    "yesterdayAt": "Yesterday, {time}",
+    "sinceDate": "Since {date}",
+    "notAskedYet": "Not asked yet",
+    "channels": {
+      "email": "Email",
+      "sms": "Text message",
+      "social": "Message"
+    },
+    "permission": {
+      "allowed": "Allowed",
+      "notAllowed": "Not allowed",
+      "notAsked": "Not asked"
+    },
     "contactedBy": "May be contacted by",
     "followUpTask": "Add a follow-up task",
     "so": {
