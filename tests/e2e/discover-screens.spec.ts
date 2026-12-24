@@ -216,7 +216,7 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   await anon.getByRole("searchbox", { name: "Search Discover" }).press("Enter");
   await expect(anon.getByText("No results").filter({ visible: true })).toBeVisible();
   await audit(anon, "public-no-results");
-  await anon.getByRole("link", { name: "Reset filters" }).click();
+  await anon.getByRole("link", { name: "Clear search" }).click();
   await expect(anon.getByRole("heading", { name: "Grace Bible Study", level: 3 })).toBeVisible();
   // An old name-sorted link opens as relevance, without an error.
   await anon.goto("/discover?sort=name");

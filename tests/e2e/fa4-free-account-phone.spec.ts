@@ -104,7 +104,7 @@ test("free app account screens on phones: profile, preferences, appearance, noti
 
   // Your profile: back bar, initials and email, compact fields, a full-width Save pill at the bottom; validation as before.
   await member.goto("/account/profile");
-  await nativeScreen(member, "Your personal profile");
+  await nativeScreen(member, "Profile");
   await expect(member.locator("[data-account-profile-card]")).toContainText("Ruth Example");
   // No Save button: the profile saves by itself and says "Changes saved".
   await expect(member.getByRole("button", { name: "Save profile", exact: true })).toHaveCount(0);
@@ -174,7 +174,7 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   const courseRow = saved.locator('[data-saved-row="course"]');
   await expect(courseRow).toContainText("Walking with God");
   await saved.locator("[data-phone-more]").click();
-  await expect(member.getByRole("dialog").getByRole("link", { name: "Your notes" })).toHaveAttribute("href", "/account/notes");
+  await expect(member.getByRole("dialog").getByRole("link", { name: "Notes" })).toHaveAttribute("href", "/account/notes");
   await member.keyboard.press("Escape");
   // The course to continue keeps its own bookmark row, so it can still be removed and is counted.
   await expect(saved.locator("[data-saved-resume]")).toContainText("Walking with God");
@@ -226,7 +226,7 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await member.setViewportSize({ width: 1440, height: 1000 });
   await member.goto("/account/profile");
   await expect(member.locator('[data-slot="sidebar"]').getByRole("link", { name: "Profile", exact: true })).toHaveAttribute("aria-current", "page");
-  await expect(member.getByRole("heading", { name: "Your personal profile", level: 1 })).toBeVisible();
+  await expect(member.getByRole("heading", { name: "Profile", exact: true, level: 1 })).toBeVisible();
   await expect(member.getByTestId("account-phone-header")).toBeHidden();
   await expect(member.getByRole("heading", { name: "Your data" })).toBeVisible();
   await expect(member.getByRole("link", { name: "Back to your account" })).toBeVisible();

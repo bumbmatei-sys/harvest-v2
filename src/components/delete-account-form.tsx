@@ -80,7 +80,7 @@ export function DeleteAccountForm({ fresh, blockers }: { fresh: boolean; blocker
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
         <AlertDialogFooter>
           {cancel}
-          <Button type="submit" variant="destructive" className="min-h-11" disabled={!hydrated || busy || typed !== word}>
+          <Button type="submit" variant="destructive" className="min-h-11 dark:disabled:opacity-70" disabled={!hydrated || busy || typed !== word}>
             {busy ? t("deleting") : t("deleteAccount")}
           </Button>
         </AlertDialogFooter>

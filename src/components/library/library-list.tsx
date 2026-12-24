@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import { Compass, GraduationCap } from "lucide-react";
 import { ToolScreen } from "@/components/personal/tool-screen";
 import { ChipRow } from "@/components/discover/discover-chips";
+import { PageChips } from "@/components/shell/page-chips";
 import type { MyResource } from "@/lib/my-resources";
 import { DownloadsList } from "./downloads-list";
 import { ResourcesList } from "./resources-list";

@@ -19,10 +19,12 @@ import { ChipRow } from "@/components/discover/discover-chips";
 import { MarkActivityRead } from "@/components/account/mark-activity-read";
 import { EmptyState } from "@/components/empty-state";
 import { ActivityList } from "@/components/home/activity-list";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
 import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
+import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { unifiedNavEnabled } from "@/server/unified-nav";
 import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
-import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 
 export const dynamic = "force-dynamic";
@@ -75,7 +77,7 @@ export default async function PersonalActivityPage({ searchParams }: { searchPar
         id, label: t(id), active: kind === id, href: id === "all" ? "/account/activity" : `/account/activity?kind=${id}` }))} />
       {rows.length ? <ActivityList label={t("title")} rows={rows.map((row) => ({ id: row.key, kind: row.kind, app: apps[row.kind], title: title(row), meta: meta(row), href: row.href ?? undefined,
         unread: "unread" in row && row.unread ? t("unread") : undefined }))} />
-        : <EmptyState illustration="emptyFiles" size="compact" title={t("empty")} />}
+        : <EmptyState illustration="emptyList" title={t("empty")} action={<Button asChild size="responsive"><Link href="/discover" prefetch={false}>{t("discover")}</Link></Button>} />}
     </div>
   </DiscoverFrame>;
 }
