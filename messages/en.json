@@ -13821,7 +13821,10 @@
     "tools": "Tools",
     "toolsHint": "What this project shows",
     "toolsSave": "Save tools",
-    "toolHasData": "Has data, stays shown"
+    "toolHasData": "Has data, stays shown",
+    "openTasks": "{count, plural, one {# task} other {# tasks}}",
+    "openFollowUps": "{count, plural, one {# follow-up} other {# follow-ups}}",
+    "stillOpen": "Still open: {what}."
   },
   "CampaignDashboard": {
     "title": "Project setup",
