@@ -2157,6 +2157,13 @@
       "when": 1798096180182,
       "tag": "0339_service_planning",
       "breakpoints": true
+    },
+    {
+      "idx": 340,
+      "version": "7",
+      "when": 1798096262634,
+      "tag": "0340_event_public_cover",
+      "breakpoints": true
     }
   ]
 }

@@ -175,6 +175,21 @@ test("the team's page, and a visitor answers one date", async ({ page, browser }
   await send("put", `${url}/public-page`, { listed: true, online: false, showLocation: true });
   await send("post", `${url}/series`, { version: 2, frequency: "weekly", until: new Date(start + 29 * 86_400_000).toISOString().slice(0, 10) });
   const slug = (await (await page.request.get(`${url}/public-page`)).json()).slug as string;
+  // A cover, chosen in the editor's own drawer.
+  await page.goto(`/workspaces/${tenant}/events/${id}/edit`);
+  const art = Buffer.from((await page.evaluate(() => {
+    const canvas = document.createElement("canvas"); canvas.width = 1200; canvas.height = 675;
+    const paint = canvas.getContext("2d")!;
+    const sky = paint.createLinearGradient(0, 0, 0, 675); sky.addColorStop(0, "#f3d9b1"); sky.addColorStop(1, "#4f8f7a");
+    paint.fillStyle = sky; paint.fillRect(0, 0, 1200, 675);
+    return canvas.toDataURL("image/png");
+  })).split(",")[1], "base64");
+  await expect(async () => {
+    await page.locator("[data-event-cover]").click({ timeout: 2_000 });
+    await expect(page.getByTestId("cover-zone")).toBeVisible({ timeout: 2_000 });
+  }).toPass();
+  await page.getByTestId("cover-input").setInputFiles({ name: "cover.png", mimeType: "image/png", buffer: art });
+  await expect(page.getByTestId("cover-image")).toBeVisible({ timeout: 60_000 });
 
   const context = await browser.newContext({ baseURL: origin, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
   const person = await context.newPage();
@@ -185,6 +200,21 @@ test("the team's page, and a visitor answers one date", async ({ page, browser }
   const going = person.getByRole("button", { name: "Going", exact: true });
   await expect(going).toHaveAttribute("aria-pressed", "false");
   expect(await smallTouchTargets(person, { scope: "main", heightOnly: true })).toEqual([]);
+  // The visitor sees the event's own picture, from our address.
+  await expect.poll(() => person.getByTestId("public-cover").evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth).catch(() => 0)).toBeGreaterThan(0);
+  expect(await person.getByTestId("public-cover").getAttribute("src")).toBe(`/@${handle}/events/${slug}/cover`);
+  // A picture that cannot be had, even one that fails before the page is live, leaves the drawn landscape and no hole.
+  await person.route("**/events/*/cover", (route) => route.abort());
+  await person.reload();
+  await expect(person.getByTestId("public-cover")).toHaveCount(0);
+  await expect(person.locator("[data-calm-cover]")).toBeVisible();
+  await person.unroute("**/events/*/cover");
+  await person.reload();
+  await expect.poll(() => person.getByTestId("public-cover").evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth).catch(() => 0)).toBeGreaterThan(0);
+  // The answer buttons stay at the bottom of a phone.
+  const docked = (await going.boundingBox())!;
+  expect(docked.y + docked.height).toBeGreaterThan(844 - 90);
+  expect(docked.y + docked.height).toBeLessThanOrEqual(844 - 8);
   await shots(person, "u07-event-visitor", 390);
   await expect(person.getByRole("button", { name: "Add to calendar" })).toBeVisible();
   await expect(person.getByRole("switch", { name: "Answer for all dates" })).not.toBeChecked();
@@ -195,6 +225,17 @@ test("the team's page, and a visitor answers one date", async ({ page, browser }
   const shareBox = (await person.getByRole("button", { name: "Share" }).boundingBox())!, addBox = (await person.getByRole("button", { name: "Add to calendar" }).boundingBox())!;
   expect(shareBox.y + shareBox.height).toBeLessThanOrEqual(addBox.y);
   await shots(person, "u07-event-visitor", 1440);
+  // A single event shows the visitor's own earlier answer after a reload too.
+  const one = `/api/workspaces/${tenant}/events/${crypto.randomUUID()}`;
+  await send("put", one, { version: 0, title: "Prayer breakfast", description: "", timeZone: "Europe/Bucharest", capacity: null, joinUrl: null, location: null,
+    startsAt: new Date(start).toISOString(), endsAt: new Date(start + 3_600_000).toISOString() });
+  await send("patch", one, { action: "publish", version: 1 });
+  await send("put", `${one}/public-page`, { listed: true, online: false, showLocation: false });
+  await person.goto(`/@${handle}/events/${(await (await page.request.get(`${one}/public-page`)).json()).slug as string}`);
+  await person.getByRole("button", { name: "Not going" }).click();
+  await expect(person.getByRole("button", { name: "Not going" })).toHaveAttribute("aria-pressed", "true");
+  await person.reload();
+  await expect(person.getByRole("button", { name: "Not going" })).toHaveAttribute("aria-pressed", "true");
   await context.close();
 
   for (const width of [390, 1440]) {
@@ -211,6 +252,19 @@ test("the team's page, and a visitor answers one date", async ({ page, browser }
     if (width === 1440) expect(edit.y).toBeLessThan(200); else expect(edit.y).toBeGreaterThan(700);
     await shots(page, "u07-event-team", width);
   }
+  // Nobody has answered the second date yet: its guests page offers to share it.
+  const dates = (await (await page.request.get(`${url}/series`)).json()).series.dates as { id: string }[];
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/workspaces/${tenant}/events/${dates[1].id}/roster`);
+  await expect(page.getByRole("button", { name: "Share event" })).toBeVisible();
+  // The title sits in the middle of the phone's header, the event under it.
+  const words = (await page.locator("[data-builder-title]").boundingBox())!;
+  expect(Math.abs(words.x + words.width / 2 - 195)).toBeLessThanOrEqual(4);
+  await expect(page.locator("[data-guest-list-drawing]")).toBeVisible();
+  await shots(page, "u07-event-guests-empty", 390);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await shots(page, "u07-event-guests-empty", 1440);
+  await page.goto(`/workspaces/${tenant}/events/${id}`);
   await page.locator("[data-event-edit]").filter({ visible: true }).click();
   await expect(page.locator("[data-event-builder] #event-title")).toHaveValue("Sunday gathering");
 });

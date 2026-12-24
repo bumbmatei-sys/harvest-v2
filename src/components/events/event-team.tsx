@@ -53,7 +53,7 @@ export function EventTeam({ tenantId, event, going, listHref, checkIn, nextSteps
   const time = format.dateTime(new Date(event.startsAt), { hour: "numeric", minute: "2-digit", timeZone: event.timeZone });
   const summary = series ? t("repeatsAt", { frequency: events(`repeat.${series.frequency}`, monthlyParts(toLocalInput(event.startsAt, event.timeZone).slice(0, 10), locale)), time })
     : t("dayAt", { day: format.dateTime(new Date(event.startsAt), { weekday: "long", day: "numeric", month: "long", timeZone: event.timeZone }), time });
-  const back = <PhoneRoundButton asChild label={t("back")}><Link href={listHref}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Link></PhoneRoundButton>;
+  const back = <PhoneRoundButton asChild className="size-[46px] before:inset-0 lg:size-11 lg:before:inset-[3px]" label={t("back")}><Link href={listHref}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></Link></PhoneRoundButton>;
   const tiles = [
     { id: "guests", label: t("guests"), icon: Users, href: `${base}/roster`, tone: "text-[var(--hv-tile-green)]" },
     ...(checkIn && !cancelled ? [{ id: "check-in", label: t("checkIn"), icon: SquareCheck, href: `${base}/roster?view=check-in`, tone: "text-[var(--hv-blue)]" }] : []),
@@ -66,7 +66,7 @@ export function EventTeam({ tenantId, event, going, listHref, checkIn, nextSteps
       <NextStep tenantId={tenantId} actions={nextSteps} className="max-lg:hidden" />
       {/* The computer keeps the main button in the header, as the editor does; the phone has it at the bottom. */}
       {!cancelled && <Button asChild data-round="" className="hidden h-11 rounded-full px-6 font-semibold lg:inline-flex"><Link href={`${base}/edit`} data-event-edit=""><Pencil aria-hidden="true" />{t("edit")}</Link></Button>}
-      <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={events("eventActions")} data-event-menu=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+      <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton className="size-[46px] before:inset-0 lg:size-11 lg:before:inset-[3px]" label={events("eventActions")} data-event-menu=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56" sheetTitle={events("eventActions")}>
           <div className="lg:hidden"><NextStepItems actions={nextSteps} onPick={setStepping} /></div>
           <DropdownMenuItem asChild className="min-h-11"><Link href={`${listHref}/new?from=${event.id}`}><Copy aria-hidden="true" />{events("duplicate")}</Link></DropdownMenuItem>
@@ -78,7 +78,7 @@ export function EventTeam({ tenantId, event, going, listHref, checkIn, nextSteps
     <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start lg:gap-6">
       <div className="grid min-w-0 gap-3">
         <div className={cn(eventCard, "flex items-center gap-3 p-3")}>
-          <CoverArt url={event.coverFileId ? cover.url : null} onError={cover.failed} className="size-21 shrink-0 rounded-[14px]" />
+          <CoverArt seed={event.id} url={event.coverFileId ? cover.url : null} onError={cover.failed} className="size-21 shrink-0 rounded-[14px]" />
           <div className="min-w-0 space-y-1">
             {/* The list shell hides every h1 on a phone, so the title people see sits beside the one screen readers read. */}
             <h1 className="sr-only">{event.title}</h1>
@@ -99,7 +99,7 @@ export function EventTeam({ tenantId, event, going, listHref, checkIn, nextSteps
             <DayTile at={date.startsAt} timeZone={event.timeZone} cancelled={date.cancelled} />
             <span className="min-w-0 flex-1 space-y-1.5">
               <span className={cn("block text-sm", date.cancelled && "text-muted-foreground")}>{date.cancelled ? events("phases.cancelled") : limit ? t("goingOf", { going: date.going, capacity: limit }) : t("going", { count: date.going })}</span>
-              {!date.cancelled && !!limit && <Progress value={Math.min(100, (date.going / limit) * 100)} aria-label={t("goingOf", { going: date.going, capacity: limit })} className="h-1.5 [&_[data-slot=progress-indicator]]:bg-[var(--hv-tile-green)]" />}
+              {!date.cancelled && !!limit && <Progress value={Math.min(100, (date.going / limit) * 100)} aria-label={t("goingOf", { going: date.going, capacity: limit })} className="h-1.5 bg-muted [&_[data-slot=progress-indicator]]:bg-[var(--hv-tile-green)]" />}
             </span>
             <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
           </Link></li>; })}</ul>

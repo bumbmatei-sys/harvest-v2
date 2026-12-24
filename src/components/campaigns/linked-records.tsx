@@ -14,6 +14,7 @@ import { PhoneDrawer } from "@/components/phone-drawer";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from "@/components/ui/item";
@@ -31,7 +32,7 @@ const paths: Record<Kind, (id: string) => string> = {
  * The "Linked" section of a project (courses, files, documents, articles, forms, people) and, from the other side, of a person, form, course or article (its projects). It shows only what the
  * server lets this person see, offers Add only to who may link, and Remove can be undone. Removing never touches the record itself.
  */
-export function LinkedRecords({ tenantId, campaignId, record, drafts = true }: { tenantId: string; /** False where the drafts have their own place. */ drafts?: boolean } & ({ campaignId: string; record?: undefined } | { record: { kind: CampaignLinkKind | "event"; id: string }; campaignId?: undefined })) {
+export function LinkedRecords({ tenantId, campaignId, record, drafts = true, bare = false }: { tenantId: string; /** False where the drafts have their own place. */ drafts?: boolean; /** Inside a drawer titled "Linked": no card and no second title. */ bare?: boolean } & ({ campaignId: string; record?: undefined } | { record: { kind: CampaignLinkKind | "event"; id: string }; campaignId?: undefined })) {
   const t = useTranslations("LinkedRecords"), request = useRequest(), base = `/api/workspaces/${tenantId}`;
   const phone = useMediaQuery("(max-width: 1023.98px)"), kindId = useId();
   const [adding, setAdding] = useState(false);
@@ -83,9 +84,10 @@ export function LinkedRecords({ tenantId, campaignId, record, drafts = true }: {
   // Records that words can be taken from offer drafts; a course says where its lessons came from.
   const source = campaignId ? { source: "project" as const, sourceId: campaignId }
     : record && (record.kind === "article" || record.kind === "event" || record.kind === "doc") ? { source: record.kind, sourceId: record.id } : null;
-  return <><Card className="gap-3" data-linked-records="">
-    <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
-      <CardTitle className="flex items-center gap-2 text-sm"><Link2 className="size-4 text-muted-foreground" aria-hidden="true" />{t("title")}</CardTitle>
+  const Frame = bare ? "div" : Card, Head = bare ? "div" : CardHeader, Body = bare ? "div" : CardContent;
+  return <><Frame className={bare ? "grid gap-3" : "gap-3"} data-linked-records="">
+    <Head className={cn("flex flex-row flex-wrap items-center gap-2", bare ? "justify-end" : "justify-between")}>
+      {!bare && <CardTitle className="flex items-center gap-2 text-sm"><Link2 className="size-4 text-muted-foreground" aria-hidden="true" />{t("title")}</CardTitle>}
       {chosen && <Button type="button" variant="outline" className="min-h-11 lg:min-h-9" aria-label={t("addTitle")} onClick={() => setAdding(true)}><Plus aria-hidden="true" />{t("add")}</Button>}
       {chosen && (phone ? <PhoneDrawer open={adding} onOpenChange={setAdding} title={t("addTitle")} data-linked-add="">
         <div className="px-4 pt-1 pb-[max(1.5rem,env(safe-area-inset-bottom))]">{picker}</div>
@@ -94,8 +96,8 @@ export function LinkedRecords({ tenantId, campaignId, record, drafts = true }: {
           <DialogHeader><DialogTitle>{t("addTitle")}</DialogTitle></DialogHeader>{picker}
         </DialogContent>
       </Dialog>)}
-    </CardHeader>
-    <CardContent>
+    </Head>
+    <Body>
       {rows.length === 0 ? <EmptyState icon={Link2} title={t("empty")} size="compact" /> : <ul className="divide-y">{rows.map((row) => { const Icon = icons[row.kind]; return <li key={`${row.kind}:${row.id}`} data-linked-row={row.kind}>
         <Item size="sm" className="min-h-14 flex-nowrap rounded-none border-0 px-0">
           <ItemMedia className="bg-muted text-accent-sage size-10 !translate-y-0 !self-center rounded-xl [[data-unified-phone]_&]:max-lg:size-9 [[data-unified-phone]_&]:max-lg:bg-[color-mix(in_srgb,var(--accent-blue)_16%,transparent)] [[data-unified-phone]_&]:max-lg:text-accent-blue"><Icon aria-hidden="true" className="size-[19px]" /></ItemMedia>
@@ -111,8 +113,8 @@ export function LinkedRecords({ tenantId, campaignId, record, drafts = true }: {
           </ItemActions>}
         </Item>
       </li>; })}</ul>}
-    </CardContent>
-  </Card>
+    </Body>
+  </Frame>
     {drafts && source && <SourceDrafts tenantId={tenantId} {...source} card={!!campaignId} />}
     {recordKind === "course" && recordId && <DraftOrigin tenantId={tenantId} target="lesson" targetId={recordId} />}
   </>;

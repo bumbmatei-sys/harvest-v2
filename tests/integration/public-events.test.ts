@@ -3,8 +3,11 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
 import { emptyBioDefinition } from "../../src/lib/link-in-bio";
 import { getBioPage, saveBioDraft, transitionBioPage } from "../../src/server/link-in-bio";
-import { getEventPublicPage, publicMinistryEvent, publicMinistryEvents, rsvpPublicEvent, setEventPublicPage } from "../../src/server/public-events";
-import { saveEvent, transitionEvent } from "../../src/server/events";
+import { getEventPublicPage, publicAnswers, publicMinistryEvent, publicMinistryEvents, rsvpPublicEvent, setEventPublicPage } from "../../src/server/public-events";
+import { getEvent, saveEvent, transitionEvent } from "../../src/server/events";
+import { publicEventArt, publicEventCoverResponse } from "../../src/server/public-event-cover";
+import type { StorageAdapter } from "../../src/server/storage/adapter";
+import { calmCoverVariant } from "../../src/components/cards/calm-cover";
 import { publishedLandingCounts } from "../../src/server/website-hub";
 import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
@@ -196,10 +199,107 @@ describe("public ministry events", () => {
     expect(await status(rsvpPublicEvent(db(), people.outsider, handle, dpage.slug!, { state: "going" }))).toBe(404);
   });
 
+  it("shows a signed-in person their own earlier answer on a single event, and nobody else's", async () => {
+    const id = await event("Answered once");
+    const page = await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: true, online: false, showLocation: false });
+    await rsvpPublicEvent(db(), people.viewer, handle, page.slug!, { state: "going" });
+    expect(await publicAnswers(db(), people.viewer, handle, page.slug!)).toEqual([{ slug: page.slug, state: "going" }]);
+    expect(await publicAnswers(db(), people.admin, handle, page.slug!)).toEqual([]);
+    await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: false, online: false, showLocation: false });
+    expect(await publicAnswers(db(), people.viewer, handle, page.slug!)).toEqual([]);
+    await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: true, online: false, showLocation: false });
+    await transitionEvent(db(), people.owner, people.tenant, id, { action: "cancel", version: (await getEvent(db(), people.owner, people.tenant, id) as { version: number }).version });
+    expect(await publicAnswers(db(), people.viewer, handle, page.slug!)).toEqual([]);
+  });
+
   it("returns nothing once the page is unpublished", async () => {
     expect((await publicMinistryEvents(db(), handle)).length).toBeGreaterThan(0);
     const page = await getBioPage(db(), people.owner, people.tenant);
     await transitionBioPage(db(), people.owner, people.tenant, { action: "unpublish", version: page.version });
     expect(await publicMinistryEvents(db(), handle)).toEqual([]);
+  });
+});
+
+describe("the cover of a public event (0334)", () => {
+  // Earlier tests take the page down: it is published and Public again here.
+  beforeAll(async () => {
+    const page = await getBioPage(db(), people.owner, people.tenant);
+    if (page.status !== "published") await transitionBioPage(db(), people.owner, people.tenant, { action: "publish", version: page.version });
+    await fixture.admin.query("update bio_pages set visibility='public' where tenant_id=$1", [people.tenant]);
+  });
+  const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130]);
+  const noted = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 3, 116, 69, 88, 116, 71, 80, 83, 0, 0, 0, 0, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130]);
+  async function withCover(title: string, listed = true, publish = true) {
+    const id = await event(title, {}, publish), file = randomUUID(), key = `workspaces/${people.tenant}/events/${id}/files/${file}`;
+    await fixture.admin.query("insert into event_files(id,tenant_id,event_id,key,name,mime,size,checksum,status) values($1,$2,$3,$4,'c.png','image/png',20,$5,'ready')",
+      [file, people.tenant, id, key, "d".repeat(64)]);
+    await fixture.admin.query("update events set cover_file_id=$2 where id=$1", [id, file]);
+    const page = await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: true, online: false, showLocation: false });
+    if (!listed) await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: false, online: false, showLocation: false });
+    return { id, file, key, slug: page.slug! };
+  }
+  const storage = { presignDownload: async (key: string) => `https://storage.example.invalid/${key}` } as unknown as StorageAdapter;
+  const answer = async (slug: string, bytes: Buffer = png) => {
+    vi.stubGlobal("fetch", async () => new Response(new Uint8Array(bytes)));
+    return publicEventCoverResponse(db(), handle, slug, () => storage);
+  };
+  const gone = async (slug: string) => {
+    const response = await answer(slug);
+    expect([response.status, response.headers.get("cache-control"), await response.text()]).toEqual([404, "no-store", ""]);
+  };
+
+  it("serves the picture of a published, listed event, without its storage address", async () => {
+    const { slug } = await withCover("Cover gathering");
+    expect((await publicEventArt(db(), handle, slug)).hasCover).toBe(true);
+    expect((await publicEventArt(db(), handle, "no-such-event"))).toEqual({ hasCover: false, variant: undefined });
+    const response = await answer(slug);
+    expect(response.status).toBe(200);
+    expect(Buffer.from(await response.arrayBuffer())).toEqual(png);
+    expect(Object.fromEntries(response.headers)).toMatchObject({ "content-type": "image/png", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    expect(JSON.stringify([...response.headers])).not.toContain("workspaces/");
+  });
+
+  it("answers the same nothing for a draft, a cancelled, an unlisted and an unknown event", async () => {
+    await gone((await withCover("Draft cover", true, false)).slug);
+    const cancelled = await withCover("Cancelled cover");
+    await transitionEvent(db(), people.owner, people.tenant, cancelled.id, { action: "cancel", version: 2 });
+    await gone(cancelled.slug);
+    const taken = await withCover("Withdrawn cover");
+    expect((await answer(taken.slug)).status).toBe(200);
+    await setEventPublicPage(db(), people.owner, people.tenant, taken.id, { listed: false, online: false, showLocation: false });
+    await gone(taken.slug);
+    await gone("no-such-event");
+  });
+
+  it("answers nothing when the ministry's page is not public or not published", async () => {
+    const { id, slug } = await withCover("Page gate cover");
+    await fixture.admin.query("update bio_pages set visibility='unlisted' where tenant_id=$1", [people.tenant]);
+    await gone(slug);
+    // The page itself still draws the event's own landscape, the one the team sees.
+    expect(await publicEventArt(db(), handle, slug)).toEqual({ hasCover: false, variant: calmCoverVariant(id) });
+    await fixture.admin.query("update bio_pages set visibility='public' where tenant_id=$1", [people.tenant]);
+    const version = async () => (await getBioPage(db(), people.owner, people.tenant)).version;
+    await transitionBioPage(db(), people.owner, people.tenant, { action: "unpublish", version: await version() });
+    await gone(slug);
+    await transitionBioPage(db(), people.owner, people.tenant, { action: "publish", version: await version() });
+    expect((await answer(slug)).status).toBe(200);
+  });
+
+  it("never serves a picture that still carries hidden notes, or one that is retired", async () => {
+    const { slug, file } = await withCover("Noted cover");
+    expect((await answer(slug, noted)).status).toBe(404);
+    await fixture.admin.query("update events set cover_file_id=null where cover_file_id=$1", [file]);
+    await gone(slug);
+  });
+
+  it("never gives a place that is not public to a stranger or to another ministry", async () => {
+    const { id, slug } = await withCover("Private place");
+    expect((await publicMinistryEvent(db(), handle, slug))?.location).toBeNull();
+    expect((await publicMinistryEvents(db(), handle)).find((row) => row.slug === slug)?.location).toBeNull();
+    expect(await status(getEvent(db(), people.outsider, people.tenant, id))).toBe(404);
+    expect(await status(getEvent(db(), people.outsider, people.other, id))).toBe(404);
+    const search = (await fixture.admin.query("select public.public_event_search('private place', null, null, null, null, 24) as result")).rows[0].result;
+    const found = (search as { slug: string; place: string | null }[]).filter((row) => row.slug === slug);
+    expect(found.map((row) => row.place)).toEqual([null]);
   });
 });

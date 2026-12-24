@@ -1,7 +1,8 @@
 /** One event as a visitor sees it (founder's drawing, docs/design/reference/events): the public page and the editor's preview. Harvest composition of shared tiles; presentational. */
 "use client";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { PreviewCard } from "@/components/builder/preview-card";
+import { CalmCover, type CalmCoverVariant } from "@/components/cards/calm-cover";
 import { useFormatter, useTranslations } from "next-intl";
 import { ChevronRight, Clock, MapPin, Plus, type LucideIcon } from "lucide-react";
 import { AppTile } from "@/components/phone-nav/app-dock";
@@ -19,11 +20,15 @@ export function DayTile({ at, timeZone, current, cancelled, className }: { at: s
   </span>;
 }
 
-/** The soft picture shown where an event has no cover of its own. */
-export function CoverArt({ url, onError, className, testId }: { url: string | null; onError?: () => void; className?: string; testId?: string }) {
+/** The event's picture; without one, the calm landscape that is this event's everywhere (the seed is its id). */
+export function CoverArt({ url, seed, variant, onError, className, testId }: { url: string | null; seed: string; variant?: CalmCoverVariant; onError?: () => void; className?: string; testId?: string }) {
+  const picture = useRef<HTMLImageElement>(null), failed = useRef(onError);
+  useEffect(() => { failed.current = onError; });
+  // A picture that failed before the page was live raised its error with nobody listening.
+  useEffect(() => { if (picture.current?.complete && !picture.current.naturalWidth) failed.current?.(); }, [url]);
   // eslint-disable-next-line @next/next/no-img-element -- a short-lived signed address from the server; not optimisable
-  return url ? <img src={url} alt="" onError={onError} className={cn("w-full object-cover", className)} data-testid={testId} />
-    : <div aria-hidden="true" className={cn("w-full bg-[linear-gradient(160deg,color-mix(in_srgb,var(--hv-tile-gold)_35%,var(--card)),color-mix(in_srgb,var(--hv-tile-green)_45%,var(--card)))]", className)} />;
+  return url ? <img ref={picture} src={url} alt="" onError={onError} className={cn("w-full object-cover", className)} data-testid={testId} />
+    : <div className={cn("w-full overflow-hidden", className)}><CalmCover seed={seed} variant={variant} /></div>;
 }
 
 function Line({ icon, tone, title, detail, end, href, label }: { icon: LucideIcon; tone: PhoneTone; title: string; detail?: string; end?: ReactNode; href?: string; label?: string }) {
@@ -53,6 +58,8 @@ export function VisitorEvent({ cover, title, ministry, startsAt, endsAt, timeZon
   const who = <div className={cn("relative grid min-w-0 gap-3 rounded-t-[25px] bg-background px-4 pt-5", wide && "lg:col-start-1 lg:rounded-none lg:px-0 lg:pt-0")}>
     <Heading className="text-2xl font-bold tracking-tight break-words">{title}</Heading>
     {host}
+    {/* On the public page the words follow the name; the editor's preview keeps them under the dates, as drawn. */}
+    {wide && description && <p className="text-sm whitespace-pre-line break-words">{description}</p>}
   </div>;
   const facts = <div className={eventCard}>
     <Line icon={Clock} tone="rose" title={day} detail={startsAt && endsAt ? t("hours", { from: clock(startsAt), to: clock(endsAt) }) : undefined}
@@ -73,9 +80,8 @@ export function VisitorEvent({ cover, title, ministry, startsAt, endsAt, timeZon
     {host}{facts}{others}{words}{children}
   </PreviewCard>;
   // One column on a phone; from 1024px two, the answer card beside the cover and the words.
-  return <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:grid-rows-[auto_auto_1fr] lg:items-start lg:gap-x-8 lg:px-4" data-visitor-event="">
+  return <div className="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:grid-rows-[auto_1fr] lg:items-start lg:gap-x-8 lg:px-4" data-visitor-event="">
     {cover_}{who}
-    <div className={cn(column, "lg:sticky lg:top-4 lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:rounded-[18px] lg:border lg:border-border lg:bg-card lg:p-4")}>{facts}{others}{children}</div>
-    {words && <div className="min-w-0 px-4 lg:col-start-1 lg:px-0">{words}</div>}
+    <div className={cn(column, "lg:sticky lg:top-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:rounded-[18px] lg:border lg:border-border lg:bg-card lg:p-4")}>{facts}{others}{children}</div>
   </div>;
 }

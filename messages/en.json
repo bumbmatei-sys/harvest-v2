@@ -3884,7 +3884,8 @@
         "failed": "The image could not be uploaded. Try again.",
         "scan": "The image failed the safety check. Choose another.",
         "stale": "This community changed since you opened it. Reload, then try again."
-      }
+      },
+      "choose": "Choose a picture"
     },
     "moreActions": "More actions",
     "moderation": "Moderation",
@@ -3927,7 +3928,8 @@
         "failed": "The image could not be uploaded. Try again.",
         "scan": "The image failed the safety check. Choose another.",
         "stale": "This community changed since you opened it. Reload, then try again."
-      }
+      },
+      "choose": "Choose a picture"
     },
     "newCategory": "New category",
     "categoryName": "Category name",
@@ -5269,6 +5271,8 @@
     "linked": "Linked",
     "posts": "Posts and emails",
     "publishDates": "Publish {count} dates",
+    "share": "Share event",
+    "linkCopied": "Link copied",
     "nothingYet": "Nothing yet",
     "placePublic": "Shown to visitors",
     "placePrivate": "Not shown publicly",
@@ -5288,7 +5292,8 @@
     "draft": "Draft",
     "unsaved": "Not saved yet",
     "published": "Published",
-    "retry": "Try again"
+    "retry": "Try again",
+    "copyFailed": "Could not copy the link."
   },
   "PublicEvent": {
     "free": "Free",
@@ -5402,7 +5407,7 @@
     "stay": "Stay",
     "leave": "Leave",
     "roster": "Roster",
-    "rosterTitle": "Roster",
+    "rosterTitle": "Guests",
     "rosterName": "Name",
     "rosterResponse": "Response",
     "rosterSeat": "Seat",
@@ -5449,7 +5454,8 @@
         "failed": "The image could not be uploaded. Try again.",
         "scan": "The image failed the safety check. Choose another.",
         "stale": "This event changed since you opened it. Reload, then try again."
-      }
+      },
+      "choose": "Choose a picture"
     },
     "month": "Month",
     "week": "Week",
@@ -5528,7 +5534,8 @@
       "publish": "Publish all dates",
       "madeNotice": "{count, plural, one {# more date added.} other {# more dates added.}}",
       "cancelled": "{count, plural, one {# date cancelled.} other {# dates cancelled.}}"
-    }
+    },
+    "rosterBack": "Back to the event"
   },
   "SocialPublish": {
     "nav": {
@@ -10700,7 +10707,8 @@
         "failed": "The image could not be uploaded. Try again.",
         "scan": "The image failed the safety check. Choose another.",
         "stale": "This draft changed somewhere else. Reload, then try again."
-      }
+      },
+      "choose": "Choose a picture"
     },
     "discardNamed": "Discard: {name}",
     "discardTitle": "Discard this draft?",
@@ -11308,7 +11316,8 @@
         "failed": "The image could not be uploaded. Try again.",
         "scan": "The image failed the safety check. Choose another.",
         "stale": "This page changed since you opened it. Reload, then try again."
-      }
+      },
+      "choose": "Choose a picture"
     },
     "inbox": {
       "title": "Messages",
@@ -11483,7 +11492,8 @@
         "scan": "The image failed the safety check. Choose another.",
         "stale": "This page changed since you opened it. Reload, then try again."
       },
-      "bannerLabel": "Cover image"
+      "bannerLabel": "Cover image",
+      "choose": "Choose a picture"
     },
     "tabsEditor": {
       "heading": "Tabs",
@@ -15102,7 +15112,8 @@
         "failed": "The image could not be uploaded. Try again.",
         "scan": "The image failed the safety check. Choose another.",
         "stale": "This page changed somewhere else. Reload, then try again."
-      }
+      },
+      "choose": "Choose a picture"
     }
   },
   "NewsletterLink": {
@@ -17931,7 +17942,8 @@
     "goingOf": "{hasCapacity, select, yes {{going} going of {capacity} places} other {{going} going}}",
     "follow": "Follow",
     "following": "Following",
-    "followFailed": "That did not save. Try again."
+    "followFailed": "That did not save. Try again.",
+    "copyFailed": "Could not copy the link."
   },
   "PublicGive": {
     "title": "Give",

@@ -240,7 +240,7 @@ test("events: owner form and roster, member list, calendar and detail with RSVP,
       await audit(owner, "owner-list");
       await owner.goto(`/workspaces/${tenant}/events/${mainId}`);
       await owner.getByRole("link", { name: "Guests" }).click();
-      const table = owner.getByRole("table", { name: "Roster" });
+      const table = owner.getByRole("table", { name: "Guests" });
       await expect(table.getByRole("cell", { name: "Andrew Member" })).toBeVisible();
       await expect(table.getByRole("cell", { name: "Rebecca Member" })).toBeVisible();
       await expect(table.getByText("Going", { exact: true })).toBeVisible();

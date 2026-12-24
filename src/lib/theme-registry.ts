@@ -3166,3 +3166,6 @@ export const mailAvatarInk = "#ffffff";
 export const mailStarColor = "#f59e0b";
 /** Email file tiles: solid, white letters. */
 export const mailFileColors = { PDF: "#dc2626", XLS: "#047857", DOC: "#1d4ed8", PPT: "#c2410c", IMG: "#6d28d9", ZIP: "#92400e", OTHER: "#475569" } as const;
+
+/** The founder's option A drawing for a guest list (docs/design/reference/drawings): its own colours in every theme; only the tile's strength follows Day/Night. */
+export const GUEST_LIST_DRAWING = { tile: "#ea580c", card: "#ffffff", line: "#e2e8f0", bar: "#94a3b8", tick: "#059669", face: "#ffffff", people: ["#2563eb", "#059669", "#7c3aed"], shadow: "#0f172a" } as const;
