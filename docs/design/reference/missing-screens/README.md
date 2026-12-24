@@ -6,6 +6,7 @@ Drawings (sample data, phone, `?theme=dark` for dark):
 
 - `screens-1.html?s=` `team`, `add`, `person` (a project's team), `edit` (a project's details), `answers`, `answer` (form answers), `shift`, `cancel` (cancel a volunteer shift)
 - `screens-2.html?s=` `reports`, `report` (reported private messages), `show` (event in communities), `cancelled` (public page of a cancelled event), `join` (online event), `unsub`, `done` (stop newsletter emails), `requests`, `request` (privacy requests)
+- `screens-3.html?s=` `event` (my registration with the check-in code), `wait` (waiting list on a public event), `lists`, `list`, `board` (task lists and the board), `approve` (send a social post for approval), `pledges`, `givers`, `notif` (personal notifications), `blocked`, `devices`
 
 Rules the drawings do not show:
 
@@ -16,6 +17,10 @@ Rules the drawings do not show:
 - "Subscribe again" goes through the normal sign-up and confirmation. The link never shows the full email address (`m•••@example.org`).
 - A reported private message shows only what the evidence function returns; opening it is logged, as today.
 - Making an audience from People for ads (B19) and answering an event without an account (C4) wait for a founder decision.
+- Pledges and givers: owners, admins and whoever may read givers today; amounts per currency are never added together; every read is logged as today.
+- Notifications: show a switch only for a kind the database can really mute.
+- Blocked people are shown by the name they use in that community, to the person who blocked them only.
+- A device shows a browser and system name in plain words, never an address on the internet.
 
 ## Findings
 
