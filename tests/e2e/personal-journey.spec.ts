@@ -106,7 +106,7 @@ for (const [size, width, height] of [["390", 390, 844], ["1440", 1440, 900]] as 
     // Join the free course. The church page does not list courses yet, so the person arrives by the course's own link.
     await person.goto(`/courses/${slug}`);
     await hydrated(person);
-    await person.getByRole("button", { name: "Enrol for free" }).filter({ visible: true }).first().click();
+    await person.getByRole("button", { name: "Start for free" }).filter({ visible: true }).first().click();
     await person.waitForURL(`**/courses/${slug}/learn`);
     await hydrated(person);
     if (wide) {

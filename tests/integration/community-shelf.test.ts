@@ -186,7 +186,7 @@ it("orders a shelf and keeps one featured item per community and shelf", async (
   await expect(withUser(f.db, member, (tx) => tx.update(communityProductLinks).set({ featured: true }).returning())).resolves.toEqual([]);
 });
 
-it("shows sale and regular prices on member and staff cards", async () => {
+it("shows sale and regular prices on staff cards, and no amount on a member's", async () => {
   const now = Date.now();
   const id = (await createCatalogItem(f.db, owner, tenant, courseInput("priced-course", "Priced course"))).id;
   await publish(owner, tenant, id);
@@ -196,11 +196,12 @@ it("shows sale and regular prices on member and staff cards", async () => {
   const staffCard = async () => (await listCatalog(f.db, owner, tenant, null)).find(item => item.id === id);
   const viewerCard = async () => (await listCatalog(f.db, viewer, tenant, null)).find(item => item.id === id);
   const memberCard = async () => (await communityShelf(f.db, member, "quiet-circle", "course"))?.items.find(item => item.id === id);
-  for (const read of [staffCard, viewerCard, memberCard]) {
+  for (const read of [staffCard, viewerCard]) {
     expect(await read()).toMatchObject({ paid: true, priceLabel: "$19", price: { cents: 1900, oldCents: 2900 } });
   }
+  expect(await memberCard()).toMatchObject({ paid: true, priceLabel: "", price: null });
   await f.admin.query("update catalog_landings set sale_starts_at = now() - interval '2 days', sale_ends_at = now() - interval '1 day' where item_id = $1", [id]);
-  for (const read of [staffCard, viewerCard, memberCard]) {
+  for (const read of [staffCard, viewerCard]) {
     expect(await read()).toMatchObject({ paid: true, priceLabel: "$29", price: { cents: 2900, oldCents: null } });
   }
 });
@@ -236,10 +237,10 @@ it("prices a whole shelf in one call with the same rule as the item metadata", a
   const outsiderPrices = await batch(outsider, quiet);
   expect(Object.keys(outsiderPrices)).toEqual([priced[0]]);
   expect(await single(outsider)).toEqual(outsiderPrices);
-  // Another community's id never widens the answer, and the shelf itself reads the same prices.
+  // Another community's id never widens the answer, and the shelf says there is a price without the amount.
   expect(Object.keys(await batch(outsider, foreignCircle))).toEqual([]);
   const shelf = await communityShelf(f.db, member, "quiet-circle", "course");
-  for (const id of priced) expect(shelf?.items.find(item => item.id === id)).toMatchObject({ paid: true, price: { cents: 900, oldCents: 1500 } });
+  for (const id of priced) expect(shelf?.items.find(item => item.id === id)).toMatchObject({ paid: true, price: null, priceLabel: "" });
   // Empty and oversized lists answer nothing.
   await expect(withUser(f.db, member, async (tx) => (await tx.execute<{ prices: unknown }>(sql`
     select public.catalog_shelf_prices(${tenant}::uuid, ${quiet}::uuid, array[]::uuid[]) as prices`)).rows[0].prices)).resolves.toEqual({});

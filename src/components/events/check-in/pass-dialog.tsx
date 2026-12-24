@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useTakesPlace } from "@/components/reader-zone";
 import { QrCode } from "lucide-react";
 import QRCode from "qrcode";
 import { getCheckInPass } from "@/lib/event-checkin/client";
@@ -28,8 +29,8 @@ function PassCode({ token, label }: { token: string; label: string }) {
  * "My pass" on an event the member is going to: the signed pass from GET .../pass, read when the dialog opens and kept in memory only
  * (never stored on the device). Staff scan it at the door.
  */
-export function PassButton({ tenantId, eventId, title }: { tenantId: string; eventId: string; title: string }) {
-  const t = useTranslations("CheckIn"), format = useFormatter();
+export function PassButton({ tenantId, eventId, title, timeZone }: { tenantId: string; eventId: string; title: string; /** Where the event takes place. */ timeZone: string }) {
+  const t = useTranslations("CheckIn"), takesPlace = useTakesPlace();
   const [open, setOpen] = useState(false);
   const [pass, setPass] = useState<CheckInPass | null>(null);
   const [failure, setFailure] = useState<"offline" | "unavailable" | null>(null);
@@ -48,7 +49,7 @@ export function PassButton({ tenantId, eventId, title }: { tenantId: string; eve
       <DialogContent className="sm:max-w-sm" data-pass-dialog="">
         <DialogHeader>
           <DialogTitle>{t("passTitle")}</DialogTitle>
-          <DialogDescription className={pass ? undefined : "sr-only"}>{pass ? t("passValid", { time: format.dateTime(new Date(pass.expiresAt), { dateStyle: "medium", timeStyle: "short" }) }) : title}</DialogDescription>
+          <DialogDescription className={pass ? undefined : "sr-only"}>{pass ? t("passValid", { time: takesPlace(pass.expiresAt, timeZone) }) : title}</DialogDescription>
         </DialogHeader>
         {pass && <PassCode token={pass.token} label={t("passQr", { title })} />}
         {!pass && !failure && <Skeleton className="mx-auto aspect-square w-full max-w-72 rounded-xl" />}

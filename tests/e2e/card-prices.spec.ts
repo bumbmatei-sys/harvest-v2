@@ -5,14 +5,13 @@ import { expect as baseExpect, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
-// Founder decision 4 Dec: catalogue and shelf cards show the landing page's price in the item's currency ("49 lei", "€49", "Free"), and while a sale
+// Cards while paid selling is closed (23 Dec) show no amount. Before that, founder decision 4 Dec had them show the landing page's price in the item's currency ("49 lei", "€49", "Free"), and while a sale
 // runs the sale price, the struck-through original and "Sale ends 12 Dec". Members see it on the community Classroom and Products tabs.
 const expect = baseExpect.configure({ timeout: 20_000 });
 test.use({ actionTimeout: 30_000, reducedMotion: "reduce", viewport: { width: 1440, height: 1000 } });
 const shots = process.env.CARD_PRICE_SHOTS ?? "test-results/card-prices", stage = process.env.CARD_PRICE_STAGE ?? "after";
 const sizes = [[390, 844], [1440, 1000]] as const;
 const lesson = { title: "Welcome", published: true, body: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "You are here." }] }] } };
-const nbsp = / /g;
 
 async function check(page: Page, name: string) {
   for (const scheme of ["light", "dark"] as const) {
@@ -76,25 +75,21 @@ test("shelf cards show the landing price, the sale and its last day in the item'
   await member.goto(`/communities/${slug}/classroom`);
   const rows = member.getByRole("list", { name: "Classroom" }).getByRole("listitem");
   await expect(rows).toHaveCount(3);
-  const day = new Intl.DateTimeFormat("en", { day: "numeric", timeZone: "UTC" }).format(new Date(endsAt));
-  const month = new Intl.DateTimeFormat("en", { month: "short", timeZone: "UTC" }).format(new Date(endsAt));
   if (stage === "after") {
-    const sale = rows.filter({ hasText: "Romans together" }).locator("[data-slot=card-price]");
-    expect((await sale.innerText()).replace(nbsp, " ")).toContain("29 lei");
-    expect((await sale.locator("s").innerText()).replace(nbsp, " ")).toBe("49 lei");
-    await expect(sale).toContainText(`Sale ends ${day} ${month}`);
-    await expect(rows.filter({ hasText: "Leading prayer" }).locator("[data-slot=card-price]")).toHaveText("€49");
+    // Selling is closed: no card shows an amount or a sale; "Free" only where it is true.
+    for (const title of ["Romans together", "Leading prayer"]) await expect(rows.filter({ hasText: title }).locator("[data-slot=card-price]")).toHaveText("Not open yet");
     await expect(rows.filter({ hasText: "Foundations" }).locator("[data-slot=card-price]")).toHaveText("Free");
-    // The landing page shows the same amounts.
+    // The course page shows no price and no buy button while selling is off (founder's course page drawing); it says so in one line.
     await member.goto(`/courses/romans-together-${stamp}`);
-    await expect(member.locator("[data-slot=landing-buy-box]")).toContainText(/29\s+lei/);
+    await expect(member.getByRole("note").filter({ visible: true })).toHaveText("Paid courses are not open yet.");
+    await expect(member.locator("[data-course-page]")).not.toContainText("lei");
     await member.goto(`/communities/${slug}/classroom`);
   }
   await check(member, "classroom");
   await member.goto(`/communities/${slug}/products`);
   const tile = member.getByRole("list", { name: "Products" }).getByRole("listitem");
   await expect(tile).toHaveCount(1);
-  if (stage === "after") expect((await tile.locator("[data-slot=card-price]").innerText()).replace(nbsp, " ")).toBe("15 lei");
+  if (stage === "after") await expect(tile.locator("[data-slot=card-price]")).toHaveText("Not open yet");
   await check(member, "products");
   expect(errors).toEqual([]);
 });

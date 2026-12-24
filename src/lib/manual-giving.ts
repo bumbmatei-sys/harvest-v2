@@ -57,7 +57,7 @@ export type ReceiptMinistry = {
   name: string;
   address: { address1: string | null; address2: string | null; city: string | null; region: string | null; postalCode: string | null; country: string | null } | null;
 };
-export type GiftReceipt = { ministry: ReceiptMinistry; message: string; footer: string; number: string; donorName: string | null; gift: GivingEntry };
+export type GiftReceipt = { ministry: ReceiptMinistry; message: string; footer: string; number: string; donorName: string | null; /** The donor's People record, when the gift names one. */ donorId?: string | null; gift: GivingEntry };
 export type GivingStatement = {
   ministry: ReceiptMinistry; message: string; footer: string; year: number; donorName: string;
   statements: { number: string; currency: string; amountCents: string; entries: GivingEntry[] }[];

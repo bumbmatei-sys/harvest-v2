@@ -2,11 +2,12 @@
 "use client";
 import Link from "next/link";
 import { useFormatter, useNow, useTranslations } from "next-intl";
-import { CheckCheck, ChevronRight } from "lucide-react";
+import { Bell, CheckCheck, ChevronRight, X } from "lucide-react";
+import { EmptyState } from "@/components/empty-state";
 import { AppTile, type DockApp } from "@/components/phone-nav/app-dock";
 import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
 
 export type NotificationRow = {
@@ -35,7 +36,7 @@ export function NotificationDays({ rows, onPick }: { rows: readonly Notification
             <AppTile app={row} className="size-[37px] rounded-[11px]" />
             <span className="min-w-0 flex-1">
               <span className={row.unread ? "line-clamp-2 text-sm font-semibold leading-snug" : "line-clamp-2 text-sm leading-snug"}>{row.title}</span>
-              <span className="mt-0.5 flex min-w-0 gap-1 text-xs text-muted-foreground"><span className="truncate">{row.detail}</span><span className="shrink-0 whitespace-nowrap before:me-1 before:content-['·']" suppressHydrationWarning>{when(row.createdAt)}</span></span>
+              <span className="mt-0.5 flex min-w-0 flex-wrap gap-x-1 text-xs text-muted-foreground"><span className="break-words">{row.detail}</span><span className="shrink-0 whitespace-nowrap before:me-1 before:content-['·']" suppressHydrationWarning>{when(row.createdAt)}</span></span>
             </span>
             {row.unread && <span data-unread-dot="" className="size-[7px] shrink-0 rounded-full bg-[var(--hv-blue)]"><span className="sr-only">{t("unread")}</span></span>}
             <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
@@ -67,22 +68,26 @@ export function NotificationSheet({ open, onOpenChange, rows, unread, onMarkAll,
       </div>
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
       {onRetry && <Button type="button" variant="outline" className="mt-2 min-h-11 w-fit shrink-0" onClick={onRetry}>{t("retry")}</Button>}
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto pb-[calc(16px+env(safe-area-inset-bottom))] lg:pb-0">
         {top}
-        {rows && rows.length === 0 && <p className="py-8 text-center text-sm text-muted-foreground" data-notifications-empty="">{empty}</p>}
+        {rows && rows.length === 0 && <div data-notifications-empty=""><EmptyState icon={Bell} illustration="emptyList" size="compact" headingLevel={2} title={empty} /></div>}
         <NotificationDays rows={rows ?? []} onPick={() => onOpenChange(false)} />
       </div>
   </>;
   // From 1024px the list is scanned beside the page, so it is a full-height panel from the right over an undimmed page: a recorded exception to
   // "sheets are centred dialogs from 1024px" (orchestrator, 23 Dec 2026). Esc and a click outside close it.
   if (!narrow) return <Sheet open={open} onOpenChange={onOpenChange}>
-    <SheetContent side="right" aria-describedby={undefined} overlayClassName="bg-transparent" className="w-[420px] gap-2 px-5 pt-4 pb-4 sm:max-w-[420px]" data-phone-notifications-page="">
-      <SheetTitle className="flex min-h-11 items-center text-base">{t("title")}</SheetTitle>
+    <SheetContent side="right" showCloseButton={false} aria-describedby={undefined} overlayClassName="bg-transparent" className="w-[420px] gap-2 px-5 pt-4 pb-4 sm:max-w-[420px]" data-phone-notifications-page="">
+      {/* The close button is in the title's row, so the two line up. */}
+      <div className="flex min-h-11 shrink-0 items-center justify-between gap-2">
+        <SheetTitle className="text-base">{t("title")}</SheetTitle>
+        <SheetClose asChild><Button type="button" variant="ghost" size="icon" className="-me-2 size-11" aria-label={t("close")}><X aria-hidden="true" className="size-5" /></Button></SheetClose>
+      </div>
       {body}
     </SheetContent>
   </Sheet>;
   return <PhoneSheet open={open} onOpenChange={onOpenChange}>
-    <PhoneSheetContent title={t("title")} closeLabel={t("close")} className="h-[80dvh]" data-phone-notifications-page="">
+    <PhoneSheetContent title={t("title")} closeLabel={t("close")} className="h-[80dvh] pb-0" data-phone-notifications-page="">
       {body}
     </PhoneSheetContent>
   </PhoneSheet>;

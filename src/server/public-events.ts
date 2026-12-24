@@ -95,7 +95,7 @@ export async function rsvpPublicEvent(db: Database, user: string, handle: string
   return { outcome: answered ? "ok" as const : "full" as const, rsvp: state, answered, full, here: here.outcome };
 }
 
-/** A signed-in visitor's own answers to the listed dates of a repeating event, so they are told before an answer for all dates replaces one. */
+/** A signed-in visitor's own answers: a single event's one, or those on a series' listed dates, so they are told before an answer for all dates replaces one. */
 export async function publicAnswers(db: Database, user: string, handle: string, slug: string): Promise<{ slug: string; state: string }[]> {
   if (!eventsEnabled() || handleProblem(handle) !== null) throw missing();
   return withUser(db, user, async (tx) => (await tx.execute<{ answers: { slug: string; state: string }[] }>(sql`select public.event_public_answers(${handle}, ${slug}) as answers`)).rows[0].answers);

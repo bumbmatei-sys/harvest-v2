@@ -19,10 +19,28 @@ const range = {
 };
 export const cursorInput = z.string().min(1).max(4096).refine(value => value.isWellFormed() && !/[\u0000-\u001f\u007f]/.test(value));
 const page = { cursor: cursorInput.optional(), limit: z.number().int().min(1).max(100).optional() };
-export const mailContent = z.strictObject({
-  to: z.array(z.email().max(254)).max(20), subject: text(500), body: text(20_000),
-});
-const sendContent = mailContent.extend({ messageRef: ref.optional() }).refine(value => value.body.trim() && (value.messageRef || (value.to.length > 0 && value.subject.trim())));
+const recipients = z.array(z.email().max(254)).max(20);
+/** At most this much base64 across the files added from the device. */
+export const maxAttachmentData = 3_500_000;
+/** A file of a message being written: one kept from the message being forwarded, or one added from the device and passed straight to the mailbox. */
+const attachment = z.union([
+  z.strictObject({ sourceRef: ref }),
+  z.strictObject({ name: text(200).min(1), mimeType: z.string().max(150).regex(/^[\w.+-]+\/[\w.+-]+$/), data: z.base64().max(maxAttachmentData) }),
+]);
+const mailShape = {
+  to: recipients, subject: text(500), body: text(20_000), cc: recipients.optional(), bcc: recipients.optional(),
+  /** The writing toolbar's document. When present the mailbox side rebuilds text and HTML from it (allow-listed, `sanitizeRichText`). */
+  doc: z.unknown().optional(),
+  /** Which message of the mailbox this answers or passes on. */
+  mode: z.enum(["reply", "replyAll", "forward"]).optional(), messageRef: ref.optional(),
+  attachments: z.array(attachment).max(10).optional(),
+};
+const attachmentsFit = (value: { attachments?: z.infer<typeof attachment>[] }) =>
+  (value.attachments ?? []).reduce((total, item) => total + ("data" in item ? item.data.length : 0), 0) <= maxAttachmentData;
+export const mailContent = z.strictObject(mailShape).refine(attachmentsFit);
+/** `sendAt` in the near future is the undo window: the mailbox holds the message until then and can still take it back. */
+const sendContent = z.strictObject({ ...mailShape, sendAt: dateTime.optional() }).refine(attachmentsFit)
+  .refine(value => (value.body.trim() || value.doc || value.attachments?.length || value.mode === "forward") && (value.messageRef || (value.to.length > 0 && value.subject.trim())));
 const plainDate = z.iso.date();
 const zoneName = z.string().min(1).max(100).refine(value => { try { new Intl.DateTimeFormat("en", { timeZone: value }); return true; } catch { return false; } });
 /** A single event (no recurrence). An all-day event uses plain dates with an exclusive end; a timed one uses instants. Attendees are accepted by the schema but refused by the server in version 1. */
@@ -36,7 +54,9 @@ const event = z.strictObject({
 });
 
 export const providerOperations = {
-  threads: z.strictObject({ ...page, folderRef: ref.optional(), search: text(300).min(1).optional() }),
+  threads: z.strictObject({ ...page, folderRef: ref.optional(), search: text(300).min(1).optional(), unread: z.boolean().optional(), starred: z.boolean().optional(), files: z.boolean().optional() }),
+  updateThread: z.strictObject({ threadRef: ref, unread: z.boolean().optional(), starred: z.boolean().optional(), folderRef: z.enum(["inbox", "archive", "trash", "spam"]).optional() })
+    .refine(value => value.unread !== undefined || value.starred !== undefined || value.folderRef !== undefined),
   thread: z.strictObject({ threadRef: ref }),
   folders: z.strictObject({}),
   labels: z.strictObject({}),
@@ -79,13 +99,14 @@ export const officeActions = {
   contactReferences: z.strictObject({ contactId: z.uuid() }),
   removeReference: z.strictObject({ contactId: z.uuid(), itemRef: ref }),
   reviewMail: z.strictObject({ content: sendContent }),
+  cancelSend: z.strictObject({ scheduledRef: ref }),
   sendMail: z.strictObject({ content: sendContent, reviewToken: z.uuid() }),
 };
 export type OfficeAction = keyof typeof officeActions;
 export type OfficeRequest = { [K in OfficeAction]: { action: K; input: z.infer<(typeof officeActions)[K]>; connectionId?: string } }[OfficeAction];
 
 export const operationKind: Record<Operation, ConnectionKind> = {
-  threads: "mail", thread: "mail", folders: "mail", labels: "mail", drafts: "mail", draft: "mail",
+  threads: "mail", thread: "mail", updateThread: "mail", folders: "mail", labels: "mail", drafts: "mail", draft: "mail",
   createDraft: "mail", updateDraft: "mail", deleteDraft: "mail",
   calendars: "calendar", events: "calendar", event: "calendar", freeBusy: "calendar", availability: "calendar",
   createEvent: "calendar", updateEvent: "calendar", deleteEvent: "calendar",
@@ -113,7 +134,12 @@ export interface OfficeProvider {
   perform(credential: Credential, account: OfficeAccount, request: ProviderRequest): Promise<OfficeResult>;
 }
 
-export type ThreadDetail = { ref: string; subject: string; messages: { ref: string; subject: string; body: string; from: string; to: string[]; date?: string; bodyUnavailable?: boolean }[] };
+export type MailFile = { ref: string; name: string; mimeType: string; size: number };
+/** `html` is only ever the rebuilt, safe form (`safeMailHtml`); a provider must never return the original. */
+export type ThreadMessage = { ref: string; subject: string; body: string; from: string; fromName?: string; to: string[]; cc?: string[]; date?: string; html?: string; remoteImages?: boolean;
+  attachments?: MailFile[]; bodyUnavailable?: boolean };
+/** `self` is the mailbox's own address, where the provider gives it, so Reply all can leave it out. */
+export type ThreadDetail = { ref: string; self?: string; subject: string; unread?: boolean; starred?: boolean; messages: ThreadMessage[] };
 export type EventDetail = { ref: string; calendarRef: string; version?: string; timezone?: string; title: string; description?: string; start: string; end: string; allDay?: boolean; attendees: string[]; meetingLink: string | null; meetingKind?: "meet" | "teams" };
 export type FileDetail = { ref: string; name: string; kind: "file" | "folder"; parentRef: string | null; mimeType: string | null; size: number | null; webUrl: string | null; modifiedAt?: string | null };
 /** A provider export of one file: documents as HTML, spreadsheets as CSV. */

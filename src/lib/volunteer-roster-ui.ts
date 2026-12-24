@@ -2,7 +2,7 @@
 import { fromLocalInput, toLocalInput } from "./event-view";
 
 export type RosterRole = { id: string; name: string; description: string; department: string | null; archived: boolean; campaignId?: string | null };
-export type RosterSlot = { id: string; roleId: string; eventId: string | null; title: string; serviceDate: string; startsAt: string; endsAt: string; needed: number; open: boolean; filled: number };
+export type RosterSlot = { id: string; roleId: string; eventId: string | null; /** A service's shift: its name, team and time belong to the service. */ serviceId?: string | null; title: string; serviceDate: string; startsAt: string; endsAt: string; needed: number; open: boolean; filled: number };
 export type RosterAssignment = { id: string; slotId: string; roleId: string; userId: string | null; volunteerId: string | null };
 export type RosterRequest = { id: string; slotId: string; userId: string; replacementUserId: string | null; kind: "swap" | "decline"; state: "pending" | "approved" | "rejected" | "cancelled" | "declined"; replacementAcceptedAt: string | null; createdAt: string };
 export type RosterAvailability = { userId: string; unavailableDate: string };

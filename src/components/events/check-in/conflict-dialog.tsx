@@ -1,7 +1,8 @@
 /** Derived from Shadcn UI Kit item dashboard-modal10 (premium), registry retrieved 2026-12-09, approved 2026-12-09 (check-in "Which version to keep?"). Kit layout; local changes: docs/ui-sources.md. */
 "use client";
 import * as React from "react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useMoment } from "@/components/reader-zone";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -26,11 +27,11 @@ import type { PendingConflict } from "./use-check-in";
 /** Rendered with key = the conflict's action id, so the choice starts at Keep mine for each conflict.
  * Keep mine (send my action again on top of the current version) or keep the current one (drop mine). Later closes and asks again next time. */
 export function ConflictDialog({ conflict, open, onLater, onResolve }: { conflict: PendingConflict | null; open: boolean; onLater: () => void; onResolve: (choice: "mine" | "current") => Promise<void> }) {
-  const t = useTranslations("CheckIn"), format = useFormatter();
+  const t = useTranslations("CheckIn"), moment = useMoment();
   const [choice, setChoice] = React.useState<"mine" | "current">("mine");
   const [busy, setBusy] = React.useState(false);
   if (!conflict) return null;
-  const time = (iso: string | null) => (iso ? format.dateTime(new Date(iso), { hour: "numeric", minute: "2-digit" }) : null);
+  const time = (iso: string | null) => (iso ? moment(new Date(iso), { hour: "numeric", minute: "2-digit" }) : null);
   const mineChecked = conflict.entry.action === "check_in";
   const options = [
     { id: "mine" as const, title: t("keepMine"), checked: mineChecked, at: time(conflict.entry.occurredAt) },

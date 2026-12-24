@@ -26,6 +26,8 @@ export type OfficeDeps = {
   review: OfficeMailReview;
   /** Injected by unit and integration tests only. The HTTP gate never supplies a sender. */
   testDelivery?: true;
+  /** Set by the route gate in local development only (`next dev`): sending goes into the in-memory demo mailbox, never anywhere else. Production, staging and every production build leave it off. */
+  demoOutbox?: true;
   /** Set by the non-production route gate only. Calendar writes also need the synthetic provider and a non-production environment. */
   calendarWrites?: true;
   /** Set by the non-production route gate only: Docs import may export from the synthetic provider. */
@@ -73,7 +75,7 @@ function connectionView(row: Connection, deps: OfficeDeps) {
         ? (calendarWriteActions.includes(action) && !calendarWritesOn(deps) ? "disabled" : "available")
         : "unavailable",
     ]))},
-    ...(row.kind === "mail" && { send: "disabled" }),
+    ...(row.kind === "mail" && { send: (deps.testDelivery || deps.demoOutbox) && deps.provider.id === "fake" ? "available" : "disabled" }),
   };
 }
 

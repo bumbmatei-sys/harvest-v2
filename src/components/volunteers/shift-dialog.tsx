@@ -16,6 +16,8 @@ export function ShiftDialog({ open, onOpenChange, slot, roles, day, timeZone, ac
 }) {
   const t = useTranslations("Volunteers");
   const fresh = () => slot ? shiftDraft(slot, timeZone) : blankShift(roles[0]?.id ?? "", day);
+  // A service's shift takes its name, team and time from the service; only the places are set here.
+  const ofService = Boolean(slot?.serviceId);
   const [draft, setDraft] = useState<ShiftDraft>(fresh), [shown, setShown] = useState<ShiftIssue[]>([]), [busy, setBusy] = useState(false);
   const set = (patch: Partial<ShiftDraft>) => { setDraft((current) => ({ ...current, ...patch })); setShown([]); };
   const issue = (...keys: ShiftIssue[]) => keys.find((key) => shown.includes(key));
@@ -27,7 +29,7 @@ export function ShiftDialog({ open, onOpenChange, slot, roles, day, timeZone, ac
     const body = shiftBody(draft, timeZone);
     if (!body) { setShown(shiftIssues(draft, timeZone)); return; }
     setBusy(true);
-    const ok = await act(body);
+    const ok = await act(ofService ? { action: "places", slotId: slot!.id, needed: body.needed } : body);
     setBusy(false);
     if (ok) close(false);
   }
@@ -36,15 +38,15 @@ export function ShiftDialog({ open, onOpenChange, slot, roles, day, timeZone, ac
   const part = (value: string) => { const [date = "", time = ""] = value.split("T"); return { date, time }; };
   const starts = part(draft.startsAt), ends = part(draft.endsAt);
   const when = (id: "start" | "end", label: string, timeLabel: string, value: { date: string; time: string }, invalid: boolean, change: (next: { date: string; time: string }) => void) => <div className="grid grid-cols-2 gap-[10px]">
-    <QuickField id={`shift-${id}`} label={label}><DatePicker id={`shift-${id}`} required value={value.date} onChange={(date) => change({ ...value, date })} /></QuickField>
-    <QuickField id={`shift-${id}-time`} label={timeLabel}><Input id={`shift-${id}-time`} type="time" value={value.time} aria-invalid={invalid ? true : undefined} onChange={(event) => change({ ...value, time: event.target.value })} /></QuickField>
+    <QuickField id={`shift-${id}`} label={label}><DatePicker id={`shift-${id}`} required disabled={ofService} value={value.date} onChange={(date) => change({ ...value, date })} /></QuickField>
+    <QuickField id={`shift-${id}-time`} label={timeLabel}><Input id={`shift-${id}-time`} type="time" disabled={ofService} value={value.time} aria-invalid={invalid ? true : undefined} onChange={(event) => change({ ...value, time: event.target.value })} /></QuickField>
   </div>;
 
   if (!open) return null;
   return <QuickSheet formId="shift" title={slot ? t("form.editTitle") : t("form.newTitle")} submitLabel={t("form.save")} busyLabel={t("form.saving")} busy={busy} submitDisabled={!options.length} error="" onClose={() => close(false)} onSubmit={() => void save()}>
     <div className="flex flex-col gap-[15px]" data-shift-dialog="">
-      <QuickField id="shift-title" label={t("form.title")}><Input id="shift-title" maxLength={120} value={draft.title} aria-invalid={issue("title") ? true : undefined} onChange={(event) => set({ title: event.target.value })} />{error(issue("title"))}</QuickField>
-      <QuickField id="shift-role" label={t("form.role")}><NativeSelect id="shift-role" className="w-full" value={draft.roleId} aria-invalid={issue("role") ? true : undefined} onChange={(event) => set({ roleId: event.target.value })}>
+      <QuickField id="shift-title" label={t("form.title")}><Input id="shift-title" maxLength={120} disabled={ofService} value={draft.title} aria-invalid={issue("title") ? true : undefined} onChange={(event) => set({ title: event.target.value })} />{error(issue("title"))}</QuickField>
+      <QuickField id="shift-role" label={t("form.role")}><NativeSelect id="shift-role" className="w-full" disabled={ofService} value={draft.roleId} aria-invalid={issue("role") ? true : undefined} onChange={(event) => set({ roleId: event.target.value })}>
         {!options.length && <NativeSelectOption value="">{t("form.noRoles")}</NativeSelectOption>}
         {options.map((role) => <NativeSelectOption key={role.id} value={role.id}>{role.name}</NativeSelectOption>)}
       </NativeSelect>{error(issue("role"))}</QuickField>

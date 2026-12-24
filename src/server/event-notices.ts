@@ -1,8 +1,11 @@
 import "server-only";
-import { and, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Database } from "../db/client";
 import { eventNotices } from "../db/schema";
 import type { FeedItem } from "../lib/notification-feed";
+import { personalNoticeCommunities } from "../lib/personal-home";
+import { joinedCommunities } from "./community-joining";
+import { communityLiveEnabled } from "./community-live";
 import { listMyEvents } from "./my-events";
 import { withUser } from "./tenancy";
 
@@ -12,12 +15,24 @@ import { withUser } from "./tenancy";
  */
 export async function eventFeed(db: Database, userId: string): Promise<(FeedItem & { tenantId: string })[]> {
   const rows = await withUser(db, userId, (tx) => tx.select().from(eventNotices).where(eq(eventNotices.recipientUserId, userId)).orderBy(desc(eventNotices.createdAt)).limit(50));
-  if (!rows.length) return [];
+  const reminders = await liveReminderFeed(db, userId);
+  if (!rows.some((row) => row.eventId)) return reminders;
   const mine = await listMyEvents(db, userId) ?? [];
-  return rows.flatMap((row) => {
+  return [...reminders, ...rows.flatMap((row) => {
     const event = mine.find((item) => item.tenantId === row.tenantId && item.eventId === row.eventId);
     return event ? [{ source: "event" as const, id: row.id, kind: "event_changed", subject: event.title, actorName: null, createdAt: row.createdAt.toISOString(), unread: !row.readAt, href: "/account/events", tenantId: row.tenantId }] : [];
-  });
+  })];
+}
+
+/** "Starting soon" for livestreams in the person's communities (0327): written when due, on this read, and only while the start still holds. */
+async function liveReminderFeed(db: Database, userId: string): Promise<(FeedItem & { tenantId: string })[]> {
+  if (!communityLiveEnabled()) return [];
+  const slugs = (await joinedCommunities(db, userId)).slice(0, personalNoticeCommunities).map((community) => community.slug);
+  if (!slugs.length) return [];
+  const { rows: [{ items }] } = await withUser(db, userId, (tx) => tx.execute<{ items: { id: string; tenantId: string; slug: string; eventId: string; title: string; createdAt: string; readAt: string | null }[] }>(
+    sql`select public.community_live_reminders(array[${sql.join(slugs.map((slug) => sql`${slug}`), sql`, `)}]::text[]) as items`));
+  return items.map((item) => ({ source: "event" as const, id: item.id, kind: "live_reminder", subject: item.title, actorName: null, createdAt: new Date(item.createdAt).toISOString(),
+    unread: !item.readAt, href: `/communities/${item.slug}/live?event=${item.eventId}`, tenantId: item.tenantId }));
 }
 
 export async function readEventNotices(db: Database, userId: string, ids: string[] | "all") {

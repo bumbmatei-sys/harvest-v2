@@ -3,7 +3,9 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useUnifiedMenu } from "@/components/phone-nav/unified-menu";
+import { useMoment } from "@/components/reader-zone";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { DndContext, DragOverlay, KeyboardSensor, PointerSensor, TouchSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
@@ -82,7 +84,7 @@ function CrumbDrop({ id, children }: { id: string; children: React.ReactNode }) 
 export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorites, scope = null, driveImport = false }: { tenantId: string; list: DocsList; folderId: string | null; q: string; status: Status; sort: "updated" | "title"; favorites: boolean; /** The phone's Created by me, Shared with me and Private chips. */ scope?: DocScope | null;
   /** The person has their own connected drive (and the Office gate is open): offer Import from drive. */
   driveImport?: boolean }) {
-  const t = useTranslations("Docs"), format = useFormatter(), router = useRouter(), request = useRequest(), unifiedPhone = useUnifiedPhone();
+  const t = useTranslations("Docs"), moment = useMoment(), router = useRouter(), request = useRequest(), unifiedPhone = useUnifiedPhone(), menu = useUnifiedMenu();
   const notifications = useDocsNotifications(tenantId), [notificationsOpen, setNotificationsOpen] = useState(false);
   const [search, setSearch] = useState(q), [dialog, setDialog] = useState<DialogState>(null), [error, setError] = useState(""), [dragging, setDragging] = useState<DocRow | null>(null);
   const canWrite = list.role === "owner" || list.role === "admin" || list.role === "member", manager = list.role === "owner" || list.role === "admin";
@@ -154,7 +156,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
         <span className="min-w-0">{inTrash ? <span className="block truncate font-medium">{name}</span> : <Link href={docHref(tenantId, doc.id)} className="flex min-h-11 min-w-0 items-center truncate font-medium hover:underline lg:min-h-9" data-testid="doc-link">{name}</Link>}
           {where && <span className="block truncate text-xs text-muted-foreground" data-testid="doc-path">{where}</span>}</span></div>,
       owner: <span className="text-muted-foreground">{doc.ownerName}</span>,
-      updated: <time dateTime={doc.updatedAt} className="whitespace-nowrap text-muted-foreground">{format.dateTime(new Date(doc.updatedAt), { dateStyle: "medium", timeStyle: "short" })}</time>,
+      updated: <time dateTime={doc.updatedAt} className="whitespace-nowrap text-muted-foreground">{moment(new Date(doc.updatedAt), { dateStyle: "medium", timeStyle: "short" })}</time>,
       actions: <div className="flex items-center justify-end gap-1">
         {!inTrash && <Button type="button" variant="ghost" size="icon" className="size-11 lg:size-8" aria-pressed={doc.favorite} aria-label={doc.favorite ? t("unfavorite", { name }) : t("favorite", { name })}
           onClick={() => void call(doc.favorite ? "DELETE" : "PUT", `/${doc.id}/favorite`)}><Star className={cn("size-4", doc.favorite && "fill-current text-warning")} aria-hidden="true" /></Button>}
@@ -196,7 +198,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
       </header>
       <div {...phoneListFlat} className="hidden phone-list:block" data-density="compact">
         <div {...phoneListSlot("lead")}><InputGroup className="w-full min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
-          <InputGroupInput type="search" className="min-h-11" aria-label={t("search")} placeholder={unifiedPhone ? t("phoneSearch") : t("search")} value={search} onChange={(e) => setSearch(e.target.value)} /></InputGroup></div>
+          <InputGroupInput type="search" className="min-h-11" aria-label={t("search")} placeholder={menu ? t("phoneSearch") : t("search")} value={search} onChange={(e) => setSearch(e.target.value)} /></InputGroup></div>
         <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
           <PhoneMoreSheet pin="docs" title={t("pageTitle")} label={t("moreActions")} actions={[
             ...tool.actions,
@@ -229,7 +231,7 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
             {driveImport && <button type="button" className={phoneSheetOption} onClick={() => { setNewSheet(false); setDriveOpen(true); }}><CloudDownload aria-hidden="true" />{t("driveImport.button")}</button>}
           </PhoneSheetContent></PhoneSheet>
         </div>
-        <div {...phoneListSlot("chips")}><ChipRow label={t("status")} labelHidden className="mx-0 px-0" chips={unifiedPhone ? phoneChips : ([["all", t("all")], ["starred", t("starred")], ["archived", t("statusArchived")], ["trash", t("statusTrash")]] as const).map(([id, label]) => ({
+        <div {...phoneListSlot("chips")}><ChipRow label={t("status")} labelHidden className="mx-0 px-0" chips={menu ? phoneChips : ([["all", t("all")], ["starred", t("starred")], ["archived", t("statusArchived")], ["trash", t("statusTrash")]] as const).map(([id, label]) => ({
           id, label, active: id === "all" ? status === "active" && !favorites : id === "starred" ? favorites : status === id,
           onSelect: () => go({ ...view, favorites: id === "starred", status: id === "archived" || id === "trash" ? id : "active" }) }))} /></div>
         <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: list.docs.length })}</span></p>

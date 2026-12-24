@@ -1,5 +1,6 @@
 /** Derived from Shadcn UI Kit item dashboard-shell8 (premium), registry retrieved 2026-11-16, approved 2026-11-16 (Kit PR 2); its Quick Create button (nav-main) retrieved and approved 2026-12-04 for the desktop Create button. Local changes: docs/ui-sources.md. */
 "use client";
+import { UnifiedMenuProvider } from "@/components/phone-nav/unified-menu";
 import { DesktopSearch } from "@/components/shell/desktop-search";
 import { MinistryHeader } from "@/components/shell/ministry-header";
 import { RailFace, railEntry } from "@/components/shell/icon-rail";
@@ -493,6 +494,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
       </div>
       <SidebarRail />
     </Sidebar>
+    <UnifiedMenuProvider value={Boolean(unifiedPhone || plainPhone)}>
     <SidebarInset data-phone-shell={phoneShell ? (pills ? "list" : "page") : undefined} data-unified-phone={unifiedPhone || plainPhone ? "" : undefined} className="min-h-0 min-w-0 overflow-hidden lg:my-2 lg:mr-2 lg:rounded-xl lg:border">
       {/* With the phone menu on, below lg the header is the founder's prototype top bar: the account avatar (the profile menu), the open tab's
           section pills, the bell and a search button. No breadcrumb or sidebar trigger on the phone; desktop is unchanged (its own bell). */}
@@ -500,11 +502,14 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
         {phoneShell && !pills && <PhoneBackButton fallback={phone ? phone.section?.href ?? phone.tab?.href ?? `/workspaces/${selected}` : "/"} />}
         {phone && pills && !unifiedPhone && <div data-phone-account className="flex shrink-0 lg:hidden"><ShellAccountMenu phone email={email} name={displayName} workspaces={pictured} selected={selected} busy={busy} container={null} side="bottom" onSignOut={() => void signOut()} /></div>}
         {/* The prototype's one-row header (founder, 18 Dec 2026): the profile menu, the open destination as the title, the bell and search on the right; the section pills drop to their own plain row under it. */}
-        {phone && pills && unifiedPhone && workspace && selected && <PhoneHeaderRow home={compactActive === "home"} pages={compactPages.map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: page.id === "churchRequests" && openRequests ? t("navRequestsCount", { count: openRequests }) : t(page.label) }))} pageTitle={namedPage ? (namedPage.id === "discover" ? t("navYourListings") : namedPage.id.startsWith("volunteers") ? t("volunteers") : t(namedPage.label)) : undefined} title={compactPages.some((page) => page.id === "churchRequests" && page.active) ? t("navRequests") : pathname.endsWith("/browser") ? t("phoneApps.browser") : compactActive ? t(`phoneApps.${compactActive}` as never) : ""} ministryName={workspace.name} ministries={pictured} selected={selected} tenantId={workspace.tenantId} name={displayName} email={email} busy={busy} onSignOut={() => void signOut()} />}
+        {phone && pills && unifiedPhone && workspace && selected && <PhoneHeaderRow home={compactActive === "home"} pages={compactPages.map((page) => ({ id: page.id, href: page.href, icon: page.icon, active: page.active, label: page.id === "churchRequests" && openRequests ? t("navRequestsCount", { count: openRequests }) : t(page.label) }))} pageTitle={namedPage ? (namedPage.id === "discover" ? t("navYourListings") : namedPage.id.startsWith("volunteers") ? t("volunteers") : t(namedPage.label)) : undefined} title={compactPages.some((page) => page.id === "churchRequests" && page.active) ? t("navRequests") : pathname.endsWith("/crm/settings/pipelines") ? t("navStages") : pathname.endsWith("/crm/pipelines") ? t("navPipelines") : pathname.endsWith("/browser") ? t("phoneApps.browser") : compactActive ? t(`phoneApps.${compactActive}` as never) : ""} ministryName={workspace.name} ministries={pictured} selected={selected} tenantId={workspace.tenantId} name={displayName} email={email} busy={busy} onSignOut={() => void signOut()} />}
         <SidebarTrigger size="icon-responsive" className={cn("shrink-0", phoneShell && "max-lg:hidden")} />
         <Breadcrumb className={cn("min-w-0", phoneShell && "max-lg:hidden")}><BreadcrumbList className="flex-nowrap text-[13px]">
           {workspace && <><BreadcrumbItem className="min-w-0"><BreadcrumbLink asChild className="truncate"><IntentLink href={homeHref}>{workspace.name}</IntentLink></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /></>}
-          {unified?.section && unified.section.pages.length > 1
+          {unified?.destination && /\/newsletter\/campaigns\/[^/]+/.test(pathname)
+            // The one-screen editor names what is being written, with its list behind it.
+            ? <BreadcrumbItem className="font-medium text-foreground">{t(unified.destination.label)} <span aria-hidden="true">{breadcrumbSlash}</span> <BreadcrumbLink asChild className="text-foreground"><IntentLink href={`/workspaces/${selected}/newsletter/campaigns`}>{t("newsletters")}</IntentLink></BreadcrumbLink></BreadcrumbItem>
+            : unified?.section && unified.section.pages.length > 1
             // The current page is a real control here, so it is not BreadcrumbPage (a disabled link).
             ? <BreadcrumbItem className="font-medium text-foreground">{t(unified.destination!.label)} <span aria-hidden="true">{breadcrumbSlash}</span> <SectionPageMenu pages={unified.section.pages.map((page) => ({ ...page, label: t(page.label) }))} fallback={t(unified.section.label)} className="font-medium" /></BreadcrumbItem>
             : <BreadcrumbItem><BreadcrumbPage className="font-medium">{section}</BreadcrumbPage></BreadcrumbItem>}
@@ -541,6 +546,7 @@ export function AppShell({ children, workspaces, selected, email, name, brandThe
         </div>
       </main>
     </SidebarInset>
+    </UnifiedMenuProvider>
     <SidePane />
     {dock && selected && workspace && <MinistryPhoneDock ministryName={workspace.name} tenantId={selected} user={userKey(memoryUser ?? email)} audience={workspace.audience} nav={dock} pathname={navPath} favorites={homeFavorites} create={allCreate} />}
   </AppFrame>;

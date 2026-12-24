@@ -2,7 +2,6 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { CatalogTypeArt } from "@/components/catalog/catalog-type-art";
 import { ListingCard, type ListingCardItem } from "@/components/discover/listing-card";
 import { publicCoverSrc } from "@/lib/catalog";
 import type { MyCourse, MyPurchase } from "@/server/free-catalog";
@@ -23,11 +22,11 @@ export function PurchasesGrid({ courses, products, productHref }: { courses: MyC
   return <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4" aria-label={t("purchasedLabel")} data-slot="my-purchases">
     {courses.map((course) => {
       const state = courseState(course);
-      return <li key={`course:${course.slug}`} className="min-w-0"><ListingCard item={card(course, "course")} headingLevel={2} coverFallback={<CatalogTypeArt kind="course" variant="cover" className="size-full" />}
+      return <li key={`course:${course.slug}`} className="min-w-0"><ListingCard item={card(course, "course")} headingLevel={2}
         status={<span className="text-muted-foreground">{t("lessonsDone", { done: course.completed, total: course.lessons })}</span>}
         action={action(continueHref(course), t(state === "notStarted" ? "start" : state === "completed" ? "review" : "continue"), course.title)} /></li>;
     })}
-    {products.map((product) => <li key={`product:${product.slug}`} className="min-w-0"><ListingCard item={card(product, "product")} headingLevel={2} coverFallback={<CatalogTypeArt kind={product.kind} variant="cover" className="size-full" />}
+    {products.map((product) => <li key={`product:${product.slug}`} className="min-w-0"><ListingCard item={card(product, "product")} headingLevel={2}
       action={action(productHref(product.slug), t("open"), product.title)} /></li>)}
   </ul>;
 }

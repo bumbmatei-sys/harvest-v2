@@ -34,7 +34,6 @@ import { ChatChannelsEditor, type ChatSettings } from "@/components/communities/
 import { ForumCategoriesEditor, type ForumCategory } from "@/components/communities/forum-categories-editor";
 import { CommunityInvites, type CommunityInvite } from "@/components/communities/community-invites";
 import { CommunityShelfEditor, type ShelfOption } from "@/components/communities/community-shelf-editor";
-import { CommunityLiveStep, type LiveStepEvent } from "@/components/communities/live/community-live-step";
 import { EventCoverPicker, type CoverChange } from "@/components/events/event-cover-picker";
 import { useEventCoverUrl } from "@/components/events/use-event-cover-url";
 import { Textarea } from "@/components/ui/textarea";
@@ -91,7 +90,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
   /** C13/C16: the Classroom and Products step (free catalogue gate); absent, the step stays "Coming soon". */
   shelf?: { tenantId: string; items: ShelfOption[]; writable: boolean } | null;
   /** Community Live L2: the community's streams while the Live gate is on; absent, the Live step is left out. */
-  live?: { events: LiveStepEvent[]; writable: boolean; notesTenant?: string | null } | null; endpoint: string; listHref: string; host: string; writable: boolean;
+  live?: { /** The ministry's Livestream page, where streams are set up. */ href: string } | null; endpoint: string; listHref: string; host: string; writable: boolean;
   /** The ministry id when unified Discover is open (non-production gate): the opt-in becomes the shared List in Discover card. Absent, the original checkbox stays. */
   discoverTenant?: string; discoverListing?: OwnListing }) {
   const t = useTranslations("CommunityEditor"), screens = useTranslations("CommunityScreens"), request = useCrmRequest();
@@ -292,7 +291,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
         <CommunityInvites endpoint={endpoint} initial={invites} />
         {applications && (fields.allowApply || applications.applications.length > 0) && <CommunityApplications endpoint={endpoint} initial={applications} />}
       </div>}
-      {step === "live" && live && <CommunityLiveStep slug={data.slug} initial={live.events} writable={live.writable} notesTenant={live.notesTenant ?? null} />}
+      {step === "live" && live && <Button asChild variant="outline" className="min-h-11"><Link href={live.href} prefetch={false}><Radio aria-hidden="true" />{t("openLivestream")}</Link></Button>}
       {step === "products" && shelf && <CommunityShelfEditor tenantId={shelf.tenantId} communityId={data.id} initial={shelf.items} writable={shelf.writable} />}
       {step === "publish" && <ul className="space-y-2" aria-label={t("checklist")}>
         {checklist.map((item) => <li key={item.key} className="flex min-h-11 items-center gap-3 rounded-md border px-3">

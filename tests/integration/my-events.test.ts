@@ -245,5 +245,11 @@ describe("event change notices", () => {
     await saveEvent(f.db, people.owner, people.tenant, id, { version: current.version, title: "Moving lunch", description: "Worship and lunch.", timeZone: "America/New_York",
       startsAt: when(900), endsAt: when(1000), capacity: 40, joinUrl: null, location: "16 Synthetic Street", reminderMinutes: 60 });
     expect((await moving(people.member)).filter((row) => row.unread)).toHaveLength(1);
+    // 0335: switched off, a later change writes nothing new.
+    const { setNoticeSwitch } = await import("../../src/server/notification-mutes");
+    await readEventNotices(f.db, people.member, "all");
+    await setNoticeSwitch(f.db, people.member, null, { kind: "event_changed", on: false });
+    await change("18 Synthetic Street");
+    expect((await moving(people.member)).filter((row) => row.unread)).toEqual([]);
   });
 });

@@ -44,6 +44,11 @@ export function tint(hex: string, amount: number) {
 }
 export const spacing = { small: 12, medium: 28, large: 52 } as const;
 
+/** A heading part without a picture is a panel in the main colour. The editor draws from these same values, so it shows what is sent. */
+export function heroPanel(primary: string, accent: string) {
+  return { background: primary, ink: onColor(primary), accent, button: K.white, buttonInk: readable(primary, K.white) };
+}
+
 /** Email-safe HTML: tables, inline styles, 600px, bulletproof buttons, https-only links and images, and an unsubscribe + address footer that no block can remove. */
 export function renderEmail(doc: EmailDocument, context: RenderContext) {
   const unsubscribe = httpsUrl(context.unsubscribe);
@@ -77,8 +82,9 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
     if (!valid || !labelText) return { html: "", text: "" };
     const url = out(valid);
     const solid = brand.buttonStyle === "solid" || onPrimary;
-    const background = onPrimary ? K.white : primary, fg = onPrimary ? readable(primary, K.white) : onColor(primary);
-    const border = onPrimary ? K.white : primary;
+    const panel = heroPanel(primary, accent);
+    const background = onPrimary ? panel.button : primary, fg = onPrimary ? panel.buttonInk : onColor(primary);
+    const border = onPrimary ? panel.button : primary;
     const textColor = solid ? fg : primaryText, fill = solid ? background : "transparent";
     const arc = Math.min(50, Math.round(radius / 0.44));
     const html = `<table role="presentation" cellpadding="0" cellspacing="0" border="0" align="${align}" style="margin:8px 0 20px"><tr><td align="center"${solid ? ` bgcolor="${background}"` : ""} class="em-button${solid ? "" : " em-line"}" style="border-radius:${radius}px;border:2px solid ${border};background:${fill}">`
@@ -156,14 +162,16 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
       }
       case "hero": {
         const img = image(block.imageUrl, block.alt, block.fileId, block.decorative), btn = button(block.buttonLabel, block.buttonUrl, !img);
-        const light = `color:${onColor(primary)};`;
+        const panel = heroPanel(primary, accent), light = `color:${panel.ink};`;
         const body = `${block.heading ? h(1, block.heading, img ? "" : light, img ? "em-ink" : "em-on-brand") : ""}${block.text ? para(block.text, img ? "" : light, img ? "em-ink" : "em-on-brand") : ""}${btn.html}`;
         const html = img ? fullRow(`${img}<div class="em-pad" style="padding:28px 40px 4px">${body}</div>`)
-          : fullRow(`<div class="em-pad em-hero" style="padding:52px 40px 28px;background:${primary};text-align:left"><div style="width:44px;height:3px;background:${accent};margin:0 0 24px"></div>${body}</div>`, `background:${primary}`);
+          : fullRow(`<div class="em-pad em-hero" style="padding:52px 40px 28px;background:${panel.background};text-align:left"><div style="width:44px;height:3px;background:${panel.accent};margin:0 0 24px"></div>${body}</div>`, `background:${panel.background}`);
         return { html, text: [merge(block.heading), merge(block.text), btn.text].filter(Boolean).join("\n") };
       }
       case "text": {
         const parts = block.doc.content.map(rich);
+        // A part nobody wrote in takes no room in the email.
+        if (parts.every(p => !p.text.trim() && !/<(img|hr|li)\b/.test(p.html))) return { html: "", text: "" };
         return { html: pad(`<div style="padding-top:16px">${parts.map(p => p.html).join("")}</div>`), text: parts.map(p => p.text).filter(Boolean).join("\n\n") };
       }
       case "imageText": {
@@ -180,6 +188,7 @@ export function renderEmail(doc: EmailDocument, context: RenderContext) {
           text: [merge(block.leftHeading), merge(block.leftText), merge(block.rightHeading), merge(block.rightText)].filter(Boolean).join("\n\n") };
       }
       case "quote": {
+        if (!block.text.trim() && !block.cite.trim()) return { html: "", text: "" };
         return { html: pad(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:20px 0"><tr><td class="em-quote" style="padding:24px 28px;background:${tint(accent, 0.86)};border-left:4px solid ${accent}"><p class="em-ink" style="margin:0;font-family:${font};font-size:22px;line-height:32px;font-style:italic;color:${ink}">&ldquo;${multiline(block.text)}&rdquo;</p>${block.cite ? `<p class="em-muted" style="margin:12px 0 0;font-family:${font};font-size:13px;letter-spacing:0.08em;text-transform:uppercase;color:${muted}">${esc(block.cite)}</p>` : ""}</td></tr></table>`),
           text: `"${merge(block.text)}"${block.cite ? ` - ${merge(block.cite)}` : ""}` };
       }

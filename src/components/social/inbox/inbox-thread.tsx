@@ -4,7 +4,8 @@ import { ListToggleSlot } from "@/components/inbox/inbox-frame";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, Check, CheckCheck, EyeOff, Mail, MailOpen, Paperclip, RotateCw, ShieldAlert, Star, TriangleAlert, UserRound, ListPlus, UserRoundPlus, FolderPlus } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useMoment } from "@/components/reader-zone";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Button } from "@/components/ui/button";
@@ -36,7 +37,7 @@ export function InboxThread({ tenantId, canLink = false, canProject = false, can
   /** Phones (Harvest Mobile M7): the chat header with the actions in its More menu instead of the header and toolbar. */
   phone?: boolean;
 }) {
-  const t = useTranslations("SocialInbox"), format = useFormatter();
+  const t = useTranslations("SocialInbox");
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [messages, setMessages] = useState<ThreadMessage[]>([]), [nextCursor, setNextCursor] = useState<string | null>(null), [more, setMore] = useState<"idle" | "loading" | "error">("idle");
   const [item, setItem] = useState<LocalItem | null>(null), [busy, setBusy] = useState(false), [target, setTarget] = useState<ReplyTarget | null>(null);
@@ -178,7 +179,7 @@ export function InboxThread({ tenantId, canLink = false, canProject = false, can
           : <ol className={cn("flex flex-col", phone ? "gap-3" : "gap-4")}>
               {messages.map((message) => <li key={message.ref}>{comments
                 ? <CommentRow message={message} kind={kind} selected={target?.ref === message.ref} describedBy={hideNote} phone={phone} onTarget={(mode) => setTarget({ ref: message.ref, mode })} />
-                : <MessageRow message={message} name={title} format={format} phone={phone} />}</li>)}
+                : <MessageRow message={message} name={title} phone={phone} />}</li>)}
             </ol>}
       </div>
       {kind === "comment" && <p id="hide-note" className={phone ? "sr-only" : "border-t px-4 py-2 text-xs text-muted-foreground"} data-testid="hide-note">{t("comment.hideUnavailable")}</p>}
@@ -197,11 +198,11 @@ function Header({ back, children }: { back: () => void; children?: React.ReactNo
   </header>;
 }
 
-const time = (value: string | null, format: ReturnType<typeof useFormatter>) => value ? format.dateTime(new Date(value), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null;
+const time = (value: string | null, moment: ReturnType<typeof useMoment>) => value ? moment(value, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null;
 
 /** One direct message or story reply as a bubble (kit chat layout): incoming on the left with the person's initials, outgoing on the right. */
-function MessageRow({ message, name, format, phone = false }: { message: ThreadMessage; name: string; format: ReturnType<typeof useFormatter>; phone?: boolean }) {
-  const t = useTranslations("SocialInbox"), mine = message.direction === "outgoing", when = time(message.at, format);
+function MessageRow({ message, name, phone = false }: { message: ThreadMessage; name: string; phone?: boolean }) {
+  const moment = useMoment(), t = useTranslations("SocialInbox"), mine = message.direction === "outgoing", when = time(message.at, moment);
   return <article className={cn("flex min-w-0 gap-2.5", mine && "flex-row-reverse")} data-testid="message" data-direction={message.direction}>
     {!mine && !phone && <UserAvatar name={name} className="mt-0.5 shrink-0" />}
     <div className={cn("flex min-w-0 flex-1 flex-col", phone ? "max-w-[88%] gap-0.5" : "max-w-[min(85%,38rem)] gap-1", mine ? "items-end" : "items-start")}>
@@ -222,7 +223,7 @@ function MessageRow({ message, name, format, phone = false }: { message: ThreadM
 
 /** A comment or mention with the actions the provider allows for it. A missing action says so; nothing is hidden silently. */
 function CommentRow({ message, kind, selected, describedBy, onTarget, phone = false }: { message: ThreadMessage; kind: "comment" | "mention" | "dm" | "story"; selected: boolean; describedBy?: string; onTarget: (mode: "comment" | "private" | "mention") => void; phone?: boolean }) {
-  const t = useTranslations("SocialInbox"), format = useFormatter(), caps = message.capabilities, when = time(message.at, format);
+  const t = useTranslations("SocialInbox"), moment = useMoment(), caps = message.capabilities, when = time(message.at, moment);
   const replyMode = kindAction(kind) === "mention" ? "mention" : "comment";
   const canReply = replyMode === "mention" ? !!caps?.mentionReply : !!caps?.commentReply;
   return <article className={cn("rounded-lg border bg-card", phone ? "px-3 py-2.5" : "p-3", selected && "border-primary ring-1 ring-primary/40")} data-testid="comment" data-selected={selected}>

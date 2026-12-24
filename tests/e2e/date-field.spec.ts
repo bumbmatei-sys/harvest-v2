@@ -111,7 +111,7 @@ for (const [width, height] of [[390, 844], [320, 640], [1440, 900]] as const) {
 }
 
 // A calendar day has no time zone: what is chosen is what is shown, saved and shown again, east and west of Greenwich.
-for (const zone of ["Europe/Bucharest", "America/Los_Angeles"]) {
+for (const zone of ["Europe/Bucharest", "America/Los_Angeles", "Pacific/Auckland"]) {
   test.describe(`in ${zone}`, () => {
     test.use({ timezoneId: zone, viewport: { width: 1440, height: 900 } });
     test("a day reads the same everywhere it is shown", async ({ page }) => {
@@ -144,8 +144,9 @@ for (const zone of ["Europe/Bucharest", "America/Los_Angeles"]) {
       await form.getByLabel("Name").fill("Synthetic picnic");
       const saved = page.waitForRequest((request) => request.method() === "PUT" && /\/events\/[0-9a-f-]{36}$/.test(request.url()));
       await form.getByRole("button", { name: "Save draft", exact: true }).click();
-      const body = (await saved).postDataJSON() as { startsAt: string };
-      expect(new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(body.startsAt))).toBe(chosen);
+      // An event is on the ministry's own clock, wherever the reader is: at the same moment it can be another day where they are.
+      const body = (await saved).postDataJSON() as { startsAt: string; timeZone: string };
+      expect(new Intl.DateTimeFormat("en-CA", { timeZone: body.timeZone }).format(new Date(body.startsAt))).toBe(chosen);
       // A stored day in a money list.
       await page.goto(`/workspaces/${tenant}/giving/gifts`);
       await expect(page.locator("main")).toContainText("Nov 21, 2026");
@@ -184,7 +185,7 @@ for (const [zone, dst, instants] of [
         expect(new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(body.startsAt))).toBe(dst);
         await page.goto(`/workspaces/${tenant}/events/${response.url().split("/").pop()}`);
         await expect(page.locator("main")).toContainText("Synthetic night watch");
-        const words = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" }).format(new Date(`${dst}T12:00:00Z`));
+        const words = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" }).format(new Date(`${dst}T12:00:00Z`));
         await expect(page.locator("main")).toContainText(words);
       });
     }

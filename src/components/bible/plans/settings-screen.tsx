@@ -57,8 +57,9 @@ export function SettingsScreen({ plan }: { plan: PlanSettings }) {
     const flush = () => {
       clearTimeout(pause.current);
       const value = wanted.current;
-      if (saving.current || value === saved.current) return;
-      saved.current = value;
+      // While a save is running the later choice is sent now too: a page that is closing never gets to send it after.
+      if (!saving.current && value === saved.current) return;
+      if (!saving.current) saved.current = value;
       void fetch(url, { method: "PATCH", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reminder: value ? { at: value, zone: zone() } : null }) });
     };
     window.addEventListener("pagehide", flush);

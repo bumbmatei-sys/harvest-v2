@@ -7,10 +7,12 @@ vi.mock("server-only", () => ({}));
 import { testDatabase } from "../database";
 import * as schema from "../../src/db/schema";
 import { deleteMyAccount } from "../../src/server/account-deletion";
+import { changeCampaignTeam, listCampaignTeam } from "../../src/server/campaign-team";
+import { createCampaign } from "../../src/server/campaigns";
 import { createContact, eraseContact } from "../../src/server/contacts";
 import { exportMyData } from "../../src/server/your-data";
 import { ministryFeed } from "../../src/server/notification-feed";
-import { changeOwnServing, changeServingInvitation, inviteToServe, listServingInvitations, respondToServing, servingMine, type ServingMail } from "../../src/server/serving";
+import { changeOwnServing, changeServingInvitation, inviteToServe, listServingInvitations, listServingTeams, respondToServing, servingMine, type ServingMail } from "../../src/server/serving";
 import { withUser } from "../../src/server/tenancy";
 import { changeVolunteerRoster, getVolunteerRoster } from "../../src/server/volunteer-roster";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
@@ -387,4 +389,39 @@ it("tells who sent an invitation the answer, and volunteer managers about 'I can
     await tx.execute(sql`select set_config('app.tenant_id',${tenant},true)`);
     await tx.execute(sql`insert into crm_notifications(tenant_id,recipient_user_id,kind,volunteer_role_id) values(${tenant}::uuid,${owner},'serving_accepted',${role}::uuid)`);
   })).rejects.toThrow();
+});
+
+it("gives an accepted invitation the role on a project's team, and names the project to the person", async () => {
+  const person = await addUser("serve-project-helper");
+  const project = (await createCampaign(f.db, owner, tenant, { name: "Synthetic outreach", type: "local_outreach" }, randomUUID())).id;
+  await f.admin.query("insert into volunteer_roles(tenant_id,campaign_id,department,name) values($1,$2,'volunteers','Volunteers')", [tenant, project]);
+  const role = (await f.admin.query("select id from volunteer_roles where campaign_id=$1", [project])).rows[0].id;
+  const { id } = await inviteToServe(f.db, owner, tenant, { roleId: role, email: person.email }, sender);
+  expect((await servingMine(f.db, person.id)).invitations).toEqual([expect.objectContaining({ id, team: "Synthetic outreach · Volunteers" })]);
+  const bare = (await createCampaign(f.db, owner, tenant, { name: "Synthetic bare project", type: "local_outreach" }, randomUUID())).id;
+  const choices = await listServingTeams(f.db, owner, tenant);
+  expect(choices.projects.map((row) => row.id)).toEqual(expect.arrayContaining([project, bare]));
+  expect(choices.teams).toEqual(expect.arrayContaining([{ roleId: team, name: "Welcome team", projectId: null, project: null }, { roleId: role, name: "Volunteers", projectId: project, project: "Synthetic outreach" }]));
+  // A project without a team gets its first one with the invitation, or neither.
+  await expect(inviteToServe(f.db, owner, tenant, { newTeam: { projectId: bare, name: "Helpers" }, userId: "nobody" }, sender)).rejects.toMatchObject(missing);
+  expect((await f.admin.query("select 1 from volunteer_roles where campaign_id=$1", [bare])).rows).toEqual([]);
+  await inviteToServe(f.db, owner, tenant, { newTeam: { projectId: bare, name: "Helpers" }, email: person.email }, sender);
+  expect((await f.admin.query("select name, department from volunteer_roles where campaign_id=$1", [bare])).rows).toEqual([{ name: "Helpers", department: "volunteers" }]);
+  await expect(listServingTeams(f.db, member, tenant)).rejects.toMatchObject(missing);
+  await accept(person.id, id);
+  expect((await servingMine(f.db, person.id)).ministries[0].teams).toEqual([{ roleId: role, name: "Synthetic outreach · Volunteers" }]);
+  const roster = await listCampaignTeam(f.db, owner, tenant, project);
+  expect(roster.people).toContainEqual({ userId: person.id, name: `Name ${person.id}` });
+  await changeCampaignTeam(f.db, owner, tenant, project, { action: "remove", department: "volunteers", userId: person.id });
+  expect((await listCampaignTeam(f.db, owner, tenant, project)).people).toEqual([]);
+});
+
+it("never picks a project's archived team: the next first invitation makes a live one", async () => {
+  const projectId = (await createCampaign(f.db, owner, tenant, { name: "Synthetic archived team project", type: "conference" }, randomUUID())).id;
+  const first = (name: string, email: string) => inviteToServe(f.db, owner, tenant, { newTeam: { projectId, name }, email }, sender);
+  await first("Old crew", "serve-archived-a@example.invalid");
+  await f.admin.query("update volunteer_roles set archived=true where tenant_id=$1 and campaign_id=$2", [tenant, projectId]);
+  await first("New crew", "serve-archived-b@example.invalid");
+  const rows = (await f.admin.query("select name, archived from volunteer_roles where tenant_id=$1 and campaign_id=$2 order by name", [tenant, projectId])).rows;
+  expect(rows).toEqual([{ name: "New crew", archived: false }, { name: "Old crew", archived: true }]);
 });

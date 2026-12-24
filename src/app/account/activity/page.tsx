@@ -19,10 +19,12 @@ import { ChipRow } from "@/components/discover/discover-chips";
 import { MarkActivityRead } from "@/components/account/mark-activity-read";
 import { EmptyState } from "@/components/empty-state";
 import { ActivityList } from "@/components/home/activity-list";
-import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { AccountPhoneHeader } from "@/components/account/account-phone-header";
+import { FreePhoneDock, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
 import { unifiedNavEnabled } from "@/server/unified-nav";
 import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
-import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
 
 export const dynamic = "force-dynamic";
@@ -63,19 +65,20 @@ export default async function PersonalActivityPage({ searchParams }: { searchPar
     const name = ministryName.get(row.key);
     return name ? t("followedNamed", { name }) : t("followedGone");
   };
-  return <DiscoverFrame signedIn tab="activity" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
-    headerClassName={freePhoneHeaderClass(phone.unified)}
-    mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
+  const back = (await getTranslations("AccountScreens"))("back"), mark = feed.items.some((item) => item.unread);
+  return <DiscoverFrame signedIn tab="activity" titleAligned brand={brand} headerClassName="max-lg:hidden"
+    mainClassName={`pt-0 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div className="space-y-4" data-personal-activity="">
-      <div className="flex items-center justify-between gap-2">
+      <AccountPhoneHeader title={t("title")} backHref="/account/welcome" backLabel={back} action={mark ? <MarkActivityRead /> : undefined} />
+      <div className="flex items-center justify-between gap-2 max-lg:sr-only">
         <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
-        {feed.items.some((item) => item.unread) && <MarkActivityRead />}
+        {mark && <div className="max-lg:hidden"><MarkActivityRead /></div>}
       </div>
       <ChipRow label={t("filters")} labelHidden className="compact-chips mx-0 px-0" chips={personalActivityKinds.map((id) => ({
         id, label: t(id), active: kind === id, href: id === "all" ? "/account/activity" : `/account/activity?kind=${id}` }))} />
       {rows.length ? <ActivityList label={t("title")} rows={rows.map((row) => ({ id: row.key, kind: row.kind, app: apps[row.kind], title: title(row), meta: meta(row), href: row.href ?? undefined,
         unread: "unread" in row && row.unread ? t("unread") : undefined }))} />
-        : <EmptyState illustration="emptyFiles" size="compact" title={t("empty")} />}
+        : <EmptyState illustration="emptyList" title={t("empty")} action={<Button asChild size="responsive"><Link href="/discover" prefetch={false}>{t("discover")}</Link></Button>} />}
     </div>
   </DiscoverFrame>;
 }

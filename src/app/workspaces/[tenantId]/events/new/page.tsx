@@ -6,8 +6,9 @@ import { orNotFound, requireEvents, serverNow } from "@/server/event-page";
 import { eventJoinLink, getEvent } from "@/server/events";
 import { AccessError, can } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
+import { timeZoneOrDefault } from "@/lib/time-zone";
 import { AccessState } from "@/components/access-state";
-import { EventForm } from "@/components/events/event-form";
+import { EventBuilder } from "@/components/events/event-builder";
 import { duplicateFields, emptyFields } from "@/lib/event-form";
 import type { EventItem } from "@/lib/event-view";
 
@@ -20,7 +21,7 @@ export default async function NewEventPage({ params, searchParams }: { params: P
   if (!workspace || !can(workspace.role, "communities:manage")) return <AccessState />;
   // ?title= is the name first-run onboarding carries here; it fills the title field and nothing else.
   const now = serverNow(), query = await searchParams, title = (query.title ?? "").trim().slice(0, 200);
-  let fields = { ...emptyFields("UTC", new Date(now)), title }, copiedJoinLink: string | undefined;
+  let fields = { ...emptyFields(timeZoneOrDefault(workspace.timeZone), new Date(now)), title }, copiedJoinLink: string | undefined;
   // ?from= is Duplicate: the other event's details with a new date and time (the cover and replies are not copied).
   if (uuidInput.safeParse(query.from).success) {
     const source = await orNotFound(getEvent(getDb(), session.user.id, tenantId, query.from!)) as EventItem;
@@ -28,5 +29,7 @@ export default async function NewEventPage({ params, searchParams }: { params: P
     fields = duplicateFields(source, link?.url ?? "", new Date(now));
     copiedJoinLink = link?.url;
   }
-  return <EventForm tenantId={tenantId} eventId={randomUUID()} initial={null} initialFields={fields} listHref={`/workspaces/${tenantId}/events`} rosterHref={null} now={now} copiedJoinLink={copiedJoinLink} />;
+  const list = `/workspaces/${tenantId}/events`, id = randomUUID();
+  return <EventBuilder tenantId={tenantId} ministry={{ name: workspace.name, logoUrl: null }} eventId={id} initial={null} initialFields={fields} initialPage={null}
+    listHref={list} rosterHref={null} teamHref={`${list}/${id}`} copiedJoinLink={copiedJoinLink} />;
 }

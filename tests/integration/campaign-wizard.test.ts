@@ -5,13 +5,13 @@ import { testDatabase } from "../database";
 import { auditLogs, campaignChecklistItems, campaignDraftAssignments, campaignDrafts, campaignFiles, campaigns, users } from "../../src/db/schema";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
 import { withTenant, withUser } from "../../src/server/tenancy";
-import { createDraft, discardDraft, finishDraft, getDraft, listDrafts, saveDraftStep, setCampaignStatus } from "../../src/server/campaign-wizard";
-import { listCampaigns } from "../../src/server/campaigns";
+import { createDraft, discardDraft, finishDraft, getDraft, listDrafts, saveDraftStep, setCampaignStatus, setCampaignTools } from "../../src/server/campaign-wizard";
+import { createCampaign, getCampaign, listCampaigns } from "../../src/server/campaigns";
 import { acceptInvitation, inviteToDraft, revokeInvitation, type InvitationMail } from "../../src/server/campaign-wizard-invitations";
 import { confirmDraftCoverUpload, createDraftCoverUpload, getCampaignCoverUrl, getDraftCoverUrl, setDraftCover } from "../../src/server/campaign-wizard-cover";
 import { getCampaignOverview } from "../../src/server/campaign-overview";
 import { getChecklist, setChecklistItem } from "../../src/server/campaign-checklist";
-import { defaultBudget, defaultOutreach } from "../../src/lib/campaign-wizard";
+import { campaignTemplates, defaultBudget, defaultOutreach } from "../../src/lib/campaign-wizard";
 
 vi.mock("server-only", () => ({}));
 let fixture: Awaited<ReturnType<typeof testDatabase>>;
@@ -54,7 +54,7 @@ describe("campaign wizard database shape", () => {
       has_table_privilege('public','campaign_drafts','SELECT') as public_read`);
     expect(grants.rows).toEqual([{ draft_delete: false, draft_update: false, assignment_update: false, campaign_update: false, public_read: false }]);
     const columns = await fixture.admin.query("select column_name from information_schema.column_privileges where grantee='harvest_app' and table_name='campaigns' and privilege_type='UPDATE' order by 1");
-    expect(columns.rows.map((r) => r.column_name)).toEqual(["archived_at", "status", "updated_at"]); // archived_at: 0284, owners and admins
+    expect(columns.rows.map((r) => r.column_name)).toEqual(["archived_at", "status", "tools", "updated_at"]); // archived_at: 0284; tools: 0325
     expect((await fixture.admin.query("select has_table_privilege('harvest_app','campaign_files','DELETE') as d, has_table_privilege('harvest_app','campaign_files','UPDATE') as u, has_table_privilege('public','campaign_files','SELECT') as p")).rows)
       .toEqual([{ d: false, u: false, p: false }]);
     expect((await fixture.admin.query("select column_name from information_schema.column_privileges where grantee='harvest_app' and table_name='campaign_files' and privilege_type='UPDATE' order by 1")).rows.map((r) => r.column_name)).toEqual(["retired_at", "status"]);
@@ -671,5 +671,28 @@ describe("step 7: the draft registration form", () => {
     expect((await formsOf(done.draft.id))).toHaveLength(1);
     const open = await draftFor("member-a");
     await expect(withTenant(fixture.db, "member-a", tenantA, "campaigns:write", (tx) => tx.update(campaignDrafts).set({ registrationFormId: "00000000-0000-4000-8000-000000000000" }).where(eq(campaignDrafts.id, open.id)))).rejects.toThrow();
+  });
+});
+
+describe("project types and tools", () => {
+  it.each(["fundraiser", "church_planting", "course_launch"] as const)("finishes a %s project with its template's tools", async (type) => {
+    const draft = await draftFor("owner-a", tenantA, type);
+    expect(draft.departments).toEqual([...campaignTemplates[type].departments]);
+    const version = await complete("owner-a", draft.id, draft.version);
+    const { campaignId } = await finishDraft(fixture.db, "owner-a", tenantA, draft.id, { version });
+    expect(await getCampaign(fixture.db, "owner-a", tenantA, campaignId)).toMatchObject({ type, tools: [...campaignTemplates[type].modules] });
+  });
+  it("lets owners and admins change the tools of their own ministry's project only", async () => {
+    const made = await createCampaign(fixture.db, "member-a", tenantA, { type: "fundraiser", name: "Synthetic tools" }, key());
+    expect((await getCampaign(fixture.db, "owner-a", tenantA, made.id)).tools).toBeNull();
+    const set = (user: string, tenant: string, modules: string[]) => status(setCampaignTools(fixture.db, user, tenant, made.id, { modules }));
+    expect(await set("member-a", tenantA, ["tasks_boards"])).toBe(403);
+    expect(await set("viewer-a", tenantA, ["tasks_boards"])).toBe(403);
+    expect(await set("owner-b", tenantA, ["tasks_boards"])).toBe(403);
+    expect(await set("owner-b", tenantB, ["tasks_boards"])).toBe(404);
+    expect(await set("owner-a", tenantA, ["no_such_tool"])).toBe(400);
+    expect((await getCampaign(fixture.db, "owner-a", tenantA, made.id)).tools).toBeNull();
+    expect(await set("admin-a", tenantA, ["budget_expenses"])).toBe(200);
+    expect((await getCampaign(fixture.db, "member-a", tenantA, made.id)).tools).toEqual(["budget_expenses"]);
   });
 });

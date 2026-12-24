@@ -2,7 +2,7 @@ import { vi } from "vitest";
 vi.mock("server-only", () => ({}));
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { bioBlockSchema, bioHandleLocked, bioDefinitionSchema, bioLimits, bioReservedHandles, blockShown, emptyBioDefinition, fieldIssues, handleProblem, isLegacyTabId, messageNotice, moveItem, newBlockId,
+import { bioBlockSchema, bioHandleLocked, bioDefinitionSchema, bioLimits, bioReservedHandles, blockShown, emptyBioDefinition, fieldIssues, handleProblem, isLegacyTabId, messageNotice, moveItem, newBlockId, suggestedBlockTypes,
   publishIssues, shownTabs, oneLine, bioClickTypes, mapsHref, telHref, whatsappHref, safeHttpsUrl, suggestHandle, bioMessageSchema } from "../../src/lib/link-in-bio";
 import { BIO_MESSAGES_PRODUCTION_ENABLED, bioMessagesKey, linkInBioEnabled } from "../../src/server/link-in-bio-mode";
 import { bioVisitorKey } from "../../src/server/link-in-bio-public";
@@ -277,5 +277,23 @@ describe("the permanent address lock", () => {
     expect(text).toContain("Your address is permanent once published.");
     expect(text).not.toContain("Unpublish to change the address.");
     expect(text).not.toContain("/l/");
+  });
+});
+
+describe("suggested sections and the text block", () => {
+  const all = { catalog: true, community: true, signup: true }, none = { catalog: false, community: false, signup: false };
+  it("offers each kind of ministry its own starting blocks, and only what exists", () => {
+    expect(suggestedBlockTypes("church", all)).toEqual(["about", "services"]);
+    expect(suggestedBlockTypes("ministry_nonprofit", none)).toEqual(["about", "contacts", "giving", "message"]);
+    expect(suggestedBlockTypes("evangelist_missionary", none)).toEqual(["about", "message", "giving", "contacts", "share"]);
+    expect(suggestedBlockTypes("creator", all)).toEqual(["about", "catalog", "community", "newsletter"]);
+    expect(suggestedBlockTypes("creator", none)).toEqual(["about"]);
+    // A place is never added for anyone: the owner chooses that.
+    for (const audience of ["church", "ministry_nonprofit", "evangelist_missionary", "creator", null]) expect(suggestedBlockTypes(audience, all).join()).not.toContain("location");
+  });
+  it("keeps a text block plain and short", () => {
+    const text = { type: "text", id: "text0001", hidden: false, tab: "home", title: "", body: "Line one\nLine two" };
+    expect(bioDefinitionSchema.parse({ ...emptyBioDefinition("Grace"), blocks: [text] }).blocks[0]).toEqual(text);
+    expect(bioDefinitionSchema.safeParse({ ...emptyBioDefinition("Grace"), blocks: [{ ...text, body: "x".repeat(601) }] }).success).toBe(false);
   });
 });
