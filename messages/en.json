@@ -960,19 +960,7 @@
       "pro": "Pro",
       "organization": "Max"
     },
-    "current": "Current plan",
     "comingSoon": "Coming soon",
-    "freeForever": "Free forever. No card needed.",
-    "freePrice": "$0",
-    "perMonth": "/ month",
-    "billing": {
-      "monthly": "Billed monthly",
-      "yearly": "Billed yearly"
-    },
-    "tabs": {
-      "monthly": "Monthly",
-      "yearly": "Yearly"
-    },
     "usedOf": "{used} of {limit}",
     "unlimited": "Unlimited",
     "notIncluded": "Not included",
@@ -982,15 +970,12 @@
       "full": "Full"
     },
     "sections": {
-      "currentPlan": "Current plan",
       "usage": "Usage",
-      "plans": "Plans",
-      "limits": "Limits"
+      "plans": "Plans"
     },
     "staffOverride": "A staff override lifts every limit for this ministry.",
     "loadFailed": "Could not load the plan and usage.",
     "retry": "Try again",
-    "back": "All plans",
     "units": {
       "gb": "{value} GB",
       "mb": "{value} MB"
@@ -1009,7 +994,59 @@
     },
     "pair": "{first} · {second}",
     "percent": "{value}%",
-    "upgrade": "Upgrade"
+    "upgrade": "Upgrade",
+    "lines": {
+      "freeBasics": "{admins, plural, one {# admin} other {# admins}}, {people, number} people, {tasks, number} tasks",
+      "freeOne": "{count, number} project, event, course and form",
+      "communities": "{count, plural, one {# community} other {# communities}}, {members, number} members",
+      "communitiesUnlimited": "Unlimited communities, {members, number} members",
+      "freeGiving": "Giving records and church directory",
+      "files": "{size} for files",
+      "admins": "{count, number} admins",
+      "rolesAdmins": "{count, number} admins, each with their own role",
+      "campusAdmins": "{count, number} admins, several church locations",
+      "unlimited": "Unlimited people, tasks and projects",
+      "content": "{count, number} events, courses, forms and products",
+      "contentUnlimited": "Unlimited events, courses and forms",
+      "newsletter": "{count, number} newsletter emails a month",
+      "social": "{accounts, plural, one {# social account} other {# social accounts}}, {automations, number} automations"
+    },
+    "interval": {
+      "label": "Billing",
+      "month": "Monthly",
+      "year": "Yearly",
+      "off": "{percent}% off"
+    },
+    "price": {
+      "forever": "forever",
+      "aMonth": "a month",
+      "aYear": "{price} a year",
+      "billedMonthly": "Billed monthly"
+    },
+    "recommended": "Recommended",
+    "wish": "Tell me when it opens",
+    "wished": "We’ll tell you when it opens",
+    "yourPlan": "Your plan",
+    "noCard": "No card needed",
+    "showAll": "Show all",
+    "showLess": "Show less",
+    "noLimit": "{used}, no limit",
+    "wishFailed": "Could not save that.",
+    "extras": {
+      "title": "Extras",
+      "foot": "Extras come with a paid plan.",
+      "admin": "One more admin",
+      "connection": "One more connection",
+      "storage": "{size} more for files",
+      "newsletter": "{count, number} newsletter emails",
+      "once": "once, good for {months} months"
+    },
+    "for": {
+      "free": "To begin with",
+      "starter": "To run your ministry",
+      "pro": "To grow your ministry",
+      "organization": "The most of everything"
+    }
   },
   "Errors": {
     "thisProjectIsArchived": "This project is archived. Restore it to make changes.",
@@ -17647,29 +17684,7 @@
       "lead": "Start free. Bigger plans open soon.",
       "later": "You can change your plan later in Settings.",
       "start": "Start with Free",
-      "createFailed": "We couldn’t create your ministry. Please try again.",
-      "for": {
-        "free": "To begin with",
-        "starter": "To run your ministry",
-        "pro": "To grow your ministry",
-        "organization": "The most of everything"
-      },
-      "freeBasics": "{admins, plural, one {# admin} other {# admins}}, {people, number} people, {tasks, number} tasks",
-      "freeOne": "{count, number} project, event, course and form",
-      "communities": "{count, plural, one {# community} other {# communities}}, {members, number} members",
-      "communitiesUnlimited": "Unlimited communities, {members, number} members",
-      "freeGiving": "Giving records and church directory",
-      "files": "{size} for files",
-      "admins": "{count, number} admins",
-      "rolesAdmins": "{count, number} admins, each with their own role",
-      "campusAdmins": "{count, number} admins, several church locations",
-      "unlimited": "Unlimited people, tasks and projects",
-      "content": "{count, number} events, courses, forms and products",
-      "contentUnlimited": "Unlimited events, courses and forms",
-      "newsletter": "{count, number} newsletter emails a month",
-      "social": "{accounts, plural, one {# social account} other {# social accounts}}, {automations, number} automations",
-      "wish": "Tell me when it opens",
-      "wished": "We’ll tell you"
+      "createFailed": "We couldn’t create your ministry. Please try again."
     }
   },
   "MyConnect": {

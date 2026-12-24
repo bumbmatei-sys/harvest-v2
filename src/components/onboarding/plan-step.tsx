@@ -4,8 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Bell, Check, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { wishPlans, type WishPlan } from "@/lib/onboarding-store";
-import { planCatalog, planIds, type MeterId, type PlanId } from "@/lib/plan-catalog";
+import { usePlanLines } from "@/components/plan/plan-lines";
+import { IntervalSwitch, usePlanPrice } from "@/components/plan/plan-price";
+import { planIds, recommendedPlan, type BillingInterval, type PlanId, paidPlanIds, type PaidPlanId } from "@/lib/plan-catalog";
 import { REDUCED_MOTION_QUERY } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
@@ -15,32 +16,14 @@ function Picture({ id }: { id: PlanId }) {
   return <img src={`/onboarding/plan-${id === "organization" ? "max" : id}.webp`} alt="" width={1200} height={600} />;
 }
 
-const isWish = (id: PlanId): id is WishPlan => (wishPlans as readonly PlanId[]).includes(id);
-
-/** Each plan's lines as drawn; every figure comes from the plan catalog. */
-function useLines() {
-  const t = useTranslations("Onboarding.plan"), plans = useTranslations("Plans");
-  return (id: PlanId) => {
-    const { limits, features } = planCatalog[id], n = (meter: MeterId) => Number(limits[meter]);
-    const size = limits.storageBytes === "unlimited" ? "" : n("storageBytes") >= 1e9 ? plans("units.gb", { value: n("storageBytes") / 1e9 }) : plans("units.mb", { value: n("storageBytes") / 1e6 });
-    const files = t("files", { size }), social = () => t("social", { accounts: n("socialAccounts"), automations: n("automations") });
-    const communities = () => limits.communities === "unlimited" ? t("communitiesUnlimited", { members: n("communityMembers") }) : t("communities", { count: n("communities"), members: n("communityMembers") });
-    if (id === "free") return [t("freeBasics", { admins: n("seats"), people: n("contacts"), tasks: n("tasks") }), t("freeOne", { count: n("activeProjects") }), communities(), t("freeGiving"), files];
-    return [
-      features.multiCampus ? t("campusAdmins", { count: n("seats") }) : features.customRoles ? t("rolesAdmins", { count: n("seats") }) : t("admins", { count: n("seats") }),
-      t("unlimited"),
-      limits.activeEvents === "unlimited" ? t("contentUnlimited") : t("content", { count: n("activeEvents") }),
-      communities(), t("newsletter", { count: n("newsletterSends") }), social(), files,
-    ];
-  };
-}
+const isWish = (id: PlanId): id is PaidPlanId => (paidPlanIds as readonly PlanId[]).includes(id);
 
 /**
- * The plan page. A computer shows the four plans side by side; a phone shows one open at a time and the others as rows, in plan order. Free is the chosen
- * plan and the only one that can be started.
+ * The plan page. A computer shows the four plans side by side; a phone shows one open at a time and the others as rows, in plan order. Prices are shown,
+ * never charged: Free is the chosen plan and the only one that can be started.
  */
-export function PlanCards({ wish, onWish }: { wish?: WishPlan; onWish: (plan?: WishPlan) => void }) {
-  const t = useTranslations("Onboarding.plan"), plans = useTranslations("Plans"), lines = useLines();
+export function PlanCards({ wish, onWish, interval, onInterval }: { wish?: PaidPlanId; onWish: (plan?: PaidPlanId) => void; interval: BillingInterval; onInterval: (interval: BillingInterval) => void }) {
+  const t = useTranslations("Plans.for"), plans = useTranslations("Plans"), lines = usePlanLines(), price = usePlanPrice(interval);
   const [open, setOpen] = useState<PlanId>("free");
   const opened = useRef<HTMLLIElement>(null), tapped = useRef(false);
   // The opened card comes into view above the docked button once it has its height.
@@ -51,23 +34,30 @@ export function PlanCards({ wish, onWish }: { wish?: WishPlan; onWish: (plan?: W
     return () => clearTimeout(timer);
   }, [open]);
   const status = (id: PlanId) => id === "free" ? <span className="ob-dot" aria-hidden="true" /> : <em>{plans("comingSoon")}</em>;
+  const recommended = (id: PlanId) => id === recommendedPlan && <span className="ob-rec">{plans("recommended")}</span>;
+  const amount = (id: PlanId) => {
+    const shown = price(id);
+    return <span className="ob-price"><b>{shown.amount}</b> <span>{shown.unit}</span><i>{shown.note}</i></span>;
+  };
   const list = (id: PlanId) => <ul className="ob-ticks">{lines(id).map((line) => <li key={line}><Check aria-hidden="true" />{line}</li>)}</ul>;
+  /* One plan per ministry is remembered; it is saved when the ministry is made. */
+  const tell = (id: PlanId) => isWish(id) && <Button type="button" variant="secondary" className="ob-wish" aria-pressed={wish === id} onClick={() => onWish(wish === id ? undefined : id)}>
+    {wish === id ? <Check aria-hidden="true" /> : <Bell aria-hidden="true" />}{plans(wish === id ? "wished" : "wish")}</Button>;
   return <>
-    <ul className="ob-plan-list">{planIds.map((id) => <li key={id} ref={open === id ? opened : undefined} data-plan={id} data-open={open === id || undefined}>
+    <IntervalSwitch value={interval} onChange={onInterval} className="ob-interval" />
+    <ul className="ob-plan-list">{planIds.map((id) => <li key={id} ref={open === id ? opened : undefined} data-plan={id} data-open={open === id || undefined} data-best={id === recommendedPlan || undefined}>
       <button type="button" aria-expanded={open === id} aria-controls={`ob-plan-${id}`} onClick={() => { tapped.current = true; setOpen(id); }}>
         <Picture id={id} />
-        <span className="ob-plan-name"><b>{plans(`names.${id}`)}</b><small>{t(`for.${id}`)}</small></span>
+        <span className="ob-plan-name"><b>{plans(`names.${id}`)}{recommended(id)}</b>
+          <small className="ob-plan-line">{t(id)}</small>
+          <small className="ob-plan-cost"><strong>{price(id).amount}</strong> {price(id).unit}{id !== "free" && interval === "year" && <span>{price(id).note}</span>}</small></span>
         {status(id)}<ChevronDown aria-hidden="true" />
       </button>
-      <div id={`ob-plan-${id}`} className="ob-plan-panel" inert={open !== id}><div>{list(id)}
-        {/* One plan per ministry is remembered; it is saved when the ministry is made. */}
-        {isWish(id) && <Button type="button" variant="secondary" className="ob-wish" aria-pressed={wish === id} onClick={() => onWish(wish === id ? undefined : id)}>
-          {wish === id ? <Check aria-hidden="true" /> : <Bell aria-hidden="true" />}{t(wish === id ? "wished" : "wish")}</Button>}
-      </div></div>
+      <div id={`ob-plan-${id}`} className="ob-plan-panel" inert={open !== id}><div>{amount(id)}{list(id)}{tell(id)}</div></div>
     </li>)}</ul>
-    <ul className="ob-plan-grid">{planIds.map((id) => <li key={id} data-plan={id} className={cn("ob-card", id === "free" && "ob-free")}>
-      <Picture id={id} />
-      <div><span className="ob-plan-head"><b>{plans(`names.${id}`)}</b>{status(id)}</span><small>{t(`for.${id}`)}</small>{list(id)}</div>
+    <ul className="ob-plan-grid">{planIds.map((id) => <li key={id} data-plan={id} data-best={id === recommendedPlan || undefined} className={cn("ob-card", id === "free" && "ob-free")}>
+      <Picture id={id} />{recommended(id)}
+      <div><span className="ob-plan-head"><b>{plans(`names.${id}`)}</b>{status(id)}</span><small>{t(id)}</small>{amount(id)}{list(id)}{tell(id)}</div>
     </li>)}</ul>
   </>;
 }

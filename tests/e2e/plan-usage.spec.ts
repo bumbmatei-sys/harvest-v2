@@ -5,6 +5,7 @@ import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
 import { pressHidden, unifiedNavOn } from "./helpers/unified-nav";
+import { planCatalog, planExtras } from "../../src/lib/plan-catalog";
 
 // Settings > Plan and usage (owners only, 17 Dec 2026): the owner sees the plan, every meter (a meter at warn80 and a full one), and the plan cards;
 // a phone sees full-screen rows and each plan's own view; an admin and a member are refused; a plan-limit refusal from a real create action opens
@@ -15,6 +16,7 @@ test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "re
 const dir = process.env.PLAN_SHOTS ?? "test-results/plan-shots";
 const axeTags = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
 const headers = { origin };
+const dollars = (cents: number) => `$${(cents / 100).toLocaleString("en")}`;
 const settings = (page: Page) => page.getByRole("dialog", { name: "Settings", exact: true });
 const panel = (page: Page) => page.locator("[data-plan-panel]");
 const limitDialog = (page: Page) => page.getByRole("dialog", { name: "Limit reached", exact: true });
@@ -65,18 +67,31 @@ test("plan and usage: owner sees usage at warn80 and full, desktop and phone, li
   await expect(panel(page)).toBeVisible();
   await expect(panel(page).locator('[data-plan-current]')).toContainText("Free");
   const contacts = panel(page).locator('[data-plan-meter="contacts"]'), communities = panel(page).locator('[data-plan-meter="communities"]');
-  await expect(contacts.getByRole("meter")).toHaveAttribute("aria-valuenow", "81");
+  await panel(page).getByRole("button", { name: "Show all", exact: true }).click();
+  await expect(contacts.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "81");
   await expect(contacts).toContainText("Getting full");
   await expect(contacts).toContainText("81 of 100");
-  await expect(communities.getByRole("meter")).toHaveAttribute("aria-valuenow", "100");
+  await expect(communities.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
   await expect(communities).toContainText("Full");
-  await expect(panel(page).locator('[data-plan-card="free"]')).toContainText("Current plan");
-  await expect(panel(page).locator('[data-plan-card="starter"] button')).toBeDisabled();
-  await expect(panel(page).locator('[data-plan-card="starter"] button')).toHaveText("Coming soon");
+  await expect(panel(page).locator('[data-plan-card="free"]')).toContainText("Your plan");
+  // Yearly first: the share a month with the year's total beside it, from the catalog; monthly is a switch away.
+  const starter = panel(page).locator('[data-plan-card="starter"]');
+  await expect(starter).toContainText(`${dollars(planCatalog.starter.price.yearlyCents / 12)} a month`);
+  await expect(starter).toContainText(`${dollars(planCatalog.starter.price.yearlyCents)} a year`);
+  await expect(panel(page).locator('[data-plan-card="pro"]')).toContainText("Recommended");
+  await panel(page).getByRole("radio", { name: "Monthly" }).click();
+  await expect(starter).toContainText(`${dollars(planCatalog.starter.price.monthlyCents)} a month`);
+  await panel(page).getByRole("radio", { name: /^Yearly/ }).click();
+  // A plan opens in place; the only action is to be told when it opens.
+  await starter.getByRole("button", { name: /^Starter/ }).click();
+  await starter.getByRole("button", { name: "Tell me when it opens" }).click();
+  await expect(starter.getByRole("button", { name: "We’ll tell you when it opens" })).toHaveAttribute("aria-pressed", "true");
+  await expect(panel(page).locator("[data-plan-extras] button")).toHaveCount(0);
+  await expect(panel(page).locator("[data-plan-extras]")).toContainText(dollars(planExtras[0].cents));
   expect(await panel(page).locator("a[href*='checkout'], a[href*='billing']").count()).toBe(0);
   expect(await panel(page).innerText()).not.toMatch(/workspace/i);
   await audit(page, "plan-desktop-1440", false, "[data-settings-dialog], [role=dialog]");
-  await panel(page).locator('[data-plan-card="free"]').scrollIntoViewIfNeeded();
+  await starter.scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${dir}/plan-cards-desktop-1440-light.png` });
 
   // The owner's profile menu carries the plan line and a disabled Coming soon action.
@@ -100,17 +115,15 @@ test("plan and usage: owner sees usage at warn80 and full, desktop and phone, li
   await page.goto(`${base}/crm/people?settings=home`);
   await expect(planRow).toContainText("Free");
   await planRow.click();
-  await expect(page.locator("[data-plan-phone]")).toBeVisible();
-  await expect(page.locator('[data-plan-phone] [data-settings-row="contacts"]')).toContainText("81 of 100");
-  await expect(page.locator('[data-plan-phone] [data-settings-row="communities"]')).toContainText("Full");
-  await expect(page.locator("[data-plan-phone] [data-plan-current]")).toContainText("Free");
-  await expect(page.locator("[data-plan-phone] [data-plan-current]")).toContainText("Current plan");
-  await expect(page.locator('[data-plan-meter-row="contacts"] [role=progressbar]')).toHaveAttribute("aria-valuenow", "81");
-  await page.getByRole("button", { name: /^Starter/ }).click();
-  await expect(page.locator('[data-plan-detail="starter"]')).toBeVisible();
-  await expect(page.locator('[data-plan-detail="starter"] button[disabled]')).toHaveText("Coming soon");
-  await page.getByRole("button", { name: "All plans", exact: true }).click();
-  await expect(page.locator("[data-plan-phone]")).toBeVisible();
+  await expect(panel(page)).toBeVisible();
+  await expect(panel(page).locator('[data-plan-meter="contacts"]')).toContainText("81 of 100");
+  await panel(page).getByRole("button", { name: "Show all", exact: true }).click();
+  await expect(panel(page).locator('[data-plan-meter="communities"]')).toContainText("Full");
+  await expect(panel(page).locator("[data-plan-current]")).toContainText("Free");
+  await expect(panel(page).locator('[data-plan-meter="contacts"] [role=progressbar]')).toHaveAttribute("aria-valuenow", "81");
+  // The wish was kept.
+  await panel(page).getByRole("button", { name: /^Starter/ }).click();
+  await expect(panel(page).getByRole("button", { name: "We’ll tell you when it opens" })).toBeVisible();
   await audit(page, "plan-phone-390", true, "[data-settings-dialog]");
 
   // The limit dialog: the real Add person form, with the server's plan-limit refusal stubbed for its create.

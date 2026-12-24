@@ -5,6 +5,7 @@ import { withTenant, withUser } from "../../src/server/tenancy";
 import { createWorkspace } from "../../src/server/workspaces";
 import { clearResume, getResume, saveResume } from "../../src/server/onboarding-resume";
 import { firstSteps, firstStepsHidden, setFirstStepsHidden } from "../../src/server/first-steps";
+import { getPlanWish, setPlanWish } from "../../src/server/plan-wishes";
 import { deleteMyAccount } from "../../src/server/account-deletion";
 import { resumeSteps, wishIntervals, wishPlans } from "../../src/lib/onboarding-store";
 import { planIds } from "../../src/lib/plan-catalog";
@@ -110,6 +111,21 @@ it("ticks each step from the ministry's own records, as an admin who belongs to 
   expect((await done()).share).toBe(false);
   await f.admin.query("update events set status = 'published', published_at = now() where tenant_id = $1", [tenant]);
   expect((await done()).share).toBe(true);
+});
+
+it("lets only the owner say 'Tell me when it opens' for an existing ministry, and take it back", async () => {
+  const tenant = (await f.admin.query("select tenant_id from workspaces where name = 'Grace Church'")).rows[0].tenant_id as string;
+  for (const user of ["ben", "cat", "eve"]) {
+    await expect(setPlanWish(f.db, user, tenant, { plan: "starter", interval: "month" })).rejects.toThrow();
+    await expect(getPlanWish(f.db, user, tenant)).rejects.toThrow();
+  }
+  await expect(setPlanWish(f.db, "ana", tenant, { plan: "free" })).rejects.toThrow();
+  await setPlanWish(f.db, "ana", tenant, { plan: "organization", interval: "month" });
+  expect(await getPlanWish(f.db, "ana", tenant)).toEqual({ plan: "organization" });
+  expect((await f.admin.query("select plan, billing_interval from plan_wishes")).rows).toEqual([{ plan: "organization", billing_interval: "month" }]);
+  await setPlanWish(f.db, "ana", tenant, { plan: null });
+  expect(await count("plan_wishes")).toBe(0);
+  await setPlanWish(f.db, "ana", tenant, { plan: "pro", interval: "year" });
 });
 
 it("'Download my data' has them; deleting the account removes the answers and detaches the wish", async () => {

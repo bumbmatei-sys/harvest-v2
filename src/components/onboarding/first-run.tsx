@@ -23,6 +23,7 @@ import {goalIds, ministrySlides, ministrySteps, personalSlides, RESEND_SECONDS, 
 import { cn } from "@/lib/utils";
 import { firstRunKey } from "@/lib/first-run-storage";
 import { PlanCards } from "./plan-step";
+import type { BillingInterval } from "@/lib/plan-catalog";
 import { resumeSteps, type Resume, type WishPlan } from "@/lib/onboarding-store";
 import { StepPicture, type Picture } from "./step-picture";
 import { goalTiles, tileIcon, typeTiles, type ArtIcon } from "./art";
@@ -42,7 +43,7 @@ type Props = {
 
 /** The Welcome drawings, rendered from the approved design pages (public/onboarding). */
 const drawing = (name: string) => ({ light: `/onboarding/${name}-light.webp`, dark: `/onboarding/${name}-dark.webp` });
-type Kept = { step: Step; work: boolean; slide: number; email: string; name: string; city: string; type: TypeId | null; goal: GoalId | null; org: string; handle: string | null; wish?: WishPlan };
+type Kept = { step: Step; work: boolean; slide: number; email: string; name: string; city: string; type: TypeId | null; goal: GoalId | null; org: string; handle: string | null; wish?: WishPlan; interval?: BillingInterval };
 
 // Module-level pieces: defined inside FirstRun they would be new types on every render and remount the inputs under them.
 function Top({ back, dot, dots, skip }: { back?: () => void; dot?: number; dots?: number; skip?: () => void }) {
@@ -104,7 +105,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
     if (start === "ministry" && !(saved.owner === userId && saved.work && (saved.step === "profile" || ministryAnswers.includes(saved.step!)))) {
       // Nothing of this person's in this tab: go on where the stored answers stop, else there is nothing to finish.
       if (!resume) { keepInTab(null); window.location.replace(home); return; }
-      saved = { work: true, step: resume.step, type: typeOfAudience(resume.audience), goal: resume.goal, org: resume.ministryName ?? "", wish: resume.wishPlan ?? undefined };
+      saved = { work: true, step: resume.step, type: typeOfAudience(resume.audience), goal: resume.goal, org: resume.ministryName ?? "", wish: resume.wishPlan ?? undefined, interval: resume.wishInterval ?? undefined };
     }
     if (start === "ministry" && saved.step === "profile") saved.step = "type";
     delete saved.owner;
@@ -150,9 +151,9 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
   useEffect(() => {
     if (!ready || !signedIn || !work || !isResumeStep(step)) return;
     const timer = setTimeout(() => void request("/api/account/onboarding/resume", { method: "PUT",
-      body: { audience: type ? typeAudience[type] : null, goal, ministryName: org.trim() || null, step, wishPlan: kept.wish ?? null } }), 400);
+      body: { audience: type ? typeAudience[type] : null, goal, ministryName: org.trim() || null, step, wishPlan: kept.wish ?? null, wishInterval: kept.wish ? kept.interval ?? "year" : null } }), 400);
     return () => clearTimeout(timer);
-  }, [ready, signedIn, work, step, type, goal, org, kept.wish, request]);
+  }, [ready, signedIn, work, step, type, goal, org, kept.wish, kept.interval, request]);
 
   const go = useCallback((to: Step) => { setError(""); keep({ step: to }); window.scrollTo(0, 0); }, [keep]);
   const slides = work ? ministrySlides : personalSlides;
@@ -242,7 +243,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
     sending.current = true; setBusy(true); setError("");
     try {
       const response = await fetch("/api/workspaces", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: org.trim(), audience: type ? typeAudience[type] : null, timeZone: browserTimeZone() ?? "UTC", goal, setup: true, wish: kept.wish }) }).catch(() => null);
+        body: JSON.stringify({ name: org.trim(), audience: type ? typeAudience[type] : null, timeZone: browserTimeZone() ?? "UTC", goal, setup: true, wish: kept.wish, wishInterval: kept.wish ? kept.interval ?? "year" : undefined }) }).catch(() => null);
       const created = response?.ok ? await response.json().catch(() => null) as { tenantId?: string } | null : null;
       const tenant = created?.tenantId ?? await ownMinistry();
       if (!tenant) { setError(t("plan.createFailed")); sending.current = false; setBusy(false); return; }
@@ -356,7 +357,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
       screen = <>
         <Top back={() => go("name")} {...dots("plan")} />
         <h1 tabIndex={-1}>{t("plan.title")}</h1><p className="ob-plan-lead">{t("plan.lead")}</p>
-        <PlanCards wish={kept.wish} onWish={(wish) => keep({ wish })} />
+        <PlanCards wish={kept.wish} onWish={(wish) => keep({ wish })} interval={kept.interval ?? "year"} onInterval={(interval) => keep({ interval })} />
         <p className="ob-small ob-later">{t("plan.later")}</p>
         <Problem error={error} />
         <div className="ob-foot"><Main type="button" disabled={busy} onClick={() => void createMinistry()}>{t("plan.start")}</Main></div></>;

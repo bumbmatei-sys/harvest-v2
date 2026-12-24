@@ -52,6 +52,19 @@ async function planPage(page: Page) {
   // Every figure comes from the catalog, also here.
   const limit = (plan: PlanId, meter: MeterId) => Number(planCatalog[plan].limits[meter]).toLocaleString("en");
   await expect(open).toContainText(`${limit("free", "contacts")} people, ${limit("free", "tasks")} tasks`);
+  // Yearly is the start: each paid plan shows its share a month and the year's total; monthly is a switch away. Free stays chosen and Pro is only marked.
+  const dollars = (cents: number) => `$${(cents / 100).toLocaleString("en")}`;
+  const interval = page.locator("[data-interval-switch]").filter({ visible: true });
+  await expect(interval.getByRole("radio", { name: /^Yearly/ })).toHaveAttribute("aria-checked", "true");
+  for (const plan of ["starter", "pro", "organization"] as const) {
+    const row = page.locator(`.ob-plan-list > li[data-plan="${plan}"] > button`);
+    await expect(row).toContainText(dollars(planCatalog[plan].price.yearlyCents / 12));
+    await expect(row).toContainText(`${dollars(planCatalog[plan].price.yearlyCents)} a year`);
+  }
+  await expect(page.locator(".ob-plan-list > li[data-best]")).toHaveAttribute("data-plan", "pro");
+  await interval.getByRole("radio", { name: "Monthly" }).click();
+  await expect(page.locator('.ob-plan-list > li[data-plan="pro"] > button')).toContainText(dollars(planCatalog.pro.price.monthlyCents));
+  await interval.getByRole("radio", { name: /^Yearly/ }).click();
   await shot(page, "plan");
   for (const [plan, line] of [["starter", `${limit("starter", "activeEvents")} events, courses, forms and products`], ["pro", `${limit("pro", "seats")} admins, each with their own role`],
     ["organization", `${limit("organization", "seats")} admins, several church locations`], ["free", `${limit("free", "tasks")} tasks`]] as const) {
