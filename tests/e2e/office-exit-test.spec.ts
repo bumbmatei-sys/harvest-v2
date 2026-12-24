@@ -185,8 +185,10 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
         // On the unified phone the list header's add is hidden behind the floating button; click it as the floating button does.
         const openCases = staff.getByRole("button", { name: "Open cases", exact: true });
         await pressHidden((await openCases.count()) ? openCases : staff.locator("[data-list-add]").first());
-        const caseLink = staff.getByRole("link", { name: /^Case [0-9A-F]{8}$/ });
+        // The row is named by the person, then the case code.
+        const caseLink = staff.getByRole("link", { name: /Case [0-9A-F]{8}$/ });
         await expect(caseLink).toHaveCount(1);
+        await expect(caseLink).toContainText(guestName);
         const listing = await json<{ items: Case[] }>(staff, "get", cases, 200);
         expect(listing.items).toEqual([expect.objectContaining({ contactId: contact.id, state: "requested", assigneeId: null })]);
         const [item] = listing.items;
@@ -199,7 +201,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
         expect(await json(staff, "get", `${cases}/${item.id}`, 200)).toMatchObject({ state: "assigned", assigneeId: staffId });
 
         await owner.goto(queue);
-        const ownerLink = owner.getByRole("link", { name: /^Case [0-9A-F]{8}$/ });
+        const ownerLink = owner.getByRole("link", { name: /Case [0-9A-F]{8}$/ });
         const row = ownerLink.locator("xpath=ancestor::*[self::tr or self::li or @role='row'][1]");
         await expect(row).toContainText(staffName);
         await expect(row).toContainText("Assigned");

@@ -4,7 +4,8 @@ import AxeBuilder from "@axe-core/playwright";
 import { expect as check, test, type Page } from "./helpers/test";
 import { signIn, origin } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
-import { adminClient } from "./helpers/follow-up";
+import { readFile } from "node:fs/promises";
+import { Client } from "pg";
 
 // The one-time welcome card on the Home of a person without First steps: one line, three ways to start, closed for good on the account. Pictures go to audit-shots; never committed.
 const expect = check.configure({ timeout: 30_000 });
@@ -38,9 +39,15 @@ test("a person without First steps has a welcome card that closes for good", asy
 
   // The card belongs to an account from before First steps: no state of it on the profile.
   const { user } = await (await page.request.get("/api/auth/get-session")).json() as { user: { id: string } };
-  const admin = await adminClient();
-  if (!admin) throw new Error("TEST_DATABASE_URL is required to make an earlier account");
-  try { await admin.query("update user_profiles set first_steps = null where user_id = $1", [user.id]); } finally { await admin.end(); }
+  // As the person themself, on the run's own database: every run has this connection, with or without TEST_DATABASE_URL.
+  const db = new Client({ connectionString: (await readFile(`${process.env.HARVEST_E2E_MAILBOX}.database`, "utf8")).trim() });
+  await db.connect();
+  try {
+    await db.query("begin");
+    await db.query("select set_config('app.user_id', $1, true)", [user.id]);
+    expect((await db.query("update user_profiles set first_steps = null where user_id = $1", [user.id])).rowCount).toBe(1);
+    await db.query("commit");
+  } finally { await db.end(); }
 
   await page.reload();
   await expect(page.locator("[data-first-steps]")).toHaveCount(0);

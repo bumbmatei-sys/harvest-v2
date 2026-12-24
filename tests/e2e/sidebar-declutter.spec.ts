@@ -1,6 +1,6 @@
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
-import { expect as base, test, type Page } from "./helpers/test";
+import { expect as base, test, type Locator, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { addMember } from "./helpers/follow-up";
 import { settleForAxe } from "./helpers/settle";
@@ -23,6 +23,18 @@ const axe = async (page: Page) => {
 async function scheme(page: Page, mode: "light" | "dark") {
   await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });
   await page.evaluate((value) => { const root = document.documentElement; root.dataset.theme = value; root.classList.toggle("dark", value === "dark"); }, mode);
+}
+
+/** Create on a computer is the centred window (24 Dec 2026): in the middle of the screen and wholly on it. */
+async function centred(page: Page, dialog: Locator) {
+  await expect(async () => {
+    const box = (await dialog.boundingBox())!, view = page.viewportSize()!;
+    expect(Math.abs(box.x + box.width / 2 - view.width / 2)).toBeLessThanOrEqual(1);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(view.width);
+    expect(box.y + box.height).toBeLessThanOrEqual(view.height);
+  }).toPass();
 }
 
 test("desktop sidebar: section icons, dot sub-lists, Create menu, top rows, icon rail and role filtering", async ({ page, browser }) => {
@@ -83,7 +95,7 @@ test("desktop sidebar: section icons, dot sub-lists, Create menu, top rows, icon
   await expect(sheet.locator("[data-create-group]").first()).toHaveAttribute("data-create-group", "people");
   await expect(sheet.getByRole("link", { name: "Project", exact: true })).toHaveAttribute("href", `${root}/campaigns/new`);
   await expect(sheet.getByRole("searchbox", { name: "Search what to create" })).toBeVisible();
-  expect((await sheet.boundingBox())!.x).toBeLessThanOrEqual(1);
+  await centred(page, sheet);
   for (const mode of ["light", "dark"] as const) {
     await scheme(page, mode);
     await axe(page);
@@ -221,7 +233,7 @@ test("unified desktop sidebar: Create, Discover, five destinations with section 
   await expect(sheet.locator("[data-create-group]").first()).toHaveAttribute("data-create-group", "people");
   await expect(sheet.getByRole("link", { name: "Project", exact: true })).toHaveAttribute("href", `${root}/campaigns/new`);
   await expect(sheet.getByRole("searchbox", { name: "Search what to create" })).toBeVisible();
-  expect((await sheet.boundingBox())!.x).toBeLessThanOrEqual(1);
+  await centred(page, sheet);
   await sheet.getByRole("link", { name: "Form", exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`${root}/crm/forms/new$`));
   await expect(page.getByRole("dialog", { name: "Create" })).toHaveCount(0);
