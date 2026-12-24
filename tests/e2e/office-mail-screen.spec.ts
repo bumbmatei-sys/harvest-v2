@@ -1024,8 +1024,11 @@ test("office mail: every row of the held row's and the conversation's drawer doe
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(mail);
   const hold = async () => {
-    await page.getByTestId("row").first().getByTestId("row-subject").dispatchEvent("pointerdown", { pointerType: "touch", bubbles: true, clientX: 200, clientY: 200 });
-    await expect(page.getByRole("menu")).toBeVisible();
+    // Right after a page load the row may not listen yet, so the press is repeated until the menu is there.
+    await expect(async () => {
+      await page.getByTestId("row").first().getByTestId("row-subject").dispatchEvent("pointerdown", { pointerType: "touch", bubbles: true, clientX: 200, clientY: 200 });
+      await expect(page.getByRole("menu")).toBeVisible({ timeout: 2_000 });
+    }).toPass();
   };
   const last = () => asked.at(-1)!.input;
   const link = async () => {
