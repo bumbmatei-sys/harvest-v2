@@ -72,7 +72,7 @@ export function PhoneSocialDashboard({ tenantId, inbox, first }: { tenantId: str
   else if (data.status === "unavailable") figures = <EmptyState icon={ChartNoAxesCombined} title={a("states.unavailableTitle")} description={a("states.unavailable")} solid />;
   else if (data.status === "error" || !report) figures = <Alert variant="destructive" data-testid="dashboard-error"><AlertDescription className="flex flex-wrap items-center gap-3">{a("states.error")}
     <Button type="button" variant="outline" size="responsive" onClick={data.retry}><RotateCw aria-hidden="true" />{a("states.retry")}</Button></AlertDescription></Alert>;
-  else if (data.accounts.length === 0 && report.accounts.length === 0) figures = <EmptyState icon={UserCog} title={a("states.noAccountsTitle")} description={a("states.noAccounts")} solid
+  else if (data.accounts.length === 0 && report.accounts.length === 0) figures = <EmptyState icon={UserCog} illustration="emptyConnect" title={a("states.noAccountsTitle")} description={a("states.noAccounts")} solid
     action={<Button asChild size="responsive"><Link href={`${base}/accounts`} prefetch={false}>{a("states.connect")}</Link></Button>} />;
   else if (hasNoData(report)) figures = <EmptyState icon={ChartNoAxesCombined} title={a("states.noDataTitle")} description={a("states.noData")} solid className="min-h-[200px]" />;
   else figures = <>
@@ -126,7 +126,7 @@ function PhoneSocialNoAccounts({ tenantId, inbox }: { tenantId: string; inbox: b
   const base = `/workspaces/${tenantId}/social`;
   return <div className="flex min-w-0 flex-col gap-6" data-testid="phone-social-dashboard" data-ready="true">
     <h1 className="sr-only">{t("title")}</h1>
-    <section className="flex flex-col gap-4" aria-label={t("figures")}><EmptyState icon={UserCog} title={a("states.noAccountsTitle")} description={a("states.noAccounts")} solid
+    <section className="flex flex-col gap-4" aria-label={t("figures")}><EmptyState icon={UserCog} illustration="emptyConnect" title={a("states.noAccountsTitle")} description={a("states.noAccounts")} solid
       action={<Button asChild size="responsive"><Link href={`${base}/accounts`} prefetch={false}>{a("states.connect")}</Link></Button>} /></section>
     {inbox && <section className="flex flex-col gap-1" aria-label={t("conversations")} data-testid="dashboard-conversations">
       <PhoneSectionHead title={t("conversations")} action={{ label: t("seeAll"), href: `${base}/inbox`, testId: "dashboard-see-inbox" }} />

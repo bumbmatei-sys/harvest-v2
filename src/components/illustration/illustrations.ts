@@ -8,6 +8,15 @@ import { EmptyGiving } from "./art/empty-giving";
 import { EmptyCourses } from "./art/empty-courses";
 import { EmptyCommunity } from "./art/empty-community";
 import { EmptySearch } from "./art/empty-search";
+import { EmptyNotes } from "./art/empty-notes";
+import { EmptySaved } from "./art/empty-saved";
+import { EmptyPrayer } from "./art/empty-prayer";
+import { EmptyNotifications } from "./art/empty-notifications";
+import { EmptyTasks } from "./art/empty-tasks";
+import { EmptyServing } from "./art/empty-serving";
+import { EmptyPurchases } from "./art/empty-purchases";
+import { EmptyChart } from "./art/empty-chart";
+import { EmptyConnect } from "./art/empty-connect";
 import { Success } from "./art/success";
 import { ErrorArt } from "./art/error";
 import { NoAccess } from "./art/no-access";
@@ -47,6 +56,15 @@ export const illustrations = {
   emptyCourses: EmptyCourses,
   emptyCommunity: EmptyCommunity,
   emptySearch: EmptySearch,
+  emptyNotes: EmptyNotes,
+  emptySaved: EmptySaved,
+  emptyPrayer: EmptyPrayer,
+  emptyNotifications: EmptyNotifications,
+  emptyTasks: EmptyTasks,
+  emptyServing: EmptyServing,
+  emptyPurchases: EmptyPurchases,
+  emptyChart: EmptyChart,
+  emptyConnect: EmptyConnect,
   success: Success,
   error: ErrorArt,
   noAccess: NoAccess,
@@ -79,7 +97,7 @@ export const isIllustrationName = (value: unknown): value is IllustrationName =>
 
 /** The pictures by where they are used, in the order the preview page shows them. Every name is in exactly one group. */
 export const illustrationGroups = {
-  empty: ["emptyList", "emptyPeople", "emptyFiles", "emptyEvents", "emptyMessages", "emptyGiving", "emptyCourses", "emptyCommunity", "emptySearch"],
+  empty: ["emptyList", "emptyPeople", "emptyFiles", "emptyEvents", "emptyMessages", "emptyGiving", "emptyCourses", "emptyCommunity", "emptySearch", "emptyNotes", "emptySaved", "emptyPrayer", "emptyNotifications", "emptyTasks", "emptyServing", "emptyPurchases", "emptyChart", "emptyConnect"],
   status: ["success", "error", "noAccess", "offline", "notFound"],
   docs: ["coverBlank", "coverMeetingNotes", "coverSermonNotes", "coverPlan"],
   forms: ["coverSignUp", "coverPrayerRequest", "coverVolunteer"],

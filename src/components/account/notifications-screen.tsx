@@ -73,6 +73,6 @@ export function NotificationsScreen({ initial, initialEvents = [], reminders = [
     </li>)}</ul>}
     {shown.length + shownEvents.length > 0
       ? <div data-personal-notifications=""><NotificationDays rows={[...rowsOf(shown, markOne), ...eventRowsOf(shownEvents, markEvent)].toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))} /></div>
-      : reminders.length > 0 ? null : <EmptyState icon={Bell} illustration="emptyList" size="compact" headingLevel={2} title={filter === "unread" ? t("noUnread") : shared("empty")} />}
+      : reminders.length > 0 ? null : <EmptyState icon={Bell} illustration="emptyNotifications" headingLevel={2} title={filter === "unread" ? t("noUnread") : shared("empty")} />}
   </div>;
 }
