@@ -168,11 +168,11 @@ Goal: at least 70% gross margin, monthly and yearly. The founder's estimate, wit
 
 These are estimates, not measured costs or guarantees. The full check, with early prices, cards from abroad, tax, free ministries and full use, is in [unit economics](../design/freemium-pricing/unit-economics.md). In short:
 
-- The table is right on its own assumptions. At half use every plan is near 77 to 81%.
-- With every allowance used up, a yearly plan paid from Europe and the newer newsletter rate, plans land at 66 to 68%.
-- While Harvest is small, connections cost up to $6 each, but that extra is never more than $218 a month in total. The 70% goal is reached from about 100 paying ministries at typical use.
+- The table is right on its own assumptions, without the included social messages, runs and ads. With them, at half use every plan is between 76 and 80%.
+- With every allowance used up and a yearly plan paid from Europe, plans land at 65 to 67%. If newsletters cost $0.16 instead of $0.10 per 1,000, that becomes 63.5 to 66%, just under the 65% floor for Starter and Max.
+- While Harvest is small, connections cost up to $6 each, but that extra is never more than $218 a month in total. The 70% goal for Harvest as a whole is reached between 100 and 200 paying ministries at 60% use.
 - The real cost of a free ministry decides the result. Measure it in the pilot.
-- X, included social messages, runs and ads, and one Google account billed three times by today's code are not in the estimate.
+- X, and one Google account billed three times by today's code are not in the estimate.
 
 Also track database, hosting, sign-in, maps, support, safeguarding, refunds, payout fees and free personal accounts. Before buying opens: measure in a pilot, confirm the prices and contracts, and set ceilings per provider. No retroactive unexpected increase; notice and grandfathering first. Never use sensitive religious data to sell; only totals about operation.
 
@@ -219,7 +219,7 @@ The founder approved the order of work and these six points:
 | # | Subject | Decided |
 |---|---|---|
 | 1 | X charges per post ($0.015, or $0.20 with a link) | X stays off at launch. A prepaid X balance may come later |
-| 2 | The 70% goal | 70% at normal use, never under 65% |
+| 2 | The 70% goal | 70% at normal use, never under 65%. Holds at a newsletter rate of $0.10 per 1,000; at $0.16 the rarest worst case is up to 1.5 points under it, to decide once the rate is known |
 | 3 | Included each month, Starter / Pro / Max | Social messages 1,000 / 2,500 / 5,000; Auto-DM runs 100 / 250 / 500; managed ads 10 / 25 / 50 |
 | 4 | Packs | Valid for 12 months |
 | 5 | Failed payment or a smaller plan | 14 days to sort things out |

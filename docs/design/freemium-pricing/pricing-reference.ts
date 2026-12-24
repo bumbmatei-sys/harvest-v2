@@ -19,6 +19,7 @@ type Plan = {
     digitalProducts: Capacity; activeEvents: Capacity; activeForms: Capacity;
     qrCodes: Capacity; activeFundraisers: Capacity; storageMB: Capacity;
     externalConnections: Capacity; monthlyNewsletterSends: Capacity; monthlyNotificationEmails: Capacity; automations: Capacity;
+    monthlySocialMessages: Capacity; monthlyAutomationRuns: Capacity; managedAds: Capacity;
   };
   /** Internal provider spending ceiling (models plus assistant tool calls). Never shown to customers. */
   aiBudgetMicroUsd: number;
@@ -37,7 +38,7 @@ export const plans = {
     limits: { admins: 1, contacts: 100, activeProjects: 1, tasks: 50, communities: 1,
       activeCommunityMembers: 50, courses: 1, digitalProducts: 1, activeEvents: 1,
       activeForms: 1, qrCodes: 1, activeFundraisers: 1, storageMB: 500,
-      externalConnections: 0, monthlyNewsletterSends: 0, monthlyNotificationEmails: 0, automations: 0 },
+      externalConnections: 0, monthlyNewsletterSends: 0, monthlyNotificationEmails: 0, automations: 0, monthlySocialMessages: 0, monthlyAutomationRuns: 0, managedAds: 0 },
     aiBudgetMicroUsd: 0, templates: "basic", analytics: "basic", publicPage: "basic",
     websiteBuilder: false, customDomain: false, officeIntegrations: false,
     customRoles: false, multiCampus: false, advancedOrganizationPermissions: false,
@@ -48,7 +49,8 @@ export const plans = {
     limits: { admins: 3, contacts: "unlimited", activeProjects: "unlimited", tasks: "unlimited",
       communities: 5, activeCommunityMembers: 500, courses: 10, digitalProducts: 10,
       activeEvents: 10, activeForms: 10, qrCodes: 10, activeFundraisers: 5, storageMB: 10_000,
-      externalConnections: 2, monthlyNewsletterSends: 5_000, monthlyNotificationEmails: 1_000, automations: 5 },
+      externalConnections: 2, monthlyNewsletterSends: 5_000, monthlyNotificationEmails: 1_000, automations: 5,
+      monthlySocialMessages: 1_000, monthlyAutomationRuns: 100, managedAds: 10 },
     aiBudgetMicroUsd: 550_000, templates: "all", analytics: "standard", publicPage: "full",
     websiteBuilder: true, customDomain: true, officeIntegrations: true,
     customRoles: false, multiCampus: false, advancedOrganizationPermissions: false,
@@ -60,7 +62,8 @@ export const plans = {
       communities: "unlimited", activeCommunityMembers: 5_000, courses: "unlimited",
       digitalProducts: "unlimited", activeEvents: "unlimited", activeForms: "unlimited",
       qrCodes: "unlimited", activeFundraisers: "unlimited", storageMB: 25_000,
-      externalConnections: 4, monthlyNewsletterSends: 10_000, monthlyNotificationEmails: 2_000, automations: 25 },
+      externalConnections: 4, monthlyNewsletterSends: 10_000, monthlyNotificationEmails: 2_000, automations: 25,
+      monthlySocialMessages: 2_500, monthlyAutomationRuns: 250, managedAds: 25 },
     aiBudgetMicroUsd: 1_250_000, templates: "all", analytics: "advanced", publicPage: "full",
     websiteBuilder: true, customDomain: true, officeIntegrations: true,
     customRoles: true, multiCampus: false, advancedOrganizationPermissions: false,
@@ -72,7 +75,8 @@ export const plans = {
       communities: "unlimited", activeCommunityMembers: 20_000, courses: "unlimited",
       digitalProducts: "unlimited", activeEvents: "unlimited", activeForms: "unlimited",
       qrCodes: "unlimited", activeFundraisers: "unlimited", storageMB: 50_000,
-      externalConnections: 8, monthlyNewsletterSends: 11_000, monthlyNotificationEmails: 3_000, automations: 100 },
+      externalConnections: 8, monthlyNewsletterSends: 11_000, monthlyNotificationEmails: 3_000, automations: 100,
+      monthlySocialMessages: 5_000, monthlyAutomationRuns: 500, managedAds: 50 },
     aiBudgetMicroUsd: 1_500_000, templates: "all", analytics: "advanced", publicPage: "full",
     websiteBuilder: true, customDomain: true, officeIntegrations: true,
     customRoles: true, multiCampus: true, advancedOrganizationPermissions: true,
@@ -119,6 +123,7 @@ export const rates = {
   newsletterPer1k: { flat: 0.10, newAccountDefault: 0.16 },
   notificationPer1k: 0.35,
   storagePerGBMonth: 0.0185,
+  socialMessage: 0.0001, automationRun: 0.002, managedAd: 0.01,
   connection: { freeCount: 2, bands: [{ upTo: 10, usd: 6 }, { upTo: 100, usd: 3 }, { upTo: Infinity, usd: 1 }] },
   card: { percent: 0.04, subscription: 0.005, international: 0.015, fixed: 0.40 },
 } as const;
@@ -136,11 +141,17 @@ export function cardFeeUsd(priceUsd: number, options: { international?: boolean;
 }
 /** The founder's monthly cost estimate per plan (24 December 2026). Infrastructure is what is left after the measured parts. */
 export const founderMonthlyCostUsd: Record<PaidPlanId, number> = { starter: 5.53, pro: 12.83, organization: 27.04 };
-export type Scenario = { connectionUsd?: number; newsletterPer1k?: number; international?: boolean; taxRate?: number; annual?: boolean; use?: number };
+export type Scenario = { connectionUsd?: number; newsletterPer1k?: number; international?: boolean; taxRate?: number; annual?: boolean; use?: number; extras?: boolean };
+/** Included social messages, automation runs and managed ads at list price; the founder's estimate did not hold them. */
+export function extrasUsd(plan: PaidPlanId): number {
+  const { limits } = plans[plan];
+  return limits.monthlySocialMessages * rates.socialMessage + limits.monthlyAutomationRuns * rates.automationRun + limits.managedAds * rates.managedAd;
+}
 export function meteredCostUsd(plan: PaidPlanId, s: Scenario = {}): number {
   const { limits, aiBudgetMicroUsd } = plans[plan];
   return (limits.externalConnections * (s.connectionUsd ?? 1) + limits.monthlyNewsletterSends / 1_000 * (s.newsletterPer1k ?? rates.newsletterPer1k.flat)
-    + limits.monthlyNotificationEmails / 1_000 * rates.notificationPer1k + limits.storageMB / 1_000 * rates.storagePerGBMonth + aiBudgetMicroUsd / 1e6) * (s.use ?? 1);
+    + limits.monthlyNotificationEmails / 1_000 * rates.notificationPer1k + limits.storageMB / 1_000 * rates.storagePerGBMonth + aiBudgetMicroUsd / 1e6
+    + (s.extras ? extrasUsd(plan) : 0)) * (s.use ?? 1);
 }
 export function infrastructureUsd(plan: PaidPlanId): number {
   return founderMonthlyCostUsd[plan] - meteredCostUsd(plan) - cardFeeUsd(plans[plan].monthlyCents / 100);
@@ -156,7 +167,7 @@ export function wholeBusiness(input: { paying: number; use: number; freePerPayin
   const average = (value: (plan: PaidPlanId) => number) => paidPlanIds.reduce((sum, plan) => sum + paidMix[plan] * value(plan), 0);
   const connections = Math.round(input.paying * input.use * average((plan) => plans[plan].limits.externalConnections));
   const revenue = input.paying * average((plan) => plans[plan].monthlyCents / 100);
-  const other = input.paying * average((plan) => meteredCostUsd(plan, { connectionUsd: 0, newsletterPer1k: rates.newsletterPer1k.newAccountDefault, use: input.use })
+  const other = input.paying * average((plan) => meteredCostUsd(plan, { extras: true, connectionUsd: 0, newsletterPer1k: rates.newsletterPer1k.newAccountDefault, use: input.use })
     + infrastructureUsd(plan) + cardFeeUsd(plans[plan].monthlyCents / 100));
   const free = input.paying * (input.freePerPaying ?? 0) * (input.freeCostUsd ?? 0);
   const profit = revenue - other - connectionBillUsd(connections) - free;

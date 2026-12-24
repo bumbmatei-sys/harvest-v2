@@ -20,13 +20,21 @@ Our count must equal this, no more and no less.
 2. **Switched off is not disconnected.** `social_connections.status = 'disabled'` leaves the account connected and billed, but `ministry_plan_count('socialAccounts')` counts only `active`. Turning one off and adding another passes the limit.
 3. Blogs are left out of the count on purpose, Office is only an on or off feature, and ad accounts are not counted at all.
 4. The three areas each check their own rule, so no lock covers them together.
+5. **Turning on again checks nothing.** `setConnectionEnabled` (`src/server/social/service.ts`) sets `active` without `checkCapacity`: turn A off, add B, turn A on, and a limit of one holds two.
+6. **Leaving a ministry forgets a mailbox without disconnecting it.** `office_connections` rows go by cascade with the membership (`office_connection_member_fk`), and nothing asks the provider. Harvest's record is gone while the access to the person's mailbox stays alive and billed. **This is a privacy fault first; it is fixed before Office goes live, whatever happens to pricing.**
+7. **Harvest cannot disconnect a social or blog account at the provider.** The social port has no such call; "revoked" only comes in by webhook.
 
 ## 3. Design
 
-**One register.** New table `external_connections`: ministry, id, provider, provider account reference, `family` (`social`, `office`, `blog`, `ads`, `other`), platform, owner person (Office only), state (`connecting`, `connected`, `release_pending`, `released`), connected and released times, who. One live row per provider account across all of Harvest. `social_connections`, `office_connections`, `blog_external_destinations` and `ads_accounts` point to it; their own rules and privacy do not change.
+**One register.** New table `external_connections`: ministry, id, provider, provider account reference, `family` (`social`, `office`, `blog`, `ads`, `other`), platform, owner person (Office only), state (`connecting`, `connected`, `paused`, `release_pending`, `released`), the times of each, the date by which the owner must choose, who. One live row per provider account across all of Harvest. `social_connections`, `office_connections`, `blog_external_destinations` and `ads_accounts` point to it; their own rules and privacy do not change.
 
-- **Count** = rows in `connecting` (while the attempt is valid), `connected` or `release_pending`. A unit is free only once the provider confirms the disconnect.
+- **Count** = rows in `connecting` (while the attempt is valid), `connected`, `paused` or `release_pending`: all of these are billed. A unit is free only once the provider confirms the disconnect.
 - **Reserve first.** Starting a connection takes the ministry lock, counts, and writes a `connecting` row with an expiry. The last place cannot be taken twice. A cancelled or expired attempt frees it.
+- **A late finish.** Someone can still finish at the provider after the attempt expired. The finish takes the same lock: if there is a free place it becomes `connected`; if not, or if the attempt was cancelled, it becomes `release_pending`, is disconnected, and the person is told why. A daily check finds accounts that finished without ever coming back.
+- **The same account again.** Reconnecting an account, or using it for a second purpose, takes no second place. If a finished attempt turns out to be an account this ministry already has, its place is freed and the existing row is refreshed. If another ministry or person has it, it is refused without saying who.
+- **Turning on again** goes through the same lock and count.
+- **One lock.** Changing the plan, a grant or a bought connection takes the same ministry lock as connecting. Today `changeMinistryPlan` and `checkCapacity` use different ones.
+- **Leaving, being removed, closing a ministry:** the register row outlives the membership. It becomes `release_pending` in the same transaction, use stops at once, and a job disconnects and retries until the provider confirms.
 - **Meter** `externalConnections` replaces `socialAccounts` in the catalog and in `ministry_plan_count`. The gates `officeIntegrations` and `externalBlogs` stay as features (Free has none).
 - **Limit** = plan + bought connections.
 
@@ -34,7 +42,7 @@ Our count must equal this, no more and no less.
 
 **Personal stays personal.** An administrator sees "Office account of [name]: 1 connection", never the address, folders or content. An owner can free the place (it disconnects that person's account and tells them), but cannot open it.
 
-**When the limit shrinks** (cheaper plan, extra connection ends): nothing is disconnected by itself on that day. The owner picks which connections to keep within 14 days. After it, the newest connections above the limit pause: no publishing, no sync, posts that were planned wait and say so. After another 30 days a paused connection is disconnected at the provider, with a message a week before. Content in Harvest stays.
+**When the limit shrinks** (cheaper plan, extra connection ends): nothing is disconnected by itself on that day. The owner picks which connections to keep within 14 days. After it, the newest connections above the limit become `paused`: they still count and are still billed, but there is no publishing, no sync, posts that were planned wait and say so. After another 30 days a paused connection becomes `release_pending` and is disconnected at the provider, with a message a week before. Content in Harvest stays.
 
 **X** is a connection like others, plus X's own price per post. It stays off at launch (PRD section 12).
 
@@ -63,6 +71,8 @@ Expand, then switch, then remove. (1) Add the register and fill it from existing
 - Starter: Instagram + Gmail works; a third is refused with the usage and the choices. Mail + calendar + files of one Google account count 1, of two people 2.
 - Page + Instagram + ad account count 3, and the screen says so **before** connecting.
 - 20 connection attempts at once in a ministry with one free place give one.
+- Turning one off, adding another and turning the first on again is refused at the limit. A late finish above the limit is disconnected. A plan change and a connection at the same moment never end above the limit unnoticed.
+- A member who leaves or is removed has no live connection at the provider afterwards, also when the first try fails.
 - Turning off does not free a place; a confirmed disconnect does; a failed one keeps `release_pending` and retries.
 - No member, administrator or other ministry can read whose mailbox it is beyond the person's name.
 - Our count equals the fake provider's bill in a random test of connects, reconnects, expiries and disconnects.

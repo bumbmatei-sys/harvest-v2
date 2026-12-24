@@ -7,10 +7,11 @@ const table = (title: string, head: string[], rows: string[][]) => console.log(`
 table("1", ["Plan", "Metered", "Card fee", "Infrastructure (rest)", "Month margin", "Year price", "Year margin"], paidPlanIds.map((plan) => [plans[plan].label, usd(meteredCostUsd(plan)),
   usd(cardFeeUsd(plans[plan].monthlyCents / 100)), usd(infrastructureUsd(plan)), pct(margin(plan).percent), usd(annualPriceCents(plan) / 100), pct(margin(plan, { annual: true }).percent)]));
 const ses = rates.newsletterPer1k.newAccountDefault;
-const scenarios: [string, Scenario][] = [["Founder's model", {}], ["Newer newsletter rate", { newsletterPer1k: ses }], ["+ card from outside the US", { newsletterPer1k: ses, international: true }],
-  ["+ 20% sales tax on top", { newsletterPer1k: ses, international: true, taxRate: 0.2 }], ["Newer rate, half the allowances used", { newsletterPer1k: ses, use: 0.5 }],
-  ["Same, outside the US with 20% tax", { newsletterPer1k: ses, use: 0.5, international: true, taxRate: 0.2 }], ["Connections at $3 (all used)", { newsletterPer1k: ses, connectionUsd: 3 }],
-  ["Connections at $6 (all used)", { newsletterPer1k: ses, connectionUsd: 6 }]];
+const x: Scenario = { extras: true }, abroad: Scenario = { international: true, taxRate: 0.2 };
+const scenarios: [string, Scenario][] = [["Founder's model", {}], ["+ included social messages, runs and ads", x], ["+ card from outside the US", { ...x, international: true }],
+  ["+ 20% sales tax on top", { ...x, ...abroad }], ["+ newer newsletter rate (worst case)", { ...x, ...abroad, newsletterPer1k: ses }],
+  ["Half the allowances used, newer rate", { ...x, newsletterPer1k: ses, use: 0.5 }], ["Same, outside the US with 20% tax", { ...x, ...abroad, newsletterPer1k: ses, use: 0.5 }],
+  ["Connections at $3 (all used, newer rate)", { ...x, newsletterPer1k: ses, connectionUsd: 3 }], ["Connections at $6 (all used, newer rate)", { ...x, newsletterPer1k: ses, connectionUsd: 6 }]];
 table("2", ["Case", ...paidPlanIds.flatMap((plan) => [`${plans[plan].label} month`, `${plans[plan].label} year`])],
   scenarios.map(([name, s]) => [name, ...paidPlanIds.flatMap((plan) => [pct(margin(plan, s).percent), pct(margin(plan, { ...s, annual: true }).percent)])]));
 table("3", ["Connections in all of Harvest", "Provider bill", "Each", "Above $1 each"], [10, 50, 100, 200, 500, 1_000, 5_000].map((n) => [n.toLocaleString("en-US"), usd(connectionBillUsd(n)), usd(connectionBillUsd(n) / n), usd(connectionBillUsd(n) - n)]));

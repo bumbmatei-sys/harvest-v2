@@ -32,15 +32,18 @@
 | Case | Starter month | Starter year | Pro month | Pro year | Max month | Max year |
 |---|---|---|---|---|---|---|
 | Founder's model | 70.9% | 70.3% | 73.8% | 72.2% | 72.7% | 70.6% |
-| Newer newsletter rate | 69.3% | 68.6% | 72.6% | 70.9% | 72.0% | 69.8% |
-| + card from outside the US | 67.8% | 67.1% | 71.1% | 69.4% | 70.5% | 68.3% |
-| + 20% sales tax on top | 66.6% | 65.9% | 69.9% | 68.2% | 69.3% | 67.1% |
-| Newer rate, half the allowances used | 79.5% | 79.9% | 80.8% | 80.0% | 78.7% | 77.2% |
-| Same, outside the US with 20% tax | 76.8% | 77.2% | 78.1% | 77.3% | 76.0% | 74.5% |
-| Connections at $3 (all used) | 48.3% | 45.2% | 56.3% | 52.7% | 55.9% | 51.9% |
-| Connections at $6 (all used) | 16.7% | 10.1% | 31.8% | 25.5% | 31.6% | 24.9% |
+| + included social messages, runs and ads | 68.8% | 68.0% | 71.8% | 70.0% | 70.7% | 68.3% |
+| + card from outside the US | 67.3% | 66.5% | 70.3% | 68.5% | 69.2% | 66.8% |
+| + 20% sales tax on top | 66.1% | 65.3% | 69.1% | 67.3% | 68.0% | 65.6% |
+| + newer newsletter rate (worst case) | 64.5% | 63.5% | 67.9% | 65.9% | 67.3% | 64.9% |
+| Half the allowances used, newer rate | 78.5% | 78.7% | 79.7% | 78.8% | 77.7% | 76.1% |
+| Same, outside the US with 20% tax | 75.8% | 76.0% | 77.0% | 76.1% | 75.0% | 73.4% |
+| Connections at $3 (all used, newer rate) | 46.2% | 42.8% | 54.2% | 50.5% | 53.8% | 49.6% |
+| Connections at $6 (all used, newer rate) | 14.6% | 7.7% | 29.7% | 23.3% | 29.6% | 22.7% |
 
-Every row is cumulative over the first four. A ministry that uses everything, pays from Europe and pays by the year ends a few points under 70%. A ministry that uses half is well above it.
+The first five rows add up. The founder's estimate did not hold the included social messages, automation runs and managed ads approved on 24 December; at full use they cost $0.40, $1.00 and $2.00 a month, about 2 points.
+
+**The floor of 65% is just missed in the worst case.** A ministry that uses everything, pays from Europe with 20% tax, while newsletters cost $0.16 per 1,000: Starter 64.5% by the month and 63.5% by the year, Max 64.9% by the year. At $0.10 per 1,000 every plan stays above 65% (lowest: Starter by the year, 65.3%). A ministry that uses half is far above it.
 
 ## 3. The early-stage price has a ceiling
 
@@ -62,13 +65,13 @@ Mix of paying ministries: 70% Starter, 25% Pro, 5% Max. Monthly billing, US card
 
 | Paying ministries | 60% used | Everything used | 60% used, 19 free each at $0.10 | 60% used, 19 free each at $0.50 |
 |---|---|---|---|---|
-| 10 | 61.0% | 46.8% | 54.8% | 29.9% |
-| 25 | 64.8% | 50.3% | 58.5% | 33.6% |
-| 50 | 65.9% | 56.8% | 59.7% | 34.8% |
-| 100 | 71.0% | 63.9% | 64.8% | 39.8% |
-| 200 | 74.6% | 67.5% | 68.3% | 43.4% |
-| 500 | 76.7% | 69.6% | 70.5% | 45.6% |
-| 1,000 | 77.4% | 70.4% | 71.2% | 46.3% |
+| 10 | 59.8% | 44.7% | 53.5% | 28.6% |
+| 25 | 63.5% | 48.3% | 57.3% | 32.4% |
+| 50 | 64.7% | 54.7% | 58.5% | 33.5% |
+| 100 | 69.7% | 61.9% | 63.5% | 38.6% |
+| 200 | 73.3% | 65.4% | 67.1% | 42.2% |
+| 500 | 75.5% | 67.6% | 69.2% | 44.3% |
+| 1,000 | 76.2% | 68.3% | 69.9% | 45.0% |
 
 "19 free each" is one ministry in twenty paying. **What a free ministry really costs matters more than any allowance**: at $0.50 a month the 70% target is out of reach at any size. Free includes no connection, newsletter, notification email or AI, so its cost is the database and hosting. That must be measured in the pilot.
 
@@ -101,10 +104,18 @@ Mix of paying ministries: 70% Starter, 25% Pro, 5% Max. Monthly billing, US card
 ## 6. Costs the founder's model leaves out
 
 1. **X.** One post with a link a day costs about $6 a month, a third of a Starter subscription, and reading results adds to it. Decided: X stays off at launch.
-2. **Included social messages, automation runs and managed ads.** The model sells more of them but does not say how many are included. The provider's free amounts are for all of Harvest together, not per ministry. The amounts approved since then add at most $0.40, $1.00 and $2.00 a month for Starter, Pro and Max, about 2 points of margin when fully used.
+2. **Included social messages, automation runs and managed ads.** Not in the founder's table, but in tables 2 and 4 here, at list price. The provider's free amounts are for all of Harvest together, not per ministry.
 3. **Three connections for one Google account.** Today's code opens a separate provider account for mail, calendar and files, so one person's Google account is billed three times. This is a fault to fix before Office is switched on, not a price. See the [shared connections spec](../../superpowers/specs/2026-12-24-external-connections-entitlement-design.md).
 4. **Switched-off accounts.** An account turned off in Harvest stays connected at the provider and is still billed, but today it no longer counts toward the limit.
 
 ## 7. Conclusion
 
-No price and no allowance has to change. The founder's goal: **70% or more at measured typical use, and never under 65% for a ministry that uses everything**, reached once about 100 ministries pay. The levers, cheapest first: confirm the $0.10 newsletter rate, fix the triple Office connection, keep X off, bill recurring add-ons with the plan, ask the provider for a volume agreement, and measure the free plan.
+The founder's goal: **70% or more at measured normal use, and never under 65%.**
+
+- Normal use: every plan is far above 70% once Harvest has a few hundred connections. As a whole, Harvest passes 70% between 100 and 200 paying ministries at 60% use, before the cost of free ministries.
+- Floor: holds if newsletters cost $0.10 per 1,000. At $0.16 Starter and Max paid by the year end 0.1 to 1.5 points under it in the worst case.
+- While Harvest is small, connections push every plan lower (the last two rows of table 2). The founder accepted no price change for that; the extra is capped at $218 a month in total.
+
+So no price or allowance changes now. First look up the newsletter rate of our own account. Only if it is $0.16 does the founder choose: accept 1.5 points in a rare case, or lower an included amount.
+
+The levers, cheapest first: confirm the $0.10 rate, fix the triple Office connection, keep X off, bill recurring add-ons with the plan, ask the provider for a volume agreement, and measure the free plan.

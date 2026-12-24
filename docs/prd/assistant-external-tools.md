@@ -29,8 +29,8 @@ Screens follow the design rule: drawing first, approved kit pieces only.
 
 1. **Permission is the smallest of all:** app allowed by Harvest, app connected by the ministry, exact action switched on, the person's own role, and the scope the app granted. Checked again when the action runs, not only when it is proposed.
 2. **Whose account:** a shared app is connected for the ministry by an owner or administrator. An app that acts as a person (their own notes) is connected by that person and usable by nobody else.
-3. **Every change needs a person's yes** in their own signed-in session, bound to the exact content, valid for 10 minutes, usable once (the approved AI-3b design). No "always allow" in this version.
-4. **Data out:** only the fields the action needs, shown on the card. Never prayer requests, pastoral notes, giving amounts, a journal, private messages or data about children. Data about a contact goes out only after the yes and never in a reading request.
+3. **Every change needs a person's yes** in their own signed-in session, bound to the exact content, valid for 10 minutes, usable once (the approved AI-3b design). No "always allow" in this version. The order is fixed, because an outside call cannot be part of our own transaction: first use up the yes and store the run, then call. If anything breaks in between, the outcome is "unknown", it is never tried again by itself, and a new try needs a new yes.
+4. **Data out:** only the fields the action needs, shown on the card. Never prayer requests, pastoral notes, giving amounts, a journal, private messages or data about children. Data about a contact goes out only after the yes and never in a reading request. **Reading has no yes, so it has its own gate:** once a conversation holds such protected data or a contact's record, no outside reading runs in it without the person's yes on the exact words. The words of every outside read are shown in the conversation, are short, and may not be copied from an outside answer. The server checks this, not the model.
 5. **Data in:** an answer from an outside app is untrusted text. It cannot start another action, change permissions or reach the approval route. Not stored beyond the conversation, not used as memory, limited in size.
 6. **Secrets** stay on the server. The browser and the model never see a token. Disconnecting revokes it at the provider and stops waiting actions at once.
 7. **Allowed list in code,** with a version per app: name, actions, reading or changing, input shape, weight, what may leave. A new action or wider scope starts switched off again.
@@ -48,7 +48,7 @@ Prices per call differ a lot by app and are still to be confirmed ([economics](.
 | Not allowed | more than $0.01 or unknown | Not in the list |
 
 - An outside action first reserves its worst cost, then settles the real one. Two people at once cannot both take the last part.
-- **It counts against the same AI ceiling** as the models ($0.55 / $1.25 / $1.50 a month), so the modelled plan cost cannot grow. A pack of 1,000 units ($8) adds a separate balance that is used after the plan's part.
+- **It counts against the same AI ceiling** as the models ($0.55 / $1.25 / $1.50 a month), so the modelled plan cost cannot grow, but has its own part of it: *20%*, that is $0.11 / $0.25 / $0.30, or about 55 / 125 / 150 ordinary actions a month. When that part is used up the conversation goes on. A pack of 1,000 units ($8) adds a separate balance that is used after the plan's part.
 - Hard ceilings: per action, per conversation turn (proposal: 5 outside actions), per person a day, per ministry a month and for all of Harvest a day. At a ceiling it stops and says so; it never charges.
 - A failed call is counted when the provider bills it, but shown apart from successful ones.
 - With our own verified sign-in apps the price falls to about $0.0003. Only then can a pack hold 5,000 units for the same $8. On the shared sign-in app 5,000 mail calls would cost $10 and lose money.
@@ -57,13 +57,14 @@ Prices per call differ a lot by app and are still to be confirmed ([economics](.
 
 Behind a provider-neutral `ExternalTools` interface with a fake provider for all tests: `listApps`, `startConnect`, `finishConnect`, `disconnect`, `execute(action, input, idempotencyKey)`, `health`. Tables (numbers at the join): connected apps, switched-on actions, the audit; usage goes in the shared ledger of the [billing spec](../superpowers/specs/2026-12-24-addons-consumption-billing-design.md). Row-level security per ministry, and per person for personal apps. Off in production in code until the founder approves.
 
-First list (proposal): Notion, Trello, Slack, Asana, Google Sheets **only if** Office files cannot do it. Five apps with two to four actions each, not the whole catalog.
+First list (proposal): Notion, Trello, Slack and Asana. Google Sheets is not in it: files of a Google account go through Office. Four apps with two to four actions each, not the whole catalog.
 
 ## 6. Accepted when
 
 - A person of another ministry, a member without the right and a removed member each get nothing, also with a guessed id.
 - An action never runs without a valid yes; a used, expired or changed yes is refused; a double tap runs once.
-- Text in an outside answer that asks for another action changes nothing (test with hostile text).
+- Text in an outside answer that asks for another action, or for a search with a name or prayer request in it, changes nothing and sends nothing (test with hostile text).
+- A crash between the yes and the answer never leads to a second call.
 - The ceiling holds with 20 requests at once. A pack is used only after the plan's part. Nothing is charged.
 - Mail, calendar, files and social cannot be reached through this route (test over the allowed list).
 - Disconnecting stops a waiting action. Closing a ministry leaves no live connection.
