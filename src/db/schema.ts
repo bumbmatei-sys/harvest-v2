@@ -5609,6 +5609,8 @@ export const volunteerAssignments = pgTable("volunteer_assignments", {
   volunteerId: uuid("volunteer_id"),
   // 0339: the person said "I'll be there".
   confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+  /** Their answer was about an earlier day or time (0341). */
+  answerOutdatedAt: timestamp("answer_outdated_at", { withTimezone: true }),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.id] }),
   unique("volunteer_assignment_slot_user").on(t.tenantId, t.slotId, t.userId),
@@ -6464,6 +6466,9 @@ export const services = pgTable("services", {
   version: integer("version").notNull().default(1),
   sharedAt: timestamp("shared_at", { withTimezone: true }),
   sharedVersion: integer("shared_version"),
+  /** Taken off the Services page; its shifts stay (0341). */
+  archivedAt: timestamp("archived_at", { withTimezone: true }),
+  sharedTitle: text("shared_title"), sharedStartsAt: timestamp("shared_starts_at", { withTimezone: true }), sharedArriveMinutes: integer("shared_arrive_minutes"),
   createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -6508,3 +6513,11 @@ export const serviceOrders = pgTable("service_orders", {
   index("service_orders_name").on(t.tenantId, t.name),
   check("service_order_details", sql`length(btrim(${t.name})) between 1 and 120 and jsonb_typeof(${t.parts}) = 'array' and jsonb_array_length(${t.parts}) <= 100 and octet_length(${t.parts}::text) <= 300000`),
 ]);
+
+/** 0341: what the team sees of a service's order, written only by `service_share`. No person's id. */
+export const serviceSharedParts = pgTable("service_shared_parts", {
+  tenantId: uuid("tenant_id").notNull(), serviceId: uuid("service_id").notNull(), position: integer("position").notNull(), kind: text("kind").notNull(), title: text("title").notNull(),
+  minutes: integer("minutes").notNull(), who: text("who").notNull().default(""), roleId: uuid("role_id"), songKey: text("song_key"), note: text("note").notNull().default(""),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.serviceId, t.position] }),
+  foreignKey({ columns: [t.tenantId, t.serviceId], foreignColumns: [services.tenantId, services.id] }).onDelete("cascade"),
+  foreignKey({ columns: [t.tenantId, t.roleId], foreignColumns: [volunteerRoles.tenantId, volunteerRoles.id] }).onDelete("set null")]);

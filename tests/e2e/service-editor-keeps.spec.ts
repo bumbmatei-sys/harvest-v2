@@ -110,3 +110,44 @@ test("Save as a saved order saves first, and says so when it cannot", async ({ p
   await expect(page.getByText("Order saved")).toBeVisible();
   expect(await orders()).toEqual([2]);
 });
+
+test("Back then Forward with a drawer already open still keeps what Done says", async ({ page }) => {
+  test.setTimeout(300_000);
+  const service = await start(page, ["First", "Second"]);
+  await add(page, "Third");
+  await expect.poll(service.names).toHaveLength(3);
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`${service.list}$`));
+  // The read the editor makes as it opens arrives late, after a part is already open.
+  await page.route(`**${service.api}`, async (route) => {
+    if (route.request().method() === "GET") await new Promise((done) => setTimeout(done, 4000));
+    await route.continue();
+  });
+  const read = page.waitForResponse((response) => response.url().endsWith(service.api) && response.request().method() === "GET");
+  await page.goForward();
+  await open(page, 0);
+  await drawer(page).getByRole("textbox", { name: "Title" }).fill("First, renamed");
+  await read;
+  await page.waitForTimeout(500);
+  await drawer(page).getByRole("button", { name: "Done", exact: true }).click();
+  await expect.poll(service.names).toEqual(["First, renamed", "Second", "Third"]);
+  await expect(page.getByText("Someone else changed this service.")).toHaveCount(0);
+});
+
+test("saving by hand while a change waits to save makes one save after another", async ({ page }) => {
+  test.setTimeout(300_000);
+  const service = await start(page, ["First"]);
+  await page.route(`**${service.api}`, async (route) => {
+    if (route.request().method() === "PUT") await new Promise((done) => setTimeout(done, 3000));
+    await route.continue();
+  });
+  await add(page, "Just typed");
+  await page.locator("[data-service-menu]").locator("visible=true").click();
+  await page.getByRole("button", { name: "Save as a saved order" }).click();
+  await page.getByLabel("Name of the order").fill("Usual");
+  await page.getByRole("button", { name: "Save as a saved order" }).click();
+  await expect(page.getByText("Order saved")).toBeVisible();
+  await page.waitForTimeout(5000);
+  await expect(page.getByText("Someone else changed this service.")).toHaveCount(0);
+  await expect.poll(service.names).toEqual(["First", "Just typed"]);
+});
