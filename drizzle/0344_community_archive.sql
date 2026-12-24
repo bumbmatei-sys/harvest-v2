@@ -79,55 +79,15 @@ DO $$ DECLARE rel text; BEGIN
   END LOOP;
 END $$;
 --> statement-breakpoint
--- An archived community does not count toward the plan's communities ("Bring back" checks the limit). Otherwise as in 0248.
-CREATE OR REPLACE FUNCTION public.ministry_plan_count(p_tenant uuid, p_meter text) RETURNS bigint
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE n bigint;
-DECLARE prior text := coalesce(current_setting('app.ministry_plan_count', true), '');
+-- An archived community does not count toward the plan's communities ("Bring back" checks the limit). Only that line of the live function is
+-- changed: a full copy would undo later changes to it (0328 counts a repeating event once).
+DO $patch$
+DECLARE anchor text := $a$FROM public.communities WHERE tenant_id = p_tenant AND status <> 'archived';$a$; definition text;
 BEGIN
-  IF p_tenant IS DISTINCT FROM nullif(current_setting('app.tenant_id', true), '')::uuid THEN
-    RAISE insufficient_privilege USING MESSAGE = 'Ministry usage is counted for the signed-in ministry only.';
+  definition := pg_catalog.pg_get_functiondef('public.ministry_plan_count(uuid,text)'::regprocedure);
+  IF pg_catalog.length(definition) - pg_catalog.length(pg_catalog.replace(definition, anchor, '')) <> pg_catalog.length(anchor) THEN
+    RAISE EXCEPTION 'expected one communities count in ministry_plan_count';
   END IF;
-  PERFORM set_config('app.ministry_plan_count', 'on', true);
-  IF p_meter = 'seats' THEN
-    SELECT count(*) INTO n FROM public.workspace_members WHERE tenant_id = p_tenant
-      AND public.access_role(tenant_id, user_id, 'plan', role_id) IN ('owner', 'admin');
-  ELSIF p_meter = 'contacts' THEN
-    SELECT count(*) INTO n FROM public.contacts WHERE tenant_id = p_tenant AND erased_at IS NULL;
-  ELSIF p_meter = 'activeProjects' THEN
-    SELECT count(*) INTO n FROM public.campaigns WHERE tenant_id = p_tenant AND status = 'active' AND archived_at IS NULL;
-  ELSIF p_meter = 'tasks' THEN
-    SELECT count(*) INTO n FROM public.crm_tasks WHERE tenant_id = p_tenant AND archived_at IS NULL AND NOT is_milestone;
-  ELSIF p_meter = 'communities' THEN
-    SELECT count(*) INTO n FROM public.communities WHERE tenant_id = p_tenant AND status <> 'archived' AND archived_at IS NULL;
-  ELSIF p_meter = 'communityMembers' THEN
-    SELECT count(DISTINCT user_id) INTO n FROM public.community_memberships WHERE tenant_id = p_tenant AND status = 'active';
-  ELSIF p_meter = 'courses' THEN
-    SELECT count(*) INTO n FROM public.catalog_items WHERE tenant_id = p_tenant AND kind = 'course' AND state <> 'archived';
-  ELSIF p_meter = 'digitalProducts' THEN
-    SELECT count(*) INTO n FROM public.catalog_items WHERE tenant_id = p_tenant AND kind = 'download' AND state <> 'archived';
-  ELSIF p_meter = 'activeEvents' THEN
-    SELECT count(*) INTO n FROM public.events WHERE tenant_id = p_tenant AND status = 'published';
-  ELSIF p_meter = 'activeForms' THEN
-    SELECT count(*) INTO n FROM public.crm_form_addresses a JOIN public.forms f ON (f.tenant_id, f.id) = (a.tenant_id, a.form_id)
-      WHERE a.tenant_id = p_tenant AND a.version_id IS NOT NULL AND f.archived_at IS NULL;
-  ELSIF p_meter = 'qrCodes' THEN
-    SELECT count(*) INTO n FROM public.campaign_response_links WHERE tenant_id = p_tenant AND status = 'published';
-  ELSIF p_meter = 'activeFundraisers' THEN
-    SELECT count(*) INTO n FROM public.fundraising_campaigns WHERE tenant_id = p_tenant AND status = 'published';
-  ELSIF p_meter = 'storageBytes' THEN
-    SELECT coalesce(sum(size), 0) INTO n FROM public.files WHERE tenant_id = p_tenant;
-  ELSIF p_meter = 'socialAccounts' THEN
-    SELECT count(*) INTO n FROM public.social_connections WHERE tenant_id = p_tenant AND status = 'active'
-      AND platform NOT IN ('wordpress', 'shopify', 'wix', 'webflow');
-  ELSIF p_meter = 'newsletterSends' THEN
-    SELECT count(*) INTO n FROM public.newsletter_deliveries WHERE tenant_id = p_tenant AND state <> 'skipped'
-      AND selected_at >= date_trunc('month', now() AT TIME ZONE 'utc') AT TIME ZONE 'utc';
-  ELSIF p_meter = 'automations' THEN
-    SELECT count(*) INTO n FROM public.newsletter_automations WHERE tenant_id = p_tenant AND state = 'active';
-  ELSE
-    RAISE invalid_parameter_value USING MESSAGE = 'Unknown ministry plan meter.';
-  END IF;
-  PERFORM set_config('app.ministry_plan_count', prior, true);
-  RETURN coalesce(n, 0);
-END $$;
+  EXECUTE pg_catalog.replace(definition, anchor, $b$FROM public.communities WHERE tenant_id = p_tenant AND status <> 'archived' AND archived_at IS NULL;$b$);
+END
+$patch$;
