@@ -30,7 +30,7 @@ One place answers "is this ministry open?" (`workspaces` gets the closing day; o
 
 - Staff and members can sign in and see one screen: the ministry is closing on a date. Only the owner can undo.
 - Members and learners keep their own accounts, their Bible, notes, prayers and reading plans, which are not the ministry's.
-- Their courses, downloads and community posts from this ministry are closed from day 0. **Question 1.**
+- They keep the courses and downloads from this ministry that they already have until day 30. Its community and everything else close on day 0.
 - **Undo** (owner, fresh sign-in, type the name): the ministry reopens. Connected accounts must be linked again, cancelled sends stay cancelled, and pages come back as they were.
 
 ## Day 30: erasing
@@ -48,8 +48,8 @@ A job, **off in production** until the founder approves it, behind its own hard-
 | Kept | Why | For how long |
 | --- | --- | --- |
 | Gift, payment and consent audit records | Founder, 28 Nov | 10 years, then the existing retention rule |
-| The gift ledger and receipts | Bookkeeping and tax law of the ministry's country | **Question 2** |
-| Suppression lists (email and newsletter blocks) | So a person who said stop is never mailed again | **Question 3** |
+| The gift ledger and receipts | Bookkeeping and tax law of the ministry's country | 10 years; a legal check before launch |
+| Suppression lists (email and newsletter blocks) | So a person who said stop is never mailed again | Kept after erasing, as coded values only, with no name |
 | Other audit rows | Existing rule | 12 months |
 
 Kept rows are cut down to what the reason needs; contact details that are not part of a required record are removed.
@@ -68,7 +68,7 @@ A restore to a moment before the owner pressed delete loses the closing day: the
 | `ministry_reopened` | the owner undoes | reopen it |
 | `ministry_erased` | the erase job finishes | run the same erase |
 
-Records are replayed in order, so the last act wins. Replaying a closing also repeats the day-0 stops (nothing sends, invitations and connections revoked). A closing whose 30 days have passed is left to the erase job. **New record kinds need the founder's approval**, and they ship with step 1, not after the erase job.
+Records are replayed in order, so the last act wins. Replaying a closing also repeats the day-0 stops (nothing sends, invitations and connections revoked). A closing whose 30 days have passed is left to the erase job. The three kinds are approved (24 Dec) and ship with step 1, not after the erase job.
 
 ## Order of work (separate changes)
 
@@ -79,9 +79,13 @@ Records are replayed in order, so the last act wins. Replaying a closing also re
 
 Migration numbers come from the coordinator.
 
-## Questions for the founder
+## Founder's answers (24 Dec 2026, passed on by the coordinator)
 
-1. Do learners and buyers lose access on day 0, or keep what they already have until day 30? Recommendation: keep what they paid for until day 30, close everything else on day 0. (No real payments exist yet.)
-2. How long to keep the gift ledger and receipts? This is a legal question; the 10-year audit period is the obvious candidate, but it should be checked for the countries served.
-3. Keep block lists after erasing? Recommendation: yes, as hashes only, with no link to a name.
-4. May the new restore record kinds `ministry_closed`, `ministry_reopened` and `ministry_erased` be added?
+1. People keep the courses and downloads they already have until day 30. Everything else closes on day 0.
+2. The gift ledger and receipts are kept 10 years. A legal check is needed before launch.
+3. Block lists stay as coded values only, with no name.
+4. The restore record kinds `ministry_closed`, `ministry_reopened` and `ministry_erased` are approved: ids and the day only, replayed only after a restore.
+
+The erase job is built switched off behind its own hard-off constant. Turning it on needs a separate yes.
+
+The screens (the Settings row, the confirmation and the "closing on" screen, at 390 and 1440) are shown before review and reuse the account deletion screens.
