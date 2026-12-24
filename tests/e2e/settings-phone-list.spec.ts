@@ -83,7 +83,7 @@ test("phone settings list: groups and values, a section full screen with back, a
   // The reference's sections and rows, in its order.
   expect(await labels("ministry")).toEqual(["Ministry details", "Public identity", "Branding", "Locations and service times"]);
   expect(await labels("team")).toEqual(["Members and access", "Invitations", "Ownership"]);
-  expect(await labels("general")).toEqual(["General preferences", "Module setup", "Connections"]);
+  expect(await labels("general")).toEqual(["General preferences", "Automatic steps", "Module setup", "Connections"]);
   expect(await labels("finance")).toEqual(["Financial preferences", "Payment connections"]);
   expect(await labels("organization")).toEqual(["Church network", "Referrals"]);
   expect(await labels("subscription")).toEqual(["Plan and usage", "Billing"]);

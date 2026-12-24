@@ -2,7 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { GET as clickGET, HEAD as clickHEAD } from "../../src/app/api/newsletter/link/route";
-import { GET as formGET } from "../../src/app/f/[slug]/route";
+import { GET as formGET } from "../../src/app/api/f/[slug]/route";
 import { createContact, recordConsent } from "../../src/server/contacts";
 import { addNewsletterSubscriber, createNewsletterAudience, createNewsletterList, setNewsletterSubscription } from "../../src/server/newsletter";
 import { dispatchCampaign, reviewCampaign, writeCampaign } from "../../src/server/newsletter-campaigns/campaigns";

@@ -76,10 +76,13 @@ describe("thread document", () => {
     expect(threadParts(restored, null).map((part) => part.text)).toEqual(["One", "Two"]);
     expect(threadParts(restored, "threads").map((part) => part.text)).toEqual(["Uno", "Dos", "Tres"]);
   });
-  it("sends no thread for other post types or without a thread platform", () => {
+  it("keeps the thread in the draft and leaves it out only when sending, for other post types or without a thread platform", () => {
     const state = setThreadParts(base(), null, [{ key: "first", text: "One" }, { key: "b", text: "Two" }]);
-    expect(buildDocument({ ...state, type: "story" }, connections).thread).toBeUndefined();
-    expect(buildDocument({ ...state, connectionIds: [ids.fb] }, connections).thread).toBeUndefined();
+    const story = buildDocument({ ...state, type: "story" }, connections), facebookOnly = buildDocument({ ...state, connectionIds: [ids.fb] }, connections);
+    expect(story.thread).toEqual(["Two"]);
+    expect(facebookOnly.thread).toEqual(["Two"]);
+    expect(threadFor(story, "twitter")).toEqual([]);
+    expect(threadFor(facebookOnly, "facebook")).toEqual([]);
   });
   it("refuses a thread without its first post, an empty thread and one over the limit", () => {
     const doc = { type: "post", content: "One", connectionIds: [], variants: {} };

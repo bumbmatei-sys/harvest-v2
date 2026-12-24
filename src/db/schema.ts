@@ -6521,3 +6521,24 @@ export const serviceSharedParts = pgTable("service_shared_parts", {
 }, (t) => [primaryKey({ columns: [t.tenantId, t.serviceId, t.position] }),
   foreignKey({ columns: [t.tenantId, t.serviceId], foreignColumns: [services.tenantId, services.id] }).onDelete("cascade"),
   foreignKey({ columns: [t.tenantId, t.roleId], foreignColumns: [volunteerRoles.tenantId, volunteerRoles.id] }).onDelete("set null")]);
+
+/** U07: which of the fixed internal steps a ministry has switched on (off by default). No person is stored; the switch is in the audit log. */
+export const automationSteps = pgTable("automation_steps", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
+  step: text("step").notNull(),
+  enabled: boolean("enabled").notNull().default(false),
+  enabledAt: timestamp("enabled_at", { withTimezone: true }),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.step] }),
+  check("automation_steps_known", sql`${t.step} in ('followup_task','project_report') and (not ${t.enabled} or ${t.enabledAt} is not null)`)]);
+
+/** U07: what a step made, once per source record. */
+export const automationRuns = pgTable("automation_runs", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
+  id: uuid("id").notNull().defaultRandom(),
+  step: text("step").notNull(),
+  sourceId: uuid("source_id").notNull(),
+  recordId: uuid("record_id"),
+  ranAt: timestamp("ran_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
+  unique("automation_runs_once").on(t.tenantId, t.step, t.sourceId),
+  index("automation_runs_recent").on(t.tenantId, t.ranAt)]);

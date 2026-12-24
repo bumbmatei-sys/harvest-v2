@@ -28,3 +28,12 @@ describe("quick-create drafts", () => {
     expect(await saveDraft(async () => ({ ok: false, status: 403, error: "no" }), [], null)).toMatchObject({ maybeSaved: false });
   });
 });
+
+it("forgets the first run's typed text at sign-out: a tab can be shared", async () => {
+  const stored = new Map<string, string>([["harvest:first-run", "{\"org\":\"Secret\"}"]]);
+  vi.stubGlobal("window", { sessionStorage: { getItem: (key: string) => stored.get(key) ?? null, setItem: (key: string, value: string) => void stored.set(key, value), removeItem: (key: string) => void stored.delete(key), key: () => null, length: 0 },
+    localStorage: { key: () => null, length: 0, getItem: () => null, removeItem: () => undefined } });
+  await signOut(async () => ({ error: null }), { count: async () => 0 });
+  vi.unstubAllGlobals();
+  expect(stored.has("harvest:first-run")).toBe(false);
+});

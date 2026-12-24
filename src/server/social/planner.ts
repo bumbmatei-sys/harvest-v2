@@ -32,7 +32,7 @@ type Filters = z.infer<typeof draftInput>;
 type PlannerRow = {
   id: string; draftId: string | null; connectionId: string | null; scheduleId: string | null; platform: SocialPlatform | null;
   version: number; deliveryVersion: number | null; status: typeof statuses[number]; at: string; displayTimezone: string;
-  type: string; summary: string; lastErrorCode: string | null; firstAttemptAt: string | null; providerPostRef: string | null; scheduledFor: string | null; publishedAt: string | null;
+  type: string; summary: string; lastErrorCode: string | null; firstAttemptAt: string | null; providerPostRef: string | null; scheduledFor: string | null; publishedAt: string | null; mediaFileId: string | null;
 };
 
 async function checkConnection(tx: Transaction, tenant: string, id: string | undefined) {
@@ -53,7 +53,7 @@ const plannerColumns = sql`
   date_trunc('milliseconds', coalesce(p.published_at, p.scheduled_for, p.created_at)) as at, p.display_timezone as "displayTimezone",
   p.last_error_code as "lastErrorCode", p.first_attempt_at as "firstAttemptAt", p.provider_post_ref as "providerPostRef",
   p.scheduled_for as "scheduledFor", p.published_at as "publishedAt",
-  coalesce(p.delivery->>'type', 'post') as type, left(p.content, 200) as summary`;
+  coalesce(p.delivery->>'type', 'post') as type, left(p.content, 200) as summary, p.delivery->'media'->0->>'fileId' as "mediaFileId"`;
 const deliveryJoins = sql`from public.social_posts p join public.social_connections c on c.tenant_id = p.tenant_id and c.id = p.connection_id
   left join public.social_drafts d on d.tenant_id = p.tenant_id and d.id = p.draft_id`;
 function plannerItem(row: PlannerRow, now: Date) {
@@ -81,7 +81,7 @@ export function listPlanner(db: Database, user: string, workspace: string, raw: 
           and coalesce(p.published_at, p.scheduled_for, p.created_at) >= ${from.toISOString()}::timestamptz
           and coalesce(p.published_at, p.scheduled_for, p.created_at) < ${to.toISOString()}::timestamptz
         union all
-        select d.id, d.id as "draftId", null, null, null, d.version, null, 'draft', date_trunc('milliseconds', d.updated_at), ${input.timezone}, null, null, null, null, null, d.document->>'type', left(d.document->>'content', 200)
+        select d.id, d.id as "draftId", null, null, null, d.version, null, 'draft', date_trunc('milliseconds', d.updated_at), ${input.timezone}, null, null, null, null, null, d.document->>'type', left(d.document->>'content', 200), d.document->'media'->0->>'fileId'
         from public.social_drafts d where d.tenant_id = ${tenant} and d.status = 'draft' and ${draftMatches(tenant, input)}
           and d.updated_at >= ${from.toISOString()}::timestamptz and d.updated_at < ${to.toISOString()}::timestamptz
       ) as entries where true

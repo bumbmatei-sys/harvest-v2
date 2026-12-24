@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
 import {
-  crmNotifications, homeLayouts, homePins, ministryLocations, ministryProfileFields, ministryProfiles, notificationAreaPreferences, notificationMutes,
+  automationRuns, automationSteps, crmNotifications, homeLayouts, homePins, ministryLocations, ministryProfileFields, ministryProfiles, notificationAreaPreferences, notificationMutes,
   users, workspaceInvitations, workspaceMemberAccess, workspaceMembers, workspaceOwnershipOffers, workspaces,
 } from "@/db/schema";
 import { createContact } from "@/server/contacts";
@@ -52,6 +52,16 @@ export const workspaceCases = areaCases<Awaited<ReturnType<typeof seedWorkspace>
     prepare: () => ({ body: { brandTheme: "terracotta" } }),
     verify: (text) => expect(JSON.parse(text).brandTheme).toBe("terracotta"),
   },
+  {
+    path: "/automatic-steps", method: "GET", ...manageMembers,
+    verify: (text) => expect(JSON.parse(text).steps).toHaveLength(2),
+  },
+  { path: "/automatic-steps", method: "POST", ...manageMembers, tables: [automationRuns] },
+  {
+    path: "/automatic-steps", method: "PUT", ...manageMembers, tables: [automationSteps],
+    prepare: () => ({ body: { step: "followup_task", enabled: true } }),
+  },
+  { path: "/automatic-steps", method: "DELETE", ...manageMembers, tables: [automationSteps] },
   {
     path: "/audience", method: "PATCH", ...settings, tables: [workspaces],
     prepare: () => ({ body: { audience: "church" } }),

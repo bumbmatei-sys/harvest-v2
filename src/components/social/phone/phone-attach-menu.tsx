@@ -22,7 +22,7 @@ export function PhoneAttachMenu({ onFiles }: { onFiles: (files: File[]) => void 
     <>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild>
-          <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("attach")} data-testid="phone-attach">
+          <Button type="button" variant="secondary" size="icon-responsive" className="rounded-full" aria-label={t("attach")} data-testid="phone-attach">
             <ImageIcon aria-hidden="true" className="size-5" />
           </Button>
         </DropdownMenuTrigger>

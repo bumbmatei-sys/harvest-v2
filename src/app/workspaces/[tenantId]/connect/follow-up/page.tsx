@@ -12,7 +12,7 @@ import { canManageFollowUp, canOpenFollowUp, parseQueueQuery, queueTabs } from "
 import { AccessState } from "@/components/access-state";
 import { FollowUpOpenButton } from "@/components/connect-admin/follow-up-open-button";
 import { FollowUpQueue } from "@/components/connect-admin/follow-up-queue";
-import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
+import { HeaderMore } from "@/components/phone-nav/header-more";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -43,13 +43,13 @@ export default async function FollowUpPage({ params, searchParams }: { params: P
   const team = query.campaign ? await campaignFollowUpTeam(db, session.user.id, tenantId, query.campaign).catch((error: unknown) => { if (error instanceof AccessError) return []; throw error; }) : [];
   const members = [...allMembers.filter((member) => team.includes(member.id)), ...allMembers.filter((member) => !team.includes(member.id))];
   const manage = canManageFollowUp(workspace.role);
-  // Phone list (founder, 5 Dec 2026): no search here, so the header holds the add button (in ••• with the unified menu) over the state chips; desktop is unchanged.
+  // Phone list (founder, 5 Dec 2026): no search here, so with the unified menu ••• (holding the add) sits in the top header beside the bell; otherwise the add button is over the state chips. Desktop is unchanged.
   return <PhoneListHead className="space-y-4">
     <div {...phoneListFlat} className="flex flex-wrap items-end justify-between gap-3">
       <div {...phoneListFlat}>
         <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1></div>
-      {manage && <div {...phoneListSlot("actions")} data-list-actions className="flex shrink-0 items-center"><span className="phone-list:hidden"><FollowUpOpenButton tenantId={tenantId} /></span>
-        <span className="hidden phone-list:inline-flex"><FollowUpOpenButton tenantId={tenantId} round /></span><PhoneMoreSheet title={t("title")} /></div>}
+      {manage && <div {...phoneListSlot("header-actions")} data-list-actions className="flex shrink-0 items-center"><span className="phone-list:hidden"><FollowUpOpenButton tenantId={tenantId} /></span>
+        <span className="hidden phone-list:inline-flex"><FollowUpOpenButton tenantId={tenantId} round /></span><HeaderMore title={t("title")} /></div>}
     </div>
     <FollowUpQueue tenantId={tenantId} currentUserId={session.user.id} members={members} manage={manage} tabs={queueTabs(workspace.role)} state={query.state} campaign={query.campaign}
       nextCursor={listing.page.nextCursor} hasCursor={listing.cursor !== undefined}

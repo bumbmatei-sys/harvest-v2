@@ -29,13 +29,27 @@ function sectionUrl(section: string | null) {
 const stackNow = (): string[] | undefined => window.history.state?.[settingsStackKey];
 /** The entries this pop-up pushed, kept too in memory: the router rewrites history.state on some of its own updates. */
 const pushed = { stack: [] as string[] };
+/**
+ * A step back the browser has not made yet. A browser drops an entry written while it is still going back, so what is asked for in between (Settings again,
+ * straight after closing it) is kept here and written when the step lands; only the latest request counts.
+ */
+let travel: { after?: () => void } | null = null;
+function goBack(count: number) {
+  travel = {};
+  const landed = () => { clearTimeout(timer); window.removeEventListener("popstate", landed); const after = travel?.after; travel = null; after?.(); };
+  // Should no popstate come (nothing left to go back to), the request is not held for ever.
+  const timer = setTimeout(landed, 5_000);
+  window.addEventListener("popstate", landed);
+  window.history.go(-count);
+}
 /** Writes `next` into the address, pushing or going back over the pop-up's entries. True when the browser has to travel first (popstate follows). */
 function writeSection(next: string | null, over = false): boolean {
+  if (travel) { travel.after = () => writeSection(next, over); return true; }
   const stack = stackNow() ?? pushed.stack;
   const step = settingsStep(stack, next, window.matchMedia(phoneSettingsQuery).matches, settingsHome);
   if (step.kind === "back") {
     pushed.stack = step.rest;
-    window.history.go(-step.count - (backLayers().onStaleEntry() ? 1 : 0));
+    goBack(step.count + (backLayers().onStaleEntry() ? 1 : 0));
     return true;
   }
   if (step.kind === "replace") {
