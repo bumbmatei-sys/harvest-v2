@@ -1,8 +1,10 @@
-import { sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
 import { uuidInput } from "../lib/contact-input";
 import { FOLLOW_UP_PAGE_DEFAULT, FOLLOW_UP_PAGE_MAX, campaignFollowUpTeamInput, followUpAssignInput, type CampaignFollowUpCounts, followUpOpenInput, followUpPageInput, followUpTransitionInput, type FollowUpCaseState, followUpPlanInput, type FollowUpPlanned } from "../lib/follow-up-cases";
+import { contacts } from "../db/schema";
+import { can } from "../lib/permissions";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
@@ -123,6 +125,16 @@ export async function transitionFollowUpCase(db: Database, userId: string, works
   return withTenant(db, userId, tenant, "followup:work", async (tx, tenantId) => {
     const result = await tx.execute(sql`select public.transition_followup_case(${tenantId}::uuid, ${id}::uuid, ${data.to}::text, ${data.version}::integer) as result`);
     return fromJson(result.rows[0]?.result as Json);
+  }).catch(followUpError);
+}
+
+/** The names of the queue's contacts, only for someone who may read contacts; anyone else gets none and sees case codes. */
+export async function followUpContactNames(db: Database, userId: string, workspace: string, contactIds: string[]): Promise<Map<string, string>> {
+  if (!contactIds.length) return new Map();
+  return withTenant(db, userId, uuidInput.parse(workspace), "followup:work", async (tx, tenantId, _role, access) => {
+    if (!can(access, "contacts:read")) return new Map<string, string>();
+    const rows = await tx.select({ id: contacts.id, name: contacts.name }).from(contacts).where(and(eq(contacts.tenantId, tenantId), inArray(contacts.id, contactIds), isNull(contacts.erasedAt)));
+    return new Map(rows.map((row) => [row.id, row.name]));
   }).catch(followUpError);
 }
 

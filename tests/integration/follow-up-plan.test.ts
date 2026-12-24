@@ -21,15 +21,16 @@ describe("the next step of a follow-up case (U07-07)", () => {
     await assignFollowUpCase(db(), "d-owner", ctx.tenantA, c.caseId, { assigneeId: "d-member", version: 2 });
     await plan("d-member", c.caseId, 3);
     expect(await planned("d-member", c.caseId)).toEqual({ dueOn: "2027-01-05", nextAction: "call" });
-    // The case itself is untouched.
-    expect(await ctx.caseRow(c.caseId)).toMatchObject({ state: "assigned", assignee_id: "d-member", version: 3 });
-    await plan("d-owner", c.caseId, 3, null, null);
+    // State and person stay; the version moves, so someone working from the old one is told it changed.
+    expect(await ctx.caseRow(c.caseId)).toMatchObject({ state: "assigned", assignee_id: "d-member", version: 4 });
+    expect(await status(plan("d-owner", c.caseId, 3, null, null))).toBe(409);
+    await plan("d-owner", c.caseId, 4, null, null);
     expect(await planned("d-owner", c.caseId)).toEqual({ dueOn: null, nextAction: null });
-    expect(await status(plan("d-viewer", c.caseId, 3))).toBe(403);
-    expect(await status(plan("d-other", c.caseId, 3))).toBe(403);
+    expect(await status(plan("d-viewer", c.caseId, 5))).toBe(403);
+    expect(await status(plan("d-other", c.caseId, 5))).toBe(403);
     expect(await status(plan("d-owner", c.caseId, 2))).toBe(409);
-    expect(await status(plan("d-owner", c.caseId, 3, "soon"))).toBe(400);
-    expect(await status(plan("d-owner", c.caseId, 3, null, "write a letter"))).toBe(400);
+    expect(await status(plan("d-owner", c.caseId, 5, "soon"))).toBe(400);
+    expect(await status(plan("d-owner", c.caseId, 5, null, "write a letter"))).toBe(400);
     const audit = (await ctx.f.admin.query("select count(*)::int as n from audit_logs where action='followup.case.plan' and target_id=$1", [c.caseId])).rows[0].n;
     expect(audit).toBe(2);
   });

@@ -26,6 +26,6 @@ export default async function Notifications() {
     bibleScreensEnabled() ? duePlanReminders(getDb(), session.user.id) : []]);
   return <AccountScreen slot="notifications" title={t("notifications.title")} backHref="/account/welcome">
     <div className="space-y-3"><MinistryQuestions initial={questions} />
-    <NotificationsScreen initial={items} initialEvents={events} reminders={reminders} /></div>
+    <NotificationsScreen initial={items} initialEvents={events} reminders={reminders} waiting={questions.length > 0} /></div>
   </AccountScreen>;
 }

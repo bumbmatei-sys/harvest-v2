@@ -17,7 +17,8 @@ import { Button } from "@/components/ui/button";
  * the community notices as one card of rows. Only community notices exist today, so the prototype's Learning and Events chips are left out. Mark all
  * read uses each community's own read route, as the community bell does.
  */
-export function NotificationsScreen({ initial, initialEvents = [], reminders = [] }: { initial: readonly PersonalNotice[]; /** Changes to events the person is registered for. */ initialEvents?: readonly FeedItem[]; /** Reading plans whose reminder is due today; they clear when the day is read. */ reminders?: readonly { planId: string; title: string }[] }) {
+export function NotificationsScreen({ initial, initialEvents = [], reminders = [], waiting = false }: {
+  /** Something above this list still waits for an answer: it never says all is read while it does. */ waiting?: boolean; initial: readonly PersonalNotice[]; /** Changes to events the person is registered for. */ initialEvents?: readonly FeedItem[]; /** Reading plans whose reminder is due today; they clear when the day is read. */ reminders?: readonly { planId: string; title: string }[] }) {
   const t = useTranslations("AccountScreens.notifications"), shared = useTranslations("Notifications");
   const [items, setItems] = useState(initial), [filter, setFilter] = useState<"all" | "unread">("all");
   const [busy, setBusy] = useState(false), [error, setError] = useState(false);
@@ -54,17 +55,19 @@ export function NotificationsScreen({ initial, initialEvents = [], reminders = [
     setError(done.size < slugs.length); setBusy(false);
   }
 
+  // Nothing but the questions above: no filters, count or "all read" under them.
+  if (waiting && items.length + events.length + reminders.length === 0) return null;
   return <div className="space-y-3" data-notifications-screen="">
     <ChipRow label={t("filters")} labelHidden chips={[
       { id: "all", label: t("all"), active: filter === "all", onSelect: () => setFilter("all") },
       { id: "unread", label: t("unread"), active: filter === "unread", onSelect: () => setFilter("unread") },
     ]} />
-    <div className="flex min-h-11 items-center justify-between gap-3">
+    {<div className="flex min-h-11 items-center justify-between gap-3">
       <p className="text-xs text-muted-foreground" role="status" data-notifications-unread="">{t("unreadCount", { count: unread })}</p>
       <Button type="button" variant="ghost" className="min-h-11 px-2 text-xs font-normal text-muted-foreground" disabled={unread === 0 || busy} onClick={() => void markAllRead()}>
         <CheckCheck aria-hidden="true" />{shared("markAll")}
       </Button>
-    </div>
+    </div>}
     {error && <p role="alert" className="text-xs text-destructive">{t("markFailed")}</p>}
     {reminders.length > 0 && <ul className="divide-y rounded-2xl border bg-card shadow-soft" data-plan-reminders="">{reminders.map((plan) => <li key={plan.planId}>
       <Link href={`/bible/plans/${plan.planId}/overview`} prefetch={false} className="flex min-h-14 items-center gap-3 px-4 py-2 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
@@ -73,6 +76,6 @@ export function NotificationsScreen({ initial, initialEvents = [], reminders = [
     </li>)}</ul>}
     {shown.length + shownEvents.length > 0
       ? <div data-personal-notifications=""><NotificationDays rows={[...rowsOf(shown, markOne), ...eventRowsOf(shownEvents, markEvent)].toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))} /></div>
-      : reminders.length > 0 ? null : <EmptyState icon={Bell} illustration="emptyList" size="compact" headingLevel={2} title={filter === "unread" ? t("noUnread") : shared("empty")} />}
+      : reminders.length > 0 || waiting ? null : <EmptyState icon={Bell} illustration="emptyList" size="compact" headingLevel={2} title={filter === "unread" ? t("noUnread") : shared("empty")} />}
   </div>;
 }

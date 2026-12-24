@@ -185,8 +185,11 @@ export function listServingInvitations(db: Database, actor: string, workspace: s
       .leftJoin(users, eq(users.id, sql`coalesce(${volunteerInvitations.acceptedBy}, ${volunteerInvitations.invitedMemberId})`))
       .where(and(eq(volunteerInvitations.tenantId, tenantId), eq(volunteerInvitations.roleId, roleId)))
       .orderBy(desc(volunteerInvitations.createdAt), asc(volunteerInvitations.id)).limit(100);
+    // A minister who has not accepted yet is named as on their minister profile: that is all the ministry has seen of them.
+    const ministers = new Map((await tx.execute<{ account_id: string; display_name: string }>(sql`select * from public.inquiry_minister_names(${tenantId}::uuid)`)).rows
+      .map((row) => [row.account_id, row.display_name]));
     return rows.map(({ row, name }) => ({ id: row.id, createdAt: row.createdAt.toISOString(),
-      ...(row.status === "pending" ? { state: "pending" as const, ...(row.invitedMemberId ? { name: name ?? "" } : { email: row.email }),
+      ...(row.status === "pending" ? { state: "pending" as const, ...(row.invitedMemberId ? { name: ministers.get(row.invitedMemberId) ?? name ?? "" } : { email: row.email }),
           expiresAt: row.expiresAt.toISOString(), canResend: row.sendCount < SENDS }
         : row.status === "accepted" ? { state: "accepted" as const, name: name ?? "" } : { state: "notAccepted" as const }) }));
   });

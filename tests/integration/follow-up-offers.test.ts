@@ -69,3 +69,41 @@ it("asks nobody without an account, and the application cannot read the table", 
   expect(await status(askFollowUpOffer(db(), "d-owner", ctx.tenantA, c.caseId, { kind: "community", targetId: group }))).toBe(409);
   await expect(ctx.f.db.execute("select * from followup_offers")).rejects.toThrow();
 });
+
+it("ends every waiting question when follow-up consent is withdrawn, even on a closed case", async () => {
+  const c = await claimed("offer-person-3"), group = await community("Closed Fellowship");
+  const made = await askFollowUpOffer(db(), "d-owner", ctx.tenantA, c.caseId, { kind: "community", targetId: group });
+  await transitionFollowUpCase(db(), "d-owner", ctx.tenantA, c.caseId, { to: "awaiting_assignment", version: 1 });
+  await assignFollowUpCase(db(), "d-owner", ctx.tenantA, c.caseId, { assigneeId: "d-member", version: 2 });
+  await transitionFollowUpCase(db(), "d-owner", ctx.tenantA, c.caseId, { to: "attempted", version: 3 });
+  await transitionFollowUpCase(db(), "d-owner", ctx.tenantA, c.caseId, { to: "connected", version: 4 });
+  await transitionFollowUpCase(db(), "d-owner", ctx.tenantA, c.caseId, { to: "closed", version: 5 });
+  // Closing a case normally leaves the question open.
+  expect(await myMinistryQuestions(db(), "offer-person-3")).toHaveLength(1);
+  await ctx.withdrawCrm(c.contactId);
+  expect((await ctx.caseRow(c.caseId))?.state).toBe("closed");
+  expect(await myMinistryQuestions(db(), "offer-person-3")).toEqual([]);
+  expect(await status(answerMinistryQuestion(db(), "offer-person-3", { id: made.id, yes: true }))).toBe(404);
+  expect((await followUpOffers(db(), "d-owner", ctx.tenantA, c.caseId)).offers).toEqual([expect.objectContaining({ status: "withdrawn" })]);
+});
+
+it("hides a question whose thing is no longer published, and tells the staff", async () => {
+  const c = await claimed("offer-person-4"), group = await community("Passing Fellowship");
+  const made = await askFollowUpOffer(db(), "d-owner", ctx.tenantA, c.caseId, { kind: "community", targetId: group });
+  await ctx.f.admin.query("update communities set status = 'archived' where id = $1", [group]);
+  expect(await myMinistryQuestions(db(), "offer-person-4")).toEqual([]);
+  expect(await status(answerMinistryQuestion(db(), "offer-person-4", { id: made.id, yes: true }))).toBe(404);
+  expect((await followUpOffers(db(), "d-owner", ctx.tenantA, c.caseId)).offers).toEqual([expect.objectContaining({ status: "unavailable" })]);
+});
+
+it("shows an assigned member only the answers of their own cases", async () => {
+  const c = await claimed("offer-person-5"), group = await community("Owner Fellowship");
+  await askFollowUpOffer(db(), "d-owner", ctx.tenantA, c.caseId, { kind: "community", targetId: group });
+  const other = await claimed("offer-person-5");
+  await transitionFollowUpCase(db(), "d-owner", ctx.tenantA, other.caseId, { to: "awaiting_assignment", version: 1 });
+  await assignFollowUpCase(db(), "d-owner", ctx.tenantA, other.caseId, { assigneeId: "d-member", version: 2 });
+  const seen = await followUpOffers(db(), "d-member", ctx.tenantA, other.caseId);
+  expect(seen.offers).toEqual([]);
+  expect(seen.targets.map((item) => item.id)).not.toContain(group);
+  expect((await followUpOffers(db(), "d-owner", ctx.tenantA, other.caseId)).offers).toHaveLength(1);
+});

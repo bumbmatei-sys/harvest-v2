@@ -90,19 +90,64 @@ BEGIN
   RETURN c;
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.followup_offer_case(uuid, uuid) FROM PUBLIC;--> statement-breakpoint
+-- Where a thing that was asked about is now; null when it is no longer published for people to open. Reads through each module's own definer scope.
+CREATE FUNCTION public.followup_offer_path(p_tenant uuid, p_kind text, p_target uuid) RETURNS text
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE found_path text; previous text;
+BEGIN
+  IF p_kind = 'community' THEN
+    previous := coalesce(current_setting('app.community_definer_tenant', true), '');
+    PERFORM set_config('app.community_definer_tenant', p_tenant::text, true);
+    SELECT '/communities/' || c.slug INTO found_path FROM public.communities c WHERE c.tenant_id = p_tenant AND c.id = p_target
+      AND c.status = 'published' AND c.pricing = 'free' AND c.visibility IN ('listed', 'unlisted');
+    PERFORM set_config('app.community_definer_tenant', previous, true);
+  ELSIF p_kind = 'course' THEN
+    previous := coalesce(current_setting('app.catalog_tenant', true), '');
+    PERFORM set_config('app.catalog_tenant', p_tenant::text, true);
+    SELECT '/courses/' || i.slug INTO found_path FROM public.catalog_items i WHERE i.tenant_id = p_tenant AND i.id = p_target
+      AND i.kind = 'course' AND i.state = 'published' AND i.visibility IN ('public', 'listed', 'unlisted');
+    PERFORM set_config('app.catalog_tenant', previous, true);
+  ELSE
+    previous := coalesce(current_setting('app.reading_plans', true), '');
+    PERFORM set_config('app.reading_plans', 'on', true);
+    SELECT '/bible/plans/' || r.id::text || '/overview' INTO found_path FROM public.reading_plans r WHERE r.tenant_id = p_tenant AND r.id = p_target
+      AND r.published IS NOT NULL AND r.status <> 'suspended';
+    PERFORM set_config('app.reading_plans', previous, true);
+  END IF;
+  RETURN found_path;
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.followup_offer_path(uuid, text, uuid) FROM PUBLIC;--> statement-breakpoint
+-- A withdrawal of follow-up, on any of the person's cases in this ministry and whatever state those cases are in, ends every question to them.
+CREATE FUNCTION public.followup_offer_refused(p_tenant uuid, p_user text) RETURNS boolean
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE previous text := coalesce(current_setting('app.tenant_id', true), ''); refused boolean;
+BEGIN
+  PERFORM set_config('app.tenant_id', p_tenant::text, true);
+  SELECT EXISTS (SELECT FROM public.connect_response_subjects s JOIN public.followup_cases c ON c.tenant_id = s.tenant_id AND c.response_id = s.response_id
+    WHERE s.tenant_id = p_tenant AND s.user_id = p_user AND public.followup_withdrawal_recorded(p_tenant, c.contact_id, c.response_id)) INTO refused;
+  PERFORM set_config('app.tenant_id', previous, true);
+  RETURN refused;
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.followup_offer_refused(uuid, text) FROM PUBLIC;--> statement-breakpoint
 -- Whether a question can be asked from this case (the person has an account, the case is open and follow-up consent stands), and what was asked.
 CREATE FUNCTION public.followup_offers_for_case(p_tenant uuid, p_case uuid) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE c public.followup_cases; open boolean;
+DECLARE actor text := nullif(current_setting('app.user_id', true), ''); c public.followup_cases; person text; open boolean; manager boolean;
 BEGIN
   c := public.followup_offer_case(p_tenant, p_case);
-  open := c.state NOT IN ('closed', 'withdrawn') AND public.followup_consent_effective(p_tenant, c.response_id)
-    AND EXISTS (SELECT FROM public.connect_response_subjects s WHERE s.tenant_id = p_tenant AND s.response_id = c.response_id);
-  -- Every question this ministry asked the same person, whichever case it came from: each is asked once.
-  RETURN jsonb_build_object('canAsk', open, 'offers', coalesce((SELECT jsonb_agg(jsonb_build_object('id', o.id, 'kind', o.kind, 'targetId', o.target_id,
-      'title', o.title, 'status', o.status) ORDER BY o.created_at, o.id)
-    FROM public.followup_offers o WHERE o.tenant_id = p_tenant AND o.user_id IN
-      (SELECT s.user_id FROM public.connect_response_subjects s WHERE s.tenant_id = p_tenant AND s.response_id = c.response_id)), '[]'::jsonb));
+  manager := public.followup_actor_role(p_tenant) IN ('owner', 'admin');
+  SELECT s.user_id INTO person FROM public.connect_response_subjects s WHERE s.tenant_id = p_tenant AND s.response_id = c.response_id;
+  open := person IS NOT NULL AND c.state NOT IN ('closed', 'withdrawn') AND public.followup_consent_effective(p_tenant, c.response_id)
+    AND NOT public.followup_offer_refused(p_tenant, person);
+  -- Each thing is asked once per person, so what was asked from any case is left out of what can be asked. The answers shown are those of the cases
+  -- this person may see: all of them for an owner or admin, only their own assigned cases for a member.
+  RETURN jsonb_build_object('canAsk', open,
+    'taken', coalesce((SELECT jsonb_agg(o.kind || ':' || o.target_id::text) FROM public.followup_offers o WHERE o.tenant_id = p_tenant AND o.user_id = person), '[]'::jsonb),
+    'offers', coalesce((SELECT jsonb_agg(jsonb_build_object('id', o.id, 'kind', o.kind, 'targetId', o.target_id, 'title', o.title,
+      'status', CASE WHEN o.status = 'waiting' AND public.followup_offer_path(o.tenant_id, o.kind, o.target_id) IS NULL THEN 'unavailable' ELSE o.status END)
+      ORDER BY o.created_at, o.id)
+    FROM public.followup_offers o WHERE o.tenant_id = p_tenant AND o.user_id = person
+      AND (manager OR EXISTS (SELECT FROM public.followup_cases own WHERE own.tenant_id = p_tenant AND own.id = o.case_id AND own.assignee_id = actor))), '[]'::jsonb));
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.followup_offers_for_case(uuid, uuid) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.followup_offers_for_case(uuid, uuid) TO harvest_app;--> statement-breakpoint
@@ -112,10 +157,11 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE actor text := nullif(current_setting('app.user_id', true), ''); c public.followup_cases; person text; made uuid;
 BEGIN
   c := public.followup_offer_case(p_tenant, p_case);
-  IF c.state IN ('closed', 'withdrawn') OR NOT public.followup_consent_effective(p_tenant, c.response_id) THEN
+  SELECT s.user_id INTO person FROM public.connect_response_subjects s WHERE s.tenant_id = p_tenant AND s.response_id = c.response_id;
+  IF c.state IN ('closed', 'withdrawn') OR NOT public.followup_consent_effective(p_tenant, c.response_id)
+    OR (person IS NOT NULL AND public.followup_offer_refused(p_tenant, person)) THEN
     RAISE EXCEPTION 'follow-up consent is not in effect' USING ERRCODE = '23514';
   END IF;
-  SELECT s.user_id INTO person FROM public.connect_response_subjects s WHERE s.tenant_id = p_tenant AND s.response_id = c.response_id;
   IF person IS NULL THEN RAISE EXCEPTION 'this person has no account' USING ERRCODE = '23514'; END IF;
   INSERT INTO public.followup_offers (tenant_id, case_id, user_id, kind, target_id, title, path, ministry, created_by)
     SELECT p_tenant, p_case, person, p_kind, p_target, left(p_title, 200), p_path, left(w.name, 200), actor FROM public.workspaces w WHERE w.tenant_id = p_tenant
@@ -127,22 +173,31 @@ BEGIN
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.followup_offer_create(uuid, uuid, text, uuid, text, text) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.followup_offer_create(uuid, uuid, text, uuid, text, text) TO harvest_app;--> statement-breakpoint
--- The person's own side: only their rows, only what still waits for an answer.
+-- The person's own side: only their rows, only what still waits for an answer, can still be opened and is still allowed by their consent.
 CREATE FUNCTION public.followup_offers_mine() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-  SELECT coalesce(jsonb_agg(jsonb_build_object('id', o.id, 'kind', o.kind, 'title', o.title, 'ministry', o.ministry) ORDER BY o.created_at, o.id), '[]'::jsonb)
-  FROM public.followup_offers o WHERE o.user_id = nullif(current_setting('app.user_id', true), '') AND o.status = 'waiting'
-$$;--> statement-breakpoint
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE actor text := nullif(current_setting('app.user_id', true), ''); o public.followup_offers; result jsonb := '[]'::jsonb;
+BEGIN
+  FOR o IN SELECT * FROM public.followup_offers f WHERE f.user_id = actor AND f.status = 'waiting' ORDER BY f.created_at, f.id LOOP
+    IF public.followup_offer_path(o.tenant_id, o.kind, o.target_id) IS NOT NULL AND NOT public.followup_offer_refused(o.tenant_id, o.user_id) THEN
+      result := result || jsonb_build_object('id', o.id, 'kind', o.kind, 'title', o.title, 'ministry', o.ministry);
+    END IF;
+  END LOOP;
+  RETURN result;
+END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.followup_offers_mine() FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.followup_offers_mine() TO harvest_app;--> statement-breakpoint
 -- An answer is given once. It joins and starts nothing: a yes only returns where the person can do that themselves.
 CREATE FUNCTION public.followup_offer_answer(p_id uuid, p_yes boolean) RETURNS text
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE destination text;
+DECLARE o public.followup_offers; destination text;
 BEGIN
-  UPDATE public.followup_offers SET status = CASE WHEN p_yes THEN 'yes' ELSE 'no' END, answered_at = now()
-    WHERE id = p_id AND user_id = nullif(current_setting('app.user_id', true), '') AND status = 'waiting' RETURNING path INTO destination;
+  SELECT * INTO o FROM public.followup_offers f WHERE f.id = p_id AND f.user_id = nullif(current_setting('app.user_id', true), '') AND f.status = 'waiting' FOR UPDATE;
+  IF o.id IS NOT NULL AND NOT public.followup_offer_refused(o.tenant_id, o.user_id) THEN
+    destination := public.followup_offer_path(o.tenant_id, o.kind, o.target_id);
+  END IF;
   IF destination IS NULL THEN RAISE EXCEPTION 'offer not found' USING ERRCODE = 'P0002'; END IF;
+  UPDATE public.followup_offers f SET status = CASE WHEN p_yes THEN 'yes' ELSE 'no' END, answered_at = now() WHERE f.tenant_id = o.tenant_id AND f.id = o.id;
   RETURN destination;
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.followup_offer_answer(uuid, boolean) FROM PUBLIC;--> statement-breakpoint
@@ -157,6 +212,45 @@ END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.followup_offers_withdraw() FROM PUBLIC;--> statement-breakpoint
 CREATE TRIGGER followup_offers_withdraw AFTER UPDATE OF state ON public.followup_cases FOR EACH ROW
   WHEN (NEW.state = 'withdrawn' AND OLD.state IS DISTINCT FROM NEW.state) EXECUTE FUNCTION public.followup_offers_withdraw();--> statement-breakpoint
+-- A withdrawn follow-up consent ends the person's waiting questions at once, whatever state their cases are in (a closed case is not reopened or
+-- withdrawn by the case's own hook).
+CREATE FUNCTION public.followup_offers_consent_withdrawn() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE previous text := coalesce(current_setting('app.tenant_id', true), '');
+BEGIN
+  PERFORM set_config('app.tenant_id', NEW.tenant_id::text, true);
+  UPDATE public.followup_offers o SET status = 'withdrawn' WHERE o.tenant_id = NEW.tenant_id AND o.status = 'waiting' AND o.user_id IN (
+    SELECT s.user_id FROM public.connect_response_subjects s JOIN public.followup_cases c ON c.tenant_id = s.tenant_id AND c.response_id = s.response_id
+    WHERE s.tenant_id = NEW.tenant_id AND c.contact_id = NEW.contact_id);
+  PERFORM set_config('app.tenant_id', previous, true);
+  RETURN NEW;
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.followup_offers_consent_withdrawn() FROM PUBLIC;--> statement-breakpoint
+CREATE TRIGGER contact_consent_followup_offers AFTER INSERT ON public.contact_consents
+  FOR EACH ROW WHEN (NEW.purpose = 'outreach_follow_up' AND NEW.status = 'withdrawn' AND NEW.redacted_at IS NULL)
+  EXECUTE FUNCTION public.followup_offers_consent_withdrawn();--> statement-breakpoint
+-- A changed plan is a changed case: a second person working from the old one is told it changed meanwhile.
+DO $$ DECLARE definition text; patched text; BEGIN
+  definition := pg_catalog.pg_get_functiondef('public.guard_followup_case()'::regprocedure);
+  patched := pg_catalog.replace(definition, 'IF NEW.state IS DISTINCT FROM OLD.state OR NEW.assignee_id IS DISTINCT FROM OLD.assignee_id THEN
+    NEW.version',
+    'IF NEW.state IS DISTINCT FROM OLD.state OR NEW.assignee_id IS DISTINCT FROM OLD.assignee_id OR NEW.due_on IS DISTINCT FROM OLD.due_on OR NEW.next_action IS DISTINCT FROM OLD.next_action THEN
+    NEW.version');
+  IF definition = patched THEN RAISE EXCEPTION 'missing follow-up version anchor'; END IF;
+  EXECUTE patched;
+END $$;--> statement-breakpoint
+-- Until a minister accepts a team invitation, the ministry knows them by the name on their minister profile, which is what it saw when it asked.
+CREATE FUNCTION public.inquiry_minister_names(p_tenant uuid) RETURNS TABLE(account_id text, display_name text)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+BEGIN
+  IF public.inquiry_church_actor(p_tenant) IS NOT NULL THEN
+    RETURN QUERY SELECT m.user_id, m.display_name FROM public.inquiries i JOIN public.minister_profiles m ON m.id = i.minister_id
+      WHERE i.sender_tenant_id = p_tenant AND i.status = 'accepted';
+  END IF;
+  PERFORM public.inquiry_close();
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.inquiry_minister_names(uuid) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.inquiry_minister_names(uuid) TO harvest_app;--> statement-breakpoint
 -- The person's copy and deletion of their account include these questions.
 DO $$ DECLARE definition text; patched text; BEGIN
   definition := pg_catalog.pg_get_functiondef('public.account_export()'::regprocedure);
