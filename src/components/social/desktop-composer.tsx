@@ -1,7 +1,7 @@
 /** Harvest-owned computer layout of "New post", as the founder's approved drawing (docs/design/reference/social, 23 Dec 2026): a header with undo, redo, ••• and Schedule, the post on the left with its accounts, the When row, and the preview per network on the right. Composed from the composer's existing parts and installed primitives; no kit code. */
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, ChevronRight, Clock3, Ellipsis, FileText, Laugh, MessageSquare, Redo2, Send, Save, Settings2, SlidersHorizontal, Undo2, UserCog } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { AppTile } from "@/components/phone-nav/app-dock";
@@ -42,6 +42,8 @@ export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFa
   const t = useTranslations("SocialPublish.composer"), own = useTranslations("SocialPublish.version"), threadText = useTranslations("SocialPublish.thread");
   const [picked, setPicked] = useState("all"), [openMore, setOpenMore] = useState(false);
   const history = useTextHistory(state, setState), change = history.change;
+  const [presses, setPresses] = useState(0), reasonLine = useRef<HTMLParagraphElement>(null);
+  useEffect(() => { if (presses) reasonLine.current?.scrollIntoView({ block: "nearest" }); }, [presses]);
   const current = selected.find((connection) => connection.id === picked) ?? null, platform = current?.platform ?? null;
   const chosen = selected.map((connection) => connection.platform);
   const custom = platform ? hasOwnText(state, platform) : false;
@@ -79,10 +81,9 @@ export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFa
             <DropdownMenuItem className="min-h-11" onSelect={onManage}><Settings2 aria-hidden="true" />{t("manageSchedules")}</DropdownMenuItem>
             <DropdownMenuItem asChild className="min-h-11"><SettingsLink section="connections" href={`/workspaces/${tenantId}/social/accounts`}><UserCog aria-hidden="true" />{t("accountsPage")}</SettingsLink></DropdownMenuItem>
           </DropdownMenuContent></DropdownMenu>
-        <Button type="button" size="responsive" className="rounded-full px-6" aria-disabled={off || undefined} onClick={() => { if (off) onTried(); else onSchedule(); }}>{t("schedule")}</Button>
+        <Button type="button" size="responsive" className="rounded-full px-6" aria-disabled={off || undefined} onClick={() => { if (off) { onTried(); setPresses((count) => count + 1); } else onSchedule(); }}>{t("schedule")}</Button>
       </div>
     </header>
-    {blockedText && <p role="status" className="text-sm text-muted-foreground" data-testid="blocked-reason">{blockedText}</p>}
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {notice}
     {results}
@@ -122,6 +123,9 @@ export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFa
           {threadOn && parts.length < maxThreadParts && <PhoneThreadAdd onAdd={() => change((value) => addThreadPart(value, platform))} />}
           {!platform && <ThreadHelp state={state} platforms={chosen} onChange={(next) => change(() => next)} onOpenNetwork={openNetwork} />}
         </section>
+        {/* Under the card: it comes and goes while writing, and above the card it pushed the accounts out from under the pointer. After a press on
+            Schedule it is brought into view in the warning color, so the press never seems to do nothing. */}
+        {blockedText && <p ref={reasonLine} role="status" className={presses ? "text-sm font-medium text-warning" : "text-sm text-muted-foreground"} data-testid="blocked-reason">{blockedText}</p>}
         {current && <DestinationCard bare choosePictures={false} connection={current} type={state.type} state={destinationOf(state, current.platform)} count={ringFor(state, current.platform)} attachments={cardAttachments(state, current.platform)} sharedComment={state.shared.firstCommentOn ? state.shared.firstComment : ""}
           preview={previews.find((item) => item.account.id === current.id)} open onOpenChange={() => undefined} onChange={(next) => onDestination(current.platform, next)} />}
         {openMore && selected.length > 0 && <div className="space-y-3 rounded-[20px] border border-border/60 bg-card p-4 shadow-soft empty:hidden" data-testid="post-options">

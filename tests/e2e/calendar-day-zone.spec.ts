@@ -87,19 +87,20 @@ for (const zone of ["Europe/Bucharest", "America/Los_Angeles"]) test.describe(`r
     expect(linked.status()).toBe(201);
     await page.goto(`/workspaces/${tenant}/social/compose`);
     await page.getByLabel("Post text").fill("Synthetic post for a later day");
-    if (await page.getByTestId("phone-author").getByText("Choose accounts").isVisible()) {
-      await page.getByTestId("phone-author").click();
-      await page.locator('[data-testid="phone-account-row"][data-platform="facebook"]').click();
-      await page.getByRole("button", { name: "Done" }).click();
-    }
-    await page.getByTestId("phone-toolbar").getByRole("button", { name: "Schedule", exact: true }).click();
+    await page.getByTestId("phone-author").click();
+    const facebook = page.locator('[data-testid="phone-account-row"][data-platform="facebook"]');
+    await expect(facebook).toBeVisible();
+    if ((await facebook.getAttribute("aria-checked")) !== "true") await facebook.click();
+    await page.getByRole("button", { name: "Done" }).click();
+    await page.getByTestId("phone-composer").getByRole("button", { name: "Schedule", exact: true }).click();
     const sheet = page.getByTestId("phone-schedule-sheet");
     await sheet.getByRole("radio", { name: /Choose a date and time/ }).click();
     const iso = later(6);
-    await (await dayButton(sheet, iso)).click();
-    await sheet.locator("#phone-schedule-time").fill("12:00");
+    await sheet.locator("[data-date-field]").click();
+    await (await dayButton(page.locator('[data-slot="popover-content"]'), iso)).click();
+    await sheet.getByLabel("Time", { exact: true }).fill("12:00");
     const sent = page.waitForRequest((request) => (request.postData() ?? "").includes('"scheduledFor"'));
-    await sheet.getByRole("button", { name: "Confirm schedule" }).click();
+    await sheet.getByRole("button", { name: "Schedule", exact: true }).click();
     const instant = /"scheduledFor":"([^"]+)"/.exec((await sent).postData()!)![1]!;
     expect(new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(instant))).toBe(iso);
   });
