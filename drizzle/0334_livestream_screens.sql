@@ -145,13 +145,13 @@ GRANT EXECUTE ON FUNCTION public.community_live_options(text,uuid,uuid,boolean,i
 -- same whether or not the caller has a ministry set (the member-facing reads have none).
 CREATE FUNCTION public.community_live_ministry_manager(p_tenant uuid) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE prior text:=coalesce(current_setting('app.tenant_id',true),''); allowed boolean;
+DECLARE previous text:=coalesce(current_setting('app.tenant_id',true),''); allowed boolean;
 BEGIN
  -- access_role reads a grant only with its ministry set: set it for this one question and put it back.
  PERFORM set_config('app.tenant_id',p_tenant::text,true);
  SELECT EXISTS (SELECT 1 FROM public.workspace_members w WHERE w.tenant_id=p_tenant AND w.user_id=nullif(current_setting('app.user_id',true),'')
   AND public.access_role(w.tenant_id,w.user_id,'communities',w.role_id) IN ('owner','admin')) INTO allowed;
- PERFORM set_config('app.tenant_id',prior,true);
+ PERFORM set_config('app.tenant_id',coalesce(previous,''),true);
  RETURN allowed;
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.community_live_ministry_manager(uuid) FROM PUBLIC;--> statement-breakpoint
