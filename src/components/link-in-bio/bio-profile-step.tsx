@@ -15,6 +15,7 @@ import { EventCoverPicker, type CoverChange } from "@/components/events/event-co
 import { NetworkMark } from "@/components/link-in-bio/bio-icons";
 import { bioIconStyles, bioLimits, bioNetworks, bioPhotoAligns, type BioDefinition } from "@/lib/link-in-bio";
 import { tapArea } from "@/lib/tap-area";
+import { withHttps } from "@/lib/link-paste";
 import { cn } from "@/lib/utils";
 import { useCrmRequest } from "@/components/crm/request";
 import { pictureMissing, type BioSettingsIdentity } from "@/lib/link-in-bio-settings";
@@ -50,8 +51,8 @@ type Picture = { fileId: string | null; url: string | null; failed: () => void; 
  * The Profile step of the link in bio editor: cover on or off with a small square upload, the required profile photo and its position, name and the
  * one-line short bio, then the social and website icons in one style for the whole page. Uploads take effect at once (their own requests); text is saved with the draft.
  */
-export function BioProfileStep({ definition, setDefinition, endpoint, version, cover, photo, onBusyChange, touched, issues, settings }: {
-  definition: BioDefinition; setDefinition: (patch: Partial<BioDefinition>) => void; endpoint: string; version: number; cover: Picture; photo: Picture;
+export function BioProfileStep({ pictures = true, definition, setDefinition, endpoint, version, cover, photo, onBusyChange, touched, issues, settings }: {
+  /** Off in the phone builder, where the cover and photo are changed on the page itself. */ pictures?: boolean; definition: BioDefinition; setDefinition: (patch: Partial<BioDefinition>) => void; endpoint: string; version: number; cover: Picture; photo: Picture;
   onBusyChange: (busy: boolean) => void; touched: boolean; issues: Record<string, string>; settings: BioSettingsIdentity;
 }) {
   const t = useTranslations("LinkInBio");
@@ -78,6 +79,7 @@ export function BioProfileStep({ definition, setDefinition, endpoint, version, c
   return <>
     <FormSection title={<span className="sr-only">{t("steps.profile")}</span>}>
       <div className="divide-y" data-bio-profile>
+        {pictures && <>
         <ProfileRow title={t("profile.cover")}>
           <Label htmlFor="bio-cover-on" className="flex min-h-11 items-center gap-3 font-normal"><Switch id="bio-cover-on" className={tapArea.switch} checked={definition.cover} onCheckedChange={(on) => setDefinition({ cover: on })} />{t("profile.coverShow")}</Label>
           {definition.cover && followsCover && <FromProfile picture onUseAnother={() => setOwn({ ...own, cover: true })}>
@@ -99,6 +101,7 @@ export function BioProfileStep({ definition, setDefinition, endpoint, version, c
               <RadioGroupItem id={`bio-align-${value}`} value={value} className={tapArea.box} />{t(`profile.aligns.${value}`)}</Label>)}
           </RadioGroup>
         </ProfileRow>
+        </>}
         <ProfileRow title={t("profile.name")} htmlFor={followsName ? undefined : "bio-name"}>
           {followsName ? <FromProfile stacked onUseAnother={() => setOwn({ ...own, name: true })}><span id="bio-name" className="break-words text-sm font-medium">{settings.name}</span></FromProfile>
             : <><Field data-invalid={nameMissing || undefined}>
@@ -125,7 +128,7 @@ export function BioProfileStep({ definition, setDefinition, endpoint, version, c
           <NativeSelect id={`sn-${index}`} className="min-h-11 w-full" value={social.network} onChange={(e) => updateSocial(index, { network: e.target.value as typeof social.network })}>
             {bioNetworks.filter((n) => n === social.network || !taken.includes(n)).map((n) => <option key={n} value={n}>{t(`networks.${n}`)}</option>)}</NativeSelect></Field>
         <Field data-invalid={bad ? true : undefined}><FieldLabel htmlFor={`su-${index}`}>{t("links.socialUrl")}</FieldLabel>
-          <Input id={`su-${index}`} type="url" inputMode="url" className="min-h-11" maxLength={bioLimits.url} value={social.url} aria-invalid={bad ? true : undefined} onChange={(e) => updateSocial(index, { url: e.target.value })} />
+          <Input id={`su-${index}`} type="url" inputMode="url" className="min-h-11" maxLength={bioLimits.url} value={social.url} aria-invalid={bad ? true : undefined} onChange={(e) => updateSocial(index, { url: e.target.value })} onBlur={(e) => { if (e.target.value) updateSocial(index, { url: withHttps(e.target.value) }); }} />
           {bad && <FieldError>{t("links.urlProblem")}</FieldError>}</Field>
         <Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("links.removeSocial", { network: t(`networks.${social.network}`) })} onClick={() => setDefinition({ socials: definition.socials.filter((_, i) => i !== index) })}><Trash2 aria-hidden="true" /></Button>
       </li>; })}</ul>

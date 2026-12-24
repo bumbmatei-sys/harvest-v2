@@ -5,6 +5,7 @@ import { emptyBioDefinition } from "../../src/lib/link-in-bio";
 import { getBioPage, saveBioDraft, transitionBioPage } from "../../src/server/link-in-bio";
 import { getEventPublicPage, publicMinistryEvent, publicMinistryEvents, rsvpPublicEvent, setEventPublicPage } from "../../src/server/public-events";
 import { saveEvent, transitionEvent } from "../../src/server/events";
+import { publishedLandingCounts } from "../../src/server/website-hub";
 import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import * as schema from "../../src/db/schema";
@@ -44,6 +45,17 @@ beforeAll(async () => {
   await transitionBioPage(db(), people.owner, people.tenant, { action: "publish", version: fresh.version });
 }, 240_000);
 afterAll(async () => { vi.unstubAllEnvs(); vi.restoreAllMocks(); await fixture?.close(); });
+
+it("Publish > Pages counts published landing pages only for those who may open them", async () => {
+  vi.stubEnv("HARVEST_LINK_IN_BIO", "1");
+  const before = await publishedLandingCounts(db(), people.owner, people.tenant);
+  const id = await event("Counted gathering");
+  await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: true, online: false, showLocation: false });
+  expect((await publishedLandingCounts(db(), people.owner, people.tenant)).eventPages).toBe((before.eventPages ?? 0) + 1);
+  await setEventPublicPage(db(), people.owner, people.tenant, id, { listed: false, online: false, showLocation: false });
+  expect((await publishedLandingCounts(db(), people.owner, people.tenant)).eventPages).toBe(before.eventPages);
+  expect((await publishedLandingCounts(db(), people.outsider, people.tenant)).eventPages).toBeNull();
+});
 
 describe("public ministry events", () => {
   it("shows nothing until an owner lists an event", async () => {

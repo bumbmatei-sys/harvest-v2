@@ -8087,6 +8087,15 @@
       "noResults": "No matches"
     },
     "templates": {
+      "contact": {
+        "name": "Contact",
+        "description": "A name, an email and a message",
+        "q": {
+          "name": "Name",
+          "email": "Email",
+          "message": "Message"
+        }
+      },
       "prayer": {
         "name": "Prayer request",
         "description": "Collect requests and contact details",
@@ -10786,6 +10795,29 @@
       "nothingCollected": "Nothing is collected and no payment provider is contacted."
     }
   },
+  "Builder": {
+    "back": "Back",
+    "preview": "Preview",
+    "drag": "Drag {label} to reorder",
+    "add": "Add",
+    "addNamed": "Add {name}",
+    "more": "Actions for {label}",
+    "needsAttention": "Needs attention",
+    "hidden": "Hidden",
+    "show": "Show",
+    "hide": "Hide",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "remove": "Remove",
+    "removed": "Removed",
+    "moved": "Moved",
+    "hiddenDone": "Hidden",
+    "shownDone": "Shown",
+    "undo": "Undo",
+    "noMatch": "Nothing matches",
+    "ready": "Ready to publish",
+    "retry": "Try again"
+  },
   "LinkInBio": {
     "title": "Your page",
     "pageTitle": "Your page",
@@ -10853,13 +10885,13 @@
       "photoRow": "Profile photo",
       "photoAlign": "Photo position",
       "aligns": {
-        "center": "Centre",
+        "center": "Center",
         "left": "Left"
       },
       "iconStyle": "Icon style",
       "iconStyles": {
         "outline": "Outline",
-        "color": "Colour"
+        "color": "Color"
       },
       "fromProfile": "From your ministry profile",
       "useAnother": "Use another",
@@ -10924,6 +10956,9 @@
       "website": "Website"
     },
     "blocks": {
+      "text": "Text",
+      "textTitle": "Heading",
+      "textBody": "Text",
       "about": "About",
       "services": "Service times",
       "suggested": "Add suggested sections",
@@ -11004,17 +11039,19 @@
       "galleryUploading": "Uploading…",
       "galleryProblem": "This photo could not be added. Use a JPG, PNG or WebP image up to 10 MB.",
       "locations": "Locations",
-      "contacts": "Contact"
+      "contacts": "Contact",
+      "link": "Link",
+      "tab": "Tab"
     },
     "design": {
       "heading": "Design",
-      "scheme": "Colours",
+      "scheme": "Colors",
       "schemes": {
         "auto": "Match the visitor's device",
         "light": "Light",
         "dark": "Dark"
       },
-      "brandNote": "Uses your ministry's brand colours."
+      "brandNote": "Uses your ministry's brand colors."
     },
     "cover": {
       "label": "Photo",
@@ -11162,6 +11199,8 @@
       "heading": "Publish",
       "address": "Address",
       "handle": "Address name",
+      "handleUnchecked": "Couldn't check this address.",
+      "handleRetry": "Try again",
       "handleChecking": "Checking…",
       "handleAvailable": "Available.",
       "handleLocked": "Your address is permanent once published.",
@@ -11200,7 +11239,7 @@
       "saved": "Cover updated.",
       "removed": "Cover removed.",
       "removeTitle": "Remove the cover image?",
-      "removeBody": "The page will show a colour gradient instead.",
+      "removeBody": "The page will show a color gradient instead.",
       "keep": "Keep cover",
       "progressLabel": "Upload progress",
       "cancel": "Cancel",
@@ -11257,6 +11296,52 @@
       "clicks": "Link clicks",
       "last30": "Last 30 days",
       "period": "the previous period"
+    },
+    "older": {
+      "title": "You have older unsaved text",
+      "use": "Use it",
+      "discard": "Discard"
+    },
+    "formChooser": {
+      "new": "New form",
+      "list": "List",
+      "listName": "Newsletter",
+      "goesTo": "People join the list “{list}” after confirming by email.",
+      "cannotCreateSignup": "Someone with Newsletter rights can create one.",
+      "gone": "This form was archived and visitors don’t see it. Remove the block or add another.",
+      "draft": "Draft",
+      "starter": "Start with",
+      "addToPage": "Add to page",
+      "cannotCreate": "Someone with Forms rights can create one.",
+      "edit": "Edit questions",
+      "notPublished": "Not published yet",
+      "alsoPublishes": "Published with the page",
+      "staysOff": "Stays off until forms are switched on",
+      "needsRights": "Stays off until someone with Forms rights publishes"
+    },
+    "builder": {
+      "content": "Content",
+      "searchBlocks": "Search blocks",
+      "publishTitle": "What visitors will see",
+      "live": "Your page is live",
+      "permanent": "You can’t change the address after publishing.",
+      "copied": "Link copied",
+      "groups": {
+        "content": "Content",
+        "action": "Actions",
+        "ministry": "Ministry"
+      },
+      "saved": "Saved",
+      "notSaved": "Not saved yet",
+      "savedRest": "Needs a fix",
+      "cover": "cover",
+      "photo": "photo",
+      "addName": "Add your name",
+      "addBio": "Add a short description",
+      "profileSection": "Name and icons",
+      "numbers": "Views and clicks",
+      "fix": "Fix {label}",
+      "address": "Page address"
     }
   },
   "NewsletterAutomations": {
@@ -11410,6 +11495,11 @@
     }
   },
   "WebsiteHub": {
+    "searchPages": "Search pages…",
+    "givingPages": "Giving pages",
+    "eventPages": "Event pages",
+    "qrPages": "QR landing pages",
+    "pageCount": "{count, plural, one {# published page} other {# published pages}}",
     "title": "Website",
     "search": "Search website…",
     "publicPage": "Public ministry page",
@@ -18492,6 +18582,29 @@
     "openListFiltered": "List · {count, plural, one {# filter on} other {# filters on}}",
     "showMore": "Show more"
   },
+  "ImageSlot": {
+    "add": "Add {label}",
+    "change": "Change {label}",
+    "upload": "Upload a picture",
+    "files": "Choose from Files",
+    "adjust": "Adjust",
+    "remove": "Remove",
+    "removed": "Picture removed.",
+    "undo": "Undo",
+    "retry": "Try again",
+    "cancel": "Cancel",
+    "use": "Use picture",
+    "close": "Close",
+    "adjustTitle": "Adjust picture",
+    "zoom": "Zoom",
+    "horizontal": "Left and right",
+    "vertical": "Up and down",
+    "uploading": "Uploading {percent}%",
+    "working": "Checking…",
+    "wrong": "Use a JPEG, PNG or WebP picture up to {mb} MB.",
+    "unreadable": "This picture could not be opened here. Upload it again.",
+    "failed": "The picture could not be uploaded."
+  },
   "FilePicker": {
     "loading": "Loading…",
     "noImages": "No uploaded images yet.",
@@ -18499,7 +18612,8 @@
     "openStorage": "Open Harvest Files",
     "unreadable": "This picture could not be opened. Use a JPEG, PNG or WebP picture.",
     "upload": "Upload a picture",
-    "uploading": "Uploading…"
+    "uploading": "Uploading…",
+    "wrongPicture": "Use a JPEG, PNG or WebP picture."
   },
   "MyServing": {
     "requestSent": "Request sent",
