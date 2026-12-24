@@ -1259,7 +1259,8 @@
     "pageUnlisted": "Your page is unlisted. Make it public first.",
     "eventAlreadyEnded": "This event has already ended. Change the date to publish it.",
     "servingInviteLimited": "Too many invitations today. Try again tomorrow.",
-    "takeTheTeamOffThisServiceFirst": "Take the team off this service first."
+    "takeTheTeamOffThisServiceFirst": "Take the team off this service first.",
+    "ministryClosing": "This ministry is closing."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"

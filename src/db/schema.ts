@@ -6521,3 +6521,10 @@ export const serviceSharedParts = pgTable("service_shared_parts", {
 }, (t) => [primaryKey({ columns: [t.tenantId, t.serviceId, t.position] }),
   foreignKey({ columns: [t.tenantId, t.serviceId], foreignColumns: [services.tenantId, services.id] }).onDelete("cascade"),
   foreignKey({ columns: [t.tenantId, t.roleId], foreignColumns: [volunteerRoles.tenantId, volunteerRoles.id] }).onDelete("set null")]);
+
+/** 0347 (U10-10): a ministry that is closing. Written only by ministry_set_closing() and a restore replay; asked through ministry_closing(). */
+export const ministryClosings = pgTable("ministry_closings", {
+  tenantId: uuid("tenant_id").primaryKey().references(() => workspaces.tenantId),
+  closedAt: timestamp("closed_at", { withTimezone: true }).notNull().defaultNow(),
+  closedBy: text("closed_by").references(() => users.id, { onDelete: "set null" }),
+});

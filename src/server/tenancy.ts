@@ -34,7 +34,7 @@ export const lockOwnership = (tx: Transaction, tenantId: string) =>
  * which rolls the transaction (and both settings, which are SET LOCAL) back.
  */
 export async function withTenant<T>(db: Database, userId: string, workspaceHint: string, permission: Permission,
-  run: (tx: Transaction, tenantId: string, role: string, access: string) => Promise<T>, options: { changesOwnership?: boolean } = {}) {
+  run: (tx: Transaction, tenantId: string, role: string, access: string) => Promise<T>, options: { changesOwnership?: boolean; /** Undo, export and the closing screen only: everything else is refused while the ministry closes. */ allowClosing?: boolean } = {}) {
   if (!userId) throw new AccessError(401, message("Errors.signInToContinue"));
   // Not a ministry id: no membership can match, so refuse before any database work.
   if (typeof workspaceHint !== "string" || !uuidShape.test(workspaceHint)) throw new AccessError(403, message("Errors.workspaceAccessDenied"), e2eReason("no_membership"));
@@ -44,10 +44,11 @@ export async function withTenant<T>(db: Database, userId: string, workspaceHint:
     // Parameterized set_config(..., true) is SET LOCAL and resets on commit/rollback.
     await tx.execute(sql`select set_config('app.user_id', ${userId}, true), set_config('app.tenant_id', ${tenant}, true)`);
     if (options.changesOwnership) await lockOwnership(tx, tenant);
-    const [locked] = await tx.select(member).from(workspaceMembers).where(and(
+    const [locked] = await tx.select({ ...member, closing: sql<boolean>`public.ministry_closing(${tenant}::uuid)` }).from(workspaceMembers).where(and(
       eq(workspaceMembers.userId, userId), eq(workspaceMembers.tenantId, tenant),
     )).for("share");
     if (!locked) throw new AccessError(403, message("Errors.workspaceAccessDenied"), e2eReason("no_membership"));
+    if (locked.closing && !options.allowClosing) throw new AccessError(409, message("Errors.ministryClosing"), { code: "MINISTRY_CLOSING" });
     // A collaborator's grants are read inside the locked transaction. `access` is the role token (carries the grants); `role` is the role effective for this
     // capability, so callbacks that compare roles see what the database checks see (admin for manage, viewer for view).
     let access: string = locked.roleId, effective: string = locked.roleId;

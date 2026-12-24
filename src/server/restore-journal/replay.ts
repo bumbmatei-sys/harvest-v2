@@ -184,6 +184,13 @@ export async function replayJournal(client: PoolClient, database: string, batche
           fileKeys.push(...result.fileKeys ?? []);
           return result.outcome === "deleted" ? "applied" : "absent";
         }
+        // The closing keeps its original day, so the 30 days do not start over; the undo lifts only a closing made by its day.
+        case "ministry_closed":
+          await within(tenant, "");
+          return done(await changed(sql`insert into ministry_closings (tenant_id, closed_at)
+            select w.tenant_id, ${day}::date::timestamp at time zone 'UTC' from workspaces w where w.tenant_id = ${tenant}::uuid on conflict do nothing`));
+        case "ministry_reopened":
+          return done(await changed(sql`delete from ministry_closings where tenant_id = ${tenant}::uuid and (closed_at at time zone 'UTC')::date <= ${day}::date`));
         // A removal does not undo someone added again later: only a place held by the act's day is taken away.
         case "ministry_member_removed": {
           const where = sql`tenant_id = ${tenant}::uuid and user_id = ${subject} and (created_at at time zone 'UTC')::date <= ${day}::date`;
