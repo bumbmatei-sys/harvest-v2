@@ -2164,7 +2164,10 @@ Library is Hugeicons `LibraryBigIcon` (was `Books01Icon`), Prayer is Hugeicons `
 already used by `src/lib/phone-icons.tsx`; colours are unchanged. So no two tools share an icon, the registry's lucide icons for Serving is now
 `HandHeart` and for Follow-up `Clock`, matching `ServingIcon` and `FollowUpIcon`.
 
+## Lesson screen (founder, 23 December 2026)
 
+No new kit item. A lesson's text uses the Docs writing surface (`components/catalog/lesson-text-editor.tsx` around `DocEditorSurface`), its video preview the learner's
+`LessonVideoPlayer`; "Add video lesson" and "Add text lesson" are the shared `Button`. The server checks the text with the Docs rules (`sanitizeDocContent`).
 ## Picture upload in the image picker (U05, 23 December 2026)
 
 No new kit item. `src/components/docs/file-picker.tsx` gets the installed shadcn `Button` and `Spinner` and reuses the shared upload (`uploadCatalogFile`), so a phone can add a picture where it chooses one.

@@ -9289,7 +9289,12 @@
       "insert": "Insert",
       "indent": "Indent",
       "outdent": "Outdent",
-      "closeKeyboard": "Close keyboard"
+      "closeKeyboard": "Close keyboard",
+      "textShort": "Text",
+      "lists": "Lists",
+      "done": "Done",
+      "orderedList": "Numbered list",
+      "headingShort": "H{level}"
     },
     "pageTitleField": "Page title",
     "addAsNewPages": "Add as new pages",
@@ -11697,7 +11702,13 @@
         "of": "of {limit}",
         "share": "{percent}% of memberships",
         "withheld": "Fewer than 5",
-        "withheldNote": "Small counts are not shown"
+        "withheldNote": "Small counts are not shown",
+        "short": {
+          "public": "Public",
+          "unlisted": "Link only",
+          "community": "Members",
+          "draft": "Draft"
+        }
       },
       "checklist": "Before you publish",
       "checks": {
@@ -11787,7 +11798,8 @@
       "imagesTitle": "Images",
       "statusTitle": "Status",
       "detailsCardTitle": "{kind, select, course {Course details} other {Download details}}",
-      "moreActions": "More actions"
+      "moreActions": "More actions",
+      "needsVisibleLesson": "A published course needs at least one lesson that learners can see."
     },
     "lessons": {
       "published": "Published",
@@ -11801,7 +11813,9 @@
       "scripturePlaceholder": "Psalm 23:1 The Lord is my shepherd",
       "outline": "Outline",
       "outlinePlaceholder": "One point per line",
-      "outlineInvalid": "Up to 30 points of 200 characters each."
+      "outlineInvalid": "Up to 30 points of 200 characters each.",
+      "addVideo": "Add a video",
+      "linkRefused": "This link can't be used: {link}. Use an https, http or email link."
     },
     "structure": {
       "namesTitle": "Names",
@@ -11832,7 +11846,9 @@
       "bodyLabel": "Content of {label} {number}",
       "moveUp": "Move {label} {number} up",
       "moveDown": "Move {label} {number} down",
-      "remove": "Remove {label} {number}"
+      "remove": "Remove {label} {number}",
+      "addVideoLesson": "Add video {label}",
+      "addTextLesson": "Add text {label}"
     },
     "files": {
       "chosen": "Files in this download",
@@ -11867,7 +11883,8 @@
       "actions": "Actions for {name}",
       "removeShort": "Remove",
       "moveDownShort": "Move down",
-      "moveUpShort": "Move up"
+      "moveUpShort": "Move up",
+      "noneYet": "No files yet"
     },
     "cover": {
       "label": "Cover image",
@@ -11902,7 +11919,81 @@
       "done": "Done"
     },
     "purchasedEmpty": "Nothing purchased yet",
-    "explore": "Explore Discover"
+    "explore": "Explore Discover",
+    "builder": {
+      "productTitle": "Your product",
+      "details": "Title and address",
+      "header": "Cover and title",
+      "cover": "cover",
+      "addTitle": "Add a title",
+      "addSummary": "Add a short text",
+      "files": "Files",
+      "addFile": "Add file",
+      "upload": "Upload",
+      "fromFiles": "From Files",
+      "replace": "Replace file",
+      "search": "Search",
+      "full": "No more than {max} files.",
+      "discover": "Discover",
+      "published": "Published",
+      "publishTitle": "Publish",
+      "close": "Close",
+      "previewNote": "How visitors see it",
+      "courseTitle": "Course",
+      "lessons": "Lessons",
+      "video": "Video",
+      "text": "Text",
+      "textMinutes": "Text · {minutes} min",
+      "addLesson": "Add {label}",
+      "videoLesson": "Video {label}",
+      "textLesson": "Text {label}",
+      "fullLessons": "No more than {max} lessons.",
+      "structure": "Sections and names",
+      "whoCanJoin": "Who can join",
+      "linked": "Linked projects",
+      "progress": "Learner progress",
+      "publishCourse": "Publish course",
+      "saved": "Saved",
+      "addSection": "Add {label}",
+      "videoMinutes": "Video · {minutes} min",
+      "notSaved": "Not saved yet",
+      "saveChanges": "Save changes",
+      "author": "Author"
+    },
+    "lessonScreen": {
+      "header": "{label} {number}",
+      "title": "{label} title",
+      "write": "Write the lesson",
+      "addVideo": "Add your video",
+      "pasteLink": "Paste a link",
+      "changeLink": "Change link",
+      "visible": "Visible to learners",
+      "addFile": "Add file",
+      "more": "Lesson actions",
+      "moveUp": "Move up",
+      "moveDown": "Move down",
+      "duplicate": "Duplicate",
+      "remove": "Remove",
+      "removed": "Lesson removed",
+      "duplicated": "Lesson copied",
+      "undo": "Undo",
+      "preview": "Preview",
+      "previewNote": "How learners see it",
+      "copy": "{title} (copy)",
+      "new": "New {label}",
+      "length": "Length",
+      "lengthMinutes": "Minutes",
+      "minutes": "{minutes} min",
+      "placeholder": "Write something for your learners, or leave it empty."
+    },
+    "remove": {
+      "title": "Remove this lesson?",
+      "count": "{count} people's progress in it is removed too.",
+      "few": "A few people's progress in it is removed too.",
+      "none": "Learners' progress and notes in it are removed too.",
+      "confirm": "Remove",
+      "hide": "Hide it instead"
+    }
   },
   "Ads": {
     "title": "Ads",

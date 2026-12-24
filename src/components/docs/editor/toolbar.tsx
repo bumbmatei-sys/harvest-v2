@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Toggle } from "@/components/ui/toggle";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { docColors, docHighlights, docLinkTarget } from "@/lib/docs";
+import { docColors, docHighlights, docLinkTarget, safeDocHref } from "@/lib/docs";
 import { colorKeys } from "@/components/docs/editor/slash-items";
 import { cn } from "@/lib/utils";
 
@@ -42,8 +42,10 @@ export type ToolbarExtra = { label: string; icon: typeof Bold; onSelect: () => v
  * `keyboard`: the phone row docked above the on-screen keyboard (founder's reference): Insert (+), text style, bold, italic, indent and outdent, undo, redo and
  * Close (hides the keyboard). The same commands, Toggle and DropdownMenu as the full bar; 44px targets; one row that scrolls sideways if it must.
  */
-export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, onClose, onPicture, basic = false }: { editor: Editor; extras?: readonly ToolbarExtra[]; variant?: "full" | "keyboard"; onPlus?: () => void; onClose?: () => void;
+export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, onClose, onPicture, basic = false, short = false, linkHref = safeDocHref }: { editor: Editor; extras?: readonly ToolbarExtra[]; variant?: "full" | "keyboard"; onPlus?: () => void; onClose?: () => void;
   /** The keyboard row's picture button, where the host can take one. */ onPicture?: () => void;
+  /** Which addresses a link may have. */ linkHref?: (value: unknown) => string | null;
+  /** The keyboard row without scrolling: indent, outdent, undo and redo sit in the list menu, and Close reads Done. */ short?: boolean;
   /** Only the formatting plain Markdown keeps (personal notes): no colours, alignment, toggle lists, tables or columns. */ basic?: boolean }) {
   const t = useTranslations("Docs.toolbar"), c = useTranslations("Docs");
   const s = useEditorState({ editor, selector: ({ editor: e }) => ({
@@ -65,7 +67,7 @@ export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, o
   };
   const AlignIcon = aligns.find((a) => a.id === s.align)?.icon ?? AlignLeft;
   function applyLink() {
-    const safe = docLinkTarget(href);
+    const safe = docLinkTarget(href, linkHref);
     // A refused address stays in the box, so nothing typed is lost.
     if (!safe) { setLinkRefused(true); return; }
     {
@@ -108,14 +110,31 @@ export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, o
   if (variant === "keyboard") {
     const item = s.task ? "taskItem" : "listItem";
     return <TooltipProvider delayDuration={400}>
-      <ToolbarPrimitive.Root aria-label={t("label")} data-docs-toolbar="keyboard" className="flex items-center px-1 py-0.5" onMouseDown={keep}>
-        {/* Close stays at the right end; the rest of the row scrolls beside it. */}
-        <div data-docs-keyboard-scroll className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto py-0.5 [scrollbar-width:none]">
+      <ToolbarPrimitive.Root aria-label={t("label")} data-docs-toolbar="keyboard" className={cn("flex items-center px-1 py-0.5", short && "overflow-x-auto [scrollbar-width:none] [&_button]:min-w-11")} onMouseDown={keep}>
+        {/* Close stays at the right end and the rest of the row scrolls beside it. The short row's menus hold the rest, so it needs no second part. */}
+        <div data-docs-keyboard-scroll={short ? undefined : ""} className={short ? "contents" : "flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto py-0.5 [scrollbar-width:none]"}>
         {button(t("insert"), Plus, () => onPlus?.())}
-        <Sep />
-        {textStyle}
+        {!short && <Sep />}
+        {short ? <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" className="h-11 gap-1 px-2" aria-label={t("textStyle")}>{s.level ? t("headingShort", { level: s.level }) : t("textShort")}<ChevronDown className="size-3.5" aria-hidden="true" /></Button></DropdownMenuTrigger>
+          <DropdownMenuContent align="start" onCloseAutoFocus={(event) => { event.preventDefault(); editor.commands.focus(); }}>
+            <DropdownMenuItem className="min-h-11" onSelect={() => run().setParagraph().run()}>{t("normal")}</DropdownMenuItem>
+            {[1, 2, 3].map((l) => <DropdownMenuItem key={l} className="min-h-11" onSelect={() => run().setHeading({ level: l as 1 }).run()}>{t(`h${l}` as "h1")}</DropdownMenuItem>)}
+          </DropdownMenuContent></DropdownMenu> : textStyle}
         {([["bold", s.bold, Bold, () => run().toggleBold().run()], ["italic", s.italic, Italic, () => run().toggleItalic().run()]] as const).map(([mark, pressed, Icon, action]) =>
           <Tool key={mark} label={t(mark)}><Toggle size="sm" className={cn(target, pressedLook)} pressed={pressed} onPressedChange={action} aria-label={t(mark)}><Icon aria-hidden="true" /></Toggle></Tool>)}
+        {short ? <>
+          <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className={target} aria-label={t("lists")}><List aria-hidden="true" /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52">
+              {check(t("bulletList"), s.bullet, List, () => block((chain) => chain.toggleBulletList()))}
+              {check(t("orderedList"), s.ordered, ListOrdered, () => block((chain) => chain.toggleOrderedList()))}
+              <DropdownMenuItem className="min-h-11" disabled={!s.list} onSelect={() => run().sinkListItem(item).run()}><IndentIncrease aria-hidden="true" />{t("indent")}</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" disabled={!s.list} onSelect={() => run().liftListItem(item).run()}><IndentDecrease aria-hidden="true" />{t("outdent")}</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" disabled={!s.undo} onSelect={() => run().undo().run()}><Undo2 aria-hidden="true" />{t("undo")}</DropdownMenuItem>
+              <DropdownMenuItem className="min-h-11" disabled={!s.redo} onSelect={() => run().redo().run()}><Redo2 aria-hidden="true" />{t("redo")}</DropdownMenuItem>
+            </DropdownMenuContent></DropdownMenu>
+          <span className="ms-auto" />
+          <Button type="button" variant="ghost" className="h-11 px-2 font-semibold text-primary" onClick={() => { editor.commands.blur(); onClose?.(); }}>{t("done")}</Button>
+        </> : <>
         {link}
         {([["bulletList", s.bullet, List, () => block((chain) => chain.toggleBulletList())], ["numberedList", s.ordered, ListOrdered, () => block((chain) => chain.toggleOrderedList())],
           ["checklist", s.task, ListChecks, () => block((chain) => chain.toggleTaskList())], ["quote", s.quote, Quote, () => block((chain) => chain.toggleBlockquote())]] as const).map(([block, pressed, Icon, action]) =>
@@ -126,9 +145,9 @@ export function EditorToolbar({ editor, extras = [], variant = "full", onPlus, o
         <Sep />
         {button(t("undo"), Undo2, () => run().undo().run(), !s.undo)}
         {button(t("redo"), Redo2, () => run().redo().run(), !s.redo)}
+        </>}
         </div>
-        <Sep />
-        {button(t("closeKeyboard"), X, () => { editor.commands.blur(); onClose?.(); })}
+        {!short && <><Sep />{button(t("closeKeyboard"), X, () => { editor.commands.blur(); onClose?.(); })}</>}
       </ToolbarPrimitive.Root>
     </TooltipProvider>;
   }

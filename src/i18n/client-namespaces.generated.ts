@@ -54,7 +54,7 @@ export const scopeNamespaces = {
   "workspaces/[tenantId]/ministers": ["MinisterProfile","Ministers"],
   "workspaces/[tenantId]/newsletter": ["ComponentsCopyButton","ComponentsDataTable","CrmForms","CrmReports","Events","LinkedDrafts","LinkedRecords","ListSelection","NewsletterAnalytics","NewsletterAudience","NewsletterAutomations","NewsletterCampaigns","NewsletterEmail.addressMissing","NewsletterEmail.clicksCounted","NewsletterEmail.fallbackFirstName","NewsletterEmail.fallbackMinistry","NewsletterEmail.unsubscribe","NewsletterEmail.watchVideo","NewsletterForms","NewsletterPhone.dashboard","NewsletterSender","RichText","SocialAnalytics.cards","SocialAnalytics.detail","SocialAnalytics.postMetrics","SocialAnalytics.series","SocialPhone.queue","SocialPublish.nav","SocialPublish.planner"],
   "workspaces/[tenantId]/pages": ["WebsiteHub"],
-  "workspaces/[tenantId]/products": ["Catalog","CatalogLanding","ComponentsDataTable","ComponentsStickySaveBar","DiscoverScreens","Docs","LinkedDrafts","LinkedRecords","RichText","ShareLink"],
+  "workspaces/[tenantId]/products": ["Builder","Catalog","CatalogLanding","CatalogPublic","ComponentsDataTable","ComponentsStickySaveBar","DiscoverScreens","Docs","ImageSlot","LinkedDrafts","LinkedRecords","ShareLink"],
   "workspaces/[tenantId]/reading-plans": ["Bible","CampaignWizard.cover","CommunityEditor.cover","CommunityEditor.picture","Events.cover","GivePage.cover","LinkInBio.banner","LinkInBio.cover","ReadingPlanEditor","ReadingPlans"],
   "workspaces/[tenantId]/requests": [],
   "workspaces/[tenantId]/settings": ["ComponentsMinistrySettingsForm","ComponentsStickySaveBar","ComponentsTimeZoneCombobox"],
