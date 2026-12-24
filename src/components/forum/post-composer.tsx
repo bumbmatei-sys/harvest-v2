@@ -33,6 +33,7 @@ import {
 } from "@/components/ui/dialog";
 import { RichTextEditor, usePreloadRichTextEditor } from "@/components/rich-text/lazy-rich-text-editor";
 import { useCrmRequest } from "@/components/crm/request";
+import { ConfirmDialog } from "@/components/confirm-dialog";
 import { uploadCommunityFile, type UploadError } from "@/components/forum/upload";
 import { ItemPicker, type PickedItem } from "@/components/forum/item-picker";
 import { LinkedItemCard, itemKindIcon } from "@/components/forum/post-details";
@@ -60,15 +61,17 @@ type Panel = "location" | "feeling" | "people" | "attach" | "video" | "pick" | n
 type Start = "compose" | "photo" | "attach" | "event";
 
 /** The kit's "Create Post" window for the forum. New posts open from the card at the top of the feed; edits open from a post's menu (defaultOpen and onClose, no card). */
-export function PostComposer({ slug, categories, defaultCategory, initial, canModerate, author, defaultOpen = false, onClose, people = [], canLink = canModerate, phoneWrite = false, openOn }: { slug: string;
+export function PostComposer({ slug, categories, defaultCategory, initial, canModerate, author, defaultOpen = false, onClose, people = [], canLink = canModerate, phoneWrite = false, openOn, seed }: { slug: string;
   categories: ComposerCategory[]; defaultCategory?: string; initial?: ComposerInitial; canModerate: boolean; /** The viewer's name for the header. */ author: string;
   defaultOpen?: boolean; onClose?: () => void; /** Active members the viewer can tag (not the viewer). */ people?: ComposerPerson[];
   /** Hosts (owner, admin, moderator) link articles, products, courses, events and forms; the server enforces it too. */ canLink?: boolean;
   /** Community phone Forum (founder mockup): only the "Write" button, in the mockup's style, opens this same window (no feed card, no round button). */ phoneWrite?: boolean;
-  /** The feed renders a phone and a desktop composer; with `defaultOpen`, only the one for the current width opens (two open windows would hide each other). */ openOn?: "phone" | "desktop" }) {
+  /** The feed renders a phone and a desktop composer; with `defaultOpen`, only the one for the current width opens (two open windows would hide each other). */ openOn?: "phone" | "desktop";
+  /** Words carried over from a ministry record: the person edits them and is asked about names before posting. */ seed?: { title: string; body: RichDoc } }) {
+  const names = useTranslations("NamesQuestion"), [asking, setAsking] = useState(false);
   const t = useTranslations("CommunityForum"), request = useCrmRequest(), router = useRouter();
   const usable = categories.filter((c) => canModerate || !c.hostsOnly);
-  const fresh = () => ({ categoryId: initial?.categoryId ?? (usable.find((c) => c.id === defaultCategory) ?? usable[0])?.id ?? "", title: initial?.title ?? "", body: initial?.body ?? null,
+  const fresh = () => ({ categoryId: initial?.categoryId ?? (usable.find((c) => c.id === defaultCategory) ?? usable[0])?.id ?? "", title: initial?.title ?? seed?.title ?? "", body: initial?.body ?? seed?.body ?? null,
     videoUrl: initial?.videoUrl ?? "", cover: initial?.cover ?? null, attachments: initial?.attachments ?? [], commentsOff: initial?.commentsOff ?? false, likesOff: initial?.likesOff ?? false,
     photos: initial?.details?.photos ?? [], location: initial?.details?.location ?? "", feeling: initial?.details?.feeling ?? null as Feeling | null,
     mentions: initial?.details?.mentions ?? [], linked: canLink ? initial?.details?.linkedItems ?? [] : [] });
@@ -121,7 +124,9 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
     for (const file of list) await upload(file, kind);
     setUploading(false);
   }
-  async function submit() {
+  async function submit(namesChecked = false) {
+    // U07-03: words carried over from a record are asked about before they go out; "yes" leaves them unposted.
+    if (seed && !initial && !namesChecked) { setAsking(true); return; }
     setBusy(true); setError("");
     const postDetails: ForumPostDetailsInput = { photoIds: form.photos.map((p) => p.id), location: form.location.trim() || null, feeling: form.feeling,
       mentionIds: form.mentions.map((m) => m.id), linkedItems: canLink ? form.linked.map(({ kind, id }) => ({ kind, id })) : [] };
@@ -338,6 +343,8 @@ export function PostComposer({ slug, categories, defaultCategory, initial, canMo
           <Button type="button" className="hidden min-h-11 sm:inline-flex lg:min-h-9" disabled={!canSubmit} onClick={() => void submit()}>{submitLabel}</Button>
         </div>
       </DialogContent>
+      {seed && <ConfirmDialog open={asking} onOpenChange={setAsking} tone="neutral" title={names("question")} confirmLabel={names("noPost")} cancelLabel={names("yes")} busyLabel={t("publish")}
+        onConfirm={async () => { await submit(true); setAsking(false); }} />}
     </Dialog>
   );
 }

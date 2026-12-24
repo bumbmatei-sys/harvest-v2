@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { BookOpen, FilePenLine, Mail, Plus, Share2 } from "lucide-react";
+import { BookOpen, ClipboardList, FilePenLine, Mail, MessagesSquare, Newspaper, NotebookPen, Plus, Share2 } from "lucide-react";
 import { SourceChanged } from "@/components/linked-drafts/source-changed";
 import { PhoneDrawer } from "@/components/phone-drawer";
 import { Button } from "@/components/ui/button";
@@ -16,11 +16,11 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle }
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useRequest } from "@/hooks/use-request";
-import type { DraftSource, DraftTarget, MadeDraft } from "@/lib/linked-drafts";
+import { discussionQuery, type DraftSource, type DraftTarget, type MadeDraft } from "@/lib/linked-drafts";
 import { notify } from "@/lib/toast";
 
-type Data = { placeHidden: boolean; drafts: MadeDraft[]; targets: DraftTarget[]; courses: { id: string; title: string }[] };
-const icons = { social: Share2, newsletter: Mail, lesson: BookOpen } as const;
+type Data = { placeHidden: boolean; drafts: MadeDraft[]; targets: DraftTarget[]; courses: { id: string; title: string }[]; communities: { slug: string; name: string }[] };
+const icons = { social: Share2, newsletter: Mail, lesson: BookOpen, article: Newspaper, workbook: NotebookPen, report: ClipboardList } as const;
 
 /** Make a social, newsletter or lesson draft from this record, and see which drafts came from it. Nothing is sent or published. */
 export function SourceDrafts({ tenantId, source, sourceId, card = false }: { tenantId: string; source: DraftSource; sourceId: string; /** On a page of cards; inside an editor's card it is a flat section. */ card?: boolean }) {
@@ -63,6 +63,9 @@ export function SourceDrafts({ tenantId, source, sourceId, card = false }: { ten
         <DropdownMenuContent align="end" className="w-52" sheetTitle={t("make")}>
           {data.targets.map((target) => { const Icon = icons[target]; return <DropdownMenuItem key={target} className="min-h-11 lg:min-h-8"
             onSelect={() => { if (target === "lesson") setLesson(true); else void make(target); }}><Icon aria-hidden="true" />{t(`targets.${target}`)}</DropdownMenuItem>; })}
+          {data.communities.map((community) => <DropdownMenuItem key={community.slug} asChild className="min-h-11 lg:min-h-8">
+            <Link href={`/communities/${community.slug}/forum?from=${discussionQuery(source, sourceId)}`} prefetch={false}><MessagesSquare aria-hidden="true" />
+              <span className="truncate">{data.communities.length > 1 ? t("discussionIn", { community: community.name }) : t("targets.discussion")}</span></Link></DropdownMenuItem>)}
         </DropdownMenuContent>
       </DropdownMenu>
       {phone ? <PhoneDrawer fit open={lesson} onOpenChange={setLesson} title={t("targets.lesson")}>

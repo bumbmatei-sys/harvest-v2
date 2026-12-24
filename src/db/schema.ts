@@ -6459,7 +6459,7 @@ export const linkedDrafts = pgTable("linked_drafts", {
   sourceHash: text("source_hash").notNull(),
   lines: jsonb("lines").$type<import("../lib/linked-drafts").Line[]>().notNull(),
   keptHash: text("kept_hash"),
-  targetKind: text("target_kind", { enum: ["social", "newsletter", "lesson"] }).notNull(),
+  targetKind: text("target_kind", { enum: ["social", "newsletter", "lesson", "article", "workbook", "report"] }).notNull(),
   targetId: uuid("target_id"),
   targetPart: uuid("target_part"),
   requestId: uuid("request_id").notNull(),
@@ -6468,7 +6468,7 @@ export const linkedDrafts = pgTable("linked_drafts", {
   unique("linked_drafts_request").on(t.tenantId, t.requestId),
   index("linked_drafts_source_idx").on(t.tenantId, t.sourceKind, t.sourceId),
   index("linked_drafts_target_idx").on(t.tenantId, t.targetKind, t.targetId),
-  check("linked_drafts_kinds", sql`${t.sourceKind} in ('article','event','doc','project') and ${t.targetKind} in ('social','newsletter','lesson')
+  check("linked_drafts_kinds", sql`${t.sourceKind} in ('article','event','doc','project') and ${t.targetKind} in ('social','newsletter','lesson','article','workbook','report')
     and ${t.sourceHash} ~ '^[0-9a-f]{64}$'`),
 ]);
 

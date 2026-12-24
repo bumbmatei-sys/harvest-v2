@@ -1259,7 +1259,8 @@
     "pageUnlisted": "Your page is unlisted. Make it public first.",
     "eventAlreadyEnded": "This event has already ended. Change the date to publish it.",
     "servingInviteLimited": "Too many invitations today. Try again tomorrow.",
-    "takeTheTeamOffThisServiceFirst": "Take the team off this service first."
+    "takeTheTeamOffThisServiceFirst": "Take the team off this service first.",
+    "blogNamesQuestion": "Say whether this names or shows someone who did not agree"
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
@@ -19472,14 +19473,24 @@
     "targets": {
       "social": "Social post",
       "newsletter": "Newsletter",
-      "lesson": "Lesson"
+      "lesson": "Lesson",
+      "article": "Article",
+      "workbook": "Workbook",
+      "report": "Report",
+      "discussion": "Community discussion"
     },
     "sources": {
       "article": "article",
       "event": "event",
       "doc": "document",
       "project": "project"
-    }
+    },
+    "made": {
+      "workbook": "{title} workbook",
+      "report": "{title} report",
+      "notes": "Your notes"
+    },
+    "discussionIn": "Discussion in {community}"
   },
   "LinkedRecords": {
     "title": "Linked",
@@ -19879,5 +19890,12 @@
     },
     "yes": "Yes",
     "no": "No"
+  },
+  "NamesQuestion": {
+    "question": "Does this name or show someone who didn't agree?",
+    "yes": "Yes, keep as draft",
+    "no": "No, publish",
+    "noSchedule": "No, schedule",
+    "noPost": "No, post"
   }
 }
