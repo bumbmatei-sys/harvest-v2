@@ -18,13 +18,33 @@ One place answers "is this ministry open?" (`workspaces` gets the closing day; o
 
 | Stops | Detail |
 | --- | --- |
-| Public ministry page, link in bio, blog, event pages, give page, church directory entry, Discover listings | "not available", the same answer as an address that never existed |
+| Public ministry page, link in bio, blog, give page, church directory entry | "not available", the same answer as an address that never existed |
+| Course, product, creator and author pages; new enrolments | closed, also in Discover |
+| Communities | pages, joining, chat and live |
+| Event pages, registration and tickets | closed. People with a future registration get one in-app notice on day 0, "This event was cancelled", and no email |
+| Calendar feeds, and the ministry's events and shifts in personal calendars | emptied or removed |
+| Church referrals, inquiries, map and nearby results, followed feeds | the ministry no longer appears or receives |
+| Shared document links; public files and pictures | no longer served |
 | Public addresses and handles | held, so nobody else can take them |
-| Forms, QR links, Connect intake, "Message me" | refuse new entries |
-| Scheduled social posts, newsletters, automations, community email, reminders | cancelled or skipped; **nothing sends after day 0**, and jobs already queued check again before sending |
-| Invitations (staff, members, volunteers, serving) | cannot be accepted |
-| Connected accounts (social, mail, calendar, files) | revoked at the provider, fail closed, as account deletion does |
+| Forms, QR links, Connect intake, "Message me", newsletter signup and confirm | refuse new entries |
+| Scheduled social posts, newsletters, automations, community email, reminders, automatic steps | cancelled or skipped; **nothing sends after day 0**, and jobs already queued check again before sending |
+| Auto-DMs, inbox replies, external blog publishing | stopped. Posts already on other sites stay there, and the confirmation screen says so |
+| Running ads, ad and analytics sync | **pause each ad at the provider first**: revoking a connection does not stop the spending. If a pause fails, the owner is told which ad and where to stop it |
+| Outgoing webhooks | stopped |
+| Recurring gifts and the payment connection | stopped at the provider before the connection is removed |
+| Invitations (staff, members, volunteers, serving) and a pending ownership transfer | cannot be accepted |
+| Connected accounts (ads, social, mail, calendar, files) | revoked at the provider after the pauses above, fail closed, as account deletion does |
 | Plan | cancelled. There is no payment provider yet, so today this only records it |
+
+### What keeps working
+
+- Unsubscribe from the newsletter and from community email, including the links in mail already sent.
+- Privacy requests (`/api/public/connect/rights`).
+- The courses and downloads a person already has, until day 30.
+
+### Workspace APIs
+
+The ministry's own APIs (everything behind `withTenant`) refuse staff too from day 0. The only exceptions are undo, export and the closing screen.
 
 ## The 30 days
 
@@ -56,7 +76,7 @@ Kept rows are cut down to what the reason needs; contact details that are not pa
 
 ## Sole owner and account deletion
 
-Already true: account deletion is refused while the person is a ministry's only owner, and offers transfer. This adds the second way out: delete the ministry. **A closing ministry no longer blocks** its owner's account deletion; undo is then gone, so the account screen says so before confirming.
+Already true: account deletion is refused while the person is a ministry's only owner, and offers transfer. This adds the second way out: delete the ministry. **A closing ministry no longer blocks** its owner's account deletion. When there is no other owner, undo is then gone, and the account screen says so before confirming.
 
 ## After a database restore
 

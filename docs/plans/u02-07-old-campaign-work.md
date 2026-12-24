@@ -27,11 +27,14 @@ The four old tables (`campaign_boards`, `campaign_tasks`, `campaign_milestones`,
 
 ## One fault to fix first
 
-`0248` stored each old due date as midnight UTC. The app now stores a day as the last minute of that day in the ministry's time zone, and reads a day back in that zone. So for a ministry west of UTC, a moved task or milestone shows **one day early**.
+`0248` stored each old due date as midnight UTC. The app now stores a day as the last minute of that day in the ministry's time zone, and reads a day back in that zone. So every moved open task and milestone is wrong in one of two ways:
+
+- West of UTC it shows **one day early**.
+- In UTC and east of it the day is right, but it counts as **overdue for the whole due day**, because overdue means "due before now" (`src/lib/crm-tasks.ts`, `src/server/campaign-boards.ts`).
 
 - Only rows that existed before `0248` ran are affected. No migration has been applied to production, so production has none. Staging may.
 - Fix: one migration that rewrites `due_at` only where the row's id is in `campaign_tasks` or `campaign_milestones` **and** `due_at` still equals the old `due_date` at 00:00 UTC (so nothing a person has changed since is touched). The new value is the last minute of `due_date` in the ministry's zone. A ministry whose zone name the database does not know is left as it is and listed.
-- Test: a ministry in a zone west of UTC and one east of it, a moved row, an edited row that must not change, and a second run that changes nothing.
+- Test: ministries west of UTC, in UTC and east of it; a moved open row shows its own day and is not overdue during that day, in each; an edited row does not change; a second run changes nothing.
 - This has to run while the old tables still exist.
 
 ## Moving without loss: the check before anything is dropped
@@ -54,11 +57,11 @@ A row missing from the new table is a stop: find out why before going on. Rows c
 
 ## How to go back
 
-- Before the drop: take a data-only dump of the four tables and keep it with the release.
+- Before the drop: take a data-only dump of the four tables. It holds names and notes that later deletions never reach, so it gets an end date: **delete it 30 days after the drop**, and record that it was deleted.
 - The app does not read them, so going back to the previous app build needs nothing.
 - If the tables are wanted again: recreate them with a new migration (never edit an old one) and load the dump. Ids are unchanged, so the rows line up with the shared ones.
 - Going back does **not** move later work from the shared tables into the old ones, and should not.
 
-## Needs a decision
+## Decided
 
-- Whether to drop the tables before the first production release (they would be created empty and dropped again) or leave them until after it. Recommendation: fix the dates now, drop after the first production release, so the release has one less destructive step.
+Fix the dates first. Drop the old tables only after the first production release, so that release has one less destructive step.
