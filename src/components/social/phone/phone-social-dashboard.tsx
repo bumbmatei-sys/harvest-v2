@@ -74,7 +74,7 @@ export function PhoneSocialDashboard({ tenantId, inbox, first }: { tenantId: str
     <Button type="button" variant="outline" size="responsive" onClick={data.retry}><RotateCw aria-hidden="true" />{a("states.retry")}</Button></AlertDescription></Alert>;
   else if (data.accounts.length === 0 && report.accounts.length === 0) figures = <EmptyState icon={UserCog} illustration="emptyConnect" title={a("states.noAccountsTitle")} description={a("states.noAccounts")} solid
     action={<Button asChild size="responsive"><Link href={`${base}/accounts`} prefetch={false}>{a("states.connect")}</Link></Button>} />;
-  else if (hasNoData(report)) figures = <EmptyState icon={ChartNoAxesCombined} title={a("states.noDataTitle")} description={a("states.noData")} solid className="min-h-[200px]" />;
+  else if (hasNoData(report)) figures = <EmptyState illustration="emptyChart" icon={ChartNoAxesCombined} title={a("states.noDataTitle")} description={a("states.noData")} solid className="min-h-[200px]" />;
   else figures = <>
     <PhoneStatPair format={format} periodLabel={period} stats={[
       stat(exposure, cards(exposure), report.summary.exposure.reading, data.previous?.[exposure], "var(--chart-1)"),

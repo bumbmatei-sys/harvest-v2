@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
@@ -32,4 +33,29 @@ test("People, Files and Events show their drawing, with one button size", async 
   await page.goto(`/workspaces/${tenant}/files`);
   await expect(page.getByRole("heading", { name: "Files", exact: true })).toBeVisible();
   await expect(empty).toHaveCSS("border-top-width", "0px");
+});
+
+// The screens that showed only an icon the first time (founder approved the drawings, 24 Dec 2026): phone and computer, light and dark, with axe.
+test("notes, saved, prayer, notifications, calendar, serving, purchases, tasks, reports and social accounts each show their drawing", async ({ page }) => {
+  test.setTimeout(900_000);
+  await signIn(page);
+  await page.request.put("/api/account/profile", { headers: { origin }, data: { name: "Grace Member", locale: null, cityRegion: null } });
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
+  const screens = [["/account/notes", "emptyNotes"], ["/account/saved", "emptySaved"], ["/account/prayer", "emptyPrayer"], ["/account/notifications", "emptyNotifications"],
+    ["/account/calendar", "emptyEvents"], ["/account/serving", "emptyServing"], ["/account/purchases", "emptyPurchases"], [`/workspaces/${tenant}/crm/tasks?assignee=any`, "emptyTasks"],
+    [`/workspaces/${tenant}/crm/reports?report=overview`, "emptyChart"], [`/workspaces/${tenant}/social/analytics`, "emptyConnect"]] as const;
+  for (const width of [390, 1280]) {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+    for (const [path, drawing] of screens) {
+      await page.goto(path);
+      const picture = page.locator(`svg[data-illustration="${drawing}"]`).filter({ visible: true }).first();
+      await expect(picture, `${path} ${width}`).toBeVisible();
+      for (const mode of ["light", "dark"] as const) {
+        await page.evaluate((value) => { document.documentElement.dataset.theme = value; document.documentElement.classList.toggle("dark", value === "dark"); }, mode);
+        await settleForAxe(page);
+        expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze()).violations.map((violation) => violation.id), `${path} ${width} ${mode}`).toEqual([]);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), `${path} ${width}`).toBeLessThanOrEqual(0);
+    }
+  }
 });

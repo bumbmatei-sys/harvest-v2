@@ -65,7 +65,7 @@ export function AccountsBoard({ tenantId, testConnect, testCredential, embedded 
   return <div className="min-w-0 space-y-4">
     {header}
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-    {shown.length === 0 ? <EmptyState icon={ShieldAlert} title={t("empty")} description={testConnect ? undefined : t("emptyNoConnect")} solid />
+    {shown.length === 0 ? <EmptyState illustration="emptyConnect" icon={ShieldAlert} title={t("empty")} description={testConnect ? undefined : t("emptyNoConnect")} solid />
       : <ul className="m-0 grid list-none gap-3 p-0 lg:grid-cols-2" data-testid="accounts-list">
         {shown.map((connection) => <li key={connection.id} className={`space-y-3 rounded-xl border p-4 ${connection.health !== "healthy" || connection.availability !== "available" ? "border-destructive/30 bg-destructive/5" : "bg-card"}`} data-testid="account-card" data-platform={connection.platform}>
           <div className="flex flex-wrap items-center gap-3">

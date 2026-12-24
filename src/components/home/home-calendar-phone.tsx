@@ -98,7 +98,7 @@ export function HomeCalendarPhone({ rows, sheet, addEventHref, addTaskHref, cale
           ))}
         </ul>
       ) : (
-        <EmptyState icon={CalendarDays} solid title={needle ? t("noMatch") : rows.length ? t("noneInView") : t("empty")} />
+        <EmptyState illustration={needle ? undefined : "emptyEvents"} icon={CalendarDays} solid title={needle ? t("noMatch") : rows.length ? t("noneInView") : t("empty")} />
       )}
       </div>
       </PhoneListHead>

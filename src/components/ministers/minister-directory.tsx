@@ -153,7 +153,7 @@ export function MinisterDirectory({ base, canShortlist = false, signInHref, fill
       </div>
       {page === "failed" ? <Alert variant="destructive" role="alert"><AlertDescription className="flex items-center justify-between gap-3">{t("failed")}<Button type="button" variant="outline" className="min-h-11" onClick={() => void load(null)}>{t("retry")}</Button></AlertDescription></Alert>
         : page === "loading" ? <div aria-busy="true" className="space-y-2">{[0, 1, 2].map((row) => <Skeleton key={row} className="h-16 w-full" />)}</div>
-        : page.items.length === 0 ? <EmptyState icon={UserRound} title={t(filters.shortlisted ? "noShortlist" : "empty")} size="compact"
+        : page.items.length === 0 ? <EmptyState illustration={filters.shortlisted || !(name || active) ? "emptyPeople" : undefined} icon={UserRound} title={t(filters.shortlisted ? "noShortlist" : "empty")} size="compact"
           action={name || active ? <Button type="button" variant="outline" className="min-h-11" onClick={() => { setName(""); setFilters(none); }}>{t("reset")}</Button> : undefined} />
         : <ItemGroup aria-label={t("results")} data-minister-results="" className="-mx-2">
           {page.items.map((minister) => <div key={minister.id} role="listitem"><Item asChild size="sm" variant="default" className={cn("min-h-16 flex-nowrap px-2", current?.id === minister.id && desktop && "bg-selected")}>

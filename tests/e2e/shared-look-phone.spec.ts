@@ -51,7 +51,7 @@ test("a tool that is empty for the first time shows its drawing, a one-line titl
   test.setTimeout(300_000);
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
-  for (const [path, drawing] of [[`/workspaces/${tenant}/crm/tasks`, "emptyList"], [`/workspaces/${tenant}/giving/fundraising`, "emptyGiving"], ["/account/learning", "emptyCourses"], ["/account/communities", "emptyCommunity"]]) {
+  for (const [path, drawing] of [[`/workspaces/${tenant}/crm/tasks`, "emptyTasks"], [`/workspaces/${tenant}/giving/fundraising`, "emptyGiving"], ["/account/learning", "emptyCourses"], ["/account/communities", "emptyCommunity"]]) {
     await page.goto(path);
     const empty = page.locator('[data-slot="empty"]').filter({ visible: true });
     await expect(empty, path).toHaveCount(1);

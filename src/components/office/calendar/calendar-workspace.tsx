@@ -291,7 +291,7 @@ export function CalendarWorkspace({ tenantId, api, connection, noticeVersion, so
                 monthHref={() => pathname} onDaySelect={(day) => setDate(day)} /></div>
               <section className="mt-4" aria-labelledby="phone-day-heading" data-testid="phone-day">
                 <h3 id="phone-day-heading" className="mb-2 text-xs font-medium text-muted-foreground">{new Intl.DateTimeFormat(locale, { weekday: "long", day: "numeric", month: "long" }).format(date)}</h3>
-                {dayEvents.length === 0 ? <EmptyState icon={CalendarDays} solid title={needle ? t("phone.noMatch") : t("agenda.emptyTitle")} />
+                {dayEvents.length === 0 ? <EmptyState illustration={needle ? undefined : "emptyEvents"} icon={CalendarDays} solid title={needle ? t("phone.noMatch") : t("agenda.emptyTitle")} />
                   : <ItemGroup className="overflow-hidden rounded-xl border bg-card divide-y divide-border/70">
                     {dayEvents.map((event) => <Item key={event.id} role="listitem" size="sm" className="min-h-14 w-full flex-nowrap rounded-none border-0 p-0">
                       <button type="button" data-testid="agenda-row" onClick={() => setSelected(event.id)}
