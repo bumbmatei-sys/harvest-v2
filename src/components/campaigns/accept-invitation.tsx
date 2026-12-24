@@ -27,7 +27,7 @@ export function AcceptInvitation({ token, email }: { token: string; email: strin
       setError(result.status === 404 ? t("notFound") : result.status === 409 ? t(result.details?.reason === "expired" ? "expired" : "closed") : result.error);
     }
   }
-  async function useAnotherAccount() {
+  async function switchAccount() {
     if (await signOut(undefined, { force: true }) === null) return;
     window.location.replace(`/sign-in?next=${encodeURIComponent(`/campaign-invitations/${token}`)}`);
   }
@@ -44,7 +44,7 @@ export function AcceptInvitation({ token, email }: { token: string; email: strin
     <CardFooter className="flex-wrap gap-3">
       {done ? <Button asChild className="min-h-11">{done.joined ? <Link href="/">{t("home")}</Link> : <Link href={`/workspaces/${done.tenantId}/campaigns/drafts/${done.draftId}`}>{t("open")}</Link>}</Button>
         : <Button type="button" className="min-h-11" disabled={busy} onClick={() => void accept()}>{busy ? <><Spinner decorative size="sm" />{t("accepting")}</> : error ? t("retry") : t("accept")}</Button>}
-      {wrongAccount && <Button type="button" variant="outline" className="min-h-11" onClick={() => void useAnotherAccount()}>{t("switchAccount")}</Button>}
+      {wrongAccount && <Button type="button" variant="outline" className="min-h-11" onClick={() => void switchAccount()}>{t("switchAccount")}</Button>}
     </CardFooter>
   </Card>;
 }
