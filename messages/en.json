@@ -9862,7 +9862,6 @@
       "coverTitle": "Cover image",
       "review": "Review",
       "lockedScheduled": "This email is scheduled. Cancel the schedule to make changes.",
-      "lockedMissed": "This campaign was not sent at its time. Change the time to send it.",
       "lockedFinished": "This email can no longer be edited. Duplicate it to send it again."
     },
     "fields": {

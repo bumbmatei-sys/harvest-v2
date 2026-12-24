@@ -29,7 +29,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 const tones: Record<ContentState, StatusTone> = { draft: "neutral", scheduled: "info", missed: "danger", sending: "pending", published: "success", partial: "warning", failed: "danger", cancelled: "neutral" };
 const apps: Record<ContentSource, string> = { post: "social", email: "newsletter", article: "website" };
 
-export function ContentList({ tenantId, initial }: { tenantId: string; initial: ContentPage }) {
+export function ContentList({ tenantId, timeZone, initial }: { tenantId: string; /** The ministry's, as in the editors. */ timeZone: string; initial: ContentPage }) {
   const t = useTranslations("ContentList"), format = useFormatter(), mobile = useIsMobile(), hydrated = useHydrated();
   const [status, setStatus] = useRemembered<ContentStatus>("status", "all", contentStatuses), [query, setQuery] = useRemembered<string>("search", ""), [search, setSearch] = useState("");
   const [data, setData] = useState(initial), [busy, setBusy] = useState(false), [error, setError] = useState(false), [creating, setCreating] = useState(false), [attempt, setAttempt] = useState(0);
@@ -63,7 +63,7 @@ export function ContentList({ tenantId, initial }: { tenantId: string; initial: 
   ].filter((entry) => can(entry.id));
   const title = (item: ContentItem) => item.title.trim() || t("untitled");
   // The reader's own time zone: written once the page is theirs.
-  const when = (item: ContentItem) => hydrated ? format.dateTime(new Date(item.at), { month: "short", day: "numeric", year: "numeric" }) : "";
+  const when = (item: ContentItem) => hydrated ? format.dateTime(new Date(item.at), { month: "short", day: "numeric", year: "numeric", timeZone }) : "";
   const badge = (item: ContentItem) => <StatusBadge tone={tones[item.state]} label={t(`states.${item.state}`)} dot />;
   const chips = contentStatuses.map((value) => ({ id: value, label: t(`status.${value}`), active: status === value, onSelect: () => setStatus(value) }));
   const searchInput = (className: string) => <div className="relative min-w-0"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -93,7 +93,7 @@ export function ContentList({ tenantId, initial }: { tenantId: string; initial: 
       {mobile
         ? data.items.length > 0 && <ToolRows app="social" label={t("title")} data-content-rows="" rows={data.items.map((item) => ({ id: `${item.source}-${item.id}`, title: title(item), href: contentHref(tenantId, item),
           media: <AppTile app={phoneAppPresentation(apps[item.source])} className="size-6 rounded-[7px] [&>svg]:size-[15px]" />,
-          subtitle: [t(`sources.${item.source}`), item.state === "failed" ? <span key="failed" className="font-semibold text-destructive">{t("states.failed")}</span> : t(`states.${item.state}`), when(item)],
+          subtitle: [t(`sources.${item.source}`), item.state === "failed" || item.state === "missed" ? <span key={item.state} className="font-semibold text-destructive">{t(`states.${item.state}`)}</span> : t(`states.${item.state}`), when(item)],
           data: { "data-content-row": item.source } }))} />
         : <div className="phone-list:hidden"><DataTable label={t("title")}
           toolbar={{ search: searchInput("min-h-9 ps-10"), actions: creates.length > 0 ? <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" size="responsive"><Plus aria-hidden="true" />{t("create")}</Button></DropdownMenuTrigger>

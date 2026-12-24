@@ -47,7 +47,7 @@ const shows: Record<Exclude<Show, "all">, readonly string[]> = { draft: ["draft"
  * the shared phone list header): the search with More (sort) and the round add button (opens the template picker full screen), the All, Draft,
  * Scheduled and Sent chips, the count, then one card of list-block13 campaign rows. The template row is the + there.
  */
-export function CampaignsList({ tenantId, ministryName, campaigns, brand }: { tenantId: string; ministryName: string; campaigns: CampaignRow[]; brand: BrandKit }) {
+export function CampaignsList({ timeZone, tenantId, ministryName, campaigns, brand }: { tenantId: string; /** The ministry\'s: times read the same here as in the editor. */ timeZone: string; ministryName: string; campaigns: CampaignRow[]; brand: BrandKit }) {
   const t = useTranslations("NewsletterCampaigns"), tp = useTranslations("NewsletterCampaigns.phone"), router = useRouter(), request = useCrmRequest(), phone = useIsMobile(), phoneList = usePhoneList(), hydrated = useHydrated(), unified = useUnifiedPhone();
   const [show, setShow] = useState<Show>("all");
   const [query, setQuery] = useRemembered<string>("search", ""), [sort, setSort] = useRemembered<Sort>("sort", "name", ["name", "status"]), [error, setError] = useState(""), [picker, setPicker] = useState(false), [busy, setBusy] = useState(false);
@@ -87,14 +87,14 @@ export function CampaignsList({ tenantId, ministryName, campaigns, brand }: { te
   const tableRows: DataTableRow[] = rows.map((c) => ({ id: c.id, label: c.name, cells: {
     name: <Link href={`${base}/${c.id}`} className="flex min-h-11 min-w-0 items-center truncate font-medium hover:underline">{c.name}</Link>,
     status: <StatusBadge tone={tones[c.state] ?? "neutral"} label={t(`status.${c.state}` as "status.draft")} />,
-    when: c.scheduledAt ? new Date(c.scheduledAt).toLocaleString() : t("notScheduled"),
+    when: c.scheduledAt ? new Date(c.scheduledAt).toLocaleString(undefined, { timeZone }) : t("notScheduled"),
     actions: <DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11" aria-label={t("menu", { name: c.name })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
       <DropdownMenuContent align="end"><DropdownMenuItem className="min-h-11" onSelect={() => router.push(`${base}/${c.id}`)}>{t("open")}</DropdownMenuItem>
         <DropdownMenuItem className="min-h-11" onSelect={() => router.push(`/workspaces/${tenantId}/newsletter/analytics/${c.id}`)}><ChartLine aria-hidden="true" />{t("analytics")}</DropdownMenuItem>
         <DropdownMenuItem className="min-h-11" onSelect={() => void duplicate(c)}><Copy aria-hidden="true" />{t("duplicate")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>,
   } }));
 
-  const when = (c: CampaignRow) => c.scheduledAt ? new Date(c.scheduledAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : t("notScheduled");
+  const when = (c: CampaignRow) => c.scheduledAt ? new Date(c.scheduledAt).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone }) : t("notScheduled");
   const phoneItems: PhoneItem[] = rows.map((c) => ({ id: c.id, icon: <Mail aria-hidden="true" />, title: c.name, href: `${base}/${c.id}`, data: { "data-campaign-row": c.id },
     badge: <StatusBadge tone={tones[c.state] ?? "neutral"} label={t(`status.${c.state}` as "status.draft")} dot />, meta: when(c), actions: tableRows.find((row) => row.id === c.id)?.cells.actions }));
   // The ministry's own campaigns come first; with none yet, the templates lead.
@@ -121,7 +121,7 @@ export function CampaignsList({ tenantId, ministryName, campaigns, brand }: { te
     {phone && campaigns.length > 0 && <div className={unified && tool.chips.length === 0 ? "hidden pt-7 phone-list:block" : "hidden phone-list:block"}>{rows.length ? unified ? (
       <ToolRows app="newsletter" label={t("heading")} data-newsletter-phone-rows="" rows={rows.map((c) => ({
         id: c.id, title: c.name, href: `${base}/${c.id}`, data: { "data-campaign-row": c.id },
-        subtitle: [t(`status.${c.state}` as "status.draft"), c.scheduledAt && when(c)], optionsLabel: t("menu", { name: c.name }),
+        subtitle: [c.state === "missed" ? <span key="missed" className="font-semibold text-destructive">{t("status.missed")}</span> : t(`status.${c.state}` as "status.draft"), c.scheduledAt && when(c)], optionsLabel: t("menu", { name: c.name }),
         options: [
           { id: "analytics", label: t("analytics"), icon: ChartLine, href: `/workspaces/${tenantId}/newsletter/analytics/${c.id}` },
           { id: "duplicate", label: t("duplicate"), icon: Copy, onSelect: () => void duplicate(c) },

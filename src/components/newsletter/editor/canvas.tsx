@@ -141,9 +141,9 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
         {!block.doc.content.some((node) => "content" in node && node.content?.length) && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0" style={quiet} data-text-hint="">{t("writeHere")}</span>}
         {selected === block.id && !disabled
           ? <InlineText names={names} value={block.doc} label={rich("richText")} onEditor={keepEditor} onChange={(next) => onPatch(block.id, { doc: next }, `${block.id}-doc`)} />
-          : <div className="min-h-6"><RichTextView doc={merged(block.doc, merge)} />
+          : <div className="relative min-h-6"><RichTextView doc={merged(block.doc, merge)} />
             {/* A new newsletter's greeting with nothing under it yet: the hint shows where to write. */}
-            {!disabled && greetingOnly(block.doc) && <span aria-hidden="true" className="block" style={quiet} data-news-hint="">{t("writeNews")}</span>}</div>}
+            {!disabled && greetingOnly(block.doc) && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 text-[15px] leading-relaxed" style={quiet} data-news-hint="">{t("writeNews")}</span>}</div>}
       </div>;
       case "imageText": return <div className={cn("flex flex-col gap-4 sm:flex-row", block.side === "right" && "sm:flex-row-reverse")}>
         <Picture tenantId={tenantId} url={block.imageUrl} fileId={block.fileId} alt={block.alt} empty={t("addPicture")} onTap={() => onPicture(block.id)} className="sm:w-2/5" />

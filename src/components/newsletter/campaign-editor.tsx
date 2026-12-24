@@ -241,7 +241,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
   const audienceName = [...lists.filter((l) => draft.listIds.includes(l.id)), ...groups.filter((g) => draft.segmentIds.includes(g.id))].map((x) => x.name).join(", ") || r("noAudience");
   const counted = !draft.listIds.length ? undefined : estimate ? r("people", { count: estimate.eligible }) : r("counting");
   const back = `/workspaces/${tenantId}/newsletter/campaigns`;
-  const statusLine = locked ? <span data-save-status="locked">{t(`status.${missed ? "missed" : dispatch.state}` as "status.draft")}</span>
+  const statusLine = locked ? <span data-save-status="locked" className={missed ? "font-semibold text-destructive" : undefined}>{t(`status.${missed ? "missed" : dispatch.state}` as "status.draft")}</span>
     // A new newsletter says nothing about saving until the first change.
     : <span role="status" className="inline-flex items-center gap-1" data-save-status={shown}>{campaign.version === 1 && !history.past.length && (shown === "saving" || shown === "saved") ? null : status}</span>;
 
@@ -258,7 +258,7 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
 
   const notices = <>
     {save === "conflict" && <Alert variant="destructive"><AlertDescription>{e("conflict")}</AlertDescription></Alert>}
-    {locked && <><Alert data-locked><AlertDescription>{e(missed ? "lockedMissed" : dispatch.state === "scheduled" ? "lockedScheduled" : "lockedFinished")}</AlertDescription></Alert><SendPanel mode="status" {...panelProps} /></>}
+    {locked && <>{!missed && <Alert data-locked><AlertDescription>{e(dispatch.state === "scheduled" ? "lockedScheduled" : "lockedFinished")}</AlertDescription></Alert>}<SendPanel mode="status" {...panelProps} /></>}
   </>;
   const card = "rounded-[20px] bg-card px-4 shadow-soft";
   const chosenTime = dispatch.scheduledAt ? { at: dispatch.scheduledAt } : when.mode === "later" && when.at ? zonedSchedule(when.at, timeZone) : null;
@@ -302,8 +302,8 @@ export function CampaignEditor({ origin, tenantId, ministryName, timeZone, campa
         <Button type="button" variant="outline" className={cn(builderMainButton, "flex-1 bg-card")} onClick={() => setPanel("add")} data-add-open><Plus aria-hidden="true" />{r("add")}</Button>
         <Button type="button" className={cn(builderMainButton, "flex-1")} onClick={() => setPanel("send")} data-next>{r("next")}</Button>
       </div>}</>
-      : <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,520px)_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-3">{rows}
+      : <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,520px)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-3 max-xl:order-last">{rows}
           {!locked && <><section className="rounded-[20px] bg-card p-4 shadow-soft" aria-label={r("addToEmail")}><h2 className="mb-3 text-[15px] font-semibold">{r("addToEmail")}</h2><AddParts view={addView} onView={setAddView} origin={origin} tenantId={tenantId} copy={copy} onAdd={addPart} /></section>
             <div className={card}><EditorRow id="design" icon={Palette} tone="fuchsia" title={e("design")} sub={r("designHint")} onClick={() => setPanel("design")} />
               <EditorRow id="templates" icon={LayoutTemplate} tone="teal" title={e("templates")} onClick={() => setPanel("templates")} /></div></>}

@@ -8,6 +8,7 @@ import { newsletterEnabled } from "@/server/newsletter";
 import { listCampaigns } from "@/server/newsletter-campaigns/campaigns";
 import { getBrandKit } from "@/server/newsletter-campaigns/brand-kit";
 import { AccessError, can } from "@/server/permissions";
+import { timeZoneOrDefault } from "@/lib/time-zone";
 import { newsletterMissed } from "@/lib/newsletter-late";
 import { uuidInput } from "@/lib/contact-input";
 import { AccessState } from "@/components/access-state";
@@ -30,5 +31,5 @@ export default async function CampaignsPage({ params }: { params: Promise<{ tena
   if (!can(workspace.role, "newsletter:campaigns")) return <Alert><AlertDescription>{t("viewOnly")}</AlertDescription></Alert>;
   const [page, kit] = await Promise.all([listCampaigns(db, session.user.id, tenantId, { limit: 100 }), getBrandKit(db, session.user.id, tenantId)]);
   const campaigns = page.items.map((c) => ({ id: c.id, name: c.name, state: newsletterMissed(c.state, c.scheduledAt) ? "missed" : c.state, scheduledAt: c.scheduledAt ? c.scheduledAt.toISOString() : null }));
-  return <CampaignsList tenantId={tenantId} ministryName={workspace.name} campaigns={campaigns} brand={kit.kit} />;
+  return <CampaignsList timeZone={timeZoneOrDefault(workspace.timeZone)} tenantId={tenantId} ministryName={workspace.name} campaigns={campaigns} brand={kit.kit} />;
 }
