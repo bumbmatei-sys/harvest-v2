@@ -29,12 +29,20 @@ function sectionUrl(section: string | null) {
 const stackNow = (): string[] | undefined => window.history.state?.[settingsStackKey];
 /** The entries this pop-up pushed, kept too in memory: the router rewrites history.state on some of its own updates. */
 const pushed = { stack: [] as string[] };
+/** Going back over those entries lands a moment later (popstate). An open asked for in between waits for it: written at once, the landing would undo it. */
+const walk = { going: false, then: null as (() => void) | null };
+function landed() {
+  const then = walk.then; walk.going = false; walk.then = null;
+  // After the router has read the same popstate.
+  if (then) setTimeout(then, 0);
+}
 /** Writes `next` into the address, pushing or going back over the pop-up's entries. True when the browser has to travel first (popstate follows). */
 function writeSection(next: string | null, over = false): boolean {
   const stack = stackNow() ?? pushed.stack;
   const step = settingsStep(stack, next, window.matchMedia(phoneSettingsQuery).matches, settingsHome);
   if (step.kind === "back") {
     pushed.stack = step.rest;
+    walk.going = true;
     window.history.go(-step.count - (backLayers().onStaleEntry() ? 1 : 0));
     return true;
   }
@@ -77,7 +85,7 @@ function Host({ shell, returnRef }: { shell: SettingsShell; returnRef: React.Ref
   // The effect runs after every render: another writer can change the address while the rendered search value stays the same.
   const known = useRef(fromUrl), writing = useRef<{ value: string | null } | null>(null), travelling = useRef(false);
   useEffect(() => {
-    const arrived = () => { travelling.current = false; pushed.stack = stackNow() ?? []; };
+    const arrived = () => { travelling.current = false; pushed.stack = stackNow() ?? []; landed(); };
     window.addEventListener("popstate", arrived);
     return () => window.removeEventListener("popstate", arrived);
   }, []);
@@ -127,7 +135,8 @@ export function SettingsProvider({ shell, children }: { shell: SettingsShell; ch
   const open = useCallback<SettingsOpener["open"]>((section, from, over) => {
     returnRef.current = from ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     // A phone without a named section opens on the list; a named one has the list under it.
-    writeSection(section ?? (window.matchMedia(phoneSettingsQuery).matches ? settingsHome : first), over);
+    const write = () => { writeSection(section ?? (window.matchMedia(phoneSettingsQuery).matches ? settingsHome : first), over); };
+    if (walk.going) walk.then = write; else write();
   }, [first]);
   const value = useMemo<SettingsOpener>(() => ({ open }), [open]);
   return <SettingsContext.Provider value={value}>

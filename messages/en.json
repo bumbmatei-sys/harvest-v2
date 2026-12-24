@@ -13843,6 +13843,7 @@
     "morePeople": "+{count}",
     "tasksDone": "Tasks done",
     "tasksProgressLong": "{done} of {total} tasks completed · {percent}%",
+    "noTasks": "No tasks yet",
     "viewTeam": "View team",
     "openTab": "Open {tab}",
     "options": "Project options",
