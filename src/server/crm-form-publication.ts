@@ -5,7 +5,9 @@ import type { Database, Transaction } from "../db/client";
 import { auditLogs } from "../db/schema";
 import { message } from "../i18n/messages";
 import { uuidInput } from "../lib/contact-input";
-import { formIssues } from "../lib/crm-forms";
+import { formIssues, type FormBlock } from "../lib/crm-forms";
+import { answerText, questions, type FormAnswers } from "../lib/crm-form-answers";
+import { CSV_BOM, csvLine } from "../lib/csv";
 import { syntheticCrmFormsKey } from "./crm-form-mode";
 import { checkDestination, checkNewsletterDefinition, loadCrmForm, lockCrmForm } from "./crm-forms";
 import { AccessError } from "./permissions";
@@ -85,6 +87,62 @@ export function listCrmFormResponses(db: Database, userId: string, workspace: st
     const nextCursor = rows.length > input.limit && last ? `${last.submittedAt}|${last.id}` : null;
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "crm.form.responses_read", targetId: form.id });
     return { responses, count: form.responseCount, nextCursor };
+  });
+}
+
+/** A response as the screens show it: the person's name, the answers and the questions of the version they answered. */
+export type CrmFormAnswer = { id: string; contactId: string; contactName: string | null; personSince: string | null; answers: FormAnswers; blocks: FormBlock[]; submittedAt: string; expiresAt: string; createdContact: boolean };
+
+/** The kept responses of one form, newest first, under the same permission as the list above. Every read is logged. */
+async function answerRows(tx: Transaction, tenantId: string, userId: string, formId: string, options: { limit: number; before?: string; beforeId?: string; id?: string }) {
+  const { rows } = await tx.execute<Omit<CrmFormAnswer, "blocks" | "submittedAt" | "expiresAt" | "personSince"> & { blocks: FormBlock[] | null; submittedAt: string; expiresAt: string | Date; personSince: string | Date | null }>(sql`
+    select r.id, r.contact_id as "contactId", nullif(c.name, '') as "contactName", c.created_at as "personSince", r.answers, v.definition->'blocks' as blocks, r.created_contact as "createdContact",
+      to_char(r.submitted_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "submittedAt", r.expires_at as "expiresAt"
+    from crm_form_responses r
+      join form_versions v on (v.tenant_id, v.form_id, v.id) = (r.tenant_id, r.form_id, r.version_id)
+      left join contacts c on c.tenant_id = r.tenant_id and c.id = r.contact_id and c.erased_at is null
+    where r.tenant_id = ${tenantId} and r.form_id = ${formId} and r.expires_at > now()
+    ${options.id ? sql`and r.id = ${options.id}::uuid` : sql.empty()}
+    ${options.before ? sql`and (r.submitted_at, r.id) < (${options.before}::timestamptz, ${options.beforeId}::uuid)` : sql.empty()}
+    order by r.submitted_at desc, r.id desc limit ${options.limit}`);
+  await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "crm.form.responses_read", targetId: formId });
+  return rows.map((row): CrmFormAnswer => ({ ...row, blocks: row.blocks ?? [], expiresAt: new Date(row.expiresAt).toISOString(), personSince: row.personSince ? new Date(row.personSince).toISOString() : null }));
+}
+const inForm = <T>(db: Database, userId: string, workspace: string, formId: string, run: (tx: Transaction, tenantId: string, form: Awaited<ReturnType<typeof loadCrmForm>>["form"]) => Promise<T>) =>
+  withTenant(db, userId, uuidInput.parse(workspace), "crm:forms_manage", async (tx, tenantId) => {
+    const { form } = await loadCrmForm(tx, tenantId, uuidInput.parse(formId));
+    // A newsletter sign-up form has its own screen and permission.
+    if (form.definition.newsletter) throw new AccessError(404, message("CrmForms.errors.notFound"));
+    return run(tx, tenantId, form);
+  });
+
+export function listCrmFormAnswers(db: Database, userId: string, workspace: string, formId: string, cursor?: string) {
+  const [before, beforeId] = cursorInput.optional().parse(cursor)?.split("|") ?? [];
+  return inForm(db, userId, workspace, formId, async (tx, tenantId, form) => {
+    const rows = await answerRows(tx, tenantId, userId, form.id, { limit: 101, before, beforeId: beforeId ? uuidInput.parse(beforeId) : undefined });
+    const answers = rows.slice(0, 100), last = answers.at(-1);
+    return { title: form.definition.title, count: form.responseCount, answers, nextCursor: rows.length > 100 && last ? `${last.submittedAt}|${last.id}` : null };
+  });
+}
+
+export function getCrmFormAnswer(db: Database, userId: string, workspace: string, formId: string, responseId: string) {
+  const id = uuidInput.parse(responseId);
+  return inForm(db, userId, workspace, formId, async (tx, tenantId, form) => {
+    const [answer] = await answerRows(tx, tenantId, userId, form.id, { limit: 1, id });
+    if (!answer) throw new AccessError(404, message("CrmForms.errors.notFound"));
+    return { title: form.definition.title, answer };
+  });
+}
+
+/** The kept responses as a spreadsheet file: one column per question of any version answered, cells safe to open. */
+export function exportCrmFormAnswers(db: Database, userId: string, workspace: string, formId: string) {
+  return inForm(db, userId, workspace, formId, async (tx, tenantId, form) => {
+    const rows = await answerRows(tx, tenantId, userId, form.id, { limit: 10_000 });
+    const columns = new Map<string, string>();
+    for (const row of rows) for (const block of questions(row.blocks)) if (!columns.has(block.id)) columns.set(block.id, block.label);
+    await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "crm.form.responses_export", targetId: form.id });
+    return CSV_BOM + csvLine(["Submitted (UTC)", "Person", ...columns.values()])
+      + rows.map((row) => csvLine([row.submittedAt, row.contactName, ...[...columns.keys()].map((id) => answerText(row.answers[id]))])).join("");
   });
 }
 

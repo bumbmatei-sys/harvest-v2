@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAutosave, type AutosaveResult } from "@/hooks/use-autosave";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Check, ChevronDown, ChevronRight, CircleAlert, CircleCheck, Copy, Ellipsis, ExternalLink, Eye, Loader2, Pencil, Pin, PinOff, Play, Redo2, Share2, SlidersHorizontal, Undo2, Upload, Users } from "lucide-react";
+import { Inbox, Check, ChevronDown, ChevronRight, CircleAlert, CircleCheck, Copy, Ellipsis, ExternalLink, Eye, Loader2, Pencil, Pin, PinOff, Play, Redo2, Share2, SlidersHorizontal, Undo2, Upload, Users } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -185,6 +185,7 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
       </>}
       <DropdownMenu open={moreOpen} onOpenChange={setMoreOpen}><DropdownMenuTrigger asChild><PhoneRoundButton label={tb("more")} data-form-more=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-52">
+          {!signup && <DropdownMenuItem asChild className="min-h-11"><Link href={`/workspaces/${tenantId}/crm/forms/${formId}/answers`} prefetch={false} data-form-answers-link=""><Inbox aria-hidden="true" />{tb("responses", { count: responseCount })}</Link></DropdownMenuItem>}
           {canAddTask && <NextStepItems actions={[{ label: "followUpTask", kind: "reminder", what: next("what.followUp", { name: form.title }) }]} onPick={setStepping} />}
           {published && available ? <DropdownMenuItem asChild className="min-h-11"><a href={publicPath(publication?.slug ?? "")} target="_blank" rel="noopener noreferrer"><ExternalLink aria-hidden="true" />{tb("open")}</a></DropdownMenuItem>
             : <DropdownMenuItem className="min-h-11" onSelect={unavailable}><ExternalLink aria-hidden="true" />{tb("open")}</DropdownMenuItem>}
@@ -208,7 +209,8 @@ export function FormEditor({ canAddTask = false, origin, tenantId, formId, initi
     </div>
     <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3 max-lg:hidden">
       {/* The count is plain text, so it and the state do not read as two options to choose between. */}
-      <span className="text-sm text-muted-foreground" data-responses>{signup ? tb("signupCount", { count: newsletter!.counts.total }) : tb("responses", { count: responseCount })}</span>
+      {signup ? <span className="text-sm text-muted-foreground" data-responses>{tb("signupCount", { count: newsletter!.counts.total })}</span>
+        : <Link href={`/workspaces/${tenantId}/crm/forms/${formId}/answers`} prefetch={false} className="inline-flex min-h-11 items-center text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground" data-responses>{tb("responses", { count: responseCount })}</Link>}
       <Badge variant={published ? "default" : "secondary"} className="h-6 px-2.5 text-xs font-normal" data-publication-state={publication?.state ?? "draft"}>{stateLabel}</Badge>
       <TabsList className="order-last w-full sm:order-none sm:w-auto" aria-label={tb("views")}>{views.map((value) => <TabsTrigger key={value} value={value} className="flex-1 sm:flex-none sm:px-5">{tb(value)}</TabsTrigger>)}</TabsList>
       <div className="flex items-center gap-2 phone-page:hidden">
