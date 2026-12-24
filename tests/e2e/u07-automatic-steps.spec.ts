@@ -9,7 +9,9 @@ import { smallTouchTargets } from "./helpers/touch-targets";
 
 // U07 automatic steps: off by default, on per step, history, Stop all. Synthetic records; nothing is sent. Pictures go to U07_SHOTS, never committed.
 const expect = base.configure({ timeout: 30_000 });
-test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
+// A reader well away from UTC, so a row on the wrong clock shows.
+const zone = "America/Los_Angeles";
+test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", timezoneId: zone });
 const dir = process.env.U07_SHOTS ?? "audit-shots";
 
 async function shots(page: Page, name: string, width: number) {
@@ -53,6 +55,8 @@ for (const width of [390, 1440]) {
     await page.reload();
     const made = screen.getByRole("link", { name: /Report draft made.*Spring outreach/s });
     await expect(made).toBeVisible();
+    const ranAt = (await (await page.request.get(`/api/workspaces/${tenant}/automatic-steps`)).json()).runs[0].ranAt as string;
+    await expect(made).toContainText(new Date(ranAt).toLocaleTimeString("en-US", { timeZone: zone, hour: "numeric", minute: "2-digit" }));
     await shots(page, "u07-steps-history", width);
     await screen.getByRole("button", { name: "Stop all" }).click();
     const confirm = page.getByRole("alertdialog");

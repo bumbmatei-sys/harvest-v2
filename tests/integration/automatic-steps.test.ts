@@ -31,6 +31,19 @@ describe("automatic steps (U07)", () => {
     expect(await status(setAutomaticStep(db(), "d-owner", ctx.tenantA, { step: "send_message", enabled: true }))).toBe(500);
   });
 
+  it("refuses a helper who holds the Settings right: the screen is for owners and admins", async () => {
+    await ctx.f.admin.query("update workspace_members set role_id='collaborator' where tenant_id=$1 and user_id='d-member'", [ctx.tenantA]);
+    await ctx.f.admin.query("insert into workspace_member_access(tenant_id,user_id,area,level,granted_by) values($1,'d-member','settings','manage','d-owner')", [ctx.tenantA]);
+    try {
+      expect(await status(getAutomaticSteps(db(), "d-member", ctx.tenantA))).toBe(403);
+      expect(await status(setAutomaticStep(db(), "d-member", ctx.tenantA, { step: "followup_task", enabled: true }))).toBe(403);
+      expect(await status(stopAutomaticSteps(db(), "d-member", ctx.tenantA))).toBe(403);
+    } finally {
+      await ctx.f.admin.query("delete from workspace_member_access where tenant_id=$1 and user_id='d-member'", [ctx.tenantA]);
+      await ctx.f.admin.query("update workspace_members set role_id='member' where tenant_id=$1 and user_id='d-member'", [ctx.tenantA]);
+    }
+  });
+
   it("gives each new follow-up one task, leaves older ones alone, and never twice", async () => {
     await setAutomaticStep(db(), "d-admin", ctx.tenantA, { step: "followup_task", enabled: true });
     const fresh = await ctx.seedCase();

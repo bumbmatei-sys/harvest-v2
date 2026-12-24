@@ -53,7 +53,7 @@ export function useRootRows({ sections, view, shell, hints: needed }: { sections
     ] },
     { id: "general", rows: [
       { id: "general", icon: SlidersHorizontal, show: has("ministry"), open: "ministry/general", value: shell.timeZone ?? "UTC" },
-      { id: "automatic", icon: Workflow, show: has("ministry"), open: "ministry/automatic" },
+      { id: "automatic", icon: Workflow, show: has("ministry") && (role === "owner" || role === "admin"), open: "ministry/automatic" },
       { id: "modules", icon: LayoutGrid, show: has("modules"), open: "modules", value: has("modules") ? String(settingsModules.length) : undefined },
       { id: "connections", icon: Link2, show: has("connections"), open: "connections", value: hints.linked ? t("linked", { count: hints.linked }) : undefined },
     ] },

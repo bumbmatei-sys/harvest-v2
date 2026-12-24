@@ -136,7 +136,7 @@ export function MinistryDetailsPage({ ministry, onOpen }: { ministry: MinistrySh
     <SettingsList groups={[{ id: "regional", label: t("regional"), rows: [
       { id: "locations", kind: "open", icon: MapPin, label: t("locations.title"), value: String(draft.locations.length), onSelect: () => onOpen("ministry/locations") },
       { id: "general", kind: "open", icon: Globe, label: t("screens.general"), value: ministry.timeZone ?? "UTC", onSelect: () => onOpen("ministry/general") },
-      { id: "automatic", kind: "open", icon: Workflow, label: t("screens.automatic"), onSelect: () => onOpen("ministry/automatic") },
+      ...(ministry.role === "owner" || ministry.role === "admin" ? [{ id: "automatic", kind: "open" as const, icon: Workflow, label: t("screens.automatic"), onSelect: () => onOpen("ministry/automatic") }] : []),
     ] }]} />
     <SettingsList groups={[{ id: "administration", label: t("administration"), rows: [
       { id: "ministry-id", kind: "copy" as const, icon: Hash, label: t("ministryId"), value: ministry.tenantId },

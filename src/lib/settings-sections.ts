@@ -91,6 +91,7 @@ export const screensOf = (section: SettingsSectionId): readonly string[] => (set
 export function screenAllowed(key: string, role: string | undefined, features: readonly NavFeature[], audience?: string | null) {
   if (key === "ministry/church") return audience === "church";
   if (key === "data/danger") return role === "owner";
+  if (key === "ministry/automatic") return role === "owner" || role === "admin";
   const [section, screen] = key.split("/");
   if (section !== "connections" || !screen) return true;
   return connectionParts(role, features)[screen as "social" | "network" | "referrals"];

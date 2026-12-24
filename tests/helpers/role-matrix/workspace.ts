@@ -53,15 +53,15 @@ export const workspaceCases = areaCases<Awaited<ReturnType<typeof seedWorkspace>
     verify: (text) => expect(JSON.parse(text).brandTheme).toBe("terracotta"),
   },
   {
-    path: "/automatic-steps", method: "GET", ...settings,
+    path: "/automatic-steps", method: "GET", ...manageMembers,
     verify: (text) => expect(JSON.parse(text).steps).toHaveLength(2),
   },
-  { path: "/automatic-steps", method: "POST", ...settings, tables: [automationRuns] },
+  { path: "/automatic-steps", method: "POST", ...manageMembers, tables: [automationRuns] },
   {
-    path: "/automatic-steps", method: "PUT", ...settings, tables: [automationSteps],
+    path: "/automatic-steps", method: "PUT", ...manageMembers, tables: [automationSteps],
     prepare: () => ({ body: { step: "followup_task", enabled: true } }),
   },
-  { path: "/automatic-steps", method: "DELETE", ...settings, tables: [automationSteps] },
+  { path: "/automatic-steps", method: "DELETE", ...manageMembers, tables: [automationSteps] },
   {
     path: "/audience", method: "PATCH", ...settings, tables: [workspaces],
     prepare: () => ({ body: { audience: "church" } }),

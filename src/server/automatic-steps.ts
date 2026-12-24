@@ -10,6 +10,7 @@ import { createTaskInTenant } from "./crm-tasks";
 import { createDocInTenant } from "./docs";
 import { docsEnabled } from "./docs-access";
 import { ministryTimeZone } from "./ministry-time-zone";
+import { message } from "../i18n/messages";
 import { AccessError, can } from "./permissions";
 import { withTenant } from "./tenancy";
 
@@ -19,8 +20,12 @@ const PER_RUN = 20;
 /** The words a step writes into what it makes, in the language of whoever's screen ran it. */
 export type AutomaticWords = { followUpTask: string; reportTitle: (project: string) => string; reportOutline: string };
 
+/** The stored role, not the effective one: a helper with the Settings right reads as "admin" elsewhere, and is not one here. */
 const owners = <T>(db: Database, user: string, tenant: string, run: (tx: Transaction, tenantId: string, access: string) => Promise<T>) =>
-  withTenant(db, user, tenant, "settings:write", (tx, tenantId, _role, access) => run(tx, tenantId, access));
+  withTenant(db, user, tenant, "settings:write", (tx, tenantId, _role, access) => {
+    if (access !== "owner" && access !== "admin") throw new AccessError(403, message("Errors.youDoNotHavePermissionToDoThat"));
+    return run(tx, tenantId, access);
+  });
 
 export function getAutomaticSteps(db: Database, user: string, tenant: string): Promise<AutomaticState> {
   return owners(db, user, tenant, async (tx, tenantId, access) => {
