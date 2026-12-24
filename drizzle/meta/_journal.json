@@ -2220,6 +2220,13 @@
       "when": 1798132785509,
       "tag": "0348_social_upload_ceiling",
       "breakpoints": true
+    },
+    {
+      "idx": 349,
+      "version": "7",
+      "when": 1798132920745,
+      "tag": "0349_newsletter_late_send",
+      "breakpoints": true
     }
   ]
 }
