@@ -31,8 +31,8 @@ export const syntheticServingSink: ServingSender = async (mail) => {
 const DAYS = 14, DAILY_PER_MINISTRY = 50, DAILY_PER_ADDRESS = 3, SENDS = 4, DAY_MS = 86_400_000;
 const uuid = z.uuid();
 const inviteInput = z.strictObject({ roleId: uuid.optional(), /** A project's first team, made with the invitation: both or neither. */ newTeam: z.strictObject({ projectId: uuid, name: z.string().trim().min(1).max(120) }).optional(), email: z.string().trim().toLowerCase().pipe(z.email().max(254)).optional(),
-  userId: z.string().min(1).max(128).optional(), slotIds: z.array(uuid).max(20).default([]) })
-  .refine((value) => (value.email === undefined) !== (value.userId === undefined) && (value.roleId === undefined) !== (value.newTeam === undefined));
+  userId: z.string().min(1).max(128).optional(), /** A minister who accepted this ministry's inquiry. */ inquiryId: uuid.optional(), slotIds: z.array(uuid).max(20).default([]) })
+  .refine((value) => [value.email, value.userId, value.inquiryId].filter((who) => who !== undefined).length === 1 && (value.roleId === undefined) !== (value.newTeam === undefined));
 const changeInput = z.strictObject({ action: z.enum(["resend", "withdraw"]), id: uuid });
 export const respondInput = z.strictObject({ id: uuid, action: z.enum(["accept", "decline", "block"]), adult: z.boolean().default(false) });
 export const servingChangeInput = z.discriminatedUnion("action", [
@@ -115,8 +115,14 @@ export async function inviteToServe(db: Database, actor: string, workspace: stri
     const roleId = input.roleId ?? await firstTeam(tx, tenantId, actor, input.newTeam!);
     const [role] = await tx.select().from(volunteerRoles).where(and(eq(volunteerRoles.tenantId, tenantId), eq(volunteerRoles.id, roleId)));
     if (!role || role.archived) throw missing();
-    let email = input.email;
-    const invitedMemberId = input.userId ?? null;
+    let email = input.email, invitedMemberId = input.userId ?? null;
+    if (input.inquiryId) {
+      // By account, as a member picked from a list: the leader sees the name, never the address.
+      const [minister] = (await tx.execute<{ account_id: string; address: string }>(sql`select * from public.inquiry_accepted_account(${tenantId}::uuid, ${input.inquiryId}::uuid)`)).rows;
+      if (!minister) throw missing();
+      email = minister.address;
+      invitedMemberId = minister.account_id;
+    }
     if (input.userId) {
       const [member] = await tx.select({ email: users.email }).from(workspaceMembers).innerJoin(users, eq(users.id, workspaceMembers.userId))
         .where(and(eq(workspaceMembers.tenantId, tenantId), eq(workspaceMembers.userId, input.userId)));

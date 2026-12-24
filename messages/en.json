@@ -19644,7 +19644,8 @@
       "assignVolunteers": "Assign volunteers",
       "openDonor": "Open donor",
       "inviteToServe": "Invite to serve",
-      "addToProject": "Add to a project"
+      "addToProject": "Add to a project",
+      "inviteToTeam": "Invite to a team"
     },
     "what": {
       "prepare": "Prepare {name}",
