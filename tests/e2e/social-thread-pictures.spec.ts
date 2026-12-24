@@ -56,7 +56,11 @@ test("on a computer: a moved post keeps its pictures, Undo brings the order back
   await grip.focus();
   await page.keyboard.press("Space");
   await expect(grip).toHaveAttribute("aria-pressed", "true");
+  // The row is picked up over itself. The keyboard sensor starts listening one timer turn after that: a timer asked for now runs after its own,
+  // so an arrow sent from here on is heard (sent sooner it is lost and the row stays where it is).
   const announced = page.locator('[id^="DndLiveRegion"]').first();
+  await expect(announced).toContainText("moved over droppable area");
+  await page.evaluate(() => new Promise<void>((done) => { setTimeout(done, 0); }));
   await page.keyboard.press("ArrowUp");
   await expect(announced).toContainText("over droppable area first");
   await page.keyboard.press("Space");
