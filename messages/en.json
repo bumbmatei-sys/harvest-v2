@@ -3902,7 +3902,8 @@
     "categoryName": "Category name",
     "createCategory": "Create category",
     "searchCategories": "Find a category",
-    "noCategoryMatch": "No categories match."
+    "noCategoryMatch": "No categories match.",
+    "openLivestream": "Open Livestream"
   },
   "CommunityPage": {
     "rules": "Community rules",
@@ -15658,7 +15659,8 @@
       "sent": "Referral received",
       "accepted": "Referral accepted",
       "declined": "Referral declined",
-      "withdrawn": "Referral withdrawn"
+      "withdrawn": "Referral withdrawn",
+      "live_reminder": "Starting soon"
     }
   },
   "MinistryHome": {
@@ -16495,22 +16497,20 @@
       "pages": "Note pages"
     },
     "prayer": {
-      "open": "Prayer request",
-      "title": "Send a prayer request",
+      "open": "Prayer",
+      "title": "How can we pray for you?",
       "request": "Your request",
-      "count": "{count} of 1000",
-      "identity": "How should it appear?",
-      "notice": "Anonymous hides your name from other members. The community's owners, admins and moderators can always see who sent a request, for safety. Requests are deleted 90 days after you send them.",
-      "named": "Show my name",
-      "anonymous": "Post anonymously",
-      "sharing": "Sharing",
-      "consent": "Owners, admins and moderators may read my request privately",
-      "wall": "Also share it on the prayer wall",
-      "send": "Send request",
+      "notice": "Read by the leaders of this community, who always see who sent it. Deleted after 90 days.",
+      "wall": "Share on the prayer wall",
+      "wallHint": "Members can pray with you",
+      "showName": "Show my name",
+      "showNameHint": "Leaders always see it",
+      "send": "Send prayer request",
       "sending": "Sending…",
-      "sent": "Thank you. Your request was sent to the prayer team.",
+      "sent": "Thank you. Your request was sent.",
       "close": "Close",
-      "slowDown": "You've sent several requests. Try again in a minute."
+      "slowDown": "You've sent several requests. Try again in a minute.",
+      "consent": "The leaders may read this request"
     },
     "wall": {
       "title": "Prayer wall",
@@ -16560,36 +16560,17 @@
     },
     "control": {
       "title": "Control room",
-      "back": "Back to stream",
       "noEvents": "No streams to run",
-      "pickStream": "Stream",
       "sections": "Control room sections",
       "member": "Member",
       "tabs": {
-        "stream": "Stream",
-        "comments": "Comments ({count})",
-        "prayer": "Prayer"
-      },
-      "stats": {
-        "viewers": "Watching now",
-        "viewersUnit": "{count, plural, one {member} other {members}}",
-        "held": "Held comments",
-        "reports": "Reported comments",
-        "commentsUnit": "{count, plural, one {comment} other {comments}}",
-        "prayer": "New prayer requests",
-        "prayerUnit": "{count, plural, one {request} other {requests}}"
-      },
-      "scheduled": "Scheduled",
-      "started": "Started",
-      "commentsMode": "Comments",
-      "modes": {
-        "open": "Open",
-        "held": "Held for approval",
-        "off": "Off"
+        "comments": "Comments {count}",
+        "prayer": "Prayer {count}",
+        "reported": "Reported"
       },
       "lifecycle": {
         "start": "Go live",
-        "end": "End stream",
+        "end": "End livestream",
         "replay": "Show replay"
       },
       "confirm": {
@@ -16613,80 +16594,24 @@
       "heldEmpty": "No held comments",
       "reportsTitle": "Reported comments",
       "reportsEmpty": "No reported comments",
-      "columns": {
-        "comment": "Comment",
-        "author": "From",
-        "time": "Time",
-        "actions": "Actions",
-        "reports": "Reports",
-        "state": "Status"
-      },
-      "heldRow": "Held comment",
-      "reportRow": "Reported comment",
       "loadingComment": "Loading comment…",
       "reportCount": "{count, plural, one {# report} other {# reports}}",
-      "commentStates": {
-        "visible": "Visible",
-        "held": "Held",
-        "hidden": "Hidden"
+      "more": "More",
+      "watch": "Watch as a viewer",
+      "liveFor": "Live for {count} min",
+      "figures": {
+        "watching": "watching",
+        "toApprove": "to approve",
+        "prayers": "{count, plural, one {prayer} other {prayers}}",
+        "reported": "reported"
       },
-      "decisions": {
-        "approve": "Approve",
-        "hide": "Hide",
-        "delete": "Delete",
-        "dismiss": "Dismiss reports"
-      },
-      "by": "{name}:"
+      "approveNamed": "Approve the comment from {name}",
+      "hideNamed": "Hide the comment from {name}",
+      "deleteNamed": "Delete the comment from {name}",
+      "keepNamed": "Keep the comment from {name}",
+      "liveNow": "Live now"
     },
     "editor": {
-      "streams": "Live streams",
-      "add": "Add a stream",
-      "empty": "No live streams yet",
-      "newTitle": "New stream",
-      "editTitle": "Edit stream",
-      "unlistedNotice": "Anyone with the video's own link can watch it outside Harvest, so use an unlisted video.",
-      "title": "Title",
-      "video": "Video link",
-      "videoInvalid": "Use a supported video or live stream link.",
-      "start": "Starts",
-      "startFixed": "The start time is fixed once the stream has started.",
-      "comments": "Comments",
-      "modes": {
-        "held": "Held for approval",
-        "open": "Open",
-        "off": "Off"
-      },
-      "give": "Give link (optional)",
-      "giveInvalid": "Use a link that starts with https://.",
-      "schedule": "Schedule",
-      "saveDraft": "Save draft",
-      "save": "Save",
-      "cancelStream": "Cancel stream",
-      "cancelTitle": "Cancel this stream?",
-      "cancelBody": "Members won't see it. This can't be undone.",
-      "keep": "Keep stream",
-      "fixFields": "Check the highlighted fields.",
-      "savedNotice": "Saved",
-      "scheduledNotice": "Scheduled. Members see it from 24 hours before it starts.",
-      "cancelledNotice": "Stream cancelled",
-      "notes": {
-        "title": "Sermon notes",
-        "loading": "Loading…",
-        "none": "No document chosen",
-        "untitled": "Untitled document",
-        "notPublished": "Not published",
-        "publishedAt": "Published {when}",
-        "choose": "Choose document",
-        "change": "Change document",
-        "remove": "Remove",
-        "publish": "Publish",
-        "publishAgain": "Publish again",
-        "unpublish": "Unpublish",
-        "chosen": "Document chosen. Publish to show members a read-only copy.",
-        "removed": "Document removed",
-        "publishedNotice": "Published. Members see a read-only copy.",
-        "unpublishedNotice": "Unpublished. Members no longer see the notes."
-      },
       "notesPicker": {
         "title": "Choose sermon notes",
         "description": "Members see a read-only copy only after you publish it.",
@@ -16697,9 +16622,12 @@
         "pick": "Pick one document.",
         "use": "Use as notes",
         "newDocument": "New document",
-        "noCreate": "Only people who can edit documents can create one."
+        "noCreate": "Only people who can edit documents can create one.",
+        "none": "No notes"
       }
-    }
+    },
+    "more": "More",
+    "notesShort": "Notes"
   },
   "ConnectMinistry": {
     "linksPageTitle": "QR codes and links",
@@ -19253,5 +19181,88 @@
     "accessible_toilet": "Accessible toilet",
     "hearing_support": "Hearing support",
     "parking": "Parking"
+  },
+  "Livestream": {
+    "title": "Livestream",
+    "live": "LIVE",
+    "new": "New livestream",
+    "liveNow": "Live now",
+    "comingUp": "Coming up",
+    "watchAgain": "Watch again",
+    "draft": "Draft",
+    "watching": "{community} · {count} watching",
+    "openControlRoom": "Open control room",
+    "watch": "Watch",
+    "shareReplay": "Share as replay",
+    "actionsFor": "Actions for {title}",
+    "empty": "No livestreams yet",
+    "whichCommunity": "Which community?",
+    "newCommunity": "New community",
+    "needsCommunity": "A livestream belongs to a community.",
+    "communityName": "Community name",
+    "createCommunity": "Create community",
+    "newStream": "New livestream",
+    "more": "More",
+    "changeCover": "Change cover",
+    "uploading": "Uploading…",
+    "coverFailed": "The cover could not be used. Try another picture.",
+    "titleField": "Title",
+    "untitled": "Untitled",
+    "add": "Add",
+    "videoLink": "Video link",
+    "starts": "Starts",
+    "sermonNotes": "Sermon notes",
+    "forViewers": "For viewers",
+    "comments": "Comments",
+    "prayerRequests": "Prayer requests",
+    "giveButton": "Give button",
+    "giveLink": "Give link",
+    "remindMembers": "Remind members",
+    "commentModes": {
+      "held": "You approve each one",
+      "open": "Shown at once",
+      "off": "Off"
+    },
+    "reminder": {
+      "off": "Off",
+      "15": "15 minutes before",
+      "60": "1 hour before",
+      "1440": "1 day before"
+    },
+    "panels": {
+      "video": "Video link",
+      "start": "Starts",
+      "comments": "Comments",
+      "give": "Give button",
+      "reminder": "Remind members",
+      "menu": "Livestream"
+    },
+    "schedule": "Schedule",
+    "save": "Save",
+    "saveDraft": "Save as draft",
+    "done": "Done",
+    "cancelStream": "Cancel livestream",
+    "cancelTitle": "Cancel this livestream?",
+    "cancelBody": "Members will no longer see it.",
+    "keep": "Keep it",
+    "needTitle": "Add a title.",
+    "needVideo": "Use a supported video or live stream link.",
+    "needStart": "Choose when it starts.",
+    "needGive": "The give link must start with https://.",
+    "back": "Back",
+    "preview": "Preview",
+    "previewPrayer": "Prayer",
+    "previewNotes": "Notes",
+    "previewGive": "Give",
+    "previewComment": "Add a comment",
+    "previewNoComments": "Comments are off",
+    "pastEmpty": "Past livestreams show here",
+    "leaveTitle": "Leave without saving?",
+    "leaveBody": "What you changed here will be lost.",
+    "stay": "Stay",
+    "leave": "Leave",
+    "goLive": "Go live",
+    "endStream": "End livestream",
+    "setUpStream": "Manage livestream"
   }
 }

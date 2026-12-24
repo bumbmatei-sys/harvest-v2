@@ -3044,13 +3044,16 @@ const glisseCss = [
   `@supports (color:oklch(from currentColor l c h)){:root,[data-theme]{--lg-on:oklch(from var(--primary) min(l,0.62) c h);--lg-knob:oklch(from var(--primary) 1 0 h)}}`,
 ].join("\n");
 
+/** Livestream: the one clear red for "live" and for ending it, the same in every palette and both modes (white text on it reads at 4.7:1). */
+const liveCss = `:root{--live-red:#e11d48;--live-red-fg:#ffffff}`;
+
 export const themeStyles = BRAND_THEMES.flatMap((brand) => COLOR_MODES.map((mode) => {
   const fallback = brand === DEFAULT_BRAND_THEME && mode === "light" ? ":root," : "";
   // `.theme-preview[data-preview-brand]` draws a palette in the page's mode; adding `data-preview-mode` fixes the mode (the Appearance miniatures).
   const selectors = fallback + ` :root[data-brand-theme="${brand}"][data-theme="${mode}"], [data-theme="${mode}"] .theme-preview[data-preview-brand="${brand}"]:not([data-preview-mode]), .theme-preview.theme-preview[data-preview-brand="${brand}"][data-preview-mode="${mode}"]`;
   const tokens = Object.entries(themeRegistry[brand][mode]).map(([name, value]) => `${name}:${value}`).join(";");
   return `${selectors}{color-scheme:${mode};${tokens}}`;
-})).concat(pictureCss, phoneChromeCss, onboardingChromeCss, settingsChromeCss, communityPhoneStyles, glisseCss).join("\n");
+})).concat(pictureCss, phoneChromeCss, onboardingChromeCss, settingsChromeCss, communityPhoneStyles, glisseCss, liveCss).join("\n");
 
 /** HC-03 printable QR exports: the quiet zone is always white; the standard ink is black. */
 export const qrExportColors = { background: "#ffffff", standardInk: "#000000" } as const;
@@ -3144,3 +3147,14 @@ export const READING_THEMES = {
   black: { scheme: "dark", background: "#000000", foreground: "#e8e8e8", muted: "#a3a3a3", surface: "#1a1a1a", border: "#2e2e2e" },
 } as const;
 export type ReadingTheme = keyof typeof READING_THEMES;
+
+/**
+ * The calm cover's four landscapes (approved community drawings, 23 December 2026): the sky from top to horizon, the light in it, and four layers of land
+ * from far to near, each from its ridge down. A picture, so it keeps its colours in every palette; dark mode only dims it (globals.css).
+ */
+export const CALM_COVERS = {
+  dusk: { sky: ["#5b7fa6", "#c9b7b0", "#f3cfa4"], light: "#fff3dc", land: [["#8b93a8", "#cdbfb8"], ["#5d7189", "#98a3ab"], ["#35506a", "#5a7284"], ["#1f3548", "#142534"]] },
+  sea: { sky: ["#6394b4", "#a9c9d3", "#e6efe8"], light: "#fdfaf0", land: [["#86a7b8", "#bcd0d4"], ["#5b879c", "#8fb0bb"], ["#33637a", "#557f92"], ["#1d455a", "#123244"]] },
+  sand: { sky: ["#a9998c", "#e0c8aa", "#f7e2c0"], light: "#fff4de", land: [["#bfa18a", "#e0c9b0"], ["#a58468", "#c4a68a"], ["#826248", "#a18269"], ["#5b4132", "#422e23"]] },
+  green: { sky: ["#7c9a95", "#bdcdbe", "#eef0d8"], light: "#fbfbe6", land: [["#93a894", "#c4ceba"], ["#68866f", "#92a78d"], ["#416250", "#658068"], ["#29463a", "#1a3129"]] },
+} as const;

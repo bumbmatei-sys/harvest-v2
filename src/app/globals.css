@@ -546,6 +546,8 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   [data-form-look] :is(input, textarea):not([data-form-plain], [data-form-plain] *)::placeholder { color: GrayText; }
 }
 
+/* The calm cover is a picture: the same in every palette, a little dimmed in the dark. */
+:is([data-theme="dark"], .dark) [data-calm-cover] { filter: brightness(0.84) saturate(0.92); }
 /* A 44px touch height around the 26px switch (the library rounds to 43). */
 .lg-switch::before { top: -10px; bottom: -10px; }
 
