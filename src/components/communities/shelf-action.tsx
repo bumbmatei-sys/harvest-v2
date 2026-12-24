@@ -9,7 +9,7 @@ import type { ShelfItem } from "@/server/community-shelf";
 
 /**
  * The canonical access step for a shelf item (C13, C16): enrol for free, then Continue (course lessons) or Open (download files).
- * A shelf link grants nothing by itself.
+ * A shelf link grants nothing by itself. A priced item is not open yet, so it offers only its page.
  */
 export function ShelfAction({ item }: { item: ShelfItem }) {
   const t = useTranslations("CommunityShelf"), page = publicPath(item.kind, item.slug), course = item.kind === "course";
@@ -17,7 +17,7 @@ export function ShelfAction({ item }: { item: ShelfItem }) {
     {t(course ? "continue" : "open")}</Link></Button>;
   return <div className="flex flex-wrap items-start gap-2">
     <Button asChild variant="outline" size="responsive"><Link href={page} prefetch={false} aria-label={t("detailsNamed", { name: item.title })}>{t("details")}</Link></Button>
-    <EnrolButton slug={item.slug} kind={item.kind} signedIn signInHref={page} ariaLabel={t(course ? "enrolNamed" : "getNamed", { name: item.title })} />
+    {!item.paid && <EnrolButton slug={item.slug} kind={item.kind} signedIn signInHref={page} ariaLabel={t(course ? "enrolNamed" : "getNamed", { name: item.title })} />}
   </div>;
 }
 

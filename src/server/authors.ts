@@ -12,10 +12,11 @@ const authorRoles = ["owner", "admin"];
 const isAuthor = and(eq(workspaceMembers.tenantId, workspaceAuthors.tenantId), eq(workspaceMembers.userId, workspaceAuthors.userId), inArray(workspaceMembers.roleId, authorRoles));
 
 /** Who a course or product can show as its author. Being shown is each person's own choice (off by default); staff only choose among those. */
-export type AuthorChoices = { chosen: string | null; own: { userId: string; name: string; shown: boolean; line: string }; authors: { userId: string; name: string; line: string }[] };
+export type AuthorChoices = { chosen: string | null; own: { userId: string; name: string; shown: boolean; line: string; /** Their role can be shown; others are not offered the switch. */ eligible: boolean }; authors: { userId: string; name: string; line: string }[] };
 export type PublicAuthor = { name: string; line: string | null; bio: string | null; photo: string | null };
 
-const ownInput = z.object({ shown: z.boolean(), line: z.string().trim().max(60) }).strict();
+/** Either part alone: saving the line never carries an older answer to "Show me" along. */
+const ownInput = z.object({ shown: z.boolean().optional(), line: z.string().trim().max(60).optional() }).strict();
 const changeInput = z.object({ authorUserId: z.string().min(1).max(200).nullable().optional(), own: ownInput.optional() }).strict();
 const notFound = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));
 function open(tenant: string, item: string) {
@@ -31,9 +32,10 @@ export async function getItemAuthor(db: Database, user: string, tenant: string, 
     const rows = await tx.select({ userId: workspaceAuthors.userId, name: users.name, shown: workspaceAuthors.shown, line: workspaceAuthors.line }).from(workspaceAuthors)
       .innerJoin(users, eq(users.id, workspaceAuthors.userId)).innerJoin(workspaceMembers, isAuthor).where(eq(workspaceAuthors.tenantId, scope)).orderBy(asc(users.name), asc(users.id));
     const mine = rows.find((row) => row.userId === user);
+    const [role] = await tx.select({ id: workspaceMembers.roleId }).from(workspaceMembers).where(and(eq(workspaceMembers.tenantId, scope), eq(workspaceMembers.userId, user)));
     const authors = rows.filter((row) => row.shown && row.name.trim()).map((row) => ({ userId: row.userId, name: row.name, line: row.line ?? "" }));
     return { chosen: authors.some((row) => row.userId === found.chosen) ? found.chosen : null,
-      own: { userId: user, name: me?.name ?? "", shown: mine?.shown ?? false, line: mine?.line ?? "" }, authors };
+      own: { userId: user, name: me?.name ?? "", shown: mine?.shown ?? false, line: mine?.line ?? "", eligible: authorRoles.includes(role?.id ?? "") }, authors };
   });
 }
 
@@ -43,10 +45,11 @@ export async function setItemAuthor(db: Database, user: string, tenant: string, 
   const input = changeInput.parse(raw);
   await withTenant(db, user, tenant, "catalog:manage", async (tx, scope) => {
     if (input.own) {
-      const values = { shown: input.own.shown, line: input.own.line || null, updatedAt: new Date() };
+      const { shown, line } = input.own;
+      const values = { ...(shown === undefined ? {} : { shown }), ...(line === undefined ? {} : { line: line || null }), updatedAt: new Date() };
       // Update first: only these columns are writable, and a row is created only the first time.
       const updated = await tx.update(workspaceAuthors).set(values).where(and(eq(workspaceAuthors.tenantId, scope), eq(workspaceAuthors.userId, user))).returning({ userId: workspaceAuthors.userId });
-      if (!updated.length) await tx.execute(sql`insert into workspace_authors (tenant_id, user_id, shown, line) values (${scope}, ${user}, ${values.shown}, ${values.line}) on conflict (tenant_id, user_id) do nothing`);
+      if (!updated.length && shown !== undefined) await tx.execute(sql`insert into workspace_authors (tenant_id, user_id, shown, line) values (${scope}, ${user}, ${shown}, ${line || null}) on conflict (tenant_id, user_id) do nothing`);
     }
     if (input.authorUserId !== undefined) {
       if (input.authorUserId !== null) {

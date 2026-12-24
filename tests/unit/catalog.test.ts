@@ -34,9 +34,9 @@ describe("catalogue type art", () => {
     });
     expect(new Set(first).size).toBe(catalogKinds.length);
   });
-  it("shows the art as the preview cover with a free badge and no price", () => {
+  it("shows the calm landscape as the preview cover with a free badge and no price", () => {
     const html = render(h(CatalogPreview, { kind: "course", title: "Basics", summary: "Start here", slug: "basics", by: "Grace Church" }));
-    expect(html).toContain('data-catalog-type-art="course"');
+    expect(html).toContain('data-calm-cover');
     expect(html).toContain("Free");
     expect(html).toContain("/courses/basics");
     expect(html).not.toMatch(/\$|price|checkout/i);

@@ -57,7 +57,7 @@ export function PhoneCourse({ slug, title, summary, host, link, coverSrc, module
   return <div className="space-y-5" data-phone-course="">
     <div className={top}><PhoneDetailHeader title={p("yourCourse")} backLabel={p("backToLearning")} onBack={() => router.push("/account/learning")} /></div>
     <header className="space-y-3">
-      <CatalogCover src={coverSrc} kind="course" className="size-14 overflow-hidden rounded-2xl" />
+      <CatalogCover src={coverSrc} kind="course" seed={slug} className="size-14 overflow-hidden rounded-2xl" />
       {host && <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">{host}</p>}
       <h1 className="text-2xl font-semibold tracking-tight break-words">{title}</h1>
       {summary.trim() && <p className="line-clamp-3 leading-relaxed text-muted-foreground">{summary}</p>}

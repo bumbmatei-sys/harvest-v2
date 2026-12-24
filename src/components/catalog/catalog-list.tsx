@@ -94,7 +94,7 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start }: 
     cells: {
       // A long title or address gives way, so "Open page" and "Edit" stay inside the table at 1280.
       title: <span className="flex w-max max-w-[14rem] min-w-0 items-center gap-3 whitespace-normal min-[1440px]:max-w-[24rem]">
-        <CatalogCover src={canManage && row.coverFileId ? editorCoverSrc(tenantId, row.id, row.coverFileId) : null} kind={row.kind} className="size-10 shrink-0 rounded-lg border" />
+        <CatalogCover src={canManage && row.coverFileId ? editorCoverSrc(tenantId, row.id, row.coverFileId) : null} kind={row.kind} seed={row.slug} className="size-10 shrink-0 rounded-lg border" />
         <span className="min-w-0"><Link href={`${root}/${row.id}`} className="line-clamp-2 font-medium wrap-anywhere underline-offset-4 hover:underline">{row.title}</Link>
           <span className="block truncate text-xs text-muted-foreground" dir="ltr">{publicPath(row.kind, row.slug)}</span></span></span>,
       kind: t(`kinds.${row.kind}`),
@@ -133,7 +133,7 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start }: 
             }))} />{loadMoreButton}</>
           : <ul aria-label={t(kind === "course" ? "coursesLabel" : "productsLabel")} data-phone-rows>{shown.map((row) => <li key={row.id} className="border-b last:border-b-0">
           <Link href={`${root}/${row.id}`} className="flex min-h-16 items-center gap-3 py-3 outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <CatalogCover src={canManage && row.coverFileId ? editorCoverSrc(tenantId, row.id, row.coverFileId) : null} kind={row.kind} className="size-12 shrink-0 rounded-lg border" />
+            <CatalogCover src={canManage && row.coverFileId ? editorCoverSrc(tenantId, row.id, row.coverFileId) : null} kind={row.kind} seed={row.slug} className="size-12 shrink-0 rounded-lg border" />
             <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{row.title}</span>
               <span className="block truncate text-xs text-muted-foreground">{t("phoneCaption", { kind: t(`kinds.${row.kind}`), visibility: t(`visibilities.${row.visibility}`) })}</span>
               <span className="mt-1 block"><StatusBadge tone={stateTone(row.state)} label={t(`states.${row.state}`)} dot /></span></span>

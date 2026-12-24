@@ -68,7 +68,7 @@ it("sorts by price both ways: free as 0 first when rising, an unknown price last
   // Old links: name sorts as relevance; nothing errors.
   expect(await names({ sort: "name" })).toEqual(await names({}));
   const card = (await search({ sort: "price_desc", currency: "EUR" })).items[0];
-  expect(card).toMatchObject({ name: "Deep course", free: false, priceCents: 4900, currency: "EUR" });
+  expect(card).toMatchObject({ name: "Deep course", free: false, priceCents: null, currency: null });
   expect((await search({ type: "community", sort: "price_desc" })).items.find((i) => i.name === "Paid circle")).toMatchObject({ priceCents: null, currency: null });
 });
 
@@ -88,7 +88,7 @@ it("projects a RON list price through the canonical refresh and rejects an unkno
   await decideReview(f.workerPool, { tenantId: a, type: "course", id: draft.id, version: control.version, reviewer: "s-other" }, { decision: "approve" });
   const priced = await search({ sort: "price_asc", free: "0" });
   expect(priced.items.map(item => item.name)).toEqual(["Short course", "Deep course", "Priced course", "Paid circle"]);
-  expect(priced.items[2]).toMatchObject({ priceCents: 2500, currency: "RON" });
+  expect(priced.items[2]).toMatchObject({ name: "Priced course", priceCents: null, currency: null });
   await q("delete from discover_listings where resource_id=$1", [draft.id]);
 });
 
