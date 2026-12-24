@@ -30,7 +30,10 @@ type Plan = {
   customRoles: boolean; multiCampus: boolean; advancedOrganizationPermissions: boolean;
   extendedIntegrations: boolean; prioritySupport: boolean;
 };
+/** Shown as "10% off". The yearly price is a whole-dollar month times twelve, stored per plan, never calculated from this. */
 export const annualDiscountBps = 1_000;
+export const recommendedPlan: PlanId = "pro";
+export const defaultInterval = "year";
 export const personal = { monthlyCents: 0, independentOfWorkspaceSubscription: true } as const;
 export const plans = {
   free: {
@@ -45,7 +48,7 @@ export const plans = {
     extendedIntegrations: false, prioritySupport: false,
   },
   starter: {
-    label: "Starter", monthlyCents: 1_900, annualCents: 20_520, commercialFeeBps: 400,
+    label: "Starter", monthlyCents: 1_900, annualCents: 20_400, commercialFeeBps: 400,
     limits: { admins: 3, contacts: "unlimited", activeProjects: "unlimited", tasks: "unlimited",
       communities: 5, activeCommunityMembers: 500, courses: 10, digitalProducts: 10,
       activeEvents: 10, activeForms: 10, qrCodes: 10, activeFundraisers: 5, storageMB: 10_000,
@@ -57,7 +60,7 @@ export const plans = {
     extendedIntegrations: false, prioritySupport: false,
   },
   pro: {
-    label: "Pro", monthlyCents: 4_900, annualCents: 52_920, commercialFeeBps: 200,
+    label: "Pro", monthlyCents: 4_900, annualCents: 52_800, commercialFeeBps: 200,
     limits: { admins: 15, contacts: "unlimited", activeProjects: "unlimited", tasks: "unlimited",
       communities: "unlimited", activeCommunityMembers: 5_000, courses: "unlimited",
       digitalProducts: "unlimited", activeEvents: "unlimited", activeForms: "unlimited",
@@ -70,7 +73,7 @@ export const plans = {
     extendedIntegrations: false, prioritySupport: false,
   },
   organization: {
-    label: "Max", monthlyCents: 9_900, annualCents: 106_920, commercialFeeBps: 0,
+    label: "Max", monthlyCents: 9_900, annualCents: 106_800, commercialFeeBps: 0,
     limits: { admins: 50, contacts: "unlimited", activeProjects: "unlimited", tasks: "unlimited",
       communities: "unlimited", activeCommunityMembers: 20_000, courses: "unlimited",
       digitalProducts: "unlimited", activeEvents: "unlimited", activeForms: "unlimited",
@@ -108,7 +111,7 @@ export const addOns = {
 } as const;
 
 export function annualPriceCents(plan: PlanId): number {
-  return Math.round(plans[plan].monthlyCents * 12 * (10_000 - annualDiscountBps) / 10_000);
+  return plans[plan].annualCents;
 }
 export function monthlyEffectiveCents(plan: PlanId, annual: boolean): number {
   return annual ? annualPriceCents(plan) / 12 : plans[plan].monthlyCents;

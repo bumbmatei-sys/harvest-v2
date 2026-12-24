@@ -6,11 +6,11 @@
 
 | Step | What | Needs | Done when |
 |---|---|---|---|
-| 1 | **Numbers and names in the catalog.** Pro and Max everywhere, storage 25 and 50 GB, newsletter 10,000 and 11,000, prices and the 10% year in one place. The 25 GB upload ceiling for social pictures follows the plan | #926 merged | One test compares every number on Settings, onboarding and the docs' reference with the catalog. Stored ids unchanged. No "Professional" or "Organization" as a plan name left. An existing ministry over a new limit keeps all it has |
+| 1 | **Numbers and names in the catalog.** Pro and Max everywhere, storage 25 and 50 GB, newsletter 10,000 and 11,000, prices by month and by year in one place. The 25 GB upload ceiling for social pictures follows the plan | #926 merged | One test compares every number on Settings, onboarding and the docs' reference with the catalog. Stored ids unchanged. No "Professional" or "Organization" as a plan name left. An existing ministry over a new limit keeps all it has |
 | 2 | **Prices on the pricing screens.** Drawing of the plan page and Settings > Plan with month and year, sent to the founder first; then built | 1, founder's yes on the drawing | $19 / $49 / $99 and the yearly prices from the catalog, "Coming soon", no payment form |
 | 3 | **One Google or Microsoft account is one connection.** Same provider account for mail, calendar and files; permission added when needed; last use disconnects | The email work it builds on (#913) is in `ui-rework` | Fake provider shows one account for three uses, two for two people; privacy rules unchanged |
 
-The website's pricing page, the shared public copy of the catalog and the choice carried through sign-up have their own order in the [website journey PRD](../prd/website-to-app-pricing-journey.md), section 8. It starts after step 1.
+The website's pricing page, the shared public copy of the catalog and the choice carried through sign-up have their own order in the [website journey PRD](../prd/website-to-app-pricing-journey.md), section 8. **Parked by the founder on 24 December 2026**: no website work and no website drawings until the founder asks for them.
 
 ## Wave 2: count and hold
 

@@ -18,15 +18,17 @@ Harvest should be affordable, unified and sustainable. Freemium is the acquisiti
 
 ## 2. Pricing plans
 
-US dollars before tax, per ministry, not per believer. A year costs 10% less than twelve months. The discount is for the plan only, not for add-ons. The prices are approved for the pricing screens; buying stays closed ("Coming soon") until billing is approved.
+US dollars before tax, per ministry, not per believer. On a yearly plan the month costs whole dollars: $17, $44 and $89, a little over 10% less, shown as "10% off". The yearly price is that month times twelve and is stored, never calculated from a percentage. The discount is for the plan only, not for add-ons.
+
+Every place that offers the plans starts on **yearly**; monthly is a manual switch. **Pro is marked "Recommended"**. Free stays the chosen plan until someone picks another. The prices are approved for the pricing screens; buying stays closed ("Coming soon") until billing is approved.
 
 | Plan | Month | Year | Per month on a year | Purpose |
 |---|---:|---:|---:|---|
 | Personal | $0 | $0 | $0 | Every believer; independent account |
 | Free | $0 | $0 | $0 | Explore Harvest |
-| Starter | $19 | $205.20 | $17.10 | Run a ministry; main step to paid |
-| Pro | $49 | $529.20 | $44.10 | Grow a ministry |
-| Max | $99 | $1,069.20 | $89.10 | Large and multi-location ministries |
+| Starter | $19 | $204 | $17 | Run a ministry; main step to paid |
+| Pro | $49 | $528 | $44 | Grow a ministry |
+| Max | $99 | $1,068 | $89 | Large and multi-location ministries |
 | Enterprise | Custom | Custom | Custom | Networks, denominations, complex organizations |
 
 People always see Free, Starter, Pro and Max. The stored ids are `free`, `starter`, `pro` and `organization` and do not change, so existing records, limits and interfaces keep working.
@@ -162,14 +164,14 @@ Goal: at least 70% gross margin, monthly and yearly. The founder's estimate, wit
 
 | Plan | Month | Cost | Margin | Year | Cost | Margin |
 |---|---:|---:|---:|---:|---:|---:|
-| Starter | $19 | $5.53 | 70.9% | $205.20 | $60.88 | 70.3% |
-| Pro | $49 | $12.83 | 73.8% | $529.20 | $146.95 | 72.2% |
-| Max | $99 | $27.04 | 72.7% | $1,069.20 | $314.76 | 70.6% |
+| Starter | $19 | $5.53 | 70.9% | $204 | $60.83 | 70.2% |
+| Pro | $49 | $12.83 | 73.8% | $528 | $146.90 | 72.2% |
+| Max | $99 | $27.04 | 72.7% | $1,068 | $314.71 | 70.5% |
 
 These are estimates, not measured costs or guarantees. The full check, with early prices, cards from abroad, tax, free ministries and full use, is in [unit economics](../design/freemium-pricing/unit-economics.md). In short:
 
 - The table is right on its own assumptions, without the included social messages, runs and ads. With them, at half use every plan is between 76 and 80%.
-- With every allowance used up and a yearly plan paid from Europe, plans land at 65 to 67%. If newsletters cost $0.16 instead of $0.10 per 1,000, that becomes 63.5 to 66%, just under the 65% floor for Starter and Max.
+- With every allowance used up and a yearly plan paid from Europe, plans land at 65 to 67%. If newsletters cost $0.16 instead of $0.10 per 1,000, that becomes 63.3 to 66%, just under the 65% floor for Starter and Max.
 - While Harvest is small, connections cost up to $6 each, but that extra is never more than $218 a month in total. The 70% goal for Harvest as a whole is reached between 100 and 200 paying ministries at 60% use.
 - The real cost of a free ministry decides the result. Measure it in the pilot.
 - X, and one Google account billed three times by today's code are not in the estimate.

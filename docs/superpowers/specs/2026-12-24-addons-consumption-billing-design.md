@@ -18,7 +18,7 @@ A payment creates or ends a grant. It never sets a limit directly, and nothing r
 - **Both catalog files reach the browser,** so they hold public figures only. AI ceilings, costs, margins and provider prices live in a server-only file; a test fails when browser code can reach it.
 - A **plan version** and an **add-on version** hold id, version, name, price per period and currency, grants (`{ meter, amount }`), kind (`monthly` or `pack`), plans that may buy it, maximum quantity, expiry. A published version never changes; a new price is a new version. A ministry stays on its version until it agrees to another or notice has run out.
 - Stored plan ids stay `free`, `starter`, `pro`, `organization`. People see Free, Starter, Pro, Max.
-- One list feeds the server, Settings, onboarding, the public price page and the emails. A test compares every price and number on a screen with it. The yearly price is calculated: twelve months less 10%.
+- One list feeds the server, Settings, onboarding, the public price page and the emails. A test compares every price and number on a screen with it. The yearly price is stored per plan: a whole-dollar month times twelve.
 
 ## 3. Meters
 

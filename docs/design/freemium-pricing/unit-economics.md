@@ -21,9 +21,9 @@
 
 | Plan | Metered | Card fee | Infrastructure (rest) | Month margin | Year price | Year margin |
 |---|---|---|---|---|---|---|
-| Starter | $3.58 | $1.25 | $0.69 | 70.9% | $205.20 | 70.3% |
-| Pro | $7.41 | $2.60 | $2.81 | 73.8% | $529.20 | 72.2% |
-| Max | $12.57 | $4.86 | $9.61 | 72.7% | $1,069.20 | 70.6% |
+| Starter | $3.58 | $1.25 | $0.69 | 70.9% | $204 | 70.2% |
+| Pro | $7.41 | $2.60 | $2.81 | 73.8% | $528 | 72.2% |
+| Max | $12.57 | $4.86 | $9.61 | 72.7% | $1,068 | 70.5% |
 
 "Metered" is every included allowance fully used, with connections at $1. "Infrastructure" is what is left of the founder's cost estimate; it is an assumption nobody has measured. Support, development, refunds and payout fees are not in it.
 
@@ -31,19 +31,19 @@
 
 | Case | Starter month | Starter year | Pro month | Pro year | Max month | Max year |
 |---|---|---|---|---|---|---|
-| Founder's model | 70.9% | 70.3% | 73.8% | 72.2% | 72.7% | 70.6% |
-| + included social messages, runs and ads | 68.8% | 68.0% | 71.8% | 70.0% | 70.7% | 68.3% |
-| + card from outside the US | 67.3% | 66.5% | 70.3% | 68.5% | 69.2% | 66.8% |
-| + 20% sales tax on top | 66.1% | 65.3% | 69.1% | 67.3% | 68.0% | 65.6% |
-| + newer newsletter rate (worst case) | 64.5% | 63.5% | 67.9% | 65.9% | 67.3% | 64.9% |
-| Half the allowances used, newer rate | 78.5% | 78.7% | 79.7% | 78.8% | 77.7% | 76.1% |
-| Same, outside the US with 20% tax | 75.8% | 76.0% | 77.0% | 76.1% | 75.0% | 73.4% |
-| Connections at $3 (all used, newer rate) | 46.2% | 42.8% | 54.2% | 50.5% | 53.8% | 49.6% |
-| Connections at $6 (all used, newer rate) | 14.6% | 7.7% | 29.7% | 23.3% | 29.6% | 22.7% |
+| Founder's model | 70.9% | 70.2% | 73.8% | 72.2% | 72.7% | 70.5% |
+| + included social messages, runs and ads | 68.8% | 67.8% | 71.8% | 69.9% | 70.7% | 68.3% |
+| + card from outside the US | 67.3% | 66.3% | 70.3% | 68.4% | 69.2% | 66.8% |
+| + 20% sales tax on top | 66.1% | 65.1% | 69.1% | 67.2% | 68.0% | 65.6% |
+| + newer newsletter rate (worst case) | 64.5% | 63.3% | 67.9% | 65.8% | 67.3% | 64.8% |
+| Half the allowances used, newer rate | 78.5% | 78.6% | 79.7% | 78.8% | 77.7% | 76.1% |
+| Same, outside the US with 20% tax | 75.8% | 75.9% | 77.0% | 76.1% | 75.0% | 73.4% |
+| Connections at $3 (all used, newer rate) | 46.2% | 42.5% | 54.2% | 50.4% | 53.8% | 49.6% |
+| Connections at $6 (all used, newer rate) | 14.6% | 7.2% | 29.7% | 23.1% | 29.6% | 22.6% |
 
 The first five rows add up. The founder's estimate did not hold the included social messages, automation runs and managed ads approved on 24 December; at full use they cost $0.40, $1.00 and $2.00 a month, about 2 points.
 
-**The floor of 65% is just missed in the worst case.** A ministry that uses everything, pays from Europe with 20% tax, while newsletters cost $0.16 per 1,000: Starter 64.5% by the month and 63.5% by the year, Max 64.9% by the year. At $0.10 per 1,000 every plan stays above 65% (lowest: Starter by the year, 65.3%). A ministry that uses half is far above it.
+**The floor of 65% is just missed in the worst case.** A ministry that uses everything, pays from Europe with 20% tax, while newsletters cost $0.16 per 1,000: Starter 64.5% by the month and 63.3% by the year, Max 64.8% by the year. At $0.10 per 1,000 every plan stays above 65% (lowest: Starter by the year, 65.3%). A ministry that uses half is far above it.
 
 ## 3. The early-stage price has a ceiling
 
