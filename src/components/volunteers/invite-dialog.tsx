@@ -64,7 +64,7 @@ export function TeamInvitations({ context, roleId, open, onOpenChange }: { conte
   }
   const close = () => { onOpenChange(false); setShared(false); setEmail(""); setMember(""); setShifts([]); setInvalid(false); };
 
-  const day = (value: string) => format.dateTime(new Date(value), { day: "numeric", month: "short" });
+  const day = (value: string) => format.dateTime(new Date(value), { day: "numeric", month: "short", timeZone: "UTC" });
   async function send(event: React.FormEvent) {
     event.preventDefault();
     const address = email.trim();
@@ -90,7 +90,7 @@ export function TeamInvitations({ context, roleId, open, onOpenChange }: { conte
       <h3 className="text-sm font-semibold">{t("title")}</h3>
       <ul className="divide-y">{waiting.map((row) => {
         const who = row.name || row.email || format.dateTime(new Date(row.createdAt), { day: "numeric", month: "short" });
-        return <li key={row.id}><PersonRow name={who}>
+        return <li key={row.id}><PersonRow name={who} mark={row.name || row.email ? undefined : <Mail aria-hidden="true" className="size-4" />}>
           {row.againFrom && <span className="ms-auto shrink-0 text-xs text-muted-foreground" data-invite-wait="">{t("againFrom", { date: day(row.againFrom) })}</span>}
           <Badge variant={row.state === "pending" ? "secondary" : "outline"} className={row.againFrom ? "shrink-0" : "ms-auto shrink-0"}>{t(row.state)}</Badge>
           {row.state === "pending" && <DropdownMenu>

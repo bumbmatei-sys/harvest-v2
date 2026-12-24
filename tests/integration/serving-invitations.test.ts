@@ -461,3 +461,36 @@ it("never picks a project's archived team: the next first invitation makes a liv
   const rows = (await f.admin.query("select name, archived from volunteer_roles where tenant_id=$1 and campaign_id=$2 order by name", [tenant, projectId])).rows;
   expect(rows).toEqual([{ name: "New crew", archived: false }, { name: "Old crew", archived: true }]);
 });
+
+it("lets the key that stands for an address go: on accept, with the account, and in the daily clean-up", async () => {
+  const role = await newTeam("Forgetting team");
+  const key = async (id: string) => (await f.admin.query("select repeat_key from volunteer_invitations where id=$1", [id])).rows[0].repeat_key as string | null;
+  const send = (email: string) => inviteToServe(f.db, owner, tenant, { roleId: role, email }, sender);
+  // This file has used up the day's invitations by now.
+  await f.admin.query("delete from rate_limits where key like 'serving-invitation%'");
+  // A yes keeps none, and clears the one an earlier no left.
+  const person = await addUser("serve-forget");
+  const no = await send(person.email);
+  await respondToServing(f.db, person.id, { id: no.id, action: "decline" });
+  expect(await key(no.id)).toEqual(expect.any(String));
+  // Past the wait the same address is invited again, and this time says yes.
+  await waitPassed(no.id);
+  const yes = await send(person.email);
+  await accept(person.id, yes.id);
+  expect(await key(yes.id)).toBeNull();
+  expect(await key(no.id)).toBeNull();
+  // Deleting the account clears the keys of what it was sent: declined here, and a member pick.
+  const leaving = await addUser("serve-forget-gone");
+  const declined = await send(leaving.email);
+  await respondToServing(f.db, leaving.id, { id: declined.id, action: "decline" });
+  expect(await key(declined.id)).toEqual(expect.any(String));
+  await deleteMyAccount(f.db, leaving.id, new Date(), { confirm: "DELETE" }, null);
+  expect(await key(declined.id)).toBeNull();
+  // The clean-up takes a key once the wait is over, and not before.
+  const over = await send("serve-forget-over@example.invalid"), waiting = await send("serve-forget-waiting@example.invalid");
+  await f.admin.query("update volunteer_invitations set expires_at = now() - interval '32 days', status='expired', email=null where id=$1", [over.id]);
+  await f.admin.query("update volunteer_invitations set expires_at = now() - interval '20 days', status='expired', email=null where id=$1", [waiting.id]);
+  await f.workerPool.query("select public.retention_run_rule('serving_invitations')");
+  expect(await key(over.id)).toBeNull();
+  expect(await key(waiting.id)).toEqual(expect.any(String));
+});

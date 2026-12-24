@@ -106,6 +106,12 @@ it("moves a person's link to the survivor when two records are merged", async ()
   expect(await seen("cl-owner")).toContain("person:Synthetic survivor");
   const moved = (await f.admin.query("select contact_id from campaign_links where campaign_id=$1 and contact_id in ($2,$3)", [campaign, source.id, target.id])).rows;
   expect(moved).toEqual([{ contact_id: target.id }]);
+  // Both already linked: the survivor's link takes over the merged one's partner mark.
+  const partner = await add("Synthetic partner duplicate"), kept = await add("Synthetic partner survivor");
+  await link("cl-owner", "person", kept.id);
+  await changeCampaignLink(f.db, "cl-owner", tenant, campaign, { kind: "person", targetId: partner.id, linked: true, partner: true });
+  await mergeContacts(f.db, "cl-owner", tenant, kept.id, { sourceId: partner.id, sourceVersion: partner.version, targetVersion: kept.version });
+  expect((await f.admin.query("select contact_id, partner from campaign_links where campaign_id=$1 and contact_id in ($2,$3)", [campaign, partner.id, kept.id])).rows).toEqual([{ contact_id: kept.id, partner: true }]);
 });
 
 it("reads the links from the person's side, and offers adding only to who may link", async () => {

@@ -91,7 +91,7 @@ export function InvitePanel({ base, ministerId, ministerName, serving }: { base:
       {/* They agreed to talk; a role on a team is a second invitation, which staff sends and they accept. */}
       {latest.status === "accepted" && serving && <Button type="button" className="min-h-11 lg:self-start" data-invite-team="" onClick={() => setTeaming(true)}>{steps("inviteToTeam")}</Button>}
     </Card>}
-    {latest?.againFrom ? <p className="text-sm text-muted-foreground" data-invite-wait="">{t("againFrom", { date: new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(new Date(latest.againFrom)) })}</p>
+    {latest?.againFrom ? <p className="text-sm text-muted-foreground" data-invite-wait="">{t("againFrom", { date: new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "UTC" }).format(new Date(latest.againFrom)) })}</p>
       : latest?.status !== "sent" && <Button type="button" variant={latest ? "outline" : "default"} className="min-h-11 w-full lg:w-auto" onClick={() => { setProblem(""); setReview(false); setOpen(true); }}>
       <Send aria-hidden="true" />{t(latest ? "inviteAgain" : "invite")}</Button>}
     {teaming && latest && serving && <InvitePerson tenantId={serving.tenantId} link={serving.link} inquiryId={latest.id} person={ministerName} pickProject={false} onClose={() => setTeaming(false)} />}

@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
+import { Client } from "pg";
 import { expect as base, test } from "./helpers/test";
 import { signIn } from "./helpers/session";
 import { dir, look, send } from "./helpers/journey";
@@ -25,6 +26,18 @@ for (const width of [390, 1440]) {
     const report = page.locator('[data-settings-screen="ministry/automatic"]').getByRole("switch", { name: "A finished project gets a report draft" });
     await expect(async () => { if (!await report.isChecked()) await report.click(); await expect(report).toBeChecked({ timeout: 3_000 }); }).toPass({ timeout: 90_000 });
     await look(page, "wf08-on", width);
+    // Time passes: switched on some days ago, and the project's last day has gone. Opening the screen makes the draft, once.
+    const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+    await admin.connect();
+    try {
+      await admin.query("update automation_steps set enabled_at = now() - interval '5 days' where tenant_id=$1", [tenant]);
+      await admin.query("update campaigns set start_date = current_date - 3, end_date = current_date - 2 where id=$1", [project]);
+    } finally { await admin.end(); }
+    const drafts = page.getByRole("link", { name: /Report draft made.*Autumn gathering/s });
+    await page.reload();
+    await expect(drafts).toHaveCount(1);
+    await page.reload();
+    await expect(drafts).toHaveCount(1);
     await report.click();
     await expect(report).not.toBeChecked();
     await page.reload();

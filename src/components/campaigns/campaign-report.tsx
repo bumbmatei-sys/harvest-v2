@@ -17,6 +17,7 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useRequest } from "@/hooks/use-request";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import type { CampaignReportView, ReportFile, ReportView } from "@/lib/campaign-report";
+import { reportFileLimit } from "@/lib/campaign-report";
 import { formatCents } from "@/lib/fundraising";
 
 /** The figures of one report version. */
@@ -69,7 +70,7 @@ function EvidencePick({ tenantId, campaignId, files, chosen, disabled, onChange,
   }
   return <div className="space-y-2" data-report-evidence-pick=""><h3 id="report-files" className="text-sm font-medium">{t("evidence")}</h3>
     {files.length > 0 ? <ul className={box} aria-labelledby="report-files">{files.map((file) => { const on = chosen.includes(file.id); return <li key={file.id}>
-      <button type="button" role="checkbox" aria-checked={on} disabled={disabled} onClick={() => onChange(on ? chosen.filter((id) => id !== file.id) : [...chosen, file.id])}
+      <button type="button" role="checkbox" aria-checked={on} disabled={disabled} onClick={() => { if (on) onChange(chosen.filter((id) => id !== file.id)); else if (chosen.length >= reportFileLimit) notify.error(t("filesFull", { count: reportFileLimit })); else onChange([...chosen, file.id]); }}
         className="flex min-h-12 w-full items-center gap-3 text-start text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
         <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /><span className="min-w-0 flex-1 truncate">{file.name}</span>
         <span aria-hidden="true" className={`flex size-5 shrink-0 items-center justify-center rounded-full border ${on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card"}`}>{on && <Check className="size-3.5" />}</span></button></li>; })}</ul>
@@ -96,7 +97,8 @@ export function CampaignReport({ tenantId, campaignId, initial }: { tenantId: st
   async function added(id: string) {
     const result = await request<CampaignReportView>(`/api/workspaces/${tenantId}/campaigns/${campaignId}/report`, { method: "GET" });
     if (!result.ok) { setError(result.error); return; }
-    setView(result.data); setPicked([...chosen, id]);
+    setView(result.data);
+    if (chosen.length >= reportFileLimit) notify.error(t("filesFull", { count: reportFileLimit })); else setPicked([...chosen, id]);
   }
 
   async function act(action: "start" | "revise" | "save" | "submit" | "reopen" | "finish") {
@@ -128,10 +130,10 @@ export function CampaignReport({ tenantId, campaignId, initial }: { tenantId: st
       {open.status === "draft"
         ? <EvidencePick tenantId={tenantId} campaignId={campaignId} files={view.files} chosen={chosen} disabled={busy} onChange={setPicked} onAdded={added} />
         : <Evidence tenantId={tenantId} files={open.evidence} />}
-      {(open.status === "draft" || view.finish) && <div data-density="comfortable"><Button type="button" className="h-12 w-full sm:h-9 sm:w-auto" disabled={busy || (open.status === "draft" && !summary.trim())}
+      {(open.status === "draft" || view.finish) && <div data-density="comfortable"><Button type="button" className="h-12 w-full rounded-full sm:h-9 sm:w-auto" disabled={busy || (open.status === "draft" && !summary.trim())}
         onClick={() => void act(open.status === "draft" ? "submit" : "finish")}>{t(open.status === "draft" ? "submit" : "finish")}</Button></div>}
     </CardContent></Card>}
-    {!open && view.write && !view.finished.length && <Button type="button" className="min-h-11" disabled={busy} onClick={() => void act("start")}>{t("start")}</Button>}
+    {!open && view.write && !view.finished.length && <Button type="button" className="min-h-11 rounded-full" disabled={busy} onClick={() => void act("start")}>{t("start")}</Button>}
     {!open && !view.write && !view.finished.length && <p className="text-sm text-muted-foreground">{t("none")}</p>}
     {view.finished.map((report, index) => <Card key={report.id} className="py-4" data-report-finished={report.version}><CardContent className="space-y-4 px-4 lg:px-6">
       <div className="flex flex-wrap items-center justify-between gap-x-2"><h2 className="text-base font-semibold">{t("version", { version: report.version })}</h2>

@@ -8,7 +8,7 @@ import { readPersonalJson } from "@/server/request-json";
 
 const body = z.discriminatedUnion("action", [
   z.object({ action: z.literal("skip") }).strict(),
-  z.object({ action: z.literal("save"), name: z.string(), locale: z.string().nullable(), cityRegion: z.string().nullable() }).strict(),
+  z.object({ action: z.literal("save"), name: z.string(), locale: z.string().nullable().optional(), cityRegion: z.string().nullable() }).strict(),
 ]);
 export async function POST(request: Request) {
   try {
@@ -19,6 +19,7 @@ export async function POST(request: Request) {
       : await saveOnboarding(getDb(), userId, { name: input.name, locale: input.locale, cityRegion: input.cityRegion });
     const response = NextResponse.json(profile, { headers: { "Cache-Control": "private, no-store" } });
     if (input.action === "save") {
+      // Onboarding no longer asks for a language; one chosen in Settings stays.
       if (profile.locale) response.cookies.set("locale", profile.locale, { path: "/", sameSite: "lax", secure: appOrigin().startsWith("https:"), maxAge: 60 * 60 * 24 * 365 });
       else response.cookies.delete("locale");
     }

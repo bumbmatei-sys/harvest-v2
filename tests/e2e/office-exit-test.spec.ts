@@ -117,13 +117,13 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
         definition.settings.spamCheck = false;
         const saved = await json<{ revision: number }>(owner, "put", formApi, 200, { definition, revision: definition.revision });
         await json(owner, "post", `${formApi}/publication`, 200, { action: "publish", slug, revision: saved.revision });
-        const { proof } = await json<{ proof: string }>(guest, "get", `/f/${slug}`, 200);
+        const { proof } = await json<{ proof: string }>(guest, "get", `/api/f/${slug}`, 200);
         const block = (key: string) => {
           const field = definition.blocks.find((item) => item.mapTo === key || item.type === key);
           expect(field, `form field ${key}`).toBeDefined();
           return field!.id;
         };
-        expect(await json(guest, "post", `/f/${slug}/submit`, 200, {
+        expect(await json(guest, "post", `/api/f/${slug}/submit`, 200, {
           proof, answers: { [block("name")]: guestName, [block("email")]: email, [block("consent")]: "yes" },
         })).toEqual({ accepted: true });
         const people = await json<People>(owner, "get", `${api}/contacts`, 200);

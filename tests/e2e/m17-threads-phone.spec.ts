@@ -76,8 +76,8 @@ test("phone composer threads: add, write and remove posts; own thread per platfo
   expect(Math.round((await add.boundingBox())!.width)).toBe(44);
   await add.click();
   await expect(parts).toHaveCount(2);
-  await expect(parts.nth(0)).toContainText("1/2");
-  await expect(parts.nth(1)).toContainText("2/2");
+  await expect(parts.nth(0)).toContainText("1 of 2");
+  await expect(parts.nth(1)).toContainText("2 of 2");
   await expect(parts.nth(1).getByRole("textbox")).toHaveAttribute("placeholder", "Add to the thread...");
   await expect(parts.nth(1).getByRole("textbox")).toBeFocused();
   await parts.nth(1).getByRole("textbox").fill("Week one: hope.");
@@ -85,18 +85,23 @@ test("phone composer threads: add, write and remove posts; own thread per platfo
   await expect(parts).toHaveCount(3);
   await parts.nth(2).getByRole("textbox").fill("Week two: peace.");
   // Each post counts on its own against the strictest thread platform (X, 280); the footer follows the focused post.
-  await expect(parts.nth(2).getByTestId("phone-thread-count")).toHaveText("16/280");
-  await expect(page.getByTestId("phone-counter")).toHaveText("3 · 16/280");
-  await expect(composer.getByTestId("phone-thread-first-only")).toHaveText("Facebook: first post only");
+  await expect(parts.nth(2).getByTestId("phone-thread-count")).toHaveText("");
+  await parts.nth(2).getByRole("textbox").fill("y".repeat(230));
+  await expect(parts.nth(2).getByTestId("phone-thread-count")).toHaveText("230 of 280");
+  // The post shows its own count, so the toolbar does not repeat it.
+  await expect(page.getByTestId("phone-counter")).toHaveText("");
+  await parts.nth(2).getByRole("textbox").fill("Week two: peace.");
+  await expect(composer.getByTestId("no-threads")).toContainText("Facebook has no threads.");
+  await expect(composer.getByTestId("no-threads").getByRole("radio", { name: "First part only" })).toBeChecked();
   // The dictation button stays at the right of the first post (Eden 12).
   await audit(page, "shared-thread");
 
   // Each post has its drag handle (the reorder itself is covered by the unit test of reorderThreadParts).
-  await expect(composer.getByRole("button", { name: "Move 3/3", exact: true })).toHaveAttribute("aria-roledescription", "sortable");
+  await expect(composer.getByRole("button", { name: "Move 3 of 3", exact: true })).toHaveAttribute("aria-roledescription", "sortable");
   // Remove the middle post: the rest renumber.
-  await composer.getByRole("button", { name: "Remove 2/3", exact: true }).click();
+  await composer.getByRole("button", { name: "Remove 2 of 3", exact: true }).click();
   await expect(parts).toHaveCount(2);
-  await expect(parts.nth(1)).toContainText("2/2");
+  await expect(parts.nth(1)).toContainText("2 of 2");
   await expect(parts.nth(1).getByRole("textbox")).toHaveValue("Week two: peace.");
 
   // ---- Platform tabs (Eden 05, 06): synced shows the shared thread; "Add to thread" gives X its own thread and its chip the dot ---------
@@ -109,7 +114,7 @@ test("phone composer threads: add, write and remove posts; own thread per platfo
   await expect(parts.nth(0)).toContainText("Post 1 of 3 · X");
   await expect(parts.nth(0).getByRole("textbox")).toHaveValue("Advent starts Sunday.");
   await parts.nth(2).getByRole("textbox").fill("Week three: joy. #Advent");
-  await expect(page.getByTestId("phone-sync-line")).toContainText("Own text — edits stay on X");
+  await expect(page.getByTestId("phone-sync-line")).toContainText("Own version for X");
   await expect(chip("twitter")).toHaveAttribute("data-own", "true");
   await expect(chip("twitter").getByTestId("own-text-dot")).toBeVisible();
   await expect(chip("threads")).not.toHaveAttribute("data-own", "true");
@@ -124,7 +129,8 @@ test("phone composer threads: add, write and remove posts; own thread per platfo
 
   // ---- Saved and scheduled through the existing path: the shared thread for Threads, X's own thread for X, the first post for Facebook ---------
   const saved = page.waitForResponse((response) => /\/social\/drafts(\/[^/]+)?$/.test(new URL(response.url()).pathname) && ["POST", "PATCH"].includes(response.request().method()) && response.ok());
-  await composer.getByRole("button", { name: "Save draft" }).click();
+  await composer.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Save draft" }).click();
   const draft = (await (await saved).json()).draft as { id: string; version: number; document: { thread?: string[]; variants: Record<string, { thread?: string[] }> } };
   expect(draft.document.thread).toEqual(["Week two: peace."]);
   expect(draft.document.variants.twitter.thread).toEqual(["Week two: peace.", "Week three: joy. #Advent"]);

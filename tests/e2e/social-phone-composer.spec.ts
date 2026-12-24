@@ -83,18 +83,19 @@ test("phone composer: accounts, tabs, own text, attachments, post settings and s
     await expect(page.getByRole("heading", { name: "Planner", level: 1 })).toHaveCount(0);
     expect(await page.locator("[data-shell-header]").evaluate((node) => (node as HTMLElement).inert)).toBe(true);
     await expect(composer.getByRole("heading", { name: "New post" })).toBeVisible();
-    // Schedule is a 44px icon at the end of the toolbar (founder, 11 Dec); the header keeps close at the left and More at the far right.
-    const toolbar = page.getByTestId("phone-toolbar"), scheduleIcon = toolbar.getByRole("button", { name: "Schedule", exact: true });
-    await expect(scheduleIcon).toBeVisible();
+    // Schedule is the full-width button under the toolbar and the When row (approved drawing, 23 Dec 2026); the header keeps close at the left and More at the far right.
+    const toolbar = page.getByTestId("phone-toolbar"), scheduleButton = composer.getByRole("button", { name: "Schedule", exact: true });
+    await expect(scheduleButton).toBeVisible();
     await expect(composer.locator("header").getByRole("button", { name: "Schedule" })).toHaveCount(0);
-    const [scheduleBox, counterBox, closeBox, moreBox] = [await scheduleIcon.boundingBox(), await page.getByTestId("phone-counter").boundingBox(),
+    const [scheduleBox, toolbarBox, closeBox, moreBox] = [await scheduleButton.boundingBox(), await toolbar.boundingBox(),
       await composer.getByRole("link", { name: "Close" }).boundingBox(), await composer.getByRole("button", { name: "More" }).boundingBox()];
-    expect(Math.round(scheduleBox!.width)).toBe(44);
-    expect(scheduleBox!.x).toBeGreaterThan(counterBox!.x);
+    expect(scheduleBox!.height).toBeGreaterThanOrEqual(44);
+    expect(scheduleBox!.width).toBeGreaterThan(300);
+    expect(scheduleBox!.y).toBeGreaterThan(toolbarBox!.y);
     expect(closeBox!.x).toBeLessThan(40);
     expect(moreBox!.x + moreBox!.width).toBeGreaterThan(390 - 24);
-    await expect(chip("shared")).toHaveAttribute("data-state", "on");
-    await expect(page.getByTestId("phone-author")).toContainText("Choose accounts");
+    await expect(chip("shared")).toHaveAttribute("aria-checked", "true");
+    await expect(page.getByTestId("phone-author")).toHaveAccessibleName(/Choose accounts/);
 
     // ---- Account sheet ----------------------------------------------------------------------------------------------------
     await page.getByTestId("phone-author").click();
@@ -108,12 +109,13 @@ test("phone composer: accounts, tabs, own text, attachments, post settings and s
     await shot("account-sheet", scheme);
     await sheet.getByRole("button", { name: "Done" }).click();
     await expect(sheet).toBeHidden();
-    await expect(page.getByTestId("phone-author")).toContainText("Facebook, Instagram and 2 more");
+    await expect(page.getByTestId("phone-author")).toHaveAccessibleName(/Facebook, Instagram and 2 more/);
     await expect(composer.getByTestId("phone-chip")).toHaveCount(5);
 
     // ---- Shared tab -------------------------------------------------------------------------------------------------------
     await composer.getByLabel("Post text").fill(sunday);
-    await expect(page.getByTestId("phone-counter")).toHaveText(String(sunday.length));
+    // A count shows only near the limit: nothing to say about a short post.
+    await expect(page.getByTestId("phone-counter")).toHaveText("");
     await tapTargets(composer, "shared tab");
     await axe(page, `shared ${scheme}`);
     await shot("shared", scheme);
@@ -121,26 +123,34 @@ test("phone composer: accounts, tabs, own text, attachments, post settings and s
     // ---- Platform tab: customise, then reset to shared -------------------------------------------------------------------------
     await chip("twitter").click();
     await expect(composer).toHaveAttribute("data-tab", "twitter");
-    await expect(page.getByTestId("phone-sync-line")).toContainText("Synced with shared post");
-    await expect(page.getByTestId("phone-card-counter")).toContainText("Synced — follows your main post");
-    await page.getByTestId("phone-sync-line").getByRole("button", { name: "Customize" }).click();
-    await expect(page.getByTestId("phone-sync-line")).toContainText("Own text — edits stay on X");
+    await expect(page.getByTestId("phone-sync-line")).toContainText("Same as the others");
+    await expect(page.getByTestId("phone-card-counter")).toHaveCount(0);
+    await page.getByTestId("phone-sync-line").getByRole("button", { name: "Write its own text" }).click();
+    await expect(page.getByTestId("phone-sync-line")).toContainText("Own version for X");
     await composer.getByRole("textbox", { name: "Text for X" }).fill("Worship Sunday 10am. All welcome.");
-    await expect(page.getByTestId("phone-card-counter")).toContainText("33 / 280");
-    await expect(page.getByTestId("phone-counter")).toContainText("33 / 280");
+    await composer.getByRole("textbox", { name: "Text for X" }).fill("x".repeat(292));
+    await expect(page.getByTestId("phone-card-counter")).toContainText("12 too long");
+    await composer.getByRole("textbox", { name: "Text for X" }).fill("x".repeat(259));
+    await expect(page.getByTestId("phone-card-counter")).toHaveText("259 of 280");
+    await expect(page.getByTestId("phone-counter")).toHaveText("");
+    await composer.getByRole("textbox", { name: "Text for X" }).fill("Worship Sunday 10am. All welcome.");
+    await expect(page.getByTestId("phone-card-counter")).toHaveCount(0);
     await expect(chip("twitter")).toHaveAttribute("data-own", "true");
     await expect(chip("twitter").getByTestId("own-text-dot")).toBeVisible();
-    await expect(page.getByTestId("phone-attach")).toHaveCount(0);
+    // Its own version has the same picture and emoji tools as the shared post.
+    await expect(page.getByTestId("phone-attach")).toHaveCount(1);
     await tapTargets(composer, "platform tab");
     await axe(page, `platform tab ${scheme}`);
     await shot("platform-tab", scheme);
-    await page.getByTestId("phone-sync-line").getByRole("button", { name: "Reset to shared" }).click();
-    await expect(page.getByTestId("phone-sync-line")).toContainText("Synced with shared post");
+    await page.getByTestId("phone-sync-line").getByRole("button", { name: "Use shared text" }).click();
+    await expect(page.getByTestId("phone-sync-line")).toContainText("Same as the others");
     await expect(chip("twitter")).not.toHaveAttribute("data-own", "true");
     await expect(page.getByTestId("phone-synced-text")).toHaveText(sunday);
-    // The desktop's per-platform options stay under "More for X".
-    await composer.getByRole("button", { name: /More for X/ }).click();
-    await expect(composer.getByTestId("destination-card")).toBeVisible();
+    // X has nothing of its own to set, so no card; Facebook has its first comment under "More for Facebook".
+    await expect(composer.getByTestId("destination-card")).toHaveCount(0);
+    await chip("facebook").click();
+    await composer.getByRole("button", { name: /More for Facebook/ }).click();
+    await expect(composer.getByTestId("destination-card").getByRole("textbox", { name: "First comment for Facebook" })).toBeVisible();
     // YouTube needs a title: Required, a counter and a red border until it is filled.
     await chip("youtube").click();
     const title = composer.getByTestId("phone-card-title");
@@ -169,7 +179,9 @@ test("phone composer: accounts, tabs, own text, attachments, post settings and s
     await expect(page.getByTestId("settings-dot")).toHaveCount(1); // the YouTube title counts as a setting
     await page.getByTestId("phone-settings").click();
     const settings = page.getByTestId("phone-post-settings");
-    await expect(settings.getByRole("heading", { name: "Post settings" })).toBeVisible();
+    await expect(settings.getByRole("heading", { name: "Post settings" })).toBeAttached();
+    // The phone shell hides every h1: the line people see is its own.
+    await expect(settings.getByTestId("post-settings-title")).toBeVisible();
     await expect(settings.getByTestId("phone-title-field")).toContainText("YouTube");
     const card = (name: string) => settings.getByTestId("phone-setting").filter({ hasText: name });
     await card("First comment").getByRole("switch").click();
@@ -191,7 +203,7 @@ test("phone composer: accounts, tabs, own text, attachments, post settings and s
     await sheet.locator('[data-testid="phone-account-row"][data-platform="youtube"]').click();
     await sheet.getByRole("button", { name: "Done" }).click();
     await expect(page.getByTestId("blocked-reason")).toHaveCount(0);
-    await page.getByTestId("phone-toolbar").getByRole("button", { name: "Schedule", exact: true }).click();
+    await page.getByTestId("phone-composer").getByRole("button", { name: "Schedule", exact: true }).click();
     const schedule = page.getByTestId("phone-schedule-sheet");
     await expect(schedule.getByRole("heading", { name: "Schedule post" })).toBeVisible();
     await expect(schedule.getByRole("radio", { name: /Next available slot/ })).toHaveAttribute("aria-checked", "true");
@@ -201,13 +213,14 @@ test("phone composer: accounts, tabs, own text, attachments, post settings and s
     await schedule.getByTestId("phone-schedule-menu").click();
     await page.getByRole("menuitem", { name: "Ministry schedule" }).click();
     await expect(schedule.getByTestId("phone-schedule-menu")).toHaveText("Ministry schedule");
-    await expect(schedule.getByTestId("phone-zone-line")).toHaveText("UTC · 3 accounts");
+    // The ministry's zone is this device's zone here, so it is not named.
+    await expect(schedule.getByTestId("phone-zone-line")).toHaveCount(0);
     await expect(schedule.getByRole("button", { name: "Save as draft" })).toBeVisible();
     await expect(schedule.getByRole("button", { name: "Publish now" })).toBeVisible();
     await tapTargets(schedule, "schedule sheet");
     await axe(page, `schedule sheet ${scheme}`);
     await shot("schedule-sheet", scheme);
-    await schedule.getByRole("button", { name: "Confirm schedule" }).click();
+    await schedule.getByRole("button", { name: "Schedule", exact: true }).click();
     await expect(page.getByTestId("composer-notice")).toContainText("Post scheduled.");
     await expect(composer.getByLabel("Post text")).toHaveValue("");
   }
@@ -216,7 +229,7 @@ test("phone composer: accounts, tabs, own text, attachments, post settings and s
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`${base}/compose`);
-  await expect(page.getByRole("heading", { name: "Planner", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "New post", level: 1 })).toBeVisible();
   await expect(page.getByTestId("composer")).toBeVisible();
   await expect(page.getByTestId("phone-composer")).toHaveCount(0);
   expect(await page.locator("[data-shell-header]").evaluate((node) => (node as HTMLElement).inert)).toBe(false);

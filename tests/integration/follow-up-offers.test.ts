@@ -127,9 +127,26 @@ it("lets the newest consent decide: a fresh grant after a withdrawal allows ques
   const made = await ask(c.caseId);
   await ctx.withdrawCrm(c.contactId);
   expect(await status(ask(c.caseId))).toBe(409);
+  // The No was given some minutes ago; the fixture dates a response's consent one minute back.
+  await ctx.f.admin.query("alter table contact_consents disable trigger user");
+  try { await ctx.f.admin.query("update contact_consents set occurred_at = now() - interval '10 minutes' where contact_id = $1 and status = 'withdrawn'", [c.contactId]); }
+  finally { await ctx.f.admin.query("alter table contact_consents enable trigger user"); }
   // A new verified response of the same account, with its own consent, given after the withdrawal.
   const fresh = await claimed("offer-person-6");
   const again = await ask(fresh.caseId);
   expect(again.id).toBe(made.id);
   expect(await myMinistryQuestions(db(), "offer-person-6")).toHaveLength(1);
+});
+
+it("keeps a No against an older yes that is written down afterwards", async () => {
+  const c = await claimed("offer-person-7"), group = await community("Older Answer Fellowship");
+  const ask = (caseId: string) => askFollowUpOffer(db(), "d-owner", ctx.tenantA, caseId, { kind: "community", targetId: group });
+  await ctx.withdrawCrm(c.contactId);
+  // A second record of the same account whose yes was given before the No and recorded after it, as claiming an older form answer does.
+  const older = await claimed("offer-person-7");
+  await ctx.f.admin.query("alter table contact_consents disable trigger user");
+  try { await ctx.f.admin.query("update contact_consents set occurred_at = now() - interval '2 days', recorded_at = clock_timestamp() where contact_id = $1 and status = 'granted'", [older.contactId]); }
+  finally { await ctx.f.admin.query("alter table contact_consents enable trigger user"); }
+  expect((await followUpOffers(db(), "d-owner", ctx.tenantA, older.caseId)).canAsk).toBe(false);
+  expect(await status(ask(older.caseId))).toBe(409);
 });

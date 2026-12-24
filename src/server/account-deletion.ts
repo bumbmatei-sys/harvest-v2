@@ -1,11 +1,13 @@
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
+import { users } from "../db/schema";
 import { message } from "../i18n/messages";
 import { AccessError } from "./permissions";
 import type { OfficeProvider } from "./office-provider/port";
 import { OfficeProviderError, type Credential } from "./office-provider/types";
 import { assertFreshSignIn } from "./platform/staff";
+import { forgetServingKeys } from "./serving";
 import { withUser } from "./tenancy";
 
 /** The word the person types to confirm. The database checks it again. */
@@ -73,7 +75,13 @@ export async function deleteMyAccount(db: Database, userId: string, signedInAt: 
   const blockers = await soleOwnerMinistries(db, userId);
   if (blockers.length) throw soleOwnerConflict(blockers);
   await revokeOfficeConnections(db, userId, office);
-  const result = await withUser(db, userId, async (tx) => (await tx.execute<{ v: Outcome }>(sql`select public.account_delete(${input.data.confirm}) as v`)).rows[0].v);
+  const result = await withUser(db, userId, async (tx) => {
+    // Read before deletion replaces the address.
+    const [account] = await tx.select({ email: users.email }).from(users).where(eq(users.id, userId));
+    const outcome = (await tx.execute<{ v: Outcome }>(sql`select public.account_delete(${input.data.confirm}) as v`)).rows[0].v;
+    if (outcome.outcome === "deleted" && account) await forgetServingKeys(tx, userId, account.email);
+    return outcome;
+  });
   if (result.outcome === "sole_owner") throw soleOwnerConflict(result.ministries);
   if (result.outcome === "invalid") throw new AccessError(400, message("Errors.deleteAccountConfirm"), { code: "CONFIRMATION_REQUIRED" });
   if (result.outcome !== "deleted") throw new AccessError(404, message("Errors.accountNotFound"));

@@ -237,7 +237,6 @@ test("free app: Back from Settings stays in the app, whether it opened as a page
   // A new account is asked a few things first; this one skips them.
   await page.goto("/account/welcome");
   await page.getByRole("button", { name: "Skip" }).click();
-  await page.getByRole("button", { name: "Explore on my own" }).click();
   await expect(page.locator("[data-free-account]").first()).toBeVisible();
   await page.goto("/discover");
   await page.goto("/account/welcome");

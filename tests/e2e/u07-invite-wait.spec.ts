@@ -26,12 +26,12 @@ test("a leader sees from when a declined invitation can be sent again", async ({
   await page.locator('[data-team-row="Welcome team"]').click();
   const sheet = page.locator("[data-team-sheet]");
   const waiting = sheet.locator("[data-team-invitations]");
-  await expect(waiting.locator("[data-invite-wait]")).toHaveText(/^Invite again after \d{1,2} \w{3}|^Invite again after \w{3} \d{1,2}/);
+  await expect(waiting.locator("[data-invite-wait]")).toHaveText(/^You can ask again from \d{1,2} \w{3}|^You can ask again from \w{3} \d{1,2}/);
   await page.screenshot({ path: "audit-shots/u07-invite-wait-390.png" });
   await sheet.locator("[data-team-invite]").click();
   const invite = page.getByRole("dialog", { name: "Invite" });
   await invite.getByLabel("Email").fill(email);
   await invite.getByRole("button", { name: "Invite", exact: true }).click();
-  await expect(page.locator("[data-sonner-toast]").getByText(/Invite again after/)).toBeVisible();
+  await expect(page.locator("[data-sonner-toast]").getByText(/You can ask again from/)).toBeVisible();
   await page.screenshot({ path: "audit-shots/u07-invite-wait-again-390.png" });
 });

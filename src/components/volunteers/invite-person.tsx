@@ -46,7 +46,7 @@ export function InvitePerson({ tenantId, contactId, inquiryId, person, email = "
     const to = first ? { newTeam: { projectId: chosenProject, name: teamName.trim() } } : { roleId: chosenTeam };
     const result = await request(`/api/workspaces/${tenantId}/volunteers/invitations`, { method: "POST", body: { ...to, ...(inquiryId ? { inquiryId } : { email: address.trim() }), slotIds: [] } });
     setBusy(false);
-    if (!result.ok) return setError(result.details?.againFrom ? t("againFrom", { date: format.dateTime(new Date(String(result.details.againFrom)), { day: "numeric", month: "short" }) }) : result.error);
+    if (!result.ok) return setError(result.details?.againFrom ? t("againFrom", { date: format.dateTime(new Date(String(result.details.againFrom)), { day: "numeric", month: "short", timeZone: "UTC" }) }) : result.error);
     setSent(true);
   }
 

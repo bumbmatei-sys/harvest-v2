@@ -23,7 +23,7 @@ for (const width of [390, 1440]) {
     expect((await page.request.post(`/api/workspaces/${tenant}/campaigns/${project}/boards/tasks`, { headers, data: { title: "Book the hall", board: "general" } })).status()).toBe(201);
     await page.goto(`/workspaces/${tenant}/campaigns/${project}`);
     await expect(async () => {
-      await page.locator("[data-project-options]").filter({ visible: true }).click({ timeout: 2_000 });
+      if (!await page.getByRole(width === 390 ? "dialog" : "menu").isVisible()) await page.locator("[data-project-options]").filter({ visible: true }).click({ timeout: 2_000 });
       await expect(page.getByRole(width === 390 ? "dialog" : "menu")).toBeVisible({ timeout: 2_000 });
     }).toPass({ timeout: 60_000 });
     if (width === 390) await page.locator("[data-project-sheet]").getByRole("button", { name: /^Archive project/ }).click();
