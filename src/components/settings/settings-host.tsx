@@ -29,21 +29,27 @@ function sectionUrl(section: string | null) {
 const stackNow = (): string[] | undefined => window.history.state?.[settingsStackKey];
 /** The entries this pop-up pushed, kept too in memory: the router rewrites history.state on some of its own updates. */
 const pushed = { stack: [] as string[] };
-/** Going back over those entries lands a moment later (popstate). An open asked for in between waits for it: written at once, the landing would undo it. */
-const walk = { going: false, then: null as (() => void) | null };
-function landed() {
-  const then = walk.then; walk.going = false; walk.then = null;
-  // After the router has read the same popstate.
-  if (then) setTimeout(then, 0);
+/**
+ * A step back the browser has not made yet. A browser drops an entry written while it is still going back, so what is asked for in between (Settings again,
+ * straight after closing it) is kept here and written when the step lands; only the latest request counts.
+ */
+let travel: { after?: () => void } | null = null;
+function goBack(count: number) {
+  travel = {};
+  const landed = () => { clearTimeout(timer); window.removeEventListener("popstate", landed); const after = travel?.after; travel = null; after?.(); };
+  // Should no popstate come (nothing left to go back to), the request is not held for ever.
+  const timer = setTimeout(landed, 5_000);
+  window.addEventListener("popstate", landed);
+  window.history.go(-count);
 }
 /** Writes `next` into the address, pushing or going back over the pop-up's entries. True when the browser has to travel first (popstate follows). */
 function writeSection(next: string | null, over = false): boolean {
+  if (travel) { travel.after = () => writeSection(next, over); return true; }
   const stack = stackNow() ?? pushed.stack;
   const step = settingsStep(stack, next, window.matchMedia(phoneSettingsQuery).matches, settingsHome);
   if (step.kind === "back") {
     pushed.stack = step.rest;
-    walk.going = true;
-    window.history.go(-step.count - (backLayers().onStaleEntry() ? 1 : 0));
+    goBack(step.count + (backLayers().onStaleEntry() ? 1 : 0));
     return true;
   }
   if (step.kind === "replace") {
@@ -85,7 +91,7 @@ function Host({ shell, returnRef }: { shell: SettingsShell; returnRef: React.Ref
   // The effect runs after every render: another writer can change the address while the rendered search value stays the same.
   const known = useRef(fromUrl), writing = useRef<{ value: string | null } | null>(null), travelling = useRef(false);
   useEffect(() => {
-    const arrived = () => { travelling.current = false; pushed.stack = stackNow() ?? []; landed(); };
+    const arrived = () => { travelling.current = false; pushed.stack = stackNow() ?? []; };
     window.addEventListener("popstate", arrived);
     return () => window.removeEventListener("popstate", arrived);
   }, []);
@@ -135,8 +141,7 @@ export function SettingsProvider({ shell, children }: { shell: SettingsShell; ch
   const open = useCallback<SettingsOpener["open"]>((section, from, over) => {
     returnRef.current = from ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     // A phone without a named section opens on the list; a named one has the list under it.
-    const write = () => { writeSection(section ?? (window.matchMedia(phoneSettingsQuery).matches ? settingsHome : first), over); };
-    if (walk.going) walk.then = write; else write();
+    writeSection(section ?? (window.matchMedia(phoneSettingsQuery).matches ? settingsHome : first), over);
   }, [first]);
   const value = useMemo<SettingsOpener>(() => ({ open }), [open]);
   return <SettingsContext.Provider value={value}>

@@ -174,14 +174,16 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await expect(section(page, "Profile")).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("Escape");
 
-  // ---- The Planner's Social accounts button opens Connections --------------------------------------------------------------------------------
+  // ---- The Planner's ••• > Social accounts opens Connections ------------------------------------------------------------------------------------
   await page.goto(`${base}/social/planner`); await ready(page);
-  await page.getByRole("link", { name: "Social accounts", exact: true }).click();
+  await page.getByTestId("planner-header").getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Social accounts", exact: true }).click();
   await expect(dialog(page)).toBeVisible();
   await expect(page).toHaveURL(/social\/planner\?settings=connections/);
   await sectionReady(page, "Connections");
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toHaveCount(0);
+  await expect(page.getByRole("menu")).toHaveCount(0);
 
   // ---- Public sidebar: Social media, Newsletter, Website and Courses and products groups are live -------------------------------------------------------------------
   if (unifiedNavOn) {
@@ -311,4 +313,32 @@ test("Settings pop-up: Escape then an immediate reopen on a slow renderer opens 
       await expect(page).toHaveURL(/[?&]settings=modules/);
     }
   } finally { await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 }); }
+});
+
+test("Settings pop-up: asked for again while the close is still going back, it opens", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/crm/people`); await ready(page);
+  const settings = async () => {
+    await page.getByRole("button", { name: "Account menu", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
+  };
+  await settings();
+  await expect(dialog(page)).toBeVisible();
+  // A browser can take a while to go back. Here the step back that closes the pop-up lands only after Settings has been asked for again.
+  await page.evaluate(() => {
+    const go = window.history.go.bind(window.history);
+    window.history.go = (delta?: number) => { window.history.go = go; setTimeout(() => go(delta), 3_000); };
+  });
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveCount(0);
+  await settings();
+  await expect(dialog(page)).toBeVisible({ timeout: 10_000 });
+  await expect(page).toHaveURL(/[?&]settings=ministry/);
+  // And Back still closes it, onto the page underneath.
+  await page.goBack();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/crm\/people$/);
 });
