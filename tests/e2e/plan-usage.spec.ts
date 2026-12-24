@@ -55,7 +55,7 @@ test("plan and usage: owner sees usage at warn80 and full, desktop and phone, li
   const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
   const base = `/workspaces/${tenant}`, api = `/api/workspaces/${tenant}`;
 
-  // Usage on Free: 81 of 100 contacts (warn80, amber) and the one community the plan allows (full, red).
+  // Usage on Free: 81 of 100 people (warn80, amber) and the one community the plan allows (full, red).
   for (let n = 0; n < 81; n++) expect((await page.request.post(`${api}/contacts`, { headers, data: { name: `Synthetic person ${n}` } })).status()).toBe(201);
   expect((await page.request.post(`${api}/communities`, { headers, data: { name: "Prayer Circle", slug: "prayer-circle-plan" } })).status()).toBe(201);
   const ben = await person(browser, page, tenant, "Ben Stone", "admin");
@@ -103,7 +103,7 @@ test("plan and usage: owner sees usage at warn80 and full, desktop and phone, li
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Account menu", exact: true }).click();
   await expect(page.locator("[data-plan-usage]")).toContainText("Free plan");
-  await expect(page.locator("[data-plan-usage]")).toContainText("81 of 100 contacts");
+  await expect(page.locator("[data-plan-usage]")).toContainText("81 of 100 people");
   await expect(page.getByRole("menuitem", { name: /^Upgrade/ })).toHaveAttribute("aria-disabled", "true");
   await expect(page.getByRole("menuitem", { name: /^Upgrade/ })).toContainText("Coming soon");
   await page.keyboard.press("Escape");
@@ -145,13 +145,13 @@ test("plan and usage: owner sees usage at warn80 and full, desktop and phone, li
   // Wait for hydration: the create form is a Radix dialog and the fetch observer that shows "Limit reached" installs with the shell.
   await expect(page.locator('[data-slot="sidebar-wrapper"]')).toHaveAttribute("data-hydrated", "true");
   await page.route(`**${api}/contacts`, (route) => route.request().method() === "POST"
-    ? route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "Your ministry's plan allows 100 contacts.", details: { reason: "plan_limit", meter: "contacts", limit: 100 } }) })
+    ? route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "Your ministry’s plan allows 100 people.", details: { reason: "plan_limit", meter: "contacts", limit: 100 } }) })
     : route.continue());
   await page.getByRole("button", { name: "Add person", exact: true }).first().click();
   await page.getByLabel("Full name").fill("Synthetic Limit Person");
   await page.getByRole("button", { name: "Save person", exact: true }).click();
   await expect(limitDialog(page)).toBeVisible();
-  await expect(limitDialog(page)).toContainText("Your ministry's plan allows 100 contacts.");
+  await expect(limitDialog(page)).toContainText("Your ministry’s plan allows 100 people.");
   await expect(limitDialog(page).getByRole("button", { name: "See plans", exact: true })).toBeVisible();
   await expect(page.getByText("Could not save this person. Try again.")).toHaveCount(0);
   await expect(page.locator('input[name="name"]')).toHaveValue("Synthetic Limit Person");
@@ -163,7 +163,7 @@ test("plan and usage: owner sees usage at warn80 and full, desktop and phone, li
   // The same dialog on a phone: full width, 44px actions.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route(`**${api}/contacts`, (route) => route.request().method() === "POST"
-    ? route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "Your ministry's plan allows 100 contacts.", details: { reason: "plan_limit", meter: "contacts", limit: 100 } }) })
+    ? route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "Your ministry’s plan allows 100 people.", details: { reason: "plan_limit", meter: "contacts", limit: 100 } }) })
     : route.continue());
   await page.goto(`${base}/crm/people`);
   await expect(page.locator('[data-slot="sidebar-wrapper"]')).toHaveAttribute("data-hydrated", "true");
@@ -186,7 +186,7 @@ test("plan and usage: owner sees usage at warn80 and full, desktop and phone, li
   await expect(ben.page.locator("[data-plan-panel]")).toHaveCount(0);
   await expect(settings(ben.page).getByRole("button", { name: "Plan and usage", exact: true })).toHaveCount(0);
   await ben.page.route(`**${api}/contacts`, (route) => route.request().method() === "POST"
-    ? route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "Your ministry's plan allows 100 contacts.", details: { reason: "plan_limit", meter: "contacts", limit: 100 } }) })
+    ? route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "Your ministry’s plan allows 100 people.", details: { reason: "plan_limit", meter: "contacts", limit: 100 } }) })
     : route.continue());
   await ben.page.keyboard.press("Escape");
   await ben.page.goto(`${base}/crm/people`);
