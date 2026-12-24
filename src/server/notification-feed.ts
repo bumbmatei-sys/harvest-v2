@@ -56,6 +56,7 @@ export async function ministryFeed(db: Database, user: string, workspace: string
     orNone(async () => { const tasks = await listTaskNotices(db, user, tenant); olderTasks = Math.max(0, tasks.unread - tasks.items.filter((item) => !item.readAt).length); return tasks.items.map((item): FeedItem => {
       const giving = "givingReminder" in item ? item.givingReminder : undefined;
       return { source: giving ? "giving" : "task", id: item.id, kind: giving ? "giving_reminder" : item.kind, subject: giving ? giving.dueOn : item.taskTitle, actorName: item.actorName,
+        automatic: !giving && item.kind === "task_assigned" && item.actorUserId === null,
         createdAt: item.createdAt.toISOString(), unread: !item.readAt, href: giving ? `${root}/giving/recurring` : `${root}/crm/tasks?assignee=me&status=all&task=${item.taskId}` };
     }); }),
     orNone(async () => (await rosterNotices(db, user, tenant)).map((row): FeedItem => ({ source: "roster", id: row.id, kind: row.kind, subject: row.shift ?? row.team, actorName: row.actor,

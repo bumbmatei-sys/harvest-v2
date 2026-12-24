@@ -118,9 +118,10 @@ async function audit(tx: Transaction, tenantId: string, actorId: string, action:
   await tx.insert(auditLogs).values({ tenantId, actorId, action, targetId, metadata });
 }
 /** Only the assignee is ever notified, and never about their own action. */
-async function notifyAssignee(tx: Transaction, tenantId: string, actorId: string, taskId: string, assignee: string | null) {
-  if (!assignee || assignee === actorId) return;
-  await tx.insert(crmNotifications).values({ tenantId, recipientUserId: assignee, actorUserId: actorId, kind: "task_assigned", taskId });
+async function notifyAssignee(tx: Transaction, tenantId: string, actorId: string, taskId: string, assignee: string | null, automatic = false) {
+  if (!assignee || (!automatic && assignee === actorId)) return;
+  // A task an automatic step made was assigned by nobody, so its notice names nobody.
+  await tx.insert(crmNotifications).values({ tenantId, recipientUserId: assignee, actorUserId: automatic ? null : actorId, kind: "task_assigned", taskId });
 }
 
 type TaskRow = typeof crmTasks.$inferSelect;
@@ -151,7 +152,7 @@ export function createTask(db: Database, userId: string, workspace: string, data
 }
 
 /** Called with an authorized tenant transaction and tasks:write permission. `access` is the caller's role token (CRM read decides links). */
-export async function createTaskInTenant(tx: Transaction, userId: string, tenantId: string, input: ReturnType<typeof taskInput.parse>, access?: string) {
+export async function createTaskInTenant(tx: Transaction, userId: string, tenantId: string, input: ReturnType<typeof taskInput.parse>, access?: string, options: { automatic?: boolean } = {}) {
   const relations = { contactId: input.contactId ?? null, companyId: input.companyId ?? null, opportunityId: input.opportunityId ?? null };
   const repeat = input.repeat ?? "none", status = input.status ?? "open", projectId = input.projectId ?? null;
   if (repeat !== "none" && !input.dueAt) throw invalidTask();
@@ -170,7 +171,7 @@ export async function createTaskInTenant(tx: Transaction, userId: string, tenant
   const titles = input.subtasks ?? [];
   if (titles.length) await tx.insert(crmTaskSubtasks).values(titles.map((title, position) => ({ tenantId, taskId: id, title, position })));
   await audit(tx, tenantId, userId, "task.create", task.id, { ...relationMetadata(relations), ...(projectId ? { projectId } : {}) });
-  await notifyAssignee(tx, tenantId, userId, task.id, task.assigneeUserId);
+  await notifyAssignee(tx, tenantId, userId, task.id, task.assigneeUserId, options.automatic);
   await emitCrmEvent(tx, tenantId, "crm.task.created", `crm:task:${task.id}:created`, taskPayload(task, userId, titles.length ? { total: titles.length, done: 0 } : undefined));
   return { id: task.id, version: task.version };
 }

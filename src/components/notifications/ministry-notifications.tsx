@@ -36,7 +36,7 @@ export function useMinistryBell(tenantId: string, open: boolean, onOpenChange: (
   const rows: NotificationRow[] | null = feed.items && feed.items.map((item) => ({
     id: `${item.source}-${item.id}`, createdAt: item.createdAt, unread: item.unread, href: item.href, onOpen: () => feed.read(item), ...look(item), givingDue: item.source === "giving" ? item.subject ?? undefined : undefined,
     title: item.source === "giving" ? t("titles.giving") : item.subject ?? t(`titles.${item.source as "ownership" | "social" | "referral" | "roster"}`),
-    detail: t(`kinds.${item.kind}`, { actor: actor(item), date: item.subject ?? "" }),
+    detail: t(`kinds.${item.automatic ? "task_made" : item.kind}`, { actor: actor(item), date: item.subject ?? "" }),
   }));
   const tools = reminders.data ? <DropdownMenu modal={false}>
     <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11 text-muted-foreground" aria-label={t("settings")} data-notification-settings=""><Ellipsis aria-hidden="true" className="size-5" /></Button></DropdownMenuTrigger>

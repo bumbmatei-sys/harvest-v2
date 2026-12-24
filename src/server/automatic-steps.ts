@@ -119,7 +119,7 @@ async function runOne(db: Database, user: string, tenant: string, step: Automati
       const [found] = await tx.select({ contactId: followUpCases.contactId, assigneeId: followUpCases.assigneeId }).from(followUpCases).where(and(eq(followUpCases.tenantId, tenantId), eq(followUpCases.id, sourceId), notInArray(followUpCases.state, ["closed", "withdrawn"])));
       if (!found) return;
       await once(tx, tenantId, step, sourceId, async () => (await createTaskInTenant(tx, user, tenantId,
-        taskInput.parse({ title: words.followUpTask, contactId: found.contactId, assigneeUserId: found.assigneeId ?? undefined }), access)).id);
+        taskInput.parse({ title: words.followUpTask, contactId: found.contactId, assigneeUserId: found.assigneeId ?? undefined }), access, { automatic: true })).id);
       return;
     }
     const [project] = await tx.select({ name: campaigns.name }).from(campaigns).where(and(eq(campaigns.tenantId, tenantId), eq(campaigns.id, sourceId), isNull(campaigns.archivedAt)));

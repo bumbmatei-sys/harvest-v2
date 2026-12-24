@@ -36,3 +36,24 @@ CREATE POLICY automation_runs_tenant ON public.automation_runs TO harvest_app
 GRANT SELECT, INSERT, UPDATE ON public.automation_steps TO harvest_app;--> statement-breakpoint
 GRANT SELECT, INSERT ON public.automation_runs TO harvest_app;--> statement-breakpoint
 GRANT UPDATE (record_id) ON public.automation_runs TO harvest_app;
+--> statement-breakpoint
+-- The second lock behind the server's check: only an owner's or admin's session reads or writes these rows. A helper with the Settings right does not.
+ALTER POLICY automation_steps_tenant ON public.automation_steps
+  USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND EXISTS (SELECT 1 FROM public.workspace_members m
+    WHERE m.tenant_id = automation_steps.tenant_id AND m.user_id = nullif(current_setting('app.user_id', true), '') AND public.access_role(m.tenant_id, m.user_id, 'owner_admin', m.role_id) IN ('owner', 'admin')))
+  WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND EXISTS (SELECT 1 FROM public.workspace_members m
+    WHERE m.tenant_id = automation_steps.tenant_id AND m.user_id = nullif(current_setting('app.user_id', true), '') AND public.access_role(m.tenant_id, m.user_id, 'owner_admin', m.role_id) IN ('owner', 'admin')));--> statement-breakpoint
+ALTER POLICY automation_runs_tenant ON public.automation_runs
+  USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND EXISTS (SELECT 1 FROM public.workspace_members m
+    WHERE m.tenant_id = automation_runs.tenant_id AND m.user_id = nullif(current_setting('app.user_id', true), '') AND public.access_role(m.tenant_id, m.user_id, 'owner_admin', m.role_id) IN ('owner', 'admin')))
+  WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid AND EXISTS (SELECT 1 FROM public.workspace_members m
+    WHERE m.tenant_id = automation_runs.tenant_id AND m.user_id = nullif(current_setting('app.user_id', true), '') AND public.access_role(m.tenant_id, m.user_id, 'owner_admin', m.role_id) IN ('owner', 'admin')));--> statement-breakpoint
+-- A task a step makes was assigned by nobody: its notice carries no actor, and only an owner's or admin's session may write such a notice.
+DO $$ DECLARE original text; patched text;
+BEGIN
+  original := pg_catalog.pg_get_functiondef('public.guard_crm_notification()'::regprocedure);
+  patched := pg_catalog.replace(original, 'AND NEW.actor_user_id IS DISTINCT FROM',
+    'AND NOT (NEW.kind = ''task_assigned'' AND NEW.actor_user_id IS NULL AND EXISTS (SELECT 1 FROM public.workspace_members w WHERE w.tenant_id = NEW.tenant_id AND w.user_id = nullif(current_setting(''app.user_id'', true), '''') AND public.access_role(w.tenant_id, w.user_id, ''owner_admin'', w.role_id) IN (''owner'', ''admin''))) AND NEW.actor_user_id IS DISTINCT FROM');
+  IF patched = original THEN RAISE EXCEPTION 'missing notification provenance anchor'; END IF;
+  EXECUTE patched;
+END $$;

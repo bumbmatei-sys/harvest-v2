@@ -15451,7 +15451,8 @@
       "sent": "Referral received",
       "accepted": "Referral accepted",
       "declined": "Referral declined",
-      "withdrawn": "Referral withdrawn"
+      "withdrawn": "Referral withdrawn",
+      "task_made": "Made automatically"
     }
   },
   "MinistryHome": {
@@ -15468,7 +15469,8 @@
     "notice": {
       "task_assigned": "Assigned by {actor}",
       "task_due": "Task due",
-      "task_overdue": "Task overdue"
+      "task_overdue": "Task overdue",
+      "task_made": "Made automatically"
     },
     "someone": "Someone",
     "unread": "Unread",
