@@ -49,7 +49,7 @@ export default async function FollowUpPage({ params, searchParams }: { params: P
   const names_ = new Map(members.map((member) => [member.id, member.name]));
   const who = (id: string | null) => id === null ? "" : id === session.user.id ? t("you") : names_.get(id) ?? t("anotherMember");
   // "2 hours ago" today, "Yesterday", then the day: how long someone has been waiting, or since their case last moved.
-  const when = (at: Date) => now - at.getTime() < 24 * 3_600_000 ? format.relativeTime(at, now) : format.dateTime(at, { month: "long", day: "numeric", timeZone });
+  const when = (at: Date) => now - at.getTime() < 60_000 ? t("justNow") : now - at.getTime() < 24 * 3_600_000 ? format.relativeTime(at, now) : format.dateTime(at, { month: "long", day: "numeric", timeZone });
   // "Call, Dec 28": a plain day, so it is printed as that day wherever the reader is.
   const planned = (plan: FollowUpPlanned | undefined) => [plan?.nextAction ? t(`plan.actions.${plan.nextAction}`) : "", plan?.dueOn ? format.dateTime(new Date(`${plan.dueOn}T12:00:00Z`), { month: "short", day: "numeric", timeZone: "UTC" }) : ""].filter(Boolean).join(", ");
   return <FollowUpQueue tenantId={tenantId} manage={manage} query={{ ...query, cursor: listing.cursor }} nextCursor={listing.page.nextCursor} hasCursor={listing.cursor !== undefined}

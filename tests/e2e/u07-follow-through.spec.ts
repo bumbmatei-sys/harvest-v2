@@ -53,7 +53,9 @@ for (const width of [390, 1440]) {
     const plan = page.locator("[data-follow-up-plan]"), openPlan = async () => { if (await plan.count() === 0) await page.locator('[data-case-row="plan"]:visible').click(); await expect(plan).toBeVisible(); };
     await expect(async () => {
       await openPlan();
+      const saving = page.waitForResponse((response) => response.request().method() === "PATCH" && response.url().includes("/followup-cases/"), { timeout: 5_000 });
       await plan.getByLabel("Next action").selectOption("call");
+      expect((await saving).status()).toBe(200);
       await expect(page.locator("[data-follow-up-plan] select")).toHaveValue("call", { timeout: 2_000 });
       await page.reload();
       await openPlan();
@@ -67,6 +69,24 @@ for (const width of [390, 1440]) {
     // Saved: the fields answer again, and nothing runs off the screen.
     await expect(plan.getByRole("button", { name: "Clear" })).toBeEnabled();
     expect(await page.evaluate(() => [...document.querySelectorAll("[data-follow-up-plan] *")].every((element) => element.getBoundingClientRect().right <= window.innerWidth))).toBe(true);
+    // Two quick changes, the page unable to read itself again in between: the second still saves.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => { release = resolve; });
+    await page.route((url) => url.pathname.endsWith(cases[0].id), async (route) => { if (route.request().headers()["rsc"]) await held; await route.continue(); });
+    const save = async (action: string) => {
+      const answered = page.waitForResponse((response) => response.request().method() === "PATCH" && response.url().includes("/followup-cases/"));
+      await plan.getByLabel("Next action").selectOption(action);
+      expect((await answered).status()).toBe(200);
+      await expect(plan.getByLabel("Next action")).toBeEnabled();
+    };
+    await save("meet");
+    await save("call");
+    await expect(plan.getByRole("alert")).toHaveCount(0);
+    release();
+    await page.unrouteAll({ behavior: "wait" });
+    await page.reload();
+    await openPlan();
+    await expect(plan.getByLabel("Next action")).toHaveValue("call");
     await settleForAxe(page);
     await page.screenshot({ path: `${dir}/u07-follow-up-next-${width}.png`, fullPage: true });
     await page.goto(`${root}/connect/follow-up`);

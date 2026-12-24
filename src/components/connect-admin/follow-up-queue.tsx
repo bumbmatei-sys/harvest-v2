@@ -57,7 +57,7 @@ export function FollowUpQueue({ tenantId, rows, views, states, query, nextCursor
     </div>
     <div className="flex flex-wrap items-center gap-2">
       {!campaign && <div className={cn("relative w-64 max-lg:hidden", builderFields)}><Search aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input aria-label={t("searchPeople")} placeholder={t("searchPeople")} value={search} onChange={(event) => setSearch(event.target.value)} className="h-10! ps-9!" /></div>}
+        <Input maxLength={100} aria-label={t("searchPeople")} placeholder={t("searchPeople")} value={search} onChange={(event) => setSearch(event.target.value)} className="h-10! ps-9!" /></div>}
       <div className="min-w-0 flex-1"><ChipRow label={t("filterByState")} labelHidden className="mx-0 px-0" chips={chips} /></div>
     </div>
     {campaign && <p className="text-sm text-muted-foreground">{t("campaignFilter")}</p>}

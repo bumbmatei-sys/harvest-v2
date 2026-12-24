@@ -114,6 +114,8 @@ export function FollowUpCaseView(props: FollowUpCaseViewProps) {
       <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{t(`channels.${item.channel}`)}</span>
         <span className="block truncate text-xs text-muted-foreground">{item.since ? t("sinceDate", { date: item.since }) : t("notAskedYet")}</span></span>
       <Badge className={item.status === "allowed" ? stateBadge("connected").className : "bg-muted text-foreground"}>{t(`permission.${item.status}`)}</Badge></button>; });
+  // A yes recorded without saying how cannot be put under a channel: the computer then says what the phone says.
+  const computerRows = permissions?.some((item) => item.channel === null) ? consentRows : channelRows;
   const problem = error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>;
 
   return <div className={cn("flex flex-col gap-4", hasMain && "max-lg:pb-28")} data-phone-fullscreen="" data-builder-screen="" data-follow-up-case="">
@@ -135,7 +137,7 @@ export function FollowUpCaseView(props: FollowUpCaseViewProps) {
       </div>
       <div className="flex min-w-0 flex-col gap-4 max-lg:hidden">
         <div className={card}>{personRow("", personHref ? t("openPerson") : props.asked)}{assigneeRow}</div>
-        {channelRows && <section aria-label={t("contactedBy")} className="flex flex-col gap-2"><h2 className="px-1 text-sm font-medium text-muted-foreground">{t("contactedBy")}</h2><div className={card}>{channelRows}</div></section>}
+        {computerRows && <section aria-label={t("contactedBy")} className="flex flex-col gap-2"><h2 className="px-1 text-sm font-medium text-muted-foreground">{t("contactedBy")}</h2><div className={card}>{computerRows}</div></section>}
         {(planRow || offerRow) && <div className={card}>{planRow}{offerRow}</div>}
         {closeRow && <div className={card}>{closeRow}</div>}
       </div>

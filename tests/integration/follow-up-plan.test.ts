@@ -37,7 +37,7 @@ describe("the next step of a follow-up case (U07-07)", () => {
     expect(await status(plan("d-member", c.caseId, 1))).toBe(403);
     await transitionFollowUpCase(db(), "d-owner", ctx.tenantA, c.caseId, { to: "awaiting_assignment", version: 1 });
     await assignFollowUpCase(db(), "d-owner", ctx.tenantA, c.caseId, { assigneeId: "d-member", version: 2 });
-    await plan("d-member", c.caseId, 3);
+    expect(await plan("d-member", c.caseId, 3)).toEqual({ dueOn: "2027-01-05", nextAction: "call", version: 4 });
     expect(await planned("d-member", c.caseId)).toEqual({ dueOn: "2027-01-05", nextAction: "call" });
     // State and person stay; the version moves, so someone working from the old one is told it changed.
     expect(await ctx.caseRow(c.caseId)).toMatchObject({ state: "assigned", assignee_id: "d-member", version: 4 });

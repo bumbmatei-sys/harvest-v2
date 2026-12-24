@@ -166,7 +166,9 @@ export async function planFollowUpCase(db: Database, userId: string, workspace: 
   const id = uuidInput.parse(caseId), tenant = uuidInput.parse(workspace), data = followUpPlanInput.parse(input);
   return withTenant(db, userId, tenant, "followup:work", async (tx, tenantId) => {
     await tx.execute(sql`select public.followup_plan_case(${tenantId}::uuid, ${id}::uuid, ${data.dueOn}::date, ${data.nextAction}::text, ${data.version}::integer)`);
-    return { dueOn: data.dueOn, nextAction: data.nextAction };
+    // Saving moves the case's version: the next save from the same screen sends this one.
+    const { rows } = await tx.execute<{ version: number }>(sql`select version from public.followup_cases where tenant_id = ${tenantId}::uuid and id = ${id}::uuid`);
+    return { dueOn: data.dueOn, nextAction: data.nextAction, version: rows[0]!.version };
   }).catch(followUpError);
 }
 
