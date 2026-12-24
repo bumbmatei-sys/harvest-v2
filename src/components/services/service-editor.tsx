@@ -28,7 +28,8 @@ import { fromZonedInput, toZonedInput } from "@/lib/zoned-input";
 import type { ServiceRecord } from "@/server/services";
 import type { ServiceTeam } from "@/lib/service-team";
 import { partLook } from "./part-look";
-import { ServiceTeamSection } from "./service-team";
+import { NoTeams, ServiceTeamSection } from "./service-team";
+import { ShareReach } from "./share-reach";
 import { useServiceTime } from "./service-time";
 
 /** A part as edited: `key` follows it through moves (parts are saved as one list and get new ids each time). */
@@ -67,12 +68,19 @@ export function ServiceEditor({ tenantId, service, roles, team }: { tenantId: st
   const [sharedVersion, setSharedVersion] = useState(service.sharedAt ? service.sharedVersion : null), [current, setCurrent] = useState(service.version), [sharing, setSharing] = useState(false), [told, setTold] = useState("");
   const [editing, setEditing] = useState<{ part: Part; was: Part; fresh: boolean } | null>(null), [details, setDetails] = useState<Omit<Draft, "parts" | "startsAt"> & { starts: string }>({ title: "", arriveMinutes: null, starts: "" }), [panel, setPanel] = useState<"menu" | "details" | "order" | null>(null);
   const [orderName, setOrderName] = useState(""), [confirming, setConfirming] = useState(false);
+  const [reaching, setReaching] = useState(false), [newTeam, setNewTeam] = useState(false);
   const base = `/workspaces/${tenantId}/services`, endpoint = `/api/workspaces/${tenantId}/services/${service.id}`;
 
   const value = stored(draft), dirty = JSON.stringify(value) !== savedText;
   const latest = useRef(value), savedRef = useRef(savedText);
   useEffect(() => { latest.current = value; savedRef.current = savedText; });
-  const store = async (next: typeof value) => {
+  // One save after another, whoever asks: two at once would carry the same version and refuse each other.
+  const queue = useRef<Promise<boolean>>(Promise.resolve(true));
+  const store = (next: typeof value) => {
+    queue.current = queue.current.catch(() => false).then(() => JSON.stringify(next) === savedRef.current ? true : put(next));
+    return queue.current;
+  };
+  const put = async (next: typeof value) => {
     const result = await request<{ version: number }>(endpoint, { method: "PUT", body: { ...next, version: version.current } });
     if (!result.ok) { if (result.status === 409) setConflict(true); setError(result.error); return false; }
     version.current = result.data.version; setCurrent(result.data.version); setTold(""); savedRef.current = JSON.stringify(next); setSavedText(savedRef.current); setError("");
@@ -87,8 +95,19 @@ export function ServiceEditor({ tenantId, service, roles, team }: { tenantId: st
     let cancelled = false;
     void request<{ service: ServiceRecord }>(endpoint, { method: "GET" }).then((result) => {
       if (cancelled || !result.ok || result.data.service.version <= version.current || !untouched.current) return;
-      const now = result.data.service, next: Draft = { title: now.title, startsAt: now.startsAt, arriveMinutes: now.arriveMinutes, parts: now.parts.map((part, index) => ({ ...part, key: `r${index}` })) };
-      version.current = now.version; setCurrent(now.version); setSharedVersion(now.sharedAt ? now.sharedVersion : null); setDraft(next); setSavedText(JSON.stringify(stored(next)));
+      const now = result.data.service;
+      version.current = now.version; setCurrent(now.version); setSharedVersion(now.sharedAt ? now.sharedVersion : null);
+      // A part that is unchanged keeps its key, so a drawer already open on it still finds it.
+      setDraft((old) => {
+        const free = [...old.parts];
+        const parts = now.parts.map((part, index) => {
+          const at = free.findIndex((other) => JSON.stringify(stored({ ...old, parts: [other] }).parts[0]) === JSON.stringify(part));
+          return { ...part, key: at >= 0 ? free.splice(at, 1)[0]!.key : `r${index}` };
+        });
+        const next = { title: now.title, startsAt: now.startsAt, arriveMinutes: now.arriveMinutes, parts };
+        setSavedText(JSON.stringify(stored(next)));
+        return next;
+      });
     });
     return () => { cancelled = true; };
     // Once, as the editor opens.
@@ -138,18 +157,29 @@ export function ServiceEditor({ tenantId, service, roles, team }: { tenantId: st
     setPanel(null); notify.success(t("orderSaved"));
   }
   async function share() {
-    setSharing(true); setError("");
+    setReaching(false); setSharing(true); setError("");
     if (!(await saveNow())) { setSharing(false); return; }
-    const result = await request<{ notified: number; others: string[] }>(`${endpoint}/share`, { method: "POST", body: { version: version.current } });
+    // What was sent, not what is saved by the time the answer comes: a change made meanwhile is still to be shared.
+    const sent = version.current;
+    const result = await request<{ notified: number; others: string[] }>(`${endpoint}/share`, { method: "POST", body: { version: sent } });
     setSharing(false);
     if (!result.ok) { setError(result.error); return; }
-    setSharedVersion(version.current);
+    setSharedVersion(sent);
     setTold([t("notified", { count: result.data.notified }), result.data.others.length ? t("seesUnderServing", { names: result.data.others.join(", "), count: result.data.others.length }) : ""].filter(Boolean).join(" "));
   }
-  function openDetails() { setDetails({ title: draft.title, arriveMinutes: draft.arriveMinutes, starts: toZonedInput(draft.startsAt, time.zone) }); setPanel("details"); }
-  const detailsDirty = panel === "details" && (details.title !== draft.title || details.arriveMinutes !== draft.arriveMinutes || details.starts !== toZonedInput(draft.startsAt, time.zone));
+  /** The drawer that says who hears of it, read after what is on the screen is stored. */
+  async function openShare() {
+    setError("");
+    if (!(await saveNow())) return;
+    router.refresh(); setReaching(true);
+  }
+  const [opened, setOpened] = useState(details);
+  function openDetails() { const now = { title: draft.title, arriveMinutes: draft.arriveMinutes, starts: toZonedInput(draft.startsAt, time.zone) }; setOpened(now); setDetails(now); setPanel("details"); }
+  const detailsDirty = panel === "details" && JSON.stringify(details) !== JSON.stringify(opened);
   function keepDetails() {
-    set({ title: details.title, arriveMinutes: details.arriveMinutes, startsAt: (details.starts !== toZonedInput(draft.startsAt, time.zone) && fromZonedInput(details.starts, time.zone)) || draft.startsAt });
+    // Only what was changed here: a newer name or time read since the drawer opened stays.
+    const was = opened, starts = details.starts !== was.starts ? fromZonedInput(details.starts, time.zone) : null;
+    set({ ...(details.title !== was.title ? { title: details.title } : {}), ...(details.arriveMinutes !== was.arriveMinutes ? { arriveMinutes: details.arriveMinutes } : {}), ...(starts ? { startsAt: starts } : {}) });
     setPanel(null);
   }
   async function destroy() {
@@ -163,7 +193,7 @@ export function ServiceEditor({ tenantId, service, roles, team }: { tenantId: st
   const date = <span className={cn("shrink-0", savedNote && "after:ms-1.5 after:content-['·']")}>{time.day(draft.startsAt, { day: "numeric", month: "long" })}</span>;
   const more = <PhoneRoundButton label={t("more")} onClick={() => setPanel("menu")} data-service-menu=""><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton>;
   const upToDate = sharedVersion === current && !dirty;
-  const shareButton = (className: string) => <Button type="button" data-round="" className={className} disabled={sharing || upToDate || conflict} onClick={() => void share()} data-service-share="">
+  const shareButton = (className: string) => <Button type="button" data-round="" className={className} disabled={sharing || upToDate || conflict} onClick={() => void openShare()} data-service-share="">
     {upToDate ? <><Check aria-hidden="true" />{t("shared")}</> : <><Send aria-hidden="true" />{t(sharedVersion === null ? "share" : "shareChanges")}</>}</Button>;
   const addButton = <button type="button" onClick={add} disabled={draft.parts.length >= 100} data-service-add="" className="flex min-h-13 w-full items-center gap-3 border-t border-[var(--hv-row-line)] px-4 text-start text-sm font-semibold text-[var(--hv-blue)] outline-none first:border-t-0 focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 disabled:opacity-45 dark:text-[color-mix(in_srgb,var(--hv-blue)_55%,var(--foreground))]"><Plus aria-hidden="true" className="size-5" />{t("addPart")}</button>;
 
@@ -189,10 +219,20 @@ export function ServiceEditor({ tenantId, service, roles, team }: { tenantId: st
     </div>
     </div>
     <ServiceTeamSection tenantId={tenantId} serviceId={service.id} title={draft.title} team={team} onBeforeChange={saveNow}
+      newTeam={newTeam} onNewTeam={setNewTeam}
       times={{ startsAt: new Date(Date.parse(draft.startsAt) - (draft.arriveMinutes ?? 0) * 60_000).toISOString(), endsAt: new Date(Math.max(new Date(ends).getTime(), Date.parse(draft.startsAt) + 15 * 60_000)).toISOString() }} />
     </div>
 
     <div className="fixed inset-x-0 bottom-0 z-20 border-t border-[var(--hv-row-line)] bg-background px-4 pt-3 pb-[calc(16px+env(safe-area-inset-bottom))] lg:hidden">{shareButton(builderMainButton)}</div>
+
+    <PhoneSheet open={reaching} onOpenChange={setReaching}>
+      {reaching && <PhoneSheetContent fit title={t("share")} closeLabel={common("phoneBack")} className="max-h-[94dvh] overflow-y-auto" data-service-share-drawer="">
+        {team.teams.length > 0 || team.slots.length > 0
+          ? <><ShareReach reach={team.reach} />
+            <Button type="button" data-round="" className={builderMainButton} disabled={sharing} onClick={() => void share()} data-service-share-confirm=""><Send aria-hidden="true" />{t(sharedVersion === null ? "share" : "shareChanges")}</Button></>
+          : <NoTeams onNewTeam={() => { setReaching(false); setNewTeam(true); }} />}
+      </PhoneSheetContent>}
+    </PhoneSheet>
 
     <PhoneSheet open={Boolean(editing)} onOpenChange={(open) => { if (!open) setEditing(null); }}>
       {editing && <PhoneSheetContent fit title={editing.fresh ? t("addPart") : t("editPart")} closeLabel={common("phoneBack")} className="max-h-[94dvh] overflow-y-auto" data-service-part-drawer="" dirty={JSON.stringify(editing.part) !== JSON.stringify(editing.was)}>

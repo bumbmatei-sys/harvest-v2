@@ -5,6 +5,8 @@ export type ServiceTeam = {
   slots: { id: string; roleId: string; role: string; title: string; startsAt: string; endsAt: string; needed: number;
     /** `asked` and `confirmed` are people who can answer; `listed` is someone with no account; `cannot` has asked not to serve. */
     people: { assignmentId: string; key: string; name: string; state: "asked" | "confirmed" | "cannot" | "listed" }[] }[];
+  /** Who Share with the team would reach, the planner left out: a notice, only under Serving, or not at all (no account). */
+  reach: { notice: string[]; serving: string[]; none: string[] };
 };
 
 type Roster = {
@@ -15,7 +17,7 @@ type Roster = {
   volunteers?: { id: string; roleId: string; userId: string | null; contactId: string | null; invited: boolean; startDate: string; endDate: string | null; displayName: string | null }[];
 };
 
-export function serviceTeam(roster: Roster, serviceId: string, date: string): ServiceTeam {
+export function serviceTeam(roster: Roster, serviceId: string, date: string, me: string, members: readonly string[]): ServiceTeam {
   const current = (roster.volunteers ?? []).filter((person) => person.startDate <= date && (!person.endDate || person.endDate >= date));
   // A member is asked by their account; anyone else by their record on the team.
   const key = (person: { id: string; userId: string | null; invited: boolean }) => person.userId && !person.invited ? `u:${person.userId}` : `v:${person.id}`;
@@ -30,5 +32,14 @@ export function serviceTeam(roster: Roster, serviceId: string, date: string): Se
       return { assignmentId: item.id, key: item.userId ? `u:${item.userId}` : `v:${item.volunteerId}`, name: item.displayName ?? "",
         state: cannot ? "cannot" as const : item.confirmedAt ? "confirmed" as const : account ? "asked" as const : "listed" as const };
     }) }));
-  return { teams, slots };
+  const reach: ServiceTeam["reach"] = { notice: [], serving: [], none: [] }, seen = new Set<string>();
+  for (const item of roster.assignments.filter((one) => slots.some((slot) => slot.id === one.slotId))) {
+    const record = (roster.volunteers ?? []).find((person) => person.id === item.volunteerId);
+    const account = item.userId ?? (record?.invited ? record.userId : null), who = account ?? record?.contactId ?? item.id;
+    if (account === me || seen.has(who)) continue;
+    seen.add(who);
+    reach[!account ? "none" : members.includes(account) ? "notice" : "serving"].push(item.displayName ?? "");
+  }
+  for (const names of Object.values(reach)) names.sort((a, b) => a.localeCompare(b));
+  return { teams, slots, reach };
 }

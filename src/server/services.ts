@@ -3,7 +3,7 @@ import "server-only";
 import { and, asc, count, desc, eq, gte, inArray, isNull, lt, or, sql, sum } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, serviceOrders, serviceParts, services, volunteerAssignments, volunteerRoles, volunteerSlots, workspaces } from "../db/schema";
+import { auditLogs, serviceOrders, serviceParts, services, volunteerAssignments, volunteerRoles, volunteerSlots, workspaceMembers, workspaces } from "../db/schema";
 import { message } from "../i18n/messages";
 import { newOrderInput, newServiceInput, partInput, serviceInput, type ServicePart } from "../lib/service-order";
 import { AccessError } from "./permissions";
@@ -12,13 +12,9 @@ import { withTenant } from "./tenancy";
 const uuid = z.uuid();
 const missing = () => new AccessError(404, message("Errors.fileNotFound"));
 const conflict = () => new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"));
-/** Planning is for whoever manages volunteers: the permission, then the database's own owner-or-admin row rule. */
+/** Planning is for whoever manages volunteers, a collaborator with that grant included; the database's own row rule (volunteer_role) asks the same. */
 const planning = <T>(db: Database, user: string, tenant: string, run: (tx: Transaction, tenantId: string) => Promise<T>) =>
-  withTenant(db, user, uuid.parse(tenant), "volunteers:manage", async (tx, tenantId, role) => {
-    // A collaborator's volunteer grant does not reach these tables, so it does not open the page either.
-    if (role !== "owner" && role !== "admin") throw new AccessError(403, message("Errors.workspaceAccessDenied"));
-    return run(tx, tenantId);
-  });
+  withTenant(db, user, uuid.parse(tenant), "volunteers:manage", (tx, tenantId) => run(tx, tenantId));
 
 const columns = { id: services.id, title: services.title, startsAt: services.startsAt, arriveMinutes: services.arriveMinutes, version: services.version, sharedAt: services.sharedAt, sharedVersion: services.sharedVersion };
 /** A service stays "coming" until a day after it starts. */
@@ -62,7 +58,12 @@ export function getService(db: Database, user: string, tenant: string, id: strin
     const used = record.parts.map((part) => part.roleId).filter((role): role is string => role !== null);
     const roles = await tx.select({ id: volunteerRoles.id, name: volunteerRoles.name, archived: volunteerRoles.archived }).from(volunteerRoles)
       .where(and(eq(volunteerRoles.tenantId, tenantId), sql`${volunteerRoles.campaignId} is null`, used.length ? or(eq(volunteerRoles.archived, false), inArray(volunteerRoles.id, used)) : eq(volunteerRoles.archived, false))).orderBy(asc(volunteerRoles.name));
-    return { service: record, roles };
+    // Which of the accounts on the team are members here: they get a notice on sharing, others see it under Serving.
+    const members = (await tx.selectDistinct({ userId: workspaceMembers.userId }).from(volunteerAssignments)
+      .innerJoin(volunteerSlots, and(eq(volunteerSlots.tenantId, volunteerAssignments.tenantId), eq(volunteerSlots.id, volunteerAssignments.slotId)))
+      .innerJoin(workspaceMembers, and(eq(workspaceMembers.tenantId, volunteerAssignments.tenantId), eq(workspaceMembers.userId, volunteerAssignments.userId)))
+      .where(and(eq(volunteerSlots.tenantId, tenantId), eq(volunteerSlots.serviceId, record.id)))).map((row) => row.userId);
+    return { service: record, roles, members };
   });
 }
 
@@ -101,7 +102,7 @@ export function teamTimes(startsAt: Date, arriveMinutes: number | null, minutes:
 }
 
 /** A service's shifts follow its name and time in the same transaction, and the people on them are told. */
-async function moveTeam(tx: Transaction, tenantId: string, serviceId: string, service: { title: string; startsAt: Date; arriveMinutes: number | null }, minutes: number) {
+async function moveTeam(tx: Transaction, tenantId: string, serviceId: string, service: { title: string; startsAt: Date; arriveMinutes: number | null }, minutes: number, announce = true) {
   const slots = await tx.select().from(volunteerSlots).where(and(eq(volunteerSlots.tenantId, tenantId), eq(volunteerSlots.serviceId, serviceId)));
   if (!slots.length) return;
   const times = teamTimes(service.startsAt, service.arriveMinutes, minutes);
@@ -112,7 +113,7 @@ async function moveTeam(tx: Transaction, tenantId: string, serviceId: string, se
     const moved = slot.startsAt.getTime() !== times.startsAt.getTime() || slot.title !== service.title;
     if (!moved && slot.endsAt.getTime() === times.endsAt.getTime()) continue;
     await tx.update(volunteerSlots).set({ title: service.title, ...times, serviceDate }).where(and(eq(volunteerSlots.tenantId, tenantId), eq(volunteerSlots.id, slot.id)));
-    if (moved) await tx.execute(sql`select public.volunteer_change(${tenantId}::uuid, 'announce', ${slot.id}::uuid, null, null, null)`);
+    if (moved && announce) await tx.execute(sql`select public.volunteer_change(${tenantId}::uuid, 'announce', ${slot.id}::uuid, null, null, null)`);
   }
 }
 
@@ -122,7 +123,7 @@ export function saveService(db: Database, user: string, tenant: string, id: stri
     const input = serviceInput.parse(raw), serviceId = uuid.parse(id);
     // The same lock as the roster's own changes, taken first so the two can't wait on each other.
     await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended('volunteer:' || ${tenantId}, 0))`);
-    const [current] = await tx.select({ version: services.version }).from(services).where(and(eq(services.tenantId, tenantId), eq(services.id, serviceId), isNull(services.archivedAt))).for("update");
+    const [current] = await tx.select({ version: services.version, sharedAt: services.sharedAt }).from(services).where(and(eq(services.tenantId, tenantId), eq(services.id, serviceId), isNull(services.archivedAt))).for("update");
     if (!current) throw missing();
     if (current.version !== input.version) throw conflict();
     await checkRoles(tx, tenantId, input.parts);
@@ -130,7 +131,8 @@ export function saveService(db: Database, user: string, tenant: string, id: stri
       .where(and(eq(services.tenantId, tenantId), eq(services.id, serviceId)));
     await tx.delete(serviceParts).where(and(eq(serviceParts.tenantId, tenantId), eq(serviceParts.serviceId, serviceId)));
     await writeParts(tx, tenantId, serviceId, input.parts);
-    await moveTeam(tx, tenantId, serviceId, { title: input.title, startsAt: new Date(input.startsAt), arriveMinutes: input.arriveMinutes }, input.parts.reduce((total, part) => total + part.minutes, 0));
+    // Before the first Share the people asked need the right name and time at once; afterwards a change is a draft until "Share changes".
+    if (!current.sharedAt) await moveTeam(tx, tenantId, serviceId, { title: input.title, startsAt: new Date(input.startsAt), arriveMinutes: input.arriveMinutes }, input.parts.reduce((total, part) => total + part.minutes, 0));
     return { version: input.version + 1 };
   });
 }
@@ -178,6 +180,9 @@ export function shareService(db: Database, user: string, tenant: string, id: str
     const { rows: [row] } = await tx.execute<{ result: ShareResult & { outcome: string } }>(sql`select public.service_share(${tenantId}::uuid, ${serviceId}::uuid, ${version}::integer) as result`);
     if (row!.result.outcome === "conflict") throw conflict();
     if (row!.result.outcome !== "ok") throw missing();
+    // The shifts follow what was just shared; the share's own notice is the one that tells.
+    const shared = await read(tx, tenantId, serviceId);
+    await moveTeam(tx, tenantId, serviceId, { title: shared.title, startsAt: new Date(shared.startsAt), arriveMinutes: shared.arriveMinutes }, shared.parts.reduce((total, part) => total + part.minutes, 0), false);
     return { notified: row!.result.notified, others: row!.result.others };
   });
 }

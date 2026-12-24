@@ -1,14 +1,15 @@
-import { and, asc, desc, eq, getTableColumns, gt, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, gt, gte, inArray, isNull, lte, or, sql, sum } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import {
   contacts, crmNotifications, volunteerAssignments, volunteerAvailability, volunteerRequests, volunteerRoles, volunteerSlots, volunteers,
-  users, workspaceMembers, workspaces, services } from "../db/schema";
+  users, workspaceMembers, workspaces, services, serviceSharedParts } from "../db/schema";
 import { message } from "../i18n/messages";
 import { departmentKeys } from "../lib/campaign-wizard";
 import { audit, changedFields } from "./audit";
 import { pgCode } from "./contacts";
 import { AccessError, can, type Permission } from "./permissions";
+import { teamTimes } from "./services";
 import { withTenant } from "./tenancy";
 
 const uuid = z.uuid();
@@ -38,6 +39,8 @@ const commandInput = z.discriminatedUnion("action", [
   z.strictObject({ action: z.literal("assign"), slotId: uuid, userId: userId.optional(), volunteerId: uuid.optional() })
     .refine(p => Boolean(p.userId) !== Boolean(p.volunteerId)),
   z.strictObject({ action: z.literal("remove"), slotId: uuid, assignmentId: uuid }),
+  // How many a service's shift needs, and nothing else: its name and time belong to the service.
+  z.strictObject({ action: z.literal("places"), slotId: uuid, needed: z.number().int().min(1).max(500) }),
   // Founder decision 22 Dec 2026: no self sign-up and no open swaps; "I can't serve" is a request to the leader.
   z.strictObject({ action: z.literal("decline"), slotId: uuid }),
   z.strictObject({ action: z.enum(["approve", "reject", "withdraw"]), requestId: uuid }),
@@ -71,6 +74,15 @@ async function checkPerson(tx: Transaction, tenant: string, who: { userId?: stri
   }
 }
 
+async function sharedShift(tx: Transaction, tenant: string, serviceId: string) {
+  const [service] = await tx.select({ title: services.sharedTitle, startsAt: services.sharedStartsAt, arriveMinutes: services.sharedArriveMinutes }).from(services)
+    .where(and(eq(services.tenantId, tenant), eq(services.id, serviceId)));
+  if (!service?.title || !service.startsAt) return null;
+  const [parts] = await tx.select({ minutes: sum(serviceSharedParts.minutes) }).from(serviceSharedParts)
+    .where(and(eq(serviceSharedParts.tenantId, tenant), eq(serviceSharedParts.serviceId, serviceId)));
+  return { title: service.title, ...teamTimes(service.startsAt, service.arriveMinutes, Number(parts?.minutes ?? 0)) };
+}
+
 async function zoneOf(tx: Transaction, tenant: string) {
   const [workspace] = await tx.select({ zone: workspaces.timeZone }).from(workspaces).where(eq(workspaces.tenantId, tenant));
   return workspace.zone;
@@ -102,6 +114,8 @@ export function getVolunteerRoster(db: Database, actor: string, tenant: string, 
     const roles = await tx.select().from(volunteerRoles).where(eq(volunteerRoles.tenantId, scope)).orderBy(asc(volunteerRoles.name));
     const slots = await tx.select().from(volunteerSlots).where(and(
       eq(volunteerSlots.tenantId, scope), gte(volunteerSlots.serviceDate, from), lte(volunteerSlots.serviceDate, to),
+      // An empty shift of a deleted service is not on the schedule.
+      or(isNull(volunteerSlots.serviceId), sql`not public.service_gone(${volunteerSlots.tenantId}, ${volunteerSlots.serviceId})`),
     )).orderBy(asc(volunteerSlots.startsAt), asc(volunteerSlots.id));
     const counts = slots.length ? (await apply(tx, scope, "counts")).counts ?? {} : {};
     const ids = slots.map(slot => slot.id);
@@ -228,6 +242,16 @@ export function changeVolunteerRoster(db: Database, actor: string, tenant: strin
       }
       return saved;
     }
+    if (action === "places") {
+      const { slotId, needed } = input;
+      const key = and(eq(volunteerSlots.tenantId, scope), eq(volunteerSlots.id, slotId), sql`${volunteerSlots.serviceId} is not null`);
+      const [before] = await tx.select({ id: volunteerSlots.id }).from(volunteerSlots).where(key);
+      if (!before) throw notFound();
+      if (needed < ((await apply(tx, scope, "counts")).counts?.[slotId] ?? 0)) throw conflict("full");
+      await tx.update(volunteerSlots).set({ needed }).where(key);
+      await record(slotId, ["needed"]);
+      return { id: slotId };
+    }
     if (action === "slot") {
       const { id, eventId, serviceId, roleId, title, needed, open } = input;
       const [active] = await tx.select().from(volunteerRoles).where(and(eq(volunteerRoles.tenantId, scope), eq(volunteerRoles.id, roleId), eq(volunteerRoles.archived, false)));
@@ -245,6 +269,9 @@ export function changeVolunteerRoster(db: Database, actor: string, tenant: strin
       const serviceDate = dayIn(await zoneOf(tx, scope), startsAt);
       const data = { roleId, eventId, title, needed, open, startsAt, endsAt, serviceDate };
       if (!id) {
+        // A shared service's new name or time is a draft until it is shared again, so a new shift takes what the team sees.
+        const shared = serviceId ? await sharedShift(tx, scope, serviceId) : null;
+        if (shared) Object.assign(data, shared, { serviceDate: dayIn(await zoneOf(tx, scope), shared.startsAt) });
         const [saved] = await tx.insert(volunteerSlots).values({ tenantId: scope, ...data, serviceId }).returning();
         await record(saved.id, changedFields(data));
         return saved;

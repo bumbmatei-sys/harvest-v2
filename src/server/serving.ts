@@ -167,7 +167,7 @@ export type ServingShift = { slotId: string; title: string; startsAt: string; en
 export type ServingMine = {
   invitations: { id: string; ministryId: string; ministryName: string; timeZone: string; team: string; invitedBy: string; expiresAt: string; shifts: ServingShift[] }[];
   ministries: { ministryId: string; ministryName: string; timeZone: string; member: boolean; teams: { roleId: string; name: string }[];
-    shifts: (ServingShift & { assignmentId: string; roleId: string; team: string; declineRequested: boolean; confirmed: boolean; timeChanged: boolean; serviceId: string | null })[]; unavailable: string[] }[];
+    shifts: (ServingShift & { assignmentId: string; roleId: string; team: string; declineRequested: boolean; confirmed: boolean; timeChanged: boolean; newDate: boolean; serviceId: string | null })[]; unavailable: string[] }[];
 };
 
 /** The signed-in person's own serving in every ministry, and the invitations waiting for their verified address. */
@@ -195,6 +195,9 @@ export async function changeOwnServing(db: Database, userId: string, raw: unknow
 
 export type VolunteerService = { title: string; startsAt: string; arriveMinutes: number | null; timeZone: string;
   parts: { kind: "song" | "reading" | "message" | "prayer" | "other"; title: string; minutes: number; who: string; songKey: string | null; note: string; mine: boolean }[];
+  /** The reader's own coming shifts in this service, to answer here. */
+  shifts: { slotId: string; confirmed: boolean; timeChanged: boolean; newDate: boolean; declineRequested: boolean }[];
+  /** Who else serves in it. */
   teams: { team: string; mine: boolean; names: string[]; count: number }[] };
 /** One shared service, for someone on its team: everyone else gets the same neutral answer as for one that does not exist. */
 export async function serviceForVolunteer(db: Database, userId: string, ministryId: string, serviceId: string): Promise<VolunteerService> {

@@ -29,7 +29,7 @@ export default async function MyServing() {
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "library", page: "serving", signedIn: true, name: session.user.name, returnTo: "/account/serving", create, title: (await getTranslations("MyServing"))("title") };
   const brand = (await getTranslations("Invitations"))("personalBrand");
   const rows = shifts.map((shift) => { const answer = answers.get(shift.slotId); return { ...shift, startsAt: shift.startsAt.toISOString(), endsAt: shift.endsAt.toISOString(),
-    serviceId: answer?.serviceId ?? null, confirmed: answer?.confirmed ?? false, timeChanged: answer?.timeChanged ?? false }; });
+    serviceId: answer?.serviceId ?? null, confirmed: answer?.confirmed ?? false, timeChanged: answer?.timeChanged ?? false, newDate: answer?.newDate ?? false }; });
   return <DiscoverFrame signedIn tab="serving" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={freePhoneHeaderClass(phone.unified)}
     mainClassName={`pt-4 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>

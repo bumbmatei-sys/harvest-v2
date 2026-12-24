@@ -18745,8 +18745,10 @@
     "removeDate": "Remove {day}",
     "blockTitle": "Stop invitations from {ministry}?",
     "beThere": "I'll be there",
+    "cantMakeIt": "I can't",
     "coming": "You're coming",
     "timeChanged": "Time changed",
+    "newDate": "New date",
     "order": "Order of service",
     "yourParts": "Your parts",
     "allParts": "Everything",
@@ -18754,7 +18756,8 @@
     "arriveAt": "Arrive by {time}",
     "others": "{count, plural, one {# other} other {# others}}",
     "inKey": "in {key}",
-    "minutes": "{count} min"
+    "minutes": "{count} min",
+    "change": "Change"
   },
   "Accessibility": {
     "step_free": "Step-free entrance",
@@ -18832,7 +18835,7 @@
     "reload": "Load their version",
     "teamTitle": "Team",
     "addTeam": "Add a team",
-    "noTeams": "Make a team under Volunteers first.",
+    "noTeams": "No teams yet.",
     "askSomeone": "Ask someone",
     "filled": "{filled} of {needed}",
     "asked": "Asked",
@@ -18856,6 +18859,11 @@
     "shareChanges": "Share changes",
     "shared": "Shared",
     "notified": "{count, plural, =0 {Shared.} one {Notified 1.} other {Notified #.}}",
-    "seesUnderServing": "{names} {count, plural, one {sees} other {see}} it under Serving."
+    "seesUnderServing": "{names} {count, plural, one {sees} other {see}} it under Serving.",
+    "newTeam": "New team",
+    "reachNotice": "Get a notice",
+    "reachServing": "See it under Serving",
+    "reachNone": "Can't see it (no account)",
+    "reachNobody": "Nobody has been asked yet."
   }
 }

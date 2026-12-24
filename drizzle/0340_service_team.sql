@@ -1,5 +1,6 @@
 -- Service planning part B (U03-15). A service with a team is archived, not deleted: its shifts, their notices and requests point at it.
--- Who may plan is asked through public.volunteer_role, which asks public.access_role; the role_id below is a volunteer team, not a member's role.
+-- Who may plan is asked through public.volunteer_role, which asks public.access_role for the volunteers area (owners, admins, a collaborator with Volunteers = manage);
+-- role_id below is a volunteer team, not a member's role.
 -- Sharing copies what the team may see into rows of its own (no person's id: names are read when shown), so later edits stay drafts until shared again.
 ALTER TABLE "services" ADD COLUMN "archived_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE "services" ADD COLUMN "shared_title" text;--> statement-breakpoint
@@ -20,7 +21,7 @@ CREATE TABLE "service_shared_parts" (
 );--> statement-breakpoint
 ALTER TABLE "service_shared_parts" ADD CONSTRAINT "service_shared_parts_tenant_id_service_id_services_tenant_id_id_fk" FOREIGN KEY ("tenant_id","service_id") REFERENCES "public"."services"("tenant_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "service_shared_parts" ADD CONSTRAINT "service_shared_parts_tenant_id_role_id_volunteer_roles_tenant_id_id_fk" FOREIGN KEY ("tenant_id","role_id") REFERENCES "public"."volunteer_roles"("tenant_id","id") ON DELETE SET NULL ("role_id");--> statement-breakpoint
--- A volunteer's "I'll be there" no longer stands once the day or time moves; this says why they are asked again.
+-- Set when a shift moves. Same day: "I'll be there" stands and reads "Time changed". Another day: the answer is cleared and reads "New date".
 ALTER TABLE "volunteer_assignments" ADD COLUMN "answer_outdated_at" timestamp with time zone;--> statement-breakpoint
 ALTER TABLE public.service_shared_parts ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE public.service_shared_parts FORCE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -41,8 +42,13 @@ DECLARE previous text := current_setting('app.tenant_id', true); held boolean;
 BEGIN
   held := EXISTS (SELECT FROM public.volunteer_roster_grants g WHERE g.backend = pg_backend_pid() AND g.transaction = pg_current_xact_id_if_assigned()::text);
   IF NOT held THEN PERFORM public.serving_enter(NEW.tenant_id, false); END IF;
-  UPDATE public.volunteer_assignments SET confirmed_at = NULL, answer_outdated_at = clock_timestamp()
-    WHERE tenant_id = NEW.tenant_id AND slot_id = NEW.id AND confirmed_at IS NOT NULL;
+  -- A yes for Sunday is not a yes for Saturday; a new time on the same day keeps the answer.
+  IF NEW.service_date IS DISTINCT FROM OLD.service_date THEN
+    UPDATE public.volunteer_assignments SET confirmed_at = NULL, answer_outdated_at = clock_timestamp()
+      WHERE tenant_id = NEW.tenant_id AND slot_id = NEW.id AND (confirmed_at IS NOT NULL OR answer_outdated_at IS NOT NULL);
+  ELSE
+    UPDATE public.volunteer_assignments SET answer_outdated_at = clock_timestamp() WHERE tenant_id = NEW.tenant_id AND slot_id = NEW.id AND confirmed_at IS NOT NULL;
+  END IF;
   IF NOT held THEN PERFORM public.serving_exit(previous); END IF;
   RETURN NULL;
 END $$;--> statement-breakpoint
@@ -78,7 +84,7 @@ BEGIN
   IF definition = patched OR pg_catalog.strpos(patched, $c$p_action = 'confirm'$c$) = 0 OR pg_catalog.strpos(patched, $c$'leave', 'confirm'$c$) = 0 THEN RAISE EXCEPTION 'service planning: unexpected serving_change'; END IF;
   EXECUTE patched;
   definition := pg_catalog.pg_get_functiondef('public.serving_mine()'::regprocedure);
-  patched := pg_catalog.replace(definition, $a$'declineRequested', EXISTS ($a$, $b$'confirmed', a.confirmed_at IS NOT NULL, 'timeChanged', a.confirmed_at IS NULL AND a.answer_outdated_at IS NOT NULL,
+  patched := pg_catalog.replace(definition, $a$'declineRequested', EXISTS ($a$, $b$'confirmed', a.confirmed_at IS NOT NULL, 'timeChanged', a.confirmed_at IS NOT NULL AND a.answer_outdated_at IS NOT NULL, 'newDate', a.confirmed_at IS NULL AND a.answer_outdated_at IS NOT NULL,
           'serviceId', (SELECT x.id FROM public.services x WHERE x.tenant_id = tenant AND x.id = s.service_id AND x.shared_at IS NOT NULL AND x.archived_at IS NULL),
           'declineRequested', EXISTS ($b$);
   IF definition = patched THEN RAISE EXCEPTION 'service planning: unexpected serving_mine'; END IF;
@@ -99,6 +105,8 @@ BEGIN
     SELECT * INTO current FROM public.services s WHERE s.tenant_id = p_tenant AND s.id = p_service AND s.archived_at IS NULL FOR UPDATE;
     IF current.id IS NULL THEN EXIT operation; END IF;
     IF current.version IS DISTINCT FROM p_version THEN result := '{"outcome":"conflict"}'; EXIT operation; END IF;
+    -- A second press, or another device: what the team sees is this version already, and nobody is told again.
+    IF current.shared_version = p_version THEN result := '{"outcome":"ok","notified":0,"others":[]}'; EXIT operation; END IF;
     DELETE FROM public.service_shared_parts WHERE tenant_id = p_tenant AND service_id = p_service;
     INSERT INTO public.service_shared_parts (tenant_id, service_id, position, kind, title, minutes, who, role_id, song_key, note)
       SELECT p.tenant_id, p.service_id, p.position, p.kind, p.title, p.minutes, p.who, p.role_id, p.song_key, CASE WHEN p.note_shared THEN p.note ELSE '' END
@@ -150,15 +158,20 @@ BEGIN
         'timeZone', (SELECT w.time_zone FROM public.workspaces w WHERE w.tenant_id = p_tenant),
         'parts', (SELECT coalesce(jsonb_agg(jsonb_build_object('kind', p.kind, 'title', p.title, 'minutes', p.minutes, 'who', p.who, 'songKey', p.song_key, 'note', p.note,
             'mine', coalesce(p.role_id = ANY(mine), false)) ORDER BY p.position), '[]') FROM public.service_shared_parts p WHERE p.tenant_id = p_tenant AND p.service_id = p_service),
-        'teams', (SELECT coalesce(jsonb_agg(jsonb_build_object('team', r.name, 'mine', r.id = ANY(mine),
-            'names', (SELECT coalesce(jsonb_agg(u.name ORDER BY u.name), '[]') FROM public.volunteer_assignments a
-              JOIN public.volunteer_slots s ON s.tenant_id = a.tenant_id AND s.id = a.slot_id
-              LEFT JOIN public.volunteers v ON v.tenant_id = a.tenant_id AND v.id = a.volunteer_id
-              JOIN public.users u ON u.id = coalesce(a.user_id, v.account_id) AND u.email NOT LIKE 'deleted-%@deleted.invalid' AND u.name <> ''
-              WHERE a.tenant_id = p_tenant AND s.service_id = p_service AND a.role_id = r.id),
-            'count', (SELECT count(*) FROM public.volunteer_assignments a JOIN public.volunteer_slots s ON s.tenant_id = a.tenant_id AND s.id = a.slot_id
-              WHERE a.tenant_id = p_tenant AND s.service_id = p_service AND a.role_id = r.id)) ORDER BY r.name), '[]')
-          FROM public.volunteer_roles r WHERE r.tenant_id = p_tenant AND EXISTS (SELECT 1 FROM public.volunteer_slots s WHERE s.tenant_id = p_tenant AND s.service_id = p_service AND s.role_id = r.id)));
+        'shifts', (SELECT coalesce(jsonb_agg(jsonb_build_object('slotId', s.id, 'confirmed', a.confirmed_at IS NOT NULL,
+            'timeChanged', a.confirmed_at IS NOT NULL AND a.answer_outdated_at IS NOT NULL, 'newDate', a.confirmed_at IS NULL AND a.answer_outdated_at IS NOT NULL,
+            'declineRequested', EXISTS (SELECT 1 FROM public.volunteer_requests q WHERE q.tenant_id = p_tenant AND q.slot_id = s.id AND q.user_id = me.id AND q.state = 'pending')) ORDER BY s.id), '[]')
+          FROM public.volunteer_assignments a JOIN public.volunteer_slots s ON s.tenant_id = a.tenant_id AND s.id = a.slot_id
+          WHERE a.tenant_id = p_tenant AND s.service_id = p_service AND a.user_id = me.id AND s.starts_at > clock_timestamp()),
+        'teams', (SELECT coalesce(jsonb_agg(jsonb_build_object('team', t.name, 'mine', t.id = ANY(mine), 'names', t.names, 'count', t.total) ORDER BY t.name), '[]') FROM (
+          SELECT r.id, r.name, coalesce(jsonb_agg(u.name ORDER BY u.name) FILTER (WHERE u.name <> ''), '[]') AS names, count(*) AS total
+          FROM public.volunteer_roles r
+          JOIN public.volunteer_slots s ON s.tenant_id = r.tenant_id AND s.role_id = r.id AND s.service_id = p_service
+          JOIN public.volunteer_assignments a ON a.tenant_id = s.tenant_id AND a.slot_id = s.id
+          LEFT JOIN public.volunteers v ON v.tenant_id = a.tenant_id AND v.id = a.volunteer_id
+          LEFT JOIN public.users u ON u.id = coalesce(a.user_id, v.account_id) AND u.email NOT LIKE 'deleted-%@deleted.invalid'
+          WHERE r.tenant_id = p_tenant AND coalesce(a.user_id, v.account_id) IS DISTINCT FROM me.id
+          GROUP BY r.id, r.name) t));
     END;
     PERFORM public.serving_exit(previous);
   END IF;
@@ -166,4 +179,20 @@ BEGIN
   RETURN result;
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.service_share(uuid, uuid, integer), public.service_for_volunteer(uuid, uuid) FROM PUBLIC;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION public.service_share(uuid, uuid, integer), public.service_for_volunteer(uuid, uuid) TO harvest_app;
+GRANT EXECUTE ON FUNCTION public.service_share(uuid, uuid, integer), public.service_for_volunteer(uuid, uuid) TO harvest_app;--> statement-breakpoint
+-- A deleted service had nobody on it (the app refuses otherwise), but its empty shifts keep their old notices, so they stay stored and are no longer listed.
+CREATE FUNCTION public.service_gone(p_tenant uuid, p_service uuid) RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  SELECT EXISTS (SELECT 1 FROM public.services x WHERE p_tenant = nullif(current_setting('app.tenant_id', true), '')::uuid
+    AND x.tenant_id = p_tenant AND x.id = p_service AND x.archived_at IS NOT NULL)
+$$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.service_gone(uuid, uuid) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.service_gone(uuid, uuid) TO harvest_app;--> statement-breakpoint
+DO $$ BEGIN
+  EXECUTE format('CREATE POLICY service_gone ON public.services FOR SELECT TO %I USING (archived_at IS NOT NULL AND tenant_id = nullif(current_setting(''app.tenant_id'', true), '''')::uuid)', current_user);
+END $$;--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.volunteer_slot_active(p_slot public.volunteer_slots) RETURNS boolean
+LANGUAGE sql STABLE SET search_path = pg_catalog, pg_temp AS $$
+  SELECT EXISTS (SELECT FROM public.volunteer_roles r
+    WHERE r.tenant_id = p_slot.tenant_id AND r.id = p_slot.role_id AND NOT r.archived)
+    AND (p_slot.service_id IS NULL OR NOT public.service_gone(p_slot.tenant_id, p_slot.service_id))
+$$;

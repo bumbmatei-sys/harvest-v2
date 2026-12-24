@@ -1,4 +1,4 @@
-/** Harvest-owned composition of the phone drawer, avatar, badge and buttons: a service's team, by the ministry's volunteer teams (U03-15). The places are ordinary volunteer shifts linked to the service; asking and taking off are the roster's own actions. No new kit code. */
+/** Harvest-owned composition of the phone drawer, avatar, badge and buttons: a service's team, by the ministry's volunteer teams (U03-15). The places are ordinary volunteer shifts linked to the service; asking and taking off are the roster's own actions. A first team is made with the Volunteers team form. No new kit code. */
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -11,12 +11,13 @@ import UserAvatar from "@/components/user-avatar";
 import { useRequest } from "@/hooks/use-request";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
+import { RoleDialog } from "@/components/volunteers/role-dialog";
 import type { ServiceTeam } from "@/lib/service-team";
 
 const card = "overflow-hidden rounded-2xl border bg-card shadow-soft";
 
-export function ServiceTeamSection({ tenantId, serviceId, title, team, times, onBeforeChange }: {
-  tenantId: string; serviceId: string; title: string; team: ServiceTeam; /** When a team is asked to be there and until when. */ times: { startsAt: string; endsAt: string };
+export function ServiceTeamSection({ tenantId, serviceId, title, team, times, onBeforeChange, newTeam, onNewTeam }: {
+  tenantId: string; serviceId: string; title: string; team: ServiceTeam; /** The team form is open (the share drawer opens it too). */ newTeam: boolean; onNewTeam: (open: boolean) => void; /** When a team is asked to be there and until when. */ times: { startsAt: string; endsAt: string };
   /** Waits for the order to be saved, so a new shift takes the saved name and time. */ onBeforeChange: () => Promise<boolean> }) {
   const t = useTranslations("Services"), common = useTranslations("ComponentsAppShell"), request = useRequest(), router = useRouter();
   const [adding, setAdding] = useState(false), [asking, setAsking] = useState<string | null>(null), [person, setPerson] = useState<{ slotId: string; id: string; name: string } | null>(null);
@@ -36,7 +37,16 @@ export function ServiceTeamSection({ tenantId, serviceId, title, team, times, on
   const slot = team.slots.find((item) => item.id === asking);
   const free = team.teams.filter((role) => !team.slots.some((item) => item.roleId === role.id));
   const candidates = slot ? (team.teams.find((role) => role.id === slot.roleId)?.people ?? []).filter((who) => !slot.people.some((on) => on.key === who.key)) : [];
-  const places = (item: ServiceTeam["slots"][number], needed: number) => void change({ action: "slot", id: item.id, roleId: item.roleId, title: item.title, startsAt: item.startsAt, endsAt: item.endsAt, needed, open: false, eventId: null, serviceId });
+  const addSlot = (roleId: string, people: number) => change({ action: "slot", roleId, serviceId, title, ...times, needed: Math.min(500, Math.max(1, people)), open: false, eventId: null });
+  /** The team is made, then put on this service. */
+  async function makeTeam(body: object) {
+    setError("");
+    const result = await request<{ id: string }>(`/api/workspaces/${tenantId}/volunteers`, { method: "POST", body });
+    if (!result.ok) { notify.error(result.error); return false; }
+    if (!(await addSlot(result.data.id, 1))) router.refresh();
+    return true;
+  }
+  const places = (item: ServiceTeam["slots"][number], needed: number) => void change({ action: "places", slotId: item.id, needed });
 
   return <section aria-labelledby="service-team" className="flex flex-col gap-3" data-service-team="">
     <h2 id="service-team" className="px-1 text-sm font-semibold">{t("teamTitle")}</h2>
@@ -56,12 +66,13 @@ export function ServiceTeamSection({ tenantId, serviceId, title, team, times, on
       <button type="button" onClick={() => setAsking(item.id)} data-service-ask="" className="flex min-h-13 w-full items-center gap-3 border-t border-[var(--hv-row-line)] px-4 text-start text-sm font-semibold text-[var(--hv-blue)] outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 dark:text-[color-mix(in_srgb,var(--hv-blue)_55%,var(--foreground))]">
         <UserPlus aria-hidden="true" className="size-5" />{t("askSomeone")}</button>
     </div>)}
-    {team.teams.length === 0 ? <p className="px-1 text-sm text-muted-foreground">{t("noTeams")}</p>
-      : free.length > 0 && <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full font-semibold" onClick={() => setAdding(true)} data-service-add-team=""><Plus aria-hidden="true" />{t("addTeam")}</Button>}
+    {team.teams.length === 0 ? <NoTeams onNewTeam={() => onNewTeam(true)} />
+      : <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full font-semibold" onClick={() => setAdding(true)} data-service-add-team=""><Plus aria-hidden="true" />{t("addTeam")}</Button>}
 
     <PhoneSheet open={adding} onOpenChange={setAdding}>
       <PhoneSheetContent fit title={t("addTeam")} closeLabel={common("phoneBack")} className="overflow-y-auto">
-        {free.map((role) => <button key={role.id} type="button" className={phoneSheetOption} disabled={busy} onClick={() => void change({ action: "slot", roleId: role.id, serviceId, title, ...times, needed: Math.min(500, Math.max(1, role.people.length || 1)), open: false, eventId: null }).then((done) => { if (done) setAdding(false); })}>{role.name}</button>)}
+        {free.map((role) => <button key={role.id} type="button" className={phoneSheetOption} disabled={busy} onClick={() => void addSlot(role.id, role.people.length).then((done) => { if (done) setAdding(false); })}>{role.name}</button>)}
+        <button type="button" className={phoneSheetOption} onClick={() => { setAdding(false); onNewTeam(true); }}><Plus aria-hidden="true" />{t("newTeam")}</button>
       </PhoneSheetContent>
     </PhoneSheet>
     <PhoneSheet open={Boolean(slot)} onOpenChange={(open) => { if (!open) setAsking(null); }}>
@@ -80,5 +91,14 @@ export function ServiceTeamSection({ tenantId, serviceId, title, team, times, on
         <button type="button" className={cn(phoneSheetOption, "text-destructive")} disabled={busy} onClick={() => void change({ action: "remove", slotId: person.slotId, assignmentId: person.id }).then((done) => { if (done) setPerson(null); })}><Trash2 aria-hidden="true" />{t("removePerson")}</button>
       </PhoneSheetContent>}
     </PhoneSheet>
+    {newTeam && <RoleDialog open onOpenChange={onNewTeam} role={null} context={{ act: makeTeam }} />}
   </section>;
+}
+
+export function NoTeams({ onNewTeam }: { onNewTeam: () => void }) {
+  const t = useTranslations("Services");
+  return <div className="flex flex-col gap-3" data-service-no-teams="">
+    <p className="px-1 text-sm text-muted-foreground">{t("noTeams")}</p>
+    <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full font-semibold" onClick={onNewTeam} data-service-new-team=""><Plus aria-hidden="true" />{t("newTeam")}</Button>
+  </div>;
 }

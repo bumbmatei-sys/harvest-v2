@@ -77,7 +77,7 @@ export function MyServing({ ministryId, invitationsOnly = false, withOutside = f
   return <div className="space-y-6" data-my-serving="">
     {homeOffer}
     {invitations.map((invitation) => <InvitationCard key={invitation.id} invitation={invitation} busy={busy} change={change} answered={answered} />)}
-    {ministries.map((ministry) => <MinistryServing key={ministry.ministryId} ministry={ministry} heading={!ministryId} busy={busy} change={change} />)}
+    {ministries.map((ministry) => <MinistryServing key={ministry.ministryId} ministry={ministry} heading={!ministryId} busy={busy} change={change} reload={() => setVersion((current) => current + 1)} />)}
   </div>;
 }
 
@@ -129,7 +129,7 @@ function InvitationCard({ invitation, busy, change, answered }: { invitation: In
   </Card>;
 }
 
-function MinistryServing({ ministry, heading, busy, change }: { ministry: Ministry; heading: boolean; busy: boolean; change: Change }) {
+function MinistryServing({ ministry, heading, busy, change, reload }: { ministry: Ministry; heading: boolean; busy: boolean; change: Change; reload: () => void }) {
   const t = useTranslations("ServingInvites"), format = useFormatter(), when = useShiftTime();
   const [leaving, setLeaving] = useState<Ministry["teams"][number] | null>(null), [date, setDate] = useState("");
   const today = new Intl.DateTimeFormat("fr-CA", { dateStyle: "short" }).format(new Date());
@@ -143,7 +143,7 @@ function MinistryServing({ ministry, heading, busy, change }: { ministry: Minist
           <ItemTitle className="block w-full truncate">{shift.title}</ItemTitle>
           <ItemDescription className="text-xs tabular-nums">{t("shiftLine", { when: when(shift.startsAt, shift.endsAt, ministry.timeZone), team: shift.team })}</ItemDescription>
           {shift.declineRequested && <Badge variant="outline" className="w-fit">{t("asked")}</Badge>}
-          {shift.serviceId && shift.timeChanged && !shift.declineRequested && <Badge variant="secondary" className="w-fit" data-serving-time-changed="">{t("timeChanged")}</Badge>}
+          {shift.serviceId && (shift.timeChanged || shift.newDate) && !shift.declineRequested && <Badge variant="secondary" className="w-fit" data-serving-time-changed="">{t(shift.newDate ? "newDate" : "timeChanged")}</Badge>}
           {shift.serviceId && shift.confirmed && <Badge variant="secondary" className="w-fit">{t("coming")}</Badge>}
         </ItemContent>
         <ItemActions className="shrink-0">
@@ -155,7 +155,7 @@ function MinistryServing({ ministry, heading, busy, change }: { ministry: Minist
       </Item>
       {shift.serviceId && <div className="flex flex-wrap gap-2 px-4 pb-3">
         {!shift.confirmed && <Button size="sm" className="max-lg:min-h-11" disabled={busy} onClick={() => void change("PUT", { action: "confirm", ministryId, slotId: shift.slotId }, t("saved"))}>{t("beThere")}</Button>}
-        <ServiceOrder ministryId={ministryId} serviceId={shift.serviceId} />
+        <ServiceOrder ministryId={ministryId} serviceId={shift.serviceId} onAnswered={reload} />
       </div>}
     </li>)}</ul></Card>}
 
