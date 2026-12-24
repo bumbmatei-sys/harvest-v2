@@ -92,7 +92,7 @@ export function RecordPicker({ endpoint, toItem, exclude = [], trigger, title, p
     {nothing && <p role="status" className="px-3 py-6 text-center text-sm text-muted-foreground">{loading ? <><span className="sr-only">{t("searching")}</span><span aria-hidden="true" className="inline-block h-5" /></> : (!query.trim() && noneLabel) || emptyLabel}</p>}
   </Command>;
   if (inline) return list;
-  return <Popover open={open} onOpenChange={(value) => { setOpen(value); if (value) search(query); }}>
+  return <Popover open={open} onOpenChange={(value) => { setOpen(value); if (value) { setMoved(false); setActive(""); search(query); } }}>
     <PopoverTrigger asChild>{trigger}</PopoverTrigger>
     <PopoverContent align={align} className="w-[min(20rem,calc(100vw-2rem))] p-0">
       {list}

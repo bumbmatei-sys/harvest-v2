@@ -83,6 +83,13 @@ test("typing on and pressing Enter takes the person or organization, never the N
     await page.locator("[data-create-new]").hover();
     await expect(page.locator("[data-create-new]")).toHaveAttribute("aria-selected", "true");
   }
+  // Closed with "New person" marked and opened again, the first person is the marked one.
+  await page.keyboard.press("Escape");
+  await expect(page.getByPlaceholder("Search people")).toBeHidden();
+  await page.getByRole("button", { name: "Add people" }).click();
+  await expect(page.locator("[cmdk-list]").filter({ visible: true })).toHaveAttribute("aria-busy", "false");
+  await expect(page.locator("[cmdk-item]:not([data-create-new])").first()).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator("[data-create-new]")).toHaveAttribute("aria-selected", "false");
   await expect(await typeOn(page, "Search people", "Daniel")).toHaveText(["Daniel Grant"]);
   await page.getByPlaceholder("Search people").press("Enter");
   await expect(page.getByRole("alert").filter({ hasText: "No recorded newsletter consent." })).toBeVisible();
