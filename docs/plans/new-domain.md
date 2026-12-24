@@ -22,13 +22,13 @@ No live ministry uses an old address, so there is no customer traffic to move.
 | --- | --- | --- |
 | Settings | App, website, old addresses, cookie domain and contact address are one key each per environment | Production values changed with this plan; they take effect only at a production deploy |
 | Sign-in | Email codes only; no outside sign-in provider. Trusted origin is the app alone | Checked again at production |
-| Cookies | Belong to one host only | Keep. The website must never receive the app's sign-in cookie |
-| Browser write check | Only the app's own address may write | Must also accept the website address, for the visitor actions on `/@handle` only |
+| Cookies | Belong to one host only, so other addresses cannot read them. Any `theharvest.io` address, including staging and the website, can still set a cookie for the whole domain that the app then receives | Keep host-only. The website sets no domain-wide cookie. Check forged cookies in the security review |
+| Browser write check | Only the app's own address may write, checked in two places: `src/proxy.ts` for `/api`, and `verifyOrigin` in `src/server/http.ts`, shared by the `/@` actions and every signed-in route | An exception per visitor action. Never widen the shared check |
 | File uploads | Storage accepts uploads from named addresses only | The production bucket gets `https://app.theharvest.io` |
 | Webhooks and callbacks | `/api/integrations/webhook/*`, `/api/integrations/social/webhook/*`, `/api/integrations/ads/webhook/*`, `/api/newsletter/callback`, `/api/communities/email-feedback`, `/api/payments/stripe/connect-webhook`, mailbox and calendar connections | Registered on `app.theharvest.io` when each provider is activated, with its own approval |
 | Public links | `/@handle` uses the website address; blog, communities, courses, forms and QR short links use the app address | Correct as it is |
 | `/@handle` itself | Served by the app only on the app's address; any other host is refused | Section 4 |
-| Email texts | Links and contact come from the settings | None |
+| Email texts | Links and contact come from the settings. Replies always go to the sender address (`src/server/email.ts`) | A separate reply address, before step 9 |
 | Merged migrations, dated records and design references | Name the old domain | Left as history |
 
 ## 3. Order
@@ -37,21 +37,26 @@ Each step starts only when the one before it is verified. **Yes** means the foun
 
 | # | Step | Who | Yes |
 | --- | --- | --- | --- |
-| 1 | Turn off DNSSEC at Spaceship if it is on, wait 24 hours, then set the two Cloudflare nameservers | Founder | Yes |
-| 2 | Check the zone is active, the five mail records are unchanged and mail arrives in both directions | Founder and orchestrator | |
-| 3 | Add DMARC in watch-only mode (`p=none`) | Orchestrator | Yes |
-| 4 | Create `hello@theharvest.io` in Spacemail and test it | Founder | |
-| 5 | Build public pages on the website address (section 4), reviewed and tested without touching DNS | App builder | |
-| 6 | Prepare the website repository: own address, `/app` redirect, contact address. No design change | Website | Yes (the website is parked) |
-| 7 | Add `staging.theharvest.io` to the test app beside the old address; the old one redirects | Orchestrator | Yes |
-| 8 | Set up sending from `mail.theharvest.io` and send one test (section 5) | Orchestrator | Yes |
-| 9 | Finish the rework, merge to `main`, fill the production values | Team | Already agreed for the merge |
-| 10 | Production: `app.theharvest.io`, then the website, then `/@handle` | Orchestrator | Yes, per step |
-| 11 | Register callbacks per provider | Orchestrator | Yes, per provider |
-| 12 | Redirect `theharvestos.com` to the new addresses | Orchestrator | Yes |
-| 13 | Move the registration to Cloudflare, at least 60 days after purchase and well before renewal | Founder | Yes |
+| 1 | Compare the five mail records with the ones live at Spaceship, and add any that are missing | Founder and orchestrator | |
+| 2 | Turn off DNSSEC at Spaceship if it is on, wait 24 hours, then set the two Cloudflare nameservers | Founder | Yes |
+| 3 | Check the zone is active, the mail records are unchanged and mail arrives in both directions | Founder and orchestrator | |
+| 4 | Add DMARC in watch-only mode (`p=none`) for `theharvest.io` and for `mail.theharvest.io` | Orchestrator | Yes |
+| 5 | Create `hello@theharvest.io` in Spacemail and test it | Founder | |
+| 6 | Build public pages on the website address (section 4) and the separate reply address (section 5), reviewed and tested without touching DNS | App builder | |
+| 7 | Prepare the website repository: own address, `/app` redirect, `/%40` to `/@` redirect, contact address. No design change | Website | Yes (the website is parked) |
+| 8 | Rehearse on staging with two addresses: `staging.theharvest.io` for the app and `site-staging.theharvest.io` for a copy of the website, with its own `/@*` route | Orchestrator | Yes |
+| 9 | Set up sending from `mail.theharvest.io` and send one test (section 5) | Orchestrator | Yes |
+| 10 | Finish the rework, merge to `main`, fill the production values | Team | Already agreed for the merge |
+| 11 | Production, closed to real people: `app.theharvest.io`, the website, then the `/@handle` route. Open it only when all three are verified | Orchestrator | Yes, per step |
+| 12 | Register callbacks per provider | Orchestrator | Yes, per provider |
+| 13 | Redirect the web addresses of `theharvestos.com` to the new ones. Its mail records stay | Orchestrator | Yes |
+| 14 | Move the registration to Cloudflare, at least 60 days after purchase and well before renewal | Founder | Yes |
 
-Steps 1 to 4 do not depend on the app. Step 7 needs steps 2 and 5. Step 8 needs steps 2 and 3. Step 10 needs steps 5 to 9 and the readiness list.
+Steps 1 to 5 do not depend on the app. Step 8 needs steps 3, 6 and 7. Step 9 needs steps 3, 4 and 6. Step 11 needs steps 6 to 10 and the readiness list.
+
+Step 8 also changes `CF07_STAGING_ORIGIN`, `CF07_STAGING_MARKETING_ORIGIN`, `CF07_STAGING_LEGACY_ORIGINS` (the old staging address joins it) and the upload address allowed by the staging bucket. Without the last one uploads fail there.
+
+Step 11: links, Copy link, QR codes and the canonical address use the website address as soon as it is set. Nobody may publish a page in production before the route works. If the app has to open earlier, leave `CF08_PRODUCTION_MARKETING_ORIGIN` empty until the route is verified.
 
 ## 4. `theharvest.io/@handle`
 
@@ -59,22 +64,26 @@ The website and the public pages share an address but are two separate programs.
 
 Rules for the app change:
 
-- On the website address the app answers only public `/@handle` pages, what those pages need to display, and their visitor actions (message, report, click count). Everything else is refused there, including sign-in, `/api/auth` and every ministry or account page.
-- The write check accepts the website address for those visitor actions only.
+- On the website address the app answers only public `/@handle` pages, what those pages need to display, and their visitor actions: message, report, click count and newsletter sign-up. Sign-up uses `/api/f/{slug}` and its submit address, outside `/@`; it needs its own route or a path under `/@handle`. Everything else is refused there, including sign-in, `/api/auth` and every ministry or account page.
+- Each of those actions accepts the website address by its own exception. The shared `verifyOrigin` and the check in `src/proxy.ts` stay as strict as they are for everything else.
+- Links from these pages to forms, communities, products, files, sign-in and Follow carry the app's full address. Without a host they would open the website's "not found".
+- The app's service worker (`/sw.js`) and app manifest are never registered on the website address; they would take over the website.
 - Visitors are always signed out there. Follow, answering an event with an account and sign-in open on `app.theharvest.io` and return to the page there.
 - Page files (scripts, styles, fonts, images) must not clash with the website's. The builder proposes one method: files served from the app's address, or a reserved path. The website keeps `/@` and that path free.
 - Canonical address, sharing and QR codes use `theharvest.io/@handle`. `app.theharvest.io/@handle` keeps working. It redirects only if a signed-in visitor can still follow and answer events, with no redirect loop.
-- Without a separate website address (staging and local today) nothing changes.
-- Tests: allowed and refused paths, refused writes from other addresses, no cookie set or read on the website address, no loop, light and dark, phone and computer.
+- Some apps write `@` as `%40`. Check on staging whether the route catches it; the website redirects `/%40…` to `/@…` in any case.
+- Without a separate website address nothing changes.
+- Tests: allowed and refused paths, refused writes from other addresses, no cookie set or read on the website address, every link and sign-up on the page, no service worker, no loop, light and dark, phone and computer.
 
-If this proves unsafe, the fallback is a redirect from `theharvest.io/@handle` to `app.theharvest.io/@handle`. Printed links keep working either way.
+If this proves unsafe, the fallback is a redirect from `theharvest.io/@handle` to `app.theharvest.io/@handle`. It needs the same route. Printed links keep working either way.
 
 ## 5. Email
 
 - Never turn on Cloudflare Email Routing for `theharvest.io`: it needs the domain's MX records, which belong to Spacemail.
 - Keep one SPF record on `theharvest.io`, with Spacemail in it.
-- App mail is sent from a subdomain, `mail.theharvest.io`, so its records and reputation stay apart from the mailboxes. Replies go to a mailbox that exists.
-- Add DMARC for the main domain before setting up sending. Cloudflare otherwise creates a strict `p=reject` record on a sending domain that has none. Tighten only after Spacemail and app mail both pass.
+- App mail is sent from a subdomain, `mail.theharvest.io`, so its records and reputation stay apart from the mailboxes. `noreply@mail.theharvest.io` has no mailbox and replies go to the sender today, so a separate reply address (`hello@theharvest.io`) is app work before the first test.
+- Production is still set to the backup provider, Resend. Whichever provider is active must have `mail.theharvest.io` verified, and the backup too (`docs/runbooks/email-sending.md`).
+- Add watch-only DMARC records at `_dmarc.theharvest.io` and `_dmarc.mail.theharvest.io` before setting up sending. Cloudflare creates a strict `p=reject` record on a sending domain that has none, and treats a subdomain as its own sending domain. Check both records after setup. Tighten only after Spacemail and app mail both pass.
 - Newsletters and community email get their own sending identity later, under the existing email plan.
 - `support@theharvestos.com` keeps forwarding, and staging keeps its sender, until the new address has been tested.
 
@@ -86,8 +95,9 @@ Cloudflare issues the certificates when an address is attached to a Worker. Set 
 
 | Risk | Protection |
 | --- | --- |
-| Mail stops at the nameserver switch | DNSSEC off first; records compared before and after; test both ways; the old nameservers can be put back |
-| Strict DMARC rejects our own mail | Watch-only first |
+| Mail stops at the nameserver switch | DNSSEC off first; records compared with Spaceship before and after; test both ways; the old nameservers can be put back |
+| Strict DMARC rejects our own mail | Watch-only first, on both names |
+| Printed `/@handle` links do not open yet | No publishing before the route is verified |
 | A signed-in session leaks to the website | Host-only cookies; no sign-in on the website address |
 | Website and app files overwrite each other | Reserved paths, tested in both repositories |
 | Old links die | Keep `theharvestos.com` registered while printed links or QR codes may exist |
