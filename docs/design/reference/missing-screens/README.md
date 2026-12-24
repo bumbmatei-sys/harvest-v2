@@ -33,6 +33,8 @@ Rules the drawings do not show:
 - Connected drives: one drive per person until the server allows more; the privacy notice text stays the approved one.
 - Counts such as "On 212 people" or "12 people" show only if the server can count them within the reader's permission; otherwise leave them out.
 
+Who may see it: people's privacy requests (A5) and the do-not-contact switch (A6) are for owners and admins only, as the server already enforces (`crm-rights-export.ts`, `crm-restrictions.ts`); others see neither the screen nor the entry.
+
 ## Findings
 
 Letters: S, M, L is the size; `+srv` or `+db` needs server or database work too.
