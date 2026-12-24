@@ -85,6 +85,8 @@ test("a full ministry page has every block in one look, with Give beside Follow 
     for (const name of ["video", "testimonials", "countdown", "places", "services", "catalog"]) await expect(shown.locator(`[data-bio-${name}]`)).toHaveCount(1);
     await expect(shown.getByRole("link", { name: "Give", exact: true })).toHaveAttribute("href", `/@${handle}/give`);
     await expect(shown.locator("form[data-bio-message-form]")).toBeVisible();
+    // Two services are planned and the same two are also typed: each is read once.
+    await expect(shown.locator("[data-bio-services] li")).toHaveCount(2);
     // The cover runs from edge to edge; the first event is the big card; times are said once; every page offers Report.
     expect((await shown.locator("[data-bio-cover]").boundingBox())!.width).toBeGreaterThanOrEqual(await visitor.evaluate(() => document.documentElement.clientWidth));
     await expect(shown.getByRole("link", { name: /Christmas Eve service/ }).locator("[data-slot=card]")).toBeVisible();

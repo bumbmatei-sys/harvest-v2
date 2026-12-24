@@ -325,8 +325,10 @@ export function factBlock(block: BioFactBlock, facts: BioFacts | null | undefine
     const places = raw.map(place).filter((item) => item.address !== "");
     return places.length ? [{ type: "locations", ...head, places }] : [];
   }
-  // The general lines, then each location's planned services, else its typed lines (as its address shows them). A location is named only where there are several.
-  const groups = [{ place: "", times: lines(facts?.serviceTimes), services: [] as BioPlace["services"] }, ...raw.map(place).map((item) => ({ place: raw.length > 1 ? item.name : "", times: item.times, services: item.services }))]
+  // One list, by the church page's rule: planned services win. A location's typed lines show only while it has none, and the ministry-wide lines only while
+  // no location has any, so a visitor never reads two lists that may disagree. A location is named only where there are several.
+  const places = raw.map(place), planned = places.some((item) => item.services.length > 0);
+  const groups = [{ place: "", times: planned ? [] : lines(facts?.serviceTimes), services: [] as BioPlace["services"] }, ...places.map((item) => ({ place: places.length > 1 ? item.name : "", times: item.times, services: item.services }))]
     .filter((group) => group.times.length > 0 || group.services.length > 0);
   return groups.length ? [{ type: "services", ...head, groups }] : [];
 }
