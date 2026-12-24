@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { and, asc, desc, eq, gte, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, blogPosts, blogSettings, users, workspaces } from "../db/schema";
+import { auditLogs, blogPosts, blogSettings, users, workspaces, linkedDrafts } from "../db/schema";
 import { message } from "../i18n/messages";
 import { blogHandleProblem, blogImageIds, blogLimits, blogPostInput, blogPublishInput, blogSettingsInput, blogSlugProblem, BlogBodyError, derivedExcerpt,
   publishProblems, sanitizeBlogBody, slugFromTitle, type BlogCard, type BlogFeedItem, type BlogIndexView, type BlogLatestPost, type BlogPostView, type BlogStatus } from "../lib/blog";
@@ -216,6 +216,12 @@ export async function changeBlogPostState(db: Database, user: string, workspace:
       if (current.status === "published") throw stale();
       const problems = publishProblems(current);
       if (problems.length) throw new AccessError(400, message("Errors.blogNotReady"), { reason: `missing_${problems[0]}` });
+      // A story made from a project, event or document is asked about before it goes out (U07-03). A "yes" never gets here: it stays a draft.
+      if (!input.namesChecked) {
+        const [made] = await tx.select({ id: linkedDrafts.id }).from(linkedDrafts)
+          .where(and(eq(linkedDrafts.tenantId, tenantId), eq(linkedDrafts.targetKind, "article"), eq(linkedDrafts.targetId, id))).limit(1);
+        if (made) throw new AccessError(409, message("Errors.blogNamesQuestion"), { reason: "names_question" });
+      }
     }
     if (input.action === "unschedule" && current.status !== "scheduled") throw stale();
     if (input.action === "unpublish" && current.status !== "published") throw stale();

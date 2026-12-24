@@ -48,5 +48,9 @@ The new screens ("Which dates?", the Drafts card, Automatic steps with history) 
 | See the series | Events list: one row per series | their events | existing, changed for staff |
 | Answer | counts per date in the editor | public event page: other dates, answer all | existing, changed |
 | Make linked drafts | "Drafts" card on an event, article, document or project | none | new |
+| Draft more kinds | "Drafts" card: article, workbook, report (events and projects), community discussion | none | existing, changed |
+| Publish a story made from a record | "Did everyone named or shown agree?" "Yes, publish", or "Not yet" keeps it a draft | nothing until published | new |
 | Notice a changed source | "Source changed" line in the social, newsletter and course editors | none | new |
 | Automatic steps | Settings, Automatic steps, with history | none | new |
+
+Nothing from a person's private notes or journal can be a source, and nothing made from a record is published or posted by itself.

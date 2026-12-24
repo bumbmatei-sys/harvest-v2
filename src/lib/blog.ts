@@ -101,8 +101,9 @@ export const blogSettingsInput = z.object({
   intro: optionalText(blogLimits.intro),
 }).strict();
 export const blogPublishInput = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("publish"), version: z.number().int().min(1) }).strict(),
-  z.object({ action: z.literal("schedule"), version: z.number().int().min(1), at: z.iso.datetime({ offset: true }) }).strict(),
+  // `namesChecked`: the person was asked whether the article names or shows someone who did not agree, and said no (needed for one made from another record).
+  z.object({ action: z.literal("publish"), version: z.number().int().min(1), namesChecked: z.literal(true).optional() }).strict(),
+  z.object({ action: z.literal("schedule"), version: z.number().int().min(1), at: z.iso.datetime({ offset: true }), namesChecked: z.literal(true).optional() }).strict(),
   z.object({ action: z.literal("unschedule"), version: z.number().int().min(1) }).strict(),
   z.object({ action: z.literal("unpublish"), version: z.number().int().min(1) }).strict(),
 ]);

@@ -416,6 +416,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/catalog/[itemId]/cover` | GET | GET |
 | `/api/workspaces/[tenantId]/catalog/[itemId]/landing` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/catalog/[itemId]/landing/reviews/[userId]` | PUT | PUT |
+| `/api/workspaces/[tenantId]/catalog/[itemId]/next` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/catalog/[itemId]/progress` | GET | GET |
 | `/api/workspaces/[tenantId]/catalog/[itemId]/publication` | PUT | PUT |
 | `/api/workspaces/[tenantId]/catalog/[itemId]/state` | PUT | PUT |

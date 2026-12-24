@@ -3389,7 +3389,12 @@ export const catalogItems = pgTable("catalog_items", {
   authorUserId: text("author_user_id").references(() => users.id, { onDelete: "set null" }),
   // 0130: a course's own names for its levels, sections and lessons ("Module", "Week"). Null is the default label.
   levelLabel: text("level_label"), sectionLabel: text("section_label"), lessonLabel: text("lesson_label"),
+  // 0353 (U07-04): a course of the same ministry offered to a learner who finishes this one. Offered only; nobody is enrolled by it.
+  nextItemId: uuid("next_item_id"),
 }, (t) => [
+  // The SQL migration limits SET NULL to next_item_id.
+  foreignKey({ name: "catalog_item_next_fk", columns: [t.tenantId, t.nextItemId], foreignColumns: [t.tenantId, t.id] }).onDelete("set null"),
+  check("catalog_item_next", sql`${t.nextItemId} is null or (${t.kind} = 'course' and ${t.nextItemId} <> ${t.id})`),
   primaryKey({ columns: [t.tenantId, t.id] }), unique().on(t.tenantId, t.id, t.kind),
   check("catalog_item_labels", sql`(${t.kind} = 'course' or (${t.levelLabel} is null and ${t.sectionLabel} is null and ${t.lessonLabel} is null))
     and (${t.levelLabel} is null or (length(trim(${t.levelLabel})) between 1 and 24 and ${t.levelLabel} = btrim(${t.levelLabel}) and ${t.levelLabel} !~ '[[:cntrl:]]'))
@@ -6375,6 +6380,8 @@ export const volunteerInviteBlocks = pgTable("volunteer_invite_blocks", {
 export const campaignLinks = pgTable("campaign_links", {
   tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull().defaultRandom(), campaignId: uuid("campaign_id").notNull(),
   courseId: uuid("course_id"), fileId: uuid("file_id"), docId: uuid("doc_id"), articleId: uuid("article_id"), formId: uuid("form_id"), contactId: uuid("contact_id"),
+  // 0353 (U07-05): a linked person who is a partner of the project. A label only: it gives no access and says nothing about money.
+  partner: boolean("partner").notNull().default(false),
   createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
@@ -6389,6 +6396,7 @@ export const campaignLinks = pgTable("campaign_links", {
   unique("campaign_links_course").on(t.tenantId, t.campaignId, t.courseId), unique("campaign_links_file").on(t.tenantId, t.campaignId, t.fileId),
   unique("campaign_links_doc").on(t.tenantId, t.campaignId, t.docId), unique("campaign_links_article").on(t.tenantId, t.campaignId, t.articleId),
   unique("campaign_links_form").on(t.tenantId, t.campaignId, t.formId), unique("campaign_links_contact").on(t.tenantId, t.campaignId, t.contactId),
+  check("campaign_link_partner", sql`not ${t.partner} or ${t.contactId} is not null`),
   check("campaign_link_one_target", sql`num_nonnulls(${t.courseId}, ${t.fileId}, ${t.docId}, ${t.articleId}, ${t.formId}, ${t.contactId}) = 1`),
 ]);
 
@@ -6403,7 +6411,10 @@ export const campaignReports = pgTable("campaign_reports", {
   createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }), finishedBy: text("finished_by").references(() => users.id, { onDelete: "set null" }),
   finishedAt: timestamp("finished_at", { withTimezone: true }), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  // 0353 (U07-05): files of the project picked as evidence for this version. Ids only; names are read under the reader's own file access.
+  evidence: uuid("evidence").array().notNull().default(sql`'{}'`),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
+  check("campaign_report_evidence", sql`cardinality(${t.evidence}) <= 20`),
   foreignKey({ columns: [t.tenantId, t.campaignId], foreignColumns: [campaigns.tenantId, campaigns.id] }).onDelete("cascade"),
   unique("campaign_reports_version").on(t.tenantId, t.campaignId, t.version),
   uniqueIndex("campaign_reports_open").on(t.tenantId, t.campaignId).where(sql`${t.status} <> 'finished'`),
@@ -6525,7 +6536,7 @@ export const linkedDrafts = pgTable("linked_drafts", {
   sourceHash: text("source_hash").notNull(),
   lines: jsonb("lines").$type<import("../lib/linked-drafts").Line[]>().notNull(),
   keptHash: text("kept_hash"),
-  targetKind: text("target_kind", { enum: ["social", "newsletter", "lesson"] }).notNull(),
+  targetKind: text("target_kind", { enum: ["social", "newsletter", "lesson", "article", "workbook", "report"] }).notNull(),
   targetId: uuid("target_id"),
   targetPart: uuid("target_part"),
   requestId: uuid("request_id").notNull(),
@@ -6534,7 +6545,7 @@ export const linkedDrafts = pgTable("linked_drafts", {
   unique("linked_drafts_request").on(t.tenantId, t.requestId),
   index("linked_drafts_source_idx").on(t.tenantId, t.sourceKind, t.sourceId),
   index("linked_drafts_target_idx").on(t.tenantId, t.targetKind, t.targetId),
-  check("linked_drafts_kinds", sql`${t.sourceKind} in ('article','event','doc','project') and ${t.targetKind} in ('social','newsletter','lesson')
+  check("linked_drafts_kinds", sql`${t.sourceKind} in ('article','event','doc','project') and ${t.targetKind} in ('social','newsletter','lesson','article','workbook','report')
     and ${t.sourceHash} ~ '^[0-9a-f]{64}$'`),
 ]);
 

@@ -229,6 +229,7 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
   { ...row("/church-network/[linkId]", "PATCH", { staff: ["owner"], denied: 404 }, 200, undefined, [churchNetworkLinks]), prepare: churchLink("child", false, { accept: true }) } as MatrixCase<Records>,
   { ...row("/church-network/[linkId]", "DELETE", { staff: ["owner"], denied: 404 }, 200, undefined, [churchNetworkLinks]), prepare: churchLink("child", true) } as MatrixCase<Records>,
   // Community shelves, pictures, points and review
+  row("/catalog/[itemId]/next", "PUT", p("catalog:manage", 403), 404, { nextId: null }),
   { ...row("/communities/[communityId]/catalog/[itemId]", "PUT", p("catalog:manage", 404), 200, undefined, [communityProductLinks]),
     prepare: (_: MatrixFixture, records: Records) => ({ params: { communityId: records.community, itemId: records.course }, body: { position: 0 } }) } as MatrixCase<Records>,
   { ...row("/communities/[communityId]/catalog/[itemId]", "DELETE", p("catalog:manage", 404), 200, undefined, [communityProductLinks]),

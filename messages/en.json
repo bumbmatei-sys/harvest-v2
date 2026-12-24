@@ -1300,7 +1300,8 @@
     "pageUnlisted": "Your page is unlisted. Make it public first.",
     "eventAlreadyEnded": "This event has already ended. Change the date to publish it.",
     "servingInviteLimited": "Too many invitations today. Try again tomorrow.",
-    "takeTheTeamOffThisServiceFirst": "Take the team off this service first."
+    "takeTheTeamOffThisServiceFirst": "Take the team off this service first.",
+    "blogNamesQuestion": "Say whether this names or shows someone who did not agree"
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
@@ -12395,7 +12396,8 @@
       "author": "Author",
       "notSaved": "Not saved yet",
       "saveChanges": "Save changes",
-      "lessonCount": "{count, plural, one {# lesson} other {# lessons}}"
+      "lessonCount": "{count, plural, one {# lesson} other {# lessons}}",
+      "nextCourse": "Next course"
     },
     "lessonScreen": {
       "header": "{label} {number}",
@@ -12447,6 +12449,11 @@
       "mine": "Shown as author",
       "stop": "Stop",
       "stopNamed": "Stop showing me in {ministry}"
+    },
+    "nextCourse": {
+      "title": "Next course",
+      "none": "None",
+      "done": "Done"
     }
   },
   "Ads": {
@@ -13768,7 +13775,9 @@
       "lesson": "Lesson",
       "video": "Video",
       "reading": "Reading"
-    }
+    },
+    "nextCourse": "Next course",
+    "reviewLessons": "Review lessons"
   },
   "CampaignInvitation": {
     "pageTitle": "Project invitation",
@@ -19350,14 +19359,24 @@
     "targets": {
       "social": "Social post",
       "newsletter": "Newsletter",
-      "lesson": "Lesson"
+      "lesson": "Lesson",
+      "article": "Article",
+      "workbook": "Workbook",
+      "report": "Report",
+      "discussion": "Community discussion"
     },
     "sources": {
       "article": "article",
       "event": "event",
       "doc": "document",
       "project": "project"
-    }
+    },
+    "made": {
+      "workbook": "{title} workbook",
+      "report": "{title} report",
+      "notes": "Your notes"
+    },
+    "discussionIn": "Discussion in {community}"
   },
   "LinkedRecords": {
     "title": "Linked",
@@ -19392,7 +19411,10 @@
       "form": "No forms yet",
       "person": "No people yet",
       "project": "No projects yet"
-    }
+    },
+    "partner": "Partner",
+    "markPartner": "Mark as partner",
+    "unmarkPartner": "Not a partner"
   },
   "ServingInvites": {
     "homeChurchAsk": "Set {name} as your home church?",
@@ -19582,9 +19604,25 @@
     "follow_up_plan": "Plan the follow-up",
     "kickoff": "Kick-off",
     "set_goals": "Set the goals",
-    "assign_roles": "Give everyone a role"
+    "assign_roles": "Give everyone a role",
+    "goal_set": "Goal set",
+    "giving_page_ready": "Giving page ready",
+    "write_story": "Write the story",
+    "track_expenses": "Record the expenses",
+    "progress_report": "Write the progress report",
+    "core_team": "Core team formed",
+    "first_gathering": "First gathering",
+    "set_budget": "Set the budget",
+    "visit_area": "Visit the area",
+    "curriculum_ready": "Lessons ready",
+    "course_published": "Course published",
+    "course_page": "Write the course page",
+    "announce_course": "Announce the course",
+    "start_discussion": "Start a discussion",
+    "welcome_students": "Welcome the learners"
   },
   "ProjectReport": {
+    "filesFull": "A report takes up to {count} files",
     "version": "Report {version}",
     "statuses": {
       "draft": "Draft",
@@ -19618,7 +19656,11 @@
     "stay": "Stay",
     "leave": "Leave",
     "finishedDate": "Finished {date}",
-    "more": "More"
+    "more": "More",
+    "evidence": "Files from this project",
+    "addFile": "Add a file",
+    "addingFile": "Adding the file",
+    "fileFailed": "The file could not be added"
   },
   "Services": {
     "title": "Services",
@@ -19908,5 +19950,16 @@
     "title": "Questions for you",
     "saidNo": "Answered no",
     "undo": "Undo"
+  },
+  "NamesQuestion": {
+    "question": "Did everyone named or shown agree?",
+    "publish": "Yes, publish",
+    "post": "Yes, post",
+    "schedule": "Yes, schedule",
+    "keep": "Not yet, keep as draft",
+    "back": "Not yet, go back",
+    "discardTitle": "Discard this post?",
+    "discard": "Discard",
+    "keepWriting": "Keep writing"
   }
 }

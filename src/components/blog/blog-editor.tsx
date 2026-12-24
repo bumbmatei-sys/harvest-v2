@@ -3,6 +3,8 @@
 /* eslint-disable @next/next/no-img-element -- pictures are short signed redirects from the server, not optimisable */
 import "@/components/docs/docs-prose.css";
 import Link from "next/link";
+import { NamesQuestion } from "@/components/names-question";
+import { DraftOrigin } from "@/components/linked-drafts/draft-origin";
 import { useMemo, useRef, useState } from "react";
 import { useAutoGrow } from "@/hooks/use-auto-grow";
 import { useFormatter, useTranslations } from "next-intl";
@@ -54,12 +56,13 @@ const defaultSlot = (zone: string) => `${scheduleInputValue(new Date(Date.now() 
 
 /** One article: Write (title and the Docs editor with pictures), Settings and SEO (address, excerpt, pictures, search preview) and Publish (now or at a time). */
 export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; initial: { post: BlogOwnerPost; settings: BlogOwnerSettings }; origin: string }) {
-  const t = useTranslations("Blog"), format = useFormatter(), request = useRequest(), hosted = useEditorHosted();
+  const names = useTranslations("NamesQuestion"), t = useTranslations("Blog"), format = useFormatter(), request = useRequest(), hosted = useEditorHosted();
   const settings = initial.settings, api = `/api/workspaces/${tenantId}/blog/posts/${initial.post.id}`, list = `/workspaces/${tenantId}/blog`;
   const [post, setPost] = useState(initial.post), [saved, setSaved] = useState(fieldsOf(initial.post)), [fields, setFields] = useState(fieldsOf(initial.post));
   const titleField = useAutoGrow(fields.title);
   const [body, setBody] = useState<DocContent>(initial.post.body), [bodyDirty, setBodyDirty] = useState(false), [surfaceKey, setSurfaceKey] = useState(0);
   const [step, setStep] = useState<Step>("write"), [busy, setBusy] = useState(false), [error, setError] = useState(""), [stale, setStale] = useState(false);
+  const [asking, setAsking] = useState<"publish" | "schedule" | null>(null);
   const [slugIssue, setSlugIssue] = useState<"taken" | null>(null), [dialog, setDialog] = useState<"picture" | "cover" | "share" | "unpublish" | null>(null), [insertMode, setInsertMode] = useState<InsertMode | null>(null);
   const [slot, setSlot] = useState(() => post.publishAt ? scheduleInputValue(post.publishAt, settings.timeZone) : defaultSlot(settings.timeZone));
   const surface = useRef<SurfaceHandle | null>(null), readBody = useRef<(() => DocContent) | null>(null);
@@ -94,20 +97,23 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
     setPost(result.data); setSaved(next); setFields(next); setBodyDirty(false); setBody(result.data.body);
     return result.data;
   }
-  async function act(action: "save" | "publish" | "schedule" | "unschedule" | "unpublish") {
+  async function act(action: "save" | "publish" | "schedule" | "unschedule" | "unpublish", namesChecked = false) {
     setBusy(true);
     const current = await save();
     if (!current) { setBusy(false); return; }
     if (action === "save") { notify.success(t("saved")); setBusy(false); return; }
-    let extra: Record<string, string> = {};
+    let extra: { at?: string; namesChecked?: true } = namesChecked ? { namesChecked: true } : {};
     if (action === "schedule") {
       const at = zonedSchedule(slot, settings.timeZone);
       if (!at) { setError(t("scheduleAt")); setBusy(false); return; }
-      extra = { at: at.at };
+      extra = { ...extra, at: at.at };
     }
     const result = await request<BlogOwnerPost>(`${api}/state`, { method: "POST", body: { action, version: current.version, ...extra } });
     setBusy(false);
-    if (!result.ok) { fail(result); return; }
+    if (!result.ok) {
+      if (result.details?.reason === "names_question" && (action === "publish" || action === "schedule")) setAsking(action); else fail(result);
+      return;
+    }
     setPost(result.data); setSaved(fieldsOf(result.data));
     if (action === "publish") notify.success(t("published"));
     else if (action === "schedule") notify.success(t("scheduled", { date: formatScheduled(result.data.publishAt!, settings.timeZone) }));
@@ -151,6 +157,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
 
   return <EditorShell headerInShell title={title} status={status} actions={actions} steps={stepList} current={step} onStep={(id) => setStep(id as Step)}
     stepsLabel={t("stepsLabel")} previewLabel={t("preview")} sidebar={sidebar} preview={step === "write" ? undefined : preview}>
+    <DraftOrigin tenantId={tenantId} target="article" targetId={post.id} />
     {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{stale && <Button type="button" variant="outline" className="min-h-11" onClick={() => location.reload()}>{t("reload")}</Button>}</AlertDescription></Alert>}
     {step === "write" && <div className="flex h-[calc(100dvh-8rem)] min-h-[30rem] flex-col overflow-hidden rounded-xl border bg-card" data-blog-write data-blog-body>
       <DocEditorSurface key={surfaceKey} content={body} readOnly={false} showToolbar handleRef={surface} label={t("body")} bodyClassName="mx-auto w-full max-w-3xl px-4 pb-16 pt-2 sm:px-8"
@@ -233,6 +240,9 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
     }} />
     <ConfirmDialog open={dialog === "unpublish"} onOpenChange={(open) => { if (!open) setDialog(null); }} tone="neutral" title={t("unpublishTitle")} description={t("unpublishBody")}
       confirmLabel={t("unpublishConfirm")} cancelLabel={t("cancel")} busyLabel={t("saving")} onConfirm={async () => { await act("unpublish"); setDialog(null); }} />
+    {/* U07-03: asked before a story made from another record goes out; "not yet" leaves it a draft. */}
+    <NamesQuestion open={asking !== null} onOpenChange={(open) => { if (!open) setAsking(null); }} confirm={names(asking === "schedule" ? "schedule" : "publish")} notYet={names("keep")}
+      onConfirm={async () => { if (asking) await act(asking, true); setAsking(null); }} />
   </EditorShell>;
 }
 
