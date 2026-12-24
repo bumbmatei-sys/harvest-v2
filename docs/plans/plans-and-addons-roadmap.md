@@ -10,6 +10,8 @@
 | 2 | **Prices on the pricing screens.** Drawing of the plan page and Settings > Plan with month and year, sent to the founder first; then built | 1, founder's yes on the drawing | $19 / $49 / $99 and the yearly prices from the catalog, "Coming soon", no payment form |
 | 3 | **One Google or Microsoft account is one connection.** Same provider account for mail, calendar and files; permission added when needed; last use disconnects | The email work it builds on (#913) is in `ui-rework` | Fake provider shows one account for three uses, two for two people; privacy rules unchanged |
 
+The website's pricing page, the shared public copy of the catalog and the choice carried through sign-up have their own order in the [website journey PRD](../prd/website-to-app-pricing-journey.md), section 8. It starts after step 1.
+
 ## Wave 2: count and hold
 
 | Step | What | Needs | Done when |
