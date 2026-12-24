@@ -29,13 +29,13 @@ A payment creates or ends a grant. It never sets a limit directly, and nothing r
 | Managed ads | Count | 0 / 10 / 25 / 50 | No new one |
 | Newsletter emails | Month | 0 / 5,000 / 10,000 / 11,000 | The send does not start; never half a list |
 | Nonessential notification emails | Month | 0 / 1,000 / 2,000 / 3,000 | Email pauses; the notice in the app always arrives |
-| AI cost, models | Month | none / $0.44 / $1.00 / $1.20, internal | The assistant pauses |
-| AI cost, outside actions | Month | none / $0.11 / $0.25 / $0.30, internal | Only outside actions pause |
+| AI cost, models and outside actions together | Month | none / $0.55 / $1.25 / $1.50, internal | The assistant pauses |
+| Of which outside actions, at most | Month | none / $0.11 / $0.25 / $0.30, internal | Only outside actions pause |
 | Social messages, sent Office mail included | Month | 0 / 1,000 / 2,500 / 5,000 | *Automatic messages pause; a person's own reply still goes out* |
 | Automation runs at the provider | Month | 0 / 100 / 250 / 500 | Auto-DM pauses |
 | X | Prepaid, later | None | Off at launch |
 
-The included social messages, runs and managed ads were approved by the founder on 24 December. Text in italics in this document is still a proposal. The two AI lines together are the approved $0.55 / $1.25 / $1.50; *the split of 80 and 20% is a proposal* that keeps outside actions from using up the conversation, and keeps a bought pack of actions useful.
+The included social messages, runs and managed ads were approved by the founder on 24 December. Text in italics in this document is still a proposal. *The cap of 20% for outside actions is a proposal.* It keeps them from using up the conversation and keeps a bought pack useful, and takes nothing from a ministry without connected tools.
 
 **Essential mail** (sign-in codes, security, receipts, invitations, the confirmation of a newsletter sign-up, what a person must know about their own registration or shift, legal notices) is a list in code, is sent before any allowance is looked at and is never refused. Every other kind of mail is nonessential and can be turned off by the reader. Each kind of mail is listed as one or the other; a kind that is in neither list fails a test instead of getting a default.
 
@@ -76,8 +76,8 @@ Allowances protect the plan; ceilings protect the company, also from our own fau
 
 `BillingProvider`: `startCheckout`, `changeSubscription`, `buyPack`, `cancel`, `portalUrl`, `verifyEvent`. Fake provider first; Dodo later. The provider can hold add-ons on a subscription (up to 10 per product) and sells one-time products; its own credit balances are **not** used, because work must not wait for its answer and a second balance would drift.
 
-- Signed messages only, stored once by their id, safe to repeat and in any order: a message is only a sign to fetch the current state from the provider, and that state is applied. No version from the provider is assumed. The page the customer returns to changes nothing.
-- **A lost message is found:** a daily job compares all active subscriptions and the payments of the last days with our grants, and repairs what is missing (paid, nothing granted) or left over. The return page may also ask for the state, so a buyer does not wait a day.
+- Signed messages only, stored once by their id, safe to repeat and in any order: a message is only a sign to fetch the current state from the provider, and that state is applied. Fetching and applying happen under one lock per subscription, so an older state cannot land last. No version from the provider is assumed. The page the customer returns to changes nothing.
+- **A lost message is found:** a daily job compares the active subscriptions, and the payments since its last successful run, with our grants, and grants what was paid but never granted. **It never takes away because something is absent:** a grant ends only when the provider says that this very subscription has ended. An empty, partial or failed list stops the job, and above a set number of changes it changes nothing and alerts staff. The return page may also ask for the state, so a buyer does not wait a day.
 - The ministry comes from our own checkout record, never from the message alone.
 - Every change writes who, what, old, new. Staff can repair with a reason; no silent change.
 - A subscription belongs to one ministry. Giving and sales use other providers, other tables and other keys. A chargeback here never touches a gift.
@@ -86,7 +86,7 @@ Allowances protect the plan; ceilings protect the company, also from our own fau
 ## 8. Accepted when
 
 - 50 uses at once at the last place never pass the limit; the ledger's sum equals what was done.
-- The same message twice, or in the wrong order, gives one grant and one state. A payment whose message never comes is granted by the daily job.
+- The same message twice, or in the wrong order, gives one grant and one state. A payment whose message never comes is granted by the daily job. An empty or half answer from the provider removes no grant.
 - Every number on Settings, onboarding, the price page and in emails equals the catalog.
 - A sign-in code arrives with every allowance used up and every optional provider switched off.
 - Down, up, ended, failed payment, refund and expired pack each keep all records readable.

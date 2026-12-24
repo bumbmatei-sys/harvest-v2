@@ -113,7 +113,7 @@ Mix of paying ministries: 70% Starter, 25% Pro, 5% Max. Monthly billing, US card
 The founder's goal: **70% or more at measured normal use, and never under 65%.**
 
 - Normal use: every plan is far above 70% once Harvest has a few hundred connections. As a whole, Harvest passes 70% between 100 and 200 paying ministries at 60% use, before the cost of free ministries.
-- Floor: holds if newsletters cost $0.10 per 1,000. At $0.16 Starter and Max paid by the year end 0.1 to 1.5 points under it in the worst case.
+- Floor: holds if newsletters cost $0.10 per 1,000. At $0.16 the worst case is 0.1 to 1.5 points under it for Starter (by the month and by the year) and Max (by the year).
 - While Harvest is small, connections push every plan lower (the last two rows of table 2). The founder accepted no price change for that; the extra is capped at $218 a month in total.
 
 So no price or allowance changes now. First look up the newsletter rate of our own account. Only if it is $0.16 does the founder choose: accept 1.5 points in a rare case, or lower an included amount.

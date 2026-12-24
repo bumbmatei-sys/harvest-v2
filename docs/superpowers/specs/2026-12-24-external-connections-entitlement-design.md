@@ -31,10 +31,15 @@ Our count must equal this, no more and no less.
 - **Count** = rows in `connecting` (while the attempt is valid), `connected`, `paused` or `release_pending`: all of these are billed. A unit is free only once the provider confirms the disconnect.
 - **Reserve first.** Starting a connection takes the ministry lock, counts, and writes a `connecting` row with an expiry. The last place cannot be taken twice. A cancelled or expired attempt frees it.
 - **A late finish.** Someone can still finish at the provider after the attempt expired. The finish takes the same lock: if there is a free place it becomes `connected`; if not, or if the attempt was cancelled, it becomes `release_pending`, is disconnected, and the person is told why. A daily check finds accounts that finished without ever coming back.
-- **The same account again.** Reconnecting an account, or using it for a second purpose, takes no second place. If a finished attempt turns out to be an account this ministry already has, its place is freed and the existing row is refreshed. If another ministry or person has it, it is refused without saying who.
+- **The same account again.** Reconnecting an account, or using it for a second purpose, takes no second place. How we know it is the same account: one fixed provider profile per ministry, person (Office) and platform, and a keyed hash of the network's own account id, or of the address for a mailbox, on the register row. The provider's account reference alone is not enough, because the same Google account under another profile gets another reference.
+  - Same reference as our own live row: free the place and refresh that row.
+  - Same account, other reference: keep the live row; the new one goes to `release_pending`, because it is billed too.
+  - Held by another ministry or person: refused without saying who. The new account is released only under the next rule.
+- **Never cut off someone else.** Disconnecting works by account reference. A surplus account is disconnected only when no live register row in all of Harvest holds that reference, checked under a lock on the reference. Otherwise nothing is called and staff are alerted.
 - **Turning on again** goes through the same lock and count.
 - **One lock.** Changing the plan, a grant or a bought connection takes the same ministry lock as connecting. Today `changeMinistryPlan` and `checkCapacity` use different ones.
-- **Leaving, being removed, closing a ministry:** the register row outlives the membership. It becomes `release_pending` in the same transaction, use stops at once, and a job disconnects and retries until the provider confirms.
+- **Leaving, being removed, closing a ministry:** the register row outlives the membership. It becomes `release_pending` in the same transaction, use stops at once, and a job disconnects and retries until the provider confirms. An attempt that is still open is marked ended: whatever finishes after that is always released, also when there is a free place. **Losing the Office right while staying a member** (another role or area) is the same as leaving for that person's Office account.
+- **Independent of the plan switch.** The lock, the same-account rule and the release work when plan limits are off; only the refusal at the limit depends on the switch. Today `checkCapacity` returns before it takes its lock.
 - **Meter** `externalConnections` replaces `socialAccounts` in the catalog and in `ministry_plan_count`. The gates `officeIntegrations` and `externalBlogs` stay as features (Free has none).
 - **Limit** = plan + bought connections.
 
@@ -60,7 +65,7 @@ Request counting is not billed, but the provider allows a fixed number of reques
 
 - Harvest uses version 1 of the provider's interface. From **7 March 2027 it gets no fixes any more**, security included; it keeps working. Move to version 2 before real use, not after.
 - The first 100 accounts are always billed. Above that an account that is unused for a while can be parked for free; worth using later for paused connections.
-- A daily check compares our register with the provider's list and its cost per profile. A difference raises an alarm for staff; it never disconnects by itself.
+- A daily check compares our register with the provider's list and its cost per profile. It releases by itself only an account under a profile that belongs to one of our own ended attempts. Every other difference raises an alarm for staff and disconnects nothing.
 
 ## 6. Moving over
 
@@ -72,7 +77,8 @@ Expand, then switch, then remove. (1) Add the register and fill it from existing
 - Page + Instagram + ad account count 3, and the screen says so **before** connecting.
 - 20 connection attempts at once in a ministry with one free place give one.
 - Turning one off, adding another and turning the first on again is refused at the limit. A late finish above the limit is disconnected. A plan change and a connection at the same moment never end above the limit unnoticed.
-- A member who leaves or is removed has no live connection at the provider afterwards, also when the first try fails.
+- The same Google account finished twice under two references leaves one account. A refused finish never disconnects another ministry's live account (test with the same reference in both).
+- A member who leaves, is removed or loses the Office right, also with an attempt still open, has no live connection at the provider afterwards, also when the first try fails.
 - Turning off does not free a place; a confirmed disconnect does; a failed one keeps `release_pending` and retries.
 - No member, administrator or other ministry can read whose mailbox it is beyond the person's name.
 - Our count equals the fake provider's bill in a random test of connects, reconnects, expiries and disconnects.

@@ -14,7 +14,7 @@
 
 | Step | What | Needs | Done when |
 |---|---|---|---|
-| 3b | **Really disconnect.** A disconnect call for social and blog accounts; a person who leaves or is removed is disconnected at the provider, with retries; turning on again checks the limit. A privacy repair, so it does not wait for the pricing work | 3 | Fake provider holds no account of someone who left; a failed try is repeated |
+| 3b | **Really disconnect.** A disconnect call for social and blog accounts; a person who leaves or is removed is disconnected at the provider, with retries; turning on again checks the limit. A privacy repair, so it does not wait for the pricing work. It brings its own small release table that outlives the membership; step 4 takes that over | Nothing; may go with 3 | Fake provider holds no account of someone who left; a failed try is repeated |
 | 4 | **Shared pool of connections.** Register, one lock, one meter for social, Office, blogs and ads | 1, 3, 3b | [Spec](../superpowers/specs/2026-12-24-external-connections-entitlement-design.md) section 7 |
 | 5 | **Usage ledger.** Reserve, settle, release; newsletters and AI budget write to it | 1 | [Spec](../superpowers/specs/2026-12-24-addons-consumption-billing-design.md) sections 4 and 8, without billing |
 | 6 | **Essential and nonessential mail.** List in code, monthly limit for the second kind | 5 | A sign-in code arrives with every allowance used up |
@@ -44,7 +44,7 @@
 | 15 | **Provider interface version 2** for social, Office, blogs and ads. Version 1 gets no security fixes after 7 March 2027 | Best before step 16; can start after wave 2 |
 | 16 | **Office without polling:** webhooks, one shared request budget | 3, 15 |
 | 16b | **Limits on in production.** Today the code keeps plan limits off there, and what happens to running outreach at a limit is still an open question for the founder | 4, 5, 11, founder's answer |
-| 17 | **Pilot with real accounts and measured cost,** daily comparison with the provider's bill | 3b, 7, 16b, founder's yes for each provider |
+| 17 | **Pilot with real accounts and measured cost,** daily comparison with the provider's bill | 3b, 7, 15, 16, 16b, founder's yes for each provider |
 | 18 | **Real subscription billing** in the provider's test mode, then live | 9, 11, the closing of a ministry (it cancels the subscription), company opened, legal texts, founder's yes for each step |
 
 Texts, WhatsApp and calls come after this and need their own decision.
