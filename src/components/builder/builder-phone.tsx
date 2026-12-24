@@ -240,7 +240,7 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
           {/* Three to a row, all the same size: only as high as the icon and the name. */}
           <ul className="grid grid-cols-3 gap-2">{found.filter((option) => option.group === group).map((option) => <li key={option.key}>
             <button type="button" disabled={Boolean(option.disabled)} onClick={() => addOne(option)} data-builder-tile={option.key}
-              className="relative flex h-full w-full flex-col items-center justify-center gap-1.5 rounded-[18px] bg-[var(--hv-field)] px-2 py-3 text-center text-xs font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45">
+              className="relative flex h-full w-full flex-col items-center justify-start gap-1.5 rounded-[18px] bg-[var(--hv-field)] px-2 py-3 text-center text-xs font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-45">
               <AppTile app={{ icon: option.icon, tone: option.tone }} className="size-8" />{option.name.replace(/-/g, "\u2011")}
               {/* Greyed out is enough to see; the reason is only read aloud. */}
               {option.disabled && <span className="sr-only">{option.disabled}</span>}
