@@ -11,8 +11,8 @@ const { CoursePage } = await import("../../src/components/catalog/course-page/co
 
 const landing: PublicLanding = { slug: "first-steps", title: "First steps", summary: "", kind: "course", host: "Hope Church", author: null, included: [], faq: [], reviews: [],
   rating: { average: null, count: 0 }, about: { heading: "", body: "", photo: false }, cta: { quote: "" }, stats: { modules: 0, lessons: 0, files: 0 } } as unknown as PublicLanding;
-const draw = async (author: PublicLanding["author"]) => renderToStaticMarkup(createElement(NextIntlClientProvider, { locale: "en", messages: messages as never, timeZone: "UTC",
-  children: await CoursePage({ slug: "first-steps", landing: { ...landing, author }, lessons: [], hasCover: false, price: "free", more: [], link: "https://example.test/", backHref: "/discover", action: null }) }));
+const draw = async (author: PublicLanding["author"]) => renderToStaticMarkup(createElement(NextIntlClientProvider, { locale: "en", messages: messages as never, timeZone: "UTC", children: null } as never,
+  await CoursePage({ slug: "first-steps", landing: { ...landing, author }, lessons: [], hasCover: false, price: "free", more: [], link: "https://example.test/", backHref: "/discover", action: null })));
 
 describe("the ministry's name on a course page", () => {
   it("links to the ministry's page where it has a public one, also with no teacher chosen", async () => {
