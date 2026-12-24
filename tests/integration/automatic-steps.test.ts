@@ -44,7 +44,9 @@ describe("automatic steps (U07)", () => {
     expect(task).toMatchObject({ title: "Follow up with a new person", contactId: fresh.contactId });
     const made = (await state()).runs;
     expect(made).toHaveLength(1);
-    expect(made[0]).toMatchObject({ step: "followup_task", record: { title: "Follow up with a new person" } });
+    const person = (await ctx.f.admin.query("select name from contacts where id=$1", [fresh.contactId])).rows[0].name;
+    expect(made[0]).toMatchObject({ step: "followup_task", about: person });
+    expect(made[0].record).not.toBeNull();
   });
 
   it("prepares one private report draft, linked to the project, once it has finished", async () => {
@@ -61,6 +63,7 @@ describe("automatic steps (U07)", () => {
     await run();
     const rows = (await ctx.f.admin.query("select d.title, d.visibility, l.campaign_id from docs d join campaign_links l on l.doc_id=d.id where d.tenant_id=$1", [ctx.tenantA])).rows;
     expect(rows).toEqual([{ title: `Report: ${project.name}`, visibility: "private", campaign_id: project.id }]);
+    expect((await state()).runs.find((made) => made.step === "project_report")).toMatchObject({ about: project.name });
   });
 
   it("shows a removed record as removed, without its title", async () => {

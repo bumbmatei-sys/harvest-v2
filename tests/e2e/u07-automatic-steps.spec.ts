@@ -36,7 +36,8 @@ for (const width of [390, 1440]) {
     const report = screen.getByRole("switch", { name: "A finished project gets a report draft" });
     await expect(report).not.toBeChecked();
     await expect(screen.getByRole("switch", { name: "A new follow-up gets a task" })).not.toBeChecked();
-    await expect(screen.getByText("Nothing has run yet")).toBeVisible();
+    await expect(screen.getByRole("switch")).toHaveCount(2);
+    await expect(screen.locator("[data-settings-group]")).toHaveCount(1);
     await expect(screen.getByRole("button", { name: "Stop all" })).toHaveCount(0);
     await shots(page, "u07-steps-off", width);
     await report.click();
@@ -50,7 +51,7 @@ for (const width of [390, 1440]) {
       await admin.query("update campaigns set start_date = current_date - 3, end_date = current_date - 2 where id=$1", [project]);
     } finally { await admin.end(); }
     await page.reload();
-    const made = screen.getByRole("link", { name: /Report: Spring outreach/ });
+    const made = screen.getByRole("link", { name: /Report draft made.*Spring outreach/s });
     await expect(made).toBeVisible();
     await shots(page, "u07-steps-history", width);
     await screen.getByRole("button", { name: "Stop all" }).click();

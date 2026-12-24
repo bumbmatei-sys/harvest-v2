@@ -2,7 +2,7 @@ import "server-only";
 import { and, desc, eq, inArray, isNull, gte, lt, notInArray, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, automationRuns, automationSteps, campaignLinks, campaigns, crmTasks, docs, followUpCases } from "../db/schema";
+import { auditLogs, automationRuns, automationSteps, campaignLinks, campaigns, contacts, crmTasks, docs, followUpCases } from "../db/schema";
 import { automaticSteps, type AutomaticState, type AutomaticStep } from "../lib/automatic-steps";
 import { taskInput } from "../lib/crm-tasks";
 import { zonedIsoDate } from "../lib/time-zone";
@@ -10,7 +10,7 @@ import { createTaskInTenant } from "./crm-tasks";
 import { createDocInTenant } from "./docs";
 import { docsEnabled } from "./docs-access";
 import { ministryTimeZone } from "./ministry-time-zone";
-import { AccessError } from "./permissions";
+import { AccessError, can } from "./permissions";
 import { withTenant } from "./tenancy";
 
 /** U07: automatic steps. Owners and admins only, checked again in the transaction that makes each record; one record per source. */
@@ -23,21 +23,33 @@ const owners = <T>(db: Database, user: string, tenant: string, run: (tx: Transac
   withTenant(db, user, tenant, "settings:write", (tx, tenantId, _role, access) => run(tx, tenantId, access));
 
 export function getAutomaticSteps(db: Database, user: string, tenant: string): Promise<AutomaticState> {
-  return owners(db, user, tenant, async (tx, tenantId) => {
+  return owners(db, user, tenant, async (tx, tenantId, access) => {
     const on = await tx.select().from(automationSteps).where(eq(automationSteps.tenantId, tenantId));
     const runs = await tx.select().from(automationRuns).where(eq(automationRuns.tenantId, tenantId)).orderBy(desc(automationRuns.ranAt), desc(automationRuns.id)).limit(50);
     const made = runs.flatMap((run) => (run.recordId ? [run.recordId] : []));
-    const titles = new Map<string, string>();
+    const present = new Set<string>(), about = new Map<string, string>();
     if (made.length) {
-      for (const row of await tx.select({ id: crmTasks.id, title: crmTasks.title }).from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), inArray(crmTasks.id, made), isNull(crmTasks.archivedAt)))) titles.set(row.id, row.title);
-      for (const row of await tx.select({ id: docs.id, title: docs.title }).from(docs).where(and(eq(docs.tenantId, tenantId), inArray(docs.id, made), isNull(docs.deletedAt)))) titles.set(row.id, row.title);
+      const tasks = await tx.select({ id: crmTasks.id, contactId: crmTasks.contactId }).from(crmTasks).where(and(eq(crmTasks.tenantId, tenantId), inArray(crmTasks.id, made), isNull(crmTasks.archivedAt)));
+      for (const row of tasks) present.add(row.id);
+      for (const row of await tx.select({ id: docs.id }).from(docs).where(and(eq(docs.tenantId, tenantId), inArray(docs.id, made), isNull(docs.deletedAt)))) present.add(row.id);
+      const people = tasks.flatMap((row) => (row.contactId ? [row.contactId] : []));
+      if (people.length && can(access, "contacts:read")) {
+        const names = new Map((await tx.select({ id: contacts.id, name: contacts.name }).from(contacts).where(and(eq(contacts.tenantId, tenantId), inArray(contacts.id, people), isNull(contacts.erasedAt)))).map((row) => [row.id, row.name]));
+        for (const row of tasks) { const name = row.contactId ? names.get(row.contactId) : undefined; if (name) about.set(row.id, name); }
+      }
+    }
+    const projects = runs.filter((run) => run.step === "project_report").map((run) => run.sourceId);
+    if (projects.length && can(access, "campaigns:read")) {
+      const names = new Map((await tx.select({ id: campaigns.id, name: campaigns.name }).from(campaigns).where(and(eq(campaigns.tenantId, tenantId), inArray(campaigns.id, projects)))).map((row) => [row.id, row.name]));
+      for (const run of runs) { const name = names.get(run.sourceId); if (name && run.recordId) about.set(run.recordId, name); }
     }
     return {
       steps: automaticSteps.map((step) => ({ step, enabled: on.some((row) => row.step === step && row.enabled) })),
       runs: runs.map((run) => {
-        const title = run.recordId ? titles.get(run.recordId) : undefined, step = run.step as AutomaticStep;
+        const step = run.step as AutomaticStep;
         const href = step === "followup_task" ? `/workspaces/${tenantId}/crm/tasks?assignee=any` : `/workspaces/${tenantId}/docs/${run.recordId}`;
-        return { id: run.id, step, ranAt: run.ranAt.toISOString(), record: title === undefined ? null : { title, href } };
+        const there = !!run.recordId && present.has(run.recordId);
+        return { id: run.id, step, ranAt: run.ranAt.toISOString(), about: run.recordId ? about.get(run.recordId) ?? null : null, record: there ? { href } : null };
       }),
     };
   });

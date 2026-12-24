@@ -15420,7 +15420,13 @@
     "settings": "Notification settings",
     "reminders": "Reminders",
     "allSettings": "All settings",
-    "titles": { "giving": "Recurring gift expected", "ownership": "Ministry ownership", "social": "Social post", "referral": "Church referral", "roster": "Serving" },
+    "titles": {
+      "giving": "Recurring gift expected",
+      "ownership": "Ministry ownership",
+      "social": "Social post",
+      "referral": "Church referral",
+      "roster": "Serving"
+    },
     "kinds": {
       "task_assigned": "Assigned by {actor}",
       "task_due": "Task due",
@@ -18979,13 +18985,11 @@
       "followup_task": "A new follow-up gets a task",
       "project_report": "A finished project gets a report draft"
     },
-    "when": "Runs when an owner or admin opens Tasks, Docs or this screen.",
     "stopAll": "Stop all",
     "stopTitle": "Stop all automatic steps?",
     "cancel": "Cancel",
     "stopFailed": "Could not stop. Try again.",
     "history": "History",
-    "empty": "Nothing has run yet",
     "removed": "Removed",
     "loading": "Loading",
     "retry": "Try again",
@@ -18993,6 +18997,10 @@
       "followUpTask": "Follow up with a new person",
       "reportTitle": "Report: {project}",
       "reportOutline": "What happened\n\nWho took part\n\nMoney\n\nNext steps"
+    },
+    "ran": {
+      "followup_task": "Task made",
+      "project_report": "Report draft made"
     }
   }
 }
