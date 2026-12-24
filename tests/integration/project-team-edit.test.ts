@@ -43,3 +43,25 @@ it("makes the first team with the first person, and offers members only to who m
   const seen = await listCampaignTeam(f.db, people.viewer, people.tenant, id);
   expect([seen.manage, seen.candidates, seen.teams]).toEqual([false, [], []]);
 });
+
+it("shows city and country as one line, clears the country with a new line, and never writes over a change", async () => {
+  const made = await createCampaign(f.db, people.owner, people.tenant, { name: "Berlin week", type: "custom_project", country: "Germany", cityRegion: "Berlin" }, "quick-2");
+  const details = { name: "Berlin week", description: null, place: "Berlin, Germany", startDate: null, endDate: null, timeZone: null };
+  const stored = async () => { const row = await getCampaign(f.db, people.owner, people.tenant, made.id); return [row.cityRegion, row.country]; };
+  await updateCampaignDetails(f.db, people.owner, people.tenant, made.id, { ...details, name: "Berlin week 2", was: { ...details } });
+  expect(await stored()).toEqual(["Berlin", "Germany"]);
+  // Somebody else saved since this person opened the drawer.
+  await expect(updateCampaignDetails(f.db, people.admin, people.tenant, made.id, { ...details, place: "Paris, France", was: { ...details } })).rejects.toMatchObject({ status: 409 });
+  await updateCampaignDetails(f.db, people.admin, people.tenant, made.id, { ...details, name: "Berlin week 2", place: "Paris, France", was: { ...details, name: "Berlin week 2" } });
+  expect(await stored()).toEqual(["Paris, France", null]);
+});
+
+it("moves a person in one step, keeping the leads choice where they already are", async () => {
+  const change = (body: object) => changeCampaignTeam(f.db, people.owner, people.tenant, id, body);
+  await change({ action: "add", department: "counseling", userId: people.member, teamName: "Counseling" });
+  await change({ action: "move", department: "volunteers", to: "counseling", userId: people.member, leader: true });
+  const view = await listCampaignTeam(f.db, people.owner, people.tenant, id);
+  expect(view.departments).toEqual([{ key: "volunteers", placements: [] }, { key: "counseling", placements: [{ userId: people.member, leader: true }] }].sort((a, b) => view.departments.findIndex((item) => item.key === a.key) - view.departments.findIndex((item) => item.key === b.key)));
+  await expect(change({ action: "move", department: "volunteers", to: "counseling", userId: people.member, leader: false })).rejects.toMatchObject({ status: 404 });
+});
+

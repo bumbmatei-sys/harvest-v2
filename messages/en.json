@@ -13873,7 +13873,7 @@
     "teamTitle": "Project team",
     "teamCount": "{count, plural, =0 {No people} one {# person} other {# people}}",
     "noTeam": "No one is on this team yet",
-    "assignedTasks": "Assigned tasks",
+    "assignedTasks": "Tasks",
     "noAssigned": "No tasks assigned.",
     "taskDone": "Completed",
     "taskOpen": "To do",
@@ -13897,7 +13897,6 @@
     "inviteSaved": "Invited. No email is sent yet: share the link.",
     "inviteSent": "Invitation sent",
     "invited": "Invited",
-    "invitedLine": "{team}, invited {when}",
     "inviteActions": "Actions for {who}",
     "sendAgain": "Send again",
     "cancelInvite": "Cancel invitation",
@@ -13918,7 +13917,19 @@
     "editEnds": "Ends",
     "editPlace": "Place",
     "editZone": "Time zone",
-    "editSave": "Save"
+    "editSave": "Save",
+    "dueLine": "Due {date}",
+    "invitedWhen": ", invited {when}",
+    "justNow": "just now",
+    "invitesFailed": "Invitations couldn't load.",
+    "tryAgain": "Try again",
+    "changedElsewhere": "Changed by someone else.",
+    "reload": "Reload",
+    "roles": {
+      "owner": "Owner",
+      "admin": "Admin",
+      "member": "Member"
+    }
   },
   "CampaignDashboard": {
     "title": "Project setup",

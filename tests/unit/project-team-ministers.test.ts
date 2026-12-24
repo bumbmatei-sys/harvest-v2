@@ -8,7 +8,7 @@ import { ProjectTeam, type ProjectTeamProps } from "../../src/components/campaig
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(), useRouter: () => ({ refresh: () => undefined }) }));
 
 const render = (element: ReactElement) => renderToStaticMarkup(h(NextIntlClientProvider, { locale: "en", messages, children: element }));
-const props: ProjectTeamProps = { tenantId: "w", campaignId: "c", projectName: "Harvest week", manage: false, canInvite: false, groups: [], candidates: [], tasks: {}, invitations: [], volunteersHref: null, ministersHref: null, servingUrl: "" };
+const props: ProjectTeamProps = { tenantId: "w", campaignId: "c", projectName: "Harvest week", manage: false, canInvite: false, groups: [], candidates: [], tasks: {}, invitations: [], invitesFailed: false, volunteersHref: null, ministersHref: null, servingUrl: "" };
 
 // The project's Team is one of the ways into the ministers directory; the page passes the link only to a viewer who may open it.
 it("offers Find ministers from a project's Team only when the page passes the way there", () => {

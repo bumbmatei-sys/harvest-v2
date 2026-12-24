@@ -163,7 +163,7 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
       await expect(tabs.getByRole("tab", { name: "Tasks", exact: true })).toHaveAttribute("aria-selected", "true");
       await tabs.getByRole("tab", { name: "Team", exact: true }).click();
       await page.locator("[data-team-member]").first().click();
-      await expect(page.locator("[data-team-person]")).toContainText("Assigned tasks");
+      await expect(page.locator("[data-team-person]")).toContainText("Tasks");
       await page.keyboard.press("Escape");
       await leaveTeam(page, size.width);
       await page.getByRole("button", { name: "Project options" }).click();

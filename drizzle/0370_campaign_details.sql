@@ -14,7 +14,11 @@ BEGIN
     SELECT FROM public.workspace_members m WHERE m.tenant_id = p_tenant AND m.user_id = nullif(current_setting('app.user_id', true), '')
       AND public.access_role(m.tenant_id, m.user_id, 'campaigns', m.role_id) IN ('owner', 'admin')) THEN RETURN false; END IF;
   PERFORM set_config('app.campaign_details', p_tenant::text, true);
-  UPDATE public.campaigns SET name = p_name, description = p_description, city_region = p_place, start_date = p_start, end_date = p_end,
+  -- The drawer shows city and country as one line: an unchanged line keeps both, a new one replaces both.
+  UPDATE public.campaigns SET name = p_name, description = p_description,
+    city_region = CASE WHEN p_place IS NOT DISTINCT FROM nullif(concat_ws(', ', city_region, country), '') THEN city_region ELSE p_place END,
+    country = CASE WHEN p_place IS NOT DISTINCT FROM nullif(concat_ws(', ', city_region, country), '') THEN country END,
+    start_date = p_start, end_date = p_end,
     time_zone = p_time_zone, structure = coalesce(structure, 'single'), updated_at = clock_timestamp()
     WHERE tenant_id = p_tenant AND id = p_campaign AND archived_at IS NULL;
   GET DIAGNOSTICS changed = ROW_COUNT;
