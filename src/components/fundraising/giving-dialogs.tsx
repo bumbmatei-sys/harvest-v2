@@ -48,12 +48,10 @@ import { dayDate } from "@/lib/ministry-ledger";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { tapArea } from "@/lib/tap-area";
+import { useMinistryToday } from "@/components/crm/ministry-time-zone";
 
 type Common = { endpoint: string; trigger?: React.ReactNode; open?: boolean; onOpenChange?: (open: boolean) => void };
-const pad = (value: number) => String(value).padStart(2, "0");
 // Picked dates are local calendar days, sent as YYYY-MM-DD.
-const isoDay = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-const today = () => isoDay(new Date());
 const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim() || null;
 const NONE = "none";
 
@@ -348,6 +346,7 @@ export function PledgeDialog({ endpoint, trigger, currency, onSaved }: Common & 
 
 /** A gift the ministry confirmed outside Harvest: amount, date, optional pledge or supporter, method as free text. Requires the confirmation statement. */
 export function GiftDialog({ endpoint, trigger, currency, pledges, onSaved }: Common & { currency: string; pledges: PledgeRow[]; onSaved: () => void }) {
+  const today = useMinistryToday();
   const t = useTranslations("Fundraising"), request = useRequest();
   const open = pledges.filter((pledge) => pledge.status !== "cancelled");
   return <FormDialog trigger={trigger} title={t("recordGiftTitle")} description={t("recordGiftDescription")} submitLabel={t("recordGift")} busyLabel={t("saving")} attest={t("attest")}
@@ -366,7 +365,7 @@ export function GiftDialog({ endpoint, trigger, currency, pledges, onSaved }: Co
       <FieldLegend>{t("sections.gift")}</FieldLegend>
       <FieldGroup className="grid sm:grid-cols-2">
         <AmountField name="amount" label={t("fields.amount")} currency={currency} />
-        <DateField name="giftDate" label={t("fields.giftDate")} defaultValue={today()} />
+        <DateField name="giftDate" label={t("fields.giftDate")} defaultValue={today} />
         {open.length > 0 && <OptionField name="pledgeId" label={t("fields.pledge")} defaultValue={NONE}
           options={[{ value: NONE, label: t("fields.noPledge") }, ...open.map((pledge) => ({ value: pledge.id, label: t("pledgeOption", { name: pledge.supporterName ?? t("anonymous"), amount: `${centsText(pledge.amountCents)} ${pledge.currency}` }) }))]} />}
         <TextField name="supporterName" label={t("fields.supporterName")} max={120} optional />
@@ -387,6 +386,7 @@ export function GiftDialog({ endpoint, trigger, currency, pledges, onSaved }: Co
 
 /** Reverses a gift and, with a correct amount, records it again. The original stays in the history. */
 export function CorrectGiftDialog({ endpoint, entryId, trigger, open, onOpenChange, currency, onSaved, path }: Common & { entryId: string; currency: string; onSaved: () => void; path?: string }) {
+  const today = useMinistryToday();
   const t = useTranslations("Fundraising"), request = useRequest();
   return <FormDialog trigger={trigger} open={open} onOpenChange={onOpenChange} title={t("correctTitle")} description={t("correctDescription")} submitLabel={t("correctSubmit")} busyLabel={t("saving")} attest={t("correctAttest")}
     onSubmit={async (form, key) => {
@@ -407,7 +407,7 @@ export function CorrectGiftDialog({ endpoint, entryId, trigger, open, onOpenChan
             options={correctionReasons.map((reason) => ({ value: reason, label: t(`reasons.${reason}`) }))} />
         </div>
         <AmountField name="replacement" label={t("fields.replacement")} currency={currency} required={false} />
-        <DateField name="replacementDate" label={t("fields.replacementDate")} defaultValue={today()} />
+        <DateField name="replacementDate" label={t("fields.replacementDate")} defaultValue={today} />
       </FieldGroup>
     </FieldSet>
   </FormDialog>;
@@ -421,6 +421,7 @@ export function ExpenseDialog({ endpoint, trigger, open, onOpenChange, entry, ca
   entry?: { id: string; amountCents: string; currency: string; date: string; category: string; campaignId: string | null; note: string | null; version: number };
   campaigns: { id: string; name: string }[]; defaultCurrency?: string; onSaved: () => void;
 }) {
+  const today = useMinistryToday();
   const t = useTranslations("Ledger"), f = useTranslations("Fundraising"), request = useRequest(), id = useId();
   const [currency, setCurrency] = useState<string>(entry?.currency ?? defaultCurrency);
   return <FormDialog trigger={trigger} open={open} onOpenChange={onOpenChange} title={t(entry ? "editExpense" : "addExpense")} submitLabel={t(entry ? "save" : "add")} busyLabel={f("saving")}
@@ -454,7 +455,7 @@ export function ExpenseDialog({ endpoint, trigger, open, onOpenChange, entry, ca
         <AmountField name="amount" label={f("fields.amount")} currency={currency} defaultValue={entry ? centsText(entry.amountCents) : undefined} />
       </FieldGroup>
       <FieldGroup className="grid sm:grid-cols-2">
-        <DateField name="date" label={t("fields.date")} defaultValue={entry?.date ?? today()} />
+        <DateField name="date" label={t("fields.date")} defaultValue={entry?.date ?? today} />
         <TextField name="category" label={t("fields.category")} max={80} defaultValue={entry?.category} placeholder={t("fields.categoryPlaceholder")} required />
       </FieldGroup>
     </FieldSet>
@@ -521,6 +522,7 @@ export type GiftDefaults = { person?: Person; supporterName?: string | null; amo
 export function GeneralGiftDialog({ endpoint, tenantId, campaigns, trigger, open, onOpenChange, defaults, onSaved, submitClassName }: Common & {
   submitClassName?: string; tenantId: string; campaigns: { id: string; name: string }[]; defaults?: GiftDefaults; onSaved: () => void;
 }) {
+  const today = useMinistryToday();
   const t = useTranslations("ManualGiving"), f = useTranslations("Fundraising"), request = useRequest();
   const [currency, setCurrency] = useState(defaults?.currency ?? "USD"), [person, setPerson] = useState<Person>(defaults?.person ?? null);
   return <FormDialog trigger={trigger} open={open} onOpenChange={onOpenChange} title={t("recordGiftTitle")} submitLabel={t("recordGift")} busyLabel={f("saving")} attest={f("attest")} submitClassName={submitClassName}
@@ -544,7 +546,7 @@ export function GeneralGiftDialog({ endpoint, tenantId, campaigns, trigger, open
         <AmountField name="amount" label={f("fields.amount")} currency={currency} defaultValue={defaults?.amountCents ? centsText(defaults.amountCents) : undefined} />
       </FieldGroup>
       <FieldGroup className="grid sm:grid-cols-2">
-        <DateField name="giftDate" label={f("fields.giftDate")} defaultValue={defaults?.giftDate ?? today()} />
+        <DateField name="giftDate" label={f("fields.giftDate")} defaultValue={defaults?.giftDate ?? today} />
       </FieldGroup>
     </FieldSet>
 
@@ -583,6 +585,7 @@ export function GeneralGiftDialog({ endpoint, tenantId, campaigns, trigger, open
 
 /** Add a recurring gift: a CRM person or a name, the amount and currency, how often, and when it starts and (optionally) ends. */
 export function RecurrenceDialog({ endpoint, tenantId, trigger, open, onOpenChange, onSaved }: Common & { tenantId: string; onSaved: () => void }) {
+  const today = useMinistryToday();
   const t = useTranslations("ManualGiving"), f = useTranslations("Fundraising"), request = useRequest();
   const [currency, setCurrency] = useState("USD"), [person, setPerson] = useState<Person>(null);
   return <FormDialog trigger={trigger} open={open} onOpenChange={onOpenChange} title={t("recurring.addTitle")} submitLabel={t("recurring.add")} busyLabel={f("saving")}
@@ -617,7 +620,7 @@ export function RecurrenceDialog({ endpoint, tenantId, trigger, open, onOpenChan
       <FieldGroup className="grid sm:grid-cols-3">
         <OptionField name="frequency" label={t("fields.frequency")} defaultValue="monthly"
           options={recurrenceFrequencies.map((value) => ({ value, label: t(`recurring.frequencies.${value}`) }))} />
-        <DateField name="startsOn" label={t("fields.startsOn")} defaultValue={today()} />
+        <DateField name="startsOn" label={t("fields.startsOn")} defaultValue={today} />
         <DateField name="endsOn" label={t("fields.endsOn")} optional={f("optional")} />
       </FieldGroup>
     </FieldSet>
@@ -652,6 +655,7 @@ export function StatementMatchDialog({ tenantId, payment, initial, open, onOpenC
   tenantId: string; payment: { label: string; amountCents: string; currency: string; giftDate: string }; initial: Person; open: boolean;
   onOpenChange: (open: boolean) => void; onConfirm: (choice: StatementChoice) => Promise<string | null>;
 }) {
+  const today = useMinistryToday();
   const t = useTranslations("ManualGiving"), format = useFormatter(), locale = useLocale(), request = useRequest();
   const [person, setPerson] = useState<Person>(initial), [schedule, setSchedule] = useState("");
   const [schedules, setSchedules] = useState<RecurrenceSchedule[] | null>(null), [loadError, setLoadError] = useState("");
@@ -662,12 +666,11 @@ export function StatementMatchDialog({ tenantId, payment, initial, open, onOpenC
     void request<RecurrenceList>(`/api/workspaces/${tenantId}/giving/recurrences`, { method: "GET" }).then((result) => {
       if (!live) return;
       if (!result.ok) { setLoadError(result.error); setSchedules([]); return; }
-      const today = new Date().toISOString().slice(0, 10);
       setLoadError("");
       setSchedules(result.data.schedules.filter((item) => item.contactId === person.id && item.currency === payment.currency && recurrenceActive(item, today)));
     });
     return () => { live = false; };
-  }, [person, payment.currency, request, tenantId]);
+  }, [person, payment.currency, request, tenantId, today]);
   const choose = (next: Person) => { setPerson(next); setSchedule(""); setSchedules(null); };
   const day = (value: string) => format.dateTime(printableDay(dayDate(value)), { dateStyle: "medium" });
 
