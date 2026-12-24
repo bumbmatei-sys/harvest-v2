@@ -14,9 +14,9 @@ export function EmptyLive({ id }: { id: string }) {
     <rect x="36" y="46" width="88" height="48" rx="6" fill="var(--pic-312e81)" />
     <circle cx="80" cy="70" r="13" fill="var(--pic-card)" />
     <path d="M76 63 L88 70 L76 77 Z" fill="var(--pic-e11d48)" />
-    <rect x="42" y="51" width="28" height="11" rx="5.5" fill="var(--pic-ef4444)" />
-    <circle cx="49" cy="56.5" r="2.4" fill="var(--pic-fff)" />
-    <rect x="55" y="54.5" width="11" height="4" rx="2.0" fill="var(--pic-fff)" />
+    <rect x="40" y="50" width="22" height="9" rx="4.5" fill="var(--pic-ef4444)" />
+    <circle cx="45.5" cy="54.5" r="1.9" fill="var(--pic-fff)" />
+    <rect x="50" y="53" width="8" height="3" rx="1.5" fill="var(--pic-fff)" />
     <g filter={`url(#${id}-s)`}>
       <rect x="34" y="108" width="92" height="18" rx="8" fill="var(--pic-card)" />
     </g>
