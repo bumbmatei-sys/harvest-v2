@@ -179,7 +179,7 @@
   .ob-plan-grid .ob-ticks li { gap: 8px; }
   .ob-plan-grid .ob-ticks li svg { width: 15px; height: 15px; margin-top: 2px; }
   /* Docked, so it is seen without scrolling in a low window; 28px under the cards, as drawn. */
-  [data-onboarding="plan"] .ob-foot { order: 1; position: sticky; bottom: 0; width: 100%; margin: 14px 0 0; padding: 8px calc(50% - 140px) 8px; }
+  [data-onboarding="plan"] .ob-foot { order: 1; position: sticky; bottom: 0; width: calc(100% + 80px); margin: 14px -40px 0; padding: 8px calc(50% - 140px) 8px; }
   [data-onboarding="plan"] .ob-later { order: 2; }
   [data-onboarding="plan"] .ob-alert { order: 3; text-align: center; }
   [data-onboarding="welcome"] .ob-screen { --ob-top: 0px; }

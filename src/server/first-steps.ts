@@ -54,10 +54,10 @@ export async function setFirstStepsHidden(db: Database, userId: string, workspac
   });
 }
 
-/** Whether Settings offers to bring the card back. */
+/** Whether Settings offers to bring the card back. Owners and admins only, as the card itself. */
 export function firstStepsHidden(db: Database, userId: string, workspace: string) {
   return withTenant(db, userId, uuid.parse(workspace), "workspace:read", async (tx, tenantId, role) => {
-    if (!manages(role)) return false;
+    if (!manages(role)) throw new AccessError(403, message("Errors.thisViewIsNotAvailable"));
     const [row] = await tx.select({ hiddenAt: ministryFirstSteps.hiddenAt }).from(ministryFirstSteps).where(eq(ministryFirstSteps.tenantId, tenantId));
     return Boolean(row?.hiddenAt);
   });

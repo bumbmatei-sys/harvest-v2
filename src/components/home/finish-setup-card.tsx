@@ -17,7 +17,7 @@ export function FinishSetupCard() {
     const result = await request("/api/account/onboarding/resume", { method: "DELETE" });
     if (!result.ok) { setGone(false); notify.error(result.error); }
   }
-  return <Card className="mx-auto mb-4 w-full max-w-xl shadow-soft" data-finish-setup=""><CardContent className="space-y-3">
+  return <Card className="mx-auto mb-4 w-full max-w-[1200px] shadow-soft" data-finish-setup=""><CardContent className="space-y-3">
     <h2 className="text-base font-semibold">{t("title")}</h2>
     <div className="flex flex-wrap gap-2">
       <Button asChild className="min-h-11 rounded-full px-5"><Link href="/welcome" prefetch={false}>{t("continue")}</Link></Button>

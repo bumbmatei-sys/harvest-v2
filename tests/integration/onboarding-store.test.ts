@@ -64,6 +64,9 @@ it("two 'create' requests of one first run make one ministry, with its first ste
   expect(await count("workspaces")).toBe(1);
   expect((await f.admin.query("select plan, billing_interval, created_by from plan_wishes")).rows).toEqual([{ plan: "pro", billing_interval: "year", created_by: "ana" }]);
   expect(await getResume(f.db, "ana")).toBeNull();
+  // A save that was still on its way does not put the answers back.
+  await saveResume(f.db, "ana", answers);
+  expect(await count("onboarding_resume")).toBe(0);
   // Another name is never answered with the ministry that exists, and nothing else gets a second one.
   await expect(createWorkspace(f.db, "ana", "Other Church", "church", "UTC", { goal: null, setup: true })).rejects.toMatchObject({ status: expect.any(Number) });
   await expect(createWorkspace(f.db, "ana", "Grace Church", "church", "UTC", { goal: null })).rejects.toThrow();
@@ -88,7 +91,7 @@ it("shows first steps to the ministry's owner and admins only, and hides them fo
   await setFirstStepsHidden(f.db, "ben", tenant, { hidden: true });
   expect(await firstSteps(f.db, "ana", tenant)).toBeNull();
   expect(await firstStepsHidden(f.db, "ana", tenant)).toBe(true);
-  expect(await firstStepsHidden(f.db, "cat", tenant)).toBe(false);
+  await expect(firstStepsHidden(f.db, "cat", tenant)).rejects.toMatchObject({ status: 403 });
   await setFirstStepsHidden(f.db, "ana", tenant, { hidden: false });
   expect(await firstSteps(f.db, "ana", tenant)).not.toBeNull();
 });

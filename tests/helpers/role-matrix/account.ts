@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
-import { accountExportRequests, activityReads, churchFollows, churchListingReports, communityPostSaves, homeChurches, inquiries, inquiryBlocks, ministerProfiles, personalBibleSaved, personalNotes, personalPins, personalPrayers, personalReadingPlans, personalReminders, publicAddresses, userProfiles, users, workspaceMembers, workspaces } from "@/db/schema";
+import { accountExportRequests, activityReads, churchFollows, churchListingReports, communityPostSaves, homeChurches, inquiries, inquiryBlocks, ministerProfiles, personalBibleSaved, personalNotes, personalPins, personalPrayers, personalReadingPlans, personalReminders, publicAddresses, userProfiles, users, workspaceMembers, workspaces, onboardingResume,
+} from "@/db/schema";
 import { email, type Actor } from "./fixture";
 import { blankMinisterProfile } from "@/lib/minister-profile";
 import { seedMinister } from "./ministers";
@@ -179,6 +180,11 @@ export const accountCases: MatrixCase<Ministries>[] = [
   { path: "/api/account/profile", method: "PUT", ...account, tables: profileTables,
     prepare: (_, __, actor) => ({ body: profile(actor) }),
     verify: (text, _, actor) => expect(JSON.parse(text)).toMatchObject({ email: email(actor.user!), ...profile(actor) }) },
+  { path: "/api/account/onboarding/resume", method: "PUT", ...account, tables: [onboardingResume],
+    prepare: () => ({ body: { audience: "church", goal: "giving", ministryName: "Synthetic Chapel", step: "plan" } }),
+    verify: (text) => expect(JSON.parse(text)).toMatchObject({ ministryName: "Synthetic Chapel", step: "plan" }) },
+  { path: "/api/account/onboarding/resume", method: "DELETE", ...account, tables: [onboardingResume],
+    verify: (text) => expect(JSON.parse(text)).toEqual({ cleared: true }) },
   { path: "/api/account/onboarding", method: "POST", ...account, tables: profileTables,
     prepare: (_, __, actor) => ({ body: { action: "save", ...profile(actor) } }),
     verify: (text, _, actor) => expect(JSON.parse(text)).toMatchObject({ email: email(actor.user!), onboarding: "completed" }) },
