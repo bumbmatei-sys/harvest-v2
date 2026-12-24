@@ -9754,6 +9754,7 @@
       "draft": "Draft",
       "reviewed": "Ready",
       "scheduled": "Scheduled",
+      "missed": "Not sent",
       "sending": "Sending",
       "sent": "Sent",
       "partial": "Partly sent",
@@ -9861,6 +9862,7 @@
       "coverTitle": "Cover image",
       "review": "Review",
       "lockedScheduled": "This email is scheduled. Cancel the schedule to make changes.",
+      "lockedMissed": "This campaign was not sent at its time. Change the time to send it.",
       "lockedFinished": "This email can no longer be edited. Duplicate it to send it again."
     },
     "fields": {
@@ -10075,6 +10077,7 @@
       "statusTitle": "Status",
       "scheduledFor": "{when} ({zone})",
       "queued": "Sending is off, so nobody receives it yet.",
+      "missed": "Not sent within 24 hours of its time, so it will not go. Change the time to send it.",
       "cancelledBody": "The schedule was cancelled. Nobody received this email.",
       "newTime": "New date and time",
       "zone": "Times are in the ministry's time zone: {zone}.",
@@ -10268,7 +10271,8 @@
       "drag": "Drag {label}",
       "addCover": "Add a cover picture",
       "duplicate": "Duplicate",
-      "writeHere": "Write something here."
+      "writeHere": "Write something here.",
+      "writeNews": "Write your news"
     },
     "add": {
       "text": "Text",
@@ -11753,6 +11757,7 @@
     "states": {
       "draft": "Draft",
       "scheduled": "Scheduled",
+      "missed": "Not sent",
       "sending": "Sending",
       "published": "Published",
       "partial": "Partly sent",

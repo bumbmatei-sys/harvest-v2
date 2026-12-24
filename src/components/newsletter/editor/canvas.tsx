@@ -33,6 +33,7 @@ const coded = (value: string, names: TagNames) => (Object.keys(names) as (keyof 
 function merged(doc: RichDoc, merge: (value: string) => string): RichDoc {
   return JSON.parse(JSON.stringify(doc), (key, value) => key === "text" && typeof value === "string" ? merge(value) : value) as RichDoc;
 }
+const greetingOnly = (doc: RichDoc) => doc.content.length === 2 && doc.content.every((node, i) => node.type === "paragraph" && !!node.content?.length === (i === 0));
 type Patch = (id: string, patch: Record<string, unknown>, key?: string) => void;
 
 /** One line or a few, typed straight into the email; the box grows with what is typed. */
@@ -140,7 +141,9 @@ export function EmailCanvas({ tenantId, doc, firstName, ministryName, selected, 
         {!block.doc.content.some((node) => "content" in node && node.content?.length) && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0" style={quiet} data-text-hint="">{t("writeHere")}</span>}
         {selected === block.id && !disabled
           ? <InlineText names={names} value={block.doc} label={rich("richText")} onEditor={keepEditor} onChange={(next) => onPatch(block.id, { doc: next }, `${block.id}-doc`)} />
-          : <div className="min-h-6"><RichTextView doc={merged(block.doc, merge)} /></div>}
+          : <div className="min-h-6"><RichTextView doc={merged(block.doc, merge)} />
+            {/* A new newsletter's greeting with nothing under it yet: the hint shows where to write. */}
+            {!disabled && greetingOnly(block.doc) && <span aria-hidden="true" className="block" style={quiet} data-news-hint="">{t("writeNews")}</span>}</div>}
       </div>;
       case "imageText": return <div className={cn("flex flex-col gap-4 sm:flex-row", block.side === "right" && "sm:flex-row-reverse")}>
         <Picture tenantId={tenantId} url={block.imageUrl} fileId={block.fileId} alt={block.alt} empty={t("addPicture")} onTap={() => onPicture(block.id)} className="sm:w-2/5" />

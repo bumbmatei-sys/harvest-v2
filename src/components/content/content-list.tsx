@@ -26,7 +26,7 @@ import type { StatusTone } from "@/lib/status-tone";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { useIsMobile } from "@/hooks/use-mobile";
 
-const tones: Record<ContentState, StatusTone> = { draft: "neutral", scheduled: "info", sending: "pending", published: "success", partial: "warning", failed: "danger", cancelled: "neutral" };
+const tones: Record<ContentState, StatusTone> = { draft: "neutral", scheduled: "info", missed: "danger", sending: "pending", published: "success", partial: "warning", failed: "danger", cancelled: "neutral" };
 const apps: Record<ContentSource, string> = { post: "social", email: "newsletter", article: "website" };
 
 export function ContentList({ tenantId, initial }: { tenantId: string; initial: ContentPage }) {
