@@ -194,7 +194,7 @@ async function personalHome({userId,name,title,extras,hasExtras,phone,serving,de
   const favorites=(prefs.favorites??[...defaultPersonalFavorites]).filter((id)=>apps.some((app)=>app.id===id));
   // The first days of a new account (the founder's drawing, "First day, personal"): the next step and First steps, above the rest of Home.
   const starting=await personalFirstSteps(db,userId);
-  let startCard:React.ReactNode=null;
+  let startCard:React.ReactNode=null,churchInSteps=false;
   if(starting){
     const words=await getTranslations("FirstSteps.personal");
     const steps=[
@@ -202,9 +202,12 @@ async function personalHome({userId,name,title,extras,hasExtras,phone,serving,de
       ...(phone.apps?.churches?[{id:"church",title:words("church.title"),hint:starting.city?words("church.near",{city:starting.city}):words("church.hint"),href:"/account/churches",done:starting.done.church}]:[]),
       {id:"community",title:words("community.title"),hint:words("community.hint"),href:"/discover?type=community",done:starting.done.community},
     ];
+    churchInSteps=steps.some((step)=>step.id==="church"&&!step.done);
     if(steps.some((step)=>!step.done))startCard=<div className="mb-4"><FirstStepsCard seed={userId} variant="dusk" saveUrl="/api/account/first-steps" doneTitle={words("profile")} steps={steps}/></div>;
   }
-  const body=<PersonalHomeBody owner={userId} verse={verse} groups={groups} favorites={favorites} collapsed={prefs.collapsedGroups} apps={apps} church={phone.apps?.churches?await myChurch(db,userId):undefined} serving={serving}/>;
+  // While First steps asks them to find their church, the separate "Find a church" row would say it twice.
+  const church=phone.apps?.churches?await myChurch(db,userId):undefined;
+  const body=<PersonalHomeBody owner={userId} verse={verse} groups={groups} favorites={favorites} collapsed={prefs.collapsedGroups} apps={apps} church={churchInSteps&&church===null?undefined:church} serving={serving}/>;
   if(!desktop)return <div data-personal-home="" data-unified-phone=""><HomeDashboard title={title} blocks={[{id:"home-body",on:"phone",node:<>{startCard}{body}</>},...blocks.filter((block)=>block.id==="extras")]}/></div>;
   // The greeting comes first in the page, so keyboard and screen reader order match what is seen.
   const hello=await getTranslations("PersonalHome");

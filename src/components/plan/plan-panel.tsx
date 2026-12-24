@@ -76,8 +76,8 @@ function Meter({ usage }: { usage: MeterUsageView }) {
   const value = isNotIncluded(usage) ? t("notIncluded") : !limited ? t("noLimit", { used }) : t("usedOf", { used, limit: amount(usage.meter, usage.limit as number) });
   const state = !limited || usage.state === "ok" ? null : usage.state;
   return <div className="relative flex flex-col gap-2 px-4 py-3 max-sm:[&+*]:before:absolute max-sm:[&+*]:before:inset-x-4 max-sm:[&+*]:before:top-0 max-sm:[&+*]:before:border-t max-sm:[&+*]:before:border-border sm:rounded-xl sm:bg-card sm:shadow-soft" data-plan-meter={usage.meter}>
-    <div className="flex flex-wrap items-baseline justify-between gap-x-3"><span className="text-[15px]">{name}</span>
-      <span className={cn("text-sm text-muted-foreground tabular-nums", state === "warn80" && "text-warning", (state === "warn95" || state === "full") && "text-destructive")}>
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3 sm:flex-nowrap"><span className="min-w-0 text-[15px]">{name}</span>
+      <span className={cn("text-sm text-muted-foreground tabular-nums sm:shrink-0 sm:text-end", state === "warn80" && "text-warning", (state === "warn95" || state === "full") && "text-destructive")}>
         {state ? t("pair", { first: value, second: t(`state.${state}`) }) : value}</span></div>
     {/* A meter that is getting full colours its bar as its words; the empty part is grey. */}
     {limited && <Progress value={percentUsed(usage.used, usage.limit as number)} aria-label={name}

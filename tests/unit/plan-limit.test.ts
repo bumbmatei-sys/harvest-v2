@@ -3,7 +3,7 @@ import { installPlanLimitObserver, isSameOriginApiRequest, planLimitEvent, planL
 import { usageMeters, percentUsed, storageUnit, isNotIncluded } from "../../src/lib/plan-usage";
 import { GB, MB } from "../../src/lib/plan-catalog";
 
-const refusal = { error: "Your ministry's plan allows 100 contacts.", details: { reason: "plan_limit", meter: "contacts", limit: 100 } };
+const refusal = { error: "Your ministry’s plan allows 100 people.", details: { reason: "plan_limit", meter: "contacts", limit: 100 } };
 const base = "https://app.example.test/workspaces/t/crm/people";
 
 describe("reading a plan-limit refusal", () => {

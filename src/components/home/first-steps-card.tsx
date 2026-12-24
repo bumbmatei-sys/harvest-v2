@@ -1,6 +1,7 @@
 /* Built from the installed shadcn Card, Progress, Item and DropdownMenu and the shared CalmCover (no kit code); the look follows the founder's first-day drawing. Notes: docs/ui-sources.md. */
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Check, ChevronRight, Ellipsis, EyeOff } from "lucide-react";
@@ -17,17 +18,18 @@ export type CardStep = { id: string; title: string; hint: string; href: string; 
 
 /** The next step, large, with one button, and the short list. What brought the person here is the first, done. ••• hides it for the ministry; Settings brings it back. Ministry and personal Home. */
 export function FirstStepsCard({ seed, variant, saveUrl, doneTitle, steps }: { seed: string; variant: "sea" | "dusk"; /** Where hiding is saved. */ saveUrl: string; doneTitle: string; steps: CardStep[] }) {
-  const t = useTranslations("FirstSteps"), request = useRequest(), [hidden, setHidden] = useState(false);
+  const t = useTranslations("FirstSteps"), request = useRequest(), router = useRouter(), [hidden, setHidden] = useState(false);
   if (hidden) return null;
   const next = steps.find((step) => !step.done)!, done = steps.filter((step) => step.done).length + 1, total = steps.length + 1;
   async function hide() {
     setHidden(true);
     const result = await request(saveUrl, { method: "PUT", body: { hidden: true } });
-    if (!result.ok) { setHidden(false); notify.error(result.error); }
+    // The page behind may show what the card was standing in for.
+    if (result.ok) router.refresh(); else { setHidden(false); notify.error(result.error); }
   }
-  return <div className="space-y-3 max-lg:mb-1.5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0" data-first-steps="">
-    <Card className="gap-0 overflow-hidden p-0 shadow-soft" data-next-step="">
-      <div className="h-[132px]"><CalmCover seed={seed} variant={variant} /></div>
+  return <div className="space-y-3 max-lg:mb-1.5 lg:grid lg:grid-cols-2 lg:items-stretch lg:gap-4 lg:space-y-0" data-first-steps="">
+    <Card className="gap-0 overflow-hidden p-0 shadow-soft lg:flex lg:flex-col" data-next-step="">
+      <div className="relative h-[132px] lg:h-auto lg:min-h-[132px] lg:flex-1"><CalmCover seed={seed} variant={variant} className="absolute inset-0" /></div>
       <CardContent className="flex items-center justify-between gap-3 px-4 py-3.5">
         <div className="min-w-0"><p className="text-[17px] font-semibold tracking-tight">{next.title}</p><p className="text-sm text-muted-foreground">{t("next")}</p></div>
         <Button asChild data-round="" className="h-11 shrink-0 rounded-full px-6 text-[15px] font-semibold"><Link href={next.href} prefetch={false} data-first-step-start="">{t("start")}</Link></Button>

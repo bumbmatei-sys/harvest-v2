@@ -202,11 +202,15 @@ test("a person: welcome, the five pages, code, profile, then Home; back and relo
     await expect(card.locator("[data-next-step]")).toContainText("Choose a reading plan");
     await expect(card).toContainText("Create your profile");
     await expect(card.locator('[data-first-step="community"]')).toBeVisible();
+    // The church step stands in for the separate "Find a church" row until the card is gone.
+    const churchRow = page.getByRole("link", { name: "Find a church", exact: true }).filter({ visible: true });
+    await expect(churchRow).toHaveCount(0);
     await shot(page, "personal-first-day");
     const hidden = page.waitForResponse((response) => response.url().endsWith("/api/account/first-steps") && response.request().method() === "PUT");
     await card.getByRole("button", { name: "More" }).click();
     await page.getByRole("menuitem", { name: "Hide First steps" }).click();
     expect((await hidden).ok()).toBe(true);
+    await expect(churchRow).toBeVisible();
     await page.reload();
     await expect(page.locator("[data-first-steps]")).toHaveCount(0);
     await page.goto("/account/welcome?settings=account");

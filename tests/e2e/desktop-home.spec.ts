@@ -34,6 +34,11 @@ test("desktop Home: the phone Home's content in the member shell, empty then fil
   await page.goto("/account/welcome");
 
   const home = page.locator("[data-personal-home-body]:visible");
+  // A new account's First steps asks for a church, so the separate row waits; with the card hidden it is back.
+  await expect(page.locator('[data-first-step="church"]:visible')).toBeVisible();
+  await expect(home.locator("[data-home-church]")).toHaveCount(0);
+  expect((await page.request.put("/api/account/first-steps", { headers, data: { hidden: true } })).ok()).toBe(true);
+  await page.reload();
   await expect(page.getByRole("heading", { name: "Welcome to Harvest", level: 1 })).toHaveCount(1);
   await expect(page.locator("[data-home-header]")).toContainText("Paul");
   await expect(home.locator("[data-home-church] a")).toHaveText("Find a church");
