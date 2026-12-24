@@ -105,6 +105,25 @@
 .ob :is(.ob-plan-list, .ob-plan-grid) em { font-style: normal; font-size: .75rem; font-weight: 600; background: var(--muted); border-radius: 10px; padding: 6px 8px; white-space: nowrap; }
 .ob-plan-list, .ob-plan-grid { list-style: none; margin: 0; padding: 0; }
 .ob-plan-grid { display: none; }
+.ob .ob-interval { flex: none; height: auto; margin-block: 2px 4px; }
+/* The price: large in an open card, one line in a row. */
+.ob-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
+.ob-price b { font-size: 1.7rem; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.ob-price span { color: var(--muted-foreground); font-size: .875rem; }
+.ob-price i { font-style: normal; color: var(--muted-foreground); font-size: .8125rem; margin-inline-start: auto; }
+.ob-plan-panel .ob-price { padding: 0 16px; margin-top: 6px; }
+.ob-rec { display: inline-block; font-size: .75rem; font-weight: 700; color: var(--primary-foreground); background: var(--primary); border-radius: 99px; padding: 2px 8px; margin-inline-start: 7px; vertical-align: 2px; }
+/* The recommended plan is tinted, never chosen. */
+.ob-plan-list > li[data-best], .ob-plan-grid > li[data-best] { background: color-mix(in oklab, var(--primary) 8%, var(--card)); }
+.ob-plan-grid > li[data-best], .ob-plan-list > li[data-open][data-best] { border-color: color-mix(in oklab, var(--primary) 35%, var(--card)); }
+.ob-plan-list > li[data-open] .ob-rec { position: absolute; top: 18px; left: 18px; margin: 0; padding: 5px 11px; }
+.ob-plan-name b { white-space: nowrap; }
+@media (max-width: 374px) {
+  .ob-plan-list > li:not([data-open]) > button { gap: 0 8px; padding-inline: 8px; }
+  .ob-plan-list > li:not([data-open]) > button img { width: 40px; height: 40px; }
+  .ob-plan-list > li:not([data-open]) .ob-rec { margin-inline-start: 4px; padding-inline: 6px; }
+}
+.ob :is([data-best]) :is(em, .ob-wish) { background: var(--card); }
 .ob-plan-list > li { position: relative; background: var(--card); border: 2px solid transparent; border-radius: 22px; scroll-margin: 12px 0 104px; }
 .ob-plan-list > li[data-open] { margin-block: 12px; }
 .ob-plan-list > li[data-open]:first-child { margin-top: 0; }
@@ -119,13 +138,14 @@
 .ob-plan-list > li > button img { width: 46px; height: 46px; object-fit: cover; border-radius: 12px; }
 .ob-plan-name { flex: 1; min-width: 0; }
 .ob-plan-name b { display: block; font-size: 1rem; line-height: 1.3; }
+.ob-plan-cost strong { color: var(--foreground); font-size: .875rem; }
+.ob-plan-cost > span { display: block; }
+.ob-plan-list > li:not([data-open]) .ob-plan-line, .ob-plan-list > li[data-open] .ob-plan-cost { display: none; }
 .ob-plan-name small, .ob-plan-grid small { display: block; color: var(--muted-foreground); font-size: .875rem; line-height: 1.35; }
 .ob-plan-name small { font-size: .8125rem; }
 .ob-plan-list > li > button > svg { width: 18px; height: 18px; flex: none; color: var(--muted-foreground); }
 .ob-plan-list > li[data-open] > button { padding: 8px 8px 0; }
-.ob-plan-list > li[data-open] > button img { width: 100%; height: 128px; border-radius: 16px; margin-bottom: 10px; }
-/* As drawn: Free's picture is the tall one. */
-.ob-plan-list > li[data-open]:not([data-plan="free"]) > button img { height: 96px; }
+.ob-plan-list > li[data-open] > button img { width: 100%; height: 108px; object-position: 50% 60%; border-radius: 16px; margin-bottom: 10px; }
 .ob-plan-list > li[data-open] > button > svg { display: none; }
 .ob-plan-list > li[data-open] .ob-plan-name { padding-inline-start: 10px; }
 .ob-plan-list > li[data-open] .ob-plan-name b { font-size: 1.35rem; }
@@ -167,15 +187,24 @@
   .ob-art svg.ob-scene { height: 100%; }
   .ob-form { flex: 0 0 auto; }
   .ob-foot { position: static; margin-top: 0; }
-  [data-onboarding="plan"] .ob-screen { max-width: 1340px; padding-inline: 40px; --ob-top: max(16px, min(56px, calc((100dvh - 700px) / 2))); gap: 6px; }
+  [data-onboarding="plan"] .ob-screen { max-width: 1340px; padding-inline: 40px; --ob-top: max(12px, min(24px, calc((100dvh - 860px) / 2))); gap: 6px; }
   [data-onboarding="plan"] h1 { text-align: center; font-size: 2.6rem; }
   [data-onboarding="plan"] .ob-plan-lead { text-align: center; font-size: 1.1rem; }
   .ob-plan-list { display: none; }
-  .ob-plan-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(12px, 1.4vw, 20px); margin-top: 20px; }
+  .ob-plan-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(12px, 1.4vw, 20px); margin-top: 14px; }
   .ob-plan-grid > li { display: flex; flex-direction: column; min-width: 0; padding: 8px; border-width: 2px; }
-  .ob-plan-grid > li > img { width: 100%; height: auto; aspect-ratio: 9 / 5; object-fit: cover; border-radius: 16px; }
+  .ob-plan-grid > li { position: relative; }
+  .ob-plan-grid > li > img { width: 100%; height: 132px; object-fit: cover; border-radius: 16px; }
+  .ob-plan-grid .ob-rec { position: absolute; top: 18px; left: 18px; margin: 0; padding: 5px 11px; }
+  .ob-plan-grid > li > div { display: flex; flex-direction: column; flex: 1; }
+  .ob-plan-grid .ob-price { display: block; margin-top: 8px; }
+  .ob-plan-grid .ob-price b { font-size: 1.9rem; line-height: 1.15; }
+  .ob-plan-grid .ob-price span { margin-inline-start: 6px; }
+  .ob-plan-grid .ob-price i { display: block; min-height: 1.2rem; }
+  .ob .ob-plan-grid .ob-wish { width: 100%; min-height: 44px; margin: auto 0 0; border-radius: 22px; font-size: .875rem; font-weight: 600; }
+  .ob .ob-interval { width: 310px; align-self: center; margin-block: 8px 0; }
   .ob-plan-grid > li > div { padding: 14px clamp(2px, .7vw, 10px) 8px; }
-  .ob-plan-grid .ob-ticks { margin-top: 14px; gap: 8px; font-size: .875rem; line-height: 1.35; }
+  .ob-plan-grid .ob-ticks { margin-top: 12px; margin-bottom: 14px; gap: 7px; font-size: .84375rem; line-height: 1.3; }
   .ob-plan-grid .ob-ticks li { gap: 8px; }
   .ob-plan-grid .ob-ticks li svg { width: 15px; height: 15px; margin-top: 2px; }
   /* Docked, so it is seen without scrolling in a low window; 28px under the cards, as drawn. */

@@ -3,7 +3,7 @@ import type { PgTable } from "drizzle-orm/pg-core";
 import {
   auditLogs, bioMessages, bioPages, catalogItems, communities, files, givingStatementRows, jobs, officeBrowserSettings,
   workspaceInvitations,
-  ministryFirstSteps,
+  ministryFirstSteps, planWishes,
 } from "@/db/schema";
 import type { Permission } from "@/lib/permissions";
 import { areaCases, managers, permit, readers, type MatrixCase, type MatrixFixture } from "./cases";
@@ -71,6 +71,9 @@ export const workspaceMiscCases = areaCases<Records>("", [
   // "First steps" on the ministry's Home: owners and admins only, to read whether it is hidden and to hide it.
   row("/first-steps", "GET", { staff: managers, denied: 403 }, 200),
   row("/first-steps", "PUT", { staff: managers, denied: 403 }, 200, { hidden: true }, [ministryFirstSteps]),
+  // "Tell me when it opens": the ministry's owner only.
+  row("/plan-wish", "GET", p("plan:manage", 403), 200),
+  row("/plan-wish", "PUT", p("plan:manage", 403), 200, { plan: "starter", interval: "year" }, [planWishes]),
   // Follow-up cases.
   row("/followup-cases", "GET", p("followup:work", 403), 200),
   row("/followup-cases/[caseId]", "GET", p("followup:manage", 403), 404),

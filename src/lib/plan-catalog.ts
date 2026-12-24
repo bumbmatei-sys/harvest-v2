@@ -82,6 +82,33 @@ export const planCatalog: Record<PlanId, PlanDefinition> = {
   },
 };
 
+export type BillingInterval = "month" | "year";
+/** The plans that will be bought one day; "Tell me when it opens" is kept for one of these. */
+export const paidPlanIds = ["starter", "pro", "organization"] as const;
+export type PaidPlanId = (typeof paidPlanIds)[number];
+
+/** What paid plans will be able to add later (pricing PRD section 4). Shown with a price and no button: nothing can be bought. */
+export const planExtras = [
+  { id: "admin", cents: 300, once: false },
+  { id: "connection", cents: 800, once: false },
+  { id: "storage", cents: 200, once: false, bytes: 25 * GB },
+  { id: "newsletter", cents: 400, once: true, emails: 10_000 },
+] as const;
+/** A one-time pack is good for this many months. */
+export const packMonths = 12;
+
+/** The price a month, in cents, as it is shown: a year's price is twelve whole-dollar months. */
+export function monthlyShare(plan: PlanId, interval: BillingInterval): number {
+  const { monthlyCents, yearlyCents } = planCatalog[plan].price;
+  return interval === "year" ? yearlyCents / 12 : monthlyCents;
+}
+
+/** "10% off": the smallest whole percentage a year saves on any paid plan, so the label never promises more than a plan gives. */
+export function yearlyDiscountPercent(): number {
+  return Math.min(...planIds.map((id) => planCatalog[id].price).filter((price) => price.monthlyCents > 0)
+    .map((price) => Math.floor(100 - (price.yearlyCents * 100) / (price.monthlyCents * 12))));
+}
+
 export function planLimit(plan: PlanId, meter: MeterId): Limit {
   return planCatalog[plan].limits[meter];
 }

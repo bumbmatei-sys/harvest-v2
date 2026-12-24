@@ -1,140 +1,157 @@
+/* Built from the installed shadcn Card, Button, Badge, Progress and ToggleGroup (no kit code), after the founder's drawing docs/design/reference/pricing. */
 "use client";
-import { useId, useState } from "react";
-import { useTranslations } from "next-intl";
-import { ChevronLeft, Contact, CalendarDays, FileText, FolderKanban, GraduationCap, HandHeart, HardDrive, Layers, ListChecks, Mail, MessagesSquare, Package, QrCode, Share2, Users, UsersRound, Workflow, type LucideIcon } from "lucide-react";
-import { BillingTabs, PlanCards, type Billing } from "@/components/plan/plan-cards";
-import { UsageMeter } from "@/components/plan/usage-meter";
+import { useEffect, useRef, useState } from "react";
+import { useTranslations, useFormatter } from "next-intl";
+import { Bell, Check, ChevronDown } from "lucide-react";
+import { usePlanLines } from "@/components/plan/plan-lines";
+import { IntervalSwitch, useDollars, usePlanPrice } from "@/components/plan/plan-price";
 import { usePlanUsage } from "@/components/plan/use-plan-usage";
-import { useAllowance, useAmount } from "@/components/plan/use-allowance";
-import { FieldCard } from "@/components/settings/field-card";
-import { SettingsList, type SettingsListRow } from "@/components/settings/settings-list";
-import { Progress } from "@/components/ui/progress";
+import { useAmount } from "@/components/plan/use-allowance";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useMediaQuery } from "@/hooks/use-media-query";
-import { planCatalog, planIds, type MeterId, type PlanId } from "@/lib/plan-catalog";
+import { useRequest } from "@/hooks/use-request";
+import { packMonths, planExtras, planIds, recommendedPlan, type BillingInterval, type MeterId, type PlanId, paidPlanIds, type PaidPlanId } from "@/lib/plan-catalog";
 import { isNotIncluded, percentUsed, usageMeters, type MeterUsageView, type PlanUsageView } from "@/lib/plan-usage";
-import { phoneSettingsQuery } from "@/lib/settings-sections";
+import { notify } from "@/lib/toast";
+import { cn } from "@/lib/utils";
 
-const meterIcons: Record<MeterId, LucideIcon> = {
-  seats: Users, contacts: Contact, activeProjects: FolderKanban, tasks: ListChecks, communities: MessagesSquare, communityMembers: UsersRound,
-  courses: GraduationCap, digitalProducts: Package, activeEvents: CalendarDays, activeForms: FileText, qrCodes: QrCode, activeFundraisers: HandHeart,
-  storageBytes: HardDrive, socialAccounts: Share2, newsletterSends: Mail, automations: Workflow,
-};
+/** The meters shown before "Show all". */
+const firstMeters: readonly MeterId[] = ["contacts", "tasks", "storageBytes", "communityMembers"];
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const isWish = (id: PlanId): id is PaidPlanId => (paidPlanIds as readonly PlanId[]).includes(id);
+const picture = (id: PlanId) => `/onboarding/plan-${id === "organization" ? "max" : id}.webp`;
 
 /**
- * Settings > Plan and usage (owners only): the current plan, every meter's usage, then the plans. Desktop shows usage cards and plan cards;
- * on phones the same content is full-screen rows, and each plan opens its own view. Nothing here buys or changes a plan (billing is not open).
+ * Settings > Plan and usage (owners only): the current plan, its usage, the plans with their prices and what can be added later. Nothing here buys or
+ * changes a plan (billing is not open); "Tell me when it opens" only remembers the plan.
  */
 export function PlanPanel({ tenantId }: { tenantId: string }) {
   const t = useTranslations("Plans");
-  const phone = useMediaQuery(phoneSettingsQuery);
   const { state, retry } = usePlanUsage(tenantId);
   if (state.status === "error") return <Alert variant="destructive" role="alert" className="max-w-xl"><AlertDescription>{t("loadFailed")} <Button type="button" variant="link" onClick={retry}>{t("retry")}</Button></AlertDescription></Alert>;
   if (state.status === "loading") return <div className="max-w-2xl space-y-4" aria-busy="true" data-plan-loading=""><Skeleton className="h-16 w-full" /><Skeleton className="h-32 w-full" /></div>;
-  const { usage } = state;
-  return <div className="max-w-3xl space-y-6" data-plan-panel="">
-    {!phone && <Card className="gap-1 py-4" data-plan-current="">
-      <CardContent className="flex flex-col gap-1 px-4">
-        <p className="text-xs text-muted-foreground">{t("sections.currentPlan")}</p>
-        <p className="text-lg font-semibold">{t(`names.${usage.plan}`)}</p>
-        {usage.plan === "free" && <p className="text-sm text-muted-foreground">{t("freeForever")}</p>}
-      </CardContent>
-    </Card>}
+  return <Loaded tenantId={tenantId} usage={state.usage} />;
+}
+
+function Heading({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
+  return <div className="mx-1 mb-2 flex min-h-6 items-center justify-between gap-3"><h3 className="text-sm font-medium text-muted-foreground">{children}</h3>{action}</div>;
+}
+
+function Loaded({ tenantId, usage }: { tenantId: string; usage: PlanUsageView }) {
+  const t = useTranslations("Plans");
+  const [interval, setInterval] = useState<BillingInterval>("year"), [all, setAll] = useState(false);
+  const price = usePlanPrice(interval), current = price(usage.plan);
+  return <div className="max-w-2xl space-y-6" data-plan-panel="">
+    <Card className="flex-row items-center gap-3 border-0 p-2.5 shadow-soft" data-plan-current="">
+      {/* eslint-disable-next-line @next/next/no-img-element -- a small local file with a fixed size. */}
+      <img src={picture(usage.plan)} alt="" width={76} height={76} className="size-[76px] shrink-0 rounded-xl object-cover" />
+      <div className="min-w-0">
+        <p className="text-xl font-semibold tracking-tight">{t(`names.${usage.plan}`)}</p>
+        <p className="text-sm text-muted-foreground"><strong className="text-foreground">{current.amount}</strong> {current.unit}</p>
+        {usage.plan === "free" && <p className="text-sm text-muted-foreground">{t("noCard")}</p>}
+      </div>
+    </Card>
     {usage.override && <p className="text-sm text-muted-foreground">{t("staffOverride")}</p>}
-    {phone ? <PhonePlans usage={usage} /> : <DesktopPlans usage={usage} />}
+    <section>
+      <Heading action={<Button type="button" variant="ghost" className="-my-2.5 min-h-11 px-1 font-semibold text-primary" onClick={() => setAll(!all)}>{t(all ? "showLess" : "showAll")}</Button>}>{t("sections.usage")}</Heading>
+      {/* One card with inset lines on a phone, as drawn; two cards a row on a computer. */}
+      <div className="overflow-hidden rounded-xl bg-card shadow-soft sm:grid sm:grid-cols-2 sm:gap-3 sm:overflow-visible sm:rounded-none sm:bg-transparent sm:shadow-none" data-plan-usage-list="">
+        {(all ? usageMeters : firstMeters).map((meter) => <Meter key={meter} usage={usage.meters[meter]} />)}</div>
+    </section>
+    <Plans tenantId={tenantId} current={usage.plan} interval={interval} onInterval={setInterval} />
+    <Extras free={usage.plan === "free"} />
   </div>;
 }
 
-function Section({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) {
-  const id = useId();
-  return <section aria-labelledby={id} className="space-y-3">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <h3 id={id} className="text-sm font-medium">{title}</h3>{action}
-    </div>
-    {children}
+/** One meter: what is used of the limit, with its state in words once it is getting full. */
+function Meter({ usage }: { usage: MeterUsageView }) {
+  const t = useTranslations("Plans"), amount = useAmount(), format = useFormatter();
+  // As drawn, the two the screens call by another name than the limit sentences do.
+  const name = usage.meter === "contacts" || usage.meter === "storageBytes" ? t(`usageNames.${usage.meter}`) : sentence(t(`meters.${usage.meter}`)), limited = typeof usage.limit === "number" && !isNotIncluded(usage);
+  const used = usage.meter === "storageBytes" ? amount(usage.meter, usage.used) : format.number(usage.used);
+  const value = isNotIncluded(usage) ? t("notIncluded") : !limited ? t("noLimit", { used }) : t("usedOf", { used, limit: amount(usage.meter, usage.limit as number) });
+  const state = !limited || usage.state === "ok" ? null : usage.state;
+  return <div className="relative flex flex-col gap-2 px-4 py-3 max-sm:[&+*]:before:absolute max-sm:[&+*]:before:inset-x-4 max-sm:[&+*]:before:top-0 max-sm:[&+*]:before:border-t max-sm:[&+*]:before:border-border sm:rounded-xl sm:bg-card sm:shadow-soft" data-plan-meter={usage.meter}>
+    <div className="flex flex-wrap items-baseline justify-between gap-x-3 sm:flex-nowrap"><span className="min-w-0 text-[15px]">{name}</span>
+      <span className={cn("text-sm text-muted-foreground tabular-nums sm:shrink-0 sm:text-end", state === "warn80" && "text-warning", (state === "warn95" || state === "full") && "text-destructive")}>
+        {state ? t("pair", { first: value, second: t(`state.${state}`) }) : value}</span></div>
+    {/* A meter that is getting full colours its bar as its words; the empty part is grey. */}
+    {limited && <Progress value={percentUsed(usage.used, usage.limit as number)} aria-label={name}
+      className={cn("h-1.5 bg-muted", state === "warn80" && "[&>[data-slot=progress-indicator]]:bg-warning", (state === "warn95" || state === "full") && "[&>[data-slot=progress-indicator]]:bg-destructive")} />}
+  </div>;
+}
+
+function Plans({ tenantId, current, interval, onInterval }: { tenantId: string; current: PlanId; interval: BillingInterval; onInterval: (interval: BillingInterval) => void }) {
+  const t = useTranslations("Plans"), forPlan = useTranslations("Plans.for"), lines = usePlanLines(), price = usePlanPrice(interval), request = useRequest();
+  const [open, setOpen] = useState<PlanId | null>(null), [wish, setWish] = useState<PaidPlanId | null>(null);
+  // Once someone has tapped, the answer to the first read is older than what is on screen.
+  const tapped = useRef(false);
+  useEffect(() => {
+    let live = true;
+    void request<{ plan: PaidPlanId | null }>(`/api/workspaces/${tenantId}/plan-wish`, { method: "GET" }).then((result) => { if (live && result.ok && !tapped.current) setWish(result.data.plan); });
+    return () => { live = false; };
+  }, [tenantId, request]);
+  async function save(next: PaidPlanId | null, billing: BillingInterval, before: PaidPlanId | null) {
+    tapped.current = true;
+    setWish(next);
+    const result = await request(`/api/workspaces/${tenantId}/plan-wish`, { method: "PUT", body: { plan: next, interval: billing } });
+    if (!result.ok) { setWish(before); notify.error(t("wishFailed")); }
+  }
+  const tell = (plan: PaidPlanId) => save(wish === plan ? null : plan, interval, wish);
+  function change(next: BillingInterval) {
+    onInterval(next);
+    // The wish keeps the billing period that is chosen now.
+    if (wish) void save(wish, next, wish);
+  }
+  return <section>
+    <Heading>{t("sections.plans")}</Heading>
+    <IntervalSwitch value={interval} onChange={change} className="mb-2.5 sm:w-72" />
+    <Card className="gap-0 overflow-hidden border-0 p-0 shadow-soft">
+      <ul className="m-0 list-none p-0">{planIds.map((id) => {
+        const shown = price(id), best = id === recommendedPlan, expanded = open === id;
+        return <li key={id} data-plan-card={id} className={cn("relative [&+li]:before:absolute [&+li]:before:start-[68px] [&+li]:before:end-3.5 [&+li]:before:top-0 [&+li]:before:border-t [&+li]:before:border-border", best && "bg-primary/10")}>
+          <button type="button" aria-expanded={expanded} aria-controls={`plan-${id}`} onClick={() => setOpen(expanded ? null : id)}
+            className="flex min-h-16 w-full items-center gap-3 px-2.5 py-2 text-start outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset max-[374px]:gap-2 max-[374px]:px-2">
+            {/* eslint-disable-next-line @next/next/no-img-element -- a small local file with a fixed size. */}
+            <img src={picture(id)} alt="" width={46} height={46} className="size-[46px] shrink-0 rounded-xl object-cover max-[374px]:size-10" />
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-x-2 whitespace-nowrap max-[374px]:gap-x-1"><b className="text-base font-semibold">{t(`names.${id}`)}</b>{best && id !== current && <Badge className="rounded-full">{t("recommended")}</Badge>}</span>
+              <span className="block text-[13px] text-muted-foreground"><strong className="text-foreground">{shown.amount}</strong> {shown.unit}
+                {id !== "free" && interval === "year" && <span className="block sm:ms-1 sm:inline sm:before:content-['·_']">{shown.note}</span>}</span>
+            </span>
+            {id === current ? <Badge variant="secondary" className="bg-primary/10 text-primary">{t("yourPlan")}</Badge> : id !== "free" && <Badge variant="secondary" className={cn(best && "bg-card")}>{t("comingSoon")}</Badge>}
+            <ChevronDown aria-hidden="true" className={cn("size-4 shrink-0 text-muted-foreground", expanded && "rotate-180")} />
+          </button>
+          {expanded && <div id={`plan-${id}`} className="px-4 pb-4 sm:ps-[70px]">
+            <p className="mb-2.5 text-sm text-muted-foreground">{forPlan(id)}</p>
+            <ul className="m-0 grid list-none gap-1.5 p-0 text-sm sm:grid-cols-2">{lines(id).map((line) => <li key={line} className="flex gap-2"><Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-primary" />{line}</li>)}</ul>
+            {isWish(id) && id !== current && <Button type="button" variant="secondary" aria-pressed={wish === id} onClick={() => void tell(id)}
+              className={cn("mt-3.5 min-h-11 w-full rounded-full font-semibold sm:w-auto", best && "bg-card")}>
+              {wish === id ? <Check aria-hidden="true" /> : <Bell aria-hidden="true" />}{t(wish === id ? "wished" : "wish")}</Button>}
+          </div>}
+        </li>;
+      })}</ul>
+    </Card>
   </section>;
 }
 
-function DesktopPlans({ usage }: { usage: PlanUsageView }) {
-  const t = useTranslations("Plans");
-  const [billing, setBilling] = useState<Billing>("monthly");
-  return <div className="space-y-8">
-    <Section title={t("sections.usage")}>
-      <div className="grid gap-3 sm:grid-cols-2">{usageMeters.map((meter) => <UsageMeter key={meter} usage={usage.meters[meter]} />)}</div>
-    </Section>
-    <Section title={t("sections.plans")}>
-      <BillingTabs value={billing} onChange={setBilling}>
-        <PlanCards current={usage.plan} billing={billing} />
-      </BillingTabs>
-    </Section>
-  </div>;
-}
-
-/** The usage of one meter as a phone row's value: "34 of 100", with its state in words once it is getting full. */
-function usageValue(meter: MeterUsageView, t: ReturnType<typeof useTranslations>, amount: ReturnType<typeof useAmount>) {
-  if (isNotIncluded(meter)) return t("notIncluded");
-  const used = amount(meter.meter, meter.used);
-  const value = meter.limit === "unlimited" ? t("pair", { first: used, second: t("unlimited") }) : t("usedOf", { used, limit: amount(meter.meter, meter.limit) });
-  return meter.state === "ok" ? value : t("pair", { first: value, second: t(`state.${meter.state}`) });
-}
-
-function PhonePlans({ usage }: { usage: PlanUsageView }) {
-  const t = useTranslations("Plans"), amount = useAmount();
-  const [open, setOpen] = useState<PlanId | null>(null);
-  if (open) return <PhonePlanView planId={open} usage={usage} onBack={() => setOpen(null)} />;
-  const planRows: SettingsListRow[] = planIds.map((id) => ({
-    id, kind: "open", icon: Layers, label: t(`names.${id}`), value: id === usage.plan ? t("current") : t("comingSoon"), onSelect: () => setOpen(id),
-  }));
-  return <div data-plan-phone="">
-    <FieldCard title={t("sections.currentPlan")}>
-      <div className="flex items-center justify-between gap-3 px-[15px] py-3.5" data-plan-current="">
-        <div className="min-w-0"><p className="text-[17px] font-semibold tracking-tight">{t(`names.${usage.plan}`)}</p>
-          {usage.plan === "free" && <p className="mt-1.5"><span className="text-[28px] font-semibold tracking-tight">{t("freePrice")}</span><span className="ms-1 text-[13px] text-[var(--st-muted)]">{t("perMonth")}</span></p>}
-          {usage.plan === "free" && <p className="mt-1 text-sm text-[var(--st-muted)]">{t("freeForever")}</p>}</div>
-        <Badge variant="secondary" className="shrink-0 self-start rounded-md border-0 bg-[color-mix(in_srgb,var(--st-green)_9%,transparent)] px-2 py-1 text-xs font-medium text-[color-mix(in_srgb,var(--st-green)_70%,var(--st-text))]">{t("current")}</Badge>
-      </div>
-    </FieldCard>
-    <FieldCard title={t("sections.usage")}>
-      {usageMeters.map((meter) => {
-        const view = usage.meters[meter], numeric = typeof view.limit === "number" && !isNotIncluded(view), percent = numeric ? percentUsed(view.used, view.limit as number) : 0;
-        return <div key={meter} className="st-pad flex flex-col gap-2 px-[15px] py-2.5" data-settings-row={meter} data-plan-meter-row={meter}>
-          <div className="flex items-baseline justify-between gap-3"><span className="min-w-0 text-[15px]">{sentence(t(`meters.${meter}`))}</span>
-            <span className="shrink-0 text-[13px] text-[var(--st-muted)] tabular-nums">{usageValue(view, t, amount)}</span></div>
-          {numeric && <Progress value={percent} aria-label={sentence(t(`meters.${meter}`))} className="h-1.5 bg-[var(--st-line)]" />}
-        </div>;
-      })}
-    </FieldCard>
-    <SettingsList groups={[{ id: "plans", label: t("sections.plans"), rows: planRows }]} />
-  </div>;
-}
-
-/** One plan on a phone: its billing tabs and every limit as a row, with Coming soon in place of a change. */
-function PhonePlanView({ planId, usage, onBack }: { planId: PlanId; usage: PlanUsageView; onBack: () => void }) {
-  const t = useTranslations("Plans"), allowance = useAllowance();
-  const [billing, setBilling] = useState<Billing>("monthly");
-  const plan = planCatalog[planId], isCurrent = planId === usage.plan;
-  const rows: SettingsListRow[] = usageMeters.map((meter) => ({
-    id: meter, kind: "value", icon: meterIcons[meter], label: sentence(t(`meters.${meter}`)), value: allowance(meter, plan.limits[meter]),
-  }));
-  return <div className="space-y-5" data-plan-detail={planId}>
-    <Button type="button" variant="ghost" className="-ms-2 min-h-11 justify-start px-2" onClick={onBack}><ChevronLeft aria-hidden="true" className="size-4" />{t("back")}</Button>
-    <div className="flex items-start justify-between gap-3">
-      <div className="min-w-0">
-        <h3 className="text-lg font-semibold">{t(`names.${planId}`)}</h3>
-        <p className="text-sm text-muted-foreground">{planId === "free" ? t("freeForever") : t(`billing.${billing}`)}</p>
-      </div>
-      {isCurrent && <Badge variant="secondary" className="shrink-0">{t("current")}</Badge>}
-    </div>
-    <BillingTabs value={billing} onChange={setBilling}>
-      <div className="space-y-5">
-        <SettingsList groups={[{ id: "limits", label: t("sections.limits"), rows }]} />
-        {!isCurrent && <Button className="min-h-11 w-full" disabled>{t("comingSoon")}</Button>}
-      </div>
-    </BillingTabs>
-  </div>;
+/** What paid plans will be able to add: a price and no button. */
+function Extras({ free }: { free: boolean }) {
+  const t = useTranslations("Plans"), dollars = useDollars(), amount = useAmount();
+  const name = (extra: typeof planExtras[number]) => extra.id === "storage" ? t("extras.storage", { size: amount("storageBytes", extra.bytes) })
+    : extra.id === "newsletter" ? t("extras.newsletter", { count: extra.emails }) : t(`extras.${extra.id}`);
+  return <section data-plan-extras="">
+    <Heading action={<Badge variant="secondary" className="bg-muted text-muted-foreground">{t("comingSoon")}</Badge>}>{t("extras.title")}</Heading>
+    <Card className="gap-0 border-0 p-0 shadow-soft">
+      <ul className="m-0 list-none p-0">{planExtras.map((extra) => <li key={extra.id} className="relative px-4 py-3 [&+li]:before:absolute [&+li]:before:inset-x-4 [&+li]:before:top-0 [&+li]:before:border-t [&+li]:before:border-border">
+        <b className="block text-[15px] font-semibold">{name(extra)}</b>
+        <span className="text-[13px] text-muted-foreground"><strong className="text-foreground">{dollars(extra.cents)}</strong> {extra.once ? t("extras.once", { months: packMonths }) : t("price.aMonth")}</span>
+      </li>)}</ul>
+    </Card>
+    {free && <p className="mx-1 mt-2.5 text-[13px] text-muted-foreground">{t("extras.foot")}</p>}
+  </section>;
 }

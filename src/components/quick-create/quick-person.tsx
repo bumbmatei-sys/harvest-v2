@@ -1,4 +1,5 @@
 "use client";
+import { planLimitFromBody } from "@/lib/plan-limit";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -27,7 +28,7 @@ export function QuickPerson({ tenantId, company, onClose }: { tenantId: string; 
     setBusy(true);
     const result = await request<{ id: string }>(`/api/workspaces/${tenantId}/contacts`, { method: "POST", body: { ...parsed.data, ...(kinds.length ? { kinds } : {}), ...(company ? { companyId: company.id, title: title.trim() } : {}) } }, { text: form("couldNotSaveThisContactTryAgain") });
     setBusy(false);
-    if (!result.ok) { setError(result.error); return; }
+    if (!result.ok) { setError(planLimitFromBody(result) ? "" : result.error); return; }
     notify.success(t("personSaved"));
     onClose(); if (company) router.refresh(); else router.push(`/workspaces/${tenantId}/crm/people/${result.data.id}`);
   }

@@ -95,8 +95,8 @@ export default async function Welcome({searchParams}:{searchParams:Promise<{from
   const applies=hasExtras||!owns?<>{profile.onboarding==="skipped"&&<Button asChild variant="outline" className="min-h-11"><Link href={setupHref}>{setup("finishSetup")}</Link></Button>}{source!=="/resources/start"&&<Button asChild variant="outline" className="min-h-11"><Link href={source} prefetch={false}>{t("return")}</Link></Button>}{!owns&&<Button asChild variant="ghost" className="min-h-11"><Link href="/workspaces/new" prefetch={false}>{start("startMinistry")}</Link></Button>}</>:null;
   return <DiscoverFrame signedIn tab="home" serves={Promise.resolve(serving!==null)} brand={t("personalBrand")} phoneHeader={<FreePhoneHeader {...phone}/>} headerClassName={freePhoneHeaderClass(phone.unified)}
    mainClassName={`pt-4 pb-10 lg:py-8 ${phoneDockPadding}`} after={<FreePhoneDock {...phone}/>}>
-   {unfinished&&<FinishSetupCard/>}
-   {await personalHome({userId:session.user.id,name:profile.name,title:(await getTranslations("ComponentsAppShell"))("phoneHome"),extras,hasExtras,phone,serving,desktop:{applies}})}
+   {unfinished&&<div className="lg:hidden"><FinishSetupCard/></div>}
+   {await personalHome({userId:session.user.id,name:profile.name,title:(await getTranslations("ComponentsAppShell"))("phoneHome"),extras,hasExtras,phone,serving,desktop:{applies,setup:unfinished?<FinishSetupCard/>:null}})}
   </DiscoverFrame>;
  }
  return <PersonalAccount><PublicFrame personal notice={false} {...frame}><div className="max-lg:hidden">{welcome}</div>{unfinished&&<FinishSetupCard/>}<div className="lg:hidden">{await personalHome({userId:session.user.id,name:profile.name,title:t("welcomeTitle"),extras,hasExtras,phone,serving})}</div></PublicFrame></PersonalAccount>;
@@ -121,7 +121,7 @@ async function nextServing(userId:string){
 }
 
 /** The phone Home's blocks. A section always shows, empty or not (founder rule, 4 Dec 2026); a module that is switched off leaves its block out. */
-async function personalHome({userId,name,title,extras,hasExtras,phone,serving,desktop}:{/** Set for the unified Home, which is drawn at both widths: what desktop adds above it. */ desktop?:{applies:React.ReactNode};userId:string;name:string;title:string;extras:React.ReactNode;hasExtras:boolean;phone:FreePhoneProps;serving:{line:string}|null}){
+async function personalHome({userId,name,title,extras,hasExtras,phone,serving,desktop}:{/** Set for the unified Home, which is drawn at both widths: what desktop adds above it. */ desktop?:{applies:React.ReactNode;/** The unfinished ministry questions, under the greeting. */setup:React.ReactNode};userId:string;name:string;title:string;extras:React.ReactNode;hasExtras:boolean;phone:FreePhoneProps;serving:{line:string}|null}){
  const db=getDb(),t=await getTranslations("PersonalHome"),now=serverNow();
  const catalog=freeCatalogEnabled();
  const [joined,courses]=await Promise.all([joinedCommunities(db,userId),catalog?listMyLearning(db,userId):null]);
@@ -201,6 +201,7 @@ async function personalHome({userId,name,title,extras,hasExtras,phone,serving,de
    <h1 className="sr-only">{title}</h1>
    <DesktopHomeHeader title={first?hello("greeting",{name:first}):hello("greetingNoName")} description={hello("greetingLine")}
     bellLabel={notices.unread?hello("bellUnread",{count:notices.unread}):hello("bell")} unread={notices.unread}/>
+   {desktop.setup&&<div className="hidden lg:block">{desktop.setup}</div>}
    <section data-home-block="home-body" className="min-w-0">{body}</section>
    {hasExtras&&<section data-home-block="extras" className="lg:hidden">{extras}</section>}
    {desktop.applies&&<div data-home-applies="" className="hidden flex-wrap gap-2 lg:flex">{desktop.applies}</div>}

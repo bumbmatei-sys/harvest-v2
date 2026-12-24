@@ -1,11 +1,12 @@
 import { z } from "zod";
 import { audiences } from "./audience";
 import { goalIds } from "./first-run";
+import { paidPlanIds, type PaidPlanId } from "./plan-catalog";
 
 /** The values the onboarding tables hold (0348): the SQL checks list exactly these, and a test compares them. */
 export const resumeSteps = ["type", "goal", "name", "plan"] as const;
-export const wishPlans = ["starter", "pro", "organization"] as const;
-export type WishPlan = (typeof wishPlans)[number];
+export const wishPlans = paidPlanIds;
+export type WishPlan = PaidPlanId;
 export const wishIntervals = ["month", "year"] as const;
 export type WishInterval = (typeof wishIntervals)[number];
 /** A row older than this is ignored and removed when the person next opens or writes it (no daily clean-up exists). */

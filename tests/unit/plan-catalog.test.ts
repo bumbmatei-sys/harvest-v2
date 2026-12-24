@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { socialUploadLimits } from "../../src/lib/social/upload-limits";
-import { GB, MB, exceedsLimit, meterIds, meterState, planAllowsFeature, planCatalog, planIds, planLimit, recommendedPlan } from "../../src/lib/plan-catalog";
+import { GB, MB, exceedsLimit, meterIds, meterState, planAllowsFeature, planCatalog, monthlyShare, planExtras, planIds, planLimit, recommendedPlan, yearlyDiscountPercent } from "../../src/lib/plan-catalog";
 import { planEnforcementEnabled } from "../../src/server/plans";
 
 // The limits are docs/prd/freemium-pricing-business-model.md section 3 (PR #589), copied as written so a change to the catalog shows here.
@@ -62,6 +62,13 @@ describe("public prices and names", () => {
     }
   });
 
+  it("lists the extras' prices and never promises more than a year saves", () => {
+    expect(planExtras.map((extra) => [extra.id, extra.cents])).toEqual([["admin", 300], ["connection", 800], ["storage", 200], ["newsletter", 400]]);
+    expect(yearlyDiscountPercent()).toBe(10);
+    expect(monthlyShare("pro", "year")).toBe(4400);
+    expect(monthlyShare("pro", "month")).toBe(4900);
+  });
+
   it("opens only Free, recommends Pro and keeps the stored ids", () => {
     expect(planIds).toEqual(["free", "starter", "pro", "organization"]);
     expect(planIds.map((id) => planCatalog[id].state)).toEqual(["open", "coming_soon", "coming_soon", "coming_soon"]);
@@ -84,9 +91,7 @@ describe("plan figures on the screens", () => {
   const planStrings = [...strings(messages.Plans, "Plans"), ...strings((messages.Onboarding as Record<string, unknown>).plan, "Onboarding.plan")];
 
   it("types no limit or price into a plan message", () => {
-    // `$0` is the one price written out; it equals Free's catalog price.
-    expect(planCatalog.free.price.monthlyCents).toBe(0);
-    expect(planStrings.filter(([path, text]) => path !== "Plans.freePrice" && /\d/.test(text))).toEqual([]);
+    expect(planStrings.filter(([, text]) => /\d/.test(text))).toEqual([]);
   });
 
   it("names the plans as the catalog does, and never Professional or Organization", () => {
@@ -95,9 +100,9 @@ describe("plan figures on the screens", () => {
   });
 
   it("types no limit or price into the screens that list plans", () => {
-    for (const file of ["src/components/plan/plan-cards.tsx", "src/components/plan/plan-panel.tsx", "src/components/onboarding/plan-step.tsx"]) {
+    for (const file of ["src/components/plan/plan-panel.tsx", "src/components/plan/plan-price.tsx", "src/components/plan/plan-lines.ts", "src/components/onboarding/plan-step.tsx"]) {
       // Sizes of the unit (1e6, 1e9) are the only large numbers allowed.
-      const literals = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "").match(/(?<![\w.-])\d[\d_]{2,}(?![\w.])/g)?.filter((value) => !["200", "260", "1200", "600"].includes(value)) ?? [];
+      const literals = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "").match(/(?<![\w.-])\d[\d_]{2,}(?![\w.])/g)?.filter((value) => !["100", "200", "260", "1200", "600"].includes(value)) ?? [];
       expect(literals, file).toEqual([]);
     }
   });

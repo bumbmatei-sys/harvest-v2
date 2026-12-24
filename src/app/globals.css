@@ -23,7 +23,10 @@
   --sidebar-foreground: var(--text-body); --sidebar-accent-foreground: var(--text-strong);
   --sidebar-primary: var(--primary); --sidebar-primary-foreground: var(--primary-foreground); --sidebar-ring: var(--ring);
   --selected: color-mix(in srgb, var(--brand-color) 12%, transparent);
+  /* The grey ground of a segmented bar (a joined pill): one shade of the text colour, so it shows on the page as well as on a card. */
+  --segment-track: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
+:is([data-theme="dark"], .dark) { --segment-track: var(--muted); }
 @theme inline {
   --shadow-xs: 0 1px 2px color-mix(in srgb, var(--shadow-color) 5%, transparent);
   --shadow-sm: var(--ds-sh-md); --shadow-md: var(--ds-sh-md);
@@ -37,7 +40,7 @@
      where the founder chose a primary fill (PRIMARY_FILLS in scripts/themes/build-palettes.ts). */
   --color-primary: var(--primary); --text-color-primary: var(--brand-color); --color-primary-foreground: var(--primary-foreground); --color-action-hover: var(--action-hover); --color-action: var(--action-fill); --color-action-foreground: var(--action-fill-foreground);
   --color-secondary: var(--secondary); --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted); --color-muted-foreground: var(--muted-foreground); --color-segment-track: var(--segment-track);
   --color-accent: var(--accent); --color-accent-foreground: var(--accent-foreground);
   --color-border: var(--border); --color-input: var(--input); --color-ring: var(--ring); --color-overlay: var(--overlay);
   --color-destructive: var(--destructive); --color-destructive-foreground: var(--destructive-foreground); --color-selected: var(--selected);
