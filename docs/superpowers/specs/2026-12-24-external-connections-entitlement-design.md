@@ -34,9 +34,9 @@ Our count must equal this, no more and no less.
 
 **Personal stays personal.** An administrator sees "Office account of [name]: 1 connection", never the address, folders or content. An owner can free the place (it disconnects that person's account and tells them), but cannot open it.
 
-**When the limit shrinks** (cheaper plan, extra connection ends): nothing is disconnected by itself on that day. The owner picks which connections to keep during a grace time (proposal: 14 days). After it, the newest connections above the limit pause: no publishing, no sync, posts that were planned wait and say so. After another 30 days a paused connection is disconnected at the provider, with a message a week before. Content in Harvest stays.
+**When the limit shrinks** (cheaper plan, extra connection ends): nothing is disconnected by itself on that day. The owner picks which connections to keep within 14 days. After it, the newest connections above the limit pause: no publishing, no sync, posts that were planned wait and say so. After another 30 days a paused connection is disconnected at the provider, with a message a week before. Content in Harvest stays.
 
-**X** is a connection like others, plus X's own price per post. It stays off until its own prepaid allowance exists (PRD section 12).
+**X** is a connection like others, plus X's own price per post. It stays off at launch (PRD section 12).
 
 ## 4. Without a monthly Office limit, still under control
 

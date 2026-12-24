@@ -1,6 +1,6 @@
 # Harvest V2 — Freemium Pricing & Business Model
 
-**Status:** Founder-approved plans, prices, allowances and add-on direction; numbers in *italics* and section 12 are still proposals. Not an authorization to charge, launch payments, enable providers or deploy.  
+**Status:** Founder-approved plans, prices, allowances, add-on direction and the six answers in section 12. Not activated: no buying, billing or real provider. Not an authorization to charge, launch payments, enable providers or deploy.  
 **Date:** 15 December 2026, revised 24 December 2026 ([founder decision](../decisions/2026-12-24-pricing-and-provider-strategy.md): names, yearly discount, allowances, add-ons, providers)  
 **Scope:** Ministry workspace subscriptions (mobile and desktop), permanently free personal experience, usage add-ons, future creator-commerce fees, sponsorship and enterprise.  
 **Companions:** [Mobile ministry #586](https://github.com/bumbmatei-sys/harvest-v2/pull/586), [Desktop ministry #587](https://github.com/bumbmatei-sys/harvest-v2/pull/587), [Personal app and directories #588](https://github.com/bumbmatei-sys/harvest-v2/pull/588).
@@ -55,9 +55,9 @@ Do not advertise unimplemented features or unsupported country/payment capabilit
 | Office requests (mail, calendar, files) | Not included | Fair use | Fair use | Fair use |
 | Newsletter emails/month | 0 | 5,000 | 10,000 | 11,000 |
 | Nonessential notification emails/month | 0 | 1,000 | 2,000 | 3,000 |
-| Social messages and sent Office mail/month | 0 | *1,000* | *2,500* | *5,000* |
-| Auto-DM runs/month | 0 | *100* | *250* | *500* |
-| Managed ads | 0 | *10* | *25* | *50* |
+| Social messages and sent Office mail/month | 0 | 1,000 | 2,500 | 5,000 |
+| Auto-DM runs/month | 0 | 100 | 250 | 500 |
+| Managed ads | 0 | 10 | 25 | 50 |
 | Automations switched on | 0 | 5 | 25 | 100 |
 | AI assistant (internal cost ceiling a month, never shown) | None | $0.55 | $1.25 | $1.50 |
 | Analytics | Basic | Standard | Advanced | Advanced |
@@ -212,16 +212,17 @@ Acceptance:
 
 [Unit economics](../design/freemium-pricing/unit-economics.md) holds the calculation and the sources.
 
-## 12. Questions for the founder
+## 12. Founder answers, 24 December 2026
 
-| # | Question | Recommendation |
+The founder approved the order of work and these six points:
+
+| # | Subject | Decided |
 |---|---|---|
-| 1 | X charges per post: $0.015, or $0.20 with a link | Leave X off at launch; later a prepaid X balance |
-| 2 | How many social messages, Auto-DM runs and managed ads are included? The document only prices more of them | The numbers in italics in section 3 |
-| 3 | How to read the 70% goal | 70% at measured typical use, never under 65% at full use |
-| 4 | Early on connections cost more, up to $218 a month in total | Accept it as a cost of starting; do not change prices |
-| 5 | Max has 11,000 newsletter emails, only 1,000 more than Pro | Keep it, and say on the screen that packs are $4 per 10,000 |
-| 6 | Monthly add-ons on a yearly plan | Charge the rest of the year at the normal price, on one invoice |
-| 7 | How long is a pack valid? | 12 months |
-| 8 | How long may a ministry sort things out after a failed payment or a smaller plan? | 14 days |
-| 9 | Free has no AI at all | Keep; decide on a one-time trial after measuring |
+| 1 | X charges per post ($0.015, or $0.20 with a link) | X stays off at launch. A prepaid X balance may come later |
+| 2 | The 70% goal | 70% at normal use, never under 65% |
+| 3 | Included each month, Starter / Pro / Max | Social messages 1,000 / 2,500 / 5,000; Auto-DM runs 100 / 250 / 500; managed ads 10 / 25 / 50 |
+| 4 | Packs | Valid for 12 months |
+| 5 | Failed payment or a smaller plan | 14 days to sort things out |
+| 6 | Add-ons on a yearly plan | Charged for the rest of that year, on one invoice |
+
+Unchanged from the founder's document, and worth another look after the pilot: Max includes only 1,000 more newsletter emails than Pro, and Free has no AI.

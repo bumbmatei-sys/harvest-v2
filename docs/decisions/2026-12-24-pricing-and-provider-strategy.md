@@ -2,7 +2,7 @@
 
 The founder sent "Final Revised Provider Strategy, Subscription Plans, Add-ons and Financial Sustainability" with these words: "This is how we are going to build from now on the prices and the adjusted subscriptions. So eventually you can put the prices in the pricing screens." It replaces the 15 December price direction (PR #589) wherever the two differ.
 
-**It authorizes documents, a roadmap and preparation. It does not authorize** live billing, switching on a provider, moving production data or a deployment. The founder reads the findings and the order of work first.
+**It authorizes documents, a roadmap and preparation. It does not authorize** live billing, switching on a provider, moving production data or a deployment. The founder read the findings and approved the order of work the same day.
 
 ## Decided
 
@@ -19,6 +19,4 @@ The founder sent "Final Revised Provider Strategy, Subscription Plans, Add-ons a
 11. **Goal:** at least 70% gross margin on monthly and yearly plans, 75 to 80% direct margin on add-ons.
 12. **Texts, WhatsApp and phone calls** are written down for later and are not built without a separate yes.
 
-## Open, with a recommendation
-
-See section 12 of the [PRD](../prd/freemium-pricing-business-model.md). Nothing there is decided until the founder answers.
+13. **Approved after the report, same day:** the [order of work](../plans/plans-and-addons-roadmap.md); X off at launch; 70% margin at normal use and never under 65%; the included social messages, Auto-DM runs and managed ads; packs valid for 12 months; 14 days after a failed payment or a smaller plan; add-ons on a yearly plan charged for the rest of that year on one invoice. See section 12 of the [PRD](../prd/freemium-pricing-business-model.md).

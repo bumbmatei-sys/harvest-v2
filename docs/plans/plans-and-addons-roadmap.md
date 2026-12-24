@@ -1,6 +1,6 @@
 # Roadmap: plans, connections, add-ons and assistant tools
 
-24 December 2026. Order of work for the [pricing decision](../decisions/2026-12-24-pricing-and-provider-strategy.md). Everything goes to `ui-rework`; nothing here switches on billing or a real provider. Migration numbers are given at the join. Each step is one pull request with its own tests and two reviews.
+24 December 2026. Order of work, approved by the founder the same day, for the [pricing decision](../decisions/2026-12-24-pricing-and-provider-strategy.md). Everything goes to `ui-rework`; nothing here switches on billing or a real provider. Migration numbers are given at the join. Each step is one pull request with its own tests and two reviews.
 
 ## Wave 1: right numbers, no new machinery
 
@@ -17,7 +17,7 @@
 | 4 | **Shared pool of connections.** Register, one lock, one meter for social, Office, blogs and ads | 1, 3 | [Spec](../superpowers/specs/2026-12-24-external-connections-entitlement-design.md) section 7 |
 | 5 | **Usage ledger.** Reserve, settle, release; newsletters and AI budget write to it | 1 | [Spec](../superpowers/specs/2026-12-24-addons-consumption-billing-design.md) sections 4 and 8, without billing |
 | 6 | **Essential and nonessential mail.** List in code, monthly limit for the second kind | 5 | A sign-in code arrives with every allowance used up |
-| 7 | **Social messages, runs, managed ads; ceilings for all of Harvest** and a switch per provider | 5, founder's answer on the included amounts | At the limit it stops, says so and charges nothing |
+| 7 | **Social messages, runs, managed ads; ceilings for all of Harvest** and a switch per provider | 5 | At the limit it stops, says so and charges nothing |
 | 8 | **Usage in Settings.** Pool, monthly allowances, when they return, what to do | 4, 5, drawing | Phone and computer, light and dark; an administrator sees who holds a connection, never the address |
 
 ## Wave 3: add-ons, still without money

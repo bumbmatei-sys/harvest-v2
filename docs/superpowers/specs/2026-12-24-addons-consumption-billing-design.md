@@ -26,16 +26,16 @@ A payment creates or ends a grant. It never sets a limit directly, and nothing r
 | Records (contacts, projects and so on) | Count | As in the PRD | No new one |
 | Storage | Count | 500 MB / 10 / 25 / 50 GB | No new upload |
 | External connections | Count | 0 / 2 / 4 / 8 | No new one |
-| Managed ads | Count | *0 / 10 / 25 / 50* | No new one |
+| Managed ads | Count | 0 / 10 / 25 / 50 | No new one |
 | Newsletter emails | Month | 0 / 5,000 / 10,000 / 11,000 | The send does not start; never half a list |
 | Nonessential notification emails | Month | 0 / 1,000 / 2,000 / 3,000 | Email pauses; the notice in the app always arrives |
 | AI cost | Month | none / $0.55 / $1.25 / $1.50, internal | The assistant pauses |
 | Outside tool units | Month | Inside the AI cost | Only outside actions pause |
-| Social messages, sent Office mail included | Month | *0 / 1,000 / 2,500 / 5,000* | *Automatic messages pause; a person's own reply still goes out* |
-| Automation runs at the provider | Month | *0 / 100 / 250 / 500* | Auto-DM pauses |
-| X | Prepaid | *none* | X pauses |
+| Social messages, sent Office mail included | Month | 0 / 1,000 / 2,500 / 5,000 | *Automatic messages pause; a person's own reply still goes out* |
+| Automation runs at the provider | Month | 0 / 100 / 250 / 500 | Auto-DM pauses |
+| X | Prepaid, later | None | Off at launch |
 
-*Slanted numbers are proposals; the founder's document sells more of these but gives no included amount.*
+The included social messages, runs and managed ads were approved by the founder on 24 December. Text in italics in this document is still a proposal.
 
 **Essential mail** (sign-in codes, security, receipts, invitations, what a person must know about their own registration or shift, legal notices) is a list in code, is sent before any allowance is looked at and is never refused. Every other kind of mail is nonessential and can be turned off by the reader.
 
@@ -61,15 +61,15 @@ Allowances protect the plan; ceilings protect the company, also from our own fau
 | Items | Seat, connection, storage, managed ads | Newsletter, notifications, tool calls, social messages, runs, AI credits |
 | Paid | On the plan's invoice | Once, separate payment |
 | Starts | At once, partly charged for the rest of the period | At once |
-| Ends | Cancelled: end of the paid period | *12 months after buying* |
+| Ends | Cancelled: end of the paid period | 12 months after buying |
 | Refund | *Legal text to decide* | *Unused pack within 14 days; legal check* |
 
 - **Nothing is charged by itself.** At a limit the screen shows what is used, when it returns and the choices: wait, pack, more, higher plan. Before paying: price, tax, period, next invoice, how to cancel.
 - **A better plan is said out loud:** when the plan plus add-ons costs as much as the next plan that would cover them, the screen recommends the plan. Example: Starter with two extra connections and five extra administrators is $50; Pro is $49 and covers both.
 - **Never a higher plan's feature.** An add-on grants amounts, never a gate such as several locations.
 - **Going down or ending:** records stay readable and exportable; only new ones wait. Storage above the limit: no new upload, nothing deleted. Seats above the limit: the owner chooses who keeps the role; nobody is thrown out at night. Connections: see the connections spec. A pack that was paid stays usable until its end date while any paid plan is active, and waits while the ministry is on Free.
-- **Payment fails:** the plan stays for a grace time (*proposal: 14 days*), with messages to owner and administrators only. Then Free limits for new things.
-- **Yearly plan with monthly add-ons:** at the billing provider an add-on renews with its subscription, so on a yearly plan it is charged for a year. A monthly add-on there needs a second, monthly subscription with its own $0.40 per payment. *Recommendation: on a yearly plan, charge a recurring add-on for the rest of the year at the normal price, clearly shown.* It keeps one invoice.
+- **Payment fails:** the plan stays for a grace time (14 days), with messages to owner and administrators only. Then Free limits for new things.
+- **Yearly plan with monthly add-ons:** at the billing provider an add-on renews with its subscription, so on a yearly plan it is charged for a year. A monthly add-on there needs a second, monthly subscription with its own $0.40 per payment. Decided: on a yearly plan a recurring add-on is charged for the rest of that year at the normal price, clearly shown, on one invoice.
 - Only the owner buys and changes. Administrators see usage and can ask the owner.
 
 ## 7. Billing adapter

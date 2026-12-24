@@ -100,11 +100,11 @@ Mix of paying ministries: 70% Starter, 25% Pro, 5% Max. Monthly billing, US card
 
 ## 6. Costs the founder's model leaves out
 
-1. **X.** One post with a link a day costs about $6 a month, a third of a Starter subscription, and reading results adds to it. X needs its own prepaid allowance or stays off.
-2. **Included social messages, automation runs and managed ads.** The model sells more of them but does not say how many are included. The provider's free amounts are for all of Harvest together, not per ministry. The amounts proposed in the PRD add at most $0.40, $1.00 and $2.00 a month for Starter, Pro and Max, about 2 points of margin when fully used.
+1. **X.** One post with a link a day costs about $6 a month, a third of a Starter subscription, and reading results adds to it. Decided: X stays off at launch.
+2. **Included social messages, automation runs and managed ads.** The model sells more of them but does not say how many are included. The provider's free amounts are for all of Harvest together, not per ministry. The amounts approved since then add at most $0.40, $1.00 and $2.00 a month for Starter, Pro and Max, about 2 points of margin when fully used.
 3. **Three connections for one Google account.** Today's code opens a separate provider account for mail, calendar and files, so one person's Google account is billed three times. This is a fault to fix before Office is switched on, not a price. See the [shared connections spec](../../superpowers/specs/2026-12-24-external-connections-entitlement-design.md).
 4. **Switched-off accounts.** An account turned off in Harvest stays connected at the provider and is still billed, but today it no longer counts toward the limit.
 
 ## 7. Conclusion
 
-No price and no allowance has to change. Recommended reading of the 70% goal: **70% or more at measured typical use, and never under 65% for a ministry that uses everything**, reached once about 100 ministries pay. The levers, cheapest first: confirm the $0.10 newsletter rate, fix the triple Office connection, keep X on its own allowance, bill recurring add-ons with the plan, ask the provider for a volume agreement, and measure the free plan.
+No price and no allowance has to change. The founder's goal: **70% or more at measured typical use, and never under 65% for a ministry that uses everything**, reached once about 100 ministries pay. The levers, cheapest first: confirm the $0.10 newsletter rate, fix the triple Office connection, keep X off, bill recurring add-ons with the plan, ask the provider for a volume agreement, and measure the free plan.
