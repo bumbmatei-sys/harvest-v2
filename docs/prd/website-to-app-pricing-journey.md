@@ -14,6 +14,8 @@
 | Keeping a choice | Nothing | A safe return path at sign-in. No plan is carried over |
 | Subscription | Nothing | A plan per ministry, Free when there is no row. No checkout. Plan limits are hard-off in production |
 
+The website column was read by the author on 24 December and not checked by a reviewer.
+
 **Conclusion:** the app's catalog can be the one source. It needs its approved numbers, prices and a public copy; it does not need another structure. The website needs a pricing page, a small build step and checks.
 
 ## 2. Who does what
@@ -28,7 +30,7 @@
 2. **Public copy:** the app builds `public-plans.json` from it with a list of allowed fields. A test fails when an unlisted field appears.
    **Private figures never stand in the catalog itself.** The browser loads that file, so everything in it reaches every visitor. AI ceilings, costs, margins and provider prices live in a server-only file next to it, and a test fails when browser code can reach that file.
 3. **Address:** `GET /api/public/plans` on the app, public to everyone, no sign-in, no personal data, cached at the edge. CORS lets the scripts of the website and its test address read it; that list is a setting. CORS does not hide the address and nothing relies on that.
-4. **Version:** a whole number that rises when anything public changes, with the date and a fingerprint of the content. The code keeps a list of all versions with date, fingerprint and prices. A test fails when the content changes without a new entry, or when an old entry is altered.
+4. **Version:** a whole number that rises when anything public changes, with the date and a fingerprint of the content. The code keeps a list of all versions with date, fingerprint and prices. A test fails when the content changes without a new entry, or when an old entry is altered. Altered entries are found by comparing with the base branch, as `scripts/check-journal-order.ts` does.
 
 ```
 { "schema": 1, "version": 3, "publishedAt": "…", "fingerprint": "…", "currency": "USD",
@@ -93,8 +95,8 @@ Settings has everything after that: bigger or smaller plan, month or year, extra
 
 - It is a wish, not a right. What a ministry has is its plan in `ministry_plans` plus its add-on grants, both written by the server only, as in the [billing design](../superpowers/specs/2026-12-24-addons-consumption-billing-design.md).
 - Before sign-up it lives in a host-only, `HttpOnly`, `Secure`, `SameSite=Lax` cookie for 7 days, holding plan, interval and version only. It is `HttpOnly`, so the server reads it on `/start` and on the welcome page and passes the choice to the onboarding.
-- At the first signed-in visit to `/start` the wish is saved for the **person** (`plan_wishes`, planned with onboarding part 2) and the cookie is deleted. It belongs to the person until their ministry is made, then to that ministry. Choosing "for me" keeps no wish.
-- Signing out deletes the cookie too, so the next person on a shared computer never sees "Your choice".
+- At the first signed-in visit to `/start` the wish is saved for the **person** (`plan_wishes`, planned with onboarding part 2) and the cookie is deleted. It belongs to the person until their ministry is made, then to that ministry. Choosing "for me" keeps no wish. New people sign in inside the onboarding and never pass `/start` again, so the onboarding itself must do this step.
+- Signing out, also everywhere, deletes the cookie on the server (the browser cannot delete it), so the next person on a shared computer never sees "Your choice".
 - A newer choice replaces the older one. A choice made in the app wins over the cookie.
 - Price, state and permission are read again from the catalog on the server before a checkout opens. Prices, totals and statuses sent by the browser are ignored.
 - One open checkout and one active subscription per ministry, held by the database. A double tap returns the same checkout.
