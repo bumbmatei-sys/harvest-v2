@@ -108,9 +108,18 @@ for (const scheme of ["light", "dark"] as const) {
     }
     await settleForAxe(page);
     await page.screenshot({ path: `${dir}/u07-offer-case-390-${scheme}.png`, fullPage: true });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await settleForAxe(page);
+    await page.screenshot({ path: `${dir}/u07-offer-case-1440-${scheme}.png`, fullPage: true });
+    await page.setViewportSize({ width: 390, height: 844 });
 
     await person.goto("/account/welcome");
     await expect(person.locator("[data-home-questions]")).toContainText("2 questions");
+    for (const [width, height] of [[1440, 900], [390, 844]] as const) {
+      await person.setViewportSize({ width, height });
+      await settleForAxe(person);
+      await person.screenshot({ path: `${dir}/u07-questions-home-${width}-${scheme}.png`, fullPage: true });
+    }
     await person.locator("[data-home-questions] a").click();
     const questions = person.locator("[data-ministry-questions]");
     await expect(questions).toContainText("Join Morning Fellowship?");
@@ -130,7 +139,7 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(card.getByRole("listitem").filter({ hasText: "Young Adults" })).toContainText("No");
     await expect(card.getByRole("listitem").filter({ hasText: "Morning Fellowship" })).toContainText("Yes");
     await settleForAxe(page);
-    await page.screenshot({ path: `${dir}/u07-offer-case-1440-${scheme}.png`, fullPage: true });
+    await page.screenshot({ path: `${dir}/u07-offer-case-answered-1440-${scheme}.png`, fullPage: true });
     await context.close();
   });
 }
