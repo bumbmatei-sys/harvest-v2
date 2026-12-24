@@ -8180,6 +8180,8 @@
   },
   "FormAnswers": {
     "pageTitle": "Answers",
+    "submittedColumn": "Submitted (UTC)",
+    "personColumn": "Person",
     "count": "{count, plural, one {# answer} other {# answers}}",
     "backToForm": "Back to the form",
     "backToAnswers": "All answers",

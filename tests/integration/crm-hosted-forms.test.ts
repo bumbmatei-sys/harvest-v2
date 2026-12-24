@@ -343,6 +343,16 @@ it("shows the answers to whoever may manage forms, and writes them to a file tha
     () => exportCrmFormAnswers(fixture.db, people.member, people.tenant, form.id),
   ]) await expect(read()).rejects.toMatchObject({ status: 403 });
   await expect(listCrmFormAnswers(fixture.db, people.outsider, people.other, form.id)).rejects.toMatchObject({ status: 404 });
+  // Search and "this week" run on the server over every kept answer, and a damaged cursor gives the first page.
+  expect((await post("answers-screen", JSON.stringify(await body("answers-screen", { ...answers("second@example.test"), company0: "Choir group" })))).status).toBeLessThan(300);
+  const found = async (options: { q?: string; week?: boolean; cursor?: string }) => (await listCrmFormAnswers(fixture.db, people.admin, people.tenant, form.id, options)).answers.length;
+  expect(await found({ q: "choir" })).toBe(1);
+  expect(await found({ q: "synthetic person" })).toBe(2);
+  expect(await found({ q: "%" })).toBe(0);
+  expect(await found({ week: true })).toBe(2);
+  for (const cursor of ["nonsense", `2026-99-99T00:00:00.000000Z|${id}`, "2026-01-01T00:00:00.000000Z|------------------------------------"]) expect(await found({ cursor })).toBe(2);
+  // The file holds every answer however many batches it takes.
+  expect((await exportCrmFormAnswers(fixture.db, people.admin, people.tenant, form.id, 1)).trim().split("\r\n")).toHaveLength(3);
   // An answer is only found under its own form.
   const another = await draft();
   await expect(getCrmFormAnswer(fixture.db, people.admin, people.tenant, another.id, id)).rejects.toMatchObject({ status: 404 });

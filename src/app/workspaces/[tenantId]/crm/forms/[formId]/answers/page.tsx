@@ -14,11 +14,13 @@ export async function generateMetadata(): Promise<Metadata> {
 
 const day = 24 * 60 * 60 * 1000;
 
-export default async function FormAnswersPage({ params, searchParams }: { params: Promise<{ tenantId: string; formId: string }>; searchParams: Promise<{ cursor?: string }> }) {
-  const [{ tenantId, formId }, { cursor }, t, format] = await Promise.all([params, searchParams, getTranslations("FormAnswers"), getFormatter()]);
+export default async function FormAnswersPage({ params, searchParams }: { params: Promise<{ tenantId: string; formId: string }>; searchParams: Promise<{ cursor?: string; q?: string; week?: string }> }) {
+  const [{ tenantId, formId }, search, t, format] = await Promise.all([params, searchParams, getTranslations("FormAnswers"), getFormatter()]);
   const access = await answersAccess(tenantId, formId);
   if (!access) return <AccessState />;
-  const list = await orNotFound(listCrmFormAnswers(access.db, access.userId, tenantId, formId, cursor));
+  const one = (value: unknown) => (typeof value === "string" ? value : undefined);
+  const cursor = one(search.cursor), q = one(search.q)?.trim().slice(0, 100) || undefined, week = one(search.week) === "1";
+  const list = await orNotFound(listCrmFormAnswers(access.db, access.userId, tenantId, formId, { cursor, q, week }));
   const now = serverNow();
   // Worked out here, once, so the screen and its first paint in the browser agree.
   const when = (at: string) => {
@@ -27,6 +29,6 @@ export default async function FormAnswersPage({ params, searchParams }: { params
     if (age < day) return t("hours", { count: Math.floor(age / (60 * 60 * 1000)) });
     return format.dateTime(new Date(at), age < 7 * day ? { weekday: "short" } : { month: "short", day: "numeric" });
   };
-  return <FormAnswersList tenantId={tenantId} formId={formId} title={list.title} count={list.count} older={Boolean(cursor)} nextCursor={list.nextCursor}
-    rows={list.answers.map((answer) => ({ id: answer.id, name: answer.contactName, line: preview(answer.blocks, answer.answers), when: when(answer.submittedAt), thisWeek: now - Date.parse(answer.submittedAt) < 7 * day }))} />;
+  return <FormAnswersList tenantId={tenantId} formId={formId} title={list.title} count={list.count} older={Boolean(cursor)} nextCursor={list.nextCursor} q={q ?? ""} week={week}
+    rows={list.answers.map((answer) => ({ id: answer.id, name: answer.contactName, line: preview(answer.blocks, answer.answers), when: when(answer.submittedAt) }))} />;
 }

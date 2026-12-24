@@ -94,7 +94,8 @@ export function listCrmFormResponses(db: Database, userId: string, workspace: st
 export type CrmFormAnswer = { id: string; contactId: string; contactName: string | null; personSince: string | null; answers: FormAnswers; blocks: FormBlock[]; submittedAt: string; expiresAt: string; createdContact: boolean };
 
 /** The kept responses of one form, newest first, under the same permission as the list above. Every read is logged. */
-async function answerRows(tx: Transaction, tenantId: string, userId: string, formId: string, options: { limit: number; before?: string; beforeId?: string; id?: string }) {
+async function answerRows(tx: Transaction, tenantId: string, userId: string, formId: string, options: { limit: number; before?: string; beforeId?: string; id?: string; q?: string; week?: boolean; /** A later batch of a read already logged. */ quiet?: boolean }) {
+  const like = options.q ? `%${options.q.replace(/[\\%_]/g, "\\$&")}%` : null;
   const { rows } = await tx.execute<Omit<CrmFormAnswer, "blocks" | "submittedAt" | "expiresAt" | "personSince"> & { blocks: FormBlock[] | null; submittedAt: string; expiresAt: string | Date; personSince: string | Date | null }>(sql`
     select r.id, r.contact_id as "contactId", nullif(c.name, '') as "contactName", c.created_at as "personSince", r.answers, v.definition->'blocks' as blocks, r.created_contact as "createdContact",
       to_char(r.submitted_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as "submittedAt", r.expires_at as "expiresAt"
@@ -104,8 +105,10 @@ async function answerRows(tx: Transaction, tenantId: string, userId: string, for
     where r.tenant_id = ${tenantId} and r.form_id = ${formId} and r.expires_at > now()
     ${options.id ? sql`and r.id = ${options.id}::uuid` : sql.empty()}
     ${options.before ? sql`and (r.submitted_at, r.id) < (${options.before}::timestamptz, ${options.beforeId}::uuid)` : sql.empty()}
+    ${like ? sql`and (c.name ilike ${like} or exists (select 1 from jsonb_each_text(r.answers) e where e.value ilike ${like}))` : sql.empty()}
+    ${options.week ? sql`and r.submitted_at > now() - interval '7 days'` : sql.empty()}
     order by r.submitted_at desc, r.id desc limit ${options.limit}`);
-  await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "crm.form.responses_read", targetId: formId });
+  if (!options.quiet) await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "crm.form.responses_read", targetId: formId });
   return rows.map((row): CrmFormAnswer => ({ ...row, blocks: row.blocks ?? [], expiresAt: new Date(row.expiresAt).toISOString(), personSince: row.personSince ? new Date(row.personSince).toISOString() : null }));
 }
 const inForm = <T>(db: Database, userId: string, workspace: string, formId: string, run: (tx: Transaction, tenantId: string, form: Awaited<ReturnType<typeof loadCrmForm>>["form"]) => Promise<T>) =>
@@ -116,10 +119,13 @@ const inForm = <T>(db: Database, userId: string, workspace: string, formId: stri
     return run(tx, tenantId, form);
   });
 
-export function listCrmFormAnswers(db: Database, userId: string, workspace: string, formId: string, cursor?: string) {
-  const [before, beforeId] = cursorInput.optional().parse(cursor)?.split("|") ?? [];
+/** A page of answers, newest first. The search (name or anything written) and "this week" run over every kept answer. A damaged cursor gives the first page. */
+export function listCrmFormAnswers(db: Database, userId: string, workspace: string, formId: string, options: { cursor?: string; q?: string; week?: boolean } = {}) {
+  const cursor = cursorInput.safeParse(options.cursor), [at, id] = cursor.success ? cursor.data.split("|") : [];
+  const [before, beforeId] = at && Number.isFinite(Date.parse(at)) && uuidInput.safeParse(id).success ? [at, id] : [];
+  const q = options.q?.trim().slice(0, 100) || undefined;
   return inForm(db, userId, workspace, formId, async (tx, tenantId, form) => {
-    const rows = await answerRows(tx, tenantId, userId, form.id, { limit: 101, before, beforeId: beforeId ? uuidInput.parse(beforeId) : undefined });
+    const rows = await answerRows(tx, tenantId, userId, form.id, { limit: 101, before, beforeId, q, week: options.week });
     const answers = rows.slice(0, 100), last = answers.at(-1);
     return { title: form.definition.title, count: form.responseCount, answers, nextCursor: rows.length > 100 && last ? `${last.submittedAt}|${last.id}` : null };
   });
@@ -135,13 +141,20 @@ export function getCrmFormAnswer(db: Database, userId: string, workspace: string
 }
 
 /** The kept responses as a spreadsheet file: one column per question of any version answered, cells safe to open. */
-export function exportCrmFormAnswers(db: Database, userId: string, workspace: string, formId: string) {
+export function exportCrmFormAnswers(db: Database, userId: string, workspace: string, formId: string, batch = 1_000) {
   return inForm(db, userId, workspace, formId, async (tx, tenantId, form) => {
-    const rows = await answerRows(tx, tenantId, userId, form.id, { limit: 10_000 });
+    // Every kept answer, read in batches: the file is never cut short.
+    const rows: CrmFormAnswer[] = [];
+    for (let last: CrmFormAnswer | undefined; ;) {
+      const next = await answerRows(tx, tenantId, userId, form.id, { limit: batch, before: last?.submittedAt, beforeId: last?.id, quiet: rows.length > 0 });
+      rows.push(...next);
+      last = next.at(-1);
+      if (next.length < batch) break;
+    }
     const columns = new Map<string, string>();
     for (const row of rows) for (const block of questions(row.blocks)) if (!columns.has(block.id)) columns.set(block.id, block.label);
     await tx.insert(auditLogs).values({ tenantId, actorId: userId, action: "crm.form.responses_export", targetId: form.id });
-    return CSV_BOM + csvLine(["Submitted (UTC)", "Person", ...columns.values()])
+    return CSV_BOM + csvLine([message("FormAnswers.submittedColumn"), message("FormAnswers.personColumn"), ...columns.values()])
       + rows.map((row) => csvLine([row.submittedAt, row.contactName, ...[...columns.keys()].map((id) => answerText(row.answers[id]))])).join("");
   });
 }

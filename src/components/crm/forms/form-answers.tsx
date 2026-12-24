@@ -1,6 +1,7 @@
 /** Harvest-owned: a form's answers, the list and one answer. No kit code; composed from the phone editor header, the shared chips, cards, empty state and "Next step" form (notes in docs/ui-sources). */
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ArrowLeft, ChevronRight, Download, Plus, Search, User } from "lucide-react";
@@ -16,19 +17,34 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 const screen = "mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-3.5 pb-28 lg:pb-6";
-const row = "flex min-h-16 min-w-0 items-center gap-3 border-b px-4 py-2 text-start outline-none last:border-b-0 hover:bg-accent/40 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset";
+/** Rows with a line between them that stops short of the card's edges. */
+const row = "relative flex min-h-16 w-full min-w-0 items-center gap-3 not-last:after:absolute not-last:after:inset-x-4 not-last:after:bottom-0 not-last:after:h-px not-last:after:bg-border not-last:after:content-[''] px-4 py-2 text-start outline-none hover:bg-accent/40 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:ring-inset";
 
 const tile = "flex size-10 shrink-0 items-center justify-center rounded-xl text-[var(--hv-tile-fg)]";
 
-export type AnswerRow = { id: string; name: string | null; line: string; when: string; thisWeek: boolean };
+export type AnswerRow = { id: string; name: string | null; line: string; when: string };
 
-export function FormAnswersList({ tenantId, formId, title, count, rows, older, nextCursor }: { tenantId: string; formId: string; title: string; count: number; rows: AnswerRow[]; /** A later page is open. */ older: boolean; nextCursor: string | null }) {
+export function FormAnswersList({ tenantId, formId, title, count, rows, older, nextCursor, q, week }: { tenantId: string; formId: string; title: string; count: number; rows: AnswerRow[]; /** A later page is open. */ older: boolean; nextCursor: string | null; q: string; week: boolean }) {
   const t = useTranslations("FormAnswers");
-  const [query, setQuery] = useState(""), [week, setWeek] = useState(false);
+  const router = useRouter();
+  const [query, setQuery] = useState(q);
   const form = `/workspaces/${tenantId}/crm/forms/${formId}`, base = `${form}/answers`;
   const file = `/api/workspaces/${tenantId}/crm/forms/${formId}/responses?format=csv`;
-  const needle = query.trim().toLocaleLowerCase();
-  const shown = rows.filter((item) => (!week || item.thisWeek) && (!needle || `${item.name ?? ""} ${item.line}`.toLocaleLowerCase().includes(needle)));
+  // The server searches every kept answer; the address follows what is typed and chosen.
+  const address = (next: { q?: string; week?: boolean; cursor?: string }) => {
+    const params = new URLSearchParams();
+    if (next.q) params.set("q", next.q);
+    if (next.week) params.set("week", "1");
+    if (next.cursor) params.set("cursor", next.cursor);
+    return params.size ? `${base}?${params}` : base;
+  };
+  const wanted = query.trim();
+  useEffect(() => {
+    if (wanted === q) return;
+    const timer = setTimeout(() => router.replace(address({ q: wanted, week }), { scroll: false }), 300);
+    return () => clearTimeout(timer);
+  });
+  const choose = (next: boolean) => router.replace(address({ q: wanted, week: next }), { scroll: false });
   return <div className={screen} data-phone-fullscreen="" data-builder-screen="" data-form-answers="">
     <div className="lg:hidden">
       <BuilderHeader title={title} status={t("count", { count })} backHref={form}
@@ -45,19 +61,19 @@ export function FormAnswersList({ tenantId, formId, title, count, rows, older, n
         <Search aria-hidden="true" className="pointer-events-none absolute start-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} aria-label={t("search")} placeholder={t("search")} className="h-12 rounded-full bg-card ps-11 shadow-soft" />
       </div>
-      <ChipRow label={t("show")} labelHidden className="mx-0 px-0" chips={[{ id: "all", label: t("all"), active: !week, onSelect: () => setWeek(false) }, { id: "week", label: t("week"), active: week, onSelect: () => setWeek(true) }]} />
-      {shown.length === 0 ? <EmptyState icon={Search} size="compact" title={t("noMatch")} /> : <Card className="gap-0 overflow-hidden p-0">
-        <ul>{shown.map((item) => <li key={item.id} className="border-b last:border-b-0">
-          <Link href={`${base}/${item.id}`} prefetch={false} data-answer-row={item.id} className={cn(row, "border-b-0")}>
+      <ChipRow label={t("show")} labelHidden className="mx-0 px-0" chips={[{ id: "all", label: t("all"), active: !week, onSelect: () => choose(false) }, { id: "week", label: t("week"), active: week, onSelect: () => choose(true) }]} />
+      {rows.length === 0 ? <EmptyState icon={Search} size="compact" title={t("noMatch")} /> : <Card className="gap-0 overflow-hidden p-0">
+        <ul>{rows.map((item) => <li key={item.id} className="relative not-last:after:absolute not-last:after:inset-x-4 not-last:after:bottom-0 not-last:after:h-px not-last:after:bg-border not-last:after:content-['']">
+          <Link href={`${base}/${item.id}`} prefetch={false} data-answer-row={item.id} className={row}>
             <InitialsCircle name={item.name ?? "?"}>{item.name ? undefined : <User className="size-4" />}</InitialsCircle>
-            <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{item.name ?? t("removed")}</span>{item.line && <span className="block truncate text-sm text-muted-foreground">{item.line}</span>}</span>
+            <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{item.name ?? t("removed")}</span>{item.line && <span className="block truncate text-sm text-muted-foreground">{item.line}</span>}</span>
             <span className="shrink-0 text-xs text-muted-foreground">{item.when}</span>
           </Link>
         </li>)}</ul>
       </Card>}
       {(older || nextCursor) && <div className="flex flex-wrap justify-center gap-2">
-        {older && <Button asChild variant="outline" className="min-h-11 rounded-full"><Link href={base} prefetch={false}>{t("newest")}</Link></Button>}
-        {nextCursor && <Button asChild variant="outline" className="min-h-11 rounded-full"><Link href={`${base}?cursor=${encodeURIComponent(nextCursor)}`} prefetch={false}>{t("older")}</Link></Button>}
+        {older && <Button asChild variant="outline" className="min-h-11 rounded-full"><Link href={address({ q, week })} prefetch={false}>{t("newest")}</Link></Button>}
+        {nextCursor && <Button asChild variant="outline" className="min-h-11 rounded-full"><Link href={address({ q, week, cursor: nextCursor })} prefetch={false}>{t("older")}</Link></Button>}
       </div>}
     </>}
   </div>;
@@ -75,7 +91,7 @@ export function FormAnswerView({ tenantId, formId, contactId, name, sent, pairs,
     <header className="max-lg:hidden"><h1 className="text-2xl font-semibold break-words">{shown}</h1>
       <p data-phone-keep="" className="text-sm text-muted-foreground">{sent}</p></header>
     <Card className="gap-0 p-0">
-      <dl>{pairs.map((pair) => <div key={pair.id} className="border-b px-4 py-3 last:border-b-0">
+      <dl>{pairs.map((pair) => <div key={pair.id} className="relative px-4 py-3 not-last:after:absolute not-last:after:inset-x-4 not-last:after:bottom-0 not-last:after:h-px not-last:after:bg-border not-last:after:content-['']">
         <dt className="text-xs text-muted-foreground break-words">{pair.label}</dt><dd className="mt-0.5 text-[15px] break-words whitespace-pre-line">{pair.value}</dd>
       </div>)}</dl>
     </Card>

@@ -12,6 +12,9 @@ const evidence = "audit-shots/form-answers";
 async function look(page: Page, name: string) {
   for (const scheme of ["light", "dark"] as const) for (const [width, height] of [[390, 844], [1440, 900]] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
+    // Read the page again, so it is drawn in the theme it is pictured in.
+    await page.reload();
+    await expect(page.locator("[data-hydrated=true]")).toBeVisible();
     await page.setViewportSize({ width, height });
     // The theme follows the browser's setting a moment later; the picture waits for it.
     await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
@@ -23,6 +26,8 @@ async function look(page: Page, name: string) {
   }
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
 }
 
 test("answers to a hosted form: list, search, export, one answer and Follow up", async ({ page }) => {
