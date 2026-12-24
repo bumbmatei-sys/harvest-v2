@@ -8,7 +8,7 @@ import { Check, ChevronRight, Ellipsis, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CalmCover } from "@/components/cards/calm-cover";
 import { Card, CardContent } from "@/components/ui/card";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { Progress } from "@/components/ui/progress";
 import { useRequest } from "@/hooks/use-request";
@@ -17,7 +17,7 @@ import { notify } from "@/lib/toast";
 export type CardStep = { id: string; title: string; hint: string; href: string; done: boolean };
 
 /** The next step, large, with one button, and the short list. What brought the person here is the first, done. ••• hides it for the ministry; Settings brings it back. Ministry and personal Home. */
-export function FirstStepsCard({ seed, variant, saveUrl, doneTitle, steps }: { seed: string; variant: "sea" | "dusk"; /** Where hiding is saved. */ saveUrl: string; doneTitle: string; steps: CardStep[] }) {
+export function FirstStepsCard({ seed, variant, saveUrl, doneTitle, steps, goals }: { /** A ministry can change its goal; the personal card has none. */ goals?: { title: string; current: string | null; options: { id: string; label: string }[] }; seed: string; variant: "sea" | "dusk"; /** Where hiding is saved. */ saveUrl: string; doneTitle: string; steps: CardStep[] }) {
   const t = useTranslations("FirstSteps"), request = useRequest(), router = useRouter(), [hidden, setHidden] = useState(false);
   if (hidden) return null;
   const next = steps.find((step) => !step.done)!, done = steps.filter((step) => step.done).length + 1, total = steps.length + 1;
@@ -26,6 +26,10 @@ export function FirstStepsCard({ seed, variant, saveUrl, doneTitle, steps }: { s
     const result = await request(saveUrl, { method: "PUT", body: { hidden: true } });
     // The page behind may show what the card was standing in for.
     if (result.ok) router.refresh(); else { setHidden(false); notify.error(result.error); }
+  }
+  async function choose(goal: string) {
+    const result = await request(saveUrl, { method: "PUT", body: { goal } });
+    if (result.ok) router.refresh(); else notify.error(result.error);
   }
   return <div className="space-y-3 max-lg:mb-1.5 lg:grid lg:grid-cols-2 lg:items-stretch lg:gap-4 lg:space-y-0" data-first-steps="">
     <Card className="gap-0 overflow-hidden p-0 shadow-soft lg:flex lg:flex-col" data-next-step="">
@@ -41,7 +45,11 @@ export function FirstStepsCard({ seed, variant, saveUrl, doneTitle, steps }: { s
         <div className="flex items-center gap-1">
           <span className="text-sm text-muted-foreground tabular-nums">{t("count", { done, total })}</span>
           <DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="-me-2 size-11 rounded-full" aria-label={t("more")}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="end"><DropdownMenuItem className="min-h-11" onSelect={() => void hide()}><EyeOff aria-hidden="true" />{t("hide")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
+            <DropdownMenuContent align="end" sheetTitle={t("title")}>
+              {goals && <><DropdownMenuLabel>{goals.title}</DropdownMenuLabel>
+                {goals.options.map((option) => <DropdownMenuCheckboxItem key={option.id} checked={goals.current === option.id} onCheckedChange={() => { if (goals.current !== option.id) void choose(option.id); }} className="min-h-11">{option.label}</DropdownMenuCheckboxItem>)}
+                <DropdownMenuSeparator /></>}
+              <DropdownMenuItem className="min-h-11" onSelect={() => void hide()}><EyeOff aria-hidden="true" />{t("hide")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
         </div>
       </div>
       <Progress value={(done / total) * 100} aria-label={t("count", { done, total })} className="mb-1 [&>[data-slot=progress-indicator]]:rounded-full" />

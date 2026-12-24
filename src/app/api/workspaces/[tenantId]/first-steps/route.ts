@@ -1,6 +1,6 @@
 import { getDb } from "@/db/client";
 import { errorResponse, verifiedUser, verifyOrigin } from "@/server/http";
-import { firstStepsHidden, setFirstStepsHidden } from "@/server/first-steps";
+import { changeFirstSteps, firstStepsHidden } from "@/server/first-steps";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
@@ -15,6 +15,6 @@ export async function PUT(request: Request, context: { params: Promise<{ tenantI
   try {
     verifyOrigin(request);
     const user = await verifiedUser(request), { tenantId } = await context.params;
-    return Response.json(await setFirstStepsHidden(getDb(), user, tenantId, await request.json()), { headers });
+    return Response.json(await changeFirstSteps(getDb(), user, tenantId, await request.json()), { headers });
   } catch (error) { return errorResponse(error); }
 }
