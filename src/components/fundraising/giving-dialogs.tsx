@@ -482,76 +482,6 @@ function CurrencyField({ value, onChange }: { value: string; onChange: (value: s
   );
 }
 
-export type GiftDefaults = { person?: Person; supporterName?: string | null; amountCents?: string; currency?: string; giftDate?: string };
-
-/**
- * Record a general gift (not tied to a fundraising page): amount and currency, date, an optional outreach campaign or fund name, an optional CRM person
- * or name, and the method and reference. `defaults` prefills a recurring gift's due date or a person's page.
- */
-export function GeneralGiftDialog({ endpoint, tenantId, campaigns, trigger, open, onOpenChange, defaults, onSaved }: Common & {
-  tenantId: string; campaigns: { id: string; name: string }[]; defaults?: GiftDefaults; onSaved: () => void;
-}) {
-  const today = useMinistryToday();
-  const t = useTranslations("ManualGiving"), f = useTranslations("Fundraising"), request = useRequest();
-  const [currency, setCurrency] = useState(defaults?.currency ?? "USD"), [person, setPerson] = useState<Person>(defaults?.person ?? null);
-  return <FormDialog trigger={trigger} open={open} onOpenChange={onOpenChange} title={t("recordGiftTitle")} submitLabel={t("recordGift")} busyLabel={f("saving")} attest={f("attest")}
-    onSubmit={async (form, key) => {
-      const amountCents = parseCents(String(form.get("amount") ?? ""));
-      if (!amountCents) return f("invalidAmount");
-      if (!text(form, "giftDate")) return f("dateRequired");
-      const campaignId = text(form, "campaignId"), fundName = text(form, "fundName");
-      if (campaignId && fundName) return t("campaignOrFund");
-      if (looksLikeAccountNumber(text(form, "methodLabel")) || looksLikeAccountNumber(text(form, "reference"))) return f("accountNumber");
-      const result = await request(`${endpoint}/gifts`, { method: "POST", headers: { "Idempotency-Key": key }, body: {
-        amountCents, currency, giftDate: text(form, "giftDate"), campaignId, fundName, contactId: person?.id ?? null, supporterName: person ? null : text(form, "supporterName"),
-        methodLabel: text(form, "methodLabel"), reference: text(form, "reference"), confirmed: true } });
-      if (!result.ok) return result.error;
-      onSaved(); return null;
-    }}>
-    <FieldSet>
-      <FieldLegend>{f("sections.gift")}</FieldLegend>
-      <FieldGroup className="grid sm:grid-cols-[160px_1fr]">
-        <CurrencyField value={currency} onChange={setCurrency} />
-        <AmountField name="amount" label={f("fields.amount")} currency={currency} defaultValue={defaults?.amountCents ? centsText(defaults.amountCents) : undefined} />
-      </FieldGroup>
-      <FieldGroup className="grid sm:grid-cols-2">
-        <DateField name="giftDate" label={f("fields.giftDate")} defaultValue={defaults?.giftDate ?? today} />
-      </FieldGroup>
-    </FieldSet>
-
-    <FieldSeparator />
-
-    <FieldSet>
-      <FieldLegend>{t("sections.destination")}</FieldLegend>
-      <FieldGroup>
-        {campaigns.length > 0 && <OptionField name="campaignId" label={t("fields.campaign")} defaultValue={NONE}
-          options={[{ value: NONE, label: t("fields.noCampaign") }, ...campaigns.map((campaign) => ({ value: campaign.id, label: campaign.name }))]} />}
-        <TextField name="fundName" label={t("fields.fund")} max={120} placeholder={t("fields.fundPlaceholder")} optional />
-      </FieldGroup>
-    </FieldSet>
-
-    <FieldSeparator />
-
-    <FieldSet>
-      <FieldLegend>{t("sections.donor")}</FieldLegend>
-      <FieldGroup>
-        <PersonField tenantId={tenantId} value={person} onChange={setPerson} />
-        {!person && <TextField name="supporterName" label={t("fields.supporterName")} max={120} defaultValue={defaults?.supporterName} optional />}
-      </FieldGroup>
-    </FieldSet>
-
-    <FieldSeparator />
-
-    <FieldSet>
-      <FieldLegend>{f("sections.method")}</FieldLegend>
-      <FieldGroup className="grid sm:grid-cols-2">
-        <TextField name="methodLabel" label={f("fields.method")} max={80} placeholder={f("fields.methodPlaceholder")} optional />
-        <TextField name="reference" label={f("fields.reference")} max={120} hint={f("fields.referenceHint")} optional />
-      </FieldGroup>
-    </FieldSet>
-  </FormDialog>;
-}
-
 /** Add a recurring gift: a CRM person or a name, the amount and currency, how often, and when it starts and (optionally) ends. */
 export function RecurrenceDialog({ endpoint, tenantId, trigger, open, onOpenChange, onSaved }: Common & { tenantId: string; onSaved: () => void }) {
   const today = useMinistryToday();
@@ -586,9 +516,9 @@ export function RecurrenceDialog({ endpoint, tenantId, trigger, open, onOpenChan
         <CurrencyField value={currency} onChange={setCurrency} />
         <AmountField name="amount" label={f("fields.amount")} currency={currency} />
       </FieldGroup>
-      <FieldGroup className="grid sm:grid-cols-3">
-        <OptionField name="frequency" label={t("fields.frequency")} defaultValue="monthly"
-          options={recurrenceFrequencies.map((value) => ({ value, label: t(`recurring.frequencies.${value}`) }))} />
+      <OptionField name="frequency" label={t("fields.frequency")} defaultValue="monthly"
+        options={recurrenceFrequencies.map((value) => ({ value, label: t(`recurring.frequencies.${value}`) }))} />
+      <FieldGroup className="grid sm:grid-cols-2">
         <DateField name="startsOn" label={t("fields.startsOn")} defaultValue={today} />
         <DateField name="endsOn" label={t("fields.endsOn")} optional={f("optional")} />
       </FieldGroup>

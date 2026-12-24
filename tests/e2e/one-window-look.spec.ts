@@ -47,7 +47,7 @@ test("every add window has the same shape", async ({ page }) => {
     const walk: [string, string, string][] = [
       ["crm/people", "Add person", "New person"],
       ["crm/companies", "Add organization", "Add an organization"],
-      ["giving/gifts", "Record gift", "Record a gift"],
+      ["giving/gifts", "Record gift", "Record gift"],
       ["giving/ledger", "Add expense", "Add expense"],
       ["giving/recurring", "Add recurring gift", "Add a recurring gift"],
       ["volunteers", "New shift", "New shift"],

@@ -7,7 +7,6 @@ import { Plus } from "lucide-react";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { companyInput } from "@/lib/crm-input";
 import { Button } from "@/components/ui/button";
-import { FieldDescription } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useCreateIntent } from "@/hooks/use-create-intent";
@@ -37,7 +36,7 @@ export function CompanyForm({ tenantId, variant = "default", phoneTrigger = fals
     {open && <QuickSheet formId="organization" title={t("addACompany")} submitLabel={t("saveCompany")} busyLabel={t("saving")} busy={busy} error={error} onClose={() => setOpen(false)} onSubmit={(data) => void submit(data)}>
       {existing && <Link href={`/workspaces/${tenantId}/crm/companies/${existing}`} className="flex min-h-11 items-center text-sm font-medium underline underline-offset-4">{t("openExistingCompany")}</Link>}
       <QuickField id="company-name" label={t("companyName")}><Input id="company-name" name="name" required maxLength={100} autoComplete="organization" /></QuickField>
-      <QuickField id="company-domain" label={t("domain")} optional={shared("optional")}><Input id="company-domain" name="domain" maxLength={300} inputMode="url" placeholder={t("domainPlaceholder")} aria-describedby="company-domain-help" /><FieldDescription id="company-domain-help">{t("domainHelp")}</FieldDescription></QuickField>
+      <QuickField id="company-domain" label={t("domain")} optional={shared("optional")}><Input id="company-domain" name="domain" maxLength={300} inputMode="url" placeholder={t("domainPlaceholder")} /></QuickField>
       <QuickField id="company-description" label={t("description")} optional={shared("optional")}><Textarea id="company-description" name="description" maxLength={2000} /></QuickField>
     </QuickSheet>}
   </>;
