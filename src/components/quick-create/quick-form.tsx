@@ -16,7 +16,7 @@ import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-shee
 export const quickFormClass = "flex flex-col gap-[15px] pt-1 pb-2 [&_input]:h-12 [&_select]:h-12 [&_[data-date-field]]:h-12 [&_input[type=time]]:appearance-none [&_input[type=time]]:text-start";
 
 /* The offsets undo the sheet's own bottom padding (24px and the safe area on a phone, 20px from 1024px), so nothing shows under the docked footer. */
-const quickFooterClass = "sticky z-10 -mx-4 flex flex-col gap-[15px] bg-[var(--hv-sheet)] px-4 pt-2 bottom-[calc(-24px-env(safe-area-inset-bottom))] -mb-[calc(32px+env(safe-area-inset-bottom))] pb-[calc(24px+env(safe-area-inset-bottom))] lg:-mx-5 lg:-bottom-5 lg:-mb-7 lg:px-5 lg:pb-5";
+const quickFooterClass = "sticky z-10 -mx-3 flex flex-col gap-[15px] bg-[var(--hv-sheet)] px-3 pt-2 bottom-[calc(-24px-env(safe-area-inset-bottom))] -mb-[calc(32px+env(safe-area-inset-bottom))] pb-[calc(24px+env(safe-area-inset-bottom))] lg:-mx-4 lg:-bottom-5 lg:-mb-7 lg:px-4 lg:pb-5";
 
 export function QuickSheet({ fit = false, context, secondary, title, submitLabel, busyLabel, busy, error, onClose, onSubmit, children, formId, submitDisabled, noValidate = false }: {
   /** For a form that checks its own fields and says what is wrong. */ noValidate?: boolean;
