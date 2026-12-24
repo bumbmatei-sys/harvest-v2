@@ -164,7 +164,7 @@ function FilterSession({ inSheet = false, session, fields, tenantId, sourceAcces
   }
   return <>
     {!inSheet && <h2 className="border-b px-4 py-3 text-sm font-semibold">{t("filters")}</h2>}
-    <div className="min-h-0 overflow-y-auto">
+    <div className="min-h-0 flex-1 overflow-y-auto">
       {draft.length > 0 && <ul aria-label={t("draftFilters")} className="space-y-1 border-b p-2">{draft.map((filter, at) => {
         const label = chipText(filter, names);
         return <li key={at} className="flex items-center gap-1 rounded-md bg-muted/50">
@@ -214,7 +214,7 @@ function FilterSession({ inSheet = false, session, fields, tenantId, sourceAcces
     </div>
     <div className="flex flex-wrap items-center gap-2 border-t p-3">
       <Button variant="outline" size="responsive" className="flex-1 rounded-full" onClick={() => { setDraft([]); setDraftSources([]); setField(null); setIndex(null); setSourceAt(null); setError(""); }}>{t("clear")}</Button>
-      <Button size="responsive" className="flex-1 rounded-full" onClick={apply}>{t("showResults")}</Button>
+      <Button size="responsive" className="flex-1 rounded-full bg-foreground text-background hover:bg-foreground/90" onClick={apply}>{t("showResults")}</Button>
     </div>
   </>;
 }

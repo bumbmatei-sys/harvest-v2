@@ -10,7 +10,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { PhoneSheet, PhoneSheetClose, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
+import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -128,6 +128,7 @@ export function PipelineSettings({ tenantId, pipelines, writable }: { tenantId: 
 
 type Values = { name: string; kind: StageKind; color: StageColor };
 function SettingsDialog({ editing, kindLabel, onClose, onSubmit }: { editing: Editing; kindLabel: (kind: StageKind) => string; onClose: () => void; onSubmit: (values: Values) => Promise<string | null> }) {
+  const drawer = useTranslations("ComponentsPhoneDrawer");
   const t = useTranslations("Deals");
   const stage = editing.kind === "stage-edit" ? editing.stage : null, isStage = editing.kind === "stage-new" || editing.kind === "stage-edit";
   const [values, setValues] = useState<Values>({
@@ -144,8 +145,7 @@ function SettingsDialog({ editing, kindLabel, onClose, onSubmit }: { editing: Ed
     if (failure) setProblem(failure); else onClose();
   }
   return <PhoneSheet open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-    <PhoneSheetContent fit title={title} closeLabel={t("cancel")} className="overflow-y-auto">
-      {!isStage && <p className="mb-4 text-center text-xs text-muted-foreground">{t("pipelineDialogHelp")}</p>}
+    <PhoneSheetContent fit title={title} closeLabel={drawer("close")} className="overflow-y-auto">
       <form onSubmit={submit} className="space-y-4">
         {problem && <p role="alert" className="text-xs text-destructive">{problem}</p>}
         <Field className="gap-2"><FieldLabel htmlFor="settings-name">{isStage ? t("stageName") : t("pipelineName")}</FieldLabel>
@@ -163,7 +163,7 @@ function SettingsDialog({ editing, kindLabel, onClose, onSubmit }: { editing: Ed
               {stageColors.map((color) => <Label key={color} className="flex items-center gap-1.5 text-xs font-normal"><RadioGroupItem value={color} /><StageDot color={color} />{t(`stageColors.${color}`)}</Label>)}
             </RadioGroup></fieldset>
         </>}
-        <div className="flex flex-col gap-2 lg:flex-row lg:justify-end"><PhoneSheetClose asChild><Button type="button" variant="ghost" className="max-lg:hidden" disabled={busy}>{t("cancel")}</Button></PhoneSheetClose><Button className="max-lg:min-h-11" disabled={busy}>{busy ? t("saving") : t("save")}</Button></div>
+        <div><Button className="w-full max-lg:min-h-11" disabled={busy}>{busy ? t("saving") : t("save")}</Button></div>
       </form>
     </PhoneSheetContent>
   </PhoneSheet>;

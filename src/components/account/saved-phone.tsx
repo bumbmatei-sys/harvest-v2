@@ -95,7 +95,7 @@ export function SavedPhone({ verses = [], items, more, pins, resume, discoverOpe
   return <div data-saved-phone="">
     <ToolScreen search={{ value: query, onChange: setQuery, label: t("searchLabel"), placeholder: t("searchPlaceholder") }} more={moreActions} moreTitle={t("heading")}>
       {entries.length === 0 && !resume && !hasPosts
-        ? <EmptyState icon={Bookmark} size="compact" headingLevel={2} title={t("empty")}
+        ? <EmptyState icon={Bookmark} tile size="compact" headingLevel={2} title={t("empty")}
           action={discoverOpen ? <Button asChild className="min-h-11"><Link href="/discover" prefetch={false}>{t("explore")}</Link></Button> : undefined} />
         : <>
           {/* Desktop: the search the phone header offers. */}
@@ -114,7 +114,7 @@ export function SavedPhone({ verses = [], items, more, pins, resume, discoverOpe
             <Link href={`/courses/${encodeURIComponent(featured.slug)}/learn`} prefetch={false} className="flex min-h-11 items-center gap-1 self-start text-[13px] font-semibold outline-none after:absolute after:inset-0 after:rounded-[inherit] focus-visible:after:ring-[3px] focus-visible:after:ring-inset focus-visible:after:ring-ring/50">{t("resume")}<ChevronRight aria-hidden="true" className="size-4" /></Link>
           </Card>}
           {active !== "post" && !postsOnly && <><h2 className={desktopHeading}>{heading}</h2><ToolGroup title={heading}>
-            {shown.length === 0 ? <div role="status"><EmptyState icon={Bookmark} size="compact" headingLevel={3} title={t(entries.length === 0 ? "empty" : "noMatch")} description={entries.length === 0 ? undefined : t("noMatchHint")} /></div>
+            {shown.length === 0 ? <div role="status"><EmptyState icon={Bookmark} tile={entries.length === 0} size="compact" headingLevel={3} title={t(entries.length === 0 ? "empty" : "noMatch")} description={entries.length === 0 ? undefined : t("noMatchHint")} /></div>
               : <ToolRows label={t("listLabel")}>{shown.map((entry) => <ToolRow key={entry.key} app={entry.kind === "bookmark" || entry.kind === "highlight" ? savedVerseTiles[entry.kind] : phoneAppPresentation(tiles[entry.kind])} title={entry.title} subtitle={entry.detail}
                 onOpen={() => { setError(false); setOpen(entry.key); }} data={{ "data-saved-row": entry.kind }} end={<Bookmark aria-hidden="true" className="size-4" />} />)}</ToolRows>}
             {more && <Button asChild variant="outline" className="mt-3 min-h-11 w-full rounded-full"><Link href="/discover?saved=1" prefetch={false}>{t("seeAll")}</Link></Button>}
