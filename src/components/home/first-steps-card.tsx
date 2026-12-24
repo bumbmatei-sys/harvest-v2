@@ -24,10 +24,9 @@ export function FirstStepsCard({ tenantId, steps }: { tenantId: string; steps: {
     const result = await request(`/api/workspaces/${tenantId}/first-steps`, { method: "PUT", body: { hidden: true } });
     if (!result.ok) { setHidden(false); notify.error(result.error); }
   }
-  return <div className="space-y-3 max-lg:mb-1.5" data-first-steps="">
+  return <div className="space-y-3 max-lg:mb-1.5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0" data-first-steps="">
     <Card className="gap-0 overflow-hidden p-0 shadow-soft" data-next-step="">
-      {/* The hills fill the picture as drawn: the landscape is anchored at its foot. */}
-      <div className="relative h-[132px] overflow-hidden"><div className="absolute inset-x-0 bottom-0 aspect-[5/3]"><CalmCover seed={tenantId} variant="sea" /></div></div>
+      <div className="h-[132px]"><CalmCover seed={tenantId} variant="sea" /></div>
       <CardContent className="flex items-center justify-between gap-3 px-4 py-3.5">
         <div className="min-w-0"><p className="text-[17px] font-semibold tracking-tight">{t(`steps.${next.id}.title`)}</p><p className="text-sm text-muted-foreground">{t("next")}</p></div>
         <Button asChild data-round="" className="h-11 shrink-0 rounded-full px-6 text-[15px] font-semibold"><Link href={next.href} prefetch={false} data-first-step-start="">{t("start")}</Link></Button>
@@ -42,7 +41,7 @@ export function FirstStepsCard({ tenantId, steps }: { tenantId: string; steps: {
             <DropdownMenuContent align="end"><DropdownMenuItem className="min-h-11" onSelect={() => void hide()}><EyeOff aria-hidden="true" />{t("hide")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
         </div>
       </div>
-      <Progress value={(done / total) * 100} aria-label={t("count", { done, total })} className="mb-1" />
+      <Progress value={(done / total) * 100} aria-label={t("count", { done, total })} className="mb-1 [&>[data-slot=progress-indicator]]:rounded-full" />
       <ItemGroup className="gap-0 divide-y">
         <Row done title={t("ministry")} />
         {steps.map((step) => <Row key={step.id} done={step.done} title={t(`steps.${step.id}.title`)} hint={t(`steps.${step.id}.hint`)} href={step.done ? undefined : step.href} id={step.id} />)}

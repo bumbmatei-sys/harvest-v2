@@ -86,6 +86,11 @@ test("plan and usage: owner sees usage at warn80 and full, desktop and phone, li
   await starter.getByRole("button", { name: /^Starter/ }).click();
   await starter.getByRole("button", { name: "Tell me when it opens" }).click();
   await expect(starter.getByRole("button", { name: "We’ll tell you when it opens" })).toHaveAttribute("aria-pressed", "true");
+  // Switching Month / Year afterwards saves the new choice with the wish.
+  const saved = page.waitForRequest((request) => request.method() === "PUT" && request.url().endsWith("/plan-wish"));
+  await panel(page).getByRole("radio", { name: "Monthly" }).click();
+  expect((await saved).postDataJSON()).toEqual({ plan: "starter", interval: "month" });
+  await panel(page).getByRole("radio", { name: /^Yearly/ }).click();
   await expect(panel(page).locator("[data-plan-extras] button")).toHaveCount(0);
   await expect(panel(page).locator("[data-plan-extras]")).toContainText(dollars(planExtras[0].cents));
   expect(await panel(page).locator("a[href*='checkout'], a[href*='billing']").count()).toBe(0);

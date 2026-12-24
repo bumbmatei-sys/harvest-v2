@@ -1,6 +1,6 @@
 /* Built from the installed shadcn Card, Button, Badge, Progress and ToggleGroup (no kit code), after the founder's drawing docs/design/reference/pricing. */
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations, useFormatter } from "next-intl";
 import { Bell, Check, ChevronDown } from "lucide-react";
 import { usePlanLines } from "@/components/plan/plan-lines";
@@ -88,20 +88,28 @@ function Meter({ usage }: { usage: MeterUsageView }) {
 function Plans({ tenantId, current, interval, onInterval }: { tenantId: string; current: PlanId; interval: BillingInterval; onInterval: (interval: BillingInterval) => void }) {
   const t = useTranslations("Plans"), forPlan = useTranslations("Plans.for"), lines = usePlanLines(), price = usePlanPrice(interval), request = useRequest();
   const [open, setOpen] = useState<PlanId | null>(null), [wish, setWish] = useState<PaidPlanId | null>(null);
+  // Once someone has tapped, the answer to the first read is older than what is on screen.
+  const tapped = useRef(false);
   useEffect(() => {
     let live = true;
-    void request<{ plan: PaidPlanId | null }>(`/api/workspaces/${tenantId}/plan-wish`, { method: "GET" }).then((result) => { if (live && result.ok) setWish(result.data.plan); });
+    void request<{ plan: PaidPlanId | null }>(`/api/workspaces/${tenantId}/plan-wish`, { method: "GET" }).then((result) => { if (live && result.ok && !tapped.current) setWish(result.data.plan); });
     return () => { live = false; };
   }, [tenantId, request]);
-  async function tell(plan: PaidPlanId) {
-    const before = wish, next = wish === plan ? null : plan;
+  async function save(next: PaidPlanId | null, billing: BillingInterval, before: PaidPlanId | null) {
+    tapped.current = true;
     setWish(next);
-    const result = await request(`/api/workspaces/${tenantId}/plan-wish`, { method: "PUT", body: { plan: next, interval } });
+    const result = await request(`/api/workspaces/${tenantId}/plan-wish`, { method: "PUT", body: { plan: next, interval: billing } });
     if (!result.ok) { setWish(before); notify.error(t("wishFailed")); }
+  }
+  const tell = (plan: PaidPlanId) => save(wish === plan ? null : plan, interval, wish);
+  function change(next: BillingInterval) {
+    onInterval(next);
+    // The wish keeps the billing period that is chosen now.
+    if (wish) void save(wish, next, wish);
   }
   return <section>
     <Heading>{t("sections.plans")}</Heading>
-    <IntervalSwitch value={interval} onChange={onInterval} className="mb-2.5 sm:w-72" />
+    <IntervalSwitch value={interval} onChange={change} className="mb-2.5 sm:w-72" />
     <Card className="gap-0 overflow-hidden border-0 p-0 shadow-soft">
       <ul className="m-0 list-none p-0">{planIds.map((id) => {
         const shown = price(id), best = id === recommendedPlan, expanded = open === id;
