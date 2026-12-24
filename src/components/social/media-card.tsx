@@ -1,9 +1,12 @@
 /** Derived from Shadcn UI Kit item attachment4 (free), registry retrieved 2026-12-03, approved 2026-12-03 (Harvest Mobile M7). Kit code; local changes: docs/ui-sources.md. */
 "use client";
-import { useState } from "react";
-import { FileText, Film, ImagePlus, Play } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, FileText, Film, ImagePlus, Pencil, Play, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Attachment, AttachmentMedia } from "@/components/ui/attachment";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Progress } from "@/components/ui/progress";
 import type { Attachment as Item } from "@/lib/social/composer-state";
 import { cn } from "@/lib/utils";
@@ -47,4 +50,50 @@ export function MediaCard({ item, className, children }: { item: Item; className
     </AttachmentMedia>
     {children}
   </Attachment>;
+}
+
+/** Every button of a card takes an equal part of the row, 44px high. */
+const part = "h-11 min-w-0 flex-1 rounded-none px-0 lg:h-11 has-[>svg]:px-0";
+type Way = "earlier" | "later";
+
+/**
+ * The row under a picture: an arrow only where the picture can go that way, the description pencil and remove. While a file is not ready it is one
+ * button to take it away.
+ */
+export function MediaActions({ item, index, count, onMove, onRemove, onCancel, onAlt }: {
+  item: Item; index: number; count: number; onMove: (to: number, way: Way) => void; onRemove: () => void; onCancel: () => void; onAlt: (key: string, text: string) => void;
+}) {
+  const t = useTranslations("SocialPublish.media"), failed = item.phase === "failed" || item.phase === "quarantined";
+  return <div className="flex w-full items-stretch" data-testid="media-actions">
+    {item.phase !== "ready" ? <Button type="button" variant="ghost" size="responsive" className={part} onClick={failed ? onRemove : onCancel}><X aria-hidden="true" />{t(failed ? "dismiss" : "cancel")}</Button> : <>
+      {index > 0 && <Button type="button" variant="ghost" size="responsive" className={part} data-move="earlier" aria-label={t("moveEarlier", { name: item.name })} onClick={() => onMove(index - 1, "earlier")}><ChevronLeft aria-hidden="true" className="rtl:rotate-180" /></Button>}
+      {index < count - 1 && <Button type="button" variant="ghost" size="responsive" className={part} data-move="later" aria-label={t("moveLater", { name: item.name })} onClick={() => onMove(index + 1, "later")}><ChevronRight aria-hidden="true" className="rtl:rotate-180" /></Button>}
+      {(item.kind === "image" || item.kind === "gif") && <AltText item={item} onAlt={onAlt} />}
+      <Button type="button" variant="ghost" size="responsive" className={part} aria-label={t("remove", { name: item.name })} onClick={onRemove}><X aria-hidden="true" /></Button>
+    </>}
+  </div>;
+}
+
+/** Moving a card takes its button out of the page for a moment: focus goes back to the moved card's arrow (the other one at either end). */
+export function useMoveFocus(list: React.RefObject<HTMLElement | null>, attachments: readonly Item[]) {
+  const moved = useRef<{ key: string; way: Way } | null>(null);
+  useEffect(() => {
+    const last = moved.current;
+    if (!last) return;
+    moved.current = null;
+    const card = list.current?.querySelector(`[data-media-key="${last.key}"]`);
+    (card?.querySelector<HTMLElement>(`[data-move="${last.way}"]`) ?? card?.querySelector<HTMLElement>("[data-move]"))?.focus();
+  }, [list, attachments]);
+  return (key: string, way: Way) => { moved.current = { key, way }; };
+}
+
+export function AltText({ item, onAlt }: { item: Item; onAlt: (key: string, text: string) => void }) {
+  const t = useTranslations("SocialPublish.media");
+  return <Popover><PopoverTrigger asChild>
+    <Button type="button" variant="ghost" size="responsive" aria-label={t("altFor", { name: item.name })} className={cn(part, item.altText && "text-primary")}><Pencil aria-hidden="true" /></Button>
+  </PopoverTrigger>
+    <PopoverContent className="w-72 space-y-2">
+      <label htmlFor={`alt-${item.key}`} className="text-sm font-medium">{t("altLabel")}</label>
+      <Input id={`alt-${item.key}`} value={item.altText} maxLength={1000} onChange={(event) => onAlt(item.key, event.target.value)} className="min-h-11 lg:min-h-9" />
+    </PopoverContent></Popover>;
 }

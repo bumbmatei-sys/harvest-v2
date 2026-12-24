@@ -6118,7 +6118,6 @@
       "saveDraft": "Save as draft",
       "publishNow": "Publish now",
       "confirm": "Schedule",
-      "mediaActions": "Move {name}",
       "authorLabel": "{action}: {accounts}",
       "titleCount": "{used}/{limit}",
       "labelFor": "{label} · {platform}",

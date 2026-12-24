@@ -96,7 +96,10 @@ describe("a network that follows the shared post posts its pictures", () => {
     expect(hasOwnText(unticked, "facebook")).toBe(false);
     expect(hasOwnMedia(unticked, "facebook")).toBe(true);
     // Ticked again in the shared order: nothing of its own is left to say.
-    expect(hasOwnMedia(setOwnMedia(unticked, "facebook", () => ["1", "2"]), "facebook")).toBe(false);
+    const again = setOwnMedia(unticked, "facebook", () => ["1", "2"]);
+    expect(hasOwnMedia(again, "facebook")).toBe(false);
+    // No hidden list is left behind: a later shared picture goes out there too.
+    expect(ownMediaKeys({ ...again, media: [...again.media, "3"] }, "facebook")).toEqual(["1", "2", "3"]);
   });
 
   it("choosing what a network without threads gets keeps its own pictures", () => {

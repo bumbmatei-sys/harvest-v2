@@ -28,7 +28,9 @@ export const ownMediaKeys = (state: ComposerState, platform: SocialPlatform) => 
 /** Changes one network's pictures alone. */
 export function setOwnMedia(state: ComposerState, platform: SocialPlatform, change: (keys: string[]) => string[]): ComposerState {
   const own = destinationOf(state, platform);
-  return { ...state, destinations: { ...state.destinations, [platform]: { ...own, mediaKeys: change(ownMediaKeys(state, platform)) } } };
+  const keys = change(ownMediaKeys(state, platform));
+  // A list equal to the shared one is no list of its own: a picture added to the shared post later belongs to this network too.
+  return { ...state, destinations: { ...state.destinations, [platform]: { ...own, mediaKeys: sameKeys(keys, state.media) ? null : keys } } };
 }
 /** The files the network's card lists: the shared first post's, and any the network has beyond them. */
 export const cardAttachments = (state: ComposerState, platform: SocialPlatform) => [...rootAttachments(state),
