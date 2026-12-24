@@ -38,14 +38,14 @@ function Row({ method, busy, onOpen, onToggle }: { method: GivingMethod; busy: b
   const t = useTranslations("WaysToGive");
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: method.id });
   return <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} data-giving-row={method.id}
-    className={cn("flex min-h-[66px] items-center gap-1 bg-card pe-3.5", isDragging && "relative z-10 shadow-lg")}>
+    className={cn("flex min-h-[66px] items-center gap-1 bg-card pe-4", isDragging && "relative z-10 shadow-lg")}>
     <button ref={setActivatorNodeRef} type="button" {...attributes} {...listeners} aria-label={t("drag", { label: method.label })}
       className="flex size-11 shrink-0 touch-none items-center justify-center text-muted-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><GripVertical aria-hidden="true" className="size-4" /></button>
     <button type="button" onClick={onOpen} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 py-2.5 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" data-giving-edit="">
       <GivingTile kind={method.kind} />
       <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{t(`kinds.${method.kind}`)}</span><span className="block truncate text-[13px] text-muted-foreground">{detail(method)}</span></span>
     </button>
-    <label className="flex size-11 shrink-0 items-center justify-center">
+    <label className="ms-2 flex h-11 min-w-12 shrink-0 items-center justify-end">
       <Switch className={tapArea.switch} checked={method.enabled} disabled={busy} aria-label={t("showLabel", { label: method.label })} onCheckedChange={onToggle} />
     </label>
   </li>;
@@ -89,14 +89,14 @@ export function WaysToGiveManager({ tenantId, ministryName, initial, standing, p
   }
 
   const add = () => setEditing("new");
-  const addButton = (className: string) => <Button type="button" disabled={full} onClick={add} data-giving-add-button="" data-accent-action="" className={cn("min-h-[52px] rounded-full text-base font-semibold", className)}><Plus aria-hidden="true" />{t("add")}</Button>;
+  const addButton = (className: string) => <Button type="button" disabled={full} onClick={add} data-giving-add-button="" data-accent-action="" className={cn("h-[52px]! rounded-full text-base font-semibold", className)}><Plus aria-hidden="true" />{t("add")}</Button>;
 
   return <div className="space-y-4" data-ways-to-give-manager="">
     <ShellHeaderPortal><PhoneRoundButton label={t("add")} disabled={full} onClick={() => setEditing("new")} className="ms-auto lg:hidden" data-list-add=""><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></ShellHeaderPortal>
     <div className="hidden items-center gap-3 lg:flex">
       <Button type="button" variant="ghost" size="icon" className="size-11 rounded-full bg-card shadow-soft" aria-label={t("back")} onClick={() => router.push(`/workspaces/${tenantId}/giving/gifts`)}><ArrowLeft aria-hidden="true" /></Button>
       <h1 className="min-w-0 flex-1 text-page-title font-semibold tracking-tight">{t("title")}</h1>
-      {methods.length > 0 && addButton("min-h-11 px-5 text-[15px]")}
+      {methods.length > 0 && addButton("h-11! px-5 text-[15px]")}
     </div>
     <h1 className="sr-only lg:hidden">{t("title")}</h1>
     {standing.hidden && <Alert variant="destructive" data-giving-hidden><ShieldAlert aria-hidden="true" /><AlertTitle>{t("hiddenByStaff")}</AlertTitle>

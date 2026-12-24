@@ -164,8 +164,8 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
             : view.tabs.map((x) => <div key={x.id} data-bio-tab={x.id}>{panel(x.blocks)}</div>)}
         </Body>
       </div>
-      <footer className="flex flex-wrap items-center justify-center gap-x-1.5 px-4 pb-6 text-center text-[13px] text-muted-foreground" data-bio-footer="">
-        <span>{t("madeWith")}</span>{reports && <><span aria-hidden="true" className="before:content-['·']" />
+      <footer className="mx-auto flex min-h-11 w-full max-w-[760px] flex-wrap items-center justify-between gap-x-4 px-5 pb-6 text-[13px] text-muted-foreground" data-bio-footer="">
+        <span>{t("madeWith")}</span>{reports && <>
         {preview ? <span className="inline-flex min-h-11 items-center">{report("button")}</span> : <ReportGiving plain url={`/@${encodeURIComponent(handle)}/report`} />}</>}
       </footer>
     </div>

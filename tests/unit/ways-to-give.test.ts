@@ -24,7 +24,7 @@ describe("IBAN and BIC", () => {
 
 describe("links", () => {
   it("takes only https on the exact hosts of a named kind", () => {
-    expect(givingUrl("paypal", "https://paypal.me/GraceChurch")).toBe("https://paypal.me/GraceChurch");
+    expect(givingUrl("paypal", "https://paypal.me/SampleChurch")).toBe("https://paypal.me/SampleChurch");
     expect(givingUrl("paypal", "https://www.paypal.com/donate?hosted_button_id=X")).toBe("https://www.paypal.com/donate?hosted_button_id=X");
     expect(givingUrl("wise", "https://wise.com/pay/me/grace")).toBe("https://wise.com/pay/me/grace");
     expect(givingUrl("revolut", "https://revolut.me/grace")).toBe("https://revolut.me/grace");
@@ -50,7 +50,7 @@ describe("links", () => {
     expect(inDb).toEqual(inCode);
   });
   it("takes one ministry subdomain for Planning Center Giving", () => {
-    expect(givingUrl("planning_center", "https://gracechurch.churchcenter.com/giving")).toBe("https://gracechurch.churchcenter.com/giving");
+    expect(givingUrl("planning_center", "https://sample-church-example.churchcenter.com/giving")).toBe("https://sample-church-example.churchcenter.com/giving");
     for (const bad of ["https://churchcenter.com/giving", "https://a.b.churchcenter.com/giving", "https://www.churchcenter.com/", "https://evilchurchcenter.com/", "https://grace.churchcenter.com.evil.example/"])
       expect(givingUrl("planning_center", bad), bad).toBeNull();
   });
@@ -58,12 +58,12 @@ describe("links", () => {
 
 describe("handles", () => {
   it("normalises per kind", () => {
-    expect(givingHandle("venmo", "grace-church")).toBe("@grace-church");
-    expect(givingHandle("revolut", "@GraceChurch")).toBe("@gracechurch");
-    expect(givingHandle("cash_app", "GraceChurch")).toBe("$GraceChurch");
+    expect(givingHandle("venmo", "sample-church")).toBe("@sample-church");
+    expect(givingHandle("revolut", "@SampleChurch")).toBe("@samplechurch");
+    expect(givingHandle("cash_app", "SampleChurch")).toBe("$SampleChurch");
     expect(givingHandle("zelle", "Give@Example.org")).toBe("give@example.org");
     expect(givingHandle("zelle", "+1 (555) 010-0199")).toBe("+1 (555) 010-0199");
-    for (const [kind, bad] of [["venmo", "@ab"], ["cash_app", "$1abc"], ["zelle", "not a contact"], ["paypal", "@grace"]] as const) expect(givingHandle(kind, bad), bad).toBeNull();
+    for (const [kind, bad] of [["venmo", "@ab"], ["cash_app", "$1abc"], ["zelle", "not a contact"], ["paypal", "@sample"]] as const) expect(givingHandle(kind, bad), bad).toBeNull();
   });
 });
 
@@ -76,7 +76,7 @@ describe("method input", () => {
     expect(givingFieldIssues({ ...base, kind: "bank_transfer", iban: "GB82WEST12345698765431", accountHolder: "" })).toMatchObject({ iban: "iban", accountHolder: "required" });
     expect(givingFieldIssues({ ...base, kind: "paypal", url: "https://example.org" })).toEqual({ url: "url" });
     expect(givingFieldIssues({ ...base, kind: "venmo" })).toEqual({ handle: "required" });
-    expect(givingFieldIssues({ ...base, kind: "venmo", url: "https://venmo.com/u/grace", handle: "@gracechurch" })).toEqual({ handle: "one_of" });
+    expect(givingFieldIssues({ ...base, kind: "venmo", url: "https://venmo.com/u/sample", handle: "@sample-church-example" })).toEqual({ handle: "one_of" });
     expect(givingFieldIssues({ ...base, kind: "zelle", handle: "give@example.org", url: "https://example.org" })).toEqual({ url: "not_allowed" });
     expect(givingFieldIssues({ ...base, kind: "givebutter", url: "https://givebutter.com/grace", iban: "GB82WEST12345698765432" })).toEqual({ iban: "not_allowed" });
     expect(givingFieldIssues({ ...base, label: "  ", kind: "givebutter", url: "https://givebutter.com/grace" })).toMatchObject({ label: "required" });

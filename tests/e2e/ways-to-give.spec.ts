@@ -92,7 +92,7 @@ test("a ministry adds ways to give and a visitor uses them", async ({ page, brow
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
   await page.locator('[data-image-slot="circle"] input[type="file"]').setInputFiles({ name: "photo.png", mimeType: "image/png", buffer: Buffer.from((await page.evaluate(() => {
     const canvas = Object.assign(document.createElement("canvas"), { width: 600, height: 600 }), c = canvas.getContext("2d")!;
-    c.fillStyle = "#1d455a"; c.fillRect(0, 0, 600, 600);
+    c.fillStyle = "#1d455a"; c.fillRect(0, 0, 600, 600); c.fillStyle = "#ffffff"; c.font = "600 240px sans-serif"; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("HL", 300, 316);
     return canvas.toDataURL("image/png");
   })).split(",")[1], "base64") });
   await page.getByRole("button", { name: "Use picture" }).click();
@@ -147,7 +147,10 @@ test("a ministry adds ways to give and a visitor uses them", async ({ page, brow
   await pub.setViewportSize({ width: 1440, height: 900 });
   await card.locator('[data-giving-method="bank_transfer"] button').click();
   await expect(pub.getByRole("dialog")).toContainText("DE89 3704 0044 0532 0130 00");
-  await pub.screenshot({ path: `${shots}/bank-window-1440.png` });
+  for (const scheme of ["light", "dark"] as const) {
+    await pub.evaluate((mode) => { const root = document.documentElement; root.dataset.theme = mode; root.classList.toggle("dark", mode === "dark"); }, scheme);
+    await pub.screenshot({ path: `${shots}/bank-window-1440-${scheme}.png` });
+  }
   await pub.keyboard.press("Escape");
   await pub.setViewportSize({ width: 390, height: 844 });
 

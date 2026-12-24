@@ -32,8 +32,8 @@ test("owner publishes the give page, a visitor sees it, and the amount hides whe
   await signIn(page);
   const tenant = (await (await post(page, "/api/workspaces", { name: "Grace Community Church", audience: "church" })).json()).tenantId as string;
   await page.context().setExtraHTTPHeaders({});
-  for (const method of [{ kind: "paypal", label: "Give online", url: "https://paypal.me/gracechurch" }, { kind: "revolut", label: "Revolut", url: "https://revolut.me/gracechurch" },
-    { kind: "wise", label: "Wise", url: "https://wise.com/pay/me/gracechurch" },
+  for (const method of [{ kind: "paypal", label: "Give online", url: "https://paypal.me/sample-church-example" }, { kind: "revolut", label: "Revolut", url: "https://revolut.me/sample-church-example" },
+    { kind: "wise", label: "Wise", url: "https://wise.com/pay/me/sample-church-example" },
     { kind: "bank_transfer", label: "Bank transfer", iban: "GB82WEST12345698765432", bic: "WESTGB2L", accountHolder: "Grace Community Church" }])
     expect((await post(page, `/api/workspaces/${tenant}/giving/methods`, { ...method, enabled: true })).ok()).toBe(true);
   const fund = await (await post(page, `/api/workspaces/${tenant}/fundraising`, { title: "Christmas outreach", goalCents: "500000", currency: "USD" }, { "idempotency-key": randomUUID() })).json();
@@ -83,7 +83,7 @@ test("owner publishes the give page, a visitor sees it, and the amount hides whe
   await expect(guest.locator("[data-give-raised]")).toHaveText("$3,750.00");
   await expect(guest.getByText("75% of goal")).toBeVisible();
   await expect(guest.locator("[data-ways-to-give]")).toContainText("Give online");
-  await expect(guest.locator("[data-ways-to-give]")).toContainText("paypal.me/gracechurch");
+  await expect(guest.locator("[data-ways-to-give]")).toContainText("paypal.me/sample-church-example");
   // The same method rendering as link in bio: brand logos for platforms, the generic bank icon for bank transfer.
   for (const kind of ["paypal", "revolut", "wise"]) await expect(guest.locator(`[data-ways-to-give] [data-giving-logo="${kind}"]`)).toBeVisible();
   await expect(guest.locator('[data-ways-to-give] [data-giving-tile="bank_transfer"]')).toBeVisible();

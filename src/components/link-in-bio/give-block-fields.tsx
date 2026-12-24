@@ -38,9 +38,9 @@ export function GiveBlockFields({ block, problem, tenantId, methods, canAdd, onC
     </div>
     <div className="grid gap-2"><p className="text-sm font-medium">{t("blocks.giveShow")}</p>
       <div className="divide-y overflow-hidden rounded-[20px] bg-muted">
-        {methods.map((method) => <div key={method.id} className="flex min-h-14 items-center gap-3 px-3.5" data-give-switch={method.kind}>
+        {methods.map((method) => <div key={method.id} className="flex min-h-14 items-center gap-3 ps-3.5 pe-4" data-give-switch={method.kind}>
           <GivingTile kind={method.kind} size="sm" /><span className="min-w-0 flex-1 truncate font-semibold">{tg(`kinds.${method.kind}`)}</span>
-          <label className="flex size-11 items-center justify-center"><Switch className={tapArea.switch} checked={!off.includes(method.id)} aria-label={tg("showLabel", { label: method.label })} onCheckedChange={(checked) => toggle(method.id, checked)} /></label>
+          <label className="flex h-11 min-w-12 shrink-0 items-center justify-end"><Switch className={tapArea.switch} checked={!off.includes(method.id)} aria-label={tg("showLabel", { label: method.label })} onCheckedChange={(checked) => toggle(method.id, checked)} /></label>
         </div>)}
         {canAdd && <Button type="button" variant="ghost" className="min-h-[54px] w-full justify-start rounded-none px-3.5 text-base font-semibold text-primary" data-give-add="" onClick={() => setAdding(true)}>
           <Plus aria-hidden="true" />{tg("add")}</Button>}
