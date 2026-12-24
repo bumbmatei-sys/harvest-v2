@@ -71,10 +71,14 @@ ALTER TABLE public.followup_offers FORCE ROW LEVEL SECURITY;--> statement-breakp
 REVOKE ALL ON public.followup_offers FROM PUBLIC, harvest_app;--> statement-breakpoint
 -- U07-01/02. The application role never touches the table; the definers below do, as the migration owner.
 DO $$ BEGIN
-  -- Open only inside the functions below (they say so), and to the person's own copy and deletion of their account.
+  -- Open inside the functions below (they say so); the person's own copy and the deletion of their account have their own policies, as for onboarding.
   EXECUTE pg_catalog.format('CREATE POLICY followup_offers_owner ON public.followup_offers TO %I USING (%s) WITH CHECK (%s)', current_user,
-    $on$ coalesce(current_setting('app.followup_offer', true), '') = 'on' OR coalesce(current_setting('app.account_export', true), '') = 'on' OR public.account_erase_active() $on$,
-    $on$ coalesce(current_setting('app.followup_offer', true), '') = 'on' OR public.account_erase_active() $on$);
+    $on$ coalesce(current_setting('app.followup_offer', true), '') = 'on' $on$, $on$ coalesce(current_setting('app.followup_offer', true), '') = 'on' $on$);
+  EXECUTE pg_catalog.format($p$CREATE POLICY export_personal_entry ON public.followup_offers FOR SELECT TO %I
+    USING (current_setting('app.account_export', true) = 'on' AND user_id = nullif(current_setting('app.user_id', true), ''))$p$, current_user);
+  EXECUTE pg_catalog.format($p$CREATE POLICY account_erase_user_id ON public.followup_offers TO %I
+    USING ((user_id = nullif(current_setting('app.user_id', true), '') OR created_by = nullif(current_setting('app.user_id', true), '') OR created_by IS NULL) AND public.account_erase_active())
+    WITH CHECK (created_by IS DISTINCT FROM nullif(current_setting('app.user_id', true), '') AND public.account_erase_active())$p$, current_user);
 END $$;--> statement-breakpoint
 SELECT public.account_guard_table('public.followup_offers', 'user_id');--> statement-breakpoint
 SELECT public.account_guard_table('public.followup_offers', 'created_by');--> statement-breakpoint
