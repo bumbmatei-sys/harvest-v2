@@ -31,7 +31,8 @@ test("each empty screen offers its next step, on a phone and a computer", async 
   await signIn(page);
   await page.goto("/account/welcome");
   const skip = page.getByRole("button", { name: "Skip" }).or(page.getByRole("link", { name: "Skip" }));
-  if (await skip.first().isVisible()) await skip.first().click();
+  // Skip saves first and then leaves; a page opened before it has left is cut off by that move.
+  if (await skip.first().isVisible()) { await skip.first().click(); await page.waitForURL((url) => url.pathname !== "/account/onboarding"); }
   for (const [width, height] of [[390, 844], [1440, 900]] as const) for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     await page.setViewportSize({ width, height });
