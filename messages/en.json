@@ -5247,7 +5247,37 @@
       "assignee_not_eligible": "Choose an owner, admin or member of this ministry."
     },
     "campaignFilter": "Showing one project",
-    "allCampaigns": "All projects"
+    "allCampaigns": "All projects",
+    "plan": {
+      "title": "Plan",
+      "next": "Next action",
+      "due": "Due date",
+      "none": "Not set",
+      "clear": "Clear",
+      "actions": {
+        "call": "Call",
+        "message": "Message",
+        "meet": "Meet"
+      }
+    },
+    "offer": {
+      "title": "Invite to something",
+      "field": "Ask about",
+      "choose": "Choose",
+      "ask": "Ask",
+      "kinds": {
+        "community": "Community",
+        "course": "Course",
+        "plan": "Reading plan"
+      },
+      "status": {
+        "waiting": "Waiting",
+        "yes": "Yes",
+        "no": "No",
+        "withdrawn": "Withdrawn",
+        "unavailable": "No longer available"
+      }
+    }
   },
   "CommunityScreens": {
     "basicsTitle": "Community details",
@@ -13921,7 +13951,10 @@
     "tools": "Tools",
     "toolsHint": "What this project shows",
     "toolsSave": "Save tools",
-    "toolHasData": "Has data, stays shown"
+    "toolHasData": "Has data, stays shown",
+    "openTasks": "{count, plural, one {# task} other {# tasks}}",
+    "openFollowUps": "{count, plural, one {# follow-up} other {# follow-ups}}",
+    "stillOpen": "Still open: {what}."
   },
   "CampaignDashboard": {
     "title": "Project setup",
@@ -16406,7 +16439,9 @@
       "closeWelcome": "Close welcome",
       "servingLine": "{team} · {day} · {time}",
       "servingNow": "{team} · Now",
-      "progressShort": "{done} of {total}"
+      "progressShort": "{done} of {total}",
+      "questions": "Questions for you",
+      "questionsWaiting": "{count, plural, one {# question} other {# questions}}"
     },
     "apps": {
       "bible": "Bible",
@@ -19441,7 +19476,8 @@
       "assignVolunteers": "Assign volunteers",
       "openDonor": "Open donor",
       "inviteToServe": "Invite to serve",
-      "addToProject": "Add to a project"
+      "addToProject": "Add to a project",
+      "inviteToTeam": "Invite to a team"
     },
     "what": {
       "prepare": "Prepare {name}",
@@ -19655,7 +19691,12 @@
     "made": {
       "followUpTask": "Follow up with a new person",
       "reportTitle": "Report: {project}",
-      "reportOutline": "What happened\n\nWho took part\n\nMoney\n\nNext steps"
+      "reportHeadings": {
+        "happened": "What happened",
+        "people": "Who took part",
+        "money": "Money",
+        "next": "Next steps"
+      }
     },
     "ran": {
       "followup_task": "Task made",
@@ -19739,5 +19780,17 @@
         "hint": "Your first newsletter"
       }
     }
+  },
+  "MinistryQuestions": {
+    "ask": {
+      "community": "Join {title}?",
+      "course": "Take the course {title}?",
+      "plan": "Read the plan {title}?"
+    },
+    "yes": "Yes",
+    "no": "No",
+    "title": "Questions for you",
+    "saidNo": "Answered no",
+    "undo": "Undo"
   }
 }

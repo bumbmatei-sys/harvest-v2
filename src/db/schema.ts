@@ -1811,7 +1811,11 @@ export const followUpCases = pgTable("followup_cases", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   stateChangedAt: timestamp("state_changed_at", { withTimezone: true }).notNull().defaultNow(),
   assignedAt: timestamp("assigned_at", { withTimezone: true }),
+  // 0352 (U07-07): what is to be done next and by which day. No free text; written only through followup_plan_case.
+  dueOn: date("due_on"),
+  nextAction: text("next_action").$type<"call" | "message" | "meet">(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
+  check("followup_case_next_action", sql`${t.nextAction} in ('call', 'message', 'meet')`),
   foreignKey({ columns: [t.tenantId, t.campaignId], foreignColumns: [campaigns.tenantId, campaigns.id] }),
   foreignKey({ columns: [t.tenantId, t.responseId], foreignColumns: [campaignResponses.tenantId, campaignResponses.id] }),
   foreignKey({ columns: [t.tenantId, t.contactId], foreignColumns: [contacts.tenantId, contacts.id] }),
@@ -1827,6 +1831,29 @@ export const followUpCases = pgTable("followup_cases", {
     or (${t.state} in ('requested', 'awaiting_assignment', 'withdrawn') and ${t.assigneeId} is null) or ${t.state} in ('no_response', 'connected', 'closed')`),
   check("followup_case_assigned_at", sql`(${t.assigneeId} is null) or (${t.assignedAt} is not null)`),
   check("followup_case_version", sql`${t.version} >= 1`)]);
+
+// 0352 (U07-01/02): from a follow-up, a ministry asks a person whether they would like one of its communities, courses or reading plans. The person
+// answers in the app; nothing is joined or started by the question, and each thing is asked once, so a No is final. The names are copied in because
+// the person may not belong to the ministry. Written and read only through the followup_offer_* definers; the application role has no grant.
+export const followUpOfferKinds = ["community", "course", "plan"] as const;
+export const followUpOffers = pgTable("followup_offers", {
+  tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull().defaultRandom(), caseId: uuid("case_id").notNull(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  kind: text("kind").$type<typeof followUpOfferKinds[number]>().notNull(), targetId: uuid("target_id").notNull(),
+  title: text("title").notNull(), path: text("path").notNull(), ministry: text("ministry").notNull(),
+  status: text("status").$type<"waiting" | "yes" | "no" | "withdrawn">().notNull().default("waiting"),
+  createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  answeredAt: timestamp("answered_at", { withTimezone: true }),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
+  foreignKey({ name: "followup_offers_case_fk", columns: [t.tenantId, t.caseId], foreignColumns: [followUpCases.tenantId, followUpCases.id] }).onDelete("cascade"),
+  uniqueIndex("followup_offers_once").on(t.tenantId, t.userId, t.kind, t.targetId),
+  index("followup_offers_case_idx").on(t.tenantId, t.caseId),
+  index("followup_offers_person_idx").on(t.userId, t.status),
+  check("followup_offer_kind", sql`${t.kind} in ('community', 'course', 'plan')`),
+  check("followup_offer_status", sql`${t.status} in ('waiting', 'yes', 'no', 'withdrawn')`),
+  check("followup_offer_text", sql`length(${t.title}) between 1 and 200 and length(${t.ministry}) between 1 and 200`),
+  check("followup_offer_path", sql`${t.path} ~ '^/(communities|courses|bible/plans)/[a-z0-9/-]+$'`)]);
 
 // Communities (ADR 0013, C02/C03). Visibility, admission and pricing are independent settings.
 // Member access is enforced by RLS through an active community_memberships row; staff access by tenant.

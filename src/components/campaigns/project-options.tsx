@@ -30,14 +30,17 @@ type Step = "menu" | "status" | "tools" | "archive";
  * Tools, View team, pin, Archive or Restore and Back to projects. From 1024px it is a menu, and Tools opens as a centred dialog. Changing status only
  * flips the campaign's state; nothing is published or sent, and a project without its place, dates and time zone is refused with the server's message.
  */
-export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, canArchive, archived, teamEnabled, tools, usedTools, canChangeTools, backHref, pinned, next = [] }: {
+export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, canArchive, archived, teamEnabled, tools, usedTools, canChangeTools, backHref, pinned, next = [], openWork }: {
   tenantId: string; campaignId: string; status: "draft" | "active"; canChangeStatus: boolean; canArchive: boolean; archived: boolean; teamEnabled: boolean;
   tools: string[] | null; /** Tools that already hold something: shown whatever the list says. */ usedTools: string[]; canChangeTools: boolean; backHref: string; pinned: boolean; /** "Next step" entries: a button beside ••• on a computer, first in the drawer on a phone. */ next?: NextStepAction[];
+  /** What is still open, as far as this person may see it: shown before archiving, which closes none of it. */ openWork?: { tasks: number; followUps: number };
 }) {
   const n = useTranslations("NextStep"), [stepping, setStepping] = useState<NextStepAction | null>(null);
   const t = useTranslations("CampaignProject"), c = useTranslations("Campaigns"), a = useTranslations("CampaignWizard.activate"), m = useTranslations("CampaignWizard.modules"), request = useRequest(), router = useRouter();
   const [open, setOpen] = useState(false), [step, setStep] = useState<Step>("menu"), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   const desktop = useMediaQuery("(min-width: 1024px)");
+  const stillOpen = [openWork?.tasks ? t("openTasks", { count: openWork.tasks }) : "", openWork?.followUps ? t("openFollowUps", { count: openWork.followUps }) : ""].filter(Boolean);
+  const consequence = stillOpen.length ? `${t("stillOpen", { what: stillOpen.join(", ") })} ${t("archiveConsequence")}` : t("archiveConsequence");
   const pin = useHomePin(tenantId, "project", campaignId, pinned);
   // Null keeps everything on; the other tools a project was made with stay as they are.
   const [chosen, setChosen] = useState<string[]>([]);
@@ -79,7 +82,7 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
           <ItemContent><ItemTitle>{t("backToProjects")}</ItemTitle><ItemDescription>{t("backHint")}</ItemDescription></ItemContent>{chevron}</Link></Item></div>
       </ItemGroup> : step === "archive" ? <div className="space-y-3">
         {problem}
-        <p className="text-sm text-muted-foreground">{t("archiveConsequence")}</p>
+        <p className="text-sm text-muted-foreground" data-archive-consequence="">{consequence}</p>
         <Button type="button" className="min-h-11 w-full" disabled={busy} onClick={() => void setArchived(true)}>{t("archive")}</Button>
         <Button type="button" variant="outline" className="min-h-11 w-full" disabled={busy} onClick={() => { setError(""); setStep("menu"); }}>{t("cancel")}</Button>
       </div> : step === "tools" ? <div className="space-y-2">
@@ -110,7 +113,7 @@ export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, 
         <DropdownMenuItem asChild><Link href={backHref}><ArrowLeft aria-hidden="true" />{t("backToProjects")}</Link></DropdownMenuItem>
       </DropdownMenuContent></DropdownMenu></div></ShellHeaderPortal>
     {sheet}
-    <ConfirmDialog tone="neutral" open={confirming} onOpenChange={setConfirming} title={t("archive")} description={t("archiveConsequence")} cancelLabel={t("cancel")} confirmLabel={t("archive")}
+    <ConfirmDialog tone="neutral" open={confirming} onOpenChange={setConfirming} title={t("archive")} description={consequence} cancelLabel={t("cancel")} confirmLabel={t("archive")}
       onConfirm={async () => { let failure = ""; await setArchived(true, (message) => { failure = message; }); return failure || undefined; }} />
   </>;
   return <>

@@ -61,6 +61,8 @@ const exported = {
     home_pins: "user_id",
     event_notices: "recipient_user_id",
     notification_mutes: "user_id",
+    // What ministries asked the person from a follow-up, and their answers (0352).
+    followup_offers: "user_id",
     services: "created_by",
     service_orders: "created_by",
     community_points_hidden_members: "user_id",
@@ -113,6 +115,8 @@ const reviewedNotExported = {
     event_checkin_limits: "staff_id",
     // Staff attribution concerns another person's RSVP. The roster UUID is an internal routing identifier.
     event_rsvps: "checked_in_by checkin_user_id",
+  // Which team member asked a follow-up question: staff accountability, detached when that account is deleted.
+    followup_offers: "created_by",
   // Ministry social and advertising operations. Actor references record staff actions and grant no ownership of source records.
     ads_accounts: "created_by",
     ads_audience_uploads: "requested_by",

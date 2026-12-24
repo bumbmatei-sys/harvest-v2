@@ -133,6 +133,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/ministers/[ministerId]/photo` | GET | GET |
 | `/api/account/ministers/[ministerId]/report` | POST | POST |
 | `/api/account/ministry-address` | GET | — |
+| `/api/account/ministry-questions` | POST | POST |
 | `/api/account/notes` | GET, POST | GET, POST |
 | `/api/account/notifications` | GET, POST | GET, POST |
 | `/api/account/notifications/kinds` | GET, PUT | GET, PUT |
@@ -579,6 +580,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/first-steps` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/followup-cases` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/followup-cases/[caseId]` | GET, PATCH | GET, PATCH |
+| `/api/workspaces/[tenantId]/followup-cases/[caseId]/offers` | POST | POST |
 | `/api/workspaces/[tenantId]/fundraising` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/fundraising/[fundraisingId]` | GET, PATCH | GET, PATCH |
 | `/api/workspaces/[tenantId]/fundraising/[fundraisingId]/gifts` | GET, POST | GET, POST |
