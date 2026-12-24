@@ -98,10 +98,27 @@ test("a full ministry page has every block in one look, with Give beside Follow 
     expect((await new AxeBuilder({ page: visitor }).include("[data-bio-page]").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
     await visitor.screenshot({ path: `${shots}/page-${width}-${scheme}.png`, fullPage: true });
   }
+  // A page with tabs and no Ways to give block: no Give button, the tab bar, and Report all the same.
+  const now = await (await page.request.get(`${api}/link-in-bio`)).json();
+  const plain = now.draft.blocks.filter((item: { type: string }) => item.type !== "giving")
+    .map((item: { type: string }) => ["message", "contacts", "locations"].includes(item.type) ? { ...item, tab: "partnership" } : item);
+  const again = await ok<{ version: number }>("put", `${api}/link-in-bio`, { version: now.version, definition: { ...now.draft, blocks: plain } });
+  await ok("post", `${api}/link-in-bio/publication`, { action: "publish", version: again.version });
+  for (const [width, height] of [[390, 844], [768, 1024], [1440, 900]]) {
+    await visitor.setViewportSize({ width, height });
+    await visitor.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+    await visitor.goto(`/@${handle}`);
+    await expect(visitor.locator("[data-bio-page] [data-slot=tabs-list]")).toBeVisible();
+    await expect(visitor.getByRole("link", { name: "Give", exact: true })).toHaveCount(0);
+    await expect(visitor.locator("[data-bio-footer] [data-giving-report]")).toBeVisible();
+    await visitor.screenshot({ path: `${shots}/no-giving-${width}-light.png`, fullPage: true });
+  }
   await guest.close();
 
   // The editor's preview knows the same things as the live page: Give and Follow stand in it.
   await page.setViewportSize({ width: 1440, height: 900 });
+  const back = await (await page.request.get(`${api}/link-in-bio`)).json();
+  await ok("put", `${api}/link-in-bio`, { version: back.version, definition: now.draft });
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
   const preview = page.locator("[data-bio-preview] [data-bio-page]").first();
   await expect(preview.getByRole("link", { name: "Give", exact: true })).toBeVisible();
