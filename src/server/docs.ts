@@ -202,15 +202,18 @@ const touch = (tx: Transaction, tenantId: string, docId: string) => tx.update(do
 export async function createDoc(db: Database, user: string, workspace: string, raw: unknown) {
   requireDocsEnabled();
   const input = z.object({ title: docTitleSchema.default(""), folderId: z.uuid().nullable().optional(), wiki: z.boolean().optional(), details: z.string().trim().max(5000).optional() }).strict().parse(raw ?? {});
-  return withTenant(db, user, id(workspace), "docs:write", async (tx, tenantId) => {
-    if (input.folderId) await ensureFolder(tx, tenantId, input.folderId);
-    const [count] = await tx.select({ n: sql<number>`count(*)` }).from(docs).where(eq(docs.tenantId, tenantId));
-    if (Number(count.n) >= docLimits.docsPerMinistry) throw bad("Errors.docsLimitReached");
-    const [row] = await tx.insert(docs).values({ tenantId, kind: "document", folderId: input.folderId ?? null, title: input.title, ownerId: user, wiki: input.wiki === true }).returning();
-    const page = await insertPage(tx, tenantId, row.id, user, { parentId: null, title: input.title, content: input.details ? paragraphs(input.details) : emptyContent() });
-    await audit(tx, tenantId, user, "docs.doc.create", row.id);
-    return { id: row.id, pageId: page.id };
-  });
+  return withTenant(db, user, id(workspace), "docs:write", (tx, tenantId) => createDocInTenant(tx, user, tenantId, input));
+}
+
+/** Called with an authorized tenant transaction and docs:write permission. */
+export async function createDocInTenant(tx: Transaction, user: string, tenantId: string, input: { title: string; folderId?: string | null; wiki?: boolean; details?: string }) {
+  if (input.folderId) await ensureFolder(tx, tenantId, input.folderId);
+  const [count] = await tx.select({ n: sql<number>`count(*)` }).from(docs).where(eq(docs.tenantId, tenantId));
+  if (Number(count.n) >= docLimits.docsPerMinistry) throw bad("Errors.docsLimitReached");
+  const [row] = await tx.insert(docs).values({ tenantId, kind: "document", folderId: input.folderId ?? null, title: input.title, ownerId: user, wiki: input.wiki === true }).returning();
+  const page = await insertPage(tx, tenantId, row.id, user, { parentId: null, title: input.title, content: input.details ? paragraphs(input.details) : emptyContent() });
+  await audit(tx, tenantId, user, "docs.doc.create", row.id);
+  return { id: row.id, pageId: page.id };
 }
 
 export type DocDetail = { doc: { id: string; title: string; ownerId: string; ownerName: string; folderId: string | null; updatedAt: string; archivedAt: string | null; favorite: boolean; visibility: "private" | "ministry"; ministryAccess: "view" | "comment" | "edit"; publicEnabled: boolean; wiki: boolean; favoritePlacement: "top" | "sidebar" | null }; pageRoles: Record<string, "view" | "comment" | "edit"> | null; sidebarFavorites: FavoriteLink[]; rights: DocRights; pages: PageRow[]; folders: { id: string; parentId: string | null; name: string }[]; role: string; userId: string };

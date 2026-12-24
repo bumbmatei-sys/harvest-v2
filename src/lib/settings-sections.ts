@@ -76,7 +76,7 @@ export const settingsParam = "settings";
 export const settingsScreens = {
   profile: ["communities"],
   account: ["email", "language", "purchases"],
-  ministry: ["public", "branding", "locations", "general", "social", "church"],
+  ministry: ["public", "branding", "locations", "general", "social", "church", "automatic"],
   help: ["faq", "start", "soon"],
   privacy: ["data"],
   modules: ["crm", "projects", "finance", "giving", "events", "communities", "courses", "store", "social", "publishing", "newsletter", "connect", "chat", "volunteers", "files", "website"],
@@ -91,6 +91,7 @@ export const screensOf = (section: SettingsSectionId): readonly string[] => (set
 export function screenAllowed(key: string, role: string | undefined, features: readonly NavFeature[], audience?: string | null) {
   if (key === "ministry/church") return audience === "church";
   if (key === "data/danger") return role === "owner";
+  if (key === "ministry/automatic") return role === "owner" || role === "admin";
   const [section, screen] = key.split("/");
   if (section !== "connections" || !screen) return true;
   return connectionParts(role, features)[screen as "social" | "network" | "referrals"];

@@ -6,6 +6,8 @@ UI and agent starting point: [master design-system specification](docs/design-sy
 
 PR 01a / 01b: Next.js App Router, strict TypeScript, Tailwind/shadcn, Drizzle/PostgreSQL, Better Auth email codes, workspaces, roles, append-only audit and transaction-scoped RLS.
 
+Automatic steps (Settings > Automatic steps, off by default) have no background worker: what is due is made when an owner or admin opens Tasks, Docs or that screen.
+
 Use Node.js 24 and `npm ci`. Copy `.env.example` to an ignored `.env.local` and configure names privately; see [Neon setup](docs/setup/neon.md). Never put secrets in commits or logs.
 
 ```sh

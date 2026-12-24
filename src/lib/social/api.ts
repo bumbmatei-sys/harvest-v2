@@ -1,3 +1,4 @@
+import type { ThreadPost } from "./composer";
 import type { ComposerInput, ComposerOptions } from "./composer";
 import type { CharacterCount } from "./characters";
 import type { MediaKind, MediaMetadata, MediaRules } from "./media";
@@ -17,7 +18,7 @@ export type FileState = { id: string; name: string; mime: string; size: number; 
 export type MediaResult = { fileId: string; kind: MediaKind | null; errors: string[]; accepted: boolean };
 export type DestinationPreview = {
   account: { id: string; platform: SocialPlatform; status: string; health: string; displayName: string | null; version: number };
-  content: string; /** The posts after the first when this destination publishes a thread. */ thread?: string[]; mode: "same" | "custom"; characters: CharacterCount; errors: string[]; warnings: string[];
+  content: string; /** The posts after the first when this destination publishes a thread. */ thread?: ThreadPost[]; /** Posts after the first with something wrong on this network. */ threadProblems?: { index: number; errors: string[] }[]; mode: "same" | "custom"; characters: CharacterCount; errors: string[]; warnings: string[];
   media: MediaResult[]; cover: { fileId: string; accepted: boolean; errors: string[] } | null; mediaRulesVersion: string;
   attachments: ComposerInput["media"]; options?: ComposerOptions;
 };
@@ -32,7 +33,10 @@ export type PlannerItem = {
   id: string; draftId: string | null; connectionId: string | null; scheduleId: string | null; platform: SocialPlatform | null; version: number; deliveryVersion: number | null;
   status: DeliveryStatus; at: string; displayTimezone: string; type: string; summary: string; lastErrorCode: string | null; scheduledFor: string | null;
   publishedAt: string | null; retryable: boolean; day: string; week: string;
+  /** The first attached picture or video, when there is one. */
+  mediaFileId: string | null;
 };
+export type ApprovalView = { id: string; draftId: string | null; postId: string | null; status: string; version: number };
 export type Target = { kind: "time"; scheduledFor: string; timezone: string } | { kind: "next"; scheduleId?: string };
 
 export class SocialApiError extends Error {
@@ -71,6 +75,9 @@ export const socialApi = (tenantId: string) => ({
   draft: (id: string, signal?: AbortSignal) => socialRequest<{ draft: DraftView }>(tenantId, `/drafts/${id}`, { signal }),
   saveDraft: (document: ComposerInput) => socialRequest<{ draft: DraftView; destinations: DestinationPreview[] }>(tenantId, "/drafts", { method: "POST", body: document }),
   preview: (document: ComposerInput, signal?: AbortSignal) => socialRequest<{ destinations: DestinationPreview[]; missingMedia: boolean }>(tenantId, "/drafts/preview", { method: "POST", body: document, signal }),
+  approvals: (signal?: AbortSignal) => socialRequest<{ approvals: ApprovalView[] }>(tenantId, "/approvals?status=pending", { signal }),
+  decideApproval: (id: string, body: { decision: "approve"; version: number } | { decision: "reject"; version: number; note: string }) =>
+    socialRequest<{ approval: ApprovalView }>(tenantId, `/approvals/${id}`, { method: "PATCH", body }),
   change: (id: string, body: object) => socialRequest<{ draft: DraftView; destinations?: DestinationPreview[]; review?: { token: string; expiresAt: string; destinations: DestinationPreview[] } }>(
     tenantId, `/drafts/${id}`, { method: "PATCH", body }),
 });

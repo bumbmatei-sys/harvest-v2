@@ -32,7 +32,7 @@ export function useUnsavedChangesGuard(guarded: boolean) {
     function unload(event: BeforeUnloadEvent) { if (guardedRef.current) { event.preventDefault(); event.returnValue = ""; } }
     function click(event: MouseEvent) {
       const anchor = event.target instanceof Element ? event.target.closest("a") : null;
-      if (!guardedRef.current || !anchor || anchor.target === "_blank" || anchor.hasAttribute("download") || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
+      if (!guardedRef.current || !anchor || anchor.hasAttribute("data-settings-link") || anchor.target === "_blank" || anchor.hasAttribute("download") || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
       const url = new URL(anchor.href, location.href);
       if (url.href === location.href || (url.pathname === location.pathname && url.search === location.search && url.hash) || onlySettingsDiffers(location.href, url.href)) return;
       event.preventDefault(); event.stopPropagation(); setDestination(url.href);

@@ -64,7 +64,7 @@ export function NotificationRows({ tenantId, items, onOpen, sheets }: { tenantId
     <ul className="divide-y" data-notification-rows="">
       {items.map((item) => (
         <NoticeRow key={item.id} href={item.taskId === null ? `/workspaces/${tenantId}/giving/recurring` : href} onOpen={onOpen} tile={item.kind === "task_assigned" ? "violet" : "sand"} actions={sheets ? noticeActions(tenantId, item, item.taskId === null ? `/workspaces/${tenantId}/giving/recurring` : href, t("open"), t("markRead")) : undefined} icon={icons[item.kind] ?? ListChecks}
-          title={item.taskTitle} type={t(`notice.${item.kind}`, { actor: item.actorName ?? t("someone") })} createdAt={item.createdAt} unread={item.unread} />
+          title={item.taskTitle} type={t(`notice.${item.automatic ? "task_made" : item.kind}`, { actor: item.actorName ?? t("someone") })} createdAt={item.createdAt} unread={item.unread} />
       ))}
     </ul>
   );

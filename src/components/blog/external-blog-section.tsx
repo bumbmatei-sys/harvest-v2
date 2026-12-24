@@ -94,7 +94,7 @@ function DestinationRow({ destination, post, timeZone, disabled, api, ensureSave
 
   return <li className="space-y-3 rounded-lg border bg-card p-3" data-blog-destination={destination.platform} data-status={status}>
     <div className="flex min-w-0 flex-wrap items-center gap-2">
-      <PlatformLogo platform={destination.platform} className="size-4 shrink-0" />
+      <PlatformLogo colored platform={destination.platform} className="size-4 shrink-0" />
       <span className="min-w-0 truncate text-sm font-medium">{name}</span>
       <span className="text-xs text-muted-foreground">{platform}</span>
       <span className="ml-auto flex flex-wrap items-center gap-1.5">

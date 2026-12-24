@@ -84,3 +84,10 @@ it("keeps bio and time zone private, preserves omitted fields and clears explici
   const cleared = { bio: null, timeZone: null };
   expect(await updateAccountProfile(f.db, "p-c", { ...base, ...cleared })).toMatchObject(cleared);
 });
+
+it("never empties a stored town from the first run: an empty box there means not given", async () => {
+  await f.admin.query("insert into users(id,name,email,email_verified) values ('p-town','Maria','p-town@example.invalid',true)");
+  await updateAccountProfile(f.db, "p-town", { name: "Maria", cityRegion: "Porto" });
+  expect((await saveOnboarding(f.db, "p-town", { name: "Maria", cityRegion: null })).cityRegion).toBe("Porto");
+  expect((await updateAccountProfile(f.db, "p-town", { name: "Maria", cityRegion: null })).cityRegion).toBeNull();
+});

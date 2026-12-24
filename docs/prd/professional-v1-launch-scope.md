@@ -46,12 +46,12 @@ No seventh launch system. An exception requires documented pilot customer adopti
 **Recorded founder direction, not an approval.** This section records the founder's 16 Nov 2026 direction to extend launch scope beyond the six systems above. It approves no deployment, production activation, provider contract, real outbound communication or payment activation, and it does not settle any of the five HC-02 activation decisions, which all remain **UNAPPROVED** (`docs/decisions/hc-02-activation-gates.md`). Each item below still needs its own PRD, review and acceptance record before implementation. Where an item overlaps the "Explicitly post-launch" list above, this direction takes precedence for that item only.
 
 Items added to launch scope:
-- **Email, calendars and files** through the Zernio provider layer: Gmail and Outlook mail, Google and Microsoft calendars, Google Drive and OneDrive files. Each admin connects their own mailbox.
+- **Email, calendars and files** through the Zernio provider layer: Gmail and Outlook mail, Google and Microsoft calendars, Google Drive and OneDrive files. Each admin connects their own mailbox, from the ministry's shared pool of external connections (24 December decision).
 - **Newsletter** uses Amazon SES per the 20 Nov founder decision. Each ministry uses its own verified domain and independently verified sender and reply-to mailboxes. Email-only newsletter consent applies. Resend remains transactional.
 - **Link in bio** and **website builder**.
 - **Native blog articles**, scheduled in the social scheduler and sent via Zernio to WordPress, Wix, Shopify and Webflow.
 - **Documents and spreadsheets.**
-- **AI assistant**: its own mode and a right-hand pane, deeply integrated with Harvest actions behind permissions, approvals and audit. Plugins via Composio.
+- **AI assistant**: its own mode and a right-hand pane, deeply integrated with Harvest actions behind permissions, approvals and audit. Outside tools via Composio, for the assistant only ([PRD](assistant-external-tools.md)); Office and social never use it.
 - **Social**: composer, calendar planner, unified inbox, and Auto-DM on Instagram and Facebook, all through Zernio.
 
 Commercial and build constraints:
