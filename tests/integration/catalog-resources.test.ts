@@ -142,6 +142,9 @@ it("reuses ready private images for courses and products, and rejects other or u
 });
 
 it("requires reviewed staff opt-in, lists author and free price data, and pages per ministry", async () => {
+  // An author is named only with their own yes, and only on the items that choose them.
+  await f.admin.query("insert into workspace_authors (tenant_id, user_id, shown) select tenant_id, user_id, true from workspace_members on conflict (tenant_id, user_id) do update set shown = true");
+  await f.admin.query("update catalog_items set author_user_id = created_by where author_user_id is null and created_by is not null");
   expect(await publicCatalogDirectory(f.db, tenant, {})).toEqual({ items: [], next: null });
   await review(publicId, "course");
   await review(productId, "product");

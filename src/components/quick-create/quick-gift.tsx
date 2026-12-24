@@ -15,9 +15,8 @@ import { fundraisingCurrencies, looksLikeAccountNumber, parseCents } from "@/lib
 import { notify } from "@/lib/toast";
 import { DatePicker } from "@/components/date-field";
 import { QuickField, QuickSheet } from "./quick-form";
+import { useMinistryToday } from "@/components/crm/ministry-time-zone";
 
-const pad = (value: number) => String(value).padStart(2, "0");
-const today = () => { const now = new Date(); return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`; };
 const methods = ["cash", "transfer", "check", "card"] as const;
 type Method = (typeof methods)[number] | "other";
 
@@ -38,7 +37,7 @@ export function QuickGift({ tenantId, ministryName, person: preset, onClose }: {
   const [typedFund, setTypedFund] = useState(false), projectsOnTop = campaigns.length > 0 && !typedFund;
   // The service stores the method as free text: the usual four are offered, anything else is typed under Other.
   const [method, setMethod] = useState<Method>("cash"), [otherMethod, setOtherMethod] = useState("");
-  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [date] = useState(today), key = useRef(crypto.randomUUID());
+  const [busy, setBusy] = useState(false), [error, setError] = useState(""), [date] = useState(useMinistryToday()), key = useRef(crypto.randomUUID());
   useEffect(() => {
     let live = true;
     // The campaign picker is optional: a member without campaigns:read, or a failed read, simply names the fund by hand.
@@ -105,7 +104,7 @@ export function QuickGift({ tenantId, ministryName, person: preset, onClose }: {
       </QuickField>
     </div>
     {method === "other" && <QuickField id="qg-other-method" label={t("otherMethod")}><Input id="qg-other-method" value={otherMethod} onChange={(event) => setOtherMethod(event.target.value)} maxLength={80} autoComplete="off" /></QuickField>}
-    <QuickField id="qg-reference" label={t("reference")}><Input id="qg-reference" name="reference" maxLength={120} autoComplete="off" /></QuickField>
+    <QuickField id="qg-reference" label={t("reference")} optional={t("optional")}><Input id="qg-reference" name="reference" maxLength={120} autoComplete="off" /></QuickField>
     <Button type="button" variant="ghost" className="min-h-11 justify-start px-0 text-sm" aria-expanded={more} onClick={() => setMore((open) => !open)}>
       {t("moreDetails")}{more ? <ChevronUp aria-hidden="true" className="size-4" /> : <ChevronDown aria-hidden="true" className="size-4" />}
     </Button>

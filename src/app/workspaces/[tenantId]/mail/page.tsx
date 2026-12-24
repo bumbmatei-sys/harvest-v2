@@ -22,5 +22,5 @@ export default async function MailPage({ params }: { params: Promise<{ tenantId:
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
   const workspace = await getWorkspace(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!workspace || !can(workspace.role, "office:mail")) return <AccessState />;
-  return <OfficeMail tenantId={tenantId} />;
+  return <OfficeMail tenantId={tenantId} userName={session.user.name || session.user.email} />;
 }

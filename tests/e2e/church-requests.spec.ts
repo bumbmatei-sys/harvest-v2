@@ -86,8 +86,13 @@ for (const scheme of ["light", "dark"] as const) {
       await person.goto("/account/churches");
       // On a phone the list is in the drawer over the map.
       const openList = person.getByRole("button", { name: "List", exact: true });
-      if (await openList.isVisible()) await openList.click();
-      await person.getByRole("link", { name: "Requests", exact: true }).filter({ visible: true }).click();
+      const requests = person.getByRole("link", { name: "Requests", exact: true }).filter({ visible: true });
+      // Where the map cannot load the list takes its place, and the button can go just as it is pressed.
+      await expect(async () => {
+        if (await openList.isVisible()) await openList.click({ timeout: 2_000 });
+        await expect(requests).toBeVisible({ timeout: 2_000 });
+      }).toPass({ timeout: 30_000 });
+      await requests.click();
       const mine = person.locator("[data-my-requests]").filter({ visible: true });
       await expect(mine).toContainText("Yes, at ten.");
       await expect(mine).toContainText(church);

@@ -34,7 +34,7 @@ export function useCollapsibleList() {
  * when `hosted` (portalled into `slot`); otherwise it stays inline from 1280px and opens in a sheet below that. Each module owns its own data, copy and
  * permissions; this frame owns only the layout and the pane switching.
  */
-export function InboxFrame({ testId = "inbox", hosted, slot, filterPane, labels, paneOpen, onPaneOpenChange, selected, listOpen, list, thread, toggleRef, onToggleList, toggleLabels, headerless = !selected, toggleRow = "min-h-16 items-center px-4", title, titleAlways = false }: {
+export function InboxFrame({ testId = "inbox", hosted, slot, filterPane, labels, paneOpen, onPaneOpenChange, selected, listOpen, list, thread, toggleRef, onToggleList, toggleLabels, headerless = !selected, toggleRow = "min-h-16 items-center px-4", title, titleAlways = false, mail = false }: {
   testId?: string; hosted: boolean; slot: HTMLElement | null; filterPane: React.ReactNode;
   labels: { filters: string; filtersDescription: string; thread: string };
   paneOpen: boolean; onPaneOpenChange: (open: boolean) => void;
@@ -50,18 +50,21 @@ export function InboxFrame({ testId = "inbox", hosted, slot, filterPane, labels,
   title: string;
   /** The panel's visible title is not the page's (mail shows the folder's name): keep the hidden heading with the list open too. */
   titleAlways?: boolean;
+  /** The email layout: a 408px list, and between 1024px and 1279px the list or the conversation, never both squeezed. */
+  mail?: boolean;
 }) {
-  const button = onToggleList && toggleLabels && <Button ref={toggleRef} type="button" variant="ghost" size="icon-responsive" className="shrink-0 max-md:hidden" aria-expanded={listOpen} aria-controls="inbox-list-pane"
+  const button = onToggleList && toggleLabels && <Button ref={toggleRef} type="button" variant="ghost" size="icon-responsive" className={mail ? "shrink-0 max-xl:hidden" : "shrink-0 max-md:hidden"} aria-expanded={listOpen} aria-controls="inbox-list-pane"
     aria-label={listOpen ? toggleLabels.hide : toggleLabels.show} onClick={() => onToggleList(!listOpen)} data-testid={listOpen ? "list-collapse" : "list-expand"}>{listOpen ? <PanelLeftClose aria-hidden="true" /> : <PanelLeftOpen aria-hidden="true" />}</Button>;
   return <ToggleContext.Provider value={button}>
-    <div className="flex flex-col overflow-hidden rounded-xl border bg-card md:h-[calc(100dvh-11.5rem)] lg:-mt-4 lg:h-[calc(100dvh-6.5rem)] md:min-h-[32rem] md:flex-row" data-testid={testId}>
+    <div className={`flex flex-col overflow-hidden md:h-[calc(100dvh-11.5rem)] lg:-mt-4 lg:h-[calc(100dvh-6.5rem)] md:min-h-[32rem] md:flex-row ${mail ? "" : "rounded-xl border bg-card"}`} data-testid={testId}>
       {titleAlways && <h1 className="sr-only">{title}</h1>}
       {hosted ? slot && createPortal(filterPane, slot)
         : <aside className="hidden overflow-y-auto border-r xl:block xl:w-64 xl:shrink-0" aria-label={labels.filters}>{filterPane}</aside>}
-      <div id="inbox-list-pane" className={`min-h-0 min-w-0 flex-col md:w-[22rem] md:shrink-0 md:border-r xl:w-[24rem] ${selected ? "hidden" : "flex"} ${listOpen ? "md:flex" : "md:hidden"}`}>{list}</div>
-      <section className={`min-h-0 min-w-0 flex-1 flex-col ${selected ? "flex" : "hidden md:flex"}`} aria-label={labels.thread} data-testid="thread-pane">
+      <div id="inbox-list-pane" className={mail ? `min-h-0 min-w-0 flex-col xl:w-[408px] xl:shrink-0 xl:border-r ${selected ? "hidden" : "flex flex-1 xl:flex-none"} ${selected ? (listOpen ? "xl:flex" : "xl:hidden") : ""}`
+        : `min-h-0 min-w-0 flex-col md:w-[22rem] md:shrink-0 md:border-r xl:w-[24rem] ${selected ? "hidden" : "flex"} ${listOpen ? "md:flex" : "md:hidden"}`}>{list}</div>
+      <section className={`min-h-0 min-w-0 flex-1 flex-col ${mail ? "relative" : ""} ${selected ? "flex" : mail ? "hidden xl:flex" : "hidden md:flex"}`} aria-label={labels.thread} data-testid="thread-pane" data-list-toggle={mail && button ? "" : undefined}>
         {!titleAlways && !listOpen && <h1 className="sr-only max-md:hidden">{title}</h1>}
-        {headerless && button && <div className={`hidden md:flex ${toggleRow}`}>{button}</div>}
+        {headerless && button && <div className={mail ? "absolute start-6 top-3 z-10 flex h-[46px] items-center max-xl:hidden" : `hidden md:flex ${toggleRow}`}>{button}</div>}
         {thread}
       </section>
     </div>

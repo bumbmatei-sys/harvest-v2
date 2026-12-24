@@ -1,4 +1,5 @@
 "use client";
+import { EarlyTap } from "@/components/early-tap";
 import { useBackLayer } from "@/hooks/use-back-layer";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
@@ -71,7 +72,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
   const pin = (id: string) => onPinnedChange(pinned.includes(id) ? pinned.filter((value) => value !== id) : [...pinned, id]);
   return <>
     {expanded && <div data-app-shade="" aria-hidden="true" onClick={toggle} className="fixed inset-0 z-30 bg-[var(--hv-shade)] backdrop-blur-[3px] lg:hidden" />}
-    <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-[100px] bg-[linear-gradient(transparent,color-mix(in_srgb,var(--hv-fade)_94%,transparent)_75%)] lg:hidden" />
+    <div aria-hidden="true" data-phone-dock-fade="" className="pointer-events-none fixed inset-x-0 bottom-0 z-30 h-[100px] bg-[linear-gradient(transparent,color-mix(in_srgb,var(--hv-fade)_94%,transparent)_75%)] lg:hidden" />
     <div ref={root} data-phone-dock="" data-app-dock={mode} data-unified-dock=""
       className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex items-end gap-2.5 pb-[calc(15px+env(safe-area-inset-bottom))] pl-[calc(15px+env(safe-area-inset-left))] pr-[calc(15px+env(safe-area-inset-right))] lg:hidden">
       <div data-app-dock-panel="" data-phone-tabs-slot="" data-expanded={expanded ? "" : undefined} className={cn("pointer-events-auto relative min-w-0 flex-1 overflow-hidden border border-[var(--hv-dock-line)] shadow-[var(--hv-dock-shadow)] backdrop-blur-[24px]",
@@ -112,11 +113,11 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
               ? <button key={app.id} type="button" disabled aria-label={t("phoneAppsComingSoon", { app: name(app) })} className={cls}>{body}</button>
               : <Link key={app.id} href={app.href} prefetch={false} aria-label={name(app)} aria-current={app.active ? "page" : undefined} data-phone-tab={app.id} data-dock-chosen={app.active && !expanded ? "" : undefined} className={cls}>{body}</Link>;
           })}
-          <button ref={tools} type="button" aria-label={t("phoneAppsOpen")} aria-expanded={expanded} data-app-tools="" data-dock-chosen={current?.active || expanded ? "" : undefined} onClick={toggle}
+          <EarlyTap><button ref={tools} type="button" aria-label={t("phoneAppsOpen")} aria-expanded={expanded} data-app-tools="" data-dock-chosen={current?.active || expanded ? "" : undefined} onClick={toggle}
             className={cn("relative flex h-full min-w-0 flex-1 items-center justify-center gap-[3px] rounded-[25px] text-[var(--hv-dock-icon)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
               (current?.active || expanded) && "bg-[image:var(--hv-dock-active)] text-[var(--hv-dock-active-fg)] shadow-[var(--hv-dock-glow)] [&_svg:first-child]:[filter:var(--hv-dock-icon-glow)]")}>
             <CurrentIcon aria-hidden="true" className="size-[22px] stroke-[1.75]" />{expanded ? <ArrowUpIcon className="size-[13px]" /> : <ArrowDownIcon className="size-[13px]" />}
-          </button>
+          </button></EarlyTap>
         </nav>
       </div>
       <div className="pointer-events-auto">{create}</div>

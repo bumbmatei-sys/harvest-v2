@@ -121,9 +121,10 @@ test("HC-03: organizer lifecycle, exports and guest revocation in a real browser
 
   // Publish through the checklist dialog.
   await card.getByRole("button", { name: "Publish", exact: true }).click();
-  const publish = page.getByRole("dialog", { name: "Before you publish" });
-  await expect(publish.getByText("The project is not archived")).toBeVisible();
-  await expect(publish.getByText("Response collection is not enabled for real visitors")).toBeVisible();
+  const publish = page.getByRole("dialog", { name: "Publish this link?" });
+  // Only what stands in the way is listed: nothing does here, so the dialog is the end date and the button.
+  await expect(publish.getByRole("alert")).toHaveCount(0);
+  await expect(publish.getByText("The project is not archived")).toHaveCount(0);
   await axe(page, "admin-publish-dialog");
   await page.screenshot({ path: `${evidence}/admin-publish-dialog.png` });
   await publish.getByRole("button", { name: "Publish link" }).click();
@@ -180,15 +181,15 @@ test("HC-03: organizer lifecycle, exports and guest revocation in a real browser
   await axe(guest, "public-unavailable-mobile");
   await guest.screenshot({ path: `${evidence}/public-unavailable-mobile.png`, fullPage: true });
   await card.getByRole("button", { name: "Publish again" }).click();
-  await page.getByRole("dialog", { name: "Before you publish" }).getByRole("button", { name: "Publish link" }).click();
+  await page.getByRole("dialog", { name: "Publish this link?" }).getByRole("button", { name: "Publish link" }).click();
   await expect(card.getByText("Live", { exact: true })).toBeVisible();
   expect((await guestStatus(browser, `/c/${link.publicCode}`)).status).toBe(200);
 
   // Rotate: the old QR and short URL stop working at once; the new ones work.
-  await card.getByRole("button", { name: "Rotate code" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Rotate code" }).click();
-  await expect(card.getByRole("status").filter({ hasText: "New code issued. Download it again before printing." })).toBeVisible();
-  await expect(card.getByText("Rotated once")).toBeVisible();
+  await card.getByRole("button", { name: "Replace code" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Replace code" }).click();
+  await expect(card.getByRole("status").filter({ hasText: "Code replaced. Download it again before printing." })).toBeVisible();
+  await expect(card.getByText("Replaced once")).toBeVisible();
   const [rotated] = (await (await page.request.get(api)).json()).links as { publicCode: string; shortCode: string }[];
   expect(rotated.publicCode).not.toBe(link.publicCode);
   expect((await guestStatus(browser, `/c/${link.publicCode}`)).status).toBe(404);
@@ -202,8 +203,8 @@ test("HC-03: organizer lifecycle, exports and guest revocation in a real browser
   const memberEmail = await signIn(member);
   expect((await page.request.put(`/api/workspaces/${tenantId}/members`, { headers: { origin }, data: { email: memberEmail, role: "member" } })).status()).toBe(200);
   await member.goto(`${root}/connect`);
-  await expect(member.getByText("Only owners and admins can publish, pause, rotate or archive links.")).toBeVisible();
-  await expect(member.getByRole("button", { name: "Rotate code" })).toHaveCount(0);
+  await expect(member.getByText("Only owners and admins can publish, pause, replace or retire links.")).toBeVisible();
+  await expect(member.getByRole("button", { name: "Replace code" })).toHaveCount(0);
   await expect(member.getByRole("button", { name: "New link" })).toBeVisible();
   const denied = await member.request.post(`${api}/${link.id}/actions`, { headers: { origin }, data: { action: "disable" } });
   expect(denied.status()).toBe(403);
@@ -234,11 +235,11 @@ test("HC-03: organizer lifecycle, exports and guest revocation in a real browser
   // Archive: everything stops for good; the archived link moves to its own section.
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(`${root}/connect`);
-  await card.getByRole("button", { name: "Archive" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Archive link" }).click();
-  await expect(page.getByRole("heading", { name: "Archived links" })).toBeVisible();
+  await card.getByRole("button", { name: "Retire link" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Retire link" }).click();
+  await expect(page.getByRole("heading", { name: "Ended links" })).toBeVisible();
   // Archiving retires a code but does not rotate it again.
-  await expect(card.getByText("Rotated once", { exact: true })).toBeVisible();
+  await expect(card.getByText("Replaced once", { exact: true })).toBeVisible();
   for (const path of [`/c/${rotated.publicCode}`, `/s/${rotated.shortCode}`, `/c/${link.publicCode}`]) expect((await guestStatus(browser, path)).status, path).toBe(404);
   expect((await page.request.get(`${api}/${link.id}/export?format=png`)).status()).toBe(409);
   await guestContext.close();

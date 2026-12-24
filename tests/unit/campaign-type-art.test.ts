@@ -21,7 +21,8 @@ describe("campaign type art", () => {
       expect(html).not.toMatch(/<image|href=|url\(|\bid="/);
       motifs.add(html.slice(html.lastIndexOf("<svg")));
     }
-    expect(motifs.size).toBe(campaignTypes.length);
+    // Five drawings; the three later types reuse one of them.
+    expect(motifs.size).toBe(5);
   });
   it("reads its colours only from the palette's art slots, one slot per type", () => {
     const slots = campaignTypes.map((type) => {
@@ -29,7 +30,7 @@ describe("campaign type art", () => {
       for (const value of vars) expect(value).toMatch(/^var\(--art-[1-5]-(from|to|glow|ink)\)$/);
       return vars[0];
     });
-    expect(new Set(slots).size).toBe(campaignTypes.length);
+    expect(new Set(slots).size).toBe(5);
   });
   it("renders a cover placeholder variant", () => {
     const html = render(h(CampaignCoverPlaceholder, { type: "mission_trip", className: "rounded-xl" }));
@@ -39,8 +40,8 @@ describe("campaign type art", () => {
   });
   it("puts the art on every type card and keeps the radio names to the label and description", () => {
     const html = render(h(TypeCards, { value: "conference", onPick: () => {}, labelledBy: "x" }));
-    expect(html.match(/role="radio"/g)).toHaveLength(5);
-    expect(html.match(/data-campaign-type-art=/g)).toHaveLength(5);
+    expect(html.match(/role="radio"/g)).toHaveLength(campaignTypes.length);
+    expect(html.match(/data-campaign-type-art=/g)).toHaveLength(campaignTypes.length);
     expect(html).toContain('aria-checked="true"');
     expect(html).toContain("Conference");
     // Only phrasing content inside each button.

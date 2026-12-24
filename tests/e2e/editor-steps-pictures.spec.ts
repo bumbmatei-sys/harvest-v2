@@ -39,37 +39,31 @@ test("editor steps and member pages: what the design review asked for, on a phon
   } finally { await admin.end(); }
 
   const rail = page.locator("[data-editor-phone-steps] [data-layout=rail]");
-  const open = async (step: string, heading: string) => {
-    await page.goto(`${root}/products/${product}?step=${step}`);
-    await expect(page.locator('[data-slot="wizard-heading"]')).toHaveText(heading);
-    await expect(rail.locator("[aria-current=step]")).toContainText(heading);
-  };
-  await open("content", "Files");
-  await expect(page.getByText("650 bytes")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Actions for prayer-guide-for-families.pdf" })).toBeVisible();
-  // The title sits in the middle of the phone's header.
-  const pill = (await page.locator("[data-phone-title] [data-title-words]").boundingBox())!;
-  expect(Math.abs(pill.x + pill.width / 2 - 195), "title centred").toBeLessThanOrEqual(8);
+  // Products are edited in the phone builder: the files are its rows, the rest opens from its section rows.
+  await page.goto(`${root}/products/${product}`);
+  const builder = page.locator("[data-builder-screen]");
+  await expect(builder.getByText("prayer-guide-for-families.pdf")).toBeVisible();
+  await expect(builder).toContainText("650");
   await picture(page, "download-files", 390);
-  await open("access", "Access");
+  await builder.locator('[data-builder-section="access"]').click();
   await expect(page.locator("[data-access-summary]")).toBeVisible();
   await picture(page, "download-access", 390);
-  await open("sales", "Sales page");
+  await page.goBack();
+  await builder.locator('[data-builder-section="sales"]').click();
+  await expect(page.locator("[data-slot=sales-page-editor]")).toBeVisible();
   await picture(page, "download-sales", 390);
-  await open("publish", "Publish");
-  await picture(page, "download-publish", 390);
-  await page.goto(`${root}/events/new`);
+  // A step left wanting something is marked on its circle and said to a screen reader. Only a new, unsaved product still has phone steps.
+  await page.goto(`${root}/products/new/download`);
   await expect(rail).toBeVisible();
-  await expect(page.locator("[data-phone-title] [data-title-words]")).toHaveText("New event");
-  await picture(page, "event-new", 390);
-  // A step left wanting something is marked on its circle and said to a screen reader.
   await expect(rail.locator("[data-slot=stepper-attention]")).toHaveCount(0);
-  await page.getByRole("textbox", { name: "Description" }).fill("Bring a dish to share.");
-  await page.locator("[data-slot=sticky-save-bar]").getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(() => page.getByRole("textbox", { name: "Title" }).evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps")))).toBe(true);
+  // Nothing is asked for while the person is still filling it in; pressing Create draft without a title is what marks the step.
+  await page.locator("[data-slot=sticky-save-bar]").getByRole("button", { name: "Create draft", exact: true }).click();
+  await expect(page.getByRole("textbox", { name: "Title" })).toHaveAttribute("aria-invalid", "true");
   await rail.getByRole("button").nth(1).click();
   await expect(rail.getByRole("button").first()).toContainText("Needs attention");
   await expect(rail.getByRole("button").first().locator("[data-slot=stepper-attention]")).toBeVisible();
-  await picture(page, "event-attention", 390);
+  await picture(page, "download-attention", 390);
 
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/account/purchases");

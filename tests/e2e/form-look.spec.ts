@@ -148,13 +148,14 @@ test("six drawers and dialogs", async ({ page }) => {
     await expect(organizations).toBeChecked();
     await page.keyboard.up("ArrowDown");
 
-    await page.goto(`${root}/crm/tasks?create=task`);
-    await expect(dialog().locator("#task-title")).toBeVisible();
     // Only the X is drawn round: "Cancel" shares its slot name and must not grow a circle. (A phone's sheet draws its own.)
     if (width === 1440) {
       expect(await dialog().getByRole("button", { name: "Cancel" }).evaluate((node) => getComputedStyle(node, "::before").width)).not.toBe("34px");
       expect(await dialog().getByRole("button", { name: "Close" }).evaluate((node) => getComputedStyle(node, "::before").width)).toBe("34px");
     }
+
+    await page.goto(`${root}/crm/tasks?create=task`);
+    await expect(dialog().locator("#qn-task-title")).toBeVisible();
     await picture(page, "6-task", width);
 
     await page.goto(`${root}/files`);

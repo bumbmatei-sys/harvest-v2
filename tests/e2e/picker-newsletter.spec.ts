@@ -71,10 +71,12 @@ test("sign-up form dialog, its settings and the send step: a list is made on the
   const campaign = await page.request.post(`/api/workspaces/${tenant}/newsletter/campaigns`, { headers: { origin }, data: { name: "Harvest news", subject: "News", selection: { listIds: [], segmentIds: [] }, starterId: "ministry-update" } });
   expect(campaign.ok(), await campaign.text()).toBe(true);
   await page.goto(`/workspaces/${tenant}/newsletter/campaigns/${((await campaign.json()) as { id: string }).id}`);
-  await page.getByRole("navigation", { name: "Campaign steps" }).getByRole("button", { name: /^Send/ }).click();
-  await page.locator("[data-send-step] [data-create-new]").click();
+  const audience = page.locator("[data-audience-fields]");
+  // The row can be pressed before the page is live.
+  await expect(async () => { await page.locator('[data-editor-row="audience"]').click({ timeout: 5_000 }); await expect(audience).toBeVisible({ timeout: 5_000 }); }).toPass({ timeout: 60_000 });
+  await audience.locator("[data-create-new]").click();
   await newList(page, "Youth letter");
-  await expect(page.locator("[data-send-step]").getByRole("checkbox", { name: "Youth letter" })).toBeChecked();
+  await expect(audience.getByRole("checkbox", { name: "Youth letter" })).toBeChecked();
 });
 
 test("phone: an empty Automations page starts one in the bottom drawer, and an empty picker says nothing until a search fails", async ({ page }) => {

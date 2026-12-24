@@ -223,6 +223,8 @@ export const campaigns = pgTable("campaigns", {
   structure: text("structure").$type<typeof campaignStructures[number]>(),
   idempotencyKey: text("idempotency_key").notNull(), fingerprint: text("fingerprint").notNull(),
   archivedAt: timestamp("archived_at", { withTimezone: true }),
+  // The wizard's tools, deciding what the project page shows; null (made without the wizard) shows everything. Owners and admins change them (0325).
+  tools: text("tools").array(),
   // Optional cover image or logo, carried over from the wizard draft's cover when the draft is finished.
   coverFileId: uuid("cover_file_id").references((): AnyPgColumn => campaignFiles.id, { onDelete: "set null" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
@@ -231,7 +233,7 @@ export const campaigns = pgTable("campaigns", {
   uniqueIndex("campaigns_tenant_idempotency_idx").on(t.tenantId, t.idempotencyKey),
   index("campaigns_tenant_created_idx").on(t.tenantId, t.createdAt, t.id),
   index("campaigns_tenant_owner_idx").on(t.tenantId, t.ownerUserId),
-  check("campaign_type", sql`${t.type} in ('evangelistic_crusade', 'mission_trip', 'conference', 'local_outreach', 'custom_project')`),
+  check("campaign_type", sql`${t.type} in ('evangelistic_crusade', 'mission_trip', 'conference', 'local_outreach', 'fundraiser', 'church_planting', 'course_launch', 'custom_project')`),
   check("campaign_status", sql`${t.status} in ('draft', 'active')`),
   check("campaign_name", sql`length(btrim(${t.name})) between 1 and 200 and ${t.name} = btrim(${t.name})`),
   check("campaign_description", sql`length(${t.description}) <= 5000`),
@@ -241,6 +243,7 @@ export const campaigns = pgTable("campaigns", {
   check("campaign_time_zone", sql`length(${t.timeZone}) between 1 and 100`),
   check("campaign_dates", sql`${t.endDate} >= ${t.startDate}`),
   check("campaign_structure", sql`${t.structure} in ('single', 'multi', 'online_hybrid')`),
+  check("campaign_tools", sql`cardinality(${t.tools}) <= 18`),
   check("campaign_idempotency_key", sql`length(${t.idempotencyKey}) between 1 and 200 and ${t.idempotencyKey} ~ '^[A-Za-z0-9._:-]+$'`),
   check("campaign_fingerprint", sql`${t.fingerprint} ~ '^[a-f0-9]{64}$'`),
 ]);
@@ -279,7 +282,7 @@ export const campaignDrafts = pgTable("campaign_drafts", {
   check("campaign_draft_status", sql`${t.status} in ('draft', 'finished', 'discarded')`),
   check("campaign_draft_version", sql`${t.version} >= 1`),
   check("campaign_draft_step", sql`${t.currentStep} between 1 and 8`),
-  check("campaign_draft_type", sql`${t.type} is null or ${t.type} in ('evangelistic_crusade', 'mission_trip', 'conference', 'local_outreach', 'custom_project')`),
+  check("campaign_draft_type", sql`${t.type} is null or ${t.type} in ('evangelistic_crusade', 'mission_trip', 'conference', 'local_outreach', 'fundraiser', 'church_planting', 'course_launch', 'custom_project')`),
   check("campaign_draft_name", sql`${t.name} is null or (length(btrim(${t.name})) between 1 and 200 and ${t.name} = btrim(${t.name}))`),
   check("campaign_draft_text", sql`length(${t.description}) <= 5000 and length(${t.mission}) <= 5000 and length(${t.country}) between 1 and 100 and length(${t.cityRegion}) between 1 and 200 and length(${t.timeZone}) between 1 and 100`),
   check("campaign_draft_dates", sql`${t.endDate} >= ${t.startDate}`),
@@ -888,6 +891,18 @@ export const crmNotificationPreferences = pgTable("crm_notification_preferences"
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.userId] })]);
 export const notificationAreaKeys = ["communities", "office", "social", "taskAssignments", "volunteers", "ministryAdministration"] as const;
+/** 0335: a notice kind this person switched off (no row, told). `tenantId` null for their own kinds (events). */
+export const notificationMutes = pgTable("notification_mutes", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  tenantId: uuid("tenant_id").references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  kind: text("kind").notNull(),
+}, (t) => [
+  unique("notification_mute_once").on(t.userId, t.tenantId, t.kind).nullsNotDistinct(),
+  check("notification_mute_kind", sql`${t.kind} in ('task_assigned','giving_reminder','volunteer_reminder','serving_accepted','serving_declined','serving_unavailable','doc_mention','doc_reply','doc_assigned','doc_shared','social_requested','referral_sent','referral_withdrawn','event_changed','live_reminder')`),
+  check("notification_mute_not_locked", sql`NOT public.notification_kind_locked(${t.kind})`),
+  check("notification_mute_scope", sql`(${t.tenantId} is null) = (${t.kind} in ('event_changed','live_reminder'))`),
+]);
 export const notificationAreaPreferences = pgTable("notification_area_preferences", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
@@ -2675,6 +2690,7 @@ export const communityLiveEvents = pgTable("community_live_events", {
   commentsMode: text("comments_mode", { enum: ["held", "open", "off"] }).notNull().default("held"),
   commentRev: bigint("comment_rev", { mode: "bigint" }).notNull().default(sql`0`),
   donationSlot: text("donation_slot"),
+  coverFileId: uuid("cover_file_id").references(() => communityPictureFiles.id, { onDelete: "set null" }), prayersEnabled: boolean("prayers_enabled").notNull().default(true), reminderMinutes: integer("reminder_minutes"),
   startedAt: timestamp("started_at", { withTimezone: true }), endedAt: timestamp("ended_at", { withTimezone: true }),
   version: integer("version").notNull().default(1),
   createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
@@ -2688,6 +2704,7 @@ export const communityLiveEvents = pgTable("community_live_events", {
   check("community_live_video", sql`${t.providerVideoId} ~ '^[A-Za-z0-9_-]{11}$'`),
   check("community_live_state", sql`${t.state} in ('draft','scheduled','live','ended','replay','cancelled')`),
   check("community_live_comments", sql`${t.commentsMode} in ('held','open','off')`),
+  check("community_live_reminder_minutes", sql`${t.reminderMinutes} in (15, 60, 1440)`),
   check("community_live_reserved", sql`${t.donationSlot} is null`),
   check("community_live_version", sql`${t.version} >= 1`),
   check("community_live_schedule", sql`${t.scheduledEnd} is null or ${t.scheduledEnd} > ${t.scheduledStart}`),
@@ -3157,12 +3174,18 @@ export const eventNotices = pgTable("event_notices", {
   id: uuid("id").primaryKey().defaultRandom(),
   tenantId: uuid("tenant_id").notNull(),
   recipientUserId: text("recipient_user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
-  eventId: uuid("event_id").notNull(),
+  // 0327: a livestream reminder carries the stream and the start it was written for, and no calendar event.
+  eventId: uuid("event_id"),
+  liveEventId: uuid("live_event_id"),
+  liveStartsAt: timestamp("live_starts_at", { withTimezone: true }),
   groupKey: uuid("group_key").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   readAt: timestamp("read_at", { withTimezone: true }),
 }, (t) => [
   foreignKey({ columns: [t.tenantId, t.eventId], foreignColumns: [events.tenantId, events.id] }).onDelete("cascade"),
+  foreignKey({ columns: [t.tenantId, t.liveEventId], foreignColumns: [communityLiveEvents.tenantId, communityLiveEvents.id] }).onDelete("cascade"),
+  check("event_notice_subject", sql`num_nonnulls(${t.eventId}, ${t.liveEventId}) = 1 and (${t.liveEventId} is null) = (${t.liveStartsAt} is null)`),
+  uniqueIndex("event_notice_live_once").on(t.recipientUserId, t.liveEventId, t.liveStartsAt).where(sql`${t.liveEventId} is not null`),
   uniqueIndex("event_notice_unread").on(t.tenantId, t.recipientUserId, t.groupKey).where(sql`${t.readAt} is null`),
   index("event_notice_recipient").on(t.recipientUserId, t.createdAt),
 ]);
@@ -3302,6 +3325,8 @@ export const catalogItems = pgTable("catalog_items", {
   version: integer("version").notNull().default(1),
   createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  // 0322: the author the public sees, only while that person has chosen to be shown (workspace_authors).
+  authorUserId: text("author_user_id").references(() => users.id, { onDelete: "set null" }),
   // 0130: a course's own names for its levels, sections and lessons ("Module", "Week"). Null is the default label.
   levelLabel: text("level_label"), sectionLabel: text("section_label"), lessonLabel: text("lesson_label"),
 }, (t) => [
@@ -5561,12 +5586,17 @@ export const volunteerSlots = pgTable("volunteer_slots", {
   endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
   needed: integer("needed").notNull(),
   open: boolean("open").notNull().default(false),
+  // 0339: the service this shift belongs to (the team of a service order).
+  serviceId: uuid("service_id"),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.id] }),
+  foreignKey({ columns: [t.tenantId, t.serviceId], foreignColumns: [services.tenantId, services.id] }).onDelete("set null"),
+  index("volunteer_slot_service").on(t.tenantId, t.serviceId).where(sql`${t.serviceId} is not null`),
   unique("volunteer_slot_role").on(t.tenantId, t.id, t.roleId),
   foreignKey({ columns: [t.tenantId, t.roleId], foreignColumns: [volunteerRoles.tenantId, volunteerRoles.id] }),
   foreignKey({ columns: [t.tenantId, t.eventId], foreignColumns: [events.tenantId, events.id] }),
   index("volunteer_slot_date").on(t.tenantId, t.serviceDate, t.id),
+  check("volunteer_slot_one_parent", sql`num_nonnulls(${t.eventId}, ${t.serviceId}) <= 1`),
   check("volunteer_slot_details", sql`length(btrim(${t.title})) between 1 and 120 and ${t.needed} between 1 and 500 and ${t.endsAt} > ${t.startsAt}`),
 ]);
 
@@ -5577,6 +5607,8 @@ export const volunteerAssignments = pgTable("volunteer_assignments", {
   roleId: uuid("role_id").notNull(),
   userId: text("user_id"),
   volunteerId: uuid("volunteer_id"),
+  // 0339: the person said "I'll be there".
+  confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
 }, (t) => [
   primaryKey({ columns: [t.tenantId, t.id] }),
   unique("volunteer_assignment_slot_user").on(t.tenantId, t.slotId, t.userId),
@@ -6265,6 +6297,30 @@ export const campaignLinks = pgTable("campaign_links", {
   check("campaign_link_one_target", sql`num_nonnulls(${t.courseId}, ${t.fileId}, ${t.docId}, ${t.articleId}, ${t.formId}, ${t.contactId}) = 1`),
 ]);
 
+/**
+ * A project report (workflows PRD, WF-10): drafted, sent to review and finished. A finished one keeps the figures of that day and never changes; the
+ * next is a new version. Money raised lives in its own table, which only owners and admins may read (migration 0331).
+ */
+export const campaignReports = pgTable("campaign_reports", {
+  tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull().defaultRandom(), campaignId: uuid("campaign_id").notNull(),
+  version: integer("version").notNull(), status: text("status").$type<"draft" | "review" | "finished">().notNull().default("draft"),
+  summary: text("summary").notNull().default(""), figures: jsonb("figures"), revision: integer("revision").notNull().default(1),
+  createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }), finishedBy: text("finished_by").references(() => users.id, { onDelete: "set null" }),
+  finishedAt: timestamp("finished_at", { withTimezone: true }), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
+  foreignKey({ columns: [t.tenantId, t.campaignId], foreignColumns: [campaigns.tenantId, campaigns.id] }).onDelete("cascade"),
+  unique("campaign_reports_version").on(t.tenantId, t.campaignId, t.version),
+  uniqueIndex("campaign_reports_open").on(t.tenantId, t.campaignId).where(sql`${t.status} <> 'finished'`),
+  check("campaign_report_state", sql`${t.status} in ('draft', 'review', 'finished') and char_length(${t.summary}) <= 5000 and (${t.status} = 'finished') = (${t.figures} is not null)`),
+]);
+
+export const campaignReportMoney = pgTable("campaign_report_money", {
+  tenantId: uuid("tenant_id").notNull(), reportId: uuid("report_id").notNull(), currency: text("currency").notNull(), raisedCents: bigint("raised_cents", { mode: "bigint" }).notNull(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.reportId, t.currency] }),
+  foreignKey({ columns: [t.tenantId, t.reportId], foreignColumns: [campaignReports.tenantId, campaignReports.id] }).onDelete("cascade"),
+]);
+
 /** A person's saved verses: bookmarks, highlights and reflections. References only, never the Scripture text. Owner-only (0290). */
 export const personalBibleSaved = pgTable("personal_bible_saved", {
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
@@ -6362,4 +6418,93 @@ export const inquiryBlocks = pgTable("inquiry_blocks", {
     or (${t.blockerTenantId} is not null and ${t.blockedUserId} is not null and ${t.blockerUserId} is null and ${t.blockedTenantId} is null)`),
   uniqueIndex("inquiry_blocks_minister").on(t.blockerUserId, t.blockedTenantId),
   uniqueIndex("inquiry_blocks_church").on(t.blockerTenantId, t.blockedUserId),
+]);
+
+// 0333: where a draft came from. The draft itself lives in its own module; this row only remembers the source and a fingerprint of its words then.
+export const linkedDrafts = pgTable("linked_drafts", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
+  id: uuid("id").notNull().defaultRandom(),
+  sourceKind: text("source_kind", { enum: ["article", "event", "doc", "project"] }).notNull(),
+  sourceId: uuid("source_id").notNull(),
+  sourceVersion: integer("source_version"),
+  sourceHash: text("source_hash").notNull(),
+  lines: jsonb("lines").$type<import("../lib/linked-drafts").Line[]>().notNull(),
+  keptHash: text("kept_hash"),
+  targetKind: text("target_kind", { enum: ["social", "newsletter", "lesson"] }).notNull(),
+  targetId: uuid("target_id"),
+  targetPart: uuid("target_part"),
+  requestId: uuid("request_id").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.id] }),
+  unique("linked_drafts_request").on(t.tenantId, t.requestId),
+  index("linked_drafts_source_idx").on(t.tenantId, t.sourceKind, t.sourceId),
+  index("linked_drafts_target_idx").on(t.tenantId, t.targetKind, t.targetId),
+  check("linked_drafts_kinds", sql`${t.sourceKind} in ('article','event','doc','project') and ${t.targetKind} in ('social','newsletter','lesson')
+    and ${t.sourceHash} ~ '^[0-9a-f]{64}$'`),
+]);
+
+/** 0337: a member's own choice to be shown as an author (off by default), with an optional line such as "Pastor". Photo, name and bio stay on the person. */
+export const workspaceAuthors = pgTable("workspace_authors", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  shown: boolean("shown").notNull().default(false),
+  line: text("line"),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [primaryKey({ columns: [t.tenantId, t.userId] }), index("workspace_authors_user_idx").on(t.userId),
+  check("workspace_authors_line", sql`${t.line} is null or char_length(trim(${t.line})) between 1 and 60`)]);
+export const servicePartKinds = ["song", "reading", "message", "prayer", "other"] as const;
+/** 0339 (U03-15): a service and its order. Part times are computed from the start and the minutes, never stored. */
+export const services = pgTable("services", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  id: uuid("id").notNull().defaultRandom(),
+  title: text("title").notNull(),
+  startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+  arriveMinutes: integer("arrive_minutes").default(45),
+  eventId: uuid("event_id"),
+  version: integer("version").notNull().default(1),
+  sharedAt: timestamp("shared_at", { withTimezone: true }),
+  sharedVersion: integer("shared_version"),
+  createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.id] }),
+  foreignKey({ columns: [t.tenantId, t.eventId], foreignColumns: [events.tenantId, events.id] }).onDelete("set null"),
+  index("services_starts").on(t.tenantId, t.startsAt, t.id),
+  check("service_details", sql`length(btrim(${t.title})) between 1 and 120 and (${t.arriveMinutes} is null or ${t.arriveMinutes} between 0 and 600) and ${t.version} > 0`),
+]);
+export const serviceParts = pgTable("service_parts", {
+  tenantId: uuid("tenant_id").notNull(),
+  id: uuid("id").notNull().defaultRandom(),
+  serviceId: uuid("service_id").notNull(),
+  position: integer("position").notNull(),
+  kind: text("kind", { enum: servicePartKinds }).notNull(),
+  title: text("title").notNull(),
+  minutes: integer("minutes").notNull(),
+  who: text("who").notNull().default(""),
+  roleId: uuid("role_id"),
+  songKey: text("song_key"),
+  note: text("note").notNull().default(""),
+  noteShared: boolean("note_shared").notNull().default(false),
+  fileId: uuid("file_id"), fileShared: boolean("file_shared").notNull().default(true),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.id] }),
+  foreignKey({ columns: [t.tenantId, t.serviceId], foreignColumns: [services.tenantId, services.id] }).onDelete("cascade"),
+  foreignKey({ columns: [t.tenantId, t.roleId], foreignColumns: [volunteerRoles.tenantId, volunteerRoles.id] }).onDelete("set null"),
+  index("service_parts_order").on(t.tenantId, t.serviceId, t.position),
+  foreignKey({ columns: [t.tenantId, t.fileId], foreignColumns: [files.tenantId, files.id] }).onDelete("set null"),
+  check("service_part_kind", sql`${t.kind} in ('song','reading','message','prayer','other')`),
+  check("service_part_details", sql`length(btrim(${t.title})) between 1 and 120 and ${t.minutes} between 0 and 600 and length(${t.who}) <= 120 and (${t.songKey} is null or length(${t.songKey}) between 1 and 8) and length(${t.note}) <= 2000 and ${t.position} >= 0`),
+]);
+export const serviceOrders = pgTable("service_orders", {
+  tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
+  id: uuid("id").notNull().defaultRandom(),
+  name: text("name").notNull(),
+  parts: jsonb("parts").notNull(),
+  createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [
+  primaryKey({ columns: [t.tenantId, t.id] }),
+  index("service_orders_name").on(t.tenantId, t.name),
+  check("service_order_details", sql`length(btrim(${t.name})) between 1 and 120 and jsonb_typeof(${t.parts}) = 'array' and jsonb_array_length(${t.parts}) <= 100 and octet_length(${t.parts}::text) <= 300000`),
 ]);

@@ -3,7 +3,7 @@ import { operationKind, type Operation, type OfficePlatform } from "./port";
 export type DocumentedPlatform = "gmail" | "outlook" | "imap" | "googleCalendar" | "microsoftCalendar" | "googleDrive" | "oneDrive";
 type Capabilities = Partial<Record<Operation | "sendMail" | "replyMail" | "meet" | "teams" | "exportFile", "documented" | "unverified">>;
 const mail = {
-  threads: "documented", thread: "documented", folders: "documented", labels: "documented",
+  threads: "documented", thread: "documented", updateThread: "documented", folders: "documented", labels: "documented",
   drafts: "documented", draft: "documented", createDraft: "documented", updateDraft: "documented", deleteDraft: "documented",
   sendMail: "documented", replyMail: "documented",
 } as const;

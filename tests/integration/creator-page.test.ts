@@ -43,6 +43,12 @@ async function community(scope: string, user: string, slug: string) {
 }
 const ids = (items: { id: string }[]) => items.map(i => i.id).sort();
 
+// Authors are named only with their own yes (tested in authors and landing-author): here everyone says it and is chosen for what they made.
+const allSayYes = async () => {
+  await f.admin.query("insert into workspace_authors (tenant_id, user_id, shown) select tenant_id, user_id, true from workspace_members on conflict (tenant_id, user_id) do update set shown = true");
+  await f.admin.query("update catalog_items set author_user_id = created_by where author_user_id is null and created_by is not null");
+};
+
 beforeAll(async () => {
   f = await testDatabase({ migrationOwner: true });
   await f.db.insert(users).values([owner, admin, other, quiet, reviewer].map(id => ({ id, name: id === admin ? "Ada Author" : id, email: `${id}@example.invalid`, emailVerified: true })));
@@ -75,6 +81,7 @@ beforeAll(async () => {
   draft = await course(tenant, owner, "creator-draft", "listed", false);
   foreignCourse = await course(outside, other, "other-ministry-course");
   await approve(outside, other, "course", foreignCourse);
+  await allSayYes();
 }, 180_000);
 afterAll(async () => { await f?.close(); });
 
@@ -200,6 +207,7 @@ it("drops an approved item that later drifts, with its Discover row still in pla
     drift[key] = await course(tenant, owner, `creator-drift-${key.toLowerCase()}`);
     await approve(tenant, owner, "course", drift[key]);
   }
+  await allSayYes();
   const before = await publicCreatorPage(f.db, tenant, { type: "course" });
   for (const id of Object.values(drift)) expect(ids(before.items)).toContain(id);
 

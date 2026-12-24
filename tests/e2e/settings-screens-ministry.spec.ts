@@ -532,16 +532,17 @@ test("church profile: a picture is added from storage, shown as a thumbnail and 
 
   // Your page follows that cover; after a real upload of its own, "Use ministry profile" goes back to following.
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
-  await page.locator("[data-bio-edit]").click();
-  const followed = page.locator("[data-bio-from-profile]").filter({ has: page.locator("img:not(.rounded-full)") });
-  await expect(followed).toHaveCount(1);
-  await followed.getByRole("button", { name: "Use another" }).click();
-  await page.locator('[data-testid="cover-input"]').first().setInputFiles({ name: "own.png", mimeType: "image/png", buffer: png });
-  const back = page.locator("[data-bio-use-profile]").first();
-  await expect.poll(async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).json()).coverFileId as string | null, { timeout: 60_000 }).not.toBeNull();
-  await back.click();
-  await expect(followed).toHaveCount(1);
-  await expect.poll(async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).json()).coverFileId as string | null).toBeNull();
+  const slot = page.locator('[data-builder-screen] [data-image-slot="cover"]');
+  await expect(slot.locator("img")).toBeVisible();
+  const own = async () => (await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio`)).json()).coverFileId as string | null;
+  expect(await own()).toBeNull();
+  await slot.locator('input[type="file"]').setInputFiles({ name: "own.png", mimeType: "image/png", buffer: png });
+  await page.getByRole("button", { name: "Use picture" }).click();
+  await expect.poll(own, { timeout: 60_000 }).not.toBeNull();
+  await slot.locator("[data-image-change]").click();
+  await page.getByRole("button", { name: "Use ministry profile" }).click();
+  await expect.poll(own).toBeNull();
+  await expect(slot.locator("img")).toBeVisible();
 });
 
 test("Your page: the followed name and short bio keep a readable width on a desktop", async ({ page }) => {

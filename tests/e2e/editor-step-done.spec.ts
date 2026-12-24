@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 
-// A finished step shows a green check in the shared editor's step list (the event editor stands for every editor that uses the shared step components).
+// A finished step shows a green check in the shared editor's step list (the project wizard stands for every editor that uses the shared step components).
 const expect = base.configure({ timeout: 30_000 });
 test.use({ actionTimeout: 30_000, reducedMotion: "reduce" });
 const prefix = process.env.STEP_SHOT_PREFIX ?? "after";
@@ -26,11 +26,12 @@ test("a finished step gets a green check in the step list, in both colour scheme
   await page.setViewportSize({ width: 1280, height: 900 });
   await signIn(page);
   const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
-  await page.goto(`/workspaces/${tenant}/events/new`);
+  const draft = await page.request.post(`/api/workspaces/${tenant}/campaigns/drafts`, { headers: { origin, "Idempotency-Key": crypto.randomUUID() }, data: { type: "conference" } });
+  expect(draft.ok()).toBe(true);
+  // On the second step the first one is finished.
+  await page.goto(`/workspaces/${tenant}/campaigns/drafts/${(await draft.json()).id as string}?step=basics`);
   const shell = page.locator('[data-slot="sidebar-wrapper"]');
-  const title = page.getByLabel("Title");
   await expect(shell).toHaveAttribute("data-hydrated", "true");
-  await title.fill("Easter service");
   const done = page.locator('[data-editor-steps] [data-slot="editor-step-indicator"][data-state="done"]').first();
   await expect(done).toBeVisible();
   await expect(done.locator("svg")).toBeVisible();
@@ -38,7 +39,6 @@ test("a finished step gets a green check in the step list, in both colour scheme
     await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     await page.reload();
     await expect(shell).toHaveAttribute("data-hydrated", "true");
-    await title.fill("Easter service");
     await expect(page.locator("html")).toHaveAttribute("data-theme", scheme);
     await expect(done.locator("svg")).toBeVisible();
     // The done mark follows the --success token; these are the default theme's (Original) values since the 3 Dec theme change.

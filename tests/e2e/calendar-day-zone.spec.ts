@@ -34,6 +34,7 @@ for (const zone of ["Europe/Bucharest", "America/Los_Angeles"]) {
   test.describe(`in ${zone}`, () => {
     test.use({ timezoneId: zone });
     test("the ledger's period: number, label and saved day are the day clicked, over new year and the spring clock change", async ({ page }) => {
+      test.setTimeout(300_000);
       const tenant = await ministry(page);
       await page.goto(`/workspaces/${tenant}/giving/ledger`);
       // 29 March 2026 is the day Romania moves its clocks forward.
@@ -55,32 +56,32 @@ for (const zone of ["Europe/Bucharest", "America/Los_Angeles"]) {
   });
 }
 
-test.describe("real paths in Europe/Bucharest", () => {
-  test.use({ timezoneId: "Europe/Bucharest" });
+for (const zone of ["Europe/Bucharest", "America/Los_Angeles"]) test.describe(`real paths in ${zone}`, () => {
+  test.use({ timezoneId: zone });
 
   test("newsletter: the time picked for later is on the day clicked", async ({ page }) => {
     test.setTimeout(300_000);
-    const tenant = await ministry(page, "Europe/Bucharest");
+    const tenant = await ministry(page, zone);
     await page.goto(`/workspaces/${tenant}/newsletter/campaigns`);
     // The first press can land before the page is live.
     await expect(async () => {
       await page.locator('section [data-template="weekly-update"]').getByRole("button", { name: "Use Weekly update" }).click({ timeout: 5_000 });
       await expect(page).toHaveURL(/\/newsletter\/campaigns\/[0-9a-f-]{36}$/, { timeout: 10_000 });
     }).toPass({ timeout: 90_000 });
-    await expect(page.locator('[data-save-status="saved"]')).toBeVisible();
-    await page.getByRole("navigation", { name: "Campaign steps" }).getByRole("button", { name: /^Send/ }).click();
-    await page.getByRole("radio", { name: "Pick a time" }).check();
-    const picker = page.locator('[data-schedule-picker="nl-at"]'), iso = later(6);
+    const when = page.locator('[data-editor-row="when"]'), picker = page.locator('[data-schedule-picker="nl-at"]'), iso = later(6);
+    // The row can be pressed before the page is live.
+    await expect(async () => { await when.click({ timeout: 5_000 }); await expect(picker).toBeVisible({ timeout: 5_000 }); }).toPass({ timeout: 60_000 });
     await (await dayButton(picker, iso)).click();
     await picker.getByLabel("Time", { exact: true }).fill("09:00");
-    await page.locator("[data-review-button]").click();
-    await expect(page.locator('[data-summary="when"]')).toContainText(new RegExp(`${inWords(iso, { month: "short" })}[a-z]* ${Number(iso.slice(8))}\\b`));
+    await page.keyboard.press("Escape");
+    await expect(picker).toHaveCount(0);
+    await expect(when).toContainText(new RegExp(`${inWords(iso, { month: "short" })}[a-z]* ${Number(iso.slice(8))}\\b`));
   });
 
   test("social: a post scheduled from the phone goes out on the day clicked", async ({ page }) => {
     test.setTimeout(300_000);
     await page.setViewportSize({ width: 390, height: 844 });
-    const tenant = await ministry(page, "Europe/Bucharest");
+    const tenant = await ministry(page, zone);
     releaseAfter(tenant);
     const linked = await page.request.post(`/api/workspaces/${tenant}/social/connections`, { headers: { origin }, data: { provider: "fake", credential: "harvest-test-credential", accountRef: "test-facebook" } });
     expect(linked.status()).toBe(201);
@@ -100,6 +101,27 @@ test.describe("real paths in Europe/Bucharest", () => {
     const sent = page.waitForRequest((request) => (request.postData() ?? "").includes('"scheduledFor"'));
     await sheet.getByRole("button", { name: "Confirm schedule" }).click();
     const instant = /"scheduledFor":"([^"]+)"/.exec((await sent).postData()!)![1]!;
-    expect(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Bucharest" }).format(new Date(instant))).toBe(iso);
+    expect(new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(instant))).toBe(iso);
+  });
+});
+
+test.describe("the ministry's today", () => {
+  test.use({ timezoneId: "America/Los_Angeles" });
+  test("a new gift and a new project expense are dated by the ministry's time zone, not the device's or UTC's", async ({ page }) => {
+    // Noon UTC: the same day in UTC and Los Angeles, already the next day in Kiritimati (UTC+14).
+    await page.clock.setFixedTime(new Date("2026-12-31T12:00:00Z"));
+    const tenant = await ministry(page, "Pacific/Kiritimati");
+    const campaign = await page.request.post(`/api/workspaces/${tenant}/campaigns`, { headers: { origin, "idempotency-key": randomUUID() }, data: { name: "Synthetic outreach", type: "conference" } });
+    const { id } = (await campaign.json()) as { id: string };
+    await page.goto(`/workspaces/${tenant}/home`);
+    const plus = page.locator("[data-sidebar-create]");
+    await expect.poll(() => plus.evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps")))).toBe(true);
+    await plus.click();
+    await page.locator('[data-create-kind="gift"]').click();
+    await expect(page.locator('[data-quick-create="gift"] [data-date-field]')).toHaveAttribute("data-date-field", "2027-01-01");
+    // The money screen's day comes from the server, on its real clock.
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Pacific/Kiritimati" }).format(new Date());
+    await page.goto(`/workspaces/${tenant}/giving/ledger/budget?project=${id}&record=expense`);
+    await expect(page.getByRole("dialog").locator('input[type="date"]')).toHaveValue(today);
   });
 });

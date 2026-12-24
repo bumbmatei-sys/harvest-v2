@@ -103,7 +103,8 @@ export function DiscoverPhone({ filters, pages, events, eventSearch, eventsOffer
     </div>}
     {saveFailed && <Alert variant="destructive" role="alert"><AlertDescription>{t("phone.saveFailed")}</AlertDescription></Alert>}
     {eventsView ? null : failed ? <EmptyState icon={TriangleAlert} title={t("failedTitle")} description={t("failedBody")} action={<Button asChild size="responsive"><Link href={hrefFor(filters)} prefetch={false}>{t("retry")}</Link></Button>} />
-      : shown.length === 0 ? <EmptyState icon={Compass} title={t(filters.q || listingsOnly || filters.type ? "noResultsTitle" : "emptyTitle")} description={t(filters.q || listingsOnly || filters.type ? "noResultsBody" : "emptyBody")} />
+      : shown.length === 0 ? <EmptyState icon={Compass} title={t(filters.q || listingsOnly || filters.type ? "noResultsTitle" : "emptyTitle")}
+        action={filters.q || listingsOnly || filters.type ? <Button type="button" size="responsive" onClick={() => { setText(""); go({ sort: filters.sort }); }}>{t("clearSearch")}</Button> : undefined} />
       : <div>{shown}</div>}
     <FilterPopover filters={filters} onChange={go} openState={[filtering, setFiltering]} />
   </div>;

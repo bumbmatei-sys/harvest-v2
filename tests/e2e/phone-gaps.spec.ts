@@ -158,8 +158,8 @@ test("phone gaps: empty Home sections, demo People rows, chips and stars, Home w
   // Feature pages keep the section names in the top pill and show no title (founder, 4 Dec 2026): Organizations, Tasks and Office mail.
   // Every phone list header follows the same order (founder rule, 5 Dec 2026), audited light and dark with axe.
   for (const [path, name] of (unifiedNavOn
-    // With the unified menu Organizations is a page of Connect's People and Tasks a page of its Projects: both show Connect's four sections, the open one named by its open page.
-    ? [["crm/companies", "organizations", ["Organizations", "Projects", "Communities", "Connections"]], ["crm/tasks", "tasks", ["People", "Tasks", "Communities", "Connections"]]]
+    // With the unified menu Organizations is a page of Connect's People and Tasks a page of its Projects: both show Connect's sections, the open one named by its open page.
+    ? [["crm/companies", "organizations", ["Organizations", "Projects", "Services", "Communities", "Connections"]], ["crm/tasks", "tasks", ["People", "Tasks", "Services", "Communities", "Connections"]]]
     : [["crm/companies", "organizations", ["CRM", "Connect", "Giving"]], ["crm/tasks", "tasks", ["Overview", "Office", "Ministry"]]]) as readonly (readonly [string, string, readonly string[]])[]) {
     await page.goto(`${root}/${path}`);
     await expect(main.locator("h1").first()).toHaveCSS("clip", "rect(0px, 0px, 0px, 0px)");

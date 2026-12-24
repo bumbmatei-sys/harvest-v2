@@ -40,3 +40,16 @@ describe("a series whose next date is cancelled", () => {
     expect(onePerSeries(dates.slice(0, 1)).map((row) => row.id)).toEqual(["cancelled"]);
   });
 });
+
+describe("the dates a repeat makes, shown before they exist", () => {
+  it("counts the first date and each repeat up to the end date, as the database does", async () => {
+    const { seriesDays } = await import("../../src/lib/event-series");
+    expect(seriesDays("weekly", "2026-12-27", "2027-01-24")).toEqual(["2026-12-27", "2027-01-03", "2027-01-10", "2027-01-17", "2027-01-24"]);
+    expect(seriesDays("biweekly", "2026-12-27", "2027-01-24")).toEqual(["2026-12-27", "2027-01-10", "2027-01-24"]);
+    expect(seriesDays("monthly_date", "2027-01-31", "2027-04-30")).toEqual(["2027-01-31", "2027-02-28", "2027-03-31", "2027-04-30"]);
+    // Second Sunday; a fifth weekday means the last one.
+    expect(seriesDays("monthly_weekday", "2027-01-10", "2027-03-31")).toEqual(["2027-01-10", "2027-02-14", "2027-03-14"]);
+    expect(seriesDays("monthly_weekday", "2027-01-31", "2027-02-28")).toEqual(["2027-01-31", "2027-02-28"]);
+    expect(seriesDays("weekly", "2027-01-03", "2027-01-01")).toEqual(["2027-01-03"]);
+  });
+});

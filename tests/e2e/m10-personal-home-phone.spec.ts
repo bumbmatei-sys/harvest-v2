@@ -86,8 +86,9 @@ test("personal Home on phones: communities, quick actions, learning, notificatio
   // Before anything: every section shows, empty (founder rule, 4 Dec 2026).
   await member.goto("/account/welcome");
   const home = member.locator("[data-personal-home]");
-  await expect(home.locator("[data-home-empty=communities]")).toHaveText("No communities yet", { useInnerText: true });
-  await expect(home.locator("[data-home-empty=learning]")).toHaveText("No courses yet", { useInnerText: true });
+  await expect(home.locator("[data-home-empty=communities]")).toContainText("No communities yet");
+  await expect(home.locator("[data-home-empty=communities]").getByRole("link", { name: "Find a community" })).toBeVisible();
+  await expect(home.locator("[data-home-empty=learning]")).toContainText("No courses yet");
   if (!unifiedNavOn) await expect(home.locator("[data-home-empty=notifications]")).toHaveText("You are all caught up", { useInnerText: true });
   await audit(member, "home-empty");
   // The + is on every signed-in screen (navigation reference, 19 Dec 2026): with no community yet it still creates a reminder and a prayer.

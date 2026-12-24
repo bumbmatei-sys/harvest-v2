@@ -25,8 +25,9 @@ export default async function PipelineSettingsPage({ params }: { params: Promise
     .catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!result) return <AccessState />;
   const [workspace, pipelines] = result, writable = can(workspace.role, "crm:pipelines_write");
-  return <div className="space-y-4">
-    <div>
+  // A phone's header names what the screen edits: the stages.
+  return <div className="space-y-4" data-phone-heading={t("stages")}>
+    <div className="max-lg:hidden">
       <h1 className="text-page-title font-semibold tracking-tight">{t("pipelineSettings")}</h1>
       <p className="mt-1 text-sm text-muted-foreground">{t("pipelineSettingsDescription")}</p></div>
     {!writable && <Alert><AlertDescription>{t("viewOnlyPipelineSettings")}</AlertDescription></Alert>}

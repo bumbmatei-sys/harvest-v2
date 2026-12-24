@@ -129,7 +129,7 @@ export function notificationAreasFor({ role, features }: { role?: string; featur
     social: features.includes("social") && has("social:inbox"),
     taskAssignments: has("tasks:read"),
     volunteers: has("volunteers:read"),
-    ministryAdministration: has("settings:write"),
   } as const;
-  return (["communities", "office", "social", "taskAssignments", "volunteers", "ministryAdministration"] as const).filter((area) => shown[area]);
+  // "ministryAdministration" has no switch: its only notice (an ownership transfer) is always told.
+  return (["communities", "office", "social", "taskAssignments", "volunteers"] as const).filter((area) => shown[area]);
 }
