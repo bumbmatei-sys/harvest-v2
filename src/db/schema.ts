@@ -6299,7 +6299,7 @@ export const campaignLinks = pgTable("campaign_links", {
 
 /**
  * A project report (workflows PRD, WF-10): drafted, sent to review and finished. A finished one keeps the figures of that day and never changes; the
- * next is a new version. Money raised lives in its own table, which only owners and admins may read (migration 0299).
+ * next is a new version. Money raised lives in its own table, which only owners and admins may read (migration 0331).
  */
 export const campaignReports = pgTable("campaign_reports", {
   tenantId: uuid("tenant_id").notNull(), id: uuid("id").notNull().defaultRandom(), campaignId: uuid("campaign_id").notNull(),
@@ -6420,7 +6420,7 @@ export const inquiryBlocks = pgTable("inquiry_blocks", {
   uniqueIndex("inquiry_blocks_church").on(t.blockerTenantId, t.blockedUserId),
 ]);
 
-// 0329: where a draft came from. The draft itself lives in its own module; this row only remembers the source and a fingerprint of its words then.
+// 0333: where a draft came from. The draft itself lives in its own module; this row only remembers the source and a fingerprint of its words then.
 export const linkedDrafts = pgTable("linked_drafts", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId),
   id: uuid("id").notNull().defaultRandom(),
@@ -6443,7 +6443,7 @@ export const linkedDrafts = pgTable("linked_drafts", {
     and ${t.sourceHash} ~ '^[0-9a-f]{64}$'`),
 ]);
 
-/** 0322: a member's own choice to be shown as an author (off by default), with an optional line such as "Pastor". Photo, name and bio stay on the person. */
+/** 0337: a member's own choice to be shown as an author (off by default), with an optional line such as "Pastor". Photo, name and bio stay on the person. */
 export const workspaceAuthors = pgTable("workspace_authors", {
   tenantId: uuid("tenant_id").notNull().references(() => workspaces.tenantId, { onDelete: "cascade" }),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),

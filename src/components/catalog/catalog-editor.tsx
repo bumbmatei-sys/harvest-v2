@@ -298,8 +298,6 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
           </CardContent></Card>
         {/* The figures about communities only once one is chosen. */}
         {shownIds.length > 0 && <AccessStats stats={accessStats} ofLabel={(limit) => t("access.of", { limit })} shareLabel={(percent) => t("access.share", { percent })} />}
-        {/* The figures about communities only once one is chosen. */}
-        {shownIds.length > 0 && <AccessStats stats={accessStats} ofLabel={(limit) => t("access.of", { limit })} shareLabel={(percent) => t("access.share", { percent })} />}
         <AccessDialog open={accessOpen} onOpenChange={setAccessOpen} value={choiceOf(form.visibility)} canDraft={editable && state === "published"} disabled={!editable}
           communities={communities.map((community) => ({ ...community, members: memberCounts[community.id] }))} linked={new Set(shelves)} busy={shelfBusy}
           shelvesReady={state === "published" && !!item} linkReady={state === "published" && !!item && form.visibility !== "hidden"} link={shareLink}

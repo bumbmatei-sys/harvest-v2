@@ -47,22 +47,25 @@ BEGIN
   IF definition = patched THEN RAISE EXCEPTION 'missing authors deletion anchor'; END IF;
   EXECUTE patched;
 
-  -- Leaving or being removed takes the yes away in the same moment, so coming back needs a new one. The trigger runs as the owner; inside a trigger only.
-  EXECUTE format('CREATE POLICY author_leave ON public.workspace_authors TO %I USING (pg_catalog.pg_trigger_depth() > 0) WITH CHECK (false)', current_user);
+  -- Leaving or being removed takes the yes away in the same moment, so coming back needs a new one. The trigger runs as the owner, and only for the one row it names.
+  EXECUTE format($p$CREATE POLICY author_leave ON public.workspace_authors TO %I USING (tenant_id::text || ':' || user_id = nullif(current_setting('app.author_leaving', true), ''))
+    WITH CHECK (false)$p$, current_user);
   EXECUTE $f$CREATE FUNCTION public.author_leaves() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $body$
     BEGIN
+      PERFORM set_config('app.author_leaving', OLD.tenant_id::text || ':' || OLD.user_id, true);
       DELETE FROM public.workspace_authors WHERE tenant_id = OLD.tenant_id AND user_id = OLD.user_id;
+      PERFORM set_config('app.author_leaving', '', true);
       RETURN OLD;
     END $body$ $f$;
   REVOKE ALL ON FUNCTION public.author_leaves() FROM PUBLIC, harvest_app;
   CREATE TRIGGER workspace_members_author_leaves AFTER DELETE ON public.workspace_members FOR EACH ROW EXECUTE FUNCTION public.author_leaves();
 
-  -- The definers' two flags are cleared by every scope reset, like the other definer flags.
+  -- The definers' flags are cleared by every scope reset, like the other definer flags.
   anchor := quote_literal('app.access_target') || ',';
   FOREACH definition IN ARRAY ARRAY['public.blog_scope_clear()', 'public.account_self_reset()', 'public.community_definer_reset()'] LOOP
     patched := pg_get_functiondef(definition::regprocedure);
     IF length(patched) - length(replace(patched, anchor, '')) <> length(anchor) THEN RAISE EXCEPTION 'authors: unexpected body of %', definition; END IF;
-    EXECUTE replace(patched, anchor, anchor || quote_literal('app.author_read') || ',' || quote_literal('app.author_user') || ',');
+    EXECUTE replace(patched, anchor, anchor || quote_literal('app.author_read') || ',' || quote_literal('app.author_user') || ',' || quote_literal('app.author_leaving') || ',');
   END LOOP;
 END $$;
 --> statement-breakpoint

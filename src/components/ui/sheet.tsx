@@ -166,6 +166,10 @@ function SheetContent({
         onEscapeKeyDown={(event) => {
           // The sheet hears Escape even while the question is open over it: there it means "keep editing".
           if (asking) { event.preventDefault(); setAsking(false); return }
+          // The same for a question that something inside asked ("Remove the cover?"): Escape answers it with its own Cancel and the sheet stays.
+          const own = node.current
+          const over = own && [...document.querySelectorAll<HTMLElement>('[role="alertdialog"][data-state="open"]')].find((dialog) => !dialog.contains(own) && !!(own.compareDocumentPosition(dialog) & Node.DOCUMENT_POSITION_FOLLOWING))
+          if (over) { event.preventDefault(); over.querySelector<HTMLElement>('[data-slot="alert-dialog-cancel"]')?.click(); return }
           onEscapeKeyDown?.(event); if (!event.defaultPrevented && !mayLeave()) event.preventDefault()
         }}
         onInteractOutside={(event) => { onInteractOutside?.(event); if (!event.defaultPrevented && !mayLeave()) event.preventDefault() }}

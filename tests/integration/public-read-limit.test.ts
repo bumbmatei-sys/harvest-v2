@@ -179,4 +179,13 @@ describe("the ministry's public profile, its pictures, public files and health",
     await expectLimited(await call(from("198.51.100.40")));
     expect((await call(from("198.51.100.41"))).status).toBe(first);
   });
+
+  it("a course author's photo shares the ministry pictures' budget", async () => {
+    const call = async (headers: Record<string, string>) => (await import("../../src/app/api/catalog/[slug]/author-photo/route"))
+      .GET(new Request(`${site}/api/catalog/none/author-photo`, { headers }), { params: Promise.resolve({ slug: "none" }) });
+    expect((await call(from("198.51.100.50"))).status).toBe(404);
+    await f.admin.query("update rate_limits set count = $1 where key like 'public-read:ministry-picture:%'", [publicReadLimits["ministry-picture"] - 1]);
+    expect((await call(from("198.51.100.50"))).status).toBe(404);
+    await expectLimited(await call(from("198.51.100.50")));
+  });
 });

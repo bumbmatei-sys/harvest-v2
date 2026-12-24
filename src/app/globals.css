@@ -486,6 +486,8 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 [data-form-look] :is([data-form-row], [data-date-field]):not(:focus-visible, [aria-invalid="true"], [data-form-plain], [data-form-plain] *) { border-color: transparent; box-shadow: none; }
 /* Placeholders stay readable on the fill (4.5:1 in every palette, checked in form-look.spec.ts). */
 [data-form-look] :is(input, textarea):not([data-form-plain], [data-form-plain] *)::placeholder { color: color-mix(in srgb, var(--foreground) 45%, var(--muted-foreground)); }
+/* So does the line under a choice's name, which stands on the same fill. */
+[data-form-look] [data-slot="radio-group"]:not([data-form-plain], [data-form-plain] *) [data-slot="field-description"] { color: color-mix(in srgb, var(--foreground) 45%, var(--muted-foreground)); }
 @media (max-width: 1023.98px) {
   [data-form-look] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"], [type="file"], .sr-only, [data-slot="input-group-control"], [data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), textarea:not([data-slot="input-group-control"], [data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), select:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]),
   [data-slot="select-trigger"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), button[role="combobox"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), [data-slot="input-group"]:not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]), [data-form-row]:not([data-form-plain], [data-form-plain] *), [data-date-field]:not([data-form-plain], [data-form-plain] *)) { min-height: 48px; font-size: 16px; }
@@ -601,9 +603,4 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
   [data-phone-views] + * { margin-top: 0 !important; }
   /* The same outline for the unselected chip on either view: the band is grey under both. */
   [data-phone-views] .compact-chips.compact-chips.compact-chips [data-chip]:not([aria-current="page"]) { border-color: var(--border); }
-}
-
-/* The phone page builder is its own screen: no app header and no bottom bar over it (founder, 23 Dec 2026). */
-@media (max-width: 767px) {
-  :root:has([data-builder-screen]) :is([data-phone-dock], [data-phone-dock-fade], [data-shell-header]) { display: none; }
 }

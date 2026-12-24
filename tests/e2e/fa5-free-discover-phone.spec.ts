@@ -117,8 +117,9 @@ test("phone Discover rows, filters sheet, compact product page and creator page;
   const footer = phone.locator("[data-catalog-phone-footer]");
   await expect(footer.getByText("Free", { exact: true })).toBeVisible();
   await expect(footer.getByRole("button", { name: "Enrol for free" })).toBeVisible();
-  // The creator row opens the creator page (the author has an approved listing, so the course names them).
-  await expect(product.locator("[data-catalog-phone-creator]")).toHaveAttribute("href", `/creators/${tenant}`);
+  // Nobody has said yes to being named as its author, so the course names the ministry, as plain words.
+  await expect(product.locator("[data-catalog-phone-creator]")).toContainText("Grace Community Church");
+  await expect(product.locator("[data-catalog-phone-creator]")).not.toHaveAttribute("href");
   await phoneAudit(phone, "product-overview");
   await product.getByRole("button", { name: "Included" }).click();
   await expect(product.locator("[data-catalog-phone-tab=included]").getByText("A certificate")).toBeVisible();
