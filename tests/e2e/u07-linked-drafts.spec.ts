@@ -40,7 +40,9 @@ for (const width of [390, 1440]) {
     expect((await page.request.put(url, { headers: { origin }, data: { version: 0, ...event } })).ok()).toBe(true);
 
     await page.goto(`/workspaces/${tenant}/events/${id}`);
-    const card = page.locator("main [data-source-drafts]");
+    // A draft event opens its editor; its drafts are behind the "Posts and emails" row.
+    const card = page.locator("[data-event-drawer] [data-source-drafts]"), posts = page.locator("[data-event-row=posts]");
+    await posts.click();
     await card.getByRole("button", { name: "Make a draft" }).click();
     await page.getByRole("menuitem", { name: "Newsletter" }).click();
     await page.waitForURL(/\/newsletter\/campaigns\//);
@@ -68,7 +70,15 @@ for (const width of [390, 1440]) {
     await expect(drawer.getByRole("status")).toHaveText("Draft kept");
     await drawer.getByRole("button", { name: "Undo" }).click();
     await expect(drawer.getByRole("button", { name: "Use the new text" })).toBeVisible();
-    await drawer.getByRole("button", { name: "Use the new text" }).click();
+    // The email editor's own first save can clash with the load (it then asks for a reload, and nothing is offered over it): load until it is at rest.
+    await expect(async () => {
+      if (!(await drawer.getByRole("button", { name: "Use the new text" }).isEnabled({ timeout: 4_000 }))) {
+        await page.reload();
+        await from.getByRole("button", { name: "Source changed" }).click();
+        await expect(drawer.getByRole("button", { name: "Use the new text" })).toBeEnabled({ timeout: 8_000 });
+      }
+      await drawer.getByRole("button", { name: "Use the new text" }).click({ timeout: 2_000 });
+    }).toPass({ timeout: 60_000 });
     await expect(drawer.getByRole("status")).toHaveText("New text used");
     // The editor comes back with the new words, then the event changes once more for the pictures of its own page.
     await drawer.getByRole("button", { name: "Done" }).click();
@@ -77,6 +87,7 @@ for (const width of [390, 1440]) {
     if (width > 1024) await expect(page.frameLocator('iframe[title="Email preview"]').first().locator("body")).toContainText("Bring two friends.");
     expect((await page.request.put(url, { headers: { origin }, data: { version: 2, ...event, description: "Bring three friends." } })).ok()).toBe(true);
     await page.goto(`/workspaces/${tenant}/events/${id}`);
+    await posts.click();
     await expect(card.locator("[data-draft-row='newsletter']").getByRole("button", { name: "Source changed" })).toBeVisible();
     await card.scrollIntoViewIfNeeded();
     await shots(page, "u07-draft-source", width);

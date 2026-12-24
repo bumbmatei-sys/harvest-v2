@@ -31,7 +31,7 @@ const paths: Record<Kind, (id: string) => string> = {
  * The "Linked" section of a project (courses, files, documents, articles, forms, people) and, from the other side, of a person, form, course or article (its projects). It shows only what the
  * server lets this person see, offers Add only to who may link, and Remove can be undone. Removing never touches the record itself.
  */
-export function LinkedRecords({ tenantId, campaignId, record }: { tenantId: string } & ({ campaignId: string; record?: undefined } | { record: { kind: CampaignLinkKind | "event"; id: string }; campaignId?: undefined })) {
+export function LinkedRecords({ tenantId, campaignId, record, drafts = true }: { tenantId: string; /** False where the drafts have their own place. */ drafts?: boolean } & ({ campaignId: string; record?: undefined } | { record: { kind: CampaignLinkKind | "event"; id: string }; campaignId?: undefined })) {
   const t = useTranslations("LinkedRecords"), request = useRequest(), base = `/api/workspaces/${tenantId}`;
   const phone = useMediaQuery("(max-width: 1023.98px)"), kindId = useId();
   const [adding, setAdding] = useState(false);
@@ -113,7 +113,7 @@ export function LinkedRecords({ tenantId, campaignId, record }: { tenantId: stri
       </li>; })}</ul>}
     </CardContent>
   </Card>
-    {source && <SourceDrafts tenantId={tenantId} {...source} card={!!campaignId} />}
+    {drafts && source && <SourceDrafts tenantId={tenantId} {...source} card={!!campaignId} />}
     {recordKind === "course" && recordId && <DraftOrigin tenantId={tenantId} target="lesson" targetId={recordId} />}
   </>;
 }
