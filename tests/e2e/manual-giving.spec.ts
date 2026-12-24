@@ -93,7 +93,9 @@ test("gifts: record, correct and refund a general gift; receipt and statement wi
   await record.getByLabel("Currency").selectOption("USD");
   await record.getByLabel(/^Amount/).fill("50");
   await choosePerson(page, "Record gift", "Ana Popescu");
-  await record.getByLabel(/^Fund/).fill("Building fund");
+  // With projects to choose from, a fund is typed by name under More details.
+  await record.getByRole("button", { name: "More details" }).click();
+  await record.getByLabel("Fund", { exact: true }).fill("Building fund");
   await record.getByLabel("Method").selectOption("transfer");
   await record.getByLabel("Our ministry confirmed this gift outside Harvest.").check();
   await page.screenshot({ path: `${dir}/gifts-1440-record-light.png` });
