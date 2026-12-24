@@ -114,7 +114,7 @@ export function PhonePostSettings({ tenantId, state, connections, mode, autoDm, 
           <AutoDmRow id={`${id}-autodm`} tenantId={tenantId} connections={connections} type={state.type} value={autoDm} onChange={onAutoDm} />
         </div>
         {connections.length > 0 && unused.length > 0 && <p className="px-1 text-sm text-muted-foreground" data-testid="unused-settings">{o("unused", { names: unused.map((key) => o(key)).join(", ") })}</p>}
-        {connections.length === 0 ? <Button type="button" size="responsive" className="w-full rounded-full" onClick={onChooseAccounts}>{t("chooseAccounts")}</Button>
+        {connections.length === 0 ? <Button type="button" size="lg" className="h-12 w-full rounded-full" onClick={onChooseAccounts}>{t("chooseAccounts")}</Button>
           : nothing && <Button asChild size="responsive" className="w-full rounded-full"><SettingsLink section="connections" href={`/workspaces/${tenantId}/social/accounts`}>{t("connectForSettings")}</SettingsLink></Button>}
       </div>
     </div>

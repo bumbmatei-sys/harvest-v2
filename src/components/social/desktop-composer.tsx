@@ -25,7 +25,7 @@ import type { ComposerAutoDm } from "@/lib/social/auto-dm-composer";
 import type { ConnectionView, DestinationPreview } from "@/lib/social/api";
 import { destinationOf, destinationText, ringFor, rootAttachments, sharedSupport, type ComposerState, type DestinationState } from "@/lib/social/composer-state";
 import { platformLabels } from "@/lib/social/labels";
-import { addThreadPart, cardAttachments, customize, ownMediaKeys, setOwnMedia, editPlatformText, hasOwnText, resetToShared, restoreDestination, setThreadParts, threadOffered, threadPartCount, threadParts } from "@/lib/social/phone-composer";
+import { addThreadPart, cardAttachments, customize, ownMediaKeys, setOwnMedia, editPlatformText, hasOwnMedia, hasOwnText, resetToShared, restoreDestination, setThreadParts, threadOffered, threadPartCount, threadParts } from "@/lib/social/phone-composer";
 import { maxThreadParts, supportsThread, type SocialPlatform } from "@/lib/social/platforms";
 
 export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFailed, onTried, connections, state, setState, selected, mode, previews, autoDm, onAutoDm, blockedText, off, busy, error, notice, results, emoji, when,
@@ -48,7 +48,9 @@ export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFa
   const chosen = selected.map((connection) => connection.platform);
   const custom = platform ? hasOwnText(state, platform) : false;
   // As on the phone: a network's own version has its own pictures, and a network that follows the shared post has no picture tools of its own.
-  const writing = platform && custom ? platform : null, synced = platform !== null && !custom;
+  // Its own pictures can stand without its own text (ticked off on the phone): its tab then shows and edits them, and says so.
+  const pictures = platform ? hasOwnMedia(state, platform) : false, apart = custom || pictures;
+  const writing = platform && apart ? platform : null, synced = platform !== null && !apart;
   const stripItems = writing ? ownMediaKeys(state, writing).flatMap((key) => state.attachments.filter((item) => item.key === key)) : synced ? [] : rootAttachments(state);
   const setOwnKeys = (network: SocialPlatform, edit: (keys: string[]) => string[]) => change((value) => setOwnMedia(value, network, edit));
   const addFiles = (files: File[]) => { if (!writing) { onFiles(files); return; } const keys = onFiles(files, true); setState((value) => setOwnMedia(value, writing, (held) => [...held, ...keys])); };
@@ -96,16 +98,18 @@ export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFa
             <ConnectCircle href={`/workspaces/${tenantId}/social/accounts`} label={t("connectAnother")} />
           </div>
           {platform && <div className="flex flex-wrap items-center justify-between gap-2" data-testid="version-line">
-            <p className="flex items-center gap-2 text-sm font-medium"><PlatformLogo colored platform={platform} className="size-4" />{custom ? own("own", { platform: platformLabels[platform] }) : own("same")}</p>
-            <Button type="button" variant="secondary" size="responsive" className="rounded-full" onClick={() => {
-              if (custom) { setUndone({ platform, before: state.destinations[platform] }); change((value) => resetToShared(value, platform)); }
-              else { setUndone(null); change((value) => customize(value, platform)); } }}>{custom ? own("useSharedShort") : own("writeOwn")}</Button>
+            <p className="flex items-center gap-2 text-sm font-medium"><PlatformLogo colored platform={platform} className="size-4" />{custom ? own("own", { platform: platformLabels[platform] }) : pictures ? own("ownPictures", { platform: platformLabels[platform] }) : own("same")}</p>
+            <div className="flex flex-wrap gap-2">
+              {!custom && <Button type="button" variant="secondary" size="responsive" className="rounded-full" onClick={() => { setUndone(null); change((value) => customize(value, platform)); }}>{own("writeOwn")}</Button>}
+              {apart && <Button type="button" variant="secondary" size="responsive" className="rounded-full"
+                onClick={() => { setUndone({ platform, before: state.destinations[platform] }); change((value) => resetToShared(value, platform)); }}>{custom ? own("useSharedShort") : own("useSharedPictures")}</Button>}
+            </div>
           </div>}
-          {undone && undone.platform === platform && !custom && <div className="flex flex-wrap items-center justify-between gap-2" data-testid="version-undo"><p className="text-sm text-muted-foreground">{own("usingShared")}</p>
+          {undone && undone.platform === platform && !apart && <div className="flex flex-wrap items-center justify-between gap-2" data-testid="version-undo"><p className="text-sm text-muted-foreground">{own("usingShared")}</p>
             <Button type="button" variant="ghost" size="responsive" onClick={() => { const { platform: network, before } = undone; change((value) => restoreDestination(value, network, before)); setUndone(null); }}>{threadText("undo")}</Button></div>}
           <MediaStrip attachments={stripItems} add={!synced} onFiles={addFiles} onMove={moveFile} onRemove={removeFile} onCancel={removeFile} onAlt={onAlt}
             toolbar={<>
-              {!synced && <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon-responsive" aria-label={t("emoji")}><Laugh aria-hidden="true" /></Button></PopoverTrigger>
+              {(!platform || custom) && <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon-responsive" aria-label={t("emoji")}><Laugh aria-hidden="true" /></Button></PopoverTrigger>
                 <PopoverContent className="w-64"><div className="grid grid-cols-6 gap-1" role="group" aria-label={t("emoji")}>{emoji.map((value) => <button key={value} type="button"
                   onClick={() => change((now) => platform && custom ? editPlatformText(now, platform, destinationText(now, platform) + value) : { ...now, content: now.content + value })}
                   className="min-h-11 rounded-md text-xl outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-9">{value}</button>)}</div></PopoverContent></Popover>}

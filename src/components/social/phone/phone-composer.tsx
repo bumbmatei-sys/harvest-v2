@@ -63,7 +63,7 @@ export function PhoneComposer(props: PhoneComposerProps) {
   const { tenantId, state, setState, selected } = props;
   const version = useTranslations("SocialPublish.version"), counts = useTranslations("SocialPublish.count"), t = useTranslations("SocialPublish.phone"), composer = useTranslations("SocialPublish.composer"), d = useTranslations("SocialPublish.destination"), reason = useReason();
   const [tab, setTab] = useState("shared"), [view, setView] = useState<"compose" | "settings">("compose");
-  const [accountsOpen, setAccountsOpen] = useState(false), [scheduleOpen, setScheduleOpen] = useState(false), [previewing, setPreviewing] = useState(false), [previewOpen, setPreviewOpen] = useState(false), [moreOpen, setMoreOpen] = useState(false);
+  const [accountsOpen, setAccountsOpen] = useState(false), [fromSettings, setFromSettings] = useState(false), [scheduleOpen, setScheduleOpen] = useState(false), [previewing, setPreviewing] = useState(false), [previewOpen, setPreviewOpen] = useState(false), [moreOpen, setMoreOpen] = useState(false);
   useBackLayer({ open: view === "settings", onOpenChange: (open) => { if (!open) setView("compose"); } });
   const current = selected.find((connection) => connection.id === tab) ?? null;
   // Threads (M17): the post being edited on the open tab; the footer counter follows it.
@@ -109,7 +109,7 @@ export function PhoneComposer(props: PhoneComposerProps) {
   if (view === "settings") return <div className="fixed inset-0 z-40 flex flex-col bg-background" data-testid="phone-composer">
     <PhonePostSettings tenantId={tenantId} state={state} connections={selected} mode={props.mode} autoDm={props.autoDm} onAutoDm={props.onAutoDm}
       onShared={(shared) => setState((value) => ({ ...value, shared }))} onOptions={options} onBack={() => setView("compose")}
-      onChooseAccounts={() => { setView("compose"); setAccountsOpen(true); }} />
+      onChooseAccounts={() => { setFromSettings(true); setView("compose"); setAccountsOpen(true); }} />
   </div>;
 
   const preview = current ? props.previews.find((item) => item.account.id === current.id) : undefined;
@@ -226,7 +226,7 @@ export function PhoneComposer(props: PhoneComposerProps) {
         onClick={() => { if (props.busy) return; if (selected.length === 0) props.onTried(); else setScheduleOpen(true); }}>{t("schedule")}</Button></div>
       </div>
     </div>
-    <PhoneAccountSheet open={accountsOpen} onOpenChange={setAccountsOpen} tenantId={tenantId} connections={props.connections} selected={state.connectionIds} onToggle={props.onToggle}
+    <PhoneAccountSheet open={accountsOpen} onOpenChange={(open) => { setAccountsOpen(open); if (!open && fromSettings) { setFromSettings(false); setView("settings"); } }} tenantId={tenantId} connections={props.connections} selected={state.connectionIds} onToggle={props.onToggle}
       type={state.type} onType={(type) => setState((value) => ({ ...value, type }))} typeSupported={props.typeSupported} reasonFor={props.reasonFor} />
     <PhoneScheduleSheet key={String(scheduleOpen)} open={scheduleOpen} onOpenChange={setScheduleOpen} schedules={props.schedules} scheduleId={props.schedule} onScheduleId={props.onSchedule}
       onManage={() => { setScheduleOpen(false); props.onManage(); }} onNew={() => { setScheduleOpen(false); props.onNewSchedule(); }} onDay={props.onDay} picked={props.picked && !props.picked.passed ? props.picked : null} onPick={props.onPick} blocked={props.off} onConfirm={props.onConfirmSchedule} onSaveDraft={props.onSaveDraft} onPublishNow={props.onPublishNow} />

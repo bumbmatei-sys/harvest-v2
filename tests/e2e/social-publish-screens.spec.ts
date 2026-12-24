@@ -268,13 +268,13 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   // ---- Media -----------------------------------------------------------------------------------------------------------
   await page.getByTestId("media-input").setInputFiles([file("photo-square.jpg", "image/jpeg"), file("photo-wide.jpg", "image/jpeg")]);
   await expect(page.getByTestId("media-item")).toHaveCount(2);
-  await expect(page.getByTestId("media-item").first()).toContainText("photo-square.jpg");
+  await expect(page.getByTestId("media-item").first().getByRole("img", { name: "photo-square.jpg" })).toBeAttached();
   await expect(page.getByRole("button", { name: "Remove photo-square.jpg" })).toBeVisible();
   await page.getByRole("button", { name: "Alt text for photo-square.jpg" }).click();
   await page.getByLabel("Alt text", { exact: true }).fill("The church at sunrise");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Move photo-square.jpg later" }).click();
-  await expect(page.getByTestId("media-item").first()).toContainText("photo-wide.jpg");
+  await expect(page.getByTestId("media-item").first().getByRole("img", { name: "photo-wide.jpg" })).toBeAttached();
   const cardOf = (platform: string) => page.locator(`[data-testid="destination-card"][data-platform="${platform}"]`);
   const ensureOpen = async (platform: string) => { await page.getByTestId("composer-preview").getByRole("radio", { name: platformLabels[platform as keyof typeof platformLabels], exact: true }).click(); await expect(page.getByTestId("version-line")).toBeVisible(); };
   // On a computer the pictures are the cards in the text box; a network's panel, under its preview tab, only says what that network refuses.

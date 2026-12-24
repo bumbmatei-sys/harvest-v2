@@ -149,4 +149,7 @@ test("on a phone: post settings with no account chosen lead to choosing one", as
   await expect(settings.getByRole("link", { name: "Connect another account" })).toHaveCount(0);
   await settings.getByRole("button", { name: "Choose accounts" }).click();
   await expect(page.getByTestId("phone-account-sheet")).toBeVisible();
+  // Done leads back to where the person came from.
+  await page.getByTestId("phone-account-sheet").getByRole("button", { name: "Done" }).click();
+  await expect(settings).toBeVisible();
 });

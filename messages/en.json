@@ -6165,7 +6165,9 @@
       "writeOwn": "Write its own text",
       "usingShared": "Using the shared text.",
       "textFor": "Text for {platform}",
-      "useSharedShort": "Use shared text"
+      "useSharedShort": "Use shared text",
+      "ownPictures": "{platform} has its own pictures",
+      "useSharedPictures": "Use the shared pictures"
     },
     "count": {
       "of": "{used} of {limit}",

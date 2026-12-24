@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { emptyComposer, destinationText } from "../../src/lib/social/composer-state";
 import { emptyComposerAutoDm } from "../../src/lib/social/auto-dm-composer";
-import { accountLine, attachAccept, customize, editPlatformText, hasOwnText, reorderThreadParts, resetToShared, settingsInUse, titleLimit, titleRequired } from "../../src/lib/social/phone-composer";
+import { chooseWhole } from "../../src/lib/social/thread-split";
+import { accountLine, attachAccept, customize, editPlatformText, hasOwnMedia, hasOwnText, ownMediaKeys, reorderThreadParts, resetToShared, setOwnMedia, settingsInUse, titleLimit, titleRequired } from "../../src/lib/social/phone-composer";
 
 describe("phone composer state", () => {
   const base = { ...emptyComposer(), content: "Sunday worship at 10am." };
@@ -76,5 +77,30 @@ describe("thread reorder (drag handles, pointer, touch and keyboard)", () => {
     expect(reorderThreadParts(parts, "a", null)).toBeNull();
     expect(reorderThreadParts(parts, "gone", "a")).toBeNull();
     expect(reorderThreadParts(parts, "a", "gone")).toBeNull();
+  });
+});
+
+describe("a network that follows the shared post posts its pictures", () => {
+  const shared = { ...emptyComposer(), content: "Sunday", media: ["1", "2"] };
+
+  it("going back to the shared text drops the network's own picture list", () => {
+    const own = setOwnMedia(customize(shared, "facebook"), "facebook", (keys) => keys.filter((key) => key !== "2"));
+    const back = resetToShared(own, "facebook");
+    const later = { ...back, media: [...back.media, "3"] };
+    expect(ownMediaKeys(later, "facebook")).toEqual(["1", "2", "3"]);
+    expect(hasOwnMedia(later, "facebook")).toBe(false);
+  });
+
+  it("pictures unticked without own text count as the network's own", () => {
+    const unticked = setOwnMedia(shared, "facebook", (keys) => keys.filter((key) => key !== "2"));
+    expect(hasOwnText(unticked, "facebook")).toBe(false);
+    expect(hasOwnMedia(unticked, "facebook")).toBe(true);
+    // Ticked again in the shared order: nothing of its own is left to say.
+    expect(hasOwnMedia(setOwnMedia(unticked, "facebook", () => ["1", "2"]), "facebook")).toBe(false);
+  });
+
+  it("choosing what a network without threads gets keeps its own pictures", () => {
+    const unticked = setOwnMedia(shared, "instagram", () => ["1"]);
+    expect(chooseWhole(unticked, "instagram", true).destinations.instagram).toMatchObject({ whole: true, mediaKeys: ["1"] });
   });
 });
