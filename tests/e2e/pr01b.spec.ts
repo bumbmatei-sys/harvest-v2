@@ -332,7 +332,7 @@ test("PR 01b real UI: contacts, consent, themes, workspace isolation and respons
   await page.keyboard.press("ArrowLeft");
   await page.keyboard.press("Enter");
   await expect(calendar).toHaveCount(0);
-  const chosenDate = await page.getByLabel("Consent date (UTC)", { exact: true }).getAttribute("data-date");
+  const chosenDate = await page.getByLabel("Consent date (UTC)", { exact: true }).getAttribute("data-date-field");
   await page.getByLabel("Time (UTC)", { exact: true }).fill("12:30");
   await capture(page, "consent-dialog-terracotta-dark");
   await page.getByRole("button", { name: "Save consent record", exact: true }).click();

@@ -44,7 +44,7 @@ test("automation dialog: a list and a sign-up form are made on the spot and chos
   await page.locator("[data-create-new]").click();
   const form = page.getByRole("dialog", { name: "New sign-up form" });
   // The only list comes chosen.
-  await form.locator("[data-create-signup-form]").click();
+  await form.getByRole("button", { name: "Create form" }).click();
   await expect(form).toHaveCount(0);
   await expect(dialog.locator("#auto-form")).not.toContainText("Choose");
   await expect(dialog.locator("#auto-name")).toHaveValue("Welcome series");
@@ -60,7 +60,7 @@ test("sign-up form dialog, its settings and the send step: a list is made on the
   await form.locator("[data-create-new]").click();
   await newList(page, "Sunday letter");
   await expect(form.getByRole("checkbox", { name: "Sunday letter" })).toBeChecked();
-  await form.locator("[data-create-signup-form]").click();
+  await form.getByRole("button", { name: "Create form" }).click();
   await expect(page).toHaveURL(/\/newsletter\/forms\/[0-9a-f-]{36}$/);
 
   await page.getByRole("tab", { name: "Settings", exact: true }).click();
