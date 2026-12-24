@@ -30,8 +30,9 @@ export function DealForm({ tenantId, pipelineId, stages, members, company = null
   const crmRequest = useCrmRequest();
   const organizations = useOrganizationsOn();
   const [open, setOpen] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState("");
+  const [name, setName] = useState("");
   const [companyValue, setCompany] = useState<Relation>(company), [personValue, setPerson] = useState<Relation>(person);
-  function reset(value: boolean) { setOpen(value); if (value) { setError(""); setCompany(company); setPerson(person); } }
+  function reset(value: boolean) { setName(""); setOpen(value); if (value) { setError(""); setCompany(company); setPerson(person); } }
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault(); setError("");
     const form = new FormData(event.currentTarget), amount = String(form.get("amount") ?? "").trim();
@@ -65,7 +66,7 @@ export function DealForm({ tenantId, pipelineId, stages, members, company = null
     <PhoneSheetContent fit busy={busy} title={t("newDeal")} closeLabel={drawer("close")} className="overflow-y-auto" data-phone-form="">
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
-        <Field className="gap-2"><FieldLabel htmlFor="deal-name">{t("dealName")}</FieldLabel><Input id="deal-name" name="name" required maxLength={200} autoFocus /></Field>
+        <Field className="gap-2"><FieldLabel htmlFor="deal-name">{t("dealName")}</FieldLabel><Input id="deal-name" name="name" required maxLength={200} autoFocus value={name} onChange={(event) => setName(event.target.value)} /></Field>
         <div className="grid gap-4 sm:grid-cols-2">
           {stages && stages.length > 0 && <Field className="gap-2"><FieldLabel htmlFor="deal-stage">{t("stage")}</FieldLabel>
             <NativeSelect id="deal-stage" name="stage" className="w-full">{stages.map((stage) => <NativeSelectOption key={stage.id} value={stage.id}>{stage.name}</NativeSelectOption>)}</NativeSelect></Field>}
@@ -78,7 +79,7 @@ export function DealForm({ tenantId, pipelineId, stages, members, company = null
           {picker("company", companyValue, setCompany)}{picker("person", personValue, setPerson)}
           <p className="text-xs text-muted-foreground">{t("linkedToHelp")}</p>
         </fieldset>
-        <div><Button className="w-full" disabled={busy}>{busy ? t("saving") : t("createDeal")}</Button></div>
+        <div className="sticky bottom-0 z-10 -mx-4 -mb-[calc(24px+env(safe-area-inset-bottom))] bg-[var(--hv-sheet)] px-4 pt-3 pb-[calc(24px+env(safe-area-inset-bottom))] lg:-mx-5 lg:px-5"><Button className="w-full" disabled={busy || !name.trim()}>{busy ? t("saving") : t("createDeal")}</Button></div>
       </form>
     </PhoneSheetContent>
   </PhoneSheet>;

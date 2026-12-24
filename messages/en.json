@@ -740,7 +740,9 @@
       "connectWith": "Connect {provider}",
       "failed": "Connecting did not finish. Try again.",
       "refused": "Connecting is not available right now.",
-      "reconnectWith": "Reconnect {provider}"
+      "reconnectWith": "Reconnect {provider}",
+      "onlyYou": "Only you can use this connection.",
+      "learnMore": "Learn more"
     },
     "upload": {
       "open": "Upload",
@@ -13996,6 +13998,7 @@
     "morePeople": "+{count}",
     "tasksDone": "Tasks done",
     "tasksProgressLong": "{done} of {total} tasks completed · {percent}%",
+    "noTasks": "No tasks yet",
     "viewTeam": "View team",
     "openTab": "Open {tab}",
     "options": "Project options",

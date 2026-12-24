@@ -525,20 +525,25 @@ body { margin: 0; background: var(--background); color: var(--foreground); font-
 [data-form-look] [data-slot="alert"].text-destructive:not(:has(> svg), [data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp])::before { content: ""; grid-column: 1; grid-row: 1; width: 16px; height: 16px; translate: 0 2px; background-color: currentColor;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 8v4M12 16h.01'/%3E%3C/svg%3E") center / contain no-repeat; }
 
+/* One label and one field height in every drawer and dialog: a small grey label over the field, 44px on a computer as on a phone. */
+[data-form-look] [data-slot="field"]:not([data-orientation="horizontal"]) > [data-slot="field-label"]:not(:has(input, button), [data-form-plain], [data-form-plain] *) { font-size: 0.75rem; line-height: 1rem; font-weight: 500; color: var(--muted-foreground); }
+@media (min-width: 1024px) {
+  [data-form-look] :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="hidden"], [type="file"], .sr-only, [data-slot="input-group-control"], [data-slot="command-input"]), select, [data-slot="select-trigger"], [data-date-field]):not([data-form-plain], [data-form-plain] *, table *) { min-height: 2.75rem; }
+}
 /* One close button: the phone sheet's round one, on dialogs, side panels and drawers too. */
 [data-form-look] :is([data-slot="dialog-close"], [data-sheet-dismiss]):has(> svg.lucide-x):not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp]) { isolation: isolate; opacity: 1; background: transparent; border-radius: 9999px; }
-[data-form-look] [data-sheet-dismiss]:has(> svg.lucide-x):not(.absolute) { position: relative; }
+[data-form-look] [data-sheet-dismiss]:has(> svg.lucide-x):not(.absolute, [data-form-plain], [data-form-plain] *) { position: relative; }
 /* A full 44px target, also where the part drew a bare icon (a side panel). */
 [data-form-look] [data-sheet-dismiss]:has(> svg.lucide-x):not([data-form-plain], [data-form-plain] *) { display: flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
-[data-form-look] > [data-sheet-dismiss].absolute:has(> svg.lucide-x) { top: calc(0.5rem + env(safe-area-inset-top)); right: calc(0.5rem + env(safe-area-inset-right)); }
+[data-form-look] > [data-sheet-dismiss].absolute:has(> svg.lucide-x):not([data-form-plain], [data-form-plain] *) { top: calc(0.5rem + env(safe-area-inset-top)); right: calc(0.5rem + env(safe-area-inset-right)); }
 [data-form-look] :is([data-slot="dialog-close"], [data-sheet-dismiss]):has(> svg.lucide-x):not([data-form-plain], [data-form-plain] *, table *, [data-slot="command-input"], [data-input-otp])::before { content: ""; position: absolute; top: 50%; left: 50%; width: 34px; height: 34px; translate: -50% -50%; border-radius: 9999px; background: var(--form-field); z-index: -1; }
-[data-form-look] :is([data-slot="dialog-close"], [data-sheet-dismiss]) > svg.lucide-x { width: 20px; height: 20px; }
+[data-form-look] :is([data-slot="dialog-close"], [data-sheet-dismiss]):not([data-form-plain], [data-form-plain] *, table *) > svg.lucide-x { width: 20px; height: 20px; }
 
 /* Buttons follow the fields' shape; on the phone the main ones are 48px (their widths stay as each screen set them). */
 [data-form-look] [data-button]:is([type="submit"], [data-variant="default"], [data-slot="dialog-close"], [data-form-button], [data-slot="dialog-footer"] *, [data-slot="sheet-footer"] *):not([data-size^="icon"], [data-round], [role="combobox"], [data-variant="link"], [data-variant="ghost"]:not([data-slot="dialog-close"]), [data-form-plain], [data-form-plain] *, table *) { border-radius: 9999px; }
 /* Full-screen dialogs on a phone: the X sits on the title's line. */
 @media (max-width: 1023.98px) {
-  [data-form-look] > [data-slot="dialog-close"].absolute:has(> svg.lucide-x) { top: calc(10px + env(safe-area-inset-top)); }
+  [data-form-look] > [data-slot="dialog-close"].absolute:has(> svg.lucide-x):not([data-form-plain], [data-form-plain] *) { top: calc(10px + env(safe-area-inset-top)); }
 }
 
 /* A long name in a choice ends with "…", never half a letter. */
