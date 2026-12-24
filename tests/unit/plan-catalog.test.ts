@@ -1,5 +1,6 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { socialUploadLimits } from "../../src/lib/social/upload-limits";
 import { GB, MB, exceedsLimit, meterIds, meterState, planAllowsFeature, planCatalog, monthlyShare, planExtras, planIds, planLimit, recommendedPlan, yearlyDiscountPercent } from "../../src/lib/plan-catalog";
 import { planEnforcementEnabled } from "../../src/server/plans";
 
@@ -104,6 +105,17 @@ describe("plan figures on the screens", () => {
       const literals = readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "").match(/(?<![\w.-])\d[\d_]{2,}(?![\w.])/g)?.filter((value) => !["100", "200", "260", "1200", "600"].includes(value)) ?? [];
       expect(literals, file).toEqual([]);
     }
+  });
+});
+
+describe("social upload ceiling", () => {
+  it("is the largest plan's storage, in the app and in the database trigger", () => {
+    const largest = Math.max(...planIds.map((id) => Number(planLimit(id, "storageBytes"))));
+    expect(socialUploadLimits.ministryBytes).toBe(largest);
+    // The last migration that creates the trigger is the one the database runs.
+    const created = readdirSync("drizzle").filter((name) => name.endsWith(".sql")).sort()
+      .flatMap((name) => [...readFileSync(`drizzle/${name}`, "utf8").matchAll(/EXECUTE FUNCTION public\.guard_social_upload_limits\('(\d+)','(\d+)'\)/g)]).at(-1)!;
+    expect([Number(created[1]), Number(created[2])]).toEqual([socialUploadLimits.unfinished, socialUploadLimits.ministryBytes]);
   });
 });
 

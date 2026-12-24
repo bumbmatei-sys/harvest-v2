@@ -2066,6 +2066,13 @@
       "when": 1798064115141,
       "tag": "0348_onboarding",
       "breakpoints": true
+    },
+    {
+      "idx": 349,
+      "version": "7",
+      "when": 1798064200000,
+      "tag": "0349_social_upload_ceiling",
+      "breakpoints": true
     }
   ]
 }

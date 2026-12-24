@@ -8,6 +8,7 @@ import { auditLogs, crmTasks, ministryProfileFields, users, workspaceMembers, wo
 import { withTenant, withUser } from "./tenancy";
 import { AccessError, type Role } from "./permissions";
 import { z } from "zod";
+import { lockSetup } from "./onboarding-resume";
 import type { WishInterval, WishPlan } from "../lib/onboarding-store";
 import { BRAND_THEMES } from "../lib/theme-registry";
 import { audiences, type Audience } from "../lib/audience";
@@ -117,8 +118,8 @@ export async function createWorkspace(db: Database, userId: string, name: string
   start?: { goal: "connect" | "events" | "giving" | "community" | null; setup?: boolean; wish?: WishPlan; wishInterval?: WishInterval }) {
   const chosen = z.enum(audiences).nullable().parse(audience);
   const result = await withUser(db, userId, async (tx) => {
-    // The unfinished answers are locked first, so two "create" requests run one after the other.
-    if (start) await tx.select({ userId: onboardingResume.userId }).from(onboardingResume).where(eq(onboardingResume.userId, userId)).for("update");
+    // Locked first, so two "create" requests (and a late save of the unfinished answers) run one after the other.
+    if (start) await lockSetup(tx, userId);
     try { await refuseSecondOwnedMinistry(tx, userId, message("Errors.oneOwnedMinistryPerAccount")); }
     catch (refusal) {
       if (!start?.setup || !(refusal instanceof AccessError)) throw refusal;

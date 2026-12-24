@@ -4235,18 +4235,28 @@ export const onboardingResume = pgTable("onboarding_resume", {
   audience: text("audience").$type<Audience>(), goal: text("goal").$type<"connect" | "events" | "giving" | "community">(), ministryName: text("ministry_name"),
   step: text("step").$type<"type" | "goal" | "name" | "plan">().notNull(),
   wishPlan: text("wish_plan").$type<"starter" | "pro" | "organization">(), wishInterval: text("wish_interval").$type<"month" | "year">(), updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [
+  check("onboarding_resume_audience", sql`${t.audience} is null or ${t.audience} in ('church', 'ministry_nonprofit', 'evangelist_missionary', 'creator')`),
+  check("onboarding_resume_goal", sql`${t.goal} is null or ${t.goal} in ('connect', 'events', 'giving', 'community')`),
+  check("onboarding_resume_name", sql`${t.ministryName} is null or (length(${t.ministryName}) between 1 and 120 and ${t.ministryName} = btrim(${t.ministryName}) and ${t.ministryName} !~ '[[:cntrl:]]')`),
+  check("onboarding_resume_step", sql`${t.step} in ('type', 'goal', 'name', 'plan')`),
+  check("onboarding_resume_wish_plan", sql`${t.wishPlan} is null or ${t.wishPlan} in ('starter', 'pro', 'organization')`),
+  check("onboarding_resume_wish_interval", sql`${t.wishInterval} is null or ${t.wishInterval} in ('month', 'year')`),
+]);
 /** 0348: "I want Starter", one per ministry, read and written by its current owner only. */
 export const planWishes = pgTable("plan_wishes", {
   tenantId: uuid("tenant_id").primaryKey().references(() => workspaces.tenantId, { onDelete: "cascade" }),
   plan: text("plan").$type<"starter" | "pro" | "organization">().notNull(), createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
   billingInterval: text("billing_interval").$type<"month" | "year">(), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [
+  check("plan_wishes_plan", sql`${t.plan} in ('starter', 'pro', 'organization')`),
+  check("plan_wishes_interval", sql`${t.billingInterval} is null or ${t.billingInterval} in ('month', 'year')`),
+]);
 /** 0348: the goal chosen at the start and whether "First steps" was hidden. Owners and admins only; ministries from before have no row. */
 export const ministryFirstSteps = pgTable("ministry_first_steps", {
   tenantId: uuid("tenant_id").primaryKey().references(() => workspaces.tenantId, { onDelete: "cascade" }),
   goal: text("goal").$type<"connect" | "events" | "giving" | "community">(), hiddenAt: timestamp("hidden_at", { withTimezone: true }),
-});
+}, (t) => [check("ministry_first_steps_goal", sql`${t.goal} is null or ${t.goal} in ('connect', 'events', 'giving', 'community')`)]);
 
 /** "Share this page": one person gets view, comment or edit on one page of a doc, and no access to the rest of it. Same denormalised owner as `doc_shares`, for the same reason. */
 export const docPageShares = pgTable("doc_page_shares", {

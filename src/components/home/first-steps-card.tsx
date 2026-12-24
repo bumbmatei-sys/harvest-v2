@@ -1,11 +1,12 @@
-/* Built from the installed shadcn Card, Progress, Item and DropdownMenu (no kit code); the look follows the founder's first-day drawing. Notes: docs/ui-sources.md. */
+/* Built from the installed shadcn Card, Progress, Item and DropdownMenu and the shared CalmCover (no kit code); the look follows the founder's first-day drawing. Notes: docs/ui-sources.md. */
 "use client";
 import Link from "next/link";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Check, ChevronRight, Circle, Ellipsis, EyeOff } from "lucide-react";
+import { Check, ChevronRight, Ellipsis, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CalmCover } from "@/components/cards/calm-cover";
+import { Card, CardContent } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from "@/components/ui/item";
 import { Progress } from "@/components/ui/progress";
@@ -23,36 +24,38 @@ export function FirstStepsCard({ tenantId, steps }: { tenantId: string; steps: {
     const result = await request(`/api/workspaces/${tenantId}/first-steps`, { method: "PUT", body: { hidden: true } });
     if (!result.ok) { setHidden(false); notify.error(result.error); }
   }
-  return <div className="space-y-3" data-first-steps="">
-    <Card className="shadow-soft"><CardContent className="flex items-center justify-between gap-3">
-      <div className="min-w-0"><p className="font-semibold">{t(`steps.${next.id}.title`)}</p><p className="text-sm text-muted-foreground">{t("next")}</p></div>
-      <Button asChild className="min-h-11 shrink-0 rounded-full px-5"><Link href={next.href} prefetch={false} data-first-step-start="">{t("start")}</Link></Button>
-    </CardContent></Card>
-    <Card className="gap-3 shadow-soft">
-      <CardHeader>
-        <CardTitle><h2 className="text-base font-semibold">{t("title")}</h2></CardTitle>
-        <CardAction className="flex items-center gap-1">
-          <span className="text-sm text-muted-foreground tabular-nums">{t("count", { done, total })}</span>
-          <DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11 rounded-full" aria-label={t("more")}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="end"><DropdownMenuItem className="min-h-11" onSelect={() => void hide()}><EyeOff aria-hidden="true" />{t("hide")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
-        </CardAction>
-      </CardHeader>
-      <CardContent className="space-y-2">
-        <Progress value={(done / total) * 100} aria-label={t("count", { done, total })} />
-        <ItemGroup>
-          <Row done title={t("ministry")} />
-          {steps.map((step) => <Row key={step.id} done={step.done} title={t(`steps.${step.id}.title`)} hint={t(`steps.${step.id}.hint`)} href={step.done ? undefined : step.href} id={step.id} />)}
-        </ItemGroup>
+  return <div className="space-y-3 max-lg:mb-1.5" data-first-steps="">
+    <Card className="gap-0 overflow-hidden p-0 shadow-soft" data-next-step="">
+      {/* The hills fill the picture as drawn: the landscape is anchored at its foot. */}
+      <div className="relative h-[132px] overflow-hidden"><div className="absolute inset-x-0 bottom-0 aspect-[5/3]"><CalmCover seed={tenantId} variant="sea" /></div></div>
+      <CardContent className="flex items-center justify-between gap-3 px-4 py-3.5">
+        <div className="min-w-0"><p className="text-[17px] font-semibold tracking-tight">{t(`steps.${next.id}.title`)}</p><p className="text-sm text-muted-foreground">{t("next")}</p></div>
+        <Button asChild data-round="" className="h-11 shrink-0 rounded-full px-6 text-[15px] font-semibold"><Link href={next.href} prefetch={false} data-first-step-start="">{t("start")}</Link></Button>
       </CardContent>
     </Card>
+    <Card className="gap-0 py-3 shadow-soft"><CardContent className="px-4">
+      <div className="flex min-h-11 items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold tracking-tight">{t("title")}</h2>
+        <div className="flex items-center gap-1">
+          <span className="text-sm text-muted-foreground tabular-nums">{t("count", { done, total })}</span>
+          <DropdownMenu modal={false}><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="-me-2 size-11 rounded-full" aria-label={t("more")}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end"><DropdownMenuItem className="min-h-11" onSelect={() => void hide()}><EyeOff aria-hidden="true" />{t("hide")}</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
+        </div>
+      </div>
+      <Progress value={(done / total) * 100} aria-label={t("count", { done, total })} className="mb-1" />
+      <ItemGroup className="gap-0 divide-y">
+        <Row done title={t("ministry")} />
+        {steps.map((step) => <Row key={step.id} done={step.done} title={t(`steps.${step.id}.title`)} hint={t(`steps.${step.id}.hint`)} href={step.done ? undefined : step.href} id={step.id} />)}
+      </ItemGroup>
+    </CardContent></Card>
   </div>;
 }
 
 function Row({ done, title, hint, href, id }: { done?: boolean; title: string; hint?: string; href?: string; id?: StepId }) {
   const t = useTranslations("FirstSteps");
   const body = <>
-    <ItemMedia>{done ? <span className="grid size-7 place-items-center rounded-full bg-success text-primary-foreground"><Check aria-hidden="true" className="size-4" /><span className="sr-only">{t("done")}</span></span>
-      : <Circle aria-hidden="true" className="size-7 text-muted-foreground" />}</ItemMedia>
+    <ItemMedia>{done ? <span className="grid size-7 place-items-center rounded-full bg-success text-background"><Check aria-hidden="true" className="size-4" /><span className="sr-only">{t("done")}</span></span>
+      : <span aria-hidden="true" className="block size-7 rounded-full border-[1.5px] border-muted-foreground/45" />}</ItemMedia>
     <ItemContent><ItemTitle className={done ? "text-muted-foreground" : undefined}>{title}</ItemTitle>{!done && hint && <ItemDescription>{hint}</ItemDescription>}</ItemContent>
     {href && <ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" />}
   </>;
