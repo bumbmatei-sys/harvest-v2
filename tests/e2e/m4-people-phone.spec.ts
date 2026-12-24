@@ -101,9 +101,9 @@ test("phone People, Organizations, records and Pipelines follow the prototype, l
     await filters.click();
   }
   const panel = page.getByRole("dialog", { name: "Filters", exact: true });
-  await panel.getByRole("option", { name: /^Email\s*Text$/ }).click();
+  await panel.getByRole("option", { name: /^Email$/ }).click();
   await panel.getByLabel("Condition").selectOption("is_not_empty");
-  await panel.getByRole("button", { name: "Apply filter", exact: true }).click();
+  await panel.getByRole("button", { name: "Show results", exact: true }).click();
   await expect(page).toHaveURL(/f=/);
   if (unifiedNavOn) await expect(main.locator("[data-list-filter]")).toHaveAttribute("data-active", "true");
   else {

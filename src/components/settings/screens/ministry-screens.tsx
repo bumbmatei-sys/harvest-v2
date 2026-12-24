@@ -271,7 +271,7 @@ export function MinistryLocationsScreen({ ministry, item, onOpen, onLeave }: { m
   useEffect(() => { const timer = setTimeout(() => setSettled(typed), 900); return () => clearTimeout(timer); }, [typed]);
   if (page.state.status === "loading") return <Loading />;
   if (page.state.status === "error") return <Problem reload={page.reload} />;
-  const { draft, conflict } = page.state, locations = draft.locations, church = ministry.audience === "church";
+  const { draft, conflict } = page.state, locations = draft.locations;
   const setLocations = (next: LocationDraft[]) => page.edit((d: MinistryPageDraft) => ({ ...d, locations: next }), true);
   const current = item ? locations.find((l) => l.key === item) : undefined;
   if (item && !current) return <p className="st-note" role="status">{t("notFound")}</p>;
@@ -305,7 +305,6 @@ export function MinistryLocationsScreen({ ministry, item, onOpen, onLeave }: { m
   const rows = locations.map((l) => ({ id: l.key, kind: "open" as const, icon: MapPin, label: l.name || t("unnamed"), detail: [l.city, l.country].filter(Boolean).join(", ") || undefined, value: l.primary ? t("primary") : undefined, onSelect: () => onOpen(`ministry/locations/${l.key}`) }));
   return <div className="max-w-xl" data-settings-screen="ministry/locations">
     {conflict && <Problem reload={page.reload} conflict />}
-    <p className="st-intro">{t(church ? "introChurch" : "intro")}</p>
     {rows.length > 0 ? <SettingsList groups={[{ id: "locations", label: t("title"), rows }]} />
       : <div className="st-card st-group"><div className="st-empty"><span className="st-tile"><MapPin aria-hidden="true" className="size-[22px]" /></span><h3>{t("emptyTitle")}</h3><p>{t("emptyDescription")}</p></div></div>}
     <div className="st-stack"><button type="button" className="st-button" disabled={locations.length >= ministryPageLimits.locations}
@@ -378,7 +377,6 @@ export function MinistryPublicScreen({ ministry, onOpen }: { ministry: MinistryS
     onCheckedChange: (on: boolean) => page.setText(field, { visibility: on ? "public" : "staff" }, true) });
   return <div className="max-w-xl" data-settings-screen="ministry/public">
     {conflict && <Problem reload={page.reload} conflict />}
-    <p className="st-intro">{t("publicIntro")}</p>
     {/* Churches publish on their church profile screen; every other kind of ministry publishes here. */}
     {ministry.audience !== "church" && <PublishProfileRow published={draft.published} label={t("publishProfile")} detail={t("publishProfileDetail")}
       onChange={(on) => page.edit((d: MinistryPageDraft) => ({ ...d, published: on, text: { ...d.text, name: { ...d.text.name, visibility: "public" } } }), true)} />}
@@ -419,7 +417,6 @@ export function MinistrySocialScreen({ ministry }: { ministry: MinistryShell }) 
   const { draft, conflict } = page.state;
   return <div className="max-w-xl" data-settings-screen="ministry/social">
     {conflict && <Problem reload={page.reload} conflict />}
-    <p className="st-intro">{t("social.intro")}</p>
     <SocialLinkRows items={draft.socialLinks.items} onChange={(items) => page.edit((d: MinistryPageDraft) => ({ ...d, socialLinks: { ...d.socialLinks, items } }))} onBlur={page.flush} />
     <SettingsList groups={[{ id: "visibility", label: t("social.visibility"), rows: [{ id: "show", kind: "switch", plain: true, icon: Eye, label: t("social.show"), disabled: draft.socialLinks.items.length === 0, checked: draft.socialLinks.visibility === "public",
       onCheckedChange: (on) => { page.edit((d: MinistryPageDraft) => ({ ...d, socialLinks: { ...d.socialLinks, visibility: on ? "public" : "staff" } }), true); } }] }]} />

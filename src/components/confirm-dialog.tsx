@@ -46,7 +46,8 @@ export function ConfirmDialog({ trigger, open, onOpenChange, tone = "destructive
     if (outcome.ok) apply(false); else setError(outcome.message);
   }
   const blocked = busy ? { "aria-disabled": true as const } : {};
-  const blockedClass = "aria-disabled:pointer-events-none aria-disabled:opacity-50";
+  // Round like every other button of a window (the form look).
+  const blockedClass = "rounded-full aria-disabled:pointer-events-none aria-disabled:opacity-50";
   return <AlertDialog open={isOpen} onOpenChange={(next) => { if (!busy || next) apply(next); }}>
     {trigger && <AlertDialogTrigger asChild>{trigger}</AlertDialogTrigger>}
     <AlertDialogContent data-tone={tone} aria-busy={busy || undefined} {...(description ? {} : { "aria-describedby": undefined })}
@@ -57,7 +58,7 @@ export function ConfirmDialog({ trigger, open, onOpenChange, tone = "destructive
       <span role="status" className="sr-only">{busy ? (busyLabel ?? confirmLabel) : ""}</span>
       <AlertDialogFooter className={otherLabel ? "flex-col sm:flex-col" : undefined}>
         {/* With a second way out: the safe choices first, the destructive one last. */}
-        {otherLabel && <Button type="button" variant="secondary" className="min-h-11" disabled={busy} onClick={onOther}>{otherLabel}</Button>}
+        {otherLabel && <Button type="button" variant="secondary" className="min-h-11 rounded-full" disabled={busy} onClick={onOther}>{otherLabel}</Button>}
         <AlertDialogCancel size="responsive" variant={keepFirst ? "default" : "outline"} className={blockedClass} {...blocked}>{cancelLabel}</AlertDialogCancel>
         <AlertDialogAction size="responsive" variant={tone === "destructive" ? "destructive" : keepFirst ? "outline" : "default"} className={blockedClass} {...blocked} onClick={(event) => void confirm(event)}>
           {busy && <Spinner decorative />}{busy ? (busyLabel ?? confirmLabel) : confirmLabel}</AlertDialogAction>

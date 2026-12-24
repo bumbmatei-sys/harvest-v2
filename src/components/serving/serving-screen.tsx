@@ -76,7 +76,7 @@ export function ServingScreen({ shifts, intro }: { shifts: Shift[]; /** What wai
   const tile = phoneAppPresentation("serving");
   // The Home's foldable group (chevron and divider); an empty list says why inside it, so search, chips and heading stay on screen.
   const list = (id: "coming" | "past", title: string, rows: (Shift)[]) => <HomeGroup id={`serving-${id}`} title={title} open={!folded[id]} onOpenChange={(open) => setFolded((now) => ({ ...now, [id]: !open }))}>
-    {rows.length === 0 ? <EmptyState icon={HandHeart} className="[&_[data-slot=empty-icon]]:max-lg:bg-[var(--hv-tile-rose)]" title={t(shifts.length === 0 ? "empty" : "emptyFiltered")} /> : <ul aria-label={title} className="flex flex-col divide-y divide-[var(--hv-line)]">{rows.map((shift) => { const key = shift.id, status = shift.status; return <ChatListRow key={key} active={null} onSelect={() => { setError(""); setPicked(shift); setOpenId(key); }}
+    {rows.length === 0 ? <EmptyState icon={HandHeart} tile className="[&_[data-slot=empty-icon]]:bg-[var(--hv-tile-rose)]!" title={t(shifts.length === 0 ? "empty" : "emptyFiltered")} /> : <ul aria-label={title} className="flex flex-col divide-y divide-[var(--hv-line)]">{rows.map((shift) => { const key = shift.id, status = shift.status; return <ChatListRow key={key} active={null} onSelect={() => { setError(""); setPicked(shift); setOpenId(key); }}
       className="pe-0" buttonClassName="min-h-14 items-center gap-3 px-0 py-2" nameClassName="text-sm font-medium" buttonProps={{ "data-testid": "serving-row", "data-status": status }}
       avatar={<AppTile app={tile} />} name={shift.roleName}
       preview={<span className="text-muted-foreground min-w-0 flex-1 truncate text-xs">{when(shift)}</span>}

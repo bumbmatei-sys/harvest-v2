@@ -18,7 +18,7 @@ export function ResponsivePanel({ open, onOpenChange, title, name, footer, child
   const desktop = held ?? live;
   const content = <><div className="min-h-0 flex-1 overflow-y-auto pb-2">{children}</div>{footer && <div className="shrink-0 border-t pt-3">{footer}</div>}</>;
   return desktop ? <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent className="flex max-h-[90dvh] flex-col sm:max-w-md" aria-describedby={undefined} {...{ [name]: "" }}><DialogTitle>{title}</DialogTitle>{content}</DialogContent>
+    <DialogContent className="flex max-h-[90dvh] flex-col sm:max-w-md" aria-describedby={undefined} {...{ [name]: "" }}><DialogTitle className="px-11 text-center">{title}</DialogTitle>{content}</DialogContent>
   </Dialog> : <PhoneSheet open={open} onOpenChange={onOpenChange}>
     <PhoneSheetContent busy={busy} title={title} closeLabel={shell("phoneBack")} className="mx-auto max-h-[90dvh] max-w-md" {...{ [name]: "" }}>{content}</PhoneSheetContent>
   </PhoneSheet>;

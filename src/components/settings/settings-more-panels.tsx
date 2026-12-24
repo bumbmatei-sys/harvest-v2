@@ -107,11 +107,11 @@ export function ModulesPanel({ shell, screen, onOpen }: { shell: SettingsShell; 
       if (target === "inbox" && can(shell.role ?? "", "social:inbox") && shell.features.includes("social")) return { ...base, kind: "link", href: `/workspaces/${tenant}/social/inbox?view=settings` };
       return { id: `soon-${id}`, kind: "value", icon: open.icon, label: base.label, value: t("comingSoon") };
     };
-    return <div className="max-w-xl" data-settings-screen={`modules/${open.id}`}><p className="st-intro">{t("panels.moduleIntro", { module: t(`screens.modules/${open.id as "crm"}`) })}</p>
+    return <div className="max-w-xl" data-settings-screen={`modules/${open.id}`}>
       <SettingsList groups={[rows("links", open.rows.map(row), t("panels.modulePreferences", { module: t(`screens.modules/${open.id as "crm"}`) })), ...(open.more ? [rows(open.more[0], open.more[1].map(row), t(`panels.moduleGroups.${open.more[0] as "more"}`))] : [])]} /></div>;
   }
   const list: SettingsListRow[] = settingsModules.map((module) => ({ id: module.id, kind: "open", icon: module.icon, label: t(`screens.modules/${module.id as "crm"}`), value: t("panels.moduleOptions", { count: module.rows.length }), chevron: true, onSelect: () => onOpen(`modules/${module.id}`) }));
-  return <div className="max-w-xl" data-settings-screen="applications"><p className="st-intro">{t("panels.applicationsIntro")}</p><SettingsList groups={[rows("tools", list, t("panels.ministryTools"))]} /></div>;
+  return <div className="max-w-xl" data-settings-screen="applications"><SettingsList groups={[rows("tools", list, t("panels.ministryTools"))]} /></div>;
 }
 
 /**

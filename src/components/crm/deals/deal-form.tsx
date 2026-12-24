@@ -6,16 +6,15 @@ import { Building2, Plus, UserRound, X } from "lucide-react";
 import { AMOUNT } from "@/lib/crm-deals";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { DatePicker } from "@/components/date-field";
+import { PhoneSheet, PhoneSheetContent, PhoneSheetTrigger } from "@/components/phone-nav/phone-sheet";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { RecordPicker, type PickerItem } from "../record-picker";
 import { useOrganizationsOn } from "@/components/crm/people-features";
 import { useCrmRequest } from "../request";
-import { phoneFormDialog } from "@/lib/phone-form";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
-import { cn } from "@/lib/utils";
 
 type Relation = { id: string; label: string } | null;
 
@@ -25,6 +24,7 @@ export function DealForm({ tenantId, pipelineId, stages, members, company = null
   company?: Relation; person?: Relation; variant?: "default" | "outline";
   /** On the phone Pipelines page, a round add button (prototype) replaces the text button. */ phoneTrigger?: boolean;
 }) {
+  const drawer = useTranslations("ComponentsPhoneDrawer");
   const t = useTranslations("Deals");
   const router = useRouter();
   const crmRequest = useCrmRequest();
@@ -49,8 +49,8 @@ export function DealForm({ tenantId, pipelineId, stages, members, company = null
   }
   const picker = (kind: "company" | "person", value: Relation, set: (value: Relation) => void) => kind === "company" && !organizations
     // With Organizations off the form offers none: one already set (opened from its page) is shown, read-only.
-    ? value && <div className="flex min-h-9 items-center gap-2 rounded-md border px-2 max-lg:min-h-11"><Building2 className="size-4 text-muted-foreground" aria-hidden="true" /><span className="min-w-0 flex-1 truncate text-sm">{value.label}</span></div>
-    : <div className="flex min-h-9 items-center gap-2 rounded-md border px-2 max-lg:min-h-11">
+    ? value && <div data-form-row="" className="flex min-h-9 items-center gap-2 rounded-md border px-2 max-lg:min-h-11"><Building2 className="size-4 text-muted-foreground" aria-hidden="true" /><span className="min-w-0 flex-1 truncate text-sm">{value.label}</span></div>
+    : <div data-form-row="" className="flex min-h-9 items-center gap-2 rounded-md border px-2 max-lg:min-h-11">
     {kind === "company" ? <Building2 className="size-4 text-muted-foreground" aria-hidden="true" /> : <UserRound className="size-4 text-muted-foreground" aria-hidden="true" />}
     <span className={value ? "min-w-0 flex-1 truncate text-sm" : "min-w-0 flex-1 truncate text-sm text-muted-foreground"}>{value?.label ?? (kind === "company" ? t("noCompany") : t("noPerson"))}</span>
     <RecordPicker endpoint={`/api/workspaces/${tenantId}/${kind === "company" ? "companies" : "contacts"}`} toItem={(row) => ({ id: String(row.id), label: String(row.name) })} exclude={value ? [value.id] : []}
@@ -59,11 +59,10 @@ export function DealForm({ tenantId, pipelineId, stages, members, company = null
       onSelect={(item: PickerItem) => { set({ id: item.id, label: item.label }); }} />
     {value && <Button type="button" size="icon-sm" variant="ghost" className="max-lg:size-11" aria-label={kind === "company" ? t("clearCompany") : t("clearPerson")} onClick={() => set(null)}><X aria-hidden="true" /></Button>}
   </div>;
-  return <Dialog open={open} onOpenChange={(value) => { if (!busy) reset(value); }}>
-    <DialogTrigger asChild><Button size="responsive" variant={variant} className={phoneTrigger ? "phone-list:hidden" : undefined}><Plus aria-hidden="true" />{t("newDeal")}</Button></DialogTrigger>
-    {phoneTrigger && <DialogTrigger asChild><PhoneRoundButton label={t("newDeal")} data-list-add className="hidden phone-list:inline-flex"><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></DialogTrigger>}
-    <DialogContent data-phone-form className={cn("max-h-[90dvh] overflow-y-auto rounded-xl sm:max-w-[480px]", phoneFormDialog)}>
-      <DialogHeader><DialogTitle>{t("newDeal")}</DialogTitle><DialogDescription>{t("newDealDescription")}</DialogDescription></DialogHeader>
+  return <PhoneSheet open={open} onOpenChange={(value) => { if (!busy) reset(value); }}>
+    <PhoneSheetTrigger asChild><Button size="responsive" variant={variant} className={phoneTrigger ? "phone-list:hidden" : undefined}><Plus aria-hidden="true" />{t("newDeal")}</Button></PhoneSheetTrigger>
+    {phoneTrigger && <PhoneSheetTrigger asChild><PhoneRoundButton label={t("newDeal")} data-list-add className="hidden phone-list:inline-flex"><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></PhoneSheetTrigger>}
+    <PhoneSheetContent fit busy={busy} title={t("newDeal")} closeLabel={drawer("close")} className="overflow-y-auto" data-phone-form="">
       <form onSubmit={submit} className="space-y-4">
         {error && <Alert variant="destructive"><AlertDescription>{error}</AlertDescription></Alert>}
         <Field className="gap-2"><FieldLabel htmlFor="deal-name">{t("dealName")}</FieldLabel><Input id="deal-name" name="name" required maxLength={200} autoFocus /></Field>
@@ -71,7 +70,7 @@ export function DealForm({ tenantId, pipelineId, stages, members, company = null
           {stages && stages.length > 0 && <Field className="gap-2"><FieldLabel htmlFor="deal-stage">{t("stage")}</FieldLabel>
             <NativeSelect id="deal-stage" name="stage" className="w-full">{stages.map((stage) => <NativeSelectOption key={stage.id} value={stage.id}>{stage.name}</NativeSelectOption>)}</NativeSelect></Field>}
           <Field className="gap-2"><FieldLabel htmlFor="deal-amount">{t("amountUsd")}</FieldLabel><Input id="deal-amount" name="amount" inputMode="decimal" maxLength={15} placeholder={t("amountPlaceholder")} /></Field>
-          <Field className="gap-2"><FieldLabel htmlFor="deal-close">{t("expectedClose")}</FieldLabel><Input id="deal-close" name="close" type="date" /></Field>
+          <Field className="gap-2"><FieldLabel htmlFor="deal-close">{t("expectedClose")}</FieldLabel><DatePicker id="deal-close" name="close" /></Field>
           <Field className="gap-2"><FieldLabel htmlFor="deal-owner">{t("owner")}</FieldLabel>
             <NativeSelect id="deal-owner" name="owner" className="w-full"><NativeSelectOption value="">{t("noOwner")}</NativeSelectOption>{members.map((member) => <NativeSelectOption key={member.id} value={member.id}>{member.name}</NativeSelectOption>)}</NativeSelect></Field>
         </div>
@@ -79,8 +78,8 @@ export function DealForm({ tenantId, pipelineId, stages, members, company = null
           {picker("company", companyValue, setCompany)}{picker("person", personValue, setPerson)}
           <p className="text-xs text-muted-foreground">{t("linkedToHelp")}</p>
         </fieldset>
-        <DialogFooter><DialogClose asChild><Button type="button" variant="ghost" disabled={busy}>{t("cancel")}</Button></DialogClose><Button disabled={busy}>{busy ? t("saving") : t("createDeal")}</Button></DialogFooter>
+        <div><Button className="w-full" disabled={busy}>{busy ? t("saving") : t("createDeal")}</Button></div>
       </form>
-    </DialogContent>
-  </Dialog>;
+    </PhoneSheetContent>
+  </PhoneSheet>;
 }
