@@ -163,7 +163,7 @@ function SettingsDialog({ editing, kindLabel, onClose, onSubmit }: { editing: Ed
               {stageColors.map((color) => <Label key={color} className="flex items-center gap-1.5 text-xs font-normal"><RadioGroupItem value={color} /><StageDot color={color} />{t(`stageColors.${color}`)}</Label>)}
             </RadioGroup></fieldset>
         </>}
-        <div><Button className="w-full max-lg:min-h-11" disabled={busy}>{busy ? t("saving") : t("save")}</Button></div>
+        <div><Button className="w-full max-lg:min-h-11" disabled={busy || !values.name.trim()}>{busy ? t("saving") : t("save")}</Button></div>
       </form>
     </PhoneSheetContent>
   </PhoneSheet>;
