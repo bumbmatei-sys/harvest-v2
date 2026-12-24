@@ -24,11 +24,12 @@ const remembered = new Map<string, { box: Box; at: number }>()
 export function GlassSelection({ className, target, items = chosen, as: Tag = "span", remember }: { className?: string; target?: string; items?: string; /** `li` inside a list. */ as?: "span" | "li"; /** Glide on from where the last row of this name had it (the phone dock). */ remember?: string }) {
   const glass = useGlass()
   const node = React.useRef<HTMLElement | null>(null)
+  const arrived = React.useRef<{ box: Box; at: number } | null | undefined>(undefined)
   const [box, setBox] = React.useState<Box | null>(null)
   React.useEffect(() => {
     const own = node.current, row = own?.parentElement
     if (!glass || !own || !row) return
-    let frame = 0, first = true
+    let frame = 0, glide = 0
     // The tapped link while its page loads, and what was chosen when it was tapped.
     let pending: { item: HTMLElement; was: Element | null } | null = null, timer = 0, dialogs: MutationObserver | null = null
     const settle = () => {
@@ -52,11 +53,17 @@ export function GlassSelection({ className, target, items = chosen, as: Tag = "s
       const next = { x: left + inset(pill.left), y: top + inset(pill.top), width: part.offsetWidth - inset(pill.left) - inset(pill.right),
         height: part.offsetHeight - inset(pill.top) - inset(pill.bottom), radius: drawn ? pill.borderRadius : getComputedStyle(part).borderRadius }
       row.setAttribute("data-glass-on", "")
-      const before = remember ? remembered.get(remember) : undefined
+      // Read once for this row, and kept until the glide has happened: a second run of the effect (strict mode) must not read its own answer.
+      if (arrived.current === undefined) arrived.current = (remember && remembered.get(remember)) || null
       if (remember) remembered.set(remember, { box: { ...next, moved: false }, at: performance.now() })
       // A row just mounted starts where the last one left the selection, then glides.
-      if (first && before && performance.now() - before.at < 60_000) { first = false; setBox(before.box); cancelAnimationFrame(frame); frame = requestAnimationFrame(measure); return }
-      first = false
+      const before = arrived.current
+      if (before && performance.now() - before.at < 60_000) {
+        setBox(before.box)
+        // Two frames, so the start is painted; its own handles, so a size change meanwhile does not put the glide off.
+        if (!glide) glide = requestAnimationFrame(() => { glide = requestAnimationFrame(() => { glide = 0; arrived.current = null; measure() }) })
+        return
+      }
       setBox((was) => (was && was.x === next.x && was.y === next.y && was.width === next.width && was.height === next.height ? was : { ...next, moved: Boolean(was) }))
     }
     const later = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(measure) }
@@ -83,7 +90,7 @@ export function GlassSelection({ className, target, items = chosen, as: Tag = "s
     const sizes = new ResizeObserver(later)
     sizes.observe(row)
     for (const child of row.children) if (child !== own) sizes.observe(child)
-    return () => { cancelAnimationFrame(frame); settle(); row.removeEventListener("click", tapped); changes.disconnect(); sizes.disconnect(); row.removeAttribute("data-glass-on") }
+    return () => { cancelAnimationFrame(frame); cancelAnimationFrame(glide); settle(); row.removeEventListener("click", tapped); changes.disconnect(); sizes.disconnect(); row.removeAttribute("data-glass-on") }
   }, [glass, items, target, remember])
   const Surface = glass?.GlassSurface
   const keep = (element: HTMLElement | null) => { node.current = element }

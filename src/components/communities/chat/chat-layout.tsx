@@ -268,7 +268,7 @@ export function ChatLayout({ slug, me, access, initial, initialChannel, members,
       {adminError && !sheet && <Alert role="alert" variant="destructive" className="mx-4 mb-2 w-auto"><AlertDescription>{adminError}</AlertDescription></Alert>}
       <PhoneChannels channels={ordered} previews={previews} onSelect={select} onMarkAllRead={() => void markAllRead()} manage={manage} />
       <div className="flex min-h-0 flex-1 flex-col max-lg:hidden">{ordered.length || manage ? list : <p className="px-4 pt-4 text-sm text-muted-foreground">{t("noChannels")}</p>}</div>
-      {manage && <DockCreate label={t("newChannel")} disabled={manage.busy || !manage.canCreate} onClick={manage.onNew} data-chat-new=""><Plus aria-hidden="true" /></DockCreate>}
+      {manage && !thread && <DockCreate label={t("newChannel")} disabled={manage.busy || !manage.canCreate} onClick={manage.onNew} data-chat-new=""><Plus aria-hidden="true" /></DockCreate>}
     </section>
     <section className={cn("min-h-0 min-w-0 flex-1 flex-col lg:flex", thread ? "flex" : "hidden")} data-cp-room="">
       {channel && <ChatHeader channel={channel} onBack={backToChannels} backHidden="lg:hidden" onInfo={() => setInfoOpen(true)} headingRef={paneHeading} nameRef={nameButton}

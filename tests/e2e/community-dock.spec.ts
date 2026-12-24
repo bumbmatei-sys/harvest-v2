@@ -11,6 +11,8 @@ const headers = { origin };
 
 const box = async (page: Page) => (await page.locator("[data-app-dock-panel]").boundingBox())!;
 async function themed(page: Page, name: string) {
+  // The blue mark is drawn by a part that arrives after the page.
+  await expect(page.locator("[data-app-dock-panel] [data-glass-selection]")).toBeVisible();
   for (const scheme of ["light", "dark"] as const) {
     await page.emulateMedia({ colorScheme: scheme });
     await page.evaluate((mode) => { document.documentElement.dataset.theme = mode; document.documentElement.classList.toggle("dark", mode === "dark"); }, scheme);
@@ -101,6 +103,10 @@ test("the community bar is the main dock, with create beside it, and changes int
     await page.goto(`/communities/${slug}/chat`);
     await expect(page.locator("[data-chat-new]")).toBeVisible();
     await themed(page, "chat-host");
+    // An open channel has no create button, so the pill takes the full width again.
+    await page.getByRole("button", { name: /General/ }).filter({ visible: true }).first().click();
+    await expect(page.locator("[data-dock-create]")).toHaveCount(0);
+    await expect.poll(async () => Math.round((await box(page)).width)).toBe(Math.round(home.width));
 
     // Every section of the rail has a way in from the community's menu, in the founder's order, Moderation last.
     await page.goto(`/communities/${slug}/home`);
