@@ -388,7 +388,7 @@ export async function deleteBioMessage(db: Database, user: string, workspace: st
 }
 
 /** What the owner may pick from: this ministry's communities and its currently published sign-up forms. */
-export type BioChoices = { communities: { id: string; name: string; status: string }[]; signups: { slug: string; title: string }[]; giving?: GivingPublicMethod[]; /** A published fundraiser has its own public page. */ givePage?: boolean; /** Visitors can follow ministries. */ follows?: boolean; /** Public pages offer Report. */ reports?: boolean; /** This person may add ways to give. */ canAddGiving?: boolean;
+export type BioChoices = { communities: { id: string; name: string; status: string }[]; signups: { slug: string; title: string }[]; giving?: GivingPublicMethod[]; /** A published fundraiser has its own public page. */ givePage?: boolean; /** Visitors can follow ministries. */ follows?: boolean; /** This person may add ways to give. */ canAddGiving?: boolean;
   /** 0134: the ministry's products and courses (any state; only published, not hidden ones reach visitors) and its live hosted forms other than sign-ups. */
   catalog?: { id: string; kind: "course" | "download"; slug: string; title: string; summary: string; state: string; visibility: string }[]; forms?: { slug: string; title: string }[];
   /** Forms never published yet, which the builder can put on the page; whether this person may make forms, and whether a form can go live here. */
@@ -433,7 +433,7 @@ export async function bioChoices(db: Database, user: string, workspace: string):
     // As on the live page: a published fundraiser with its own public page brings the Give button.
     const givePage = givePageEnabled() && (await tx.execute(sql`select 1 from fundraising_pages f join fundraising_campaigns c on c.tenant_id = f.tenant_id and c.id = f.fundraising_id
       where f.tenant_id = ${tenantId} and c.status = 'published' limit 1`)).rows.length > 0;
-    return { communities: list, signups: rows, giving, canAddGiving: waysToGiveEnabled() && can(role, "giving:manage"), givePage, follows: churchDirectoryListingEnabled(), reports: waysToGiveEnabled(), catalog, forms, draftForms, canCreateForms: can(role, "crm:forms_manage"), formsCanPublish: syntheticCrmFormsKey() !== null, draftSignups, lists, canCreateSignups, goneForms };
+    return { communities: list, signups: rows, giving, canAddGiving: waysToGiveEnabled() && can(role, "giving:manage"), givePage, follows: churchDirectoryListingEnabled(), catalog, forms, draftForms, canCreateForms: can(role, "crm:forms_manage"), formsCanPublish: syntheticCrmFormsKey() !== null, draftSignups, lists, canCreateSignups, goneForms };
   });
 }
 

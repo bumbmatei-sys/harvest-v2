@@ -49,7 +49,7 @@ function runs(blocks: BioViewBlock[], feature?: string) {
  * one row of icons, main action), then the owner's tabs (swipeable on a phone, `SwipeTabs`) or a single page. Built from Harvest components and Tailwind; it sizes by its own container so the phone-framed preview and a real phone
  * stack the same way. `preview` makes every control inert (no navigation, no counting, no form posts) and takes the images from the editor.
  */
-export function BioPageView({ view, handle, preview = false, photoUrl = null, coverUrl = null, galleryUrls, shareUrl = "", follow, givePage = false, reports = false }: { view: BioView; handle: string; preview?: boolean; shareUrl?: string; photoUrl?: string | null; coverUrl?: string | null; /** The server's Follow button, on the live page. */ follow?: React.ReactNode; /** The ministry has a published give page. */ givePage?: boolean; /** Reports are accepted here (the server's switch), so the footer offers one. */ reports?: boolean;
+export function BioPageView({ view, handle, preview = false, photoUrl = null, coverUrl = null, galleryUrls, shareUrl = "", follow, givePage = false }: { view: BioView; handle: string; preview?: boolean; shareUrl?: string; photoUrl?: string | null; coverUrl?: string | null; /** The server's Follow button, on the live page. */ follow?: React.ReactNode; /** The ministry has a published give page. */ givePage?: boolean;
   /** The editor's signed previews of gallery pictures, by id (the public page uses its own redirect). */
   galleryUrls?: Record<string, string | null> }) {
   const report = useTranslations("WaysToGive.report");
@@ -166,8 +166,8 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
         </Body>
       </div>
       <footer className="mx-auto flex min-h-11 w-full max-w-[760px] flex-wrap items-center justify-between gap-x-4 px-5 pb-6 text-[13px] text-muted-foreground" data-bio-footer="">
-        <span>{t("madeWith")}</span>{reports && <>
-        {preview ? <span className="inline-flex min-h-11 items-center">{report("button")}</span> : <ReportGiving plain url={`/@${encodeURIComponent(handle)}/report`} />}</>}
+        <span>{t("madeWith")}</span>
+        {preview ? <span className="inline-flex min-h-11 items-center">{report("button")}</span> : <ReportGiving plain url={`/@${encodeURIComponent(handle)}/report`} />}
       </footer>
     </div>
   </div>;

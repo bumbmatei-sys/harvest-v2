@@ -17940,7 +17940,8 @@
   "PublicGive": {
     "title": "Give",
     "givingTo": "Giving to",
-    "noWays": "This ministry has not added ways to give yet."
+    "noWays": "This ministry has not added ways to give yet.",
+    "share": "Share"
   },
   "Money": {
     "title": {
