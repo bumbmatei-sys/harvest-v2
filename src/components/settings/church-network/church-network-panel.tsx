@@ -62,7 +62,6 @@ export function ChurchNetworkPanel({ tenantId }: { tenantId: string }) {
   }[pending.action];
 
   return <div data-church-network-panel="">
-    <p className="st-intro">{t("intro")}</p>
     {links.length === 0 && <div className="st-card st-group"><div className="st-empty"><span className="st-tile"><Network aria-hidden="true" className="size-[22px]" /></span><h3>{t("empty")}</h3></div></div>}
     <ChurchLinkList id="church-requests-in" heading={t("groups.incoming")} links={grouped.incoming} roleOf={roleOf} onAction={(action, link) => setPending({ action, link })} />
     {grouped.parentLinks.length > 0 && <section aria-labelledby="church-outreach" className="st-group" data-church-outreach-cards="">
