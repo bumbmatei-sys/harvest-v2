@@ -59,7 +59,7 @@ export async function CoursePage({ slug, landing, lessons, hasCover, price, more
     ...(videos && videos < lessons.length ? [t("checkVideosTexts")] : videos ? [t("checkVideos")] : lessons.length ? [t("checkTexts")] : []),
     t("checkNotes"), t("checkDevices"),
   ];
-  // The ministry's own page, where it has a public one; with or without a teacher.
+  // The ministry's own page. The server fills `author` only with the chosen author's own yes; until then the ministry's name is plain words.
   const ministryHref = landing.author ? `/creators/${landing.author.tenantId}` : null;
   const intro = landing.subtitle || landing.summary;
   const about = landing.about;

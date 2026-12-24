@@ -59,8 +59,11 @@ test("a course page: facts, lessons without ids, teacher, one free action; a pri
     await expect(anon.getByText("Not ready yet")).toHaveCount(0);
     await expect(anon.locator("[data-course-teacher]")).toContainText("Anna Meyer");
     await expect(anon.getByRole("link", { name: "Start for free" })).toBeVisible();
+    // The ministry's name links to its public page (an author said yes and is chosen); its id stands nowhere else in the page.
+    const ministryPage = `/creators/${tenantId}`;
+    await expect(anon.locator(`a[href="${ministryPage}"]`).filter({ visible: true })).toHaveCount(1);
     const html = await anon.content();
-    expect(html).not.toContain(tenantId);
+    expect(html.replaceAll(ministryPage, "")).not.toContain(tenantId);
     if (width === 390) {
       await expect(anon.locator("[data-course-facts] li")).toHaveText(["3lessons", "23 minin total"]);
       // The last section scrolls clear of the docked button, and no photo means the calm landscape.
