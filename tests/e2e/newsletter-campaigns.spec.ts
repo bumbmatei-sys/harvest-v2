@@ -39,8 +39,12 @@ async function options(page: Page, type: string, name: string) {
 }
 /** Opens the reader view, checks it, and closes it again. */
 async function asReader(page: Page, check: () => Promise<void>) {
-  await page.getByRole("button", { name: "More options", exact: true }).click();
-  await page.getByRole("menuitem", { name: "See it as Ana" }).click();
+  // The editor may still be bringing the changed part into view, which carries the open menu out of it: open it again until its row can be pressed.
+  const seeIt = page.getByRole("menuitem", { name: "See it as Ana" });
+  await expect(async () => {
+    if (!(await seeIt.isVisible())) await page.getByRole("button", { name: "More options", exact: true }).click({ timeout: 5_000 });
+    try { await seeIt.click({ timeout: 3_000 }); } catch (error) { await page.keyboard.press("Escape"); throw error; }
+  }).toPass({ timeout: 30_000 });
   await check();
   await page.keyboard.press("Escape");
 }
@@ -108,7 +112,11 @@ test("campaigns: templates, block editor, brand kit, preview, test send and the 
   expect((await order(page)).indexOf("columns")).toBeLessThan((await order(page)).indexOf("quote"));
   await part(page, "quote").click({ position: { x: 4, y: 4 } });
   await page.getByRole("button", { name: "Drag Quote or scripture" }).focus();
-  await page.keyboard.press("Space"); await page.waitForTimeout(250); await page.keyboard.press("ArrowUp"); await page.waitForTimeout(250); await page.keyboard.press("Space");
+  // With the place above partly out of view the first arrow only scrolls it in, so the arrow is pressed until the part stands over the one above.
+  const above = (await part(page, "columns").getAttribute("data-block"))!;
+  await page.keyboard.press("Space"); await page.waitForTimeout(250);
+  await expect(async () => { await page.keyboard.press("ArrowUp"); await expect(page.locator('[id^="DndLiveRegion"]').filter({ hasText: `over droppable area ${above}` })).toHaveCount(1, { timeout: 1_500 }); }).toPass({ timeout: 20_000 });
+  await page.keyboard.press("Space");
   await expect.poll(async () => (await order(page)).indexOf("quote") < (await order(page)).indexOf("columns")).toBe(true);
 
   // Edit: the subject in its drawer, the hero heading where it stands (the reader view follows), a secure link, and a text part.

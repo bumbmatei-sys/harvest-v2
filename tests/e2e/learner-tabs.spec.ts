@@ -130,7 +130,7 @@ test("lesson views, the About tab, Scripture and Outline in the editor, and the 
     }],
     ["landing-signed-in", learner, `/courses/${slug}`, async () => { await expect(learner.locator(learner.viewportSize()!.width < 1024 ? "[data-catalog-phone]" : "[data-slot=catalog-landing]")).toBeVisible(); }],
     ["my-learning", learner, "/account/learning", async () => { await expect(learner.locator("[data-slot=my-courses]:visible, [data-learning-phone]:visible").first()).toBeVisible(); }],
-    ["my-notes", learner, "/account/notes", async () => { await expect(learner.viewportSize()!.width < 1024 ? learner.locator("[data-my-notes-phone]") : learner.getByRole("heading", { name: "My notes", level: 1 })).toBeVisible(); }],
+    ["my-notes", learner, "/account/notes", async () => { await expect(learner.viewportSize()!.width < 1024 ? learner.locator("[data-my-notes-phone]") : learner.getByRole("heading", { name: "Notes", exact: true, level: 1 })).toBeVisible(); }],
     ["editor-lesson-fields", owner, editor, async () => {
       await hydrated(owner);
       const phone = owner.viewportSize()!.width < 1024;

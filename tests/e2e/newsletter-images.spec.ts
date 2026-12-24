@@ -54,8 +54,12 @@ const picker = (page: Page, scope: string) => page.locator(`[data-image-picker="
 const partDrawer = (page: Page) => page.locator('[data-editor-drawer="part"]');
 /** Closes a drawer, opens the reader view (the rendered email), checks it and closes it again. */
 async function asReader(page: Page, check: () => Promise<void>) {
-  await page.getByRole("button", { name: "More options", exact: true }).click();
-  await page.getByRole("menuitem", { name: "See it as Ana" }).click();
+  // The editor may still be bringing the changed part into view, which carries the open menu out of it: open it again until its row can be pressed.
+  const seeIt = page.getByRole("menuitem", { name: "See it as Ana" });
+  await expect(async () => {
+    if (!(await seeIt.isVisible())) await page.getByRole("button", { name: "More options", exact: true }).click({ timeout: 5_000 });
+    try { await seeIt.click({ timeout: 3_000 }); } catch (error) { await page.keyboard.press("Escape"); throw error; }
+  }).toPass({ timeout: 30_000 });
   await check();
   await page.keyboard.press("Escape");
 }
