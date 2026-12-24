@@ -615,7 +615,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
                 <DropdownMenuItem className="min-h-11" disabled={hasGiving} onSelect={() => addBlock({ type: "giving", id: newBlockId(ids()), hidden: false, tab: secondTab, title: t("blocks.giving") })}>{t("blocks.giving")}{hasGiving && <span className="ms-2 text-xs text-muted-foreground">{t("blocks.already")}</span>}</DropdownMenuItem>
                 <DropdownMenuItem className="min-h-11" disabled={!choices.signups.length} onSelect={() => addBlock({ type: "newsletter", id: newBlockId(ids()), hidden: false, tab: secondTab, slug: choices.signups[0].slug })}>{t("blocks.newsletter")}{!choices.signups.length && <span className="ms-2 text-xs text-muted-foreground">{t("blocks.noSignups")}</span>}</DropdownMenuItem>
                 {newBlocks.map((item) => <DropdownMenuItem key={item.type} className="min-h-11" disabled={Boolean(item.disabled)} onSelect={() => addBlock(item.make(newBlockId(ids())))}>
-                  {t(`blocks.${item.type}`)}{item.disabled && <span className="ms-2 text-xs text-muted-foreground">{t(`blocks.${item.disabled}`)}</span>}</DropdownMenuItem>)}
+                  {t(`blocks.${item.type}`)}{item.disabled && <span className="sr-only">{t(`blocks.${item.disabled}`)}</span>}</DropdownMenuItem>)}
               </DropdownMenuContent></DropdownMenu>
             {suggested.length > 0 && <Button type="button" variant="outline" className="min-h-11" disabled={definition.blocks.length + suggested.length > bioLimits.blocks} onClick={addSuggested} data-bio-suggested><Sparkles aria-hidden="true" />{t("blocks.suggested")}</Button>}
             {full && <span className="text-sm text-muted-foreground">{t("links.maxBlocks", { max: bioLimits.blocks })}</span>}
