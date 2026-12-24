@@ -76,18 +76,18 @@ test("forum: categories, a full post, likes and replies, edits, pinning and remo
   // Owner: joining settings, then forum categories in the Channels step.
   await page.goto(editUrl);
   await openPart(page, "join");
-  await page.getByRole("radio", { name: /^Everyone/ }).click();
-  await page.getByRole("checkbox", { name: /^Anyone/ }).click();
+  await page.locator("label[for=community-visibility-listed]").click();
+  await page.locator("label[for=community-allowOpen]").click();
   await editorSaved(page);
   const header = page.locator("header").filter({ has: page.getByRole("heading", { level: 1 }) });
   await header.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(page.getByText("Published.", { exact: true })).toBeVisible();
   await openPart(page, "channels");
-  const categories = page.getByRole("list", { name: "Forum categories" });
+  const categories = page.getByRole("list", { name: "Posts channels" });
   await expect(categories.getByRole("listitem")).toHaveCount(1);
   await page.getByRole("button", { name: "New channel", exact: true }).click();
-  await page.getByLabel("New category name", { exact: true }).fill("Announcements");
-  await page.getByRole("button", { name: "Add category", exact: true }).click();
+  await page.getByLabel("Channel name", { exact: true }).fill("Announcements");
+  await page.getByRole("button", { name: "Add channel", exact: true }).click();
   await expect(categories.getByRole("listitem")).toHaveCount(2);
   // Community screens (27 Nov): each category row has a menu (Rename, Hosts only, Move up, Move down, Delete); Rename opens the emoji and name fields.
   await page.getByRole("button", { name: "Actions for Announcements", exact: true }).click();

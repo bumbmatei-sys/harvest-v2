@@ -115,6 +115,6 @@ test("community screens from the kit: categories editor screenshots", async ({ b
   await shoot(owner, "categories-editor", `/workspaces/${tenant}/communities/${community.id}/edit`, async (page) => {
     await expect(page.locator("[data-community-editor]")).toBeVisible({ timeout: 300_000 });
     await openPart(page, "channels");
-    await expect(page.getByRole("list", { name: "Forum categories" }).getByRole("listitem")).toHaveCount(3, { timeout: 60_000 });
+    await expect(page.getByRole("list", { name: "Posts channels" }).getByRole("listitem")).toHaveCount(3, { timeout: 60_000 });
   });
 });

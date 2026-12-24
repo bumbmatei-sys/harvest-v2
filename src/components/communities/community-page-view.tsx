@@ -31,12 +31,12 @@ export function CommunityPageView({ data, join, preview = false, framed = false,
       <AvatarFallback className="rounded-[14px] bg-primary text-lg font-semibold text-primary-foreground">{(data.name.trim()[0] ?? "").toUpperCase()}</AvatarFallback>
     </Avatar>
     <Title {...mark("name")} className="text-2xl font-bold tracking-tight break-words">{data.name}</Title>
+    {data.tagline && <p {...mark("tagline")} className="-mt-2 text-muted-foreground break-words">{data.tagline}</p>}
     <div className="flex min-w-0 items-center gap-2">
       <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{data.hostName.slice(0, 1)}</span>
       <span className="truncate text-sm font-semibold">{data.hostName}</span>
     </div>
-    <p {...mark("admission")} className="text-sm text-muted-foreground" data-community-joining={data.joining}>{t(`who.${data.joining}`)}</p>
-    {data.tagline && <p {...mark("tagline")} className="font-medium break-words">{data.tagline}</p>}
+    {data.joining !== "invite" && <p {...mark("admission")} className="text-sm text-muted-foreground" data-community-joining={data.joining}>{t(`who.${data.joining}`)}</p>}
     {data.description && <p {...mark("description")} className="whitespace-pre-line text-sm break-words">{data.description}</p>}
     {data.rulesList.length > 0 && <details {...mark("rules")} open={preview ? true : undefined} className="rounded-[18px] border border-border bg-card px-4 shadow-soft">
       <summary className="flex min-h-11 cursor-pointer items-center font-medium">{t("rules")}</summary>

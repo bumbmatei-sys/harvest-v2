@@ -839,7 +839,8 @@
     "phone": "Phone width",
     "desktop": "Desktop width",
     "editThis": "Edit this",
-    "closePreview": "Close preview"
+    "closePreview": "Close preview",
+    "previewOptions": "Preview options"
   },
   "ComponentsWizardLayout": {
     "back": "Back",
@@ -4611,20 +4612,22 @@
     "closed": "Not open yet"
   },
   "ForumCategories": {
-    "list": "Forum categories",
+    "list": "Posts channels",
     "emojiFor": "Emoji for {name}",
-    "nameFor": "Category {number} name",
+    "nameFor": "Channel {number} name",
     "hostsOnly": "Hosts only",
     "moveUp": "Move {name} up",
     "moveDown": "Move {name} down",
     "delete": "Delete {name}",
-    "newName": "New category name",
-    "add": "Add category",
+    "newName": "Channel name",
+    "add": "Add channel",
     "posts": "{count, plural, one {# post} other {# posts}}",
     "actionsFor": "Actions for {name}",
     "edit": "Rename",
     "done": "Done",
-    "newChannel": "New channel"
+    "newChannel": "New channel",
+    "everyone": "Everyone",
+    "drag": "Drag {name}"
   },
   "EditHistory": {
     "open": "Edit history",
@@ -4795,7 +4798,10 @@
     "cpMeta": "{name} · {time}",
     "rename": "Rename",
     "newChat": "New chat",
-    "actionsFor": "Actions for {name}"
+    "actionsFor": "Actions for {name}",
+    "drag": "Drag {name}",
+    "everyone": "Everyone",
+    "people": "{count, plural, one {# person} other {# people}}"
   },
   "CommunityDm": {
     "formerMember": "Former member",

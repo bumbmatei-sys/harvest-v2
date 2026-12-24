@@ -167,7 +167,7 @@ test("keyboard path through the sidebar's steps", async ({ page }) => {
   await expect(lessons).not.toHaveAttribute("aria-current", "step");
 });
 
-test("phone and tablet: no sidebar column, the steps as a rail, 44px targets", async ({ page }) => {
+test("phone: no sidebar column, the course is its own screen", async ({ page }) => {
   test.skip(off, "flag off");
   test.setTimeout(300_000);
   await mkdir(evidence, { recursive: true });
@@ -175,18 +175,11 @@ test("phone and tablet: no sidebar column, the steps as a rail, 44px targets", a
   const { url } = await setup(page);
   for (const scheme of ["light", "dark"] as const) {
     await setColorMode(page, scheme, url);
-    await expect(page.locator("[data-editor-hosted]")).toBeVisible();
+    await expect(page.locator("[data-builder-screen]")).toBeVisible();
     await expect(page.locator("[data-sidebar='sidebar']")).toHaveCount(0);
-    const rail = page.locator("[data-editor-phone-steps]");
-    await expect(rail).toBeVisible();
-    await expect(rail.locator('[aria-current="step"]')).toContainText("Details");
     expect(await overflow(page)).toBeLessThanOrEqual(0);
     await axe(page);
-    await page.screenshot({ path: `${evidence}/phone-360-steps-${scheme}.png` });
-    await rail.getByRole("button", { name: /Lessons/ }).click();
-    await expect(rail.locator('[aria-current="step"]')).toContainText("Lessons");
-    await page.goto(url);
-    await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+    await page.screenshot({ path: `${evidence}/phone-360-${scheme}.png` });
   }
 });
 
@@ -200,9 +193,9 @@ test("five widths in light and dark: axe, no overflow, sidebar from 1024px, prev
     await setColorMode(page, scheme, url);
     for (const [width, height] of [[360, 780], [390, 844], [768, 1024], [1280, 900], [1440, 1000]] as const) {
       await page.setViewportSize({ width, height });
-      await expect(page.locator("[data-editor-hosted]")).toBeVisible();
+      // Below 1024px the course has its own phone screen; from there the editing sidebar holds its steps.
       const desktop = width >= 1024;
-      await expect(page.locator("[data-editor-phone-steps]")).toBeVisible({ visible: !desktop });
+      await expect(page.locator(desktop ? "[data-editor-hosted]" : "[data-builder-screen]")).toBeVisible();
       if (desktop) await expect(sidebar(page)).toBeVisible();
       await expect(page.getByRole("complementary", { name: "Preview" })).toBeVisible({ visible: width >= 1280 });
       expect(await overflow(page)).toBeLessThanOrEqual(0);

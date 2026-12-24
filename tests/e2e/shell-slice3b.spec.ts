@@ -55,6 +55,17 @@ function observePreviewRequests(page: Page) {
   });
   return requests;
 }
+/** The preview's page, width and "Edit this" are in the editor's ••• on a computer and beside the preview on a tablet or phone. */
+async function choose(page: Page, name: string, opener: Locator = page.getByRole("button", { name: "More actions" })) {
+  await opener.click();
+  await page.getByRole("menuitemradio", { name, exact: true }).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+}
+async function editThis(page: Page, field: string, opener: Locator = page.getByRole("button", { name: "More actions" })) {
+  await opener.click();
+  await page.getByRole("menuitem", { name: "Edit this" }).click();
+  await page.getByRole("menuitem", { name: field, exact: true }).click();
+}
 async function member(browser: Browser, owner: Page, tenant: string, role: string) {
   const context = await browser.newContext({ baseURL: origin, viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" });
   const page = await context.newPage();
@@ -63,7 +74,7 @@ async function member(browser: Browser, owner: Page, tenant: string, role: strin
   return { context, page };
 }
 
-test("desktop 1280: live draft preview, typing, tabs, view as, device, Open in browser, same text as the public page", async ({ page, browser }) => {
+test("desktop 1280: live draft preview, typing, page, view as, width, Open in browser, same text as the public page", async ({ page, browser }) => {
   test.setTimeout(300_000);
   await mkdir(evidence, { recursive: true });
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -72,10 +83,9 @@ test("desktop 1280: live draft preview, typing, tabs, view as, device, Open in b
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   const preview = column(page);
   await expect(preview).toBeVisible();
-  // All the controls stand in one row, with no line of its own above them.
-  const controls = [preview.getByRole("tablist"), preview.getByRole("radiogroup", { name: "View as" }), preview.getByRole("radiogroup", { name: "Device" }), preview.getByRole("button", { name: "Edit this" })];
-  const middles = await Promise.all(controls.map(async (control) => { const box = (await control.boundingBox())!; return Math.round(box.y + box.height / 2); }));
-  expect(Math.max(...middles) - Math.min(...middles)).toBeLessThanOrEqual(4);
+  // Only who is looking stands above the preview.
+  await expect(preview.locator("[data-editor-preview-controls]").getByRole("radio")).toHaveText(["Visitor", "Member"]);
+  await expect(preview.locator("[data-editor-preview-controls]").getByRole("button")).toHaveCount(0);
   await expect(page.locator("[data-community-preview]")).toHaveCount(1);
   // Real page views from the draft: name, tagline, description, rules (open), the join card with an inert button.
   const shown = frame(page);
@@ -103,30 +113,27 @@ test("desktop 1280: live draft preview, typing, tabs, view as, device, Open in b
   const requests = observePreviewRequests(page);
 
   // Tabs, view as and the device switch change only the preview.
-  const tabs = preview.getByRole("tablist", { name: "Preview page" });
-  await expect(tabs.getByRole("tab", { name: "Page" })).toHaveAttribute("aria-selected", "true");
   const viewAs = preview.getByRole("radiogroup", { name: "View as" });
   await expect(viewAs.getByRole("radio", { name: "Visitor" })).toBeChecked();
   await viewAs.getByRole("radio", { name: "Member" }).click();
   await expect(frame(page, /^Page preview as a member/)).toBeVisible();
   await expect(frame(page, /^Page preview as a member/).getByRole("button", { name: "Open community" })).toBeVisible();
   await page.screenshot({ path: `${evidence}/desktop-1280-view-as-member-light.png` });
-  await tabs.getByRole("tab", { name: "Welcome" }).click();
+  await choose(page, "Welcome");
   await expect(frame(page, /^Welcome preview as a member/).getByText("Welcome", { exact: true }).first()).toBeVisible();
   await viewAs.getByRole("radio", { name: "Visitor" }).click();
   await expect(frame(page, /^Welcome preview as a visitor/).getByText("Join Grace Evening Study")).toBeVisible();
   await expect(frame(page, /^Welcome preview as a visitor/).getByText("I confirm I am 18 or older")).toBeVisible();
-  await tabs.getByRole("tab", { name: "Page" }).click();
-  const device = preview.getByRole("radiogroup", { name: "Device" });
-  await expect(device.getByRole("radio", { name: "Phone width" })).toBeChecked();
+  await choose(page, "Page");
+  await expect(preview.locator("[data-device=phone]")).toBeVisible();
   const before = await width(shown);
-  await device.getByRole("radio", { name: "Desktop width" }).click();
+  await choose(page, "Desktop width");
   await expect(preview.locator("[data-device=desktop]")).toBeVisible();
   await expect(shown.getByText("Grace Evening Study").first()).toBeVisible();
   expect(await width(shown)).toBeGreaterThanOrEqual(before);
   expect(await overflow(page)).toBeLessThanOrEqual(0);
   await page.screenshot({ path: `${evidence}/desktop-1280-device-desktop-light.png` });
-  await device.getByRole("radio", { name: "Phone width" }).click();
+  await choose(page, "Phone width");
   // Clicks inside the preview are swallowed: the join button and the rules summary do nothing.
   await shown.getByRole("button", { name: "Join" }).click({ force: true });
   // The only thing a click does is open where that is set.
@@ -185,24 +192,25 @@ test("click-to-field and Edit this: scroll to and focus the control, switching s
   await expect(page.locator("#community-allowOpen")).toBeFocused();
   await closePart(page);
   // Keyboard alternative: Edit this lists the fields; choosing one goes to its step and focuses it.
-  await page.getByRole("button", { name: "Edit this" }).focus();
+  await page.getByRole("button", { name: "More actions" }).focus();
   await page.keyboard.press("Enter");
-  const menu = page.getByRole("menu");
+  await page.getByRole("menuitem", { name: "Edit this" }).focus();
+  await page.keyboard.press("ArrowRight");
+  const menu = page.getByRole("menu").last();
   await expect(menu.getByRole("menuitem")).toHaveText(["Name", "Tagline", "Description", "Community rules", "How people join"]);
   await menu.getByRole("menuitem", { name: "Name" }).click();
   await expect(page.locator("#community-name")).toBeFocused();
   // Welcome tab as a member: the welcome message has its own drawer.
-  await page.getByRole("tab", { name: "Welcome" }).click();
+  await choose(page, "Welcome");
   await page.getByRole("radiogroup", { name: "View as" }).getByRole("radio", { name: "Member" }).click();
-  await page.getByRole("button", { name: "Edit this" }).click();
-  await page.getByRole("menuitem", { name: "Welcome message" }).click();
+  await editThis(page, "Welcome message");
   await expect(page.locator("#community-welcome")).toBeFocused();
   await page.locator("#community-welcome").fill("Glad you are here");
   await closePart(page);
   await expect(frame(page, /^Welcome preview as a member/).getByText("Glad you are here")).toBeVisible();
 });
 
-test("keyboard path: tabs, view as and device switch are reachable and the preview frame is one tab stop", async ({ page }) => {
+test("keyboard path: view as is reachable and the preview frame is one tab stop", async ({ page }) => {
   test.setTimeout(240_000);
   await page.setViewportSize({ width: 1280, height: 900 });
   const { url } = await setup(page);
@@ -220,25 +228,15 @@ test("keyboard path: tabs, view as and device switch are reachable and the previ
     await from.press(key);
     await expect(to).toBeFocused({ timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
-  const pageTab = preview.getByRole("tab", { name: "Page" }), welcomeTab = preview.getByRole("tab", { name: "Welcome" });
-  await move(pageTab, "ArrowRight", welcomeTab);
-  await expect(welcomeTab).toHaveAttribute("aria-selected", "true");
-  await move(welcomeTab, "ArrowLeft", pageTab);
-  await expect(pageTab).toHaveAttribute("aria-selected", "true");
   await expect(frame(page, /^Page preview as a visitor/)).toBeVisible();
   await expect(radio("View as", "Visitor")).toBeChecked();
   await move(radio("View as", "Visitor"), "ArrowRight", radio("View as", "Member"));
   await radio("View as", "Member").press("Space");
   await expect(radio("View as", "Member")).toBeChecked();
-  await expect(radio("Device", "Phone width")).toBeChecked();
-  await move(radio("Device", "Phone width"), "ArrowRight", radio("Device", "Desktop width"));
-  await radio("Device", "Desktop width").press("Enter");
-  await expect(radio("Device", "Desktop width")).toBeChecked();
-  // Tab order inside the column: tabs, view as, device, Edit this, then the frame (one stop), and nothing inside it.
-  const edit = preview.getByRole("button", { name: "Edit this" });
+  // Tab order inside the column: who is looking, then the frame (one stop), and nothing inside it.
   await expect(async () => {
-    await edit.focus();
-    await expect(edit).toBeFocused({ timeout: 2_000 });
+    await radio("View as", "Member").focus();
+    await expect(radio("View as", "Member")).toBeFocused({ timeout: 2_000 });
     await page.keyboard.press("Tab");
     await expect(frame(page, /^Page preview as a member/)).toBeFocused({ timeout: 2_000 });
   }).toPass({ timeout: 30_000 });
@@ -321,8 +319,7 @@ test("phone: Edit this leaves the preview, opens the drawer and focuses the fiel
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   const sheet = await openPreview(page);
   const requests = observePreviewRequests(page);
-  await sheet.getByRole("button", { name: "Edit this" }).click();
-  await page.getByRole("menuitem", { name: "Community rules" }).click();
+  await editThis(page, "Community rules", sheet.getByRole("button", { name: "Preview options" }));
   await expect(drawer(page, "preview")).toHaveCount(0);
   await expect(page.locator("#community-rules-on")).toBeFocused();
   await closePart(page);

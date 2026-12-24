@@ -55,8 +55,8 @@ test("rules and questions, open join with answers, applications reviewed by the 
   // The owner builds rules and questions in the Joining step.
   await page.goto(editUrl);
   await openPart(page, "join");
-  await page.getByRole("radio", { name: /^Everyone/ }).click();
-  await page.getByRole("checkbox", { name: /^Anyone/ }).click();
+  await page.locator("label[for=community-visibility-listed]").click();
+  await page.locator("label[for=community-allowOpen]").click();
   await editorSaved(page);
   await openPart(page, "before");
   await page.getByLabel("Ask new members to agree", { exact: true }).click();
@@ -110,7 +110,7 @@ test("rules and questions, open join with answers, applications reviewed by the 
   // Approval on: requests become applications.
   await page.goto(editUrl);
   await openPart(page, "join");
-  await page.getByRole("checkbox", { name: /^After you say yes/ }).click();
+  await page.locator("label[for=community-allowApply]").click();
   await saveDraft();
 
   const apply = async (city: string) => {

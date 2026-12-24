@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { MoreHorizontal } from "lucide-react";
+import { MessageSquare, MoreHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { ChannelRow, NewChannelRow, channelCard } from "@/components/communities/channel-row";
+import { ChannelList, ChannelRow, NewChannelRow, channelCard } from "@/components/communities/channel-row";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -36,11 +36,11 @@ export function ChatChannelsEditor({ slug, initial, members }: {
     return response.result;
   }
 
-  async function reorder(id: string, direction: -1 | 1) {
+  async function reorder(id: string, by: number) {
     if (busy) return;
-    const ids = active.map(channel => channel.id), position = ids.indexOf(id), other = position + direction;
-    if (!ids[other]) return;
-    [ids[position], ids[other]] = [ids[other], ids[position]];
+    const ids = active.map(channel => channel.id), position = ids.indexOf(id);
+    if (!ids[position + by]) return;
+    ids.splice(position + by, 0, ...ids.splice(position, 1));
     setBusy(true);
     try {
       if (!await call("/channels/reorder", "PUT", { ids })) return;
@@ -69,11 +69,12 @@ export function ChatChannelsEditor({ slug, initial, members }: {
       <label className="flex min-h-14 items-center justify-between gap-3 border-b border-[var(--hv-row-line)] text-[15px] last:border-b-0">{t("enableChat")}
         <Switch checked={settings.enabled} disabled={busy} onCheckedChange={value => void toggle(value)} /></label>
       {settings.enabled && <>
-        <ul>
+        <ChannelList ids={channels.map(channel => channel.id)} onMove={(id, by) => void reorder(id, by)}>
           {channels.map(channel => {
             const index = active.findIndex(item => item.id === channel.id);
-            return <ChannelRow key={channel.id} emoji={channel.emoji} sub={channel.archived ? t("archived") : undefined}
-              name={<button type="button" className="block min-h-11 w-full truncate text-start outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={() => open(channel)}>{channel.name}</button>}
+            return <ChannelRow key={channel.id} id={channel.id} emoji={channel.emoji} icon={MessageSquare} tone="blue" drag={!channel.archived && !busy && active.length > 1 ? t("drag", { name: channel.name }) : undefined}
+              sub={channel.archived ? t("archived") : channel.posting === "hosts" ? t("hostsCanPost") : channel.accessMode === "invite" ? t("people", { count: channel.userIds.length }) : t("everyone")}
+              name={<button type="button" className="relative block w-full truncate text-start outline-none after:absolute after:inset-x-0 after:-top-2 after:-bottom-5 focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={() => open(channel)}>{channel.name}</button>}
               menu={!channel.archived && <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" className="size-11 rounded-full" disabled={busy} aria-label={t("actionsFor", { name: channel.name })}><MoreHorizontal /></Button></DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
@@ -83,7 +84,7 @@ export function ChatChannelsEditor({ slug, initial, members }: {
                 </DropdownMenuContent>
               </DropdownMenu>} />;
           })}
-        </ul>
+        </ChannelList>
         <NewChannelRow label={t("newChat")} disabled={busy || active.length >= 30} onClick={() => open(newChannel(Math.max(0, ...active.map(channel => channel.position)) + 1))} />
       </>}
     </div>

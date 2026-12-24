@@ -3,9 +3,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { ArrowLeft, Camera, ChevronRight, CircleAlert, DoorOpen, Ellipsis, ExternalLink, Eye, Hash, Info, Package, Radio, Redo2, ShieldCheck, Smile, Trophy, Undo2, Users, UserRound, CircleHelp, type LucideIcon } from "lucide-react";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { BuilderHeader, builderFields, builderMainButton } from "@/components/builder/builder-phone";
+import { Check, ArrowLeft, Camera, ChevronRight, CircleAlert, DoorOpen, Ellipsis, ExternalLink, Eye, Hash, Info, Package, Radio, Redo2, ShieldCheck, Smile, Trophy, Undo2, Users, UserRound, CircleHelp, type LucideIcon } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { BuilderHeader, BuilderChoices, builderFields, builderMainButton } from "@/components/builder/builder-phone";
 import { useAutosave } from "@/components/builder/use-autosave";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
@@ -20,7 +20,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { EditorMembers } from "@/components/communities/editor-members";
 import { CommunityLivePreview } from "@/components/communities/community-preview";
 import { CalmCover } from "@/components/cards/calm-cover";
@@ -33,6 +32,8 @@ import { EventCoverPicker, type CoverChange } from "@/components/events/event-co
 import { useEventCoverUrl } from "@/components/events/use-event-cover-url";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { usePreviewMenu, type PreviewOptions } from "@/components/editor/preview-panel";
+import { DrawerFlush, type Flush } from "@/components/communities/drawer-flush";
 import { MemberInviteSetting } from "@/components/communities/member-invite-setting";
 import { SearchableSelect } from "@/components/searchable-select";
 import { NameSheet } from "@/components/quick-create/name-sheet";
@@ -45,7 +46,7 @@ import { useCrmRequest } from "@/components/crm/request";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useStepParam } from "@/hooks/use-step-param";
-import { communityFieldTargets, fieldForControl, type CommunityField, type CommunityPreviewTab, type PreviewViewer } from "@/lib/editor-preview";
+import { communityFieldTargets, fieldForControl, type CommunityField, type CommunityPreviewTab, type PreviewViewer, communityPreviewFields, isCommunityField, type PreviewDevice } from "@/lib/editor-preview";
 import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/components/ui/input-group";
 import { communityAddressLocked, nextSlug, slugFollowsName, publishChecklist } from "@/lib/community-editor";
 import type { PhoneTone } from "@/lib/phone-apps";
@@ -131,7 +132,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
   const cover = useEventCoverUrl(`${endpoint}/cover-image`, data.coverFileId ?? null), [coverBusy, setCoverBusy] = useState(false);
   const coverChanged = ({ coverFileId, version }: CoverChange) => setData((previous) => ({ ...previous, coverFileId, version }));
   // Live preview: its tab and viewer outlive the drawer closing; a pending field is focused once it has rendered.
-  const [previewTab, setPreviewTab] = useState<CommunityPreviewTab>("page"), [viewer, setViewer] = useState<PreviewViewer>("visitor");
+  const [previewTab, setPreviewTab] = useState<CommunityPreviewTab>("page"), [viewer, setViewer] = useState<PreviewViewer>("visitor"), [device, setDevice] = useState<PreviewDevice>("phone");
   const [highlight, setHighlight] = useState<CommunityField | null>(null), [focusField, setFocusField] = useState<{ id: string; n: number } | null>(null);
   const focusCount = useRef(0);
   const sending = outgoing(fields), stored = outgoing(fieldsOf(data));
@@ -175,7 +176,8 @@ export function CommunityEditor({ initial, members, invites, applications, categ
     if (!next) return;
     typed.current = { key: "", at: 0 };
     setHistory(direction === "undo" ? { past: from.slice(0, -1), future: [...history.future, fields] } : { past: [...history.past, fields], future: from.slice(0, -1) });
-    setFields(next); setRulesOn(next.rulesList.length > 0); setQuestionsOn(next.joinQuestions.length > 0); setSlugFollows(false);
+    // Once published the address is locked: undo never brings an older one back.
+    setFields(addressLocked ? { ...next, slug: data.slug } : next); setRulesOn(next.rulesList.length > 0); setQuestionsOn(next.joinQuestions.length > 0); setSlugFollows(false);
   }
 
   function fail(result: { status: number; error: string }) { setConflict(result.status === 409); setError(result.error); }
@@ -226,13 +228,23 @@ export function CommunityEditor({ initial, members, invites, applications, categ
   // The drawers with their own lists save at once; the rows read them again when the drawer closes. While they are being read, `?step=` is left alone:
   // changing the address under a refresh makes the router load the whole page again.
   const [refreshing, startRefresh] = useTransition();
-  const close = () => { if (open === "channels" || open === "members" || open === "products") startRefresh(() => router.refresh()); setOpen(null); };
+  // What is typed in a drawer but not yet added is stored before it closes, however it is closed.
+  const [flushes] = useState(() => new Set<Flush>()), closing = useRef(false);
+  async function close() {
+    if (closing.current) return;
+    closing.current = true;
+    try {
+      for (const flush of flushes) if (!(await flush())) return;
+      if (open === "channels" || open === "members" || open === "products") startRefresh(() => router.refresh());
+      setOpen(null);
+    } finally { closing.current = false; }
+  }
   const partIds: CommunityPart[] = ["about", "join", "before", "channels", "members", ...(live ? ["live" as const] : []), ...(shelf ? ["products" as const] : []), "welcome", "safety"];
   useStepParam({ steps: [...partIds.filter((part) => part !== "live"), ...Object.keys(oldNames)].map((id) => ({ id })), current: !refreshing && open && open !== "pictures" && open !== "preview" ? open : "", onStep: (id) => setOpen(oldNames[id] ?? id as CommunityPart), focus: () => {} });
 
   const published = data.status === "published";
   const openPage = published ? { href: `/communities/${data.slug}`, label: t("openPage") } : undefined;
-  const stateLine = [t(`status.${data.status}`), autosave.failed || error ? t("one.notSaved") : autosave.saving || (dirty && !published) || (busy && dirty) ? t("saving") : dirty ? t("one.unsaved") : t("one.saved")].join(", ");
+  const stateLine = [t(`status.${data.status}`), autosave.failed || error ? t("one.notSaved") : !sending.name ? t("one.notSaved") : autosave.saving || (dirty && !published) || (busy && dirty) ? t("saving") : dirty ? t("one.unsaved") : t("one.saved")].join(", ");
   const admissions = admissionKeys.filter((key) => fields[key]).map((key) => t(`one.ways.${key}`));
   const waiting = applications?.applications.filter((row) => row.status === "pending").length ?? 0;
   const linked = shelf?.items.filter((item) => item.linked) ?? [];
@@ -254,8 +266,12 @@ export function CommunityEditor({ initial, members, invites, applications, categ
     live: [Radio, "rose"], products: [Package, "teal"], welcome: [Smile, "violet"], safety: [ShieldCheck, "green"] };
   const row = (part: CommunityPart) => <Row key={part} part={part} icon={looks[part][0]} tone={looks[part][1]} title={titles[part]} sub={subs[part]} href={part === "live" ? live?.href : undefined} onOpen={openRow} />;
 
+  const previewOptions: PreviewOptions = { tabs: [{ id: "page", label: t("previewPage") }, { id: "welcome", label: t("previewWelcome") }], tab: previewTab, onTab: (id) => setPreviewTab(id as CommunityPreviewTab),
+    device, onDevice: setDevice, fields: communityPreviewFields(previewTab, viewer).map((id) => ({ id, label: t(`previewFields.${id}`) })), onEdit: (field) => { if (isCommunityField(field)) goToField(field); } };
+  const previewMenu = usePreviewMenu(previewOptions);
   const menu = <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("moreActions")}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
-    <DropdownMenuContent align="end" className="w-52">
+    <DropdownMenuContent align="end" className="w-52" onCloseAutoFocus={previewMenu.onCloseAutoFocus}>
+      {wide && <>{previewMenu.items}<DropdownMenuSeparator /></>}
       {!wide && <DropdownMenuItem className="min-h-11" onSelect={() => setOpen("preview")}><Eye aria-hidden="true" />{t("preview")}</DropdownMenuItem>}
       {phone && <>
         <DropdownMenuItem className="min-h-11" disabled={!history.past.length} onSelect={() => step("undo")}><Undo2 aria-hidden="true" />{t("one.undo")}</DropdownMenuItem>
@@ -271,14 +287,14 @@ export function CommunityEditor({ initial, members, invites, applications, categ
   const stillNeeded = writable && !published && missing.length > 0 && <ul className={card} aria-label={t("checklist")} data-still-needed="">
     {missing.map((item) => <li key={item.key} className="flex min-h-12 items-center gap-3 text-sm"><CircleAlert aria-hidden="true" className="size-4 shrink-0 text-destructive" />{t(`checks.${item.key}`)}</li>)}</ul>;
 
-  const identity = <div className="overflow-hidden rounded-[20px] bg-card shadow-soft" data-community-identity="">
-    <div className="relative h-36">
+  const identity = <div className="overflow-hidden rounded-[20px] bg-card shadow-soft max-lg:-mx-4 max-lg:-mt-3 max-lg:rounded-none max-lg:bg-transparent max-lg:shadow-none" data-community-identity="">
+    <div className="relative h-40 max-lg:h-48">
       {!cover.url && <CalmCover seed={data.slug} />}
       {/* eslint-disable-next-line @next/next/no-img-element -- a signed address on Harvest's own file route */}
       {cover.url && <img src={cover.url} alt="" onError={cover.failed} className="absolute inset-0 size-full object-cover" />}
-      <Button type="button" variant="secondary" className="absolute end-3 bottom-3 min-h-11 rounded-full" onClick={() => setOpen("pictures")} data-change-pictures=""><Camera aria-hidden="true" />{t(data.coverFileId ? "one.change" : "one.addCover")}</Button>
+      <Button type="button" variant="secondary" className="absolute end-3 bottom-9 min-h-11 rounded-full" onClick={() => setOpen("pictures")} data-change-pictures=""><Camera aria-hidden="true" />{t(data.coverFileId ? "one.change" : "one.addCover")}</Button>
     </div>
-    <div className="px-4 pb-4">
+    <div className="relative -mt-6 rounded-t-[25px] bg-card px-4 pb-4 max-lg:bg-background max-lg:pb-0" data-community-sheet="">
       <button type="button" aria-label={t("one.changePicture")} onClick={() => setOpen("pictures")} className="relative -mt-9 grid size-20 place-items-center overflow-visible rounded-[22px] border-4 border-card bg-primary text-2xl font-semibold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
         {picture.url && data.pictureFileId
           // eslint-disable-next-line @next/next/no-img-element -- a signed address on Harvest's own file route
@@ -293,8 +309,8 @@ export function CommunityEditor({ initial, members, invites, applications, categ
   </div>;
 
   const drawer = open && open !== "pictures" && open !== "preview" ? open : null;
-  const preview = (surface: "column" | "sheet") => <CommunityLivePreview surface={surface} draft={fields} host={host} tab={previewTab} onTab={setPreviewTab} viewer={viewer} onViewer={setViewer}
-    picture={data.pictureFileId ? picture.url ?? null : null} cover={data.coverFileId ? cover.url ?? null : null} highlight={highlight} onEdit={(field) => goToField(field as CommunityField)} />;
+  const preview = (surface: "column" | "sheet") => <CommunityLivePreview surface={surface} draft={fields} host={host} options={previewOptions} viewer={viewer} onViewer={setViewer}
+    picture={data.pictureFileId ? picture.url ?? null : null} cover={data.coverFileId ? cover.url ?? null : null} highlight={highlight} />;
 
   return <div className="space-y-3 max-lg:pb-28" data-community-editor="" data-density="comfortable" {...(phone ? { "data-builder-screen": "" } : {})}>
     {phone ? <BuilderHeader title={t("typeLabel")} savedNote="" status={stateLine} backHref={listHref} menu={menu} />
@@ -309,8 +325,8 @@ export function CommunityEditor({ initial, members, invites, applications, categ
     {!writable && <Alert><AlertDescription>{t("readOnly")}</AlertDescription></Alert>}
     {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{conflict && <Button variant="outline" className="min-h-11" onClick={() => { if (dirty) setDestination(location.href); else location.reload(); }}>{t("reload")}</Button>}</AlertDescription></Alert>}
     {notice && <Alert role="status"><AlertDescription>{notice}</AlertDescription></Alert>}
-    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,460px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,520px)_minmax(0,1fr)]">
-      <div className="space-y-3">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,460px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,520px)_minmax(0,1fr)]">
+      <div className="min-w-0 space-y-3">
         {identity}
         <div className={card}>{(["join", "before", "channels", "about"] as const).map(row)}</div>
         <div className={card}>{(["members", "live", "products", "welcome", "safety"] as const).filter((part) => partIds.includes(part)).map(row)}</div>
@@ -320,27 +336,28 @@ export function CommunityEditor({ initial, members, invites, applications, categ
     </div>
     {phone && publishButton && <div className="fixed inset-x-0 bottom-0 z-20 bg-[linear-gradient(transparent,var(--background)_34%)] px-4 pt-4 pb-[calc(16px+env(safe-area-inset-bottom))]">{publishButton}</div>}
 
-    <PhoneSheet open={drawer !== null} onOpenChange={(next_) => { if (!next_) close(); }}>
+    <PhoneSheet open={drawer !== null} onOpenChange={(next_) => { if (!next_) void close(); }}>
       {drawer && <PhoneSheetContent fit dirty={false} title={titles[drawer]} closeLabel={app("back")} className="overflow-y-auto lg:!max-w-xl" data-editor-drawer={drawer}>
-        <div className={cn("space-y-4", builderFields)} data-density="comfortable">
+        <DrawerFlush value={flushes}><div className={cn("space-y-4", builderFields)} data-density="comfortable">
           {drawer === "about" && <>
-            <Field><FieldLabel htmlFor="community-description">{t("description")}</FieldLabel><Textarea id="community-description" rows={5} value={fields.description ?? ""} maxLength={2000} disabled={!writable} onChange={(e) => set("description", e.target.value)} /></Field>
+            <Field><FieldLabel htmlFor="community-description">{t("description")}</FieldLabel><Textarea id="community-description" className="resize-none" rows={5} value={fields.description ?? ""} maxLength={2000} disabled={!writable} onChange={(e) => set("description", e.target.value)} /></Field>
             <Field><FieldLabel htmlFor="community-address">{t("address")}</FieldLabel>
-              <InputGroup className="min-h-12 rounded-[14px]"><InputGroupAddon><InputGroupText>{screens("addressPrefix")}</InputGroupText></InputGroupAddon>
+              <InputGroup className="min-h-12 rounded-[14px] border-0 bg-[var(--hv-field)] shadow-none [&_input]:!bg-transparent dark:bg-[var(--hv-field)]"><InputGroupAddon><InputGroupText>{screens("addressPrefix")}</InputGroupText></InputGroupAddon>
                 <InputGroupInput id="community-address" value={fields.slug} maxLength={48} required readOnly={!writable || addressLocked} aria-describedby={addressLocked ? "community-address-locked" : undefined}
                   onChange={(e) => { setSlugFollows(false); set("slug", e.target.value.toLowerCase()); }} /></InputGroup>
               {addressLocked && <FieldDescription id="community-address-locked">{t("addressLocked")}</FieldDescription>}</Field>
           </>}
           {drawer === "join" && <>
-            <fieldset><legend className={cn(heading, "mb-1")}>{t("admission")}</legend><div className={card}>
-              {admissionKeys.filter((key) => key !== "allowEntitlement" || data.allowEntitlement).map((key) => <Label key={key} htmlFor={`community-${key}`} className={choice}><Named title={t(`admissions.${key}`)} sub={t(`one.wayHints.${key}`)} />
-                <Checkbox id={`community-${key}`} checked={fields[key]} disabled={!writable} onCheckedChange={(checked) => set(key, checked === true)} /></Label>)}
+            <fieldset><legend className={cn(heading, "mb-1")}>{t("admission")}</legend><div className="overflow-hidden rounded-[18px] bg-[var(--hv-field)]">
+              {admissionKeys.filter((key) => key !== "allowEntitlement" || data.allowEntitlement).map((key) => <Label key={key} htmlFor={`community-${key}`} className="relative flex min-h-14 items-center gap-3 border-t border-[var(--form-line)] px-3.5 py-2 font-normal first:border-t-0 has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"><Named title={t(`admissions.${key}`)} sub={t(`one.wayHints.${key}`)} />
+                <Checkbox id={`community-${key}`} className="peer sr-only" checked={fields[key]} disabled={!writable} onCheckedChange={(checked) => set(key, checked === true)} />
+                <Check aria-hidden="true" className={cn("size-5 shrink-0 text-[var(--hv-blue)]", !fields[key] && "invisible")} /></Label>)}
             </div></fieldset>
+            {/* "Everyone" is the choice to appear in Discover; the platform still approves it there. */}
             <div><p className={cn(heading, "mb-1")}>{t("visibility")}</p>
-              {/* "Everyone" is the choice to appear in Discover; the platform still approves it there. */}
-              <RadioGroup value={fields.visibility} onValueChange={(value) => { set("visibility", value as Fields["visibility"]); setFields((previous) => ({ ...previous, discoverOptIn: value === "listed" })); }} disabled={!writable} className={cn(card, "gap-0")} aria-label={t("visibility")}>
-                {(["listed", "unlisted", "hidden"] as const).map((value) => <Label key={value} htmlFor={`community-visibility-${value}`} className={choice}><Named title={t(`visibilities.${value}`)} sub={t(`one.findHints.${value}`)} /><RadioGroupItem id={`community-visibility-${value}`} value={value} /></Label>)}
-              </RadioGroup></div>
+              <BuilderChoices id="community-visibility" label={t("visibility")} value={fields.visibility} disabled={!writable}
+                onChange={(value) => { set("visibility", value); setFields((previous) => ({ ...previous, discoverOptIn: value === "listed" })); }}
+                options={(["listed", "unlisted", "hidden"] as const).map((value) => ({ value, label: t(`visibilities.${value}`), hint: t(`one.findHints.${value}`) }))} /></div>
             {published && <MemberInviteSetting slug={data.slug} initial={!!data.memberInvitesEnabled} disabled={!writable || !data.allowInvite} />}
             {fields.visibility === "listed" && discoverTenant && <ListInDiscover compact tenantId={discoverTenant} type="community" id={data.id} initial={discoverListing} canEdit={writable}
               community={{ optIn: fields.discoverOptIn, eligible: published && data.visibility === "listed", onOptInChange: (value) => set("discoverOptIn", value) }} />}
@@ -356,10 +373,9 @@ export function CommunityEditor({ initial, members, invites, applications, categ
               {questionsOn && <QuestionListEditor questions={fields.joinQuestions} onChange={(next_) => set("joinQuestions", next_)} disabled={!writable} />}</div>
           </>}
           {drawer === "channels" && <>
-            <fieldset><legend className={cn(heading, "mb-1")}>{t("forumPosting")}</legend>
-              <RadioGroup value={fields.forumPosting ?? "everyone"} onValueChange={(value) => set("forumPosting", value as NonNullable<Fields["forumPosting"]>)} disabled={!writable} className={cn(card, "gap-0")} aria-label={t("forumPosting")}>
-                {(["everyone", "hosts"] as const).map((value) => <Label key={value} htmlFor={`community-forum-posting-${value}`} className={choice}><span className="flex-1">{t(`forumPostingValues.${value}`)}</span><RadioGroupItem id={`community-forum-posting-${value}`} value={value} /></Label>)}
-              </RadioGroup></fieldset>
+            <div><p className={cn(heading, "mb-1")}>{t("forumPosting")}</p>
+              <BuilderChoices id="community-forum-posting" label={t("forumPosting")} value={fields.forumPosting ?? "everyone"} disabled={!writable} onChange={(value) => set("forumPosting", value)}
+                options={(["everyone", "hosts"] as const).map((value) => ({ value, label: t(`forumPostingValues.${value}`) }))} /></div>
             <ForumCategoriesEditor endpoint={endpoint} initial={allCategories} writable={writable} title={t("forumCategories")} />
             {chat && <div className="space-y-2"><h3 className={heading}>{t("chatChannels")}</h3><ChatChannelsEditor slug={data.slug} initial={chat} members={members} /></div>}
           </>}
@@ -373,7 +389,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
           {drawer === "products" && shelf && <CommunityShelfEditor tenantId={shelf.tenantId} communityId={data.id} initial={shelf.items} writable={shelf.writable} />}
           {drawer === "welcome" && <>
             <Field><FieldLabel htmlFor="community-welcome">{t("welcomeMessage")}</FieldLabel>
-              <Textarea id="community-welcome" rows={4} value={fields.welcomeMessage ?? ""} maxLength={1000} disabled={!writable} onChange={(e) => set("welcomeMessage", e.target.value)} /></Field>
+              <Textarea id="community-welcome" className="resize-none" rows={4} value={fields.welcomeMessage ?? ""} maxLength={1000} disabled={!writable} onChange={(e) => set("welcomeMessage", e.target.value)} /></Field>
             <Field><FieldLabel htmlFor="community-intro-category">{t("introCategory")}</FieldLabel>
               <SearchableSelect id="community-intro-category" className={cn("min-h-12 w-full", !writable && "pointer-events-none opacity-50")} value={fields.introCategoryId ?? undefined}
                 onChange={(value) => set("introCategoryId", value ?? null)} options={allCategories.map((c) => ({ value: c.id, label: c.emoji ? `${c.emoji} ${c.name}` : c.name }))}
@@ -387,8 +403,8 @@ export function CommunityEditor({ initial, members, invites, applications, categ
               <Switch id="community-hold-first" checked={fields.holdFirstPosts} disabled={!writable} onCheckedChange={(on) => set("holdFirstPosts", on)} /></Label>
             <BannedWordsEditor words={fields.bannedWords} onChange={(next_) => set("bannedWords", next_)} disabled={!writable} />
           </>}
-          <Button type="button" className={builderMainButton} onClick={close} data-drawer-done="">{t("one.done")}</Button>
-        </div>
+          <Button type="button" className={builderMainButton} onClick={() => void close()} data-drawer-done="">{t("one.done")}</Button>
+        </div></DrawerFlush>
       </PhoneSheetContent>}
     </PhoneSheet>
     <PhoneSheet open={open === "pictures"} onOpenChange={(next_) => { if (!next_) setOpen(null); }}>
