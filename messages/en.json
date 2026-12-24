@@ -15331,7 +15331,8 @@
     },
     "phoneMore": "More actions",
     "phoneCount": "{count, plural, one {# article} other {# articles}}",
-    "phoneSearch": "Search website…"
+    "phoneSearch": "Search website…",
+    "addressUnavailable": "The address could not be made from the title. Try again."
   },
   "MyNotes": {
     "searchPlaceholder": "Search notes…",

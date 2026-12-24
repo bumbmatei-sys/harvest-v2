@@ -77,14 +77,17 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
     else if (result.details?.reason === "stale") setStale(true);
     setError(result.error);
   }
-  /** Saves pending changes; returns the saved article, or null after showing why not. */
-  async function save(): Promise<BlogOwnerPost | null> {
-    if (!dirty) return post;
+  /** Saves pending changes; returns the saved article, or null after showing why not. `goesOut`: it is about to be published or scheduled, which fixes
+   * its address, so an address still to be made from the title must be made first. */
+  async function save(goesOut = false): Promise<BlogOwnerPost | null> {
+    const unnamed = autoSlug && Boolean(fields.title.trim());
+    if (!dirty && !(unnamed && goesOut)) return post;
     setError(""); setStale(false); setSlugIssue(null);
     let slug = fields.slug;
-    if (autoSlug && fields.title.trim()) {
+    if (unnamed) {
       const suggestion = await request<{ slug: string }>(`${api}/slug?title=${encodeURIComponent(fields.title)}`, { method: "GET" });
       if (suggestion.ok) slug = suggestion.data.slug;
+      else if (goesOut) { setError(t("addressUnavailable")); return null; }
     }
     const content = bodyDirty ? currentBody() : undefined;
     const result = await request<BlogOwnerPost>(api, { method: "PUT", body: { version: post.version, title: fields.title, slug, excerpt: fields.excerpt || null, seoTitle: fields.seoTitle || null,
@@ -96,7 +99,7 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
   }
   async function act(action: "save" | "publish" | "schedule" | "unschedule" | "unpublish") {
     setBusy(true);
-    const current = await save();
+    const current = await save(action === "publish" || action === "schedule");
     if (!current) { setBusy(false); return; }
     if (action === "save") { notify.success(t("saved")); setBusy(false); return; }
     let extra: Record<string, string> = {};
