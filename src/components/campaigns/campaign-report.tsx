@@ -32,6 +32,9 @@ function Figures({ report }: { report: ReportView }) {
     ...!f.events ? [] : [[t("events"), number(f.events)] as [string, string]],
     ...!f.team ? [] : [[t("team"), number(f.team)] as [string, string]],
     ...f.followUp === null || f.followUp.opened === 0 ? [] : [[t("askedFollowUp"), people(f.followUp.opened)], [t("connected"), people(f.followUp.connected)]] as [string, string][],
+    // Each its own count; none is derived from another. A count that is hidden (under five, or not this reader's) has no line.
+    ...(["scans", "responses", "registrations", "attendance", "invited", "joined"] as const).flatMap((key) => f[key] ? [[t(key), number(f[key]!)] as [string, string]] : []),
+    ...(report.pledged ?? []).map((line) => [report.pledged!.length > 1 ? `${t("pledged")} (${line.currency})` : t("pledged"), money(line.pledgedCents, line.currency)] as [string, string]),
     ...f.budget === null ? [] : [[t("planned"), money(f.budget.plannedCents, f.budget.currency)], [t("spent"), money(f.budget.spentCents, f.budget.currency)]] as [string, string][],
     ...(report.raised ?? []).map((line) => [report.raised!.length > 1 ? `${t("raised")} (${line.currency})` : t("raised"), money(line.raisedCents, line.currency)] as [string, string]),
   ];

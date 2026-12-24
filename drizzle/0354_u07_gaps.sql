@@ -66,4 +66,24 @@ BEGIN
       WHERE i.sender_tenant_id = p_tenant AND i.status = 'accepted';
   END IF;
   PERFORM public.inquiry_close();
-END $$;
+END $$;--> statement-breakpoint
+ALTER TABLE "campaign_report_money" ADD COLUMN "pledged_cents" bigint DEFAULT 0 NOT NULL;--> statement-breakpoint
+-- WF-08: how many registered for and attended the events of a project, for those who run events. Counts only, never names. NULL for anyone else.
+CREATE FUNCTION public.campaign_report_attendance(p_tenant uuid, p_campaign uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE actor text := nullif(current_setting('app.user_id', true), ''); result jsonb; previous text := coalesce(current_setting('app.events_tenant', true), '');
+BEGIN
+  IF p_tenant IS DISTINCT FROM nullif(current_setting('app.tenant_id', true), '')::uuid OR NOT EXISTS (SELECT FROM public.workspace_members m
+    WHERE m.tenant_id = p_tenant AND m.user_id = actor AND public.access_role(m.tenant_id, m.user_id, 'events', m.role_id) IN ('owner', 'admin')) THEN
+    RETURN NULL;
+  END IF;
+  PERFORM set_config('app.events_tenant', p_tenant::text, true);
+  SELECT jsonb_build_object('registrations', count(*) FILTER (WHERE r.state = 'going'),
+      'attendance', count(*) FILTER (WHERE r.checked_in_at IS NOT NULL)) INTO result
+    FROM public.campaign_event_links l JOIN public.event_rsvps r ON r.tenant_id = l.tenant_id AND r.event_id = l.event_id
+    WHERE l.tenant_id = p_tenant AND l.campaign_id = p_campaign;
+  PERFORM set_config('app.events_tenant', previous, true);
+  RETURN result;
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.campaign_report_attendance(uuid, uuid) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.campaign_report_attendance(uuid, uuid) TO harvest_app;

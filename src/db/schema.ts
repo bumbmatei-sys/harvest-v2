@@ -6357,6 +6357,8 @@ export const campaignReports = pgTable("campaign_reports", {
 
 export const campaignReportMoney = pgTable("campaign_report_money", {
   tenantId: uuid("tenant_id").notNull(), reportId: uuid("report_id").notNull(), currency: text("currency").notNull(), raisedCents: bigint("raised_cents", { mode: "bigint" }).notNull(),
+  // 0354 (WF-08): pledges open or accepted in this currency; never added to what was given.
+  pledgedCents: bigint("pledged_cents", { mode: "bigint" }).notNull().default(sql`0`),
 }, (t) => [primaryKey({ columns: [t.tenantId, t.reportId, t.currency] }),
   foreignKey({ columns: [t.tenantId, t.reportId], foreignColumns: [campaignReports.tenantId, campaignReports.id] }).onDelete("cascade"),
 ]);

@@ -19782,7 +19782,14 @@
     "evidence": "Files from this project",
     "addFile": "Add a file",
     "addingFile": "Adding the file",
-    "fileFailed": "The file could not be added"
+    "fileFailed": "The file could not be added",
+    "scans": "Scans",
+    "responses": "Responses",
+    "registrations": "Registrations",
+    "attendance": "Attendance",
+    "invited": "Invited to the team",
+    "joined": "Joined the team",
+    "pledged": "Pledged"
   },
   "Services": {
     "title": "Services",
