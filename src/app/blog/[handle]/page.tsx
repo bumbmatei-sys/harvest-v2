@@ -6,7 +6,7 @@ import { PublicFrame } from "@/components/connect/public-frame";
 import { FollowSystemTheme } from "@/components/theme-controls";
 import { BlogIndex } from "@/components/blog/blog-public";
 import { blogEnabled } from "@/server/blog-mode";
-import { publicBlogIndex } from "@/server/blog";
+import { publicBlogIndex, publicPageForBlog } from "@/server/blog";
 import { absoluteUrl, blogPageCharge } from "@/server/blog-public";
 import { blogPath } from "@/lib/blog";
 
@@ -32,6 +32,6 @@ export default async function BlogIndexPage({ params, searchParams }: Props) {
   const view = Number.isNaN(page) ? null : await publicBlogIndex(getDb(), handle, page);
   if (!view) notFound();
   // The drawn page starts with its own bar (back, Articles, share); it follows the reader's light or dark.
-  return <div className="min-h-dvh bg-background pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
-    <main id="main-content" tabIndex={-1} className="px-4 pb-10 outline-none lg:px-6"><BlogIndex view={view} /></main><FollowSystemTheme /></div>;
+  return <div className="min-h-dvh bg-background pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
+    <main id="main-content" tabIndex={-1} className="px-4 pb-10 outline-none lg:px-6"><BlogIndex view={view} pageAddress={await publicPageForBlog(getDb(), view.handle)} /></main><FollowSystemTheme /></div>;
 }

@@ -10,6 +10,7 @@ import { DocContentError, emptyContent, type DocContent } from "../lib/docs";
 import { suggestHandle } from "../lib/link-in-bio";
 import { timeZoneOrDefault } from "../lib/time-zone";
 import { blogEnabled } from "./blog-mode";
+import { linkInBioEnabled } from "./link-in-bio-mode";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 
@@ -317,6 +318,12 @@ export async function publicBioArticles(db: Database, bioHandle: string, slugs: 
   if (chosen && chosen.length === 0) return null;
   const raw = await definer<{ handle: string; total: number; posts: RawCard[] }>(db, sql`select public.bio_public_articles(${bioHandle}, ${chosen ? sql`array[${sql.join(chosen.map((s) => sql`${s}`), sql`, `)}]::text[]` : sql`null::text[]`}) as v`);
   return raw ? { handle: raw.handle, total: raw.total, posts: raw.posts.map(card) } : null;
+}
+
+/** The published page of the ministry behind a blog address, for the article list's "back". Null when it has none. */
+export async function publicPageForBlog(db: Database, blogHandle: string): Promise<string | null> {
+  if (!blogEnabled() || !linkInBioEnabled() || blogHandleProblem(blogHandle) !== null) return null;
+  return await definer<string | null>(db, sql`select public.bio_public_handle_for_blog(${blogHandle}) as v`) ?? null;
 }
 
 /**

@@ -11,7 +11,7 @@ import { headers } from "next/headers";
 import { after } from "next/server";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
-import { auditLogs, bioClicks, bioMessages, bioPages, bioPageViews, ministryProfiles, catalogItems, communities } from "../db/schema";
+import { auditLogs, bioClicks, bioMessages, bioPages, bioPageViews, ministryProfiles, catalogItems, communities, blogPosts } from "../db/schema";
 import { message } from "../i18n/messages";
 import { isBrandTheme } from "../lib/theme-registry";
 import { bioDefinitionSchema, bioHandleSchema, bioLimits, bioNetworks, safeHttpsUrl, bioMessageSchema, emptyBioDefinition, fieldIssues, handleProblem, publishIssues, shownTabs, suggestHandle,
@@ -449,11 +449,29 @@ export async function bioChoices(db: Database, user: string, workspace: string):
     // As on the live page: a published fundraiser with its own public page brings the Give button.
     const givePage = givePageEnabled() && (await tx.execute(sql`select 1 from fundraising_pages f join fundraising_campaigns c on c.tenant_id = f.tenant_id and c.id = f.fundraising_id
       where f.tenant_id = ${tenantId} and c.status = 'published' limit 1`)).rows.length > 0;
-    return { canWriteArticles: blogEnabled() && can(role, "blog:manage"), communities: list, signups: rows, giving, canAddGiving: waysToGiveEnabled() && can(role, "giving:manage"), givePage, follows: churchDirectoryListingEnabled(), reports: publicReportsEnabled(), catalog, forms, draftForms, canCreateForms: can(role, "crm:forms_manage"), formsCanPublish: syntheticCrmFormsKey() !== null, draftSignups, lists, canCreateSignups, goneForms };
+    const [own] = await tx.select({ draft: bioPages.draft }).from(bioPages).where(eq(bioPages.tenantId, tenantId));
+    const blocks = bioDefinitionSchema.safeParse(own?.draft).data?.blocks ?? [];
+    const chosen = blocks.flatMap((block) => (block.type === "articles" ? block.slugs : []));
+    return { chosen, canWriteArticles: blogEnabled() && can(role, "blog:manage"), communities: list, signups: rows, giving, canAddGiving: waysToGiveEnabled() && can(role, "giving:manage"), givePage, follows: churchDirectoryListingEnabled(), reports: publicReportsEnabled(), catalog, forms, draftForms, canCreateForms: can(role, "crm:forms_manage"), formsCanPublish: syntheticCrmFormsKey() !== null, draftSignups, lists, canCreateSignups, goneForms };
   });
   // Read once that transaction has given its connection back: the published-only reader opens its own.
-  const published = await latestBlogPosts(db, uuid.parse(workspace), { limit: blogLimits.latest });
-  return { ...choices, articles: published.map(bioArticle), blog: published[0]?.handle ?? null };
+  const { chosen, ...rest } = choices, tenant = uuid.parse(workspace);
+  const published = await latestBlogPosts(db, tenant, { limit: blogLimits.latest });
+  // A chosen article older than the newest twelve still shows its title and preview.
+  const older = [...new Set(chosen)].filter((slug) => !published.some((post) => post.slug === slug));
+  for (let from = 0; from < older.length; from += blogLimits.latest) published.push(...await latestBlogPosts(db, tenant, { slugs: older.slice(from, from + blogLimits.latest) }));
+  return { ...rest, articles: published.map(bioArticle), blog: published[0]?.handle ?? null };
+}
+
+/** "Choose": every published article of the ministry whose title has these words, newest first, at most twelve. */
+export async function searchBioArticles(db: Database, user: string, workspace: string, query: string): Promise<BioArticle[]> {
+  requireLinkInBioEnabled();
+  const needle = z.string().max(100).parse(query).trim(), tenant = uuid.parse(workspace);
+  const found = await withTenant(db, user, tenant, "bio:manage", (tx, tenantId) => tx.select({ slug: blogPosts.slug }).from(blogPosts)
+    .where(and(eq(blogPosts.tenantId, tenantId), eq(blogPosts.status, "published"), needle ? sql`position(lower(${needle}) in lower(${blogPosts.title})) > 0` : undefined))
+    .orderBy(desc(blogPosts.publishedAt)).limit(blogLimits.latest));
+  if (found.length === 0) return [];
+  return (await latestBlogPosts(db, tenant, { slugs: found.map((post) => post.slug) })).map(bioArticle);
 }
 
 // ---- Public side ---------------------------------------------------------------------------------------------------------------------------------------------

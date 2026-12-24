@@ -1,5 +1,6 @@
-import { mkdir } from "node:fs/promises";
+import { mkdir, readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
+import { Client } from "pg";
 import { expect as check, test, type Page } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
@@ -50,6 +51,15 @@ test("a ministry puts articles on its page and a visitor reads them", async ({ p
     made.push({ id: created.id, version: live.version, slug });
   }
 
+  // Different days, so the order can be seen.
+  const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+  await admin.connect();
+  for (const [index, post] of made.entries()) {
+    await admin.query("update blog_posts set version = version + 1, published_at = now() - make_interval(days => $2) where id = $1", [post.id, (made.length - 1 - index) * 6]);
+    post.version += 1;
+  }
+  await admin.end();
+
   const owned = await (await page.request.get(`${api}/link-in-bio`)).json();
   await ok("put", `${api}/link-in-bio`, { version: owned.version, handle, definition: { ...owned.draft, name: "Harbour Light Church", blocks: [
     { type: "articles", id: "block001", hidden: false, tab: "home", title: "Articles", mode: "latest", slugs: [], seeAll: true }] } });
@@ -85,6 +95,14 @@ test("a ministry puts articles on its page and a visitor reads them", async ({ p
   await expect(pub.locator("[data-blog-card]")).toHaveCount(4, { timeout: 120_000 });
   await expect(pub.getByRole("heading", { level: 1, name: /Harbour Light/ })).toHaveCount(1);
   await look(pub, "all", [[390, 844], [1440, 900]]);
+  // Opened directly, "back" goes to the ministry's page, whose address is not the blog's.
+  const listPath = new URL(pub.url()).pathname;
+  expect(listPath).not.toBe(`/blog/${handle}`);
+  const direct = await visitor.newPage();
+  await direct.goto(listPath);
+  await direct.getByTestId("phone-detail-back").click();
+  await expect(direct).toHaveURL(new RegExp(`/@${handle}$`), { timeout: 120_000 });
+  await direct.close();
 
   // Chosen, in the owner's order; "See all" off.
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
@@ -92,13 +110,17 @@ test("a ministry puts articles on its page and a visitor reads them", async ({ p
   await fields.locator('[data-article-mode="chosen"]').click();
   await fields.locator("[data-article-pick]").click();
   const sheet = page.locator("[data-article-choose]");
+  await sheet.getByRole("searchbox").fill("first year");
+  await expect(sheet.locator("[data-article-option]")).toHaveCount(1);
   await sheet.locator(`[data-article-option="${made[2].slug}"]`).click();
+  await sheet.getByRole("searchbox").fill("");
   await sheet.locator(`[data-article-option="${made[0].slug}"]`).click();
   await look(page, "editor-pick");
   await sheet.getByRole("button", { name: "Add 2 articles" }).click();
   await expect(fields.locator("[data-article-chosen]")).toHaveCount(2);
   await expect(fields).toContainText("2 of 3");
   await look(page, "editor-choose");
+  await expect(page.locator("[data-article-done]")).toBeInViewport({ ratio: 1 });
   await fields.getByRole("switch").click();
   await expect.poll(async () => (await (await page.request.get(`${api}/link-in-bio`)).json()).draft.blocks[0].seeAll, { timeout: 60_000 }).toBe(false);
   await publish();

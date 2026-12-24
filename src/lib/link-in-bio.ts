@@ -7,7 +7,7 @@ import { validVideo, videoProviders, type LessonVideo } from "./lesson-video";
 // Link in bio: one public page per ministry (docs/plans/link-in-bio.md). Everything here is pure: the draft definition, its limits, the handle rules and the
 // projection the public page and the owner's live preview share. Nothing here reads or stores anything.
 
-export const bioLimits = { blocks: 20, socials: 8, name: 100, bio: 500, label: 80, url: 2048, eventTitle: 100, eventWhen: 60, messageTitle: 60,
+export const bioLimits = { /** "Choose" lists this many of the newest articles; search finds the others. */ articleChoices: 12, blocks: 20, socials: 8, name: 100, bio: 500, label: 80, url: 2048, eventTitle: 100, eventWhen: 60, messageTitle: 60,
   subtitle: 80, details: 8, detailValue: 100, senderName: 100, senderEmail: 254, messageBody: 2000, tabs: 6, tabLabel: 24, bioLine: 160,
   catalogItems: 6, fileItems: 10, videoTitle: 100, address: 240, testimonials: 6, quote: 400, personName: 80, phone: 24,
   galleryPhotos: 12, galleryFiles: 60, textBody: 600 } as const;

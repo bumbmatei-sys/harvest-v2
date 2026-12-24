@@ -6,7 +6,8 @@ import { sql } from "drizzle-orm";
 import { emptyBioDefinition, type BioDefinition } from "../../src/lib/link-in-bio";
 import { createContact, eraseContact } from "../../src/server/contacts";
 import { mergeContacts } from "../../src/server/crm-merge";
-import { checkBioHandle, getBioPage, getPublicBio, listBioMessages, recordBioView, saveBioDraft, transitionBioPage, updateBioMessage, deleteBioMessage, bioChoices, issueBioProof } from "../../src/server/link-in-bio";
+import { publicPageForBlog } from "../../src/server/blog";
+import { checkBioHandle, searchBioArticles, getBioPage, getPublicBio, listBioMessages, recordBioView, saveBioDraft, transitionBioPage, updateBioMessage, deleteBioMessage, bioChoices, issueBioProof } from "../../src/server/link-in-bio";
 import { respondToBioClick, respondToBioMessage, respondToBioProof } from "../../src/server/link-in-bio-public";
 import { bioViewVisitor } from "../../src/server/link-in-bio-visitor";
 import { bioMessagesKey } from "../../src/server/link-in-bio-mode";
@@ -789,3 +790,27 @@ describe("a form added in the builder goes live with the page, or not at all", (
   });
 });
 
+// Last: it unpublishes and rewrites the page the tests above rely on.
+describe("articles on the page", () => {
+  it("gives the article list the ministry's page address, which need not be the blog's, and none without a published page", async () => {
+    await fixture.admin.query("insert into blog_settings(tenant_id, handle, title, created_by) values($1, 'grace-writes', 'Grace writes', $2) on conflict (tenant_id) do update set handle = excluded.handle", [people.tenant, people.owner]);
+    expect(await publicPageForBlog(db(), "grace-writes")).toBe("grace-church");
+    expect(await publicPageForBlog(db(), "no-such-blog")).toBeNull();
+    await fixture.admin.query("update bio_pages set status = 'draft', published = null, published_photo_file_id = null, published_cover_file_id = null, published_at = null where tenant_id = $1", [people.tenant]);
+    expect(await publicPageForBlog(db(), "grace-writes")).toBeNull();
+  });
+  it("searches every published article and keeps a chosen one older than the newest twelve", async () => {
+    await fixture.admin.query("insert into blog_settings(tenant_id, handle, title, created_by) values($1, 'grace-writes', 'Grace writes', $2) on conflict (tenant_id) do nothing", [people.tenant, people.owner]);
+    for (let n = 1; n <= 14; n++) await fixture.admin.query(`insert into blog_posts(tenant_id, slug, title, body, created_by, updated_by)
+      values($1, $2, $3, '{"type":"doc","content":[]}', $4, $4)`, [people.tenant, `post-${n}`, n === 14 ? "The oldest letter" : `Weekly note ${n}`, people.owner]);
+    await fixture.admin.query("update blog_posts set status = 'published', version = version + 1 where tenant_id = $1", [people.tenant]);
+    await fixture.admin.query("update blog_posts set version = version + 1, published_at = now() - make_interval(days => substring(slug from 6)::int) where tenant_id = $1", [people.tenant]);
+    expect((await searchBioArticles(db(), people.owner, people.tenant, "oldest")).map((post) => post.slug)).toEqual(["post-14"]);
+    expect(await status(searchBioArticles(db(), people.member, people.tenant, ""))).toBe(403);
+    version = (await getBioPage(db(), people.owner, people.tenant)).version;
+    await save(people.owner, undefined, def([{ type: "articles", id: "art00001", hidden: false, tab: "home", title: "Articles", mode: "chosen", slugs: ["post-14"], seeAll: true }]));
+    const choices = await bioChoices(db(), people.owner, people.tenant);
+    expect(choices.articles).toHaveLength(13);
+    expect(choices.articles!.at(-1)!.slug).toBe("post-14");
+  });
+});

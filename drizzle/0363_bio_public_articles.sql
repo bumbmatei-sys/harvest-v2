@@ -19,4 +19,19 @@ BEGIN
   RETURN result;
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.bio_public_articles(text, text[]) FROM PUBLIC;--> statement-breakpoint
-GRANT EXECUTE ON FUNCTION public.bio_public_articles(text, text[]) TO harvest_app;
+GRANT EXECUTE ON FUNCTION public.bio_public_articles(text, text[]) TO harvest_app;--> statement-breakpoint
+-- The article list's "back": the ministry's published page address for a blog address (the two are separate settings). NULL when there is no page.
+CREATE FUNCTION public.bio_public_handle_for_blog(p_handle text) RETURNS text
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE prior jsonb := public.blog_scope_clear(); blog public.blog_settings; result text;
+BEGIN
+  blog := public.blog_scoped(p_handle);
+  IF blog.tenant_id IS NOT NULL THEN
+    PERFORM set_config('app.bio_tenant', blog.tenant_id::text, true);
+    SELECT handle INTO result FROM public.bio_pages WHERE tenant_id = blog.tenant_id AND status = 'published';
+  END IF;
+  PERFORM public.blog_scope_restore(prior);
+  RETURN result;
+END $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION public.bio_public_handle_for_blog(text) FROM PUBLIC;--> statement-breakpoint
+GRANT EXECUTE ON FUNCTION public.bio_public_handle_for_blog(text) TO harvest_app;

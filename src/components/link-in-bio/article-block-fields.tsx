@@ -1,6 +1,6 @@
 /** Harvest-owned composition (drawings of 24 Dec 2026): the Articles block's title, latest or chosen, the order, "See all", and a new article. */
 "use client";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
@@ -14,7 +14,10 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { GivingPanel } from "@/components/giving/ways-to-give-panel";
+import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { ArticleRowBody } from "@/components/link-in-bio/blocks/article-row";
+import { useFormLayout } from "@/hooks/use-form-layout";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { useRequest } from "@/hooks/use-request";
 import { bioLimits, type BioArticle, type BioBlock } from "@/lib/link-in-bio";
 import { tapArea } from "@/lib/tap-area";
@@ -35,10 +38,13 @@ function Chosen({ blog, post, slug, onRemove }: { blog: string; post: BioArticle
   </li>;
 }
 
-export function ArticleBlockFields({ block, tenantId, articles, blog, canWrite, onChange }: {
-  block: Block; tenantId: string; articles: BioArticle[]; blog: string; canWrite: boolean; onChange: (patch: Partial<Block>) => void;
+export function ArticleBlockFields({ block, tenantId, articles, blog, canWrite, onChange, onFound }: {
+  block: Block; tenantId: string; /** The newest published ones first, then any older one already chosen or found. */ articles: BioArticle[]; blog: string; canWrite: boolean;
+  onChange: (patch: Partial<Block>) => void; onFound: (post: BioArticle) => void;
 }) {
-  const t = useTranslations("LinkInBio.blocks");
+  const t = useTranslations("LinkInBio.blocks"), app = useTranslations("ComponentsPhoneDrawer");
+  const phone = useFormLayout(true, useMediaQuery("(max-width: 1023.98px)"));
+  const [results, setResults] = useState<{ needle: string; posts: BioArticle[] } | null>(null);
   const [choosing, setChoosing] = useState(false), [picked, setPicked] = useState<string[]>([]), [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false), [error, setError] = useState("");
   const request = useRequest(), router = useRouter();
@@ -54,9 +60,38 @@ export function ArticleBlockFields({ block, tenantId, articles, blog, canWrite, 
     if (!result.ok) { setCreating(false); setError(result.error); return; }
     router.push(`/workspaces/${tenantId}/blog/${result.data.id}`);
   }
-  const needle = query.trim().toLowerCase(), found = articles.filter((post) => !needle || post.title.toLowerCase().includes(needle));
+  const needle = query.trim();
+  // Search looks through every published article, not only the newest ones already here.
+  useEffect(() => {
+    if (!choosing || !needle) return;
+    let current = true;
+    const timer = setTimeout(async () => {
+      const result = await request<BioArticle[]>(`/api/workspaces/${tenantId}/link-in-bio/articles?q=${encodeURIComponent(needle)}`, { method: "GET" });
+      if (!current) return;
+      if (result.ok) { setError(""); setResults({ needle, posts: result.data }); } else setError(result.error);
+    }, 250);
+    return () => { current = false; clearTimeout(timer); };
+  }, [choosing, needle, request, tenantId]);
+  const newest = articles.slice(0, bioLimits.articleChoices);
+  const found = !needle ? [...newest, ...articles.slice(newest.length).filter((post) => picked.includes(post.slug))] : results?.needle === needle ? results.posts : [];
   const newArticle = canWrite && <Button type="button" variant="ghost" className="min-h-[54px] w-full justify-start px-3.5 text-base font-semibold text-primary" disabled={creating} onClick={() => void write()} data-article-new="">
     <Plus aria-hidden="true" />{t("articleNew")}</Button>;
+
+  const picker = <>
+      <div className="flex min-h-[52px] items-center gap-2 rounded-2xl bg-muted px-4"><Search aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+        <input type="search" className="min-h-11 w-full min-w-0 border-0 bg-transparent! p-0 text-base shadow-none outline-none" aria-label={t("articleSearch")} placeholder={t("articleSearch")} value={query} onChange={(event) => setQuery(event.target.value)} /></div>
+      <ul className="max-h-[45dvh] divide-y overflow-y-auto">{found.map((post) => {
+        const place = picked.indexOf(post.slug);
+        return <li key={post.slug}><button type="button" aria-pressed={place >= 0} disabled={place < 0 && picked.length >= most} data-article-option={post.slug}
+          onClick={() => { if (place < 0) onFound(post); setPicked((list) => place >= 0 ? list.filter((slug) => slug !== post.slug) : [...list, post.slug]); }}
+          className="flex w-full items-center gap-3 rounded-lg py-2.5 outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 disabled:opacity-45">
+          <ArticleRowBody blog={blog} post={post} />
+          <span aria-hidden="true" className={cn("grid size-6 shrink-0 place-items-center rounded-full border text-xs font-bold", place >= 0 && "border-primary bg-primary text-primary-foreground")}>{place >= 0 ? place + 1 : ""}</span>
+        </button></li>;
+      })}</ul>
+      {newArticle}
+      <Button type="button" className="min-h-[52px] w-full rounded-full bg-foreground text-base text-background hover:bg-foreground/85" onClick={() => { onChange({ slugs: picked }); setChoosing(false); }}>{t("articleAdd", { count: picked.length })}</Button>
+  </>;
 
   return <div className="grid gap-4 sm:col-span-2" data-article-block-fields="">
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
@@ -83,20 +118,10 @@ export function ArticleBlockFields({ block, tenantId, articles, blog, canWrite, 
     </div>
     <label className="flex min-h-[52px] items-center justify-between gap-3 rounded-[20px] bg-muted px-4 font-medium">{t("articleSeeAll")}
       <Switch className={tapArea.switch} checked={block.seeAll} onCheckedChange={(seeAll) => onChange({ seeAll })} /></label>
-    {choosing && <GivingPanel title={t("articlePick")} onClose={() => setChoosing(false)} data-article-choose="">
-      <div className="flex min-h-[52px] items-center gap-2 rounded-2xl bg-muted px-4"><Search aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
-        <input type="search" className="min-h-11 w-full min-w-0 border-0 bg-transparent! p-0 text-base shadow-none outline-none" aria-label={t("articleSearch")} placeholder={t("articleSearch")} value={query} onChange={(event) => setQuery(event.target.value)} /></div>
-      <ul className="max-h-[45dvh] divide-y overflow-y-auto">{found.map((post) => {
-        const place = picked.indexOf(post.slug);
-        return <li key={post.slug}><button type="button" aria-pressed={place >= 0} disabled={place < 0 && picked.length >= most} data-article-option={post.slug}
-          onClick={() => setPicked((list) => place >= 0 ? list.filter((slug) => slug !== post.slug) : [...list, post.slug])}
-          className="flex w-full items-center gap-3 rounded-lg py-2.5 outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50 disabled:opacity-45">
-          <ArticleRowBody blog={blog} post={post} />
-          <span aria-hidden="true" className={cn("grid size-6 shrink-0 place-items-center rounded-full border text-xs font-bold", place >= 0 && "border-primary bg-primary text-primary-foreground")}>{place >= 0 ? place + 1 : ""}</span>
-        </button></li>;
-      })}</ul>
-      {newArticle}
-      <Button type="button" data-accent-action="" className="min-h-[52px] w-full rounded-full text-base" onClick={() => { onChange({ slugs: picked }); setChoosing(false); }}>{t("articleAdd", { count: picked.length })}</Button>
-    </GivingPanel>}
+    {/* On a phone the same sheet as the block's own drawer, so title, close and sides line up. */}
+    {choosing && (phone ? <PhoneSheet open onOpenChange={(open) => { if (!open) setChoosing(false); }}>
+      <PhoneSheetContent fit title={t("articlePick")} closeLabel={app("close")} className="overflow-y-auto pb-[max(1rem,env(safe-area-inset-bottom))]" data-article-choose="">
+        <div className="flex shrink-0 flex-col gap-4">{picker}</div></PhoneSheetContent></PhoneSheet>
+      : <GivingPanel title={t("articlePick")} onClose={() => setChoosing(false)} data-article-choose="">{picker}</GivingPanel>)}
   </div>;
 }

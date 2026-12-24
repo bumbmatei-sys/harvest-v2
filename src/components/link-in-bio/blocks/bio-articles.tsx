@@ -8,8 +8,13 @@ import { ArticleRowBody, articleCover, useArticleLine } from "@/components/link-
 import type { BioArticle } from "@/lib/link-in-bio";
 import { cn } from "@/lib/utils";
 
-export function BioArticles({ title, blog, posts, seeAll, preview = false, onOpen, headingLevel = 2, marked = false }: {
-  title: string; blog: string; posts: BioArticle[]; seeAll: boolean; preview?: boolean; onOpen?: (event: React.MouseEvent) => void; headingLevel?: 1 | 2; /** The article list page marks each item, as its cards always were. */ marked?: boolean;
+const side = {
+  "@2xl": { card: "@2xl:flex-row", picture: "@2xl:aspect-auto @2xl:min-h-48 @2xl:w-1/2 @2xl:shrink-0", words: "@2xl:self-center" },
+  "@5xl": { card: "@5xl:flex-row", picture: "@5xl:aspect-auto @5xl:min-h-32 @5xl:w-2/5 @5xl:shrink-0", words: "@5xl:self-center" },
+};
+
+export function BioArticles({ title, blog, posts, seeAll, preview = false, onOpen, headingLevel = 2, marked = false, beside = "@5xl" }: {
+  title: string; blog: string; posts: BioArticle[]; seeAll: boolean; preview?: boolean; onOpen?: (event: React.MouseEvent) => void; headingLevel?: 1 | 2; /** The article list page marks each item, as its cards always were. */ marked?: boolean; /** The container width from which the big card puts the picture beside the words. */ beside?: keyof typeof side;
 }) {
   const t = useTranslations("LinkInBio.public"), line = useArticleLine();
   const [first, ...rest] = posts;
@@ -24,9 +29,9 @@ export function BioArticles({ title, blog, posts, seeAll, preview = false, onOpe
         className="-my-3 inline-flex min-h-11 items-center gap-1 rounded-md text-[13px] font-semibold text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{t("seeAll")}<ChevronRight className="size-4" aria-hidden="true" /></a>}
     </div>}
     <div {...mark}><a {...link(first)} className={cn("block rounded-xl", wholeLink)} data-bio-article="feature">
-      <Card className="gap-0 overflow-hidden border-0 py-0 @5xl:flex-row">
-        <CardPicture picture={articleCover(blog, first)} seed={first.slug} className="aspect-[15/8] @5xl:aspect-auto @5xl:min-h-32 @5xl:w-2/5 @5xl:shrink-0" />
-        <div className="min-w-0 px-4 py-3 @5xl:self-center">
+      <Card className={cn("gap-0 overflow-hidden border-0 py-0", side[beside].card)}>
+        <CardPicture picture={articleCover(blog, first)} seed={first.slug} className={cn("aspect-[15/8]", side[beside].picture)} />
+        <div className={cn("min-w-0 px-4 py-3", side[beside].words)}>
           <Title className="text-[17px] leading-snug font-bold break-words">{first.title}</Title>
           {first.excerpt && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{first.excerpt}</p>}
           <p className="mt-1.5 text-[13px] text-muted-foreground" suppressHydrationWarning>{line(first)}</p>
