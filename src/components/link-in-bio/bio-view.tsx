@@ -169,7 +169,7 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
       </div>
       <footer className="flex min-h-11 w-full flex-wrap items-center justify-between gap-x-4 px-5 pb-6 text-[13px] text-muted-foreground @3xl:px-8" data-bio-footer="">
         <span>{t("madeWith")}</span>
-        {preview ? <span className="inline-flex min-h-11 items-center">{report("button")}</span> : <ReportGiving plain url={`/@${encodeURIComponent(handle)}/report`} />}
+        {view.reports && (preview ? <span className="inline-flex min-h-11 items-center">{report("button")}</span> : <ReportGiving plain url={`/@${encodeURIComponent(handle)}/report`} />)}
       </footer>
     </div>
   </div>;

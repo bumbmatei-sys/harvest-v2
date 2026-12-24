@@ -354,7 +354,7 @@ export type BioView = {
   /** The stored handle of the page (empty in the editor's preview before the address is saved). */
   handle: string; ministryName: string; name: string; bio: string;
   /** Tabs in order. `label` is empty for an original tab that keeps its default name, and for the single-page layout. */
-  tabs: { id: BioTabId; label: string; blocks: BioViewBlock[] }[]; layout: BioLayout; showCover: boolean; photoAlign: BioPhotoAlign; iconStyle: BioIconStyle;
+  tabs: { id: BioTabId; label: string; blocks: BioViewBlock[] }[]; layout: BioLayout; showCover: boolean; photoAlign: BioPhotoAlign; iconStyle: BioIconStyle; /** Visitors can report this page (the reports switch). */ reports?: boolean;
   hasPhoto: boolean; hasCover: boolean; scheme: typeof bioSchemes[number]; buttons: typeof bioButtonStyles[number];
   brandTheme: string | null; socials: { network: BioNetwork; url: string }[];
 };
