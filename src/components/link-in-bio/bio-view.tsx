@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { HostedSignup } from "@/components/newsletter/hosted-signup";
 import { SwipeTabs } from "@/components/swipe-tabs";
 import { bioIconComponents } from "@/components/link-in-bio/bio-icons";
+import { ColumnFlow } from "@/components/link-in-bio/column-flow";
 import { PageCover, PageHeader } from "@/components/link-in-bio/page-header";
 import { BioMessageForm } from "@/components/link-in-bio/bio-message-form";
 import { WaysToGive } from "@/components/giving/ways-to-give";
@@ -113,10 +114,10 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
   }
   const panel = (blocks: BioViewBlock[]) => {
     const shown = runs(blocks.filter((item) => !moved.has(item.id)), feature);
-    return <div className={cn("grid gap-4", shown.length > 1 && "@5xl:grid-cols-2 @5xl:items-start")} data-bio-panel="">
-      {shown.map((item) => Array.isArray(item) ? <CardRows key={item[0].id}>{item.map(row)}</CardRows>
-        : <div key={item.id} className={cn("min-w-0", wideTypes.has(item.type) && "@5xl:col-span-2")} data-bio-block={item.id}>{block(item)}</div>)}
-    </div>;
+    return <ColumnFlow className={cn("grid gap-4", shown.length > 1 && "@5xl:grid-cols-2 @5xl:items-start")}>
+      {shown.map((item) => Array.isArray(item) ? <div key={item[0].id} className="min-w-0"><CardRows>{item.map(row)}</CardRows></div>
+        : <div key={item.id} className={cn("min-w-0", wideTypes.has(item.type) && "@5xl:col-span-2")} data-bio-block={item.id} data-wide={wideTypes.has(item.type) ? "" : undefined}>{block(item)}</div>)}
+    </ColumnFlow>;
   };
 
   // The page's first event is the one thing to notice: a picture card with its day and time.
@@ -146,7 +147,7 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
     {follow}
   </>;
 
-  return <div ref={root} className="@container w-full text-foreground" data-bio-page data-bio-layout={view.layout}>
+  return <div ref={root} className="@container w-full text-foreground" data-bio-page data-bio-layout={view.layout} data-accent-action="">
     {/* The cover runs from edge to edge; what is read stays in a column of its own. */}
     {view.showCover && <PageCover cover={cover} seed={handle} name={view.name} shareUrl={preview ? undefined : shareUrl} />}
     <div className="mx-auto w-full max-w-5xl">
