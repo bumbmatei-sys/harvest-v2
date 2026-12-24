@@ -359,3 +359,14 @@ it("dates a ministry's own records by its time zone's day, not the server's", as
     vi.useRealTimers();
   }
 });
+
+it("names the giver on a gift row only for a reader of donors", async () => {
+  const db = fixture.db;
+  const ministry = (await createLegacyWorkspace(db, owner, "Ledger givers")).tenantId;
+  const fund = (await createFundraising(db, owner, ministry, { title: "Givers", goalCents: "1000", currency: "EUR" }, randomUUID())).id;
+  await recordGift(db, owner, ministry, fund, { amountCents: "600", giftDate: "2026-02-10", supporterName: "Synthetic Giver", confirmed: true }, randomUUID());
+  await expense({ date: "2026-02-11" }, owner, ministry);
+  const rows = (await listMinistryLedger(db, owner, ministry, {})).entries;
+  expect(rows.find((row) => row.kind === "gift")).toMatchObject({ donorName: "Synthetic Giver" });
+  expect(rows.find((row) => row.kind === "expense")).not.toHaveProperty("donorName");
+});

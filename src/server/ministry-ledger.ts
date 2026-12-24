@@ -14,7 +14,7 @@ import { audit, changedFields } from "./audit";
 import { workFingerprint } from "./jobs/primitives";
 import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
-import { giftDonorSearch } from "./giving-history";
+import { giftDonorNames, giftDonorSearch } from "./giving-history";
 import { mayRead } from "./home-overview";
 import { ministryTimeZone } from "./ministry-time-zone";
 import { zonedIsoDate } from "../lib/time-zone";
@@ -297,7 +297,10 @@ export function listMinistryLedger(db: Database, userId: string, workspace: stri
         ${today.slice(0, 7)}::text as "currentMonth"
     `);
     const { monthly, categories, currentMonth } = ledgerAggregates.parse(page);
-    return { entries: page.entries, count: page.count, totals: page.totals, campaignBudgets: page.campaignBudgets,
+    // Who gave, on each gift row, only for a reader of donors: without it a row says nothing about its giver (not even "anonymous").
+    const gifts = can(access, "giving:read_donors") ? await giftDonorNames(tx, tenantId, page.entries.filter((entry) => entry.kind === "gift").map((entry) => entry.id), can(access, "contacts:read")) : null;
+    const entries = gifts ? page.entries.map((entry) => entry.kind === "gift" ? { ...entry, donorName: gifts.get(entry.id) ?? null } : entry) : page.entries;
+    return { entries, count: page.count, totals: page.totals, campaignBudgets: page.campaignBudgets,
       monthly, categories, currentMonth, limit, offset };
   });
 }

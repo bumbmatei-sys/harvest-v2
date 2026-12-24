@@ -14003,6 +14003,7 @@
     "resetFilters": "Reset filters"
   },
   "Fundraising": {
+    "about": "About these figures",
     "phoneRaised": "{amount} raised",
     "phoneKind": "Fundraiser",
     "chipAll": "All",
@@ -16361,6 +16362,7 @@
     "cancel": "Cancel"
   },
   "ManualGiving": {
+    "anonymous": "Anonymous",
     "showList": "Show",
     "chipAll": "All",
     "chipRecent": "Recent",
@@ -16517,7 +16519,6 @@
       "endFailed": "The schedule could not be ended. Try again.",
       "noEnd": "No end date",
       "expectedTitle": "Not recorded yet",
-      "expectedEmpty": "Every due gift is recorded.",
       "dueOn": "Due {date}",
       "recordFor": "Record gift for {name} due {date}",
       "save": "Save",
@@ -17880,6 +17881,7 @@
     "more": "More",
     "project": "Project",
     "noProjects": "Create a project to track its money.",
+    "noProjectsTitle": "No projects yet",
     "fundsRaised": "Funds raised",
     "expenses": "Expenses",
     "plannedBudget": "Planned budget",
