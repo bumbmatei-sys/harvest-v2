@@ -70,7 +70,6 @@ const oldNames: Record<string, CommunityPart> = { joining: "join", people: "memb
 const fieldParts: Partial<Record<CommunityField, CommunityPart>> = { description: "about", rules: "before", questions: "before", admission: "join", welcome: "welcome" };
 
 /** A choice as drawn: its name, and under it what it means. */
-const Named = ({ title, sub }: { title: string; sub: string }) => <span className="min-w-0 flex-1 py-2"><span className="block text-[15px] leading-snug">{title}</span><span className="block text-[13px] leading-snug text-muted-foreground">{sub}</span></span>;
 
 /** A row opens its drawer; with `href` it is a link to the page that does the work (the ministry's Livestream page). */
 function Row({ part, icon, tone, title, sub, href, onOpen }: { part: CommunityPart; icon: LucideIcon; tone: PhoneTone; title: string; sub: string; href?: string; onOpen: (part: CommunityPart) => void }) {
@@ -84,6 +83,9 @@ function Row({ part, icon, tone, title, sub, href, onOpen }: { part: CommunityPa
 const card = "rounded-[20px] bg-card px-3 shadow-soft";
 /** One choice of a list, as drawn: the name, and its mark at the end. */
 const choice = "flex min-h-14 items-center gap-3 border-b border-[var(--hv-row-line)] font-normal last:border-b-0";
+/** Rows inset in one soft box, as the app's check-mark choices are drawn. */
+const inset = "rounded-[18px] bg-[var(--hv-field)] px-3";
+const insetRow = "flex min-h-14 items-center gap-3 px-3.5 py-2 text-sm font-normal";
 const heading = "px-3 text-[13px] font-semibold text-muted-foreground";
 
 export type CommunityMember = { userId: string; name: string; role: string; status: string; /** M20: a moderator who answers support conversations. */ canManageSupport?: boolean };
@@ -230,13 +232,18 @@ export function CommunityEditor({ initial, members, invites, applications, categ
   const [refreshing, startRefresh] = useTransition();
   // What is typed in a drawer but not yet added is stored before it closes, however it is closed.
   const [flushes] = useState(() => new Set<Flush>()), closing = useRef(false);
+  const [discarding, setDiscarding] = useState(false);
+  function leaveDrawer() {
+    if (open === "channels" || open === "members" || open === "products") startRefresh(() => router.refresh());
+    setOpen(null);
+  }
   async function close() {
     if (closing.current) return;
     closing.current = true;
     try {
-      for (const flush of flushes) if (!(await flush())) return;
-      if (open === "channels" || open === "members" || open === "products") startRefresh(() => router.refresh());
-      setOpen(null);
+      // Refused by the server: ask before the words are dropped, so nobody is held in the drawer.
+      for (const flush of flushes) if (!(await flush())) { setDiscarding(true); return; }
+      leaveDrawer();
     } finally { closing.current = false; }
   }
   const partIds: CommunityPart[] = ["about", "join", "before", "channels", "members", ...(live ? ["live" as const] : []), ...(shelf ? ["products" as const] : []), "welcome", "safety"];
@@ -294,8 +301,8 @@ export function CommunityEditor({ initial, members, invites, applications, categ
       {cover.url && <img src={cover.url} alt="" onError={cover.failed} className="absolute inset-0 size-full object-cover" />}
       <Button type="button" variant="secondary" className="absolute end-3 bottom-9 min-h-11 rounded-full" onClick={() => setOpen("pictures")} data-change-pictures=""><Camera aria-hidden="true" />{t(data.coverFileId ? "one.change" : "one.addCover")}</Button>
     </div>
-    <div className="relative -mt-6 rounded-t-[25px] bg-card px-4 pb-4 max-lg:bg-background max-lg:pb-0" data-community-sheet="">
-      <button type="button" aria-label={t("one.changePicture")} onClick={() => setOpen("pictures")} className="relative -mt-9 grid size-20 place-items-center overflow-visible rounded-[22px] border-4 border-card bg-primary text-2xl font-semibold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+    <div className="relative -mt-6 flow-root rounded-t-[25px] bg-card px-4 pb-4 max-lg:bg-background max-lg:pb-0" data-community-sheet="">
+      <button type="button" aria-label={t("one.changePicture")} onClick={() => setOpen("pictures")} className="relative -mt-8 grid size-20 place-items-center overflow-visible rounded-[22px] border-4 border-card bg-primary text-2xl font-semibold text-primary-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
         {picture.url && data.pictureFileId
           // eslint-disable-next-line @next/next/no-img-element -- a signed address on Harvest's own file route
           ? <img src={picture.url} alt="" onError={picture.failed} className="size-full rounded-[18px] object-cover" />
@@ -348,8 +355,8 @@ export function CommunityEditor({ initial, members, invites, applications, categ
               {addressLocked && <FieldDescription id="community-address-locked">{t("addressLocked")}</FieldDescription>}</Field>
           </>}
           {drawer === "join" && <>
-            <fieldset><legend className={cn(heading, "mb-1")}>{t("admission")}</legend><div className="overflow-hidden rounded-[18px] bg-[var(--hv-field)]">
-              {admissionKeys.filter((key) => key !== "allowEntitlement" || data.allowEntitlement).map((key) => <Label key={key} htmlFor={`community-${key}`} className="relative flex min-h-14 items-center gap-3 border-t border-[var(--form-line)] px-3.5 py-2 font-normal first:border-t-0 has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50"><Named title={t(`admissions.${key}`)} sub={t(`one.wayHints.${key}`)} />
+            <fieldset><legend className={cn(heading, "mb-1")}>{t("admission")}</legend><div className={inset}>
+              {admissionKeys.filter((key) => key !== "allowEntitlement" || data.allowEntitlement).map((key) => <Label key={key} htmlFor={`community-${key}`} className={cn(insetRow, "relative border-t border-[var(--form-line)] first:border-t-0 has-focus-visible:ring-[3px] has-focus-visible:ring-ring/50")}><span className="min-w-0 flex-1"><span className="block text-sm font-medium">{t(`admissions.${key}`)}</span><span className="block text-xs text-muted-foreground">{t(`one.wayHints.${key}`)}</span></span>
                 <Checkbox id={`community-${key}`} className="peer sr-only" checked={fields[key]} disabled={!writable} onCheckedChange={(checked) => set(key, checked === true)} />
                 <Check aria-hidden="true" className={cn("size-5 shrink-0 text-[var(--hv-blue)]", !fields[key] && "invisible")} /></Label>)}
             </div></fieldset>
@@ -365,10 +372,10 @@ export function CommunityEditor({ initial, members, invites, applications, categ
               <Checkbox id="community-discover" checked={false} disabled={!writable} onCheckedChange={(checked) => set("discoverOptIn", checked === true)} /></Label></div>}
           </>}
           {drawer === "before" && <>
-            <div className="space-y-3"><Label htmlFor="community-rules-on" className={cn(choice, card)}><span className="flex-1">{t("rulesSwitch")}</span><Switch id="community-rules-on" checked={rulesOn} disabled={!writable}
+            <div className="space-y-3"><Label htmlFor="community-rules-on" className={cn(insetRow, inset, "px-6")}><span className="flex-1">{t("rulesSwitch")}</span><Switch id="community-rules-on" checked={rulesOn} disabled={!writable}
               onCheckedChange={(on) => { setRulesOn(on); set("rulesList", on ? (fields.rulesList.length ? fields.rulesList : [""]) : []); }} /></Label>
               {rulesOn && <RulesListEditor rules={fields.rulesList} onChange={(next_) => set("rulesList", next_)} disabled={!writable} />}</div>
-            <div className="space-y-3"><Label htmlFor="community-questions-on" className={cn(choice, card)}><span className="flex-1">{t("questionsSwitch")}</span><Switch id="community-questions-on" checked={questionsOn} disabled={!writable}
+            <div className="space-y-3"><Label htmlFor="community-questions-on" className={cn(insetRow, inset, "px-6")}><span className="flex-1">{t("questionsSwitch")}</span><Switch id="community-questions-on" checked={questionsOn} disabled={!writable}
               onCheckedChange={(on) => { setQuestionsOn(on); if (!on) set("joinQuestions", []); }} /></Label>
               {questionsOn && <QuestionListEditor questions={fields.joinQuestions} onChange={(next_) => set("joinQuestions", next_)} disabled={!writable} />}</div>
           </>}
@@ -423,6 +430,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
         <div className="min-h-0 flex-1">{preview("sheet")}</div>
       </PhoneSheetContent>}
     </PhoneSheet>
+    <ConfirmDialog open={discarding} onOpenChange={setDiscarding} title={t("discardTitle")} description={t("discardBody")} cancelLabel={t("keepEditing")} confirmLabel={t("discard")} onConfirm={leaveDrawer} />
     <ConfirmDialog tone="neutral" open={destination !== null} onOpenChange={(next_) => { if (!next_) setDestination(null); }} title={t("leaveTitle")} description={t("leaveBody")} cancelLabel={t("stay")} confirmLabel={t("leave")} onConfirm={leave} />
   </div>;
 }

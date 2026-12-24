@@ -1,7 +1,7 @@
 /** Derived from Shadcn UI Kit item list-block29 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (Community screens). Kit code; local changes: docs/ui-sources.md. */
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Hash, MoreHorizontal } from "lucide-react";
 
@@ -28,7 +28,9 @@ export function ForumCategoriesEditor({ endpoint, initial, writable, title }: { 
   if (given !== seen) { setSeen(given); setItems(initial); }
   async function load() { const r = await request<ForumCategory[]>(base, { method: "GET" }); if (r.ok) setItems(r.data); else setError(r.error); }
   async function act(path: string, method: string, body?: unknown) {
-    setBusy(true); setError(""); const r = await request(path, { method, body }); if (!r.ok) setError(r.error); await load(); setBusy(false); return r.ok;
+    setBusy(true); setError(""); const r = await request(path, { method, body });
+    // After a refusal the screen keeps what was typed, so it is not read again.
+    if (r.ok) await load(); else setError(r.error); setBusy(false); return r.ok;
   }
   const save = (c: ForumCategory, next: Partial<ForumCategory>) => { const v = { ...c, ...next };
     return act(`${base}/${c.id}`, "PATCH", { name: v.name.trim(), emoji: v.emoji?.trim() || null, hostsOnly: v.hostsOnly }); };
@@ -42,10 +44,11 @@ export function ForumCategoriesEditor({ endpoint, initial, writable, title }: { 
     }
     await load(); setBusy(false);
   }
-  async function add() {
-    const ok = await act(base, "POST", { name: name.trim(), hostsOnly: false });
-    if (ok) { setName(""); setAdding(false); }
-    return ok;
+  // One add at a time: a second ask (Enter, then Done) waits for the one on its way.
+  const sending = useRef<Promise<boolean> | null>(null);
+  function add() {
+    sending.current ??= act(base, "POST", { name: name.trim(), hostsOnly: false }).then((ok) => { if (ok) { setName(""); setAdding(false); } return ok; }).finally(() => { sending.current = null; });
+    return sending.current;
   }
   useDrawerFlush(async () => {
     const renamed = items.find((c) => c.id === editing);
@@ -76,7 +79,7 @@ export function ForumCategoriesEditor({ endpoint, initial, writable, title }: { 
                   <DropdownMenuItem className="min-h-11" variant="destructive" disabled={c.posts > 0 || all.length <= 1} onSelect={() => void act(`${base}/${c.id}`, "DELETE")}>{t("delete", { name: label })}</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu> : undefined}>
-              {editing === c.id ? <form className="flex min-w-0 flex-1 flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); setEditing(null); if (c.name.trim()) void save(c, {}); else void load(); }}>
+              {editing === c.id ? <form className="flex min-w-0 flex-1 flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); setEditing(null); if (c.name.trim()) void save(c, {}).then((ok) => { if (!ok) setEditing(c.id); }); else void load(); }}>
                 <Input className="min-h-11 w-16" value={c.emoji ?? ""} maxLength={16} disabled={busy} aria-label={t("emojiFor", { name: c.name })} onChange={(e) => edit(c.id, { emoji: e.target.value })} />
                 <Input className="min-h-11 min-w-32 flex-1" value={c.name} maxLength={60} disabled={busy} aria-label={t("nameFor", { number: i + 1 })} autoFocus onChange={(e) => edit(c.id, { name: e.target.value })} />
                 <Button type="submit" variant="outline" className="min-h-11" disabled={busy}>{t("done")}</Button>

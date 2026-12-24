@@ -247,3 +247,59 @@ test("typed words are never lost: undo keeps a published address, and closing th
   await page.locator("[data-save-changes]").click();
   await expect.poll(async () => (await stored()).bannedWords, { timeout: 30_000 }).toEqual(["casino"]);
 });
+
+test("on a phone: the new rule or question has the cursor, no word breaks, a slow add is sent once and a refused one can be dropped", async ({ page }) => {
+  test.setTimeout(400_000);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const api = `/api/workspaces/${tenant}/communities`;
+  const id = (await (await page.request.post(api, { headers: { origin }, data: { name: "Slow line", slug: `slow-${Date.now().toString(36)}` } })).json()).id as string;
+  const channels = async () => ((await (await page.request.get(`${api}/${id}/categories`)).json()) as { name: string }[]).map((c) => c.name);
+  await page.goto(`${api.slice(4)}/${id}/edit`);
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible({ timeout: 120_000 });
+
+  await openPart(page, "before");
+  await page.getByRole("switch", { name: "Ask new members to agree" }).click();
+  await page.getByRole("button", { name: "Add rule", exact: true }).click();
+  await expect(page.getByLabel("Rule 2", { exact: true })).toBeFocused();
+  await page.getByRole("switch", { name: "Ask new members a few questions" }).click();
+  await page.getByRole("button", { name: "Add question", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Short answer", exact: true }).click();
+  const field = page.getByLabel("Question", { exact: true });
+  await expect(field).toBeFocused();
+  await field.fill("What should we pray for?");
+  // Every word stays whole: each one is drawn on a single line.
+  const broken = await page.getByRole("list", { name: "Questions" }).locator("button[aria-expanded] > span").first().evaluate((line) => {
+    const node = line.firstChild as Text;
+    return [...node.data.matchAll(/\S+/g)].filter((word) => { const range = document.createRange(); range.setStart(node, word.index); range.setEnd(node, word.index + word[0].length); return range.getClientRects().length > 1; }).length;
+  });
+  expect(broken).toBe(0);
+  await closePart(page);
+
+  // The server answers slowly: Add channel, then Done, adds it once.
+  let posts = 0;
+  await page.route("**/categories", async (route) => { if (route.request().method() === "POST") { posts += 1; await new Promise((done) => setTimeout(done, 1500)); } await route.continue(); });
+  await openPart(page, "channels");
+  await page.getByRole("button", { name: "New channel", exact: true }).click();
+  await page.getByLabel("Channel name", { exact: true }).fill("Prayer requests");
+  await page.getByRole("button", { name: "Add channel", exact: true }).click();
+  await page.locator("[data-drawer-done]").click();
+  await expect(editorDrawer(page)).toHaveCount(0, { timeout: 30_000 });
+  expect(posts).toBe(1);
+  expect((await channels()).filter((name) => name === "Prayer requests")).toHaveLength(1);
+
+  // The server refuses: Done asks instead of keeping the person in.
+  await page.unroute("**/categories");
+  await page.route("**/categories", async (route) => route.request().method() === "POST" ? route.fulfill({ status: 500, contentType: "application/json", body: "{\"error\":\"Something went wrong\"}" }) : route.continue());
+  await openPart(page, "channels");
+  await page.getByRole("button", { name: "New channel", exact: true }).click();
+  await page.getByLabel("Channel name", { exact: true }).fill("Refused");
+  await page.locator("[data-drawer-done]").click();
+  const ask = page.getByRole("alertdialog", { name: "Discard what you typed?" });
+  await ask.getByRole("button", { name: "Keep editing", exact: true }).click();
+  await expect(page.getByLabel("Channel name", { exact: true })).toHaveValue("Refused");
+  await page.locator("[data-drawer-done]").click();
+  await ask.getByRole("button", { name: "Discard", exact: true }).click();
+  await expect(editorDrawer(page)).toHaveCount(0);
+});

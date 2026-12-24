@@ -3962,7 +3962,11 @@
     "createCategory": "Create category",
     "searchCategories": "Find a category",
     "noCategoryMatch": "No categories match.",
-    "openLivestream": "Open Livestream"
+    "openLivestream": "Open Livestream",
+    "discardTitle": "Discard what you typed?",
+    "discardBody": "It could not be saved.",
+    "discard": "Discard",
+    "keepEditing": "Keep editing"
   },
   "CommunityPage": {
     "rules": "Community rules",
@@ -4128,7 +4132,8 @@
     "removeOption": "Remove option {number}",
     "addOption": "Add option",
     "requiredSwitch": "Required",
-    "requiredMark": " *"
+    "requiredMark": " *",
+    "actionsFor": "Actions for \"{label}\""
   },
   "CommunityRules": {
     "listLabel": "Rules",
