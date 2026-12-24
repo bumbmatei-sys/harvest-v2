@@ -4,6 +4,7 @@ import { expect as baseExpect, test, type Page } from "./helpers/test";
 import AxeBuilder from "@axe-core/playwright";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
+import { asReader } from "./helpers/newsletter-reader";
 
 const expect = baseExpect.configure({ timeout: 30000 });
 // Newsletter images: cover image, image block, video thumbnail. Upload, library, alt text rule, preview, errors, persistence, axe at 360/768/1280 in both schemes.
@@ -52,13 +53,6 @@ async function shoot(page: Page, name: string, prepare?: () => Promise<void>) {
 const preview = (page: Page) => page.frameLocator('iframe[title="Email preview"]').first();
 const picker = (page: Page, scope: string) => page.locator(`[data-image-picker="${scope}"]`);
 const partDrawer = (page: Page) => page.locator('[data-editor-drawer="part"]');
-/** Closes a drawer, opens the reader view (the rendered email), checks it and closes it again. */
-async function asReader(page: Page, check: () => Promise<void>) {
-  await page.getByRole("button", { name: "More options", exact: true }).click();
-  await page.getByRole("menuitem", { name: "See it as Ana" }).click();
-  await check();
-  await page.keyboard.press("Escape");
-}
 const openCover = (page: Page) => page.locator("[data-add-cover], [data-email-canvas] > div:first-child [data-canvas-picture]").first().click();
 /** Taps a part and opens its fields from the toolbar. */
 async function options(page: Page, type: string, name: string) {

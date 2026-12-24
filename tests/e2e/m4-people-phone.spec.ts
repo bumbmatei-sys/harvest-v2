@@ -223,6 +223,8 @@ test("phone People, Organizations, records and Pipelines follow the prototype, l
   await stageRows.getByRole("button", { name: "Drag New" }).focus();
   await page.keyboard.press("Space");
   await expect(page.locator('[id^="DndLiveRegion"]')).toContainText("New at position 1 of 6.");
+  // The place is announced a moment (the next timer tick) before the arrow keys are listened to; no person is that fast, a test can be.
+  await page.waitForTimeout(250);
   await page.keyboard.press("ArrowDown");
   await expect(page.locator('[id^="DndLiveRegion"]')).toContainText("New at position 2 of 6.");
   // The list shows the new order at once; reload only when the save has answered.
