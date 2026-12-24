@@ -38,7 +38,7 @@ export function CommunityProducts({ items }: { items: ShelfItem[] }) {
                   </h3>
                   {product.summary && <p className="text-muted-foreground text-sm">{product.summary}</p>}
                 </div>
-                <CardPrice price={product.price} />
+                <CardPrice paid={product.paid} owned={product.enrolled} />
               </div>
               <div className="relative z-10 space-y-3">
                 <ShelfBadges item={product} />
