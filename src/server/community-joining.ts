@@ -115,7 +115,7 @@ export async function listDiscover(db: Database, raw: unknown, opts: { requireAp
 
 export type MyInvite = { inviteId: string; slug: string; name: string; expiresAt: string; rulesList: string[]; rulesVersion: number; joinQuestions: Question[]; questionsVersion: number };
 export type MyApplication = { id: string; slug: string; name: string; status: "pending" | "info_requested" | "declined"; infoRequest: string | null;
-  answers: Answers; questionsVersion: number; joinQuestions: Question[]; currentQuestionsVersion: number; updatedAt: string };
+  answers: Answers; questionsVersion: number; joinQuestions: Question[]; currentQuestionsVersion: number; updatedAt: string; canApply: boolean };
 
 /** The published communities the person is an active member of, for the Settings pop-up's profile section (one member-path query, no invitations or hosted lists). */
 /** Shared within one page render (the ministry layout asks twice when it builds the Settings menu); route handlers read it each call. */
@@ -152,6 +152,7 @@ export async function myCommunities(db: Database, userId: string) {
 
 const applicationUpdate = z.discriminatedUnion("action", [
   z.object({ action: z.literal("withdraw") }).strict(),
+  z.object({ action: z.literal("dismiss") }).strict(),
   z.object({ action: z.literal("resubmit"), questionsVersion: z.number().int().min(0), answers: answersInput }).strict(),
 ]);
 const applicationRefusals = {
@@ -170,4 +171,13 @@ export async function updateMyApplication(db: Database, userId: string, applicat
     ${input.action}, ${answers}::jsonb, ${version}) as o`)).rows[0].o);
   if (outcome === "updated") return { outcome } as const;
   throw (applicationRefusals[outcome as keyof typeof applicationRefusals] ?? applicationRefusals.invalid_state)();
+}
+
+/** The invited person declines: the invitation and its link stop working. */
+export async function declineMyInvite(db: Database, userId: string, inviteId: string, raw: unknown) {
+  z.object({}).strict().parse(raw);
+  const id = z.uuid().parse(inviteId);
+  const outcome = await withUser(db, userId, async (tx) => (await tx.execute<{ o: string }>(sql`select public.community_invite_decline(${id}::uuid) as o`)).rows[0].o);
+  if (outcome !== "declined") throw new AccessError(404, message("Errors.inviteInvalid"));
+  return { outcome } as const;
 }

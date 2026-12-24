@@ -2008,6 +2008,8 @@ export const communityInvites = pgTable("community_invites", {
   redeemedAt: timestamp("redeemed_at", { withTimezone: true }),
   redeemedBy: text("redeemed_by").references(() => users.id, { onDelete: "set null" }),
   revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  /** The invited person said no; the invitation is also revoked. */
+  declinedAt: timestamp("declined_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [
   foreignKey({ columns: [t.tenantId, t.communityId], foreignColumns: [communities.tenantId, communities.id] }).onDelete("cascade"),
@@ -2032,6 +2034,8 @@ export const communityApplications = pgTable("community_applications", {
   reviewerNote: text("reviewer_note"),
   decidedBy: text("decided_by").references(() => users.id, { onDelete: "set null" }),
   decidedAt: timestamp("decided_at", { withTimezone: true }),
+  /** The applicant removed a declined application from their own list; the community's record stays until it is purged. */
+  dismissedAt: timestamp("dismissed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [

@@ -4044,7 +4044,12 @@
       "community": "Community",
       "privateCommunity": "Private community",
       "unlisted": "Unlisted"
-    }
+    },
+    "applyAgain": "Apply again",
+    "removeDeclined": "Remove",
+    "removeNamed": "Remove {name} from your list",
+    "decline": "Decline",
+    "declineNamed": "Decline the invitation to {name}"
   },
   "CommunityInvites": {
     "invite": "Invite people",
@@ -4066,7 +4071,8 @@
       "pending": "Pending",
       "redeemed": "Accepted",
       "revoked": "Revoked",
-      "expired": "Expired"
+      "expired": "Expired",
+      "declined": "Declined"
     }
   },
   "Questions": {
@@ -4753,9 +4759,6 @@
     "sharedLinks": "Shared links",
     "noLinks": "No links yet",
     "linksLoadedOnly": "Covers the messages loaded so far.",
-    "sharedMedia": "Shared media",
-    "documents": "Documents",
-    "filesSoon": "Photos and files are coming soon",
     "deleteChannel": "Delete channel",
     "archiveChannelDescription": "{name}: members won’t see it. You can restore it from the community editor.",
     "deleteChannelDescription": "{name}: a channel with messages is archived instead. An empty channel is removed.",

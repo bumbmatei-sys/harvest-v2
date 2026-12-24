@@ -10,7 +10,7 @@ import { freeCreateOptions } from "@/server/free-create";
 import { pageSession } from "@/server/page-session";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { JoinDialog } from "@/components/communities/join-dialog";
-import { ApplicationActions } from "@/components/communities/application-actions";
+import { ApplicationActions, DeclineInvite } from "@/components/communities/application-actions";
 import { AppealDialog } from "@/components/communities/appeal-dialog";
 import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
@@ -110,8 +110,9 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
           <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto"><Link href={`/communities/${c.slug}/forum`} prefetch={false} aria-label={t("openNamed", { name: c.name })}>{t("open")}</Link></Button>)), "max-lg:hidden")}
         {section(t("invited"), t("invitedEmpty"), invited.map((invite) => row(invite.inviteId, invite.name,
           <StatusBadge tone="pending" label={t("expires", { date: new Date(invite.expiresAt) })} />,
-          <JoinDialog slug={invite.slug} name={invite.name} rules={invite.rulesList} rulesVersion={invite.rulesVersion} questions={invite.joinQuestions}
-            questionsVersion={invite.questionsVersion} inviteId={invite.inviteId} signedIn signInHref="/sign-in?personal=1" action="accept" />)), phoneHidden("invited"))}
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center"><JoinDialog slug={invite.slug} name={invite.name} rules={invite.rulesList} rulesVersion={invite.rulesVersion} questions={invite.joinQuestions}
+            questionsVersion={invite.questionsVersion} inviteId={invite.inviteId} signedIn signInHref="/sign-in?personal=1" action="accept" />
+            <DeclineInvite inviteId={invite.inviteId} name={invite.name} /></div>)), phoneHidden("invited"))}
         {section(t("pending"), t("pendingEmpty"), applications.map((application) => <li key={application.id} className="space-y-2 py-3">
           <div className="flex flex-wrap items-center gap-2"><span className="font-medium break-words">{application.name}</span>
             <StatusBadge tone={applicationTone(application.status)} label={t(`applicationStatus.${application.status}`)} /></div>

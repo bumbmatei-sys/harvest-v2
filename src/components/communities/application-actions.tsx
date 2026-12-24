@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
@@ -37,7 +38,12 @@ export function ApplicationActions({ application }: { application: MyApplication
     if (!result.ok) { setError(result.error); return; }
     setOpen(false); router.refresh();
   }
-  if (application.status === "declined") return null;
+  // A declined request: ask again where the community's rules allow it, or take it off the list.
+  if (application.status === "declined") return <div className="flex flex-wrap gap-2">
+    {error && <Alert variant="destructive" role="alert" className="w-full"><AlertDescription>{error}</AlertDescription></Alert>}
+    {application.canApply && <Button asChild className="min-h-11"><Link href={`/communities/${application.slug}`} prefetch={false}>{t("applyAgain")}</Link></Button>}
+    <Button variant="outline" className="min-h-11" disabled={busy || !ready} aria-busy={!ready || undefined} aria-label={t("removeNamed", { name: application.name })} onClick={() => void send({ action: "dismiss" })}>{!ready && <Spinner decorative size="sm" />}{t("removeDeclined")}</Button>
+  </div>;
   return <div className="flex flex-wrap gap-2">
     {error && !open && <Alert variant="destructive" role="alert" className="w-full"><AlertDescription>{error}</AlertDescription></Alert>}
     {application.status === "info_requested" && <Dialog open={open} onOpenChange={(next) => { setOpen(next); setError(""); }}>
@@ -53,4 +59,21 @@ export function ApplicationActions({ application }: { application: MyApplication
     </Dialog>}
     <Button variant="outline" className="min-h-11" disabled={busy || !ready} aria-busy={!ready || undefined} onClick={() => void send({ action: "withdraw" })}>{!ready && <Spinner decorative size="sm" />}{t("withdraw")}</Button>
   </div>;
+}
+
+/** Says no to an invitation; it leaves the list and its link stops working. */
+export function DeclineInvite({ inviteId, name }: { inviteId: string; name: string }) {
+  const t = useTranslations("MyCommunities"), request = useCrmRequest(), router = useRouter(), ready = useHydrated();
+  const [busy, setBusy] = useState(false), [error, setError] = useState("");
+  async function decline() {
+    setBusy(true); setError("");
+    const result = await request(`/api/account/community-invites/${inviteId}`, { method: "DELETE", body: {} });
+    setBusy(false);
+    if (!result.ok) { setError(result.error); return; }
+    router.refresh();
+  }
+  return <>
+    <Button variant="outline" className="min-h-11 w-full sm:w-auto" disabled={busy || !ready} aria-busy={!ready || undefined} aria-label={t("declineNamed", { name })} onClick={() => void decline()}>{!ready && <Spinner decorative size="sm" />}{t("decline")}</Button>
+    {error && <Alert variant="destructive" role="alert" className="w-full"><AlertDescription>{error}</AlertDescription></Alert>}
+  </>;
 }

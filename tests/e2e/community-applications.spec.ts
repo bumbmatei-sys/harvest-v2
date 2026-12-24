@@ -193,6 +193,25 @@ test("rules and questions, open join with answers, applications reviewed by the 
     await declined.page.goto("/account/communities");
     await expect(declined.page.getByText("Declined", { exact: true })).toBeVisible();
 
+    // A declined request: ask again where the rules allow it, or take it off the list. An invitation can be declined.
+    const email = ((await (await declined.page.request.get("/api/auth/get-session")).json()) as { user: { email: string } }).user.email;
+    expect((await page.request.post(`/api${communityPath}/invites`, { headers: { origin }, data: { email } })).ok()).toBe(true);
+    for (const [width, height] of [[390, 844], [1440, 900]] as const) {
+      await declined.page.setViewportSize({ width, height });
+      await declined.page.goto("/account/communities");
+      await expect(declined.page.getByRole("button", { name: "Decline the invitation to Prayer Circle" })).toBeEnabled();
+      await settleForAxe(declined.page);
+      expect(await declined.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      await declined.page.screenshot({ path: `audit-shots/community-declined-${width}.png`, fullPage: true });
+    }
+    await expect(declined.page.getByRole("link", { name: "Apply again" })).toHaveAttribute("href", `/communities/${slug}`);
+    await declined.page.getByRole("button", { name: "Decline the invitation to Prayer Circle" }).click();
+    await expect(declined.page.getByRole("button", { name: "Decline the invitation to Prayer Circle" })).toHaveCount(0);
+    const invites = await (await page.request.get(`/api${communityPath}/invites`)).json() as { status: string }[];
+    expect(invites.map((invite) => invite.status)).toContain("declined");
+    await declined.page.getByRole("button", { name: "Remove Prayer Circle from your list" }).click();
+    await expect(declined.page.getByText("Declined", { exact: true })).toHaveCount(0);
+
     await withdrawing.page.goto("/account/communities");
     await Promise.all([
       waitForCommunityResponse(withdrawing.page, "PATCH", ownApplicationPath),
