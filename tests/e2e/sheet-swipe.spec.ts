@@ -98,7 +98,8 @@ test("a short menu is as tall as its rows and closes on a swipe from its content
   const cdp = await prayers(page), sheet = page.locator("[data-phone-switcher], [data-phone-account-sheet], [data-phone-page-sheet]");
   await page.getByRole("button", { name: /switch account/i }).tap();
   const box = await still(sheet);
-  expect(box.height).toBeLessThan(844 * 0.7);
+  // The personal drawer holds the ministries and the account rows: as tall as they are, still under the 80% a long one stops at.
+  expect(box.height).toBeLessThan(844 * 0.8 - 20);
   await swipe(cdp, { x: 195, y: box.y + 90 }, { x: 195, y: box.y + 390 });
   await expect(sheet).toHaveCount(0);
 });
