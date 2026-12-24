@@ -47,7 +47,11 @@ it("shows a person only by their own choice, to the public only for a published 
   // The app role cannot read the rows outside the ministry.
   expect((await f.db.execute(sql`select * from workspace_authors`)).rows).toEqual([]);
 
-  await setItemAuthor(f.db, admin, tenant, item, { own: { shown: false, line: "Pastor" } });
+  // The line alone never changes the person's yes or no, in either direction, and the switch alone keeps the line.
+  expect((await setItemAuthor(f.db, admin, tenant, item, { own: { line: "Elder" } })).own).toMatchObject({ shown: true, line: "Elder" });
+  expect((await setItemAuthor(f.db, admin, tenant, item, { own: { shown: false } })).own).toMatchObject({ shown: false, line: "Elder" });
+  expect((await setItemAuthor(f.db, admin, tenant, item, { own: { line: "Pastor" } })).own).toMatchObject({ shown: false, line: "Pastor" });
+  expect((await setItemAuthor(f.db, owner, tenant, item, { own: { line: "Nobody yet" } })).own).toMatchObject({ shown: false, line: "" });
   expect(await publicAuthor(f.db, slug)).toBeNull();
   expect((await getItemAuthor(f.db, owner, tenant, item)).chosen).toBeNull();
   expect(await publicAuthorWithItems(f.db, slug)).toBeNull();
@@ -75,4 +79,11 @@ it("lets a person take the yes back without the role, hides them while their rol
   await putMember(f.db, owner, tenant, `${admin}@example.test`, "admin");
   expect((await getItemAuthor(f.db, admin, tenant, item)).own.shown).toBe(false);
   expect(await publicAuthor(f.db, slug)).toBeNull();
+});
+
+it("offers the switch only to a role that can be shown: a collaborator who manages the catalogue is not offered it", async () => {
+  await f.admin.query("update workspace_members set role_id = 'collaborator' where tenant_id = $1 and user_id = $2", [tenant, member]);
+  await f.admin.query("insert into workspace_member_access (tenant_id, user_id, area, level, granted_by) values ($1, $2, 'catalog', 'manage', $3)", [tenant, member, owner]);
+  expect((await getItemAuthor(f.db, member, tenant, item)).own.eligible).toBe(false);
+  expect((await getItemAuthor(f.db, owner, tenant, item)).own.eligible).toBe(true);
 });

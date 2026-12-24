@@ -820,3 +820,12 @@ export const calmCoverReference = {
   approvedOn: "2026-12-23",
   files: ["src/components/cards/calm-cover.tsx"],
 } as const;
+
+/** The cards of the public pages, from the approved drawings (docs/design/reference/public-page): no new kit item. */
+export const pageCardsReference = {
+  item: "public page drawings",
+  registry: "founder-mockup",
+  approvedBy: "founder",
+  approvedOn: "2026-12-23",
+  files: ["src/components/cards/card-parts.tsx", "src/components/cards/rows.tsx", "src/components/cards/media-cards.tsx", "src/components/cards/word-cards.tsx"],
+} as const;

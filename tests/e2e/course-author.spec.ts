@@ -50,12 +50,26 @@ test("a course's author: own switch, byline, author page", async ({ browser }) =
   const panel = page.locator("[data-author-panel]");
   await panel.getByRole("switch", { name: "Show me as an author" }).click();
   await panel.getByLabel("Your line (optional)").fill("Pastor");
-  await panel.getByRole("button", { name: "Save" }).click();
   await panel.getByRole("button", { name: /Pastor/ }).click();
   await expect(panel.getByRole("button", { name: /Pastor/ })).toHaveAttribute("aria-pressed", "true");
   expect((await new AxeBuilder({ page }).withTags(axeTags).analyze()).violations).toEqual([]);
   // Phone size only: a wider window shows the computer editor and leaves this screen.
   await shot("choose", [[390, 844]]);
+  // Typing and switching off at once: the waiting save of the line never switches the person back on.
+  const answers: string[] = [], onAnswer = (response: import("@playwright/test").Response) => { if (response.url().endsWith("/author") && response.request().method() === "PUT") answers.push(response.request().postData() ?? ""); };
+  page.on("response", onAnswer);
+  const line = panel.getByLabel("Your line (optional)"), showMe = panel.getByRole("switch", { name: "Show me as an author" });
+  await line.pressSequentially(" too");
+  await showMe.evaluate((node: HTMLElement) => node.click());
+  await expect(showMe).not.toBeChecked();
+  await page.waitForTimeout(1_200);
+  await expect(showMe).not.toBeChecked();
+  expect(answers.at(-1)).toContain('"shown":false');
+  page.off("response", onAnswer);
+  await showMe.click();
+  await line.fill("Pastor");
+  await panel.getByRole("button", { name: /Pastor/ }).click();
+  await expect(panel.getByRole("button", { name: /Pastor/ })).toHaveAttribute("aria-pressed", "true");
   await page.goBack();
   await expect(screen.locator("[data-builder-author]")).toContainText("Pastor");
   await shot("builder");
@@ -68,9 +82,9 @@ test("a course's author: own switch, byline, author page", async ({ browser }) =
   const read = await (await page.request.get(`/api/workspaces/${tenant}/catalog/${made.id}`)).json() as { version: number };
   expect((await page.request.put(`/api/workspaces/${tenant}/catalog/${made.id}/state`, { headers: { origin }, data: { version: read.version, state: "published" } })).status()).toBe(200);
   await page.goto(`/courses/${slug}`);
-  await expect(page.locator("[data-catalog-phone-creator]")).toContainText("Pastor");
+  await expect(page.locator("[data-course-teacher]")).toContainText("Pastor");
   await shot("course-page");
-  await page.locator("[data-catalog-phone-creator]").click();
+  await page.locator("[data-course-teacher]").click();
   await expect(page).toHaveURL(new RegExp(`/courses/${slug}/author$`));
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Anna Meyer");
   await expect(page.getByRole("link", { name: /Foundations of faith/ }).first()).toBeVisible();
@@ -86,6 +100,7 @@ test("a course's author: own switch, byline, author page", async ({ browser }) =
   await expect(page.locator("[data-preview-by]").first()).toHaveText("By Grace Community Church");
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/courses/${slug}`);
-  await expect(page.locator("[data-catalog-phone-creator]")).not.toContainText("Anna Meyer");
+  await expect(page.locator("[data-course-page]")).toBeVisible();
+  await expect(page.locator("[data-course-teacher]")).toHaveCount(0);
   await context.close();
 });

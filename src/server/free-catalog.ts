@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, catalogItems, catalogLessonAttachments, catalogLessons, catalogLevels, catalogSections, catalogFiles, communities, communityProductLinks, files } from "../db/schema";
 import { catalogPublicationVisibilities, legacyCatalogVisibility, type CatalogKind, type CatalogPublicationVisibility } from "../lib/catalog";
-import { catalogCardPrice, type LandingAuthor, type LandingPrice } from "../lib/catalog-landing";
+import { catalogCardPrice, openCardPrice, type LandingAuthor, type LandingPrice } from "../lib/catalog-landing";
 import { coverMimes } from "../lib/forum";
 import type { RichDoc } from "../lib/rich-text";
 import { refusedLessonLink, safeLessonHref, sanitizeDocContent } from "../lib/docs";
@@ -469,7 +469,7 @@ async function access<T>(db: Database, slug: string, action: "metadata" | "enrol
 /** Published metadata by exact slug. A hidden item resolves only with the `user` of a community whose shelf shows it (0123). */
 export async function getPublicCatalogItem(db: Database, slug: string, user?: string) {
   const { price, priceLabel, ...item } = await access<Metadata>(db, slug, "metadata", user);
-  return { ...item, ...catalogCardPrice(price ?? null, priceLabel) };
+  return { ...item, ...openCardPrice(price ?? null, priceLabel) };
 }
 export const enrolInCatalogItem = (db: Database, user: string, slug: string) => access<{ enrolled: true }>(db, slug, "enrol", user);
 export const getCatalogContent = (db: Database, user: string, slug: string) => access<Content>(db, slug, "content", user);

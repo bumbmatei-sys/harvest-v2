@@ -1,8 +1,8 @@
 /** Derived from Shadcn UI Kit item list-block29 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (Giving screens). Kit code; local changes: docs/ui-sources.md. */
 "use client";
 
+import { useUnifiedMenu } from "@/components/phone-nav/unified-menu";
 import { cn } from "@/lib/utils";
-import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { useFirstPaint } from "@/hooks/use-first-paint";
 import { useMemo, useState } from "react";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
@@ -72,7 +72,7 @@ export function WaysToGiveManager({ tenantId, ministryName, initial, standing }:
   const enabled = useMemo(() => methods.filter((m) => m.enabled), [methods]);
   const liveCount = enabled.length;
   const full = methods.length >= givingLimits.methods;
-  const [query, setQuery] = useState(""), [show, setShow] = useState<"all" | "shown" | "hidden">("all"), [recent, setRecent] = useState(false), unified = useUnifiedPhone(), firstPaint = useFirstPaint();
+  const [query, setQuery] = useState(""), [show, setShow] = useState<"all" | "shown" | "hidden">("all"), [recent, setRecent] = useState(false), menu = useUnifiedMenu(), firstPaint = useFirstPaint();
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const listed = methods.filter((m) => (show === "all" || m.enabled === (show === "shown"))
@@ -118,7 +118,7 @@ export function WaysToGiveManager({ tenantId, ministryName, initial, standing }:
       <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
         <PhoneMoreSheet title={t("title")} actions={(["shown", "hidden"] as const).map((value) => ({ id: value, label: t(`chips.${value}`), checked: show === value, onSelect: () => setShow(show === value ? "all" : value) }))} />
         <PhoneRoundButton label={t("add")} data-list-add disabled={full} onClick={() => setEditing("new")}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></div>
-      <div {...phoneListSlot("chips")} className={firstPaint}><ChipRow label={t("showFilter")} labelHidden className="mx-0 px-0" chips={unified ? [
+      <div {...phoneListSlot("chips")} className={firstPaint}><ChipRow label={t("showFilter")} labelHidden className="mx-0 px-0" chips={menu ? [
         { id: "all", label: t("chips.all"), active: show === "all" && !recent, onSelect: () => { setShow("all"); setRecent(false); } },
         { id: "recent", label: t("chipRecent"), active: recent, onSelect: () => setRecent(true) },
         ...(show === "all" ? [] : [{ id: show, label: t(`chips.${show}`), active: true, removable: true, onSelect: () => setShow("all") }]),

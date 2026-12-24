@@ -30,7 +30,8 @@ export const metadata = { robots: { index: false, follow: false }, referrer: "no
  */
 export default async function PersonalProfile() {
   const session = await pageSession("personal"), profile = await getAccountProfile(getDb(), session.user.id), t = await getTranslations("Invitations");
-  const authorChoices = await listMyAuthorChoices(getDb(), session.user.id);
+  // One failing read must not take the profile page down: the list says so and offers another try.
+  const authorChoices = await listMyAuthorChoices(getDb(), session.user.id).catch(() => null);
   const screens = await getTranslations("AccountScreens"), nav = await getTranslations("ComponentsAppShell");
   const ministries = await Promise.all((await listWorkspaces(getDb(), session.user.id)).map(async (ministry) =>
     ({ tenantId: ministry.tenantId, name: ministry.name, logoUrl: await ministryLogo(getDb(), session.user.id, ministry.tenantId).catch(() => null) })));

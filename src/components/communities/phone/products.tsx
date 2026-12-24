@@ -21,26 +21,29 @@ const pick = (id: string) => [...id].reduce((sum, char) => (sum + char.charCodeA
 export function ProductArt({ item, size }: { item: Pick<ShelfItem, "id" | "slug" | "kind" | "hasCover">; size?: "big" | "mini" }) {
   const tone = pick(item.id);
   return <div className={cn("cp-art", size && `cp-${size}`)} style={{ "--t-bg": communityPhone.tones[tone], "--t-dbg": communityPhone.tonesNight[tone] } as React.CSSProperties} data-art-tone={tone}>
-    {item.hasCover ? <CatalogCover src={publicCoverSrc(item.slug)} kind={item.kind} className="size-full" /> : <span className="cp-artMark"><Ic name={kindIcon[item.kind]} /></span>}
+    <CatalogCover src={item.hasCover ? publicCoverSrc(item.slug) : null} kind={item.kind} seed={item.slug} className="size-full" />
     <span className="cp-artIcon"><Ic name={kindIcon[item.kind]} /></span>
   </div>;
 }
 
 /** The meta line: the lesson counts are shared only with enrolled members (the shelf's own rule); everyone else sees the item's summary. */
 export function useProductText() {
-  const t = useTranslations("CommunityPhone.overview");
+  const t = useTranslations("CommunityPhone.overview"), price = useTranslations("CardPrice");
   return {
     kind: (item: ShelfItem) => t(item.kind),
     meta: (item: ShelfItem) => item.kind === "course"
       ? (item.enrolled && (item.lessonCount ?? 0) > 0 ? ((item.completedCount ?? 0) > 0 ? t("lessonsDone", { done: item.completedCount ?? 0, total: item.lessonCount ?? 0 }) : t("lessons", { count: item.lessonCount ?? 0 })) : item.summary)
       : item.summary || t("fileGuide"),
     included: t("included"),
+    closed: price("closed"),
     progress: (item: ShelfItem) => t("progressLabel", { title: item.title }),
   };
 }
 export function Price({ item }: { item: ShelfItem }) {
   const text = useProductText();
-  return item.paid ? <span className="cp-price">{item.priceLabel}</span> : <span className="cp-included">{text.included}</span>;
+  // Someone who already has a priced item is told nothing about its price: "Not open yet" is about getting it.
+  if (item.paid && item.enrolled) return null;
+  return item.paid ? <span className="cp-price">{text.closed}</span> : <span className="cp-included">{text.included}</span>;
 }
 const progressOf = (item: ShelfItem) => item.kind === "course" && item.lessonCount ? Math.round(((item.completedCount ?? 0) / item.lessonCount) * 100) : null;
 

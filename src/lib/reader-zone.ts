@@ -6,6 +6,11 @@ import { isValidTimeZone } from "@/lib/time-zone";
  * The reader's zone is kept in a cookie so the server and the browser print the same thing.
  */
 export const zoneCookie = "harvest-tz";
+/** Whether this person's screen was phone-narrow last time, so the server draws the same screen the browser settles on. */
+export const narrowCookie = "harvest-narrow";
+/** What it was last time, else what the browser says it is (a tablet reads as wide until it has been here once). */
+export const narrowFrom = (kept: string | null | undefined, mobileHint: string | null | undefined, userAgent: string | null | undefined) =>
+  kept ? kept === "1" : mobileHint ? mobileHint === "?1" : /Mobi/.test(userAgent ?? "");
 export const readerZoneFrom = (value: string | null | undefined) => (value && isValidTimeZone(value) ? value : undefined);
 
 const offset = (at: Date, timeZone: string) => new Intl.DateTimeFormat("en-US", { timeZone, timeZoneName: "longOffset" }).formatToParts(at).find((part) => part.type === "timeZoneName")?.value;

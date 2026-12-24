@@ -124,7 +124,7 @@ test("owner shows a course and a product; a member enrols from the Classroom and
     expect(Math.min(box.w, box.h)).toBeGreaterThanOrEqual(44);
   await member.setViewportSize({ width: 1440, height: 1000 });
   await hydrated(member);
-  await member.getByRole("button", { name: "Enrol for free: Foundations" }).click();
+  await member.getByRole("button", { name: "Start for free: Foundations" }).click();
   await member.waitForURL(`**/courses/${courseSlug}/learn`);
   await visit(member, `/communities/${slug}/classroom`);
   await expect(member.getByRole("link", { name: "Continue Foundations" })).toHaveAttribute("href", `/courses/${courseSlug}/learn`);

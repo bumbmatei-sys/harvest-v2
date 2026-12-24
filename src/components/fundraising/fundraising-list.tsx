@@ -1,6 +1,7 @@
 /** Derived from Shadcn UI Kit item tables12 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (Giving screens). Kit code; local changes: docs/ui-sources.md. */
 "use client";
 
+import { useUnifiedMenu } from "@/components/phone-nav/unified-menu";
 import { useRemembered } from "@/hooks/use-remembered";
 import { usePhoneList } from "@/hooks/use-phone-list";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
@@ -128,7 +129,7 @@ function StatusBadge({
 export function FundraisingList({ tenantId, rows: initialRows, canManage, campaigns }: { tenantId: string; rows: FundraisingRow[]; canManage: boolean; campaigns: { id: string; name: string }[] }) {
   const t = useTranslations("Fundraising"), locale = useLocale(), router = useRouter();
   const [query, setQuery] = useRemembered<string>("search", ""), phoneList = usePhoneList();
-  const unifiedPhone = useUnifiedPhone();
+  const unifiedPhone = useUnifiedPhone(), menu = useUnifiedMenu();
   const firstPaint = useFirstPaint();
   const [creating, setCreating] = React.useState(false);
   useCreateIntent("fundraiser", () => setCreating(true), canManage);
@@ -251,10 +252,10 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
         <InputGroup className="w-full min-h-11"><InputGroupAddon><Search /></InputGroupAddon>
           <InputGroupInput type="search" className="min-h-11" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("phoneSearch")} aria-label={t("search")} /></InputGroup>
       </div>
-      {(canManage || unifiedPhone) && <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
+      {(canManage || menu) && <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
         <PhoneMoreSheet title={t("title")} actions={fundraisingStatuses.map((status) => ({ id: status, label: label(status), icon: statusIcon[status], checked: statusFilter.includes(status), onSelect: () => toggleStatus(status) }))} />
         {canManage && <PhoneRoundButton label={t("new")} data-list-add onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}</div>}
-      <div {...phoneListSlot("chips")} className={firstPaint}><ChipRow label={t("filterByStatus")} labelHidden className="mx-0 px-0" chips={unifiedPhone ? [
+      <div {...phoneListSlot("chips")} className={firstPaint}><ChipRow label={t("filterByStatus")} labelHidden className="mx-0 px-0" chips={menu ? [
         { id: "all", label: t("chipAll"), active: !statusFilter.length && !recent, onSelect: () => { setStatusFilter([]); setRecent(false); } },
         { id: "recent", label: t("chipRecent"), active: recent, onSelect: () => setRecent(true) },
         // The statuses picked from •••, so they are visible; tapping one clears it.

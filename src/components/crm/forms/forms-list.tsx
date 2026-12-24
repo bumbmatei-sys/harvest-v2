@@ -1,4 +1,6 @@
 "use client";
+import { useNarrow } from "@/components/phone-nav/narrow";
+import { useUnifiedMenu } from "@/components/phone-nav/unified-menu";
 import { useRemembered } from "@/hooks/use-remembered";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
@@ -24,8 +26,6 @@ import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-
 import { ToolRows, type ToolRow } from "@/components/phone-nav/tool-rows";
 import { toolView, useToolChips, type ToolView } from "@/components/phone-nav/tool-chips";
 import { useOneRowChips } from "@/components/phone-nav/tool-view-chips";
-import { useIsMobile } from "@/hooks/use-mobile";
-import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { useContextualSidebar } from "@/components/editor/editor-context";
 import { useCrmRequest } from "@/components/crm/request";
 import { templateCover } from "@/components/crm/forms/template-icons";
@@ -49,7 +49,7 @@ function usePrefs(tenantId: string) {
 /** The Forms list: templates, then a searchable, sortable table. Favorites and recents are per-browser conveniences. */
 export function FormsList({ tenantId, forms, destinationLabels, backHref, backLabel }: { tenantId: string; forms: FormSummary[]; destinationLabels: Record<string, string>; backHref: string; backLabel: string }) {
   const t = useTranslations("CrmForms"), tt = useTranslations("CrmForms.templates"), format = useFormatter(), router = useRouter(), request = useCrmRequest();
-  const { prefs, favorite, opened } = usePrefs(tenantId), phone = useIsMobile(), unified = useUnifiedPhone();
+  const { prefs, favorite, opened } = usePrefs(tenantId), phone = useNarrow(), menu = useUnifiedMenu();
   const [query, setQuery] = useRemembered<string>("search", ""), [sort, setSort] = useRemembered<SortKey>("sort", "edited", ["opened", "edited", "name", "created"]), [error, setError] = useState(""), [show, setShow] = useRemembered<Show>("show", "all", ["all", "published", "draft"]), [view, setView] = useRemembered<ToolView>("view", "all", ["all", "recent", "favorites"]);
   const tb = useTranslations("CrmForms.bar"), tp = useTranslations("CrmForms.phone");
   const base = `/workspaces/${tenantId}/crm/forms`;
@@ -137,7 +137,7 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
   return <PhoneListHead className="min-w-0 space-y-6" data-forms-list="">
     {hosted && slot ? createPortal(panel, slot) : null}
     <div {...phoneListFlat} className="hidden phone-list:block" data-density="compact">
-      <div {...phoneListSlot("lead")}>{unified
+      <div {...phoneListSlot("lead")}>{menu
         ? <div className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tp("search")} aria-label={tp("search")} className="min-h-11 rounded-[12px] border-border bg-card ps-10 dark:bg-card" /></div>
         : <InputGroup className="w-full min-h-11"><InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
@@ -148,13 +148,13 @@ export function FormsList({ tenantId, forms, destinationLabels, backHref, backLa
         <PhoneMoreSheet pin="forms" title={t("pageTitle")} actions={[...tool.actions, ...sortKeys.map((key) => ({ id: key, label: t(`sort.${key}`), icon: ArrowUpDown, checked: sort === key, onSelect: () => setSort(key) }))]} />
         <PhoneRoundButton asChild label={t("newForm")} data-list-add=""><Link href={`${base}/new`}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton>
       </div>
-      <div {...phoneListSlot("chips")}><ChipRow label={tp("show")} labelHidden className="mx-0 px-0" chips={unified ? tool.chips : (["all", "published", "draft"] as const).map((id) => ({ id, label: tp(`chips.${id}`), active: show === id, onSelect: () => setShow(id) }))} /></div>
+      <div {...phoneListSlot("chips")}><ChipRow label={tp("show")} labelHidden className="mx-0 px-0" chips={menu ? tool.chips : (["all", "published", "draft"] as const).map((id) => ({ id, label: tp(`chips.${id}`), active: show === id, onSelect: () => setShow(id) }))} /></div>
       <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{tp("count", { count: shown.length })}</span></p>
     </div>
     {phone && error && <Alert variant="destructive" role="alert" className="hidden phone-list:flex"><AlertDescription>{error}</AlertDescription></Alert>}
-    {/* Rendered on a phone only, so the page never holds two empty states. */}
-    {phone && <div className="hidden phone-list:block">{shown.length
-      ? unified
+    {/* The rows come with the first paint (the stylesheet shows them on a phone only); the words for an empty list are said on a phone only. */}
+    {(phone || shown.length > 0) && <div className="hidden phone-list:block">{shown.length
+      ? menu
         ? <ToolRows app="forms" label={t("tableLabel")} data-forms-phone-rows="" rows={toolRows} />
         : <PhoneItemList label={t("tableLabel")} items={phoneItems} />
       : noneShown}</div>}

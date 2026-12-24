@@ -8,7 +8,7 @@ import { useRequest } from "@/hooks/use-request";
 import type { MyAuthorChoice } from "@/server/authors";
 
 /** One row per ministry where the person is shown; nothing at all when there is none. */
-export function ShownAsAuthor({ initial }: { initial: MyAuthorChoice[] }) {
+export function ShownAsAuthor({ initial }: { /** Null when the list could not be read with the page. */ initial: MyAuthorChoice[] | null }) {
   const t = useTranslations("Catalog.author"), request = useRequest();
   const [rows, setRows] = useState(initial), [busy, setBusy] = useState(""), [error, setError] = useState("");
   async function stop(tenantId: string) {
@@ -17,6 +17,14 @@ export function ShownAsAuthor({ initial }: { initial: MyAuthorChoice[] }) {
     if (result.ok) setRows(result.data); else setError(result.error);
     setBusy("");
   }
+  async function retry() {
+    setBusy("retry");
+    const result = await request<MyAuthorChoice[]>("/api/account/authors", { method: "GET" });
+    if (result.ok) setRows(result.data);
+    setBusy("");
+  }
+  if (rows === null) return <Alert variant="destructive" role="alert" className="max-w-xl" data-shown-as-author-failed=""><AlertDescription className="flex flex-wrap items-center gap-3">{t("loadFailed")}
+    <Button type="button" variant="outline" className="min-h-11" disabled={busy !== ""} onClick={() => void retry()}>{t("retry")}</Button></AlertDescription></Alert>;
   if (rows.length === 0) return null;
   return <section aria-labelledby="shown-as-author" className="max-w-xl space-y-2" data-shown-as-author="">
     <h2 id="shown-as-author" className="text-base font-semibold">{t("mine")}</h2>

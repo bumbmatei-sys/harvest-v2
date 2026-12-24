@@ -72,7 +72,7 @@ export default async function StoreAccessPage({ params, searchParams }: { params
           <div id="access-learning">{heading(t("learning"))}</div>
           <div className={grid}>{courses.map((item) => {
             const own = progress.get(item.slug), percent = own && own.lessons > 0 ? percentComplete(own.completed, own.lessons) : null;
-            return <ListingOwnedCard key={item.id} item={{ type: "course", name: item.title, category: null }} coverUrl={item.hasCover ? catalogCoverSrc(item.slug) : null}
+            return <ListingOwnedCard key={item.id} item={{ type: "course", name: item.title, category: null, slug: item.slug }} coverUrl={item.hasCover ? catalogCoverSrc(item.slug) : null}
               href={own ? continueHref(own) : `/courses/${encodeURIComponent(item.slug)}/learn`} line={own && own.lessons > 0 ? `${t("courseLine")} · ${t("progress", { done: own.completed, total: own.lessons })}` : t("courseLine")}>
               {percent !== null && <Progress value={percent} aria-label={t("percent", { percent })} className="mt-2 h-1.5" />}
             </ListingOwnedCard>;

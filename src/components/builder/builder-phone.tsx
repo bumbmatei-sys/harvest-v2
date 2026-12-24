@@ -61,7 +61,7 @@ export type BuilderRow = { id: string; label: string; summary: string; hidden: b
 /** `group` is the heading the tile sits under, already translated. `add` adds the thing and returns its row id. */
 export type BuilderAddOption = { key: string; group: string; name: string; icon: LucideIcon; tone: PhoneTone; /** Why it cannot be added now. */ disabled?: string; add: () => string;
   /** When set, tapping opens a drawer with this instead: pick one that exists or make one. `done` closes it and shows the new row. */ choose?: (done: (id: string) => void) => ReactNode };
-export type BuilderSection = { id: string; title: string; meta?: string; icon: LucideIcon; tone: PhoneTone; body: ReactNode };
+export type BuilderSection = { id: string; title: string; meta?: string; icon: LucideIcon; tone: PhoneTone; body: ReactNode; /** Opened from somewhere else on the screen (the header), so it has no row in the list. */ unlisted?: boolean };
 /** One thing that stops publishing, and where tapping it goes: a row's drawer, a section's drawer, the Add drawer, or (none) back to the page. */
 export type BuilderProblem = { key: string; text: string; row?: string; section?: string; add?: boolean; /** Anywhere else: called once the drawer is closed. */ go?: () => void };
 
@@ -199,7 +199,7 @@ function Screen({ onRetry, title, status, savedNote, backHref, menu, onPreview, 
       {add.full && <p className="px-1 text-xs text-muted-foreground">{add.full}</p>}
     </section>
 
-    <ul className={card}>{sections.map((item) => <li key={item.id} className="border-b border-[var(--hv-row-line)] last:border-b-0">
+    <ul className={card}>{sections.filter((item) => !item.unlisted).map((item) => <li key={item.id} className="border-b border-[var(--hv-row-line)] last:border-b-0">
       <button type="button" onClick={() => { remember(); setSection(item.id); }} data-builder-section={item.id} className="flex min-h-14 w-full items-center gap-3 px-3 text-start outline-none focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50">
         <AppTile app={{ icon: item.icon, tone: item.tone }} className="size-8" />
         <span className="min-w-0 flex-1 truncate text-sm font-medium">{item.title}</span>

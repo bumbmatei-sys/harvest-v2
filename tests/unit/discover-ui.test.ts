@@ -53,12 +53,9 @@ describe("discover screen helpers", () => {
     expect(hasAnyFilter({ saved: true, sort: "relevance" })).toBe(true);
     expect(clearFilters({ q: "grace", type: "course", category: "prayer", language: "es", free: true, saved: true, sort: "newest" })).toEqual({ q: "grace", type: "course", sort: "newest" });
   });
-  it("shows the list price, Free, or nothing when the amount is unknown", () => {
+  it("shows Free where it is free and never an amount while selling is closed", () => {
     expect(listingPrice({ free: true, priceCents: 0, currency: null }, "Free")).toBe("Free");
-    expect(listingPrice({ free: false, priceCents: 4900, currency: "EUR" }, "Free")).toBe("€49");
-    expect(listingPrice({ free: false, priceCents: 1250, currency: "USD" }, "Free")).toBe("$12.50");
-    expect(listingPrice({ free: false, priceCents: null, currency: null }, "Free")).toBeNull();
-    expect(listingPrice({ free: false }, "Free")).toBeNull();
+    for (const paid of [{ free: false, priceCents: 4900, currency: "EUR" }, { free: false, priceCents: null, currency: null }, { free: false }]) expect(listingPrice(paid, "Free")).toBeNull();
     expect(saveKey({ type: "course", id: "abc" })).toBe("course:abc");
   });
   it("round-trips every filter through the URL", () => {

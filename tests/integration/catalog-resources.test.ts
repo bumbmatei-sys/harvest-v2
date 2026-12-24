@@ -160,12 +160,15 @@ it("requires reviewed staff opt-in, lists author and free price data, and pages 
   expect((await searchDiscover(f.db, new URLSearchParams({ type: "course" }), deps)).items).toEqual([]);
 });
 
-it("projects the active sale and its old price in the public ministry directory", async () => {
+it("says in the public ministry directory that an item has a price, and never the amount or the sale", async () => {
   const now = Date.now(), day = 86_400_000;
   await saveLanding(f.db, owner, tenant, productId, { version: 0, price: { cents: 2900, currency: "USD" },
     sale: { cents: 1900, startsAt: new Date(now - day).toISOString(), endsAt: new Date(now + day).toISOString() } });
   const { rows: [control] } = await f.admin.query("select version from discover_controls where resource_id=$1", [productId]);
   expect(await decideReview(f.workerPool, { tenantId: tenant, type: "product", id: productId, version: control.version, reviewer: other }, { decision: "approve" })).toBe("approved");
-  expect((await publicCatalogDirectory(f.db, tenant, {})).items).toMatchObject([{ id: productId, paid: true, priceLabel: "$19",
-    price: { cents: 1900, oldCents: 2900 } }]);
+  const directory = await publicCatalogDirectory(f.db, tenant, {});
+  expect(directory.items).toMatchObject([{ id: productId, paid: true, priceLabel: "", price: null }]);
+  const page = await getPublicCatalogItem(f.db, directory.items[0].slug);
+  expect(page).toMatchObject({ paid: true, priceLabel: "", price: null });
+  expect(JSON.stringify([directory, page])).not.toMatch(/1900|2900|\$19|\$29/);
 });

@@ -11,7 +11,7 @@ import { changeListing } from "../../src/server/discover/owner";
 import { decideReview, setMinistryStanding } from "../../src/server/discover/platform";
 import { searchDiscover } from "../../src/server/discover/public";
 import { saveMinistryProfile } from "../../src/server/ministry-profile";
-import { decodeCreatorCursor, encodeCreatorCursor, moreFromCreator, publicAuthorPage, publicCreatorPage } from "../../src/server/creator-page";
+import { decodeCreatorCursor, discoverListingId, encodeCreatorCursor, moreFromCreator, publicAuthorPage, publicCreatorPage } from "../../src/server/creator-page";
 import { createLegacyWorkspace } from "../helpers/legacy-workspace";
 
 const owner = "cp-owner", admin = "cp-admin", other = "cp-other", quiet = "cp-quiet", reviewer = "cp-platform";
@@ -161,21 +161,38 @@ it("offers more from the creator only under items anyone may open, never the ite
   expect(ids((await moreFromCreator(f.db, "other-ministry-course", {})).items)).toEqual([]);
   for (const slug of ["creator-members", "creator-draft", "no-such-course", "BAD SLUG"])
     await expect(moreFromCreator(f.db, slug, {})).rejects.toMatchObject(missing);
+  // An item's own photo is on its entry, as on the ministry's page; without one there is none.
+  const photo = randomUUID();
+  await f.admin.query("insert into files(id,tenant_id,owner_id,key,name,mime,size,checksum,status) values($1,$2,$3,$4,'cover.jpg','image/jpeg',8,repeat('b',64),'ready')",
+    [photo, tenant, owner, `workspaces/${tenant}/files/${photo}`]);
+  await f.admin.query("update catalog_items set cover_file_id=$1 where id=$2", [photo, course2]);
+  const pictured = (await moreFromCreator(f.db, "creator-course-one", {})).items;
+  expect(pictured.find((entry) => entry.id === course2)?.coverUrl).toBe("/api/catalog/creator-course-two/cover");
+  expect(pictured.find((entry) => entry.id === product)?.coverUrl ?? null).toBeNull();
   await expect(moreFromCreator(f.db, "creator-course-one", { limit: "99" })).rejects.toMatchObject({ status: 400 });
+});
+
+it("finds one item's Discover listing by its address, under Discover's own rule", async () => {
+  expect(await discoverListingId(f.db, "creator-course-one")).toBe(course1);
+  expect(await discoverListingId(f.db, "creator-course-two")).toBe(course2);
+  expect(await discoverListingId(f.db, "creator-guide")).toBe(product);
+  for (const slug of ["creator-pending", "creator-unlisted", "creator-members", "creator-draft", "creator-circle", "no-such-course", "BAD SLUG"]) expect(await discoverListingId(f.db, slug)).toBeNull();
 });
 
 it("blanks every flag it sets, holds no table grant, and is not open to the worker role", async () => {
   await f.db.transaction(async tx => {
     await tx.execute(sql`select public.creator_listings(${tenant}::uuid, null, null, null, 5)`);
     await tx.execute(sql`select public.catalog_more_from_creator('creator-course-one', 5)`);
+    await tx.execute(sql`select public.catalog_discover_id('creator-course-one')`);
     const { rows: [flags] } = await tx.execute<Record<string, string | null>>(sql`select current_setting('app.discover_read', true) as d,
       current_setting('app.catalog_slug', true) as s, current_setting('app.catalog_tenant', true) as t`);
     for (const value of Object.values(flags)) expect(value ?? "").toBe("");
   });
   const { rows } = await f.admin.query(`select p.proname, p.prosecdef, has_function_privilege('harvest_app', p.oid, 'execute') app,
     has_function_privilege('harvest_worker', p.oid, 'execute') worker, has_function_privilege('public', p.oid, 'execute') anyone, p.proconfig
-    from pg_proc p where p.proname in ('creator_visible_listings','creator_listings','catalog_more_from_creator') order by p.proname`);
+    from pg_proc p where p.proname in ('catalog_discover_id','creator_visible_listings','creator_listings','catalog_more_from_creator') order by p.proname`);
   expect(rows.map(r => [r.proname, r.prosecdef, r.app, r.worker, r.anyone])).toEqual([
+    ["catalog_discover_id", true, true, false, false],
     ["catalog_more_from_creator", true, true, false, false],
     ["creator_listings", true, true, false, false],
     ["creator_visible_listings", false, false, false, false],
@@ -189,6 +206,7 @@ it("hides everything while the ministry is suspended, and is off in production",
   await setMinistryStanding(f.workerPool, tenant, true, reviewer, "Under review");
   await expect(publicCreatorPage(f.db, tenant, {})).rejects.toMatchObject(missing);
   expect((await moreFromCreator(f.db, "creator-course-one", {})).items).toEqual([]);
+  expect(await discoverListingId(f.db, "creator-course-one")).toBeNull();
   await expect(publicAuthorPage(f.db, tenant, owner, {})).rejects.toMatchObject(missing);
   await setMinistryStanding(f.workerPool, tenant, false, reviewer, null);
   expect((await publicCreatorPage(f.db, tenant, {})).items).toHaveLength(4);

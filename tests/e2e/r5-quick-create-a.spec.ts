@@ -87,7 +87,29 @@ test("Quick create: Record gift, Follow-up and Reminder open in place and save t
   const follow = page.getByRole("dialog");
   await expect(follow.getByRole("heading", { name: "Follow-up" })).toBeVisible();
   await follow.getByRole("button", { name: "Choose", exact: true }).click();
-  await page.getByRole("option", { name: "Daniel Grant" }).click();
+  await expect(page.getByRole("option", { name: "Daniel Grant" })).toBeVisible();
+  // Enter while a new search is under way takes nobody: the rows still shown belong to the last search.
+  let answer = () => {};
+  const held = new Promise<void>((done) => { answer = done; });
+  await page.route(/\/contacts\?q=/, async (route) => { await held; await route.continue(); });
+  const searching = page.getByPlaceholder(/Search people/);
+  await searching.fill("zzz");
+  await searching.press("Enter");
+  await expect(searching).toBeVisible();
+  await expect(follow.locator("span#qt-person")).toHaveText("Choose a person");
+  answer();
+  await page.unrouteAll({ behavior: "wait" });
+  // Typing a little, then a little more, then Enter takes the first person: the same row stays in the list, and stays the one Enter takes.
+  for (const typed of ["Dan", "Daniel"]) {
+    const answered = page.waitForResponse((response) => new URL(response.url()).searchParams.get("q") === typed);
+    await searching.fill(typed);
+    await answered;
+    await expect(page.locator("[cmdk-list]").filter({ visible: true })).toHaveAttribute("aria-busy", "false");
+    await expect(page.getByRole("option", { name: "Daniel Grant" })).toHaveAttribute("aria-selected", "true");
+  }
+  await searching.press("Enter");
+  await expect(searching).toBeHidden();
+  await expect(follow.locator("span#qt-person")).toHaveText("Daniel Grant");
   await expect(follow.getByLabel("Assigned to")).not.toHaveValue("");
   await follow.getByLabel("How").selectOption("message");
   await follow.getByLabel("What to discuss").fill("the outreach plan");
