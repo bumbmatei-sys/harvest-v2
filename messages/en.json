@@ -1036,7 +1036,7 @@
       "title": "Extras",
       "foot": "Extras come with a paid plan.",
       "admin": "One more admin",
-      "connection": "One more connection",
+      "connection": "One more social account",
       "storage": "{size} more for files",
       "newsletter": "{count, number} newsletter emails",
       "once": "once, good for {months} months"
@@ -1046,6 +1046,10 @@
       "starter": "To run your ministry",
       "pro": "To grow your ministry",
       "organization": "The most of everything"
+    },
+    "usageNames": {
+      "contacts": "People",
+      "storageBytes": "Files"
     }
   },
   "Errors": {

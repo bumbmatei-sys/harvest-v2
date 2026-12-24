@@ -125,6 +125,14 @@ test("plan and usage: owner sees usage at warn80 and full, desktop and phone, li
   await panel(page).getByRole("button", { name: /^Starter/ }).click();
   await expect(panel(page).getByRole("button", { name: "We’ll tell you when it opens" })).toBeVisible();
   await audit(page, "plan-phone-390", true, "[data-settings-dialog]");
+  for (const [width, height] of [[390, 844], [1440, 900]] as const) {
+    await page.setViewportSize({ width, height });
+    await panel(page).locator("[data-plan-current]").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${dir}/plan-top-${width}.png` });
+    await panel(page).locator("[data-plan-extras]").scrollIntoViewIfNeeded();
+    await page.screenshot({ path: `${dir}/plan-extras-${width}.png` });
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
 
   // The limit dialog: the real Add person form, with the server's plan-limit refusal stubbed for its create.
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -140,6 +148,8 @@ test("plan and usage: owner sees usage at warn80 and full, desktop and phone, li
   await expect(limitDialog(page)).toBeVisible();
   await expect(limitDialog(page)).toContainText("Your ministry's plan allows 100 contacts.");
   await expect(limitDialog(page).getByRole("button", { name: "See plans", exact: true })).toBeVisible();
+  await expect(page.getByText("Could not save this person. Try again.")).toHaveCount(0);
+  await expect(page.locator('input[name="name"]')).toHaveValue("Synthetic Limit Person");
   await audit(page, "plan-limit-desktop-1440", false, "[role=dialog]");
   await limitDialog(page).getByRole("button", { name: "See plans", exact: true }).click();
   await expect(panel(page)).toBeVisible();

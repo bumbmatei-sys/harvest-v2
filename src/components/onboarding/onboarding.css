@@ -105,7 +105,7 @@
 .ob :is(.ob-plan-list, .ob-plan-grid) em { font-style: normal; font-size: .75rem; font-weight: 600; background: var(--muted); border-radius: 10px; padding: 6px 8px; white-space: nowrap; }
 .ob-plan-list, .ob-plan-grid { list-style: none; margin: 0; padding: 0; }
 .ob-plan-grid { display: none; }
-.ob .ob-interval { flex: none; margin-block: 2px 4px; }
+.ob .ob-interval { flex: none; height: auto; margin-block: 2px 4px; }
 /* The price: large in an open card, one line in a row. */
 .ob-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; }
 .ob-price b { font-size: 1.7rem; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
@@ -115,7 +115,14 @@
 .ob-rec { display: inline-block; font-size: .75rem; font-weight: 700; color: var(--primary-foreground); background: var(--primary); border-radius: 99px; padding: 2px 8px; margin-inline-start: 7px; vertical-align: 2px; }
 /* The recommended plan is tinted, never chosen. */
 .ob-plan-list > li[data-best], .ob-plan-grid > li[data-best] { background: color-mix(in oklab, var(--primary) 8%, var(--card)); }
-.ob-plan-grid > li[data-best] { border-color: color-mix(in oklab, var(--primary) 35%, var(--card)); }
+.ob-plan-grid > li[data-best], .ob-plan-list > li[data-open][data-best] { border-color: color-mix(in oklab, var(--primary) 35%, var(--card)); }
+.ob-plan-list > li[data-open] .ob-rec { position: absolute; top: 18px; left: 18px; margin: 0; padding: 5px 11px; }
+.ob-plan-name b { white-space: nowrap; }
+@media (max-width: 374px) {
+  .ob-plan-list > li:not([data-open]) > button { gap: 0 8px; padding-inline: 8px; }
+  .ob-plan-list > li:not([data-open]) > button img { width: 40px; height: 40px; }
+  .ob-plan-list > li:not([data-open]) .ob-rec { margin-inline-start: 4px; padding-inline: 6px; }
+}
 .ob :is([data-best]) :is(em, .ob-wish) { background: var(--card); }
 .ob-plan-list > li { position: relative; background: var(--card); border: 2px solid transparent; border-radius: 22px; scroll-margin: 12px 0 104px; }
 .ob-plan-list > li[data-open] { margin-block: 12px; }

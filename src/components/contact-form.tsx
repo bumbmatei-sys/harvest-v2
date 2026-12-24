@@ -1,4 +1,5 @@
 "use client";
+import { planLimitFromBody } from "@/lib/plan-limit";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { KindsField } from "@/components/crm/kinds";
@@ -41,7 +42,7 @@ export function ContactForm({ tenantId, company, variant = "default", phoneTrigg
     setBusy(true);
     const result = await crmRequest<{ id: string }>(`/api/workspaces/${tenantId}/contacts`, { method: "POST", body: { ...parsed.data, ...(kinds.length ? { kinds } : {}), ...(company ? { companyId: company.id, title: title.trim() } : {}) } }, { text: t("couldNotSaveThisContactTryAgain") });
     setBusy(false);
-    if (!result.ok) { setError(result.error); return; }
+    if (!result.ok) { setError(planLimitFromBody(result) ? "" : result.error); return; }
     setOpen(false);
     if (company) router.refresh(); else router.push(`/workspaces/${tenantId}/crm/people/${result.data.id}`);
   }
