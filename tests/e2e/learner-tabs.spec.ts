@@ -13,11 +13,13 @@ const axeTags = ["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"];
 const body = (text: string) => ({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text }] }] });
 const hydrated = (page: Page) => page.waitForFunction(() => { const field = document.querySelector("input,textarea,select,button"); return !!field && Object.keys(field).some((key) => key.startsWith("__reactProps")); });
 
+/** The video site's page is answered by the test: nothing leaves the machine, and its own markup is not checked here. */
+const noVideoSite = (page: Page) => page.context().route(/youtube(-nocookie)?\.com/, (route) => route.fulfill({ contentType: "text/html", body: '<!doctype html><html lang="en"><title>Video</title><body style="background:#fff;color:#000"><p>Video</p></body></html>' }));
+
 async function check(page: Page, name: string, width: number, scheme: string) {
   await page.mouse.move(0, 0);
   await settleForAxe(page);
-  // Not inside the video: that page is the video site's own.
-  expect((await new AxeBuilder({ page }).exclude("iframe").withTags(axeTags).analyze()).violations, `${name} ${width} ${scheme}`).toEqual([]);
+  expect((await new AxeBuilder({ page }).withTags(axeTags).analyze()).violations, `${name} ${width} ${scheme}`).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${width} ${scheme} scrolls sideways`).toBe(true);
 }
 /** The first lesson's text, Scripture and Outline (the first lesson opens by itself). */
@@ -38,6 +40,7 @@ test("lesson views, the About tab, Scripture and Outline in the editor, and the 
   test.setTimeout(900_000);
   await mkdir(shots, { recursive: true });
   const errors: string[] = [];
+  await noVideoSite(owner);
   await signIn(owner);
   const tenant = (await (await owner.request.post("/api/workspaces", { headers: { origin }, data: { name: "Grace Church", audience: "church" } })).json()).tenantId as string;
   const slug = `psalms-${Date.now().toString(36)}`;
@@ -50,6 +53,7 @@ test("lesson views, the About tab, Scripture and Outline in the editor, and the 
   expect((await owner.request.put(`/api/workspaces/${tenant}/catalog/${created.id}/state`, { headers: { origin }, data: { version: created.version, state: "published" } })).status()).toBe(200);
 
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: "reduce" }), learner = await context.newPage();
+  await noVideoSite(learner);
   learner.on("pageerror", (error) => errors.push(error.message));
   await signIn(learner);
   expect((await learner.request.post(`/api/catalog/${slug}/enrolment`, { headers: { origin } })).status()).toBe(200);
