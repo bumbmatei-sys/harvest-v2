@@ -289,7 +289,7 @@ export type BioViewBlock =
   | { type: "text"; id: string; title: string; body: string }
   | { type: "countdown"; id: string; title: string; at: string; url: string }
   | { type: "about"; id: string; title: string; text: string; denomination: string }
-  | { type: "services"; id: string; title: string; groups: { place: string; times: string[] }[] }
+  | { type: "services"; id: string; title: string; groups: { place: string; times: string[]; services: BioPlace["services"] }[] }
   | { type: "locations"; id: string; title: string; places: BioPlace[] }
   | { type: "contacts"; id: string; title: string; email: string; phone: string; website: string; socials: { network: BioNetwork; url: string }[] };
 /** A public address as the Locations block shows it. `times` are the older free lines, kept only while the place has no structured services. */
@@ -325,8 +325,9 @@ export function factBlock(block: BioFactBlock, facts: BioFacts | null | undefine
     const places = raw.map(place).filter((item) => item.address !== "");
     return places.length ? [{ type: "locations", ...head, places }] : [];
   }
-  const groups = [{ place: "", times: lines(facts?.serviceTimes) }, ...raw.map((item) => ({ place: word(item.name), times: lines(item.serviceTimes ?? item.service_times) }))]
-    .filter((group) => group.times.length > 0);
+  // The general lines, then each location's planned services, else its typed lines (as its address shows them). A location is named only where there are several.
+  const groups = [{ place: "", times: lines(facts?.serviceTimes), services: [] as BioPlace["services"] }, ...raw.map(place).map((item) => ({ place: raw.length > 1 ? item.name : "", times: item.times, services: item.services }))]
+    .filter((group) => group.times.length > 0 || group.services.length > 0);
   return groups.length ? [{ type: "services", ...head, groups }] : [];
 }
 /** A product or course as the public page shows it: only fields its own public page shows. */
