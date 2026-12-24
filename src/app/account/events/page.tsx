@@ -48,7 +48,7 @@ export default async function PersonalEventsPage({ searchParams }: { searchParam
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "events", page: view, signedIn: true, name: session.user.name, returnTo: "/account/events", create };
   // Upcoming, Going and Past: the same page addresses on a phone and on desktop.
   const views = personalEventViews.map((id) => ({ id, label: t(`view.${id}`), active: id === view, href: id === "upcoming" ? "/account/events" : `/account/events?view=${id}` }));
-  const discover = <Button asChild size="responsive"><Link href="/discover?section=events" prefetch={false}>{t("discover")}</Link></Button>;
+  const discover = <Button asChild size="responsive"><Link href="/discover?type=event" prefetch={false}>{t("discover")}</Link></Button>;
   return <DiscoverFrame signedIn tab="events" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
     headerClassName={cn(freePhoneHeaderClass(phone.unified), toolHeaderClass)}
     mainClassName={`pt-6 pb-10 lg:py-16 ${toolMainClass} ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>

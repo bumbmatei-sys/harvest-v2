@@ -18,7 +18,6 @@ import { ConfirmDialog } from "@/components/confirm-dialog";
 import { EmptyState } from "@/components/empty-state";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { ResponsivePanel } from "@/components/responsive-panel";
-import { useApplicationSettings } from "@/components/personal/application-settings";
 import { PinButton } from "@/components/personal/pin-button";
 import { SheetPanel, ToolGroup, ToolRow, ToolRows, ToolScreen, sheetPrimary, sheetSecondary } from "@/components/personal/tool-screen";
 import { phoneAppPresentation } from "@/lib/phone-apps";
@@ -35,7 +34,7 @@ const today = () => { const now = new Date(), pad = (n: number) => String(n).pad
  * and edit one prayer. Only the signed-in person can read or write their prayers (`/api/account/prayers`, row-level security by user).
  */
 export function PrayerScreen({ initial, open }: { initial: Row[]; /** A prayer to show at once (a link from Home, Saved or Activity). */ open?: string }) {
-  const t = useTranslations("MyPrayers"), settings = useApplicationSettings("prayer");
+  const t = useTranslations("MyPrayers");
   const [rows, setRows] = useState(initial), [filter, setFilter] = useState<Filter>("all"), [query, setQuery] = useState("");
   const [openId, setOpenId] = useState<string | null>(open ?? null), [form, setForm] = useState<"new" | string | null>(null), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   // The person's own calendar day, known only in the browser: until then no prayer counts as prayed.
@@ -71,7 +70,7 @@ export function PrayerScreen({ initial, open }: { initial: Row[]; /** A prayer t
   const tile = phoneAppPresentation("prayer");
   const openNew = () => { setError(""); setForm("new"); };
   return <div>
-    <ToolScreen search={{ value: query, onChange: setQuery, label: t("search"), placeholder: t("searchPlaceholder") }} more={[settings]} moreTitle={t("title")} add={{ label: t("newPrayer"), onClick: openNew }}>
+    <ToolScreen search={{ value: query, onChange: setQuery, label: t("search"), placeholder: t("searchPlaceholder") }} moreTitle={t("title")} add={{ label: t("newPrayer"), onClick: openNew }}>
       <div className="flex items-center justify-between gap-3 max-lg:sr-only">
         <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
         <EarlyTap><PhoneRoundButton label={t("newPrayer")} className="max-lg:hidden" onClick={openNew}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></EarlyTap>

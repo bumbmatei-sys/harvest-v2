@@ -229,12 +229,8 @@ test("Churches: the map and list, follow and unfollow from the church page, sear
     await drawer.getByRole("button", { name: "Show all churches" }).click();
     await page.keyboard.press("Escape");
 
-    // ••• has the tool's place in Settings.
-    await page.locator("main [data-phone-more]:visible").click();
-    await page.getByRole("dialog").getByRole("link", { name: "Application settings" }).click();
-    await expect(page).toHaveURL(/\/account\/preferences\/apps\/churches$/);
-    await expect(page.getByRole("heading", { name: "Coming soon" })).toBeVisible();
-    await audit(page, "churches-settings");
+    // A tool with no settings yet has no "Application settings" row.
+    await expect(page.getByRole("link", { name: "Application settings" })).toHaveCount(0);
     // Only the personal tools have a place here.
     expect((await page.request.get("/account/preferences/apps/nope")).status()).toBe(404);
 
