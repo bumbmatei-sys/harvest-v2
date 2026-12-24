@@ -56,7 +56,12 @@ test("an owner archives a community and brings it back", async ({ page: owner, b
     await sheet.getByRole("button", { name: "Archive community" }).click();
     await owner.waitForURL(/view=archived/);
     await expect(owner.getByRole("button", { name: "Bring back Young Adults" })).toBeVisible();
+    // Both lists are one tap apart, and an empty Active list never says there are no communities at all.
+    await expect(owner.getByRole("link", { name: "Archived", exact: true }).filter({ visible: true })).toHaveAttribute("aria-current", "page");
     await picture(owner, "archived-list-390");
+    await owner.getByRole("link", { name: "Active", exact: true }).filter({ visible: true }).click();
+    await expect(owner.getByText("No active communities").filter({ visible: true })).toHaveCount(1);
+    await owner.goto(`/workspaces/${tenant}/communities?view=archived`);
     await owner.setViewportSize({ width: 1440, height: 900 });
     await picture(owner, "archived-list-1440");
 
@@ -65,6 +70,21 @@ test("an owner archives a community and brings it back", async ({ page: owner, b
     await expect(member.locator("[data-community-archived]")).toContainText("This community is archived.");
     await expect(member.getByText("Saturday").first()).toBeVisible();
     await picture(member, "archived-member-390");
+    await member.getByRole("link", { name: /Saturday/ }).first().click();
+    await expect(member.getByText("See you there.").first()).toBeVisible();
+    await expect(member.getByRole("textbox", { name: "Write a comment" })).toHaveCount(0);
+    await picture(member, "archived-post-390");
+    await member.goto(`/communities/${slug}/chat`);
+    await expect(member.getByRole("button", { name: /Invite someone/ })).toHaveCount(0);
+    await member.getByRole("button", { name: /General/ }).first().click();
+    await expect(member.getByText("This community is archived.").first()).toBeVisible();
+    await picture(member, "archived-chat-390");
+    await member.goto(`/communities/${slug}/messages`);
+    await expect(member.getByRole("button", { name: "New message", exact: true })).toHaveCount(0);
+    await picture(member, "archived-messages-390");
+    // The server refuses a new channel too, even for the owner.
+    const channel = await owner.request.post(`/api/communities/${slug}/chat/channels`, { headers, data: { name: "Late", emoji: null, description: null, posting: "members", accessMode: "all", minRole: "member", slowModeSeconds: 0, position: 1, archived: false } });
+    expect(channel.status()).toBe(409);
     const refused = await post();
     expect(refused.status()).toBe(409);
     expect(await refused.json()).toMatchObject({ error: "This community is archived." });

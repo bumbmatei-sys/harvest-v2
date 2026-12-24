@@ -329,6 +329,8 @@ export async function archiveCommunity(db: Database, userId: string, workspace: 
     const current = await ownCommunity(tx, tenantId, id);
     if ((current.archivedAt !== null) === archived) return current;
     if (archived && current.status !== "published") throw new AccessError(409, message("Errors.communityNotReady"));
+    // Bringing one back counts again, so it needs room like a new one.
+    if (!archived) await checkCapacity(tx, tenantId, "communities", 1);
     const [row] = await tx.update(communities).set({ ...(archived ? { archivedAt: new Date(), archivedVisibility: current.visibility, visibility: "hidden" }
       : { archivedAt: null, archivedVisibility: null, visibility: current.archivedVisibility ?? current.visibility }), version: current.version + 1, updatedAt: new Date() })
       .where(and(eq(communities.tenantId, tenantId), eq(communities.id, id))).returning(communityColumns);

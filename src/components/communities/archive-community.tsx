@@ -30,10 +30,10 @@ export function ArchiveSheet({ tenantId, community, open, onOpenChange }: { tena
     <PhoneSheetContent fit title={t("title", { name: community.name })} closeLabel={t("close")} className="overflow-y-auto" data-community-archive="">
       <div className="grid gap-3">
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-        <ul className="rounded-[18px] bg-[var(--hv-field)] px-3">{points.map((point) => <li key={point.text} className="flex min-h-14 items-center gap-3 border-b border-[var(--hv-row-line)] py-2 last:border-b-0">
+        <ul className="rounded-[18px] bg-[var(--hv-field)] px-3">{points.map((point) => <li key={point.text} className="flex min-h-14 items-center gap-3 border-b border-border py-2 last:border-b-0">
           <AppTile app={{ icon: point.icon, tone: point.tone }} className="size-9" /><span className="text-sm font-medium">{point.text}</span></li>)}</ul>
         <Button type="button" data-round="" className={builderMainButton} disabled={busy} onClick={() => void archive()}>{t("archive")}</Button>
-        <PhoneSheetClose asChild><Button type="button" variant="ghost" className="min-h-11">{t("cancel")}</Button></PhoneSheetClose>
+        <PhoneSheetClose asChild><Button type="button" variant="link" className="min-h-11 text-foreground hover:no-underline">{t("cancel")}</Button></PhoneSheetClose>
       </div>
     </PhoneSheetContent>
   </PhoneSheet>;
@@ -51,7 +51,7 @@ export function RestoreButton({ tenantId, community }: { tenantId: string; commu
     router.refresh();
   }
   return <>
-    <Button type="button" variant="secondary" data-round="" className="min-h-11 rounded-full" disabled={busy} aria-label={t("bringBackNamed", { name: community.name })} onClick={() => void restore()}>{t("bringBack")}</Button>
+    <Button type="button" variant="ghost" data-round="" className="min-h-11 rounded-full bg-primary/10 px-4 text-[var(--hv-accent-text)] hover:bg-primary/15 hover:text-[var(--hv-accent-text)]" disabled={busy} aria-label={t("bringBackNamed", { name: community.name })} onClick={() => void restore()}>{t("bringBack")}</Button>
     {error && <Alert variant="destructive" role="alert" className="w-full"><AlertDescription>{error}</AlertDescription></Alert>}
   </>;
 }

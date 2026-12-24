@@ -67,7 +67,8 @@ function CommunitiesPhoneHead({ views, query, onQuery, count, add, view, onView 
     {(add || unified) && <div data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1">
       <PhoneMoreSheet pin="communities" title={t("title")} actions={[...viewActions]} />
       {add && <PhoneRoundButton asChild label={t("newCommunity")} data-list-add><Link href={add} scroll={false}><Plus aria-hidden="true" className="size-5" /></Link></PhoneRoundButton>}</div>}
-    <div {...phoneListSlot("chips")}><ChipRow label={v("communitiesLabel")} labelHidden className="mx-0 px-0" chips={unified ? unifiedChips : (["created", "joined"] as const).map((id) => ({ id, label: v(id), href: views[id], active: views.active === id }))} /></div>
+    <div {...phoneListSlot("chips")}><ChipRow label={v("communitiesLabel")} labelHidden className="mx-0 px-0" chips={views.archived && views.active !== "joined" ? [{ id: "active", label: v("active"), active: views.active === "created", href: views.created }, { id: "archived", label: v("archived"), active: views.active === "archived", href: views.archived }]
+      : unified ? unifiedChips : (["created", "joined"] as const).map((id) => ({ id, label: v(id), href: views[id], active: views.active === id }))} /></div>
     <p data-phone-count {...phoneListSlot("count")} className="text-xs text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count })}</span></p>
   </div>;
 }
@@ -97,7 +98,7 @@ export function CommunitiesTable({ tenantId, communities: all, manage, views }: 
     visibility: t(`visibilities.${community.visibility}`),
     points: <Link className="text-muted-foreground hover:text-foreground inline-flex min-h-11 items-center gap-2 text-sm underline-offset-4 hover:underline lg:min-h-0" href={communityPointsHref(tenantId, community.id)} prefetch={false}><Trophy aria-hidden="true" className="size-4" />{t("points")}</Link>,
   } }));
-  const empty = query.trim() && all.length ? <EmptyState icon={Search} title={t("noMatches")} size="compact" /> : <EmptyState illustration="emptyCommunity" title={t(manage ? "emptyManage" : "empty")} />;
+  const empty = query.trim() && all.length ? <EmptyState icon={Search} title={t("noMatches")} size="compact" /> : <EmptyState illustration="emptyCommunity" title={t(views.archived ? "emptyActive" : manage ? "emptyManage" : "empty")} />;
   // Phones (Harvest Mobile M8; unified phone uses the shared ToolRows; legacy phone keeps list-block29 cards). Desktop keeps the table.
   return <>
     <CommunitiesPhoneHead views={views} query={query} onQuery={setQuery} count={shownRows.length} add={manage ? `${views.created}?create=community` : null} view={view} onView={setView} />
@@ -175,9 +176,9 @@ export function ArchivedCommunitiesTable({ tenantId, communities, owner, views }
     <ChipRow label={t("title")} labelHidden className="mx-0 px-0 phone-list:hidden" chips={chips} />
     {shown.length ? <ItemGroup className="gap-2" aria-label={t("title")} data-archived-communities="">
       {shown.map((community) => <Item key={community.id} role="listitem" variant="outline" className="min-h-16 flex-wrap rounded-2xl bg-card shadow-soft">
-        <ItemMedia><Avatar aria-hidden="true" className="size-10 rounded-[10px] border">
+        <ItemMedia><Avatar aria-hidden="true" className="size-14 rounded-[12px] border">
           {community.picture && <AvatarImage src={community.picture} alt="" className="object-cover" />}
-          <AvatarFallback className="rounded-[10px] text-xs font-semibold">{memberInitials(community.name)}</AvatarFallback></Avatar></ItemMedia>
+          <AvatarFallback className="rounded-[12px] text-sm font-semibold">{memberInitials(community.name)}</AvatarFallback></Avatar></ItemMedia>
         <ItemContent className="min-w-0 gap-1"><ItemTitle className="truncate"><Link href={`/workspaces/${tenantId}/communities/${community.id}/edit`} className="underline-offset-4 hover:underline">{community.name}</Link></ItemTitle>
           {community.memberCount !== null && <ItemDescription className="text-xs">{t("memberCount", { count: community.memberCount })}</ItemDescription>}</ItemContent>
         {owner && <ItemActions><RestoreButton tenantId={tenantId} community={community} /></ItemActions>}

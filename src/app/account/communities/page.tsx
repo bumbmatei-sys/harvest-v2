@@ -103,7 +103,7 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
       {/* Phones: the reference's plain rows. A member count shows from 5 members, as in Discover; below that a community that is not listed says it is private. */}
       {(show === "all" || show === "joined") && joined.length > 0 && <MyCommunitiesRows label={t("joined")} rows={await Promise.all(joined.map(async (c) => {
         const members = (await communityPhoneCached(getDb(), session.user.id, c.slug).catch(() => null))?.memberCount ?? 0;
-        return { slug: c.slug, name: c.name, line: members >= 5 ? p("members", { count: members }) : p(c.visibility === "hidden" ? "privateCommunity" : c.visibility === "unlisted" ? "unlisted" : "community") };
+        return { slug: c.slug, name: c.name, line: c.archivedAt ? t("archived") : members >= 5 ? p("members", { count: members }) : p(c.visibility === "hidden" ? "privateCommunity" : c.visibility === "unlisted" ? "unlisted" : "community") };
       }))} />}
       {/* Hosted communities are rows like the rest; one that is not published has no page yet, so it opens its setup. */}
       {(show === "all" || show === "hosted") && hostedRows.length > 0 && <MyCommunitiesRows label={t("hosted")} rows={hostedRows.map((c) => ({ slug: c.slug, name: c.name, line: t(`status.${c.status}`),
@@ -113,7 +113,7 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
       {nothing ? <EmptyState illustration="emptyCommunity" className="max-lg:hidden" headingLevel={2} title={p("empty")}
         action={<Button asChild className="min-h-11"><Link href="/discover?type=community" prefetch={false}>{p("explore")}</Link></Button>} />
       : <div className="grid gap-6 lg:grid-cols-2">
-        {section(t("joined"), t("joinedEmpty"), joined.map((c) => row(c.slug, c.name, null,
+        {section(t("joined"), t("joinedEmpty"), joined.map((c) => row(c.slug, c.name, c.archivedAt ? <StatusBadge tone="pending" label={t("archived")} /> : null,
           <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto"><Link href={`/communities/${c.slug}/forum`} prefetch={false} aria-label={t("openNamed", { name: c.name })}>{t("open")}</Link></Button>)), "max-lg:hidden")}
         {section(t("invited"), t("invitedEmpty"), invited.map((invite) => request(invite.inviteId, invite.slug, invite.name, t("expires", { date: new Date(invite.expiresAt) }),
           <div className={pills}><JoinDialog slug={invite.slug} name={invite.name} rules={invite.rulesList} rulesVersion={invite.rulesVersion} questions={invite.joinQuestions}

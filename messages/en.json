@@ -3706,7 +3706,8 @@
     "memberCount": "{count, plural, one {# member} other {# members}}",
     "newCommunity": "New community",
     "phoneCount": "{count, plural, one {# community} other {# communities}}",
-    "noMatches": "No communities match"
+    "noMatches": "No communities match",
+    "emptyActive": "No active communities"
   },
   "CreateCommunityDialog": {
     "open": "New community",
@@ -4052,7 +4053,8 @@
     "removeNamed": "Remove {name} from your list",
     "decline": "Decline",
     "declineNamed": "Decline the invitation to {name}",
-    "accept": "Accept"
+    "accept": "Accept",
+    "archived": "Archived"
   },
   "CommunityInvites": {
     "invite": "Invite people",
@@ -16417,7 +16419,8 @@
     "created": "Created",
     "purchased": "Purchased",
     "joined": "Joined",
-    "archived": "Archived"
+    "archived": "Archived",
+    "active": "Active"
   },
   "CheckIn": {
     "tabsLabel": "Roster view",
