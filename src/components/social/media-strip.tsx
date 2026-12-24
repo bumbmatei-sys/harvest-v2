@@ -1,9 +1,9 @@
 "use client";
 import { useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, FileText, Film, ImagePlus, Pencil, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ImagePlus, Pencil, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { Attachment } from "@/lib/social/composer-state";
-import { MediaCard, MediaThumb } from "@/components/social/media-card";
+import { MediaCard } from "@/components/social/media-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";

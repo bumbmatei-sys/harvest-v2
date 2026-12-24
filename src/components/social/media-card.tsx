@@ -37,7 +37,7 @@ export function MediaCard({ item, className, children }: { item: Item; className
   const status = item.phase === "ready" ? null : item.phase === "hashing" ? t("preparing", { percent: item.progress }) : item.phase === "uploading" ? t("uploading", { percent: item.progress })
     : item.phase === "verifying" ? t("verifying") : item.phase === "quarantined" ? t("quarantined") : item.error ?? t("failed");
   const failed = item.phase === "failed" || item.phase === "quarantined";
-  return <Attachment orientation="vertical" state={cardState(item)} className={cn("w-full gap-0 overflow-hidden", className)}>
+  return <Attachment orientation="vertical" state={cardState(item)} className={cn("w-full gap-0 overflow-hidden has-data-[slot=attachment-media]:p-0", className)}>
     <AttachmentMedia className="aspect-[4/3] rounded-none">
       <MediaThumb item={item} alt={item.altText || item.name} play />
       {status && <div className="absolute inset-x-0 bottom-0 space-y-1 bg-card/90 px-2 py-1" data-testid="media-status">
