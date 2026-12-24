@@ -5,7 +5,7 @@ import { cache } from "react";
 import { and, eq, isNotNull, ne, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
 import { auditLogs, crmTasks, ministryProfileFields, users, workspaceMembers, workspaces } from "../db/schema";
-import { withTenant, withUser } from "./tenancy";
+import { isMinistryClosing, withTenant, withUser } from "./tenancy";
 import { AccessError, type Role } from "./permissions";
 import { z } from "zod";
 import { BRAND_THEMES } from "../lib/theme-registry";
@@ -129,12 +129,14 @@ export async function createWorkspace(db: Database, userId: string, name: string
 /** The person's ministries for the switcher. Shared within one page render like getWorkspace. */
 export const listWorkspaces = cache(async function listWorkspaces(db: Database, userId: string) {
   const memberships = await withUser(db, userId, (tx) => tx.select().from(workspaceMembers).where(eq(workspaceMembers.userId, userId)));
-  return Promise.all(memberships.map((m) => withTenant(db, userId, m.tenantId, "workspace:read", async (tx, tenantId) => {
+  // A closing ministry is left out: none of its screens opens.
+  const listed = await Promise.all(memberships.map((m) => withTenant(db, userId, m.tenantId, "workspace:read", async (tx, tenantId) => {
     const [workspace] = await tx.select().from(workspaces).where(eq(workspaces.tenantId, tenantId));
     // Explicit tenant filter, backed by row-level security on the tenant context set above.
     const [members] = await tx.select({ count: sql<number>`count(*)::int` }).from(workspaceMembers).where(eq(workspaceMembers.tenantId, tenantId));
     return { ...workspace, role: m.roleId, memberCount: members?.count ?? 0 };
-  })));
+  }).catch((error: unknown) => { if (isMinistryClosing(error)) return undefined; throw error; })));
+  return listed.filter((row) => row !== undefined);
 });
 /** Seed/test helper that adds or re-roles a signed-up person directly. No route uses it to add people (invitations are accepted by the invitee, see access.ts). */
 export function putMember(db: Database, actorId: string, workspaceHint: string, email: string, roleId: Exclude<Role, "collaborator" | "guest">) {

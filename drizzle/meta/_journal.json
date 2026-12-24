@@ -2185,6 +2185,13 @@
       "when": 1798119078558,
       "tag": "0347_ministry_closing",
       "breakpoints": true
+    },
+    {
+      "idx": 348,
+      "version": "7",
+      "when": 1798123000000,
+      "tag": "0348_ministry_closing_public",
+      "breakpoints": true
     }
   ]
 }

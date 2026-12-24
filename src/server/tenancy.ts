@@ -18,6 +18,8 @@ export async function withUser<T>(db: Database, userId: string, run: (tx: Transa
   });
 }
 const uuidShape = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** A fan-out over a person's ministries leaves a closing one out, rather than failing for all the others. */
+export const isMinistryClosing = (error: unknown) => error instanceof AccessError && (error.details as { code?: unknown } | undefined)?.code === "MINISTRY_CLOSING";
 /**
  * Serialises everything that can change who owns a ministry (leave, remove, role change, ownership transfer, account deletion). It must be taken
  * before any membership row lock: two owners who each hold their own row and then want the other's would deadlock. public.account_delete (0269)
@@ -42,9 +44,11 @@ export async function withTenant<T>(db: Database, userId: string, workspaceHint:
   const tenant = workspaceHint.toLowerCase();
   return db.transaction(async (tx) => {
     // Parameterized set_config(..., true) is SET LOCAL and resets on commit/rollback.
-    await tx.execute(sql`select set_config('app.user_id', ${userId}, true), set_config('app.tenant_id', ${tenant}, true)`);
+    // `closable` is false only on a database mid-upgrade, before public.ministry_closing exists (the same statement, so no extra round trip).
+    const { rows: [context] } = await tx.execute<{ closable: boolean }>(sql`select set_config('app.user_id', ${userId}, true), set_config('app.tenant_id', ${tenant}, true),
+      to_regprocedure('public.ministry_closing(uuid)') is not null as closable`);
     if (options.changesOwnership) await lockOwnership(tx, tenant);
-    const [locked] = await tx.select({ ...member, closing: sql<boolean>`public.ministry_closing(${tenant}::uuid)` }).from(workspaceMembers).where(and(
+    const [locked] = await tx.select({ ...member, closing: context?.closable ? sql<boolean>`public.ministry_closing(${tenant}::uuid)` : sql<boolean>`false` }).from(workspaceMembers).where(and(
       eq(workspaceMembers.userId, userId), eq(workspaceMembers.tenantId, tenant),
     )).for("share");
     if (!locked) throw new AccessError(403, message("Errors.workspaceAccessDenied"), e2eReason("no_membership"));

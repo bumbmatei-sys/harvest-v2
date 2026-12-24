@@ -14,7 +14,7 @@ import { withCommunityPictures } from "./community-pictures-public";
 import { countLandingJoin } from "./connect-landing";
 import { landingJoinCode } from "../lib/connect-landing";
 import { AccessError } from "./permissions";
-import { withUser } from "./tenancy";
+import { isMinistryClosing, withUser } from "./tenancy";
 
 // PR 3 (C05/C06/C08). Visitors and members never query community tables directly: public page data, Discover and
 // joining go through the SECURITY DEFINER functions of migration 0036, which return only public fields.
@@ -128,7 +128,8 @@ export const joinedCommunities = cache(function joinedCommunities(db: Database, 
 
 /** Joined (member path), Invited (definer, matched to the verified email), Applications (definer, own only, no reviewer notes)
  * and Hosted (staff path per ministry). */
-const communitiesOf = async (db: Database, userId: string, tenants: readonly string[]) => (await Promise.all(tenants.map((tenantId) => listCommunities(db, userId, tenantId))))
+const communitiesOf = async (db: Database, userId: string, tenants: readonly string[]) => (await Promise.all(tenants.map((tenantId) => listCommunities(db, userId, tenantId)
+  .catch((error: unknown) => { if (isMinistryClosing(error)) return []; throw error; }))))
   .flat().map((c) => ({ tenantId: c.tenantId, id: c.id, slug: c.slug, name: c.name, status: c.status }));
 /** The community at `slug` when the person may set it up (communities:manage in its ministry, whatever their role inside the community), else undefined. */
 export async function hostedCommunity(db: Database, userId: string, slug: string) {

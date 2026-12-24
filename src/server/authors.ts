@@ -96,7 +96,7 @@ export async function listMyAuthorChoices(db: Database, user: string): Promise<M
   const found = await Promise.all(rows.map((row) => withTenant(db, user, row.tenantId, "workspace:read", async (tx, scope) => {
     const [workspace] = await tx.select({ name: workspaces.name }).from(workspaces).where(eq(workspaces.tenantId, scope));
     return { tenantId: scope, ministry: workspace?.name ?? "" };
-  })));
+  }, { allowClosing: true })));
   return found.sort((a, b) => a.ministry.localeCompare(b.ministry));
 }
 const stopInput = z.object({ tenantId: z.uuid() }).strict();
@@ -104,6 +104,6 @@ export async function stopShowingMe(db: Database, user: string, raw: unknown): P
   if (!freeCatalogEnabled()) throw notFound();
   const { tenantId } = stopInput.parse(raw);
   await withTenant(db, user, tenantId, "workspace:read", (tx, scope) => tx.update(workspaceAuthors).set({ shown: false, updatedAt: new Date() })
-    .where(and(eq(workspaceAuthors.tenantId, scope), eq(workspaceAuthors.userId, user))));
+    .where(and(eq(workspaceAuthors.tenantId, scope), eq(workspaceAuthors.userId, user))), { allowClosing: true });
   return listMyAuthorChoices(db, user);
 }

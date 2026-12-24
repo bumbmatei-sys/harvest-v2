@@ -190,6 +190,7 @@ export async function replayJournal(client: PoolClient, database: string, batche
           return done(await changed(sql`insert into ministry_closings (tenant_id, closed_at)
             select w.tenant_id, ${day}::date::timestamp at time zone 'UTC' from workspaces w where w.tenant_id = ${tenant}::uuid on conflict do nothing`));
         case "ministry_reopened":
+          await within(tenant, "");
           return done(await changed(sql`delete from ministry_closings where tenant_id = ${tenant}::uuid and (closed_at at time zone 'UTC')::date <= ${day}::date`));
         // A removal does not undo someone added again later: only a place held by the act's day is taken away.
         case "ministry_member_removed": {
