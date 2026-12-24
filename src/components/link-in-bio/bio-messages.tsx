@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
+import { useMoment } from "@/components/reader-zone";
 import { ArrowLeft, CheckCheck, Ellipsis, Mail, Trash2, User } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -17,7 +18,7 @@ import type { BioMessageRow } from "@/server/link-in-bio";
 
 /** Messages sent from the page: newest first, kept 90 days. Replying opens the owner's own mail program; Harvest sends nothing. */
 export function BioMessages({ tenantId, initial, available }: { tenantId: string; initial: BioMessageRow[]; available: boolean }) {
-  const t = useTranslations("LinkInBio.inbox"), format = useFormatter(), request = useCrmRequest();
+  const t = useTranslations("LinkInBio.inbox"), format = useFormatter(), moment = useMoment(), request = useCrmRequest();
   const [rows, setRows] = useState(initial), [error, setError] = useState(""), [removing, setRemoving] = useState<BioMessageRow | null>(null);
   const base = `/api/workspaces/${tenantId}/link-in-bio/messages`;
   async function toggle(row: BioMessageRow) {
@@ -41,7 +42,7 @@ export function BioMessages({ tenantId, initial, available }: { tenantId: string
         <div className="flex flex-wrap items-center gap-2"><span className="font-medium break-words">{t("from", { name: row.name })}</span>
           <StatusBadge tone={row.status === "new" ? "info" : "neutral"} label={t(row.status)} dot /><Badge variant="outline">{t(row.createdContact ? "newPerson" : "knownPerson")}</Badge></div>
         <p className="whitespace-pre-line break-words text-sm">{row.body}</p>
-        <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"><span>{row.email}</span><span>{t("received", { when: format.dateTime(new Date(row.createdAt), { dateStyle: "medium", timeStyle: "short" }) })}</span><span>{t("expires", { when: format.dateTime(new Date(row.expiresAt), { dateStyle: "medium" }) })}</span></p>
+        <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"><span>{row.email}</span><span>{t("received", { when: moment(new Date(row.createdAt), { dateStyle: "medium", timeStyle: "short" }) })}</span><span>{t("expires", { when: format.dateTime(new Date(row.expiresAt), { dateStyle: "medium" }) })}</span></p>
         <div className="flex items-center gap-2">
           <Button asChild className="min-h-11 rounded-full px-5"><a href={`mailto:${row.email}`}><Mail aria-hidden="true" />{t("reply")}</a></Button>
           <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("more", { name: row.name })} className="dark:before:bg-accent"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>

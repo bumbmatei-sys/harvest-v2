@@ -104,7 +104,7 @@ export function QuickGift({ tenantId, ministryName, person: preset, onClose }: {
       </QuickField>
     </div>
     {method === "other" && <QuickField id="qg-other-method" label={t("otherMethod")}><Input id="qg-other-method" value={otherMethod} onChange={(event) => setOtherMethod(event.target.value)} maxLength={80} autoComplete="off" /></QuickField>}
-    <QuickField id="qg-reference" label={t("reference")}><Input id="qg-reference" name="reference" maxLength={120} autoComplete="off" /></QuickField>
+    <QuickField id="qg-reference" label={t("reference")} optional={t("optional")}><Input id="qg-reference" name="reference" maxLength={120} autoComplete="off" /></QuickField>
     <Button type="button" variant="ghost" className="min-h-11 justify-start px-0 text-sm" aria-expanded={more} onClick={() => setMore((open) => !open)}>
       {t("moreDetails")}{more ? <ChevronUp aria-hidden="true" className="size-4" /> : <ChevronDown aria-hidden="true" className="size-4" />}
     </Button>

@@ -5,7 +5,9 @@ import { ChipRow } from "@/components/discover/discover-chips";
 import Link from "next/link";
 import { useState } from "react";
 import { Inbox as InboxIcon, ListFilter, RotateCw, Search, Settings2, ShieldAlert, Star, TriangleAlert, X } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { dayKey } from "@/lib/event-view";
+import { useMoment, useReaderZone } from "@/components/reader-zone";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -115,8 +117,8 @@ export function emptyState({ t, tenantId, accountCount, problems, filtered, sear
 }
 
 function Row({ item, selected, me, local, onSelect }: { item: InboxItem; selected: boolean; me: string; local: boolean; onSelect: () => void }) {
-  const t = useTranslations("SocialInbox"), format = useFormatter();
-  const when = item.activityAt ? (() => { const date = new Date(item.activityAt), today = new Date().toDateString() === date.toDateString(); return format.dateTime(date, today ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" }); })() : null;
+  const t = useTranslations("SocialInbox"), moment = useMoment(), readerZone = useReaderZone();
+  const when = item.activityAt ? (() => { const date = new Date(item.activityAt), today = dayKey(new Date().toISOString(), readerZone) === dayKey(date.toISOString(), readerZone); return moment(date, today ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" }); })() : null;
   const platform = platformLabels[item.account.platform], accountName = item.account.displayName ?? platform;
   const title = item.title ?? (local ? t(`kind.${item.kind}`) : t("row.untitled", { kind: t(`kind.${item.kind}`) }));
   const unread = !item.readInHarvest, mine = item.assigneeId === me;

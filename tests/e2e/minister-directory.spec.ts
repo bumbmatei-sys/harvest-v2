@@ -99,7 +99,10 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(page).toHaveURL(/\/account\/churches/);
     const switcher = page.getByRole("navigation", { name: "Directory" });
     await audit(page, "churches-switch", scheme);
-    await switcher.getByRole("link", { name: "Ministers" }).click();
+    // On a phone the other directory is in the list's ••• menu; from 1024px the two chips switch.
+    const more = page.locator("[data-phone-more]").filter({ visible: true });
+    if (await more.count()) { await more.first().click(); await page.getByRole("dialog").getByRole("link", { name: "Ministers" }).click(); }
+    else await switcher.getByRole("link", { name: "Ministers" }).click();
     await expect(page).toHaveURL(/\/account\/ministers/);
     await expect(switcher.getByRole("link", { name: "Ministers" })).toHaveAttribute("aria-current", "page");
     const directory = page.locator("[data-minister-directory]"), search = page.getByRole("searchbox", { name: /Search/ }).filter({ visible: true });

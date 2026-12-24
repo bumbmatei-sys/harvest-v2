@@ -2,7 +2,8 @@
 "use client";
 import { useId, useState } from "react";
 import { ChevronDown, MoreHorizontal, Reply } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useMoment } from "@/components/reader-zone";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { FileKind, MailAvatar } from "@/components/office/mail/mail-avatar";
@@ -15,7 +16,7 @@ import { fileSize, type Message } from "@/lib/office/mail";
 export function MailMessage({ message, self, names, open, onToggle, actions }: { message: Message; self?: string; /** Names known from the conversation, by address. */ names?: Record<string, string>; open: boolean; onToggle: () => void;
   /** Phones: the sender's address under the name and, on the card itself, Reply and a menu for this message. */
   actions?: { disabled: boolean; onReply: () => void; /** The message drawer behind its button. */ menu: (trigger: React.ReactElement) => React.ReactNode } }) {
-  const t = useTranslations("OfficeMail.thread"), format = useFormatter();
+  const t = useTranslations("OfficeMail.thread"), moment = useMoment();
   const panel = useId(), [details, setDetails] = useState(false);
   const you = t("you");
   const sender = parseSender(message.from, message.fromName), name = isSelf(sender, self) ? you : displayName(sender);
@@ -24,7 +25,7 @@ export function MailMessage({ message, self, names, open, onToggle, actions }: {
   const called = [...to, ...cc].map((person) => isSelf(person, self) ? t("toYou") : firstName({ ...person, name: person.name || names?.[person.address.toLowerCase()] || "" }));
   const people = called.length > 1 ? t("andPeople", { first: called.slice(0, -1).join(", "), last: called.at(-1)! }) : called[0] ?? "";
   const full = (list: typeof to) => list.map((person) => person.name && person.name !== person.address ? `${person.name} <${person.address}>` : person.address).join(", ");
-  const time = date && <time dateTime={message.date} className="shrink-0 self-start pt-1 text-[13px] text-muted-foreground">{format.dateTime(date, shortDate(date))}</time>;
+  const time = date && <time dateTime={message.date} className="shrink-0 self-start pt-1 text-[13px] text-muted-foreground">{moment(date, shortDate(date))}</time>;
   const card = actions && open;
   const act = "size-11 rounded-full";
   // Who it went to, on one line; it opens the full addresses. It sits directly under the lines above; only its tap area reaches further down.
@@ -59,7 +60,7 @@ export function MailMessage({ message, self, names, open, onToggle, actions }: {
         <dt className="text-muted-foreground">{t("from")}</dt><dd className="break-words">{full([sender])}</dd>
         <dt className="text-muted-foreground">{t("to")}</dt><dd className="break-words">{full(to)}</dd>
         {cc.length ? <><dt className="text-muted-foreground">{t("cc")}</dt><dd className="break-words">{full(cc)}</dd></> : null}
-        {date && <><dt className="text-muted-foreground">{t("date")}</dt><dd>{format.dateTime(date, { dateStyle: "medium", timeStyle: "short" })}</dd></>}
+        {date && <><dt className="text-muted-foreground">{t("date")}</dt><dd>{moment(date, { dateStyle: "medium", timeStyle: "short" })}</dd></>}
       </dl>}
       <div className={"pt-3 text-base"}><MailBody message={message} /></div>
       {message.attachments?.length ? <ul className="mt-3 flex flex-col gap-2" aria-label={t("attachments")}>{message.attachments.map((file) => <li key={file.ref} className="flex items-center gap-3 rounded-[15px] bg-muted px-3 py-2.5" data-testid="attachment">

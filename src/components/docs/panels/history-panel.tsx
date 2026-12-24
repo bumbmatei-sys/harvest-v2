@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useMoment } from "@/components/reader-zone";
 import { History } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -13,11 +14,11 @@ import { phoneFormDialog } from "@/lib/phone-form";
 
 /** Earlier versions of the open page: list, view and restore. A restore keeps the text it replaces as a version. */
 export function HistoryPanel({ tenantId, docId, pageId, canEdit, pageVersion, onRestored, onClose }: { tenantId: string; docId: string; pageId: string; canEdit: boolean; pageVersion: () => number; onRestored: () => void; onClose: () => void }) {
-  const t = useTranslations("Docs"), format = useFormatter(), call = useDocsCall(tenantId, docId);
+  const t = useTranslations("Docs"), moment = useMoment(), call = useDocsCall(tenantId, docId);
   const [rows, setRows] = useState<VersionRow[] | null>(null), [error, setError] = useState(""), [view, setView] = useState<{ row: VersionRow; html: string } | null>(null), [restore, setRestore] = useState<VersionRow | null>(null);
   useEffect(() => { let live = true; call<VersionRow[]>("GET", `/pages/${pageId}/versions`).then((r) => { if (!live) return; if (r.ok) setRows(r.data); else { setError(r.error); setRows([]); } }); return () => { live = false; }; }, [call, pageId]);
   async function open(row: VersionRow) { const r = await call<{ html: string }>("GET", `/pages/${pageId}/versions/${row.id}`); if (r.ok) setView({ row, html: r.data.html }); else setError(r.error); }
-  const when = (iso: string) => format.dateTime(new Date(iso), { dateStyle: "medium", timeStyle: "short" });
+  const when = (iso: string) => moment(new Date(iso), { dateStyle: "medium", timeStyle: "short" });
   return <PanelShell name="history" title={t("pageHistory")} onClose={onClose}>
     {error && <div className="p-4"><Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert></div>}
     {rows !== null && rows.length === 0 && !error ? <div className="flex flex-col items-center gap-2 px-6 py-16 text-center"><History className="size-10 text-muted-foreground" aria-hidden="true" /><p className="font-medium">{t("historyEmpty")}</p><p className="text-sm text-muted-foreground">{t("historyHint")}</p></div>

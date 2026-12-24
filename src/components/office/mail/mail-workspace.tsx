@@ -5,7 +5,8 @@ import { createPortal } from "react-dom";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { MailOpen, CircleCheck, X } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useMoment } from "@/components/reader-zone";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useContextualSidebar } from "@/components/editor/editor-context";
@@ -38,7 +39,7 @@ const dedupe = <T extends { ref: string }>(current: T[], more: T[]) => { const s
 export function MailWorkspace({ tenantId, api, connection, disconnect, onReconnect }: {
   tenantId: string; api: MailApi; connection: OfficeConnection; disconnect: React.ReactNode; onReconnect: () => void;
 }) {
-  const format = useFormatter();
+  const moment = useMoment();
   const t = useTranslations("OfficeMail"), nav = useTranslations("ComponentsAppShell");
   const { setOpenMobile } = useSidebar();
   const exit = contextExit(tenantId, "mail");
@@ -191,7 +192,7 @@ export function MailWorkspace({ tenantId, api, connection, disconnect, onReconne
     const known = thread.messages.flatMap((item) => [parseSender(item.from, item.fromName), ...[...item.to, ...(item.cc ?? [])].map((value) => parseSender(value))])
       .filter((person) => person.address && person.address.toLowerCase() !== thread.self?.toLowerCase());
     const sender = parseSender(message.from, message.fromName), date = message.date ? new Date(message.date) : null;
-    const quote = { heading: [displayName(sender), date && format.dateTime(date, shortDate(date))].filter(Boolean).join(", "), text: previewText(message.body, message.html) };
+    const quote = { heading: [displayName(sender), date && moment(date, shortDate(date))].filter(Boolean).join(", "), text: previewText(message.body, message.html) };
     const link = { mode, messageRef: message.ref, known, body: "", quote };
     if (mode === "forward") openComposer({ ...link, subject: forwardSubject(thread.subject), files: (message.attachments ?? []).map((file) => ({ name: file.name, size: file.size, mimeType: file.mimeType, value: { sourceRef: file.ref } })) });
     else openComposer({ ...link, ...replyRecipients(message, mode, thread.self), subject: replySubject(thread.subject) });

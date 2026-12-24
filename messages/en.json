@@ -569,7 +569,7 @@
     "saveConsentRecord": "Save consent record"
   },
   "ComponentsContactForm": {
-    "49": "+49…",
+    "49": "+1 555 0100",
     "couldNotSaveThisContactTryAgain": "Could not save this person. Try again.",
     "couldNotConnectPleaseTryAgain": "Could not connect. Please try again.",
     "addContact": "Add person",
@@ -1468,7 +1468,7 @@
     "saveWithCtrlEnter": "Press Ctrl+Enter or click away to save. Esc cancels.",
     "enterAValidEmail": "Enter a valid email address.",
     "checkThisValue": "Check this value.",
-    "phonePlaceholder": "+49…",
+    "phonePlaceholder": "+1 555 0100",
     "enterAValidDomain": "Enter a domain such as example.com.",
     "domainPlaceholder": "example.com",
     "addANote": "Add a note…",
@@ -18643,7 +18643,7 @@
       "card": "Card",
       "other": "Other"
     },
-    "reference": "Reference (optional)",
+    "reference": "Reference",
     "moreDetails": "More details",
     "giftConfirm": "Confirm that your ministry received this gift.",
     "me": "Me",

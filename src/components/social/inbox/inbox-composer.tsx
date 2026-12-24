@@ -2,7 +2,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { LoaderCircle, Lock, Send, X } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useMoment } from "@/components/reader-zone";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,7 +26,7 @@ export function InboxComposer({ api, itemId, kind, data, target, onClearTarget, 
   compact?: boolean;
   api: InboxApi; itemId: string; kind: InboxKind; data: Conversation; target: ReplyTarget | null; onClearTarget: () => void; sendEnabled: boolean; onSent: () => void;
 }) {
-  const t = useTranslations("SocialInbox.composer"), reasons = useTranslations("SocialInbox.composer.reasons"), format = useFormatter();
+  const t = useTranslations("SocialInbox.composer"), reasons = useTranslations("SocialInbox.composer.reasons"), moment = useMoment();
   const mode: ReplyMode = target?.mode ?? kindAction(kind), needsTarget = mode !== "message";
   const [text, setText] = useState(""), [checked, setChecked] = useState<{ key: string; result: Eligibility } | null>(null), [sentText, setSentText] = useState("");
   const [receipt, setReceipt] = useState<Receipt | null>(null), [sending, setSending] = useState(false), [problem, setProblem] = useState<"off" | "failed" | null>(null);
@@ -66,7 +67,7 @@ export function InboxComposer({ api, itemId, kind, data, target, onClearTarget, 
     finally { setSending(false); }
   }
   const reason = eligibility && !eligibility.allowed ? reasons(replyReasonKey(eligibility.reason)) : null;
-  const until = eligibility?.allowed && eligibility.expiresAt ? format.dateTime(new Date(eligibility.expiresAt), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null;
+  const until = eligibility?.allowed && eligibility.expiresAt ? moment(new Date(eligibility.expiresAt), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null;
 
   if (compact) return <form className="border-t bg-card px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]" data-testid="composer" data-eligible={allowed ? "yes" : "no"} onSubmit={(event) => { event.preventDefault(); void send(); }}>
     {target && <div className="mb-1.5 flex items-center justify-between gap-2 rounded-md bg-muted pl-3 text-xs" data-testid="reply-target">

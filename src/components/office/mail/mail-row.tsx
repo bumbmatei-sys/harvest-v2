@@ -1,7 +1,8 @@
 /** Harvest-owned, to the founder-approved email drawing (23 Dec 2026): one conversation row for the phone and desktop lists, and the day headings. */
 "use client";
 import { Link2, Paperclip } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useMoment } from "@/components/reader-zone";
 import { Button } from "@/components/ui/button";
 import { FileKind, MailAvatar, MailStar } from "@/components/office/mail/mail-avatar";
 import { threadTime, type ThreadSummary } from "@/lib/office/mail";
@@ -29,13 +30,13 @@ export function byDay(items: ThreadSummary[]) {
 }
 
 export function DayHeading({ day, date, first = false }: { day: Day; date: Date | null; /** The first heading sits close under the chips. */ first?: boolean }) {
-  const t = useTranslations("OfficeMail.list"), format = useFormatter();
+  const t = useTranslations("OfficeMail.list"), moment = useMoment();
   if (day === "earlier" && !date) return null;
-  return <h3 className={cn("px-4 pb-1 text-[13px] font-semibold text-muted-foreground", first ? "pt-0" : "pt-3")} data-testid="day-heading">{day === "earlier" ? format.dateTime(date!, shortDate(date!)) : t(day)}</h3>;
+  return <h3 className={cn("px-4 pb-1 text-[13px] font-semibold text-muted-foreground", first ? "pt-0" : "pt-3")} data-testid="day-heading">{day === "earlier" ? moment(date!, shortDate(date!)) : t(day)}</h3>;
 }
 
 export function MailRow({ item, self, selected = false, onSelect }: { item: ThreadSummary; self?: string; selected?: boolean; onSelect: () => void }) {
-  const t = useTranslations("OfficeMail.list"), format = useFormatter();
+  const t = useTranslations("OfficeMail.list"), moment = useMoment();
   const unread = Boolean(item.unread), value = threadTime(item), date = value && Number.isFinite(Date.parse(value)) ? new Date(value) : null;
   const { label, lead } = participants(item, self, t("you"));
   const count = item.messageCount ?? 1;
@@ -46,7 +47,7 @@ export function MailRow({ item, self, selected = false, onSelect }: { item: Thre
       <span className="flex items-baseline gap-2">
         <span className={cn("min-w-0 flex-1 truncate text-[15.5px]", unread ? "font-bold" : "font-medium")} data-testid="row-from">{unread && <span className="sr-only">{t("unread")} </span>}{label || t("unknownSender")}
           {count > 1 && <span className="ms-1.5 text-[13px] font-medium text-muted-foreground" data-testid="message-count">{count}</span>}</span>
-        {date && <time dateTime={value!} className={cn("shrink-0 text-[13px] tabular-nums", unread ? "font-semibold text-primary" : "text-muted-foreground")}>{format.dateTime(date, shortDate(date))}</time>}
+        {date && <time dateTime={value!} className={cn("shrink-0 text-[13px] tabular-nums", unread ? "font-semibold text-primary" : "text-muted-foreground")}>{moment(date, shortDate(date))}</time>}
       </span>
       <span className={cn("block truncate text-[15px]", unread && "font-bold")} data-testid="row-subject">{item.subject || t("noSubject")}</span>
       <span className="flex items-center gap-2">
@@ -65,7 +66,7 @@ export function MailRow({ item, self, selected = false, onSelect }: { item: Thre
 
 /** The phone row: two calm lines, the star as its own target, attachments as small chips. */
 export function PhoneMailRow({ item, self, onSelect, onStar }: { item: ThreadSummary; self?: string; onSelect: () => void; /** Where the mailbox can star. */ onStar?: () => void }) {
-  const t = useTranslations("OfficeMail.list"), th = useTranslations("OfficeMail.thread"), format = useFormatter();
+  const t = useTranslations("OfficeMail.list"), th = useTranslations("OfficeMail.thread"), moment = useMoment();
   const unread = Boolean(item.unread), value = threadTime(item), date = value && Number.isFinite(Date.parse(value)) ? new Date(value) : null;
   const { label, lead } = participants(item, self, t("you")), mine = isSelf(lead, self) || lead.name === t("you");
   const count = item.messageCount ?? 1, tone = unread ? "font-bold text-foreground" : "font-normal text-muted-foreground";
@@ -76,7 +77,7 @@ export function PhoneMailRow({ item, self, onSelect, onStar }: { item: ThreadSum
         <span className="flex items-center gap-2">
           <span className={cn("truncate text-[15.5px]", tone)} data-testid="row-from">{unread && <span className="sr-only">{t("unread")} </span>}{label || t("unknownSender")}</span>
           {count > 1 && <span className="shrink-0 rounded-md border px-1.5 text-xs font-medium text-muted-foreground" data-testid="message-count">{count}</span>}
-          {date && <time dateTime={value!} className={cn("ms-auto shrink-0 text-[13px] tabular-nums", unread ? "font-semibold text-foreground" : "text-muted-foreground")}>{format.dateTime(date, shortDate(date))}</time>}
+          {date && <time dateTime={value!} className={cn("ms-auto shrink-0 text-[13px] tabular-nums", unread ? "font-semibold text-foreground" : "text-muted-foreground")}>{moment(date, shortDate(date))}</time>}
         </span>
         <span className="flex items-center gap-2 pe-10">
           <span className={cn("truncate text-[15px]", tone)} data-testid="row-subject">{item.subject || t("noSubject")}</span>

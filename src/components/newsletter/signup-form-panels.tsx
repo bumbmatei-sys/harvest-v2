@@ -1,7 +1,8 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useMoment } from "@/components/reader-zone";
 import { Download, QrCode, RefreshCw, Share2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -52,7 +53,7 @@ export function NewsletterSharePanel({ tenantId, formId, title, address, publish
 
 /** Sign-ups tab: counts only. People appear in Audience once they confirm, never here. */
 export function NewsletterSignupsPanel({ tenantId, formId, initial }: { tenantId: string; formId: string; initial: SignupCounts }) {
-  const t = useTranslations("NewsletterForms.signups"), format = useFormatter(), request = useRequest();
+  const t = useTranslations("NewsletterForms.signups"), moment = useMoment(), request = useRequest();
   const [counts, setCounts] = useState(initial), [busy, setBusy] = useState(false), [failed, setFailed] = useState(false);
   async function refresh() {
     setBusy(true); setFailed(false);
@@ -69,7 +70,7 @@ export function NewsletterSignupsPanel({ tenantId, formId, initial }: { tenantId
   ];
   return <div className="mx-auto w-full max-w-5xl space-y-4" data-signups-panel>
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <p className="text-sm text-muted-foreground" data-last-signup>{counts.lastSignupAt ? t("last", { when: format.dateTime(new Date(counts.lastSignupAt), { dateStyle: "medium", timeStyle: "short" }) }) : t("none")}</p>
+      <p className="text-sm text-muted-foreground" data-last-signup>{counts.lastSignupAt ? t("last", { when: moment(new Date(counts.lastSignupAt), { dateStyle: "medium", timeStyle: "short" }) }) : t("none")}</p>
       <div className="flex items-center gap-2">
         <Button asChild variant="outline" className="min-h-11"><Link href={`/workspaces/${tenantId}/newsletter/audience`}>{t("openAudience")}</Link></Button>
         <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => void refresh()}><RefreshCw aria-hidden="true" />{t("refresh")}</Button>

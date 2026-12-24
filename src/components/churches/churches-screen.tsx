@@ -4,7 +4,7 @@ import { MapBoundary } from "./map-boundary";
 import dynamic from "next/dynamic";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import { ChevronDown, Church, List, LocateFixed, Search } from "lucide-react";
+import { ChevronDown, Church, List, LocateFixed, Search, UserRound } from "lucide-react";
 import { EarlyTap } from "@/components/early-tap";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -115,7 +115,7 @@ async function nearby(ask: Ask, from: unknown = null): Promise<Found | null> {
 export function ChurchesScreen({ initial, others = [], switcher }: { initial: ChurchRow[]; /** Followed ministries that are not directory churches: shown under Following. */ others?: FollowedMinistry[]; /** The Churches / Ministers chips, when both directories are open. */ switcher?: React.ReactNode }) {
   const asked = useMyRequests(), requests = useTranslations("Requests"), offers = useTranslations("Accessibility");
   const [ChurchesMap, setChurchesMap] = useState(() => loadMap());
-  const t = useTranslations("MyChurches"), shell = useTranslations("ComponentsAppShell"), settings = useApplicationSettings("churches"), locale = useLocale(), router = useRouter();
+  const directories = useTranslations("Directories"), t = useTranslations("MyChurches"), shell = useTranslations("ComponentsAppShell"), settings = useApplicationSettings("churches"), locale = useLocale(), router = useRouter();
   // The chosen chip is the address (`?show=`), so the chips are links that work before the page's scripts have loaded.
   const shownAs = useSearchParams().get("show"), filter = shownAs === "following" || shownAs === "requests" ? shownAs : "all";
   const [text, setText] = useState("");
@@ -265,6 +265,9 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
     <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
     <InputGroupInput type="search" aria-label={t("search")} placeholder={t("searchPlaceholder")} value={text} maxLength={120} onChange={(event) => setText(event.target.value)} className="h-11" />
   </InputGroup>;
+  // On a phone the same action is the last thing in the chip row, so one row stands before the first church.
+  const locateChip = <Button type="button" variant="outline" size="icon" className="size-11 rounded-full" aria-label={t("useLocation")} disabled={locating} onClick={() => void locate()}>
+    {locating ? <Spinner /> : <LocateFixed aria-hidden="true" />}</Button>;
   const locateButton = <EarlyTap><button type="button" className="flex min-h-11 shrink-0 items-center gap-2 self-start rounded-md px-1 text-sm font-medium text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:opacity-50" disabled={locating} onClick={() => void locate()}>
     {locating ? <Spinner /> : <LocateFixed aria-hidden="true" className="size-4" />}{t("useLocation")}</button></EarlyTap>;
   const choices = view === "all" && inArea && <Button type="button" variant="outline" className="min-h-11" onClick={() => void narrow(chosen.current, radius)}>{t("showAll")}</Button>;
@@ -301,29 +304,29 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
         {km === null ? t("anyDistance") : distance(km, locale)}</DropdownMenuCheckboxItem>)}
     </DropdownMenuContent>
   </DropdownMenu>;
-  const chipRow = <ChipRow label={t("chipsLabel")} labelHidden chips={[...chips, filterChip]} end={distanceChip} className="mx-0 px-0.5 py-1 -my-1 lg:flex-nowrap lg:gap-1" />;
+  const chipRow = <ChipRow label={t("chipsLabel")} labelHidden chips={[...chips, filterChip]} end={<>{distanceChip}{view === "all" && !position && <span className="shrink-0 lg:hidden">{locateChip}</span>}</>} className="mx-0 px-0.5 py-1 -my-1 lg:flex-nowrap lg:gap-1" />;
   // Names come from the browser; the list is only read once the panel is open.
   const languages = filtering ? languageCodes.map((code) => [code, languageName(code, locale)] as const).sort((a, b) => a[1].localeCompare(b[1], locale)) : [];
   const day = (value: number) => new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" }).format(new Date(Date.UTC(2024, 0, value)));
 
   return <div>
-    <ToolScreen search={{ value: text, onChange: setText, label: t("search"), placeholder: t("searchPlaceholder") }} more={[settings]} moreTitle={t("title")}>
+    <ToolScreen search={{ value: text, onChange: setText, label: t("search"), placeholder: t("searchPlaceholder") }} more={switcher ? [{ id: "ministers", label: directories("ministers"), icon: UserRound, href: "/account/ministers" }, settings] : [settings]} moreTitle={t("title")}>
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("title")}</h1>
-        {switcher}
+        {switcher && <div className="max-lg:hidden">{switcher}</div>}
       </div>
       <div className={cn("flex min-w-0 flex-col gap-4", map && "lg:grid lg:grid-cols-[22rem_minmax(0,1fr)] lg:items-start lg:gap-5")}>
         {/* The list: beside the map from lg, the whole screen when there is no map. */}
         <div className={cn("flex min-w-0 flex-col gap-3 [&>*]:shrink-0", map && "max-lg:hidden lg:max-h-[calc(100dvh-7.625rem)] lg:overflow-y-auto")} data-church-list="">
           {search("max-lg:hidden shrink-0")}
           {chipRow}
-          {view === "all" && !position && locateButton}
+          {view === "all" && !position && <span className="max-lg:hidden">{locateButton}</span>}
           {choices}
           {problemNote}
           {rows}
           {further}
         </div>
-        {map && <div className={cn("relative min-h-80 overflow-hidden rounded-2xl border lg:h-[calc(100dvh-7.625rem)]", switcher ? "h-[calc(100dvh-18.5rem)]" : "h-[calc(100dvh-15rem)]")} data-church-map-all="">
+        {map && <div className={"relative h-[calc(100dvh-15rem)] min-h-80 overflow-hidden rounded-2xl border lg:h-[calc(100dvh-7.625rem)]"} data-church-map-all="">
           {!style ? <Skeleton className="absolute inset-0" /> : <MapBoundary message={t("mapFailed")} retryLabel={t("mapRetry")} onRetry={() => setChurchesMap(() => loadMap())}><ChurchesMap style={style} position={position} only={wanted || filter === "following" || radius !== null ? new Set(shown.map((church) => church.ministryId)) : null} onOpen={open} onLook={setLooked} found={found} narrowed={narrowed} radiusKm={radius} onError={() => setFailed(true)} /></MapBoundary>}
           <div className="absolute inset-x-3 top-3 z-10 flex justify-between gap-2 lg:hidden">
             <Button type="button" variant="ghost" className={cn("min-h-11 rounded-full", onMap)} aria-label={onList ? t("openListFiltered", { count: onList }) : undefined} onClick={() => setListOpen(true)}><List aria-hidden="true" />{t("openList")}
@@ -371,7 +374,7 @@ export function ChurchesScreen({ initial, others = [], switcher }: { initial: Ch
         <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pb-2 [&>*]:shrink-0" data-church-drawer="">
           {search("")}
           {chipRow}
-          {view === "all" && !position && locateButton}
+          {view === "all" && !position && <span className="max-lg:hidden">{locateButton}</span>}
           {choices}
           {problemNote}
           {rows}
