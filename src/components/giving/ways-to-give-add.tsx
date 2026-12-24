@@ -13,7 +13,7 @@ import { GivingTile } from "@/components/giving/giving-logos";
 import { GivingPanel } from "@/components/giving/ways-to-give-panel";
 import { GivingRowBody, useGivingLine } from "@/components/giving/ways-to-give";
 import { useRequest } from "@/hooks/use-request";
-import { formatIban, givingFieldIssues, givingKindForLink, givingKindRules, givingKinds, givingLimits, givingUrl, type GivingFieldIssue, type GivingKind, type GivingMethodInput } from "@/lib/ways-to-give";
+import { formatIban, givingFieldIssues, givingKindForLink, givingKindRules, givingKinds, givingLimits, givingUrl, givingValueIssue, type GivingFieldIssue, type GivingKind, type GivingMethodInput } from "@/lib/ways-to-give";
 import type { GivingMethod } from "@/server/ways-to-give";
 
 /** The choices shown first; the rest of the approved services are behind More. */
@@ -43,13 +43,16 @@ export function AddWayPanel({ endpoint, method, onClose, onSaved, onRemoved }: {
   const request = useRequest(), line = useGivingLine();
   const blank = (kind: GivingKind, value = ""): Draft => ({ kind, label: givingKindRules[kind].bank || givingKindRules[kind].holder ? t(`kinds.${kind}`) : t("buttonText", { platform: t(`kinds.${kind}`) }), value, accountHolder: "", iban: "", bic: "", note: "" });
   const [draft, setDraft] = useState<Draft | null>(method ? fromMethod(method) : null);
+  const [start, setStart] = useState(() => JSON.stringify(method ? fromMethod(method) : null));
   const [touched, setTouched] = useState(false), [busy, setBusy] = useState(false), [error, setError] = useState(""), [removing, setRemoving] = useState(false);
   const [paste, setPaste] = useState(""), [unknown, setUnknown] = useState(false), [more, setMore] = useState(false);
+
+  const open = (next: Draft) => { setStart(JSON.stringify(next)); setDraft(next); };
 
   function recognize(value: string) {
     const found = givingKindForLink(value);
     if (!found) { setUnknown(value.trim() !== ""); return; }
-    setUnknown(false); setDraft(blank(found.kind, found.url));
+    setUnknown(false); open(blank(found.kind, found.url));
   }
   async function pasteFromClipboard() {
     try { const text = await navigator.clipboard.readText(); setPaste(text); recognize(text); }
@@ -71,7 +74,7 @@ export function AddWayPanel({ endpoint, method, onClose, onSaved, onRemoved }: {
       <p className="text-sm font-medium text-muted-foreground">{t("orChoose")}</p>
       <ul className="grid grid-cols-4 gap-x-2 gap-y-4" data-giving-choices="">
         {listed.map((kind) => <li key={kind}>
-          <button type="button" data-giving-choice={kind} className="flex w-full min-w-0 flex-col items-center gap-1.5 rounded-xl text-center text-[13px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={() => setDraft(blank(kind))}>
+          <button type="button" data-giving-choice={kind} className="flex w-full min-w-0 flex-col items-center gap-1.5 rounded-xl text-center text-[13px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={() => open(blank(kind))}>
             <GivingTile kind={kind} size="lg" /><span className="break-words">{kind === "bank_transfer" ? t("bankShort") : t(`kinds.${kind}`)}</span></button>
         </li>)}
         {!more && <li><button type="button" data-giving-choice="more" className="flex w-full flex-col items-center gap-1.5 rounded-xl text-[13px] font-medium outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50" onClick={() => setMore(true)}>
@@ -82,9 +85,8 @@ export function AddWayPanel({ endpoint, method, onClose, onSaved, onRemoved }: {
 
   const rule = givingKindRules[draft.kind], body = toInput(draft, method?.enabled ?? true), issues = givingFieldIssues(body);
   const set = (patch: Partial<Draft>) => setDraft({ ...draft, ...patch });
-  const problem = (key: string): GivingFieldIssue | undefined => touched ? (issues as Record<string, GivingFieldIssue | undefined>)[key] : undefined;
+  const problem = (key: string): GivingFieldIssue | undefined => !touched ? undefined : key === "value" ? givingValueIssue(issues) : (issues as Record<string, GivingFieldIssue | undefined>)[key];
   const linkOnly = rule.handle === "none" && !rule.bank, either = rule.url === "optional";
-  const valueKey = linkOnly ? "url" : "handle";
   const recognized = !rule.bank && body.url ? givingUrl(draft.kind, body.url) !== null : false;
 
   function field(key: keyof Draft, label: React.ReactNode, max: number, issueKey: string, extra: React.ComponentProps<typeof Input> = {}) {
@@ -115,7 +117,7 @@ export function AddWayPanel({ endpoint, method, onClose, onSaved, onRemoved }: {
   }
   const preview = { kind: draft.kind, label: draft.label || t(`kinds.${draft.kind}`), note: draft.note || null, handle: body.handle ?? null, url: body.url ?? null };
 
-  return <GivingPanel title={t(`kinds.${draft.kind}`)} onClose={onClose} onBack={method ? undefined : () => { setDraft(null); setTouched(false); setError(""); }} busy={busy} data-giving-form={draft.kind}>
+  return <GivingPanel title={t(`kinds.${draft.kind}`)} onClose={onClose} onBack={method ? undefined : () => { setDraft(null); setTouched(false); setError(""); }} busy={busy} dirty={JSON.stringify(draft) !== start} data-giving-form={draft.kind}>
     <form noValidate onSubmit={(event) => void save(event)} className="grid gap-4">
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
       {rule.bank ? <>
@@ -125,9 +127,9 @@ export function AddWayPanel({ endpoint, method, onClose, onSaved, onRemoved }: {
         {field("note", optional(t("fields.reference")), givingLimits.note, "note")}
       </> : <>
         <div className="grid gap-2">
-          {field("value", linkOnly ? t("fields.url") : either ? t("fields.linkOrName") : t("fields.zelle"), linkOnly ? givingLimits.url : either ? givingLimits.url : givingLimits.handle, valueKey,
+          {field("value", linkOnly ? t("fields.url") : either ? t("fields.linkOrName") : t("fields.zelle"), linkOnly ? givingLimits.url : either ? givingLimits.url : givingLimits.handle, "value",
             { autoCapitalize: "none", spellCheck: false, autoComplete: "off", inputMode: linkOnly ? "url" : "text" })}
-          {recognized && !problem(valueKey) && <p className="flex items-center gap-1.5 text-sm font-medium text-success" data-giving-recognized=""><Check aria-hidden="true" className="size-4" />{t("recognized", { platform: t(`kinds.${draft.kind}`) })}</p>}
+          {recognized && !problem("value") && <p className="flex items-center gap-1.5 text-sm font-medium text-success" data-giving-recognized=""><Check aria-hidden="true" className="size-4" />{t("recognized", { platform: t(`kinds.${draft.kind}`) })}</p>}
         </div>
         {rule.holder ? field("accountHolder", t("fields.accountName"), givingLimits.holder, "accountHolder", { autoComplete: "off" })
           : field("label", t("fields.buttonText"), givingLimits.label, "label")}

@@ -8,6 +8,7 @@ import { pageSession } from "@/server/page-session";
 import { formatClock } from "@/lib/clock";
 import { clockLocale } from "@/server/clock-locale";
 import { ministryHomeOverview, type OverviewFocus, type OverviewTrend } from "@/server/home-overview";
+import { homeNotices } from "@/lib/home-notices";
 import { AccessError } from "@/server/permissions";
 import { homePageParts, workspaceHome, type WorkspaceHome } from "@/server/dashboard-data";
 import { getHomeLayout } from "@/server/home-layout";
@@ -34,11 +35,11 @@ import { HomeEmptyCard, HomeFocus, type FocusRow } from "@/components/home/home-
 import { HomeNotifications } from "@/components/home/home-notifications";
 import { HomeRecent, type RecentRow } from "@/components/home/home-recent";
 import { listRecentItems } from "@/server/recent-items";
-import { savedDraft } from "@/server/first-run-draft";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import type { TrendPoint } from "@/components/crm/reports/report-trend-card";
 import { listHomePins } from "@/server/home-pins";
 import { CustomizeHomeButton } from "@/components/home/customize-home-button";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { HomeDashboard, type HomeBlock } from "@/components/home/home-dashboard";
 import { HomeGivingCard, type HomeGiving } from "@/components/home/home-giving-card";
 import { HomeKpiStrip, type HomeKpi } from "@/components/home/home-kpi-strip";
@@ -67,7 +68,7 @@ const drawsNothing = (points: readonly TrendPoint[], keys: readonly string[]) =>
 
 const pinPaths = { person: "crm/people", project: "campaigns", form: "crm/forms" } as const;
 
-export default async function MinistryHomePage({ params, searchParams }: { params: Promise<{ tenantId: string }>; searchParams: Promise<{ saved?: string }> }) {
+export default async function MinistryHomePage({ params, searchParams }: { params: Promise<{ tenantId: string }>; searchParams: Promise<{ setup?: string }> }) {
   const t = await getTranslations("MinistryHome");
   const format = await getFormatter();
   const session = await pageSession(), { tenantId } = await params;
@@ -82,8 +83,6 @@ export default async function MinistryHomePage({ params, searchParams }: { param
   const layout = savedLayout ?? defaultHomeLayout;
   const recent: RecentRow[] = (recentItems ?? []).map((item) => ({ key: `${item.kind}-${item.id}`, kind: item.kind, title: item.title.trim() || t("untitled"), meta: t(`recentKind.${item.kind}`), href: item.href }));
   const root = `/workspaces/${tenantId}`, unified = unifiedNavEnabled();
-  // The draft first-run onboarding just saved (?saved=<kind>.<id>), read back through its own getter; shown first, above the rest.
-  const saved = await savedDraft(getDb(), session.user.id, tenantId, (await searchParams).saved, root);
   const figures: HomeFigure[] = [];
   const line = (trend: OverviewTrend | undefined, color: string) => trend && { color, points: trend.map((point) => ({ key: point.week, value: point.value })) };
   // Founder rule (4 Dec 2026): a section the member may read always shows, empty or not; with no data its card says so ("No gifts yet").
@@ -100,9 +99,8 @@ export default async function MinistryHomePage({ params, searchParams }: { param
   // Nothing twice (founder): a task already listed in My work, open on this Home, is not repeated under Needs attention.
   const inMyWork = new Set(unified && body && !layout.hiddenGroups.includes("myWork") && !layout.collapsedGroups.includes("myWork")
     ? (home.focus ?? []).filter((row) => row.kind === "task").map((row) => row.id) : []);
-  const noticeItems = home.notifications?.items.filter((item) => !item.taskId || !inMyWork.has(item.taskId)) ?? [];
-  const repeated = (home.notifications?.items.filter((item) => item.unread).length ?? 0) - noticeItems.filter((item) => item.unread).length;
-  const notices = home.notifications && noticeItems.length > 0 ? { items: noticeItems, unread: Math.max(0, home.notifications.unread - repeated) } : null;
+  const shownNotices = home.notifications && homeNotices(home.notifications.items, home.notifications.unread, inMyWork);
+  const notices = shownNotices && shownNotices.items.length > 0 ? shownNotices : null;
   const communities = home.communities?.length ? home.communities : null;
   // Only a member who may read none of the sections gets the page-wide empty state; otherwise each section shows, empty or not.
   const empty = home.communities === undefined && figures.length === 0 && !home.notifications && home.focus === undefined && recent.length === 0;
@@ -174,7 +172,6 @@ export default async function MinistryHomePage({ params, searchParams }: { param
     homeBody = <MinistryHomeBody attention={home.listing && { title: t(home.listing.hidden ? "listing.hidden" : "listing.due"), subtitle: t("listing.type"), href: churchListingHref(root) }} tenantId={tenantId} quick={quickCards} apps={apps} favorites={favorites} collapsed={layout.collapsedGroups} order={homeGroupOrder(layout.groupOrder)} hidden={layout.hiddenGroups}
       defaults={defaultFavorites(workspace.audience).filter((id) => apps.some((app) => app.id === id))} work={work}
       projects={projects} recent={home.focus === undefined && recent.length === 0 ? null : recent.map((row) => ({ id: row.key, title: row.title, subtitle: row.meta, href: row.href }))}
-      draft={saved ? <div data-home-saved-draft className="mb-2"><HomeRecent rows={[{ key: `saved-${saved.href}`, kind: saved.kind, title: saved.title, meta: t("savedDraft"), href: saved.href }]} /></div> : null}
       // One Pinned list: pinned records (read live with this member's rights), then documents pinned through their favourite.
       pinned={body.pinned === null && !pins?.length ? null : [
         ...(pins ?? []).map((pin) => ({ id: pin.id, title: pin.title.trim() || t("untitled"), subtitle: b(`pinKinds.${pin.kind}`), href: `${root}/${pinPaths[pin.kind]}/${pin.id}` })),
@@ -222,8 +219,6 @@ export default async function MinistryHomePage({ params, searchParams }: { param
     <BlockHeading id="home-focus" title={unified ? t("todaysFocus") : t("todaysFocusEarlier")} href={unified ? `${root}/crm/tasks?create=task` : `${root}/crm/tasks?assignee=me`} seeAll={unified ? t("addTask") : t("seeAll")} plain={unified} />
     {taskFocus.length > 0 ? <HomeFocus rows={taskFocus} sheet={unified ? { tenantId, open: t("open"), complete: t("markComplete"), event: d("event"), today: t("focusToday") } : undefined} /> : <HomeEmptyCard id="focus" text={t("nothingToday")} />}
   </> });
-  // The unified phone Home shows the draft as a row under the quick cards (inside the body); the desktop block stays.
-  if (saved) blocks.push({ id: "saved-draft", on: homeBody ? "desktop" : "both", label: t("savedDraft"), node: <HomeRecent rows={[{ key: `saved-${saved.href}`, kind: saved.kind, title: saved.title, meta: t("savedDraft"), href: saved.href }]} /> });
   if (recent.length > 0) blocks.push({ id: "recent", on: "both", span: notices ? 2 : 3, labelledBy: "home-recent", node: <>
     <BlockHeading id="home-recent" title={t("recentlyOpened")} seeAll={t("seeAll")} />
     <HomeRecent rows={recent} />
@@ -261,7 +256,9 @@ export default async function MinistryHomePage({ params, searchParams }: { param
       <p className="text-muted-foreground text-sm [[data-unified-phone]_&]:max-lg:mt-[3px] [[data-unified-phone]_&]:max-lg:text-xs">{format.dateTime(new Date(), { weekday: "long", month: "long", day: "numeric", ...(unified ? { year: "numeric" } : {}), timeZone: home.timeZone })}</p>
     </div>
   </div> });
-  // Desktop shows the same body above its charts; Recent and the saved draft are in it, so their desktop blocks step aside.
-  if (homeBody) placed = [{ id: "home-body", on: "both", label: t("pageTitle"), node: homeBody }, ...placed.filter((block) => block.id !== "recent" && block.id !== "saved-draft")];
+  // Desktop shows the same body above its charts; Recent is in it, so its desktop block steps aside.
+  if (homeBody) placed = [{ id: "home-body", on: "both", label: t("pageTitle"), node: homeBody }, ...placed.filter((block) => block.id !== "recent")];
+  // The first run could not save the address or the logo: one line says so.
+  if ((await searchParams).setup === "missed") placed = [{ id: "setup-missed", on: "both", label: t("pageTitle"), node: <Alert data-setup-missed=""><AlertDescription>{t("setupMissed")}</AlertDescription></Alert> }, ...placed];
   return <HomeDashboard title={t("pageTitle")} action={homeBody ? <CustomizeHomeButton label={(await getTranslations("MinistryHome.body"))("customizeHome")} /> : undefined} blocks={placed} />;
 }

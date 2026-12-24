@@ -52,7 +52,14 @@ export function PublicForm({ form, ministryName, idPrefix = "pf", onSubmit, prev
   const t = useTranslations("CrmForms.public");
   const { settings } = form;
   const [answers, setAnswers] = useState<FormAnswers>({}), [errors, setErrors] = useState<Record<string, AnswerError>>({});
-  const [step, setStep] = useState(-1), [done, setDone] = useState(false), [busy, setBusy] = useState(false), [failed, setFailed] = useState(false);
+  const [step, setStep] = useState(-1), [done, setDone] = useState(false), [busy, setBusy] = useState(false), [failed, setFailed] = useState<"submitFailed" | "changed" | null>(null);
+  // A tick belongs to the words it was given under: when a newer version changes them, that box alone is cleared and everything typed stays.
+  const agreedTo = JSON.stringify([ministryName, form.newsletter?.fixedNotice, form.blocks.filter((block) => block.type === "consent").map((block) => [block.id, block.label, block.text])]);
+  const [under, setUnder] = useState(agreedTo);
+  if (under !== agreedTo) {
+    setUnder(agreedTo);
+    setAnswers((current) => Object.fromEntries(Object.entries(current).filter(([id]) => !form.blocks.some((block) => block.id === id && block.type === "consent"))));
+  }
   const paged = settings.layout === "paged";
   const steps = useMemo(() => pagedSteps(form.blocks), [form.blocks]);
   const set = (block: FormBlock, value: string | string[]) => { setAnswers((current) => ({ ...current, [block.id]: value })); setErrors((current) => { const next = { ...current }; delete next[block.id]; return next; }); };
@@ -70,8 +77,8 @@ export function PublicForm({ form, ministryName, idPrefix = "pf", onSubmit, prev
       requestAnimationFrame(() => document.getElementById(`${idPrefix}-${first}`)?.focus());
       return;
     }
-    setBusy(true); setFailed(false);
-    try { await onSubmit?.(answers); setDone(true); } catch { setFailed(true); } finally { setBusy(false); }
+    setBusy(true); setFailed(null);
+    try { await onSubmit?.(answers); setDone(true); } catch (error) { setFailed(error instanceof Error && error.message === "CHANGED" ? "changed" : "submitFailed"); } finally { setBusy(false); }
   }
   function next() {
     const blocks = steps[step] ?? [], found: Record<string, AnswerError> = {};
@@ -102,7 +109,7 @@ export function PublicForm({ form, ministryName, idPrefix = "pf", onSubmit, prev
           <div className="space-y-2"><Progress value={((step + 1) / steps.length) * 100} aria-label={t("progress", { current: step + 1, total: steps.length })} />
             <p className="text-xs text-muted-foreground">{t("progress", { current: step + 1, total: steps.length })}</p></div>
           <div className="space-y-6" key={step}>{blocks.map((block, i) => <FormField key={block.id} block={block} value={answers[block.id]} onChange={(value) => set(block, value)} error={errors[block.id]} idPrefix={idPrefix} fixedNotice={block.type === "consent" ? fixedNotice : undefined} noticeText={!form.newsletter} autoFocus={i === blocks.length - 1} onEnter={block.type === "long" || block.type === "consent" ? undefined : next} />)}</div>
-          {failed && <p role="alert" className="text-sm text-destructive" data-submit-failed>{t("submitFailed")}</p>}
+          {failed && <p role="alert" className="text-sm text-destructive" data-submit-failed>{t(failed)}</p>}
           <div className="flex items-center justify-between gap-2">
             <Button type="button" variant="outline" className="min-h-11" onClick={() => setStep(step - 1)}><ArrowLeft aria-hidden="true" />{t("back")}</Button>
             <Button type="submit" className={cn("min-h-11", buttonClass[settings.buttonColor])} disabled={busy}>{step >= steps.length - 1 ? settings.buttonLabel : t("next")}{step < steps.length - 1 && <ArrowRight aria-hidden="true" />}</Button>
@@ -116,7 +123,7 @@ export function PublicForm({ form, ministryName, idPrefix = "pf", onSubmit, prev
       {form.blocks.map((block) => <div key={block.id} className={cn("min-w-0", settings.layout === "two" && wide.includes(block.type) && "sm:col-span-2")}>
         <FormField block={block} value={answers[block.id]} onChange={(value) => set(block, value)} error={errors[block.id]} idPrefix={idPrefix} fixedNotice={block.type === "consent" ? fixedNotice : undefined} noticeText={!form.newsletter} /></div>)}
     </div>
-    {failed && <p role="alert" className="text-sm text-destructive" data-submit-failed>{t("submitFailed")}</p>}
+    {failed && <p role="alert" className="text-sm text-destructive" data-submit-failed>{t(failed)}</p>}
     <Button type="submit" className={submitClass} disabled={busy}>{settings.buttonLabel}</Button>
   </form>);
 }

@@ -2,6 +2,9 @@
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
+/** The card's own edge, for a preview that draws its own cover (the public page). */
+export const previewFrame = "overflow-hidden rounded-[32px] border border-border bg-background shadow-soft";
+
 export function PreviewCard({ cover, chip, framed = true, className, children, ...props }: Omit<ComponentProps<"div">, "children"> & {
   /** The picture on top, at the height the editor wants. */ cover: ReactNode;
   /** One short word over the picture. */ chip?: ReactNode;

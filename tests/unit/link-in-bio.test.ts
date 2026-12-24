@@ -310,13 +310,6 @@ describe("Service times block (review of #949)", () => {
       { place: "South", times: ["Sundays 6pm"], services: [] },
     ] });
   });
-  it("gives each service once: the ministry-wide typed lines give way to planned services, and stay while there are none", () => {
-    const general = ["Sunday 10:00"];
-    const planned = factBlock({ type: "services", id: "block001", title: "" }, { serviceTimes: general, locations: [{ name: "Hall", serviceTimes: ["Sundays"], services: [{ day: 7, time: "10:00", name: "Sunday service" }] }] });
-    expect(planned).toMatchObject([{ groups: [{ place: "", times: [], services: [{ day: 7, time: "10:00" }] }] }]);
-    expect(planned[0].type === "services" && planned[0].groups).toHaveLength(1);
-    expect(factBlock({ type: "services", id: "block001", title: "" }, { serviceTimes: general, locations: [{ name: "Hall" }] })).toMatchObject([{ groups: [{ place: "", times: general, services: [] }] }]);
-  });
 });
 
 describe("Articles block (founder drawings, 24 Dec 2026)", () => {

@@ -37,7 +37,7 @@ export type GivingPreviewPage = { view: BioView; handle: string; photoFileId: st
 
 function Row({ method, busy, onOpen, onToggle }: { method: GivingMethod; busy: boolean; onOpen: () => void; onToggle: (value: boolean) => void }) {
   const t = useTranslations("WaysToGive");
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: method.id });
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: method.id, disabled: busy });
   return <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} data-giving-row={method.id}
     className={cn("flex min-h-[66px] items-center gap-1 bg-card pe-4", isDragging && "relative z-10 shadow-lg")}>
     <button ref={setActivatorNodeRef} type="button" {...attributes} {...listeners} aria-label={t("drag", { label: method.label })}
@@ -95,7 +95,7 @@ export function WaysToGiveManager({ tenantId, ministryName, initial, standing, p
   }
 
   const add = () => setEditing("new");
-  const addButton = (className: string) => <Button type="button" disabled={full} onClick={add} data-giving-add-button="" data-accent-action="" className={cn("h-[52px]! rounded-full text-base font-semibold", className)}><Plus aria-hidden="true" />{t("add")}</Button>;
+  const addButton = (className: string) => <Button type="button" disabled={full} onClick={add} data-giving-add-button="" data-accent-action="" data-round="" className={cn("h-[52px]! rounded-full text-base font-semibold", className)}><Plus aria-hidden="true" />{t("add")}</Button>;
 
   return <div className="space-y-4" data-ways-to-give-manager="">
     <ShellHeaderPortal><PhoneRoundButton label={t("add")} disabled={full} onClick={() => setEditing("new")} className="ms-auto lg:hidden" data-list-add=""><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></ShellHeaderPortal>
@@ -119,7 +119,7 @@ export function WaysToGiveManager({ tenantId, ministryName, initial, standing, p
           <Card className="gap-0 overflow-hidden rounded-[20px] py-0 shadow-soft">
             <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={(event) => void reorder(event)}>
               <SortableContext items={methods.map((m) => m.id)} strategy={verticalListSortingStrategy}>
-                <ul aria-label={t("title")} className="divide-y" data-giving-list="">
+                <ul aria-label={t("title")} className="[&>li+li]:relative [&>li+li]:before:absolute [&>li+li]:before:inset-x-3.5 [&>li+li]:before:top-0 [&>li+li]:before:border-t [&>li+li]:before:border-border [&>li+li]:before:content-['']" data-giving-list="">
                   {methods.map((method) => <Row key={method.id} method={method} busy={busy} onOpen={() => setEditing(method)} onToggle={(value) => void toggle(method, value)} />)}
                 </ul>
               </SortableContext>
@@ -130,7 +130,7 @@ export function WaysToGiveManager({ tenantId, ministryName, initial, standing, p
           <h2 className="px-1 pt-2 text-sm font-medium text-muted-foreground">{t("whereItShows")}</h2>
           <Card className="gap-0 rounded-[20px] py-0 shadow-soft">
             <Link href={`/workspaces/${tenantId}/link-in-bio`} className="flex min-h-[66px] items-center gap-3 rounded-[20px] px-3.5 py-2.5 outline-none hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50" data-giving-where="">
-              <GivingTile icon={HandHeart} />
+              <GivingTile icon={HandHeart} className="bg-selected text-primary" />
               <span className="min-w-0 flex-1"><span className="block font-semibold">{t("yourPage")}</span><span className="block truncate text-[13px] text-muted-foreground">{where ? t("tab", { name: where }) : t("giveBlock")}</span></span>
               <ChevronRight aria-hidden="true" className="size-[18px] text-muted-foreground" />
             </Link>
@@ -142,7 +142,7 @@ export function WaysToGiveManager({ tenantId, ministryName, initial, standing, p
           {enabled.length > 0 && !standing.hidden && <Button type="button" tabIndex={-1} data-accent-action="" className="h-12 rounded-full text-base font-semibold">{pub("give")}</Button>}
           {page.follows ? <Button type="button" variant="outline" tabIndex={-1} className="h-12 rounded-full border-0 bg-card text-base shadow-soft">{pub("follow")}</Button> : null}
         </PageHeader>
-        {enabled.length > 0 && !standing.hidden && <div className="pb-4"><WaysToGive methods={enabled} ministryName={ministryName} inert headingLevel={3} /></div>}
+        <div className="pb-4">{enabled.length > 0 && !standing.hidden && <WaysToGive methods={enabled} ministryName={ministryName} inert headingLevel={3} />}</div>
       </PreviewCard>
     </div>
     {editing && <AddWayPanel key={editing === "new" ? "new" : editing.id} endpoint={endpoint} method={editing === "new" ? null : editing} onClose={() => setEditing(null)}

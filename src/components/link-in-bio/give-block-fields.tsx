@@ -22,7 +22,8 @@ export function GiveBlockFields({ block, problem, tenantId, methods, canAdd, onC
   const t = useTranslations("LinkInBio"), tg = useTranslations("WaysToGive");
   const [adding, setAdding] = useState(false);
   const look = block.look ?? "list", off = block.off ?? [];
-  const toggle = (id: string, shown: boolean) => onChange({ off: shown ? off.filter((x) => x !== id) : [...off, id] });
+  // Only ways that still exist are remembered, so removed ones never fill the block's limit.
+  const toggle = (id: string, shown: boolean) => onChange({ off: (shown ? off.filter((x) => x !== id) : [...off, id]).filter((x) => methods.some((method) => method.id === x)) });
   return <div className="grid gap-4 sm:col-span-2" data-give-block-fields="">
     <Field data-invalid={problem || undefined}><FieldLabel htmlFor={`g-${block.id}`}>{t("blocks.giveHeading")}</FieldLabel>
       <Input id={`g-${block.id}`} className="min-h-11" maxLength={bioLimits.messageTitle} value={block.title} aria-invalid={problem || undefined} onChange={(event) => onChange({ title: event.target.value })} />{problem && <FieldError>{t("links.labelProblem")}</FieldError>}</Field>

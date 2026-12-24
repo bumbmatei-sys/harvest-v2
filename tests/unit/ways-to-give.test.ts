@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { formatIban, givingFieldIssues, givingHref, givingKindForLink, shortGivingUrl, givingKindRules, givingKinds, givingPlatforms, givingReportSchema, givingHandle, givingMethodInputSchema, givingUrl, publicGivingMethods, validBic, validIban } from "../../src/lib/ways-to-give";
+import { formatIban, givingFieldIssues, givingHref, givingKindForLink, givingValueIssue, shortGivingUrl, givingKindRules, givingKinds, givingPlatforms, givingReportSchema, givingHandle, givingMethodInputSchema, givingUrl, publicGivingMethods, validBic, validIban } from "../../src/lib/ways-to-give";
 import { bioDefinitionSchema, emptyBioDefinition, fieldIssues, shownGiving } from "../../src/lib/link-in-bio";
 import { navEntries, resolveModeNavigation } from "../../src/lib/navigation";
 import { can } from "../../src/lib/permissions";
@@ -161,5 +161,14 @@ describe("where a way opens", () => {
       expect(givingUrl(kind, givingHref({ kind, url: null, handle })!)).toBe(href);
     expect(givingHref({ kind: "zelle", url: null, handle: "give@example.org" })).toBeNull();
     expect(givingHref({ kind: "bank_transfer", url: null, handle: null })).toBeNull();
+  });
+});
+
+describe("a wrong link in the username field", () => {
+  it("is told, whichever of the two the text was read as", () => {
+    for (const kind of ["venmo", "revolut", "cash_app"] as const) {
+      expect(givingValueIssue(givingFieldIssues({ kind, label: "Give", url: "https://example.org/me", handle: null, enabled: true })), kind).toBe("url");
+      expect(givingValueIssue(givingFieldIssues({ kind, label: "Give", url: null, handle: "!!", enabled: true })), kind).toBe("handle");
+    }
   });
 });

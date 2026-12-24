@@ -1,6 +1,6 @@
 {
-  "id": "b82f0f90-4d3c-4447-8c8b-1a2d3be121b1",
-  "prevId": "46fb2ca5-f23a-4565-b431-256b3c7bffe7",
+  "id": "f86e44f6-35e7-4374-9b86-68175e20d205",
+  "prevId": "3fcf733e-7e52-4112-9099-2de27e473400",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -4825,6 +4825,176 @@
         "audit_system_actor": {
           "name": "audit_system_actor",
           "value": "\"audit_logs\".\"actor_id\" is not null or \"audit_logs\".\"action\" in ('followup.case.withdraw', 'followup.case.revoke', 'community.live.auto_close', 'community.moderation_report_expire', 'newsletter.signup.confirmed', 'newsletter.unsubscribe.list', 'newsletter.unsubscribe.all', 'newsletter.withdrawal.propagated', 'community.profile_save', 'community.profile_withdraw', 'community.profile_erase', 'crm.form.submit', 'bio.message.submit', 'docs.trash.purge', 'blog.external.outcome', 'privacy.contact_decrypt')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.automation_runs": {
+      "name": "automation_runs",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "step": {
+          "name": "step",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "source_id": {
+          "name": "source_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "record_id": {
+          "name": "record_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ran_at": {
+          "name": "ran_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "automation_runs_recent": {
+          "name": "automation_runs_recent",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "ran_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "automation_runs_tenant_id_workspaces_tenant_id_fk": {
+          "name": "automation_runs_tenant_id_workspaces_tenant_id_fk",
+          "tableFrom": "automation_runs",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "tenant_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "automation_runs_tenant_id_id_pk": {
+          "name": "automation_runs_tenant_id_id_pk",
+          "columns": [
+            "tenant_id",
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "automation_runs_once": {
+          "name": "automation_runs_once",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "step",
+            "source_id"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.automation_steps": {
+      "name": "automation_steps",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "step": {
+          "name": "step",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "enabled_at": {
+          "name": "enabled_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "automation_steps_tenant_id_workspaces_tenant_id_fk": {
+          "name": "automation_steps_tenant_id_workspaces_tenant_id_fk",
+          "tableFrom": "automation_steps",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "tenant_id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "automation_steps_tenant_id_step_pk": {
+          "name": "automation_steps_tenant_id_step_pk",
+          "columns": [
+            "tenant_id",
+            "step"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "automation_steps_known": {
+          "name": "automation_steps_known",
+          "value": "\"automation_steps\".\"step\" in ('followup_task','project_report') and (not \"automation_steps\".\"enabled\" or \"automation_steps\".\"enabled_at\" is not null)"
         }
       },
       "isRLSEnabled": false
@@ -38838,7 +39008,7 @@
         },
         "giving_methods_shape": {
           "name": "giving_methods_shape",
-          "value": "case\n    when \"giving_methods\".\"kind\" = 'bank_transfer' then \"giving_methods\".\"iban\" is not null and \"giving_methods\".\"account_holder\" is not null and \"giving_methods\".\"url\" is null and \"giving_methods\".\"handle\" is null\n    when \"giving_methods\".\"kind\" = 'zelle' then \"giving_methods\".\"handle\" is not null and \"giving_methods\".\"url\" is null and \"giving_methods\".\"iban\" is null and \"giving_methods\".\"bic\" is null\n    when \"giving_methods\".\"kind\" in ('venmo','revolut','cash_app') then (\"giving_methods\".\"url\" is null) <> (\"giving_methods\".\"handle\" is null) and \"giving_methods\".\"iban\" is null and \"giving_methods\".\"bic\" is null and \"giving_methods\".\"account_holder\" is null\n    else \"giving_methods\".\"url\" is not null and \"giving_methods\".\"handle\" is null and \"giving_methods\".\"iban\" is null and \"giving_methods\".\"bic\" is null and \"giving_methods\".\"account_holder\" is null end"
+          "value": "case\n    when \"giving_methods\".\"kind\" = 'bank_transfer' then \"giving_methods\".\"iban\" is not null and \"giving_methods\".\"account_holder\" is not null and \"giving_methods\".\"url\" is null and \"giving_methods\".\"handle\" is null\n    when \"giving_methods\".\"kind\" = 'zelle' then \"giving_methods\".\"handle\" is not null and \"giving_methods\".\"url\" is null and \"giving_methods\".\"iban\" is null and \"giving_methods\".\"bic\" is null and \"giving_methods\".\"account_holder\" is null\n    when \"giving_methods\".\"kind\" in ('venmo','revolut','cash_app') then (\"giving_methods\".\"url\" is null) <> (\"giving_methods\".\"handle\" is null) and \"giving_methods\".\"iban\" is null and \"giving_methods\".\"bic\" is null and \"giving_methods\".\"account_holder\" is null\n    else \"giving_methods\".\"url\" is not null and \"giving_methods\".\"handle\" is null and \"giving_methods\".\"iban\" is null and \"giving_methods\".\"bic\" is null and \"giving_methods\".\"account_holder\" is null end"
         }
       },
       "isRLSEnabled": false

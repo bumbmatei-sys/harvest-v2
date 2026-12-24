@@ -50,6 +50,10 @@ interface WeekViewProps {
   overlap: { moreLabel: (count: number) => string; moreText: (count: number) => string; title: string; renderRow: (event: CalendarEvent) => React.ReactNode };
   /** Hour (0-23) to show first, just below the sticky day header, by scrolling the nearest scrolling ancestor once the grid is in the page. Omit to leave the scroll alone. */
   openAt?: number;
+  /** "stacked": the day name above its number, today in a filled circle (the planner). */
+  dayHead?: "line" | "stacked";
+  /** Height of one hour in pixels, for blocks that carry more than a line or two. */
+  hourHeight?: number;
 }
 
 /** The nearest ancestor that scrolls vertically (the screen's grid region). */
@@ -72,7 +76,8 @@ interface PositionedEvent {
   group?: CalendarEvent[];
 }
 
-export function WeekView({ currentDate, events, onEventSelect, renderChip, onDropAt, label, overlap, mode = "week", allDay, zoneLabel, openAt }: WeekViewProps) {
+export function WeekView({
+  dayHead = "line", currentDate, events, onEventSelect, renderChip, onDropAt, label, overlap, mode = "week", allDay, zoneLabel, openAt, hourHeight = WeekCellsHeight }: WeekViewProps) {
   // "Today" and the viewer's GMT offset are only known in the browser (the server runs in its own zone): both apply after hydration, so the server
   // render and the first client render are the same.
   const hydrated = useHydrated();
@@ -131,8 +136,8 @@ export function WeekView({ currentDate, events, onEventSelect, renderChip, onDro
         const endHour = isSameDay(day, eventEnd) ? getHours(eventEnd) + getMinutes(eventEnd) / 60 : EndHour;
 
         // Adjust the top calculation to account for the new start time
-        const top = (startHour - StartHour) * WeekCellsHeight;
-        const height = (endHour - startHour) * WeekCellsHeight;
+        const top = (startHour - StartHour) * hourHeight;
+        const height = (endHour - startHour) * hourHeight;
 
         // Find a column for this event
         let columnIndex = 0;
@@ -200,7 +205,7 @@ export function WeekView({ currentDate, events, onEventSelect, renderChip, onDro
     });
 
     return result;
-  }, [days, events]);
+  }, [days, events, hourHeight]);
 
   const handleEventClick = (event: CalendarEvent, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -221,7 +226,7 @@ export function WeekView({ currentDate, events, onEventSelect, renderChip, onDro
   const spanning = allDay ? events.filter((event) => event.allDay || isMultiDayEvent(event)) : [];
 
   return (
-    <div ref={root} data-slot="week-view" aria-label={label} role="group" className="flex h-full flex-col" style={{ "--week-cells-height": `${WeekCellsHeight}px` } as React.CSSProperties}>
+    <div ref={root} data-slot="week-view" aria-label={label} role="group" className="flex h-full flex-col" style={{ "--week-cells-height": `${hourHeight}px` } as React.CSSProperties}>
       <div ref={header} className={cn("bg-card/80 border-border/70 sticky top-0 z-30 grid border-b backdrop-blur-md", cols)}>
         <div className="text-muted-foreground py-2 text-center text-sm">
           <span className="max-[479px]:sr-only">{zoneLabel ?? (hydrated ? format(new Date(), "O") : "")}</span>
@@ -231,10 +236,12 @@ export function WeekView({ currentDate, events, onEventSelect, renderChip, onDro
             key={day.toString()}
             className="data-today:text-foreground text-muted-foreground py-2 text-center text-sm data-today:font-medium"
             data-today={(hydrated && isToday(day)) || undefined}>
-            <span className="sm:hidden" aria-hidden="true">
+            {dayHead === "stacked" ? <span className="flex flex-col items-center gap-0.5"><span className="text-xs">{format(day, "EEE")}</span>
+              <span className={cn("grid size-8 place-items-center rounded-full text-base font-semibold text-foreground", hydrated && isToday(day) && "bg-primary text-primary-foreground")}>{format(day, "d")}</span></span>
+              : <><span className="sm:hidden" aria-hidden="true">
               {format(day, "E")[0]} {format(day, "d")}
             </span>
-            <span className="max-sm:hidden">{format(day, "EEE dd")}</span>
+            <span className="max-sm:hidden">{format(day, "EEE dd")}</span></>}
           </div>
         ))}
       </div>

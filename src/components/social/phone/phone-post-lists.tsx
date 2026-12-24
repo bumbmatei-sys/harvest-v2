@@ -51,7 +51,7 @@ function PostItem({ post, label, timezone, onOpen }: { post: PostRow; label?: st
   ].filter(Boolean).join(" · ");
   const body = <>
     <ItemMedia className="text-muted-foreground mt-0.5 self-start">
-      <PlatformLogo platform={post.platform} className="size-4" />
+      <PlatformLogo colored platform={post.platform} className="size-4" />
       <span className="sr-only">{platformLabels[post.platform]}</span>
     </ItemMedia>
     <ItemContent>

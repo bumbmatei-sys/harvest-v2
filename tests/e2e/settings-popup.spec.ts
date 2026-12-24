@@ -110,7 +110,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await expect(page).toHaveURL(/[?&]settings=ministry/);
   await expect(dialog(page).getByRole("tab", { name: "Ministry" })).toHaveAttribute("aria-selected", "true");
   // The side list is the phone list's own rows: the ministry's first, the person's under Personal.
-  expect(await sections(page).getByRole("button").allInnerTexts()).toEqual(["Ministry details", "Church profile", "Public identity", "Branding", "Locations", "Members and access", "Invitations", "Ownership", "General preferences", "Module setup", "Connections", "Financial preferences", "Payment connections", "Church network", "Referrals", "Plan and usage", "Billing", "Data management", "Activity and audit history", "Danger zone", "Appearance"]);
+  expect(await sections(page).getByRole("button").allInnerTexts()).toEqual(["Ministry details", "Church profile", "Public identity", "Branding", "Locations", "Members and access", "Invitations", "Ownership", "General preferences", "Automatic steps", "Module setup", "Connections", "Financial preferences", "Payment connections", "Church network", "Referrals", "Plan and usage", "Billing", "Data management", "Activity and audit history", "Danger zone", "Appearance"]);
   await sectionReady(page, "Ministry details");
   await dialog(page).getByRole("tab", { name: "Personal" }).click();
   await expect(page).toHaveURL(/[?&]settings=profile/);
@@ -174,14 +174,16 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
   await expect(section(page, "Profile")).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("Escape");
 
-  // ---- The Planner's Social accounts button opens Connections --------------------------------------------------------------------------------
+  // ---- The Planner's ••• > Social accounts opens Connections ------------------------------------------------------------------------------------
   await page.goto(`${base}/social/planner`); await ready(page);
-  await page.getByRole("link", { name: "Social accounts", exact: true }).click();
+  await page.getByTestId("planner-header").getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("menuitem", { name: "Social accounts", exact: true }).click();
   await expect(dialog(page)).toBeVisible();
   await expect(page).toHaveURL(/social\/planner\?settings=connections/);
   await sectionReady(page, "Connections");
   await page.keyboard.press("Escape");
   await expect(dialog(page)).toHaveCount(0);
+  await expect(page.getByRole("menu")).toHaveCount(0);
 
   // ---- Public sidebar: Social media, Newsletter, Website and Courses and products groups are live -------------------------------------------------------------------
   if (unifiedNavOn) {
@@ -226,7 +228,7 @@ test("Settings pop-up: open, sections by role, keyboard, deep link, Planner entr
     await other.page.goto(`${base}/crm/people?settings=connections`); await ready(other.page);
     await expect(dialog(other.page)).toBeVisible();
     const names = await sections(other.page).getByRole("button").allInnerTexts();
-    expect(names, role).toEqual(role === "admin" ? ["Ministry details", "Church profile", "Public identity", "Branding", "Locations", "Members and access", "Invitations", "Ownership", "General preferences", "Module setup", "Connections", "Financial preferences", "Payment connections", "Referrals", "Data management", "Activity and audit history", "Appearance"] : PERSONAL);
+    expect(names, role).toEqual(role === "admin" ? ["Ministry details", "Church profile", "Public identity", "Branding", "Locations", "Members and access", "Invitations", "Ownership", "General preferences", "Automatic steps", "Module setup", "Connections", "Financial preferences", "Payment connections", "Referrals", "Data management", "Activity and audit history", "Appearance"] : PERSONAL);
     // The non-production test credential travels only to staff: a member's page payload never carries it.
     expect((await other.page.content()).includes("harvest-test-credential"), `${role} payload carries the test credential`).toBe(role === "admin");
     if (role !== "admin") await expect(section(other.page, "Profile"), `${role} deep link falls back`).toHaveAttribute("aria-current", "page");
@@ -311,4 +313,32 @@ test("Settings pop-up: Escape then an immediate reopen on a slow renderer opens 
       await expect(page).toHaveURL(/[?&]settings=modules/);
     }
   } finally { await cdp.send("Emulation.setCPUThrottlingRate", { rate: 1 }); }
+});
+
+test("Settings pop-up: asked for again while the close is still going back, it opens", async ({ page }) => {
+  test.setTimeout(240_000);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await signIn(page);
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  await page.goto(`/workspaces/${tenant}/crm/people`); await ready(page);
+  const settings = async () => {
+    await page.getByRole("button", { name: "Account menu", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Settings", exact: true }).click();
+  };
+  await settings();
+  await expect(dialog(page)).toBeVisible();
+  // A browser can take a while to go back. Here the step back that closes the pop-up lands only after Settings has been asked for again.
+  await page.evaluate(() => {
+    const go = window.history.go.bind(window.history);
+    window.history.go = (delta?: number) => { window.history.go = go; setTimeout(() => go(delta), 3_000); };
+  });
+  await page.keyboard.press("Escape");
+  await expect(dialog(page)).toHaveCount(0);
+  await settings();
+  await expect(dialog(page)).toBeVisible({ timeout: 10_000 });
+  await expect(page).toHaveURL(/[?&]settings=ministry/);
+  // And Back still closes it, onto the page underneath.
+  await page.goBack();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(page).toHaveURL(/\/crm\/people$/);
 });

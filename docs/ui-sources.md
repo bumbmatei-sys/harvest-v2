@@ -2207,3 +2207,9 @@ No new kit item. `src/components/builder/` (the phone builder every editor share
 ## Articles block and article list (founder drawings, 24 Dec 2026)
 
 Harvest-owned compositions from `docs/design/reference/public-page/blocks.html`: `bio-articles.tsx`, `article-row.tsx`, `article-block-fields.tsx` (shared phone drawer or Dialog, `@dnd-kit` for the order) and `blog-article-list.tsx`. No kit item installed.
+
+## Onboarding pictures (23 Dec 2026)
+
+`src/components/onboarding/art.ts` and `step-picture.tsx`: the founder's approved drawings (`docs/design/reference/onboarding-new/ministry-final` and `personal-final`), ported from their `draw.cjs` with types added. No kit code. `tests/unit/onboarding-art.test.ts` compares every picture with the drawing pages. The pictures keep their own colours in both themes (dark only dims the landscape), so this one file is exempt from the colour guard. The social network marks are the path data the drawings read from `pl.txt`.
+
+The plan page (`src/components/onboarding/plan-step.tsx`, founder's yes on 24 Dec 2026): look, plan names (Free, Starter, Pro, Max) and the four pictures (`public/onboarding/plan-*.webp`, the drawing's files unchanged) from `docs/design/reference/onboarding-new/plan-page`. No kit code. Figures come from `src/lib/plan-catalog.ts`. "Tell me when it opens" waits for the table that stores it; no dead button.

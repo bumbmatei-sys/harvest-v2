@@ -212,3 +212,6 @@ export const givingReportSchema = z.object({
   website: z.string().max(200).optional(), // Honeypot.
 }).strict();
 export type GivingReportInput = z.input<typeof givingReportSchema>;
+
+/** The add drawer's one "link or username" field: what is wrong with it, whichever of the two the typed text was read as. */
+export const givingValueIssue = (issues: { url?: GivingFieldIssue; handle?: GivingFieldIssue }) => issues.url ?? issues.handle;
