@@ -1,4 +1,4 @@
-/** Harvest-owned, from the public page drawings: a person's words on the shared quote card, with their initials, name and role. No photos, no animation. */
+/** Derived from Shadcn UI Kit item testimonial11 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (Link in bio rework). Visual reference only; local changes: docs/ui-sources.md. Now drawn on the shared quote card (public page drawings). */
 "use client";
 import { useTranslations } from "next-intl";
 import { QuoteCard } from "@/components/cards/word-cards";
