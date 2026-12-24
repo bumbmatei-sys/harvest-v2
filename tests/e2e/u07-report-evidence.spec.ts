@@ -39,3 +39,23 @@ for (const [width, scheme] of [[390, "light"], [1440, "dark"]] as const) {
     await page.screenshot({ path: `${dir}/u07-report-evidence-${width}-${scheme}.png` });
   });
 }
+
+test("a project with no files offers Add a file, which uploads, links and picks it", async ({ page }) => {
+  test.setTimeout(300_000);
+  await mkdir(dir, { recursive: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn(page);
+  const headers = { origin };
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const project = (await (await page.request.post(`/api/workspaces/${tenant}/campaigns`, { headers: { ...headers, "idempotency-key": randomUUID() }, data: { name: "Harvest week", type: "conference" } })).json()).id as string;
+  expect((await page.request.post(`/api/workspaces/${tenant}/campaigns/${project}/report`, { headers, data: { action: "start" } })).ok()).toBe(true);
+  await page.goto(`/workspaces/${tenant}/campaigns/${project}?tab=report`);
+  const report = page.locator("[data-project-report]"), row = report.getByRole("button", { name: "Add a file" });
+  await expect(async () => {
+    const chooser = page.waitForEvent("filechooser", { timeout: 2_000 });
+    await row.click();
+    await (await chooser).setFiles({ name: "attendance.txt", mimeType: "text/plain", buffer: Buffer.from("Synthetic attendance\n") });
+  }).toPass({ timeout: 90_000 });
+  await expect(report.getByRole("checkbox", { name: "attendance.txt" })).toBeChecked({ timeout: 60_000 });
+  await page.screenshot({ path: `${dir}/u07-report-file-added-390.png` });
+});

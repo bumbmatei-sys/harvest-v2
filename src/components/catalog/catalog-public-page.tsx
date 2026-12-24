@@ -2,7 +2,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import "@/components/docs/docs-prose.css";
-import { BookOpen } from "lucide-react";
+import { ArrowRight, BookOpen } from "lucide-react";
 import { getDb } from "@/db/client";
 import { optionalSession } from "@/server/page-session";
 import { freeCatalogEnabled } from "@/server/free-catalog-mode";
@@ -131,8 +131,9 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
     const cp = await getTranslations("CoursePage");
     const [outline, others] = await Promise.all([publicOutline(getDb(), slug, session?.user.id), moreFromCreator(getDb(), slug, { limit: "4" }).catch(missing)]);
     // One action: go on for someone who has it, start for a free course, and one plain line for a priced one (selling is off: no price, no buy button).
+    // Finished: the next course is offered first (the link above, with its name), and the button goes back over the lessons, never "Continue".
     const start = done
-      ? <Button asChild className="min-h-12 w-full rounded-full"><Link href={done.href}>{cp("continue")}</Link></Button>
+      ? <Button asChild className="min-h-12 w-full rounded-full"><Link href={done.href}>{done.percent === 100 ? t("reviewLessons") : cp("continue")}</Link></Button>
       : paid ? <p className="py-2 text-center text-sm text-muted-foreground" role="note">{cp("closed")}</p>
         : <div className="[&_[data-slot=button]]:min-h-12 [&_[data-slot=button]]:rounded-full"><EnrolButton slug={slug} kind="course" signedIn={Boolean(session)} signInHref={signIn} /></div>;
     // Save uses Discover's own saving, so it is offered where Discover lists the course (the database answers with Discover's own rule).
@@ -150,8 +151,8 @@ export async function CatalogPublicPage({ slug, kind, base }: { slug: string; ki
       progress={done ? <div className="space-y-2" data-course-progress="">
         <p className="flex justify-between gap-3 text-sm text-muted-foreground tabular-nums"><span>{cp("lessonsDone", { done: done.done, total: done.total })}</span><span>{cp("percent", { percent: done.percent })}</span></p>
         <Progress value={done.percent} aria-label={t("percentComplete", { percent: done.percent })} />
-        <Button asChild variant="outline" className="min-h-11 rounded-full"><Link href="/account/notes" prefetch={false}>{t("myNotes")}</Link></Button>
-        {after && <NextCourseLink slug={after.slug} title={after.title} label={t("nextCourse")} />}</div> : undefined} />;
+        {after && <NextCourseLink slug={after.slug} title={after.title} label={t("nextCourse")} />}
+        <Button asChild variant="outline" className="min-h-11 rounded-full"><Link href="/account/notes" prefetch={false}>{t("myNotes")}</Link></Button></div> : undefined} />;
     if (base) return <div className="min-w-0" data-catalog-ministry="">{course}</div>;
     return <DiscoverFrame signedIn={Boolean(session)} tab={mine ? "library" : "discover"} brand={brand} pageHeader={<LandingNav host={landing.host} signInHref={session ? null : signIn} />}
       headerClassName="max-lg:hidden" mainClassName="pt-1 pb-0 lg:py-8" footerClassName="max-lg:hidden"
@@ -210,5 +211,5 @@ async function CourseProgress({ slug, lessons, completed, after }: { slug: strin
 /** The one course offered after this one: a plain link to its page. */
 function NextCourseLink({ slug, title, label }: { slug: string; title: string; label: string }) {
   return <Link href={`/courses/${slug}`} prefetch={false} data-next-course-offer="" className="flex min-h-14 flex-col justify-center rounded-xl border bg-card px-4 py-2 shadow-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
-    <span className="text-xs text-muted-foreground">{label}</span><span className="truncate text-sm font-medium">{title}</span></Link>;
+    <span className="text-xs text-muted-foreground">{label}</span><span className="flex items-center justify-between gap-2 text-sm font-medium"><span className="min-w-0 truncate">{title}</span><ArrowRight aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" /></span></Link>;
 }

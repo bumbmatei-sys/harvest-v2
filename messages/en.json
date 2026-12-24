@@ -12275,7 +12275,8 @@
     },
     "nextCourse": {
       "title": "Next course",
-      "none": "None"
+      "none": "None",
+      "done": "Done"
     }
   },
   "Ads": {
@@ -13596,7 +13597,8 @@
       "video": "Video",
       "reading": "Reading"
     },
-    "nextCourse": "Next course"
+    "nextCourse": "Next course",
+    "reviewLessons": "Review lessons"
   },
   "CampaignInvitation": {
     "pageTitle": "Project invitation",
@@ -19777,7 +19779,10 @@
     "leave": "Leave",
     "finishedDate": "Finished {date}",
     "more": "More",
-    "evidence": "Evidence"
+    "evidence": "Files from this project",
+    "addFile": "Add a file",
+    "addingFile": "Adding the file",
+    "fileFailed": "The file could not be added"
   },
   "Services": {
     "title": "Services",
@@ -19921,10 +19926,14 @@
     "undo": "Undo"
   },
   "NamesQuestion": {
-    "question": "Does this name or show someone who didn't agree?",
-    "yes": "Yes, keep as draft",
-    "no": "No, publish",
-    "noSchedule": "No, schedule",
-    "noPost": "No, post"
+    "question": "Did everyone named or shown agree?",
+    "publish": "Yes, publish",
+    "post": "Yes, post",
+    "schedule": "Yes, schedule",
+    "keep": "Not yet, keep as draft",
+    "back": "Not yet, go back",
+    "discardTitle": "Discard this post?",
+    "discard": "Discard",
+    "keepWriting": "Keep writing"
   }
 }

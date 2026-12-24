@@ -31,15 +31,16 @@ for (const [width, scheme] of [[390, "light"], [390, "dark"], [1440, "light"], [
         await page.getByRole("menuitem", { name: "Publish now" }).click();
       } else await page.getByRole("button", { name: "Publish now" }).click();
     };
-    const question = page.getByRole("alertdialog");
-    await expect(async () => { await publish(); await expect(question).toContainText("Does this name or show someone who didn't agree?", { timeout: 3_000 }); }).toPass({ timeout: 90_000 });
+    // The first tap can land before the page is ready: tap again only while no question is open.
+    const question = page.locator("[data-names-question], [role=alertdialog]").filter({ visible: true });
+    await expect(async () => { if (!await question.isVisible()) await publish(); await expect(question).toContainText("Did everyone named or shown agree?", { timeout: 5_000 }); }).toPass({ timeout: 90_000 });
     await settleForAxe(page);
     await page.screenshot({ path: `${dir}/u07-names-question-${width}-${scheme}.png` });
-    await question.getByRole("button", { name: "Yes, keep as draft" }).click();
+    await question.getByRole("button", { name: "Not yet, keep as draft" }).click();
     await expect(question).toHaveCount(0);
     expect(await status()).toBe("draft");
     await publish();
-    await question.getByRole("button", { name: "No, publish" }).click();
+    await question.getByRole("button", { name: "Yes, publish" }).click();
     await expect.poll(status).toBe("published");
   });
 }
@@ -63,14 +64,14 @@ for (const width of [390, 1440]) {
     const composer = page.getByRole("dialog").filter({ visible: true });
     await expect(composer.getByRole("textbox").first()).toHaveValue("Harvest week");
     await composer.getByRole("button", { name: "Post", exact: true }).filter({ visible: true }).click();
-    const question = page.getByRole("alertdialog");
-    await expect(question).toContainText("Does this name or show someone who didn't agree?");
+    const question = page.locator("[data-names-question], [role=alertdialog]").filter({ visible: true });
+    await expect(question).toContainText("Did everyone named or shown agree?");
     await settleForAxe(page);
     await page.screenshot({ path: `${dir}/u07-discussion-question-${width}.png` });
-    await question.getByRole("button", { name: "Yes, keep as draft" }).click();
+    await question.getByRole("button", { name: "Not yet, go back" }).click();
     await expect(composer).toContainText("Three evenings of teaching.");
     await composer.getByRole("button", { name: "Post", exact: true }).filter({ visible: true }).click();
-    await question.getByRole("button", { name: "No, post" }).click();
+    await question.getByRole("button", { name: "Yes, post" }).click();
     await page.waitForURL(new RegExp(`/communities/${slug}/posts/`));
   });
 }

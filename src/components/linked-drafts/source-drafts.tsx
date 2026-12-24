@@ -60,12 +60,12 @@ export function SourceDrafts({ tenantId, source, sourceId, card = false }: { ten
       <CardTitle className="flex items-center gap-2 text-sm"><FilePenLine className="size-4 text-muted-foreground" aria-hidden="true" />{t("title")}</CardTitle>
       <DropdownMenu>
         <DropdownMenuTrigger asChild><Button type="button" variant="outline" className="min-h-11 lg:min-h-9" disabled={busy}><Plus aria-hidden="true" />{t("make")}</Button></DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-52" sheetTitle={t("make")}>
+        <DropdownMenuContent align="end" className="w-52 lg:w-72" sheetTitle={t("make")}>
           {data.targets.map((target) => { const Icon = icons[target]; return <DropdownMenuItem key={target} className="min-h-11 lg:min-h-8"
             onSelect={() => { if (target === "lesson") setLesson(true); else void make(target); }}><Icon aria-hidden="true" />{t(`targets.${target}`)}</DropdownMenuItem>; })}
           {data.communities.map((community) => <DropdownMenuItem key={community.slug} asChild className="min-h-11 lg:min-h-8">
             <Link href={`/communities/${community.slug}/forum?from=${discussionQuery(source, sourceId)}`} prefetch={false}><MessagesSquare aria-hidden="true" />
-              <span className="truncate">{data.communities.length > 1 ? t("discussionIn", { community: community.name }) : t("targets.discussion")}</span></Link></DropdownMenuItem>)}
+              <span className="min-w-0 break-words">{data.communities.length > 1 ? t("discussionIn", { community: community.name }) : t("targets.discussion")}</span></Link></DropdownMenuItem>)}
         </DropdownMenuContent>
       </DropdownMenu>
       {phone ? <PhoneDrawer fit open={lesson} onOpenChange={setLesson} title={t("targets.lesson")}>

@@ -3,6 +3,7 @@
 /* eslint-disable @next/next/no-img-element -- pictures are short signed redirects from the server, not optimisable */
 import "@/components/docs/docs-prose.css";
 import Link from "next/link";
+import { NamesQuestion } from "@/components/names-question";
 import { DraftOrigin } from "@/components/linked-drafts/draft-origin";
 import { useMemo, useRef, useState } from "react";
 import { useAutoGrow } from "@/hooks/use-auto-grow";
@@ -239,9 +240,9 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
     }} />
     <ConfirmDialog open={dialog === "unpublish"} onOpenChange={(open) => { if (!open) setDialog(null); }} tone="neutral" title={t("unpublishTitle")} description={t("unpublishBody")}
       confirmLabel={t("unpublishConfirm")} cancelLabel={t("cancel")} busyLabel={t("saving")} onConfirm={async () => { await act("unpublish"); setDialog(null); }} />
-    {/* U07-03: asked before a story made from another record goes out; "yes" leaves it a draft. */}
-    <ConfirmDialog open={asking !== null} onOpenChange={(open) => { if (!open) setAsking(null); }} tone="neutral" title={names("question")}
-      confirmLabel={names(asking === "schedule" ? "noSchedule" : "no")} cancelLabel={names("yes")} busyLabel={t("saving")} onConfirm={async () => { if (asking) await act(asking, true); setAsking(null); }} />
+    {/* U07-03: asked before a story made from another record goes out; "not yet" leaves it a draft. */}
+    <NamesQuestion open={asking !== null} onOpenChange={(open) => { if (!open) setAsking(null); }} confirm={names(asking === "schedule" ? "schedule" : "publish")} notYet={names("keep")}
+      onConfirm={async () => { if (asking) await act(asking, true); setAsking(null); }} />
   </EditorShell>;
 }
 

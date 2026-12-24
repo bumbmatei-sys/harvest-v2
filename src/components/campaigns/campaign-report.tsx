@@ -1,17 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { notify } from "@/lib/toast";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
-import { Ellipsis, Paperclip } from "lucide-react";
+import { Check, Ellipsis, FileText, Plus } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Textarea } from "@/components/ui/textarea";
+import { uploadCatalogFile } from "@/components/catalog/catalog-file-picker";
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { useRequest } from "@/hooks/use-request";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
@@ -39,13 +40,40 @@ function Figures({ report }: { report: ReportView }) {
     {report.raised === null && <p className="text-sm text-muted-foreground" data-report-gifts="">{t("giftsIncluded")}</p>}</>;
 }
 
-/** The evidence files, each opening through the files module's own download, which checks access again. */
+/** The light grouped box the report's files sit in. */
+const box = "divide-y rounded-xl bg-muted/50 px-3";
+
+/** The report's files, each opening through the files module's own download, which checks access again. */
 function Evidence({ tenantId, files }: { tenantId: string; files: ReportFile[] }) {
   const t = useTranslations("ProjectReport");
   if (!files.length) return null;
-  return <div data-report-evidence=""><h3 className="text-sm font-medium">{t("evidence")}</h3><ul className="divide-y">{files.map((file) => <li key={file.id}>
-    <a href={`/api/workspaces/${tenantId}/files/${file.id}/download`} className="flex min-h-11 items-center gap-2 text-sm underline-offset-4 hover:underline">
-      <Paperclip aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /><span className="min-w-0 truncate">{file.name}</span></a></li>)}</ul></div>;
+  return <div className="space-y-2" data-report-evidence=""><h3 className="text-sm font-medium">{t("evidence")}</h3><ul className={box}>{files.map((file) => <li key={file.id}>
+    <a href={`/api/workspaces/${tenantId}/files/${file.id}/download`} className="flex min-h-12 items-center gap-3 text-sm underline-offset-4 hover:underline">
+      <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /><span className="min-w-0 truncate">{file.name}</span></a></li>)}</ul></div>;
+}
+
+/** While a report is a draft: each file of the project as a row with a round check. With none yet, one row adds a file and picks it. */
+function EvidencePick({ tenantId, campaignId, files, chosen, disabled, onChange, onAdded }: { tenantId: string; campaignId: string; files: ReportFile[]; chosen: string[]; disabled: boolean;
+  onChange: (next: string[]) => void; onAdded: (id: string) => Promise<void> }) {
+  const t = useTranslations("ProjectReport"), request = useRequest(), input = useRef<HTMLInputElement>(null), [adding, setAdding] = useState(false);
+  async function add(file: File) {
+    setAdding(true);
+    const stored = await uploadCatalogFile(request, tenantId, file, { onStage: () => {}, onProgress: () => {} });
+    const linked = stored.ok ? await request(`/api/workspaces/${tenantId}/campaigns/${campaignId}/links`, { method: "PUT", body: { kind: "file", targetId: stored.id, linked: true } }) : null;
+    if (stored.ok && linked?.ok) await onAdded(stored.id);
+    else notify.error(!stored.ok && "error" in stored ? stored.error : linked && !linked.ok ? linked.error : t("fileFailed"));
+    setAdding(false);
+  }
+  return <div className="space-y-2" data-report-evidence-pick=""><h3 id="report-files" className="text-sm font-medium">{t("evidence")}</h3>
+    {files.length > 0 ? <ul className={box} aria-labelledby="report-files">{files.map((file) => { const on = chosen.includes(file.id); return <li key={file.id}>
+      <button type="button" role="checkbox" aria-checked={on} disabled={disabled} onClick={() => onChange(on ? chosen.filter((id) => id !== file.id) : [...chosen, file.id])}
+        className="flex min-h-12 w-full items-center gap-3 text-start text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        <FileText aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" /><span className="min-w-0 flex-1 truncate">{file.name}</span>
+        <span aria-hidden="true" className={`flex size-5 shrink-0 items-center justify-center rounded-full border ${on ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card"}`}>{on && <Check className="size-3.5" />}</span></button></li>; })}</ul>
+      : <div className={box}><button type="button" disabled={disabled || adding} onClick={() => input.current?.click()} className="flex min-h-12 w-full items-center gap-3 text-start text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+        <Plus aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />{t(adding ? "addingFile" : "addFile")}</button></div>}
+    <input ref={input} type="file" className="sr-only" tabIndex={-1} aria-hidden="true" data-report-file-input="" onChange={(event) => { const file = event.target.files?.[0]; if (file) void add(file); event.target.value = ""; }} />
+  </div>;
 }
 
 /**
@@ -60,6 +88,13 @@ export function CampaignReport({ tenantId, campaignId, initial }: { tenantId: st
   const busy = pending !== null, open = view.open;
   const chosen = picked ?? open?.evidence.map((file) => file.id) ?? [];
   const { destination, setDestination, leave } = useUnsavedChangesGuard(open?.status === "draft" && (summary.trim() !== open.summary || picked !== null));
+
+  /** A file added from the report: read the project's files again and pick the new one. */
+  async function added(id: string) {
+    const result = await request<CampaignReportView>(`/api/workspaces/${tenantId}/campaigns/${campaignId}/report`, { method: "GET" });
+    if (!result.ok) { setError(result.error); return; }
+    setView(result.data); setPicked([...chosen, id]);
+  }
 
   async function act(action: "start" | "revise" | "save" | "submit" | "reopen" | "finish") {
     setPending(action); setError("");
@@ -87,13 +122,11 @@ export function CampaignReport({ tenantId, campaignId, initial }: { tenantId: st
       {open.status === "draft"
         ? <Field><FieldLabel htmlFor="report-summary">{t("summary")}</FieldLabel><Textarea id="report-summary" rows={6} maxLength={5000} readOnly={busy && pending !== "save"} value={summary} onChange={(event) => setSummary(event.target.value)} /></Field>
         : <p className="text-sm whitespace-pre-wrap break-words">{open.summary}</p>}
-      {open.status === "draft" && view.files.length > 0
-        ? <fieldset data-report-evidence-pick=""><legend className="text-sm font-medium">{t("evidence")}</legend>{view.files.map((file) => <label key={file.id} className="flex min-h-11 items-center gap-3 text-sm">
-          <Checkbox checked={chosen.includes(file.id)} disabled={busy} onCheckedChange={(on) => setPicked(on === true ? [...chosen, file.id] : chosen.filter((id) => id !== file.id))} />
-          <span className="min-w-0 truncate">{file.name}</span></label>)}</fieldset>
+      {open.status === "draft"
+        ? <EvidencePick tenantId={tenantId} campaignId={campaignId} files={view.files} chosen={chosen} disabled={busy} onChange={setPicked} onAdded={added} />
         : <Evidence tenantId={tenantId} files={open.evidence} />}
-      {(open.status === "draft" || view.finish) && <Button type="button" className="min-h-11 w-full sm:w-auto" disabled={busy || (open.status === "draft" && !summary.trim())}
-        onClick={() => void act(open.status === "draft" ? "submit" : "finish")}>{t(open.status === "draft" ? "submit" : "finish")}</Button>}
+      {(open.status === "draft" || view.finish) && <div data-density="comfortable"><Button type="button" className="h-12 w-full sm:h-9 sm:w-auto" disabled={busy || (open.status === "draft" && !summary.trim())}
+        onClick={() => void act(open.status === "draft" ? "submit" : "finish")}>{t(open.status === "draft" ? "submit" : "finish")}</Button></div>}
     </CardContent></Card>}
     {!open && view.write && !view.finished.length && <Button type="button" className="min-h-11" disabled={busy} onClick={() => void act("start")}>{t("start")}</Button>}
     {!open && !view.write && !view.finished.length && <p className="text-sm text-muted-foreground">{t("none")}</p>}
