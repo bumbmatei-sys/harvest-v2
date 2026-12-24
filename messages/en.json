@@ -15288,7 +15288,6 @@
     "external": {
       "title": "Also publish to",
       "empty": "No blogs connected",
-      "connect": "Connect a blog",
       "timing": "Timing",
       "at": "Date and time",
       "on": "on {blog}",
@@ -15327,7 +15326,15 @@
         "excerpt_optional": "The excerpt isn't sent",
         "featured_image_preserved": "The blog keeps its current cover"
       },
-      "planner": "{platform} copy"
+      "planner": "{platform} copy",
+      "connectOne": "Connect",
+      "notConnected": "Not connected",
+      "noBlog": "Connected. No blog found yet.",
+      "again": "Check again",
+      "finish": "Finish connecting",
+      "connected": "{blog} connected",
+      "notYet": "{blog} has not confirmed the sign-in yet.",
+      "cannotKeep": "This browser blocks storage, so the sign-in cannot be finished here."
     },
     "phoneMore": "More actions",
     "phoneCount": "{count, plural, one {# article} other {# articles}}",

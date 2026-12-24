@@ -19,6 +19,8 @@ export type FakeOptions = {
   validSecret?: string;
   /** Accept any credential and any account. Used only by the test-mode worker script, never by the contract suite. */
   permissive?: boolean;
+  /** A blog sign-in counts as completed at once, with one blog. Only the non-production screens use this. */
+  blogSignIn?: boolean;
   accounts?: SocialAccount[];
   conversations?: Conversation[];
   messages?: Message[];
@@ -61,6 +63,11 @@ export class FakeProvider implements SocialProvider, SocialSender {
   async findBlogConnection(cred: SocialCredential, profileRef: string, platform: ExternalBlogPlatform) {
     this.enter("findBlogConnection", cred);
     const account = this.blogConnectProfiles.get(profileRef);
+    if (!account && this.options.blogSignIn) {
+      const accountRef = `test-blog-${platform}-${profileRef}`;
+      this.blogs.set(accountRef, [{ id: `${accountRef}-blog`, title: `Test ${platform} blog` }]);
+      return { accountRef, platform, displayName: `Test ${platform}` };
+    }
     return account?.platform === platform ? account : null;
   }
 

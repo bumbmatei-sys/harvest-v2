@@ -1,6 +1,5 @@
 /** "Also publish to": the article's copies on connected blogs. Built from existing Harvest parts only (FormSection, StatusBadge, NativeSelect, Field, EmptyState, PlatformLogo); no kit item. */
 "use client";
-import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { ExternalLink, Link2, RefreshCw, Send, TriangleAlert } from "lucide-react";
@@ -16,6 +15,7 @@ import { useRequest } from "@/hooks/use-request";
 import { platformLabels } from "@/lib/social/labels";
 import { scheduleInputValue, zonedSchedule } from "@/lib/newsletter-schedule";
 import { defineStatusTones } from "@/lib/status-tone";
+import { useBlogConnect } from "@/components/blog/use-blog-connect";
 import { notify } from "@/lib/toast";
 import type { BlogOwnerPost } from "@/server/blog";
 import type { ExternalBlogOptions, ExternalDeliveryView } from "@/server/external-blog";
@@ -25,7 +25,7 @@ type Mode = "draft" | "same_time" | "own_time";
 const tone = defineStatusTones({ none: "neutral", queued: "pending", scheduled_on_blog: "info", published: "success", draft_on_blog: "neutral", failed: "danger", changed_on_blog: "warning" });
 const defaultSlot = (zone: string) => `${scheduleInputValue(new Date(Date.now() + 86_400_000), zone).slice(0, 10)}T09:00`;
 
-/** Copies on connected blogs. Hidden while the integration is unavailable; an empty catalog links to the account connections. */
+/** Copies on connected blogs, and the blogs that can be connected from here. Hidden while the integration is unavailable. */
 export function ExternalBlogSection({ tenantId, post, timeZone, ensureSaved, busy }: {
   tenantId: string; post: BlogOwnerPost; timeZone: string; busy: boolean;
   /** Saves pending editor changes first; null when the save failed (the editor shows why). */
@@ -41,15 +41,42 @@ export function ExternalBlogSection({ tenantId, post, timeZone, ensureSaved, bus
     return () => { live = false; };
   }, [api, request, post.version, reloadKey]);
   const load = useCallback(async () => setReloadKey((key) => key + 1), []);
+  const connect = useBlogConnect(tenantId, useCallback(() => setReloadKey((key) => key + 1), []));
   if (data === "off") return null;
+  const platforms = data?.connect.platforms ?? [], unread = data?.connect.unread ?? [];
+  /** Leaving for the blog's sign-in page: the article is saved first. */
+  async function start(platform: (typeof platforms)[number]) {
+    if (await ensureSaved()) await connect.start(platform, window.location.pathname);
+  }
   return <FormSection title={<span className="text-base font-semibold">{t("title")}</span>}>
     <div data-blog-external aria-busy={data === null ? true : undefined}>
-      {data === null ? null : data.destinations.length === 0
-        ? <EmptyState size="compact" icon={Link2} title={t("empty")} action={<Button asChild variant="outline" className="min-h-11"><Link href={`/workspaces/${tenantId}/social/accounts`}>{t("connect")}</Link></Button>} />
+      {data === null ? null : data.destinations.length + platforms.length + unread.length === 0
+        ? <EmptyState size="compact" icon={Link2} title={t("empty")} />
         : <ul className="m-0 list-none space-y-3 p-0">{data.destinations.map((destination) =>
-          <DestinationRow key={destination.id} destination={destination} post={post} timeZone={timeZone} disabled={busy} api={api} ensureSaved={ensureSaved} onDone={load} />)}</ul>}
+          <DestinationRow key={destination.id} destination={destination} post={post} timeZone={timeZone} disabled={busy} api={api} ensureSaved={ensureSaved} onDone={load} />)}
+          {unread.map((connection) => <ConnectRow key={connection.connectionId} platform={connection.platform} note={t("noBlog")}>
+            <Button type="button" variant="outline" className="min-h-11" disabled={busy || connect.working}
+              onClick={() => void connect.readBlogs(connection.connectionId).then(load)}>{t("again")}<span className="sr-only"> {platformLabels[connection.platform]}</span></Button>
+          </ConnectRow>)}
+          {platforms.map((platform) => <ConnectRow key={platform} platform={platform} note={t("notConnected")}>
+            {connect.pending === platform
+              ? <Button type="button" variant="outline" className="min-h-11" disabled={busy || connect.working} onClick={() => void connect.finish()}>
+                {t("finish")}<span className="sr-only"> {platformLabels[platform]}</span></Button>
+              : <Button type="button" variant="outline" className="min-h-11" disabled={busy || connect.working} onClick={() => void start(platform)}>
+                {t("connectOne")}<span className="sr-only"> {platformLabels[platform]}</span></Button>}
+          </ConnectRow>)}</ul>}
     </div>
   </FormSection>;
+}
+
+/** A blog that is not ready to take a copy: its logo, its name, one line about why and the one thing to do. */
+function ConnectRow({ platform, note, children }: { platform: keyof typeof platformLabels; note: string; children: React.ReactNode }) {
+  return <li className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border bg-card p-3" data-blog-connect={platform}>
+    <PlatformLogo platform={platform} className="size-4 shrink-0" />
+    <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{platformLabels[platform]}</span>
+      <span className="block text-xs text-muted-foreground">{note}</span></span>
+    {children}
+  </li>;
 }
 
 function DestinationRow({ destination, post, timeZone, disabled, api, ensureSaved, onDone }: {

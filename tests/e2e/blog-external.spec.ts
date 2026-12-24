@@ -90,8 +90,54 @@ test("also publish to connected blogs: empty state, modes, statuses, update, Har
     const section = page.locator("[data-blog-external]");
     await expect(page.getByRole("heading", { name: "Also publish to" })).toBeVisible();
     await expect(section.getByText("No blogs connected")).toBeVisible();
-    await expect(section.getByRole("link", { name: "Connect a blog" })).toHaveAttribute("href", `/workspaces/${tenant}/social/accounts`);
     await audit(page, "publish-empty", openPublish);
+
+    // ---- Connect WordPress or Wix from the article ----------------------------------------------------------------------
+    // The browser-test server has no https address, so the server offers nothing here: the offer and the sign-in are played
+    // by the browser, and the server side of start, finish and read is covered by the integration tests.
+    const options = `**${blogApi}/posts/${created.id}/destinations`;
+    await page.route(options, async (route) => {
+      if (route.request().method() !== "GET") return route.continue();
+      const real = await route.fetch();
+      await route.fulfill({ response: real, json: { ...await real.json(), connect: { platforms: ["wordpress", "wix"], unread: [] } } });
+    });
+    const calls: { action?: string }[] = [];
+    let confirmed = false;
+    await page.route(`**${blogApi}/destinations`, async (route) => {
+      const sent = route.request().postDataJSON() as { action: string };
+      calls.push(sent);
+      if (sent.action === "start") return route.fulfill({ json: { status: "pending", url: new URL(editor, page.url()).origin + `/workspaces/${tenant}/blog`, attempt: "sealed", expiresAt: new Date(Date.now() + 600_000).toISOString() } });
+      return route.fulfill({ json: confirmed ? { status: "authorized", connectionId: randomUUID() } : { status: "pending" } });
+    });
+    await page.route(`**${blogApi}/destinations/*`, (route) => route.fulfill({ json: { authorization: "authorized", health: "healthy", count: 1 } }));
+    await openPublish();
+    await page.reload();
+    await openPublish();
+    await expect(section.locator('[data-blog-connect="wordpress"]')).toContainText("Not connected");
+    await audit(page, "publish-connect", openPublish);
+    await tapTargets(page);
+    // Back from the sign-in page before the blog confirmed: the row offers to finish.
+    await section.getByRole("button", { name: "Connect Wix" }).click();
+    await page.waitForURL(new RegExp(`/workspaces/${tenant}/blog$`));
+    await expect.poll(() => calls.map((call) => call.action)).toEqual(["start", "finish"]);
+    await page.goto(editor);
+    await openPublish();
+    await expect(section.getByRole("button", { name: "Finish connecting Wix" })).toBeVisible();
+    // Confirmed: the person is told, and the sign-in is not kept.
+    confirmed = true;
+    await section.getByRole("button", { name: "Finish connecting Wix" }).click();
+    await expect(page.getByText("Wix connected")).toBeVisible();
+    await expect(section.getByRole("button", { name: "Connect Wix" })).toBeVisible();
+    expect(await page.evaluate((id) => sessionStorage.getItem(`harvest:blog-connect:${id}`), tenant)).toBeNull();
+    // Back from the sign-in page after it confirmed: finished without being asked, and returned to the article.
+    await section.getByRole("button", { name: "Connect WordPress" }).click();
+    await page.waitForURL(new RegExp(`/workspaces/${tenant}/blog$`));
+    await page.waitForURL(new RegExp(`/workspaces/${tenant}/blog/${created.id}`));
+    // Each arrival asks once: the list, the article, the button; then the second sign-in.
+    expect(calls.map((call) => call.action)).toEqual(["start", "finish", "finish", "finish", "start", "finish"]);
+    await page.unroute(options);
+    await page.unroute(`**${blogApi}/destinations`);
+    await page.unroute(`**${blogApi}/destinations/*`);
 
     // ---- Seeded connections and one blog each (synthetic) --------------------------------------------------------------
     const blogs = { wordpress: "Grace Journal", shopify: "Grace Shop Notes", wix: "Grace Stories", webflow: "Grace Events" } as const;
