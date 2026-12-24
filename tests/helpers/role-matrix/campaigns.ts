@@ -196,6 +196,12 @@ export const campaignCases = areaCases<Records>("/campaigns", [
     }),
   },
   {
+    path: campaignPath + "/tools", method: "PUT", ...manage, tables: [campaigns],
+    prepare: async (fixture, records) => ({
+      ...campaign(records), params: { campaignId: await newCampaign(fixture) }, body: { modules: ["tasks_boards"] },
+    }),
+  },
+  {
     path: campaignPath + "/archive", method: "POST", staff: managers, denied: 403, tables: [campaigns],
     prepare: async (fixture, records) => ({
       ...campaign(records), params: { campaignId: await newCampaign(fixture) }, body: { archived: true },

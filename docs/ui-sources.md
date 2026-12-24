@@ -2173,10 +2173,8 @@ No new kit item. `src/components/docs/file-picker.tsx` gets the installed shadcn
 
 `src/lib/public-picture.ts` re-encodes on the device; used by every picture upload that can become public. No visual change.
 
-## Library and Prayer icons (founder, 23 December 2026)
-
-Library is Hugeicons `LibraryBigIcon` (was `Books01Icon`), Prayer is Hugeicons `HeartHandshakeIcon` (was `HandPrayerIcon`), both from the package
-already used by `src/lib/phone-icons.tsx`; colours are unchanged. So no two tools share an icon, the registry's lucide icons for Serving is now
-`HandHeart` and for Follow-up `Clock`, matching `ServingIcon` and `FollowUpIcon`.
-
 **Date field (23 Dec 2026, fixing queue).** `src/components/date-field.tsx` is the popover date picker of `form-layout8`, moved out of the giving dialogs so every form draws one date control. No new kit item. The time keeps the device's own picker in the quick-create soft look.
+
+### Pipeline stages on phones (23 Dec 2026)
+
+`src/components/crm/deals/phone-stage-list.tsx` holds no kit code: it is the sortable row of `bio-block-row.tsx` (from `list-block26`, approved 27 Nov) on the shadcn `Item` parts, inside the pipeline's Card. Desktop keeps the table.

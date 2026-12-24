@@ -30,7 +30,7 @@ export function DealFilters({ query, stages, members, attention, navigate, busy,
   const [sortKey, descending] = [draft.sort.replace(/^-/, ""), draft.sort.startsWith("-")];
   return <div {...phoneListSlot("chips")} className="flex items-center gap-1" aria-busy={busy}>
     {switcher}
-    <ChipRow label={t("filterStage")} labelHidden className="mx-0 min-w-0 flex-1 px-0 lg:flex-nowrap" chips={[
+    <ChipRow label={t("filterStage")} labelHidden fadeEnd className="mx-0 min-w-0 flex-1 px-0 lg:flex-nowrap" chips={[
       ...[{ id: "", name: t("phoneAllStages") }, ...stages].map((stage) => ({ id: stage.id || "all", label: stage.name, active: query.stage === stage.id, onSelect: () => navigate({ stage: stage.id }) })),
       ...(attention || query.stale ? [{ id: "attention", label: t("staleOnly"), count: attention || undefined, active: !!query.stale, removable: true, onSelect: () => navigate({ stale: query.stale ? "" : "1" }) }] : []),
     ]} />

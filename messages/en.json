@@ -498,7 +498,9 @@
     "allMinistries": "All ministries",
     "readingPlans": "Reading plans",
     "createPersonalEvent": "Personal event",
-    "noMatch": "No match"
+    "noMatch": "No match",
+    "navStages": "Stages",
+    "navPipelines": "Pipelines"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -1152,7 +1154,7 @@
     "thisPipelineIsNotAvailable": "This pipeline is not available.",
     "thisStageIsNotAvailable": "This stage is not available.",
     "checkTheDealDetails": "Check the journey card details.",
-    "moveTheDealsOutOfThisStageFirst": "Move the journey cards out of this stage before archiving it.",
+    "moveTheDealsOutOfThisStageFirst": "Move the journey cards out of this stage before removing it.",
     "thisPipelineStillHasDeals": "This pipeline still has journey cards. Archive or move them first.",
     "theOwnerMustBeAWorkspaceMember": "The owner must be a member of this ministry.",
     "chooseAnotherDefaultPipelineFirst": "Make another pipeline the default before archiving this one.",
@@ -1804,7 +1806,7 @@
     "pipelineSettings": "Pipeline settings",
     "pipelinesDescription": "Journey cards, gifts and partnerships moving through your stages.",
     "pipelineSettingsDescription": "Name your pipelines and order their stages. Completed and Stopped close a journey card.",
-    "pipelineSettingsHelp": "Archiving keeps history. A stage that still has journey cards cannot be archived: move its journey cards first. A pipeline needs at least one open stage, and the default pipeline cannot be archived.",
+    "pipelineSettingsHelp": "Archiving keeps history. A stage that still has journey cards cannot be removed: move its journey cards first. A pipeline needs at least one open stage, and the default pipeline cannot be archived.",
     "viewOnlyPipelineSettings": "Only ministry owners and admins can change pipelines and stages.",
     "viewOnlyDeals": "You have view-only access. Ask a ministry owner, admin or member to add or move journey cards.",
     "viewOnlyDeal": "You have view-only access to this journey card.",
@@ -1962,7 +1964,7 @@
     "pipelineActions": "Actions for {pipeline}",
     "addStage": "Add stage",
     "editStage": "Edit stage",
-    "archiveStage": "Archive stage",
+    "archiveStage": "Remove stage",
     "restoreStage": "Restore stage",
     "stageActions": "Actions for {stage}",
     "order": "Order",
@@ -1976,18 +1978,17 @@
       "lost": "Stopped"
     },
     "stageColors": {
-      "neutral": "Neutral",
-      "primary": "Primary",
-      "success": "Success",
-      "warning": "Warning",
-      "destructive": "Alert"
+      "neutral": "Gray",
+      "primary": "Blue",
+      "success": "Green",
+      "warning": "Amber",
+      "destructive": "Red"
     },
-    "stageDialogHelp": "Completed and Stopped close a journey card.",
     "pipelineDialogHelp": "New pipelines start with the standard stages, which you can rename and reorder.",
     "stageName": "Stage name",
     "pipelineName": "Pipeline name",
     "stageKindFixed": "The type cannot change after a stage is created.",
-    "stageColor": "Colour",
+    "stageColor": "Color",
     "actions": "Actions",
     "loadingPipelines": "Loading pipelines",
     "loadingDeal": "Loading journey card",
@@ -2004,7 +2005,20 @@
     "recordSections": "Journey card sections",
     "changeDate": "Change date",
     "companyActions": "Organization options",
-    "personActions": "Person options"
+    "personActions": "Person options",
+    "stages": "Stages",
+    "renameStage": "Rename",
+    "moreActions": "More actions",
+    "removeStage": "Remove",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "dragStage": "Drag {stage}",
+    "dragInstructions": "Press space to pick up, arrow keys to move, space to drop, escape to cancel.",
+    "dragStarted": "Picked up {stage}.",
+    "dragMovedTo": "{stage} at position {position} of {total}.",
+    "dragDropped": "{stage} dropped at position {position} of {total}.",
+    "stageDragCancelled": "{stage} returned.",
+    "removedStage": "Removed"
   },
   "Tasks": {
     "subtasks": "Subtasks",
@@ -2813,6 +2827,9 @@
       "mission_trip": "Mission Trip",
       "conference": "Conference",
       "local_outreach": "Local Outreach",
+      "fundraiser": "Fundraiser",
+      "church_planting": "Church Planting",
+      "course_launch": "Course Launch",
       "custom_project": "Custom Project"
     },
     "statuses": {
@@ -10537,6 +10554,18 @@
         "label": "Local Outreach",
         "description": "Street evangelism, smaller outreach events, volunteer coordination, and follow-up."
       },
+      "fundraiser": {
+        "label": "Fundraiser",
+        "description": "A goal, a budget, the people who help and the story you share."
+      },
+      "church_planting": {
+        "label": "Church Planting",
+        "description": "A new congregation: partners, outreach, teams, giving and follow-up."
+      },
+      "course_launch": {
+        "label": "Course Launch",
+        "description": "Preparing and announcing a course, registration and the first learners."
+      },
       "custom_project": {
         "label": "Custom Project",
         "description": "A blank project with customizable features."
@@ -10575,9 +10604,9 @@
       "DATES_REQUIRED": "Set the start and end dates.",
       "TIME_ZONE_REQUIRED": "Choose a time zone.",
       "COUNTRY_REQUIRED": "Enter a country.",
-      "FUNDRAISING_MODULE_OFF": "Turn on Fundraising & Donations in Project Features to use fundraising.",
-      "QR_MODULE_OFF": "Turn on QR Code Response Forms in Project Features to use the response QR.",
-      "REGISTRATION_MODULE_OFF": "Turn on Registration Forms in Project Features to use registration."
+      "FUNDRAISING_MODULE_OFF": "Turn on Fundraising in Project Features to use fundraising.",
+      "QR_MODULE_OFF": "Turn on QR forms in Project Features to use the response QR.",
+      "REGISTRATION_MODULE_OFF": "Turn on Registration forms in Project Features to use registration."
     },
     "activate": {
       "button": "Activate",
@@ -10611,24 +10640,24 @@
       "transportation_hospitality": "Transportation & Hospitality"
     },
     "modules": {
-      "tasks_boards": "Tasks & Kanban Boards",
-      "departments_teams": "Departments & Teams",
-      "events_checkin": "Events & Check-In",
-      "volunteer_management": "Volunteer Management",
-      "church_partnerships": "Church Partnerships",
-      "church_maps": "Church Location Maps",
-      "outreach_planning": "Outreach Planning",
-      "social_marketing": "Social Media & Marketing",
-      "budget_expenses": "Budget & Expenses",
-      "fundraising_donations": "Fundraising & Donations",
-      "registration_forms": "Registration Forms",
-      "qr_response_forms": "QR Code Response Forms",
-      "discipleship_follow_up": "Discipleship & Follow-Up",
-      "campaign_calendar": "Project Calendar",
-      "documents_files": "Documents & File Management",
-      "communications": "Communications",
-      "campaign_analytics": "Project Analytics",
-      "ai_copilot": "AI Project Copilot"
+      "tasks_boards": "Tasks",
+      "departments_teams": "Teams",
+      "events_checkin": "Events",
+      "volunteer_management": "Volunteers",
+      "church_partnerships": "Partner churches",
+      "church_maps": "Church map",
+      "outreach_planning": "Outreach",
+      "social_marketing": "Social media",
+      "budget_expenses": "Budget",
+      "fundraising_donations": "Fundraising",
+      "registration_forms": "Registration forms",
+      "qr_response_forms": "QR forms",
+      "discipleship_follow_up": "Follow-up",
+      "campaign_calendar": "Calendar",
+      "documents_files": "Files",
+      "communications": "Messages",
+      "campaign_analytics": "Project analytics",
+      "ai_copilot": "AI copilot"
     },
     "teams": {
       "owner": "Project Owner",
@@ -10736,8 +10765,8 @@
         "NEEDS_REGISTRATION_OR_RESPONSE": "Turn on registration or the response form first.",
         "NEEDS_ACCOUNT_INVITES": "Turn on account invitations first."
       },
-      "needsRegistrationTool": "Needs Registration Forms in Project Features.",
-      "needsQrTool": "Needs QR Code Response Forms in Project Features.",
+      "needsRegistrationTool": "Needs Registration forms in Project Features.",
+      "needsQrTool": "Needs QR forms in Project Features.",
       "toolsMissing": "Some of these need a tool that is off in Project Features.",
       "goToTools": "Go to Project Features",
       "nothingPublished": "Nothing is published or sent yet."
@@ -10752,7 +10781,7 @@
       "no": "No",
       "needsFundraising": "Turn on project fundraising first.",
       "amountProblem": "Enter a plain number with up to {digits, plural, =0 {no decimals} one {# decimal} other {# decimals}}.",
-      "toolMissing": "Fundraising needs Fundraising & Donations turned on in Project Features.",
+      "toolMissing": "Fundraising needs Fundraising turned on in Project Features.",
       "goToTools": "Go to Project Features",
       "nothingCollected": "Nothing is collected and no payment provider is contacted."
     }
@@ -13359,14 +13388,17 @@
     "aMember": "A member",
     "tileLabel": "{label}: {value}",
     "leadLine": "Project lead · {name}",
-    "dot": "·"
+    "dot": "·",
+    "tools": "Tools",
+    "toolsHint": "What this project shows",
+    "toolsSave": "Save tools",
+    "toolHasData": "Has data, stays shown"
   },
   "CampaignDashboard": {
     "title": "Project setup",
     "departments": "Departments",
     "leadersAssigned": "Departments with a leader",
     "peoplePlaced": "People placed",
-    "toolsOn": "Tools enabled",
     "setup": "Setup done",
     "ofTotal": "{done} of {total}",
     "teams": "Teams",
@@ -13378,10 +13410,6 @@
     "pending": "{count} invitation pending",
     "aMember": "A ministry member",
     "noDepartments": "No departments were included.",
-    "tools": "Tools",
-    "toolsDescription": "What was turned on when the project was created.",
-    "noTools": "No tools were enabled.",
-    "noConfiguration": "This project was not created with the setup wizard, so there is no configuration to show.",
     "notYet": "Not tracked yet",
     "notYetDescription": "No figure is shown for these yet.",
     "budgetStat": "Budget spent",
@@ -15418,7 +15446,13 @@
     "settings": "Notification settings",
     "reminders": "Reminders",
     "allSettings": "All settings",
-    "titles": { "giving": "Recurring gift expected", "ownership": "Ministry ownership", "social": "Social post", "referral": "Church referral", "roster": "Serving" },
+    "titles": {
+      "giving": "Recurring gift expected",
+      "ownership": "Ministry ownership",
+      "social": "Social post",
+      "referral": "Church referral",
+      "roster": "Serving"
+    },
     "kinds": {
       "task_assigned": "Assigned by {actor}",
       "task_due": "Task due",

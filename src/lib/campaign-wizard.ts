@@ -28,6 +28,13 @@ export const campaignTemplates: Record<typeof campaignTypes[number], Template> =
     modules: ["tasks_boards", "departments_teams", "events_checkin", "volunteer_management", "budget_expenses", "registration_forms", "campaign_calendar", "documents_files", "communications", "campaign_analytics"] },
   local_outreach: { departments: ["campaign_leadership", "evangelistic_outreach", "prayer_intercession", "volunteers", "discipleship_follow_up"],
     modules: ["tasks_boards", "volunteer_management", "outreach_planning", "qr_response_forms", "discipleship_follow_up", "campaign_calendar"] },
+  fundraiser: { departments: ["campaign_leadership", "finance_fundraising", "marketing_media", "prayer_intercession", "volunteers"],
+    modules: ["tasks_boards", "social_marketing", "budget_expenses", "fundraising_donations", "campaign_calendar", "documents_files", "communications", "campaign_analytics"] },
+  church_planting: { departments: ["campaign_leadership", "church_mobilization", "evangelistic_outreach", "prayer_intercession", "finance_fundraising", "volunteers", "discipleship_follow_up"],
+    modules: ["tasks_boards", "departments_teams", "volunteer_management", "church_partnerships", "church_maps", "outreach_planning", "budget_expenses",
+      "fundraising_donations", "qr_response_forms", "discipleship_follow_up", "campaign_calendar", "documents_files", "communications"] },
+  course_launch: { departments: ["campaign_leadership", "marketing_media", "discipleship_follow_up"],
+    modules: ["tasks_boards", "social_marketing", "budget_expenses", "registration_forms", "campaign_calendar", "documents_files", "communications", "campaign_analytics"] },
   custom_project: { departments: ["campaign_leadership"], modules: ["tasks_boards", "campaign_calendar"] },
 };
 
@@ -57,6 +64,18 @@ export const invitationInput = z.object({
 }).strict().refine((value) => (value.userId === undefined) !== (value.email === undefined), { message: "ONE_TARGET" });
 export const invitationTokenInput = z.object({ token: z.string().regex(/^[A-Za-z0-9_-]{43}$/) }).strict();
 export type InvitationState = "pending" | "accepted" | "expired" | "revoked";
+/** The tools that each show something on the project's own page; the others only describe the project. Edited from the page's menu after creation. */
+export const pageTools = ["tasks_boards", "departments_teams", "volunteer_management", "events_checkin", "budget_expenses", "fundraising_donations",
+  "registration_forms", "qr_response_forms", "discipleship_follow_up", "campaign_analytics"] as const satisfies readonly ModuleKey[];
+/**
+ * What the project page shows for its tools. Null (a project made without the wizard, or before tools were kept) shows everything. A tool that already
+ * holds something (`used`) stays shown when it is off, so turning a tool off never hides a budget, a task or a person.
+ */
+export function projectSections(tools: readonly string[] | null | undefined, used: readonly ModuleKey[] = []) {
+  const on = (...keys: ModuleKey[]) => !tools || keys.some((key) => tools.includes(key) || used.includes(key));
+  return { tasks: on("tasks_boards"), team: on("departments_teams", "volunteer_management"), budget: on("budget_expenses"), events: on("events_checkin"),
+    fundraising: on("fundraising_donations"), links: on("qr_response_forms", "registration_forms"), followUp: on("discipleship_follow_up"), analytics: on("campaign_analytics") };
+}
 export const toolsStep = z.object({ modules: z.array(z.enum(moduleKeys)).max(moduleKeys.length).refine(unique) }).strict();
 
 // Steps 6 and 7 are configuration only: nothing reads them to take an outward action.
