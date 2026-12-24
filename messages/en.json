@@ -1019,6 +1019,7 @@
     "upgrade": "Upgrade"
   },
   "Errors": {
+    "inviteAgainLater": "This invitation cannot be sent again yet.",
     "thisProjectIsArchived": "This project is archived. Restore it to make changes.",
     "communityDraftLimit": "This ministry has reached its community limit.",
     "inviteInvalid": "This invitation isn't valid for your account.",
@@ -14553,6 +14554,7 @@
     "morePeople": "+{count}",
     "youTag": "(you)",
     "invite": {
+      "againFrom": "Invite again after {date}",
       "open": "Invite",
       "title": "Invitations",
       "email": "Email",
@@ -14738,6 +14740,7 @@
     "signIn": "Sign in"
   },
   "Inquiries": {
+    "againFrom": "Invite again after {date}",
     "invite": "Invite to serve",
     "inviteAgain": "Invite again",
     "invitation": "Invitation",

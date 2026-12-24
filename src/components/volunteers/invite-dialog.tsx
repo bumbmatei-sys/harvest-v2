@@ -22,7 +22,7 @@ import { FormFrame } from "./form-frame";
 import { PersonRow } from "./people";
 import type { RosterContext } from "./volunteers-screen";
 
-type Invitation = { id: string; state: "pending" | "accepted" | "notAccepted"; email?: string | null; name?: string; canResend?: boolean; createdAt: string };
+type Invitation = { id: string; state: "pending" | "accepted" | "notAccepted"; email?: string | null; name?: string; canResend?: boolean; createdAt: string; againFrom?: string };
 
 /** The team header's Invite button; the dialog and list are TeamInvitations. */
 export function InviteButton({ onClick }: { onClick: () => void }) {
@@ -64,6 +64,7 @@ export function TeamInvitations({ context, roleId, open, onOpenChange }: { conte
   }
   const close = () => { onOpenChange(false); setShared(false); setEmail(""); setMember(""); setShifts([]); setInvalid(false); };
 
+  const day = (value: string) => format.dateTime(new Date(value), { day: "numeric", month: "short" });
   async function send(event: React.FormEvent) {
     event.preventDefault();
     const address = email.trim();
@@ -71,7 +72,7 @@ export function TeamInvitations({ context, roleId, open, onOpenChange }: { conte
     setBusy(true);
     const result = await request(api, { method: "POST", body: { roleId, ...(member ? { userId: member } : { email: address }), slotIds: shifts } });
     setBusy(false);
-    if (!result.ok) { notify.error(result.error); return; }
+    if (!result.ok) { notify.error(result.details?.againFrom ? t("againFrom", { date: day(String(result.details.againFrom)) }) : result.error); return; }
     load();
     if (SERVING_INVITATION_LIVE_DELIVERY) { notify.success(t("sent")); close(); return; }
     setShared(true);
@@ -90,7 +91,8 @@ export function TeamInvitations({ context, roleId, open, onOpenChange }: { conte
       <ul className="divide-y">{waiting.map((row) => {
         const who = row.name || row.email || format.dateTime(new Date(row.createdAt), { day: "numeric", month: "short" });
         return <li key={row.id}><PersonRow name={who}>
-          <Badge variant={row.state === "pending" ? "secondary" : "outline"} className="ms-auto shrink-0">{t(row.state)}</Badge>
+          {row.againFrom && <span className="ms-auto shrink-0 text-xs text-muted-foreground" data-invite-wait="">{t("againFrom", { date: day(row.againFrom) })}</span>}
+          <Badge variant={row.state === "pending" ? "secondary" : "outline"} className={row.againFrom ? "shrink-0" : "ms-auto shrink-0"}>{t(row.state)}</Badge>
           {row.state === "pending" && <DropdownMenu>
             <DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="max-lg:size-11" aria-label={t("actions", { name: who })}><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-44">

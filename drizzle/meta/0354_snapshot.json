@@ -57534,6 +57534,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "repeat_key": {
+          "name": "repeat_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {

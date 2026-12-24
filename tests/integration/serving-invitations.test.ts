@@ -60,6 +60,8 @@ beforeAll(async () => {
   team = await newTeam("Welcome team");
   otherTeam = (await changeVolunteerRoster(f.db, otherOwner, other, { action: "role", name: "Music team" })).id!;
 }, 120_000);
+/** As if the invitation's last day was long enough ago to send another. */
+const waitPassed = (id: string) => f.admin.query("update volunteer_invitations set expires_at = now() - interval '31 days' where id=$1", [id]);
 afterAll(async () => { await Promise.all(pools.map((pool) => pool.end())); await f?.close(); });
 
 it("invites an address, shows it only to its verified owner, and opens only their own serving on accept", async () => {
@@ -153,10 +155,13 @@ it("ends an invitation by withdrawal, expiry, decline or 'don't invite me again'
   expect((await servingMine(f.db, person.id)).invitations).toEqual([]);
   await expect(accept(person.id, expired.id)).rejects.toMatchObject(missing);
   await expect(changeServingInvitation(f.db, owner, tenant, { action: "resend", id: expired.id }, sender)).rejects.toMatchObject(missing);
+  await waitPassed(expired.id);
   const declined = await send();
   await respondToServing(f.db, person.id, { id: declined.id, action: "decline" });
+  await waitPassed(declined.id);
   const blocked = await send();
   await respondToServing(f.db, person.id, { id: blocked.id, action: "block" });
+  await waitPassed(blocked.id);
   // A later invitation looks like any other to the leader and never reaches them: no card and no mail.
   const sent = mails.length;
   const later = await send();
@@ -169,6 +174,37 @@ it("ends an invitation by withdrawal, expiry, decline or 'don't invite me again'
   for (const row of listed.filter((entry) => entry.state === "notAccepted")) expect(Object.keys(row).sort()).toEqual(["createdAt", "id", "state"]);
   expect((await f.admin.query("select count(*)::int as n from volunteer_invitations where role_id=$1 and status<>'pending' and email is not null", [role])).rows[0].n).toBe(0);
   expect(await records(role)).toEqual([]);
+});
+
+it("sends the same invitation again only 30 days later, saying nothing about declined or expired", async () => {
+  const role = await newTeam("Waiting team");
+  const person = await addUser("serve-wait");
+  const send = (email: string) => inviteToServe(f.db, owner, tenant, { roleId: role, email }, sender);
+  const declined = await send(person.email), quiet = await send("serve-wait-quiet@example.invalid"), withdrawn = await send("serve-wait-withdrawn@example.invalid");
+  await respondToServing(f.db, person.id, { id: declined.id, action: "decline" });
+  await f.admin.query("update volunteer_invitations set expires_at = now() - interval '1 minute' where id=$1", [quiet.id]);
+  await changeServingInvitation(f.db, owner, tenant, { action: "withdraw", id: withdrawn.id }, sender);
+  const listed = await listServingInvitations(f.db, owner, tenant, role);
+  const row = (id: string) => listed.find((entry) => entry.id === id)!;
+  for (const { id } of [declined, quiet]) expect(Object.keys(row(id)).sort()).toEqual(["againFrom", "createdAt", "id", "state"]);
+  expect(Object.keys(row(withdrawn.id)).sort()).toEqual(["createdAt", "id", "state"]);
+  const mail = mails.length;
+  for (const email of [person.email, person.email.toUpperCase(), "serve-wait-quiet@example.invalid"]) {
+    await expect(send(email)).rejects.toMatchObject({ status: 409, details: { againFrom: expect.any(String) } });
+  }
+  expect(mails.length).toBe(mail);
+  // Never less than 30 days after the no.
+  const { againFrom } = row(declined.id) as { againFrom: string };
+  expect(new Date(againFrom).getTime()).toBeGreaterThan(Date.now() + 30 * 86_400_000);
+  // Another address, another team and one the leader withdrew are not held back.
+  await send("serve-wait-withdrawn@example.invalid");
+  await send("serve-wait-other@example.invalid");
+  await inviteToServe(f.db, owner, tenant, { roleId: await newTeam("Other waiting team"), email: person.email }, sender);
+  await waitPassed(declined.id);
+  await expect(send(person.email)).resolves.toEqual({ id: expect.any(String) });
+  // The key that stood for the address goes with the wait.
+  expect((await f.admin.query("select repeat_key from volunteer_invitations where id=$1", [declined.id])).rows).toEqual([{ repeat_key: null }]);
+  expect((await f.admin.query("select count(*)::int as n from volunteer_invitations where repeat_key like '%@%'")).rows[0].n).toBe(0);
 });
 
 it("keeps one pending invitation, replaces the link on resend, and limits mail per address without saying so", async () => {

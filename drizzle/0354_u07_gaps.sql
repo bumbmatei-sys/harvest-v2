@@ -87,3 +87,61 @@ BEGIN
 END $$;--> statement-breakpoint
 REVOKE ALL ON FUNCTION public.campaign_report_attendance(uuid, uuid) FROM PUBLIC;--> statement-breakpoint
 GRANT EXECUTE ON FUNCTION public.campaign_report_attendance(uuid, uuid) TO harvest_app;
+--> statement-breakpoint
+ALTER TABLE "volunteer_invitations" ADD COLUMN "repeat_key" text;--> statement-breakpoint
+-- After a minister says no, the same ministry may ask them again only after 30 days.
+CREATE OR REPLACE FUNCTION public.inquiry_invite(p_tenant uuid, p_minister uuid, p_input jsonb)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path = pg_catalog, pg_temp
+AS $function$
+DECLARE actor text := nullif(current_setting('app.user_id', true), ''); church_name text; outcome text := 'missing'; target record;
+BEGIN
+  IF actor IS NULL OR NOT public.account_lock_present(actor) THEN RETURN outcome; END IF;
+  church_name := public.inquiry_church_actor(p_tenant);
+  IF church_name IS NOT NULL AND public.minister_card(p_minister, true) IS NOT NULL THEN
+    -- One decision at a time for one church, so the daily limit cannot be raced past.
+    PERFORM pg_advisory_xact_lock(hashtextextended('inquiry:' || p_tenant::text, 0));
+    SELECT m.user_id, m.availability INTO target FROM public.minister_profiles m WHERE m.id = p_minister;
+    IF target.availability = 'not_accepting' OR EXISTS (SELECT FROM public.inquiry_blocks b WHERE b.blocker_user_id = target.user_id AND b.blocked_tenant_id = p_tenant) THEN
+      outcome := 'unavailable';
+    ELSIF EXISTS (SELECT FROM public.inquiries i WHERE i.sender_tenant_id = p_tenant AND i.minister_id = p_minister AND public.inquiry_status(i.status, i.created_at) = 'sent') THEN
+      outcome := 'pending';
+    ELSIF EXISTS (SELECT FROM public.inquiries i WHERE i.sender_tenant_id = p_tenant AND i.minister_id = p_minister AND i.status = 'declined' AND i.answered_at > now() - interval '30 days') THEN
+      outcome := 'wait';
+    ELSIF (SELECT count(*) FROM public.inquiries i WHERE i.sender_tenant_id = p_tenant AND i.created_at > now() - interval '1 day') >= 10 THEN
+      outcome := 'limited';
+    ELSE
+      -- One that had no answer is closed for good, so a new one can be open.
+      UPDATE public.inquiries SET status = 'expired' WHERE sender_tenant_id = p_tenant AND minister_id = p_minister AND status = 'sent';
+      INSERT INTO public.inquiries (minister_id, sender_id, sender_tenant_id, sender_name, role, message, starts_on, ends_on, online, place, travel, pay)
+        VALUES (p_minister, actor, p_tenant, church_name, coalesce(p_input->>'role', ''), p_input->>'message',
+          (p_input->>'startsOn')::date, (p_input->>'endsOn')::date, coalesce((p_input->>'online')::boolean, false), coalesce(p_input->>'place', ''),
+          coalesce(p_input->>'travel', ''), coalesce(p_input->>'pay', ''));
+      outcome := 'sent';
+    END IF;
+  END IF;
+  PERFORM public.inquiry_close();
+  RETURN outcome;
+END $function$;
+--> statement-breakpoint
+CREATE OR REPLACE FUNCTION public.inquiry_invitations(p_tenant uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path = pg_catalog, pg_temp
+AS $function$
+DECLARE result jsonb;
+BEGIN
+  IF public.inquiry_church_actor(p_tenant) IS NOT NULL THEN
+    SELECT coalesce(jsonb_agg(jsonb_build_object('id', i.id, 'ministerId', i.minister_id, 'name', public.minister_card(i.minister_id, true)->>'displayName',
+      'role', i.role, 'message', i.message, 'startsOn', i.starts_on, 'endsOn', i.ends_on, 'online', i.online, 'place', i.place, 'travel', i.travel, 'pay', i.pay,
+      'status', public.inquiry_status(i.status, i.created_at), 'reply', i.reply, 'createdAt', i.created_at,
+      -- When one may be sent again after a no: 30 days, the same wait inquiry_invite holds to.
+      'againFrom', CASE WHEN i.status = 'declined' AND i.answered_at > now() - interval '30 days' THEN i.answered_at + interval '30 days' END) ORDER BY i.created_at DESC, i.id), '[]')
+    INTO result FROM (SELECT * FROM public.inquiries WHERE sender_tenant_id = p_tenant ORDER BY created_at DESC, id LIMIT 100) i;
+  END IF;
+  PERFORM public.inquiry_close();
+  RETURN result;
+END $function$;
