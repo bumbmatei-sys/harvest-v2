@@ -1,5 +1,6 @@
 "use client";
 
+import { keptLines } from "@/lib/service-times";
 import { languageName, publicHref } from "@/lib/discover-ui";
 import { languageCodes } from "@/lib/language-codes";
 import { accessibilityOptions } from "@/lib/ministry-profile";
@@ -129,9 +130,9 @@ export function ChurchPage({ data, currentHome }: { data: ChurchPageData; curren
   const clock = (time: string) => new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", timeZone: "UTC" }).format(new Date(`2024-01-01T${time}:00Z`));
   const services = church.locations.flatMap((location, index) => (location.services ?? []).map((service) => ({ ...service, where: church.locations.length > 1 ? location.name : null, key: `${index}-${service.day}-${service.time}-${service.name}` })))
     .sort((a, b) => a.day - b.day || a.time.localeCompare(b.time));
-  // The old free lines stay until a place has services in the new form; the ministry-wide lines only while no public place has any.
-  const lines = [...new Set([...(services.length === 0 && Array.isArray(fields.serviceTimes) ? fields.serviceTimes as string[] : []),
-    ...church.locations.filter((location) => !location.services?.length).flatMap((location) => location.serviceTimes)])];
+  // The old free lines stay for the weekdays no planned service covers (lib/service-times.ts).
+  const lines = [...new Set([...(Array.isArray(fields.serviceTimes) ? keptLines(fields.serviceTimes as string[], services) : []),
+    ...church.locations.flatMap((location) => keptLines(location.serviceTimes, location.services ?? []))])];
   const sunday = services.filter((service) => service.day === 7), week = services.filter((service) => service.day !== 7);
   const serviceList = (list: typeof services) => <ul className="divide-y">{list.map((service) => <li key={service.key} className={line}>
     <span className="w-24 shrink-0 text-sm text-muted-foreground" suppressHydrationWarning>{weekday(service.day)}</span>

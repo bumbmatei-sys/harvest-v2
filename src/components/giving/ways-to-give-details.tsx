@@ -34,7 +34,7 @@ export function GivingDetails({ method, onClose }: { method: GivingPublicMethod 
   return <GivingPanel onClose={onClose} title={bank ? t("kinds.bank_transfer") : t("public.giveWith", { platform: t(`kinds.${method.kind}`) })} data-giving-details={method.kind}>
     {!bank && <div className="flex justify-center"><GivingTile kind={method.kind} /></div>}
     <p className="text-center text-sm text-muted-foreground">{bank ? t("public.bankSteps") : t("public.zelleSteps")}</p>
-    <ul className="divide-y overflow-hidden rounded-[18px] bg-muted">
+    <ul className="divide-y overflow-hidden rounded-[18px] bg-foreground/[0.07]">
       {rows.map((row) => <li key={row.key} className="flex items-center gap-2 py-2 ps-4 pe-1.5" data-giving-detail={row.key}>
         <div className="min-w-0 flex-1"><p className="text-[13px] text-muted-foreground">{row.label}</p><p className="font-semibold break-all tabular-nums">{row.value}</p></div>
         <CopyButton value={row.copy} label={t("public.copy", { item: row.label })} className="size-11 text-primary" />

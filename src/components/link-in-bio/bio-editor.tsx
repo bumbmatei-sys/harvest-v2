@@ -1,5 +1,6 @@
 "use client";
 import { PhoneSheetClose } from "@/components/phone-nav/phone-sheet";
+import { previewFrame } from "@/components/builder/preview-card";
 import { GiveBlockFields } from "@/components/link-in-bio/give-block-fields";
 import type { GivingPublicMethod } from "@/lib/ways-to-give";
 import Link from "next/link";
@@ -359,7 +360,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
   const forced = definition.scheme === "auto" ? undefined : definition.scheme;
   const previewFollow = choices.follows ? <Button type="button" variant="outline" tabIndex={-1} className="h-12 w-full rounded-full border-0 bg-card text-base shadow-soft">{t("public.follow")}</Button> : undefined;
   const preview = <div className="mx-auto w-full max-w-[22rem]" data-bio-preview>
-    <div className="overflow-hidden rounded-[2rem] border-[6px] border-foreground/80 shadow-sm">
+    <div className={previewFrame} data-preview-card="">
       <div data-theme={forced} className={forced === "dark" ? "dark" : undefined}>
         <div className={cn("theme-preview max-h-[40rem] min-h-[28rem] overflow-y-auto bg-background text-foreground")} data-preview-brand={brandTheme ?? "original"} aria-label={t("previewHeading")} role="group">
           <BioPageView view={view} handle={fields.handle} preview photoUrl={photoSrc} coverUrl={coverSrc} galleryUrls={galleryUrls} givePage={choices.givePage} follow={previewFollow} />

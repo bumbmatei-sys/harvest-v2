@@ -65,7 +65,7 @@ export function WaysToGive({ methods, title, ministryName, look = "list", inert 
         <Heading id={`${id}-title`} className="text-lg font-semibold tracking-tight">{title || t("public.title")}</Heading>
         <p className="text-sm text-muted-foreground" data-giving-notice>{t("public.notice", { ministry: ministryName.trim() || t("public.theMinistry") })}</p>
       </div>
-      <ul className={tiles ? "grid grid-cols-3 gap-x-2 gap-y-4 px-3.5 pt-3.5 pb-5" : "divide-y"}>
+      <ul className={tiles ? "grid grid-cols-3 gap-x-2 gap-y-4 px-3.5 pt-3.5 pb-5" : "[&>li+li]:relative [&>li+li]:before:absolute [&>li+li]:before:inset-x-3.5 [&>li+li]:before:top-0 [&>li+li]:before:border-t [&>li+li]:before:border-border [&>li+li]:before:content-['']"}>
         {methods.map((method) => <li key={method.id} data-giving-method={method.kind}>{item(method)}</li>)}
       </ul>
     </Card>

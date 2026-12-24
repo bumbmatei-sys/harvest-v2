@@ -1,6 +1,7 @@
 import { addressLine } from "./directions";
 import { z } from "zod";
 import type { GivingPublicMethod } from "./ways-to-give";
+import { keptLines } from "./service-times";
 import { validVideo, videoProviders, type LessonVideo } from "./lesson-video";
 
 // Link in bio: one public page per ministry (docs/plans/link-in-bio.md). Everything here is pure: the draft definition, its limits, the handle rules and the
@@ -307,7 +308,7 @@ function place(raw: unknown): BioPlace {
   const row = (raw ?? {}) as Record<string, unknown>;
   const services = (Array.isArray(row.services) ? row.services : []) as BioPlace["services"];
   return { name: word(row.name), address: addressLine({ address1: word(row.address1), address2: word(row.address2), city: word(row.city), region: word(row.region), postalCode: word(row.postalCode ?? row.postal_code), country: word(row.country) }),
-    times: services.length ? [] : lines(row.serviceTimes ?? row.service_times), services };
+    times: keptLines(lines(row.serviceTimes ?? row.service_times), services), services };
 }
 /** A block filled from the facts; nothing when there is nothing public to say. */
 export function factBlock(block: BioFactBlock, facts: BioFacts | null | undefined): BioViewBlock[] {
@@ -325,10 +326,10 @@ export function factBlock(block: BioFactBlock, facts: BioFacts | null | undefine
     const places = raw.map(place).filter((item) => item.address !== "");
     return places.length ? [{ type: "locations", ...head, places }] : [];
   }
-  // One list, by the church page's rule: planned services win. A location's typed lines show only while it has none, and the ministry-wide lines only while
-  // no location has any, so a visitor never reads two lists that may disagree. A location is named only where there are several.
-  const places = raw.map(place), planned = places.some((item) => item.services.length > 0);
-  const groups = [{ place: "", times: planned ? [] : lines(facts?.serviceTimes), services: [] as BioPlace["services"] }, ...places.map((item) => ({ place: places.length > 1 ? item.name : "", times: item.times, services: item.services }))]
+  // One list, by the church page's rule (lib/service-times.ts): a planned service replaces only the typed lines of its weekday, for the location's own lines
+  // and for the ministry-wide ones. A location is named only where there are several.
+  const places = raw.map(place), planned = places.flatMap((item) => item.services);
+  const groups = [{ place: "", times: keptLines(lines(facts?.serviceTimes), planned), services: [] as BioPlace["services"] }, ...places.map((item) => ({ place: places.length > 1 ? item.name : "", times: item.times, services: item.services }))]
     .filter((group) => group.times.length > 0 || group.services.length > 0);
   return groups.length ? [{ type: "services", ...head, groups }] : [];
 }

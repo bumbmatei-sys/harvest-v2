@@ -72,7 +72,7 @@ const tileSizes = { sm: "size-8 rounded-[9px] [&_svg]:size-[17px]", md: "size-[4
 export function GivingTile({ kind, size = "md", icon: Icon, className }: { kind?: GivingKind; size?: keyof typeof tileSizes; /** A tile that is not a kind (More, Your page). */ icon?: React.ComponentType<{ className?: string }>; className?: string }) {
   const logo = kind ? logoOf(kind) : null, colors = kind ? givingTileColors[kind] : undefined;
   const Generic = Icon ?? (kind === "bank_transfer" ? Landmark : Link2);
-  return <span aria-hidden="true" data-giving-tile={kind} className={cn("inline-flex shrink-0 items-center justify-center", tileSizes[size], logo && colors ? "dark:ring-1 dark:ring-inset dark:ring-border" : "bg-muted text-foreground", className)}
+  return <span aria-hidden="true" data-giving-tile={kind} className={cn("inline-flex shrink-0 items-center justify-center", tileSizes[size], logo && colors ? "dark:ring-1 dark:ring-inset dark:ring-border" : "bg-foreground/8 text-foreground", className)}
     style={logo && colors ? { backgroundColor: colors.fill } : undefined}>
     {logo && colors ? <svg viewBox="0 0 24 24" data-giving-logo={kind}><path d={logo.path} style={{ fill: colors.mark }} /></svg> : <Generic />}
   </span>;

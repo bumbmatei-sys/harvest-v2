@@ -40,6 +40,19 @@ test("a ministry adds ways to give and a visitor uses them", async ({ page, brow
   await expect(page.locator("[data-shell-header] [data-list-add]")).toBeVisible();
   await look(page, "list-empty");
 
+  expect((await page.locator("[data-giving-empty] [data-giving-add-button]").boundingBox())!.height).toBeGreaterThanOrEqual(52);
+
+  // A wrong link in a username field says why, and typed details are asked about before they are dropped.
+  await page.locator("[data-giving-empty] [data-giving-add-button]").click();
+  await page.locator('[data-giving-choice="venmo"]').click();
+  await page.locator("[data-giving-form]").getByLabel("Your link or username").fill("https://example.org/me");
+  await page.locator("[data-giving-form]").getByRole("button", { name: "Save" }).click();
+  await expect(page.locator("[data-giving-form] [data-slot=field-error]")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("alertdialog")).toBeVisible();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Discard" }).click();
+  await expect(page.locator("[data-giving-form]")).toHaveCount(0);
+
   // A pasted link is recognized by its address; an unknown one says which services work.
   await page.locator("[data-giving-empty] [data-giving-add-button]").click();
   await expect(page.locator("[data-giving-choice]")).toHaveCount(12);
@@ -112,6 +125,13 @@ test("a ministry adds ways to give and a visitor uses them", async ({ page, brow
   await form.getByRole("button", { name: "Save" }).click();
   await expect(fields.locator("[data-give-switch]")).toHaveCount(4);
   await look(page, "block");
+  // With four ways, Done is reached whole, with room under it.
+  const done = page.getByRole("button", { name: "Done", exact: true });
+  await done.scrollIntoViewIfNeeded();
+  await page.locator("[data-builder-drawer]").evaluate((node) => { node.scrollTop = node.scrollHeight; });
+  const at = (await done.boundingBox())!;
+  expect(at.y + at.height).toBeLessThanOrEqual(844 - 12);
+  await look(page, "block-end");
 
   // Publish with a list, then look as a visitor.
   const publish = async () => {
