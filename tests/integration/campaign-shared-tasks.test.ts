@@ -26,7 +26,7 @@ it("moves campaign history once under a restricted owner, retaining project, mil
     const { rows } = await f.admin.query("select * from crm_tasks where campaign_id=$1 order by is_milestone", [campaign]);
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({ id: task, project_id: board, milestone_id: milestone, body: "History", version: 4,
-      status: "in_progress", board_position: 7, assignee_user_id: "actor", due_at: new Date("2027-01-05T00:00:00Z") });
+      status: "in_progress", board_position: 7, assignee_user_id: "actor", due_at: new Date("2027-01-05T23:59:00Z") }); // the day's last minute (0346); this ministry is on UTC
     expect(rows[1]).toMatchObject({ id: milestone, is_milestone: true, status: "done", completed_by: "actor" });
     expect((await f.admin.query("select id from campaign_tasks")).rows).toEqual([{ id: task }]);
     // Names are "<campaign> · <label>" from the app's labels, never the raw department key or an ID.
