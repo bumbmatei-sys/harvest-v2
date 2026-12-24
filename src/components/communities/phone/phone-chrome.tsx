@@ -17,7 +17,7 @@ import { EmailFrequencyDialog } from "@/components/communities/email-frequency-d
 import { ConfirmDialog } from "@/components/confirm-dialog";
 import { copyFetchedText, copyText } from "@/lib/copy-text";
 import { notify } from "@/lib/toast";
-import { resetScrollChrome, useScrollChrome } from "@/components/phone-nav/scroll-chrome";
+import { CommunityPhoneDock, type CommunityDockTab } from "./community-dock";
 import { cn } from "@/lib/utils";
 import { rememberCommunityReturn } from "@/components/communities/community-return";
 import { notificationHref, summaryKey, type NotificationPrefs, type NotificationView } from "@/lib/notifications";
@@ -82,23 +82,17 @@ export function PhoneHeader({ section }: { section: string | null }) {
 }
 
 export function PhoneBar({ section }: { section: string | null }) {
-  const t = useTranslations("CommunityPhone"), phone = useCommunityPhone(), pathname = usePathname();
-  // Scrolling down slides this bar away and scrolling up brings it back (founder, 12 Dec 2026; the shared phone scroll chrome, globals.css). A new page starts shown.
-  useScrollChrome();
-  React.useEffect(() => { resetScrollChrome(); }, [pathname]);
+  const phone = useCommunityPhone();
   if (!phone) return null;
   const own = `/communities/${phone.slug}`;
-  const tabs: { id: string; icon: IconName; href: string; match: string[]; dot: boolean }[] = [
-    { id: "home", icon: "home", href: `${phone.base}/home`, match: homePaths, dot: false },
-    ...(phone.chat ? [{ id: "chat", icon: "chat" as const, href: `${own}/chat`, match: ["chat"], dot: phone.chatBadge > 0 }] : []),
-    { id: "forum", icon: "forum", href: `${phone.base}/forum`, match: ["forum", "posts"], dot: false },
-    ...(phone.events ? [{ id: "events", icon: "calendar" as const, href: `${phone.base}/events`, match: ["events"], dot: false }] : []),
-    ...(phone.chat ? [{ id: "messages", icon: "mail" as const, href: `${own}/messages`, match: ["messages"], dot: phone.messagesBadge > 0 }] : []),
-  ];
-  return <nav data-community-phone-bar="" aria-label={t("barLabel")} className="cp cp-nav lg:hidden">
-    {tabs.map((tab) => { const active = tab.match.includes(section ?? ""); return <Link key={tab.id} href={tab.href} prefetch={false} aria-current={active ? "page" : undefined} data-community-tab={tab.id} className={cn("cp-btn", active && "cp-active")}>
-      <Ic name={tab.icon} />{t(`bar.${tab.id}` as "bar.home")}{tab.dot && !active && <><span className="cp-dot" aria-hidden="true" /><span className="sr-only">{t("unread")}</span></>}</Link>; })}
-  </nav>;
+  const tabs: CommunityDockTab[] = ([
+    { id: "home", href: `${phone.base}/home`, match: homePaths, unread: false },
+    ...(phone.chat ? [{ id: "chat" as const, href: `${own}/chat`, match: ["chat"], unread: phone.chatBadge > 0 }] : []),
+    { id: "forum", href: `${phone.base}/forum`, match: ["forum", "posts"], unread: false },
+    ...(phone.events ? [{ id: "events" as const, href: `${phone.base}/events`, match: ["events"], unread: false }] : []),
+    ...(phone.chat ? [{ id: "messages" as const, href: `${own}/messages`, match: ["messages"], unread: phone.messagesBadge > 0 }] : []),
+  ] satisfies (Omit<CommunityDockTab, "active"> & { match: string[] })[]).map(({ match, ...tab }) => ({ ...tab, active: match.includes(section ?? "") }));
+  return <CommunityPhoneDock tabs={tabs} />;
 }
 
 type SearchResult = { products: { id: string; title: string; href: string; icon: IconName }[]; channels: { id: string; name: string }[]; posts: { id: string; title: string }[]; events: { id: string; title: string }[]; members: { id: string; name: string }[] };

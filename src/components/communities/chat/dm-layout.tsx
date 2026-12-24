@@ -1,5 +1,6 @@
 /** Layout and behaviour modelled on bumbmatei-sys/chat-app (Shadcn UI Kit, premium, founder-supplied 19 Nov 2026): app/(auth)/chats/components/chats-view.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
+import { DockCreate } from "@/components/communities/phone/dock-create";
 
 import { useEffect, useRef, useState } from "react";
 import { ArrowLeft, MoreVertical, Plus, Users, Volume2, VolumeX } from "lucide-react";
@@ -11,7 +12,6 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useMediaQuery } from "@/hooks/use-media-query";
-import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { usePolling } from "@/hooks/use-polling";
 import { dmName, dmUnreadTotal, sortDmList, type DmConversation, type DmList as DmListData, type DmPerson } from "@/lib/dm-view";
 import type { DirectoryMember } from "@/server/community-forum";
@@ -161,15 +161,15 @@ export function DmLayout({ slug, me, initial, initialConversation, members, hidd
       </div>
       <div className={cn(chrome && "max-lg:hidden")}><ChatViewTabs slug={slug} current="messages" unreadMessages={unreadMessages} /></div>
       {support.available && <div className="max-lg:hidden"><MessagesSegments value={view} onChange={setView} supportUnread={support.unread} /></div>}
-      {canStart && <PhoneRoundButton dock label={t("newMessage")} onClick={() => compose()} data-dm-new="" data-scroll-chrome="bottom"
-        className={cn("fixed right-[calc(1rem+env(safe-area-inset-right))] bottom-[calc(5.25rem+env(safe-area-inset-bottom))] z-30 size-14 lg:hidden", "hidden")}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}
+      {/* Phones: beside the community's dock; not while a conversation fills the screen. */}
+      {canStart && !showMobilePane && view !== "support" && <DockCreate label={t("newMessage")} onClick={() => compose()} data-dm-new=""><Plus aria-hidden="true" /></DockCreate>}
       {error && !conversation && <Alert role="alert" variant="destructive" className="mx-4 mb-2 w-auto"><AlertDescription>{error}</AlertDescription></Alert>}
       {view === "support" && support.available ? <>
         {/* Phones: Support is a row of the Messages list (founder mockup); hosts reach their inbox from it and return with this row. */}
         <button type="button" className="cp cp-btn cp-link lg:hidden" style={{ justifyContent: "flex-start", padding: "0 16px" }} onClick={() => setView("chats")}>{tPhone("backToMessages")}</button>
         <SupportList support={support} current={supportId} people={directory} me={me} onSelect={selectSupport} /></>
         : <>
-          <PhoneDmList chats={sorted} current={conversation?.id} blockedIds={blockedIds} onSelect={select} onNew={canStart ? () => compose() : undefined}
+          <PhoneDmList chats={sorted} current={conversation?.id} blockedIds={blockedIds} onSelect={select}
             support={support.available ? { title: tPhone("support"), line: support.host ? tPhone("supportHost", { count: support.unread }) : support.mine ? tSupport(support.mine.status === "closed" ? "closedShort" : "withHosts") : tSupport("memberEmpty"), unread: support.unread, openLabel: tSupport("open"),
               onOpen: () => { setView("support"); if (!support.host && support.mine) selectSupport(support.mine); } } : undefined}>{peopleList}</PhoneDmList>
           <div className="flex min-h-0 flex-1 flex-col max-lg:hidden">{sorted.length ? <DmList chats={sorted} current={conversation?.id} blockedIds={blockedIds} onSelect={select} actions={{ onMute: mute, onHide: item => void hide(item) }} />
