@@ -1,4 +1,5 @@
 "use client";
+import { cn } from "@/lib/utils";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -39,13 +40,15 @@ export function JoinFormFields({ questions, answers, onAnswers, rules, rulesOk, 
  * Join (open), apply (approval on) or accept an invitation (by link token or, from the account page, by invite id).
  * Order: the owner's questions, then the rules (if any), then the 18+ confirmation (PRD launch policy).
  */
-export function JoinDialog({ slug, name, rules, rulesVersion, questions, questionsVersion, apply = false, invite, inviteId, qr, signedIn, signInHref, action: kind, memberHref }: {
+export function JoinDialog({ slug, name, rules, rulesVersion, questions, questionsVersion, apply = false, invite, inviteId, qr, signedIn, signInHref, action: kind, memberHref, short, triggerClassName }: {
   slug: string; name: string; rules: string[]; rulesVersion: number; questions: Question[]; questionsVersion: number; apply?: boolean;
   invite?: string; inviteId?: string;
   /** C20: the QR page code the visitor came from; the server only adds one to that page's join count. */
   qr?: string; signedIn: boolean; signInHref: string; action?: "join" | "accept" | "apply";
   /** Where a new member lands; the community's own forum unless the ministry app opened it (its in-shell forum). */
   memberHref?: string;
+  /** A shorter word on the button that opens it (its name stays the full action), and its look in a row. */
+  short?: string; triggerClassName?: string;
 }) {
   const t = useTranslations("JoinDialog"), request = useCrmRequest(), router = useRouter();
   const [open, setOpen] = useState(false), [rulesOk, setRulesOk] = useState(false), [adult, setAdult] = useState(false), [answers, setAnswers] = useState<Answers>({});
@@ -69,7 +72,7 @@ export function JoinDialog({ slug, name, rules, rulesVersion, questions, questio
     if ([sharedMessage("Errors.communityRulesChanged"), sharedMessage("Errors.communityQuestionsChanged")].includes(result.error)) { setRulesOk(false); router.refresh(); }
   }
   return <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next) setError(""); }}>
-    <DialogTrigger asChild><Button className="min-h-11 w-full">{opener}</Button></DialogTrigger>
+    <DialogTrigger asChild><Button data-round={short ? "" : undefined} className={cn("min-h-11 w-full", triggerClassName)} aria-label={short ? action : undefined}>{short ?? opener}</Button></DialogTrigger>
     <DialogContent className="max-h-[90dvh] overflow-y-auto">
       <DialogHeader><DialogTitle>{t("title", { name })}</DialogTitle></DialogHeader>
       {applied

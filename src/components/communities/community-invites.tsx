@@ -13,8 +13,8 @@ import { StatusBadge } from "@/components/status-badge";
 import { defineStatusTones } from "@/lib/status-tone";
 import { useCrmRequest } from "@/components/crm/request";
 
-const inviteTone = defineStatusTones({ pending: "pending", redeemed: "success", revoked: "neutral", expired: "warning" });
-export type CommunityInvite = { id: string; emailHint: string; expiresAt: string | Date; status: "pending" | "redeemed" | "revoked" | "expired" };
+const inviteTone = defineStatusTones({ pending: "pending", redeemed: "success", declined: "neutral", revoked: "neutral", expired: "warning" });
+export type CommunityInvite = { id: string; emailHint: string; expiresAt: string | Date; status: "pending" | "redeemed" | "declined" | "revoked" | "expired" };
 
 /** C08: personal invitation links. Harvest shows the link once; the owner copies and sends it. */
 export function CommunityInvites({ endpoint, initial, roster }: { endpoint: string; initial: CommunityInvite[]; /** The list the "Invite people" row heads. */ roster: (invite: React.ReactNode) => React.ReactNode }) {

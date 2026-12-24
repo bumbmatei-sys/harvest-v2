@@ -4115,7 +4115,13 @@
       "community": "Community",
       "privateCommunity": "Private community",
       "unlisted": "Unlisted"
-    }
+    },
+    "applyAgain": "Apply again",
+    "removeDeclined": "Remove",
+    "removeNamed": "Remove {name} from your list",
+    "decline": "Decline",
+    "declineNamed": "Decline the invitation to {name}",
+    "accept": "Accept"
   },
   "CommunityInvites": {
     "invite": "Invite people",
@@ -4137,7 +4143,8 @@
       "pending": "Pending",
       "redeemed": "Accepted",
       "revoked": "Revoked",
-      "expired": "Expired"
+      "expired": "Expired",
+      "declined": "Declined"
     }
   },
   "Questions": {
@@ -4825,9 +4832,6 @@
     "sharedLinks": "Shared links",
     "noLinks": "No links yet",
     "linksLoadedOnly": "Covers the messages loaded so far.",
-    "sharedMedia": "Shared media",
-    "documents": "Documents",
-    "filesSoon": "Photos and files are coming soon",
     "deleteChannel": "Delete channel",
     "archiveChannelDescription": "{name}: members won’t see it. You can restore it from the community editor.",
     "deleteChannelDescription": "{name}: a channel with messages is archived instead. An empty channel is removed.",
@@ -5060,7 +5064,26 @@
       "approved": "Approved",
       "declined": "Declined"
     },
-    "formerMember": "Former member"
+    "formerMember": "Former member",
+    "dm": {
+      "title": "Private message",
+      "reviewFrom": "Review private message reported by {name}",
+      "close": "Close",
+      "loading": "Loading",
+      "messages": "Messages",
+      "reportedIt": "Reported it, {reason, select, spam {spam} harassment {harassment} inappropriate {inappropriate} other {another reason}}",
+      "choose": "What to do",
+      "warn": "Warn {name}",
+      "ban": "Remove from the community",
+      "messageTo": "Message to {name}",
+      "keep": "Nothing wrong here",
+      "mute": "Mute",
+      "muteFor": "Mute for",
+      "days": "{count, plural, one {# day} other {# days}}"
+    },
+    "reportedWhen": "{reason}, reported {when}",
+    "openCount": "Open, {count}",
+    "done": "Done"
   },
   "CommunityUnsubscribe": {
     "metaTitle": "Community email",
@@ -5347,7 +5370,8 @@
         "message": "Chat"
       },
       "appealStates": "Appeal state",
-      "resolved": "Resolved"
+      "resolved": "Resolved",
+      "reportStates": "Show reports"
     }
   },
   "EventBuilder": {
@@ -5401,7 +5425,13 @@
     "unsaved": "Not saved yet",
     "published": "Published",
     "retry": "Try again",
-    "copyFailed": "Could not copy the link."
+    "copyFailed": "Could not copy the link.",
+    "showIn": "Show in communities",
+    "noCommunity": "Not in a community",
+    "newCommunity": "New community",
+    "communityName": "Community name",
+    "createCommunity": "Create community",
+    "members_count": "{count, plural, one {# member} other {# members}}"
   },
   "PublicEvent": {
     "free": "Free",
@@ -17872,7 +17902,9 @@
       "calendarSync": "Calendar sync",
       "activity": "Activity",
       "activityUnread": "{count, plural, one {# new} other {# new}}",
-      "profile": "Member profile"
+      "profile": "Member profile",
+      "moderation": "Moderation",
+      "toReview": "{count} to review"
     },
     "notifyOn": "Announcements and replies",
     "notifyOff": "Off",
@@ -18076,7 +18108,8 @@
       "noneFound": "Try another name.",
       "none": "Start one with the New button."
     },
-    "manageCommunity": "Manage community"
+    "manageCommunity": "Manage community",
+    "menuToReview": "Menu, something to review"
   },
   "PublicMinistry": {
     "linkCopied": "Link copied",
