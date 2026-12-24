@@ -145,18 +145,19 @@ function MinistryServing({ ministry, heading, busy, change, reload }: { ministry
         <ItemContent className="min-w-0 gap-0.5">
           <ItemTitle className="block w-full truncate">{shift.title}</ItemTitle>
           <ItemDescription className="text-xs tabular-nums">{t("shiftLine", { when: when(shift.startsAt, shift.endsAt, ministry.timeZone), team: shift.team })}</ItemDescription>
-          {shift.declineRequested && <Badge variant="outline" className="w-fit">{t("asked")}</Badge>}
-          {shift.serviceId && (shift.timeChanged || shift.newDate) && !shift.declineRequested && <Badge variant="secondary" className="w-fit" data-serving-time-changed="">{t(shift.newDate ? "newDate" : "timeChanged")}</Badge>}
-          {shift.serviceId && shift.confirmed && <Badge variant="secondary" className="w-fit">{t("coming")}</Badge>}
+          {shift.cancelled && <><Badge variant="destructive" className="w-fit">{t("cancelled")}</Badge>{shift.cancelMessage && <p className="text-xs break-words">{shift.cancelMessage}</p>}</>}
+          {!shift.cancelled && shift.declineRequested && <Badge variant="outline" className="w-fit">{t("asked")}</Badge>}
+          {!shift.cancelled && shift.serviceId && (shift.timeChanged || shift.newDate) && !shift.declineRequested && <Badge variant="secondary" className="w-fit" data-serving-time-changed="">{t(shift.newDate ? "newDate" : "timeChanged")}</Badge>}
+          {!shift.cancelled && shift.serviceId && shift.confirmed && <Badge variant="secondary" className="w-fit">{t("coming")}</Badge>}
         </ItemContent>
-        <ItemActions className="shrink-0">
+        {!shift.cancelled && <ItemActions className="shrink-0">
           <Button variant="outline" size="sm" className="max-lg:min-h-11" disabled={busy}
             onClick={() => void change("PUT", { action: shift.declineRequested ? "withdraw" : "decline", ministryId, slotId: shift.slotId }, t("saved"))}>
             {shift.declineRequested ? t("withdraw") : t("cannot")}
           </Button>
-        </ItemActions>
+        </ItemActions>}
       </Item>
-      {shift.serviceId && <div className="flex flex-wrap gap-2 px-4 pb-3">
+      {!shift.cancelled && shift.serviceId && <div className="flex flex-wrap gap-2 px-4 pb-3">
         {!shift.confirmed && Date.parse(shift.startsAt) > opened && <Button size="sm" className="max-lg:min-h-11" disabled={busy} onClick={() => void change("PUT", { action: "confirm", ministryId, slotId: shift.slotId, startsAt: shift.startsAt }, t("saved"))}>{t("beThere")}</Button>}
         <ServiceOrder ministryId={ministryId} serviceId={shift.serviceId} onAnswered={reload} />
       </div>}

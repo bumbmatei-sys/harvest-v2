@@ -238,7 +238,7 @@ export type ServingShift = { slotId: string; title: string; startsAt: string; en
 export type ServingMine = {
   invitations: { id: string; ministryId: string; ministryName: string; timeZone: string; team: string; invitedBy: string; expiresAt: string; shifts: ServingShift[] }[];
   ministries: { ministryId: string; ministryName: string; timeZone: string; member: boolean; teams: { roleId: string; name: string }[];
-    shifts: (ServingShift & { assignmentId: string; roleId: string; team: string; declineRequested: boolean; confirmed: boolean; timeChanged: boolean; newDate: boolean; serviceId: string | null })[]; unavailable: string[] }[];
+    shifts: (ServingShift & { assignmentId: string; roleId: string; team: string; declineRequested: boolean; confirmed: boolean; timeChanged: boolean; newDate: boolean; serviceId: string | null; cancelled: boolean; cancelMessage: string | null })[]; unavailable: string[] }[];
 };
 
 /** The signed-in person's own serving in every ministry, and the invitations waiting for their verified address. */
