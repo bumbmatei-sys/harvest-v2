@@ -14,8 +14,8 @@ export function NamesQuestion({ open, onOpenChange, confirm, notYet, onConfirm }
   async function yes() { setBusy(true); try { await onConfirm(); onOpenChange(false); } finally { setBusy(false); } }
   return <PhoneDrawer fit open={open} onOpenChange={onOpenChange} title={<span className="block whitespace-normal">{t("question")}</span>} busy={busy} data-names-question="">
     <div role="group" aria-label={t("question")} className="grid gap-2 px-4 pt-1 pb-[max(1.5rem,env(safe-area-inset-bottom))]" data-density="comfortable">
-      <Button type="button" className="h-12 w-full bg-foreground text-background hover:bg-foreground/90" disabled={busy} onClick={() => void yes()}>{confirm}</Button>
-      <Button type="button" variant="secondary" className="h-12 w-full" disabled={busy} onClick={() => onOpenChange(false)}>{notYet}</Button>
+      <Button type="button" className="h-12 w-full rounded-full bg-foreground text-background hover:bg-foreground/90" disabled={busy} onClick={() => void yes()}>{confirm}</Button>
+      <Button type="button" variant="secondary" className="h-12 w-full rounded-full" disabled={busy} onClick={() => onOpenChange(false)}>{notYet}</Button>
     </div>
   </PhoneDrawer>;
 }

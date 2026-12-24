@@ -120,3 +120,16 @@ it("keeps an open case workable after its project is archived (WF-01)", async ()
     expect((await ctx.caseRow(c.caseId))?.state).toBe("assigned");
   } finally { await setCampaignArchived(db(), "d-owner", ctx.tenantA, campaign, { archived: false }); }
 });
+
+it("lets the newest consent decide: a fresh grant after a withdrawal allows questions again", async () => {
+  const c = await claimed("offer-person-6"), group = await community("Returning Fellowship");
+  const ask = (caseId: string) => askFollowUpOffer(db(), "d-owner", ctx.tenantA, caseId, { kind: "community", targetId: group });
+  const made = await ask(c.caseId);
+  await ctx.withdrawCrm(c.contactId);
+  expect(await status(ask(c.caseId))).toBe(409);
+  // A new verified response of the same account, with its own consent, given after the withdrawal.
+  const fresh = await claimed("offer-person-6");
+  const again = await ask(fresh.caseId);
+  expect(again.id).toBe(made.id);
+  expect(await myMinistryQuestions(db(), "offer-person-6")).toHaveLength(1);
+});

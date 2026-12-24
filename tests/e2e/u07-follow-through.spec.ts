@@ -133,13 +133,17 @@ for (const scheme of ["light", "dark"] as const) {
     await expect(person.getByText("You're all caught up")).toHaveCount(0);
     const answered = () => person.waitForResponse((response) => response.url().endsWith("/api/account/ministry-questions"));
     await questions.getByRole("listitem").filter({ hasText: "Young Adults" }).getByRole("button", { name: "No", exact: true }).click();
-    await expect(questions).not.toContainText("Young Adults");
+    await expect(questions).toContainText("Answered no");
     // Taken back in time, nothing was said.
     await person.getByRole("button", { name: "Undo" }).click();
     await expect(questions).toContainText("Young Adults");
+    // Left during the wait, the No is sent at once and stays said.
     const sent = answered();
     await questions.getByRole("listitem").filter({ hasText: "Young Adults" }).getByRole("button", { name: "No", exact: true }).click();
+    await expect(questions).toContainText("Answered no");
+    await person.evaluate(() => window.dispatchEvent(new Event("pagehide")));
     expect((await sent).ok()).toBe(true);
+    await expect(questions).not.toContainText("Young Adults");
     await questions.getByRole("button", { name: "Yes", exact: true }).click();
     await expect(person).toHaveURL(/\/communities\/morning-fellowship-/);
 

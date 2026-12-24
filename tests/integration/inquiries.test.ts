@@ -11,6 +11,7 @@ import { saveMinisterProfile } from "../../src/server/minister-profile";
 import { staffVerifyChurch } from "../../src/server/platform/church-directory";
 import { withUser } from "../../src/server/tenancy";
 import { createWorkspace, putMember } from "../../src/server/workspaces";
+import { changeMemberAccess } from "../../src/server/access";
 import { testDatabase } from "../database";
 import { inviteToServe, listServingInvitations, respondToServing, servingMine } from "../../src/server/serving";
 import { changeVolunteerRoster } from "../../src/server/volunteer-roster";
@@ -88,6 +89,10 @@ it("invites a minister who accepted onto a team by account, and only an invitati
   const list = await listServingInvitations(f.db, pastor, church, team);
   expect(list).toEqual([expect.objectContaining({ state: "pending", name: "Listed Person" })]);
   expect(JSON.stringify(list)).not.toContain("example.invalid");
+  // Someone who runs the teams without being an owner or admin sees the same name.
+  await changeMemberAccess(f.db, pastor, church, { userId: member, role: "collaborator", grants: { volunteers: "manage" } });
+  expect(await listServingInvitations(f.db, member, church, team)).toEqual([expect.objectContaining({ name: "Listed Person" })]);
+  await changeMemberAccess(f.db, pastor, church, { userId: member, role: "member", grants: {} });
   expect((await servingMine(f.db, listed)).invitations).toEqual([expect.objectContaining({ id, team: "Teaching team" })]);
   expect((await f.admin.query("select count(*)::int as n from volunteers where tenant_id = $1", [church])).rows[0].n).toBe(0);
   await respondToServing(f.db, listed, { id, action: "accept", adult: true });
