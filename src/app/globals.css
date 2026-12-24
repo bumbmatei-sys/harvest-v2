@@ -6,9 +6,6 @@
 /* Declare both schemes so browsers with forced or automatic dark mode (Chromium "auto dark", Brave night mode) leave Harvest's own light and dark themes alone instead of inverting the light theme. */
 :root { color-scheme: light; }
 :root.dark { color-scheme: dark; }
-/* Initials circles and the chips that match them: the four drawn pairs (#972). */
-:root { --initials-blue-bg: #e6effc; --initials-blue: #1159bd; --initials-green-bg: #e3efe6; --initials-green: #24613f; --initials-orange-bg: #f7e8dc; --initials-orange: #8a4b1c; --initials-violet-bg: #eee6f7; --initials-violet: #5d3a91; }
-:root.dark { --initials-blue-bg: #1c3354; --initials-blue: #a9ccff; --initials-green-bg: #1d3a2a; --initials-green: #a6dcbd; --initials-orange-bg: #43301f; --initials-orange: #f0c69f; --initials-violet-bg: #35284a; --initials-violet: #d5bff2; }
 /* The phone chrome of the founder's People reference (docs/design/mobile-unified-workspace/people-reference.html): its light values exactly and the dark mirror are --hv-* tokens in theme-registry.ts (phoneChrome). */
 /* Section list pages on a phone with the phone menu on (AppShell sets data-phone-shell="list" below lg): the prototype's list layout. */
 @custom-variant phone-list { @media (width < 64rem) { [data-phone-shell="list"] & { @slot; } } }

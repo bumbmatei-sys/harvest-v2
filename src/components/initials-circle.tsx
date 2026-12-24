@@ -3,7 +3,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { nameInitials, seriesIndex } from "@/lib/personal-home";
 import { cn } from "@/lib/utils";
 
-/** Fill and text of the four pairs (tokens in globals.css), for chips and icon circles that match the initials. */
+/** Fill and text of the four pairs (tokens in theme-registry.ts), for chips and icon circles that match the initials. */
 export const initialsTones = {
   blue: "bg-[var(--initials-blue-bg)] text-[var(--initials-blue)]",
   green: "bg-[var(--initials-green-bg)] text-[var(--initials-green)]",
