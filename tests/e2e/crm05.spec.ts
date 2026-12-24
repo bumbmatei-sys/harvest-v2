@@ -174,7 +174,7 @@ test("CRM-05: follow-up task from a deal, my tasks, completion, notes and the un
   expect((await api(page, "put", `${apiRoot}/members`, { email: otherEmail, role: "viewer" })).status).toBe(200);
   expect((await api(page, "put", `${apiRoot}/members`, { email: otherEmail, role: "collaborator", grants: { crm: "view", tasks: "view" } })).status).toBe(200);
   await other.goto(`${root}/crm/tasks?assignee=any&status=all`);
-  await expect(other.getByText("You have view-only access. Ask a ministry owner, admin or member to add or complete tasks.")).toBeVisible();
+  await expect(other.getByText("You have view-only access. Ask a ministry owner, admin or member to add or complete tasks.").filter({ visible: true })).toBeVisible();
   await expect(other.getByRole("button", { name: "Add task" })).toHaveCount(0);
   await expect(other.getByRole("checkbox").first()).toBeDisabled();
   await capture(other, "tasks-viewer-light");
