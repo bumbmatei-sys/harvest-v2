@@ -10,6 +10,8 @@ import { AccountProfileForm } from "@/components/account-profile-form";
 import { AccountPhoneHeader } from "@/components/account/account-phone-header";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { YourData } from "@/components/your-data";
+import { ShownAsAuthor } from "@/components/account/shown-as-author";
+import { listMyAuthorChoices } from "@/server/authors";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { memberInitials } from "@/lib/community-members";
@@ -28,6 +30,8 @@ export const metadata = { robots: { index: false, follow: false }, referrer: "no
  */
 export default async function PersonalProfile() {
   const session = await pageSession("personal"), profile = await getAccountProfile(getDb(), session.user.id), t = await getTranslations("Invitations");
+  // One failing read must not take the profile page down: the list says so and offers another try.
+  const authorChoices = await listMyAuthorChoices(getDb(), session.user.id).catch(() => null);
   const screens = await getTranslations("AccountScreens"), nav = await getTranslations("ComponentsAppShell");
   const ministries = await Promise.all((await listWorkspaces(getDb(), session.user.id)).map(async (ministry) =>
     ({ tenantId: ministry.tenantId, name: ministry.name, logoUrl: await ministryLogo(getDb(), session.user.id, ministry.tenantId).catch(() => null) })));
@@ -53,6 +57,7 @@ export default async function PersonalProfile() {
           <span className="flex min-w-0 items-center gap-3"><MinistryMark logoUrl={ministry.logoUrl} /><span className="truncate">{ministry.name}</span></span><ChevronRight aria-hidden="true" className="rtl:rotate-180" /></Link></Button>)}
       </section>}
       <div className="max-w-xl"><AccountProfileForm mode="profile" initial={{ name: profile.name, locale: profile.locale, cityRegion: profile.cityRegion }} /></div>
+      <ShownAsAuthor initial={authorChoices} />
       {ministerDirectoryEnabled() && <Button asChild variant="outline" className="min-h-11 w-full max-w-xl justify-between">
         <Link href="/account/minister">{(await getTranslations("MinisterProfile"))("title")}<ChevronRight aria-hidden="true" className="rtl:rotate-180" /></Link></Button>}
       <div className="max-w-xl max-lg:hidden"><YourData /></div>

@@ -199,8 +199,8 @@ test("CRM-04: pipelines, deals, board moves, list, deal detail, related deals, s
   await expect(page.getByRole("table", { name: "Stages of Pipeline" }).getByRole("row").nth(3)).toContainText("Proposal");
   // A stage that still has deals cannot be archived.
   await page.getByRole("table", { name: "Stages of Pipeline" }).getByRole("button", { name: "Actions for Qualified" }).click();
-  await page.getByRole("menuitem", { name: "Archive stage" }).click();
-  await expect(page.getByText("Move the journey cards out of this stage before archiving it.")).toBeVisible();
+  await page.getByRole("menuitem", { name: "Remove stage" }).click();
+  await expect(page.getByText("Move the journey cards out of this stage before removing it.")).toBeVisible();
   await both(page, "pipeline-settings");
   await page.goto(`${root}/crm/pipelines`);
   await expect(page.getByRole("region", { name: "Journey cards board" }).getByRole("heading")).toHaveText(["New", "Contacted", "Proposal", "Qualified", "Completed", "Stopped"]);
@@ -213,6 +213,7 @@ test("CRM-04: pipelines, deals, board moves, list, deal detail, related deals, s
     await page.context().addCookies([{ name: "sidebar_state", value: "true", url: origin }]);
     await page.goto(`${root}/crm/pipelines`);
     await expect(page.getByRole("region", { name: "Journey cards board" })).toBeVisible();
+    if (viewport.width < 1024) await expect(page.locator("[data-phone-destination]")).toHaveText("Pipelines");
     if (viewport.width >= 1024) await expect(page.locator('[data-slot="sidebar"][data-state="expanded"]')).toBeVisible();
     expect((await expectBoardShell(page)).boardScrolls).toBe(true);
     await capture(page, `board-${viewport.width}-light`);
@@ -231,7 +232,18 @@ test("CRM-04: pipelines, deals, board moves, list, deal detail, related deals, s
     await expect(page.getByRole("table", { name: "Journey cards" })).toBeVisible();
     await expectFullWidthShell(page);
     await page.goto(`${root}/crm/settings/pipelines`);
-    await expect(page.getByRole("table", { name: "Stages of Pipeline" })).toBeVisible();
+    // Below 1024px the stages are a list of rows with whole names; from there on a table.
+    if (viewport.width >= 1024) await expect(page.getByRole("table", { name: "Stages of Pipeline" })).toBeVisible();
+    else {
+      await expect(page.locator("[data-phone-title]").filter({ visible: true })).toHaveText("Stages");
+      const stages = page.getByRole("list", { name: "Stages of Pipeline" });
+      await expect(stages.getByRole("button", { name: "Drag Qualified" })).toBeVisible();
+      await expect(stages.getByRole("button", { name: "Add stage" })).toBeVisible();
+      await stages.getByRole("button", { name: "Actions for Qualified" }).click();
+      for (const name of ["Rename", "Move up", "Move down", "Remove"]) await expect(page.getByRole("menuitem", { name })).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("menu")).toHaveCount(0);
+    }
     await expectFullWidthShell(page);
     await page.goto(`${root}/crm/deals/${dealId}`);
     await expect(page.getByRole("heading", { name: "Synthetic roof appeal" })).toBeVisible();
@@ -257,7 +269,7 @@ test("CRM-04: pipelines, deals, board moves, list, deal detail, related deals, s
   // Viewer in A: reads the board, cannot create, move or change settings.
   expect((await api(page, "put", `${apiRoot}/members`, { email: otherEmail, role: "viewer" })).status).toBe(200);
   await other.goto(`${root}/crm/pipelines`);
-  await expect(other.getByText("You have view-only access. Ask a ministry owner, admin or member to add or move journey cards.")).toBeVisible();
+  await expect(other.getByText("You have view-only access. Ask a ministry owner, admin or member to add or move journey cards.").filter({ visible: true })).toBeVisible();
   await expect(other.getByRole("button", { name: "Add journey card" })).toHaveCount(0);
   await expect(other.locator("[data-deal-card]")).toHaveCount(3);
   await capture(other, "board-viewer-light");

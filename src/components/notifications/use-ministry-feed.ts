@@ -3,13 +3,14 @@ import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import { noticeReuseMs } from "@/hooks/use-task-notifications";
 import { useRequest } from "@/hooks/use-request";
+import { noticeFeeds } from "@/lib/notice-cache";
 import type { FeedItem } from "@/lib/notification-feed";
 
 type Feed = { items: FeedItem[] | null; unread: number; error: string };
 type Store = { feed: Feed; at: number; reading: number; changes: number; listeners: Set<() => void> };
 const empty: Feed = { items: null, unread: 0, error: "" };
 // One list per ministry for the phone bell and the desktop bell, which are both mounted (one hidden by width).
-const stores = new Map<string, Store>();
+const stores = noticeFeeds as Map<string, Store>;
 function storeFor(endpoint: string) {
   let store = stores.get(endpoint);
   if (!store) stores.set(endpoint, store = { feed: empty, at: 0, reading: 0, changes: 0, listeners: new Set() });

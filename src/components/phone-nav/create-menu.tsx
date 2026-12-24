@@ -1,5 +1,6 @@
 /** Derived from Shadcn UI Kit item sheet6 (free), registry retrieved 2026-12-01, approved 2026-12-01 (Harvest Mobile M1). Pills: button-group15 outline round button (free, approved 2026-12-01); search: tables12 search InputGroup (premium, approved 2026-11-27); empty state: empty-state15 (premium, approved 2026-11-16). Local changes: docs/ui-sources.md. */
 "use client";
+import { EarlyTap } from "@/components/early-tap";
 import { navigationBlocked } from "@/hooks/use-unsaved-changes-guard";
 import * as React from "react";
 import Link from "next/link";
@@ -103,7 +104,7 @@ export function PhoneCreateMenu({ groups, trigger, side = "bottom", suggested, m
     </PhoneSheetContent>
   </PhoneSheet>
   <Sheet open={open && !phoneSheet} onOpenChange={close}>
-    <SheetTrigger asChild>{phoneOpener}</SheetTrigger>
+    <EarlyTap><SheetTrigger asChild>{phoneOpener}</SheetTrigger></EarlyTap>
     {/* Focus lands on the sheet, not the search field, so the phone keyboard does not cover the list when it opens. */}
     <SheetContent side={side} aria-describedby={undefined} data-phone-create-menu className={side === "left" ? "overflow-y-auto" : undefined} onOpenAutoFocus={(event) => { event.preventDefault(); (event.currentTarget as HTMLElement | null)?.focus(); }}>
       <SheetHeader className="pb-0"><SheetTitle>{t("phoneCreate")}</SheetTitle></SheetHeader>

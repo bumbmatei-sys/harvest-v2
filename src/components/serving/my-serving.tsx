@@ -5,6 +5,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { CalendarCheck, Ellipsis, HandHeart, LogOut, UsersRound, X } from "lucide-react";
 import { ServingIcon } from "@/lib/phone-icons";
 import { useRequest } from "@/hooks/use-request";
+import { ServiceOrder } from "@/components/serving/service-order";
 import { notify } from "@/lib/toast";
 import type { ServingMine } from "@/server/serving";
 import { EmptyState } from "@/components/empty-state";
@@ -77,7 +78,7 @@ export function MyServing({ ministryId, invitationsOnly = false, withOutside = f
   return <div className="space-y-6" data-my-serving="">
     {homeOffer}
     {invitations.map((invitation) => <InvitationCard key={invitation.id} invitation={invitation} busy={busy} change={change} answered={answered} />)}
-    {ministries.map((ministry) => <MinistryServing key={ministry.ministryId} ministry={ministry} heading={!ministryId} busy={busy} change={change} />)}
+    {ministries.map((ministry) => <MinistryServing key={ministry.ministryId} ministry={ministry} heading={!ministryId} busy={busy} change={change} reload={() => setVersion((current) => current + 1)} />)}
   </div>;
 }
 
@@ -129,9 +130,11 @@ function InvitationCard({ invitation, busy, change, answered }: { invitation: In
   </Card>;
 }
 
-function MinistryServing({ ministry, heading, busy, change }: { ministry: Ministry; heading: boolean; busy: boolean; change: Change }) {
+function MinistryServing({ ministry, heading, busy, change, reload }: { ministry: Ministry; heading: boolean; busy: boolean; change: Change; reload: () => void }) {
   const t = useTranslations("ServingInvites"), format = useFormatter(), when = useShiftTime();
   const [leaving, setLeaving] = useState<Ministry["teams"][number] | null>(null), [date, setDate] = useState("");
+  // A shift that has started takes no "I'll be there" any more.
+  const [opened] = useState(() => Date.now());
   const today = new Intl.DateTimeFormat("fr-CA", { dateStyle: "short" }).format(new Date());
   const ministryId = ministry.ministryId;
   return <section aria-label={ministry.ministryName} className="space-y-4" data-serving-ministry={ministry.ministryName}>
@@ -143,6 +146,8 @@ function MinistryServing({ ministry, heading, busy, change }: { ministry: Minist
           <ItemTitle className="block w-full truncate">{shift.title}</ItemTitle>
           <ItemDescription className="text-xs tabular-nums">{t("shiftLine", { when: when(shift.startsAt, shift.endsAt, ministry.timeZone), team: shift.team })}</ItemDescription>
           {shift.declineRequested && <Badge variant="outline" className="w-fit">{t("asked")}</Badge>}
+          {shift.serviceId && (shift.timeChanged || shift.newDate) && !shift.declineRequested && <Badge variant="secondary" className="w-fit" data-serving-time-changed="">{t(shift.newDate ? "newDate" : "timeChanged")}</Badge>}
+          {shift.serviceId && shift.confirmed && <Badge variant="secondary" className="w-fit">{t("coming")}</Badge>}
         </ItemContent>
         <ItemActions className="shrink-0">
           <Button variant="outline" size="sm" className="max-lg:min-h-11" disabled={busy}
@@ -151,6 +156,10 @@ function MinistryServing({ ministry, heading, busy, change }: { ministry: Minist
           </Button>
         </ItemActions>
       </Item>
+      {shift.serviceId && <div className="flex flex-wrap gap-2 px-4 pb-3">
+        {!shift.confirmed && Date.parse(shift.startsAt) > opened && <Button size="sm" className="max-lg:min-h-11" disabled={busy} onClick={() => void change("PUT", { action: "confirm", ministryId, slotId: shift.slotId, startsAt: shift.startsAt }, t("saved"))}>{t("beThere")}</Button>}
+        <ServiceOrder ministryId={ministryId} serviceId={shift.serviceId} onAnswered={reload} />
+      </div>}
     </li>)}</ul></Card>}
 
     {ministry.teams.length > 0 && <div className="space-y-2">
@@ -173,7 +182,7 @@ function MinistryServing({ ministry, heading, busy, change }: { ministry: Minist
       <h3 className="text-sm font-semibold">{t("away")}</h3>
       <form className="flex items-center gap-2" onSubmit={(event) => { event.preventDefault(); if (date) void change("PUT", { action: "away", ministryId, date }, t("saved")).then((ok) => { if (ok) setDate(""); }); }}>
         <Input type="date" aria-label={t("awayDate")} min={today} value={date} onChange={(event) => setDate(event.target.value)} className="min-h-11 flex-1 lg:min-h-9 lg:max-w-48" />
-        <Button type="submit" variant="outline" className="min-h-11 lg:min-h-9" disabled={!date || busy}>{t("addDate")}</Button>
+        <Button type="submit" variant="link" className="min-h-11 lg:min-h-9" disabled={!date || busy}>{t("addDate")}</Button>
       </form>
       {ministry.unavailable.length > 0 && <ul className="flex flex-wrap gap-2">{ministry.unavailable.map((day) => {
         const label = format.dateTime(new Date(`${day}T12:00:00Z`), { day: "numeric", month: "short", timeZone: "UTC" });

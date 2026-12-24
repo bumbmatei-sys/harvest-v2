@@ -6,14 +6,14 @@ export type EventStep = typeof eventSteps[number];
 /** Reminder lead times offered in the form, in minutes; any other stored value is added as its own option. */
 export const reminderPresets = [15, 60, 1440, 2880, 10080] as const;
 
-export type EventFields = { title: string; description: string; timeZone: string; startsAt: string; endsAt: string; capacity: string; reminder: string; joinUrl: string; repeat: SeriesFrequency | ""; until: string };
+export type EventFields = { title: string; description: string; timeZone: string; startsAt: string; endsAt: string; capacity: string; reminder: string; joinUrl: string; location: string; repeat: SeriesFrequency | ""; until: string };
 export const emptyFields = (timeZone: string, now: Date): EventFields => {
   const start = new Date(Math.ceil((now.getTime() + 3_600_000) / 3_600_000) * 3_600_000);
-  return { title: "", description: "", timeZone, startsAt: toLocalInput(start.toISOString(), timeZone), endsAt: toLocalInput(new Date(start.getTime() + 3_600_000).toISOString(), timeZone), capacity: "", reminder: "", joinUrl: "", repeat: "", until: "" };
+  return { title: "", description: "", timeZone, startsAt: toLocalInput(start.toISOString(), timeZone), endsAt: toLocalInput(new Date(start.getTime() + 3_600_000).toISOString(), timeZone), capacity: "", reminder: "", joinUrl: "", location: "", repeat: "", until: "" };
 };
 export const fieldsOf = (event: EventItem, joinUrl: string): EventFields => ({ title: event.title, description: event.description, timeZone: event.timeZone,
   startsAt: toLocalInput(event.startsAt, event.timeZone), endsAt: toLocalInput(event.endsAt, event.timeZone),
-  capacity: event.capacity === null ? "" : String(event.capacity), reminder: event.reminderMinutes === null ? "" : String(event.reminderMinutes), joinUrl,
+  capacity: event.capacity === null ? "" : String(event.capacity), reminder: event.reminderMinutes === null ? "" : String(event.reminderMinutes), joinUrl, location: event.location ?? "",
   repeat: event.series?.frequency ?? "", until: event.series?.until ?? "" });
 
 /**

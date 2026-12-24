@@ -41,6 +41,10 @@ import { ContactFields, ContactNotes } from "@/components/crm/contact-fields";
 import { StaleNotice } from "@/components/crm/stale-notice";
 import { initials } from "@/components/crm/format";
 import { MergeDialog } from "@/components/crm/merge-dialog";
+import { NextStep, OpenStep } from "@/components/next-step/next-step";
+import type { NextStepAction } from "@/lib/next-step";
+import { servingPageLink } from "@/lib/site-address";
+import { returnPath } from "@/lib/next-step";
 import { PersonPhoneActions } from "@/components/crm/person-phone-actions";
 import { PossibleDuplicates } from "@/components/crm/possible-duplicates";
 import { CustomFields } from "@/components/crm/custom-fields";
@@ -61,13 +65,13 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t("pageTitle", { page: t("person") }) };
 }
 
-export default async function PersonPage({ params }: { params: Promise<{ tenantId: string; contactId: string }> }) {
+export default async function PersonPage({ params, searchParams }: { params: Promise<{ tenantId: string; contactId: string }>; searchParams?: Promise<{ from?: string; /** A project just created for this person. */ add?: string }> }) {
   const t = await getTranslations("Crm");
   const old = await getTranslations("AppWorkspacesContactsPage");
   const labels = await getTranslations("ConsentLabels");
   const format = await getFormatter();
   const session = await pageSession(), { tenantId, contactId } = await params;
-  const back = `/workspaces/${tenantId}/crm/people`;
+  const list = `/workspaces/${tenantId}/crm/people`, from = returnPath(tenantId, (await searchParams)?.from), back = from ?? list;
   if (!uuidInput.safeParse(tenantId).success || !uuidInput.safeParse(contactId).success) return <AccessState missing href={back} />;
   const result = await Promise.all([getWorkspace(getDb(), session.user.id, tenantId), getContact(getDb(), session.user.id, tenantId, contactId), getTimeline(getDb(), session.user.id, tenantId, "person", contactId), getRecordCustomFields(getDb(), session.user.id, tenantId, "person", contactId), associationPermissions(getDb(), session.user.id, tenantId, contactId)])
     .catch((error: unknown) => { if (error instanceof AccessError) return { status: error.status }; throw error; });
@@ -86,9 +90,21 @@ export default async function PersonPage({ params }: { params: Promise<{ tenantI
   // Phone (Harvest Mobile M4, prototype contactDetail): a centred profile, the Email, Call and Note buttons, then Overview, Activity and Consent
   // history as pill tabs over the same regions. Desktop keeps the side-by-side regions.
   const tabs = [{ id: "overview", label: t("overviewTab") }, { id: "activity", label: t("activityTab") }, { id: "consent", label: old("consentHistory") }, ...(giving ? [{ id: "giving", label: givingT("donor.tab") }] : [])];
+  const added = uuidInput.safeParse((await searchParams)?.add), addTo = added.success ? added.data : null;
+  const person = { id: contact.id, label: contact.name };
+  const steps: NextStepAction[] = [
+            ...can(workspace.role, "tasks:write") ? [{ label: "followUp" as const, kind: "followUp" as const, person }] : [],
+            ...fundraisingEnabled() && can(workspace.role, "giving:record") ? [{ label: "recordGift" as const, kind: "gift" as const, person }] : [],
+  ];
+  // Serving: the person joins a team (or a project's team) only when they accept the invitation.
+  const invite = { kind: "serve" as const, contactId: contact.id, person: contact.name, email: value("email") ?? "", link: servingPageLink() };
+  const teamSteps: NextStepAction[] = can(workspace.role, "volunteers:manage") ? [
+    { ...invite, label: "inviteToServe", pickProject: false },
+    ...can(workspace.role, "campaigns:write") ? [{ ...invite, label: "addToProject" as const, pickProject: true }] : [],
+  ] : [];
   return <RecordProvider endpoint={`/api/workspaces/${tenantId}/contacts/${contactId}`} version={contact.version} writable={writable}>
     <RecordPhoneTabs heading={t("person")}>
-      <RecordHeader back={<RecordBackLink href={back} label={t("allPeople")} />}>
+      <RecordHeader back={<RecordBackLink href={back} label={from ? (await getTranslations("NextStep"))("back") : t("allPeople")} />}>
         <div className="flex min-w-0 flex-1 items-center gap-3.5 phone-page:flex-col phone-page:gap-2 phone-page:pt-1 phone-page:text-center">
           <Avatar className="size-12 border phone-page:size-[58px]" aria-hidden="true"><AvatarFallback className="bg-selected text-lg font-medium phone-page:text-[19px]">{initials(contact.name)}</AvatarFallback></Avatar>
           <div className="min-w-0 flex-1 phone-page:w-full">
@@ -102,18 +118,20 @@ export default async function PersonPage({ params }: { params: Promise<{ tenantI
         </div>
         {/* Below lg both live elsewhere (the list star, the header •••), so the wrapper takes no space there. */}
         <div className="flex items-center gap-1 max-lg:hidden">
+          <NextStep tenantId={tenantId} actions={[...steps, ...teamSteps]} className="max-lg:hidden" />
           {/* The viewer's own star, as on the People list (wide screens; the phone stars from the list). */}
           <PersonStar tenantId={tenantId} contactId={contact.id} name={contact.name} starred={starred} className="max-lg:hidden" />
-          {can(workspace.role, "contacts:merge") ? <MergeDialog tenantId={tenantId} contactId={contact.id} contactName={contact.name} headerMenu pinned={pinned} /> : null}
+          {can(workspace.role, "contacts:merge") ? <MergeDialog tenantId={tenantId} contactId={contact.id} contactName={contact.name} headerMenu pinned={pinned} next={teamSteps} /> : null}
         </div>
       </RecordHeader>
-      {!can(workspace.role, "contacts:merge") && <RecordPinMenu tenantId={tenantId} kind="person" id={contact.id} pinned={pinned} />}
+      {!can(workspace.role, "contacts:merge") && <RecordPinMenu tenantId={tenantId} kind="person" id={contact.id} pinned={pinned} next={teamSteps} />}
       <PhoneContactActions email={value("email")} phone={value("phone")} note={can(workspace.role, "notes:write")} />
       <PersonPhoneActions tenantId={tenantId} person={{ id: contact.id, label: contact.name }} followUp={can(workspace.role, "tasks:write")} gift={fundraisingEnabled() && can(workspace.role, "giving:record")} />
       <RecordPhoneTabBar label={t("recordSections")} tabs={tabs} />
+      {addTo && teamSteps.length > 1 && <OpenStep tenantId={tenantId} after={`/workspaces/${tenantId}/crm/people/${contactId}`} action={{ ...invite, label: "addToProject", pickProject: true, initialProject: addTo }} />}
       {!writable && <Alert><AlertDescription>{t("viewOnlyRecord")}</AlertDescription></Alert>}
       <StaleNotice />
-      <PossibleDuplicates items={contact.possibleDuplicates.map((item) => ({ id: item.id, name: item.name, href: `${back}/${item.id}`, hint: t("addedOn", { date: format.dateTime(item.createdAt, "date") }) }))} kind="person"
+      <PossibleDuplicates items={contact.possibleDuplicates.map((item) => ({ id: item.id, name: item.name, href: `${list}/${item.id}`, hint: t("addedOn", { date: format.dateTime(item.createdAt, "date") }) }))} kind="person"
         action={can(workspace.role, "contacts:merge") ? (item) => <MergeDialog tenantId={tenantId} contactId={contact.id} contactName={contact.name} preset={item} compact /> : undefined} />
       {/* Profile, context and history side by side on wide screens; history spans
           the row below on medium screens; one column on phones. */}

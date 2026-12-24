@@ -11,6 +11,8 @@ const exported = {
     blog_posts: "created_by",
     // The project links the account made (0295).
     campaign_links: "created_by",
+    // Project reports the account started or finished (0331).
+    campaign_reports: "created_by finished_by",
     catalog_enrolments: "user_id",
     catalog_notes: "user_id",
     personal_notes: "user_id",
@@ -19,6 +21,7 @@ const exported = {
     personal_reading_plans: "user_id",
     personal_saved_plans: "user_id",
     minister_profiles: "user_id",
+    workspace_authors: "user_id",
     public_addresses: "user_id",
     minister_reports: "reporter_id",
     inquiries: "sender_id",
@@ -54,6 +57,9 @@ const exported = {
     home_layouts: "user_id",
     home_pins: "user_id",
     event_notices: "recipient_user_id",
+    notification_mutes: "user_id",
+    services: "created_by",
+    service_orders: "created_by",
     community_points_hidden_members: "user_id",
     community_posts: "author_id",
     community_support_threads: "assigned_to member_id",
@@ -137,7 +143,8 @@ const reviewedNotExported = {
     bio_pages: "created_by",
     blog_posts: "scheduled_by updated_by",
     blog_settings: "created_by",
-    catalog_items: "created_by",
+    // author_user_id (0322) is which member an item shows; it means nothing without that person's own workspace_authors row, which is exported and deleted.
+    catalog_items: "author_user_id created_by",
     catalog_reviews: "hidden_by",
     doc_attachments: "attached_by",
     doc_comments: "assignee_id author_id resolved_by",
@@ -340,6 +347,7 @@ const tablesWithoutClassifiedUserColumns = [
   "verifications",
   // People, consent and ministry records.
   "ads_leads",
+  "campaign_report_money",
   "bio_messages",
   // The plan of a ministry: no person is named (the owner who last changed it is in ministry_plan_changes).
   "ministry_plans",
@@ -450,6 +458,8 @@ const tablesWithoutClassifiedUserColumns = [
   "community_daily_counts",
   "community_email_feedback_grants",
   "community_event_links",
+  // Where a draft came from (record ids and a fingerprint); no person.
+  "linked_drafts",
   "event_public_pages",
   // The rule of a repeating event (how often, until when); no person.
   "event_series",
@@ -496,6 +506,7 @@ const tablesWithoutClassifiedUserColumns = [
   "social_inbox_item_labels",
   "social_inbox_labels",
   "social_post_media_grants",
+  "service_parts", "service_shared_parts",
   "volunteer_roles",
   "volunteer_roster_grants",
   "volunteer_slots",

@@ -34,12 +34,14 @@ test("Prayer: add, pray, mark answered, edit and delete a private prayer", async
   const today = page.locator("[data-prayer-today]");
   await expect(page.getByRole("heading", { name: "Prayer", level: 1 })).toBeVisible();
   await expect(page.getByText("No prayers yet")).toBeVisible();
-  await expect(today.getByText("0 of 0")).toBeVisible();
+  await expect(today).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add a prayer" }).filter({ visible: true })).toHaveCount(1);
   await audit(page, "prayer-empty");
 
   // Two prayers through the form.
   for (const [title, body] of [["Tanzania outreach", "For the team and the people we will meet."], ["Family and friends", ""]]) {
-    await page.getByRole("button", { name: "New prayer" }).click();
+    // The first one starts from the empty screen's own button.
+    await page.getByRole("button", { name: title === "Tanzania outreach" ? "Add a prayer" : "New prayer" }).filter({ visible: true }).click();
     const form = page.locator("[data-prayer-form]");
     await form.getByLabel("Prayer for").fill(title);
     if (body) await form.getByLabel(/^Details/).fill(body);

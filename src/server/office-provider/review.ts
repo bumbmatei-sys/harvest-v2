@@ -4,8 +4,7 @@ import type { SendContent } from "./port";
 const ttl = 5 * 60_000;
 type Binding = { tenantId: string; actorId: string; connectionId: string; content: SendContent };
 const fingerprint = (binding: Binding) => createHash("sha256").update(JSON.stringify([
-  binding.tenantId, binding.actorId, binding.connectionId, binding.content.messageRef ?? null,
-  binding.content.to, binding.content.subject, binding.content.body,
+  binding.tenantId, binding.actorId, binding.connectionId, binding.content,
 ])).digest("hex");
 
 /** Review receipts stay in process and carry only a digest. Restarting invalidates pending reviews. */

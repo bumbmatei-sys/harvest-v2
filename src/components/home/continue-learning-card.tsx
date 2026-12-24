@@ -9,9 +9,6 @@ import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/componen
 import { Progress } from "@/components/ui/progress";
 import { publicCoverSrc } from "@/lib/catalog";
 import { percentComplete } from "@/lib/course-progress";
-import { sectionAccent, sectionAccentClasses } from "@/lib/navigation";
-import { seriesIndex } from "@/lib/personal-home";
-import { cn } from "@/lib/utils";
 import { continueHref, type MyCourse } from "@/components/catalog/learning/my-course";
 
 /**
@@ -21,14 +18,13 @@ import { continueHref, type MyCourse } from "@/components/catalog/learning/my-co
  */
 export function ContinueLearningCard({ course }: { course: MyCourse }) {
   const t = useTranslations("MyLearning"), home = useTranslations("PersonalHome");
-  const percent = percentComplete(course.completed, course.lessons), tone = sectionAccentClasses[sectionAccent(seriesIndex(course.title))];
+  const percent = percentComplete(course.completed, course.lessons);
   return (
     <Card data-slot="learning-path" data-home-continue="" className="relative gap-4 rounded-2xl transition-colors hover:bg-muted/40">
       <CardHeader className="gap-2">
         <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">{home("pickUp")}</p>
         <div className="flex min-w-0 items-center gap-3">
-          <CatalogCover src={course.hasCover ? publicCoverSrc(course.slug) : null} kind="course" className="size-14 shrink-0 rounded-xl border"
-            fallback={<span aria-hidden="true" data-continue-tile="" className={cn("flex size-14 shrink-0 items-center justify-center rounded-xl text-lg font-semibold", tone.soft, tone.icon)}>{[...course.title.trim()][0]?.toLocaleUpperCase()}</span>} />
+          <CatalogCover src={course.hasCover ? publicCoverSrc(course.slug) : null} kind="course" seed={course.slug} className="size-14 shrink-0 rounded-xl border" />
           <CardTitle className="min-w-0 text-lg font-semibold break-words">
             <h3>
               <Link href={continueHref(course)} prefetch={false} className="outline-none after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:after:ring-[3px] focus-visible:after:ring-ring/50">{course.title}</Link>

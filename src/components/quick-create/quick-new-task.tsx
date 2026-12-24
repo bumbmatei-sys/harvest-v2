@@ -72,13 +72,13 @@ export function QuickNewTask({ tenantId, links, onClose }: { tenantId: string; l
       <Button type="button" size="icon" variant="ghost" className="size-11" aria-label={tasks("removeRecord", { kind: tasks("deal") })} onClick={() => setDeal(null)}><X aria-hidden="true" /></Button></div>}
     {linked("contact", contact, setContact)}{linked("company", company, setCompany)}
   </Field>;
-  return <QuickSheet long formId="task" title={t("taskTitle")} submitLabel={t("createTask")} busyLabel={tasks("saving")} busy={state.busy} submitDisabled={me === null || state.blocked} error={state.error} onClose={onClose} onSubmit={submit}>
+  return <QuickSheet formId="task" title={t("taskTitle")} submitLabel={t("createTask")} busyLabel={tasks("saving")} busy={state.busy} submitDisabled={me === null || state.blocked} error={state.error} onClose={onClose} onSubmit={submit}>
     <QuickField id="qn-task-title" label={t("title")}><Input id="qn-task-title" name="title" required maxLength={200} autoComplete="off" /></QuickField>
     <div className="grid grid-cols-2 gap-[10px]">
       <QuickField id="qn-task-date" label={t("due")}><DatePicker id="qn-task-date" name="date" required={repeat !== "none"} /></QuickField>
       <QuickField id="qn-task-time" label={t("time")}><Input id="qn-task-time" name="time" type="time" /></QuickField>
     </div>
-    <QuickField id="qn-task-owner" label={t("assignedTo")}>
+    <QuickField id="qn-task-owner" label={t("assignedTo")} optional={t("optional")}>
       <NativeSelect id="qn-task-owner" name="owner" value={owner ?? me ?? ""} onChange={(event) => setOwner(event.target.value)} className="w-full">
         <NativeSelectOption value="">{tasks("unassigned")}</NativeSelectOption>
         {me && <NativeSelectOption value={me}>{t("me")}</NativeSelectOption>}

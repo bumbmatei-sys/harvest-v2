@@ -1,6 +1,5 @@
 import { Compass, Footprints, Globe, HandHeart, HandHelping, BookOpen, House, LifeBuoy, Megaphone, Music, Shapes, Sparkles, Users, type LucideIcon } from "lucide-react";
 import { defineStatusTones } from "./status-tone";
-import { formatMoney } from "./catalog-landing";
 import { discoverCategories, discoverSorts, discoverTypes, legacyDiscoverSorts, type DiscoverType, type ReviewState } from "./discover-taxonomy";
 
 // Pure helpers for the Discover screens (public, owner and staff). No Node imports: client components use this file. Rules live in src/lib/discover.ts and the server.
@@ -58,11 +57,9 @@ export const activeFilterCount = (filters: DiscoverFilters) => (filters.category
 export const hasAnyFilter = (filters: DiscoverFilters) => Boolean(filters.q || filters.type || filters.saved) || activeFilterCount(filters) > 0;
 /** The filter sheet's fields and Saved cleared (the summary line's Clear); the search words, the type and the sort stay. */
 export const clearFilters = ({ q, type, sort }: DiscoverFilters): DiscoverFilters => ({ ...(q ? { q } : {}), ...(type ? { type } : {}), sort });
-/** The listing's price for a row or card: "Free", the list price ("€49"), or null when Discover does not know the amount (the caller shows "Paid"). */
-export function listingPrice(item: { free: boolean; priceCents?: number | null; currency?: string | null }, freeLabel: string, locale = "en") {
-  if (item.free) return freeLabel;
-  if (item.priceCents == null || !item.currency) return null;
-  try { return formatMoney(item.priceCents, item.currency, locale); } catch { return null; }
+/** A listing's price line while paid selling is closed: the free label where it is free, else nothing (the card then says it is paid). Never an amount. */
+export function listingPrice(item: { free: boolean; priceCents?: number | null; currency?: string | null }, freeLabel: string) {
+  return item.free ? freeLabel : null;
 }
 /** The key the saved set and the bookmark toggles use for one listing. */
 export const saveKey = (item: { type: DiscoverType; id: string }) => `${item.type}:${item.id}`;
@@ -75,3 +72,8 @@ export type OwnListing = {
   type: DiscoverType; id: string; name: string; published: boolean; optIn: boolean; optInManagedBy: "community_settings" | "listing";
   category: string | null; language: string | null; review: { state: ReviewState; reason: string | null }; listed: boolean; version: number;
 };
+
+/** While paid selling is closed no amount leaves the server with a listing (the price sorts still run in the database). */
+export function withoutAmounts<T extends { free: boolean; priceCents?: number | null; currency?: string | null }>(items: T[]): T[] {
+  return items.map((item) => item.free ? item : { ...item, priceCents: null, currency: null });
+}

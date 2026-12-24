@@ -2,6 +2,9 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { Ellipsis } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { NoticeKindSheet } from "./notice-kind-switches";
 import type { PersonalNotice } from "@/components/home/personal-notifications";
 import { NotificationSheet } from "./notification-sheet";
 import type { FeedItem } from "@/lib/notification-feed";
@@ -12,7 +15,7 @@ type Summary = { unread: number; items: PersonalNotice[]; unreadBySlug: Record<s
 /** The personal app's bell sheet: read when it opens; a tap marks that notice read, "Mark all" each community with something unread. */
 export function PersonalNotificationsSheet({ open, onOpenChange, onUnread }: { open: boolean; onOpenChange: (open: boolean) => void; /** Keeps the bell's dot in step. */ onUnread: (unread: number) => void }) {
   const t = useTranslations("Notifications"), rowsOf = usePersonalRows(), eventRowsOf = useEventRows();
-  const [data, setData] = useState<Summary | null>(null), [error, setError] = useState("");
+  const [data, setData] = useState<Summary | null>(null), [error, setError] = useState(""), [settings, setSettings] = useState(false);
   const load = useCallback(async () => {
     const response = await fetch("/api/account/notifications", { cache: "no-store" }).catch(() => null);
     // With communities off there is nothing to tell: the sheet is simply quiet.
@@ -42,6 +45,8 @@ export function PersonalNotificationsSheet({ open, onOpenChange, onUnread }: { o
     await load();
     if (done.includes(false)) setError(t("failed"));
   }
-  return <NotificationSheet open={open} onOpenChange={onOpenChange} rows={data && [...rowsOf(data.items, read), ...eventRowsOf(data.events ?? [], readEvent)].toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))} unread={data?.unread ?? 0} onMarkAll={() => void readAll()}
-    error={error} onRetry={error && !data ? () => void load() : undefined} empty={t("empty")} />;
+  return <><NotificationSheet open={open} onOpenChange={onOpenChange} rows={data && [...rowsOf(data.items, read), ...eventRowsOf(data.events ?? [], readEvent)].toSorted((a, b) => b.createdAt.localeCompare(a.createdAt))} unread={data?.unread ?? 0} onMarkAll={() => void readAll()}
+    error={error} onRetry={error && !data ? () => void load() : undefined} empty={t("empty")}
+    tools={<Button type="button" variant="ghost" size="icon" className="size-11 text-muted-foreground" aria-label={t("settings")} onClick={() => setSettings(true)} data-notification-settings=""><Ellipsis aria-hidden="true" className="size-5" /></Button>} />
+    <NoticeKindSheet tenantId={null} open={settings} onOpenChange={setSettings} /></>;
 }

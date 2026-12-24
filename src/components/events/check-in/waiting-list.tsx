@@ -1,6 +1,7 @@
 /** Derived from Shadcn UI Kit item list-block18 (premium), registry retrieved 2026-12-05, approved 2026-12-05 and for this list 2026-12-09 (check-ins waiting to send). Kit row layout with Retry and Discard at the row end; local changes: docs/ui-sources.md. */
 "use client";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useMoment } from "@/components/reader-zone";
 import { QrCode, RotateCw, Scale, X } from "lucide-react";
 
 import { memberInitials } from "@/lib/community-members";
@@ -22,7 +23,7 @@ const tone = { waiting: "warning", conflict: "info", rejected: "danger" } as con
 
 /** The actions stored on this device for this event, oldest first: Retry sends now, Discard drops the action, Choose opens the version choice. */
 export function WaitingList({ entries, onRetry, onDiscard, onChoose }: { entries: readonly QueuedAction[]; onRetry: (entry: QueuedAction) => void; onDiscard: (entry: QueuedAction) => void; onChoose: (entry: QueuedAction) => void }) {
-  const t = useTranslations("CheckIn"), format = useFormatter();
+  const t = useTranslations("CheckIn"), moment = useMoment();
   if (entries.length === 0) return null;
   return <section id="checkin-waiting" aria-labelledby="checkin-waiting-title" className="space-y-2" data-waiting-list="">
     <h2 id="checkin-waiting-title" className="text-sm font-semibold">{t("waitingTitle")}</h2>
@@ -37,7 +38,7 @@ export function WaitingList({ entries, onRetry, onDiscard, onChoose }: { entries
             <ItemTitle className="max-w-full truncate">{name}</ItemTitle>
             <ItemDescription className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
               <StatusBadge tone={tone[badge]} label={t(`badge.${badge}`)} />
-              <span className="whitespace-nowrap">{t("actionAt", { action: t(`action.${entry.action}`), time: format.dateTime(new Date(entry.occurredAt), { hour: "numeric", minute: "2-digit" }) })}</span>
+              <span className="whitespace-nowrap">{t("actionAt", { action: t(`action.${entry.action}`), time: moment(new Date(entry.occurredAt), { hour: "numeric", minute: "2-digit" }) })}</span>
               {entry.error && <span className="text-destructive">{t(`errors.${entry.error}`)}</span>}
             </ItemDescription>
           </ItemContent>

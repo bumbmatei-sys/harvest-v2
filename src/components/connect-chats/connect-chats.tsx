@@ -1,10 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { CheckCheck, MessageCircle, Plus, Search, X } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { ChatListRow } from "@/components/chat/chat-list-row";
 import DmNewMessageDialog from "@/components/communities/chat/dm-new-message-dialog";
 import { ChipRow } from "@/components/discover/discover-chips";
@@ -76,8 +78,10 @@ export function ConnectChats({ rows: initial, communities, views = false }: { /*
       <div {...phoneListSlot("chips")} className="mb-0!"><ChipRow label={t("chipsLabel")} labelHidden chips={chips} className="mx-0 px-0" /></div>
     </PhoneListHead>
     {readFailed && <p role="alert" className="text-destructive text-sm">{t("markFailed")}</p>}
-    <HomeGroup id="connect-chats" title={t("title")} open={open} onOpenChange={setOpen} action={communities.length > 0 ? { label: t("newChat"), onClick: startChat } : undefined}>
-      {shown.length === 0 ? <EmptyState icon={MessageCircle} title={t(rows.length === 0 ? "empty" : "emptyFiltered")} description={rows.length === 0 ? t("emptyDescription") : undefined} />
+    <HomeGroup id="connect-chats" title={t("title")} open={open} onOpenChange={setOpen} action={communities.length > 0 && rows.length > 0 ? { label: t("newChat"), onClick: startChat } : undefined}>
+      {rows.length === 0 ? <EmptyState illustration="emptyMessages" title={t("empty")} action={communities.length > 0 ? <Button type="button" size="responsive" onClick={startChat}>{t("newChat")}</Button>
+        : <Button asChild size="responsive"><Link href="/discover?type=community" prefetch={false}>{t("discover")}</Link></Button>} />
+        : shown.length === 0 ? <EmptyState icon={MessageCircle} title={t("emptyFiltered")} />
         : <ul aria-label={t("title")} className="flex flex-col divide-y divide-[var(--hv-row-line)]">{shown.map((row) => {
           const unread = row.unread > 0, title = (row.title || t("formerMember")).replace(/^#/, ""), time = when(row.at), tone = avatarTone(row.key);
           return <ChatListRow key={row.key} active={null} onSelect={() => router.push(harvestHref(row))} className="pe-0" buttonClassName="min-h-[65px] items-center gap-3 px-0 py-2"

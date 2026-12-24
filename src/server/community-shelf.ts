@@ -1,4 +1,4 @@
-import { catalogCardPrice, type LandingPrice } from "../lib/catalog-landing";
+import { openCardPrice, type LandingPrice } from "../lib/catalog-landing";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import type { Database } from "../db/client";
 import { catalogItems, communityProductLinks, entitlements } from "../db/schema";
@@ -7,7 +7,7 @@ import { freeCatalogEnabled } from "./free-catalog-mode";
 import { forumContextTx, type ForumContext } from "./community-forum";
 import { withUser } from "./tenancy";
 
-export type ShelfItem = { id: string; kind: CatalogKind; slug: string; title: string; summary: string; visibility: CatalogVisibility; featured: boolean; enrolled: boolean; hasCover?: boolean; lessonCount?: number; completedCount?: number } & ReturnType<typeof catalogCardPrice>;
+export type ShelfItem = { id: string; kind: CatalogKind; slug: string; title: string; summary: string; visibility: CatalogVisibility; featured: boolean; enrolled: boolean; hasCover?: boolean; lessonCount?: number; completedCount?: number } & ReturnType<typeof openCardPrice>;
 
 /**
  * C13 classroom (courses) and C16 products shelf (downloads): the published items a community shows, for one of its members. The community must be
@@ -43,6 +43,6 @@ export async function communityShelf(db: Database, userId: string, slug: string,
         from public.catalog_shelf_counts(${context.tenantId}::uuid, ${context.id}::uuid, array[${ids}])`);
       for (const { itemId, ...progress } of rows) counts.set(itemId, progress);
     }
-    return { context, items: items.map((row) => ({ ...row, ...catalogCardPrice(prices[row.id] ?? null), visibility: legacyCatalogVisibility(row.visibility), ...counts.get(row.id) })) };
+    return { context, items: items.map((row) => ({ ...row, ...openCardPrice(prices[row.id] ?? null), visibility: legacyCatalogVisibility(row.visibility), ...counts.get(row.id) })) };
   });
 }

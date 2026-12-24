@@ -14,5 +14,5 @@ export function ChurchListingSection({ tenantId, owner, stamp }: { tenantId: str
     return () => { live = false; };
   }, [tenantId, request, stamp]);
   if (!listing) return null;
-  return <div className="mb-3" data-church-listing-section=""><ChurchListingCard key={JSON.stringify(listing)} tenantId={tenantId} initial={listing} owner={owner} help={listing.help} /></div>;
+  return <div className="mb-3" data-church-listing-section=""><ChurchListingCard key={JSON.stringify(listing)} tenantId={tenantId} initial={listing} owner={owner} help={listing.help} settings /></div>;
 }

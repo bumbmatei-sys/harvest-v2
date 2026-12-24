@@ -1,5 +1,7 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { PenLine } from "lucide-react";
+import { dockAction, subscribeDockAction } from "./dock-action";
 import { publishPins } from "@/components/phone-nav/pin-store";
 import { PlusIcon } from "@/lib/phone-icons";
 import { useTranslations } from "next-intl";
@@ -31,6 +33,7 @@ export function MinistryPhoneDock({ tenantId, ministryName, user, audience, nav,
       .then((body: { unread: boolean } | null) => setInboxUnread(body?.unread === true)).catch(() => undefined);
     return () => controller.abort();
   }, [tenantId, pathname]);
+  const action = useSyncExternalStore(subscribeDockAction, dockAction, () => null);
   const model = useMemo(() => resolveCompactPhone({ mode: "ministry", nav }), [nav]);
   const fixed = useMemo(() => appsFromGroups(model.fixed, ministryAppIds).map((app) => (app.id === "inbox" && inboxUnread ? { ...app, unread: true } : app)), [model.fixed, inboxUnread]);
   const apps = useMemo(() => appsFromGroups(model.tools, ministryAppIds), [model.tools]);
@@ -51,5 +54,6 @@ export function MinistryPhoneDock({ tenantId, ministryName, user, audience, nav,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pinned, openable, tenantId]);
   return <PhoneAppDock mode="ministry" user={user} pathname={pathname} fixed={fixed} apps={apps} pinned={pinned} onPinnedChange={change}
-    create={create.length ? <PhoneCreateMenu ministryName={ministryName} groups={create} suggested={suggestedCreateKinds(model.active)} trigger={<button type="button" data-phone-create="" aria-label={t("phoneCreate")} className={dockPlusClass}><PlusIcon aria-hidden="true" className="size-[26px] stroke-[1.75]" /><GlassRim /></button>} /> : null} />;
+    create={action ? <button type="button" data-phone-create="" aria-label={action.label} onClick={action.run} className={`${dockPlusClass} !bg-primary !text-primary-foreground`} data-testid="dock-action"><PenLine aria-hidden="true" className="size-6" /><GlassRim /></button>
+      : create.length ? <PhoneCreateMenu ministryName={ministryName} groups={create} suggested={suggestedCreateKinds(model.active)} trigger={<button type="button" data-phone-create="" aria-label={t("phoneCreate")} className={dockPlusClass}><PlusIcon aria-hidden="true" className="size-[26px] stroke-[1.75]" /><GlassRim /></button>} /> : null} />;
 }

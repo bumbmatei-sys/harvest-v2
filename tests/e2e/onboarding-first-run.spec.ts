@@ -289,7 +289,8 @@ test("Ministry draft: a project goal shows its tools and saves a real campaign a
   await shot(page, "draft-project-filled");
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page).toHaveURL(/\/home\?saved=campaign\./, { timeout: 60_000 });
-  await expect(page.getByRole("link", { name: /Summer outreach/ })).toBeVisible();
+  // Under "Saved draft"; the same project also stands in Home's own list of projects.
+  await expect(page.getByRole("link", { name: /Summer outreach/ }).filter({ hasText: "Saved draft" })).toBeVisible();
   const tenant = page.url().match(/workspaces\/([0-9a-f-]{36})/)![1];
   expect(JSON.stringify(await (await context.request.get(`/api/workspaces/${tenant}/campaigns`)).json())).toContain("Summer outreach");
   // A forged or foreign value shows no row and no error.

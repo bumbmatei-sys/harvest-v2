@@ -13,6 +13,10 @@ describe("where sign-in sends a person (no connect claim)", () => {
     expect(signInDestination(at("personal=1&next=%2Fdiscover"))).toBe("/discover");
   });
 
+  it("brings a visitor who pressed Save on a course back to it, with the save still asked for", () => {
+    expect(signInDestination(at(`personal=1&next=${encodeURIComponent("/courses/intro-course?save=1")}`))).toBe("/courses/intro-course?save=1");
+  });
+
   it("ignores an unsafe next, with or without personal=1", () => {
     expect(signInDestination(at("next=https%3A%2F%2Fevil.example.invalid"))).toBe("/");
     expect(signInDestination(at("personal=1&next=%2F%2Fevil.example.invalid"))).toBe("/account/welcome");
@@ -30,7 +34,7 @@ describe("where sign-in sends a person (no connect claim)", () => {
       "/bible?v=KJV", "/bible?ref=JHN", "/bible/", "/bibles", "/account/bible/saved?x=1", "/account/bible"]) expect(isSafeSignInReturn(next), next).toBe(false);
   });
   it("accepts the return paths the sign-in page always accepted and nothing else", () => {
-    for (const next of ["/discover", "/platform/discover", "/account/delete", "/invitations/accept", "/courses/intro-course", "/products/study-guide/learn"]) expect(isSafeSignInReturn(next), next).toBe(true);
-    for (const next of ["/workspaces", "/account/welcome", "/sign-in", "//evil.example.invalid"]) expect(isSafeSignInReturn(next), next).toBe(false);
+    for (const next of ["/discover", "/platform/discover", "/account/delete", "/invitations/accept", "/courses/intro-course", "/courses/intro-course?save=1", "/products/study-guide/learn"]) expect(isSafeSignInReturn(next), next).toBe(true);
+    for (const next of ["/workspaces", "/account/welcome", "/sign-in", "//evil.example.invalid", "/courses/intro-course?save=2", "/courses/intro-course?save=1&next=//evil.example.invalid", "/courses/intro-course/learn?save=1", "/products/study-guide?save=1"]) expect(isSafeSignInReturn(next), next).toBe(false);
   });
 });

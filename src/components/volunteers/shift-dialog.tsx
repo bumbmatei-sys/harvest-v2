@@ -21,6 +21,8 @@ export function ShiftDialog({ open, onOpenChange, slot, roles, day, timeZone, ac
 }) {
   const t = useTranslations("Volunteers");
   const fresh = () => slot ? shiftDraft(slot, timeZone) : blankShift(roles[0]?.id ?? "", day);
+  // A service's shift takes its name, team and time from the service; only the places are set here.
+  const ofService = Boolean(slot?.serviceId);
   const [draft, setDraft] = useState<ShiftDraft>(fresh), [shown, setShown] = useState<ShiftIssue[]>([]), [busy, setBusy] = useState(false);
   const set = (patch: Partial<ShiftDraft>) => { setDraft((current) => ({ ...current, ...patch })); setShown([]); };
   const issue = (...keys: ShiftIssue[]) => keys.find((key) => shown.includes(key));
@@ -33,7 +35,7 @@ export function ShiftDialog({ open, onOpenChange, slot, roles, day, timeZone, ac
     const body = shiftBody(draft, timeZone);
     if (!body) { setShown(shiftIssues(draft, timeZone)); return; }
     setBusy(true);
-    const ok = await act(body);
+    const ok = await act(ofService ? { action: "places", slotId: slot!.id, needed: body.needed } : body);
     setBusy(false);
     if (ok) close(false);
   }
@@ -46,12 +48,12 @@ export function ShiftDialog({ open, onOpenChange, slot, roles, day, timeZone, ac
         <FieldGroup className="gap-5">
           <Field data-invalid={issue("title") ? true : undefined}>
             <FieldLabel htmlFor="shift-title">{t("form.title")}</FieldLabel>
-            <Input id="shift-title" className="min-h-11 lg:min-h-9" maxLength={120} value={draft.title} aria-invalid={issue("title") ? true : undefined} onChange={(event) => set({ title: event.target.value })} />
+            <Input id="shift-title" className="min-h-11 lg:min-h-9" maxLength={120} disabled={ofService} value={draft.title} aria-invalid={issue("title") ? true : undefined} onChange={(event) => set({ title: event.target.value })} />
             {error(issue("title"))}
           </Field>
           <Field data-invalid={issue("role") ? true : undefined}>
             <FieldLabel htmlFor="shift-role">{t("form.role")}</FieldLabel>
-            <NativeSelect id="shift-role" className="max-lg:min-h-11" value={draft.roleId} aria-invalid={issue("role") ? true : undefined} onChange={(event) => set({ roleId: event.target.value })}>
+            <NativeSelect id="shift-role" className="max-lg:min-h-11" disabled={ofService} value={draft.roleId} aria-invalid={issue("role") ? true : undefined} onChange={(event) => set({ roleId: event.target.value })}>
               {!options.length && <NativeSelectOption value="">{t("form.noRoles")}</NativeSelectOption>}
               {options.map((role) => <NativeSelectOption key={role.id} value={role.id}>{role.name}</NativeSelectOption>)}
             </NativeSelect>
@@ -61,13 +63,13 @@ export function ShiftDialog({ open, onOpenChange, slot, roles, day, timeZone, ac
             <Field data-invalid={issue("start") ? true : undefined}>
               <FieldLabel htmlFor="shift-start">{t("form.start")}</FieldLabel>
               <InputGroup className="max-lg:min-h-11"><InputGroupAddon><ClockIcon aria-hidden="true" /></InputGroupAddon>
-                <InputGroupInput id="shift-start" type="datetime-local" className="max-lg:min-h-11" value={draft.startsAt} aria-invalid={issue("start") ? true : undefined} onChange={(event) => set({ startsAt: event.target.value })} /></InputGroup>
+                <InputGroupInput id="shift-start" type="datetime-local" className="max-lg:min-h-11" disabled={ofService} value={draft.startsAt} aria-invalid={issue("start") ? true : undefined} onChange={(event) => set({ startsAt: event.target.value })} /></InputGroup>
               {error(issue("start"))}
             </Field>
             <Field data-invalid={issue("end", "order") ? true : undefined}>
               <FieldLabel htmlFor="shift-end">{t("form.end")}</FieldLabel>
               <InputGroup className="max-lg:min-h-11"><InputGroupAddon><ClockIcon aria-hidden="true" /></InputGroupAddon>
-                <InputGroupInput id="shift-end" type="datetime-local" className="max-lg:min-h-11" value={draft.endsAt} aria-invalid={issue("end", "order") ? true : undefined} onChange={(event) => set({ endsAt: event.target.value })} /></InputGroup>
+                <InputGroupInput id="shift-end" type="datetime-local" className="max-lg:min-h-11" disabled={ofService} value={draft.endsAt} aria-invalid={issue("end", "order") ? true : undefined} onChange={(event) => set({ endsAt: event.target.value })} /></InputGroup>
               {error(issue("end", "order"))}
             </Field>
           </div>

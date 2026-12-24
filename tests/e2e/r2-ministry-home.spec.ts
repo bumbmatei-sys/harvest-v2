@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdir } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import { expect as base, test, type Page } from "./helpers/test";
@@ -36,6 +37,10 @@ test("ministry Home body: quick cards, groups, real task completion, Customize H
   expect((await post(page, `${api}/crm/tasks`, { title: "Call the new family", assigneeUserId: me, dueAt: ago(26 * 60), projectId: project.id })).status()).toBe(201);
   const doneTask = await (await post(page, `${api}/crm/tasks`, { title: "Book the hall", assigneeUserId: me, projectId: project.id })).json() as { id: string; version: number };
   expect((await page.request.patch(`${api}/crm/tasks/${doneTask.id}`, { headers: { origin }, data: { status: "done", version: doneTask.version } })).ok()).toBe(true);
+  // A project of the Projects screen; the task list above is not one.
+  const created = await page.request.post(`${api}/campaigns`, { headers: { origin, "idempotency-key": randomUUID() }, data: { name: "Spring mission", type: "conference" } });
+  expect(created.status()).toBe(201);
+  const campaign = await created.json() as { id: string };
   expect((await post(page, `${api}/contacts`, { name: "Synthetic Supporter", email: "r2-home@example.invalid" })).ok()).toBe(true);
 
   await page.goto(`${root}/home`);
@@ -54,10 +59,12 @@ test("ministry Home body: quick cards, groups, real task completion, Customize H
   await expect(main.locator("[data-home-figure]")).toHaveCount(0);
   // Church defaults (the phone grid's apps): People, Calendar, Giving, Communities.
   await expect(body.locator("[data-home-favorite]")).toHaveText(["People", "Calendar", "Giving", "Communities"]);
-  // Active projects: 1 of 3 tasks done is 33%.
-  await expect(body.locator("[data-home-project]")).toContainText("Easter outreach");
-  await expect(body.locator("[data-home-project]")).toContainText("33%");
-  await expect(body.locator("[data-home-project]")).toContainText("3 tasks");
+  // Active projects: the same projects as the Projects screen, each opening its own page; task lists are not projects.
+  await expect(body.locator("[data-home-project]")).toHaveCount(1);
+  await expect(body.locator("[data-home-project]")).toContainText("Spring mission");
+  await expect(body.locator("[data-home-project]")).toContainText("%");
+  await expect(body.locator("[data-home-project]")).toContainText("No tasks yet");
+  await expect(body.locator("[data-home-project] a")).toHaveAttribute("href", `${root}/campaigns/${campaign.id}`);
   await expect(body.locator("[data-home-project]").getByRole("progressbar")).toHaveCount(0);
 
   // A group folds and opens again.

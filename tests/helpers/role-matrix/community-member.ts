@@ -527,6 +527,20 @@ export const communityMemberCases: MatrixCase<Records>[] = [
       body: { title: text("renamed"), videoUrl: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", scheduledStart: at(5), state: "scheduled", version: 1 },
     }),
   }),
+  row("/live/[eventId]/cover", "GET", "liveReaders", {
+    status: 302, prepare: async (fixture) => {
+      const { id } = await liveEvent(fixture);
+      const { createCommunityPictureUpload, confirmCommunityPictureUpload } = await import("@/server/community-pictures");
+      const { eventStorage } = await import("./event-storage");
+      const { db, people, admin } = fixture;
+      const community = (await admin.query("select tenant_id, id from communities where slug = $1", [slug])).rows[0];
+      const scope = { tenantId: community.tenant_id as string, communityId: community.id as string };
+      const upload = await createCommunityPictureUpload(db, people.owner, scope, { ...coverIntent, kind: "cover" }, () => eventStorage());
+      await confirmCommunityPictureUpload(db, people.owner, scope, upload.file.id, () => eventStorage());
+      await admin.query("update community_live_events set cover_file_id = $2 where id = $1", [id, upload.file.id]);
+      return { params: { eventId: id } };
+    },
+  }),
   row("/live/[eventId]/donation-link", "GET", "liveStaff", {
     prepare: async (fixture) => {
       const { id } = await liveEvent(fixture);

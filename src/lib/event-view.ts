@@ -43,8 +43,17 @@ export function fromLocalInput(local: string, timeZone: string): string | null {
   const [year, month, day, hour, minute] = match.slice(1).map(Number);
   const wall = Date.UTC(year, month - 1, day, hour, minute);
   const offset = (ms: number) => { const p = parts(ms, timeZone); return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute) - Math.floor(ms / 60000) * 60000; };
-  let guess = wall - offset(wall);
-  guess = wall - offset(guess);
+  if (Number.isNaN(wall)) return null;
+  // The clocks either side of that day. A time that happens twice (clocks go back) takes the first; a time that does not exist (clocks go forward
+  // over it) means the next one that does, which is the moment of the change.
+  const before = offset(wall - 36 * 3_600_000), after = offset(wall + 36 * 3_600_000);
+  const real = [before, after].map((value) => wall - value).filter((ms) => offset(ms) === wall - ms);
+  let guess = Math.min(...real);
+  if (!real.length) {
+    let low = wall - after, high = wall - before;
+    while (high - low > 60_000) { const middle = low + Math.floor((high - low) / 120_000) * 60_000; if (offset(middle) === after) high = middle; else low = middle; }
+    guess = high;
+  }
   const result = new Date(guess);
   return Number.isNaN(result.getTime()) ? null : result.toISOString();
 }

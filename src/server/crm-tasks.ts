@@ -4,7 +4,7 @@ import { message } from "../i18n/messages";
 import { and, asc, count, desc, eq, gt, gte, ilike, inArray, isNotNull, isNull, lt, lte, ne, or, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../db/client";
 import { campaignArchiveLock } from "../lib/campaign-wizard";
-import { auditLogs, campaigns, companies, contacts, crmNotes, crmNotificationPreferences, crmNotifications, crmTaskSubtasks, crmTasks, opportunities, taskProjects, users, workspaceMembers } from "../db/schema";
+import { auditLogs, campaigns, companies, contacts, crmNotes, crmNotificationPreferences, notificationMutes, crmNotifications, crmTaskSubtasks, crmTasks, opportunities, taskProjects, users, workspaceMembers } from "../db/schema";
 import { uuidInput } from "../lib/contact-input";
 import {
   BOARD_COLUMN_LIMIT, BOARD_DONE_PAGE, CALENDAR_LIMIT, RELATED_TASKS_LIMIT, TASK_PAGE_SIZE, boardColumns, nextDueAt, noteInput, notePatch, subtaskList, taskInput, taskInputIn, taskMove, taskPatch, taskPatchIn,
@@ -682,13 +682,19 @@ function ownVisibleNotifications(tenantId: string, userId: string, preferences: 
   return and(eq(crmNotifications.tenantId, tenantId), eq(crmNotifications.recipientUserId, userId), visibleNotice(userId, preferences));
 }
 
+/** 0335: the gift reminder is worked out on the read, so its switch is read here. */
+async function toldGivingReminders(tx: Transaction, tenantId: string, userId: string, now: Date) {
+  const [quiet] = await tx.select({ id: notificationMutes.id }).from(notificationMutes).where(and(eq(notificationMutes.userId, userId), eq(notificationMutes.tenantId, tenantId), eq(notificationMutes.kind, "giving_reminder")));
+  return quiet ? [] : visibleGivingReminders(tx, tenantId, userId, now);
+}
+
 /** Generate due reminders and count unread task notices without loading list rows. */
 export function unreadNotificationCount(db: Database, userId: string, workspace: string) {
   return withTenant(db, userId, uuidInput.parse(workspace), "tasks:read", async (tx, tenantId, _role, access) => {
     const preferences = await loadPreferences(tx, tenantId, userId);
     const now = new Date();
     await generateDueNotifications(tx, tenantId, userId, preferences, now);
-    const giving = fundraisingEnabled() && can(access, "giving:read_donors") ? await visibleGivingReminders(tx, tenantId, userId, now) : [];
+    const giving = fundraisingEnabled() && can(access, "giving:read_donors") ? await toldGivingReminders(tx, tenantId, userId, now) : [];
     const givingUnread = giving.filter((row) => row.readAt === null).length;
     const mine = ownVisibleNotifications(tenantId, userId, preferences);
     const [{ unread }] = await tx.select({ unread: count() }).from(crmNotifications)
@@ -702,7 +708,7 @@ export function listNotifications(db: Database, userId: string, workspace: strin
     const preferences = await loadPreferences(tx, tenantId, userId);
     const now = new Date();
     await generateDueNotifications(tx, tenantId, userId, preferences, now);
-    const giving = fundraisingEnabled() && can(access, "giving:read_donors") ? await visibleGivingReminders(tx, tenantId, userId, now) : [];
+    const giving = fundraisingEnabled() && can(access, "giving:read_donors") ? await toldGivingReminders(tx, tenantId, userId, now) : [];
     const givingUnread = giving.filter((row) => row.readAt === null).length;
     // RLS limits these rows to the caller; the explicit filter keeps the intent obvious.
     const mine = ownVisibleNotifications(tenantId, userId, preferences);

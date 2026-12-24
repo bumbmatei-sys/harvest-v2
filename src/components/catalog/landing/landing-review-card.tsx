@@ -8,6 +8,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import type { LandingReview } from "@/lib/catalog-landing";
 import { cn } from "@/lib/utils";
+import { noPhoto } from "@/components/catalog/course-page/no-photo";
 
 export function Stars({ value, className }: { value: number; className?: string }) {
   const t = useTranslations("CatalogLanding");
@@ -37,9 +38,19 @@ export function Stars({ value, className }: { value: number; className?: string 
  * One public review: the reviewer's first name (initial avatar) with the date on the same row and the kit's rating badge under it (products/[id] reviews.tsx),
  * then the text and "Has this" (every reviewer has the item). No photos, titles, votes or menu.
  */
-export function LandingReviewCard({ review, className }: { review: LandingReview; className?: string }) {
+export function LandingReviewCard({ review, className, compact }: { review: LandingReview; className?: string; /** The course page's drawing: picture, name, five stars on the right and the text. */ compact?: boolean }) {
   const t = useTranslations("CatalogLanding.reviews"), l = useTranslations("CatalogLanding"), format = useFormatter();
   const name = review.name || t("learner");
+  if (compact) return (
+    <div className={cn("bg-card shadow-soft grid w-full gap-3 rounded-2xl p-4", className)} data-course-review="">
+      <div className="flex items-center gap-3">
+        <Avatar className="size-10" aria-hidden="true"><AvatarFallback className={noPhoto}>{name.charAt(0).toUpperCase()}</AvatarFallback></Avatar>
+        <p className="min-w-0 flex-1 truncate font-medium">{name}</p>
+        <Stars value={review.rating} className="shrink-0" />
+      </div>
+      {review.body && <p className="text-sm leading-relaxed whitespace-pre-line break-words">{review.body}</p>}
+    </div>
+  );
   return (
     <div className={cn("bg-card shadow-soft grid w-full gap-4 rounded-2xl border p-5", className)}>
           <div className="flex items-start gap-4">

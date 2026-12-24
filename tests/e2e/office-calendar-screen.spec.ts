@@ -136,7 +136,7 @@ test("office calendar: connect, views, detail, person link, read-only events, gr
   await panel.getByTestId("person-link").click();
   await page.getByPlaceholder("Search people").fill("Okafor");
   await page.getByRole("option", { name: /Synthetic Grace Okafor/ }).click();
-  await expect(panel.getByTestId("person-chip")).toContainText("Linked to Synthetic Grace Okafor");
+  await expect(panel.getByTestId("person-chip")).toContainText("Synthetic Grace Okafor in People");
   const overview = await (await page.request.get(`${api}/office`)).json() as { connections: { id: string; kind: string; platform: string; health: string; capabilities: Record<string, string> }[] };
   const connection = overview.connections.find((item) => item.kind === "calendar")!;
   expect(connection).toMatchObject({ platform: "google", health: "healthy" });

@@ -1,4 +1,4 @@
-import { catalogCardPrice, type LandingPrice } from "../lib/catalog-landing";
+import { openCardPrice, type LandingPrice } from "../lib/catalog-landing";
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { and, eq, inArray, sql } from "drizzle-orm";
@@ -104,6 +104,6 @@ export async function publicCatalogDirectory(db: Database, tenant: string, query
   const { rows: [{ data }] } = await db.execute<{ data: { items: DirectoryRow[]; next: string | null } }>(sql`
     select public.catalog_directory(${uuid.parse(tenant)}::uuid,${author ?? null},${after ?? null}::uuid,${limit}) as data`);
   return { next: data.next, items: data.items.map(({ cover, price, priceLabel, ...item }) => ({
-    ...item, ...catalogCardPrice(price, priceLabel), coverHref: cover ? `/api/catalog/${item.slug}/cover` : null,
+    ...item, ...openCardPrice(price, priceLabel), coverHref: cover ? `/api/catalog/${item.slug}/cover` : null,
   })) };
 }

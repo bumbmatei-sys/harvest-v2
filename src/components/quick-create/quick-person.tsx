@@ -27,7 +27,7 @@ export function QuickPerson({ tenantId, onClose }: { tenantId: string; onClose: 
     notify.success(t("personSaved"));
     onClose(); router.push(`/workspaces/${tenantId}/crm/people/${result.data.id}`);
   }
-  return <QuickSheet long formId="person" title={t("personTitle")} submitLabel={form("saveContact")} busyLabel={form("saving")} busy={busy} error={error} onClose={onClose} onSubmit={(data) => void submit(data)}>
+  return <QuickSheet formId="person" title={t("personTitle")} submitLabel={form("saveContact")} busyLabel={form("saving")} busy={busy} error={error} onClose={onClose} onSubmit={(data) => void submit(data)}>
     <QuickField id="qp-name" label={form("fullName")}><Input id="qp-name" name="name" required maxLength={100} autoComplete="name" /></QuickField>
     <QuickField id="qp-email" label={form("emailAddress")} optional={t("optional")}><Input id="qp-email" name="email" type="email" maxLength={254} autoComplete="email" /></QuickField>
     <QuickField id="qp-phone" label={form("phone")} optional={t("optional")}><Input id="qp-phone" name="phone" type="tel" maxLength={40} autoComplete="tel" /></QuickField>

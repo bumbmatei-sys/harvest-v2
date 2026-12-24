@@ -1,6 +1,7 @@
 /** Derived from Shadcn UI Kit item tables12 (premium), registry retrieved 2026-11-27, approved 2026-11-27 (Giving screens). Kit code; local changes: docs/ui-sources.md. */
 "use client";
 
+import { useUnifiedMenu } from "@/components/phone-nav/unified-menu";
 import { useRemembered } from "@/hooks/use-remembered";
 import { usePhoneList } from "@/hooks/use-phone-list";
 import { useUnifiedPhone } from "@/hooks/use-unified-phone";
@@ -22,7 +23,9 @@ import {
   MoreHorizontal,
   Plus,
   Search,
+ Info,
 } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 import { cn } from "@/lib/utils";
 import { useCreateIntent } from "@/hooks/use-create-intent";
@@ -32,7 +35,6 @@ import {
   Card,
   CardAction,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
@@ -127,7 +129,7 @@ function StatusBadge({
 export function FundraisingList({ tenantId, rows: initialRows, canManage, campaigns }: { tenantId: string; rows: FundraisingRow[]; canManage: boolean; campaigns: { id: string; name: string }[] }) {
   const t = useTranslations("Fundraising"), locale = useLocale(), router = useRouter();
   const [query, setQuery] = useRemembered<string>("search", ""), phoneList = usePhoneList();
-  const unifiedPhone = useUnifiedPhone();
+  const unifiedPhone = useUnifiedPhone(), menu = useUnifiedMenu();
   const firstPaint = useFirstPaint();
   const [creating, setCreating] = React.useState(false);
   useCreateIntent("fundraiser", () => setCreating(true), canManage);
@@ -250,10 +252,10 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
         <InputGroup className="w-full min-h-11"><InputGroupAddon><Search /></InputGroupAddon>
           <InputGroupInput type="search" className="min-h-11" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t("phoneSearch")} aria-label={t("search")} /></InputGroup>
       </div>
-      {(canManage || unifiedPhone) && <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
+      {(canManage || menu) && <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
         <PhoneMoreSheet title={t("title")} actions={fundraisingStatuses.map((status) => ({ id: status, label: label(status), icon: statusIcon[status], checked: statusFilter.includes(status), onSelect: () => toggleStatus(status) }))} />
         {canManage && <PhoneRoundButton label={t("new")} data-list-add onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton>}</div>}
-      <div {...phoneListSlot("chips")} className={firstPaint}><ChipRow label={t("filterByStatus")} labelHidden className="mx-0 px-0" chips={unifiedPhone ? [
+      <div {...phoneListSlot("chips")} className={firstPaint}><ChipRow label={t("filterByStatus")} labelHidden className="mx-0 px-0" chips={menu ? [
         { id: "all", label: t("chipAll"), active: !statusFilter.length && !recent, onSelect: () => { setStatusFilter([]); setRecent(false); } },
         { id: "recent", label: t("chipRecent"), active: recent, onSelect: () => setRecent(true) },
         // The statuses picked from •••, so they are visible; tapping one clears it.
@@ -296,10 +298,9 @@ export function FundraisingList({ tenantId, rows: initialRows, canManage, campai
     </div>
     <Card className="w-full phone-list:hidden lg:gap-4 lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:py-0 lg:shadow-none lg:ring-0" data-fundraising-desktop="">
       <CardHeader className="max-sm:flex max-sm:flex-col lg:px-0">
-        <CardTitle><h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1></CardTitle>
-        <CardDescription>
-          {t("recordOnly")}
-        </CardDescription>
+        <CardTitle><h1 className="flex items-center gap-1.5 text-page-title font-semibold tracking-tight">{t("title")}
+          <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-11 text-muted-foreground" aria-label={t("about")}><Info aria-hidden="true" /></Button></PopoverTrigger>
+            <PopoverContent align="start" className="w-72 text-sm font-normal tracking-normal text-muted-foreground" data-testid="fundraising-about">{t("recordOnly")}</PopoverContent></Popover></h1></CardTitle>
         {create && <CardAction className="flex items-center gap-2">
           {create}
         </CardAction>}

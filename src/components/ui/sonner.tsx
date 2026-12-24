@@ -20,11 +20,20 @@ const edge = (gap: number, side: "top" | "right" | "bottom" | "left") => `calc($
 const dockInView = () => !document.querySelector(':is([role="dialog"], [role="alertdialog"])[data-state="open"], [data-app-dock-panel][data-expanded]')
   && !(window.visualViewport && isKeyboardOpen(window.innerHeight, window.visualViewport.height))
   && !!document.querySelector("[data-phone-dock]")?.getClientRects().length
+/** A tall panel's title and close button reach up to where a phone message sits: messages then start under the title. */
+const topClearance = () => {
+  const panel = [...document.querySelectorAll(':is([role="dialog"], [role="alertdialog"])[data-state="open"]')].at(-1)
+  const title = panel?.querySelector('h1, h2, [data-slot$="title"]')?.getBoundingClientRect()
+  return title && title.height && title.top < 140 ? Math.ceil(title.bottom) + 20 : 0
+}
 function watchPage(changed: () => void) {
   const observer = new MutationObserver(changed)
   observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-state", "data-phone-dock", "data-expanded"] })
   window.visualViewport?.addEventListener("resize", changed)
-  return () => { observer.disconnect(); window.visualViewport?.removeEventListener("resize", changed) }
+  // A panel sliding in is measured again where it stops.
+  const moved = ["animationend", "transitionend"] as const
+  moved.forEach((name) => document.addEventListener(name, changed, true))
+  return () => { observer.disconnect(); window.visualViewport?.removeEventListener("resize", changed); moved.forEach((name) => document.removeEventListener(name, changed, true)) }
 }
 
 /**
@@ -41,11 +50,12 @@ function Toaster({ ...props }: ToasterProps) {
   const phone = useMediaQuery(phoneQuery)
   const dock = useMediaQuery(dockQuery)
   const aboveDock = useSyncExternalStore(watchPage, dockInView, () => false)
+  const clear = useSyncExternalStore(watchPage, topClearance, () => 0)
   return (
     <Sonner
       position={phone ? (aboveDock ? "bottom-center" : "top-center") : "bottom-right"}
       offset={{ top: edge(24, "top"), right: edge(24, "right"), bottom: edge(dock ? dockClearance : 24, "bottom"), left: edge(24, "left") }}
-      mobileOffset={{ top: edge(16, "top"), right: edge(16, "right"), bottom: "calc(var(--phone-dock-space, 0px) + 12px + env(safe-area-inset-bottom, 0px))", left: edge(16, "left") }}
+      mobileOffset={{ top: clear ? `${clear}px` : edge(16, "top"), right: edge(16, "right"), bottom: "calc(var(--phone-dock-space, 0px) + 12px + env(safe-area-inset-bottom, 0px))", left: edge(16, "left") }}
       duration={5000}
       visibleToasts={3}
       closeButton

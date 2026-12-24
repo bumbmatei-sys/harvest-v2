@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
+import { pageTools } from "../../src/lib/campaign-wizard";
 
 // The project tab always ends up equal to the address, also when the address comes back to its earlier value before the screen has seen the value in
 // between (a tap, then a quick Back): the tap writes ?tab=team, and ?tab=budget is pushed again in the same turn.
@@ -16,6 +17,8 @@ test("project tabs follow the address when it changes back before the screen see
   let version = await step(draft.version, "basics", { name: "Synthetic Spring Outreach", description: "A shared plan.", mission: null });
   version = await step(version, "place", { country: "Chile", cityRegion: "Santiago", startDate: "2027-05-01", endDate: "2027-05-02", timeZone: "America/Santiago", structure: "single" });
   version = await step(version, "leaders", { departments: ["prayer_intercession"] });
+  // Every tool with a place on the screen, so all four tabs show.
+  version = await step(version, "tools", { modules: [...pageTools] });
   const finished = await page.request.post(`${drafts}/${draft.id}/finish`, { headers: { origin }, data: { version } });
   expect(finished.status(), await finished.text()).toBe(200);
   const url = `/workspaces/${tenantId}/campaigns/${(await finished.json()).campaignId}`;

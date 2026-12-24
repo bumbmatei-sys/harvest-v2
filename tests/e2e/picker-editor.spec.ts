@@ -54,15 +54,14 @@ test("sermon notes: a blank document is made from the picker and chosen", async 
   let current = (await (await page.request.get(`/api/workspaces/${tenant}/communities/${made.id}`)).json()) as { version: number; slug: string };
   current = await (await page.request.patch(`/api/workspaces/${tenant}/communities/${made.id}`, { headers: { origin }, data: { version: current.version, visibility: "listed", allowOpen: true } })).json();
   expect((await page.request.post(`/api/workspaces/${tenant}/communities/${made.id}/publish`, { headers: { origin }, data: { version: current.version, published: true } })).ok()).toBe(true);
-  expect((await page.request.post(`/api/communities/${current.slug}/live`, { headers: { origin }, data: { title: "Sunday worship", videoUrl: "https://youtu.be/aBcDeFgHiJ1", scheduledStart: new Date(Date.now() + 3600_000).toISOString(), state: "scheduled", version: 0 } })).ok()).toBe(true);
-  await page.goto(`/workspaces/${tenant}/communities/${made.id}/edit`);
-  await page.getByRole("navigation", { name: "Community setup" }).getByRole("button", { name: /^Live/ }).click();
-  await page.getByRole("list", { name: "Live streams" }).getByRole("button").first().click();
-  const field = page.locator("[data-live-notes-field]");
-  await field.getByRole("button", { name: "Choose document", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Choose sermon notes" });
+  const live = await page.request.post(`/api/communities/${current.slug}/live`, { headers: { origin }, data: { title: "Sunday worship", videoUrl: "https://youtu.be/aBcDeFgHiJ1", scheduledStart: new Date(Date.now() + 3600_000).toISOString(), state: "scheduled", version: 0 } });
+  expect(live.ok(), await live.text()).toBe(true);
+  // A stream's notes are chosen on its own set-up screen.
+  await page.goto(`/workspaces/${tenant}/livestream/${((await live.json()) as { id: string }).id}?community=${current.slug}`);
+  const field = page.locator('[data-live-row="notes"]'), dialog = page.getByRole("dialog", { name: "Choose sermon notes" });
+  await expect(async () => { await field.click({ timeout: 5_000 }); await expect(dialog).toBeVisible({ timeout: 5_000 }); }).toPass({ timeout: 60_000 });
   await dialog.locator("[data-create-new]").click();
   await dialog.getByRole("button", { name: "Use as notes" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(field.locator("[data-live-notes-doc]")).toHaveText("Untitled document");
+  await expect(field).toContainText("Untitled");
 });

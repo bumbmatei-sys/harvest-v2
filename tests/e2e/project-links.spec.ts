@@ -88,21 +88,11 @@ test("link records to a project and a project to a person, then remove and undo"
   // The same link from the event: add the project there, then read it from the document's menu.
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${root}/events/${event}`);
+  await page.locator("[data-event-row=linked]").click();
   await section.getByRole("button", { name: "Add link", exact: true }).click();
   await page.getByRole("option", { name: "Winter outreach" }).click();
   await expect(section.getByRole("link", { name: "Winter outreach" })).toBeVisible();
-  await page.keyboard.press("Escape");
   await pictures(page, "event");
-  // Scrolled on a phone: the step bar sits against the header, with no text showing between them.
-  await page.setViewportSize({ width: 390, height: 844 });
-  for (const mode of ["light", "dark"] as const) {
-    await page.evaluate((value) => { document.documentElement.dataset.theme = value; document.documentElement.classList.toggle("dark", value === "dark"); }, mode);
-    await section.scrollIntoViewIfNeeded();
-    await page.mouse.wheel(0, 400);
-    await settleForAxe(page);
-    await page.screenshot({ path: `audit-shots/links-event-scrolled-390-${mode}.png` });
-  }
-
   for (const [width, mode] of [[1280, "light"], [390, "dark"]] as const) {
     await page.setViewportSize({ width, height: 844 });
     await page.emulateMedia({ colorScheme: mode, reducedMotion: "reduce" });

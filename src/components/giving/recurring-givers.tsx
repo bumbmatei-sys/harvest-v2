@@ -4,6 +4,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useUnifiedMenu } from "@/components/phone-nav/unified-menu";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { printableDay } from "@/lib/calendar-day";
@@ -96,8 +97,8 @@ const statusTone: Record<Status, "danger" | "success" | "neutral"> = {
 export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
   tenantId: string; list: RecurrenceList; names: Record<string, string>; campaigns: { id: string; name: string }[]; today: string;
 }) {
-  const t = useTranslations("ManualGiving"), g = useTranslations("ComponentsAppShell"), format = useFormatter(), locale = useLocale();
-  const router = useRouter(), request = useRequest(), unifiedPhone = useUnifiedPhone(), firstPaint = useFirstPaint();
+  const t = useTranslations("ManualGiving"), format = useFormatter(), locale = useLocale();
+  const router = useRouter(), request = useRequest(), unifiedPhone = useUnifiedPhone(), menu = useUnifiedMenu(), firstPaint = useFirstPaint();
   const [query, setQuery] = React.useState("");
   const [statusFilter, setStatusFilter] = React.useState<Status[]>([]);
   const [creating, setCreating] = React.useState(false), [ending, setEnding] = React.useState<RecurrenceSchedule | null>(null);
@@ -233,7 +234,7 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
         <div data-list-actions {...phoneListSlot("actions")} className="flex items-center gap-1">
           <PhoneMoreSheet title={t("recurring.title")} actions={statusOptions.map((status) => ({ id: status, label: t(`recurring.statuses.${status}`), checked: statusFilter.includes(status), onSelect: () => toggleStatus(status) }))} />
           <PhoneRoundButton label={t("recurring.add")} data-list-add onClick={() => setCreating(true)}><Plus aria-hidden="true" className="size-5" /></PhoneRoundButton></div>
-        {(!unifiedPhone || statusFilter.length > 0) && <div {...phoneListSlot("chips")} className={firstPaint}><ChipRow label={t("recurring.filter")} labelHidden className="mx-0 px-0" chips={unifiedPhone ? [
+        {(!menu || statusFilter.length > 0) && <div {...phoneListSlot("chips")} className={firstPaint}><ChipRow label={t("recurring.filter")} labelHidden className="mx-0 px-0" chips={menu ? [
           { id: "all", label: t("recurring.all"), active: !statusFilter.length, onSelect: () => setStatusFilter([]) },
           ...statusFilter.map((status) => ({ id: status, label: t(`recurring.statuses.${status}`), active: true, removable: true, onSelect: () => toggleStatus(status) })),
         ] : phoneChips} /></div>}
@@ -241,14 +242,15 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
       </div>
       <Card className={`w-full phone-list:gap-0 phone-list:border-0 phone-list:bg-transparent phone-list:py-0 phone-list:shadow-none lg:gap-4 lg:overflow-visible lg:rounded-none lg:border-0 lg:bg-transparent lg:py-0 lg:shadow-none lg:ring-0 ${firstPaint}`}>
         <CardHeader className="max-sm:flex max-sm:flex-col phone-list:p-0 lg:px-0">
-          <div className="mb-0.5 flex items-center gap-2 text-xs text-muted-foreground max-lg:hidden"><HandCoins className="size-3.5" aria-hidden="true" />{g("giving")}</div>
+
           <CardTitle><h1 className="text-page-title font-semibold tracking-tight">{t("recurring.title")}</h1></CardTitle>
           <CardAction className="flex items-center gap-2 phone-list:hidden">
             {add}
           </CardAction>
         </CardHeader>
         <CardContent className="flex flex-col gap-4 px-0">
-          <dl className="grid grid-cols-3 gap-4 px-4 phone-list:hidden lg:px-0" data-recurring-summary="">
+          {/* With nobody giving yet there are no figures, search or filter: the drawing stands alone. */}
+          {list.schedules.length > 0 && <dl className="grid grid-cols-3 gap-4 px-4 phone-list:hidden lg:px-0" data-recurring-summary="">
             {(["active", "expected", "settled"] as const).map((key) => (
               <div key={key} className="flex min-w-0 flex-col gap-1">
                 <dt className="text-muted-foreground truncate text-xs">
@@ -265,9 +267,9 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
                 </dd>
               </div>
             ))}
-          </dl>
+          </dl>}
 
-          <div className="flex flex-wrap items-center gap-2 px-4 phone-list:hidden lg:px-0">
+          {list.schedules.length > 0 && <div className="flex flex-wrap items-center gap-2 px-4 phone-list:hidden lg:px-0">
             <InputGroup className="w-full max-lg:min-h-11 sm:w-64">
               <InputGroupAddon>
                 <Search />
@@ -316,7 +318,7 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
-          </div>
+          </div>}
 
           {unifiedPhone ? (
             rows.length ? (
@@ -381,21 +383,18 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
                 })}
               </ItemGroup>
             ) : (
-              <EmptyState illustration="emptyGiving" title={t("recurring.empty")} action={list.schedules.length ? undefined : add} />
+              <EmptyState illustration="emptyGiving" title={t("recurring.empty")} className="lg:border-0" action={list.schedules.length ? undefined : <div className="lg:hidden">{add}</div>} />
             )
           ) : (
             <div className="lg:overflow-hidden lg:rounded-xl lg:border lg:bg-card"><DataTable label={t("recurring.listLabel")} columns={columns} rows={tableRows} bordered={false}
-              empty={<EmptyState illustration="emptyGiving" title={t("recurring.empty")} action={list.schedules.length ? undefined : add} />} /></div>
+              empty={<EmptyState illustration="emptyGiving" title={t("recurring.empty")} className="lg:border-0" action={list.schedules.length ? undefined : <div className="lg:hidden">{add}</div>} />} /></div>
           )}
         </CardContent>
       </Card>
 
-      {unifiedPhone ? (
+      {expected.length === 0 ? null : unifiedPhone ? (
         <section className="flex flex-col gap-1" data-recurring-expected="" aria-label={t("recurring.expectedTitle")}>
           <h2 className="text-muted-foreground flex min-h-11 items-center border-t border-[var(--hv-row-line)] text-[13px] font-[550]">{t("recurring.expectedTitle")}</h2>
-          {expected.length === 0 ? (
-            <p className="text-muted-foreground text-sm">{t("recurring.expectedEmpty")}</p>
-          ) : (
             <ItemGroup className="gap-0 divide-y divide-[var(--hv-row-line)]" role="list">
               {expected.map((due) => {
                 const schedule = schedules.get(due.recurrenceId)!;
@@ -420,7 +419,6 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
                 );
               })}
             </ItemGroup>
-          )}
         </section>
       ) : (
         <Card className={`w-full ${firstPaint}`} data-recurring-expected="">
@@ -428,7 +426,6 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
             <CardTitle><h2>{t("recurring.expectedTitle")}</h2></CardTitle>
           </CardHeader>
           <CardContent className="px-0">
-            {expected.length === 0 ? <p className="text-muted-foreground px-4 text-sm">{t("recurring.expectedEmpty")}</p> :
             <ul className="divide-y">
               {expected.map((due) => {
                 const schedule = schedules.get(due.recurrenceId)!;
@@ -446,7 +443,7 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
                   </li>
                 );
               })}
-            </ul>}
+            </ul>
           </CardContent>
         </Card>
       )}
