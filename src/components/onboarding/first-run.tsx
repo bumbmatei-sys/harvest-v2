@@ -23,6 +23,7 @@ import {goalIds, ministrySlides, ministrySteps, personalSlides, RESEND_SECONDS, 
 import { cn } from "@/lib/utils";
 import { firstRunKey } from "@/lib/first-run-storage";
 import { PlanCards } from "./plan-step";
+import { resumeSteps, type Resume, type WishPlan } from "@/lib/onboarding-store";
 import { StepPicture, type Picture } from "./step-picture";
 import { goalTiles, tileIcon, typeTiles, type ArtIcon } from "./art";
 import "./onboarding.css";
@@ -31,6 +32,7 @@ type Props = {
   /** `welcome` for a visitor; `profile` for someone already signed in who has not finished their profile. */
   start: "welcome" | "profile" | "ministry";
   /** The signed-in person: what the tab keeps is theirs alone. */ userId?: string;
+  /** The ministry answers left halfway, from any device. */ resume?: Resume;
   email?: string; name?: string;
   /** Where a personal account goes after setup (a safe source path, else the free Home). */
   home?: string;
@@ -40,7 +42,7 @@ type Props = {
 
 /** The Welcome drawings, rendered from the approved design pages (public/onboarding). */
 const drawing = (name: string) => ({ light: `/onboarding/${name}-light.webp`, dark: `/onboarding/${name}-dark.webp` });
-type Kept = { step: Step; work: boolean; slide: number; email: string; name: string; city: string; type: TypeId | null; goal: GoalId | null; org: string; handle: string | null };
+type Kept = { step: Step; work: boolean; slide: number; email: string; name: string; city: string; type: TypeId | null; goal: GoalId | null; org: string; handle: string | null; wish?: WishPlan };
 
 // Module-level pieces: defined inside FirstRun they would be new types on every render and remount the inputs under them.
 function Top({ back, dot, dots, skip }: { back?: () => void; dot?: number; dots?: number; skip?: () => void }) {
@@ -70,9 +72,12 @@ const Problem = ({ error }: { error: string }) => error ? <p role="alert" classN
 /** Storage can be full or blocked: the first run then simply starts over after a reload. */
 const keepInTab = (value: object | null) => { try { if (value) sessionStorage.setItem(firstRunKey, JSON.stringify(value)); else sessionStorage.removeItem(firstRunKey); } catch { /* blocked storage */ } };
 const ministryAnswers: readonly Step[] = ["type", "goal", "name", "plan"];
+const isResumeStep = (step: Step): step is Resume["step"] => (resumeSteps as readonly string[]).includes(step);
+/** Evangelist and missionary share one stored type; it resumes as the evangelist card. */
+const typeOfAudience = (audience: Resume["audience"]) => typeIds.find((id) => audience !== null && typeAudience[id] === audience) ?? null;
 const initials = (value: string) => value.trim().split(/\s+/).slice(0, 2).map((word) => word[0]?.toUpperCase() ?? "").join("");
 
-export function FirstRun({ start, userId, email: knownEmail = "", name: knownName = "", home = personalHomePath, returnTo }: Props) {
+export function FirstRun({ start, userId, email: knownEmail = "", name: knownName = "", home = personalHomePath, returnTo, resume }: Props) {
   const t = useTranslations("Onboarding"), request = useRequest();
   const [kept, setKept] = useState<Kept>({ step: start === "welcome" ? "welcome" : "profile", work: false, slide: 0, email: knownEmail, name: knownName, city: "", type: null, goal: null, org: "", handle: null });
   const { step, work, slide, email, name, city, type, goal, org } = kept;
@@ -96,15 +101,19 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
     if (saved.owner && saved.owner !== (userId ?? null)) { saved = {}; keepInTab(null); }
     // The profile is saved and the ministry is not made yet: only this person's own unfinished answers bring them back.
     // Back on the profile (already saved) and then a reload goes on at the first question.
-    if (start === "ministry" && !(saved.owner === userId && saved.work && (saved.step === "profile" || ministryAnswers.includes(saved.step!)))) { keepInTab(null); window.location.replace(home); return; }
+    if (start === "ministry" && !(saved.owner === userId && saved.work && (saved.step === "profile" || ministryAnswers.includes(saved.step!)))) {
+      // Nothing of this person's in this tab: go on where the stored answers stop, else there is nothing to finish.
+      if (!resume) { keepInTab(null); window.location.replace(home); return; }
+      saved = { work: true, step: resume.step, type: typeOfAudience(resume.audience), goal: resume.goal, org: resume.ministryName ?? "", wish: resume.wishPlan ?? undefined };
+    }
     if (start === "ministry" && saved.step === "profile") saved.step = "type";
     delete saved.owner;
     const before = ["welcome", "tour", "email", "verify"].includes(saved.step ?? "welcome");
     const step = start !== "welcome" ? (before ? "profile" : saved.step) : (before ? (saved.step === "verify" ? "email" : saved.step) : "welcome");
     // eslint-disable-next-line react-hooks/set-state-in-effect -- session storage exists only in the browser, after the first paint.
-    setKept((current) => ({ ...current, ...saved, step: step ?? current.step, email: saved.email || current.email, name: saved.name || current.name }));
+    setKept((current) => ({ ...current, ...saved, step: (resume && saved.work && saved.step === resume.step ? resume.step : step) ?? current.step, email: saved.email || current.email, name: saved.name || current.name }));
     setReady(true);
-  }, [start, userId, home]);
+  }, [start, userId, home, resume]);
   useEffect(() => { if (ready) keepInTab({ ...kept, owner: owner.current }); }, [ready, kept]);
 
   // The browser's or phone's Back is the round arrow: each step is one history entry.
@@ -137,6 +146,13 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
     return () => window.removeEventListener("popstate", back);
   }, [signedIn, keep, slide]);
   useEffect(() => { if (invalid && !busy) { codeRef.current?.focus(); codeRef.current?.select(); } }, [invalid, busy]);
+  // The ministry questions are also kept on the server as they are answered, so they can be finished on another device.
+  useEffect(() => {
+    if (!ready || !signedIn || !work || !isResumeStep(step)) return;
+    const timer = setTimeout(() => void request("/api/account/onboarding/resume", { method: "PUT",
+      body: { audience: type ? typeAudience[type] : null, goal, ministryName: org.trim() || null, step, wishPlan: kept.wish ?? null } }), 400);
+    return () => clearTimeout(timer);
+  }, [ready, signedIn, work, step, type, goal, org, kept.wish, request]);
 
   const go = useCallback((to: Step) => { setError(""); keep({ step: to }); window.scrollTo(0, 0); }, [keep]);
   const slides = work ? ministrySlides : personalSlides;
@@ -226,7 +242,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
     sending.current = true; setBusy(true); setError("");
     try {
       const response = await fetch("/api/workspaces", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: org.trim(), audience: type ? typeAudience[type] : null, timeZone: browserTimeZone() ?? "UTC" }) }).catch(() => null);
+        body: JSON.stringify({ name: org.trim(), audience: type ? typeAudience[type] : null, timeZone: browserTimeZone() ?? "UTC", goal, setup: true, wish: kept.wish }) }).catch(() => null);
       const created = response?.ok ? await response.json().catch(() => null) as { tenantId?: string } | null : null;
       const tenant = created?.tenantId ?? await ownMinistry();
       if (!tenant) { setError(t("plan.createFailed")); sending.current = false; setBusy(false); return; }
@@ -340,7 +356,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
       screen = <>
         <Top back={() => go("name")} {...dots("plan")} />
         <h1 tabIndex={-1}>{t("plan.title")}</h1><p className="ob-plan-lead">{t("plan.lead")}</p>
-        <PlanCards />
+        <PlanCards wish={kept.wish} onWish={(wish) => keep({ wish })} />
         <p className="ob-small ob-later">{t("plan.later")}</p>
         <Problem error={error} />
         <div className="ob-foot"><Main type="button" disabled={busy} onClick={() => void createMinistry()}>{t("plan.start")}</Main></div></>;

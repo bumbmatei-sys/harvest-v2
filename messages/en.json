@@ -18361,7 +18361,9 @@
       "content": "{count, number} events, courses, forms and products",
       "contentUnlimited": "Unlimited events, courses and forms",
       "newsletter": "{count, number} newsletter emails a month",
-      "social": "{accounts, plural, one {# social account} other {# social accounts}}, {automations, number} automations"
+      "social": "{accounts, plural, one {# social account} other {# social accounts}}, {automations, number} automations",
+      "wish": "Tell me when it opens",
+      "wished": "We’ll tell you"
     }
   },
   "MyConnect": {
@@ -19627,6 +19629,84 @@
     "ran": {
       "followup_task": "Task made",
       "project_report": "Report draft made"
+    }
+  },
+  "FirstSteps": {
+    "title": "First steps",
+    "count": "{done} of {total}",
+    "next": "Next step",
+    "start": "Start",
+    "more": "More",
+    "hide": "Hide First steps",
+    "done": "Done",
+    "ministry": "Create your ministry",
+    "show": "Show First steps",
+    "finish": {
+      "title": "Finish setting up your ministry",
+      "continue": "Continue",
+      "notNow": "Not now"
+    },
+    "steps": {
+      "people": {
+        "title": "Add the first people",
+        "hint": "Type them in or import a list"
+      },
+      "form": {
+        "title": "Publish a welcome form",
+        "hint": "So visitors can say hello"
+      },
+      "followUp": {
+        "title": "Plan your first follow-up",
+        "hint": "A call or a message"
+      },
+      "team": {
+        "title": "Invite someone to the team",
+        "hint": "They see only what you allow"
+      },
+      "event": {
+        "title": "Plan your first event",
+        "hint": "About 2 minutes"
+      },
+      "share": {
+        "title": "Share the event",
+        "hint": "Publish it and send the link"
+      },
+      "ways": {
+        "title": "Set up ways to give",
+        "hint": "The methods you already use"
+      },
+      "gift": {
+        "title": "Record the first gift",
+        "hint": "It appears in Finance"
+      },
+      "receipt": {
+        "title": "Add your receipt details",
+        "hint": "They print on every receipt"
+      },
+      "community": {
+        "title": "Start your community",
+        "hint": "A place to talk and pray"
+      },
+      "post": {
+        "title": "Write a welcome post",
+        "hint": "Say hello first"
+      },
+      "invite": {
+        "title": "Invite people",
+        "hint": "Share the community"
+      },
+      "page": {
+        "title": "Finish your public page",
+        "hint": "One link for everything"
+      },
+      "course": {
+        "title": "Create your first course",
+        "hint": "Start with one lesson"
+      },
+      "partners": {
+        "title": "Write to your partners",
+        "hint": "Your first newsletter"
+      }
     }
   }
 }

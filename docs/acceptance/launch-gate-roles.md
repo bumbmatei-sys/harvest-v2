@@ -4,8 +4,8 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 950 |
-| Role matrix | 837 |
+| Explicit API methods | 954 |
+| Role matrix | 841 |
 | Not covered by ministry roles | 113 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
@@ -138,6 +138,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/notifications/kinds` | GET, PUT | GET, PUT |
 | `/api/account/notifications/unread` | GET | GET |
 | `/api/account/onboarding` | POST | POST |
+| `/api/account/onboarding/resume` | PUT, DELETE | PUT, DELETE |
 | `/api/account/photo` | PUT, DELETE | — |
 | `/api/account/photo/[userId]` | GET | — |
 | `/api/account/pins` | GET, POST, DELETE | GET, POST, DELETE |
@@ -575,6 +576,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/files/[fileId]/confirm` | POST | POST |
 | `/api/workspaces/[tenantId]/files/[fileId]/download` | GET | GET |
 | `/api/workspaces/[tenantId]/files/[fileId]/picture` | GET | GET |
+| `/api/workspaces/[tenantId]/first-steps` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/followup-cases` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/followup-cases/[caseId]` | GET, PATCH | GET, PATCH |
 | `/api/workspaces/[tenantId]/fundraising` | GET, POST | GET, POST |
