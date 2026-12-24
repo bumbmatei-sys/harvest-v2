@@ -36,7 +36,7 @@ import type { ConnectionView, DestinationPreview, Schedule, Target } from "@/lib
 import type { ComposerAutoDm } from "@/lib/social/auto-dm-composer";
 import { rootAttachments, destinationOf, destinationText, ringFor, type ComposerState, type DestinationOptions, type DestinationState } from "@/lib/social/composer-state";
 import { platformLabels } from "@/lib/social/labels";
-import { accountLine, addThreadPart, customize, editPlatformText, hasOwnText, resetToShared, setThreadParts, settingsInUse, threadOffered, threadPartCount, threadParts, titleLimit, titleRequired } from "@/lib/social/phone-composer";
+import { accountLine, addThreadPart, cardAttachments, customize, ownMediaKeys, setOwnMedia, editPlatformText, hasOwnText, resetToShared, setThreadParts, settingsInUse, threadOffered, threadPartCount, threadParts, titleLimit, titleRequired } from "@/lib/social/phone-composer";
 import { platformCharacterCounters, type CharacterCount } from "@/lib/social/characters";
 import { maxThreadParts, supportsThread, type SocialPlatform } from "@/lib/social/platforms";
 import { cn } from "@/lib/utils";
@@ -97,10 +97,9 @@ export function PhoneComposer(props: PhoneComposerProps) {
   const settingsOn = settingsInUse(state, props.autoDm);
   // A network's own version has its own pictures: added here they belong to it alone, and removing one here leaves the others' as they are.
   const writing = current && own ? current.platform : null;
-  const ownKeys = writing ? destinationOf(state, writing).mediaKeys ?? state.media : [];
+  const ownKeys = writing ? ownMediaKeys(state, writing) : [];
   const ownItems = ownKeys.flatMap((key) => state.attachments.filter((item) => item.key === key));
-  const setOwnKeys = (platform: SocialPlatform, change: (keys: string[]) => string[]) => setState((value) => { const held = destinationOf(value, platform);
-    return { ...value, destinations: { ...value.destinations, [platform]: { ...held, mediaKeys: change(held.mediaKeys ?? value.media) } } }; });
+  const setOwnKeys = (platform: SocialPlatform, change: (keys: string[]) => string[]) => setState((value) => setOwnMedia(value, platform, change));
   const addFiles = (files: File[]) => { const keys = props.onFiles(files, !!writing); if (writing) setOwnKeys(writing, (held) => [...held, ...keys]); };
   const options = (platform: SocialPlatform, patch: Partial<DestinationOptions>) => { const own = destinationOf(state, platform); props.onDestination(platform, { ...own, options: { ...own.options, ...patch } }); };
   const [panelOpen, setPanelOpen] = useState<Record<string, boolean>>({});
@@ -206,7 +205,7 @@ export function PhoneComposer(props: PhoneComposerProps) {
       {current && <>
         {threadOn && parts.length < maxThreadParts && <div className="mt-2"><PhoneThreadAdd onAdd={() => addPart(current.platform)} /></div>}
         <div className="mt-3 pb-3">
-          <DestinationCard bare connection={current} type={state.type} state={destinationOf(state, current.platform)} count={count!} attachments={rootAttachments(state)} sharedComment={state.shared.firstCommentOn ? state.shared.firstComment : ""} preview={preview}
+          <DestinationCard bare connection={current} type={state.type} state={destinationOf(state, current.platform)} count={count!} attachments={cardAttachments(state, current.platform)} sharedComment={state.shared.firstCommentOn ? state.shared.firstComment : ""} preview={preview}
             open={panelOpen[current.id] ?? false} onOpenChange={(value) => setPanelOpen((open) => ({ ...open, [current.id]: value }))} onChange={(next) => props.onDestination(current.platform, next)} />
         </div>
       </>}

@@ -1,6 +1,6 @@
 import { socialMediaMimes } from "./media";
 import { platformCharacterCounters, type CharacterCount } from "./characters";
-import { destinationOf, destinationText, destinationThread, threadKey, type ComposerState, type DestinationState, type ThreadPart } from "./composer-state";
+import { destinationOf, destinationText, destinationThread, rootAttachments, threadKey, type ComposerState, type DestinationState, type ThreadPart } from "./composer-state";
 import type { ComposerAutoDm } from "./auto-dm-composer";
 import { maxThreadParts, supportsThread, type DraftType, type SocialPlatform } from "./platforms";
 
@@ -18,6 +18,22 @@ export const titleLimit = (platform: SocialPlatform) => platform === "youtube" ?
 /** True when this platform has its own text (the dot after the chip's glyph). */
 export const hasOwnText = (state: ComposerState, platform: SocialPlatform) => destinationOf(state, platform).custom;
 
+/** The first post's pictures as this network has them: its own picks, else the shared ones. */
+export const ownMediaKeys = (state: ComposerState, platform: SocialPlatform) => destinationOf(state, platform).mediaKeys ?? state.media;
+/** Changes one network's pictures alone. */
+export function setOwnMedia(state: ComposerState, platform: SocialPlatform, change: (keys: string[]) => string[]): ComposerState {
+  const own = destinationOf(state, platform);
+  return { ...state, destinations: { ...state.destinations, [platform]: { ...own, mediaKeys: change(ownMediaKeys(state, platform)) } } };
+}
+/** The files the network's card lists: the shared first post's, and any the network has beyond them. */
+export const cardAttachments = (state: ComposerState, platform: SocialPlatform) => [...rootAttachments(state),
+  ...ownMediaKeys(state, platform).filter((key) => !state.media.includes(key)).flatMap((key) => state.attachments.filter((item) => item.key === key))];
+/** Filled-in shared settings that none of the chosen accounts takes: kept, and said so. */
+export function unusedSettings(shared: ComposerState["shared"], applies: { firstComment: boolean; repost: boolean; madeWithAi: boolean; link: boolean; autoDm: boolean }, autoDm?: ComposerAutoDm) {
+  const filled = { firstComment: shared.firstCommentOn && shared.firstComment.trim() !== "", repost: shared.repostOn, madeWithAi: shared.madeWithAi, link: shared.linkUrl.trim() !== "",
+    autoDm: !!autoDm && (autoDm.on || autoDm.keyword.trim() !== "" || autoDm.reply.trim() !== "") };
+  return (Object.keys(filled) as (keyof typeof filled)[]).filter((key) => filled[key] && !applies[key]);
+}
 /** "Customize": the platform gets its own text, starting from the shared post. */
 export function customize(state: ComposerState, platform: SocialPlatform): ComposerState {
   const own = destinationOf(state, platform);

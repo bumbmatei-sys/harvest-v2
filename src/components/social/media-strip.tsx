@@ -31,8 +31,8 @@ export function MediaThumb({ item, alt = "" }: { item: Attachment; alt?: string 
  * upload state, reorder, alt text, remove) and the toolbar (add media, emoji) closes the card. Dragging a card reorders it, the arrow buttons do the
  * same from the keyboard, and files can be dropped anywhere on the card or chosen with the picker. Uploading is owned by the composer.
  */
-export function MediaStrip({ attachments, onFiles, onMove, onRemove, onCancel, onAlt, toolbar, children }: {
-  attachments: readonly Attachment[]; onFiles: (files: File[]) => void; onMove: (from: number, to: number) => void; onRemove: (key: string) => void;
+export function MediaStrip({ attachments, add = true, onFiles, onMove, onRemove, onCancel, onAlt, toolbar, children }: {
+  attachments: readonly Attachment[]; /** false: no picture can be added here. */ add?: boolean; onFiles: (files: File[]) => void; onMove: (from: number, to: number) => void; onRemove: (key: string) => void;
   onCancel: (key: string) => void; onAlt: (key: string, text: string) => void; toolbar?: React.ReactNode; children: React.ReactNode;
 }) {
   const t = useTranslations("SocialPublish.media"), format = useFormatter();
@@ -41,9 +41,9 @@ export function MediaStrip({ attachments, onFiles, onMove, onRemove, onCancel, o
   const phaseText = (item: Attachment) => item.phase === "hashing" ? t("preparing", { percent: item.progress }) : item.phase === "uploading" ? t("uploading", { percent: item.progress })
     : item.phase === "verifying" ? t("verifying") : item.phase === "quarantined" ? t("quarantined") : item.phase === "failed" ? item.error ?? t("failed") : item.size ? bytes(item.size) : t(`kind.${item.kind}`);
   return <div className={cn("rounded-xl border bg-card transition-colors", over && "border-primary bg-selected")} data-testid="media-dropzone"
-    onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) { event.preventDefault(); setOver(true); } }}
+    onDragOver={(event) => { if (add && event.dataTransfer.types.includes("Files")) { event.preventDefault(); setOver(true); } }}
     onDragLeave={() => setOver(false)}
-    onDrop={(event) => { setOver(false); if (event.dataTransfer.files.length) { event.preventDefault(); onFiles([...event.dataTransfer.files]); } }}>
+    onDrop={(event) => { setOver(false); if (add && event.dataTransfer.files.length) { event.preventDefault(); onFiles([...event.dataTransfer.files]); } }}>
     <div className="px-3 pt-3">{children}</div>
     {attachments.length > 0 && <ul className="m-0 flex list-none flex-wrap gap-3 p-3" aria-label={t("listLabel")}>
       {attachments.map((item, index) => <li key={item.key} className="min-w-0" draggable={item.phase === "ready"} data-testid="media-item"
@@ -72,7 +72,7 @@ export function MediaStrip({ attachments, onFiles, onMove, onRemove, onCancel, o
       </li>)}
     </ul>}
     <div className="flex items-center gap-1 border-t px-2 py-1" data-testid="post-toolbar">
-      <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("add")} title={t("dropHint")} onClick={() => input.current?.click()}><ImagePlus aria-hidden="true" /></Button>
+      {add && <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("add")} title={t("dropHint")} onClick={() => input.current?.click()}><ImagePlus aria-hidden="true" /></Button>}
       {toolbar}
       <input ref={input} type="file" multiple accept={accept} className="sr-only" tabIndex={-1} aria-label={t("pickerLabel")} data-testid="media-input"
         onChange={(event) => { const files = [...(event.target.files ?? [])]; event.target.value = ""; if (files.length) onFiles(files); }} />

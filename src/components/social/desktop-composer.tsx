@@ -25,7 +25,7 @@ import type { ComposerAutoDm } from "@/lib/social/auto-dm-composer";
 import type { ConnectionView, DestinationPreview } from "@/lib/social/api";
 import { destinationOf, destinationText, ringFor, rootAttachments, sharedSupport, type ComposerState, type DestinationState } from "@/lib/social/composer-state";
 import { platformLabels } from "@/lib/social/labels";
-import { addThreadPart, customize, editPlatformText, hasOwnText, resetToShared, restoreDestination, setThreadParts, threadOffered, threadPartCount, threadParts } from "@/lib/social/phone-composer";
+import { addThreadPart, cardAttachments, customize, ownMediaKeys, setOwnMedia, editPlatformText, hasOwnText, resetToShared, restoreDestination, setThreadParts, threadOffered, threadPartCount, threadParts } from "@/lib/social/phone-composer";
 import { maxThreadParts, supportsThread, type SocialPlatform } from "@/lib/social/platforms";
 
 export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFailed, onTried, connections, state, setState, selected, mode, previews, autoDm, onAutoDm, blockedText, off, busy, error, notice, results, emoji, when,
@@ -45,6 +45,13 @@ export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFa
   const current = selected.find((connection) => connection.id === picked) ?? null, platform = current?.platform ?? null;
   const chosen = selected.map((connection) => connection.platform);
   const custom = platform ? hasOwnText(state, platform) : false;
+  // As on the phone: a network's own version has its own pictures, and a network that follows the shared post has no picture tools of its own.
+  const writing = platform && custom ? platform : null, synced = platform !== null && !custom;
+  const stripItems = writing ? ownMediaKeys(state, writing).flatMap((key) => state.attachments.filter((item) => item.key === key)) : synced ? [] : rootAttachments(state);
+  const setOwnKeys = (network: SocialPlatform, edit: (keys: string[]) => string[]) => change((value) => setOwnMedia(value, network, edit));
+  const addFiles = (files: File[]) => { if (!writing) { onFiles(files); return; } const keys = onFiles(files, true); setState((value) => setOwnMedia(value, writing, (held) => [...held, ...keys])); };
+  const removeFile = (key: string) => writing ? setOwnKeys(writing, (held) => held.filter((entry) => entry !== key)) : onRemove(key);
+  const moveFile = (from: number, to: number) => writing ? setOwnKeys(writing, (held) => { const next = [...held], [moved] = next.splice(from, 1); next.splice(to, 0, moved); return next; }) : onMove(from, to);
   const parts = threadParts(state, platform), threadShown = state.type === "post" && parts.length > 1 && (!platform || custom);
   const threadOn = platform ? custom && state.type === "post" && supportsThread(platform) : threadOffered(state.type, chosen);
   const [undone, setUndone] = useState<{ platform: SocialPlatform; before: DestinationState | undefined } | null>(null);
@@ -95,12 +102,12 @@ export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFa
           </div>}
           {undone && undone.platform === platform && !custom && <div className="flex flex-wrap items-center justify-between gap-2" data-testid="version-undo"><p className="text-sm text-muted-foreground">{own("usingShared")}</p>
             <Button type="button" variant="ghost" size="responsive" onClick={() => { const { platform: network, before } = undone; change((value) => restoreDestination(value, network, before)); setUndone(null); }}>{threadText("undo")}</Button></div>}
-          <MediaStrip attachments={rootAttachments(state)} onFiles={onFiles} onMove={onMove} onRemove={onRemove} onCancel={onRemove} onAlt={onAlt}
+          <MediaStrip attachments={stripItems} add={!synced} onFiles={addFiles} onMove={moveFile} onRemove={removeFile} onCancel={removeFile} onAlt={onAlt}
             toolbar={<>
-              <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon-responsive" aria-label={t("emoji")}><Laugh aria-hidden="true" /></Button></PopoverTrigger>
+              {!synced && <Popover><PopoverTrigger asChild><Button type="button" variant="ghost" size="icon-responsive" aria-label={t("emoji")}><Laugh aria-hidden="true" /></Button></PopoverTrigger>
                 <PopoverContent className="w-64"><div className="grid grid-cols-6 gap-1" role="group" aria-label={t("emoji")}>{emoji.map((value) => <button key={value} type="button"
                   onClick={() => change((now) => platform && custom ? editPlatformText(now, platform, destinationText(now, platform) + value) : { ...now, content: now.content + value })}
-                  className="min-h-11 rounded-md text-xl outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-9">{value}</button>)}</div></PopoverContent></Popover>
+                  className="min-h-11 rounded-md text-xl outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:min-h-9">{value}</button>)}</div></PopoverContent></Popover>}
               {!current && selected.some((connection) => sharedSupport(connection, state.type, mode).firstComment) && <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("firstComment")} onClick={comment}><MessageSquare aria-hidden="true" /></Button>}
               {selected.length > 0 && <Button type="button" variant="ghost" size="icon-responsive" aria-label={t("options")} aria-expanded={openMore} onClick={() => setOpenMore((value) => !value)}><SlidersHorizontal aria-hidden="true" /></Button>}
             </>}>
@@ -115,7 +122,7 @@ export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFa
           {threadOn && parts.length < maxThreadParts && <PhoneThreadAdd onAdd={() => change((value) => addThreadPart(value, platform))} />}
           {!platform && <ThreadHelp state={state} platforms={chosen} onChange={(next) => change(() => next)} onOpenNetwork={openNetwork} />}
         </section>
-        {current && <DestinationCard bare connection={current} type={state.type} state={destinationOf(state, current.platform)} count={ringFor(state, current.platform)} attachments={rootAttachments(state)} sharedComment={state.shared.firstCommentOn ? state.shared.firstComment : ""}
+        {current && <DestinationCard bare connection={current} type={state.type} state={destinationOf(state, current.platform)} count={ringFor(state, current.platform)} attachments={cardAttachments(state, current.platform)} sharedComment={state.shared.firstCommentOn ? state.shared.firstComment : ""}
           preview={previews.find((item) => item.account.id === current.id)} open onOpenChange={() => undefined} onChange={(next) => onDestination(current.platform, next)} />}
         {openMore && selected.length > 0 && <div className="space-y-3 rounded-[20px] border border-border/60 bg-card p-4 shadow-soft empty:hidden" data-testid="post-options">
           {(typeSupported("story") || state.type !== "post") && <ToggleGroup type="single" variant="outline" value={state.type} aria-label={t("postType")} onValueChange={(value) => { if (value) setState((now) => ({ ...now, type: value as ComposerState["type"] })); }}>

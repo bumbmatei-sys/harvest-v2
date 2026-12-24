@@ -297,6 +297,9 @@ test("social publish: accounts, composer with rings and media, review, queue, ca
   await snap(page, "composer-media-rejected-1280-light");
   await tapTargets(page, '[data-testid="media-item"] button');
   await audit(page, "composer-media", { restore: async () => { await rebuild(sunday, ["photo-square.jpg", "photo-wide.jpg", "sermon-vertical.mp4"]); await ensureOpen("instagram"); } });
+  // A network that follows the shared post has no picture tools of its own: the shared pictures are changed under All.
+  await expect(page.getByTestId("media-item")).toHaveCount(0);
+  await page.getByRole("radio", { name: "All", exact: true }).click();
   // A file type that is not allowed never uploads.
   await page.getByTestId("media-input").setInputFiles([file("notes.exe", "application/x-msdownload", 100)]);
   await expect(page.getByText("This file type cannot be attached.")).toBeVisible();
