@@ -50,6 +50,16 @@ test("notes, saved, prayer, notifications, calendar, serving, purchases, tasks, 
       await page.goto(path);
       const picture = page.locator(`svg[data-illustration="${drawing}"]`).filter({ visible: true }).first();
       await expect(picture, `${path} ${width}`).toBeVisible();
+      // On a computer the drawing stands alone: no dashed box around it.
+      if (width === 1280 && ["emptyNotes", "emptyPrayer", "emptyNotifications", "emptyServing", "emptyPurchases", "emptySaved"].includes(drawing))
+        await expect(page.locator('[data-slot="empty"]').filter({ visible: true }).filter({ has: picture }), path).toHaveCSS("border-top-width", "0px");
+      if (drawing === "emptyNotes") {
+        // Said once; on a phone with its own button under the words.
+        await expect(page.getByText("No notes yet").filter({ visible: true })).toHaveCount(1);
+        if (width === 390) await expect(page.locator('[data-slot="empty"]').filter({ visible: true }).getByRole("button", { name: "New note" })).toBeVisible();
+      }
+      // Serving keeps no tile of its own, and is still the selected tool in the bottom bar while it is open.
+      if (drawing === "emptyServing" && width === 390) await expect(page.locator("[data-app-tools][data-dock-chosen]")).toBeVisible();
       for (const mode of ["light", "dark"] as const) {
         await page.evaluate((value) => { document.documentElement.dataset.theme = value; document.documentElement.classList.toggle("dark", value === "dark"); }, mode);
         await settleForAxe(page);

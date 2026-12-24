@@ -84,7 +84,7 @@ export function PhoneAppDock({ mode, user, pathname, fixed, apps, pinned, onPinn
             <button ref={edit} type="button" data-app-edit="" onClick={() => setSession({ path: pathname, edit: !editing })} className="relative flex min-h-11 items-center px-1 text-xs font-medium text-[var(--hv-accent-text)] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">{editing ? t("phoneAppsDone") : t("phoneAppsEdit")}</button>
           </div>
           <ul data-app-grid="" aria-label={title} className="grid max-h-[58dvh] grid-cols-4 gap-x-0.5 gap-y-4 overflow-y-auto px-1 pt-1 pb-[13px]">
-            {apps.map((app) => {
+            {apps.filter((app) => !app.offGrid).map((app) => {
               const on = editing && pinned.includes(app.id), selected = !editing && (current?.id === app.id);
               const slot = <span className={cn("relative grid h-[48px] w-[50px] place-items-center rounded-[14px] bg-[var(--hv-slot)]", (on || selected) && "outline-[1.5px] outline-[var(--hv-tab-active)]")}>
                 <AppTile app={app} className="size-7 rounded-lg" />
