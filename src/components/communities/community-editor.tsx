@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
+import { ArchiveSheet } from "./archive-community";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { CircleCheck, Circle, DoorOpen, Ellipsis, ExternalLink, Hash, Info, LayoutTemplate, MessageSquare, Package, Radio, Rocket, ShieldCheck, Tag, Trophy, Users, type LucideIcon } from "lucide-react";
+import { Archive, CircleCheck, Circle, DoorOpen, Ellipsis, ExternalLink, Hash, Info, LayoutTemplate, MessageSquare, Package, Radio, Rocket, ShieldCheck, Tag, Trophy, Users, type LucideIcon } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PillRow } from "@/components/phone-nav/page-pills";
@@ -57,7 +58,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupText } from "@/
 import { checklistStep, communityAddressLocked, nextSlug, slugFollowsName, comingSoonSteps, communityEditorSteps, publishChecklist, stepNeedsAttention, type CommunityEditorStep } from "@/lib/community-editor";
 import { prefersReducedMotion } from "@/lib/motion";
 
-export type EditableCommunity = { id: string; slug: string; name: string; tagline: string | null; status: "draft" | "published" | "archived";
+export type EditableCommunity = { id: string; slug: string; name: string; tagline: string | null; status: "draft" | "published" | "archived"; archivedAt?: string | Date | null;
   visibility: "listed" | "unlisted" | "hidden"; allowOpen: boolean; allowApply: boolean; allowInvite: boolean; allowEntitlement: boolean; version: number; /** M20: member invite links (saved at once, outside the draft). */ memberInvitesEnabled?: boolean;
   description: string | null; rulesList: string[]; joinQuestions: Question[]; discoverOptIn: boolean; holdFirstPosts: boolean; bannedWords: string[]; welcomeMessage: string | null; introCategoryId: string | null;
   /** Who can create forum posts: everyone (default) or only hosts (owner, admin, moderator); replies stay open either way. */
@@ -83,7 +84,7 @@ const fieldsOf = (c: EditableCommunity): Fields => ({ name: c.name, slug: c.slug
   holdFirstPosts: c.holdFirstPosts, bannedWords: c.bannedWords, welcomeMessage: c.welcomeMessage, introCategoryId: c.introCategoryId, forumPosting: c.forumPosting ?? "everyone" });
 const same = (a: Fields, b: Fields) => (Object.keys(a) as (keyof Fields)[]).every((key) => equal(a[key], b[key]));
 
-export function CommunityEditor({ initial, members, invites, applications, categories, chat, shelf, live, endpoint, listHref, host, writable, discoverTenant, discoverListing, harvestPause }: {
+export function CommunityEditor({ initial, members, invites, applications, categories, chat, shelf, live, endpoint, listHref, host, writable, discoverTenant, discoverListing, harvestPause, archive }: {
   /** 0184: Harvest staff paused this community; owners and admins see the staff reason. */
   harvestPause?: HarvestPause | null; initial: EditableCommunity; members: CommunityMember[]; invites: CommunityInvite[];
   applications: ApplicationQueue | null; categories: ForumCategory[]; chat?: ChatSettings | null;
@@ -92,7 +93,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
   /** Community Live L2: the community's streams while the Live gate is on; absent, the Live step is left out. */
   live?: { /** The ministry's Livestream page, where streams are set up. */ href: string } | null; endpoint: string; listHref: string; host: string; writable: boolean;
   /** The ministry id when unified Discover is open (non-production gate): the opt-in becomes the shared List in Discover card. Absent, the original checkbox stays. */
-  discoverTenant?: string; discoverListing?: OwnListing }) {
+  discoverTenant?: string; discoverListing?: OwnListing; /** Given to a ministry owner of a published community: it can be archived. */ archive?: { tenantId: string } }) {
   const t = useTranslations("CommunityEditor"), screens = useTranslations("CommunityScreens"), request = useCrmRequest();
   // Categories made from the intro picker, until the server list includes them.
   const [madeCategories, setMadeCategories] = useState<ForumCategory[]>([]), [newCategory, setNewCategory] = useState<string | null>(null);
@@ -167,6 +168,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
 
   function discard() { setFields(fieldsOf(data)); setSlugFollows(slugFollowsName(data)); setRulesOn(data.rulesList.length > 0); setQuestionsOn(data.joinQuestions.length > 0); setNotice(""); setError(""); setConflict(false); }
 
+  const [archiving, setArchiving] = useState(false);
   const soon = (id: CommunityEditorStep) => comingSoonSteps.includes(id) && !(id === "products" && shelf);
   const steps = communityEditorSteps.filter((id) => id !== "live" || live).map((id) => ({ id, label: t(`steps.${id}`), disabled: soon(id), badge: soon(id) ? t("comingSoon") : undefined,
     done: id === "basics" ? checklist[0].done : id === "joining" ? checklist[1].done : id === "publish" ? data.status === "published" : id === "offer" || (id === "people" && members.length > 0),
@@ -178,6 +180,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
     {data.status === "published"
       ? <Button variant="outline" className="min-h-11" disabled={busy} onClick={() => void run("unpublish")}>{t("unpublish")}</Button>
       : <Button className="min-h-11" disabled={busy || !checklist.every((item) => item.done) || !fields.name.trim()} onClick={() => void run("publish")}>{t("publish")}</Button>}
+    {archive && <Button variant="ghost" className="min-h-11" disabled={busy} onClick={() => setArchiving(true)}>{t("archive")}</Button>}
   </>;
   // Phones (Harvest Mobile M8): the steps are a sideways pill row (the shared PillRow), more links sit in the top bar's More menu, and there is no breadcrumb.
   const phoneSteps = <PillRow id={`community-steps-${data.id}`} label={t("stepsLabel")} items={steps.filter((row) => !row.disabled)
@@ -188,6 +191,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
         {sidebar.openPage && <DropdownMenuItem asChild className="min-h-11"><a href={sidebar.openPage.href} target="_blank" rel="noopener"><ExternalLink aria-hidden="true" />{t("openPage")}</a></DropdownMenuItem>}
         {data.status === "published" && <DropdownMenuItem asChild className="min-h-11"><Link href={`/communities/${data.slug}/moderation`} prefetch={false}><ShieldCheck aria-hidden="true" />{t("moderation")}</Link></DropdownMenuItem>}
         <DropdownMenuItem asChild className="min-h-11"><Link href={`${listHref}/${data.id}/points`} prefetch={false}><Trophy aria-hidden="true" />{t("points")}</Link></DropdownMenuItem>
+        {archive && <DropdownMenuItem className="min-h-11" onSelect={() => setArchiving(true)}><Archive aria-hidden="true" />{t("archive")}</DropdownMenuItem>}
       </DropdownMenuContent></DropdownMenu>
   </div></ShellHeaderPortal>;
   const breadcrumb = <Breadcrumb className="max-lg:hidden"><BreadcrumbList><BreadcrumbItem><BreadcrumbLink asChild><Link href={listHref}>{t("back")}</Link></BreadcrumbLink></BreadcrumbItem><BreadcrumbSeparator /><BreadcrumbItem><BreadcrumbPage>{data.name}</BreadcrumbPage></BreadcrumbItem></BreadcrumbList></Breadcrumb>;
@@ -204,6 +208,7 @@ export function CommunityEditor({ initial, members, invites, applications, categ
         <Button className="min-h-11 w-full" disabled>{t(fields.allowApply ? "previewApply" : "previewJoinButton")}</Button>
       </CardContent></Card></TabsContent></Tabs>}>
     {phoneMenu}
+    {archive && <ArchiveSheet tenantId={archive.tenantId} community={{ id: data.id, name: data.name }} open={archiving} onOpenChange={setArchiving} />}
     {harvestPause && <HarvestPauseNotice pause={harvestPause} endpoint={endpoint} writable={writable} />}
     {!writable && <Alert><AlertDescription>{t("readOnly")}</AlertDescription></Alert>}
     {error && <Alert variant="destructive" role="alert"><AlertDescription className="flex flex-wrap items-center gap-3">{error}{conflict && <Button variant="outline" className="min-h-11" onClick={() => { if (dirty) setDestination(location.href); else location.reload(); }}>{t("reload")}</Button>}</AlertDescription></Alert>}

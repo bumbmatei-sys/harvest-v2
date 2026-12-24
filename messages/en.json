@@ -1259,7 +1259,8 @@
     "pageUnlisted": "Your page is unlisted. Make it public first.",
     "eventAlreadyEnded": "This event has already ended. Change the date to publish it.",
     "servingInviteLimited": "Too many invitations today. Try again tomorrow.",
-    "takeTheTeamOffThisServiceFirst": "Take the team off this service first."
+    "takeTheTeamOffThisServiceFirst": "Take the team off this service first.",
+    "communityArchived": "This community is archived."
   },
   "LibEnv": {
     "missingRequiredEnvironmentVariableValue": "Missing required environment variable: {name}"
@@ -3937,7 +3938,8 @@
     "createCategory": "Create category",
     "searchCategories": "Find a category",
     "noCategoryMatch": "No categories match.",
-    "openLivestream": "Open Livestream"
+    "openLivestream": "Open Livestream",
+    "archive": "Archive"
   },
   "CommunityPage": {
     "rules": "Community rules",
@@ -4766,7 +4768,8 @@
     "source": "Content source",
     "forumSource": "Forum",
     "chatSource": "Chat",
-    "cpMeta": "{name} · {time}"
+    "cpMeta": "{name} · {time}",
+    "archivedPosting": "This community is archived."
   },
   "CommunityDm": {
     "formerMember": "Former member",
@@ -4837,7 +4840,8 @@
     "sayHiTo": "Say hi to {name}",
     "seeEveryone": "See everyone",
     "you": "You",
-    "cpMeta": "{name} · {time}"
+    "cpMeta": "{name} · {time}",
+    "readOnlyArchived": "This community is archived. You can still read this conversation."
   },
   "Report": {
     "action": "Report",
@@ -5063,7 +5067,8 @@
       "announcement": "{name} posted an announcement",
       "chatMention": "{name} mentioned you in chat",
       "chatReply": "{name} replied in a chat thread",
-      "dm": "You have private messages"
+      "dm": "You have private messages",
+      "archived": "This community is archived"
     },
     "inApp": "In the app",
     "activeSummary": "{active} of {count} are on",
@@ -16403,7 +16408,8 @@
     "listings": "Your listings",
     "created": "Created",
     "purchased": "Purchased",
-    "joined": "Joined"
+    "joined": "Joined",
+    "archived": "Archived"
   },
   "CheckIn": {
     "tabsLabel": "Roster view",
@@ -19823,5 +19829,20 @@
     "reachServing": "See it under Serving",
     "reachNone": "Can't see it (no account)",
     "reachNobody": "Nobody has been asked yet."
+  },
+  "CommunityArchive": {
+    "title": "Archive {name}?",
+    "close": "Close",
+    "canRead": "Members can still read it",
+    "noPosting": "Nobody can post or comment",
+    "leaves": "It leaves Discover and your page",
+    "comesBack": "You can bring it back any time",
+    "archive": "Archive community",
+    "cancel": "Cancel",
+    "bringBack": "Bring back",
+    "bringBackNamed": "Bring back {name}",
+    "archivedTitle": "{name} is archived",
+    "open": "Open community",
+    "memberNotice": "This community is archived. You can read it, but nobody can post."
   }
 }

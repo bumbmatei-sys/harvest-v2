@@ -50,7 +50,7 @@ export default async function ChatPage({ params, searchParams }: {
     forum?.context.canModerate ? moderationCount(db, me, slug) : null,
     communityCan(role, "chat:manage_channels") ? chatManageSettings(db, me, slug).catch(unavailable) : undefined,
   ]);
-  const access = { role, moderate: communityCan(role, "chat:moderate"), restore: communityCan(role, "chat:restore"), muted: staff?.scope.muted ?? !!forum?.context.mutedUntil };
+  const access = { role, moderate: communityCan(role, "chat:moderate"), restore: communityCan(role, "chat:restore"), muted: staff?.scope.muted ?? !!forum?.context.mutedUntil, archived: !!forum?.context.archived };
   const members = staff?.members ?? forum?.members ?? [], hidden = staff?.hidden ?? [];
   const name = staff?.scope.name ?? forum?.context.name ?? slug;
   const phone = forum ? await communityPhone(db, me, slug) : null;

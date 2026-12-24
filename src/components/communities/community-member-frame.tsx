@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { ShieldAlert } from "lucide-react";
+import { Archive, ShieldAlert } from "lucide-react";
 import { getDb } from "@/db/client";
 import { forumContext } from "@/server/community-forum";
 import { readPointsSummary } from "@/server/community-points";
@@ -47,5 +47,7 @@ export async function CommunityMemberFrame({ user, slug, embed, children }: { us
   // The ministry app's view has no account button of its own.
   const account = { name: embed ? "" : (await pageSession("personal")).user.name, unified: unifiedNavEnabled() };
   return <CommunityShell notes={freeCatalogEnabled()} phone={phone} canManage={["owner", "admin"].includes(ctx.role)} canSetUp={canSetUp} live={live} slug={ctx.slug} name={ctx.name} chat={communityChatEnabled() && ctx.chatEnabled} events={eventsEnabled()} shelf={freeCatalogEnabled()} points={points} moderation={moderation}
-    notifications={{ unread, prefs: ctx.prefs }} account={account} embed={embed} link={communityShareLink(ctx.slug)} canLeave={ctx.role !== "owner"} invite={ctx.memberInvites}>{children}</CommunityShell>;
+    notifications={{ unread, prefs: ctx.prefs }} account={account} embed={embed} link={communityShareLink(ctx.slug)} canLeave={ctx.role !== "owner"} invite={ctx.memberInvites}>
+    {ctx.archived && <Alert className="mb-4" data-community-archived=""><Archive aria-hidden="true" /><AlertDescription>{(await getTranslations("CommunityArchive"))("memberNotice")}</AlertDescription></Alert>}
+    {children}</CommunityShell>;
 }

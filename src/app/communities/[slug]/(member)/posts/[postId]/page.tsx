@@ -40,7 +40,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
   const zone = await readerZone();
   const isAuthor = post.authorId === me, muted = context.mutedUntil, myName = session.user.name?.trim() || t("unnamed");
   const category = context.categories.find((c) => c.id === post.categoryId);
-  const canReply = !post.held && !post.commentsOff && !muted;
+  const canReply = !post.held && !post.commentsOff && !muted && !context.archived;
   const saved = (await savedPostIds(getDb(), me)).includes(post.id);
   const canEdit = isAuthor && !muted, details = post.postDetails;
   const people = canEdit ? (await memberDirectory(getDb(), me, slug)).members.filter((m) => m.userId !== me).map((m) => ({ id: m.userId, name: m.name })) : [];
@@ -83,7 +83,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
         <LinkedItemCards items={details.linkedItems} />
         {post.editedAt && <p className="cp-small" style={{ display: "flex", gap: 8, alignItems: "center" }}>{t("edited")}{context.canModerate && <EditHistory slug={context.slug} targetType="post" targetId={post.id} name={post.title} compact />}</p>}
       </div>
-      <PostFooter slug={context.slug} postId={post.id} title={post.title} likes={post.likes} liked={post.liked} likesOff={post.likesOff} likeDisabled={post.held || Boolean(muted)} comments={comments.length} canReply={canReply} />
+      <PostFooter slug={context.slug} postId={post.id} title={post.title} likes={post.likes} liked={post.liked} likesOff={post.likesOff} likeDisabled={post.held || Boolean(muted) || context.archived} comments={comments.length} canReply={canReply} />
     </article>
     <Section title={tpp("commentsTitle", { count: comments.length })} />
     {comments.map((c) => { const name = forumAuthorName(t, c.authorId, c.authorName); return <div key={c.id} className="cp-card cp-pad cp-comment">
@@ -105,7 +105,7 @@ export default async function PostPage({ params }: { params: Promise<{ slug: str
       <ArrowLeft className="size-4" aria-hidden="true" />{t("backToForum")}</Link>
     <PostThread slug={context.slug} category={category} footer={footer}
       post={{ ...post, excerpt: "", comments: comments.length, hasVideo: Boolean(post.video) }}
-      detail={{ body, likeDisabled: post.held || Boolean(muted), replyTarget: canReply ? "reply-body" : undefined }}
+      detail={{ body, likeDisabled: post.held || Boolean(muted) || context.archived, replyTarget: canReply ? "reply-body" : undefined }}
       meta={post.editedAt && <>
         <span className="text-muted-foreground text-xs">{t("edited")}</span>
         {context.canModerate && <EditHistory slug={context.slug} targetType="post" targetId={post.id} name={post.title} compact />}
