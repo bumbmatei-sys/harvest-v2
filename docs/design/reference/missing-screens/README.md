@@ -2,6 +2,8 @@
 
 Founder request, 24 Dec 2026: look through the app for screens nobody drew, draw them, build them. The search read the code at `b2da0f3e`; nothing was run. Check each finding in the code before building it.
 
+Approved by the founder on 24 Dec 2026, all of them.
+
 Drawings (sample data, phone, `?theme=dark` for dark):
 
 - `screens-1.html?s=` `team`, `add`, `person` (a project's team), `edit` (a project's details), `answers`, `answer` (form answers), `shift`, `cancel` (cancel a volunteer shift)
