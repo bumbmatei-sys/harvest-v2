@@ -17,7 +17,7 @@ export function toPhoneEvents(events: readonly EventItem[], now: number, locale:
   };
   return events.filter((event) => event.status === "published" || (cancelledWord !== undefined && event.status === "cancelled")).map((event) => {
     const phase = eventPhase(event, now), start = new Date(event.startsAt);
-    return { id: event.id, title: event.title, description: event.description, location: event.location ?? null, when: event.status === "cancelled" ? `${cancelledWord} · ${when(event.startsAt, event.timeZone)}` : when(event.startsAt, event.timeZone), date: formatLongDay(event.startsAt, event.timeZone, locale), time: `${time(event.startsAt, event.timeZone)}–${time(event.endsAt, event.timeZone)}`,
+    return { id: event.id, title: event.title, description: event.description, location: event.location ?? null, when: when(event.startsAt, event.timeZone), ...(event.status === "cancelled" ? { cancelled: cancelledWord } : {}), date: formatLongDay(event.startsAt, event.timeZone, locale), time: `${time(event.startsAt, event.timeZone)}–${time(event.endsAt, event.timeZone)}`,
       month: new Intl.DateTimeFormat(locale, { month: "short", timeZone: event.timeZone }).format(start).replace(".", "").toUpperCase(), day: new Intl.DateTimeFormat(locale, { day: "2-digit", timeZone: event.timeZone }).format(start),
       going: event.capacity !== null && event.available !== null ? event.capacity - event.available : null, capacity: event.capacity, rsvp: event.rsvp, rsvpVersion: event.rsvpVersion,
       full: event.capacity !== null && event.available === 0, canClaimSeat: event.canClaimSeat, open: event.status === "published" && (phase === "upcoming" || phase === "live") };

@@ -18,9 +18,9 @@ export function CancelledEventPage({ model, event }: { model: PublicMinistryMode
         <PhoneRoundButton asChild className="size-[46px] before:inset-0" label={words("backToMinistry", { name: model.name })}><a href={base}><ArrowLeft aria-hidden="true" className="size-5 rtl:rotate-180" /></a></PhoneRoundButton>
       </div>
       <VisitorEvent heading="h1" cover={<CoverArt seed={event.slug} url={null} className="h-56 sm:rounded-t-[25px]" />} title={event.title} ministry={{ name: model.name, logoUrl: model.logoUrl }}
-        startsAt={event.startsAt} endsAt={event.endsAt} timeZone={event.timeZone} place={event.online ? words("online") : event.location} description=""
+        startsAt={event.startsAt} endsAt={event.endsAt} timeZone={event.timeZone} place={event.online ? words("online") : event.location} description="" answer={{ online: event.online, faded: true }}
         eyebrow={<StatusBadge tone="danger" label={t("cancelled")} />}
-        notice={event.message ? <div className="rounded-[18px] bg-muted px-4 py-3" data-cancel-message=""><p className="text-xs text-muted-foreground">{t("from", { name: model.name })}</p><p className="text-sm whitespace-pre-line break-words">{event.message}</p></div> : null}>
+        notice={event.message ? <div className="rounded-[18px] bg-foreground/[0.05] px-4 py-3" data-cancel-message=""><p className="text-xs text-muted-foreground">{t("from", { name: model.name })}</p><p className="text-sm whitespace-pre-line break-words">{event.message}</p></div> : null}>
         <Button asChild data-round="" className="min-h-12 w-full rounded-full font-semibold"><a href={base}>{t("seeOthers")}</a></Button>
       </VisitorEvent>
     </main>

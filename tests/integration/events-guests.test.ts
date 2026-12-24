@@ -7,6 +7,7 @@ import { cancelledPublicEvent, publicAnswers, publicEventLink, publicMinistryEve
 import { eventFeed } from "../../src/server/event-notices";
 import { getEventCheckinPass, saveEvent, transitionEvent } from "../../src/server/events";
 import { myEventLink, myRegistration } from "../../src/server/my-events";
+import { personalCalendar } from "../../src/server/personal-calendar";
 import { testDatabase } from "../database";
 import { noNetwork, seedPeople } from "./social-layer-fixture";
 
@@ -115,5 +116,26 @@ describe("a public registration and the waiting list", () => {
     expect((await fixture.admin.query("select waitlisted_at from event_rsvps where event_id=$1 and user_id=$2", [id, people.viewer])).rows[0].waitlisted_at).toBeNull();
     // Leaving the list is an answer of Not going.
     expect(await rsvpPublicEvent(db(), people.member, handle, slug, { state: "not_going" })).toEqual({ outcome: "ok", rsvp: "not_going" });
+  });
+});
+
+describe("news that must not get lost", () => {
+  it("keeps an unread cancellation over later news of the series, leaves it off the calendar, and tells the line when the limit goes", async () => {
+    const root = randomUUID(), first = await event("Weekly supper"), second = await event("Weekly supper again");
+    await fixture.admin.query("update events set series_root=$1 where id=any($2)", [root, [first.id, second.id]]);
+    for (const one of [first, second]) await rsvpPublicEvent(db(), people.viewer, handle, one.slug, { state: "going" });
+    const range = { from: when(-1440).slice(0, 10), to: when(1440).slice(0, 10) };
+    const listed = async () => (await personalCalendar(db(), people.viewer, range)).events.map((item) => item.title);
+    expect(await listed()).toContain("Weekly supper");
+    await transitionEvent(db(), people.owner, people.tenant, first.id, { action: "cancel", version: await version(first.id) });
+    expect(await listed()).not.toContain("Weekly supper");
+    await saveEvent(db(), people.owner, people.tenant, second.id, { version: await version(second.id), title: "Weekly supper again", description: "Together.", timeZone: "UTC", startsAt: when(40), endsAt: when(140), capacity: null, joinUrl: null, location: "Main hall" });
+    expect((await eventFeed(db(), people.viewer)).filter((item) => item.subject?.startsWith("Weekly")).map((item) => item.kind)).toEqual(["event_cancelled"]);
+
+    const camp = await event("Small room", { capacity: 1 });
+    await rsvpPublicEvent(db(), people.outsider, handle, camp.slug, { state: "going" });
+    await rsvpPublicEvent(db(), people.viewer, handle, camp.slug, { state: "waitlisted" });
+    await saveEvent(db(), people.owner, people.tenant, camp.id, { version: await version(camp.id), title: "Small room", description: "Together.", timeZone: "UTC", startsAt: when(20), endsAt: when(120), capacity: null, joinUrl: null, location: "Main hall" });
+    expect((await eventFeed(db(), people.viewer)).filter((item) => item.subject === "Small room").map((item) => item.kind)).toContain("event_seat_free");
   });
 });

@@ -40,7 +40,7 @@ test("a guest joins online, shows their code, waits for a seat and reads a cance
   try { await publishHost(admin, page, tenant, handle, "Grace Church"); } finally { await admin.end(); }
   async function event(title: string, data: Record<string, unknown>) {
     const id = randomUUID(), url = `/api/workspaces/${tenant}/events/${id}`, startsAt = new Date(Date.now() + 20 * 60_000);
-    expect((await page.request.put(url, { headers, data: { version: 0, title, description: "Everyone is welcome.", timeZone: "UTC", capacity: null, reminderMinutes: 1440, joinUrl: null, location: "Riverside Park",
+    expect((await page.request.put(url, { headers, data: { version: 0, title, description: "Everyone is welcome.", timeZone: "UTC", capacity: null, reminderMinutes: 1440, joinUrl: null, location: "Riverside Park, 12 River Road, Dayton",
       startsAt: startsAt.toISOString(), endsAt: new Date(startsAt.getTime() + 7_200_000).toISOString(), ...data } })).ok()).toBe(true);
     expect((await page.request.patch(url, { headers, data: { action: "publish", version: 1 } })).ok()).toBe(true);
     const listed = await page.request.put(`${url}/public-page`, { headers, data: { listed: true, online: Boolean(data.joinUrl), showLocation: !data.joinUrl } });
@@ -49,7 +49,7 @@ test("a guest joins online, shows their code, waits for a seat and reads a cance
   }
   const online = await event("Evening prayer online", { joinUrl: "https://meet.example.test/evening", location: null });
   const picnic = await event("Summer picnic", {});
-  const camp = await event("Family camp", { capacity: 1, startsAt: new Date(Date.now() + 3 * 86_400_000).toISOString(), endsAt: new Date(Date.now() + 4 * 86_400_000).toISOString() });
+  const camp = await event("Family camp", { capacity: 1, startsAt: new Date(Date.now() + 3 * 86_400_000).toISOString(), endsAt: new Date(Date.now() + 5 * 86_400_000).toISOString() });
   // The only seat is the host's (answered on the public page, like any visitor), so the camp is full.
   const seat = await page.request.post(`${camp.path}/rsvp`, { headers, data: { state: "going" } });
   expect(await seat.json()).toEqual({ outcome: "ok", rsvp: "going" });
@@ -68,12 +68,21 @@ test("a guest joins online, shows their code, waits for a seat and reads a cance
     await expect(guest.locator("[data-join-online]")).toHaveCount(0);
     await guest.getByRole("button", { name: "Going", exact: true }).click();
     await expect(guest.locator("[data-join-online]")).toHaveAttribute("href", "https://meet.example.test/evening");
+    const answer = guest.locator("[data-answer-row]");
+    await expect(answer).toContainText("You’re going");
+    await expect(guest.getByRole("button", { name: "Add to calendar" })).toBeVisible();
+    // The answer buttons come back only to change it.
+    await expect(guest.getByRole("button", { name: "Not going", exact: true })).toHaveCount(0);
+    await answer.getByRole("button", { name: "Change" }).click();
+    await guest.getByRole("button", { name: "Going", exact: true }).click();
+    await expect(answer).toContainText("You’re going");
     await shot(guest, "join-online");
 
     // Waiting list.
     await guest.goto(camp.path);
     await guest.getByRole("button", { name: "Join the waiting list" }).click();
-    await expect(guest.locator("[data-waiting]")).toContainText("You’re on the waiting list");
+    await expect(answer).toContainText("You’re on the waiting list");
+    await expect(guest.getByRole("button", { name: "Leave the waiting list" })).toBeEnabled();
     await shot(guest, "waiting-list");
     await guest.reload();
     await expect(guest.locator("[data-waiting]")).toBeVisible();
@@ -81,7 +90,7 @@ test("a guest joins online, shows their code, waits for a seat and reads a cance
     // Their registration: the code, the calendar and the way to change the answer.
     await guest.goto(picnic.path);
     await guest.getByRole("button", { name: "Going", exact: true }).click();
-    await expect(guest.getByRole("button", { name: "Going", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect(answer).toContainText("You’re going");
     await guest.goto("/account/events");
     await guest.getByText("Summer picnic").filter({ visible: true }).first().click();
     await guest.getByRole("link", { name: "Open event page" }).click();
@@ -99,10 +108,15 @@ test("a guest joins online, shows their code, waits for a seat and reads a cance
     await shot(guest, "cancelled");
     await guest.goto(`/account/events/${tenant}/${picnic.id}`);
     await expect(guest.locator("[data-cancel-message]")).toContainText("Heavy rain");
+    await expect(guest.getByRole("link", { name: "Calendar" })).toHaveCount(0);
     await shot(guest, "registration-cancelled");
     await guest.goto("/account/events");
     await expect(guest.getByText("Summer picnic").filter({ visible: true }).first()).toBeVisible();
     await shot(guest, "my-events");
+    // Home's "Upcoming events" never offers a cancelled one.
+    await guest.goto("/account/welcome");
+    await expect(guest.locator("[data-personal-home]")).toBeVisible();
+    await expect(guest.locator("[data-home-event]").filter({ hasText: "Summer picnic" })).toHaveCount(0);
     expect(errors).toEqual([]);
   } finally { await context.close(); }
 });

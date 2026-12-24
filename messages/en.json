@@ -5319,12 +5319,19 @@
     "hours": "{from} to {to}",
     "addToCalendar": "Add to calendar",
     "directions": "Directions",
+    "directionsTo": "{place}, directions",
     "otherDates": "Other dates",
     "join": "Join online",
     "joinAt": "The link opens {time}",
     "cancelled": "Cancelled",
     "from": "From {name}",
-    "seeOthers": "See other events"
+    "seeOthers": "See other events",
+    "days": "{from} to {to}",
+    "starts": "Starts {day} at {time}",
+    "youGoing": "You’re going",
+    "youNotGoing": "You’re not going",
+    "change": "Change",
+    "onlineOnlyGoing": "The link is only for people who are going"
   },
   "Events": {
     "duplicate": "Duplicate",
@@ -5359,7 +5366,7 @@
       "going": "Going",
       "maybe": "Maybe",
       "not_going": "Not going",
-      "waitlisted": "On the waitlist"
+      "waitlisted": "On the waiting list"
     },
     "full": "Full",
     "seatsLeft": "{count, plural, one {# seat left} other {# seats left}}",
@@ -5370,9 +5377,9 @@
     "yourResponse": "Your response",
     "going": "Going",
     "notGoing": "Not going",
-    "joinWaitlist": "Join waitlist",
+    "joinWaitlist": "Join waiting list",
     "claimSeat": "Claim seat",
-    "leaveWaitlist": "Leave waitlist",
+    "leaveWaitlist": "Leave waiting list",
     "waitlistWaiting": "You will be able to claim a seat when one opens.",
     "addToCalendar": "Add to calendar",
     "joinOnline": "Join online",
@@ -5386,7 +5393,7 @@
       "going": "You are going.",
       "maybe": "Saved.",
       "not_going": "You are not going.",
-      "waitlisted": "You are on the waitlist."
+      "waitlisted": "You are on the waiting list."
     },
     "steps": {
       "details": "Details",
@@ -6968,7 +6975,7 @@
     "locationOptional": "Location (optional)",
     "rsvp": {
       "maybe": "Maybe",
-      "waitlisted": "Waitlisted"
+      "waitlisted": "Waiting list"
     }
   },
   "SettingsScreens": {
@@ -17869,8 +17876,8 @@
       "viewDetails": "View details",
       "rsvp": "RSVP",
       "goingButton": "Going",
-      "waitlistedButton": "On the waitlist",
-      "joinWaitlist": "Join waitlist",
+      "waitlistedButton": "On the waiting list",
+      "joinWaitlist": "Join waiting list",
       "noRsvps": "No RSVPs yet",
       "noRsvpsBody": "Find a gathering in Upcoming.",
       "none": "No upcoming events",
@@ -17885,7 +17892,7 @@
       "failed": "Could not save your answer. Try again.",
       "full": "This gathering is full.",
       "youGoing": "You are going.",
-      "waitlisted": "You are on the waitlist.",
+      "waitlisted": "You are on the waiting list.",
       "cancelled": "RSVP cancelled.",
       "myCalendar": "My calendar"
     },
@@ -17987,6 +17994,7 @@
     "manageCommunity": "Manage community"
   },
   "PublicMinistry": {
+    "seatsTaken": "{count, plural, one {# seat, taken} other {# seats, all taken}}",
     "linkCopied": "Link copied",
     "repeats": "{frequency, select, weekly {Every week} biweekly {Every two weeks} other {Every month}}",
     "allDates": "Answer for all dates",

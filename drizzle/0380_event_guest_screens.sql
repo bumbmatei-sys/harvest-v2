@@ -21,7 +21,9 @@ BEGIN
   INSERT INTO public.event_notices (tenant_id, recipient_user_id, event_id, group_key, kind)
     SELECT NEW.tenant_id, r.user_id, NEW.id, coalesce((to_jsonb(NEW) ->> 'series_root')::uuid, NEW.id), told FROM public.event_rsvps r
       WHERE r.tenant_id = NEW.tenant_id AND r.event_id = NEW.id AND r.state IN ('going', 'maybe', 'waitlisted') AND r.user_id IS DISTINCT FROM actor
-    ON CONFLICT (tenant_id, recipient_user_id, group_key) WHERE read_at IS NULL DO UPDATE SET event_id = excluded.event_id, kind = excluded.kind, created_at = now();
+    ON CONFLICT (tenant_id, recipient_user_id, group_key) WHERE read_at IS NULL DO UPDATE SET event_id = excluded.event_id, kind = excluded.kind, created_at = now()
+      -- An unread cancellation is not replaced by later news about another date of the series.
+      WHERE event_notices.kind <> 'cancelled' OR excluded.kind = 'cancelled';
   PERFORM set_config('app.event_notice', '', true);
   RETURN NULL;
 END $$;--> statement-breakpoint
@@ -37,13 +39,15 @@ BEGIN
   PERFORM set_config('app.events_tenant', tenant::text, true);
   PERFORM set_config('app.event_notice', tenant::text, true);
   SELECT * INTO ev FROM public.events e WHERE e.tenant_id = tenant AND e.id = target;
-  IF FOUND AND ev.status = 'published' AND ev.waitlist_enabled AND ev.capacity IS NOT NULL AND ev.starts_at > clock_timestamp() THEN
+  IF FOUND AND ev.status = 'published' AND ev.waitlist_enabled AND ev.starts_at > clock_timestamp() THEN
+    -- No limit any more: there is a seat for everyone in line (free stays empty, and LIMIT takes all).
     free := ev.capacity - (SELECT count(*) FROM public.event_rsvps r WHERE r.tenant_id = tenant AND r.event_id = target AND r.state = 'going')::integer;
-    IF free > 0 THEN
+    IF free IS NULL OR free > 0 THEN
       INSERT INTO public.event_notices (tenant_id, recipient_user_id, event_id, group_key, kind)
         SELECT tenant, r.user_id, target, coalesce((to_jsonb(ev) ->> 'series_root')::uuid, target), 'seat_free' FROM public.event_rsvps r
           WHERE r.tenant_id = tenant AND r.event_id = target AND r.state = 'waitlisted' ORDER BY r.waitlisted_at, r.user_id LIMIT free
-        ON CONFLICT (tenant_id, recipient_user_id, group_key) WHERE read_at IS NULL DO UPDATE SET event_id = excluded.event_id, kind = excluded.kind, created_at = now();
+        ON CONFLICT (tenant_id, recipient_user_id, group_key) WHERE read_at IS NULL DO UPDATE SET event_id = excluded.event_id, kind = excluded.kind, created_at = now()
+          WHERE event_notices.kind <> 'cancelled';
     END IF;
   END IF;
   PERFORM set_config('app.event_notice', '', true);
@@ -54,7 +58,7 @@ REVOKE ALL ON FUNCTION public.event_seat_notice() FROM PUBLIC, harvest_app;--> s
 CREATE TRIGGER event_seat_left AFTER UPDATE OF state ON public.event_rsvps
   FOR EACH ROW WHEN (OLD.state = 'going' AND NEW.state IS DISTINCT FROM 'going') EXECUTE FUNCTION public.event_seat_notice();--> statement-breakpoint
 CREATE TRIGGER event_seat_added AFTER UPDATE OF capacity ON public.events
-  FOR EACH ROW WHEN (NEW.capacity > OLD.capacity) EXECUTE FUNCTION public.event_seat_notice();--> statement-breakpoint
+  FOR EACH ROW WHEN (OLD.capacity IS NOT NULL AND (NEW.capacity IS NULL OR NEW.capacity > OLD.capacity)) EXECUTE FUNCTION public.event_seat_notice();--> statement-breakpoint
 -- The message guests read, by an owner or admin, for events that are cancelled.
 CREATE FUNCTION public.event_cancel_message(p_tenant uuid, p_events uuid[], p_message text) RETURNS integer
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$

@@ -2,13 +2,13 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import { Bell, CalendarDays, ChevronRight, MapPin, Video } from "lucide-react";
+import { placeLines, useEventWhen } from "@/components/events/event-when";
 import { PassCode } from "@/components/events/check-in/pass-dialog";
 import { JoinOnline } from "@/components/events/join-online";
 import { AppTile } from "@/components/phone-nav/app-dock";
 import { PhoneDetailHeader } from "@/components/phone-nav/detail-header";
-import { StatusBadge } from "@/components/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -26,7 +26,7 @@ function Line({ icon, tone, title, detail, href }: { icon: typeof Bell; tone: Ph
 }
 
 export function MyRegistrationScreen({ event, person, changeHref }: { event: MyEvent; person: string; /** Where the answer is given; none for a cancelled event. */ changeHref: string | null }) {
-  const t = useTranslations("MyRegistration"), format = useFormatter(), router = useRouter();
+  const t = useTranslations("MyRegistration"), router = useRouter();
   const cancelled = event.status === "cancelled", zone = event.timeZone;
   const [code, setCode] = useState<{ token?: string; failed?: boolean }>({});
   useEffect(() => {
@@ -36,30 +36,29 @@ export function MyRegistrationScreen({ event, person, changeHref }: { event: MyE
     return () => { live = false; };
   }, [event.passPath, event.tenantId, event.eventId]);
   const state = cancelled ? t("cancelled") : t(event.rsvp === "going" ? "going" : event.rsvp === "maybe" ? "maybe" : "waiting");
-  const day = format.dateTime(new Date(event.startsAt), { weekday: "long", day: "numeric", month: "long", timeZone: zone });
-  const clock = (at: string) => format.dateTime(new Date(at), { hour: "numeric", minute: "2-digit", timeZone: zone });
+  const when = useEventWhen(event.startsAt, event.endsAt, zone);
+  const place = event.location ? placeLines(event.location) : null;
   const minutes = event.reminderMinutes;
   const reminder = !minutes || cancelled ? null : minutes % 1440 === 0 ? t("daysBefore", { count: minutes / 1440 }) : minutes % 60 === 0 ? t("hoursBefore", { count: minutes / 60 }) : t("minutesBefore", { count: minutes });
   return <main id="main-content" className="mx-auto min-h-dvh max-w-[520px] bg-background pb-10" data-registration="">
-    <PhoneDetailHeader title={event.title} backLabel={t("back")} onBack={() => router.push("/account/events")} />
-    <p className="-mt-1 mb-3 text-center text-xs text-muted-foreground" data-registration-state="">{state}</p>
+    <div className="phone-header-curve phone-header-pin mb-3" data-registration-state=""><PhoneDetailHeader title={event.title} subtitle={state} backLabel={t("back")} onBack={() => router.push("/account/events")} /></div>
     <div className="space-y-3 px-4">
-      {cancelled && <div className="rounded-[18px] bg-muted px-4 py-3"><StatusBadge tone="danger" label={t("cancelled")} />{event.cancelMessage && <p className="mt-2 text-sm whitespace-pre-line break-words" data-cancel-message="">{event.cancelMessage}</p>}</div>}
+      {cancelled && event.cancelMessage && <div className="rounded-[18px] bg-foreground/[0.05] px-4 py-3"><p className="text-sm whitespace-pre-line break-words" data-cancel-message="">{event.cancelMessage}</p></div>}
       {event.passPath && <Card className="items-center gap-2 px-4 py-5 text-center shadow-soft" data-registration-code="">
         {code.token ? <PassCode token={code.token} label={t("passQr", { title: event.title })} /> : code.failed ? <p role="alert" className="text-sm text-muted-foreground">{t("passFailed")}</p> : <Skeleton className="aspect-square w-full max-w-56" />}
         <p className="text-base font-semibold">{t("atDoor")}</p><p className="text-sm text-muted-foreground">{person}</p>
       </Card>}
       <Card className="gap-0 overflow-hidden p-0 shadow-soft">
-        <Line icon={CalendarDays} tone="blue" title={day} detail={`${clock(event.startsAt)} – ${clock(event.endsAt)}`} />
-        {event.location ? <Line icon={MapPin} tone="green" title={event.location} href={mapsHref(event.location)} />
+        <Line icon={CalendarDays} tone="blue" title={when.title} detail={when.detail} />
+        {event.location && place ? <Line icon={MapPin} tone="green" title={place.name} detail={place.address} href={mapsHref(event.location)} />
           : <Line icon={Video} tone="violet" title={t("online")} detail={!cancelled && event.rsvp === "going" ? t("onlineOnlyGoing") : undefined} />}
         {reminder && <Line icon={Bell} tone="orange" title={t("reminder")} detail={reminder} />}
       </Card>
       {!cancelled && event.rsvp === "going" && <JoinOnline address={`/api/account/events/${event.tenantId}/${event.eventId}/link`} />}
-      <div className="grid grid-cols-2 gap-2">
+      {!cancelled && <div className="grid grid-cols-2 gap-2">
         <Button asChild variant="outline" data-round="" className="min-h-12 rounded-full font-semibold"><a href={event.calendarPath} download><CalendarDays aria-hidden="true" />{t("calendar")}</a></Button>
         {changeHref && <Button asChild variant="outline" data-round="" className="min-h-12 rounded-full font-semibold"><a href={changeHref}>{t("change")}</a></Button>}
-      </div>
+      </div>}
     </div>
   </main>;
 }

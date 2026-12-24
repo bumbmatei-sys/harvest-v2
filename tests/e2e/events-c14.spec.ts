@@ -185,8 +185,8 @@ test("events: owner form and roster, member list, calendar and detail with RSVP,
       await expect(m2.page.getByText("Full", { exact: true })).toBeVisible();
       await expect(m2.page.getByRole("button", { name: "Going", exact: true })).toHaveCount(0);
       await audit(m2.page, "event-full");
-      await m2.page.getByRole("button", { name: "Join waitlist" }).click();
-      await expect(m2.page.getByText("You are on the waitlist.")).toBeVisible();
+      await m2.page.getByRole("button", { name: "Join waiting list" }).click();
+      await expect(m2.page.getByText("You are on the waiting list.")).toBeVisible();
       await expect(m2.page.getByRole("button", { name: "Claim seat" })).toHaveCount(0);
       await audit(m2.page, "event-waitlist");
 

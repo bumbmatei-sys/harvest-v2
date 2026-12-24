@@ -166,7 +166,7 @@ async function personalHome({userId,name,title,extras,hasExtras,phone,serving,de
   const pinHref={note:"/account/notes",prayer:"/account/prayer",reminder:"/account/calendar"} as const;
   const saved=[...pins.map((pin)=>({key:`pin-${pin.id}`,href:pin.itemType==="note"?pinHref.note:personalItemHref(pin.itemType as "prayer"|"reminder",pin.itemId,pin.dueOn),title:pin.title||b("untitled"),subtitle:b(`savedPin.${pin.itemType as keyof typeof pinHref}`)})),
     ...discovered.map((item)=>({key:`${item.type}-${item.id}`,href:publicHref(item),title:item.name,subtitle:kinds(item.type)}))].slice(0,3);
-  const events=next===undefined?undefined:(await personalEventList(db,userId,"upcoming",now).catch(()=>[])??[]).slice(0,3),format=await getFormatter();
+  const events=next===undefined?undefined:(await personalEventList(db,userId,"upcoming",now).catch(()=>[])??[]).filter(({event})=>event.status==="published").slice(0,3),format=await getFormatter();
   const initials=(name:string)=>name.split(/\s+/).filter(Boolean).map((part)=>part[0]).join("").slice(0,2).toLocaleUpperCase();
   // Desktop cards hold up to three rows and then lead to the whole list; the phone Home keeps its own counts.
   const seeAll=(href:string)=><Link href={href} prefetch={false} data-home-see-all="" className="text-muted-foreground hover:text-foreground hidden min-h-11 items-center justify-end text-xs outline-none focus-visible:underline lg:flex">{t("seeAll")}</Link>;
