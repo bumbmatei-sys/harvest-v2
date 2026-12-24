@@ -3,7 +3,7 @@ import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import type { Database, Transaction } from "../db/client";
 import { communityAppeals, communityComments, communityCommentRevisions, communityModerationActions, communityMessages, communityPostRevisions, communityPosts, communityReports, users } from "../db/schema";
-import { appealDecisions, memberActions, moderationLimits, muteDays, reportReasons, reportTargets, validReason, type ReportReason, type ReportTarget } from "../lib/moderation";
+import { communityRank, appealDecisions, memberActions, moderationLimits, muteDays, reportReasons, reportTargets, validReason, type ReportReason, type ReportTarget } from "../lib/moderation";
 import { sanitizeRichText, type RichDoc } from "../lib/rich-text";
 import { message } from "../i18n/messages";
 import { communitySlug } from "./communities";
@@ -113,7 +113,10 @@ export function moderationCount(db: Database, userId: string, slug: string) {
       + (select count(*)::int from community_posts where community_id = ${ctx.id} and held_at is not null and removed_at is null and author_id is distinct from ${userId})
       + (select count(*)::int from community_comments where community_id = ${ctx.id} and held_at is not null and removed_at is null and author_id is distinct from ${userId})
       + (select count(*)::int from community_appeals where community_id = ${ctx.id} and status = 'open') as n`)).rows;
-    return n;
+    // Reported private messages are kept apart by row security; owners and admins, who decide them, have them counted too.
+    if (!communityChatEnabled() || !ctx.chatEnabled || communityRank(ctx.role) < 2) return n;
+    const [{ dms }] = (await tx.execute<{ dms: number }>(sql`select coalesce(jsonb_array_length(public.community_dm_reports(${ctx.slug}) -> 'items'), 0) as dms`)).rows;
+    return n + dms;
   });
 }
 

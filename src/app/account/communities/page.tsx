@@ -10,7 +10,9 @@ import { freeCreateOptions } from "@/server/free-create";
 import { pageSession } from "@/server/page-session";
 import { DiscoverFrame } from "@/components/discover/discover-frame";
 import { JoinDialog } from "@/components/communities/join-dialog";
-import { ApplicationActions, DeclineInvite } from "@/components/communities/application-actions";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { memberInitials } from "@/lib/community-members";
+import { ApplicationActions, DeclineInvite, pills } from "@/components/communities/application-actions";
 import { AppealDialog } from "@/components/communities/appeal-dialog";
 import { EmptyState } from "@/components/empty-state";
 import { StatusBadge } from "@/components/status-badge";
@@ -34,7 +36,6 @@ import { communityPhoneCached } from "@/server/community-phone-cache";
 import { Search } from "lucide-react";
 
 const hostedTone = defineStatusTones({ published: "success", draft: "neutral", archived: "pending" });
-const applicationTone = defineStatusTones({ pending: "pending", info_requested: "warning", declined: "danger" });
 const appealTone = defineStatusTones({ open: "pending", approved: "success", declined: "neutral" });
 export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false, follow: false } };
@@ -71,6 +72,12 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
     <div className="flex min-w-0 flex-wrap items-center gap-2"><span className="font-medium break-words">{name}</span>{extra}</div><div className="w-full sm:w-auto">{action}</div></li>;
   // Phone (Harvest Mobile free app, default since 4 Dec 2026): the free app's top bar and dock on its Home tab, as on Discover and Coming soon.
   const phone: FreePhoneProps = { unified: unifiedNavEnabled(), apps: personalAppGates(), tab: "home", page: "yours", signedIn: true, name: session.user.name, returnTo: "/account/communities", title: personalAppGates().connect ? (await getTranslations("FreeShell"))("pageTitle.connect") : p("title"), create: await freeCreateOptions(getDb(), session.user.id) };
+  // Invited and Applications: the community's picture, its name over one quiet line, then the buttons; they move under the name where a card is narrow.
+  const request = (key: string, slug: string, name: string, line: string, action: React.ReactNode, extra?: React.ReactNode) => <li key={key} className="flex flex-wrap items-center gap-3 py-3 first:pt-0 last:pb-0" data-request-row="">
+    <Avatar aria-hidden="true" className="size-10 rounded-[10px] border"><AvatarImage src={`/communities/${encodeURIComponent(slug)}/picture`} alt="" className="object-cover" />
+      <AvatarFallback className="rounded-[10px] text-xs font-semibold">{memberInitials(name)}</AvatarFallback></Avatar>
+    <div className="min-w-0 flex-1 basis-32"><p className="font-medium break-words">{name}</p><p className="text-xs text-muted-foreground">{line}</p></div>
+    {action}{extra}</li>;
   const brand = (await getTranslations("Invitations"))("personalBrand");
   // Desktop: the free app's rail with Communities current.
   return <DiscoverFrame signedIn tab="connect" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
@@ -108,17 +115,13 @@ export default async function MyCommunities({ searchParams }: { searchParams: Pr
       : <div className="grid gap-6 lg:grid-cols-2">
         {section(t("joined"), t("joinedEmpty"), joined.map((c) => row(c.slug, c.name, null,
           <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto"><Link href={`/communities/${c.slug}/forum`} prefetch={false} aria-label={t("openNamed", { name: c.name })}>{t("open")}</Link></Button>)), "max-lg:hidden")}
-        {section(t("invited"), t("invitedEmpty"), invited.map((invite) => row(invite.inviteId, invite.name,
-          <StatusBadge tone="pending" label={t("expires", { date: new Date(invite.expiresAt) })} />,
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center"><JoinDialog slug={invite.slug} name={invite.name} rules={invite.rulesList} rulesVersion={invite.rulesVersion} questions={invite.joinQuestions}
-            questionsVersion={invite.questionsVersion} inviteId={invite.inviteId} signedIn signInHref="/sign-in?personal=1" action="accept" />
+        {section(t("invited"), t("invitedEmpty"), invited.map((invite) => request(invite.inviteId, invite.slug, invite.name, t("expires", { date: new Date(invite.expiresAt) }),
+          <div className={pills}><JoinDialog slug={invite.slug} name={invite.name} rules={invite.rulesList} rulesVersion={invite.rulesVersion} questions={invite.joinQuestions}
+            questionsVersion={invite.questionsVersion} inviteId={invite.inviteId} signedIn signInHref="/sign-in?personal=1" action="accept" short={t("accept")} triggerClassName="rounded-full sm:w-28" />
             <DeclineInvite inviteId={invite.inviteId} name={invite.name} /></div>)), phoneHidden("invited"))}
-        {section(t("pending"), t("pendingEmpty"), applications.map((application) => <li key={application.id} className="space-y-2 py-3">
-          <div className="flex flex-wrap items-center gap-2"><span className="font-medium break-words">{application.name}</span>
-            <StatusBadge tone={applicationTone(application.status)} label={t(`applicationStatus.${application.status}`)} /></div>
-          {application.status === "info_requested" && application.infoRequest && <p className="text-sm break-words"><span className="font-medium">{t("askedFor")} </span>{application.infoRequest}</p>}
-          <ApplicationActions application={application} />
-        </li>), phoneHidden("pending"))}
+        {section(t("pending"), t("pendingEmpty"), applications.map((application) => request(application.id, application.slug, application.name, t(`applicationStatus.${application.status}`),
+          <ApplicationActions application={application} />,
+          application.status === "info_requested" && application.infoRequest ? <p className="w-full text-sm break-words"><span className="font-medium">{t("askedFor")} </span>{application.infoRequest}</p> : undefined)), phoneHidden("pending"))}
         {removed.length > 0 && section(t("removed"), "", removed.map((c) => <li key={c.slug} className="space-y-2 py-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 flex-wrap items-center gap-2"><span className="font-medium break-words">{c.name}</span>

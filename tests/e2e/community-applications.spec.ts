@@ -204,6 +204,14 @@ test("rules and questions, open join with answers, applications reviewed by the 
       expect(await declined.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
       await declined.page.screenshot({ path: `audit-shots/community-declined-${width}.png`, fullPage: true });
     }
+    // Nothing in a row leaves its card, from a tablet to a wide screen.
+    for (const width of [768, 1024, 1280, 1440]) {
+      await declined.page.setViewportSize({ width, height: 900 });
+      expect(await declined.page.evaluate(() => [...document.querySelectorAll("[data-request-row]")].flatMap((row) => {
+        const card = row.closest("[data-slot=card]")!.getBoundingClientRect();
+        return [...row.querySelectorAll("button, a, p")].filter((node) => { const box = node.getBoundingClientRect(); return box.width > 0 && (box.left < card.left - 0.5 || box.right > card.right + 0.5); }).map((node) => node.textContent);
+      })), `${width}px`).toEqual([]);
+    }
     await expect(declined.page.getByRole("link", { name: "Apply again" })).toHaveAttribute("href", `/communities/${slug}`);
     await declined.page.getByRole("button", { name: "Decline the invitation to Prayer Circle" }).click();
     await expect(declined.page.getByRole("button", { name: "Decline the invitation to Prayer Circle" })).toHaveCount(0);
