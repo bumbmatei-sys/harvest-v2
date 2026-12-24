@@ -12,6 +12,13 @@ import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-shee
  * error above it. Every quick-create form is this shell over its own fields and its own existing service call; nothing else is drawn here.
  * The same sheet at every width: from 1024px it is a centred dialog (PhoneSheetContent), title in the middle with a round close button, never a side panel.
  */
+/** Whether a field that must be filled is still empty: the main button waits for it, in every window the same way. */
+const awaitsRequired = (form: HTMLFormElement) => [...form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>("input[required], select[required], textarea[required]")]
+  .some((field) => !field.disabled && (field instanceof HTMLInputElement && field.type === "checkbox" ? !field.checked : field.value === ""));
+
+/** One height and one label size for every field, whichever control draws it (founder, 24 Dec 2026). */
+const oneFieldSize = "[&_[data-slot=select-trigger]]:!h-12 [&_[data-slot=input-group]]:!h-12 [&_[data-form-row]]:min-h-12 [&_button[role=combobox]]:!min-h-12 [&_[data-slot=field]:not([data-orientation=horizontal])>[data-slot=field-label]]:text-xs [&_[data-slot=field]:not([data-orientation=horizontal])>[data-slot=field-label]]:font-medium [&_[data-slot=field]:not([data-orientation=horizontal])>[data-slot=field-label]]:text-muted-foreground";
+
 /** A quick form's layout. Its fields, choices and button take the shared form look of every drawer and dialog (globals.css, `data-form-look`). */
 export const quickFormClass = "flex flex-col gap-[15px] pt-1 pb-2 [&_input]:h-12 [&_select]:h-12 [&_[data-date-field]]:h-12 [&_input[type=time]]:appearance-none [&_input[type=time]]:text-start";
 
@@ -27,16 +34,27 @@ export function QuickSheet({ fit = false, context, secondary, title, submitLabel
 }) {
   const t = useTranslations("ComponentsAppShell");
   const change = (open: boolean) => { if (!open && !busy) onClose(); };
+  const [form, setForm] = React.useState<HTMLFormElement | null>(null), [missing, setMissing] = React.useState(false);
+  // Watched rather than read on render: fields arrive, leave and are filled by the pickers and by defaults read from the server.
+  React.useEffect(() => {
+    if (!form) return;
+    const check = () => setMissing(awaitsRequired(form));
+    const observer = new MutationObserver(check);
+    observer.observe(form, { subtree: true, childList: true, attributes: true, attributeFilter: ["required", "disabled", "value"] });
+    form.addEventListener("input", check); form.addEventListener("change", check);
+    queueMicrotask(check);
+    return () => { observer.disconnect(); form.removeEventListener("input", check); form.removeEventListener("change", check); };
+  }, [form]);
   // Screens mount the sheet without a Radix trigger, so what had the focus is remembered before the sheet takes it, and given it back afterwards.
   const [opener] = React.useState(() => (typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null)));
   React.useEffect(() => () => { setTimeout(() => { if (opener?.isConnected) opener.focus(); }, 0); }, [opener]);
-  const body = <form className={quickFormClass} noValidate={noValidate} onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); onSubmit(new FormData(event.currentTarget)); }}>
+  const body = <form ref={setForm} className={`${quickFormClass} ${oneFieldSize}`} noValidate={noValidate} onSubmit={(event) => { event.preventDefault(); event.stopPropagation(); onSubmit(new FormData(event.currentTarget)); }}>
         {context && <p data-quick-context="" className="text-muted-foreground text-xs">{context}</p>}
         {children}
         {/* The button stays at the bottom of the window while a long form scrolls under it, so it is never below the edge (founder, 24 Dec 2026). */}
         <div data-quick-footer="" className={quickFooterClass}>
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-        <Button type="submit" size="lg" className="h-12 w-full bg-foreground text-sm font-semibold text-background hover:bg-foreground/90 disabled:opacity-40" disabled={busy || submitDisabled}>{busy ? busyLabel : submitLabel}</Button>
+        <Button type="submit" size="lg" className="h-12 w-full bg-foreground text-sm font-semibold text-background hover:bg-foreground/90 disabled:opacity-40" disabled={busy || submitDisabled || missing}>{busy ? busyLabel : submitLabel}</Button>
         {secondary}
         </div>
       </form>;

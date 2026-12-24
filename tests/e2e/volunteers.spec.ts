@@ -155,8 +155,8 @@ test("volunteers: rota, teams, requests and availability; desktop and phone, lig
   await hydrated(page);
   await page.locator("[data-volunteers-add]").click();
   const shiftDialog = page.getByRole("dialog", { name: "New shift" });
-  await shiftDialog.getByRole("button", { name: "Save" }).click();
-  await expect(shiftDialog.getByText("Enter a title")).toBeVisible();
+  // Grey until what is required is filled.
+  await expect(shiftDialog.getByRole("button", { name: "Save" })).toBeDisabled();
   await shiftDialog.getByLabel("Title").fill("Sunday welcome");
   // The day is the shared date field (already the rota's day); only the times are typed.
   await shiftDialog.getByLabel("Start time").fill("09:00");

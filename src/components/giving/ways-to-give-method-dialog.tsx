@@ -29,7 +29,7 @@ export function toInput(draft: Draft): GivingMethodInput {
 
 /** Add or edit one way to give, as the kit's set-up dialog had it: the type's mark next to the type picker, then the fields that type takes, then the show switch. */
 export function MethodDialog({ endpoint, method, onClose, onSaved }: { endpoint: string; method: GivingMethod | null; onClose: () => void; onSaved: (method: GivingMethod) => void }) {
-  const t = useTranslations("WaysToGive");
+  const t = useTranslations("WaysToGive"), quick = useTranslations("QuickCreate");
   const request = useRequest();
   const [draft, setDraft] = React.useState<Draft>(method ? fromMethod(method) : blank());
   const [touched, setTouched] = React.useState(false), [busy, setBusy] = React.useState(false), [error, setError] = React.useState("");
@@ -88,9 +88,9 @@ export function MethodDialog({ endpoint, method, onClose, onSaved }: { endpoint:
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {field("label", givingLimits.label)}
-        {rule.url !== "none" && field("url", givingLimits.url, { type: "url", inputMode: "url", placeholder: "https://" })}
-        {rule.handle !== "none" && field("handle", givingLimits.handle)}
+        {field("label", givingLimits.label, { required: true })}
+        {rule.url !== "none" && field("url", givingLimits.url, { type: "url", inputMode: "url", placeholder: "https://", required: rule.url === "required" })}
+        {rule.handle !== "none" && field("handle", givingLimits.handle, { required: rule.handle === "required" })}
       </div>
 
       {rule.bank && <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -100,7 +100,7 @@ export function MethodDialog({ endpoint, method, onClose, onSaved }: { endpoint:
       </div>}
 
       <Field>
-        <FieldLabel htmlFor="giving-note">{t("fields.note")}</FieldLabel>
+        <FieldLabel htmlFor="giving-note">{t("fields.note")} <span className="font-normal text-muted-foreground">{quick("optional")}</span></FieldLabel>
         <Textarea
           id="giving-note"
           rows={2}

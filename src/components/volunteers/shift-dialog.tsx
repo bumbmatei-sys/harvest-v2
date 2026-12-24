@@ -7,7 +7,8 @@ import { DatePicker } from "@/components/date-field";
 import { QuickField, QuickSheet } from "@/components/quick-create/quick-form";
 import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { SearchableSelect } from "@/components/searchable-select";
+import { NameSheet } from "@/components/quick-create/name-sheet";
 import type { RosterAct } from "./volunteers-screen";
 
 /** Create or edit one shift: title, team, start and end in the ministry's time zone, and how many people. */
@@ -20,14 +21,22 @@ export function ShiftDialog({ open, onOpenChange, slot, roles, day, timeZone, ac
   const ofService = Boolean(slot?.serviceId);
   const [draft, setDraft] = useState<ShiftDraft>(fresh), [shown, setShown] = useState<ShiftIssue[]>([]), [busy, setBusy] = useState(false);
   const set = (patch: Partial<ShiftDraft>) => { setDraft((current) => ({ ...current, ...patch })); setShown([]); };
+  // A team made from the picker is chosen once the roster has read it back (it is found by the name it was given).
+  const [naming, setNaming] = useState<string | null>(null), [made, setMade] = useState("");
+  const roleId = draft.roleId || roles.find((role) => role.name === made)?.id || "";
+  async function createTeam(name: string) {
+    if (!await act({ action: "role", people: [], name, department: null, description: "" })) return t("errors.failed");
+    set({ roleId: "" }); setMade(name);
+  }
   const issue = (...keys: ShiftIssue[]) => keys.find((key) => shown.includes(key));
   const close = (next: boolean) => { if (!next) { setDraft(fresh()); setShown([]); } onOpenChange(next); };
   // A role of the edited shift that is archived still shows, so the select never silently changes team.
   const options = slot && !roles.some((role) => role.id === slot.roleId) ? [...roles, { id: slot.roleId, name: t("noRole") }] : roles;
 
   async function save() {
-    const body = shiftBody(draft, timeZone);
-    if (!body) { setShown(shiftIssues(draft, timeZone)); return; }
+    const ready = { ...draft, roleId };
+    const body = shiftBody(ready, timeZone);
+    if (!body) { setShown(shiftIssues(ready, timeZone)); return; }
     setBusy(true);
     const ok = await act(ofService ? { action: "places", slotId: slot!.id, needed: body.needed } : body);
     setBusy(false);
@@ -43,18 +52,21 @@ export function ShiftDialog({ open, onOpenChange, slot, roles, day, timeZone, ac
   </div>;
 
   if (!open) return null;
-  return <QuickSheet formId="shift" title={slot ? t("form.editTitle") : t("form.newTitle")} submitLabel={t("form.save")} busyLabel={t("form.saving")} busy={busy} submitDisabled={!options.length} error="" onClose={() => close(false)} onSubmit={() => void save()}>
+  return <><QuickSheet formId="shift" title={slot ? t("form.editTitle") : t("form.newTitle")} submitLabel={t("form.save")} busyLabel={t("form.saving")} busy={busy} submitDisabled={!roleId} error="" onClose={() => close(false)} onSubmit={() => void save()}>
     <div className="flex flex-col gap-[15px]" data-shift-dialog="">
-      <QuickField id="shift-title" label={t("form.title")}><Input id="shift-title" maxLength={120} disabled={ofService} value={draft.title} aria-invalid={issue("title") ? true : undefined} onChange={(event) => set({ title: event.target.value })} />{error(issue("title"))}</QuickField>
-      <QuickField id="shift-role" label={t("form.role")}><NativeSelect id="shift-role" className="w-full" disabled={ofService} value={draft.roleId} aria-invalid={issue("role") ? true : undefined} onChange={(event) => set({ roleId: event.target.value })}>
-        {!options.length && <NativeSelectOption value="">{t("form.noRoles")}</NativeSelectOption>}
-        {options.map((role) => <NativeSelectOption key={role.id} value={role.id}>{role.name}</NativeSelectOption>)}
-      </NativeSelect>{error(issue("role"))}</QuickField>
+      <QuickField id="shift-title" label={t("form.title")}><Input id="shift-title" maxLength={120} required disabled={ofService} value={draft.title} aria-invalid={issue("title") ? true : undefined} onChange={(event) => set({ title: event.target.value })} />{error(issue("title"))}</QuickField>
+      <QuickField id="shift-role" label={t("form.role")}>{ofService
+        ? <Input id="shift-role" disabled value={options.find((role) => role.id === roleId)?.name ?? ""} />
+        : <SearchableSelect id="shift-role" ariaLabel={t("form.role")} className="w-full" value={roleId || undefined} onChange={(value) => set({ roleId: value ?? "" })}
+          options={options.map((role) => ({ value: role.id, label: role.name }))} placeholder={t("form.noRoles")} searchLabel={t("form.searchTeams")} emptyLabel={t("form.noTeamMatch")}
+          createNew={{ label: t("roleForm.newTitle"), onSelect: setNaming }} />}{error(issue("role"))}</QuickField>
       {when("start", t("form.start"), t("form.startTime"), starts, Boolean(issue("start")), (next) => set({ startsAt: `${next.date}T${next.time}`, ...(ends.date ? {} : { endsAt: `${next.date}T${ends.time}` }) }))}
       {error(issue("start"))}
       {when("end", t("form.end"), t("form.endTime"), ends, Boolean(issue("end", "order")), (next) => set({ endsAt: `${next.date}T${next.time}` }))}
       {error(issue("end", "order"))}
       <QuickField id="shift-needed" label={t("form.needed")}><Input id="shift-needed" type="number" inputMode="numeric" min={1} max={500} className="w-32" value={draft.needed} aria-invalid={issue("needed") ? true : undefined} onChange={(event) => set({ needed: event.target.value })} />{error(issue("needed"))}</QuickField>
     </div>
-  </QuickSheet>;
+  </QuickSheet>
+  <NameSheet open={naming !== null} onOpenChange={(next) => { if (!next) setNaming(null); }} title={t("roleForm.newTitle")} label={t("roleForm.name")} initial={naming ?? ""} maxLength={120} submitLabel={t("form.save")} onSubmit={createTeam} />
+  </>;
 }

@@ -18,6 +18,10 @@ async function check(page: Page, title: string) {
   expect((await main.boundingBox())!.width, `${title}: full width`).toBeGreaterThan(box.width * 0.8);
   // Docked: the main button is on the screen without scrolling.
   await expect.poll(async () => { const at = (await main.boundingBox())!; return at.y + at.height <= page.viewportSize()!.height; }, { message: `${title}: button on screen` }).toBe(true);
+  // One height for every field, and the main button waits for what is required.
+  const heights = await window.locator('form [data-slot="select-trigger"], form [data-slot="input-group"], form input[data-slot="input"]:visible, form button[role="combobox"]').evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().height)).filter((height) => height > 0 && height < 60));
+  expect(heights.filter((height) => height < 48), `${title}: field heights ${heights.join(" ")}`).toEqual([]);
+  if (await window.locator("form input[required]:visible").evaluateAll((nodes) => nodes.some((node) => !(node as HTMLInputElement).value))) await expect(main, `${title}: waits for required fields`).toBeDisabled();
   await expect(window.getByRole("button", { name: "Cancel", exact: true }), `${title}: no Cancel`).toHaveCount(0);
   await expect(window.locator('input[type="datetime-local"], input[type="date"]'), `${title}: shared date field`).toHaveCount(0);
   // A picture of each window for review, once it has finished arriving; never committed.

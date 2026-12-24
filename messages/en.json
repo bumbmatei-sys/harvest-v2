@@ -13936,7 +13936,7 @@
       "iban": "IBAN",
       "bic": "BIC (optional)",
       "accountHolder": "Account holder",
-      "note": "Reference note (optional)",
+      "note": "Reference note",
       "enabled": "Show on public pages"
     },
     "handleLabels": {
@@ -14393,7 +14393,9 @@
       "save": "Save",
       "saving": "Saving…",
       "cancel": "Cancel",
-      "noRoles": "Add a team first",
+      "noRoles": "Choose a team",
+        "searchTeams": "Search teams",
+        "noTeamMatch": "No match",
       "issues": {
         "title": "Enter a title",
         "role": "Choose a team",
@@ -14502,6 +14504,7 @@
     "errors": {
       "full": "This shift is full.",
       "awaiting_replacement": "The replacement has not accepted yet.",
+      "failed": "Couldn’t save. Try again.",
       "conflict": "This changed. Reload and try again."
     },
     "saved": "Saved",
