@@ -52,7 +52,7 @@ export function PhoneViewsChart({ title, points, timezone, unavailableLabel }: {
             </AreaChart>
           </ChartContainer>
         ) : (
-          <div className="text-muted-foreground flex h-44 items-center justify-center rounded-lg border border-dashed px-4 text-center text-sm" data-testid="series-unavailable">{unavailableLabel ?? t("unavailable")}</div>
+          <div className="text-muted-foreground flex h-44 items-center justify-center px-4 text-center text-sm" data-testid="series-unavailable">{unavailableLabel ?? t("unavailable")}</div>
         )}
         {first && last && <div className="text-muted-foreground mt-3 flex items-center justify-between text-xs" aria-hidden="true"><span>{day(first, "short")}</span><span>{day(last, "short")}</span></div>}
         {gaps && hasAnyValue(points) && <p className="text-muted-foreground mt-2 flex items-center gap-2 text-xs" data-testid="series-no-data"><span aria-hidden="true" className="inline-block w-5 border-t-[1.5px] border-dashed border-muted-foreground" />{t("noData")}</p>}

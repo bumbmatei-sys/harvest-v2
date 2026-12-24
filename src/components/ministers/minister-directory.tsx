@@ -154,7 +154,7 @@ export function MinisterDirectory({ base, serving, canShortlist = false, signInH
       </div>
       {page === "failed" ? <Alert variant="destructive" role="alert"><AlertDescription className="flex items-center justify-between gap-3">{t("failed")}<Button type="button" variant="outline" className="min-h-11" onClick={() => void load(null)}>{t("retry")}</Button></AlertDescription></Alert>
         : page === "loading" ? <div aria-busy="true" className="space-y-2">{[0, 1, 2].map((row) => <Skeleton key={row} className="h-16 w-full" />)}</div>
-        : page.items.length === 0 ? <EmptyState icon={UserRound} title={t(filters.shortlisted ? "noShortlist" : "empty")} size="compact"
+        : page.items.length === 0 ? <EmptyState icon={UserRound} title={t(filters.shortlisted ? "noShortlist" : "empty")} size="compact" className="lg:border-0"
           action={name || active ? <Button type="button" variant="outline" className="min-h-11" onClick={() => { setName(""); setFilters(none); }}>{t("reset")}</Button> : undefined} />
         : <ItemGroup aria-label={t("results")} data-minister-results="" className="-mx-2">
           {page.items.map((minister) => <div key={minister.id} role="listitem"><Item asChild size="sm" variant="default" className={cn("min-h-16 flex-nowrap px-2", current?.id === minister.id && desktop && "bg-selected")}>
@@ -170,7 +170,7 @@ export function MinisterDirectory({ base, serving, canShortlist = false, signInH
         </ItemGroup>}
       {typeof page !== "string" && page.next && <Button type="button" variant="outline" className="min-h-11 w-full" onClick={() => void load(page)}>{t("more")}</Button>}
     </section>
-    {desktop ? !nothing && <section aria-label={t("profile")} className="mx-auto w-full max-w-xl">{detail ?? <EmptyState icon={UserRound} title={t("choose")} />}</section>
+    {desktop ? !nothing && <section aria-label={t("profile")} className="mx-auto w-full max-w-xl">{detail ?? <EmptyState icon={UserRound} title={t("choose")} className="lg:border-0" />}</section>
       : <Dialog open={selected !== null} onOpenChange={(open) => { if (!open) setSelected(null); }}>
         <DialogContent showCloseButton={false} aria-describedby={undefined} className={cn("flex flex-col gap-0 overflow-hidden p-0", phoneFormDialog, "max-lg:bg-background max-lg:pt-0")}>
           <DialogTitle className="sr-only">{selected?.displayName}</DialogTitle>

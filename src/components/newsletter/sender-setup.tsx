@@ -1,4 +1,5 @@
 "use client";
+import { QuickField, QuickSheet } from "@/components/quick-create/quick-form";
 import { useCallback, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useMoment } from "@/components/reader-zone";
@@ -213,14 +214,11 @@ export function SenderSetup({ tenantId, initial, clickSettings, embedded }: { te
       </div>
     </section>
 
-    <Dialog open={adding} onOpenChange={setAdding}><DialogContent><DialogHeader><DialogTitle>{t("addAddress")}</DialogTitle><DialogDescription className="sr-only">{t("addAddress")}</DialogDescription></DialogHeader>
-      <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void addIdentity(); }}>
-        <div className="space-y-2"><Label htmlFor="sender-address">{t("columns.address")}</Label><Input id="sender-address" type="email" className="min-h-11" value={address} onChange={(e) => setAddress(e.target.value)} autoComplete="off" /></div>
-        <div className="space-y-2"><Label htmlFor="sender-kind">{t("columns.kind")}</Label><NativeSelect id="sender-kind" className="w-full" value={purpose} onChange={(e) => setPurpose(e.target.value as "sender" | "reply-to")}>
-          <NativeSelectOption value="sender">{t("kindSender")}</NativeSelectOption><NativeSelectOption value="reply-to">{t("kindReplyTo")}</NativeSelectOption></NativeSelect></div>
-        {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
-        <DialogFooter><Button type="button" variant="outline" className="min-h-11" onClick={() => setAdding(false)}>{t("cancel")}</Button><Button type="submit" className="min-h-11" disabled={!address.trim()}>{t("add")}</Button></DialogFooter>
-      </form></DialogContent></Dialog>
+    {adding && <QuickSheet formId="sender-address" title={t("addAddress")} submitLabel={t("add")} busyLabel={t("add")} busy={false} submitDisabled={!address.trim()} error={formError} onClose={() => setAdding(false)} onSubmit={() => void addIdentity()}>
+      <QuickField id="sender-address" label={t("columns.address")}><Input id="sender-address" type="email" value={address} onChange={(e) => setAddress(e.target.value)} autoComplete="off" /></QuickField>
+      <QuickField id="sender-kind" label={t("columns.kind")}><NativeSelect id="sender-kind" className="w-full" value={purpose} onChange={(e) => setPurpose(e.target.value as "sender" | "reply-to")}>
+        <NativeSelectOption value="sender">{t("kindSender")}</NativeSelectOption><NativeSelectOption value="reply-to">{t("kindReplyTo")}</NativeSelectOption></NativeSelect></QuickField>
+    </QuickSheet>}
 
     <Dialog open={!!naming} onOpenChange={(open) => { if (!open) setNaming(null); }}><DialogContent><DialogHeader><DialogTitle>{t("editName")}</DialogTitle><DialogDescription>{naming?.address}</DialogDescription></DialogHeader>
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); void saveName(); }}>

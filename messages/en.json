@@ -559,7 +559,7 @@
     "today": ", today",
     "selected": ", selected",
     "timeUTC": "Time (UTC)",
-    "whenThePersonMadeThisChoiceRecordingTime": "When the person made this choice. Recording time and your account are saved separately. Allow up to five minutes of clock skew.",
+    "whenThePersonMadeThisChoiceRecordingTime": "When the person made this choice. Recording time and your account are saved separately. The time can’t be in the future.",
     "useAnEvidenceReferenceWherePossibleAvoidNames": "Use an evidence reference where possible. Avoid names, email addresses and other personal details in source or evidence. Erasing the contact also redacts these fields.",
     "source": "Source",
     "whereThePersonSharedTheirChoice": "Where the person shared their choice",
@@ -1508,7 +1508,6 @@
     "companiesGroupThePeopleYouWorkWith": "Organizations group the people you work with. The domain is used to prevent duplicates.",
     "companyName": "Organization name",
     "domain": "Domain",
-    "domainHelp": "Paste a website or address; Harvest keeps just the domain, such as example.com.",
     "description": "Description",
     "optional": "optional",
     "cancel": "Cancel",
@@ -2081,6 +2080,8 @@
     "cancel": "Cancel",
     "saving": "Saving…",
     "saveTask": "Save task",
+    "timeNeedsDay": "Choose a day for that time, or clear the time.",
+    "repeatNeedsDay": "A repeating task needs a due date.",
     "createTask": "Create task",
     "reload": "Reload",
     "completeTask": "Mark {task} as done",
@@ -14078,7 +14079,7 @@
       "iban": "IBAN",
       "bic": "BIC (optional)",
       "accountHolder": "Account holder",
-      "note": "Reference note (optional)",
+      "note": "Reference note",
       "enabled": "Show on public pages"
     },
     "handleLabels": {
@@ -14535,7 +14536,9 @@
       "save": "Save",
       "saving": "Saving…",
       "cancel": "Cancel",
-      "noRoles": "Add a team first",
+      "noRoles": "Choose a team",
+        "searchTeams": "Search teams",
+        "noTeamMatch": "No match",
       "issues": {
         "title": "Enter a title",
         "role": "Choose a team",
@@ -14543,7 +14546,9 @@
         "end": "Enter an end",
         "order": "End after the start",
         "needed": "Enter 1 to 500"
-      }
+      },
+      "startTime": "Start time",
+      "endTime": "End time"
     },
     "assign": {
       "title": "Assign people",
@@ -14642,6 +14647,7 @@
     "errors": {
       "full": "This shift is full.",
       "awaiting_replacement": "The replacement has not accepted yet.",
+      "failed": "Couldn’t save. Try again.",
       "conflict": "This changed. Reload and try again."
     },
     "saved": "Saved",
@@ -18584,7 +18590,6 @@
     "giftMaybeRecorded": "No answer came back, so the gift may already be recorded. Saving again here is safe: it will not be recorded twice.",
     "openGifts": "Open Gifts",
     "amountPlaceholder": "0.00",
-    "giftContext": "{name} · Record a gift already received.",
     "amountIn": "Amount · {currency}",
     "donor": "Donor",
     "anonymous": "Anonymous",
