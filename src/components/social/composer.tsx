@@ -18,7 +18,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { socialApi, SocialApiError, type Delivery, type DestinationPreview, type Target } from "@/lib/social/api";
 import { autoDmApi } from "@/lib/social/auto-dm-api";
 import { autoDmReady, commentRuleFor, emptyComposerAutoDm, supportsAutoDm, type ComposerAutoDm } from "@/lib/social/auto-dm-composer";
-import { buildDocument, emptyComposer, mediaMode, rootAttachments, stateFromDocument, uploading, type Attachment, type ComposerState, type DestinationState } from "@/lib/social/composer-state";
+import { buildDocument, emptyComposer, mediaMode, removeFromPost, rootAttachments, stateFromDocument, uploading, usedKeys, type Attachment, type ComposerState, type DestinationState } from "@/lib/social/composer-state";
 import { mediaKind } from "@/lib/social/media";
 import { acceptsMime, PutError, uploadMedia } from "@/lib/social/media-upload";
 import { notify } from "@/lib/toast";
@@ -38,8 +38,6 @@ import { platformLabels } from "@/lib/social/labels";
 import { browserTimeZone } from "@/lib/social/time";
 
 const emoji = ["🙏", "✝️", "❤️", "🙌", "😊", "🎉", "📖", "🕊️", "🌟", "🔥", "👏", "💛", "☀️", "🌿", "🎶", "📣", "📅", "📍", "✨", "😇", "🤝", "💬", "🙂", "😍"];
-
-const withoutFile = (thread: ComposerState["thread"], key: string) => thread.map((part) => part.media ? { ...part, media: part.media.filter((entry) => entry !== key) } : part);
 
 export function Composer({ tenantId, initialDraftId, ministryName = null, initialText = "" }: { tenantId: string; initialDraftId: string | null; ministryName?: string | null; initialText?: string }) {
   const locale = useLocale(), leave = useTranslations("ComponentsStickySaveBar"), t = useTranslations("SocialPublish.composer"), reason = useReason(), autoReason = useAutoDmReason(), router = useRouter(), params = useSearchParams();
@@ -128,17 +126,18 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
     return t("failed");
   }, [reason, t]);
 
-  /** `inPart`: pictures for a later thread post; the caller puts the returned keys on that post. */
+  /** `inPart`: the files are for another post than the shared first one; the caller puts the returned keys on it. */
   function addFiles(files: File[], inPart = false) {
     const keys: string[] = [];
     for (const file of files) {
       const key = crypto.randomUUID(), previewUrl = URL.createObjectURL(file), kind = mediaKind(file.type);
       urls.current.add(previewUrl);
-      const base: Attachment = { key, fileId: null, name: file.name, mime: file.type, size: file.size, kind, previewUrl, altText: "", phase: "hashing", progress: 0, error: null, ...(inPart ? { inPart } : {}) };
+      const base: Attachment = { key, fileId: null, name: file.name, mime: file.type, size: file.size, kind, previewUrl, altText: "", phase: "hashing", progress: 0, error: null };
       keys.push(key);
-      if (!acceptsMime(file.type)) { setState((current) => ({ ...current, attachments: [...current.attachments, { ...base, phase: "failed", error: t("typeNotAllowed") }] })); continue; }
+      const added = (current: ComposerState, item: Attachment) => ({ ...current, attachments: [...current.attachments, item], media: inPart ? current.media : [...current.media, key] });
+      if (!acceptsMime(file.type)) { setState((current) => added(current, { ...base, phase: "failed", error: t("typeNotAllowed") })); continue; }
       const controller = new AbortController(); controllers.current.set(key, controller);
-      setState((current) => ({ ...current, attachments: [...current.attachments, base] }));
+      setState((current) => added(current, base));
       void uploadMedia(tenantId, file, { signal: controller.signal, phase: (phase) => patchAttachment(key, { phase }), progress: (progress) => patchAttachment(key, { progress }) })
         .then((stored) => patchAttachment(key, { fileId: stored.id, phase: stored.status === "ready" ? "ready" : "quarantined", progress: 100,
           ...(stored.mediaMetadata ?? {}), error: null }))
@@ -149,16 +148,16 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
     }
     return keys;
   }
+  /** Off the shared first post. An upload nothing shows any more is stopped; a stored file stays, so Undo can bring it back. */
   const removeAttachment = (key: string) => {
-    controllers.current.get(key)?.abort(); controllers.current.delete(key);
-    setState((current) => ({ ...current, attachments: current.attachments.filter((item) => item.key !== key),
-      thread: withoutFile(current.thread, key),
-      destinations: Object.fromEntries(Object.entries(current.destinations).map(([platform, own]) => [platform, own && { ...own, thread: withoutFile(own.thread, key), ...(own.mediaKeys ? { mediaKeys: own.mediaKeys.filter((entry) => entry !== key) } : {}) }])) }));
+    const item = state.attachments.find((entry) => entry.key === key), next = removeFromPost(state, key);
+    const stop = !!item && item.phase !== "ready" && !usedKeys(next).has(key);
+    if (stop) { controllers.current.get(key)?.abort(); controllers.current.delete(key); }
+    setState((current) => { const after = removeFromPost(current, key); return stop ? { ...after, attachments: after.attachments.filter((entry) => entry.key !== key) } : after; });
   };
   const moveAttachment = (from: number, to: number) => setState((current) => {
-    // The strip shows the first post's pictures only, so the places are places among those.
-    const own = rootAttachments(current), [moved] = own.splice(from, 1); own.splice(to, 0, moved);
-    return { ...current, attachments: [...own, ...current.attachments.filter((item) => item.inPart)] };
+    const media = [...current.media], [moved] = media.splice(from, 1); media.splice(to, 0, moved);
+    return { ...current, media };
   });
   const setDestination = (platform: keyof ComposerState["destinations"], next: DestinationState) => setState((current) => ({ ...current, destinations: { ...current.destinations, [platform]: next } }));
   const toggle = (id: string) => setState((current) => ({ ...current, connectionIds: current.connectionIds.includes(id) ? current.connectionIds.filter((entry) => entry !== id) : [...current.connectionIds, id] }));
@@ -182,7 +181,7 @@ export function Composer({ tenantId, initialDraftId, ministryName = null, initia
   const writtenNow = JSON.stringify(buildDocument(state, data.connections, autoDm, pickedTime));
   // Judged by what is on the screen, never by what happened before (a published result may still be showing): choosing accounts alone is not writing.
   const trimmed = (value: unknown) => JSON.stringify(value, (_key, entry) => typeof entry === "string" ? entry.trim() : entry); // spaces alone are not writing
-  const hasWriting = state.attachments.length > 0 || trimmed(buildDocument({ ...state, connectionIds: [] }, data.connections, autoDm)) !== trimmed(buildDocument(emptyComposer(state.type), []));
+  const hasWriting = usedKeys(state).size > 0 || trimmed(buildDocument({ ...state, connectionIds: [] }, data.connections, autoDm)) !== trimmed(buildDocument(emptyComposer(state.type), []));
   const unsaved = draft ? writtenNow !== savedText : hasWriting;
   async function store() {
     const body = buildDocument(stateRef.current, data.connections, autoDmRef.current, pickedRef.current), held = draftRef.current;

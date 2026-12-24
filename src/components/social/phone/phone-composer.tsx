@@ -90,17 +90,17 @@ export function PhoneComposer(props: PhoneComposerProps) {
   const partCount = (text: string, index: number): CharacterCount => current
     ? (index === 0 ? ringFor(state, current.platform) : platformCharacterCounters[current.platform](text, { type: state.type, media: "none" }))
     : threadPartCount(text, chosen, state.type, index === 0 ? props.mode : "none");
-  const threadMedia = useThreadMedia({ attachments: state.attachments, previews: props.previews, selected, platform: current?.platform ?? null, onFiles: props.onFiles, onRemove: props.onRemove, onAlt: props.onAlt });
+  const threadMedia = useThreadMedia({ attachments: state.attachments, previews: props.previews, selected, platform: current?.platform ?? null, onFiles: props.onFiles, onAlt: props.onAlt });
   const activeCount = partCount(parts[active].text, active);
   // A count only as the limit comes near, and only where the post itself does not show one (thread posts and network tabs do).
   const counter = !current && parts.length === 1 && nearLimit(activeCount) ? counts("of", { used: activeCount.used, limit: activeCount.limit! }) : "";
   const settingsOn = settingsInUse(state, props.autoDm);
   // A network's own version has its own pictures: added here they belong to it alone, and removing one here leaves the others' as they are.
   const writing = current && own ? current.platform : null;
-  const ownKeys = writing ? destinationOf(state, writing).mediaKeys ?? rootAttachments(state).map((item) => item.key) : [];
+  const ownKeys = writing ? destinationOf(state, writing).mediaKeys ?? state.media : [];
   const ownItems = ownKeys.flatMap((key) => state.attachments.filter((item) => item.key === key));
   const setOwnKeys = (platform: SocialPlatform, change: (keys: string[]) => string[]) => setState((value) => { const held = destinationOf(value, platform);
-    return { ...value, destinations: { ...value.destinations, [platform]: { ...held, mediaKeys: change(held.mediaKeys ?? rootAttachments(value).map((item) => item.key)) } } }; });
+    return { ...value, destinations: { ...value.destinations, [platform]: { ...held, mediaKeys: change(held.mediaKeys ?? value.media) } } }; });
   const addFiles = (files: File[]) => { const keys = props.onFiles(files, !!writing); if (writing) setOwnKeys(writing, (held) => [...held, ...keys]); };
   const options = (platform: SocialPlatform, patch: Partial<DestinationOptions>) => { const own = destinationOf(state, platform); props.onDestination(platform, { ...own, options: { ...own.options, ...patch } }); };
   const [panelOpen, setPanelOpen] = useState<Record<string, boolean>>({});
@@ -187,7 +187,7 @@ export function PhoneComposer(props: PhoneComposerProps) {
       </>}
       {!current && <PhoneMediaStrip attachments={rootAttachments(state)} onMove={props.onMove} onRemove={props.onRemove} onAlt={props.onAlt} />}
       {writing && <PhoneMediaStrip attachments={ownItems} onAlt={props.onAlt}
-        onRemove={(key) => { if (state.attachments.find((item) => item.key === key)?.inPart) props.onRemove(key); else setOwnKeys(writing, (held) => held.filter((entry) => entry !== key)); }}
+        onRemove={(key) => setOwnKeys(writing, (held) => held.filter((entry) => entry !== key))}
         onMove={(from, to) => setOwnKeys(writing, (held) => { const next = [...held], [moved] = next.splice(from, 1); next.splice(to, 0, moved); return next; })} />}
       <div className={cn("sticky bottom-0 z-10 flex items-center gap-2 bg-card pt-1", previewing && "hidden")} data-testid="phone-toolbar">
         {(!current || writing) && <PhoneAttachMenu onFiles={addFiles} />}

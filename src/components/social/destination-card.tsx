@@ -5,7 +5,7 @@ import { Check, ChevronRight, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ConnectionView, DestinationPreview } from "@/lib/social/api";
 import type { CharacterCount } from "@/lib/social/characters";
-import { itemLimit, type Attachment, type DestinationOptions, type DestinationState } from "@/lib/social/composer-state";
+import { itemLimit, tickMedia, type Attachment, type DestinationOptions, type DestinationState } from "@/lib/social/composer-state";
 import { joinParts } from "@/lib/social/join";
 import { platformLabels } from "@/lib/social/labels";
 import type { DraftType } from "@/lib/social/platforms";
@@ -72,7 +72,7 @@ export function DestinationCard({ connection, type, state, count, attachments, p
           return <li key={item.key} className="flex min-w-0 items-start gap-2 text-sm" data-media-state={!taken ? "excluded" : result ? (result.accepted ? "accepted" : "rejected") : "pending"}>
             <label className="flex min-h-11 min-w-0 flex-1 items-start gap-2 py-2.5 lg:min-h-9 lg:py-1.5">
               <Checkbox className="mt-0.5" checked={taken} aria-label={t("include", { name: item.name })}
-                onCheckedChange={(checked) => { const keys = state.mediaKeys ?? ready.map((entry) => entry.key); onChange({ ...state, mediaKeys: checked ? [...keys, item.key] : keys.filter((key) => key !== item.key) }); }} />
+                onCheckedChange={(checked) => onChange({ ...state, mediaKeys: tickMedia(state.mediaKeys, attachments.map((entry) => entry.key), item.key, checked === true) })} />
               <span className="min-w-0"><span className="block truncate font-medium">{item.name}</span>
                 {taken && result && (result.accepted
                   ? <span className="flex items-center gap-1 text-xs text-muted-foreground"><Check className="size-3.5 text-success" aria-hidden="true" />{t("accepted")}</span>
@@ -91,7 +91,7 @@ export function DestinationCard({ connection, type, state, count, attachments, p
       {frame && video?.previewUrl && <Block title={t("cover")}><CoverFramePicker src={video.previewUrl} valueMs={options.coverTimeMs} onChange={(coverTimeMs) => set({ coverTimeMs })} /></Block>}
       {!bare && (requiresTitle.has(platform) || type === "article") && <Block title={t("title")}><Input aria-label={t("title")} value={options.title} onChange={(event) => set({ title: event.target.value })} className="min-h-11 lg:min-h-9" /></Block>}
       {comment && <Block title={t("firstComment")}><Textarea aria-label={t("firstCommentFor", { platform: label })} value={options.firstComment ?? ""} placeholder={sharedComment}
-        onChange={(event) => set({ firstComment: event.target.value || null })} className="min-h-20" /></Block>}
+        onChange={(event) => set({ firstComment: event.target.value || null })} className="min-h-20 resize-none" /></Block>}
       {platform === "reddit" && <Block title={t("subreddit")}><Input aria-label={t("subreddit")} value={options.subreddit} onChange={(event) => set({ subreddit: event.target.value })} className="min-h-11 lg:min-h-9" /></Block>}
       {platform === "pinterest" && <Block title={t("board")}><Input aria-label={t("board")} value={options.boardId} onChange={(event) => set({ boardId: event.target.value })} className="min-h-11 lg:min-h-9" /></Block>}
       {platform === "discord" && <Block title={t("channel")}><Input aria-label={t("channel")} inputMode="numeric" value={options.channelId} onChange={(event) => set({ channelId: event.target.value })} className="min-h-11 lg:min-h-9" /></Block>}

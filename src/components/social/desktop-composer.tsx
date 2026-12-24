@@ -48,7 +48,7 @@ export function DesktopComposer({ tenantId, ministryName, editing, saved, saveFa
   const parts = threadParts(state, platform), threadShown = state.type === "post" && parts.length > 1 && (!platform || custom);
   const threadOn = platform ? custom && state.type === "post" && supportsThread(platform) : threadOffered(state.type, chosen);
   const [undone, setUndone] = useState<{ platform: SocialPlatform; before: DestinationState | undefined } | null>(null);
-  const threadMedia = useThreadMedia({ attachments: state.attachments, previews, selected, platform, onFiles, onRemove, onAlt });
+  const threadMedia = useThreadMedia({ attachments: state.attachments, previews, selected, platform, onFiles, onAlt });
   const tiktok = selected.find((connection) => connection.platform === "tiktok");
   const openNetwork = (value: SocialPlatform) => { const target = selected.find((connection) => connection.platform === value); if (target) setPicked(target.id); };
   const comment = () => { change((value) => ({ ...value, shared: { ...value.shared, firstCommentOn: true } })); setOpenMore(true); };

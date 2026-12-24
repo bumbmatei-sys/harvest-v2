@@ -9,7 +9,6 @@ export type Attachment = {
   key: string; fileId: string | null; name: string; mime: string; size: number; kind: MediaKind;
   width?: number; height?: number; durationMs?: number; previewUrl: string | null; altText: string;
   phase: "hashing" | "uploading" | "verifying" | "ready" | "failed" | "quarantined"; progress: number; error: string | null;
-  /** A picture of a later thread post: not one of the post's own, only where a thread post names its key. */ inPart?: boolean;
 };
 /** The option rows of the main page: each applies to every selected account that supports it (the platforms that do not are named on the row). */
 export type SharedOptions = {
@@ -27,9 +26,11 @@ export type DestinationOptions = {
 /** A post after the first in a thread, with the keys of its own pictures; the key only keeps the editor's rows stable. */
 export type ThreadPart = { key: string; text: string; media?: string[] };
 export const threadKey = () => globalThis.crypto.randomUUID();
-export type DestinationState = { custom: boolean; content: string; /** Its own thread after its own first post (used while `custom`). */ thread: ThreadPart[]; /** null: every attachment. */ mediaKeys: string[] | null; /** A network without threads gets the whole thread as one post (while it has no own text). */ whole?: boolean; options: DestinationOptions };
+export type DestinationState = { custom: boolean; content: string; /** Its own thread after its own first post (used while `custom`). */ thread: ThreadPart[]; /** null: the first post's pictures, as they are. */ mediaKeys: string[] | null; /** A network without threads gets the whole thread as one post (while it has no own text). */ whole?: boolean; options: DestinationOptions };
 export type ComposerState = {
-  type: DraftType; content: string; /** The shared thread after the first post; only thread platforms publish it. */ thread: ThreadPart[]; connectionIds: string[]; attachments: Attachment[]; shared: SharedOptions;
+  type: DraftType; content: string; /** The shared thread after the first post; only thread platforms publish it. */ thread: ThreadPart[]; connectionIds: string[];
+  /** Every file of this post. Which post shows one is said by keys alone: `media` for the first post, `media` on each thread post. */ attachments: Attachment[];
+  /** The first post's pictures, in order. */ media: string[]; shared: SharedOptions;
   /** Per platform, as the draft API keys its variants. */
   destinations: Partial<Record<SocialPlatform, DestinationState>>;
 };
@@ -37,7 +38,7 @@ export const emptyOptions = (): DestinationOptions => ({
   format: "", title: "", subreddit: "", boardId: "", channelId: "", firstComment: null, tiktokPrivacy: "", tiktokConfirmed: false, coverTimeMs: null, coverFileId: null,
 });
 export const emptyDestination = (): DestinationState => ({ custom: false, content: "", thread: [], mediaKeys: null, options: emptyOptions() });
-export const emptyComposer = (type: DraftType = "post"): ComposerState => ({ type, content: "", thread: [], connectionIds: [], attachments: [], shared: emptyShared(), destinations: {} });
+export const emptyComposer = (type: DraftType = "post"): ComposerState => ({ type, content: "", thread: [], connectionIds: [], attachments: [], media: [], shared: emptyShared(), destinations: {} });
 
 export const destinationOf = (state: ComposerState, platform: SocialPlatform): DestinationState => state.destinations[platform] ?? emptyDestination();
 export const destinationText = (state: ComposerState, platform: SocialPlatform) => { const own = destinationOf(state, platform);
@@ -50,13 +51,32 @@ export const destinationThread = (state: ComposerState, platform: SocialPlatform
 export const destinationMedia = (state: ComposerState, platform: SocialPlatform) => {
   const keys = destinationOf(state, platform).mediaKeys;
   // A network that chose its own pictures has them in its own order.
-  const items = keys === null ? state.attachments.filter(item => !item.inPart) : keys.flatMap(key => state.attachments.filter(item => item.key === key));
-  return items.filter(item => item.phase === "ready");
+  return filesFor(state, keys ?? state.media).filter(item => item.phase === "ready");
 };
+const filesFor = (state: { attachments: readonly Attachment[] }, keys: readonly string[]) => keys.flatMap(key => state.attachments.filter(item => item.key === key));
 /** The post's own pictures (the first post of a thread), in every phase. */
-export const rootAttachments = (state: Pick<ComposerState, "attachments">) => state.attachments.filter(item => !item.inPart);
+export const rootAttachments = (state: Pick<ComposerState, "attachments" | "media">) => filesFor(state, state.media);
 /** A thread post's own pictures, in its order. */
-export const partAttachments = (state: { attachments: readonly Attachment[] }, part: ThreadPart) => (part.media ?? []).flatMap(key => state.attachments.filter(item => item.key === key));
+export const partAttachments = (state: { attachments: readonly Attachment[] }, part: ThreadPart) => filesFor(state, part.media ?? []);
+/** Every file some post still shows, in any version. */
+export function usedKeys(state: ComposerState): Set<string> {
+  const own = Object.values(state.destinations).flatMap(entry => entry ? [...(entry.mediaKeys ?? []), ...entry.thread.flatMap(part => part.media ?? [])] : []);
+  return new Set([...state.media, ...state.thread.flatMap(part => part.media ?? []), ...own]);
+}
+/** The first post loses a picture, for the shared post and for every network's pick of it; other posts keep theirs. */
+export function removeFromPost(state: ComposerState, key: string): ComposerState {
+  return { ...state, media: state.media.filter(entry => entry !== key), destinations: Object.fromEntries(Object.entries(state.destinations).map(([platform, own]) =>
+    [platform, own && (own.mediaKeys ? { ...own, mediaKeys: own.mediaKeys.filter(entry => entry !== key) } : own)])) };
+}
+/** A network's pick after one picture is ticked or unticked: a picture ticked again goes back to its old place; null once it matches the post again. */
+export function tickMedia(held: readonly string[] | null, shared: readonly string[], key: string, taken: boolean): string[] | null {
+  const keys = [...(held ?? shared)].filter(entry => entry !== key);
+  if (taken) {
+    const place = shared.indexOf(key), before = keys.findIndex(entry => shared.indexOf(entry) > place);
+    keys.splice(before < 0 ? keys.length : before, 0, key);
+  }
+  return keys.length === shared.length && keys.every((entry, index) => entry === shared[index]) ? null : keys;
+}
 export const mediaMode = (items: readonly Pick<Attachment, "kind">[]) => items.some(item => item.kind === "video") ? "video" as const : items.length ? "image" as const : "none" as const;
 
 /** The ring for one account: the shared per-platform counter, nothing else. */
@@ -129,7 +149,7 @@ export function buildDocument(state: ComposerState, connections: readonly (Caps 
   }
   const thread = state.thread.length ? { thread: posts(state.thread) } : {};
   const kept = keptFrom(state, written, autoDm, when);
-  return { type: state.type, content: state.content, ...thread, media: media(state.attachments.filter(item => item.phase === "ready" && !item.inPart)), connectionIds: state.connectionIds, variants, ...(kept ? { kept } : {}) };
+  return { type: state.type, content: state.content, ...thread, media: media(rootAttachments(state).filter(item => item.phase === "ready")), connectionIds: state.connectionIds, variants, ...(kept ? { kept } : {}) };
 }
 function keptFrom(state: ComposerState, written: readonly SocialPlatform[], autoDm?: { on: boolean; keyword: string; reply: string }, when?: NonNullable<ComposerInput["kept"]>["when"]): ComposerInput["kept"] {
   const destinations = written.flatMap(platform => {
@@ -143,7 +163,7 @@ function keptFrom(state: ComposerState, written: readonly SocialPlatform[], auto
 }
 
 /** Whether the post can be sent for review: text or media, at least one destination, and nothing still uploading. */
-export const uploading = (state: ComposerState) => state.attachments.some(item => item.phase === "hashing" || item.phase === "uploading" || item.phase === "verifying");
+export const uploading = (state: ComposerState) => { const used = usedKeys(state); return state.attachments.some(item => used.has(item.key) && (item.phase === "hashing" || item.phase === "uploading" || item.phase === "verifying")); };
 
 /** What a destination's media rules say about the number of items, for "3 / 4" style counters. */
 export function itemLimit(connection: Pick<ConnectionView, "mediaCapabilities">, type: DraftType, format: DestinationOptions["format"]) {
@@ -156,29 +176,29 @@ export { mediaKind, mediaRulesFor };
 /** Restores the editor from a stored document. Attachments come back as placeholders: the draft stores file ids, not names or previews. */
 export function stateFromDocument(document: ComposerInput, connections: readonly (Caps & { id: string })[] = []): ComposerState {
   const attachments: Attachment[] = [];
-  const restore = (item: ComposerAttachment, inPart: boolean) => {
+  const restore = (item: ComposerAttachment) => {
     if (!attachments.some(held => held.key === item.fileId)) attachments.push({ key: item.fileId, fileId: item.fileId, name: `Attachment ${attachments.length + 1}`, mime: "application/octet-stream", size: 0, kind: "document",
-      previewUrl: null, altText: item.altText ?? "", phase: "ready", progress: 100, error: null, ...(inPart ? { inPart } : {}) });
+      previewUrl: null, altText: item.altText ?? "", phase: "ready", progress: 100, error: null });
     return item.fileId;
   };
-  for (const item of document.media) restore(item, false);
+  const first = document.media.map(restore);
   const parts = (posts: readonly ThreadPost[] | undefined): ThreadPart[] => (posts ?? []).map(post => ({ key: threadKey(), text: partText(post),
-    ...(partMedia(post).length ? { media: partMedia(post).map(item => restore(item, true)) } : {}) }));
-  const state: ComposerState = { ...emptyComposer(document.type), content: document.content, thread: parts(document.thread), connectionIds: [...document.connectionIds] };
+    ...(partMedia(post).length ? { media: partMedia(post).map(restore) } : {}) }));
+  const state: ComposerState = { ...emptyComposer(document.type), content: document.content, thread: parts(document.thread), media: first, connectionIds: [...document.connectionIds] };
   const variants = Object.entries(document.variants) as [SocialPlatform, NonNullable<ComposerInput["variants"][SocialPlatform]>][];
   // One first comment on every chosen network that takes one is the shared comment; anything else stays on the networks that have it.
   const taking = [...new Set(connections.filter(connection => document.connectionIds.includes(connection.id) && connection.capabilities.firstComment !== "unavailable").map(connection => connection.platform))];
   const comments = variants.flatMap(([, variant]) => variant.options?.firstComment ? [variant.options.firstComment] : []);
-  // A network's own comment that was kept says the shared one was not used for it.
-  const ownComments = Object.values(document.kept?.destinations ?? {}).some(options => options.firstComment);
-  const sharedComment = !ownComments && comments.length && new Set(comments).size === 1 && taking.every(platform => document.variants[platform]?.options?.firstComment) ? comments[0] : null;
+  // What the editor kept says which comments are a network's own; only a draft without it is read from what each network is sent.
+  const written = !!(document.kept?.shared || document.kept?.destinations);
+  const sharedComment = !written && comments.length && new Set(comments).size === 1 && taking.every(platform => document.variants[platform]?.options?.firstComment) ? comments[0] : null;
   if (sharedComment !== null) { state.shared.firstCommentOn = true; state.shared.firstComment = sharedComment; }
   for (const [platform, variant] of variants) {
     const options = emptyOptions(), source = variant.options;
     if (source) {
       options.title = source.title ?? ""; options.format = source.format ?? ""; options.subreddit = source.subreddit ?? ""; options.boardId = source.boardId ?? ""; options.channelId = source.channelId ?? "";
       options.coverTimeMs = source.coverTimeMs ?? null; options.coverFileId = source.coverFileId ?? null;
-      if (source.firstComment && sharedComment === null) options.firstComment = source.firstComment;
+      if (source.firstComment && !written && sharedComment === null) options.firstComment = source.firstComment;
       if (source.madeWithAi) state.shared.madeWithAi = true;
       if (source.linkUrl) state.shared.linkUrl = source.linkUrl;
       if (source.repost) { state.shared.repostOn = true; state.shared.repostDays = String(source.repost.intervalDays);
@@ -186,7 +206,7 @@ export function stateFromDocument(document: ComposerInput, connections: readonly
       if (source.tiktok) options.tiktokPrivacy = source.tiktok.privacy; // the confirmation is never restored: it is given again before each send
     }
     state.destinations[platform] = variant.mode === "custom"
-      ? { custom: variant.content !== undefined, content: variant.content ?? "", thread: parts(variant.thread), mediaKeys: variant.media ? variant.media.map(item => restore(item, !document.media.some(root => root.fileId === item.fileId))) : null, options, ...(variant.wholeThread ? { whole: true } : {}) }
+      ? { custom: variant.content !== undefined, content: variant.content ?? "", thread: parts(variant.thread), mediaKeys: variant.media ? variant.media.map(restore) : null, options, ...(variant.wholeThread ? { whole: true } : {}) }
       : { ...emptyDestination(), options, ...(variant.wholeThread ? { whole: true } : {}) };
   }
   state.attachments = attachments;

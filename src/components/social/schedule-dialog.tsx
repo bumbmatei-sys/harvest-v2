@@ -53,7 +53,7 @@ export function ScheduleDialog({ open, onOpenChange, title, confirmLabel, schedu
         </div>}
         {mode === "time" ? <div className="space-y-3">
           <div className="grid grid-cols-[minmax(0,1fr)_8rem] items-end gap-3">
-            <DateField label={t("date")} required min={today} value={day} onChange={(value) => setLocal(value ? `${value}T${time || "09:00"}` : "")} />
+            <DateField className="bg-transparent dark:bg-input/30" label={t("date")} required min={today} value={day} onChange={(value) => setLocal(value ? `${value}T${time || "09:00"}` : "")} />
             <label className="block space-y-1 text-sm font-medium">{t("time")}<Input type="time" value={time} onChange={(event) => setLocal(`${day || today}T${event.target.value}`)} className="min-h-11 lg:min-h-9" /></label>
           </div>
           <label className="block space-y-1 text-sm font-medium">{t("timeZone")}<NativeSelect value={zone} onChange={(event) => { const next = event.target.value; if (local && instant) setLocal(localValue(instant, next)); setZone(next); }} className="min-h-11">

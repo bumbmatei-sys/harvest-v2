@@ -91,7 +91,7 @@ export function PhonePostSettings({ tenantId, state, connections, mode, autoDm, 
         <h2 className="px-1 text-sm text-muted-foreground">{t("firstCommentSection")}</h2>
         <SettingCard id={`${id}-comment`} icon={MessageCircle} title={o("firstComment")} description={line(first)} disabled={first.length === 0}
           checked={shared.firstCommentOn} onCheckedChange={(firstCommentOn) => set({ firstCommentOn })}>
-          <Textarea aria-label={o("firstComment")} value={shared.firstComment} onChange={(event) => set({ firstComment: event.target.value })} className="min-h-20" />
+          <Textarea aria-label={o("firstComment")} value={shared.firstComment} onChange={(event) => set({ firstComment: event.target.value })} className="min-h-20 resize-none" />
         </SettingCard>
         <SettingCard id={`${id}-repost`} icon={Repeat2} title={repost.length ? t("labelFor", { label: o("repost"), platform: repost.join(", ") }) : o("repost")} description={repost.length ? "" : none} disabled={repost.length === 0}
           checked={shared.repostOn} onCheckedChange={(repostOn) => set({ repostOn })}>

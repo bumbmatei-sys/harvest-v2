@@ -52,7 +52,7 @@ export function OptionRows({ hideFirstComment = false, connections, type, mode, 
   const field = "min-h-11 lg:min-h-9";
   return <div className="divide-y empty:hidden" data-testid="option-rows">
     {first.length > 0 && <OptionRow id={`${id}-comment`} title={t("firstComment")} applies={first} checked={shared.firstCommentOn} onChecked={(firstCommentOn) => set({ firstCommentOn })}>
-      <Textarea aria-label={t("firstComment")} value={shared.firstComment} onChange={(event) => set({ firstComment: event.target.value })} className="min-h-20" />
+      <Textarea aria-label={t("firstComment")} value={shared.firstComment} onChange={(event) => set({ firstComment: event.target.value })} className="min-h-20 resize-none" />
     </OptionRow>}
     {repost.length > 0 && <OptionRow id={`${id}-repost`} title={t("repost")} applies={repost} checked={shared.repostOn} onChecked={(repostOn) => set({ repostOn })}>
       <div className="grid gap-2 sm:grid-cols-3">

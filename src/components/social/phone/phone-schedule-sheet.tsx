@@ -98,7 +98,7 @@ export function PhoneScheduleSheet({ open, onOpenChange, schedules, scheduleId, 
           </div>
           {mode === "time" && <fieldset className="space-y-3" data-testid="phone-schedule-time">
             <legend className="sr-only">{t("chooseTime")}</legend>
-            <DateField label={t("date")} required min={today} value={date} onChange={(value) => { setDate(value); record({ date: value, time, zone }); }} />
+            <DateField className="bg-transparent dark:bg-input/30" label={t("date")} required min={today} value={date} onChange={(value) => { setDate(value); record({ date: value, time, zone }); }} />
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1"><Label htmlFor="phone-schedule-time">{t("time")}</Label>
                 <Input id="phone-schedule-time" type="time" className="min-h-11" value={time} onChange={(event) => { setTime(event.target.value); record({ date, time: event.target.value, zone }); }} /></div>

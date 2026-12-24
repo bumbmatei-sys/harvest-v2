@@ -21,14 +21,14 @@ import { supportsThread, type SocialPlatform } from "@/lib/social/platforms";
 import { cn } from "@/lib/utils";
 
 /** The pictures of the posts after the first: what each has, adding and removing them, and what the chosen networks say is wrong with that post. */
-export type ThreadMedia = { attachments: readonly Attachment[]; add: (files: File[]) => string[]; remove: (key: string) => void; alt: (key: string, text: string) => void; problems: (index: number) => string[] };
-export function useThreadMedia({ attachments, previews, selected, platform, onFiles, onRemove, onAlt }: {
+export type ThreadMedia = { attachments: readonly Attachment[]; add: (files: File[]) => string[]; alt: (key: string, text: string) => void; problems: (index: number) => string[] };
+export function useThreadMedia({ attachments, previews, selected, platform, onFiles, onAlt }: {
   attachments: readonly Attachment[]; previews: readonly DestinationPreview[]; selected: readonly ConnectionView[]; /** null: the shared post. */ platform: SocialPlatform | null;
-  onFiles: (files: File[], inPart?: boolean) => string[]; onRemove: (key: string) => void; onAlt: (key: string, text: string) => void;
+  onFiles: (files: File[], inPart?: boolean) => string[]; onAlt: (key: string, text: string) => void;
 }): ThreadMedia {
   const reason = useReason();
   const asking = selected.filter((connection) => platform ? connection.platform === platform : supportsThread(connection.platform));
-  return { attachments, add: (files) => onFiles(files, true), remove: onRemove, alt: onAlt,
+  return { attachments, add: (files) => onFiles(files, true), alt: onAlt,
     problems: (index) => [...new Set(asking.flatMap((connection) => (previews.find((item) => item.account.id === connection.id)?.threadProblems?.find((entry) => entry.index === index - 1)?.errors ?? [])
       .map((code) => `${platformLabels[connection.platform]}: ${reason(code)}`)))] };
 }
@@ -97,10 +97,10 @@ function ThreadRow({ part, index, total, label, placeholder, count, aside, media
     </div>
     <div className="flex items-start gap-2">
       <Textarea id={id} value={part.text} placeholder={placeholder} onFocus={onFocus} onChange={(event) => onText(event.target.value)} aria-invalid={over || undefined}
-        className="min-h-24 flex-1 resize-none border-0 bg-transparent px-0 text-[17px] shadow-none focus-visible:ring-0 dark:bg-transparent" />
+        className={cn("min-h-24 flex-1 resize-none border-0 bg-transparent px-0 text-[17px] shadow-none focus-visible:ring-0 dark:bg-transparent", own.length > 0 && "lg:min-h-0")} />
       {aside}
     </div>
-    {media && own.length > 0 && <div className="px-4"><PhoneMediaStrip attachments={own} onRemove={media.remove} onAlt={media.alt}
+    {media && own.length > 0 && <div><PhoneMediaStrip attachments={own} onRemove={(key) => onKeys((part.media ?? []).filter((entry) => entry !== key))} onAlt={media.alt}
       onMove={(from, to) => { const keys = own.map((item) => item.key), [moved] = keys.splice(from, 1); keys.splice(to, 0, moved); onKeys(keys); }} /></div>}
     {problems.map((problem) => <p key={problem} role="status" className="pb-1 text-xs font-medium text-destructive" data-testid="thread-part-problem">{problem}</p>)}
     </div>
