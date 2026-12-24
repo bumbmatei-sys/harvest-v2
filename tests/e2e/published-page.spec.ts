@@ -9,6 +9,9 @@ test.use({ actionTimeout: 30_000, reducedMotion: "reduce", viewport: { width: 39
 const expect = check.configure({ timeout: 30_000 });
 const shots = process.env.HARVEST_E2E_SHOTS ?? "test-results/published-page";
 
+/** No sideways scroll on anything that is photographed. */
+const fits = async (page: Page) => expect(await page.evaluate(() => [document.documentElement.scrollWidth - document.documentElement.clientWidth, document.body.scrollWidth - document.body.clientWidth])).toEqual([0, 0]);
+
 /** Initials on a soft ground: the ministry's picture. */
 const initials = async (page: Page) => Buffer.from((await page.evaluate(() => {
   const canvas = Object.assign(document.createElement("canvas"), { width: 600, height: 600 }), c = canvas.getContext("2d")!;
@@ -96,6 +99,16 @@ test("a full ministry page has every block in one look, with Give beside Follow 
     await expect(shown.locator("[data-bio-beside] [data-bio-services]")).toHaveCount(width >= 768 ? 1 : 0);
     await settleForAxe(visitor);
     expect((await new AxeBuilder({ page: visitor }).include("[data-bio-page]").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
+    await fits(visitor);
+    if (width === 1440) {
+      // The card and its columns stand in the middle as one group, and each column flows on its own: no block waits for its neighbour.
+      const card = (await shown.locator("[data-bio-beside]").boundingBox())!, whole = (await panel.boundingBox())!;
+      expect(Math.abs((card.x - 24) - (width - (whole.x + whole.width)))).toBeLessThanOrEqual(2);
+      const boxes = await panel.locator(":scope > *:not([data-wide])").evaluateAll((items) => items.map((item) => { const box = item.getBoundingClientRect(); return { x: Math.round(box.x), top: box.top, bottom: box.bottom }; }));
+      const gaps = boxes.flatMap((box) => { const next = boxes.filter((other) => other.x === box.x && other.top >= box.bottom).sort((a, b) => a.top - b.top)[0]; return next ? [next.top - box.bottom] : []; });
+      const wides = await panel.locator(":scope > [data-wide]").count();
+      expect(gaps.filter((gap) => gap > 18).length).toBeLessThanOrEqual(wides * 2);
+    }
     await visitor.screenshot({ path: `${shots}/page-${width}-${scheme}.png`, fullPage: true });
   }
   // A page with tabs and no Ways to give block: no Give button, the tab bar, and Report all the same.
@@ -111,6 +124,7 @@ test("a full ministry page has every block in one look, with Give beside Follow 
     await expect(visitor.locator("[data-bio-page] [data-slot=tabs-list]")).toBeVisible();
     await expect(visitor.getByRole("link", { name: "Give", exact: true })).toHaveCount(0);
     await expect(visitor.locator("[data-bio-footer] [data-giving-report]")).toBeVisible();
+    await fits(visitor);
     await visitor.screenshot({ path: `${shots}/no-giving-${width}-light.png`, fullPage: true });
   }
   await guest.close();
@@ -122,4 +136,7 @@ test("a full ministry page has every block in one look, with Give beside Follow 
   await page.goto(`/workspaces/${tenant}/link-in-bio`);
   const preview = page.locator("[data-bio-preview] [data-bio-page]").first();
   await expect(preview.getByRole("link", { name: "Give", exact: true })).toBeVisible();
+  // As blue in the preview as on the page: the main buttons and the message's own.
+  const blue = await preview.getByRole("link", { name: "Give", exact: true }).evaluate((node) => getComputedStyle(node).backgroundColor);
+  await expect.poll(() => preview.locator("[data-bio-message-form] [data-button][data-variant=default]").evaluate((node) => getComputedStyle(node).backgroundColor)).toBe(blue);
 });
