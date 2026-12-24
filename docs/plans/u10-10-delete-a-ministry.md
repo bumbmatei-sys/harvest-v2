@@ -60,15 +60,22 @@ Already true: account deletion is refused while the person is a ministry's only 
 
 ## After a database restore
 
-The restore record must make an erased ministry stay erased: one new kind, `ministry_erased` (ids and the day only), written by the erase job and replayed by running the same erase. **A new record kind needs the founder's approval.** A restore inside the 30 days needs nothing: the closing day is restored with the database, or set again by the owner.
+A restore to a moment before the owner pressed delete loses the closing day: the ministry would quietly be open again and never erased. So the restore record carries all three acts, each with ids and the day only, written in the same transaction as the act:
+
+| Kind | Written when | Replayed as |
+| --- | --- | --- |
+| `ministry_closed` | the owner deletes | close it again, keeping the **original** day, so the 30 days do not start over |
+| `ministry_reopened` | the owner undoes | reopen it |
+| `ministry_erased` | the erase job finishes | run the same erase |
+
+Records are replayed in order, so the last act wins. Replaying a closing also repeats the day-0 stops (nothing sends, invitations and connections revoked). A closing whose 30 days have passed is left to the erase job. **New record kinds need the founder's approval**, and they ship with step 1, not after the erase job.
 
 ## Order of work (separate changes)
 
-1. Closing and undo: the state, the one "open?" function, every public read and job asking it, the screens. Tests: each public path before, during and after undo; no send after day 0.
+1. Closing and undo, with their two restore records: the state, the one "open?" function, every public read and job asking it, the screens. Tests: each public path before, during and after undo; no send after day 0; a restore to before the delete closes the ministry again.
 2. The coverage list and test.
-3. The erase job, off; tested only on made-up data, with a second ministry that must be untouched.
-4. The restore record kind, after approval.
-5. Turning the job on: its own approval.
+3. The erase job and its restore record, off; tested only on made-up data, with a second ministry that must be untouched.
+4. Turning the job on: its own approval.
 
 Migration numbers come from the coordinator.
 
@@ -77,4 +84,4 @@ Migration numbers come from the coordinator.
 1. Do learners and buyers lose access on day 0, or keep what they already have until day 30? Recommendation: keep what they paid for until day 30, close everything else on day 0. (No real payments exist yet.)
 2. How long to keep the gift ledger and receipts? This is a legal question; the 10-year audit period is the obvious candidate, but it should be checked for the countries served.
 3. Keep block lists after erasing? Recommendation: yes, as hashes only, with no link to a name.
-4. May the new restore record kind `ministry_erased` be added?
+4. May the new restore record kinds `ministry_closed`, `ministry_reopened` and `ministry_erased` be added?
