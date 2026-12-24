@@ -500,7 +500,8 @@
     "createPersonalEvent": "Personal event",
     "noMatch": "No match",
     "navStages": "Stages",
-    "navPipelines": "Pipelines"
+    "navPipelines": "Pipelines",
+    "navYourListings": "Your listings"
   },
   "ComponentsAppearanceForm": {
     "couldNotSaveAppearanceTryAgain": "Could not save appearance. Try again.",
@@ -14548,6 +14549,8 @@
     "findMinisters": "Find ministers"
   },
   "Requests": {
+    "notListed": "Requests open once your church is verified and listed.",
+    "openProfile": "Church profile",
     "title": "Requests",
     "empty": "No requests yet",
     "aChurch": "A church",
@@ -18687,7 +18690,8 @@
       "medium": "Medium",
       "high": "High"
     },
-    "notes": "Notes"
+    "notes": "Notes",
+    "chooseCurrency": "Choose"
   },
   "MyPrayers": {
     "title": "Prayer",

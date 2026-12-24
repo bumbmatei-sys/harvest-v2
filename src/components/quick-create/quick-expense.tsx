@@ -14,15 +14,15 @@ import { QuickField, QuickSheet } from "./quick-form";
 /** Create > Expense in place: Finance's "Add expense" fields and service (`POST .../giving/ledger/expenses`), with one idempotency key per sheet. */
 export function QuickExpense({ tenantId, onClose, onSaved }: { tenantId: string; onClose: () => void; /** A screen that holds its own list reads it again. */ onSaved?: () => void }) {
   const t = useTranslations("QuickCreate"), fields = useTranslations("Ledger.fields"), f = useTranslations("Fundraising"), request = useRequest(), router = useRouter();
-  const [campaigns, setCampaigns] = useState<{ id: string; name: string }[]>([]), [currency, setCurrency] = useState("USD"), chosen = useRef(false);
+  const [campaigns, setCampaigns] = useState<{ id: string; name: string }[]>([]), [currency, setCurrency] = useState(""), chosen = useRef(false);
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [date] = useState(useMinistryToday()), key = useRef(crypto.randomUUID());
   useEffect(() => {
     let live = true;
     // The project list and the last currency are conveniences: without them the form still saves.
     void request<{ campaigns: { id: string; name: string }[] }>(`/api/workspaces/${tenantId}/campaigns`, { method: "GET" }).then((result) => { if (live && result.ok) setCampaigns(result.data.campaigns); });
     void request<{ entries: { currency: string }[] }>(`/api/workspaces/${tenantId}/giving/ledger`, { method: "GET" }).then((result) => {
-      const last = result.ok ? result.data.entries[0]?.currency : undefined;
-      if (live && last && !chosen.current) setCurrency(last);
+      // Empty until the ministry's last currency is known, so no other one is ever shown first; a choice the person makes stays.
+      if (live && !chosen.current && result.ok) setCurrency(result.data.entries[0]?.currency ?? "USD");
     });
     return () => { live = false; };
   }, [request, tenantId]);
@@ -40,11 +40,12 @@ export function QuickExpense({ tenantId, onClose, onSaved }: { tenantId: string;
     if (!result.ok) return setError(result.error);
     notify.success(t("expenseSaved")); onClose(); onSaved?.(); router.refresh();
   }
-  return <QuickSheet long formId="expense" title={t("expenseTitle")} submitLabel={t("addExpense")} busyLabel={f("saving")} busy={busy} error={error} onClose={onClose} onSubmit={(data) => void submit(data)}>
+  return <QuickSheet formId="expense" title={t("expenseTitle")} submitLabel={t("addExpense")} busyLabel={f("saving")} busy={busy} submitDisabled={!currency} error={error} onClose={onClose} onSubmit={(data) => void submit(data)}>
     <div className="grid grid-cols-[1fr_7rem] gap-[10px]">
       <QuickField id="qe-amount" label={f("fields.amount")}><Input id="qe-amount" name="amount" inputMode="decimal" autoComplete="off" required /></QuickField>
       <QuickField id="qe-currency" label={f("fields.currency")}>
         <NativeSelect id="qe-currency" value={currency} className="w-full" onChange={(event) => { chosen.current = true; setCurrency(event.target.value); }}>
+          {!currency && <NativeSelectOption value="" disabled>{t("chooseCurrency")}</NativeSelectOption>}
           {fundraisingCurrencies.map((code) => <NativeSelectOption key={code} value={code}>{code}</NativeSelectOption>)}
         </NativeSelect>
       </QuickField>

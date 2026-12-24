@@ -36,7 +36,7 @@ export function QuickFundraiser({ tenantId, project: presetProject, onClose }: {
     void state.save(() => request<{ id: string; version: number }>(`${base}/fundraising`, { method: "POST", headers: { "Idempotency-Key": key },
       body: { title: v.title, goalCents, currency: v.currency, summary: v.summary, ...(v.project ? { campaignId: v.project } : {}) } }), [], openEditor, v.title);
   }
-  return <QuickSheet long formId="fundraiser" title={t("fundraiserTitle")} submitLabel={t("saveDraft")} busyLabel={t("saving")} busy={state.busy} error={state.error} onClose={onClose} onSubmit={(form) => submit(form, false)}
+  return <QuickSheet formId="fundraiser" title={t("fundraiserTitle")} submitLabel={t("saveDraft")} busyLabel={t("saving")} busy={state.busy} error={state.error} onClose={onClose} onSubmit={(form) => submit(form, false)}
     secondary={<OpenEditorButton busy={state.busy} onOpen={(form) => submit(form, true)} />}>
     <QuickField id="qf-title" label={t("name")}><Input id="qf-title" name="title" required maxLength={200} autoComplete="off" /></QuickField>
     <div className="grid grid-cols-[1fr_110px] gap-[10px]">

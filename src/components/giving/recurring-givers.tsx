@@ -248,7 +248,8 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
           </CardAction>
         </CardHeader>
         <CardContent className="flex flex-col gap-4 px-0">
-          <dl className="grid grid-cols-3 gap-4 px-4 phone-list:hidden lg:px-0" data-recurring-summary="">
+          {/* With nobody giving yet there are no figures, search or filter: the drawing stands alone. */}
+          {list.schedules.length > 0 && <dl className="grid grid-cols-3 gap-4 px-4 phone-list:hidden lg:px-0" data-recurring-summary="">
             {(["active", "expected", "settled"] as const).map((key) => (
               <div key={key} className="flex min-w-0 flex-col gap-1">
                 <dt className="text-muted-foreground truncate text-xs">
@@ -265,9 +266,9 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
                 </dd>
               </div>
             ))}
-          </dl>
+          </dl>}
 
-          <div className="flex flex-wrap items-center gap-2 px-4 phone-list:hidden lg:px-0">
+          {list.schedules.length > 0 && <div className="flex flex-wrap items-center gap-2 px-4 phone-list:hidden lg:px-0">
             <InputGroup className="w-full max-lg:min-h-11 sm:w-64">
               <InputGroupAddon>
                 <Search />
@@ -316,7 +317,7 @@ export function RecurringGivers({ tenantId, list, names, campaigns, today }: {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
-          </div>
+          </div>}
 
           {unifiedPhone ? (
             rows.length ? (
