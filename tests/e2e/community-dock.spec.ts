@@ -6,7 +6,7 @@ import { settleForAxe } from "./helpers/settle";
 
 // A community's bar on phones is the main app's dock: same pill, place and size, icons only, with the screen's create button in the round place beside it.
 const expect = base.configure({ timeout: 30_000 });
-test.use({ actionTimeout: 30_000, navigationTimeout: 120_000 });
+test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, deviceScaleFactor: 2 });
 const headers = { origin };
 
 const box = async (page: Page) => (await page.locator("[data-app-dock-panel]").boundingBox())!;
@@ -27,6 +27,8 @@ async function strip(page: Page, name: string, tap: () => Promise<void>, arrived
   await page.screenshot({ path: `audit-shots/dock-${name}-1.png`, clip });
   await tap();
   await page.locator(arrived).first().waitFor({ state: "attached" });
+  // Never an empty bar: the icons it had are still fading out while the new ones come in.
+  await expect(page.locator("[data-app-dock-panel] > nav[aria-hidden]")).toHaveCount(1);
   for (let frame = 2; frame <= 6; frame++) {
     await page.screenshot({ path: `audit-shots/dock-${name}-${frame}.png`, clip });
     await page.waitForTimeout(700);
@@ -47,7 +49,7 @@ test("the community bar is the main dock, with create beside it, and changes int
   expect((await page.request.post(`${endpoint}/${made.id}/publish`, { headers, data: { version: settings.version, published: true } })).ok()).toBe(true);
   expect((await page.request.put(`/api/communities/${slug}/chat/settings`, { headers, data: { chatEnabled: true, dmPolicy: "members" } })).ok()).toBe(true);
 
-  const memberContext = await browser.newContext({ viewport: { width: 390, height: 844 } }), member = await memberContext.newPage();
+  const memberContext = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }), member = await memberContext.newPage();
   try {
     await signIn(member);
     await member.goto(`/communities/${slug}`);
@@ -106,7 +108,8 @@ test("the community bar is the main dock, with create beside it, and changes int
     const rows = (await page.getByRole("dialog").getByRole("button").allInnerTexts()).map((text) => text.split("\n")[0]);
     const order = rows.filter((row) => ["Points", "Members", "Products", "Moderation"].includes(row));
     expect(order).toEqual(["Points", "Members", "Products", "Moderation"]);
-    await page.screenshot({ path: "audit-shots/dock-menu-390.png" });
+    await themed(page, "menu");
+    await page.emulateMedia({ colorScheme: "light" });
     await page.getByRole("dialog").getByRole("button", { name: "Points", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`/communities/${slug}/points$`));
 

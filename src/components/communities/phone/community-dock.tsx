@@ -24,8 +24,7 @@ export function CommunityPhoneDock({ tabs }: { tabs: CommunityDockTab[] }) {
   React.useEffect(() => { resetScrollChrome(); }, [pathname]);
   const panel = React.useRef<HTMLDivElement>(null), row = React.useRef<HTMLElement>(null);
   useDockMotion("community", panel, row);
-  return <div data-community-phone-bar="" className="contents">
-    <div data-phone-dock="" data-unified-dock="" className={cn(dockRootClass, "[[data-community-dock]:has([data-dock-create])_&]:pr-[calc(83px+env(safe-area-inset-right))]")}>
+  return <div data-community-phone-bar="" data-phone-dock="" data-unified-dock="" className={cn(dockRootClass, "[[data-community-dock]:has([data-dock-create])_&]:pr-[calc(83px+env(safe-area-inset-right))]")}>
       <div aria-hidden="true" data-phone-dock-fade="" className={cn("absolute inset-x-0 bottom-0 -z-10", dockFadeClass)} />
       <div ref={panel} data-app-dock-panel="" className={cn(dockPanelClass, "rounded-[31px] bg-[var(--hv-dock)]")}>
         <GlassRim />
@@ -36,6 +35,5 @@ export function CommunityPhoneDock({ tabs }: { tabs: CommunityDockTab[] }) {
             <Icon aria-hidden="true" className="size-[23px] stroke-[1.75]" />{tab.unread && !tab.active && <><span aria-hidden="true" data-unread-dot="" className={dockDotClass} /><span className="sr-only">{t("unread")}</span></>}</Link>; })}
         </nav>
       </div>
-    </div>
   </div>;
 }

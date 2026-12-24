@@ -151,7 +151,7 @@ textarea.cp-field { resize: none; line-height: 1.55; }
 .cp-search .cp-svg { width: 18px; }
 .cp-toast { position: fixed; bottom: 95px; left: 50%; transform: translateX(-50%); border-radius: 14px; background: var(--cp-toast); color: var(--cp-toast-fg); padding: 13px 17px; font-size: 13px; z-index: 70; width: max-content; max-width: 90%; text-align: center; }
 .cp-empty { text-align: center; padding: 32px 16px; color: var(--cp-muted); }
-.cp-empty .cp-svg { width: 31px; height: 31px; margin-bottom: 12px; }
+.cp-empty .cp-svg { display: block; width: 31px; height: 31px; margin: 0 auto 12px; }
 .cp-empty .cp-h3 { color: var(--cp-ink); margin-bottom: 5px; }
 .cp-rule { margin: 19px 0; }
 .cp-rule .cp-p { margin: 5px 0; }
