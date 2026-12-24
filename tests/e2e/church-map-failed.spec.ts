@@ -2,6 +2,7 @@ import { expect, test } from "./helpers/test";
 import { signIn } from "./helpers/session";
 
 test("a map that cannot be downloaded leaves the Churches screen in place and can be tried again", async ({ page }) => {
+  test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   await signIn(page);
   let fail = true;

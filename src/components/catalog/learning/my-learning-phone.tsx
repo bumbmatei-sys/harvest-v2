@@ -5,7 +5,6 @@ import { useTranslations } from "next-intl";
 import { Compass, GraduationCap, Package } from "lucide-react";
 import { EmptyState } from "@/components/empty-state";
 import { Button } from "@/components/ui/button";
-import { PageChips } from "@/components/shell/page-chips";
 import { PersonalRowList } from "@/components/personal/personal-row-list";
 import { courseState, type MyCourse } from "./my-course";
 
