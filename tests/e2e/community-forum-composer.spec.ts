@@ -282,7 +282,7 @@ test("setting: Only hosts hides the composer from members, replies stay open", a
       body: doc("Who is coming?"), videoUrl: null, coverFileId: null, attachmentIds: [], commentsOff: false, likesOff: false } })).json()) as { id: string };
     await retrying(() => page.goto(`/workspaces/${tenant}/communities/${community}/edit`));
     await openPart(page, "channels");
-    const setting = page.getByRole("group", { name: "Who can create forum posts" });
+    const setting = page.getByRole("radiogroup", { name: "Who can create forum posts" });
     await expect(setting.getByLabel("Everyone", { exact: true })).toBeChecked();
     for (const scheme of ["light", "dark"] as const) {
       await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
@@ -300,7 +300,8 @@ test("setting: Only hosts hides the composer from members, replies stay open", a
       }
     }
     await page.setViewportSize({ width: 1280, height: 900 });
-    await setting.getByLabel("Only hosts", { exact: true }).click();
+    // The radio itself is for screen readers only; a person presses its name.
+    await setting.getByText("Only hosts", { exact: true }).click();
     // The first save compiles the community route on the dev server, which can be slow.
     await editorSaved(page);
 

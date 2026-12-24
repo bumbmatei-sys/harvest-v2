@@ -4,9 +4,14 @@ import { expect, type Page } from "@playwright/test";
 export type EditorPart = "about" | "join" | "before" | "channels" | "members" | "live" | "products" | "welcome" | "safety";
 export const editorDrawer = (page: Page) => page.locator("[data-editor-drawer]");
 export async function openPart(page: Page, part: EditorPart) {
-  if (await editorDrawer(page).count()) await closePart(page);
-  await page.locator(`[data-editor-row=${part}]`).click();
-  await expect(page.locator(`[data-editor-drawer=${part}]`)).toBeVisible();
+  const wanted = page.locator(`[data-editor-drawer=${part}]`);
+  // After a reload the address brings the open drawer back a moment after the page, over the rows.
+  await expect(async () => {
+    if (await wanted.count()) return;
+    if (await editorDrawer(page).count()) await closePart(page);
+    await page.locator(`[data-editor-row=${part}]`).click({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await expect(wanted).toBeVisible();
 }
 export async function closePart(page: Page) {
   await page.locator("[data-editor-drawer] [data-sheet-dismiss]").click();
