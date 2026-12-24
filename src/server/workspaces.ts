@@ -8,7 +8,7 @@ import { auditLogs, crmTasks, ministryProfileFields, users, workspaceMembers, wo
 import { withTenant, withUser } from "./tenancy";
 import { AccessError, type Role } from "./permissions";
 import { z } from "zod";
-import type { WishPlan } from "../lib/onboarding-store";
+import type { WishInterval, WishPlan } from "../lib/onboarding-store";
 import { BRAND_THEMES } from "../lib/theme-registry";
 import { audiences, type Audience } from "../lib/audience";
 import { isValidTimeZone, timeZoneOrDefault, zonedEndOfDay, zonedIsoDate } from "../lib/time-zone";
@@ -114,7 +114,7 @@ export async function refuseSecondOwnedMinistry(tx: Transaction, userId: string,
 /** `timeZone` is the creator's browser zone sent by the client; anything that is not a valid IANA name becomes UTC. */
 export async function createWorkspace(db: Database, userId: string, name: string, audience: Audience | null = null, timeZone?: unknown,
   /** Given by the app's own create route (0348): the ministry gets its "First steps"; `setup` is the first-run onboarding, which answers with the ministry just made instead of a second one. */
-  start?: { goal: "connect" | "events" | "giving" | "community" | null; setup?: boolean; wish?: WishPlan }) {
+  start?: { goal: "connect" | "events" | "giving" | "community" | null; setup?: boolean; wish?: WishPlan; wishInterval?: WishInterval }) {
   const chosen = z.enum(audiences).nullable().parse(audience);
   const result = await withUser(db, userId, async (tx) => {
     // The unfinished answers are locked first, so two "create" requests run one after the other.
@@ -136,7 +136,7 @@ export async function createWorkspace(db: Database, userId: string, name: string
     if (start) {
       await tx.insert(ministryFirstSteps).values({ tenantId, goal: start.goal });
       // "Tell me when it opens", tapped before the ministry existed. Nothing is charged and nothing is sent.
-      if (start.wish) await tx.insert(planWishes).values({ tenantId, plan: start.wish, createdBy: userId });
+      if (start.wish) await tx.insert(planWishes).values({ tenantId, plan: start.wish, billingInterval: start.wishInterval, createdBy: userId });
       await tx.delete(onboardingResume).where(eq(onboardingResume.userId, userId));
     }
     return { made: workspace!, existing: null, refusal: null };

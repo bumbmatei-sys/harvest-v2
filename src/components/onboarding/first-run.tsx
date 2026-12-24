@@ -104,7 +104,7 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
     if (start === "ministry" && !(saved.owner === userId && saved.work && (saved.step === "profile" || ministryAnswers.includes(saved.step!)))) {
       // Nothing of this person's in this tab: go on where the stored answers stop, else there is nothing to finish.
       if (!resume) { keepInTab(null); window.location.replace(home); return; }
-      saved = { work: true, step: resume.step, type: typeOfAudience(resume.audience), goal: resume.goal, org: resume.ministryName ?? "" };
+      saved = { work: true, step: resume.step, type: typeOfAudience(resume.audience), goal: resume.goal, org: resume.ministryName ?? "", wish: resume.wishPlan ?? undefined };
     }
     if (start === "ministry" && saved.step === "profile") saved.step = "type";
     delete saved.owner;
@@ -150,9 +150,9 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
   useEffect(() => {
     if (!ready || !signedIn || !work || !isResumeStep(step)) return;
     const timer = setTimeout(() => void request("/api/account/onboarding/resume", { method: "PUT",
-      body: { audience: type ? typeAudience[type] : null, goal, ministryName: org.trim() || null, step } }), 400);
+      body: { audience: type ? typeAudience[type] : null, goal, ministryName: org.trim() || null, step, wishPlan: kept.wish ?? null } }), 400);
     return () => clearTimeout(timer);
-  }, [ready, signedIn, work, step, type, goal, org, request]);
+  }, [ready, signedIn, work, step, type, goal, org, kept.wish, request]);
 
   const go = useCallback((to: Step) => { setError(""); keep({ step: to }); window.scrollTo(0, 0); }, [keep]);
   const slides = work ? ministrySlides : personalSlides;

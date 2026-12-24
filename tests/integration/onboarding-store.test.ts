@@ -6,7 +6,7 @@ import { createWorkspace } from "../../src/server/workspaces";
 import { clearResume, getResume, saveResume } from "../../src/server/onboarding-resume";
 import { firstSteps, firstStepsHidden, setFirstStepsHidden } from "../../src/server/first-steps";
 import { deleteMyAccount } from "../../src/server/account-deletion";
-import { resumeSteps, wishPlans } from "../../src/lib/onboarding-store";
+import { resumeSteps, wishIntervals, wishPlans } from "../../src/lib/onboarding-store";
 import { planIds } from "../../src/lib/plan-catalog";
 import { goalIds } from "../../src/lib/first-run";
 import { audiences } from "../../src/lib/audience";
@@ -33,12 +33,17 @@ it("the database lists exactly what the code lists", async () => {
   expect(listed("ministry_first_steps_goal")).toEqual([...goalIds]);
   expect(listed("plan_wishes_plan")).toEqual([...wishPlans]);
   expect(wishPlans).toEqual(planIds.filter((id) => id !== "free"));
+  for (const name of ["onboarding_resume_wish_plan"]) expect(listed(name)).toEqual([...wishPlans]);
+  for (const name of ["onboarding_resume_wish_interval", "plan_wishes_interval"]) expect(listed(name)).toEqual([...wishIntervals]);
 });
 
 it("keeps one person's answers to themselves, refuses bad input and forgets them after 90 days", async () => {
   await saveResume(f.db, "ana", answers);
   await saveResume(f.db, "ana", { ...answers, step: "name" });
-  expect(await getResume(f.db, "ana")).toEqual({ ...answers, step: "name" });
+  expect(await getResume(f.db, "ana")).toEqual({ ...answers, step: "name", wishPlan: null, wishInterval: null });
+  // The wish stays with the person until the ministry exists, on any device.
+  await saveResume(f.db, "ana", { ...answers, wishPlan: "starter", wishInterval: "year" });
+  expect(await getResume(f.db, "ana")).toMatchObject({ wishPlan: "starter", wishInterval: "year" });
   expect(await getResume(f.db, "ben")).toBeNull();
   expect((await withUser(f.db, "ben", (tx) => tx.execute(sql`select 1 from onboarding_resume`))).rows).toEqual([]);
   expect(() => saveResume(f.db, "ana", { ...answers, ministryName: "a\nb" })).toThrow();
@@ -53,11 +58,11 @@ it("keeps one person's answers to themselves, refuses bad input and forgets them
 
 it("two 'create' requests of one first run make one ministry, with its first steps and its wish", async () => {
   await saveResume(f.db, "ana", answers);
-  const create = () => createWorkspace(f.db, "ana", "Grace Church", "church", "UTC", { goal: "giving", setup: true, wish: "pro" });
+  const create = () => createWorkspace(f.db, "ana", "Grace Church", "church", "UTC", { goal: "giving", setup: true, wish: "pro", wishInterval: "year" });
   const [first, second] = await Promise.all([create(), create()]);
   expect(second.tenantId).toBe(first.tenantId);
   expect(await count("workspaces")).toBe(1);
-  expect((await f.admin.query("select plan, created_by from plan_wishes")).rows).toEqual([{ plan: "pro", created_by: "ana" }]);
+  expect((await f.admin.query("select plan, billing_interval, created_by from plan_wishes")).rows).toEqual([{ plan: "pro", billing_interval: "year", created_by: "ana" }]);
   expect(await getResume(f.db, "ana")).toBeNull();
   // Another name is never answered with the ministry that exists, and nothing else gets a second one.
   await expect(createWorkspace(f.db, "ana", "Other Church", "church", "UTC", { goal: null, setup: true })).rejects.toMatchObject({ status: expect.any(Number) });

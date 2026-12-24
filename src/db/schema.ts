@@ -4233,13 +4233,14 @@ export const docShares = pgTable("doc_shares", {
 export const onboardingResume = pgTable("onboarding_resume", {
   userId: text("user_id").primaryKey().references(() => users.id, { onDelete: "cascade" }),
   audience: text("audience").$type<Audience>(), goal: text("goal").$type<"connect" | "events" | "giving" | "community">(), ministryName: text("ministry_name"),
-  step: text("step").$type<"type" | "goal" | "name" | "plan">().notNull(), updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  step: text("step").$type<"type" | "goal" | "name" | "plan">().notNull(),
+  wishPlan: text("wish_plan").$type<"starter" | "pro" | "organization">(), wishInterval: text("wish_interval").$type<"month" | "year">(), updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
 });
 /** 0348: "I want Starter", one per ministry, read and written by its current owner only. */
 export const planWishes = pgTable("plan_wishes", {
   tenantId: uuid("tenant_id").primaryKey().references(() => workspaces.tenantId, { onDelete: "cascade" }),
   plan: text("plan").$type<"starter" | "pro" | "organization">().notNull(), createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  billingInterval: text("billing_interval").$type<"month" | "year">(), createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 /** 0348: the goal chosen at the start and whether "First steps" was hidden. Owners and admins only; ministries from before have no row. */
 export const ministryFirstSteps = pgTable("ministry_first_steps", {

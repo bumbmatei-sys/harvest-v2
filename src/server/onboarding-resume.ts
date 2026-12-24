@@ -11,7 +11,7 @@ export function getResume(db: Database, userId: string): Promise<Resume | null> 
   return withUser(db, userId, async (tx) => {
     await dropOld(tx, userId);
     const [row] = await tx.select().from(onboardingResume).where(eq(onboardingResume.userId, userId));
-    return row ? { audience: row.audience, goal: row.goal, ministryName: row.ministryName, step: row.step } : null;
+    return row ? { audience: row.audience, goal: row.goal, ministryName: row.ministryName, step: row.step, wishPlan: row.wishPlan, wishInterval: row.wishInterval } : null;
   });
 }
 

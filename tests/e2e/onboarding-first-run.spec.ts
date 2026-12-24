@@ -7,6 +7,7 @@ import { expect as base, test, type Browser, type Page } from "./helpers/test";
 import { origin } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { smallTouchTargets } from "./helpers/touch-targets";
+import { planCatalog, type MeterId, type PlanId } from "../../src/lib/plan-catalog";
 
 // First-run onboarding (docs/design/reference/onboarding-new): the whole way for a person and for a ministry, what goes wrong on the way, and that existing
 // people never see it. Synthetic data only. Pictures at 390 and 1440, light and dark, go to audit-shots/onboarding.
@@ -40,15 +41,21 @@ async function lowPhone(page: Page, name: string) {
   await page.screenshot({ path: `${shots}/${name}-360x640.png`, animations: "disabled" });
   const [dots, picture] = await Promise.all([page.locator(".ob-dots").boundingBox(), page.locator(".ob-scene").boundingBox()]);
   expect(Boolean(dots && picture && picture.y + picture.height * 64 / 368 >= dots.y + dots.height), `${name}: drawing under the dots`).toBe(true);
+  const sheet = await page.locator(".ob-copy").boundingBox();
+  expect(Boolean(picture && sheet && picture.y + picture.height <= sheet.y + 1), `${name}: picture above the sheet`).toBe(true);
   await page.setViewportSize({ width: 390, height: 844 });
 }
 /** The plan page against its drawing: a phone opens one plan at a time, a computer shows four whole cards of one height. */
 async function planPage(page: Page) {
   const rows = page.locator(".ob-plan-list > li"), open = page.locator(".ob-plan-list > li[data-open]");
   await expect(open).toHaveAttribute("data-plan", "free");
-  await expect(open).toContainText("1 admin, 100 people, 50 tasks");
+  // Every figure comes from the catalog, also here.
+  const limit = (plan: PlanId, meter: MeterId) => Number(planCatalog[plan].limits[meter]).toLocaleString("en");
+  await expect(open).toContainText(`${limit("free", "contacts")} people, ${limit("free", "tasks")} tasks`);
   await shot(page, "plan");
-  for (const [plan, name, line] of [["starter", "Starter", "10 events, courses, forms and products"], ["pro", "Pro", "15 admins, each with their own role"], ["organization", "Max", "50 admins, several church locations"], ["free", "Free", "500 MB for files"]] as const) {
+  for (const [plan, line] of [["starter", `${limit("starter", "activeEvents")} events, courses, forms and products`], ["pro", `${limit("pro", "seats")} admins, each with their own role`],
+    ["organization", `${limit("organization", "seats")} admins, several church locations`], ["free", `${limit("free", "tasks")} tasks`]] as const) {
+    const name = planCatalog[plan].label;
     const row = page.getByRole("button", { name: new RegExp(`^${name} `) });
     await row.click();
     await expect(row).toHaveAttribute("aria-expanded", "true");
@@ -70,6 +77,12 @@ async function planPage(page: Page) {
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   const [later, button] = await Promise.all([page.locator(".ob-later").boundingBox(), page.getByRole("button", { name: "Start with Free" }).boundingBox()]);
   expect(Boolean(later && button && later.y + later.height <= button.y), "the last line is above the button").toBe(true);
+  // A low computer window: the button is seen without scrolling.
+  await page.setViewportSize({ width: 1440, height: 700 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const low = await page.getByRole("button", { name: "Start with Free" }).boundingBox();
+  expect(Boolean(low && low.y + low.height <= 700), "the button is in the low window").toBe(true);
+  await page.screenshot({ path: `${shots}/plan-1440x700.png` });
   for (const width of [1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.screenshot({ path: `${shots}/plan-grid-${width}.png`, fullPage: true });

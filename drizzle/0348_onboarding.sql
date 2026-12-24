@@ -7,19 +7,25 @@ CREATE TABLE "onboarding_resume" (
 	"goal" text,
 	"ministry_name" text,
 	"step" text NOT NULL,
+	"wish_plan" text,
+	"wish_interval" text,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "onboarding_resume_audience" CHECK ("onboarding_resume"."audience" is null or "onboarding_resume"."audience" in ('church', 'ministry_nonprofit', 'evangelist_missionary', 'creator')),
 	CONSTRAINT "onboarding_resume_goal" CHECK ("onboarding_resume"."goal" is null or "onboarding_resume"."goal" in ('connect', 'events', 'giving', 'community')),
 	CONSTRAINT "onboarding_resume_name" CHECK ("onboarding_resume"."ministry_name" is null or (length("onboarding_resume"."ministry_name") between 1 and 120 and "onboarding_resume"."ministry_name" = btrim("onboarding_resume"."ministry_name") and "onboarding_resume"."ministry_name" !~ '[[:cntrl:]]')),
-	CONSTRAINT "onboarding_resume_step" CHECK ("onboarding_resume"."step" in ('type', 'goal', 'name', 'plan'))
+	CONSTRAINT "onboarding_resume_step" CHECK ("onboarding_resume"."step" in ('type', 'goal', 'name', 'plan')),
+	CONSTRAINT "onboarding_resume_wish_plan" CHECK ("onboarding_resume"."wish_plan" is null or "onboarding_resume"."wish_plan" in ('starter', 'pro', 'organization')),
+	CONSTRAINT "onboarding_resume_wish_interval" CHECK ("onboarding_resume"."wish_interval" is null or "onboarding_resume"."wish_interval" in ('month', 'year'))
 );--> statement-breakpoint
--- plan_wishes: "I want Starter", one per ministry, kept for the ministry's current owner. Nothing is charged and nothing is sent.
+-- plan_wishes: "I want Starter", one per ministry, kept for the ministry's current owner (before the ministry exists it is in the person's onboarding_resume). Nothing is charged and nothing is sent.
 CREATE TABLE "plan_wishes" (
 	"tenant_id" uuid PRIMARY KEY NOT NULL,
 	"plan" text NOT NULL,
+	"billing_interval" text,
 	"created_by" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "plan_wishes_plan" CHECK ("plan_wishes"."plan" in ('starter', 'pro', 'organization'))
+	CONSTRAINT "plan_wishes_plan" CHECK ("plan_wishes"."plan" in ('starter', 'pro', 'organization')),
+	CONSTRAINT "plan_wishes_interval" CHECK ("plan_wishes"."billing_interval" is null or "plan_wishes"."billing_interval" in ('month', 'year'))
 );--> statement-breakpoint
 -- ministry_first_steps: the goal chosen at the start and whether the Home card was hidden. Only new ministries have a row; current owners and admins only
 -- (a collaborator sees nothing). hidden_at hides the card for every owner and admin of the ministry.
@@ -93,8 +99,8 @@ BEGIN
   EXECUTE format($p$CREATE POLICY account_erase_wish ON public.plan_wishes TO %I
     USING ((%s OR created_by IS NULL) AND %s) WITH CHECK (created_by IS DISTINCT FROM nullif(current_setting('app.user_id', true), '') AND %s)$p$, current_user, wished, live, live);
   definition := pg_catalog.pg_get_functiondef('public.account_export()'::regprocedure);
-  patched := pg_catalog.replace(definition, $a$SELECT 'personalPins',$a$, $s$SELECT 'unfinishedSetup', coalesce(jsonb_agg(jsonb_build_object('audience', o.audience, 'goal', o.goal, 'ministryName', o.ministry_name, 'step', o.step, 'updatedAt', o.updated_at)), '[]') FROM public.onboarding_resume o WHERE o.user_id = actor
-    UNION ALL SELECT 'planWishes', coalesce(jsonb_agg(jsonb_build_object('ministryId', w.tenant_id, 'plan', w.plan, 'createdAt', w.created_at)), '[]') FROM public.plan_wishes w WHERE w.created_by = actor
+  patched := pg_catalog.replace(definition, $a$SELECT 'personalPins',$a$, $s$SELECT 'unfinishedSetup', coalesce(jsonb_agg(jsonb_build_object('audience', o.audience, 'goal', o.goal, 'ministryName', o.ministry_name, 'step', o.step, 'wishPlan', o.wish_plan, 'wishInterval', o.wish_interval, 'updatedAt', o.updated_at)), '[]') FROM public.onboarding_resume o WHERE o.user_id = actor
+    UNION ALL SELECT 'planWishes', coalesce(jsonb_agg(jsonb_build_object('ministryId', w.tenant_id, 'plan', w.plan, 'interval', w.billing_interval, 'createdAt', w.created_at)), '[]') FROM public.plan_wishes w WHERE w.created_by = actor
     UNION ALL SELECT 'personalPins',$s$);
   IF definition = patched THEN RAISE EXCEPTION 'onboarding: expected an export anchor'; END IF;
   EXECUTE patched;
