@@ -5450,6 +5450,8 @@
       "selectHint": "Select to include this account."
     },
     "composer": {
+      "post": "Post",
+      "connectAccount": "Connect an account",
       "title": "Compose",
       "draft": "Draft",
       "stepsLabel": "Sections",
@@ -17465,6 +17467,8 @@
     "rsvpSomeFull": "{count, plural, one {# is full.} other {# are full.}}",
     "rsvpGoingDates": "Going to {count, plural, one {# date} other {# dates}}.",
     "rsvpNotGoingDates": "Not going to {count, plural, one {# date} other {# dates}}.",
+    "answersFailed": "Your answers didn't load",
+    "tryAgain": "Try again",
     "rsvpReplaces": "Also changes your answer for {count, plural, one {# date} other {# dates}}. Press again to confirm.",
     "otherDates": "Other dates",
     "harvest": "Harvest",
@@ -18897,6 +18901,45 @@
     "reauthAction": "Sign in again",
     "coverAlt": "Cover of the plan",
     "topicsLine": "Topics: {list}"
+  },
+  "LinkedDrafts": {
+    "title": "Drafts",
+    "make": "Make a draft",
+    "changed": "Source changed",
+    "use": "Use the new text",
+    "keep": "Keep my draft",
+    "undo": "Undo",
+    "done": "Done",
+    "used": "New text used",
+    "kept": "Draft kept",
+    "edited": "Your edit stays",
+    "inDraft": "In your draft",
+    "nowIn": "Now in the {source}",
+    "saveFirst": "Save your changes first",
+    "fromTitle": "From {title}",
+    "moved": "It changed meanwhile. Open it again.",
+    "placeHidden": "The place is not shown publicly, so it isn't in the draft",
+    "parts": {
+      "title": "Title",
+      "time": "Time",
+      "place": "Place",
+      "text": "Text"
+    },
+    "from": "From {source}",
+    "course": "Course",
+    "newCourse": "New course",
+    "create": "Create draft",
+    "targets": {
+      "social": "Social post",
+      "newsletter": "Newsletter",
+      "lesson": "Lesson"
+    },
+    "sources": {
+      "article": "article",
+      "event": "event",
+      "doc": "document",
+      "project": "project"
+    }
   },
   "LinkedRecords": {
     "title": "Linked",

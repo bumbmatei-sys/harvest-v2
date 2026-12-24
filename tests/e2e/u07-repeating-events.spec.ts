@@ -132,13 +132,25 @@ test("journey: staff runs a weekly gathering, a visitor answers all dates", asyn
   const context = await browser.newContext({ baseURL: origin, reducedMotion: "reduce", viewport: { width: 390, height: 844 } });
   const person = await context.newPage();
   await signIn(person);
+  // The first read of their answers fails: "all dates" waits for it and offers Try again.
+  let reads = 0;
+  await person.route("**/rsvp", (route) => route.request().method() === "GET" && !reads++ ? route.fulfill({ status: 500, json: {} }) : route.fallback());
   await person.goto(`/@${handle}/events/${slug}`);
   await expect(person.getByText("Every week")).toBeVisible();
   await expect(person.getByRole("navigation", { name: "Other dates" }).getByRole("link")).toHaveCount(3);
-  await person.getByRole("checkbox", { name: "Answer for all dates" }).click();
+  const all = person.getByRole("checkbox", { name: "Answer for all dates" });
+  await all.click();
+  await expect(person.getByRole("button", { name: "Going", exact: true })).toBeDisabled();
+  await person.getByRole("button", { name: "Try again" }).click();
   await person.getByRole("button", { name: "Going", exact: true }).click();
   await expect(person.getByRole("status").filter({ hasText: "Going" })).toBeVisible();
   await shots(person, "u07-journey-person", 390);
+  // None of these dates had an answer before: they are read again, so changing them all is announced first.
+  await all.click();
+  await person.getByRole("button", { name: "Not going", exact: true }).click();
+  await expect(person.getByRole("status")).toContainText("Also changes your answer");
+  await expect(person.getByRole("button", { name: "Going", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await all.click();
   // Another date, answered through "all dates", shows that answer when opened.
   await person.getByRole("navigation", { name: "Other dates" }).getByRole("link").first().click();
   await expect(person.getByRole("button", { name: "Going", exact: true })).toHaveAttribute("aria-pressed", "true");

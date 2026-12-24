@@ -623,6 +623,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/link-in-bio/photo/cover/uploads/[fileId]/confirm` | POST | POST |
 | `/api/workspaces/[tenantId]/link-in-bio/publication` | POST | POST |
 | `/api/workspaces/[tenantId]/link-in-bio/visibility` | PUT | PUT |
+| `/api/workspaces/[tenantId]/linked-drafts` | GET, POST, PATCH | GET, POST, PATCH |
 | `/api/workspaces/[tenantId]/linked-projects/[kind]/[targetId]` | GET | GET |
 | `/api/workspaces/[tenantId]/members` | PUT | PUT |
 | `/api/workspaces/[tenantId]/members/[userId]` | DELETE | — |

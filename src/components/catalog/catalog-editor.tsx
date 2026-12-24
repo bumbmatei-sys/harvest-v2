@@ -32,6 +32,7 @@ import { SalesPageEditor, type SalesLanding, type SalesReview } from "@/componen
 import type { ProgressSummary } from "@/lib/course-progress";
 import { useRequest } from "@/hooks/use-request";
 import { useUnsavedChangesGuard } from "@/hooks/use-unsaved-changes-guard";
+import { useUnsavedWords } from "@/lib/unsaved-words";
 import {
   addressFollowsTitle, blankForm, draftPayload, editorCoverSrc, editorSteps, formFromItem, nextAddress, problems, publicPath, publishChecklist, sameForm, stateTone, stepOfCheck,
   type CatalogFile, type CatalogForm, type CatalogItem, type CatalogKind, type CatalogState, type EditorStepId,
@@ -69,6 +70,7 @@ export function CatalogEditor({ tenantId, kind, initial, communities, files: ini
   const [archiving, setArchiving] = useState(false), [shelfBusy, setShelfBusy] = useState<string | null>(null), [accessOpen, setAccessOpen] = useState(false);
   const dirty = !sameForm(form, saved);
   const { destination, setDestination, leave } = useUnsavedChangesGuard(dirty || busy);
+  useUnsavedWords(dirty);
   const state: CatalogState = item?.state ?? "draft", editable = writable && state !== "archived";
   const found = problems(kind, form), checklist = useMemo(() => publishChecklist(kind, form, files), [kind, form, files]);
   const listLabel = shared(kind === "course" ? "coursesTitle" : "productsTitle");

@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { expect } from "vitest";
-import { communityEventLinks, eventFiles, eventJoinLinks, eventPublicPages, eventRsvps, eventSeries, events, outboxEvents } from "@/db/schema";
+import { communityEventLinks, eventFiles, eventJoinLinks, eventPublicPages, eventRsvps, eventSeries, events, linkedDrafts, newsletterCampaigns, outboxEvents } from "@/db/schema";
 import { createCommunity } from "@/server/communities";
 import { confirmEventCoverUpload, createEventCoverUpload, setEventCover } from "@/server/event-covers";
 import { setEventPublicPage } from "@/server/public-events";
+import { createLinkedDraft, draftsFrom } from "@/server/linked-drafts";
+import { sourceChange } from "@/server/linked-draft-changes";
 import { repeatEvent, rsvpEvent, saveEvent, setEventPlacement, transitionEvent } from "@/server/events";
 import { areaCases, managers, type MatrixFixture } from "./cases";
 import { coverIntent, eventStorage } from "./event-storage";
@@ -78,7 +80,7 @@ const managerOrAttendee = (label: string, area?: string, level?: string) =>
   ["owner", "admin", "member", "viewer"].includes(label) || (area === "communities" && level === "manage");
 const showsEvent = (text: string) => expect(text).toContain(local);
 
-export const eventCases = areaCases<Records>("/events", [
+export const eventCases = [...areaCases<Records>("/events", [
   {
     path: "", method: "GET", ...manage, staff: [], grants: ["communities"], allSignedIn: true,
     prepare: (fixture, records) => ({
@@ -191,4 +193,26 @@ export const eventCases = areaCases<Records>("/events", [
       return { params: { eventId: row.eventId, communityId: records.communityId }, body: {} };
     },
   },
-]);
+]),
+// A draft made from a record: only someone who can read the source and make something from it.
+...areaCases<Records>("/linked-drafts", [
+  {
+    path: "", method: "GET", staff: managers, denied: 404,
+    prepare: async (fixture) => ({ query: new URLSearchParams({ source: "event", sourceId: (await makeDraftEvent(fixture, local)).eventId }) }),
+    verify: (text) => expect(JSON.parse(text)).toMatchObject({ drafts: [] }),
+  },
+  {
+    path: "", method: "POST", staff: managers, denied: 404, tables: [linkedDrafts, newsletterCampaigns, events],
+    prepare: async (fixture) => ({ body: { source: "event", sourceId: (await makeDraftEvent(fixture, local)).eventId, target: "newsletter", requestId: randomUUID() } }),
+  },
+  {
+    path: "", method: "PATCH", staff: managers, denied: 404, tables: [linkedDrafts, newsletterCampaigns, events],
+    prepare: async (fixture) => {
+      const { db } = fixture, { eventId, tenant, owner } = await makeDraftEvent(fixture, local);
+      await createLinkedDraft(db, owner, tenant, { source: "event", sourceId: eventId, target: "newsletter", requestId: randomUUID() });
+      await saveEvent(db, owner, tenant, eventId, { ...input("Synthetic changed event"), version: 1 });
+      const [link] = (await draftsFrom(db, owner, tenant, { source: "event", sourceId: eventId })).drafts;
+      return { body: { action: "keep", linkId: link.id, seen: (await sourceChange(db, owner, tenant, { linkId: link.id })).seen } };
+    },
+  },
+])];
