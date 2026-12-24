@@ -1,5 +1,6 @@
 import { expect, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
+import { pickDay } from "./helpers/date-field";
 
 // One form for a new task: the Tasks page, its address for Create, and Create itself all open the short form, with the rest under More details.
 test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce" });
@@ -16,7 +17,9 @@ for (const [width, height] of [[390, 844], [1280, 900]] as const) {
     await expect(form).toBeVisible();
     await expect(page.locator("#task-title")).toHaveCount(0);
     await form.getByLabel("Title").fill("Synthetic weekly prayer");
-    await form.getByLabel("Due date", { exact: true }).fill("2030-03-04");
+    // A day next month, chosen in the shared date field; the saved task has to carry that same day.
+    const due = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 14)).toISOString().slice(0, 10);
+    await pickDay(form.getByLabel("Due date", { exact: true }), due);
     await form.getByRole("button", { name: "More details" }).click();
     await form.getByLabel("Repeat").selectOption("weekly");
     await form.getByRole("button", { name: "Add subtask" }).click();
@@ -27,7 +30,8 @@ for (const [width, height] of [[390, 844], [1280, 900]] as const) {
     await expect(form).toHaveCount(0);
     const list = (await (await page.request.get(`/api/workspaces/${tenant}/crm/tasks?assignee=any`)).json()) as { tasks: { id: string; title: string }[] };
     const made = list.tasks.find((task) => task.title === "Synthetic weekly prayer")!;
-    const task = (await (await page.request.get(`/api/workspaces/${tenant}/crm/tasks/${made.id}`)).json()) as { repeat: string; subtasks: { title: string }[] };
+    const task = (await (await page.request.get(`/api/workspaces/${tenant}/crm/tasks/${made.id}`)).json()) as { repeat: string; dueAt: string; subtasks: { title: string }[] };
+    expect(await page.evaluate((at) => new Intl.DateTimeFormat("en-CA").format(new Date(at)), task.dueAt)).toBe(due);
     expect(task.repeat).toBe("weekly");
     expect(task.subtasks.map((item) => item.title)).toEqual(["Print the sheet"]);
     await expect(page.getByText("Synthetic helper").filter({ visible: true }).first()).toBeVisible();

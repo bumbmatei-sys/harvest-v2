@@ -52,7 +52,7 @@ export function SettingsScreen({ plan }: { plan: PlanSettings }) {
         </div>
         {on && <div className="flex min-h-11 items-center justify-between gap-3 border-t pt-2">
           <Label htmlFor="plan-reminder-time" className="text-sm">{t("reminderTime")}</Label>
-          <Input id="plan-reminder-time" type="time" className="h-11 w-32" value={time} onChange={(event) => setTime(event.target.value)} onBlur={() => { if (time && time !== plan.reminderAt) void remind(true, time); }} />
+          <Input id="plan-reminder-time" type="time" className="h-11 w-32" value={time} disabled={busy} onChange={(event) => setTime(event.target.value)} onBlur={() => { if (time && time !== plan.reminderAt) void remind(true, time); }} />
         </div>}
       </div>
       <div className={`${card} space-y-2`}>

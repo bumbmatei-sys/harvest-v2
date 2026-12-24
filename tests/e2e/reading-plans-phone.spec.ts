@@ -216,9 +216,17 @@ test("reading plans: find, save, start, read a day, settings and stop", async ({
   await page.getByRole("button", { name: "Plan options" }).click();
   await page.getByRole("button", { name: "Plan settings" }).click();
   await expect(page.getByText("Private")).toBeVisible();
+  // The time is changed while turning the reminder on is still being saved: the later choice must be the one kept.
+  let held = false, saved = 0;
+  page.on("response", (response) => { if (response.request().method() === "PATCH" && response.url().includes("/api/account/reading-plans/")) saved += 1; });
+  await page.route("**/api/account/reading-plans/*", async (route) => {
+    if (!held && route.request().method() === "PATCH") { held = true; await new Promise((done) => setTimeout(done, 2_000)); }
+    await route.continue();
+  });
   await page.getByRole("switch", { name: "Reminder" }).click();
   await page.getByLabel("Reminder time").fill("00:00");
   await page.getByLabel("Reminder time").blur();
+  await expect.poll(() => saved).toBe(2);
   await expect.poll(() => database(async (admin) => (await admin.query("select to_char(reminder_at, 'HH24:MI') as at from personal_reading_plans where plan_id = $1", [planId])).rows[0]?.at)).toBe("00:00");
   await audit(page, "plan-settings");
   await page.goto("/account/notifications");
@@ -245,11 +253,23 @@ test("reading plans: find, save, start, read a day, settings and stop", async ({
   await audit(page, "plans-saved");
 
   // Finishing the plan: the last day offers stars, and it moves to Completed.
+  // The answer to each day's first save arrives last: a finished day must stay finished.
+  let late = false;
+  await page.route("**/api/account/reading-plans/*", async (route) => {
+    if (late || route.request().method() !== "PATCH") return route.fallback();
+    late = true;
+    const response = await route.fetch();
+    await new Promise((done) => setTimeout(done, 2_000));
+    await route.fulfill({ response });
+  });
   for (const day of [2, 3]) {
+    late = false;
+    const before = saved;
     await page.goto(`/bible/plans/${planId}/read?day=${day}`);
     await expect(page.locator("[data-plan-part]").nth(2)).toHaveAttribute("data-ready", "true");
     await page.locator("[data-plan-scroller]").focus();
     for (let part = 1; part <= 3; part += 1) await page.getByRole("button", { name: "Next part" }).press("Enter");
+    await expect.poll(() => saved - before).toBe(3);
     await expect(page.locator("[data-plan-day-done]")).toContainText(day === 3 ? "Plan complete" : "Day 2 complete");
   }
   await page.getByRole("radio", { name: "4 stars" }).click();

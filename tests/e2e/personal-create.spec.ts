@@ -82,7 +82,7 @@ test("personal Create: the + lists real actions, and Prayer and Reminder save", 
   const openDay = await page.locator('[data-calendar-week] [aria-pressed="true"]').getAttribute("data-day");
   await openCreate(page);
   await rows.first().click();
-  await expect(sheet(page).getByLabel("Date")).toHaveValue(openDay!);
+  await expect(sheet(page).getByLabel("Date")).toHaveAttribute("data-date-field", openDay!);
   await sheet(page).getByLabel("Remind me to").fill("Call the welcome team");
   await audit(page, "personal-create-reminder");
   await sheet(page).getByRole("button", { name: "Save reminder" }).click();
