@@ -3158,3 +3158,11 @@ export const CALM_COVERS = {
   sand: { sky: ["#a9998c", "#e0c8aa", "#f7e2c0"], light: "#fff4de", land: [["#bfa18a", "#e0c9b0"], ["#a58468", "#c4a68a"], ["#826248", "#a18269"], ["#5b4132", "#422e23"]] },
   green: { sky: ["#7c9a95", "#bdcdbe", "#eef0d8"], light: "#fbfbe6", land: [["#93a894", "#c4ceba"], ["#68866f", "#92a78d"], ["#416250", "#658068"], ["#29463a", "#1a3129"]] },
 } as const;
+
+/** Email initials circles: six clear colours, each passing AA with white letters in both themes; the same person always gets the same one. */
+export const mailAvatarColors = ["#be123c", "#1d4ed8", "#047857", "#6d28d9", "#c2410c", "#0e7490"] as const;
+export const mailAvatarInk = "#ffffff";
+/** The amber of a starred conversation. */
+export const mailStarColor = "#f59e0b";
+/** Email file tiles: solid, white letters. */
+export const mailFileColors = { PDF: "#dc2626", XLS: "#047857", DOC: "#1d4ed8", PPT: "#c2410c", IMG: "#6d28d9", ZIP: "#92400e", OTHER: "#475569" } as const;
