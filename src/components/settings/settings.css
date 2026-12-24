@@ -14,6 +14,8 @@
 .st-group { display: flex; flex-direction: column; margin: 0 0 21px; }
 .st-group-title { margin: 0 0 8px 4px; font-size: 13px; font-weight: 550; letter-spacing: -0.1px; color: var(--st-muted); }
 .st-card { position: relative; overflow: hidden; border: 1px solid var(--st-line); border-radius: 16px; background: var(--st-card); }
+/* Cards lifted by the shared soft shadow in place of their outline. */
+.st-soft .st-card { border-color: transparent; box-shadow: var(--shadow-soft); }
 .st-item { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 57px; padding: 10px 13px; border: 0; background: none; color: inherit; text-align: start; text-decoration: none; cursor: pointer; transition: background 0.15s; }
 button.st-item:hover, a.st-item:hover { background: var(--st-hover); }
 .st-card > * + *::before { content: ""; position: absolute; top: 0; left: 58px; right: 0; height: 1px; background: var(--st-line); }

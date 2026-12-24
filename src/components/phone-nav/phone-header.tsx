@@ -16,6 +16,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PhoneNotifications, requestNotifications } from "./notifications-button";
 import { PhoneHeaderActions } from "./header-actions";
+import { useHeaderMore } from "./header-more";
+import { PhoneMoreSheet } from "./phone-more-sheet";
 import { customizeHomeHref, requestCustomizeHome } from "@/components/home/customize-home-event";
 import { usePathname, useRouter } from "next/navigation";
 import type { PillRowItem } from "./page-pills";
@@ -52,6 +54,7 @@ export function PhoneHeaderRow({ home, title, pageTitle, pages = [], ministryNam
   const picker = !home && pages.length > 1;
   const published = useSyncExternalStore(subscribeTitleAction, titleAction, () => null), own = home ? null : published;
   const close = () => setSheet(null);
+  const more = useHeaderMore();
   return <div data-phone-header-row="" className="flex w-full items-center gap-2.5 lg:hidden">
     <button type="button" data-phone-identity="" onClick={() => own ? own.run(pages) : setSheet(picker ? "pages" : "switcher")} aria-haspopup="dialog" data-testid={own ? "phone-folder-picker" : undefined}
       className="relative flex min-h-11 min-w-0 max-w-[78%] items-center gap-2 rounded-[12px] text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
@@ -60,6 +63,7 @@ export function PhoneHeaderRow({ home, title, pageTitle, pages = [], ministryNam
       <ArrowDownIcon className="size-4 shrink-0 text-[var(--hv-tab)]" /><span className="sr-only">{picker ? t("phonePages") : t("phoneSwitchAccountHint")}</span>
     </button>
     <PhoneHeaderActions className="ms-auto">
+      {more && <PhoneMoreSheet title={more} className="size-11" />}
       <PhoneNotifications tenantId={tenantId} />
       <button type="button" data-phone-account="" aria-label={t("accountMenu")} aria-haspopup="dialog" onClick={() => setSheet("account")}
         className="relative flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">

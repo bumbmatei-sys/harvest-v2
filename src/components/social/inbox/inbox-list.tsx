@@ -124,7 +124,7 @@ function Row({ item, selected, me, local, onSelect }: { item: InboxItem; selecte
   const unread = !item.readInHarvest, mine = item.assigneeId === me;
   return <button type="button" onClick={onSelect} aria-current={selected ? "true" : undefined} data-testid="row" data-unread={unread} data-selected={selected} data-platform={item.account.platform} data-kind={item.kind}
     className={cn("flex min-h-11 w-full gap-3 p-3 text-left outline-none transition-colors hover:bg-accent/60 focus-visible:bg-accent focus-visible:ring-[3px] focus-visible:ring-inset focus-visible:ring-ring/50", selected && "bg-accent/70")}>
-    <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-lg border bg-card"><PlatformLogo platform={item.account.platform} colored className="size-5" /></span>
+    <span className="mt-0.5 flex size-10 shrink-0 items-center justify-center rounded-lg border bg-card"><PlatformLogo colored platform={item.account.platform} className="size-5" /></span>
     <span className="min-w-0 flex-1 space-y-1">
       <span className="flex items-center gap-2"><span className={cn("min-w-0 flex-1 truncate text-sm", unread ? "font-semibold" : "font-medium")}><span className="sr-only">{t("row.label", { platform, kind: t(`kind.${item.kind}`), unread: unread ? "yes" : "no" })} </span>{title}</span>
         {unread && <span className="size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" data-testid="unread-dot" />}

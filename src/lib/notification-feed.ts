@@ -7,6 +7,8 @@ import { z } from "zod";
 export const feedSources = ["task", "giving", "roster", "ownership", "doc", "social", "referral", "community", "event"] as const;
 export type FeedSource = typeof feedSources[number];
 export type FeedItem = {
+  /** A task made by an automatic step: no person assigned it. */
+  automatic?: boolean;
   source: FeedSource; id: string; kind: string;
   /** What the notice is about (a task, team, shift, document or community), as its reader may see it; null when the words alone say it. */
   subject: string | null; actorName: string | null; createdAt: string; unread: boolean; href: string;

@@ -1,8 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { GET } from "../../src/app/f/[slug]/route";
-import { POST as submitForm } from "../../src/app/f/[slug]/submit/route";
+import { GET } from "../../src/app/api/f/[slug]/route";
+import { POST as submitForm } from "../../src/app/api/f/[slug]/submit/route";
 import { GET as sinkGET } from "../../src/app/api/newsletter/confirmation-sink/route";
 import { POST as confirmPOST } from "../../src/app/api/newsletter/confirm/route";
 import { POST as unsubscribePOST } from "../../src/app/api/newsletter/unsubscribe/route";

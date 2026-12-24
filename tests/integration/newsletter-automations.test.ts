@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
-import { GET } from "../../src/app/f/[slug]/route";
-import { POST } from "../../src/app/f/[slug]/submit/route";
+import { GET } from "../../src/app/api/f/[slug]/route";
+import { POST } from "../../src/app/api/f/[slug]/submit/route";
 import { GET as sinkGET } from "../../src/app/api/newsletter/confirmation-sink/route";
 import { blankDocument } from "../../src/lib/email/templates";
 import { NEWSLETTER_BLOCK_IDS } from "../../src/lib/newsletter-signup";

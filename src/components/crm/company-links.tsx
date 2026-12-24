@@ -57,7 +57,7 @@ export function CompanyLinks({ tenantId, contactId, links, writable }: { tenantI
         <ItemTitle className="flex flex-wrap items-center gap-1.5"><Link href={`/workspaces/${tenantId}/crm/companies/${item.companyId}`} className="truncate rounded-sm hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"><span className="truncate">{item.name}</span></Link>
           {item.isPrimary && <Badge variant="secondary" className="h-5 rounded-md px-1.5 text-xs font-normal">{t("primary")}</Badge>}</ItemTitle>
         {writable ? <TitleEditor label={t("roleAtCompany", { company: item.name })} value={item.title} onSave={(title) => mutate(`${base}/${item.companyId}`, "PATCH", { title })} />
-          : <ItemDescription className="text-xs">{item.title || item.domain || t("noRoleRecorded")}</ItemDescription>}
+          : (item.title || item.domain) && <ItemDescription className="text-xs">{item.title || item.domain}</ItemDescription>}
       </ItemContent>
       {writable && <ItemActions><DropdownMenu modal={false}>
         <DropdownMenuTrigger asChild><Button variant="ghost" size="icon-sm" aria-label={t("companyActions", { company: item.name })}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>

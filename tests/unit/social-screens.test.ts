@@ -49,14 +49,14 @@ describe("rings and documents", () => {
     expect(ringFor(state, "twitter").used).toBe(5); expect(ringFor(state, "instagram").used).toBe(140);
   });
   it("builds a document the server schema accepts; sends ready files only, in order, with alt text", () => {
-    const state: ComposerState = { ...base, attachments: [image("1", { altText: " a cross " }), image("2", { phase: "uploading", fileId: null }), image("3")] };
+    const state: ComposerState = { ...base, attachments: [image("1", { altText: " a cross " }), image("2", { phase: "uploading", fileId: null }), image("3")], media: ["1", "2", "3"] };
     const document = buildDocument(state, conn);
     expect(document.media.map(m => m.fileId)).toEqual(["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000003"]);
     expect(document.media[0].altText).toBe("a cross");
     expect(composerInput.safeParse(document).success).toBe(true);
   });
   it("per-account media and text overrides become custom variants; options only where set", () => {
-    const state: ComposerState = { ...base, shared: { ...emptyShared(), firstCommentOn: true, firstComment: "More" }, attachments: [image("1"), image("3")],
+    const state: ComposerState = { ...base, shared: { ...emptyShared(), firstCommentOn: true, firstComment: "More" }, attachments: [image("1"), image("3")], media: ["1", "3"],
       destinations: { instagram: { ...emptyDestination(), mediaKeys: ["1"], options: emptyDestination().options }, twitter: { ...emptyDestination(), custom: true, content: "own" } } };
     const { variants } = buildDocument(state, conn);
     expect(variants.instagram).toMatchObject({ mode: "custom", media: [{ fileId: "00000000-0000-4000-8000-000000000001" }], options: { firstComment: "More" } });

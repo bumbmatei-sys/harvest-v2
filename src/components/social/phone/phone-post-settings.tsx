@@ -1,10 +1,10 @@
 /** Derived from Shadcn UI Kit item switch-card1 (premium), registry retrieved 2026-12-03, approved 2026-12-03 (Harvest Mobile M7). Kit code; local changes: docs/ui-sources.md. */
 "use client";
 
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { useId } from "react";
 import { ArrowLeft, Link2, MessageCircle, Repeat2, Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -59,9 +59,11 @@ export function PhonePostSettings({ tenantId, state, connections, mode, autoDm, 
   const tiktok = connections.some((connection) => connection.platform === "tiktok") ? destinationOf(state, "tiktok").options : null;
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="phone-post-settings">
-      <header className="grid min-h-14 shrink-0 grid-cols-[2.75rem_1fr_2.75rem] items-center gap-2 px-4 pt-[calc(0.5rem+env(safe-area-inset-top))]">
-        <Button type="button" variant="secondary" size="icon-responsive" className="rounded-full" aria-label={t("back")} onClick={onBack}><ArrowLeft aria-hidden="true" /></Button>
-        <h1 className="text-center text-[17px] font-semibold">{t("settingsTitle")}</h1>
+      <header className="phone-header-curve relative z-10 mb-1 grid min-h-14 shrink-0 grid-cols-[2.75rem_1fr_2.75rem] items-center gap-2 px-4 pt-[calc(0.5rem+env(safe-area-inset-top))] pb-1">
+        <PhoneRoundButton label={t("back")} onClick={onBack}><ArrowLeft aria-hidden="true" className="size-[18px] rtl:rotate-180" /></PhoneRoundButton>
+        {/* The phone shell hides every h1, so the title people see sits beside the one screen readers read. */}
+        <h1 className="sr-only">{t("settingsTitle")}</h1>
+        <div aria-hidden="true" className="min-w-0 truncate text-center text-base font-semibold" data-testid="post-settings-title">{t("settingsTitle")}</div>
       </header>
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))]">
         {titled.map((platform) => {
@@ -89,7 +91,7 @@ export function PhonePostSettings({ tenantId, state, connections, mode, autoDm, 
         <h2 className="px-1 text-sm text-muted-foreground">{t("firstCommentSection")}</h2>
         <SettingCard id={`${id}-comment`} icon={MessageCircle} title={o("firstComment")} description={line(first)} disabled={first.length === 0}
           checked={shared.firstCommentOn} onCheckedChange={(firstCommentOn) => set({ firstCommentOn })}>
-          <Textarea aria-label={o("firstComment")} value={shared.firstComment} onChange={(event) => set({ firstComment: event.target.value })} className="min-h-20" />
+          <Textarea aria-label={o("firstComment")} value={shared.firstComment} onChange={(event) => set({ firstComment: event.target.value })} className="min-h-20 resize-none" />
         </SettingCard>
         <SettingCard id={`${id}-repost`} icon={Repeat2} title={repost.length ? t("labelFor", { label: o("repost"), platform: repost.join(", ") }) : o("repost")} description={repost.length ? "" : none} disabled={repost.length === 0}
           checked={shared.repostOn} onCheckedChange={(repostOn) => set({ repostOn })}>
@@ -105,7 +107,9 @@ export function PhonePostSettings({ tenantId, state, connections, mode, autoDm, 
         <SettingCard id={`${id}-link`} icon={Link2} title={o("link")} description={link.length ? line(link) : connections.length === 0 ? o("pickAccount") : o("linkNone")} disabled={link.length === 0}>
           <Input id={`${id}-link`} type="url" inputMode="url" aria-label={o("link")} value={shared.linkUrl} onChange={(event) => set({ linkUrl: event.target.value })} className="min-h-11" />
         </SettingCard>
-        <AutoDmRow id={`${id}-autodm`} tenantId={tenantId} connections={connections} type={state.type} value={autoDm} onChange={onAutoDm} />
+        <div className="rounded-2xl border bg-card px-4 empty:hidden">
+          <AutoDmRow id={`${id}-autodm`} tenantId={tenantId} connections={connections} type={state.type} value={autoDm} onChange={onAutoDm} />
+        </div>
       </div>
     </div>
   );

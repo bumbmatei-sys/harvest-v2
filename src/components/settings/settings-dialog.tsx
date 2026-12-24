@@ -28,6 +28,7 @@ import { platformLabels } from "@/lib/social/labels";
 import { ConnectionsScreens } from "@/components/settings/screens/connections-screens";
 import { ProfilePanel } from "@/components/settings/profile-panel";
 import { ProfilePage } from "@/components/settings/screens/profile-page";
+import { AutomaticStepsScreen } from "@/components/settings/screens/automatic-steps-screen";
 import { MinistryBrandingScreen, MinistryDetailsPage, MinistryGeneralScreen, MinistryLocationsScreen, MinistryPublicScreen, MinistrySocialScreen, type MinistryShell } from "@/components/settings/screens/ministry-screens";
 import { ComingSoonScreen, isComingSoon } from "@/components/settings/screens/coming-soon-screen";
 import { HelpScreens } from "@/components/settings/screens/help-screens";
@@ -148,6 +149,7 @@ function MinistryScreens({ ministry, screen, item, onOpen, onLeave }: { ministry
   if (screen === "branding") return <MinistryBrandingScreen ministry={ministry} />;
   if (screen === "locations") return <MinistryLocationsScreen ministry={ministry} item={item} onOpen={onOpen} onLeave={onLeave} />;
   if (screen === "general") return <MinistryGeneralScreen ministry={ministry} />;
+  if (screen === "automatic") return <AutomaticStepsScreen tenantId={ministry.tenantId} />;
   return <MinistryDetailsPage ministry={ministry} onOpen={onOpen} />;
 }
 
