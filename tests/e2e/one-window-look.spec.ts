@@ -20,6 +20,9 @@ async function check(page: Page, title: string) {
   await expect.poll(async () => { const at = (await main.boundingBox())!; return at.y + at.height <= page.viewportSize()!.height; }, { message: `${title}: button on screen` }).toBe(true);
   await expect(window.getByRole("button", { name: "Cancel", exact: true }), `${title}: no Cancel`).toHaveCount(0);
   await expect(window.locator('input[type="datetime-local"], input[type="date"]'), `${title}: shared date field`).toHaveCount(0);
+  // A picture of each window for review, once it has finished arriving; never committed.
+  await window.evaluate((node) => Promise.all(node.getAnimations({ subtree: true }).map((animation) => animation.finished.catch(() => undefined))));
+  await page.screenshot({ path: `audit-shots/windows/${title.toLowerCase().replaceAll(" ", "-")}-${page.viewportSize()!.width}.png` });
   await page.keyboard.press("Escape");
   await expect(window, `${title}: closes`).toBeHidden();
 }
@@ -62,6 +65,15 @@ test("every add window has the same shape", async ({ page }) => {
       await open.click();
       await check(page, title);
     }
+  }
+  // The same two shapes on a phone: a drawer from the Create sheet.
+  await page.setViewportSize({ width: 390, height: 844 });
+  for (const [kind, title] of [["person", "New person"], ["gift", "Record gift"], ["expense", "Add expense"]] as const) {
+    await page.goto(`${root}/home`);
+    await hydrated(page, "[data-phone-create]");
+    await page.locator("[data-phone-create]").filter({ visible: true }).first().click();
+    await page.locator(`[data-create-kind="${kind}"]`).click();
+    await check(page, title);
   }
   // Edit task and New team: opened from a row menu or the header's own add.
   await page.setViewportSize({ width: 1280, height: 900 });

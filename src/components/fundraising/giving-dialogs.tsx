@@ -200,7 +200,7 @@ export function FundraisingFormDialog({ endpoint, trigger, open, onOpenChange, r
     }}>
     <FieldSet>
       <FieldLegend>{t("sections.details")}</FieldLegend>
-      <FieldGroup className="grid sm:grid-cols-2">
+      <FieldGroup>
         <TextField name="title" label={t("fields.title")} max={200} defaultValue={row?.title} required />
         {!row && campaigns && <OptionField name="campaignId" label={t("fields.campaign")} defaultValue={NONE}
           options={[{ value: NONE, label: t("fields.noCampaign") }, ...campaigns.map((campaign) => ({ value: campaign.id, label: campaign.name }))]} />}
@@ -433,7 +433,7 @@ export function ExpenseDialog({ endpoint, trigger, open, onOpenChange, entry, ca
 
     <FieldSet>
       <FieldLegend>{t("sections.details")}</FieldLegend>
-      <FieldGroup className="grid sm:grid-cols-2">
+      <FieldGroup>
         {campaigns.length > 0 && <OptionField name="campaignId" label={f("fields.campaign")} defaultValue={entry?.campaignId ?? NONE}
           options={[{ value: NONE, label: f("fields.noCampaign") }, ...campaigns.map((campaign) => ({ value: campaign.id, label: campaign.name }))]} />}
         <TextField name="note" label={t("fields.note")} max={500} defaultValue={entry?.note} optional />
@@ -523,7 +523,7 @@ export function GeneralGiftDialog({ endpoint, tenantId, campaigns, trigger, open
 
     <FieldSet>
       <FieldLegend>{t("sections.destination")}</FieldLegend>
-      <FieldGroup className="grid sm:grid-cols-2">
+      <FieldGroup>
         {campaigns.length > 0 && <OptionField name="campaignId" label={t("fields.campaign")} defaultValue={NONE}
           options={[{ value: NONE, label: t("fields.noCampaign") }, ...campaigns.map((campaign) => ({ value: campaign.id, label: campaign.name }))]} />}
         <TextField name="fundName" label={t("fields.fund")} max={120} placeholder={t("fields.fundPlaceholder")} optional />
@@ -534,7 +534,7 @@ export function GeneralGiftDialog({ endpoint, tenantId, campaigns, trigger, open
 
     <FieldSet>
       <FieldLegend>{t("sections.donor")}</FieldLegend>
-      <FieldGroup className="grid sm:grid-cols-2">
+      <FieldGroup>
         <PersonField tenantId={tenantId} value={person} onChange={setPerson} />
         {!person && <TextField name="supporterName" label={t("fields.supporterName")} max={120} defaultValue={defaults?.supporterName} optional />}
       </FieldGroup>
@@ -572,7 +572,7 @@ export function RecurrenceDialog({ endpoint, tenantId, trigger, open, onOpenChan
     }}>
     <FieldSet>
       <FieldLegend>{t("sections.donor")}</FieldLegend>
-      <FieldGroup className="grid sm:grid-cols-2">
+      <FieldGroup>
         <PersonField tenantId={tenantId} value={person} onChange={setPerson} />
         {!person && <TextField name="supporterName" label={t("fields.supporterName")} max={120} />}
       </FieldGroup>
