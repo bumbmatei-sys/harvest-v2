@@ -44,7 +44,7 @@ export function TeamsView({ context, query, onClearSearch, onCreate }: { context
   const shown = !needle ? roles : roles.filter((item) => [item.name, item.department ? departments(item.department) : "", ...serving(item.id).map((volunteer) => volunteerName(volunteer, names) ?? "")]
     .some((text) => text.toLowerCase().includes(needle)));
   // The team's next shift in the week the page shows (list-block4's labelled row in the team detail).
-  const nextShift = (roleId: string) => roster.slots.filter((slot) => slot.roleId === roleId && slot.serviceDate >= today).sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0] ?? null;
+  const nextShift = (roleId: string) => roster.slots.filter((slot) => slot.roleId === roleId && slot.serviceDate >= today && !slot.cancelledAt).sort((a, b) => a.startsAt.localeCompare(b.startsAt))[0] ?? null;
 
   const add = (roleId: string, person: { userId: string } | { contactId: string }) => act({ action: "volunteer", roleId, ...person, startDate: today, endDate: null, note: null });
   const stop = (volunteer: RosterVolunteer) => act({ action: "volunteer", id: volunteer.id, roleId: volunteer.roleId, ...(volunteer.userId ? { userId: volunteer.userId } : { contactId: volunteer.contactId }),

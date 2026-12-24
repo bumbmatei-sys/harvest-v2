@@ -17,7 +17,7 @@ const day = z.iso.date();
 const time = z.iso.datetime({ offset: true });
 const userId = z.string().min(1).max(128);
 const label = z.string().trim().min(1).max(120);
-const noticeKinds = ["volunteer_assigned", "volunteer_changed", "volunteer_reminder", "volunteer_swap_requested", "serving_unavailable"] as const;
+const noticeKinds = ["volunteer_assigned", "volunteer_changed", "volunteer_reminder", "volunteer_cancelled", "volunteer_swap_requested", "serving_unavailable"] as const;
 const notFound = () => new AccessError(404, message("Errors.thisViewIsNotAvailable"));
 const staff = (role: string) => role === "owner" || role === "admin";
 const conflict = (code: string) => new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"), { code });
@@ -48,6 +48,8 @@ const commandInput = z.discriminatedUnion("action", [
   z.strictObject({ action: z.enum(["approve", "reject", "withdraw"]), requestId: uuid }),
   z.strictObject({ action: z.literal("availability"), date: day, unavailable: z.boolean() }),
   z.strictObject({ action: z.literal("reminder"), slotId: uuid, dueAt: time }),
+  // Calls a shift off: the people on it are told, with the message if one was written.
+  z.strictObject({ action: z.literal("cancel"), slotId: uuid, message: z.string().trim().max(500).default("") }),
 ]);
 
 type RosterAction = { outcome: string; id?: string; warnings?: ("unavailable" | "double_booked")[]; counts?: Record<string, number> };
@@ -55,7 +57,7 @@ type RosterAction = { outcome: string; id?: string; warnings?: ("unavailable" | 
 const rosterOperationFields = {
   assign: ["assignments"], remove: ["assignments", "requestState"],
   decline: ["requests"], approve: ["requestState", "assignments"],
-  reject: ["requestState"], withdraw: ["requestState"], reminder: ["reminders"],
+  reject: ["requestState"], withdraw: ["requestState"], reminder: ["reminders"], cancel: ["cancelledAt", "cancelMessage"],
 };
 
 /** A member's records and an invited person's (no membership) name the same account. */
@@ -154,7 +156,8 @@ export function getVolunteerRoster(db: Database, actor: string, tenant: string, 
       .where(eq(volunteers.tenantId, scope)) : undefined;
     // Someone who accepted an invitation has no membership: they read as that account, marked so the screen knows they are not a member.
     const people = directory?.map(({ accountId, ...row }) => ({ ...row, userId: row.userId ?? accountId, invited: accountId !== null }));
-    return { roles, slots: slots.map(slot => ({ ...slot, filled: counts[slot.id] ?? 0 })), assignments, requests, availability, volunteers: people };
+    // A cancelled shift that nobody was on is gone; one with people stays, marked, for them and the leaders.
+    return { roles, slots: slots.map(slot => ({ ...slot, filled: counts[slot.id] ?? 0 })).filter(slot => !slot.cancelledAt || slot.filled > 0 || !manage), assignments, requests, availability, volunteers: people };
   }, "volunteers:manage");
 }
 
@@ -245,7 +248,7 @@ export function changeVolunteerRoster(db: Database, actor: string, tenant: strin
           const coming = await tx.select({ id: volunteerAssignments.id, slotId: volunteerAssignments.slotId }).from(volunteerAssignments)
             .innerJoin(volunteerSlots, and(eq(volunteerSlots.tenantId, volunteerAssignments.tenantId), eq(volunteerSlots.id, volunteerAssignments.slotId)))
             .where(and(eq(volunteerAssignments.tenantId, scope), eq(volunteerAssignments.roleId, roleId),
-              eq(volunteerAssignments.userId, previous.accountId), gt(volunteerSlots.startsAt, new Date())));
+              eq(volunteerAssignments.userId, previous.accountId), gt(volunteerSlots.startsAt, new Date()), isNull(volunteerSlots.cancelledAt)));
           for (const shift of coming) await apply(tx, scope, "remove", { slot: shift.slotId, id: shift.id });
         }
       }
@@ -287,6 +290,7 @@ export function changeVolunteerRoster(db: Database, actor: string, tenant: strin
       }
       const [before] = await tx.select().from(volunteerSlots).where(and(eq(volunteerSlots.tenantId, scope), eq(volunteerSlots.id, id)));
       if (!before || before.roleId !== roleId) throw notFound();
+      if (before.cancelledAt) throw conflict("conflict");
       // A service's shift keeps the service's name, day and time, whatever an older Volunteers page still shows: only the places change here.
       if (before.serviceId) Object.assign(data, { eventId: before.eventId, title: before.title, open: before.open, startsAt: before.startsAt, endsAt: before.endsAt, serviceDate: before.serviceDate });
       const filled = (await apply(tx, scope, "counts")).counts?.[id] ?? 0;
@@ -301,7 +305,7 @@ export function changeVolunteerRoster(db: Database, actor: string, tenant: strin
     }
     const values = {
       slot: "slotId" in input ? input.slotId : undefined,
-      target: action === "assign" ? input.userId : undefined,
+      target: action === "assign" ? input.userId : action === "cancel" ? input.message : undefined,
       id: "requestId" in input ? input.requestId : action === "assign" ? input.volunteerId : action === "remove" ? input.assignmentId : undefined,
       due: action === "reminder" ? input.dueAt : undefined,
     };

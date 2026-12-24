@@ -108,7 +108,7 @@ async function myChurch(db:ReturnType<typeof getDb>,userId:string){
  * read leaves the row out. Pending invitations join this once their read exists (Builder 12, `servingMine`).
  */
 async function nextServing(userId:string){
- const shift=(await servingShifts(userId)).find((item)=>item.status!=="recent");
+ const shift=(await servingShifts(userId)).find((item)=>item.status!=="recent"&&!item.cancelledAt);
  if(!shift)return null;
  const t=await getTranslations("PersonalHome.body"),format=await getFormatter(),timeZone=shift.timeZone;
  if(shift.status==="ongoing")return{line:t("servingNow",{team:shift.roleName})};

@@ -26,7 +26,7 @@ import { ShiftDialog } from "./shift-dialog";
 import { RoleDialog } from "./role-dialog";
 
 const tabIcon = { rota: CalendarDays, teams: UsersRound, requests: ArrowLeftRight, availability: CalendarX2 } as const;
-export type RosterAct = (body: Record<string, unknown>) => Promise<boolean>;
+export type RosterAct = (body: Record<string, unknown>, /** What the success message says instead of "Saved". */ done?: string) => Promise<boolean>;
 export type RosterContext = { roster: Roster; names: RosterNames; me: string; manage: boolean; people: boolean; projects: boolean; timeZone: string; today: string; tenantId: string; servingUrl: string; act: RosterAct };
 
 /**
@@ -42,11 +42,11 @@ export function VolunteersScreen({ tenantId, tab, tabs, day, today, range, roste
   const [query, setQuery] = useRemembered<string>("search", ""), [view, setView] = useRemembered<"list" | "week">("view", "list", ["list", "week"]);
   const [creating, setCreating] = useState<"shift" | "role" | null>(null), [editing, setEditing] = useState<RosterSlot | null>(null);
 
-  const act: RosterAct = async (body) => {
+  const act: RosterAct = async (body, done) => {
     const result = await request<{ warnings?: RosterWarning[] }>(api, { method: "POST", body });
     if (!result.ok) { notify.error(result.status === 409 ? t(`errors.${conflictKey(result.details?.code)}`) : result.error); return false; }
     const warning = result.data.warnings?.[0];
-    if (warning) notify.info(t("warned", { warning: t(`warnings.${warning}`) })); else notify.success(t("saved"));
+    if (warning) notify.info(t("warned", { warning: t(`warnings.${warning}`) })); else notify.success(done ?? t("saved"));
     router.refresh();
     return true;
   };
