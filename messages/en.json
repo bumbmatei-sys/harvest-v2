@@ -2806,6 +2806,7 @@
     "wizardLinkLabel": "Evangelistic response QR"
   },
   "Campaigns": {
+    "placeTooLong": "The place can be up to 200 characters.",
     "phoneEmptyTitle": "No projects yet",
     "emptyCompleted": "No completed projects",
     "layout": "Layout",
@@ -13875,7 +13876,7 @@
     "noTeam": "No one is on this team yet",
     "assignedTasks": "Tasks",
     "noAssigned": "No tasks assigned.",
-    "taskDone": "Completed",
+    "taskDone": "Done",
     "taskOpen": "To do",
     "taskProgress": "In progress",
     "role": "Team",

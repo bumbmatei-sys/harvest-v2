@@ -132,6 +132,8 @@ export function updateCampaignDetails(db: Database, userId: string, workspace: s
     const { place, was, ...details } = input, line = placeLine(current.cityRegion, current.country);
     const stored = { name: current.name, description: current.description, place: line, startDate: current.startDate, endDate: current.endDate, timeZone: current.timeZone };
     if (was && (Object.keys(stored) as (keyof typeof stored)[]).some((key) => stored[key] !== was[key])) throw new AccessError(409, message("Campaigns.draftChanged"), { reason: "changed" });
+    // A longer line is one already stored as city and country together; a new one has to fit the city column.
+    if (place !== line && (place?.length ?? 0) > 200) throw new AccessError(400, message("Campaigns.placeTooLong"));
     const next = { ...details, structure: current.structure ?? "single" as const, ...(place === line ? { cityRegion: current.cityRegion, country: current.country } : { cityRegion: place, country: null }) };
     if (current.status === "active" && placeIssues({ ...next, country: next.country ?? place }).length) throw new AccessError(409, message("Campaigns.notReady"));
     const { rows: [done] } = await tx.execute<{ ok: boolean }>(sql`select public.campaign_details_update(${tenantId}::uuid, ${id}::uuid, ${next.name}, ${next.description},

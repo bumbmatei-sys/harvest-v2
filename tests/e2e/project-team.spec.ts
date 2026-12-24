@@ -90,7 +90,7 @@ test("A quick-created project: edit its details, activate it, and build its team
   const person = page.locator("[data-team-person]");
   await group.getByRole("button", { name: /Ruth Cole/ }).click();
   await person.getByRole("switch", { name: "Leads this team" }).click();
-  await person.getByRole("button", { name: "Done" }).click();
+  await person.getByRole("button", { name: "Done", exact: true }).click();
   await expect(person).toHaveCount(0);
   await expect(group.locator('[data-team-member="Ruth Cole"]')).toContainText("Leader");
   await group.locator("[data-team-add-to]").click();
@@ -110,7 +110,7 @@ test("A quick-created project: edit its details, activate it, and build its team
     expect((await page.request.post(`/api/workspaces/${tenant}/campaigns/${id}/boards/tasks`, { headers: { origin }, data: { board: "general", title, notes: "", assigneeId: ruth.userId, dueDate: "2027-05-01", milestoneId: null, status } })).status()).toBe(201);
   await shoot(page, "team");
   await shoot(page, "add", async () => { await group.locator("[data-team-add-to]").click(); await expect(adding).toBeVisible(); }, "[data-team-add-drawer]");
-  await shoot(page, "person", async () => { await group.getByRole("button", { name: /Ruth Cole/ }).click(); await expect(person).toBeVisible(); }, "[data-team-person]");
+  await shoot(page, "person", async () => { await group.getByRole("button", { name: /Ruth Cole/ }).click(); await expect(person).toBeVisible(); /* Only the finished task is ticked. */ await expect(person.locator("[data-task-done]")).toHaveCount(1); }, "[data-team-person]");
   await page.reload();
   await expect(page.locator("[data-hydrated=true]")).toBeVisible();
   await team.getByRole("button", { name: "Actions for sam@example.invalid" }).click();
@@ -124,7 +124,7 @@ test("A quick-created project: edit its details, activate it, and build its team
   // Moving someone is one request: off one team, on the other.
   await group.getByRole("button", { name: /Ruth Cole/ }).click();
   await person.getByRole("combobox", { name: /^Team/ }).selectOption("volunteers");
-  await person.getByRole("button", { name: "Done" }).click();
+  await person.getByRole("button", { name: "Done", exact: true }).click();
   await expect(person).toHaveCount(0);
   await expect(team.locator('[data-team-group="Volunteers"] [data-team-member]')).toHaveCount(2);
   await expect(group.locator("[data-team-member]")).toHaveCount(0);

@@ -64,7 +64,7 @@ function Fields({ tenantId, campaignId, details, ministryZone, onDone, note }: {
         <Button type="button" variant="outline" className="min-h-11" onClick={() => void reload()}>{t("reload")}</Button></AlertDescription></Alert>}
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
       <Label className={field}>{t("editName")}<Input value={draft.name} maxLength={200} required onChange={(event) => set({ name: event.target.value })} /></Label>
-      <Label className={field}><span>{t("editAbout")} <span className="font-normal text-muted-foreground">{t("optional")}</span></span><Textarea rows={3} maxLength={5000} value={draft.description} onChange={(event) => set({ description: event.target.value })} /></Label>
+      <Label className={field}><span>{t("editAbout")} <span className="font-normal text-muted-foreground">{t("optional")}</span></span><Textarea rows={3} maxLength={5000} className="resize-none" value={draft.description} onChange={(event) => set({ description: event.target.value })} /></Label>
       <div className="grid grid-cols-2 gap-3">
         <Label className={field}>{t("editStarts")}<DatePicker value={draft.startDate} onChange={(startDate) => set({ startDate })} className="h-13 rounded-[14px] border-0 bg-[var(--hv-field)] lg:min-h-13" /></Label>
         <Label className={field}>{t("editEnds")}<DatePicker value={draft.endDate} min={draft.startDate || undefined} onChange={(endDate) => set({ endDate })} className="h-13 rounded-[14px] border-0 bg-[var(--hv-field)] lg:min-h-13" /></Label>

@@ -4,14 +4,14 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Check, ChevronRight, Copy, Ellipsis, Mail, Plus, Search } from "lucide-react";
+import { Check, ChevronRight, Circle, Copy, Ellipsis, Mail, Plus, Search } from "lucide-react";
 import { builderFields, builderMainButton, BuilderHeader } from "@/components/builder/builder-phone";
 import { openProjectTab } from "@/components/campaigns/project-tabs";
 import { EmptyState } from "@/components/empty-state";
+import { InitialsCircle, initialsTones } from "@/components/initials-circle";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,8 +21,6 @@ import { Switch } from "@/components/ui/switch";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useRequest } from "@/hooks/use-request";
 import { departmentKeys } from "@/lib/campaign-wizard";
-import { sectionAccent, sectionAccentClasses } from "@/lib/navigation";
-import { nameInitials, seriesIndex } from "@/lib/personal-home";
 import { SERVING_INVITATION_LIVE_DELIVERY } from "@/lib/serving-delivery";
 import { notify } from "@/lib/toast";
 import { cn } from "@/lib/utils";
@@ -43,11 +41,8 @@ const addClass = cn("flex min-h-14 w-full items-center gap-3 px-4 text-start tex
 /** The add rows' icon stands where the circles stand, so the words line up with the names. */
 const addIcon = "flex size-10 shrink-0 items-center justify-center";
 
-/** A person's initials on one of the shared soft accents, the same one for a name every time. */
-function Circle({ name }: { name: string }) {
-  const tone = sectionAccentClasses[sectionAccent(seriesIndex(name))];
-  return <Avatar aria-hidden="true" className="size-10"><AvatarFallback className={cn("text-sm font-semibold", tone.soft, tone.icon)}>{nameInitials(name)}</AvatarFallback></Avatar>;
-}
+/** Rows inside a grey box: the usual faint row line cannot be seen on it. */
+const boxed = "[--hv-row-line:color-mix(in_srgb,var(--foreground)_12%,transparent)]";
 const dark = "bg-foreground text-background hover:bg-foreground/90";
 
 export function ProjectTeam(props: ProjectTeamProps) {
@@ -81,9 +76,9 @@ export function ProjectTeam(props: ProjectTeamProps) {
         <div className="flex justify-between px-1 text-sm text-muted-foreground"><h3 className="font-medium">{name(item.key)}</h3><span>{t("teamCount", { count: item.placements.length })}</span></div>
         <div className={card}>
           {item.placements.map((who) => <button key={who.userId} type="button" className={rowClass} data-team-member={who.name || t("aMember")} onClick={() => setPerson({ team: item.key, userId: who.userId })}>
-            <Circle name={who.name || t("aMember")} />
+            <InitialsCircle name={who.name || t("aMember")} />
             <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{who.name || t("aMember")}</span>
-            {who.leader ? <Badge className={cn(sectionAccentClasses.blue.soft, sectionAccentClasses.blue.icon)}>{t("leader")}</Badge> : <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />}
+            {who.leader ? <Badge className={initialsTones.blue}>{t("leader")}</Badge> : <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />}
           </button>)}
           {manage && <button type="button" className={addClass} onClick={() => setAdding(item.key)} data-team-add-to=""><span className={addIcon}><Plus aria-hidden="true" className="size-5" /></span>{t("addSomeone")}</button>}
         </div>
@@ -91,7 +86,7 @@ export function ProjectTeam(props: ProjectTeamProps) {
       {invitations.length > 0 && <section aria-label={t("invited")} className="flex flex-col gap-2" data-team-invited="">
         <h3 className="px-1 text-sm font-medium text-muted-foreground">{t("invited")}</h3>
         <div className={card}>{invitations.map((item) => <div key={item.id} className={cn("flex min-h-16 items-center gap-3 ps-4 pe-1", line)} data-team-invitation={item.who}>
-          <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full", sectionAccentClasses.violet.soft, sectionAccentClasses.violet.icon)}><Mail aria-hidden="true" className="size-5" /></span>
+          <span className={cn("flex size-10 shrink-0 items-center justify-center rounded-full", initialsTones.violet)}><Mail aria-hidden="true" className="size-5" /></span>
           <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{item.who}</span>
             <span className="flex text-xs text-muted-foreground"><span className="truncate">{name(item.team)}</span><span className="shrink-0 whitespace-pre">{t("invitedWhen", { when: item.when })}</span></span></span>
           <button type="button" aria-label={t("inviteActions", { who: item.who })} onClick={() => setInvite(item)} className="flex size-11 shrink-0 items-center justify-center rounded-md outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"><Ellipsis aria-hidden="true" className="size-5" /></button>
@@ -163,10 +158,10 @@ function AddSomeone({ tenantId, campaignId, groups, candidates, canInvite, initi
         <Input aria-label={t("searchPeople")} placeholder={t("searchPeople")} value={search} onChange={(event) => setSearch(event.target.value)} className="ps-9!" /></div>
       <TeamSelect groups={groups} value={team} onChange={setTeam} />
       {problem(error)}
-      <div className="overflow-hidden rounded-2xl bg-[var(--hv-field)]">
+      <div className={cn("overflow-hidden rounded-2xl bg-[var(--hv-field)]", boxed)}>
         {free.map((who) => <button key={who.userId} type="button" className={rowClass} disabled={busy} data-team-candidate={who.name} aria-label={t("addNamed", { name: who.name || t("aMember") })}
           onClick={() => void change({ action: "add", department: team, userId: who.userId, teamName: name })}>
-          <Circle name={who.name || t("aMember")} />
+          <InitialsCircle name={who.name || t("aMember")} />
           <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-semibold">{who.name || t("aMember")}</span>
             <span className="block text-xs text-muted-foreground">{t(`roles.${who.role as "member"}`)}</span></span>
           <span aria-hidden="true" className="text-sm font-medium text-muted-foreground">{t("add")}</span>
@@ -200,9 +195,11 @@ function Person({ tenantId, campaignId, manage, groups, tasks, team, person, onD
         <Label className="flex min-h-11 items-center justify-between gap-3 text-[15px]">{t("leadsTeam")}<Switch checked={leader} onCheckedChange={setLeader} disabled={busy} /></Label></>}
       <section aria-label={t("assignedTasks")} className="flex flex-col gap-2">
         <h3 className="text-sm font-medium text-muted-foreground">{t("assignedTasks")}</h3>
-        {own.length ? <ul className="overflow-hidden rounded-2xl bg-[var(--hv-field)]">{own.map((task) => <li key={task.id} className={line}>
+        {own.length ? <ul className={cn("overflow-hidden rounded-2xl bg-[var(--hv-field)]", boxed)}>{own.map((task) => <li key={task.id} className={line}>
           <button type="button" className={rowClass} onClick={() => { onDone(); openProjectTab("tasks"); }}>
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--hv-tile-green)] text-[var(--hv-tile-fg)]"><Check aria-hidden="true" className="size-5" /></span>
+            {/* Only a finished task is ticked. */}
+            {task.status === "done" ? <span data-task-done="" className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[var(--hv-tile-green)] text-[var(--hv-tile-fg)]"><Check aria-hidden="true" className="size-5" /></span>
+              : <span className="flex size-10 shrink-0 items-center justify-center text-muted-foreground"><Circle aria-hidden="true" className="size-6" /></span>}
             <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{task.title}</span>
               <span className="block text-xs text-muted-foreground">{task.status === "done" ? t("taskDone") : task.due ? t("dueLine", { date: task.due }) : t(task.status === "todo" ? "taskOpen" : "taskProgress")}</span></span>
             <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />

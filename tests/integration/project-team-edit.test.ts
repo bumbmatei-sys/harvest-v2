@@ -56,6 +56,19 @@ it("shows city and country as one line, clears the country with a new line, and 
   expect(await stored()).toEqual(["Paris, France", null]);
 });
 
+it("takes a new place of up to 200 characters, and keeps a longer line only when it is unchanged", async () => {
+  const made = await createCampaign(f.db, people.owner, people.tenant, { name: "Long place", type: "custom_project", country: "c".repeat(100), cityRegion: "a".repeat(200) }, "quick-3");
+  const line = `${"a".repeat(200)}, ${"c".repeat(100)}`;
+  const details = { name: "Long place", description: null, place: line, startDate: null, endDate: null, timeZone: null };
+  const save = (place: string, was = details) => updateCampaignDetails(f.db, people.owner, people.tenant, made.id, { ...details, place, was });
+  const stored = async () => { const row = await getCampaign(f.db, people.owner, people.tenant, made.id); return [row.cityRegion, row.country]; };
+  await save(line);
+  expect(await stored()).toEqual(["a".repeat(200), "c".repeat(100)]);
+  await expect(save("b".repeat(201))).rejects.toMatchObject({ status: 400, message: "The place can be up to 200 characters." });
+  await save("b".repeat(200));
+  expect(await stored()).toEqual(["b".repeat(200), null]);
+});
+
 it("moves a person in one step, keeping the leads choice where they already are", async () => {
   const change = (body: object) => changeCampaignTeam(f.db, people.owner, people.tenant, id, body);
   await change({ action: "add", department: "counseling", userId: people.member, teamName: "Counseling" });
