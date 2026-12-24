@@ -280,6 +280,8 @@ const reviewedNotExported = {
     office_connect_attempts: "owner_user_id",
     office_connections: "owner_user_id",
     office_contact_references: "owner_user_id",
+    // Accounts still to be disconnected at the provider: internal and short-lived, holding only provider references.
+    office_releases: "owner_user_id",
     office_thread_markers: "owner_user_id",
 };
 

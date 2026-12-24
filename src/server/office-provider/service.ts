@@ -6,6 +6,7 @@ import { contacts, officeCalendarEvents, officeConnections, officeContactReferen
 import { message } from "../../i18n/messages";
 import { AccessError } from "../permissions";
 import { officeEvidence, operationAvailable } from "./capabilities";
+import { releaseOfficeAccounts } from "./release";
 import { FakeOfficeProvider } from "./fake-provider";
 import {
   auditOffice, calendarWritesOn, connectionAccount, officeConnection, officeLifecycle, OFFICE_MAIL_SEND_ENABLED,
@@ -68,7 +69,10 @@ export function runOffice(db: Database, actor: string, workspace: string, data: 
   return withOffice(db, actor, workspace, "office:connect", deps, async (_tx, _tenant, current) => current).then(async current => {
     const request = parseRequest(typeof data === "function" ? await data() : data);
     if (request.action === "startConnect" || request.action === "finishConnect" || request.action === "health" || request.action === "disconnect") {
-      return officeLifecycle(db, actor, workspace, request, current);
+      const done = await officeLifecycle(db, actor, workspace, request, current);
+      // Best effort here: what the provider does not confirm now stays noted.
+      if (request.action !== "health") await releaseOfficeAccounts(db, current).catch(() => undefined);
+      return done;
     }
     const result = await runConnectionAction(db, actor, workspace, request, current);
     if ("conflict" in result) throw new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"));
