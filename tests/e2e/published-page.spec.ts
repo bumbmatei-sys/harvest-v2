@@ -73,7 +73,7 @@ test("a full ministry page has every block in one look, with Give beside Follow 
   const guest = await browser.newContext({ baseURL: origin, reducedMotion: "reduce", viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, extraHTTPHeaders: { "x-forwarded-for": "198.51.100.71" } });
   const visitor = await guest.newPage();
   await expect(async () => { expect((await visitor.goto(`/@${handle}`))?.status()).toBe(200); }).toPass({ timeout: 90_000 });
-  for (const [width, height] of [[390, 844], [1440, 900]]) for (const scheme of ["light", "dark"] as const) {
+  for (const [width, height] of [[390, 844], [768, 1024], [1440, 900]]) for (const scheme of ["light", "dark"] as const) {
     await visitor.setViewportSize({ width, height });
     await visitor.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" });
     await visitor.reload();
@@ -82,10 +82,44 @@ test("a full ministry page has every block in one look, with Give beside Follow 
     for (const name of ["video", "testimonials", "countdown", "places", "services", "catalog"]) await expect(shown.locator(`[data-bio-${name}]`)).toHaveCount(1);
     await expect(shown.getByRole("link", { name: "Give", exact: true })).toHaveAttribute("href", `/@${handle}/give`);
     await expect(shown.locator("form[data-bio-message-form]")).toBeVisible();
-    await expect(shown.locator("[data-bio-beside] [data-bio-services]")).toHaveCount(width > 1000 ? 1 : 0);
+    // The cover runs from edge to edge; the first event is the big card; times are said once; every page offers Report.
+    expect((await shown.locator("[data-bio-cover]").boundingBox())!.width).toBeGreaterThanOrEqual(await visitor.evaluate(() => document.documentElement.clientWidth));
+    await expect(shown.getByRole("link", { name: /Christmas Eve service/ }).locator("[data-slot=card]")).toBeVisible();
+    await expect(shown.locator("[data-bio-footer] [data-giving-report]")).toHaveCount(1);
+    await expect(shown.locator("[data-bio-places]")).not.toContainText("Midweek prayer");
+    await expect(shown.locator("[data-bio-countdown-bar] > div")).toHaveCount(3);
+    // Two columns of blocks only where there is room; the courses span both.
+    const panel = shown.locator("[data-bio-panel]").first(), columns = await panel.evaluate((node) => getComputedStyle(node).gridTemplateColumns.split(" ").length);
+    expect(columns).toBe(width >= 1024 ? 2 : 1);
+    const wide = (await shown.locator("[data-bio-catalog]").boundingBox())!.width;
+    expect(wide).toBeGreaterThanOrEqual((await panel.boundingBox())!.width - 2);
+    await expect(shown.locator("[data-bio-beside] [data-bio-services]")).toHaveCount(width >= 768 ? 1 : 0);
     await settleForAxe(visitor);
     expect((await new AxeBuilder({ page: visitor }).include("[data-bio-page]").withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations).toEqual([]);
     await visitor.screenshot({ path: `${shots}/page-${width}-${scheme}.png`, fullPage: true });
   }
+  // A page with tabs and no Ways to give block: no Give button, the tab bar, and Report all the same.
+  const now = await (await page.request.get(`${api}/link-in-bio`)).json();
+  const plain = now.draft.blocks.filter((item: { type: string }) => item.type !== "giving")
+    .map((item: { type: string }) => ["message", "contacts", "locations"].includes(item.type) ? { ...item, tab: "partnership" } : item);
+  const again = await ok<{ version: number }>("put", `${api}/link-in-bio`, { version: now.version, definition: { ...now.draft, blocks: plain } });
+  await ok("post", `${api}/link-in-bio/publication`, { action: "publish", version: again.version });
+  for (const [width, height] of [[390, 844], [768, 1024], [1440, 900]]) {
+    await visitor.setViewportSize({ width, height });
+    await visitor.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
+    await visitor.goto(`/@${handle}`);
+    await expect(visitor.locator("[data-bio-page] [data-slot=tabs-list]")).toBeVisible();
+    await expect(visitor.getByRole("link", { name: "Give", exact: true })).toHaveCount(0);
+    await expect(visitor.locator("[data-bio-footer] [data-giving-report]")).toBeVisible();
+    await visitor.screenshot({ path: `${shots}/no-giving-${width}-light.png`, fullPage: true });
+  }
   await guest.close();
+
+  // The editor's preview knows the same things as the live page: Give and Follow stand in it.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const back = await (await page.request.get(`${api}/link-in-bio`)).json();
+  await ok("put", `${api}/link-in-bio`, { version: back.version, definition: now.draft });
+  await page.goto(`/workspaces/${tenant}/link-in-bio`);
+  const preview = page.locator("[data-bio-preview] [data-bio-page]").first();
+  await expect(preview.getByRole("link", { name: "Give", exact: true })).toBeVisible();
 });

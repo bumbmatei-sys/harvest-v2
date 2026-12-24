@@ -21,8 +21,8 @@ export function BioCountdown({ title, at, url, inert }: { title: string; at: str
   return <section aria-label={title} className="space-y-3 rounded-2xl bg-card p-4 text-card-foreground shadow-soft" data-bio-countdown>
     <div><h2 className="break-words text-base font-semibold">{title}</h2><p className="text-sm text-muted-foreground"><time dateTime={at}>{when}</time></p></div>
     {started ? <p className="text-sm font-medium" data-bio-countdown-started>{t("countdownStarted")}</p>
-      : <div className="grid grid-cols-4 gap-2" aria-hidden="true" data-bio-countdown-bar>
-        {(["days", "hours", "minutes", "seconds"] as const).map((key) => <div key={key} className="flex flex-col items-center rounded-xl bg-muted py-2">
+      : <div className="grid grid-cols-3 gap-2" aria-hidden="true" data-bio-countdown-bar>
+        {(["days", "hours", "minutes"] as const).map((key) => <div key={key} className="flex flex-col items-center rounded-xl bg-muted py-2">
           <span className="text-xl font-bold leading-none tabular-nums">{String(left === null ? 0 : parts(left)[key]).padStart(2, "0")}</span>
           <span className="mt-1 text-xs text-muted-foreground">{t(`countdown.${key}`)}</span></div>)}
       </div>}

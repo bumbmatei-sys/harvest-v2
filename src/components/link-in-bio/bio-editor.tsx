@@ -357,11 +357,12 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
   const liveChoices = useMemo(() => (addedGiving.length ? { ...choices, giving: [...(choices.giving ?? []), ...addedGiving] } : choices), [choices, addedGiving]);
   const view = useMemo(() => draftView(shown, liveChoices, ministryName, brandTheme, Boolean(photoSrc), Boolean(coverSrc), blockFacts), [shown, liveChoices, ministryName, brandTheme, photoSrc, coverSrc, blockFacts]);
   const forced = definition.scheme === "auto" ? undefined : definition.scheme;
+  const previewFollow = choices.follows ? <Button type="button" variant="outline" tabIndex={-1} className="h-12 w-full rounded-full border-0 bg-card text-base shadow-soft">{t("public.follow")}</Button> : undefined;
   const preview = <div className="mx-auto w-full max-w-[22rem]" data-bio-preview>
     <div className="overflow-hidden rounded-[2rem] border-[6px] border-foreground/80 shadow-sm">
       <div data-theme={forced} className={forced === "dark" ? "dark" : undefined}>
         <div className={cn("theme-preview max-h-[40rem] min-h-[28rem] overflow-y-auto bg-background text-foreground")} data-preview-brand={brandTheme ?? "original"} aria-label={t("previewHeading")} role="group">
-          <BioPageView view={view} handle={fields.handle} preview photoUrl={photoSrc} coverUrl={coverSrc} galleryUrls={galleryUrls} />
+          <BioPageView view={view} handle={fields.handle} preview photoUrl={photoSrc} coverUrl={coverSrc} galleryUrls={galleryUrls} givePage={choices.givePage} reports={choices.reports} follow={previewFollow} />
         </div>
       </div>
     </div>
@@ -584,7 +585,7 @@ export function BioEditor({ viewer, origin, tenantId, initial, choices, ministry
       <PhoneDrawer open={previewOpen} onOpenChange={setPreviewOpen} title={t("preview")} size="full" bodyClassName="flex flex-col p-0" data-bio-preview-drawer="">
         <div data-theme={forced} className={cn("flex flex-1 flex-col", forced === "dark" ? "dark" : undefined)}>
           <div className="theme-preview @container flex-1 bg-background text-foreground" data-preview-brand={brandTheme ?? "original"} aria-label={t("previewHeading")} role="group" data-bio-preview-page>
-            <BioPageView view={view} handle={fields.handle} preview photoUrl={photoSrc} coverUrl={coverSrc} galleryUrls={galleryUrls} />
+            <BioPageView view={view} handle={fields.handle} preview photoUrl={photoSrc} coverUrl={coverSrc} galleryUrls={galleryUrls} givePage={choices.givePage} reports={choices.reports} follow={previewFollow} />
           </div>
         </div>
       </PhoneDrawer>

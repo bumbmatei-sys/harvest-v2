@@ -1,3 +1,4 @@
+import { submitBioGivingReport } from "../../src/server/ways-to-give";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
@@ -122,7 +123,7 @@ describe("saving and publishing", () => {
     expect((await fixture.admin.query("select published from ministry_profiles where tenant_id=$1", [people.tenant])).rows[0].published).toBe(true);
     expect((await db().execute(sql`select public.ministry_address(${people.tenant}::uuid) handle`)).rows[0].handle).toBe("grace-church");
     const view = (await getPublicBio(db(), "grace-church"))!;
-    expect(view).toMatchObject({ name: "Grace Church", ministryName: "bio ministry", hasPhoto: true, layout: "tabs", showCover: true, photoAlign: "center", iconStyle: "outline" });
+    expect(view).toMatchObject({ name: "Grace Church", ministryName: "bio ministry", hasPhoto: true, layout: "tabs", showCover: true, photoAlign: "center", iconStyle: "color" });
     expect(view.tabs.flatMap((t) => t.blocks).map((b) => b.type)).toEqual(["link", "message"]);
     // Later edits stay in the draft until they are published; hidden blocks never reach the visitor.
     await save(people.owner, undefined, def([link("aaaaaaaa", { label: "Changed" }), link("hhhhhhhh", { hidden: true, label: "Secret" }), message], "Grace Church"));
@@ -152,6 +153,14 @@ describe("saving and publishing", () => {
     expect(await getPublicBio(db(), "grace-church")).toBeNull();
     expect((await fixture.admin.query("select published from bio_pages where tenant_id=$1", [people.tenant])).rows[0].published).toBeNull();
     await transitionBioPage(db(), people.owner, people.tenant, { action: "publish", version: result.version });
+  });
+});
+
+describe("Report on every public page (founder drawings, 24 Dec 2026)", () => {
+  it("accepts a report on a published page with no Ways to give block", async () => {
+    expect((await getPublicBio(db(), "grace-church"))!.tabs.flatMap((t) => t.blocks).some((b) => b.type === "giving")).toBe(false);
+    expect(await submitBioGivingReport(db(), "grace-church", { reason: "scam" }, "a".repeat(64))).toBe("ok");
+    expect(await submitBioGivingReport(db(), "no-such-page", { reason: "scam" }, "a".repeat(64))).toBe("not_found");
   });
 });
 
@@ -299,7 +308,7 @@ describe("photo, choices and cross-ministry safety", () => {
     await expect(fixture.admin.query("update bio_pages set photo_file_id=$1 where tenant_id=$2", [randomUUID(), people.tenant])).rejects.toThrow();
   });
   it("offers only this ministry's communities and published sign-up forms", async () => {
-    expect(await bioChoices(db(), people.owner, people.tenant)).toEqual({ communities: [], signups: [], giving: [], canAddGiving: true, catalog: [], forms: [], draftForms: [], canCreateForms: true, formsCanPublish: false, draftSignups: [], lists: [], canCreateSignups: true, goneForms: [] });
+    expect(await bioChoices(db(), people.owner, people.tenant)).toEqual({ communities: [], signups: [], giving: [], canAddGiving: true, givePage: false, follows: true, reports: true, catalog: [], forms: [], draftForms: [], canCreateForms: true, formsCanPublish: false, draftSignups: [], lists: [], canCreateSignups: true, goneForms: [] });
     expect(await status(bioChoices(db(), people.member, people.tenant))).toBe(403);
   });
   it("keeps the anonymous functions out of PUBLIC and pinned to a fixed search path", async () => {

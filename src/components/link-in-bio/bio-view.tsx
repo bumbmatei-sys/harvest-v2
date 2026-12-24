@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { CalendarDays, ClipboardList, ExternalLink, Heart, Link2, Play, Users } from "lucide-react";
+import { CalendarDays, ClipboardList, ExternalLink, Link2, Play, Users } from "lucide-react";
 import { CardRow, CardRows, RowIcon } from "@/components/cards/rows";
 import { Button } from "@/components/ui/button";
 import { HostedSignup } from "@/components/newsletter/hosted-signup";
@@ -10,6 +10,8 @@ import { bioIconComponents } from "@/components/link-in-bio/bio-icons";
 import { PageCover, PageHeader } from "@/components/link-in-bio/page-header";
 import { BioMessageForm } from "@/components/link-in-bio/bio-message-form";
 import { WaysToGive } from "@/components/giving/ways-to-give";
+import { ReportGiving } from "@/components/giving/ways-to-give-report";
+import { FeatureCard } from "@/components/cards/media-cards";
 import { LessonVideoPlayer } from "@/components/catalog/lesson-video";
 import { BioCatalog } from "@/components/link-in-bio/blocks/bio-catalog";
 import { BioAbout, BioText, BioServices } from "@/components/link-in-bio/blocks/bio-facts";
@@ -29,13 +31,14 @@ function beacon(handle: string, block: string) {
   try { void fetch(`/@${encodeURIComponent(handle)}/click`, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ block }) }).catch(() => undefined); } catch { /* A click is never blocked by counting. */ }
 }
 const linkTypes = new Set<BioViewBlock["type"]>(["link", "event", "community", "form"]);
+const wideTypes = new Set<BioViewBlock["type"]>(["catalog", "files", "gallery"]);
 const besideTypes = new Set<BioViewBlock["type"]>(["services", "locations", "location", "contacts", "contact"]);
-/** Blocks in the owner's order, with neighbouring link rows grouped into one bordered list. */
-function runs(blocks: BioViewBlock[]) {
+/** Blocks in the owner's order, with neighbouring link rows grouped into one bordered list; `feature` is drawn as a card of its own. */
+function runs(blocks: BioViewBlock[], feature?: string) {
   const out: (BioViewBlock | BioViewBlock[])[] = [];
   for (const block of blocks) {
     const last = out[out.length - 1];
-    if (linkTypes.has(block.type)) { if (Array.isArray(last)) last.push(block); else out.push([block]); } else out.push(block);
+    if (linkTypes.has(block.type) && block.id !== feature) { if (Array.isArray(last)) last.push(block); else out.push([block]); } else out.push(block);
   }
   return out;
 }
@@ -45,9 +48,10 @@ function runs(blocks: BioViewBlock[]) {
  * one row of icons, main action), then the owner's tabs (swipeable on a phone, `SwipeTabs`) or a single page. Built from Harvest components and Tailwind; it sizes by its own container so the phone-framed preview and a real phone
  * stack the same way. `preview` makes every control inert (no navigation, no counting, no form posts) and takes the images from the editor.
  */
-export function BioPageView({ view, handle, preview = false, photoUrl = null, coverUrl = null, galleryUrls, shareUrl = "", follow, givePage = false }: { view: BioView; handle: string; preview?: boolean; shareUrl?: string; photoUrl?: string | null; coverUrl?: string | null; /** The server's Follow button, on the live page. */ follow?: React.ReactNode; /** The ministry has a published give page. */ givePage?: boolean;
+export function BioPageView({ view, handle, preview = false, photoUrl = null, coverUrl = null, galleryUrls, shareUrl = "", follow, givePage = false, reports = false }: { view: BioView; handle: string; preview?: boolean; shareUrl?: string; photoUrl?: string | null; coverUrl?: string | null; /** The server's Follow button, on the live page. */ follow?: React.ReactNode; /** The ministry has a published give page. */ givePage?: boolean; /** Reports are accepted here (the server's switch), so the footer offers one. */ reports?: boolean;
   /** The editor's signed previews of gallery pictures, by id (the public page uses its own redirect). */
   galleryUrls?: Record<string, string | null> }) {
+  const report = useTranslations("WaysToGive.report");
   const t = useTranslations("LinkInBio.public"), tn = useTranslations("LinkInBio");
   const [tab, setTab] = useState(view.tabs[0]?.id ?? "home");
   const tabName = (x: BioView["tabs"][number]) => x.label || (isLegacyTabId(x.id) ? tn(`tabs.${x.id}`) : "");
@@ -79,14 +83,16 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
   const open = (id: string) => preview ? inert.onClick : () => beacon(handle, id);
   function block(item: BioViewBlock) {
     switch (item.type) {
+      case "event": return <FeatureCard seed={item.id} level={2} title={<>{item.title}<span className="sr-only"> {t("openLink")}</span></>} note={<><span className="sr-only">{t("eventLabel")} </span>{item.when}</>}
+        link={{ href: item.url, target: "_blank", rel: "nofollow noopener noreferrer ugc", ...inert, onClick: open(item.id) }} />;
       case "newsletter": return preview ? <div className="rounded-xl border bg-card p-4 text-sm text-muted-foreground">{t("newsletterPlaceholder")}</div> : <HostedSignup slug={item.slug} />;
       case "message": return <BioMessageForm handle={handle} title={item.title} notice={messageNotice(view.ministryName)} inert={preview} />;
-      case "giving": return <div data-form-look="" data-accent-action="" data-bio-giving=""><WaysToGive methods={item.methods} look={item.look} title={item.title} ministryName={view.ministryName} inert={preview} reportUrl={preview ? undefined : `/@${encodeURIComponent(handle)}/report`} /></div>;
+      case "giving": return <div data-form-look="" data-accent-action="" data-bio-giving=""><WaysToGive methods={item.methods} look={item.look} title={item.title} ministryName={view.ministryName} inert={preview} /></div>;
       case "catalog": return <BioCatalog title={item.title} items={item.items} preview={preview} onOpen={open(item.id)} />;
       case "files": return <BioFileList title={item.title} items={item.items} onOpen={open(item.id)} inert={preview ? { tabIndex: -1 } : undefined} />;
       case "video": return <section aria-label={item.title || t("videoLabel")} className="overflow-hidden rounded-2xl bg-card shadow-soft" data-bio-video="" onClickCapture={preview ? (event) => event.preventDefault() : () => beacon(handle, item.id)}>
-        {preview ? <div className="flex aspect-video items-center justify-center bg-muted text-sm text-muted-foreground">{t("videoLabel")}</div> : <LessonVideoPlayer video={item.video} title={item.title || view.name} />}
-        {item.title && <h2 className="px-4 py-3 text-base font-semibold break-words">{item.title}</h2>}</section>;
+        {preview ? <div className="flex aspect-video items-center justify-center bg-muted text-sm text-muted-foreground">{t("videoLabel")}</div> : <LessonVideoPlayer video={item.video} title={item.title || view.name} caption={item.title ? <h2 className="px-4 pt-3 text-base font-semibold break-words">{item.title}</h2> : undefined} />}
+        {preview && item.title && <h2 className="px-4 py-3 text-base font-semibold break-words">{item.title}</h2>}</section>;
       case "contact": return <BioContact email={item.email} phone={item.phone} whatsapp={item.whatsapp} onOpen={open(item.id)} inert={preview ? { tabIndex: -1 } : undefined} />;
       case "location": return <BioLocation label={item.label} address={item.address} onOpen={open(item.id)} inert={preview ? { tabIndex: -1 } : undefined} />;
       case "live": return <a href={item.url} target="_blank" rel="nofollow noopener noreferrer ugc" {...inert} onClick={open(item.id)} data-bio-live
@@ -99,20 +105,24 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
       case "about": return <BioAbout title={item.title} text={item.text} denomination={item.denomination} />;
       case "text": return <BioText title={item.title} body={item.body} />;
       case "services": return <BioServices title={item.title} groups={item.groups} />;
-      case "locations": return <BioPlaces title={item.title} places={item.places} onOpen={open(item.id)} inert={preview ? { tabIndex: -1 } : undefined} />;
+      case "locations": return <BioPlaces title={item.title} times={!timesShown} places={item.places} onOpen={open(item.id)} inert={preview ? { tabIndex: -1 } : undefined} />;
       case "contacts": return <BioReach block={item} onOpen={open(item.id)} inert={preview ? { tabIndex: -1 } : undefined} />;
       case "countdown": return <BioCountdown title={item.title} at={item.at} url={item.url} inert={preview ? inert : undefined} />;
       default: return null;
     }
   }
   const panel = (blocks: BioViewBlock[]) => {
-    const shown = runs(blocks.filter((item) => !moved.has(item.id)));
-    return <div className={cn("grid gap-4", shown.length > 1 && "@3xl:grid-cols-2 @3xl:items-start")} data-bio-panel="">
+    const shown = runs(blocks.filter((item) => !moved.has(item.id)), feature);
+    return <div className={cn("grid gap-4", shown.length > 1 && "@5xl:grid-cols-2 @5xl:items-start")} data-bio-panel="">
       {shown.map((item) => Array.isArray(item) ? <CardRows key={item[0].id}>{item.map(row)}</CardRows>
-        : <div key={item.id} className="min-w-0" data-bio-block={item.id}>{block(item)}</div>)}
+        : <div key={item.id} className={cn("min-w-0", wideTypes.has(item.type) && "@5xl:col-span-2")} data-bio-block={item.id}>{block(item)}</div>)}
     </div>;
   };
 
+  // The page's first event is the one thing to notice: a picture card with its day and time.
+  const feature = view.tabs.flatMap((x) => x.blocks).find((item) => item.type === "event")?.id;
+  // Times are said once: where the page has a Service times block, an address leaves them to it.
+  const timesShown = view.tabs.some((x) => x.blocks.some((item) => item.type === "services"));
   const tabbed = view.layout === "tabs" && view.tabs.length > 1;
   // On a wide page the home tab's times, places and ways to reach the ministry stand in its card (the drawings). Each block is drawn once, in one of the
   // two places, by the page's own width (the editor's phone preview stays narrow in a wide window).
@@ -132,18 +142,19 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
   // give page is published. Nothing here makes anything public; the server adds what needs a visitor (Follow).
   const gives = givePage || view.tabs.some((x) => x.blocks.some((item) => item.type === "giving"));
   const buttons = (gives || follow) && <>
-    {gives && <Button asChild className="h-12 rounded-full text-base font-semibold"><a href={`/@${encodeURIComponent(handle)}/give`} {...inert}><Heart aria-hidden="true" />{t("give")}</a></Button>}
+    {gives && <Button asChild data-accent-action="" className="h-12 rounded-full text-base font-semibold"><a href={`/@${encodeURIComponent(handle)}/give`} {...inert}>{t("give")}</a></Button>}
     {follow}
   </>;
 
   return <div ref={root} className="@container w-full text-foreground" data-bio-page data-bio-layout={view.layout}>
+    {/* The cover runs from edge to edge; what is read stays in a column of its own. */}
+    {view.showCover && <PageCover cover={cover} seed={handle} name={view.name} shareUrl={preview ? undefined : shareUrl} />}
     <div className="mx-auto w-full max-w-5xl">
-      {view.showCover && <PageCover cover={cover} seed={handle} name={view.name} shareUrl={preview ? undefined : shareUrl} />}
       {/* One column on a phone, a round sheet over the cover; on a wide screen the ministry stands beside what it shares. */}
       <div className={cn("relative px-4 pb-10 @3xl:grid @3xl:grid-cols-[20rem_minmax(0,1fr)] @3xl:items-start @3xl:gap-8 @3xl:px-8", view.showCover && "-mt-6 rounded-t-[22px] bg-background @3xl:mt-0 @3xl:bg-transparent")}>
         <div className={cn("@3xl:rounded-3xl @3xl:bg-card @3xl:p-6 @3xl:shadow-soft", view.showCover && "@3xl:relative @3xl:z-10 @3xl:-mt-20")}>
           <PageHeader view={view} photo={photo} preview={preview} Title={Title}>{buttons || undefined}</PageHeader>
-          {beside.length > 0 && <div className="mt-5 space-y-4 border-t pt-4 [&_[data-slot=card]]:shadow-none [&_[data-slot=card]>ul]:px-0 [&_section]:rounded-none [&_section]:p-0 [&_section]:shadow-none" data-bio-beside="">
+          {beside.length > 0 && <div className="mt-5 divide-y border-t [&_[data-slot=card]]:rounded-none [&_[data-slot=card]]:bg-transparent [&_[data-slot=card]]:shadow-none [&_[data-slot=card]]:ring-0 [&_[data-slot=card]>ul]:px-0 [&_h2]:sr-only [&_section]:space-y-0 [&_section]:rounded-none [&_section]:p-0 [&_section]:shadow-none" data-bio-beside="">
             {beside.map((item) => <div key={item.id} data-bio-block={item.id}>{block(item)}</div>)}
           </div>}
         </div>
@@ -153,7 +164,10 @@ export function BioPageView({ view, handle, preview = false, photoUrl = null, co
             : view.tabs.map((x) => <div key={x.id} data-bio-tab={x.id}>{panel(x.blocks)}</div>)}
         </Body>
       </div>
-      <p className="px-4 pb-8 text-center text-[13px] text-muted-foreground">{t("madeWith")}</p>
+      <footer className="flex flex-wrap items-center justify-center gap-x-1.5 px-4 pb-6 text-center text-[13px] text-muted-foreground" data-bio-footer="">
+        <span>{t("madeWith")}</span>{reports && <><span aria-hidden="true" className="before:content-['·']" />
+        {preview ? <span className="inline-flex min-h-11 items-center">{report("button")}</span> : <ReportGiving plain url={`/@${encodeURIComponent(handle)}/report`} />}</>}
+      </footer>
     </div>
   </div>;
 }

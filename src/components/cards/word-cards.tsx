@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 
 export function QuoteCard({ quote, by }: { quote: string; by: ReactNode }) {
   return <Card className="gap-3 border-0 px-4 py-4">
-    <blockquote className="space-y-2"><Quote className="size-6 text-primary" aria-hidden="true" /><p className="break-words text-base leading-relaxed">{quote}</p></blockquote>
+    <blockquote className="space-y-2"><Quote className="size-6 text-primary" aria-hidden="true" /><p className="whitespace-pre-line break-words text-base leading-relaxed">{quote}</p></blockquote>
     <p className="text-sm text-muted-foreground">{by}</p>
   </Card>;
 }
