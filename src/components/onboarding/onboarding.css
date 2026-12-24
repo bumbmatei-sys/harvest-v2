@@ -19,7 +19,7 @@
 .ob-dots span[data-past] { background: color-mix(in oklab, var(--primary) 50%, transparent); }
 .ob-dots span[data-on] { width: 22px; background: var(--primary); }
 .ob .ob-main { width: 100%; min-height: 52px; height: auto; border-radius: 26px; font-size: 1rem; font-weight: 600; white-space: normal; }
-.ob-foot { margin-top: auto; padding-top: 12px; position: sticky; bottom: max(12px, env(safe-area-inset-bottom)); }
+.ob-foot { margin-top: auto; padding-top: 18px; position: sticky; bottom: max(12px, env(safe-area-inset-bottom)); }
 .ob-card { display: block; width: 100%; text-align: start; background: var(--card); border: 1px solid transparent; border-radius: 22px; box-shadow: var(--shadow-soft); padding: 16px; }
 .ob-welcome { padding: 9px; }
 .ob-welcome img { width: 100%; height: auto; border-radius: 16px; }
@@ -34,7 +34,7 @@
 .ob-pictured .ob-top { position: absolute; z-index: 2; top: max(20px, env(safe-area-inset-top)); left: 18px; right: 18px; display: grid; grid-template-columns: 64px 1fr 64px; align-items: center; }
 .ob-pictured .ob-top > :first-child { justify-self: start; }
 .ob-pictured .ob-dots { justify-content: center; }
-.ob-pictured .ob-dots span, .ob-pictured .ob-dots span[data-past] { background: var(--ob-on-picture); opacity: .55; }
+.ob-pictured .ob-dots span, .ob-pictured .ob-dots span[data-past] { background: var(--ob-on-picture); opacity: .72; box-shadow: var(--shadow-soft); }
 .ob-pictured .ob-dots span[data-on] { background: var(--ob-on-picture); opacity: 1; }
 .ob-pictured .ob-skip { justify-self: end; width: 64px; border-radius: 22px; background: var(--card); color: var(--foreground); font-size: 15px; font-weight: 600; }
 .ob-picture { flex: 1 1 0; min-height: 120px; position: relative; margin-bottom: -34px; }
@@ -67,7 +67,17 @@
 .ob-tile svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .ob-field { display: flex; flex-direction: column; gap: 6px; }
 .ob-field label { color: var(--muted-foreground); font-size: .8125rem; font-weight: 600; padding: 0 4px; }
-.ob .ob-field input, .ob .ob-field select { min-height: 52px; font-size: 1rem; border-radius: 15px; background: var(--card); }
+.ob .ob-field input, .ob .ob-field select { min-height: 52px; font-size: 1rem; border-radius: 15px; background: var(--card); border: 0; box-shadow: var(--shadow-soft); }
+.ob .ob-field input:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+/* The drawing's address card: globe, "@name", whether it is free. A long name shortens with dots, never cut. */
+.ob-address { display: flex; align-items: center; gap: 12px; padding: 4px 14px; border-radius: 18px; background: var(--card); box-shadow: var(--shadow-soft); }
+.ob-address:focus-within { outline: 2px solid var(--ring); outline-offset: 2px; }
+.ob-globe { background: var(--hv-tile-green, var(--primary)); }
+.ob-globe svg { fill: none; }
+.ob-address-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ob-address-line { display: flex; align-items: center; font-weight: 600; }
+.ob .ob-address .ob-address-line input { min-height: 44px; height: 44px; padding: 0; border: 0; box-shadow: none; outline: none; background: transparent; font-weight: 600; text-overflow: ellipsis; }
+.ob-ok-mark { width: 20px; height: 20px; flex: none; color: var(--category-green-ink); }
 .ob-small { font-size: .8125rem; color: var(--muted-foreground); }
 .ob .ob-small.ob-ok { color: var(--category-green-ink); }
 .ob-alert { color: var(--destructive) !important; font-size: .875rem; }
@@ -80,13 +90,22 @@
 .ob-links { display: flex; justify-content: space-between; flex-wrap: wrap; }
 .ob-avatar { display: grid; place-items: center; align-self: center; width: 104px; height: 104px; margin: 6px 0; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-size: 2.2rem; font-weight: 700; position: relative; }
 .ob-logo { border-radius: 28px; cursor: pointer; }
-.ob-logo > span > svg { width: 44px; height: 44px; }
+.ob-logo > span:not(.ob-camera) > svg { width: 44px; height: 44px; }
 .ob-logo:focus-within { outline: 2px solid var(--ring); outline-offset: 3px; }
 .ob-preview { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
-.ob .ob-address { min-height: 52px; border-radius: 15px; background: var(--card); }
-.ob .ob-field .ob-address input { min-height: 50px; background: transparent; padding-inline-start: 0; }
-.ob-camera { position: absolute; right: -10px; bottom: -8px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 999px; background: var(--card); color: var(--foreground); box-shadow: var(--shadow-soft); }
-.ob-camera svg { width: 19px; height: 19px; }
+.ob-camera { position: absolute; right: -6px; bottom: -6px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 999px; background: var(--card); color: var(--foreground); box-shadow: var(--shadow-soft); }
+.ob-camera svg { width: 14px; height: 14px; }
+.ob-avatar[data-empty] { background: color-mix(in oklab, var(--primary) 12%, var(--card)); color: var(--primary); }
+.ob-avatar[data-empty] > svg, .ob-avatar[data-empty] > span:not(.ob-camera) > svg { width: 44px; height: 44px; }
+.ob-plan-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ob .ob-plan-head b { font-size: 1.35rem; }
+.ob .ob-dot { width: 24px; height: 24px; border-radius: 999px; background: var(--card); border: 7px solid var(--primary); flex: none; }
+.ob-plan-grid { display: none; list-style: none; margin: 0; padding: 0; }
+.ob-plan-grid ul { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.ob-plan-grid ul li { display: flex; gap: 10px; align-items: flex-start; }
+.ob-plan-grid ul svg { width: 17px; height: 17px; color: var(--primary); flex: none; margin-top: 3px; }
+.ob-later { text-align: center; }
+.ob h1:focus { outline: none; }
 .ob-free { border-color: var(--primary); border-width: 2px; }
 .ob-free ul, .ob-ticks { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: .9375rem; }
 .ob-free li, .ob-ticks li { display: flex; gap: 10px; align-items: flex-start; }
@@ -103,17 +122,30 @@
 /* Computer: the phone on the left, whole, and the step beside it. */
 @media (min-width: 1024px) {
   .ob-app { max-width: none; display: flex; justify-content: center; background: var(--background); }
-  .ob-screen { width: 100%; max-width: 520px; justify-content: center; margin: auto; }
+  /* One column height for every step, in the middle of the window: titles sit at the same place from step to step. */
+  .ob-screen { width: 100%; max-width: 520px; justify-content: flex-start; margin: 0 auto; --ob-top: max(16px, calc((100dvh - 640px) / 2)); padding-top: var(--ob-top); }
   /* The same picture and its landscape fill the left half, the sheet's content is on the right. The picture gets smaller when the window is low, never cut. */
-  .ob-screen.ob-pictured { max-width: none; display: grid; grid-template-columns: minmax(0, 50%) minmax(0, 1fr); grid-template-rows: 1fr auto 1fr; background: var(--background); overflow: hidden; }
+  .ob-screen.ob-pictured { max-width: none; display: grid; grid-template-columns: minmax(0, 50%) minmax(0, 1fr); grid-template-rows: calc(var(--ob-top) + 44px) auto 1fr; padding-top: 0; background: var(--background); overflow: hidden; }
   .ob-pictured .ob-picture { grid-column: 1; grid-row: 1 / -1; min-height: 0; margin: 0; }
   .ob-scene { height: 100%; }
-  .ob-pictured .ob-top { position: static; grid-column: 2; grid-row: 1; align-self: end; width: min(440px, 90%); justify-self: center; }
+  .ob-pictured .ob-top { position: static; grid-column: 2; grid-row: 1; align-self: end; min-height: 44px; width: min(440px, 90%); justify-self: center; }
   .ob-pictured .ob-dots span, .ob-pictured .ob-dots span[data-past] { background: var(--border); opacity: 1; }
   .ob-pictured .ob-dots span[data-on] { background: var(--primary); }
   .ob-pictured .ob-copy { grid-column: 2; grid-row: 2; width: min(440px, 90%); justify-self: center; border-radius: 0; min-height: 0; padding-top: 16px; }
   .ob-art svg.ob-scene { height: 100%; }
+  .ob-form { flex: 0 0 auto; }
   .ob-foot { position: static; margin-top: 0; }
+  [data-onboarding="plan"] .ob-screen { max-width: 1340px; padding-inline: 40px; --ob-top: max(16px, calc((100dvh - 700px) / 2)); }
+  [data-onboarding="plan"] h1 { text-align: center; font-size: 2.6rem; }
+  [data-onboarding="plan"] .ob-plan-lead { text-align: center; font-size: 1.1rem; }
+  [data-onboarding="plan"] div.ob-free, [data-onboarding="plan"] .ob-plans { display: none; }
+  .ob-plan-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; margin-top: 28px; }
+  .ob-plan-grid > li { min-height: 320px; padding: 24px; }
+  [data-onboarding="plan"] .ob-foot { order: 1; margin: 20px auto 0; width: 280px; }
+  [data-onboarding="plan"] .ob-later { order: 2; }
+  [data-onboarding="plan"] .ob-alert { order: 3; text-align: center; }
+  [data-onboarding="welcome"] .ob-screen { --ob-top: 0px; }
+  [data-onboarding="welcome"] .ob-welcome img { max-height: max(140px, calc(100dvh - 370px)); object-fit: cover; }
   [data-onboarding="welcome"] .ob-screen { max-width: 1180px; justify-content: flex-start; padding: 28px 32px; gap: 20px; }
   .ob-ask { display: block; text-align: center; margin-top: 3vh; }
   .ob-ask h1 { font-size: 2.6rem; margin-bottom: 12px; }

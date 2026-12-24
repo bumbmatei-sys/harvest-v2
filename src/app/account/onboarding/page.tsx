@@ -19,5 +19,5 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
   const home = source === "/resources/start" ? personalHomePath : `${personalHomePath}?from=${encodeURIComponent(source)}`;
   // Only a finished profile is sent on: a pending one with a ministry (the welcome sends it here) sees the profile step, never a redirect back (that loops).
   if (profile.onboarding === "completed") redirect(home);
-  return <FirstRun start="profile" email={profile.email} name={profile.name} home={home} returnTo={source === "/resources/start" ? undefined : home} />;
+  return <FirstRun start="profile" userId={session.user.id} email={profile.email} name={profile.name} home={home} returnTo={source === "/resources/start" ? undefined : home} />;
 }

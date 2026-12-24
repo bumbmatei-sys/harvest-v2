@@ -2169,7 +2169,7 @@
     "noTasksYet": "No tasks yet",
     "noTasksYetHelp": "Add a follow-up for your team.",
     "noTasksYetViewer": "Tasks your team adds will appear here",
-        "noMatchingTasks": "No matching tasks",
+    "noMatchingTasks": "No matching tasks",
     "noMatchingTasksHelp": "Try another search or reset the filters.",
     "nothingAssignedToYou": "Nothing assigned to you",
     "nothingAssignedToYouHelp": "Open tasks assigned to you will appear here.",
@@ -15281,6 +15281,7 @@
     "calendarName": "{ministry} social posts"
   },
   "MinistryHome": {
+    "setupMissed": "Your address or logo was not saved. Add it in Settings.",
     "pageTitle": "Home",
     "justNow": "Just now",
     "yourCommunities": "Your communities",
@@ -15481,7 +15482,11 @@
       "percent": "{value}%",
       "noProjectTasks": "No tasks yet",
       "document": "Document",
-      "pinKinds": { "person": "Person", "project": "Project", "form": "Form" }
+      "pinKinds": {
+        "person": "Person",
+        "project": "Project",
+        "form": "Form"
+      }
     },
     "savedDraft": "Saved draft",
     "listing": {
@@ -17632,9 +17637,9 @@
       "title": "Name your ministry",
       "name": "Name",
       "logo": "Add your logo",
+      "at": "@",
       "address": "Your address",
-      "prefix": "{site}/@",
-      "free": "This address is free",
+      "free": "This name is free",
       "taken": "This address cannot be used. Try another."
     },
     "plan": {
@@ -17651,14 +17656,15 @@
       "unlimited": "Unlimited people, tasks and projects",
       "outreach": "Newsletters and social media",
       "website": "Your own website and address",
-      "admins": "{count} admins",
-      "emails": "{count, number} newsletter emails a month",
-      "campuses": "Several locations",
       "for": {
         "starter": "To run your ministry",
         "pro": "To grow your ministry",
         "organization": "For several locations"
-      }
+      },
+      "rolesAdmins": "{count} admins with their own roles",
+      "unlimitedContent": "Unlimited events, courses and communities",
+      "social": "{accounts} social accounts, {automations} automations",
+      "campusAdmins": "{count} admins and several campuses"
     }
   },
   "MyConnect": {

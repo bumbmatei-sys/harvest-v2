@@ -38,6 +38,7 @@ import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empt
 import type { TrendPoint } from "@/components/crm/reports/report-trend-card";
 import { listHomePins } from "@/server/home-pins";
 import { CustomizeHomeButton } from "@/components/home/customize-home-button";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { HomeDashboard, type HomeBlock } from "@/components/home/home-dashboard";
 import { HomeGivingCard, type HomeGiving } from "@/components/home/home-giving-card";
 import { HomeKpiStrip, type HomeKpi } from "@/components/home/home-kpi-strip";
@@ -66,7 +67,7 @@ const drawsNothing = (points: readonly TrendPoint[], keys: readonly string[]) =>
 
 const pinPaths = { person: "crm/people", project: "campaigns", form: "crm/forms" } as const;
 
-export default async function MinistryHomePage({ params }: { params: Promise<{ tenantId: string }> }) {
+export default async function MinistryHomePage({ params, searchParams }: { params: Promise<{ tenantId: string }>; searchParams: Promise<{ setup?: string }> }) {
   const t = await getTranslations("MinistryHome");
   const format = await getFormatter();
   const session = await pageSession(), { tenantId } = await params;
@@ -253,5 +254,7 @@ export default async function MinistryHomePage({ params }: { params: Promise<{ t
   </div> });
   // Desktop shows the same body above its charts; Recent is in it, so its desktop block steps aside.
   if (homeBody) placed = [{ id: "home-body", on: "both", label: t("pageTitle"), node: homeBody }, ...placed.filter((block) => block.id !== "recent")];
+  // The first run could not save the address or the logo: one line says so.
+  if ((await searchParams).setup === "missed") placed = [{ id: "setup-missed", on: "both", label: t("pageTitle"), node: <Alert data-setup-missed=""><AlertDescription>{t("setupMissed")}</AlertDescription></Alert> }, ...placed];
   return <HomeDashboard title={t("pageTitle")} action={homeBody ? <CustomizeHomeButton label={(await getTranslations("MinistryHome.body"))("customizeHome")} /> : undefined} blocks={placed} />;
 }

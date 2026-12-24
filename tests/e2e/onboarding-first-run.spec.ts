@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import AxeBuilder from "@axe-core/playwright";
 import sharp from "sharp";
+import { Client } from "pg";
 import { expect as base, test, type Browser, type Page } from "./helpers/test";
 import { origin } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
@@ -58,6 +59,9 @@ async function verify(page: Page, email: string, pictures?: string) {
   const input = page.getByLabel("Six-digit code"), right = await code(email);
   await input.fill(right === "000000" ? "111111" : "000000");
   await expect(page.getByText("That code is wrong or too old.")).toBeVisible();
+  // The cursor is back in the field, the wrong code selected, so typing replaces it.
+  await expect(input).toBeFocused();
+  expect(await input.evaluate((field: HTMLInputElement) => (field.selectionEnd ?? 0) - (field.selectionStart ?? 0))).toBe(6);
   if (pictures) await shot(page, `${pictures}-code`);
   await input.fill(right);
   await expect(page.getByRole("heading", { name: "Tell us who you are" })).toBeVisible();
@@ -81,6 +85,12 @@ test("a person: welcome, the five pages, code, profile, then Home; back and relo
   await mkdir(shots, { recursive: true });
   const email = `person-${randomUUID().slice(0, 8)}@example.test`, { context, page } = await visitor(browser, email);
   try {
+    // A low computer window: the whole Welcome without scrolling.
+    await page.setViewportSize({ width: 1440, height: 700 });
+    await page.goto("/welcome");
+    await expect(page.locator("[data-onboarding='welcome']")).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(700);
+    await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/welcome");
     await expect(page.locator("[data-onboarding='welcome'][data-ready]")).toBeVisible();
     await shot(page, "welcome");
@@ -100,10 +110,11 @@ test("a person: welcome, the five pages, code, profile, then Home; back and relo
     await page.getByRole("button", { name: "Continue" }).dblclick();
     await expect(page).toHaveURL(/\/account\/welcome/);
     // Done once: the first screen is never offered again.
-    await page.goto("/welcome");
+    await page.goto("/welcome", { waitUntil: "commit" });
+    await expect(page).toHaveURL(/\/account\/welcome/);
     await expect(page.locator("[data-onboarding]")).toHaveCount(0);
     // An old link to the earlier last page lands on a real one.
-    await page.goto("/welcome/ready?goal=bible");
+    await page.goto("/welcome/ready?goal=bible", { waitUntil: "commit" });
     await expect(page).toHaveURL(/\/account\/welcome/);
   } finally { await context.close(); }
 });
@@ -144,10 +155,11 @@ test("a ministry: eight pages, profile, type, goal, name with logo and free addr
     await expect(page.getByText("This address cannot be used.")).toBeVisible();
     await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
     await page.getByLabel("Your address").fill(handle);
-    await expect(page.getByText("This address is free")).toBeVisible();
+    await expect(page.getByText("This name is free")).toBeVisible();
     await page.getByLabel("Add your logo").setInputFiles({ name: "logo.png", mimeType: "image/png", buffer: await sharp({ create: { width: 64, height: 64, channels: 3, background: "#2563eb" } }).png().toBuffer() });
     await expect(page.locator(".ob-logo img")).toBeVisible();
     await shot(page, "name");
+    await expect(page.locator(".ob-camera")).toBeVisible();
     // Back and forward again keep what was typed.
     await page.getByRole("button", { name: "Back" }).click();
     await page.getByRole("button", { name: "Continue" }).click();
@@ -155,7 +167,7 @@ test("a ministry: eight pages, profile, type, goal, name with logo and free addr
     await expect(page.getByLabel("Your address")).toHaveValue(handle);
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByRole("heading", { name: "Choose your plan" })).toBeVisible();
-    await expect(page.getByText("100 people and 50 tasks")).toBeVisible();
+    await expect(page.getByText("100 people and 50 tasks").filter({ visible: true })).toBeVisible();
     await shot(page, "plan");
     await page.getByRole("button", { name: /Starter/ }).click();
     await expect(page.getByRole("dialog")).toContainText("Coming soon");
@@ -171,5 +183,117 @@ test("a ministry: eight pages, profile, type, goal, name with logo and free addr
     expect(taken.available).toBe(false);
     await page.goto("/welcome");
     await expect(page.locator("[data-onboarding]")).toHaveCount(0);
+  } finally { await context.close(); }
+});
+
+/** A new person's way to the ministry questions, without the tour: Welcome, Skip, email, code, profile. */
+async function toMinistryQuestions(page: Page, email: string, name: string) {
+  await page.goto("/welcome");
+  await page.getByRole("button", { name: /For my ministry/ }).click();
+  await page.getByRole("button", { name: "Skip" }).click();
+  await verify(page, email);
+  await page.getByLabel("Name").fill(name);
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByRole("heading", { name: "What describes you best?" })).toBeVisible();
+}
+async function toName(page: Page, ministry: string) {
+  await page.getByRole("radio", { name: "Church" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByRole("radio", { name: "Manage giving" }).click();
+  await page.getByRole("button", { name: "Continue" }).click();
+  await page.getByLabel("Name").fill(ministry);
+}
+const mailbox = (tag: string) => `${tag}-${randomUUID().slice(0, 8)}@example.test`;
+const signOut = (page: Page) => page.request.post("/api/auth/sign-out", { headers: { origin }, data: {} });
+
+test("a reload keeps the step and the text; another person in the same tab sees none of it", async ({ browser }) => {
+  test.setTimeout(600_000);
+  const ana = mailbox("ana"), { context, page } = await visitor(browser, ana);
+  try {
+    await toMinistryQuestions(page, ana, "Ana Silva");
+    await toName(page, "Ana Secret Church");
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Name your ministry" })).toBeVisible();
+    await expect(page.getByLabel("Name")).toHaveValue("Ana Secret Church");
+    // The browser's own Back is the round arrow.
+    await page.goBack();
+    await expect(page.getByRole("heading", { name: "What comes first?" })).toBeVisible();
+    // Arrow keys move and choose within a set.
+    await page.getByRole("radio", { name: "Manage giving" }).press("ArrowDown");
+    await expect(page.getByRole("radio", { name: "Build a community" })).toHaveAttribute("aria-checked", "true");
+    await signOut(page);
+    await page.goto("/welcome");
+    await page.getByRole("button", { name: /For my ministry/ }).click();
+    await page.getByRole("button", { name: "Skip" }).click();
+    await expect(page.getByLabel("Email address")).toHaveValue("");
+    expect(await page.evaluate(() => sessionStorage.getItem("harvest:first-run") ?? "")).not.toContain("Secret");
+    const ben = mailbox("ben");
+    await verify(page, ben);
+    await expect(page.getByLabel("Name")).toHaveValue("");
+    await page.getByLabel("Name").fill("Ben Okoro");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("radio", { name: "Church" }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("radio", { name: "Manage giving" }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.getByLabel("Name")).toHaveValue("");
+  } finally { await context.close(); }
+});
+
+test("someone with a ministry and no profile signs in to their ministry, never to the profile step", async ({ browser }) => {
+  test.setTimeout(600_000);
+  const email = mailbox("staff"), { context, page } = await visitor(browser, email);
+  try {
+    await toMinistryQuestions(page, email, "Staff Person");
+    await toName(page, "Cedar Church");
+    await page.getByRole("button", { name: "Continue" }).click();
+    await page.getByRole("button", { name: "Start with Free" }).click();
+    await expect(page).toHaveURL(/\/workspaces\/[0-9a-f-]{36}\/home/);
+    // A staff account from before profiles existed: the profile row is pending.
+    const admin = new Client({ connectionString: await readFile(`${process.env.HARVEST_E2E_MAILBOX}.admin`, "utf8") });
+    await admin.connect();
+    await admin.query("delete from user_profiles where user_id = (select id from users where email = $1)", [email]);
+    await admin.end();
+    await signOut(page);
+    await context.clearCookies();
+    await page.evaluate(() => sessionStorage.clear());
+    await page.goto("/welcome");
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await page.getByLabel("Email address").fill(email);
+    // The same address just had a code: the server sends the next one after its cooldown.
+    await page.waitForTimeout(61_000);
+    const before = (await mails(email)).length;
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect.poll(async () => (await mails(email)).length).toBeGreaterThan(before);
+    await page.getByLabel("Six-digit code").fill(await code(email));
+    await expect(page).toHaveURL(/\/workspaces\/[0-9a-f-]{36}\/home/);
+  } finally { await context.close(); }
+});
+
+test("a lost answer when creating still ends on the ministry's Home, with its address and a logo that carries no photo data", async ({ browser }) => {
+  test.setTimeout(600_000);
+  const email = mailbox("lost"), { context, page } = await visitor(browser, email), handle = `lost-${randomUUID().slice(0, 6)}`, sent: Buffer[] = [];
+  try {
+    await toMinistryQuestions(page, email, "Lost Answer");
+    await toName(page, "Harbour Church");
+    await page.getByLabel("Your address").fill(handle);
+    await expect(page.getByText("This name is free")).toBeVisible();
+    await page.getByLabel("Add your logo").setInputFiles({ name: "photo.jpg", mimeType: "image/jpeg",
+      buffer: await sharp({ create: { width: 64, height: 64, channels: 3, background: "#2563eb" } }).withExif({ IFD0: { Copyright: "secret-place-and-time" } }).jpeg().toBuffer() });
+    await page.getByRole("button", { name: "Continue" }).click();
+    page.on("request", (request) => { if (request.method() === "PUT" && !request.url().includes("/api/")) sent.push(request.postDataBuffer() ?? Buffer.alloc(0)); });
+    // The ministry is made, and the answer never arrives.
+    await page.route("**/api/workspaces", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      await route.fetch();
+      await route.abort();
+    });
+    await context.setExtraHTTPHeaders({});
+    await page.getByRole("button", { name: "Start with Free" }).click();
+    await expect(page).toHaveURL(/\/workspaces\/[0-9a-f-]{36}\/home$/);
+    const tenant = page.url().match(/workspaces\/([0-9a-f-]{36})/)![1];
+    expect((await (await page.request.get(`/api/workspaces/${tenant}/link-in-bio?peek=1`)).json() as { handle: string | null }).handle).toBe(handle);
+    expect(sent.length).toBeGreaterThan(0);
+    expect(sent.some((bytes) => bytes.includes("secret-place-and-time"))).toBe(false);
   } finally { await context.close(); }
 });

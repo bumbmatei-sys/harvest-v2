@@ -41,7 +41,8 @@ async function write(tx: Transaction, userId: string, raw: unknown, complete: bo
   // Writes the account row, so it takes it in the email change's own strength from the start (two shared locks would deadlock).
   await lockAccount(tx, userId);
   await tx.update(users).set({ name: input.name, locale: input.locale, updatedAt: now }).where(eq(users.id, userId));
-  const fields = { cityRegion: input.cityRegion, updatedAt: now, bio: input.bio, country: input.country, timeZone: input.timeZone,
+  // The first run never empties a town the person already saved: an empty box there means "not given".
+  const fields = { cityRegion: complete ? input.cityRegion ?? undefined : input.cityRegion, updatedAt: now, bio: input.bio, country: input.country, timeZone: input.timeZone,
     ...(complete ? { onboardingCompletedAt: now } : {}) };
   await tx.insert(userProfiles).values({ userId, ...fields })
     .onConflictDoUpdate({ target: userProfiles.userId, set: fields });

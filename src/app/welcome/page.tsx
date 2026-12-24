@@ -16,6 +16,7 @@ export default async function Welcome() {
   const session = await optionalSession();
   if (!session) return <FirstRun start="welcome" />;
   const db = getDb(), [profile, ministries] = await Promise.all([getAccountProfile(db, session.user.id), listWorkspaces(db, session.user.id)]);
-  if (profile.onboarding !== "pending" || ministries.length > 0) { await redirectToLanding(); return null; }
-  return <FirstRun start="profile" email={profile.email} name={profile.name} />;
+  if (ministries.length > 0) { await redirectToLanding(); return null; }
+  // A finished profile with no ministry: the tab's own unfinished ministry questions resume (a reload), anyone else goes on to their Home.
+  return <FirstRun start={profile.onboarding === "pending" ? "profile" : "ministry"} userId={session.user.id} email={profile.email} name={profile.name} />;
 }
