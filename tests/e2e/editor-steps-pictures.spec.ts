@@ -53,7 +53,7 @@ test("editor steps and member pages: what the design review asked for, on a phon
   await expect(page.locator("[data-slot=sales-page-editor]")).toBeVisible();
   await picture(page, "download-sales", 390);
   // A step left wanting something is marked on its circle and said to a screen reader. Only a new, unsaved product still has phone steps.
-  await page.goto(`${root}/products/new`);
+  await page.goto(`${root}/products/new/download`);
   await expect(rail).toBeVisible();
   await expect(rail.locator("[data-slot=stepper-attention]")).toHaveCount(0);
   await expect.poll(() => page.getByRole("textbox", { name: "Title" }).evaluate((el) => Object.keys(el).some((key) => key.startsWith("__reactProps")))).toBe(true);

@@ -19263,6 +19263,7 @@
       "label": "Cover",
       "alt": "Plan cover",
       "drop": "Drop a cover image here",
+      "choose": "Choose a picture",
       "limits": "JPG, PNG or WebP, up to {mb} MB",
       "select": "Select cover",
       "replace": "Replace",

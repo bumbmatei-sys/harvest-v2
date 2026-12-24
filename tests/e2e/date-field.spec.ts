@@ -184,7 +184,7 @@ for (const [zone, dst, instants] of [
         expect(new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(body.startsAt))).toBe(dst);
         await page.goto(`/workspaces/${tenant}/events/${response.url().split("/").pop()}`);
         await expect(page.locator("main")).toContainText("Synthetic night watch");
-        const words = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" }).format(new Date(`${dst}T12:00:00Z`));
+        const words = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" }).format(new Date(`${dst}T12:00:00Z`));
         await expect(page.locator("main")).toContainText(words);
       });
     }

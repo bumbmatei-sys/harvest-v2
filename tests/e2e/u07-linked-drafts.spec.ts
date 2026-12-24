@@ -48,8 +48,8 @@ for (const width of [390, 1440]) {
     await page.waitForURL(/\/newsletter\/campaigns\//);
     const from = page.locator("[data-draft-origin]");
     await expect(from.getByText(/Youth night/).filter({ visible: true })).toBeVisible();
-    // The event's words are in the email itself (the preview is below 1024px in a sheet).
-    if (width > 1024) await expect(page.frameLocator('iframe[title="Email preview"]').first().locator("body")).toContainText("Bring a friend.");
+    // The event's words are in the email itself (its canvas is part of the page).
+    if (width > 1024) await expect(page.locator("[data-email-canvas]")).toContainText("Bring a friend.");
     await expect(from.getByText("Source changed")).toHaveCount(0);
     const draft = page.url();
     // The email editor saves itself shortly after it opens; leave only once that is done.
@@ -84,7 +84,7 @@ for (const width of [390, 1440]) {
     await drawer.getByRole("button", { name: "Done" }).click();
     await expect(from.getByText(/Youth night/).filter({ visible: true })).toBeVisible();
     await expect(from.getByRole("button", { name: "Source changed" })).toHaveCount(0);
-    if (width > 1024) await expect(page.frameLocator('iframe[title="Email preview"]').first().locator("body")).toContainText("Bring two friends.");
+    if (width > 1024) await expect(page.locator("[data-email-canvas]")).toContainText("Bring two friends.");
     expect((await page.request.put(url, { headers: { origin }, data: { version: 2, ...event, description: "Bring three friends." } })).ok()).toBe(true);
     await page.goto(`/workspaces/${tenant}/events/${id}`);
     await posts.click();

@@ -229,8 +229,10 @@ test("reading plans: find, save, start, read a day, settings and stop", async ({
   await expect.poll(() => saved).toBe(2);
   // Typed again while a save is running and left without a blur: the later time is the one kept.
   held = false;
+  const running = page.waitForRequest((request) => request.method() === "PATCH" && request.url().includes("/api/account/reading-plans/") && Boolean(request.postData()?.includes("07:30")));
   await page.getByLabel("Reminder time").fill("07:30");
   await page.getByLabel("Reminder time").blur();
+  await running;
   await page.getByLabel("Reminder time").fill("00:00");
   await expect.poll(() => saved).toBe(4);
   await expect.poll(() => database(async (admin) => (await admin.query("select to_char(reminder_at, 'HH24:MI') as at from personal_reading_plans where plan_id = $1", [planId])).rows[0]?.at)).toBe("00:00");

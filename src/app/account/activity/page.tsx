@@ -21,8 +21,8 @@ import { EmptyState } from "@/components/empty-state";
 import { ActivityList } from "@/components/home/activity-list";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { FreePhoneDock, FreePhoneHeader, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
-import { freePhoneHeaderClass } from "@/components/phone-nav/free-header-class";
+import { AccountPhoneHeader } from "@/components/account/account-phone-header";
+import { FreePhoneDock, type FreePhoneProps } from "@/components/phone-nav/free-phone-shell";
 import { unifiedNavEnabled } from "@/server/unified-nav";
 import { personalAppGates } from "@/components/phone-nav/personal-app-gates";
 import { phoneDockPadding } from "@/components/phone-nav/dock-padding";
@@ -65,13 +65,14 @@ export default async function PersonalActivityPage({ searchParams }: { searchPar
     const name = ministryName.get(row.key);
     return name ? t("followedNamed", { name }) : t("followedGone");
   };
-  return <DiscoverFrame signedIn tab="activity" titleAligned brand={brand} phoneHeader={<FreePhoneHeader {...phone} />}
-    headerClassName={freePhoneHeaderClass(phone.unified)}
-    mainClassName={`pt-6 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
+  const back = (await getTranslations("AccountScreens"))("back"), mark = feed.items.some((item) => item.unread);
+  return <DiscoverFrame signedIn tab="activity" titleAligned brand={brand} headerClassName="max-lg:hidden"
+    mainClassName={`pt-0 pb-10 lg:py-16 ${phoneDockPadding}`} after={<FreePhoneDock {...phone} />}>
     <div className="space-y-4" data-personal-activity="">
-      <div className="flex items-center justify-between gap-2">
+      <AccountPhoneHeader title={t("title")} backHref="/account/welcome" backLabel={back} action={mark ? <MarkActivityRead /> : undefined} />
+      <div className="flex items-center justify-between gap-2 max-lg:sr-only">
         <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1>
-        {feed.items.some((item) => item.unread) && <MarkActivityRead />}
+        {mark && <div className="max-lg:hidden"><MarkActivityRead /></div>}
       </div>
       <ChipRow label={t("filters")} labelHidden className="compact-chips mx-0 px-0" chips={personalActivityKinds.map((id) => ({
         id, label: t(id), active: kind === id, href: id === "all" ? "/account/activity" : `/account/activity?kind=${id}` }))} />

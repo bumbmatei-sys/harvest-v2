@@ -68,15 +68,14 @@ for (const zone of ["Europe/Bucharest", "America/Los_Angeles"]) test.describe(`r
       await page.locator('section [data-template="weekly-update"]').getByRole("button", { name: "Use Weekly update" }).click({ timeout: 5_000 });
       await expect(page).toHaveURL(/\/newsletter\/campaigns\/[0-9a-f-]{36}$/, { timeout: 10_000 });
     }).toPass({ timeout: 90_000 });
-    // The first save compiles its route on a cold server.
-    await expect(page.locator('[data-save-status="saved"]')).toBeVisible({ timeout: 60_000 });
-    await page.getByRole("navigation", { name: "Campaign steps" }).getByRole("button", { name: /^Send/ }).click();
-    await page.getByRole("radio", { name: "Pick a time" }).check();
-    const picker = page.locator('[data-schedule-picker="nl-at"]'), iso = later(6);
+    const when = page.locator('[data-editor-row="when"]'), picker = page.locator('[data-schedule-picker="nl-at"]'), iso = later(6);
+    // The row can be pressed before the page is live.
+    await expect(async () => { await when.click({ timeout: 5_000 }); await expect(picker).toBeVisible({ timeout: 5_000 }); }).toPass({ timeout: 60_000 });
     await (await dayButton(picker, iso)).click();
     await picker.getByLabel("Time", { exact: true }).fill("09:00");
-    await page.locator("[data-review-button]").click();
-    await expect(page.locator('[data-summary="when"]')).toContainText(new RegExp(`${inWords(iso, { month: "short" })}[a-z]* ${Number(iso.slice(8))}\\b`));
+    await page.keyboard.press("Escape");
+    await expect(picker).toHaveCount(0);
+    await expect(when).toContainText(new RegExp(`${inWords(iso, { month: "short" })}[a-z]* ${Number(iso.slice(8))}\\b`));
   });
 
   test("social: a post scheduled from the phone goes out on the day clicked", async ({ page }) => {

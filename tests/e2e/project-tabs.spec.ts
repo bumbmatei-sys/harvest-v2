@@ -225,7 +225,7 @@ test("project screen: summary, four tabs, light and dark at 390 and 1440, owner,
     await page.keyboard.press("Escape");
     expect((await page.request.put(`${capi}/tools`, { headers: { origin }, data: { modules: [] } })).status()).toBe(200);
     await page.goto(url);
-    await expect(page.getByRole("tablist", { name: "Project sections" }).getByRole("tab")).toHaveText([...tabNames]);
+    await expect(page.getByRole("tablist", { name: "Project sections" }).getByRole("tab")).toHaveText([...tabNames, "Report"]);
     // An empty Local Outreach project has no Budget tab until it is added under Tools.
     const fresh = await post(page, drafts, { type: "local_outreach" }, { "Idempotency-Key": randomUUID() });
     const second = await fresh.json();
