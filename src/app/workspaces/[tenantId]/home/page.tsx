@@ -36,6 +36,7 @@ import { HomeRecent, type RecentRow } from "@/components/home/home-recent";
 import { listRecentItems } from "@/server/recent-items";
 import { firstSteps } from "@/server/first-steps";
 import { FirstStepsCard } from "@/components/home/first-steps-card";
+import { goalIds } from "@/lib/first-run";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
 import type { TrendPoint } from "@/components/crm/reports/report-trend-card";
 import { listHomePins } from "@/server/home-pins";
@@ -76,8 +77,9 @@ export default async function MinistryHomePage({ params, searchParams }: { param
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
   const denied = (error: unknown) => { if (error instanceof AccessError) return null; throw error; };
   const gettingStarted = await firstSteps(getDb(), session.user.id, tenantId).catch(() => null);
-  const words = await getTranslations("FirstSteps");
+  const words = await getTranslations("FirstSteps"), goalWords = await getTranslations("Onboarding");
   const firstCard = gettingStarted ? <FirstStepsCard seed={tenantId} variant="sea" saveUrl={`/api/workspaces/${tenantId}/first-steps`} doneTitle={words("ministry")}
+    goals={{ title: words("changeGoal"), current: gettingStarted.goal, options: goalIds.map((id) => ({ id, label: goalWords(`goal.goals.${id}`) })) }}
     steps={gettingStarted.steps.map((step) => ({ ...step, title: words(`steps.${step.id}.title`), hint: words(`steps.${step.id}.hint`) }))} /> : null;
   const [home, recentItems, dash, workspace, savedLayout, body, pins] = await Promise.all([ministryHomeOverview(getDb(), session.user.id, tenantId).catch(denied),
     listRecentItems(getDb(), session.user.id, tenantId).catch(denied), workspaceHome(getDb(), session.user.id, tenantId, new Date(), homePageParts).catch(denied),

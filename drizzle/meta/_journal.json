@@ -2080,6 +2080,13 @@
       "when": 1798064300000,
       "tag": "0350_personal_first_steps",
       "breakpoints": true
+    },
+    {
+      "idx": 351,
+      "version": "7",
+      "when": 1798132772382,
+      "tag": "0351_first_steps_goal",
+      "breakpoints": true
     }
   ]
 }

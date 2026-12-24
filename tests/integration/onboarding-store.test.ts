@@ -4,7 +4,7 @@ import { testDatabase } from "../database";
 import { withTenant, withUser } from "../../src/server/tenancy";
 import { createWorkspace } from "../../src/server/workspaces";
 import { clearResume, getResume, saveResume } from "../../src/server/onboarding-resume";
-import { firstSteps, firstStepsHidden, setFirstStepsHidden } from "../../src/server/first-steps";
+import { firstSteps, firstStepsHidden, changeFirstSteps } from "../../src/server/first-steps";
 import { getPlanWish, setPlanWish } from "../../src/server/plan-wishes";
 import { saveOnboarding, skipOnboarding } from "../../src/server/account-profile";
 import { personalFirstSteps, personalFirstStepsHidden, setPersonalFirstStepsHidden } from "../../src/server/personal-first-steps";
@@ -85,17 +85,25 @@ it("shows first steps to the ministry's owner and admins only, and hides them fo
   for (const user of ["cat", "dan"]) {
     expect(await firstSteps(f.db, user, tenant)).toBeNull();
     expect(await rows(user, "ministry_first_steps")).toBe(0);
-    await expect(setFirstStepsHidden(f.db, user, tenant, { hidden: true })).rejects.toMatchObject({ status: 403 });
+    await expect(changeFirstSteps(f.db, user, tenant, { hidden: true })).rejects.toMatchObject({ status: 403 });
+    await expect(changeFirstSteps(f.db, user, tenant, { goal: "events" })).rejects.toMatchObject({ status: 403 });
   }
   await expect(firstSteps(f.db, "eve", tenant)).rejects.toThrow();
   // The wish is the owner's.
   expect(await rows("ana", "plan_wishes")).toBe(1);
   expect(await rows("ben", "plan_wishes")).toBe(0);
-  await setFirstStepsHidden(f.db, "ben", tenant, { hidden: true });
+  // Either may change the goal; the list follows it. Only the known goals are accepted, one change at a time.
+  const before = (await firstSteps(f.db, "ana", tenant))!.goal!;
+  await changeFirstSteps(f.db, "ben", tenant, { goal: "events" });
+  expect((await firstSteps(f.db, "ana", tenant))?.steps.map((step) => step.id)).toEqual(["event", "people", "share", "team"]);
+  await expect(changeFirstSteps(f.db, "ana", tenant, { goal: "other" })).rejects.toThrow();
+  await expect(changeFirstSteps(f.db, "ana", tenant, { goal: "events", hidden: true })).rejects.toThrow();
+  await changeFirstSteps(f.db, "ana", tenant, { goal: before });
+  await changeFirstSteps(f.db, "ben", tenant, { hidden: true });
   expect(await firstSteps(f.db, "ana", tenant)).toBeNull();
   expect(await firstStepsHidden(f.db, "ana", tenant)).toBe(true);
   await expect(firstStepsHidden(f.db, "cat", tenant)).rejects.toMatchObject({ status: 403 });
-  await setFirstStepsHidden(f.db, "ana", tenant, { hidden: false });
+  await changeFirstSteps(f.db, "ana", tenant, { hidden: false });
   expect(await firstSteps(f.db, "ana", tenant)).not.toBeNull();
 });
 

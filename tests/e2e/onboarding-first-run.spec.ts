@@ -460,6 +460,12 @@ test("answers left halfway are finished on another device; the new ministry show
     await expect(steps).toBeVisible();
     await expect(steps.locator("[data-first-step]").first()).toBeVisible();
     await shot(second.page, "first-steps");
+    // Another goal, another list, from the same menu.
+    await steps.getByRole("button", { name: "More" }).click();
+    await expect(second.page.getByRole("menuitemradio", { name: "Manage giving" })).toHaveAttribute("aria-checked", "true");
+    await second.page.screenshot({ path: `${shots}/first-steps-menu.png` });
+    await second.page.getByRole("menuitemradio", { name: "Organize church events" }).click();
+    await expect(steps.locator('[data-first-step="event"]')).toBeVisible();
     await steps.getByRole("button", { name: "More" }).click();
     const hidden = second.page.waitForResponse((response) => response.url().endsWith("/first-steps") && response.request().method() === "PUT");
     await second.page.getByRole("menuitem", { name: "Hide First steps" }).click();

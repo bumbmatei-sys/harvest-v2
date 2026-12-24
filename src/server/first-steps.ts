@@ -3,11 +3,12 @@ import { z } from "zod";
 import type { Database } from "../db/client";
 import { ministryFirstSteps, workspaces } from "../db/schema";
 import { firstStepIds, stepPaths, type StepId } from "../lib/first-steps";
+import { goalIds, type GoalId } from "../lib/first-run";
 import { AccessError } from "./permissions";
 import { message } from "../i18n/messages";
 import { withTenant } from "./tenancy";
 
-export type FirstSteps = { steps: { id: StepId; done: boolean; href: string }[] };
+export type FirstSteps = { goal: GoalId | null; steps: { id: StepId; done: boolean; href: string }[] };
 
 const uuid = z.uuid();
 const manages = (role: string) => role === "owner" || role === "admin";
@@ -40,17 +41,19 @@ export function firstSteps(db: Database, userId: string, workspace: string): Pro
       ${exists("catalog_items", " and kind = 'course'")} as "course",
       ${exists("newsletter_campaigns")} as "partners"`)).rows;
     const steps = firstStepIds(row.goal, row.audience).map((id) => ({ id, done: Boolean(done?.[id]), href: `/workspaces/${tenantId}/${stepPaths[id]}` }));
-    return steps.every((step) => step.done) ? null : { steps };
+    return steps.every((step) => step.done) ? null : { goal: row.goal, steps };
   });
 }
 
-/** Hidden for the ministry as a whole; Settings brings it back. */
-export async function setFirstStepsHidden(db: Database, userId: string, workspace: string, raw: unknown) {
-  const { hidden } = z.strictObject({ hidden: z.boolean() }).parse(raw);
+const change = z.union([z.strictObject({ hidden: z.boolean() }), z.strictObject({ goal: z.enum(goalIds) })]);
+
+/** Hiding or changing the goal, for the ministry as a whole; Settings brings a hidden card back. */
+export async function changeFirstSteps(db: Database, userId: string, workspace: string, raw: unknown) {
+  const next = change.parse(raw);
   return withTenant(db, userId, uuid.parse(workspace), "workspace:read", async (tx, tenantId, role) => {
     if (!manages(role)) throw new AccessError(403, message("Errors.thisViewIsNotAvailable"));
-    await tx.update(ministryFirstSteps).set({ hiddenAt: hidden ? new Date() : null }).where(eq(ministryFirstSteps.tenantId, tenantId));
-    return { hidden };
+    await tx.update(ministryFirstSteps).set("goal" in next ? { goal: next.goal } : { hiddenAt: next.hidden ? new Date() : null }).where(eq(ministryFirstSteps.tenantId, tenantId));
+    return next;
   });
 }
 

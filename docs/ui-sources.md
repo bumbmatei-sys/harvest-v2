@@ -2177,3 +2177,5 @@ Pricing screens (founder approval of 24 Dec 2026, `docs/design/reference/pricing
 The Month / Year switch of the pricing screens is drawn as one joined pill in the founder's approved drawing of 24 December 2026: the one named exception to the 22 December rule against joined option rows (`src/components/plan/plan-price.tsx`, listed in `tests/unit/option-rows.test.ts`).
 
 The personal first day (`/account/welcome`) reuses `FirstStepsCard` with the shared `CalmCover` (dusk); "Show First steps" is `src/components/home/show-first-steps.tsx` in the ministry and account settings. No kit code.
+
+The ministry card's menu also holds "Change goal": the installed `DropdownMenu` radio items, with the first-run goal names (U09-05).
