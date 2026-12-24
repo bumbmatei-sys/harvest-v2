@@ -12307,7 +12307,10 @@
       "retry": "Try again",
       "mine": "Shown as author",
       "stop": "Stop",
-      "stopNamed": "Stop showing me in {ministry}"
+      "stopNamed": "Stop showing me in {ministry}",
+      "onCatalog": "Courses and products",
+      "onArticles": "Articles",
+      "stopArticles": "Stop showing me on {ministry}'s articles"
     }
   },
   "Ads": {
@@ -15347,7 +15350,8 @@
       "share": "Share",
       "linkCopied": "Link copied",
       "copyFailed": "Could not copy the link.",
-      "give": "Give"
+      "give": "Give",
+      "writerMinutes": "{writer}, {minutes}"
     },
     "planner": {
       "article": "Article",
@@ -15410,12 +15414,14 @@
       "finish": "Finish connecting",
       "connected": "{blog} connected",
       "notYet": "{blog} has not confirmed the sign-in yet.",
-      "cannotKeep": "This browser blocks storage, so the sign-in cannot be finished here."
+      "cannotKeep": "This browser blocks storage, so the sign-in cannot be finished here.",
+      "startAgain": "Start again"
     },
     "phoneMore": "More actions",
     "phoneCount": "{count, plural, one {# article} other {# articles}}",
     "phoneSearch": "Search website…",
-    "addressUnavailable": "The address could not be made from the title. Try again."
+    "addressUnavailable": "The address could not be made from the title. Try again.",
+    "byline": "Show my name on my articles"
   },
   "MyNotes": {
     "searchPlaceholder": "Search notes…",

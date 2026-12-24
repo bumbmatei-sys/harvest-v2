@@ -59,11 +59,11 @@ export function ExternalBlogSection({ tenantId, post, timeZone, ensureSaved, bus
               onClick={() => void connect.readBlogs(connection.connectionId).then(load)}>{t("again")}<span className="sr-only"> {platformLabels[connection.platform]}</span></Button>
           </ConnectRow>)}
           {platforms.map((platform) => <ConnectRow key={platform} platform={platform} note={t("notConnected")}>
-            {connect.pending === platform
-              ? <Button type="button" variant="outline" className="min-h-11" disabled={busy || connect.working} onClick={() => void connect.finish()}>
-                {t("finish")}<span className="sr-only"> {platformLabels[platform]}</span></Button>
-              : <Button type="button" variant="outline" className="min-h-11" disabled={busy || connect.working} onClick={() => void start(platform)}>
-                {t("connectOne")}<span className="sr-only"> {platformLabels[platform]}</span></Button>}
+            {/* A refused or closed sign-in never confirms: starting over is always there too. */}
+            {connect.pending === platform && <Button type="button" variant="link" className="min-h-11" disabled={busy || connect.working} onClick={() => void connect.finish()}>
+              {t("finish")}<span className="sr-only"> {platformLabels[platform]}</span></Button>}
+            <Button type="button" variant="link" className="min-h-11" disabled={busy || connect.working} onClick={() => void start(platform)}>
+              {t(connect.pending === platform ? "startAgain" : "connectOne")}<span className="sr-only"> {platformLabels[platform]}</span></Button>
           </ConnectRow>)}</ul>}
     </div>
   </FormSection>;
@@ -72,7 +72,7 @@ export function ExternalBlogSection({ tenantId, post, timeZone, ensureSaved, bus
 /** A blog that is not ready to take a copy: its logo, its name, one line about why and the one thing to do. */
 function ConnectRow({ platform, note, children }: { platform: keyof typeof platformLabels; note: string; children: React.ReactNode }) {
   return <li className="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border bg-card p-3" data-blog-connect={platform}>
-    <PlatformLogo platform={platform} className="size-4 shrink-0" />
+    <span className="flex size-10 shrink-0 items-center justify-center rounded-xl border bg-card shadow-soft"><PlatformLogo colored platform={platform} className="size-6" /></span>
     <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{platformLabels[platform]}</span>
       <span className="block text-xs text-muted-foreground">{note}</span></span>
     {children}

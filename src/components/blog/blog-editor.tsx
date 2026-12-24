@@ -29,6 +29,7 @@ import { StickySaveBar } from "@/components/sticky-save-bar";
 import { WizardLayout } from "@/components/wizard-layout";
 import { BlogArticleCard } from "@/components/blog/blog-card";
 import { ExternalBlogSection } from "@/components/blog/external-blog-section";
+import { ArticleByline } from "@/components/blog/article-byline";
 import { blogImageNode } from "@/components/blog/blog-image-node";
 import { SearchPreview } from "@/components/blog/search-preview";
 import { useFileUrl } from "@/components/blog/use-file-url";
@@ -200,9 +201,11 @@ export function BlogEditor({ tenantId, initial, origin }: { tenantId: string; in
         </FormSection>
         <LinkedRecords tenantId={tenantId} record={{ kind: "article", id: initial.post.id }} />
       </>}
-      {step === "publish" && <FormSection title={<span className="text-base font-semibold">{t("steps.publish")}</span>}>
+      {/* The step already says "Publish" above; the heading is for screen readers. */}
+      {step === "publish" && <FormSection title={<span className="sr-only">{t("steps.publish")}</span>}>
         <Label htmlFor="blog-harvest-page" className="flex min-h-11 w-fit items-center gap-3 font-normal" data-blog-harvest-page>
           <Switch id="blog-harvest-page" checked={fields.harvestPage} onCheckedChange={(on) => set({ harvestPage: on })} />{t("harvestPage")}</Label>
+        <ArticleByline tenantId={tenantId} postId={post.id} />
         <div className="flex flex-wrap items-center gap-2 text-sm" data-blog-state>{status}
           {post.status === "scheduled" && post.publishAt && <span>{t("scheduleFor", { date: formatScheduled(post.publishAt, settings.timeZone) })}</span>}
           {post.status === "published" && post.publishedAt && <span>{t("publishedOn", { date: formatScheduled(post.publishedAt, settings.timeZone) })}</span>}</div>

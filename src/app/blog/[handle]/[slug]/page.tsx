@@ -2,12 +2,14 @@ import "@/components/docs/docs-prose.css";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getFormatter, getTranslations } from "next-intl/server";
-import { ArrowLeft } from "lucide-react";
+import { getTranslations } from "next-intl/server";
+import { ChevronLeft } from "lucide-react";
 import { getDb } from "@/db/client";
 import { PublicFrame } from "@/components/connect/public-frame";
 import { RichTextView } from "@/components/rich-text/rich-text-view";
-import { BlogCards } from "@/components/blog/blog-public";
+import { CalmCover } from "@/components/cards/calm-cover";
+import { FollowSystemTheme } from "@/components/theme-controls";
+import { Item, ItemContent, ItemDescription, ItemTitle } from "@/components/ui/item";
 import { ArticleShare } from "@/components/blog/article-share";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -39,41 +41,63 @@ export default async function BlogArticlePage({ params }: Props) {
   if ((await blogPageCharge()).limited) return <PublicFrame personal notice={false}><p role="status" className="text-sm text-muted-foreground">{t("busy")}</p></PublicFrame>;
   const { handle, slug } = await params, view = await publicBlogPost(getDb(), handle, slug);
   if (!view) notFound();
-  const format = await getFormatter(), blog = view.blog, date = format.dateTime(new Date(view.publishedAt), { dateStyle: "long" });
-  return <PublicFrame personal notice={false}>
-    <article className="space-y-8" data-blog-article>
-      <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
-        <Link href={blogPath(blog.handle)} className="inline-flex min-h-11 min-w-0 items-center gap-2 text-sm font-medium underline-offset-4 hover:underline">
-          <ArrowLeft className="size-4 shrink-0" aria-hidden="true" /><span className="truncate">{t("backToBlog", { blog: blog.title })}</span></Link>
-        <ArticleShare title={view.title} />
-      </div>
-      {/* eslint-disable-next-line @next/next/no-img-element -- a short signed redirect from the server, not optimisable */}
-      {view.coverId && <img src={blogImagePath(blog.handle, view.coverId)} alt="" className="mx-auto aspect-[16/9] w-full max-w-5xl rounded-2xl object-cover sm:aspect-[21/9]" />}
-      <div className="mx-auto max-w-[700px] space-y-8">
-        <header className="space-y-4">
-          <h1 className="text-balance text-4xl font-semibold tracking-tight sm:text-5xl">{view.title}</h1>
-          {view.excerpt && <p className="text-pretty text-lg text-muted-foreground">{view.excerpt}</p>}
-          <div className="flex items-center gap-3" data-blog-byline>
-            {view.writer && <Avatar className="size-11"><AvatarFallback>{initials(view.writer.name)}</AvatarFallback></Avatar>}
-            <div className="min-w-0 text-sm">
-              {view.writer && <p className="flex flex-wrap items-baseline gap-x-2"><span className="font-medium">{view.writer.name}</span>{view.writer.line && <span className="text-muted-foreground">{view.writer.line}</span>}</p>}
-              <p className="flex flex-wrap gap-x-3 text-muted-foreground"><time dateTime={view.publishedAt}>{t("published", { date })}</time>
-                {view.readingMinutes > 0 && <span>{t("minutes", { count: view.readingMinutes })}</span>}</p>
-            </div>
+  const blog = view.blog, minutes = view.readingMinutes > 0 ? t("minutes", { count: view.readingMinutes }) : null;
+  const skip = (await getTranslations("Connect"))("skipToContent");
+  // What visitors read: no Harvest bar. On a phone the cover runs to the edges with the two round buttons on it and the article sits on it as a sheet.
+  return <div className="min-h-dvh bg-background pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)]">
+    <a href="#main-content" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-md focus:bg-card focus:p-3">{skip}</a>
+    <main id="main-content" tabIndex={-1} className="pb-16 outline-none">
+      <article data-blog-article>
+        <div className="relative lg:mx-auto lg:max-w-5xl lg:px-6 lg:pt-6">
+          <div className="absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-3 px-4 pt-[calc(1rem+env(safe-area-inset-top))] lg:static lg:mb-6 lg:px-0 lg:pt-0">
+            <Link href={blogPath(blog.handle)} className="inline-flex size-11 items-center justify-center rounded-full bg-secondary text-secondary-foreground shadow-soft outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:size-auto lg:min-h-11 lg:min-w-0 lg:rounded-md lg:bg-transparent lg:text-base lg:font-semibold lg:text-foreground lg:shadow-none">
+              <ChevronLeft className="size-5 shrink-0 lg:hidden" aria-hidden="true" /><span className="sr-only lg:hidden">{t("backToBlog", { blog: blog.title })}</span><span className="hidden truncate lg:inline">{blog.title}</span></Link>
+            <ArticleShare title={view.title} />
           </div>
-        </header>
-        <RichTextView format="doc" doc={view.body} className="text-lg md:text-xl" imageSrc={(id) => blogImagePath(blog.handle, id)} />
-        {view.closing && <Card data-blog-closing>
-          <CardHeader><CardTitle><h2 className="text-xl">{view.closing.title}</h2></CardTitle>
-            {view.closing.description && <CardDescription className="line-clamp-3 text-base">{view.closing.description}</CardDescription>}</CardHeader>
-          <CardFooter><Button asChild className="min-h-11 w-full sm:w-auto"><Link href={`/give/${view.closing.slug}`}>{t("give")}</Link></Button></CardFooter>
-        </Card>}
-      </div>
-    </article>
-    {view.more.length > 0 && <section aria-labelledby="blog-more" className="mx-auto mt-16 max-w-5xl space-y-6 border-t pt-10" data-blog-more>
-      <div className="flex flex-wrap items-center justify-between gap-3"><h2 id="blog-more" className="text-2xl font-semibold tracking-tight">{t("moreArticles")}</h2>
-        <Link href={blogPath(blog.handle)} className="inline-flex min-h-11 items-center text-sm font-medium underline-offset-4 hover:underline">{t("allArticles")}</Link></div>
-      <BlogCards handle={blog.handle} cards={view.more} headingLevel={3} />
-    </section>}
-  </PublicFrame>;
+          <div className="h-72 w-full overflow-hidden lg:aspect-[21/9] lg:h-auto lg:rounded-2xl" data-blog-cover>
+            {view.coverId
+              // eslint-disable-next-line @next/next/no-img-element -- a short signed redirect from the server, not optimisable
+              ? <img src={blogImagePath(blog.handle, view.coverId)} alt="" className="size-full object-cover" />
+              : <CalmCover seed={view.slug} />}
+          </div>
+        </div>
+        <div className="relative -mt-8 rounded-t-3xl bg-background px-4 pt-6 lg:mt-8 lg:rounded-none lg:px-6 lg:pt-0">
+          <div className="mx-auto max-w-[700px] space-y-6">
+            <header className="space-y-4">
+              <h1 className="text-balance text-3xl font-semibold tracking-tight sm:text-5xl">{view.title}</h1>
+              {view.summary && <p className="text-pretty text-lg text-muted-foreground">{view.summary}</p>}
+              {(view.writer || minutes) && <div className="flex min-w-0 items-center gap-3 text-sm" data-blog-byline>
+                {view.writer && <><Avatar aria-hidden="true" className="size-9"><AvatarFallback className="bg-primary text-xs font-semibold text-primary-foreground">{initials(view.writer)}</AvatarFallback></Avatar>
+                  <span className="min-w-0 truncate font-semibold">{view.writer}</span></>}
+                {minutes && <span className="shrink-0 text-muted-foreground">{minutes}</span>}
+              </div>}
+            </header>
+            <RichTextView format="doc" doc={view.body} className="min-h-0! text-lg md:text-xl" imageSrc={(id) => blogImagePath(blog.handle, id)} />
+            {view.closing && <Card data-blog-closing>
+              <CardHeader><CardTitle><h2 className="text-xl">{view.closing.title}</h2></CardTitle>
+                {view.closing.description && <CardDescription className="line-clamp-3 text-base">{view.closing.description}</CardDescription>}</CardHeader>
+              <CardFooter><Button asChild className="h-12 w-full rounded-full text-base"><Link href={`/give/${view.closing.slug}`}>{t("give")}</Link></Button></CardFooter>
+            </Card>}
+          </div>
+        </div>
+      </article>
+      {view.more.length > 0 && <section aria-labelledby="blog-more" className="mx-auto mt-10 max-w-[732px] space-y-3 px-4" data-blog-more>
+        <h2 id="blog-more" className="text-lg font-semibold tracking-tight">{t("moreArticles")}</h2>
+        <ul className="m-0 list-none space-y-3 p-0">{view.more.map((other) => <li key={other.slug}>
+          <Item asChild variant="outline" className="flex-nowrap rounded-2xl bg-card p-3 shadow-soft">
+            <Link href={blogPath(blog.handle, other.slug)}>
+              <span className="size-18 shrink-0 overflow-hidden rounded-xl">{other.coverId
+                // eslint-disable-next-line @next/next/no-img-element -- a short signed redirect from the server, not optimisable
+                ? <img src={blogImagePath(blog.handle, other.coverId)} alt="" className="size-full object-cover" />
+                : <CalmCover seed={other.slug} />}</span>
+              <ItemContent className="min-w-0"><ItemTitle className="line-clamp-2 text-base"><h3>{other.title}</h3></ItemTitle>
+                <ItemDescription>{other.writer && other.readingMinutes > 0 ? t("writerMinutes", { writer: other.writer, minutes: t("minutes", { count: other.readingMinutes }) })
+                  : other.writer ?? (other.readingMinutes > 0 ? t("minutes", { count: other.readingMinutes }) : "")}</ItemDescription></ItemContent>
+            </Link>
+          </Item>
+        </li>)}</ul>
+      </section>}
+    </main>
+    <FollowSystemTheme />
+  </div>;
 }

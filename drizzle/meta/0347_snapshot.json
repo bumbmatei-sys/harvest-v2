@@ -58456,6 +58456,13 @@
           "notNull": true,
           "default": false
         },
+        "articles": {
+          "name": "articles",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "line": {
           "name": "line",
           "type": "text",

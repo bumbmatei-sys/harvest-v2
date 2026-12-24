@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 import { sql } from "drizzle-orm";
+import { articleByline, listMyAuthorChoices, stopShowingMe } from "../../src/server/authors";
 import { changeBlogPostState, createBlogPost, publicBlogPost, saveBlogPost } from "../../src/server/blog";
 import { changeCampaignLink } from "../../src/server/campaign-links";
 import { createFundraising, getFundraising, updateFundraising } from "../../src/server/fundraising";
@@ -26,12 +27,27 @@ beforeAll(async () => {
 }, 240_000);
 afterAll(async () => { vi.unstubAllEnvs(); await f?.close(); });
 
-it("names the writer only while they agreed to be shown", async () => {
-  expect(await read()).toMatchObject({ writer: null, closing: null });
-  await f.admin.query("insert into workspace_authors (tenant_id, user_id, shown, line) values ($1, $2, false, 'Pastor')", [p.tenant, p.owner]);
+it("names the writer only after their own yes for articles, which the courses yes does not give or take", async () => {
+  expect(await read()).toMatchObject({ writer: null, closing: null, summary: null });
+  // A yes for courses and products says nothing about articles.
+  await f.admin.query("insert into workspace_authors (tenant_id, user_id, shown, line) values ($1, $2, true, 'Pastor')", [p.tenant, p.owner]);
   expect((await read())?.writer).toBeNull();
-  await f.admin.query("update workspace_authors set shown = true where tenant_id = $1", [p.tenant]);
-  expect((await read())?.writer).toEqual({ name: expect.any(String), line: "Pastor" });
+  const post = (await f.admin.query("select id from blog_posts where tenant_id = $1", [p.tenant])).rows[0].id as string;
+  expect(await articleByline(f.db, p.owner, p.tenant, post)).toEqual({ mine: true, shown: false });
+  // Only the writer says yes for themself.
+  expect(await articleByline(f.db, p.admin, p.tenant, post)).toEqual({ mine: false, shown: false });
+  await expect(articleByline(f.db, p.admin, p.tenant, post, { shown: true })).rejects.toMatchObject({ status: 404 });
+  expect(await articleByline(f.db, p.owner, p.tenant, post, { shown: true })).toEqual({ mine: true, shown: true });
+  expect((await read())?.writer).toBe("blog-owner");
+  // Taking back the courses yes leaves the articles one, and the other way round.
+  expect(await listMyAuthorChoices(f.db, p.owner)).toEqual([expect.objectContaining({ kind: "articles" }), expect.objectContaining({ kind: "catalog" })]);
+  expect(await stopShowingMe(f.db, p.owner, { tenantId: p.tenant, kind: "catalog" })).toEqual([expect.objectContaining({ kind: "articles" })]);
+  expect((await read())?.writer).toBe("blog-owner");
+  expect(await stopShowingMe(f.db, p.owner, { tenantId: p.tenant, kind: "articles" })).toEqual([]);
+  expect((await read())?.writer).toBeNull();
+  // A yes for articles alone does not offer the person on courses and products.
+  await articleByline(f.db, p.owner, p.tenant, post, { shown: true });
+  expect((await f.admin.query("select shown, articles from workspace_authors where tenant_id = $1", [p.tenant])).rows).toEqual([{ shown: false, articles: true }]);
 });
 
 it("ends with the public fundraiser of a linked project, and with nothing once it is not public", async () => {
