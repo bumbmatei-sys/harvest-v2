@@ -9,7 +9,8 @@ const at = (hour: string) => `${day}T${hour}:00.000Z`;
 
 async function expectLeadTitle(chip: Locator, title: string) {
   await expect(chip.locator("..").getByTestId("overlap-more")).toBeVisible();
-  const text = chip.locator("span").filter({ hasText: new RegExp(`^${title}$`) });
+  // The title line itself: a card also names its kind for screen readers, which can be the same word.
+  const text = chip.locator("span.truncate, span.line-clamp-2").filter({ hasText: new RegExp(`^${title}$`) });
   await expect(text).toBeInViewport();
   // A screen-reader-only span can still satisfy Playwright's visibility check.
   expect((await text.boundingBox())?.width).toBeGreaterThanOrEqual(20);
@@ -70,7 +71,7 @@ test("overlapping calendar titles in Planner and Events at desktop and phone wid
       const titles = [["post-lead", "Post"], ["article:article-lead", "Article"], ["blogcopy:copy-lead", "Copy"]];
       if (width === 390) {
         const agenda = page.getByTestId("day-agenda");
-        for (const [, title] of titles) await expect(agenda.locator("p").filter({ hasText: new RegExp(`^${title}$`) })).toBeVisible();
+        for (const [, title] of titles) await expect(agenda.getByTestId("planner-card").locator("span.line-clamp-3").filter({ hasText: new RegExp(`^${title}$`) })).toBeVisible();
       } else {
         for (const [id, title] of titles) {
           await chip(id).scrollIntoViewIfNeeded();

@@ -224,8 +224,12 @@ test("from an empty ministry a form is added without leaving the builder, publis
   await open.goto(`/@${handle}`);
   const link = open.locator('[data-bio-block] a[href^="/f/contact-"]');
   await expect(link).toContainText("Contact");
-  // The hosted forms server has the form. It has no visitor screen of its own yet (the address answers with the form's data), so that is what is checked.
-  const served = await visitor.request.get((await link.getAttribute("href"))!);
+  // The address opens the visitor's screen with the form on it, ready to send; the forms server answers with the same form.
+  const formHref = (await link.getAttribute("href"))!;
+  await open.goto(formHref);
+  await expect(open.locator("[data-hosted-form]").getByRole("heading", { name: "Contact" })).toBeVisible();
+  await expect(open.locator("[data-hosted-form] button[type=submit]")).toBeVisible();
+  const served = await visitor.request.get(formHref.replace("/f/", "/api/f/"));
   expect(served.status()).toBe(200);
   expect((await served.json()).title).toBe("Contact");
   // The sign-up form is on the page itself.

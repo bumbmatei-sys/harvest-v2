@@ -171,7 +171,10 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
       <span className="sr-only">{joinParts([item.platform ? platformLabels[item.platform] : "", status(item.status), formatClock(item.at, zone, locale)], ", ")}</span></>; };
   const weekChip = (event: CalendarEvent, isOverlapLead: boolean) => { const entry = entries.find((one) => one.id === event.id || (one.kind === "post" && one.items.some((item) => item.id === event.id)));
     if (!entry) return null;
-    const names = joinParts([entry.kind === "article" ? t2("article") : "", entry.platforms.map((value) => platformLabels[value as keyof typeof platformLabels] ?? value).join(", "), entry.approval ? t("waiting") : entry.kind === "copy" ? copyText(`status.${entry.copy.status}`) : status(entry.status), event.title], ", ");
+    // A blog copy is named as a copy, so it is never read as a post on a network; an article names the copies that go with it.
+    const names = entry.kind === "copy" ? copyLabel(entry.copy) : joinParts([entry.kind === "article" ? t2("article") : "",
+      entry.kind === "article" ? entry.together.map((copy) => joinParts([copyText("planner", { platform: platformLabels[copy.platform] }), copyText(`status.${copy.status}`)], ", ")).join(", ") : entry.platforms.map((value) => platformLabels[value as keyof typeof platformLabels] ?? value).join(", "),
+      entry.approval ? t("waiting") : status(entry.status), event.title], ", ");
     return <><span aria-hidden="true" className="flex items-center gap-1 text-xs text-muted-foreground"><EntryMarks entry={entry} /><span className="truncate @max-[5rem]:sr-only">{formatClock(entry.at, zone, locale)}</span>
         <EntryPicture tenantId={tenantId} fileId={entry.mediaFileId} className="ms-auto size-6 shrink-0 rounded-[6px] object-cover @max-[7rem]:hidden" /></span>
       <span aria-hidden="true" className={weekChipTitle(isOverlapLead)}>{event.title}</span>
@@ -337,7 +340,7 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
       {agendaItems.length + blogDay(agendaDay).length === 0 ? <p className="text-sm text-muted-foreground">{t("emptyDay")}</p> : <ul className="m-0 list-none space-y-2 p-0">{dayRows(agendaItems, agendaDay)}</ul>}</section>
   </div>;
   const overlapRow = (event: CalendarEvent) => { const copy = copyById.get(event.id); if (copy) return <><PlatformLogo colored platform={copy.platform} className="size-3.5 shrink-0" /><span className="min-w-0 flex-1 truncate"><span className="text-muted-foreground">{formatClock(copy.at, zone, locale)} </span>{copy.title}</span><span className="sr-only">{copyLabel(copy)}</span></>;
-    const article = articleById.get(event.id); if (article) return <><Newspaper className="size-3.5 shrink-0" aria-hidden="true" /><span className="min-w-0 flex-1 truncate"><span className="text-muted-foreground">{formatClock(article.at, zone, locale)} </span>{article.title}</span><span className="sr-only">{joinParts([t2("article"), blogStatus(article.status)], ", ")}</span></>;
+    const article = articleById.get(event.id); if (article) return <><Newspaper className="size-3.5 shrink-0" aria-hidden="true" /><span className="min-w-0 flex-1 truncate"><span className="text-muted-foreground">{formatClock(article.at, zone, locale)} </span>{article.title}</span><span className="sr-only">{joinParts([t2("article"), blogStatus(article.status)], ", ")}</span>{entries.flatMap((entry) => entry.id === event.id && entry.kind === "article" ? entry.together : []).map((copy) => <span key={copy.id} className="sr-only">{copyLabel(copy)}</span>)}</>;
     const item = byId.get(event.id); if (!item) return null;
     return <>{logo(item)}<span className="min-w-0 flex-1 truncate"><span className="text-muted-foreground">{formatClock(item.at, zone, locale)} </span>{event.title}</span><span className="sr-only">{joinParts([item.platform ? platformLabels[item.platform] : "", status(item.status)], ", ")}</span></>; };
   const title = mode === "week" ? new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(weekStart) : new Intl.DateTimeFormat(locale, { month: "long", year: "numeric" }).format(month);
