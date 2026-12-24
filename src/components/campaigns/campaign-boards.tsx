@@ -123,7 +123,7 @@ export function CampaignBoards({ tenantId, campaignId, initial, today }: { tenan
     <p aria-live="polite" className="sr-only">{announcement}</p>
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     <div className="flex flex-wrap items-end gap-3">
-      <Field className="min-w-0 flex-1 gap-2 sm:max-w-sm"><FieldLabel htmlFor="campaign-board">{t("board")}</FieldLabel>
+      <Field className="min-w-0 basis-full gap-2 sm:max-w-sm sm:flex-1 sm:basis-0"><FieldLabel htmlFor="campaign-board">{t("board")}</FieldLabel>
         <NativeSelect id="campaign-board" value={board} onChange={(event) => setBoard(event.target.value as BoardKey)} className="min-h-11 w-full lg:min-h-9">
           {view.boards.map((entry) => <NativeSelectOption key={entry.key} value={entry.key}>{t("boardOption", { name: boardName(entry.key), count: entry.tasks.length })}</NativeSelectOption>)}
         </NativeSelect></Field>

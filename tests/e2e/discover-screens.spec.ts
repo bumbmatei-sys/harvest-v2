@@ -96,6 +96,10 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   await expect(views.getByRole("link", { name: "Your listings" })).toHaveAttribute("aria-current", "page");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole("link", { name: "Browse Discover" })).toHaveAttribute("href", "/discover");
+  // Phones: rows with the name and where it stands, under the header "Your listings"; no table of boxed cards.
+  await expect(page.locator("[data-phone-destination]")).toHaveText("Your listings");
+  await expect(page.locator("[data-listings-phone] li").filter({ hasText: "Foundations of Prayer" })).toContainText("Not listed");
+  await expect(page.getByRole("table", { name: "Your listings" })).toBeHidden();
   await page.setViewportSize({ width: 1280, height: 900 });
   await hydrated(page);
   await audit(page, "owner-my-listings");
@@ -139,7 +143,8 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   anon.on("pageerror", (error) => errors.push(error.message));
   await anon.goto("/discover");
   await expect(anon.getByRole("heading", { name: "Discover", level: 1 })).toBeVisible();
-  await expect(anon.getByText("Nothing listed yet").filter({ visible: true })).toBeVisible();
+  // The empty catalog says so, unless public events of other tests are already shown above it.
+  await expect(anon.getByText("Nothing listed yet").or(anon.locator("[data-discover-event-shelf]")).filter({ visible: true }).first()).toBeVisible();
   await audit(anon, "public-empty");
   await admin.decide("community", community.id, "approve");
   await admin.decide("course", course.id, "approve");
@@ -175,6 +180,8 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   await expect(anon).toHaveURL(/type=course/);
   await expect(anon.getByRole("heading", { name: "Foundations of Prayer", level: 3 })).toBeVisible();
   await hydrated(anon);
+  // The filter button can hydrate after the first control on the page: wait for its own handler.
+  await hydratedLoadMore(anon.getByRole("button", { name: "Filter discoveries" }));
   await anon.getByRole("button", { name: "Filter discoveries" }).click();
   const sheet = anon.getByRole("dialog", { name: "Find your next thing" });
   await sheet.getByLabel("Price").selectOption("1");
@@ -215,6 +222,7 @@ test("public Discover, quick look, report, filters, load more and the owner's Li
   await anon.goto("/discover?sort=name");
   await expect(anon.getByRole("heading", { name: "Grace Bible Study", level: 3 })).toBeVisible();
   await hydrated(anon);
+  await hydratedLoadMore(anon.getByRole("button", { name: "Filter discoveries" }));
   await anon.getByRole("button", { name: "Filter discoveries" }).click();
   await expect(sheet.getByLabel("Sort by")).toHaveValue("relevance");
   await anon.keyboard.press("Escape");

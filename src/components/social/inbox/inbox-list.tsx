@@ -1,5 +1,6 @@
 /** Layout and behaviour modelled on bumbmatei-sys/admin-dashboard (Shadcn UI Kit, premium, founder-supplied 19 Nov 2026): app/dashboard/(auth)/apps/mail/components/mail-list.tsx and mail.tsx; code written for Harvest, no kit code copied. Harvest notes: docs/ui-sources.md. */
 "use client";
+import { SettingsLink } from "@/components/settings/settings-link";
 import { ChipRow } from "@/components/discover/discover-chips";
 import Link from "next/link";
 import { useState } from "react";
@@ -26,13 +27,15 @@ export type ListView = {
 };
 
 /** The conversation list: tabs, type and search controls, honest partial and error states, and one row per conversation. */
-export function InboxList({ tenantId, view, filters, search, selected, me, accountCount, onFilters, onSearch, onSelect, onLoadMore, onRetry, onFilterPane, hosted, settingsHref }: {
+export function InboxList({ tenantId, view, filters, search, selected, me, accountCount, onFilters, onSearch, onSelect, onLoadMore, onRetry, onFilterPane, hosted, settingsHref, onMarkAllRead, unreadTotal }: {
   tenantId: string; view: ListView; filters: Filters; search: string; selected: string | null; me: string; accountCount: number | null;
   onFilters: (filters: Filters) => void; onSearch: (value: string) => void; onSelect: (id: string) => void; onLoadMore: () => void; onRetry: () => void; onFilterPane: () => void;
   /** True when the filters live in the shell's sidebar: the button only opens that drawer on phones, and the list can collapse. */
   hosted: boolean; /** The inbox settings screen. */ settingsHref: string;
+  /** "Mark all read": every unread conversation. Absent while the list is filtered or searched. */ onMarkAllRead?: () => void; unreadTotal: number;
 }) {
   const t = useTranslations("SocialInbox"), [draft, setDraft] = useState(search);
+  const phone = useTranslations("SocialPhone.inbox");
   const searching = search.trim().length > 0;
   const problems = view.channels.filter((channel) => accountProblem(channel) !== null);
   const filtered = filters.folder !== "all" || !!filters.platform || !!filters.account || !!filters.kind || !!filters.label || searching;
@@ -57,6 +60,9 @@ export function InboxList({ tenantId, view, filters, search, selected, me, accou
           {(draft || searching) && <InputGroupAddon align="inline-end"><Button type="button" variant="ghost" size="icon-responsive" className="-mr-2" aria-label={t("search.clear")} onClick={() => { setDraft(""); onSearch(""); }}><X aria-hidden="true" /></Button></InputGroupAddon>}
         </InputGroup>
       </form>
+      {onMarkAllRead && <div className="-mb-2 flex justify-end">
+        <Button type="button" variant="ghost" size="sm" className="min-h-11 text-muted-foreground lg:min-h-8" disabled={view.status !== "ready" || unreadTotal === 0} onClick={onMarkAllRead} data-testid="mark-all-read">{phone("markAllRead")}</Button>
+      </div>}
     </div>
 
     <ListNotices tenantId={tenantId} view={view} onRetry={onRetry} />
@@ -102,7 +108,7 @@ function summarize(view: ListView) {
 
 export function emptyState({ t, tenantId, accountCount, problems, filtered, searching, pending, onClear }: { t: ReturnType<typeof useTranslations>; tenantId: string; accountCount: number | null; problems: number; filtered: boolean; searching: boolean; pending: boolean; onClear: () => void }) {
   if (accountCount === 0) return <EmptyState icon={InboxIcon} title={t("empty.noAccountsTitle")} description={t("empty.noAccounts")} solid
-    action={<Button asChild size="responsive"><Link href={`/workspaces/${tenantId}/social/accounts`} prefetch={false}>{t("empty.connect")}</Link></Button>} />;
+    action={<Button asChild size="responsive"><SettingsLink section="connections" href={`/workspaces/${tenantId}/social/accounts`}>{t("empty.connect")}</SettingsLink></Button>} />;
   if (filtered) return <EmptyState illustration="emptySearch" title={searching ? t("empty.noNotesTitle") : t("empty.noMatchTitle")} solid
     action={<Button type="button" variant="outline" size="responsive" onClick={onClear}>{t("empty.clear")}</Button>} />;
   if (problems > 0) return <EmptyState icon={TriangleAlert} title={t("empty.problemTitle")} description={t("empty.problem")} solid

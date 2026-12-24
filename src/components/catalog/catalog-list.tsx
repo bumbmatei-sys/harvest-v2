@@ -12,6 +12,7 @@ import { ChevronRight, ExternalLink, Pencil, Plus, Search } from "lucide-react";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { ToolRows } from "@/components/phone-nav/tool-rows";
 import { toolView, useToolChips, type ToolView } from "@/components/phone-nav/tool-chips";
+import { ToolViewChips } from "@/components/phone-nav/tool-view-chips";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { Button } from "@/components/ui/button";
@@ -52,7 +53,7 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start }: 
     filters: kind === "all" ? (["course", "download"] as const).map((value) => ({ id: value, label: t(`tabs.${value}`) })) : [] });
   // With more pages unloaded, the loaded rows cannot say what was edited last: Recent asks the server.
   const [latest, setLatest] = useState<{ tab: KindFilter; rows: CatalogRow[] } | null>(null);
-  const recent = unifiedPhone && view === "recent";
+  const recent = view === "recent";
   useEffect(() => {
     if (!recent || !more) return;
     let stale = false;
@@ -63,7 +64,7 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start }: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recent, more, tab, tenantId]);
   const source = recent && latest?.tab === tab ? latest.rows.filter((row) => !query.trim() || `${row.title} ${row.slug}`.toLowerCase().includes(query.trim().toLowerCase())) : shown;
-  const phoneRows = unifiedPhone ? toolView(source, view, (row) => row.updatedAt) : shown;
+  const phoneRows = toolView(source, view, (row) => row.updatedAt);
   /** "Digital resource · $9" or "Free resource": the price is the configured one; nothing here offers a payment. */
   const offer = (row: CatalogRow) => row.kind === "course"
     ? row.paid ? [t("offer.course"), row.priceLabel] : [t("offer.freeCourse")]
@@ -89,7 +90,7 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start }: 
     { id: "updated", header: t("columns.updated"), showFrom: "@3xl" },
     { id: "actions", header: t("columns.actions"), srOnlyHeader: true, align: "end", card: "actions" },
   ];
-  const tableRows: DataTableRow[] = shown.map((row) => ({
+  const tableRows: DataTableRow[] = phoneRows.map((row) => ({
     id: row.id, label: row.title,
     cells: {
       // A long title or address gives way, so "Open page" and "Edit" stay inside the table at 1280.
@@ -140,6 +141,7 @@ export function CatalogList({ tenantId, kind, initial, canManage, add, start }: 
             <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
           </Link></li>)}</ul> : phoneList && <><EmptyState icon={Search} title={t("noMatches")} size="compact" />{loadMoreButton}</>}
       </div>
+      <ToolViewChips view={view} onView={setView} label={t("kindTabs")} />
       <div className="phone-list:hidden"><DataTable label={t(kind === "course" ? "coursesLabel" : "productsLabel")} columns={columns} rows={tableRows}
         toolbar={{
           search: <div className="relative"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />

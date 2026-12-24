@@ -29,10 +29,16 @@ function png(seed: number, width = 320, height = 180) {
 }
 const file = (name: string, seed: number) => ({ name, mimeType: "image/png", buffer: png(seed) });
 
+/** The picker sits in the drawer behind "Add cover" / "Change"; a reload closes it. */
+const openCover = (page: Page) => expect(async () => {
+  if (!(await page.getByTestId("cover-zone").isVisible())) await page.locator("[data-event-cover]").click({ timeout: 2_000 });
+  await expect(page.getByTestId("cover-zone")).toBeVisible({ timeout: 2_000 });
+}).toPass();
+
 async function audit(page: Page, name: string) {
   const session = await page.context().newCDPSession(page);
   for (const scheme of ["light", "dark"] as const) for (const [width, height, scale] of [[1280, 900, 1], [768, 900, 1], [360, 800, 2]] as const) {
-    if (width === 1280) { await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" }); await page.reload(); await expect(page.locator("html")).toHaveAttribute("data-theme", scheme); }
+    if (width === 1280) { await page.emulateMedia({ colorScheme: scheme, reducedMotion: "reduce" }); await page.reload(); await expect(page.locator("html")).toHaveAttribute("data-theme", scheme); await openCover(page); }
     await page.setViewportSize({ width, height });
     await session.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: scale, mobile: false });
     await expect(page.getByTestId("cover-zone")).toBeVisible();
@@ -47,6 +53,7 @@ async function audit(page: Page, name: string) {
   await page.emulateMedia({ colorScheme: "light", reducedMotion: "reduce" });
   await page.reload();
   await page.setViewportSize({ width: 1280, height: 900 });
+  await openCover(page);
 }
 /** 44px tap targets at phone width. */
 async function tall(page: Page, selector: string, min = 44) {
@@ -79,12 +86,17 @@ test("event cover picker: upload, progress, scan state, replace, remove, errors,
   try {
     await test.step("a new, unsaved event offers no upload", async () => {
       await page.goto(`/workspaces/${tenant}/events/new`);
+      await expect(async () => {
+        await page.locator("[data-event-cover]").click({ timeout: 2_000 });
+        await expect(zone).toBeVisible({ timeout: 2_000 });
+      }).toPass();
       await expect(zone.getByText("Save the event to add a cover.")).toBeVisible();
       await expect(page.getByRole("button", { name: "Select image" })).toHaveCount(0);
       await expect(input).toBeDisabled();
     });
 
     await page.goto(`/workspaces/${tenant}/events/${id}`);
+    await openCover(page);
     await test.step("an event without a cover shows the empty zone", async () => {
       await expect(page.getByText("Cover image", { exact: true })).toBeVisible();
       await expect(zone.getByText("Drop an image here")).toBeVisible();
@@ -173,10 +185,10 @@ test("event cover picker: upload, progress, scan state, replace, remove, errors,
 
     await test.step("the cover survives a reload and does not block Save", async () => {
       await page.reload();
-      await expect(image).toBeVisible();
+      await expect(page.getByTestId("cover-preview")).toBeVisible();
       await page.getByLabel("Title").fill("Sunday gathering, updated");
-      await page.getByRole("button", { name: "Save", exact: true }).click();
-      await expect(page.getByText("Saved.")).toBeVisible();
+      await expect(page.getByText("Draft, saved").filter({ visible: true })).toBeVisible();
+      await openCover(page);
       await expect(image).toBeVisible();
       await audit(page, "with-cover");
     });
@@ -217,7 +229,7 @@ test("event cover picker: upload, progress, scan state, replace, remove, errors,
       const dialog = page.getByRole("alertdialog", { name: "Remove the cover?" });
       await expect(dialog).toBeVisible(); await page.keyboard.press("Escape"); await expect(dialog).toHaveCount(0);
       await expect(image).toBeVisible();
-      await tall(page, "main button");
+      await tall(page, "[data-event-drawer] button");
     });
 
     await test.step("remove: confirmed, the picture is gone and the cover route answers 404", async () => {

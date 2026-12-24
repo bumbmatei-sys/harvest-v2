@@ -4,7 +4,6 @@
 import { useUnifiedMenu } from "@/components/phone-nav/unified-menu";
 import { cn } from "@/lib/utils";
 import { useFirstPaint } from "@/hooks/use-first-paint";
-import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { useMemo, useState } from "react";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
 import { useTranslations } from "next-intl";
@@ -40,6 +39,8 @@ import {
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Switch } from "@/components/ui/switch";
 import { ChipRow } from "@/components/discover/discover-chips";
+import { ListSearch } from "@/components/list-search";
+import { ToolViewChips } from "@/components/phone-nav/tool-view-chips";
 import { PhoneListHead, phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneRoundButton } from "@/components/phone-nav/create-button";
 import { ConfirmDialog } from "@/components/confirm-dialog";
@@ -71,13 +72,13 @@ export function WaysToGiveManager({ tenantId, ministryName, initial, standing }:
   const enabled = useMemo(() => methods.filter((m) => m.enabled), [methods]);
   const liveCount = enabled.length;
   const full = methods.length >= givingLimits.methods;
-  const [query, setQuery] = useState(""), [show, setShow] = useState<"all" | "shown" | "hidden">("all"), [recent, setRecent] = useState(false), unified = useUnifiedPhone(), menu = useUnifiedMenu(), firstPaint = useFirstPaint();
+  const [query, setQuery] = useState(""), [show, setShow] = useState<"all" | "shown" | "hidden">("all"), [recent, setRecent] = useState(false), menu = useUnifiedMenu(), firstPaint = useFirstPaint();
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const listed = methods.filter((m) => (show === "all" || m.enabled === (show === "shown"))
       && (!needle || [m.label, t(`kinds.${m.kind}`), summary(m)].some((text) => text.toLowerCase().includes(needle))));
-    return unified && recent ? listed.sort((x, y) => y.updatedAt.localeCompare(x.updatedAt)) : listed;
-  }, [methods, query, show, t, unified, recent]);
+    return recent ? listed.sort((x, y) => y.updatedAt.localeCompare(x.updatedAt)) : listed;
+  }, [methods, query, show, t, recent]);
 
   async function toggle(method: GivingMethod, value: boolean) {
     setError(""); setBusy(true);
@@ -141,9 +142,14 @@ export function WaysToGiveManager({ tenantId, ministryName, initial, standing }:
         </CardAction>
       </CardHeader>
       <CardContent className="lg:px-0">
+        {/* Desktop: the phone's search and All / Recent. */}
+        {methods.length > 0 && <div className="mb-3 flex flex-wrap items-center gap-3 phone-list:hidden">
+          <ToolViewChips view={recent ? "recent" : "all"} onView={(next) => setRecent(next === "recent")} label={t("showFilter")} />
+          <ListSearch className="ms-auto w-full sm:w-64" value={query} onChange={setQuery} label={t("search")} placeholder={t("search")} />
+        </div>}
         {methods.length > 0 && shown.length === 0 ? <div className="py-4"><EmptyState icon={Search} title={t("noMatches")} size="compact" headingLevel={2}
           action={<Button variant="outline" className="min-h-11 lg:min-h-9" onClick={() => { setQuery(""); setShow("all"); }}>{t("resetFilters")}</Button>} /></div>
-        : methods.length === 0 ? <EmptyState illustration="emptyGiving" title={t("emptyTitle")} description={t("emptyDescription")} size="compact" headingLevel={2} /> : (
+        : methods.length === 0 ? <EmptyState illustration="emptyGiving" title={t("emptyTitle")} description={t("emptyDescription")} size="compact" headingLevel={2} action={<div className="lg:hidden">{add}</div>} /> : (
         <ItemGroup className="gap-0 has-data-[size=sm]:gap-0 lg:rounded-xl lg:border lg:bg-card lg:px-3" aria-label={t("title")} data-giving-list>
           {shown.map((method) => {
             const index = methods.indexOf(method);

@@ -1,4 +1,5 @@
 "use client";
+import { withHttps } from "@/lib/link-paste";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowLeft, Plus, Trash2, Upload } from "lucide-react";
@@ -17,7 +18,7 @@ import { cn } from "@/lib/utils";
 import type { BioChoices } from "@/server/link-in-bio";
 import { tapArea } from "@/lib/tap-area";
 
-type NewBlock = Extract<BioBlock, { type: "catalog" | "files" | "form" | "video" | "contact" | "location" | "live" | "testimonials" | "gallery" | "share" | "countdown" | "about" | "services" | "locations" | "contacts" }>;
+type NewBlock = Extract<BioBlock, { type: "catalog" | "files" | "form" | "video" | "contact" | "location" | "live" | "testimonials" | "gallery" | "share" | "countdown" | "text" | "about" | "services" | "locations" | "contacts" }>;
 
 /** The editor fields of the block types added by the link in bio rework (PR 2). The older types keep their fields in the editor itself. */
 export function BioBlockFields({ block, patch, choices, issue, endpoint, galleryUrls }: { block: NewBlock; patch: (change: Record<string, unknown>) => void; choices: BioChoices; issue?: "url" | "required";
@@ -28,6 +29,12 @@ export function BioBlockFields({ block, patch, choices, issue, endpoint, gallery
   const id = (name: string) => `${name}-${block.id}`;
   switch (block.type) {
     case "gallery": return <GalleryFields block={block} patch={patch} endpoint={endpoint} urls={galleryUrls} />;
+    case "text": return <>
+      <Field><FieldLabel htmlFor={id("txt")}>{t("textTitle")}</FieldLabel>
+        <Input id={id("txt")} className="min-h-11" maxLength={bioLimits.messageTitle} value={block.title} onChange={(e) => patch({ title: e.target.value })} /></Field>
+      <Field className="sm:col-span-2" data-invalid={issue === "required" || undefined}><FieldLabel htmlFor={id("txb")}>{t("textBody")}</FieldLabel>
+        <Textarea id={id("txb")} rows={4} maxLength={bioLimits.textBody} value={block.body} aria-invalid={issue === "required" || undefined} onChange={(e) => patch({ body: e.target.value })} /></Field>
+    </>;
     case "share": return <Field data-invalid={issue === "required" || undefined}><FieldLabel htmlFor={id("sh")}>{t("buttonText")}</FieldLabel>
       <Input id={id("sh")} className="min-h-11" maxLength={bioLimits.messageTitle} value={block.title} aria-invalid={issue === "required" || undefined} onChange={(e) => patch({ title: e.target.value })} /></Field>;
     case "countdown": return <>
@@ -37,7 +44,7 @@ export function BioBlockFields({ block, patch, choices, issue, endpoint, gallery
         <Input id={id("cda")} type="datetime-local" className="min-h-11" value={localValue(block.at)} aria-invalid={issue === "url" || undefined}
           onChange={(e) => { const at = fromLocal(e.target.value); if (at) patch({ at }); }} /></Field>
       <Field className="sm:col-span-2"><FieldLabel htmlFor={id("cdu")}>{t("countdownUrl")}</FieldLabel>
-        <Input id={id("cdu")} type="url" inputMode="url" className="min-h-11" maxLength={bioLimits.url} value={block.url} onChange={(e) => patch({ url: e.target.value })} />
+        <Input id={id("cdu")} type="url" inputMode="url" className="min-h-11" maxLength={bioLimits.url} value={block.url} onChange={(e) => patch({ url: e.target.value })} onBlur={(e) => { if (e.target.value) patch({ url: withHttps(e.target.value) }); }} />
         {issue === "url" && <FieldError>{t("countdownProblem")}</FieldError>}</Field>
     </>;
     case "catalog": case "files": {
@@ -96,7 +103,7 @@ export function BioBlockFields({ block, patch, choices, issue, endpoint, gallery
       <Field data-invalid={issue === "required" || undefined}><FieldLabel htmlFor={id("lt")}>{t("liveTitle")}</FieldLabel>
         <Input id={id("lt")} className="min-h-11" maxLength={bioLimits.label} value={block.title} aria-invalid={issue === "required" || undefined} onChange={(e) => patch({ title: e.target.value })} /></Field>
       <Field data-invalid={issue === "url" || undefined}><FieldLabel htmlFor={id("lu")}>{t("liveUrl")}</FieldLabel>
-        <Input id={id("lu")} type="url" inputMode="url" className="min-h-11" maxLength={bioLimits.url} value={block.url} aria-invalid={issue === "url" || undefined} onChange={(e) => patch({ url: e.target.value })} /></Field>
+        <Input id={id("lu")} type="url" inputMode="url" className="min-h-11" maxLength={bioLimits.url} value={block.url} aria-invalid={issue === "url" || undefined} onChange={(e) => patch({ url: e.target.value })} onBlur={(e) => { if (e.target.value) patch({ url: withHttps(e.target.value) }); }} /></Field>
     </>;
     case "testimonials": {
       const items = block.items, set = (next: typeof items) => patch({ items: next });

@@ -1,14 +1,21 @@
-import { paper, gold } from "./shared";
+import { Shadow } from "./shared";
 
-/** A folded map with a dotted route to a gold flag. */
-export function CoverPlan() {
+/** Plan: a little piece of the app (the approved reference, shape for shape). */
+export function CoverPlan({ id }: { id: string }) {
   return <>
-    <path d="M24 42 L46 36 L72 42 L96 36 V88 L72 94 L46 88 L24 94 Z" style={paper} />
-    <path d="M46 36 V88 M72 42 V94" style={{ strokeOpacity: 0.4 }} />
-    <circle cx="34" cy="82" r="3.5" style={paper} />
-    <path d="M37.5 80 C48 75 44 66 56 63 S70 62 74 57" style={{ fill: "none", strokeDasharray: "3 5" }} />
-    <circle cx="56" cy="63" r="2.6" style={paper} />
-    <path d="M77 26 V56" />
-    <path d="M77 27 H92 L88 32 L92 37 H77 Z" style={gold} />
+    <defs>
+      <Shadow id={`${id}-s`} />
+    </defs>
+    <rect x="10" y="18" width="140" height="116" rx="28" fill="var(--pic-059669)" style={{ opacity: "var(--pic-tile)" }} />
+    <g filter={`url(#${id}-s)`}>
+      <rect x="24" y="38" width="112" height="78" rx="9" fill="var(--pic-card)" />
+    </g>
+    <rect x="34" y="47" width="34" height="5" rx="2.5" fill="var(--pic-muted)" />
+    <rect x="34.0" y="62" width="40" height="9" rx="4.5" fill="var(--pic-059669)" />
+    <rect x="56.0" y="76" width="46" height="9" rx="4.5" fill="var(--pic-0d9488)" />
+    <rect x="86.0" y="90" width="40" height="9" rx="4.5" fill="var(--pic-ef4444)" />
+    <rect x="80" y="60" width="1.5" height="44" rx="0.75" fill="var(--pic-line)" />
+    <rect x="104" y="60" width="1.5" height="44" rx="0.75" fill="var(--pic-line)" />
+    <path d="M34 109 H126" stroke="var(--pic-line)" strokeWidth="1.5" fill="none" strokeLinecap="round" strokeLinejoin="round" />
   </>;
 }

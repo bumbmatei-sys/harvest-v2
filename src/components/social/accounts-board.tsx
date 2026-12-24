@@ -1,5 +1,6 @@
 "use client";
-import { useState } from "react";
+import { announceAccountsChanged } from "@/components/social/accounts-changed";
+import { useEffect, useState } from "react";
 import { joinParts } from "@/lib/social/join";
 import { Check, Minus, Plus, RefreshCw, ShieldAlert } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
@@ -38,18 +39,20 @@ export function AccountsBoard({ tenantId, testConnect, testCredential, embedded 
   const t = useTranslations("SocialPublish.accounts"), caps = useTranslations("SocialPublish.capabilities"), reason = useReason(), locale = useLocale();
   const data = useSocialData(tenantId), api = socialApi(tenantId);
   const [busy, setBusy] = useState<string | null>(null), [addOpen, setAddOpen] = useState(false), [platform, setPlatform] = useState<SocialPlatform>("instagram"), [error, setError] = useState("");
+  // Closing the Settings pop-up tells the screen behind it to look again, however the account was connected.
+  useEffect(() => embedded ? announceAccountsChanged : undefined, [embedded]);
   const shown = only ? data.connections.filter((connection) => connection.platform === only) : data.connections;
   const taken = new Set(data.connections.map((connection) => connection.platform));
   const postable = socialPlatforms.filter((value) => platformCapabilities[value].postTypes.post !== "unavailable");
   async function patch(connection: ConnectionView, body: { enabled: boolean } | { refreshHealth: true }) {
     setBusy(connection.id); setError("");
-    try { await api.patchConnection(connection.id, body); data.reload(); notify.success(t("updated")); }
+    try { await api.patchConnection(connection.id, body); announceAccountsChanged(); notify.success(t("updated")); }
     catch (cause) { setError(cause instanceof SocialApiError && cause.unavailable ? t("notAvailableBody") : reason(cause instanceof SocialApiError ? cause.code ?? "UNKNOWN" : "UNKNOWN")); }
     finally { setBusy(null); }
   }
   async function add() {
     setBusy("add"); setError("");
-    try { await api.link({ provider: "fake", credential: testCredential, accountRef: `test-${platform}` }); setAddOpen(false); data.reload(); }
+    try { await api.link({ provider: "fake", credential: testCredential, accountRef: `test-${platform}` }); setAddOpen(false); announceAccountsChanged(); }
     catch (cause) { setError(cause instanceof SocialApiError && cause.conflict ? t("alreadyLinked") : t("addFailed")); }
     finally { setBusy(null); }
   }

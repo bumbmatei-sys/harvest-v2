@@ -10,6 +10,8 @@ import { confirmNewsletterSignup, createNewsletterSignupForm, issueNewsletterPre
   startNewsletterSignup, unsubscribeNewsletter, updateNewsletterSignupForm } from "../../src/server/newsletter-public";
 import { newsletterPublicInfo, newsletterPublicPost } from "../../src/server/newsletter-public-route";
 import { withTenant } from "../../src/server/tenancy";
+import { installOpenedIdentifiers } from "../../src/server/crm-identifiers";
+import { installNewsletterSuppressionKeys } from "../../src/server/newsletter-campaigns/suppression-keys";
 import { createWorkspace } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
 import { identifierRows } from "./crm-identifier-helpers";
@@ -238,4 +240,22 @@ it("returns 404 before touching a request body when the production gate is close
     expect(request.bodyUsed).toBe(false);
     expect(newsletterPublicInfo("unsubscribe").status).toBe(404);
   } finally { vi.stubEnv("NODE_ENV", "test"); }
+});
+
+it("the preference link function itself issues nothing for someone who is not of the ministry, even with the address opened", async () => {
+  const sub = await join(address());
+  const contact = (await fixture.admin.query("select contact_id from newsletter_subscribers where id = $1", [sub.id])).rows[0].contact_id as string;
+  // The address is opened by the ministry's owner, as the server does; only the person calling the function then differs.
+  const issuedTo = async (caller: string) => {
+    let issued: boolean | undefined;
+    await withTenant(fixture.db, owner, tenant, "newsletter:manage", async (tx, tenantId) => {
+      await installNewsletterSuppressionKeys(tx);
+      await installOpenedIdentifiers(tx, { tenantId, userId: owner }, "newsletter-preference", [contact], ["email"]);
+      await tx.execute(sql`select set_config('app.user_id', ${caller}, true)`);
+      issued = (await tx.execute<{ issued: boolean }>(sql`select public.newsletter_preference_issue(${tenantId}::uuid, ${sub.id}::uuid, ${list}::uuid, 'list', ${randomBytes(32).toString("base64url")}) as issued`)).rows[0].issued;
+    });
+    return issued;
+  };
+  expect(await issuedTo(owner)).toBe(true);
+  expect(await issuedTo(foreignOwner)).toBe(false);
 });

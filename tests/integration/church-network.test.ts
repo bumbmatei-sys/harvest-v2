@@ -9,6 +9,7 @@ import { saveMinistryProfile } from "../../src/server/ministry-profile";
 import { withUser } from "../../src/server/tenancy";
 import { createWorkspace } from "../../src/server/workspaces";
 import { testDatabase } from "../database";
+import { callAs } from "../helpers/definer-call";
 
 vi.mock("../../src/db/client", () => ({ getDb: () => f.db }));
 vi.mock("../../src/server/auth-instance", () => ({
@@ -139,4 +140,20 @@ it("restores transaction-local scope after both the allowed and refused list rea
       expect(rows).toEqual([{ actor: parentOwner, access: other, names: "previous", tenant: child }]);
     }
   });
+});
+
+it("answers nothing from the function to a ministry that is not part of the link, or to a person who does not own the one named", async () => {
+  const link = await requestChurchLink(f.db, parentOwner, parent, { childId: other });
+  const ask = async (user: string, tenantId: string, action: string, target: string) =>
+    (await callAs<{ data: unknown }>(f.db, { user }, sql`select public.church_network(${tenantId}::uuid, ${action}, ${target}::uuid) as data`))[0].data;
+  // Controls: the requester may ask again, and the invited ministry's owner may end it.
+  expect(await ask(parentOwner, parent, "request", other)).toMatchObject({ id: link.id });
+  expect(await ask(otherOwner, other, "unlink", link.id)).toMatchObject({ id: link.id, status: "unlinked" });
+  for (const action of ["accept", "unlink", "count"]) {
+    // Naming a ministry one does not own, and naming one's own with someone else's link.
+    expect([action, await ask(childOwner, parent, action, link.id), await ask(childOwner, other, action, link.id), await ask(childOwner, child, action, link.id)])
+      .toEqual([action, null, null, null]);
+  }
+  expect(await ask(childOwner, parent, "request", child)).toBeNull();
+  expect((await f.admin.query("select accepted_at, unlinked_at from church_network_links where id = $1", [link.id])).rows).toEqual([{ accepted_at: null, unlinked_at: null }]);
 });

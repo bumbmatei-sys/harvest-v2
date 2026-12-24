@@ -20,10 +20,47 @@ const hex = /^#[0-9a-fA-F]{6}$/;
 
 export class DocContentError extends Error { constructor(public reason: "TYPE" | "SIZE" | "DEPTH" | "SHAPE") { super("DOC_CONTENT_REFUSED"); } }
 
-/** The safe https address of a link, or null. Credentials in the address, other schemes and malformed values are refused. */
+/** One plain address: no display name, no second recipient, no `?subject=` or other parameters, no escapes. */
+const mailtoHref = /^mailto:([A-Za-z0-9._+-]+@(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,})$/i;
+
+/** The safe https or mailto address of a link, or null. Credentials in the address, other schemes, mail parameters and malformed values are refused. */
 export function safeDocHref(value: unknown): string | null {
   if (typeof value !== "string" || value.length > 2048) return null;
+  const mail = mailtoHref.exec(value.trim());
+  if (mail) return `mailto:${mail[1]}`;
   try { const url = new URL(value.trim()); return url.protocol === "https:" && !url.username && !url.password ? url.toString() : null; } catch { return null; }
+}
+
+/** What a person typed in a link box, as a safe address: `http://` becomes https, a plain email address a mail link, a bare domain gets https. */
+export function docLinkTarget(typed: string, safe: (value: unknown) => string | null = safeDocHref): string | null {
+  const value = typed.trim();
+  if (/^[^\s@:/?#]+@[^\s@:/?#]+\.[^\s@:/?#]+$/.test(value)) return safe(`mailto:${value}`);
+  const address = value.replace(/^http:\/\//i, "https://");
+  // Anything that names a scheme stands as it is; only a bare domain (perhaps with a port) is completed.
+  // The typed address stands where the editor allows it (a lesson allows http); otherwise http becomes https.
+  return safe(value) ?? safe(address) ?? (/^[a-z][a-z0-9+.-]*:(?!\d)/i.test(address) ? null : safe(`https://${address}`));
+}
+
+/** A lesson's links: https, http or a mail address. Anything else is refused where it is typed, never silently removed. */
+export function safeLessonHref(value: unknown): string | null {
+  if (typeof value !== "string" || value.length > 2048) return null;
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol === "mailto:") return /^[^\s@?]+@[^\s@?]+$/.test(decodeURIComponent(url.pathname)) ? url.toString() : null;
+    return (url.protocol === "https:" || url.protocol === "http:") && !url.username && !url.password ? url.toString() : null;
+  } catch { return null; }
+}
+
+/** The first link in a lesson's text that a lesson cannot keep, or null. */
+export function refusedLessonLink(input: unknown): string | null {
+  const walk = (node: unknown, depth: number): string | null => {
+    if (!node || typeof node !== "object" || depth > 40) return null;
+    const { marks, content } = node as DocNode;
+    for (const mark of Array.isArray(marks) ? marks : []) if (mark?.type === "link" && !safeLessonHref(mark.attrs?.href)) return String(mark.attrs?.href ?? "").slice(0, 200);
+    for (const child of Array.isArray(content) ? content : []) { const found = walk(child, depth + 1); if (found !== null) return found; }
+    return null;
+  };
+  return walk(input, 0);
 }
 
 const int = (value: unknown, min: number, max: number) => typeof value === "number" && Number.isInteger(value) && value >= min && value <= max ? value : undefined;
@@ -54,7 +91,7 @@ const markAttrs: Record<string, Record<string, (value: unknown) => unknown>> = {
  * An unknown node or mark type is refused (never silently kept); an unsafe link is dropped but its text stays. Throws {@link DocContentError}.
  */
 export type AttrRules = Record<string, (value: unknown) => unknown>;
-export function sanitizeDocContent(input: unknown, extraNodes?: Record<string, AttrRules>): DocContent {
+export function sanitizeDocContent(input: unknown, extraNodes?: Record<string, AttrRules>, linkHref: (value: unknown) => string | null = safeDocHref): DocContent {
   const allowed = extraNodes ? { ...nodeAttrs, ...extraNodes } : nodeAttrs;
   let size = 0;
   try { size = new TextEncoder().encode(JSON.stringify(input)).length; } catch { throw new DocContentError("SHAPE"); }
@@ -77,7 +114,7 @@ export function sanitizeDocContent(input: unknown, extraNodes?: Record<string, A
         const marks: NonNullable<DocNode["marks"]> = [];
         for (const mark of node.marks) {
           if (!mark || typeof mark.type !== "string" || !Object.hasOwn(markAttrs, mark.type)) throw new DocContentError("TYPE");
-          if (mark.type === "link") { const href = safeDocHref(mark.attrs?.href); if (href) marks.push({ type: "link", attrs: { href } }); continue; }
+          if (mark.type === "link") { const href = linkHref(mark.attrs?.href); if (href) marks.push({ type: "link", attrs: { href } }); continue; }
           const a = pick(mark.attrs, markAttrs[mark.type]);
           if ((mark.type === "textStyle" || mark.type === "highlight" || mark.type === "badge") && !a) continue;
           marks.push(a ? { type: mark.type, attrs: a } : { type: mark.type });

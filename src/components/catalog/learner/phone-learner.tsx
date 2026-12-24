@@ -1,5 +1,6 @@
 /** Harvest-owned composition, no kit code: PhoneDetailHeader and PhoneRoundButton (button-group15), PillRow (scroll-shadow11), Progress, PhoneDrawer (drawer1) with CourseModules (course detail, admin dashboard), CourseResources (list-block13), InstructorSection and CourseContent. Notes: docs/ui-sources.md, Harvest Mobile FA-6. */
 "use client";
+import "@/components/docs/docs-prose.css";
 
 import Link from "next/link";
 import { useState } from "react";
@@ -155,7 +156,7 @@ export function PhoneLesson({ slug, courseTitle, lesson, video, place, position,
       items={views.map((id) => ({ id, href: viewHref(id), label: id === "overview" ? p("lesson") : t(id), icon: icons[id], active: id === open }))} />
     <div data-lesson-view={open}>
       {open === "overview" && <div className="space-y-4" data-lesson-overview="">
-        <div className="leading-relaxed"><RichTextView doc={lesson.body} /></div>
+        <div className="leading-relaxed"><RichTextView doc={lesson.body} format="doc" /></div>
         {lesson.scripture && <section aria-labelledby={`scripture-${lesson.id}`} className="space-y-2 rounded-xl border-s-4 border-primary/40 bg-muted/40 px-4 py-3" data-lesson-scripture="">
           <h2 id={`scripture-${lesson.id}`} className="text-sm font-semibold">{t("scripture")}</h2>
           <p className="leading-relaxed whitespace-pre-line break-words">{lesson.scripture}</p>

@@ -1,6 +1,6 @@
 "use client";
 import "@/components/docs/docs-prose.css";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Plus, Trash2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { useAutosave } from "@/components/builder/use-autosave";
 import { DocEditorSurface, type SurfaceHandle } from "@/components/docs/doc-editor-surface";
 import { FormSection } from "@/components/form-section";
 import { StatusBadge } from "@/components/status-badge";
@@ -36,8 +37,9 @@ const localInput = (value: string | null | undefined) => {
  * creator (heading, bio and a ready image from Files), questions, the final call to action, and the shown-only price with an optional sale. Saved on its own with
  * the landing's version, so it can change while the item is published. Owners and admins also hide or show reviews here (audited by the server).
  */
-export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialReviews, images, disabled }: { tenantId: string; itemId: string; initial: SalesLanding;
-  reviews: SalesReview[]; images: { id: string; name: string }[]; disabled: boolean }) {
+export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialReviews, images, disabled, auto = false, onSaved }: { tenantId: string; itemId: string; initial: SalesLanding;
+  reviews: SalesReview[]; images: { id: string; name: string }[]; disabled: boolean;
+  /** Phones: saves by itself in a drawer that already carries the title, and once more when the drawer closes. */ auto?: boolean; onSaved?: (landing: SalesLanding) => void }) {
   const t = useTranslations("Catalog.editor.sales"), request = useRequest();
   const [landing, setLanding] = useState(initial), [reviews, setReviews] = useState(initialReviews);
   const [price, setPrice] = useState(centsToInput(initial.price?.cents)), [currency, setCurrency] = useState<LandingCurrency>(initial.price?.currency ?? "USD");
@@ -45,7 +47,9 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
   const [busy, setBusy] = useState(false), [error, setError] = useState(""), [notice, setNotice] = useState(""), [problem, setProblem] = useState("");
   const surface = useRef<SurfaceHandle | null>(null), readBody = useRef<(() => DocContent) | null>(null);
   const api = `/api/workspaces/${tenantId}/catalog/${itemId}/landing`;
-  const set = <K extends keyof SalesLanding>(key: K, value: SalesLanding[K]) => { setNotice(""); setLanding((current) => ({ ...current, [key]: value })); };
+  const [edits, setEdits] = useState(0), [savedEdits, setSavedEdits] = useState(0), count = useRef(0);
+  const edited = () => { setNotice(""); count.current += 1; setEdits(count.current); };
+  const set = <K extends keyof SalesLanding>(key: K, value: SalesLanding[K]) => { edited(); setLanding((current) => ({ ...current, [key]: value })); };
 
   function payload() {
     const priceCents = price.trim() ? toCents(price) : null, saleCents = sale.trim() ? toCents(sale) : null;
@@ -57,20 +61,28 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
     return { body: { ...landing, body: readBody.current ? readBody.current() : landing.body, price: priced, sale: saleValue,
       included: landing.included.map((item) => item.trim()).filter(Boolean), faq: landing.faq.filter((row) => row.question.trim() && row.answer.trim()) } };
   }
-  async function save() {
+  async function save(keepalive = false) {
     setError(""); setNotice(""); setProblem("");
-    const next = payload();
-    if ("problem" in next && next.problem) { setProblem(next.problem); return; }
+    const next = payload(), at = count.current;
+    if ("problem" in next && next.problem) { setProblem(next.problem); return false; }
     setBusy(true);
-    const result = await request<{ version: number }>(api, { method: "PUT", body: next.body });
+    const result = await request<{ version: number }>(api, { method: "PUT", body: next.body, keepalive });
     setBusy(false);
     if (!result.ok) {
       const reason = String(result.details?.reason ?? "");
       if (reason.startsWith("sale_")) setProblem(reason.slice(5)); else if (reason === "photo") setError(t("photoInvalid")); else if (reason === "body") setError(t("bodyInvalid")); else setError(result.error);
-      return;
+      return false;
     }
-    setLanding((current) => ({ ...current, version: result.data.version })); setNotice(t("saved"));
+    setLanding((current) => ({ ...current, version: result.data.version })); setSavedEdits(at); setNotice(t("saved"));
+    if (next.body) onSaved?.({ ...next.body, version: result.data.version } as SalesLanding);
+    return true;
   }
+  const dirty = edits !== savedEdits;
+  useAutosave({ value: edits, dirty, enabled: auto && !disabled && !busy, save: () => save() });
+  // Closing the drawer before the pause has passed still saves.
+  const last = useRef({ dirty: false, save });
+  useEffect(() => { last.current = { dirty: auto && !disabled && edits !== savedEdits, save }; });
+  useEffect(() => () => { if (last.current.dirty) void last.current.save(true); }, []);
   async function toggle(review: SalesReview) {
     setError("");
     const result = await request<{ hidden: boolean }>(`${api}/reviews/${encodeURIComponent(review.userId)}`, { method: "PUT", body: { hidden: !review.hidden } });
@@ -92,7 +104,7 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
         <div className="rounded-md border">
           <DocEditorSurface content={(landing.body as DocContent | null) ?? emptyContent()} readOnly={disabled} showToolbar={!disabled} handleRef={surface} label={t("body")}
             bodyClassName="w-full px-4 pb-4 [&_.docs-prose]:min-h-24! [&>div]:mt-2" slashExclude={slashExclude} mentions={false}
-            onChange={(read) => { readBody.current = read; setNotice(""); }} onNewPage={() => {}} onInsert={() => {}} mentionSource={async () => []} onOutline={() => {}} onStats={() => {}} />
+            onChange={(read) => { readBody.current = read; edited(); }} onNewPage={() => {}} onInsert={() => {}} mentionSource={async () => []} onOutline={() => {}} onStats={() => {}} />
         </div>
       </div>
       <fieldset className="space-y-2">
@@ -143,24 +155,24 @@ export function SalesPageEditor({ tenantId, itemId, initial, reviews: initialRev
       <Alert><AlertDescription>{t("checkoutOff")}</AlertDescription></Alert>
       <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_8rem]">
         <Field><FieldLabel htmlFor="sales-price">{t("price")}</FieldLabel>
-          <Input id="sales-price" inputMode="decimal" className="min-h-11" value={price} disabled={disabled} aria-describedby="sales-price-free" onChange={(e) => { setProblem(""); setPrice(e.target.value); }} />
+          <Input id="sales-price" inputMode="decimal" className="min-h-11" value={price} disabled={disabled} aria-describedby="sales-price-free" onChange={(e) => { setProblem(""); edited(); setPrice(e.target.value); }} />
           <FieldDescription id="sales-price-free">{t("free")}</FieldDescription></Field>
         <Field><FieldLabel htmlFor="sales-currency">{t("currency")}</FieldLabel>
-          <NativeSelect id="sales-currency" className="min-h-11 w-full" value={currency} disabled={disabled} onChange={(e) => setCurrency(e.target.value as LandingCurrency)}>
+          <NativeSelect id="sales-currency" className="min-h-11 w-full" value={currency} disabled={disabled} onChange={(e) => { edited(); setCurrency(e.target.value as LandingCurrency); }}>
             {landingCurrencies.map((code) => <NativeSelectOption key={code} value={code}>{code}</NativeSelectOption>)}</NativeSelect></Field>
       </div>
       <div className="grid gap-4 sm:grid-cols-3">
         <Field><FieldLabel htmlFor="sales-sale">{t("sale")}</FieldLabel>
-          <Input id="sales-sale" inputMode="decimal" className="min-h-11" value={sale} disabled={disabled} aria-invalid={problem ? true : undefined} onChange={(e) => { setProblem(""); setSale(e.target.value); }} /></Field>
+          <Input id="sales-sale" inputMode="decimal" className="min-h-11" value={sale} disabled={disabled} aria-invalid={problem ? true : undefined} onChange={(e) => { setProblem(""); edited(); setSale(e.target.value); }} /></Field>
         <Field><FieldLabel htmlFor="sales-starts">{t("saleStarts")}</FieldLabel>
-          <Input id="sales-starts" type="datetime-local" className="min-h-11" value={starts} disabled={disabled} onChange={(e) => { setProblem(""); setStarts(e.target.value); }} /></Field>
+          <Input id="sales-starts" type="datetime-local" className="min-h-11" value={starts} disabled={disabled} onChange={(e) => { setProblem(""); edited(); setStarts(e.target.value); }} /></Field>
         <Field><FieldLabel htmlFor="sales-ends">{t("saleEnds")}</FieldLabel>
-          <Input id="sales-ends" type="datetime-local" className="min-h-11" value={ends} disabled={disabled} onChange={(e) => { setProblem(""); setEnds(e.target.value); }} /></Field>
+          <Input id="sales-ends" type="datetime-local" className="min-h-11" value={ends} disabled={disabled} onChange={(e) => { setProblem(""); edited(); setEnds(e.target.value); }} /></Field>
       </div>
       {problem && <FieldError>{t(`saleProblems.${problem as "amount"}`)}</FieldError>}
     </FormSection>
 
-    {!disabled && <Button type="button" className="min-h-11" disabled={busy} onClick={() => void save()}>{busy && <Spinner decorative size="sm" />}{busy ? t("saving") : t("save")}</Button>}
+    {!disabled && !auto && <Button type="button" className="min-h-11" disabled={busy} onClick={() => void save()}>{busy && <Spinner decorative size="sm" />}{busy ? t("saving") : t("save")}</Button>}
 
     <FormSection title={t("reviewsTitle")}>
       {reviews.length === 0 ? <p className="text-sm text-muted-foreground">{t("noReviews")}</p>

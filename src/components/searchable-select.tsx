@@ -23,7 +23,7 @@ export function SearchableSelect({ id, value, onChange, options, allLabel, place
   createNew?: { label: string; onSelect: (name: string) => void };
 }) {
   const [open, setOpen] = useState(false), [query, setQuery] = useState(""), [active, setActive] = useState(""), [moved, setMoved] = useState(false);
-  const name = query.trim(), crm = useTranslations("Crm");
+  const name = query.trim(), crm = useTranslations("Crm"), common = useTranslations("ComponentsAppShell");
   // Enter still picks the first match: the "New …" row is highlighted only when it is alone or the person moves to it.
   const match = name ? options.find((option) => `${option.value} ${option.label}`.toLowerCase().includes(name.toLowerCase())) : options[0];
   const highlighted = createNew && !moved && active === "create-new" && match ? `${match.value} ${match.label}` : active;
@@ -48,7 +48,8 @@ export function SearchableSelect({ id, value, onChange, options, allLabel, place
             <CommandItem value="create-new" forceMount data-create-new="" className="min-h-11 lg:min-h-8" onPointerMove={() => setMoved(true)} onSelect={() => { setOpen(false); createNew.onSelect(name); }}>
               <Plus className="size-4" aria-hidden="true" /><span className="min-w-0 truncate">{name ? crm("createNamed", { label: createNew.label, name }) : createNew.label}</span></CommandItem>
           </CommandGroup>}
-          <CommandEmpty>{emptyLabel}</CommandEmpty>
+          {/* A picker that can make one never says "none yet": nothing is shown until a search finds nothing. */}
+          {createNew ? name && <CommandEmpty>{common("noMatch")}</CommandEmpty> : <CommandEmpty>{emptyLabel}</CommandEmpty>}
           <CommandGroup>
             {allLabel && <CommandItem value={`__all ${allLabel}`} className="min-h-11 lg:min-h-8" onSelect={() => pick(undefined)}>
               <span className="flex-1">{allLabel}</span>{!current && <Check className="size-4" aria-hidden="true" />}

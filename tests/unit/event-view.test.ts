@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { eventPhase, formatTimeRange, fromLocalInput, groupByDay, mayAskForJoinLink, monthRange, parseMonth, toLocalInput, wallClock } from "../../src/lib/event-view";
+import { eventPhase, formatDay, formatTimeRange, fromLocalInput, groupByDay, mayAskForJoinLink, monthRange, parseMonth, toLocalInput, wallClock } from "../../src/lib/event-view";
 import { emptyFields, fieldProblems, reminderPresets, saveBody } from "../../src/lib/event-form";
 import { getAllEventsForDay, getEventsForDay, isMultiDayEvent, sortEvents } from "../../src/lib/calendar-days";
 
@@ -80,5 +80,29 @@ describe("copied calendar day helpers", () => {
     expect(isMultiDayEvent(events[2])).toBe(true);
     expect(sortEvents(events).map((x) => x.id)).toEqual(["span", "a", "b"]);
     expect(getAllEventsForDay(events, new Date(2026, 10, 21)).map((x) => x.id).sort()).toEqual(["a", "b", "span"]);
+  });
+});
+
+describe("a day in an event row", () => {
+  const now = Date.parse("2026-12-23T12:00:00Z");
+  it("names the year only for another year, read in the event's own zone", () => {
+    expect(formatDay("2027-01-10T10:00:00Z", "UTC", "en", now)).toBe("Sun, Jan 10, 2027");
+    expect(formatDay("2026-12-30T10:00:00Z", "UTC", "en", now)).toBe("Wed, Dec 30");
+    // Already 2027 in Auckland, still 2026 in UTC.
+    expect(formatDay("2026-12-31T20:00:00Z", "Pacific/Auckland", "en", now)).toBe("Fri, Jan 1, 2027");
+  });
+});
+
+describe("clock changes", () => {
+  it("reads a time the clocks skip as the next one that exists (spring)", () => {
+    for (const local of ["2027-03-14T02:00", "2027-03-14T02:30"]) expect(fromLocalInput(local, "America/Los_Angeles")).toBe("2027-03-14T10:00:00.000Z");
+    expect(fromLocalInput("2027-03-14T03:00", "America/Los_Angeles")).toBe("2027-03-14T10:00:00.000Z");
+    expect(fromLocalInput("2027-03-14T01:00", "America/Los_Angeles")).toBe("2027-03-14T09:00:00.000Z");
+    expect(fromLocalInput("2027-03-28T03:30", "Europe/Bucharest")).toBe("2027-03-28T01:00:00.000Z");
+  });
+  it("takes the first of the two when the clocks go back (autumn)", () => {
+    expect(fromLocalInput("2027-11-07T01:30", "America/Los_Angeles")).toBe("2027-11-07T08:30:00.000Z");
+    expect(fromLocalInput("2027-10-31T03:30", "Europe/Bucharest")).toBe("2027-10-31T00:30:00.000Z");
+    expect(fromLocalInput("2027-11-07T02:00", "America/Los_Angeles")).toBe("2027-11-07T10:00:00.000Z");
   });
 });

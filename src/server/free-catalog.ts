@@ -7,7 +7,8 @@ import { auditLogs, catalogItems, catalogLessonAttachments, catalogLessons, cata
 import { catalogPublicationVisibilities, legacyCatalogVisibility, type CatalogKind, type CatalogPublicationVisibility } from "../lib/catalog";
 import { catalogCardPrice, type LandingAuthor, type LandingPrice } from "../lib/catalog-landing";
 import { coverMimes } from "../lib/forum";
-import { sanitizeRichText, type RichDoc } from "../lib/rich-text";
+import type { RichDoc } from "../lib/rich-text";
+import { refusedLessonLink, safeLessonHref, sanitizeDocContent } from "../lib/docs";
 import { parseVideoLink, type LessonVideo } from "../lib/lesson-video";
 import { labelLimit, maxLevels, maxSections, type CourseLabels } from "../lib/course-structure";
 import { noteLimit, validNote, type ProgressSummary } from "../lib/course-progress";
@@ -37,10 +38,13 @@ const scripture = z.string().max(2000).refine((value) => !/[\u0000-\u0008\u000b\
 const outline = z.array(z.string().max(200).refine(plain)).max(60).nullable().optional()
   .transform((items) => { if (items === undefined) return undefined; const kept = (items ?? []).map((item) => item.trim()).filter(Boolean); return kept.length ? kept : null; })
   .refine((items) => !items || items.length <= 30, "Too many outline points");
+// A link a lesson cannot keep refuses the save; it is never dropped behind the author's back.
+const lessonBody = (input: unknown) => { try { return refusedLessonLink(input) === null ? sanitizeDocContent(input, undefined, safeLessonHref) as unknown as RichDoc : null; } catch { return null; } };
 const lesson = z.object({ attachmentFileIds: attachmentIds.optional(), id: uuid.optional(), title, published: z.boolean(), body: z.unknown(), videoUrl: z.string().max(2048).nullable().optional(),
   scripture, outline, durationMinutes: z.number().int().min(1).max(1440).nullable().optional() }).strict()
   .transform(({ videoUrl, ...input }, ctx) => {
-    const body = sanitizeRichText(input.body);
+    // A lesson's text follows the Docs rules (its editor is the Docs one); the earlier rich text is a part of them.
+    const body = lessonBody(input.body);
     if (!body || Buffer.byteLength(JSON.stringify(body)) > 28_000) {
       ctx.addIssue({ code: "custom", path: ["body"], message: "Invalid lesson body" });
       return z.NEVER;
@@ -77,7 +81,8 @@ const draft = z.discriminatedUnion("kind", [
   z.object({ ...fields, kind: z.literal("download"), fileIds: z.array(uuid).max(20)
     .refine((ids) => new Set(ids).size === ids.length).default([]) }).strict(),
 ]);
-const edit = z.object({ version, draft }).strict();
+// `live`: the owner's deliberate "Save changes" to a published item; drafts need no flag.
+const edit = z.object({ version, draft, live: z.boolean().optional() }).strict();
 const transition = z.object({ version, state: z.enum(["draft", "published", "archived"]) }).strict();
 const link = z.object({ position: z.number().int().min(0).max(1000) }).strict();
 const notFound = () => new AccessError(404, message("Errors.catalogItemNotFound"));
@@ -300,18 +305,47 @@ export function createCatalogItem(db: Database, user: string, tenant: string, ra
     return { id: item.id, version: item.version };
   });
 }
+/** A published course needs a published lesson; a published download needs ready private files. */
+async function requirePublishable(tx: Transaction, scope: string, id: string, kind: string) {
+  if (kind === "course") {
+    const [published] = await tx.select({ id: catalogLessons.id }).from(catalogLessons).where(and(
+      eq(catalogLessons.tenantId, scope), eq(catalogLessons.itemId, id), eq(catalogLessons.published, true),
+    )).limit(1);
+    if (!published) throw invalid();
+    return;
+  }
+  const downloads = await tx.select({ status: files.status, visibility: files.visibility }).from(catalogFiles)
+    .innerJoin(files, and(eq(files.tenantId, catalogFiles.tenantId), eq(files.id, catalogFiles.fileId)))
+    .where(and(eq(catalogFiles.tenantId, scope), eq(catalogFiles.itemId, id))).for("share", { of: files });
+  if (!downloads.length || downloads.some((file) => file.status !== "ready" || file.visibility !== "private")) throw invalid();
+}
+
+/** Whether the item was published at any time, so learners may have progress in it. Read from the audit trail. */
+export function wasEverPublished(db: Database, user: string, tenant: string, id: string) {
+  return ministry(db, user, tenant, false, async (tx, scope) => {
+    const [row] = await tx.select({ id: auditLogs.id }).from(auditLogs)
+      .where(and(eq(auditLogs.tenantId, scope), eq(auditLogs.targetId, id), sql`${auditLogs.metadata} ->> 'state' = 'published'`)).limit(1);
+    return Boolean(row);
+  });
+}
+
 export function updateCatalogItem(db: Database, user: string, tenant: string, id: string, raw: unknown) {
   return ministry(db, user, tenant, true, async (tx, scope) => {
     const current = await lockItem(tx, scope, id);
     const input = edit.parse(raw);
-    if (current.version !== input.version || current.state !== "draft") throw conflict();
+    const live = input.live === true && current.state === "published";
+    if (current.version !== input.version || (current.state !== "draft" && !live)) throw conflict();
     if (current.kind !== input.draft.kind) throw invalid();
+    // A published item keeps its address.
+    if (live && input.draft.slug !== current.slug) throw invalid();
     if (input.draft.coverFileId) await requireCatalogAssets(tx, scope, [input.draft.coverFileId], true);
     await writeDraft(tx, current, input.draft);
     const fields = itemFields(input.draft);
-    if (fields.visibility === legacyCatalogVisibility(current.visibility)) fields.visibility = current.visibility;
+    if (live || fields.visibility === legacyCatalogVisibility(current.visibility)) fields.visibility = current.visibility;
     const [item] = await tx.update(catalogItems).set({ ...fields, version: current.version + 1, updatedAt: new Date() })
       .where(itemScope(scope, id)).returning();
+    // What is published must still be publishable; the transaction undoes the whole save otherwise.
+    if (live) await requirePublishable(tx, scope, id, current.kind);
     await audit(tx, scope, user, "catalog.edit", item);
     await refreshDiscoverListing(tx, scope, item.kind === "course" ? "course" : "product", id);
     return { id, version: item.version };
@@ -344,17 +378,7 @@ export function setCatalogState(db: Database, user: string, tenant: string, id: 
     if (input.state === current.state) return { id, version: current.version, state: current.state };
     if (input.state === "published") {
       // A hidden item may be published (founder, 26 Nov): it is then seen only through the community shelves that show it.
-      if (current.kind === "course") {
-        const [published] = await tx.select({ id: catalogLessons.id }).from(catalogLessons).where(and(
-          eq(catalogLessons.tenantId, scope), eq(catalogLessons.itemId, id), eq(catalogLessons.published, true),
-        )).limit(1);
-        if (!published) throw invalid();
-      } else {
-        const downloads = await tx.select({ status: files.status, visibility: files.visibility }).from(catalogFiles)
-          .innerJoin(files, and(eq(files.tenantId, catalogFiles.tenantId), eq(files.id, catalogFiles.fileId)))
-          .where(and(eq(catalogFiles.tenantId, scope), eq(catalogFiles.itemId, id))).for("share", { of: files });
-        if (!downloads.length || downloads.some((file) => file.status !== "ready" || file.visibility !== "private")) throw invalid();
-      }
+      await requirePublishable(tx, scope, id, current.kind);
     }
     const [item] = await tx.update(catalogItems).set({ state: input.state, version: current.version + 1, updatedAt: new Date() })
       .where(itemScope(scope, id)).returning();

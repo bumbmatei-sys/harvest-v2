@@ -208,7 +208,8 @@ it("lets the detaching of a name pass, and keeps an unknown person's row failing
 const unguarded: Record<string, string> = {
   account_deletions: "the deletion's own record", account_erase_grants: "lives only inside the deletion's transaction",
   campaign_draft_assignments: "goes with the ministry membership", campaign_draft_invitations: "goes with the ministry membership", campaign_followup_team: "goes with the ministry membership",
-  campaigns: "the ministry's record; the owner is a member", church_referral_audit: "history kept, emptied by church_referral_account_erase",
+  campaigns: "the ministry's record; the owner is a member", catalog_items: "the ministry's record; the author shows only with their own workspace_authors row, which deletion removes",
+  church_referral_audit: "history kept, emptied by church_referral_account_erase",
   church_referral_invites: "emptied by church_referral_account_erase", church_referral_liaisons: "goes with the ministry membership", church_referral_notices: "goes with the ministry membership",
   church_referral_secrets: "emptied by church_referral_account_erase", church_referrals: "history kept, emptied by church_referral_account_erase",
   community_challenge_members: "goes with the community membership", community_live_heartbeats: "goes with the community membership", community_member_invite_links: "goes with the community membership",

@@ -50,6 +50,9 @@ test("reading plan editor: write, pick passages, send for review, withdraw inste
   await expect(page.getByRole("alert").filter({ hasText: "Add a name and a passage to every day." })).toBeVisible();
   await page.getByLabel("Name").fill("Walk with John");
   await page.getByLabel("Description").fill("A week in the Gospel of John.");
+  // Up to three topics; the fourth is not offered.
+  for (const topic of ["Hope", "Love", "Faith"]) await page.getByRole("button", { name: topic, exact: true }).click();
+  await expect(page.getByRole("button", { name: "Peace", exact: true })).toBeDisabled();
   await page.locator('[data-plan-day="1"]').click();
   await page.getByRole("button", { name: "Add passage" }).click();
   await expect(page.locator("[data-book-picker]")).toBeVisible();
@@ -59,16 +62,35 @@ test("reading plan editor: write, pick passages, send for review, withdraw inste
   await page.getByRole("button", { name: "John 1", exact: true }).click();
   await page.getByRole("group", { name: "John 1" }).getByLabel("From verse").fill("1");
   await page.getByRole("group", { name: "John 1" }).getByLabel("To verse").fill("14");
-  await page.getByLabel("Note").fill("Begin with the Word.");
+  await page.getByLabel("Devotional title").fill("The Word");
+  await page.getByLabel("Devotional", { exact: true }).fill("Begin with the Word.");
   await audit(page, "plan-admin-day", '[data-slot="phone-sheet"]');
   await page.getByRole("button", { name: "Done" }).click();
   await expect(page.locator('[data-plan-day="1"]')).toContainText("John 1:1");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(page).not.toHaveURL(/\/new$/);
   await expect(page.getByText("Draft", { exact: true })).toBeVisible();
+  // A cover is uploaded, checked and put on the draft; readers see it only once the plan is approved.
+  const savedId = page.url().split("/").pop()!;
+  await expect(page.locator('input[type="file"]')).toBeEnabled();
+  await page.locator('input[type="file"]').setInputFiles({ name: "cover.png", mimeType: "image/png",
+    buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") });
+  await expect(page.getByTestId("cover-image")).toBeVisible();
+  expect((await page.request.get(`/api/reading-plans/${savedId}/cover`, { maxRedirects: 0 })).status()).toBe(404);
+  expect((await page.request.get(`/api/reading-plans/${savedId}/cover?draft=1`, { maxRedirects: 0 })).status()).toBe(302);
   await audit(page, "plan-admin-editor");
 
+  // What is typed while a save is running stays on screen, and "Send for review" never sends an older text than that.
+  let release = () => {}, holding = true;
+  const held = new Promise<void>((done) => { release = done; });
+  await page.route(`**/reading-plans/${savedId}`, async (route) => { if (holding && route.request().method() === "PUT") { holding = false; await held; } await route.continue(); });
+  await page.getByLabel("Description").fill("Sent with the first save.");
   await page.getByRole("button", { name: "Send for review" }).click();
+  await page.getByLabel("Description").fill("Typed while the save was running.");
+  release();
+  await expect(page.getByText("Waiting for review", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Description")).toHaveValue("Typed while the save was running.");
+  expect((await query("select draft->>'description' as text, status from reading_plans where id = $1", [savedId]))[0]).toEqual({ text: "Typed while the save was running.", status: "submitted" });
   await expect(page.getByText("Waiting for review", { exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Send for review" })).toHaveCount(0);
 
@@ -87,7 +109,8 @@ test("reading plan editor: write, pick passages, send for review, withdraw inste
   await query("insert into users (id, name, email) values ($1, 'Synthetic Reader', $2) on conflict do nothing", [`reader-${planId}`, `reader-${planId}@example.test`]);
   await query("insert into personal_reading_plans (user_id, plan_id) values ($1, $2)", [`reader-${planId}`, planId]);
   await page.reload();
-  await expect(page.getByText("1 follower")).toBeVisible();
+  // Below five the ministry is told no number.
+  await expect(page.getByText("A few followers")).toBeVisible();
 
   // A change to the published plan, saved, can still be sent after a reload.
   await expect(page.getByRole("button", { name: "Send for review" })).toHaveCount(0);
@@ -117,7 +140,7 @@ test("reading plan editor: write, pick passages, send for review, withdraw inste
   await page.reload();
   await page.getByRole("button", { name: "Plan options" }).click();
   await page.getByRole("button", { name: "Delete plan" }).click();
-  await expect(page.getByRole("alertdialog")).toContainText("1 person follows this plan");
+  await expect(page.getByRole("alertdialog")).toContainText("A few people follow this plan");
   await audit(page, "plan-admin-delete", '[role="alertdialog"]');
   await page.getByRole("button", { name: "Withdraw instead" }).click();
   await expect(page.getByText("Draft", { exact: true })).toBeVisible();

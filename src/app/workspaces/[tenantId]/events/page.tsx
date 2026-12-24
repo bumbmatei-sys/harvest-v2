@@ -4,8 +4,8 @@ import { Plus } from "lucide-react";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
-import { listEvents } from "@/server/events";
-import { orNotFound, requireEvents, serverNow, upcomingRange } from "@/server/event-page";
+import { orNotFound, requireEvents, serverNow } from "@/server/event-page";
+import { extendAllSeries, listComingEvents, listEvents } from "@/server/events";
 import { AccessError, can } from "@/server/permissions";
 import { unifiedNavEnabled } from "@/server/unified-nav";
 import { uuidInput } from "@/lib/contact-input";
@@ -30,6 +30,8 @@ export default async function WorkspaceEventsPage({ params, searchParams }: Prop
   if (!uuidInput.safeParse(tenantId).success) return <AccessState />;
   const workspace = await getWorkspace(getDb(), session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   if (!workspace || !can(workspace.role, "communities:manage")) return <AccessState />;
+  // Repeating events: the dates that have come due are made when a manager looks at the list.
+  await orNotFound(extendAllSeries(getDb(), session.user.id, tenantId));
   const now = serverNow(), view = parseEventsView(query.view), month = parseMonth(query.month, new Date(now)), date = parseDate(query.date, new Date(now));
   const filter = view === "list" ? parseEventsFilter(query.filter) : "upcoming";
   // The unified phone lists everything until a filter is picked from ••• (chips All / Recent); desktop and the earlier menu keep Upcoming.
@@ -37,7 +39,9 @@ export default async function WorkspaceEventsPage({ params, searchParams }: Prop
   const read = async (range: { from: string; to: string }) => await orNotFound(listEvents(getDb(), session.user.id, tenantId, range)) as EventItem[];
   // Past: the latest 99 days, plus the older windows asked for. The next button names the next window that has anything, so it never leads nowhere.
   const older = filter === "past" ? Math.min(maxOlder, Math.max(0, Math.trunc(Number(query.older)) || 0)) : 0;
-  let events = await read(viewRange(view, month, date) ?? (filter === "past" ? pastRange(now) : upcomingRange(now)));
+  const range = viewRange(view, month, date) ?? (filter === "past" ? pastRange(now) : null);
+  // The upcoming list shows every coming event, however far ahead.
+  let events = range ? await read(range) : await orNotFound(listComingEvents(getDb(), session.user.id, tenantId, now)) as EventItem[];
   for (let back = 1; back <= older; back++) events = events.concat(await read(olderRange(now, back)));
   events = [...new Map(events.map((event) => [event.id, event])).values()];
   let next: number | null = null;

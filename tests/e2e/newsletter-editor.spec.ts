@@ -1,0 +1,389 @@
+import { randomUUID } from "node:crypto";
+import { expect as baseExpect, test, type Page } from "./helpers/test";
+import { origin, signIn } from "./helpers/session";
+import { renderEmail } from "../../src/lib/email/render";
+import { templateDocument } from "../../src/lib/email/templates";
+import { defaultBrand, type EmailDocument } from "../../src/lib/email/blocks";
+
+// The one-screen newsletter editor's promises: typing is never lost while a save is slow, a deleted part comes back with Undo, opening a draft does not
+// change what readers get, and Next schedules the text on the screen. The pictures go to CI's screen shots.
+const expect = baseExpect.configure({ timeout: 30_000 });
+test.use({ actionTimeout: 30_000, navigationTimeout: 120_000, reducedMotion: "reduce", deviceScaleFactor: 2 });
+
+/** A draft made over the API, with every brand detail stored, so nothing needs filling in when it opens. */
+async function draft(page: Page) {
+  await signIn(page);
+  const headers = { origin };
+  const tenant = (await (await page.request.post("/api/workspaces", { headers, data: { name: "Grace Community Church", audience: "church" } })).json()).tenantId as string;
+  const api = `/api/workspaces/${tenant}/newsletter/campaigns`;
+  const content = templateDocument("weekly-update", { ...defaultBrand, address: "12 Main Street, Springfield" });
+  const made = await page.request.post(api, { headers, data: { name: "Youth night", subject: "Youth night this Saturday", preheader: null, selection: { listIds: [], segmentIds: [] }, content } });
+  expect(made.status(), await made.text()).toBeLessThan(300);
+  const id = (await made.json()).id as string;
+  const stored = async () => (await (await page.request.get(`${api}/${id}`)).json()) as { content: EmailDocument; subject: string };
+  return { tenant, url: `/workspaces/${tenant}/newsletter/campaigns/${id}`, stored };
+}
+const sent = (doc: EmailDocument) => renderEmail(doc, { unsubscribe: "https://newsletter.example.test/unsubscribe", ministryName: "Grace Community Church", firstName: "Ana" }).html;
+const part = (page: Page, type: string) => page.locator(`[data-email-canvas] li[data-block-type="${type}"]`);
+const saved = (page: Page) => expect(page.locator('[data-save-status="saved"]')).toBeAttached();
+
+test("opening a draft and tapping its parts leaves the sent email as it was", async ({ page }) => {
+  test.setTimeout(300_000);
+  const { url, stored } = await draft(page);
+  const before = sent((await stored()).content);
+  await page.goto(url);
+  for (const type of ["header", "hero", "text", "columns", "quote", "event", "footer"]) await part(page, type).click({ position: { x: 4, y: 4 } });
+  await page.waitForTimeout(2500);
+  await saved(page);
+  expect(sent((await stored()).content)).toBe(before);
+});
+
+test("words typed while the writing box is slow to load stay in the new part, and the subject keeps its own", async ({ page }) => {
+  test.setTimeout(300_000);
+  const { url, stored } = await draft(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(url);
+  const words = async () => (await stored()).content.blocks.filter((block) => block.type === "text").map((block) => JSON.stringify(block));
+  // The writing box is fetched the first time it is needed: hold that back.
+  let release = () => {};
+  const held = new Promise<void>((done) => { release = done; });
+  await expect(page.locator("[data-hydrated=true]")).toBeAttached();
+  await page.locator("[data-add-open]").click();
+  await expect(page.locator("[data-add=text]")).toBeVisible();
+  await page.route(/\/_next\/static\//, async (route) => { await held; await route.continue(); });
+  await page.locator("[data-add=text]").click();
+  await page.keyboard.type("Bring a friend");
+  await page.locator('[data-editor-row="mail"]').click();
+  const subject = page.locator("#nl-subject");
+  await subject.click();
+  await subject.press("End");
+  await page.keyboard.type(" at seven");
+  release();
+  await expect.poll(async () => (await words()).join(), { timeout: 30_000 }).toContain("Bring a friend");
+  await expect(page.locator("[data-cursor-holder]")).toHaveCount(0);
+  await expect(subject).toHaveValue("Youth night this Saturday at seven");
+  await expect(subject).toBeFocused();
+  expect((await words()).join()).not.toContain("at seven");
+});
+
+test("typing during a slow save is kept, and a deleted part comes back with Undo", async ({ page }) => {
+  test.setTimeout(300_000);
+  const { url, stored } = await draft(page);
+  let slow = true;
+  await page.route("**/newsletter/campaigns/*", async (route) => {
+    if (route.request().method() === "PATCH" && slow) await new Promise((done) => setTimeout(done, 3000));
+    await route.continue();
+  });
+  await page.goto(url);
+  const heading = part(page, "hero").getByRole("textbox", { name: "Heading" });
+  const saving = page.waitForRequest((r) => r.method() === "PATCH" && r.url().includes("/newsletter/campaigns/"));
+  await heading.fill("First words");
+  await saving;
+  await heading.fill("First words, then more");
+  await expect(heading).toHaveValue("First words, then more");
+  await expect.poll(async () => JSON.stringify((await stored()).content), { timeout: 30_000 }).toContain("First words, then more");
+  slow = false;
+  await saved(page);
+  await expect(heading).toHaveValue("First words, then more");
+
+  await part(page, "quote").click({ position: { x: 4, y: 4 } });
+  await page.getByRole("button", { name: "Delete Quote or scripture" }).click();
+  await expect(part(page, "quote")).toHaveCount(0);
+  await page.locator("[data-sonner-toast]").getByRole("button", { name: "Undo" }).click();
+  await expect(part(page, "quote")).toHaveCount(1);
+  await expect.poll(async () => (await stored()).content.blocks.some((block) => block.type === "quote"), { timeout: 30_000 }).toBe(true);
+});
+
+test("on a phone: tall buttons, tools above the part, a merge tag that goes as one, and a long press moves a part", async ({ browser }) => {
+  test.setTimeout(400_000);
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: "reduce" });
+  const page = await context.newPage();
+  const { url, stored } = await draft(page);
+  await page.goto(url);
+  await saved(page);
+  for (const selector of ["[data-add-open]", "[data-next]"]) expect((await page.locator(selector).boundingBox())!.height).toBeGreaterThanOrEqual(48);
+
+  // The tools stand above the chosen text, never on it, and close while a pop-up is open.
+  await part(page, "text").click({ position: { x: 4, y: 4 } });
+  const words = part(page, "text").getByRole("textbox", { name: "Email text" }), tools = page.locator("[data-canvas-toolbar]");
+  await words.scrollIntoViewIfNeeded();
+  // Docked at the bottom of a phone, above Add and Next, off the letter's own button.
+  const toolBox = (await tools.boundingBox())!, addBox = (await page.locator("[data-add-open]").boundingBox())!;
+  expect(toolBox.y + toolBox.height).toBeLessThanOrEqual(addBox.y);
+  expect(toolBox.y).toBeGreaterThan(844 / 2);
+  await page.locator("[data-add-open]").click();
+  await expect(tools).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  // A merge tag reads as its name while the words are edited, is stored as it was, and one Backspace removes all of it.
+  await words.click();
+  await words.press("ControlOrMeta+a");
+  await words.pressSequentially("Hello {{firstName}}");
+  await expect(words.locator("[data-merge-pill=firstName]")).toHaveText("First name");
+  await expect(words).not.toContainText("{{firstName}}", { useInnerText: true });
+  const body = async () => JSON.stringify((await stored()).content.blocks.find((block) => block.type === "text"));
+  await expect.poll(body, { timeout: 30_000 }).toContain("Hello {{firstName}}");
+  await words.press("End");
+  await words.press("Backspace");
+  await expect(words.locator("[data-merge-pill]")).toHaveCount(0);
+  await expect.poll(body, { timeout: 30_000 }).not.toContain("{{firstName}}");
+  await expect.poll(body).toContain("Hello ");
+  await saved(page);
+
+  // Add, Text: the cursor is taken inside the tap (an iPhone opens its keyboard only then), and words typed at once land in the new part.
+  await page.locator("[data-add-open]").click();
+  await page.locator("[data-add=text]").click();
+  expect(await page.evaluate(() => { const at = document.activeElement as HTMLElement; return at.tagName === "TEXTAREA" || at.isContentEditable; })).toBe(true);
+  await page.keyboard.type("Bring");
+  await expect.poll(async () => JSON.stringify((await stored()).content), { timeout: 30_000 }).toContain("Bring");
+  await expect(page.locator("[data-cursor-holder]")).toHaveCount(0);
+  await page.keyboard.type(" a friend");
+  await expect.poll(async () => JSON.stringify((await stored()).content), { timeout: 30_000 }).toContain("Bring a friend");
+  await saved(page);
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+  // A long press on a part drags it; Undo puts it back.
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  const order = () => page.locator("[data-email-canvas] li[data-block]").evaluateAll((items) => items.map((item) => (item as HTMLElement).dataset.blockType));
+  const before = await order(), from = part(page, "quote"), to = part(page, "event");
+  await from.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  const a = (await from.boundingBox())!, b = (await to.boundingBox())!;
+  const finger = await context.newCDPSession(page), x = a.x + 6, start = a.y + 8, end = b.y + b.height - 8;
+  await finger.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y: start }] });
+  await page.waitForTimeout(400);
+  for (let step = 1; step <= 10; step++) { await finger.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: start + (end - start) * step / 10 }] }); await page.waitForTimeout(50); }
+  await finger.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect.poll(order).not.toEqual(before);
+  await page.getByRole("button", { name: "More options" }).click();
+  await page.getByRole("menuitem", { name: "Undo" }).click();
+  await expect.poll(order).toEqual(before);
+  await context.close();
+});
+
+test("the subject is kept as typed, an existing event keeps its own time, and the heading is drawn as it is sent", async ({ browser }) => {
+  test.setTimeout(400_000);
+  // The writer is in Los Angeles; the ministry and its event are in Bucharest.
+  const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: "America/Los_Angeles", reducedMotion: "reduce" });
+  const page = await context.newPage();
+  const { tenant, url } = await draft(page);
+  const api = `/api/workspaces/${tenant}/newsletter/campaigns`;
+  const starts = new Date(Date.now() + 14 * 86_400_000);
+  starts.setUTCHours(16, 0, 0, 0);
+  const event = await page.request.put(`/api/workspaces/${tenant}/events/${randomUUID()}`, { headers: { origin }, data: { version: 0, title: "Harvest supper", description: "", location: null, joinUrl: null,
+    timeZone: "Europe/Bucharest", startsAt: starts.toISOString(), endsAt: new Date(starts.getTime() + 3_600_000).toISOString(), capacity: null, reminderMinutes: null } });
+  expect(event.status(), await event.text()).toBeLessThan(300);
+
+  await page.goto(`/workspaces/${tenant}/newsletter/campaigns`);
+  await page.getByRole("button", { name: "New campaign" }).click();
+  const blank = page.locator('[role="dialog"] [data-template="blank"]').getByRole("button", { name: /^Use / });
+  if (await blank.count()) await blank.click();
+  await expect(page.locator("[data-email-canvas]")).toBeVisible();
+  // Nothing is said about saving on a new, untouched newsletter.
+  await page.waitForTimeout(2500);
+  await expect(page.locator("[data-save-status]")).toHaveText("");
+  await expect(page.getByRole("navigation", { name: /breadcrumb/i })).toContainText("Newsletters");
+  const id = page.url().split("/campaigns/")[1].split(/[/?]/)[0];
+  const stored = async () => (await (await page.request.get(`${api}/${id}`)).json()) as { subject: string; name: string; content: EmailDocument };
+
+  await page.locator('[data-editor-row="mail"]').click();
+  const subject = page.locator("#nl-subject");
+  await expect(subject).toHaveValue("");
+  for (const words of ["Draft agenda for Sunday", " Drafting our year"]) {
+    await subject.fill("");
+    await subject.pressSequentially(words);
+    await expect(subject).toHaveValue(words);
+    await expect.poll(async () => (await stored()).subject, { timeout: 30_000 }).toBe(words.trim());
+    await expect.poll(async () => (await stored()).name).toBe(words.trim());
+  }
+  await page.keyboard.press("Escape");
+
+  // A new text part takes the cursor.
+  await page.getByRole("button", { name: /^Text$/ }).click();
+  await expect(page.locator('[data-email-canvas] li[data-chosen] [contenteditable=true]')).toBeFocused();
+
+  await page.getByRole("button", { name: /^Event$/ }).click();
+  await page.locator("[data-event-choice]").filter({ hasText: "Harvest supper" }).click();
+  const expected = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Europe/Bucharest" }).format(starts);
+  await expect.poll(async () => (await stored()).content.blocks.filter((block) => block.type === "event").map((block) => "time" in block ? block.time : ""), { timeout: 30_000 }).toContain(expected);
+  // Added above the sign-off.
+  const blocks = (await stored()).content.blocks;
+  expect(blocks[blocks.length - 1].type).toBe("footer");
+
+  // The heading without a picture: the editor's panel has the sent email's colour.
+  await page.goto(url);
+  const colour = await page.locator("[data-hero-panel]").first().evaluate((node) => getComputedStyle(node).backgroundColor);
+  await page.getByRole("button", { name: "More options" }).click();
+  await page.getByRole("menuitem", { name: /^See it as/ }).click();
+  const sentHero = page.frameLocator('[data-editor-drawer=reader] iframe').locator(".em-hero").first();
+  expect(await sentHero.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe(colour);
+  await context.close();
+});
+
+test("an events list that cannot be read says so, with Try again", async ({ page }) => {
+  test.setTimeout(300_000);
+  const { url } = await draft(page);
+  let fail = true;
+  await page.route("**/events?*", (route) => fail ? route.fulfill({ status: 500, contentType: "application/json", body: "{\"error\":\"no\"}" }) : route.continue());
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(url);
+  await page.getByRole("button", { name: /^Event$/ }).click();
+  await expect(page.locator("[data-load-failed]")).toBeVisible();
+  fail = false;
+  await page.locator("[data-load-failed]").getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator("[data-load-failed]")).toHaveCount(0);
+});
+
+test("on a phone, Back closes the drawer on top and never leaves the editor", async ({ browser }) => {
+  test.setTimeout(400_000);
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: "reduce" });
+  const page = await context.newPage();
+  const { url } = await draft(page);
+  await page.goto(url);
+  // Opening saves nothing now, so wait for the screen to take taps.
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  const drawers = page.locator("[data-editor-drawer], [data-sender-drawer]"), top = (name: string) => page.locator(name === "sender" ? "[data-sender-drawer]" : `[data-editor-drawer=${name}]`);
+  const still = async () => { await expect(page).toHaveURL(new RegExp(url.replace(/[/]/g, "\\/"))); await expect(page.locator("[data-email-canvas]")).toBeVisible(); };
+  /** Back closes what is named; `under` is the drawer it was opened from, if any. */
+  const back = async (name: string, under?: string) => {
+    await expect(top(name)).toBeVisible();
+    await page.goBack();
+    if (under) await expect(top(under)).toBeVisible(); else await expect(drawers).toHaveCount(0);
+    await still();
+  };
+  const more = async (item: RegExp) => { await page.getByRole("button", { name: "More options" }).click(); await page.getByRole("menuitem", { name: item }).click(); };
+
+  await page.locator('[data-editor-row="audience"]').click(); await back("audience");
+  await page.locator('[data-editor-row="mail"]').click(); await back("mail");
+  await page.locator('[data-editor-row="mail"]').click();
+  await page.locator("[data-sender-setup]").click(); await back("sender", "mail"); await back("mail");
+  await page.locator("[data-add-open]").click(); await back("add");
+  for (const view of ["event", "article", "more"]) {
+    await page.locator("[data-add-open]").click();
+    await page.locator(`[data-add=${view}]`).click();
+    await page.goBack();
+    await expect(page.locator("[data-add-tiles]")).toBeVisible();
+    await back("add");
+  }
+  await page.locator("[data-add-open]").click();
+  await page.locator('[data-editor-drawer="add"] [data-editor-row="design"]').click(); await back("design");
+  await more(/^Rename/); await back("rename");
+  await more(/^See it as/);
+  await expect(page.locator("[data-email-preview] [aria-pressed=true]")).toHaveText("Mobile");
+  await back("reader");
+  await more(/^Templates/); await back("templates");
+  await page.locator("[data-add-cover]").click(); await back("cover");
+  await part(page, "quote").click({ position: { x: 4, y: 4 } });
+  await page.getByRole("button", { name: "Quote or scripture: all options" }).click(); await back("part");
+  await page.locator("[data-next]").click(); await back("send");
+  for (const [row, name] of [["send-when", "when"], ["send-audience", "audience"], ["send-reader", "reader"]] as const) {
+    await page.locator("[data-next]").click();
+    await page.locator(`[data-editor-row="${row}"]`).click();
+    await back(name, "send"); await back("send");
+  }
+  await context.close();
+});
+
+test("opening a draft writes nothing, so a colleague can go on writing it", async ({ page }) => {
+  test.setTimeout(300_000);
+  const { tenant } = await draft(page);
+  const api = `/api/workspaces/${tenant}/newsletter/campaigns`;
+  // Written before the ministry had a mailing address: the editor shows the one it has now.
+  const added = await page.request.put(`/api/workspaces/${tenant}/newsletter/mailing-address`, { headers: { origin }, data: { address: "100 Main Street, Springfield" } });
+  expect(added.status(), await added.text()).toBeLessThan(300);
+  const made = await page.request.post(api, { headers: { origin }, data: { name: "Old letter", subject: "Old letter", preheader: null, selection: { listIds: [], segmentIds: [] }, content: templateDocument("weekly-update", { ...defaultBrand, address: "" }) } });
+  expect(made.status(), await made.text()).toBeLessThan(300);
+  const id = (await made.json()).id as string;
+  const version = async () => ((await (await page.request.get(`${api}/${id}`)).json()) as { version: number }).version;
+  const before = await version();
+  let writes = 0;
+  page.on("request", (request) => { if (request.method() === "PATCH" && request.url().endsWith(id)) writes++; });
+  await page.goto(`/workspaces/${tenant}/newsletter/campaigns/${id}`);
+  await expect(page.locator("[data-email-canvas]")).toBeVisible();
+  await page.waitForTimeout(4000);
+  expect(writes).toBe(0);
+  expect(await version()).toBe(before);
+});
+
+test("a renamed blank newsletter still has no subject", async ({ page }) => {
+  test.setTimeout(300_000);
+  const { tenant } = await draft(page);
+  await page.goto(`/workspaces/${tenant}/newsletter/campaigns`);
+  await page.getByRole("button", { name: "New campaign" }).click();
+  const blank = page.locator('[role="dialog"] [data-template="blank"]').getByRole("button", { name: "Use Blank" });
+  if (await blank.count()) await blank.click();
+  await expect(page.locator("[data-email-canvas]")).toBeVisible();
+  await page.getByRole("button", { name: "More options" }).click();
+  await page.getByRole("menuitem", { name: /^Rename/ }).click();
+  await page.locator("#nl-name").fill("Autumn letter");
+  await saved(page);
+  await page.reload();
+  await expect(page.locator('[data-editor-row="mail"]')).toContainText("Add a subject");
+  await page.locator('[data-editor-row="mail"]').click();
+  await expect(page.locator("#nl-subject")).toHaveValue("");
+});
+
+test("a new part is sent with only what was written in it", async ({ page }) => {
+  test.setTimeout(300_000);
+  const { url, stored } = await draft(page);
+  await page.goto(url);
+  await expect(page.locator("[data-hydrated=true]")).toBeVisible();
+  const add = async (name: string) => page.getByRole("button", { name: new RegExp(`^${name}$`) }).click();
+  await add("Text");
+  const box = page.locator("[data-email-canvas] li[data-chosen] [contenteditable=true]");
+  await expect(box).toBeFocused();
+  await expect(page.locator("[data-email-canvas] [data-text-hint]")).toHaveText("Write something here.");
+  await box.pressSequentially("Bring a friend");
+  await add("Text");
+  await add("Button");
+  await expect.poll(async () => JSON.stringify((await stored()).content), { timeout: 30_000 }).toContain("Bring a friend");
+  await saved(page);
+  const content = (await stored()).content, html = sent(content);
+  expect(html).toContain("Bring a friend</p>");
+  expect(JSON.stringify(content)).not.toContain("Write something here");
+  expect(html).not.toContain("Write something here");
+  expect(html).not.toContain("Button label");
+  expect(html).not.toContain("<p class=\"em-ink\" style=\"margin:0 0 16px;font-family:\"></p>");
+});
+
+test("pictures: the editor, a chosen text, Add, Next and a new empty newsletter", async ({ page }) => {
+  test.setTimeout(400_000);
+  const { tenant, url } = await draft(page);
+  const shots = async (name: string, width: number, height: number) => {
+    await page.setViewportSize({ width, height });
+    const paint = (theme: string) => page.evaluate((mode) => { const root = document.documentElement; root.dataset.theme = mode; root.classList.toggle("dark", mode === "dark"); }, theme);
+    for (const theme of ["light", "dark"]) {
+      await paint(theme);
+      await page.waitForTimeout(400);
+      await page.screenshot({ path: `audit-shots/${name}-${width}-${theme}.png` });
+    }
+    await paint("light");
+  };
+  for (const [width, height] of [[390, 844], [1440, 900]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto(url);
+    await expect(page.locator("[data-email-canvas]")).toBeVisible();
+    await saved(page);
+    await shots("newsletter-editor", width, height);
+    await part(page, "text").click({ position: { x: 4, y: 4 } });
+    await page.locator("[data-email-canvas]").getByRole("textbox", { name: "Email text" }).selectText();
+    await shots("newsletter-text-toolbar", width, height);
+    if (width < 1024) {
+      await page.locator("[data-add-open]").click();
+      await shots("newsletter-add", width, height);
+      await page.keyboard.press("Escape");
+    }
+    await page.locator("[data-next]").click();
+    await expect(page.locator("[data-send-panel=send]")).toBeVisible();
+    await shots("newsletter-next", width, height);
+    await page.keyboard.press("Escape");
+  }
+  await page.goto(`/workspaces/${tenant}/newsletter/campaigns`);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.getByRole("button", { name: "New campaign" }).click();
+  const blank = page.locator('[role="dialog"] [data-template="blank"]').getByRole("button", { name: "Use Blank" });
+  if (await blank.count()) await blank.click();
+  await expect(page.locator("[data-email-canvas]")).toBeVisible();
+  for (const [width, height] of [[390, 844], [1440, 900]] as const) await shots("newsletter-new", width, height);
+});

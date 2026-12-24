@@ -63,9 +63,9 @@ test("community phone screens, stage 1: list, header, bar, Overview, About and s
     await person(ruth, "Ruth Lane");
     expect((await ruth.request.post(`/api/communities/${slug}/join`, { headers, data: { rulesVersion: 0, adult: true } })).ok()).toBe(true);
 
-    // The communities list (navigation reference): the header says Communities, plain rows; a small member count is not shown.
+    // The communities list (navigation reference): the header says Connect (Communities is its second view), plain rows; a small member count is not shown.
     await ruth.goto("/account/communities");
-    await expect(ruth.locator("[data-free-phone-header] [data-phone-destination]")).toHaveText("Communities");
+    await expect(ruth.locator("[data-free-phone-header] [data-phone-destination]")).toHaveText("Connect");
     const row = ruth.locator("[data-joined-cards] a").first();
     await expect(row).toContainText("Harvest Community");
     await expect(row).toContainText(/Community|Private community/);

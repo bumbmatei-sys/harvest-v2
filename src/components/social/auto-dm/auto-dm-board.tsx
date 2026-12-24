@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { SettingsLink } from "@/components/settings/settings-link";
 import { useCallback, useMemo, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { MessageCircleReply, Plus, Search, ShieldAlert, UserCog } from "lucide-react";
@@ -59,7 +60,7 @@ export function AutoDmBoard({ tenantId }: { tenantId: string }) {
   if (data.state === "unavailable") return frame(<EmptyState icon={ShieldAlert} solid title={t("unavailableTitle")} description={t("unavailable")} />);
   if (data.state === "error") return frame(<Alert variant="destructive" role="alert"><AlertDescription>{t("loadFailed")} <Button type="button" variant="link" onClick={data.reload}>{t("retry")}</Button></AlertDescription></Alert>);
   if (data.accounts.length === 0) return frame(<><HardOffNotice /><EmptyState icon={UserCog} solid title={t("noAccountsTitle")} description={t("noAccounts")}
-    action={<Button asChild size="responsive"><Link href={`/workspaces/${tenantId}/social/accounts`} prefetch={false}>{t("goToAccounts")}</Link></Button>} /></>);
+    action={<Button asChild size="responsive"><SettingsLink section="connections" href={`/workspaces/${tenantId}/social/accounts`}>{t("goToAccounts")}</SettingsLink></Button>} /></>);
 
   const accountById = new Map(data.accounts.map((account) => [account.id, account]));
   const totals = data.rules.reduce((sum, rule) => stats[rule.id]?.state === "ready" ? addTotals(sum, stats[rule.id].totals) : sum, emptyTotals());

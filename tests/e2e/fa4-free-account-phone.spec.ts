@@ -131,6 +131,11 @@ test("free app account screens on phones: profile, preferences, appearance, noti
     await expect(settings.locator(`[data-settings-row="${id}"]`), id).toBeVisible();
   await expect(settings.locator('[data-settings-row="delete-account"]')).toHaveAttribute("href", "/account/delete");
   await audit(member, "settings");
+  // Nothing of the old Preferences list is lost: Free resources is in Help.
+  await settings.locator('[data-settings-row="help"]').click();
+  await expect(settings.getByRole("link", { name: /^Free resources/ })).toHaveAttribute("href", "/resources/start");
+  await settings.getByTestId("settings-back-bar").getByRole("button").first().click();
+  await expect(member).toHaveURL(/[?&]settings=home/);
   // Appearance opens inside the pop-up and Back returns to the list.
   await settings.locator('[data-settings-row="appearance"]').click();
   await expect(member).toHaveURL(/[?&]settings=appearance/);
@@ -149,7 +154,7 @@ test("free app account screens on phones: profile, preferences, appearance, noti
   await audit(member, "notifications");
   await screen.getByRole("button", { name: "Unread", exact: true }).click();
   await expect(screen.getByRole("button", { name: "Unread", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await screen.getByRole("button", { name: "Mark all read" }).click();
+  await screen.getByRole("button", { name: "Mark all as read" }).click();
   await expect(screen.locator("[data-notifications-unread]")).toHaveText("Nothing unread");
   await expect(screen.getByText("Nothing unread", { exact: true }).last()).toBeVisible();
   await screen.getByRole("button", { name: "All", exact: true }).click();

@@ -38,14 +38,14 @@ export function BioMessages({ tenantId, initial, available }: { tenantId: string
     {!available && <Alert role="status"><AlertDescription>{t("off")}</AlertDescription></Alert>}
     {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
     {rows.length === 0 ? <EmptyState illustration="emptyMessages" title={t("empty")} description={t("emptyBody")} />
-      : <ul className="space-y-3">{rows.map((row) => <li key={row.id} data-bio-message={row.id}><Card><CardContent className="space-y-3 pt-6">
+      : <ul className="space-y-3">{rows.map((row) => <li key={row.id} data-bio-message={row.id}><Card><CardContent className="space-y-3">
         <div className="flex flex-wrap items-center gap-2"><span className="font-medium break-words">{t("from", { name: row.name })}</span>
           <StatusBadge tone={row.status === "new" ? "info" : "neutral"} label={t(row.status)} dot /><Badge variant="outline">{t(row.createdContact ? "newPerson" : "knownPerson")}</Badge></div>
         <p className="whitespace-pre-line break-words text-sm">{row.body}</p>
         <p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"><span>{row.email}</span><span>{t("received", { when: moment(new Date(row.createdAt), { dateStyle: "medium", timeStyle: "short" }) })}</span><span>{t("expires", { when: format.dateTime(new Date(row.expiresAt), { dateStyle: "medium" }) })}</span></p>
         <div className="flex items-center gap-2">
           <Button asChild className="min-h-11 rounded-full px-5"><a href={`mailto:${row.email}`}><Mail aria-hidden="true" />{t("reply")}</a></Button>
-          <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("more", { name: row.name })}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
+          <DropdownMenu><DropdownMenuTrigger asChild><PhoneRoundButton label={t("more", { name: row.name })} className="dark:before:bg-accent"><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56" sheetTitle={t("from", { name: row.name })}>
               <DropdownMenuItem asChild className="min-h-11"><Link href={`/workspaces/${tenantId}/contacts/${row.contactId}`}><User aria-hidden="true" />{t("person")}</Link></DropdownMenuItem>
               <DropdownMenuItem className="min-h-11" onSelect={() => void toggle(row)}><CheckCheck aria-hidden="true" />{t(row.status === "new" ? "markHandled" : "markNew")}</DropdownMenuItem>

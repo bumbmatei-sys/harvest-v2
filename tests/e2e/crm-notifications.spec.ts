@@ -43,44 +43,66 @@ test("due and overdue notices appear once, can be switched off per kind, and pas
     await page.setViewportSize({ width, height: 900 });
     await page.goto(`${root}/crm/tasks`);
     await expect(page.getByRole("navigation", { name: "Main menu" })).toBeVisible();
+    // The unread count arrives from the browser's own read, so once it shows the bell answers a tap.
+    await expect(page.locator("[data-shell-header] [data-phone-notifications]")).toHaveAccessibleName(/unread/);
     await page.locator("[data-shell-header] [data-phone-notifications]").click();
     const full = page.locator("[data-phone-notifications-page]");
     await expect(full.getByText("Synthetic call about the tent")).toBeVisible();
-    await full.getByRole("button", { name: "Back" }).click();
+    await full.getByRole("button", { name: "Close" }).click();
     await expect(full).toBeHidden();
   }
+  const dialog = page.getByRole("dialog", { name: "Notifications" });
+  const openBell = async () => { await expect(page.getByRole("button", { name: /^Notifications, \d+ unread/ })).toBeVisible(); await page.getByRole("button", { name: /^Notifications/ }).click(); await expect(dialog).toBeVisible(); };
+  const reminder = async (name: string) => { await dialog.getByRole("button", { name: "Notification settings" }).click(); return page.getByRole("dialog", { name: "Notification settings" }).getByRole("switch", { name }); };
   for (const width of [1024, 1280]) {
     await page.setViewportSize({ width, height: 900 });
-    const ready = page.waitForResponse((response) => response.url().includes("/crm/notifications") && response.request().method() === "GET");
+    const ready = page.waitForResponse((response) => response.url().endsWith("/notifications") && response.request().method() === "GET");
     await page.goto(`${root}/crm/tasks`); await ready;
     for (const mode of ["light", "dark"] as const) {
       await setMode(page, mode);
-      await page.getByRole("button", { name: /^Notifications/ }).click();
-      const popover = page.getByRole("dialog", { name: "Notifications" });
-      await expect(popover.getByText("is due")).toBeVisible();
-      await expect(popover.getByText("is overdue")).toBeVisible();
-      await expect(popover.getByRole("switch", { name: "Task due" })).toBeChecked();
+      await openBell();
+      await expect(dialog.getByText("Task due")).toBeVisible();
+      await expect(dialog.getByText("Task overdue")).toBeVisible();
+      await expect(dialog.getByRole("heading", { name: "Today" })).toBeVisible();
       await settleForAxe(page);
-      const box = await popover.getByRole("switch", { name: "Task due" }).locator("xpath=ancestor::label").boundingBox();
+      const box = await dialog.locator("[data-notification-rows] a").first().boundingBox();
       expect(box!.height).toBeGreaterThanOrEqual(44);
       await page.screenshot({ path: `${evidence}/bell-${width}-${mode}.png`, animations: "disabled" });
       const result = await new AxeBuilder({ page }).analyze();
       expect(result.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`), `${width} ${mode}`).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+      await expect(await reminder("Task due")).toBeChecked();
+      await expect(page.getByRole("dialog", { name: "Notification settings" })).toBeVisible();
       await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
     }
   }
 
   // Once only: reloading does not add notices. Turning a kind off hides it; turning it on shows it again.
   await page.goto(`${root}/crm/tasks`);
-  await page.getByRole("button", { name: /^Notifications/ }).click();
-  const popover = page.getByRole("dialog", { name: "Notifications" });
-  await expect(popover.getByText("is overdue")).toHaveCount(1);
-  await expect(popover.getByText("is due")).toHaveCount(1);
-  await popover.getByRole("switch", { name: "Task overdue" }).click();
-  await expect(popover.getByText("is overdue")).toHaveCount(0);
-  await expect(popover.getByText("is due")).toHaveCount(1);
-  await popover.getByRole("switch", { name: "Task overdue" }).click();
-  await expect(popover.getByText("is overdue")).toHaveCount(1);
+  await openBell();
+  await expect(dialog.getByText("Task overdue")).toHaveCount(1);
+  await expect(dialog.getByText("Task due")).toHaveCount(1);
+  await (await reminder("Task overdue")).click();
+  await page.keyboard.press("Escape");
+  await expect(dialog.getByText("Task overdue")).toHaveCount(0);
+  await expect(dialog.getByText("Task due")).toHaveCount(1);
+  await (await reminder("Task overdue")).click();
+  await page.keyboard.press("Escape");
+  await expect(dialog.getByText("Task overdue")).toHaveCount(1);
+  await dialog.getByRole("button", { name: "Close" }).click();
+
+  // A tap opens exactly that task, marks it read, and Back returns to where the person was.
+  await openBell();
+  await dialog.getByRole("link", { name: /Synthetic call about the tent/ }).click();
+  await expect(page).toHaveURL(/task=/);
+  await expect(page.getByRole("dialog").filter({ has: page.locator('input[name="title"]') })).toBeVisible();
+  // Back closes the opened task first and stays on the list it opened over; the next Back returns to where the person was.
+  await page.goBack();
+  await expect(page.getByRole("dialog").filter({ has: page.locator('input[name="title"]') })).toHaveCount(0);
+  await expect(page).not.toHaveURL(/task=/);
+  await page.goBack();
+  await expect(page).toHaveURL(`${root}/crm/tasks`);
   expect(pageErrors).toEqual([]);
 });

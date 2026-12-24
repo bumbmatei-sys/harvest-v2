@@ -89,6 +89,8 @@ for (const scheme of ["light", "dark"] as const) {
     const onboarded = await discoverAdmin();
     try { await onboarded.q("insert into user_profiles (user_id, onboarding_skipped_at) select id, now() from users where email = $1 on conflict (user_id) do update set onboarding_skipped_at = now()", [visitor]);
     } finally { await onboarded.end(); }
+    // This person has closed the one-time welcome card (welcome-card.spec.ts covers it), so Home shows its church row.
+    expect((await page.request.put("/api/account/home-prefs", { headers, data: { welcomeClosed: true } })).ok()).toBe(true);
     await page.goto("/account/welcome");
     const find = page.locator("[data-home-church]");
     await expect(find).toContainText("Find a church");

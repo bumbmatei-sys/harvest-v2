@@ -8,11 +8,14 @@ import { useUnifiedPhone } from "@/hooks/use-unified-phone";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { printableDay } from "@/lib/calendar-day";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
-import { Coins, Download, Ellipsis, FolderKanban, Heart, Eye, HandCoins, MoreHorizontal, Pencil, Plus, Search, SlidersHorizontal, Trash2, TriangleAlert } from "lucide-react";
+import { Coins, Download, Ellipsis, FolderKanban, Heart, Eye, MoreHorizontal, Pencil, Plus, Search, SlidersHorizontal, Trash2, TriangleAlert } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useRequest } from "@/hooks/use-request";
 import { useCreateIntent } from "@/hooks/use-create-intent";
+import { useMediaQuery } from "@/hooks/use-media-query";
+import { QuickExpense } from "@/components/quick-create/quick-expense";
 import { formatCents } from "@/lib/fundraising";
 import { ledgerFiltersSchema, recallView, rememberView } from "@/lib/remembered-view";
 import { justTraversed } from "@/lib/traversal";
@@ -50,7 +53,7 @@ const tabs: readonly Tab[] = ["all", "income", "expense"];
  * rows by day.
  */
 export function LedgerScreen({ tenantId, initial, campaigns, canCreateProject = false }: { tenantId: string; initial: LedgerPage; campaigns: { id: string; name: string }[]; /** campaigns:write: "New project" is offered while there is none. */ canCreateProject?: boolean }) {
-  const t = useTranslations("Ledger"), g = useTranslations("ComponentsAppShell"), format = useFormatter(), locale = useLocale(), request = useRequest();
+  const t = useTranslations("Ledger"), format = useFormatter(), locale = useLocale(), request = useRequest();
   const api = `/api/workspaces/${tenantId}/giving/ledger`;
   const [filters, setFilters] = useState<LedgerFilters>({});
   const [page, setPage] = useState(initial), [state, setState] = useState<"ready" | "loading" | "error">("ready"), [more, setMore] = useState(false);
@@ -100,14 +103,14 @@ export function LedgerScreen({ tenantId, initial, campaigns, canCreateProject = 
 
   const exportHref = `${api}/export${ledgerQuery(filters)}`;
   const addButton = <Button className="min-h-11 lg:min-h-9" onClick={() => setCreating(true)}><Plus aria-hidden="true" />{t("addExpense")}</Button>;
-  const exportButton = <Button variant="outline" asChild className="min-h-11 lg:min-h-9"><a href={exportHref} download data-ledger-export=""><Download aria-hidden="true" />{t("export")}</a></Button>;
 
   const amount = (entry: LedgerEntry) => {
     const signed = signedCents(entry), incoming = BigInt(signed) > 0n;
     return <span className={cn("tabular-nums", incoming && !entry.voidedAt && "text-success", entry.voidedAt && "text-muted-foreground line-through")}>{incoming ? t("moneyIn", { amount: formatCents(signed, entry.currency, locale) }) : formatCents(signed, entry.currency, locale)}</span>;
   };
   const columns: DataTableColumn[] = [
-    { id: "entry", header: t("columns.entry"), card: "title" },
+    // The name takes what the other columns leave, and is cut there: a long name or note never pushes the table off the screen.
+    { id: "entry", header: t("columns.entry"), card: "title", className: "w-full max-w-0" },
     { id: "type", header: t("columns.type"), showFrom: "@md" },
     { id: "campaign", header: t("campaign"), showFrom: "@lg" },
     { id: "date", header: t("columns.date") },
@@ -123,7 +126,7 @@ export function LedgerScreen({ tenantId, initial, campaigns, canCreateProject = 
       </div>,
       type: <span className="flex flex-wrap gap-1"><Badge variant="outline">{t(`types.${entry.type}`)}</Badge>{entry.voidedAt && <StatusBadge tone="neutral" label={t("voided")} />}</span>,
       campaign: <span className="text-muted-foreground">{campaignName(entry) ?? t("none")}</span>,
-      date: <span className="text-muted-foreground tabular-nums">{format.dateTime(dayDate(entry.date), { dateStyle: "medium" })}</span>,
+      date: <span className="text-muted-foreground tabular-nums">{format.dateTime(printableDay(dayDate(entry.date)), { dateStyle: "medium" })}</span>,
       amount: <div className="text-right font-medium">{amount(entry)}</div>,
       actions: <div className="flex justify-end">
         <DropdownMenu>
@@ -141,6 +144,8 @@ export function LedgerScreen({ tenantId, initial, campaigns, canCreateProject = 
   }));
 
   const phoneList = usePhoneList(), unified = useUnifiedPhone(), menu = useUnifiedMenu(), hydrated = useHydrated();
+  // Below 1024px "Add expense" is the same drawer as from +; wider it stays the screen's own dialog.
+  const wide = useMediaQuery("(min-width: 1024px)");
   // Charts show one currency at a time (never added across currencies): the chosen one while it is in the totals, else the largest.
   const currencies = page.totals.map((total) => total.currency);
   const chartCurrency = currency && currencies.includes(currency) ? currency : leadCurrency(page.totals);
@@ -163,16 +168,20 @@ export function LedgerScreen({ tenantId, initial, campaigns, canCreateProject = 
   return <PhoneListHead className="min-w-0 space-y-4">
     {/* Header: the CRM list header (eyebrow, title with count, actions); on a phone the count line, and More (export) beside the round add button. */}
     <div {...phoneListFlat} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 max-lg:flex-nowrap lg:items-end">
-      <div {...phoneListFlat} className="min-w-0"><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground max-lg:hidden"><HandCoins className="size-3.5" aria-hidden="true" />{g("giving")}</div>
+      <div {...phoneListFlat} className="min-w-0">
         <h1 className="flex items-center gap-2.5 text-page-title font-semibold tracking-tight">{t("title")}<Badge variant="secondary" className="rounded-md tabular-nums">{format.number(page.count, "integer")}</Badge></h1>
         <p data-phone-count {...phoneListSlot("count")} className="mt-0.5 text-xs text-muted-foreground lg:hidden"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count })}</span></p></div>
       <div data-density="compact" data-list-actions {...phoneListSlot("actions")} className="flex shrink-0 items-center gap-1 lg:gap-2">
         <div className="hidden lg:contents">
-          {campaigns.length > 0 && <Button variant="ghost" asChild><Link href={`/workspaces/${tenantId}/giving/ledger?view=projects`} data-ledger-projects=""><FolderKanban aria-hidden="true" />{t("byProject")}</Link></Button>}
-          {exportButton}
-          {campaigns.length === 0 && canCreateProject && <Button variant="ghost" asChild><Link href={`/workspaces/${tenantId}/campaigns/new`}><FolderKanban aria-hidden="true" />{t("newProject")}</Link></Button>}
+          {/* Two buttons; everything else is under •••. */}
           <Button variant="outline" asChild><Link href={`/workspaces/${tenantId}/giving/gifts?create=gift`}><Heart aria-hidden="true" />{t("recordGift")}</Link></Button>
-          {addButton}</div>
+          {addButton}
+          <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" size="icon" className="size-11 lg:size-9" aria-label={t("moreActions")} data-ledger-more=""><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52">
+              {campaigns.length > 0 && <DropdownMenuItem asChild><Link href={`/workspaces/${tenantId}/giving/ledger?view=projects`} data-ledger-projects=""><FolderKanban aria-hidden="true" />{t("byProject")}</Link></DropdownMenuItem>}
+              {campaigns.length === 0 && canCreateProject && <DropdownMenuItem asChild><Link href={`/workspaces/${tenantId}/campaigns/new`}><FolderKanban aria-hidden="true" />{t("newProject")}</Link></DropdownMenuItem>}
+              <DropdownMenuItem asChild><a href={exportHref} download data-ledger-export=""><Download aria-hidden="true" />{t("export")}</a></DropdownMenuItem>
+            </DropdownMenuContent></DropdownMenu></div>
         <PhoneMoreSheet title={t("title")} label={t("moreActions")} className="[[data-unified-phone]_&]:lg:hidden" actions={[
           // The existing Record gift form, on the Gifts screen; first, beside the Add expense the sheet puts on top.
           { id: "gift", label: t("recordGift"), icon: Heart, href: `/workspaces/${tenantId}/giving/gifts?create=gift` },
@@ -225,7 +234,8 @@ export function LedgerScreen({ tenantId, initial, campaigns, canCreateProject = 
 
     <LedgerEntrySheet entry={open} title={title} campaignName={campaignName} onClose={() => setOpen(null)}
       onEdit={(entry) => { setOpen(null); setEditing(entry); }} onVoid={(entry) => { setOpen(null); setVoiding(entry); }} />
-    <ExpenseDialog endpoint={`${api}/expenses`} campaigns={campaigns} open={creating} onOpenChange={setCreating} defaultCurrency={page.entries[0]?.currency} onSaved={reload} />
+    {creating && !wide ? <QuickExpense tenantId={tenantId} onClose={() => setCreating(false)} onSaved={reload} />
+      : <ExpenseDialog endpoint={`${api}/expenses`} campaigns={campaigns} open={creating} onOpenChange={setCreating} defaultCurrency={page.entries[0]?.currency} onSaved={reload} />}
     {editing && editing.version !== null && <ExpenseDialog key={editing.id} endpoint={`${api}/expenses`} campaigns={campaigns} open onOpenChange={(value) => { if (!value) setEditing(null); }}
       entry={{ ...editing, version: editing.version }} onSaved={reload} />}
     <ConfirmDialog open={voiding !== null} onOpenChange={(value) => { if (!value) setVoiding(null); }} title={t("voidTitle")} description={t("voidDescription")}

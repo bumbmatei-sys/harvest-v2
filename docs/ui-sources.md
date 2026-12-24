@@ -721,7 +721,6 @@ The founder approved nine kit items for these screens on **27 Nov 2026** (`src/l
 | `list-block13` | `src/components/download-my-data.tsx` | 31 of 69 (44%) | One document row; the download logic (POST, 429 message, file save) is unchanged Harvest code. |
 | `dashboard-modal13` | `src/components/delete-account-form.tsx` | 19 of 85 (22%) | A 51-line demo against the full delete flow (lists, sole-owner alert, re-sign-in, typed DELETE), all kept. |
 | `list-block4` | `src/components/newsletter/review-summary.tsx` | 29 of 43 (67%) | Campaign rows instead of order rows; no copy buttons. |
-| `list-block30` | `src/components/newsletter/review-checklist.tsx` | 54 of 90 (60%) | Every failing check is highlighted with its fix; no line-through or reset link. |
 | `stat-card12` | `src/components/newsletter/review-status.tsx` | 83 of 144 (57%) | Scheduled date, time and zone as the figures; recipients bar; Change time, Cancel schedule, Duplicate. |
 | `date-picker-example1` | `src/components/newsletter/schedule-time-picker.tsx` | 8 of 49 (16%) | A 14-line demo; a time field, the ministry's zone and the 60-day limit are added. |
 | `dashboard-modal24` | `src/components/newsletter/consent-wording-panel.tsx` | 33 of 53 (62%) | No dialog shell, copy input or footer; the wording version badge stays. |
@@ -941,7 +940,7 @@ Layout from the founder's prototype (`src/harvest/people.js` `contactList()`, `c
 | Record pill tabs, phone quick actions (Email, Call, Note) | `profile-block2` (free, approved 27 Nov; M4 row 26) | `src/components/crm/record-phone.tsx` | The kit's profile header pattern on the shared record page: centred avatar, name and meta line, equal `flex-1` action buttons, then the tabs. Tabs are the shared ChipRow pills (`product-list5`) instead of line tabs with counts; they show or hide the existing RecordGrid regions (Overview: profile and context; Activity and Consent history: the history region), so every desktop option stays. No cover, online badge, follow or more menu. Note opens Activity and focuses the note composer. |
 | Label-left, value-right rows | `list-block4` (premium, approved 27 Nov; M4 row 27) | `src/components/crm/inline-field.tsx` | On phone record pages the inline fields draw as the kit's divided description-list rows (44px, label left, value right, hairline under); inline editing, links, copy and validation are unchanged. |
 | Create dialogs full screen | `dashboard-modal19` (premium, approved 3 Dec; M4 row 28) | `src/lib/phone-form.ts` | The kit's stacked-field dialog fills the phone screen (person, organization, deal, pipeline and stage, custom field, fundraiser); `data-phone-form` draws every field and button at 44px and hides the description below lg. Desktop keeps the centred dialog. Not used: the kit's avatar upload, country code select and form library. |
-| Pipelines stage chips and filter sheet | `sheet6` (free, approved 1 Dec) with `button-group15` and `product-list5` | `src/components/crm/deals/deal-phone-filters.tsx` | Stage chips (All, then each stage) and a round filter button opening the bottom sheet with view (board or list), search, owner, stale only, amount range and list sort; Show deals applies them together. The desktop toolbar row is hidden on the phone list. |
+| Pipelines stage chips and filter sheet | `sheet6` (free, approved 1 Dec) with `button-group15` and `product-list5` | `src/components/crm/deals/deal-filters.tsx` | Stage chips (All, then each stage) and a round filter button opening the bottom sheet with view (board or list), search, owner, needs attention, amount range and list sort; Show deals applies them together. Since 23 Dec 2026 this one row is used on desktop too (the sheet is a centred dialog there), replacing the desktop toolbar row, with a "Needs attention" chip. |
 | Pipelines figures | `kpi-card1` (premium, approved 3 Dec; M3) | `src/components/home/home-figures.tsx` (reused) | Open value and Weighted value as the prototype's pair of cards; the note is now 12px (was 11px). |
 | Board | `kanban-board3` (approved 26 Nov; M4 row 29) | `src/components/board/kanban-board.tsx` (unchanged) | Already scrolls sideways with snap columns on phones. |
 
@@ -1243,7 +1242,7 @@ Founder approval of 9 Dec 2026 of the event check-in kit list. New items: `banne
 | --- | --- | --- | --- | --- |
 | `banner1` | free | `src/components/ui/banner.tsx` | 88 of 95 (92%) against `components/ui/banner.tsx` | The cva variants and the Banner, BannerIcon, BannerContent, BannerTitle and BannerDescription parts. Left out: the collapsible (needs `@ui-sdk/react`, not installed), the stored dismissal (`localStorage`) and BannerClose; the info variant; success and warning on the Harvest tint tokens. |
 | `banner1` (demo) | free | `src/components/events/check-in/offline-bar.tsx` | 2 of 20 (10%) | "Offline · N waiting to send" in the warning tint; online with actions left, the count with Send now; Show or Hide opens the waiting list; a polite status region. |
-| `empty-state11` | premium | `src/components/cards-empty-state.tsx` (shared, new) | 36 of 59 (61%) | The kit layout moved into a shared component (optional description and action as in the kit). `resources-empty.tsx` is now a consumer (3 of 12, 25%, same output) and so is `events/check-in/offline-empty.tsx` (3 of 17, 17%): QR, Tap and Sync cards, "You are offline", Try again. |
+| `empty-state11` | premium | `src/components/cards-empty-state.tsx` (deleted 23 Dec 2026, see ui-sources/893-drawings.md) (shared, new) | 36 of 59 (61%) | The kit layout moved into a shared component (optional description and action as in the kit). `resources-empty.tsx` is now a consumer (3 of 12, 25%, same output) and so is `events/check-in/offline-empty.tsx` (3 of 17, 17%): QR, Tap and Sync cards, "You are offline", Try again. |
 | `dashboard-modal10` | premium | `src/components/events/check-in/conflict-dialog.tsx` | 34 of 71 (47%) against `modal-dialogs/14/index.tsx` | "Which version to keep?": two radio choice cards (Keep mine, Keep the current one), each with that version's state badge and time; Later and Keep; 44px below 1024px. |
 | `list-block18` | premium (second file) | `src/components/events/check-in/waiting-list.tsx` | 22 of 51 (43%) | The divided Item rows (letter avatar or a QR icon for a scanned pass, title, muted line with the Waiting / Needs a choice / Not sent badge, the action and its time) and Retry and Discard icon buttons at the row end; Choose opens the version choice for that row. |
 
@@ -1289,8 +1288,6 @@ Server routes used exactly as merged (L1 events, L3 comments and moderation, L4 
 
 | Source | Tier | Harvest file | Identical lines | What was kept, what changed |
 | --- | --- | --- | --- | --- |
-| admin-dashboard `apps/courses/course-detail/page.tsx` (commit 1631106, approved 25 Nov; founder instruction of 10 Dec) | premium | `src/components/communities/live/live-stream.tsx` | 19 of 126 (15%) | The member stream page, as the course learner: the max-w-7xl page, the title row with the icon-only Sheet button below 1024px (the sermon notes), the two-thirds column with the aspect-video player and the one-third side column. The kit `<video>` is the shared click-to-load embed player (`lesson-video.tsx`, given the Live embed address, no autoplay); under it the give link while live, the prayer request sheet and the control room link for hosts; the side column has Live comments and Sermon notes tabs; below 1024px the comments sit under the player; phones are full screen with the shared back bar. |
-| `stat-card17` | premium (fourth file) | `src/components/communities/live/live-stat-card.tsx` | 11 of 25 (44%) | The card header and the large figure with its muted unit, as one generic control-room figure: watching now (owners and admins only), held comments, reported comments, new prayer requests. No bar, limit popover or footer. |
 
 Reuse (no new item, no kit code in these files): the comments panel (`live-comments.tsx`) uses the community chat's `MessageList`, `LiveMessageNotice` (log region), `Bubble`, `UserAvatar` and `ChatComposer` (chat-app derived; the composer gains an optional character limit, 300 here, and mentions are off) and the shared `usePolling` hook; members report a comment with the existing `ReportDialog` (now able to post to the Live report route, reason only). The prayer request sheet (`live-prayer-sheet.tsx`) uses the forms builder's `RadioCards` and `CheckboxCards` (form-layout20) in the shared `Sheet`, with the G7 notice (owners, admins and moderators can see who sent a request, including an anonymous one; deleted 90 days after sending) and no pre-selected identity. The host prayer queue (`live-prayer-queue.tsx`) and the held and reported comment queues in the control room (`live-control-room.tsx`) use the shared `DataTable` (the tables15 queue pattern of `follow-up-queue.tsx`), `StatusBadge`, `EmptyState` and `ConfirmDialog` (Go live, End stream with "an ended stream can't go live again", Show replay). The sermon notes are the docs read-only page view (the shared-doc page's `docToHtml` output in `docs-prose`). The give link is the Ways to give Give button (new tab). The editor's Live step (`community-live-step.tsx`) is a step of the community editor's EditorShell with `FormSection`, `Field`, `Input`, `RadioGroup` and `ConfirmDialog`. The Live tab in the community shell uses the existing rail item. The three gaps left by this PR are closed by the Live follow-ups below.
 
@@ -2158,10 +2155,47 @@ No new kit code. `src/components/link-in-bio/blocks/bio-places.tsx` draws both b
 
 **Project list on wide screens (U03, 23 Dec 2026).** No new kit item: `campaign-phone-list.tsx` (the `list-block22` card) now also serves wide screens, with the same search and status chips, the existing shared `ToggleGroup` to pick rows or cards, and the rows the desktop list had (shared `Item`), now with the progress bar.
 
+## Library and Prayer icons (founder, 23 December 2026)
+
+Library is Hugeicons `LibraryBigIcon` (was `Books01Icon`), Prayer is Hugeicons `HeartHandshakeIcon` (was `HandPrayerIcon`), both from the package
+already used by `src/lib/phone-icons.tsx`; colours are unchanged. So no two tools share an icon, the registry's lucide icons for Serving is now
+`HandHeart` and for Follow-up `Clock`, matching `ServingIcon` and `FollowUpIcon`.
+
+## Lesson screen (founder, 23 December 2026)
+
+No new kit item. A lesson's text uses the Docs writing surface (`components/catalog/lesson-text-editor.tsx` around `DocEditorSurface`), its video preview the learner's
+`LessonVideoPlayer`; "Add video lesson" and "Add text lesson" are the shared `Button`. The server checks the text with the Docs rules (`sanitizeDocContent`).
+
+
+**Project list on wide screens (U03, 23 Dec 2026).** No new kit item: `campaign-phone-list.tsx` (the `list-block22` card) now also serves wide screens, with the same search and status chips, the existing shared `ToggleGroup` to pick rows or cards, and the rows the desktop list had (shared `Item`), now with the progress bar.
+
 ## Picture upload in the image picker (U05, 23 December 2026)
 
 No new kit item. `src/components/docs/file-picker.tsx` gets the installed shadcn `Button` and `Spinner` and reuses the shared upload (`uploadCatalogFile`), so a phone can add a picture where it chooses one.
 
+## Text block and suggested sections per ministry type (U05, 23 December 2026)
+
+No new kit item. The text block reuses the About card in `bio-facts.tsx` and the shared `Field`, `Input` and `Textarea`.
+
+## Published landing pages in Publish > Pages (U05-06, 23 December 2026)
+
+No new visual piece: more rows of the same `ToolRows` list (giving pages, upcoming event pages, QR landing pages), each opening its own editors.
+
+## Image slot (page builder, 23 December 2026)
+
+No new kit item. `src/components/image-slot.tsx` composes the installed shadcn `Button`, `Dialog` and `Spinner` with `PhoneSheetContent`, `FilePicker` and a canvas crop (`src/lib/image-crop.ts`).
+
 ## Pictures leave the device without the camera's notes (U05, 23 December 2026)
 
 `src/lib/public-picture.ts` re-encodes on the device; used by every picture upload that can become public. No visual change.
+
+**Date field (23 Dec 2026, fixing queue).** `src/components/date-field.tsx` is the popover date picker of `form-layout8`, moved out of the giving dialogs so every form draws one date control. No new kit item. The time keeps the device's own picker in the quick-create soft look.
+
+### Pipeline stages on phones (23 Dec 2026)
+
+`src/components/crm/deals/phone-stage-list.tsx` holds no kit code: it is the sortable row of `bio-block-row.tsx` (from `list-block26`, approved 27 Nov) on the shadcn `Item` parts, inside the pipeline's Card. Desktop keeps the table.
+
+## Page builder, phone (Harvest-owned, 23 Dec 2026)
+
+No new kit item. `src/components/builder/` (the phone builder every editor shares) composes the shared phone drawer, round header buttons, colour tiles, `ImageSlot` and the installed shadcn parts
+(brief: `docs/design/page-builder.md`). Phones only; wider screens keep the step editor until the desktop layout is built.

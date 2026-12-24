@@ -156,3 +156,27 @@ describe("unsubscribe", () => {
     expect((await f.admin.query("select count(*)::int n from rate_limits where key like 'public-read:%'")).rows[0].n).toBe(0);
   });
 });
+
+describe("the ministry's public profile, its pictures, public files and health", () => {
+  const none = "00000000-0000-4000-8000-000000000000";
+  const cases = [
+    { scope: "ministry-profile", call: async (headers: Record<string, string>) => (await import("../../src/app/api/public/ministries/[tenantId]/profile/route"))
+      .GET(new Request(`${site}/api/public/ministries/${tenant}/profile`, { headers }), { params: Promise.resolve({ tenantId: tenant }) }) },
+    { scope: "ministry-picture", call: async (headers: Record<string, string>) => (await import("../../src/app/api/public/ministries/[tenantId]/profile/images/[field]/route"))
+      .GET(new Request(`${site}/api/public/ministries/${tenant}/profile/images/logo`, { headers }), { params: Promise.resolve({ tenantId: tenant, field: "logo" }) }) },
+    { scope: "public-file", call: async (headers: Record<string, string>) => (await import("../../src/app/api/files/public/[tenantId]/[fileId]/route"))
+      .GET(new Request(`${site}/api/files/public/${tenant}/${none}`, { headers }), { params: Promise.resolve({ tenantId: tenant, fileId: none }) }) },
+    { scope: "health", call: async (headers: Record<string, string>) => (await import("../../src/app/api/health/route"))
+      .GET(new Request(`${site}/api/health`, { headers })) },
+  ] as const;
+
+  it.each(cases)("$scope: answers as before up to its limit, then 429, per visitor", async ({ scope, call }) => {
+    const first = (await call(from("198.51.100.40"))).status;
+    expect(first).not.toBe(429);
+    // Jump to one below the limit instead of sending every request.
+    await f.admin.query("update rate_limits set count = $1 where key like $2", [publicReadLimits[scope] - 1, `public-read:${scope}:%`]);
+    expect((await call(from("198.51.100.40"))).status).toBe(first);
+    await expectLimited(await call(from("198.51.100.40")));
+    expect((await call(from("198.51.100.41"))).status).toBe(first);
+  });
+});

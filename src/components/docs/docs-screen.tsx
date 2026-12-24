@@ -237,6 +237,8 @@ export function DocsScreen({ tenantId, list, folderId, q, status, sort, favorite
         <p data-phone-count {...phoneListSlot("count")} className="text-muted-foreground"><span className="[[data-unified-phone]_&]:sr-only">{t("phoneCount", { count: list.docs.length })}</span></p>
       </div>
       {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
+      {/* The phone's All / Created by me / Shared with me / Private, on desktop too. */}
+      <div className="phone-list:hidden" data-docs-scope=""><ChipRow label={t("status")} labelHidden className="mx-0 px-0" chips={scopeChips} /></div>
       <div className="flex flex-wrap items-center gap-2 phone-list:hidden">
         <div className="relative min-w-52 flex-1 sm:max-w-sm"><Search className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
           <Input className="min-h-11 ps-9" type="search" aria-label={t("search")} placeholder={t("search")} value={search} onChange={(e) => setSearch(e.target.value)} /></div>

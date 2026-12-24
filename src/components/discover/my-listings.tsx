@@ -2,8 +2,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { Compass, ExternalLink } from "lucide-react";
-import { discoverTypes, type DiscoverType } from "@/lib/discover-taxonomy";
+import { Compass, ExternalLink, GraduationCap, Package, UsersRound } from "lucide-react";
+import { ChipRow } from "@/components/discover/discover-chips";
+import { PhoneItemList } from "@/components/phone-nav/phone-item-list";
+import { discoverTypeOrder, type DiscoverType } from "@/lib/discover-taxonomy";
 import { languageName, reviewTone, type DiscoverCategory, type OwnListing } from "@/lib/discover-ui";
 import { DataTable, type DataTableColumn, type DataTableRow } from "@/components/data-table";
 import { EmptyState } from "@/components/empty-state";
@@ -13,6 +15,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "
 import { ListInDiscover } from "./list-in-discover";
 
 type Tab = "all" | DiscoverType;
+const typeIcons = { community: UsersRound, course: GraduationCap, product: Package } as const;
 
 /**
  * Public > Discover for the ministry: every community, course and product with where it stands in Discover, and a panel with the shared List in Discover card to change it.
@@ -20,7 +23,7 @@ type Tab = "all" | DiscoverType;
  */
 export function MyListings({ tenantId, initial, canEdit }: { tenantId: string; initial: OwnListing[]; canEdit: boolean }) {
   const t = useTranslations("DiscoverScreens"), [items, setItems] = useState(initial), [tab, setTab] = useState<Tab>("all"), [open, setOpen] = useState<OwnListing | null>(null);
-  const counts = { all: items.length, ...Object.fromEntries(discoverTypes.map((type) => [type, items.filter((item) => item.type === type).length])) } as Record<Tab, number>;
+  const counts = { all: items.length, ...Object.fromEntries(discoverTypeOrder.map((type) => [type, items.filter((item) => item.type === type).length])) } as Record<Tab, number>;
   const visible = tab === "all" ? items : items.filter((item) => item.type === tab);
   const columns: DataTableColumn[] = [
     { id: "name", header: t("owner.name"), card: "title" },
@@ -39,10 +42,19 @@ export function MyListings({ tenantId, initial, canEdit }: { tenantId: string; i
     actions: <Button type="button" variant="outline" size="responsive" aria-label={t("owner.manageNamed", { name: item.name })} onClick={() => setOpen(item)}>{t("owner.manage")}</Button>,
   } }));
   const current = open ? items.find((item) => item.type === open.type && item.id === open.id) ?? open : null;
+  const tabs = (["all", ...discoverTypeOrder] as const).map((value) => ({ id: value, label: t(`owner.tabs.${value}`) }));
+  const empty = <EmptyState icon={Compass} size="compact" title={items.length === 0 ? t("owner.emptyTitle") : t("owner.emptyTab")} description={items.length === 0 ? t("owner.emptyBody") : undefined} />;
   return <>
-    <DataTable label={t("owner.tableLabel")} columns={columns} rows={rows}
-      tabs={{ label: t("owner.tabsLabel"), value: tab, onValueChange: (value) => setTab(value as Tab), items: (["all", ...discoverTypes] as const).map((value) => ({ value, label: t(`owner.tabs.${value}`), count: counts[value] })) }}
-      empty={<EmptyState icon={Compass} size="compact" title={items.length === 0 ? t("owner.emptyTitle") : t("owner.emptyTab")} description={items.length === 0 ? t("owner.emptyBody") : undefined} />} />
+    {/* Phones: rows with the kind's tile, the name and where it stands; the row opens the same panel. */}
+    <div className="space-y-3 lg:hidden" data-listings-phone="">
+      <ChipRow label={t("owner.tabsLabel")} labelHidden className="mx-0 px-0" chips={tabs.map((item) => ({ ...item, active: tab === item.id, onSelect: () => setTab(item.id as Tab) }))} />
+      {visible.length === 0 ? empty : <PhoneItemList flat label={t("owner.tableLabel")} items={visible.map((item) => { const Icon = typeIcons[item.type];
+        return { id: `${item.type}:${item.id}`, icon: <Icon aria-hidden="true" />, title: item.name, onOpen: () => setOpen(item), openLabel: t("owner.manageNamed", { name: item.name }),
+          badge: <StatusBadge tone={reviewTone(item.review.state)} label={t(`card.status.${item.review.state}`)} dot />, meta: t(`typeNames.${item.type}`) }; })} />}
+    </div>
+    <div className="max-lg:hidden"><DataTable label={t("owner.tableLabel")} columns={columns} rows={rows}
+      tabs={{ label: t("owner.tabsLabel"), value: tab, onValueChange: (value) => setTab(value as Tab), items: (["all", ...discoverTypeOrder] as const).map((value) => ({ value, label: t(`owner.tabs.${value}`), count: counts[value] })) }}
+      empty={empty} /></div>
     <Sheet open={current !== null} onOpenChange={(next) => { if (!next) setOpen(null); }}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
         {current && <>

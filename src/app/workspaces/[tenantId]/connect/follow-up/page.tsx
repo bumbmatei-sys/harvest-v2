@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import { HeartHandshake } from "lucide-react";
 import { ZodError } from "zod";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
@@ -47,7 +46,7 @@ export default async function FollowUpPage({ params, searchParams }: { params: P
   // Phone list (founder, 5 Dec 2026): no search here, so the header holds the add button (in ••• with the unified menu) over the state chips; desktop is unchanged.
   return <PhoneListHead className="space-y-4">
     <div {...phoneListFlat} className="flex flex-wrap items-end justify-between gap-3">
-      <div {...phoneListFlat}><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground max-lg:hidden"><HeartHandshake className="size-3.5" aria-hidden="true" />{t("area")}</div>
+      <div {...phoneListFlat}>
         <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1></div>
       {manage && <div {...phoneListSlot("actions")} data-list-actions className="flex shrink-0 items-center"><span className="phone-list:hidden"><FollowUpOpenButton tenantId={tenantId} /></span>
         <span className="hidden phone-list:inline-flex"><FollowUpOpenButton tenantId={tenantId} round /></span><PhoneMoreSheet title={t("title")} /></div>}

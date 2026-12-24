@@ -46,7 +46,7 @@ function InterestSearch({ tenantId, draft, set }: { tenantId: string; draft: Dra
 
 
 /** Step 01, Create: a new campaign, an ad added to an ad set that exists, or a boosted post; then the ad account and what the flow needs to start. */
-export function CreateStep({ draft, set, bad, lookups, changeMode }: StepProps & { changeMode: (mode: Mode) => void }) {
+export function CreateStep({ draft, set, bad, lookups, changeMode, onNewPost }: StepProps & { changeMode: (mode: Mode) => void; /** Writes a post to boost, then comes back to this draft. */ onNewPost: () => void }) {
   const t = useTranslations("Ads.wizard"), format = useFormatter();
   const adSets = lookups.tree.flatMap((campaign) => campaign.adSets.filter((s) => s.status === "active" || s.status === "paused").map((s) => ({ id: s.id, label: `${campaign.name} / ${s.name}` })));
   const posts = lookups.posts, postLabel = (post: { platform: string; publishedAt: string | null }) => `${post.platform}${post.publishedAt ? ` \u00b7 ${format.dateTime(new Date(post.publishedAt), { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}` : ""}`;
@@ -74,7 +74,7 @@ export function CreateStep({ draft, set, bad, lookups, changeMode }: StepProps &
           <option value="">{t("chooseAdSet")}</option>{adSets.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</NativeSelect>}
       {bad("existingAdSetId") && <FieldError>{t("errors.adSet")}</FieldError>}</Field>}
     {draft.mode === "boost" && <Field data-invalid={bad("postRef") || undefined}><FieldLabel id="ads-post-label">{t("post")}</FieldLabel>
-      {posts.length === 0 ? <Alert role="status"><AlertDescription>{draft.adAccountId ? t("noPosts") : t("chooseAccountFirst")}</AlertDescription></Alert>
+      {posts.length === 0 ? <Alert role="status"><AlertDescription className="flex flex-wrap items-center justify-between gap-2">{draft.adAccountId ? <><span>{t("noPosts")} {t("boostAfterPublish")}</span><Button type="button" variant="outline" size="responsive" onClick={onNewPost}><Plus aria-hidden="true" />{t("newPost")}</Button></> : t("chooseAccountFirst")}</AlertDescription></Alert>
         : <RadioCards name="ads-post" labelledBy="ads-post-label" invalid={bad("postRef")} options={posts.map(postLabel)} value={(() => { const picked = posts.find((post) => post.ref === draft.postRef); return picked ? postLabel(picked) : ""; })()}
           onChange={(label) => set("postRef", posts.find((post) => postLabel(post) === label)?.ref ?? "")} />}
       {bad("postRef") && <FieldError>{t("errors.post")}</FieldError>}</Field>}

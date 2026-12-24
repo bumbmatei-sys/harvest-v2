@@ -2,7 +2,6 @@
 
 import { useCallback, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { useMoment } from "@/components/reader-zone";
 import { Pin } from "lucide-react";
 import { ChatComposer, emptyChatDraft, type ChatDraft } from "@/components/communities/chat/chat-composer";
 import { LiveMessageNotice, MessageList } from "@/components/communities/chat/message-list";
@@ -10,12 +9,11 @@ import { ReportDialog } from "@/components/communities/report-dialog";
 import UserAvatar from "@/components/user-avatar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { MessageScrollerItem } from "@/components/ui/message-scroller";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useCrmRequest } from "@/components/crm/request";
 import { usePolling } from "@/hooks/use-polling";
 import type { LiveState } from "@/lib/community-live";
-import { cn } from "@/lib/utils";
 
 /** The member comment shape the Live poll returns (L3): no author ids, client ids or staff data. */
 export type LiveCommentItem = { id: string; seq: string; rev: string } & ({ state: "removed" } | {
@@ -34,7 +32,7 @@ const bySeq = (a: { seq: string }, b: { seq: string }) => (BigInt(a.seq) < BigIn
 export function LiveComments({ slug, eventId, state, commentsMode, onState }: {
   slug: string; eventId: string; state: LiveState; commentsMode: "open" | "held" | "off"; onState?: (state: LiveState) => void;
 }) {
-  const t = useTranslations("CommunityLive.comments"), moment = useMoment(), request = useCrmRequest();
+  const t = useTranslations("CommunityLive.comments"), request = useCrmRequest();
   const endpoint = `/api/communities/${slug}/live/${eventId}/comments`;
   const [items, setItems] = useState<Map<string, LiveCommentItem>>(() => new Map());
   const [loaded, setLoaded] = useState(false), [stopped, setStopped] = useState(false);
@@ -94,30 +92,28 @@ export function LiveComments({ slug, eventId, state, commentsMode, onState }: {
   const row = (item: Shown) => {
     const name = item.authorName?.trim() || t("member");
     return <MessageScrollerItem key={item.id} messageId={item.id}>
-      <article className={cn("flex w-full min-w-0 gap-2.5", item.mine && "flex-row-reverse")} data-live-comment={item.state}>
-        {!item.mine && <span className="mt-0.5 flex size-11 shrink-0 items-start justify-center"><UserAvatar name={name} /></span>}
-        <div className={cn("flex min-w-0 max-w-[min(85%,42rem)] flex-1 flex-col gap-1", item.mine ? "items-end" : "items-start")}>
-          {!item.mine && <span className="text-xs font-medium">{name}</span>}
-          <Bubble align={item.mine ? "end" : "start"} variant={item.mine ? "default" : "muted"} className="max-w-full">
-            <BubbleContent className="whitespace-pre-wrap break-words">{item.body}</BubbleContent>
-          </Bubble>
-          <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground tabular-nums", item.mine && "justify-end")}>
-            <time dateTime={item.createdAt}>{moment(new Date(item.createdAt), { timeStyle: "short" })}</time>
-            {item.state === "held" && <Badge variant="outline">{t("held")}</Badge>}
-            {!item.mine && item.state === "visible" && <ReportDialog slug={slug} targetType="message" targetId={item.id} name={name} live={{ eventId }} compact />}
-          </div>
+      <article className="flex w-full min-w-0 items-start gap-2.5" data-live-comment={item.state}>
+        <span className="flex size-9 shrink-0 items-center justify-center"><UserAvatar colored name={name} /></span>
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span className="truncate">{name}</span>{item.state === "held" && <Badge variant="outline">{t("held")}</Badge>}</p>
+          <p className="text-[15px] break-words whitespace-pre-wrap">{item.body}</p>
         </div>
+        {!item.mine && item.state === "visible" && <ReportDialog slug={slug} targetType="message" targetId={item.id} name={name} live={{ eventId }} compact />}
       </article>
     </MessageScrollerItem>;
   };
 
-  return <section aria-labelledby={`live-comments-${eventId}`} className="flex h-[28rem] min-h-0 min-w-0 flex-col lg:h-[calc(100dvh-14rem)] lg:min-h-[28rem]" data-live-comments="">
+  return <section aria-labelledby={`live-comments-${eventId}`} /* The round field of the drawing: the composer's own phone colours are read from these, on a page outside the community phone theme. */
+    className="flex min-h-[18rem] flex-1 [--cp-btn:var(--primary)] [--cp-on-accent:var(--primary-foreground)] [&_[data-cp-composer]]:static! [&_[data-cp-composer]]:mx-0! [&_[data-cp-composer]]:max-w-none! [&_[data-cp-composer]]:pt-2! [&_[data-cp-composer]]:mb-[calc(12px+env(safe-area-inset-bottom))]! [&_[data-cp-send]]:self-center! [&_[data-cp-send]]:my-0! [&_[data-cp-send]:disabled]:opacity-50! [&_[data-cp-send]:disabled::before]:opacity-45! [--cp-card:var(--card)] [--cp-composer-line:var(--border)] [--cp-ink:var(--foreground)] [--cp-shadow-composer:0_2px_10px_rgb(0_0_0/0.07)] [&_[data-cp-composer]]:px-0 [&_[data-cp-pill]]:rounded-full [&_[data-cp-pill]]:border! [&_[data-cp-pill]]:border-border! [&_[data-cp-pill]]:bg-card! [&_[data-cp-pill]]:shadow-soft! min-w-0 flex-col lg:h-[calc(100dvh-18rem)] lg:min-h-[24rem] lg:flex-none" data-live-comments="">
     <h2 id={`live-comments-${eventId}`} className="sr-only">{t("title")}</h2>
     {pinned && <div className="flex shrink-0 items-start gap-2 border-b px-3 py-2 text-sm" role="region" aria-label={t("pinned")} data-live-pinned="">
       <Pin className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><p className="min-w-0 break-words"><span className="font-medium">{t("by", { name: pinned.authorName || t("member") })} </span>{pinned.body}</p>
     </div>}
     <MessageList label={t("title")} className="min-h-0 flex-1" onLatest={<LiveMessageNotice latest={latest} enabled={eventState === "live"} />}>
-      {!loaded ? <p className="text-sm text-muted-foreground" role="status">{t("loading")}</p>
+      {!loaded ? <div className="flex flex-col gap-3" data-live-comments-loading="">
+        <p className="sr-only" role="status">{t("loading")}</p>
+        {[0, 1, 2].map((row) => <div key={row} aria-hidden="true" className="flex items-center gap-2.5"><Skeleton className="size-9 rounded-full" /><div className="flex-1 space-y-1.5"><Skeleton className="h-3 w-20" /><Skeleton className="h-4 w-3/4" /></div></div>)}
+      </div>
         : !shown.length && <p className="text-sm text-muted-foreground">{t("empty")}</p>}
       {shown.map(row)}
     </MessageList>

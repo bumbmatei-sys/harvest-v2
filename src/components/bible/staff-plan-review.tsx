@@ -71,7 +71,7 @@ export function StaffPlanReview() {
 }
 
 function PlanPanel({ selected, onDone }: { selected: NonNullable<Selected>; onDone: (message: string) => Promise<void> }) {
-  const t = useTranslations("ReadingPlanStaff");
+  const t = useTranslations("ReadingPlanStaff"), names = useTranslations("ReadingPlans");
   const [reason, setReason] = useState(""), [missing, setMissing] = useState(false), [error, setError] = useState(""), [busy, setBusy] = useState(false), [confirm, setConfirm] = useState<"reject" | "suspend" | null>(null);
   const decided = { approve: "approved", reject: "rejected", suspend: "suspended" } as const;
   async function decide(decision: keyof typeof decided): Promise<string | void> {
@@ -86,10 +86,17 @@ function PlanPanel({ selected, onDone }: { selected: NonNullable<Selected>; onDo
     <SheetHeader><SheetTitle className="break-words">{selected.kind === "pending" ? selected.item.draft.title : selected.item.title}</SheetTitle><SheetDescription className="break-words">{selected.item.ministry}</SheetDescription></SheetHeader>
     <div className="space-y-6 px-4 pb-4">
       {draft && <>
+        {/* eslint-disable-next-line @next/next/no-img-element -- a redirect to a short-lived signed address */}
+        {draft.cover && <img src={`/api/reading-plans/${selected.item.id}/cover?draft=1&v=${draft.cover}`} alt={t("coverAlt")} className="aspect-video w-full rounded-xl object-cover" data-review-cover="" />}
+        {(draft.topics?.length ?? 0) > 0 && <p className="text-sm">{t("topicsLine", { list: draft.topics.map((topic) => names(`topic.${topic}`)).join(", ") })}</p>}
         {draft.description && <p className="whitespace-pre-line break-words text-sm">{draft.description}</p>}
         <ol aria-label={t("daysLabel")} className="divide-y text-sm">{draft.days.map((day, index) => <li key={index} className="py-2">
           <p className="font-medium">{t("day", { number: index + 1 })}</p>
           <p className="break-words">{day.passages.map((passage) => formatReference(passage)).join(", ")}</p>
+          {day.devotional && <>
+            {day.devotional.title && <p className="mt-1 break-words font-medium">{day.devotional.title}</p>}
+            <p className="whitespace-pre-line break-words text-muted-foreground">{day.devotional.text}</p>
+          </>}
           {day.note && <p className="whitespace-pre-line break-words text-muted-foreground">{day.note}</p>}
         </li>)}</ol>
       </>}
