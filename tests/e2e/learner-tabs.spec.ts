@@ -16,7 +16,8 @@ const hydrated = (page: Page) => page.waitForFunction(() => { const field = docu
 async function check(page: Page, name: string, width: number, scheme: string) {
   await page.mouse.move(0, 0);
   await settleForAxe(page);
-  expect((await new AxeBuilder({ page }).withTags(axeTags).analyze()).violations, `${name} ${width} ${scheme}`).toEqual([]);
+  // Not inside the video: that page is the video site's own.
+  expect((await new AxeBuilder({ page }).exclude("iframe").withTags(axeTags).analyze()).violations, `${name} ${width} ${scheme}`).toEqual([]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} ${width} ${scheme} scrolls sideways`).toBe(true);
 }
 /** The first lesson's text, Scripture and Outline (the first lesson opens by itself). */
