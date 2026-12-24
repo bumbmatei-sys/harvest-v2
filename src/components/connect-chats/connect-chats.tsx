@@ -1,10 +1,12 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useFormatter, useTranslations } from "next-intl";
 import { CheckCheck, MessageCircle, Plus, Search, X } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { ChatListRow } from "@/components/chat/chat-list-row";
 import DmNewMessageDialog from "@/components/communities/chat/dm-new-message-dialog";
 import { ChipRow } from "@/components/discover/discover-chips";
@@ -12,6 +14,7 @@ import { EmptyState } from "@/components/empty-state";
 import { HomeGroup } from "@/components/home/home-group";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { PhoneMoreSheet } from "@/components/phone-nav/phone-more-sheet";
+import { PageChips } from "@/components/shell/page-chips";
 import { PhoneListHead, phoneListSlot } from "@/components/phone-nav/phone-list-head";
 import { PhoneSheet, PhoneSheetContent, phoneSheetOption } from "@/components/phone-nav/phone-sheet";
 import { avatarTone } from "@/lib/avatar-tone";
@@ -27,7 +30,7 @@ type Filter = "all" | "direct" | "unread" | "community";
  * person's communities (coloured initials; the time as an accent badge while unread). Each row opens the community's own private message or chat screen; a new private
  * message goes through the communities' own dialog, and Mark all read uses their own read routes. Times are in the viewer's zone.
  */
-export function ConnectChats({ rows: initial, communities }: { rows: HarvestRow[]; communities: { slug: string; name: string }[] }) {
+export function ConnectChats({ rows: initial, communities, views = false }: { /** Communities is the other view of Connect (off: chats alone). */ views?: boolean; rows: HarvestRow[]; communities: { slug: string; name: string }[] }) {
   const t = useTranslations("MyConnect"), shell = useTranslations("ComponentsAppShell"), format = useFormatter(), router = useRouter();
   const [rows, setRows] = useState(initial), [filter, setFilter] = useState<Filter>("all"), [picking, setPicking] = useState(false), [slug, setSlug] = useState<string | null>(null);
   const [text, setText] = useState(""), [open, setOpen] = useState(true), [readFailed, setReadFailed] = useState(false);
@@ -58,8 +61,12 @@ export function ConnectChats({ rows: initial, communities }: { rows: HarvestRow[
   ];
   // The list screens' header (founder rule): the search stays pinned in the band under the title.
   return <div className="space-y-4 [--phone-list-top:calc(env(safe-area-inset-top)+57px)]" data-phone-shell="list" data-unified-phone="">
+    {views && <PageChips pair="connect" current="chats" phone />}
     <PhoneListHead className="flex min-w-0 flex-col gap-3">
-      <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("pageTitle")}</h1>
+      <div className="flex min-h-11 flex-wrap items-center justify-between gap-3 max-lg:contents">
+        <h1 className="text-page-title font-semibold tracking-tight max-lg:sr-only">{t("pageTitle")}</h1>
+        {views && <PageChips pair="connect" current="chats" />}
+      </div>
       <div role="search" className="min-w-0" {...phoneListSlot("lead")}>
           <InputGroup className="h-11 rounded-[12px]">
             <InputGroupAddon><Search aria-hidden="true" /></InputGroupAddon>
@@ -71,8 +78,10 @@ export function ConnectChats({ rows: initial, communities }: { rows: HarvestRow[
       <div {...phoneListSlot("chips")} className="mb-0!"><ChipRow label={t("chipsLabel")} labelHidden chips={chips} className="mx-0 px-0" /></div>
     </PhoneListHead>
     {readFailed && <p role="alert" className="text-destructive text-sm">{t("markFailed")}</p>}
-    <HomeGroup id="connect-chats" title={t("title")} open={open} onOpenChange={setOpen} action={communities.length > 0 ? { label: t("newChat"), onClick: startChat } : undefined}>
-      {shown.length === 0 ? <EmptyState icon={MessageCircle} title={t(rows.length === 0 ? "empty" : "emptyFiltered")} description={rows.length === 0 ? t("emptyDescription") : undefined} />
+    <HomeGroup id="connect-chats" title={t("title")} open={open} onOpenChange={setOpen} action={communities.length > 0 && rows.length > 0 ? { label: t("newChat"), onClick: startChat } : undefined}>
+      {rows.length === 0 ? <EmptyState illustration="emptyMessages" title={t("empty")} action={communities.length > 0 ? <Button type="button" size="responsive" onClick={startChat}>{t("newChat")}</Button>
+        : <Button asChild size="responsive"><Link href="/discover?type=community" prefetch={false}>{t("discover")}</Link></Button>} />
+        : shown.length === 0 ? <EmptyState icon={MessageCircle} title={t("emptyFiltered")} />
         : <ul aria-label={t("title")} className="flex flex-col divide-y divide-[var(--hv-row-line)]">{shown.map((row) => {
           const unread = row.unread > 0, title = (row.title || t("formerMember")).replace(/^#/, ""), time = when(row.at), tone = avatarTone(row.key);
           return <ChatListRow key={row.key} active={null} onSelect={() => router.push(harvestHref(row))} className="pe-0" buttonClassName="min-h-[65px] items-center gap-3 px-0 py-2"

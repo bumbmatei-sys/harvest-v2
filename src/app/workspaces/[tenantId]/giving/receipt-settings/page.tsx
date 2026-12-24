@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { HandCoins } from "lucide-react";
 import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
@@ -25,9 +24,9 @@ export default async function ReceiptSettingsPage({ params }: { params: Promise<
   if (!workspace || !can(workspace.role, "giving:record")) return <AccessState />;
   const settings = await readReceiptFooter(db, user, tenantId).catch(denied);
   if (!settings) return <AccessState />;
-  const t = await getTranslations("ManualGiving"), g = await getTranslations("ComponentsAppShell");
+  const t = await getTranslations("ManualGiving");
   return <div className="space-y-4">
-    <div><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground max-lg:hidden"><HandCoins className="size-3.5" aria-hidden="true" />{g("giving")}</div>
+    <div>
       <h1 className="text-page-title font-semibold tracking-tight">{t("settings.title")}</h1></div>
     <SettingsSection id="receipt-footer" title={t("settings.footer")} description={t("settings.sectionDescription")}>
       <ReceiptFooterForm tenantId={tenantId} footer={settings.footer} />

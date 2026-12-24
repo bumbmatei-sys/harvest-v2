@@ -17,7 +17,7 @@ async function handle(request: Request, context: Context, write: boolean) {
     const { tenantId } = await context.params;
     const db = getDb();
     const result = write
-      ? await runOffice(db, user, tenantId, () => readBoundedJson(request, 65_536), deps)
+      ? await runOffice(db, user, tenantId, () => readBoundedJson(request, deps.demoOutbox ? 4_000_000 : 65_536), deps)
       : await listOfficeConnections(db, user, tenantId, deps);
     return Response.json(result, { headers });
   } catch (error) {

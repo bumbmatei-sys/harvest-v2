@@ -1,4 +1,5 @@
 "use client";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Monitor, Smartphone } from "lucide-react";
@@ -13,12 +14,14 @@ const sample = { unsubscribe: "https://newsletter.example.test/unsubscribe" };
 /** The rendered email in a sandboxed frame (no scripts, no network access to the app). Desktop and mobile widths. */
 export function EmailPreview({ tenantId, doc, preheader, ministryName, firstName }: { tenantId: string; doc: EmailDocument; preheader?: string | null; ministryName: string; firstName: string }) {
   const t = useTranslations("NewsletterCampaigns.editor");
-  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
+  // On a phone the phone's own width comes first.
+  const phone = useMediaQuery("(max-width: 1023.98px)");
+  const [chosen, setDevice] = useState<"desktop" | "mobile" | null>(null), device = chosen ?? (phone ? "mobile" : "desktop");
   const html = useMemo(() => renderEmail(doc, { ...sample, preheader, ministryName, firstName, preview: true,
     images: new Map(documentFileIds(doc).map((id) => [id, publicFilePath(tenantId, id)])) }).html, [doc, preheader, ministryName, firstName, tenantId]);
   return <div className="space-y-3" data-email-preview>
     <div role="group" aria-label={t("previewTitle")} className="flex gap-1">
-      {(["desktop", "mobile"] as const).map((id) => <Button key={id} type="button" variant={device === id ? "secondary" : "ghost"} className="min-h-11" aria-pressed={device === id} onClick={() => setDevice(id)}>
+      {(phone ? ["mobile", "desktop"] as const : ["desktop", "mobile"] as const).map((id) => <Button key={id} type="button" variant={device === id ? "secondary" : "ghost"} className="min-h-11" aria-pressed={device === id} onClick={() => setDevice(id)}>
         {id === "desktop" ? <Monitor aria-hidden="true" /> : <Smartphone aria-hidden="true" />}{t(id)}</Button>)}
     </div>
     <div className="overflow-hidden rounded-xl border bg-muted/30">

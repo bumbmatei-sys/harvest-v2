@@ -1,3 +1,4 @@
+import { discoverOrder } from "./discover-taxonomy";
 import type { NavItem, PhoneCreateGroup, PhoneNavigation, PhoneTab } from "./navigation";
 
 export type CompactScope = { mode: "personal"; userId: string } | { mode: "ministry"; userId: string; tenantId: string };
@@ -21,7 +22,8 @@ const ministry = {
 };
 const personal = {
   home: ["dashboard", "activity"],
-  discover: ["all", "community", "course", "product", "discoverCommunities"],
+  // Discover's own order, the one its chips use.
+  discover: ["all", ...discoverOrder.map((id) => (id === "events" ? "event" : id))],
   // Connect is the person's chats (/account/connect), a screen outside the free navigation: `personalApps` (phone-apps.ts) adds it to the dock while community
   // chat is open. Its key stays third so the dock's anchors are Home, Discover, Connect.
   connect: [],
@@ -88,7 +90,8 @@ type Input = { mode: "ministry"; nav: PhoneNavigation }
 export function resolveCompactPhone(input: Input, raw: string | null = null) {
   // Free search is the built-only projection. Free nav.tabs can also include unavailable placeholders.
   const tabs = input.mode === "personal" ? input.search : input.nav.tabs;
-  const items = tabs.flatMap(tab => tab.sections.flatMap(section => section.items));
+  // Home's "Discover" under Communities is Discover's own Communities row: in a menu it read as a second "All".
+  const items = tabs.flatMap(tab => tab.sections.flatMap(section => section.items)).filter(item => item.id !== "discoverCommunities");
   const map = input.mode === "personal" ? personal : ministry;
   const groups: CompactGroup[] = [];
   const used = new Set<NavItem>();

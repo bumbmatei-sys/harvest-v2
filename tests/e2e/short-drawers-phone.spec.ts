@@ -71,7 +71,7 @@ test("short drawers end under their button, a fixed filter drawer too; a long on
   // A new task.
   await page.goto(`/workspaces/${tenant}/crm/tasks?create=task`);
   // Opened from the address while the page starts: still the drawer, not the desktop dialog.
-  await expect(sheet(page).locator("#task-title")).toBeVisible();
+  await expect(sheet(page).locator("#qn-task-title")).toBeVisible();
   const task = await measure(page);
   expect(task.bottom).toBe(844);
   expect(task.height).toBeLessThanOrEqual(full);

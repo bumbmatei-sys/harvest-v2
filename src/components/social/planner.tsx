@@ -276,7 +276,7 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
       {column("drafts", t("draftsTitle"), data.drafts.length, data.drafts.length === 0 ? none(t("nothingDrafts")) : <DraftsPanel tenantId={tenantId} drafts={data.drafts} connections={data.connections} onSchedule={(draft) => setAction({ kind: "scheduleDraft", draft })} onDuplicate={(draft) => void duplicateDraftSummary(draft)} busyId={busyDraft} />)}
       {column("scheduled", t("scheduled"), upcoming.length, <>
         {attention.length > 0 && <div className="space-y-2 rounded-lg border border-destructive/40 bg-destructive/5 p-2" data-testid="attention"><h3 className="px-1 text-sm font-semibold text-destructive">{t("attention", { count: attention.length })}</h3>{attention.map((entry) => card(entry, "attention"))}</div>}
-        {upcoming.length === 0 ? none(t("nothingScheduled")) : [...days.entries()].map(([key, day]) => <div key={key} data-queue-day={key} className="space-y-2"><h3 className="px-1 pt-1 text-sm font-semibold">{day.title} <span className="font-normal text-muted-foreground">{day.date}</span></h3>{day.groups.map((entry) => card(entry, "scheduled"))}</div>)}</>, zoneName)}
+        {upcoming.length === 0 ? <div className="text-center">{none(t("nothingScheduled"))}<Button asChild variant="outline" size="responsive"><Link href={`/workspaces/${tenantId}/social/compose`} prefetch={false}><Plus aria-hidden="true" />{t("writePost")}</Link></Button></div> : [...days.entries()].map(([key, day]) => <div key={key} data-queue-day={key} className="space-y-2"><h3 className="px-1 pt-1 text-sm font-semibold">{day.title} <span className="font-normal text-muted-foreground">{day.date}</span></h3>{day.groups.map((entry) => card(entry, "scheduled"))}</div>)}</>, zoneName)}
       {column("sent", t("sent"), sent.length, sent.length === 0 ? none(t("nothingSent")) : sent.map((entry) => card(entry, "sent")))}
     </div>;
 
@@ -353,15 +353,16 @@ export function Planner({ tenantId, view: requested }: { tenantId: string; view:
       {wide && <aside aria-label={t("draftsTitle")} className="min-w-0 space-y-2 rounded-xl border bg-muted/30 p-3"><h2 className="text-sm font-semibold">{t("draftsTitle")}</h2>{drafts}</aside>}
     </div></div>;
 
+  const newSchedule = () => { setManageNew(true); setManageOpen(true); };
   const moveText = action?.kind === "move" || action?.kind === "place" ? formatWhen(action.iso, zone, locale) : "";
   const overlays = <>
-    <ScheduleManager key={manageNew ? "new" : "list"} tenantId={tenantId} open={manageOpen} onOpenChange={(open) => { setManageOpen(open); if (!open) setManageNew(false); }} schedules={data.schedules} onChanged={data.reload} startNew={manageNew} />
+    <ScheduleManager key={manageNew ? "new" : "list"} tenantId={tenantId} open={manageOpen} onOpenChange={(open) => { setManageOpen(open); if (!open) setManageNew(false); }} schedules={data.schedules} onChanged={data.reload} startNew={manageNew} closeOnSave={manageNew} />
     <PostDialog key={detail?.id} tenantId={tenantId} item={detail} onClose={() => setDetail(null)} connections={data.connections} zone={zone}
       onReschedule={(item) => { setDetail(null); setAction({ kind: "reschedule", items: [item], whole: false }); }} onCancel={(item) => { setDetail(null); setAction({ kind: "cancel", item }); }}
       onDuplicate={(item) => { setDetail(null); void duplicate(item.draftId!, item.version); }} onRetry={(draft, deliveryId, version) => void retry(draft, deliveryId, version)} />
-    {action?.kind === "reschedule" && <ScheduleDialog open onOpenChange={(open) => { if (!open) setAction(null); }} title={t("rescheduleTitle")} confirmLabel={t("moveConfirm")} schedules={data.schedules} scheduleId={schedule || undefined}
+    {action?.kind === "reschedule" && <ScheduleDialog open onOpenChange={(open) => { if (!open) setAction(null); }} title={t("rescheduleTitle")} confirmLabel={t("moveConfirm")} onNew={newSchedule} schedules={data.schedules} scheduleId={schedule || undefined}
       initialIso={action.items[0].at} initialZone={zoneOf(action.items[0])} onConfirm={(target) => action.whole ? applyWhole(action.items, target) : applyMove(action.items[0], target)} />}
-    {action?.kind === "scheduleDraft" && <ScheduleDialog open onOpenChange={(open) => { if (!open) setAction(null); }} title={t("scheduleDraftTitle")} confirmLabel={t("scheduleConfirm")} schedules={data.schedules} scheduleId={schedule || undefined}
+    {action?.kind === "scheduleDraft" && <ScheduleDialog open onOpenChange={(open) => { if (!open) setAction(null); }} title={t("scheduleDraftTitle")} confirmLabel={t("scheduleConfirm")} onNew={newSchedule} schedules={data.schedules} scheduleId={schedule || undefined}
       onConfirm={(target) => place({ id: action.draft.id, version: action.draft.version }, target)} />}
     <ConfirmDialog open={action?.kind === "cancel"} onOpenChange={(open) => { if (!open) setAction(null); }} tone="destructive" title={t("cancelTitle")} description={t("cancelBody")} confirmLabel={t("cancelConfirm")} cancelLabel={t("keep")}
       onConfirm={async () => { if (action?.kind === "cancel") await cancelPost(action.item); }} />

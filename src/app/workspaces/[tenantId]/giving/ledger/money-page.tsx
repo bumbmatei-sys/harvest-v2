@@ -8,6 +8,7 @@ import { getMoneyTransactions } from "@/server/campaign-money";
 import { fundraisingEnabled } from "@/server/fundraising";
 import { AccessError } from "@/server/permissions";
 import { uuidInput } from "@/lib/contact-input";
+import { timeZoneOrDefault, zonedIsoDate } from "@/lib/time-zone";
 import { can } from "@/lib/permissions";
 import { AccessState } from "@/components/access-state";
 import { FullLedger } from "./full-ledger";
@@ -45,5 +46,5 @@ export async function MoneyPage({ params, searchParams, tab }: { params: Promise
   }
   return <MoneyScreen tenantId={tenantId} projects={projects} initialId={initialId} initialTab={tab}
     initialData={initialData ?? { view: { raisedCents: null, currency: null, manage: false, lines: [], categories: [], totals: { plannedCents: "0", spentCents: "0", remainingCents: "0", expenseCount: 0 }, expenses: null }, transactions: null }}
-    today={new Date().toISOString().slice(0, 10)} canExport={can(workspace.role, "giving:record")} canCreate={can(workspace.role, "campaigns:write")} initialRecord={query.record === "gift" || query.record === "expense" ? query.record : null} />;
+    today={zonedIsoDate(new Date(), timeZoneOrDefault(workspace.timeZone))} canExport={can(workspace.role, "giving:record")} canCreate={can(workspace.role, "campaigns:write")} initialRecord={query.record === "gift" || query.record === "expense" ? query.record : null} />;
 }

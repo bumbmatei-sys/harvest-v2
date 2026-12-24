@@ -99,6 +99,41 @@ export function mutateInboxItem(db: Database, user: string, workspace: string, i
     changeItem(tx, tenant, user, role, deps.now(), id, version, change));
 }
 
+// "Mark all read": every conversation this person has not read, however many there are, and their undo. Only their own read marks are written,
+// so no item's version moves and nothing anyone else sees changes.
+const readEverything = z.object({ all: z.literal(true), change: z.object({ action: z.literal("read"), value: z.literal(true) }).strict() }).strict();
+const unreadThese = z.object({ ids: z.array(z.uuid()).min(1).max(10_000), change: z.object({ action: z.literal("read"), value: z.literal(false) }).strict() }).strict();
+
+function markAllRead(db: Database, user: string, workspace: string, deps: ReturnType<typeof defaultSocialDeps>) {
+  return withInbox(db, user, workspace, deps, async (tx, tenant) => {
+    const { rows } = await tx.execute<{ id: string }>(sql`
+      insert into public.social_inbox_reads (tenant_id, item_id, reader_id, read_through)
+      select i.tenant_id, i.id, ${user}, coalesce(i.activity_at, ${deps.now().toISOString()}::timestamptz)
+      from public.social_inbox_items i
+      left join public.social_inbox_reads r on r.tenant_id = i.tenant_id and r.item_id = i.id and r.reader_id = ${user}
+      where i.tenant_id = ${tenant} and (r.reader_id is null or i.activity_at > r.read_through)
+      on conflict (tenant_id, item_id, reader_id) do update set read_through = excluded.read_through
+      returning item_id as id`);
+    if (rows.length) await tx.insert(auditLogs).values({ tenantId: tenant, actorId: user, action: "social.inbox.read_all", targetId: tenant, metadata: { count: String(rows.length) } });
+    return { ids: rows.map((row) => row.id) };
+  });
+}
+
+function markUnread(db: Database, user: string, workspace: string, ids: string[], deps: ReturnType<typeof defaultSocialDeps>) {
+  return withInbox(db, user, workspace, deps, async (tx, tenant) => {
+    const removed = await tx.delete(socialInboxReads).where(and(eq(socialInboxReads.tenantId, tenant), eq(socialInboxReads.readerId, user), inArray(socialInboxReads.itemId, ids))).returning({ id: socialInboxReads.itemId });
+    return { ids: removed.map((row) => row.id) };
+  });
+}
+
+/** The bulk route: "mark all read" and its undo, or one change for the items named. */
+export function inboxBulk(db: Database, user: string, workspace: string, body: unknown, deps = defaultSocialDeps()) {
+  if (readEverything.safeParse(body).success) return markAllRead(db, user, workspace, deps);
+  const undo = unreadThese.safeParse(body);
+  if (undo.success) return markUnread(db, user, workspace, undo.data.ids, deps);
+  return bulkInboxItems(db, user, workspace, body, deps);
+}
+
 export function bulkInboxItems(db: Database, user: string, workspace: string, body: unknown, deps = defaultSocialDeps()) {
   const { items, change } = z.object({ items: z.array(itemVersion).min(1).max(25)
     .refine(entries => new Set(entries.map(entry => entry.id)).size === entries.length), change: bulkAction }).strict().parse(body);

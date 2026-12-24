@@ -55,10 +55,10 @@ export function NewImportDialog({ tenantId, entity: initial = "person", defaultO
           </RadioGroup>
         </FieldSet>}
         <Field className="gap-2"><FieldLabel htmlFor="import-file">{t("file")}</FieldLabel>
-          <Input className="min-h-11 max-lg:sr-only" id="import-file" type="file" accept=".csv,text/csv" aria-describedby="import-file-help"
+          <Input className="sr-only" id="import-file" type="file" accept=".csv,text/csv" aria-describedby="import-file-help"
             onChange={(event) => { const chosen = event.currentTarget.files?.[0]; setFile(chosen ? { file: chosen, key: crypto.randomUUID() } : null); setError(""); }} />
-          <DropZone htmlFor="import-file" className="lg:hidden" title={file ? file.file.name : t("phone.chooseCsv")} hint={t("fileHelp")} />
-          <FieldDescription id="import-file-help" className="text-xs max-lg:sr-only">{t("fileHelp")}</FieldDescription></Field>
+          <DropZone htmlFor="import-file" title={file ? file.file.name : t("phone.chooseCsv")} hint={t("fileHelp")} />
+          <FieldDescription id="import-file-help" className="sr-only">{t("fileHelp")}</FieldDescription></Field>
         <DialogFooter><DialogClose asChild><Button className="min-h-11" type="button" variant="ghost" disabled={busy}>{t("cancel")}</Button></DialogClose>
           <Button className="min-h-11" disabled={busy}>{busy ? t("uploading") : t("upload")}</Button></DialogFooter>
       </form>

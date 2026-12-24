@@ -30,3 +30,9 @@ export function forgetOpenItem() {
   url.searchParams.delete("open"); url.searchParams.delete("day");
   window.history.replaceState(null, "", url.pathname + url.search);
 }
+/** The calendar's address without `?new=1`, the + menu's request for the new-event form. */
+export function withoutNewItem(href: string) {
+  const url = new URL(href);
+  url.searchParams.delete("new");
+  return url.pathname + url.search;
+}

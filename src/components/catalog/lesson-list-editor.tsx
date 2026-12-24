@@ -2,7 +2,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
-import { ArrowDown, ArrowUp, BookOpen, ChevronDown, ChevronRight, FileText, Paperclip, Plus, Tags, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, ChevronDown, ChevronRight, FileText, Paperclip, Plus, Tags, Trash2, Video, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Attachment, AttachmentContent, AttachmentDescription, AttachmentMedia, AttachmentTitle } from "@/components/ui/attachment";
 import { Card, CardContent } from "@/components/ui/card";
@@ -15,7 +15,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { EmptyState } from "@/components/empty-state";
 import { FormSection } from "@/components/form-section";
 import { StatusBadge } from "@/components/status-badge";
-import { RichTextEditor, usePreloadRichTextEditor } from "@/components/rich-text/lazy-rich-text-editor";
+import dynamic from "next/dynamic";
+import { LessonVideoPlayer } from "@/components/catalog/lesson-video";
+import type { DocContent } from "@/lib/docs";
+import type { RichDoc } from "@/lib/rich-text";
 import { CatalogFilePicker } from "@/components/catalog/catalog-file-picker";
 import { fileSizeFormat, maxLessonAttachments, maxScripture, newLesson, validOutline, type CatalogFile, type CatalogForm, type CourseStructure, type LabelsForm, type LessonForm } from "@/lib/catalog";
 import { phoneFormDialog } from "@/lib/phone-form";
@@ -27,6 +30,9 @@ import { parseVideoLink } from "@/lib/lesson-video";
 import { cn } from "@/lib/utils";
 import { PhoneDrawer } from "@/components/phone-drawer";
 import { useMediaQuery } from "@/hooks/use-media-query";
+
+// The Docs writing surface loads with the first lesson opened.
+const LessonTextEditor = dynamic(() => import("@/components/catalog/lesson-text-editor"), { ssr: false, loading: () => <div className="min-h-48 rounded-md border" aria-busy="true" /> });
 
 type Value = Pick<CatalogForm, "levels" | "sections" | "lessons" | "labels">;
 type Names = Record<LabelKind, { title: string; word: string }>;
@@ -95,7 +101,9 @@ function LessonFiles({ lesson, number, word, context, patch, disabled }: { lesso
   </div>;
 }
 
-function LessonCard({ lesson, number, names, value, open, setOpen, onChange, patch, disabled, problems, context, nested, phone }: {
+function LessonCard({ lesson, number, names, value, open, setOpen, onChange, patch, disabled, problems, context, nested, phone, videoLesson, askRemove }: {
+  askRemove?: (key: string, then: () => void) => void;
+  /** Added as a video lesson. */ videoLesson: boolean;
   /** Below 1024px (Harvest Mobile M8, list-block26 rows): a row that opens the lesson full screen in the phone drawer. */ phone: boolean;
   lesson: LessonForm; nested: boolean; number: number; names: Names; value: Value; open: string | null; setOpen: (key: string | null) => void; context: FilesContext;
   onChange: (next: CourseStructure) => void; patch: (key: string, change: Partial<LessonForm>) => void; disabled: boolean; problems: boolean;
@@ -105,6 +113,9 @@ function LessonCard({ lesson, number, names, value, open, setOpen, onChange, pat
   const expanded = phone ? sheet : open === lesson.key, titleId = `lesson-title-${lesson.key}`, videoId = `lesson-video-${lesson.key}`;
   const badVideo = problems && lesson.videoUrl.trim() !== "" && !parseVideoLink(lesson.videoUrl), word = names.lesson.word;
   const badOutline = problems && !validOutline(lesson.outline);
+  // A video lesson has its link field from the start; a text lesson shows it once asked (or when it has a link).
+  const [asked, setAsked] = useState(false), showVideo = asked || videoLesson || lesson.videoUrl !== "", video = parseVideoLink(lesson.videoUrl);
+  const writing = <LessonTextEditor value={lesson.body as DocContent} label={s("bodyLabel", { label: word, number })} disabled={disabled} onChange={(body) => patch(lesson.key, { body: body as unknown as RichDoc })} />;
   const fields = <>
       <div className="flex flex-wrap items-start gap-3">
         <span aria-hidden="true" className="mt-2 flex size-7 shrink-0 items-center justify-center rounded-full border bg-muted text-xs font-medium tabular-nums">{number}</span>
@@ -115,14 +126,17 @@ function LessonCard({ lesson, number, names, value, open, setOpen, onChange, pat
         </Field>
         <MoveButtons label={word} number={number} disabled={disabled} up={canMoveLesson(value, lesson.key, -1)} down={canMoveLesson(value, lesson.key, 1)}
           onMove={(direction) => onChange(moveLesson(value, lesson.key, direction))} removable
-          onRemove={() => { onChange({ ...value, lessons: value.lessons.filter((item) => item.key !== lesson.key) }); if (expanded) { setOpen(null); setSheet(false); } }} />
+          onRemove={() => { const remove = () => { onChange({ ...value, lessons: value.lessons.filter((item) => item.key !== lesson.key) }); if (expanded) { setOpen(null); setSheet(false); } }; if (askRemove) askRemove(lesson.key, remove); else remove(); }} />
       </div>
-      <Field data-invalid={badVideo ? true : undefined}>
+      {showVideo ? <Field data-invalid={badVideo ? true : undefined}>
         <FieldLabel htmlFor={videoId}>{t("video")}</FieldLabel>
         <Input id={videoId} type="url" inputMode="url" dir="ltr" className="min-h-11" value={lesson.videoUrl} maxLength={2048} disabled={disabled} placeholder={t("videoPlaceholder")}
           aria-invalid={badVideo ? true : undefined} aria-describedby={badVideo ? `${videoId}-error` : undefined} onChange={(event) => patch(lesson.key, { videoUrl: event.target.value })} />
         {badVideo && <FieldError id={`${videoId}-error`}>{t("videoInvalid")}</FieldError>}
-      </Field>
+        {expanded && video && <div className="pt-1" data-lesson-preview=""><LessonVideoPlayer key={lesson.videoUrl} video={video} title={lesson.title} opened /></div>}
+      </Field> : !disabled && <Button type="button" variant="outline" className="min-h-11" onClick={() => setAsked(true)}><Video aria-hidden="true" />{t("addVideo")}</Button>}
+      {/* On a phone the text comes straight under the video; scripture and outline follow the files. */}
+      {phone && expanded && writing}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Label htmlFor={`lesson-published-${lesson.key}`} className="flex min-h-11 items-center gap-3 font-normal">
           <Switch id={`lesson-published-${lesson.key}`} checked={lesson.published} disabled={disabled} onCheckedChange={(published) => patch(lesson.key, { published })} />
@@ -137,7 +151,7 @@ function LessonCard({ lesson, number, names, value, open, setOpen, onChange, pat
       </div>
       <LessonFiles lesson={lesson} number={number} word={word} context={context} patch={patch} disabled={disabled} />
       {expanded && <div id={`lesson-body-${lesson.key}`} className="space-y-4">
-        <RichTextEditor value={lesson.body} label={s("bodyLabel", { label: word, number })} disabled={disabled} onChange={(body) => patch(lesson.key, { body })} />
+        {!phone && writing}
         <Field>
           <FieldLabel htmlFor={`lesson-scripture-${lesson.key}`}>{t("scripture")}</FieldLabel>
           <Textarea id={`lesson-scripture-${lesson.key}`} rows={3} value={lesson.scripture} maxLength={maxScripture} disabled={disabled} placeholder={t("scripturePlaceholder")}
@@ -179,14 +193,15 @@ function LessonCard({ lesson, number, names, value, open, setOpen, onChange, pat
  * reads as the plain ordered lesson list it always was. Up and down move within a group and, at its edge, into the neighbouring section or level (no
  * dragging, so it works by keyboard and on phones). One lesson body editor is mounted at a time. The server stores the order and checks every rule.
  */
-export function LessonListEditor({ value, onChange: publish, onLabels, disabled, problems, tenantId, files, onFiles }: {
+export function LessonListEditor({ value, onChange: publish, onLabels, disabled, problems, tenantId, files, onFiles, structureOnly = false, askRemove }: {
+  /** A course learners may have progress in: removing a lesson asks first. */ askRemove?: (key: string, then: () => void) => void;
+  /** The phone builder's drawer: sections, levels and names only; the lessons are already on its screen. */ structureOnly?: boolean;
   value: Value; onChange: (next: CourseStructure) => void; onLabels: (next: LabelsForm) => void; disabled: boolean; problems: boolean;
   /** The ministry's private files for the lesson files picker. */ tenantId: string; files: CatalogFile[]; onFiles: (files: CatalogFile[]) => void;
 }) {
   const t = useTranslations("Catalog.structure"), names = useNames(value.labels), phone = useMediaQuery("(max-width: 1023.98px)");
-  // A lesson opened later (or added) shows the rich-text editor; its code arrives while the page is idle.
-  usePreloadRichTextEditor();
   const [open, setOpen] = useState<string | null>(value.lessons[0]?.key ?? null), [namesOpen, setNamesOpen] = useState(false);
+  const [videoKeys, setVideoKeys] = useState<ReadonlySet<string>>(() => new Set());
   // The editor's change callback may outlive a render, so edits are applied to the latest value, not the one the callback was created with.
   const latest = useRef(value);
   useEffect(() => { latest.current = value; }, [value]);
@@ -195,16 +210,17 @@ export function LessonListEditor({ value, onChange: publish, onLabels, disabled,
   const onChange = (next: CourseStructure) => { latest.current = { ...latest.current, ...next }; publish(next); };
   const patch = (key: string, change: Partial<LessonForm>) =>
     onChange({ ...latest.current, lessons: latest.current.lessons.map((lesson) => (lesson.key === key ? { ...lesson, ...change } : lesson)) });
-  function add(section?: string) {
+  function add(video: boolean, section?: string) {
     const lesson = newLesson();
+    if (video) setVideoKeys((keys) => new Set(keys).add(lesson.key));
     onChange(addLesson(value, lesson, section)); setOpen(lesson.key);
   }
   const number = (key: string) => value.lessons.findIndex((lesson) => lesson.key === key) + 1;
   const sectionName = (index: number, title: string) => title.trim() || t("numbered", { label: names.section.title, number: index });
-  const card = (lesson: LessonForm, nested = false) => <LessonCard key={lesson.key} phone={phone} nested={nested} lesson={lesson} number={number(lesson.key)} names={names} value={value} open={open} setOpen={setOpen}
+  const card = (lesson: LessonForm, nested = false) => <LessonCard key={lesson.key} askRemove={askRemove} phone={phone} videoLesson={videoKeys.has(lesson.key)} nested={nested} lesson={lesson} number={number(lesson.key)} names={names} value={value} open={open} setOpen={setOpen}
     onChange={onChange} patch={patch} disabled={disabled} problems={problems} context={{ tenantId, files, onFiles }} />;
-  const addLessonButton = (section?: string) => <Button type="button" variant="outline" className="min-h-11" disabled={value.lessons.length >= maxCourseLessons} onClick={() => add(section)}>
-    <Plus aria-hidden="true" />{t("add", { label: names.lesson.word })}</Button>;
+  const addLessonButton = (section?: string) => <>{([true, false] as const).map((video) => <Button key={String(video)} type="button" variant="outline" className="min-h-11" disabled={value.lessons.length >= maxCourseLessons}
+    onClick={() => add(video, section)}>{video ? <Video aria-hidden="true" /> : <FileText aria-hidden="true" />}{t(video ? "addVideoLesson" : "addTextLesson", { label: names.lesson.word })}</Button>)}</>;
   const addSectionButton = (level?: string) => <Button type="button" variant="outline" className="min-h-11" disabled={value.sections.length >= maxSections}
     onClick={() => onChange(addSection(value, { key: partKey("section"), title: "", level: level ?? null }))}><Plus aria-hidden="true" />{t("add", { label: names.section.word })}</Button>;
   const addLevelButton = <Button type="button" variant="outline" className="min-h-11" disabled={value.levels.length >= maxLevels}
@@ -223,13 +239,15 @@ export function LessonListEditor({ value, onChange: publish, onLabels, disabled,
         <MoveButtons label={names.section.word} number={index + 1} disabled={disabled} up={canMoveSection(value, key, -1)} down={canMoveSection(value, key, 1)}
           onMove={(direction) => onChange(moveSection(value, key, direction))} removable={canRemoveSection(value, key)} onRemove={() => onChange(removeSection(value, key))} />
       </div>
-      {lessons.length > 0 && <ol aria-label={t("lessonsIn", { name: sectionName(index + 1, section.title) })} className="space-y-3">{lessons.map((lesson) => card(lesson, true))}</ol>}
-      {!disabled && addLessonButton(key)}
+      {!structureOnly && lessons.length > 0 && <ol aria-label={t("lessonsIn", { name: sectionName(index + 1, section.title) })} className="space-y-3">{lessons.map((lesson) => card(lesson, true))}</ol>}
+      {!structureOnly && !disabled && <div className="flex flex-wrap gap-2">{addLessonButton(key)}</div>}
     </li>;
   }
 
   let body: React.ReactNode;
-  if (!value.lessons.length && !value.sections.length && !value.levels.length) {
+  if (structureOnly && !showsStructure(value)) {
+    body = !disabled && <div className="flex flex-wrap gap-2">{addSectionButton()}{addLevelButton}</div>;
+  } else if (!value.lessons.length && !value.sections.length && !value.levels.length) {
     body = <EmptyState icon={BookOpen} title={t("empty")} size="compact" solid
       action={!disabled ? <div className="flex flex-wrap justify-center gap-2">{addLessonButton()}{addSectionButton()}{addLevelButton}</div> : undefined} />;
   } else if (!showsStructure(value)) {

@@ -1,7 +1,8 @@
 "use client";
 import { navigationBlocked } from "@/hooks/use-unsaved-changes-guard";
 import Link from "next/link";
-import { useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { subscribeTitleAction, titleAction } from "./title-action";
 import { useTranslations } from "next-intl";
 import { Check, SlidersHorizontal, ChevronRight, LogOut, Plus, type LucideIcon } from "lucide-react";
 import { ArrowDownIcon, BellIcon, ConnectIcon, PeopleIcon, SettingsIcon, type AppIcon } from "@/lib/phone-icons";
@@ -43,18 +44,19 @@ export function ProfileAvatar({ name, size, online = false }: { name: string; si
  */
 export type PhonePage = Pick<PillRowItem, "id" | "icon" | "active" | "label"> & { href: string };
 
-export function PhoneHeaderRow({ home, title, pages = [], ministryName, ministries, selected, tenantId, name, email, busy, onSignOut }: {
-  home: boolean; /** The open app's pages: with several, the title opens them as a sheet (the reference's "People ▾"), and no page strip is drawn. */ pages?: readonly PhonePage[]; title: string; ministryName: string; ministries: readonly SwitcherMinistry[]; selected?: string; tenantId: string; name: string; email: string; busy: boolean; onSignOut: () => void;
+export function PhoneHeaderRow({ home, title, pageTitle, pages = [], ministryName, ministries, selected, tenantId, name, email, busy, onSignOut }: {
+  home: boolean; /** The open app's pages: with several, the title opens them as a sheet (the reference's "People ▾"), and no page strip is drawn. */ pages?: readonly PhonePage[]; title: string; ministryName: string; ministries: readonly SwitcherMinistry[]; selected?: string; tenantId: string; name: string; email: string; busy: boolean; onSignOut: () => void; /** The open page's own name, where the header names the page rather than its app. */ pageTitle?: string;
 }) {
   const t = useTranslations("ComponentsAppShell");
   const [sheet, setSheet] = useState<"switcher" | "account" | "pages" | null>(null);
   const picker = !home && pages.length > 1;
+  const published = useSyncExternalStore(subscribeTitleAction, titleAction, () => null), own = home ? null : published;
   const close = () => setSheet(null);
   return <div data-phone-header-row="" className="flex w-full items-center gap-2.5 lg:hidden">
-    <button type="button" data-phone-identity="" onClick={() => setSheet(picker ? "pages" : "switcher")} aria-haspopup="dialog"
+    <button type="button" data-phone-identity="" onClick={() => own ? own.run(pages) : setSheet(picker ? "pages" : "switcher")} aria-haspopup="dialog" data-testid={own ? "phone-folder-picker" : undefined}
       className="relative flex min-h-11 min-w-0 max-w-[78%] items-center gap-2 rounded-[12px] text-left outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
       {home && <MinistryMark logoUrl={ministries.find((item) => item.tenantId === selected)?.logoUrl} />}
-      <span data-phone-destination="" className={cn("min-w-0 truncate tracking-[-0.65px]", home ? "text-[17px] font-semibold" : "text-[21px] font-[650]")}>{home ? ministryName : title}</span>
+      <span data-phone-destination="" className={cn("min-w-0 truncate tracking-[-0.65px]", home ? "text-[17px] font-semibold" : "text-[21px] font-[650]")}>{home ? ministryName : own?.title ?? pageTitle ?? title}</span>
       <ArrowDownIcon className="size-4 shrink-0 text-[var(--hv-tab)]" /><span className="sr-only">{picker ? t("phonePages") : t("phoneSwitchAccountHint")}</span>
     </button>
     <PhoneHeaderActions className="ms-auto">

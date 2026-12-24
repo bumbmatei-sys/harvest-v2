@@ -5,7 +5,9 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChartNoAxesCombined, MessageSquareText, RotateCw, UserCog } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useMoment, useReaderZone } from "@/components/reader-zone";
+import { dayKey } from "@/lib/event-view";
 
 import { cn } from "@/lib/utils";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -56,7 +58,7 @@ function useLatestConversations(tenantId: string, enabled: boolean, first: Inbox
 export function PhoneSocialDashboard({ tenantId, inbox, first }: { tenantId: string; inbox: boolean; first?: DashboardFirst | null }) {
   const hydrated = useHydrated();
   const t = useTranslations("SocialPhone.dashboard"), a = useTranslations("SocialAnalytics"), cards = useTranslations("SocialAnalytics.cards"), it = useTranslations("SocialInbox");
-  const format = useNumberFormat(), when = useFormatter(), router = useRouter();
+  const format = useNumberFormat(), moment = useMoment(), readerZone = useReaderZone(), router = useRouter();
   const [timezone] = useState(() => browserTimeZone()), [range] = useState(() => presetRange(28, todayIn(timezone)));
   const data = useAnalytics(tenantId, range, timezone, useMemo(() => ({ kind: "all" as const }), []), first);
   const latest = useLatestConversations(tenantId, inbox, first?.conversations ?? null);
@@ -83,8 +85,8 @@ export function PhoneSocialDashboard({ tenantId, inbox, first }: { tenantId: str
 
   const time = (item: InboxItem) => {
     if (!item.activityAt) return null;
-    const date = new Date(item.activityAt), today = new Date().toDateString() === date.toDateString();
-    return when.dateTime(date, today ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" });
+    const date = new Date(item.activityAt), today = dayKey(new Date().toISOString(), readerZone) === dayKey(date.toISOString(), readerZone);
+    return moment(date, today ? { hour: "numeric", minute: "2-digit" } : { month: "short", day: "numeric" });
   };
 
   return <div className="flex min-w-0 flex-col gap-6" data-testid="phone-social-dashboard" data-ready={data.status !== "loading" && (!inbox || latest.status !== "loading") ? "true" : undefined}>

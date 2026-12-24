@@ -34,6 +34,9 @@ export function MinistryLinks({ tenantId, origin, chip, initial, total, nextCurs
   const t = useTranslations("ConnectMinistry"), links = useTranslations("ConnectLinks"), format = useFormatter(), request = useRequest();
   const [rows, setRows] = useState(initial), [cursor, setCursor] = useState(nextCursor), [loading, setLoading] = useState(false), [error, setError] = useState("");
   const [query, setQuery] = useRemembered<string>("search", "");
+  // A link made from this page arrives with the page read again: show the new list, not the one it opened with.
+  const [seen, setSeen] = useState(initial);
+  if (seen !== initial) { setSeen(initial); setRows(initial); setCursor(nextCursor); }
   const base = `/workspaces/${tenantId}/connect/links`;
   const shown = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -92,8 +95,9 @@ export function MinistryLinks({ tenantId, origin, chip, initial, total, nextCurs
           const body = <>
             <ItemMedia className="size-10 self-start rounded-[10px] border bg-muted"><QrCode aria-hidden="true" className="size-5" /></ItemMedia>
             <ItemContent className="min-w-0 gap-1">
-              <ItemTitle className="w-full min-w-0 justify-between gap-2"><span className="truncate">{name(row)}</span>{status(row)}</ItemTitle>
-              <ItemDescription className="truncate text-xs" dir="auto">{t("linkCaption", { address: shortLinkDisplay(origin, row.shortCode), campaign: row.campaignName })}</ItemDescription>
+              <ItemTitle className="w-full min-w-0 flex-nowrap justify-between gap-2"><span className="min-w-0 truncate">{name(row)}</span><span className="shrink-0">{status(row)}</span></ItemTitle>
+              <ItemDescription className="line-clamp-none flex min-w-0 text-xs" dir="ltr"><span className="truncate">{shortLinkDisplay(origin, row.shortCode).slice(0, -10)}</span><span className="shrink-0">{shortLinkDisplay(origin, row.shortCode).slice(-10)}</span></ItemDescription>
+              <ItemDescription className="truncate text-xs" dir="auto">{row.campaignName}</ItemDescription>
             </ItemContent>
             {canOpen && <ItemActions><ChevronRight aria-hidden="true" className="size-4 text-muted-foreground" /></ItemActions>}
           </>;

@@ -2,7 +2,7 @@
 "use client";
 
 import * as React from "react";
-import { CalendarCheck, CalendarClock, CalendarDays, Check, ChevronDown, ChevronRight, FilePen, Send, Settings2 } from "lucide-react";
+import { CalendarCheck, CalendarClock, CalendarDays, Check, ChevronDown, ChevronRight, FilePen, Send, Settings2, Plus } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { Calendar } from "@/components/ui/calendar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -24,8 +24,8 @@ const dayKey = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)
  * "Schedule post" (prototype open-schedule, Eden 16): the posting schedule menu, two radio rows (the schedule's next free slot, or a day on the kit's
  * bordered calendar with a time and time zone), the zone and account count, Save as draft and Publish now (through the existing review step), and Confirm.
  */
-export function PhoneScheduleSheet({ open, onOpenChange, schedules, scheduleId, onScheduleId, onManage, accounts, blocked, onConfirm, onSaveDraft, onPublishNow }: {
-  open: boolean; onOpenChange: (open: boolean) => void; schedules: readonly Schedule[]; scheduleId: string; onScheduleId: (id: string) => void; onManage: () => void;
+export function PhoneScheduleSheet({ open, onOpenChange, schedules, scheduleId, onScheduleId, onManage, onNew, accounts, blocked, onConfirm, onSaveDraft, onPublishNow }: {
+  open: boolean; onOpenChange: (open: boolean) => void; schedules: readonly Schedule[]; scheduleId: string; onScheduleId: (id: string) => void; onManage: () => void; onNew: () => void;
   accounts: number; blocked: boolean; onConfirm: (target: Target) => Promise<void>; onSaveDraft: () => void; onPublishNow: () => void;
 }) {
   const t = useTranslations("SocialPublish.phone"), s = useTranslations("SocialPublish.schedule");
@@ -71,6 +71,7 @@ export function PhoneScheduleSheet({ open, onOpenChange, schedules, scheduleId, 
                 {[{ id: "", name: t("anySchedule") }, ...schedules].map((item) => <DropdownMenuItem key={item.id || "any"} className="min-h-11 justify-between" onSelect={() => onScheduleId(item.id)}>
                   {item.name}{item.id === scheduleId && <Check aria-hidden="true" className="opacity-60" size={16} />}</DropdownMenuItem>)}
                 <DropdownMenuSeparator />
+                <DropdownMenuItem className="min-h-11" onSelect={onNew}><Plus aria-hidden="true" className="opacity-60" size={16} />{s("newSchedule")}</DropdownMenuItem>
                 <DropdownMenuItem className="min-h-11" onSelect={onManage}><Settings2 aria-hidden="true" className="opacity-60" size={16} />{t("manageSchedules")}</DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

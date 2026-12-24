@@ -1,7 +1,8 @@
 /** Layout modelled on the dashboard cards already approved for Social Analytics and the CRM reports (shared Card, StatusBadge); code written for Harvest, no kit code copied. Notes: docs/ui-sources.md. */
 "use client";
 import { RotateCw } from "lucide-react";
-import { useFormatter, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
+import { useMoment } from "@/components/reader-zone";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatusBadge } from "@/components/status-badge";
@@ -13,7 +14,7 @@ const tone: Record<"ok" | "warning" | "failing" | "unknown", StatusTone> = { ok:
 
 /** One card per connected ad account: its status, each named health check (a check the network never answered reads Not confirmed, never OK) and a Check now action. */
 export function AdsAccountHealth({ accounts, checking, onCheck }: { accounts: readonly AdAccountView[]; checking: string | null; onCheck: (id: string) => void }) {
-  const t = useTranslations("Ads.overview.health"), l = useTranslations("Ads"), format = useFormatter();
+  const t = useTranslations("Ads.overview.health"), l = useTranslations("Ads"), moment = useMoment();
   const networkName = (network: string) => l.has(`networks.${network}`) ? l(`networks.${network}`) : l("networks.other");
   return <section aria-labelledby="ads-health-title" className="flex flex-col gap-4" data-ads-account-health>
     <h2 id="ads-health-title" className="text-lg font-semibold">{t("title")}</h2>
@@ -35,7 +36,7 @@ export function AdsAccountHealth({ accounts, checking, onCheck }: { accounts: re
             </ul>
           </CardContent>
           <CardFooter className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs text-muted-foreground">{account.healthCheckedAt ? t("checkedAt", { time: format.dateTime(new Date(account.healthCheckedAt), { dateStyle: "medium", timeStyle: "short" }) }) : t("never")}</span>
+            <span className="text-xs text-muted-foreground">{account.healthCheckedAt ? t("checkedAt", { time: moment(new Date(account.healthCheckedAt), { dateStyle: "medium", timeStyle: "short" }) }) : t("never")}</span>
             <Button type="button" variant="outline" size="responsive" disabled={checking !== null} onClick={() => onCheck(account.id)} aria-label={t("checkNamed", { name: account.name })}>
               <RotateCw aria-hidden="true" />{checking === account.id ? t("checking") : t("checkNow")}</Button>
           </CardFooter>

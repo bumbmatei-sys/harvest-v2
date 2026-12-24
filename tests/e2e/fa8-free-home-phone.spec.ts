@@ -74,6 +74,8 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
   member.on("console", (message) => { if (message.type() === "error") errors.push(message.text().slice(0, 160)); });
   await signIn(member);
   expect((await member.request.post("/api/account/onboarding", { headers: { origin }, data: { action: "save", name: "Ruth Example", locale: null, cityRegion: null } })).ok()).toBe(true);
+  // This person has closed the one-time welcome card (welcome-card.spec.ts covers it), so Home shows its ordinary rows.
+  expect((await member.request.put("/api/account/home-prefs", { headers: { origin }, data: { welcomeClosed: true } })).ok()).toBe(true);
 
   // Before anything: every block shows, empty; the bell has no dot; Home > Overview has Dashboard and Activity pills.
   await member.goto("/account/welcome");
@@ -85,7 +87,8 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
     await expect(home.locator("[data-home-bell]")).toHaveAccessibleName("Notifications");
     await expect(home.locator("[data-home-bell] [data-unread-dot]")).toBeHidden();
   }
-  await expect(home.locator("[data-home-empty=events]")).toHaveText("Nothing coming up", { useInnerText: true });
+  await expect(home.locator("[data-home-empty=events]")).toContainText("Nothing coming up");
+  await expect(home.locator("[data-home-empty=events]").getByRole("link", { name: "Discover events" })).toBeVisible();
   // Home has no page picker (founder's navigation reference): its other pages are reached from the grid and search.
   await member.locator("[data-phone-identity]").click();
   await expect(member.locator("[data-phone-switcher]")).toBeVisible();
@@ -169,7 +172,7 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
   // Activity: the note, the course progress and the membership, with All, Ministries and Communities chips.
   await member.goto("/account/activity"); // Home has no page picker: Activity is reached from the grid and Home's cards
   await expect(member).toHaveURL(/\/account\/activity$/);
-  await expect(member.getByRole("heading", { name: "Your activity", level: 1 })).toBeVisible();
+  await expect(member.getByRole("heading", { name: "Activity", level: 1 })).toBeVisible();
   const chips = member.getByRole("navigation", { name: "Show" });
   await expect(chips.getByRole("link")).toHaveText(["All", "Ministries", "Communities"]);
   const rows = member.locator("[data-activity-row]");
@@ -230,7 +233,7 @@ test("free app Home on phones: prototype order, greeting and bell, pills, coming
   // Desktop 1440 (founder, 22 Dec 2026): the same Home inside the member shell, with the sidebar; no page of buttons.
   await member.setViewportSize({ width: 1440, height: 1000 });
   await member.goto("/account/welcome");
-  await expect(member.getByRole("heading", { name: "Welcome to Harvest", level: 1 })).toHaveCount(1);
+  await expect(member.getByRole("heading", { name: "Home", exact: true, level: 1 })).toHaveCount(1);
   if (unifiedNavOn) {
     await expect(member.locator("[data-personal-home-body]")).toBeVisible();
     await expect(member.locator('[data-slot="sidebar"]').getByRole("link", { name: "Profile", exact: true })).toBeVisible();

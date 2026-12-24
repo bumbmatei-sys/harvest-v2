@@ -37,7 +37,7 @@ const imageUrl = (read: MinistryPageRead, field: ImageField) => typeof read.fiel
  * elsewhere is never overwritten (Reload). Only an owner may make a contact email or phone public (the server's rule).
  */
 export function MinistryPageEditor({ tenantId, initial, owner, directory }: { tenantId: string; initial: MinistryPageRead; owner: boolean; directory?: React.ReactNode }) {
-  const t = useTranslations("MinistryPage"), shell = useTranslations("ComponentsAppShell"), request = useRequest();
+  const t = useTranslations("MinistryPage"), request = useRequest();
   const endpoint = `/api/workspaces/${tenantId}/profile`;
   const [read, setRead] = useState(initial);
   const [draft, setDraft] = useState(() => toDraft(initial));
@@ -108,7 +108,7 @@ export function MinistryPageEditor({ tenantId, initial, owner, directory }: { te
 
   return <div className="min-w-0 space-y-4 pb-4 lg:space-y-6">
     <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
-      <div className="min-w-0"><div className="mb-1.5 flex items-center gap-2 text-xs text-muted-foreground max-lg:hidden"><Landmark className="size-3.5" aria-hidden="true" />{shell("workspace")}</div>
+      <div className="min-w-0">
         <h1 className="text-page-title font-semibold tracking-tight">{t("title")}</h1></div>
       <Button type="button" variant="outline" className="max-lg:hidden" onClick={() => setPreview(true)} data-ministry-preview-open=""><Eye aria-hidden="true" />{t("preview.open")}</Button>
     </div>

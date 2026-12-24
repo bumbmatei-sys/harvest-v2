@@ -1,7 +1,9 @@
 "use client";
 import { useCallback, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { EmptyState } from "@/components/empty-state";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
+import { printableDay } from "@/lib/calendar-day";
 import { Download, Ellipsis, Plus } from "lucide-react";
 import { useRequest } from "@/hooks/use-request";
 import { useCreateIntent } from "@/hooks/use-create-intent";
@@ -202,16 +204,14 @@ export function MoneyScreen({ tenantId, projects, initialId, initialData, initia
                 className="flex min-h-11 w-full items-center gap-2.5 border-0 border-t border-[var(--money-soft)] bg-transparent px-3 py-3.5 text-start first:border-t-0">
                 <span aria-hidden="true" className={cn("grid size-9 shrink-0 place-items-center rounded-[13px] text-[19px]", gain ? "bg-[var(--money-green-bg)]" : "bg-[var(--money-red-bg)]", tone)}>{gain ? t("symbols.plus") : t("symbols.minus")}</span>
                 <span className="min-w-0 flex-1"><strong className="block truncate font-bold"><span className="sr-only">{t(`kinds.${row.kind}`)}{t("symbols.dot")}</span>{row.name || (row.kind === "expense" ? t(`categories.${row.detail}`) : t("anonymous"))}</strong>
-                  <small className="block text-xs text-[var(--money-muted)]">{row.kind === "expense" ? t(`categories.${row.detail}`) : row.detail || t("symbols.empty")}{t("symbols.dot")}{format.dateTime(dayDate(row.date), { month: "2-digit", day: "2-digit" })}</small></span>
+                  <small className="block text-xs text-[var(--money-muted)]">{row.kind === "expense" ? t(`categories.${row.detail}`) : row.detail || t("symbols.empty")}{t("symbols.dot")}{format.dateTime(printableDay(dayDate(row.date)), { month: "2-digit", day: "2-digit" })}</small></span>
                 <b className={cn("font-bold", tone)}>{gain ? t("symbols.moneyIn") : ""}{money(row.amountCents)}</b>
               </button>; }) : <div className="p-[15px]">{t("noTransactions")}</div>}
           </div>
         </> : <p className="my-3 text-xs text-[var(--money-muted)]">{t("restricted")}</p>}
         </div>
-      </div> : <div className="space-y-3 py-6">
-        <p className="text-[var(--money-muted)]">{t("noProjects")}</p>
-        {canCreate && <Button asChild className="min-h-11"><Link href={`/workspaces/${tenantId}/campaigns/new`}>{t("newProject")}</Link></Button>}
-      </div>}
+      </div> : <EmptyState illustration="emptyGiving" title={t("noProjectsTitle")} description={t("noProjects")} headingLevel={2}
+        action={canCreate ? <Button asChild className="min-h-11"><Link href={`/workspaces/${tenantId}/campaigns/new`}>{t("newProject")}</Link></Button> : undefined} />}
         </TabsContent>)}
       </Tabs>
     </main>

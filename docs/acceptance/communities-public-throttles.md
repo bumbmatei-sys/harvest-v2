@@ -11,6 +11,10 @@ Anonymous public reads are throttled per visitor (`src/server/public-read-limit.
 | `discover` | `GET /api/discover` (listing), `GET /api/discover/listings` (search) and the `/discover` page, one shared budget | 60 a minute |
 | `community-page` | the public page `/communities/:slug` (metadata and page share one charge per request) | 60 a minute |
 | `community-beacon` | `POST /api/communities/:slug/count` (the page's anonymous visit/join beacon) | 60 a minute |
+| `ministry-profile` | `GET /api/public/ministries/:id/profile` | 60 a minute |
+| `ministry-picture` | `GET /api/public/ministries/:id/profile/images/:field` (lists and the map load many) | 600 a minute |
+| `public-file` | `GET /api/files/public/:id/:fileId` (also pictures inside emails, which mail providers fetch for many readers) | 1200 a minute |
+| `health` | `GET /api/health`, counted only when the database answers | 60 a minute |
 
 The limits match the existing per-visitor public limit for link-in-bio clicks (60 a minute per visitor and page). Discover search in the browser runs only on filter changes and "Load more", so 60 a minute leaves room for normal browsing.
 

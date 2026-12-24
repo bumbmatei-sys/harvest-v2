@@ -1,6 +1,6 @@
 # Every server switch (U01-02)
 
-Read from the repository on 22 Dec 2026. **This is what the code and the committed deploy configuration do.** Anything that can only be set in a hosting dashboard (Worker secrets and variables, GitHub environment settings) is marked *founder to confirm*. Nothing here turns anything on. The gates are in [the activation register](../decisions/hc-02-activation-gates.md); [feature-flags.md](feature-flags.md) keeps the longer notes.
+Read from the repository on 22 Dec 2026; `tests/unit/switch-list.test.ts` fails when the code and this list differ. **This is what the code and the committed deploy configuration do.** Anything that can only be set in a hosting dashboard (Worker secrets and variables, GitHub environment settings) is marked *founder to confirm*. Nothing here turns anything on. The gates are in [the activation register](../decisions/hc-02-activation-gates.md); [feature-flags.md](feature-flags.md) keeps the longer notes.
 
 ## The four places code runs
 
@@ -30,6 +30,7 @@ Committed production variables: `HARVEST_ENV`, `BETTER_AUTH_URL`, `HARVEST_PRODU
 | `HARVEST_COMMUNITY_LIVE_COMMENTS` | unset | off unless `enabled` | on | off | live comments | Live activation |
 | `HARVEST_COMMUNITY_LIVE_CONTROL_ROOM` | unset | off unless `enabled` | on | off | host control room | Live activation |
 | `HARVEST_COMMUNITY_LIVE_PRAYER` | unset | off unless `enabled` (development or test only) | off | off (refused by the code) | collecting prayer requests | HC-DEC3/4/5, pack §12 |
+| `HARVEST_LINK_IN_BIO` | unset | on | on | off (the screens rule; no value opens it) | link in bio; `disabled` turns it off, which the earlier-editor CI job uses | link in bio activation |
 | `HARVEST_UNIFIED_NAV` | unset | on | on | off unless `enabled` | the newer phone menu; `disabled` restores the old one | founder approval of the phone rework |
 | `HARVEST_PHONE_MENU` | on | on | on | **on** | Harvest Mobile phone menu; `disabled` is the emergency off switch | approved 4 Dec |
 | `HARVEST_SHELL_MODES` | on | on | on | **on** | shell modes; `disabled` turns them off | – |
@@ -58,7 +59,7 @@ Where live work is kept off by a constant, so that no variable can open it, the 
 | `HARVEST_LINK_IN_BIO_MESSAGES` | `synthetic`, as above | off (refused) | off (`BIO_MESSAGES_PRODUCTION_ENABLED = false`) | "Message me" | HC gates |
 | `HARVEST_COMMUNITY_EMAIL` | `test` with a mailbox file, loopback | off | off (`COMMUNITY_EMAIL_LIVE_DELIVERY = false`) | community email job | provider choice |
 | `HARVEST_NEWSLETTER_PROVIDER` | `synthetic` (default) | – | – | only the fake provider exists | provider choice |
-| `HARVEST_NEWSLETTER_WORKER_ENABLED`, `_AUTOMATIONS_WORKER_ENABLED`, `_CALLBACK_ENABLED`, `_DOMAIN_RECHECK_ENABLED`, `_RETENTION_ENABLED` | `1` in development or test | off (refused) | off (refused) | newsletter background jobs | newsletter activation |
+| `HARVEST_NEWSLETTER_WORKER_ENABLED`, `HARVEST_NEWSLETTER_AUTOMATIONS_WORKER_ENABLED`, `HARVEST_NEWSLETTER_CALLBACK_ENABLED`, `HARVEST_NEWSLETTER_DOMAIN_RECHECK_ENABLED`, `HARVEST_NEWSLETTER_RETENTION_ENABLED` | `1` in development or test | off (refused) | off (refused) | newsletter background jobs | newsletter activation |
 | `HARVEST_SOCIAL_PUBLISHER` | `test` | off | off | social publish, inbox and analytics jobs against the fake provider | provider activation |
 | `HARVEST_WEBHOOK_DELIVERY` + `HARVEST_WEBHOOK_SIGNING_KEY` | off | off (refused) | off unless `enabled` with a key (*founder to confirm absent*) | outgoing CRM webhooks | founder approval |
 | `HARVEST_SYNTHETIC_WEBHOOKS`, `HARVEST_SYNTHETIC_MINISTRY_PAYMENTS` | development or test only | off (refused) | off (refused) | fake callbacks and payments | payment provider choice |
@@ -80,6 +81,26 @@ Where live work is kept off by a constant, so that no variable can open it, the 
 | `HARVEST_BLOG_PUBLISH_ENABLED=1`, `HARVEST_EXTERNAL_BLOG_WORKER=test` | development, test or preview | blog activation |
 | `HARVEST_CONTACT_ROTATION_ENABLED=1`, `HARVEST_CRM_IDENTIFIERS_ENABLED=1` | key maintenance scripts, never in production | key runbooks |
 
+The Worker also has its own job schedule in `src/worker/jobs/dispatch.ts`. It is closed by constants (below) and no trigger is configured. Removing expired restore records (`retention:jobs`) and exporting them are not in that schedule.
+
+## Hard-off constants
+
+These are `false` in the code. No variable or dashboard setting can turn one on: it takes a reviewed code change.
+
+| Constant | Keeps off |
+| --- | --- |
+| `WORKER_CRON_ENABLED`, `WORKER_QUEUE_ENABLED` | the Worker's scheduled and queued jobs |
+| `CONNECT_RETENTION_ENABLED`, `CONNECT_SYNTHETIC_PURGE_ENABLED`, `CHAT_RETENTION_ENABLED`, `COMMUNITY_APPLICATION_PURGE_ENABLED`, `COMMUNITY_NOTIFICATION_PURGE_ENABLED`, `NEWSLETTER_RETENTION_ENABLED`, `DOCS_TRASH_PURGE_ENABLED` | each scheduled clean-up |
+| `SOCIAL_PUBLISH_JOB_ENABLED`, `SOCIAL_INBOX_JOB_ENABLED`, `SOCIAL_ANALYTICS_JOB_ENABLED`, `SOCIAL_ANALYTICS_REFRESH_ENABLED`, `SOCIAL_AUTO_DM_SENDER_ENABLED`, `SOCIAL_HUMAN_REPLY_ENABLED`, `SOCIAL_INTEGRATION_ENABLED`, `ZERNIO_LIVE_NETWORK` | social accounts, posting, inbox, replies and automatic messages |
+| `ADS_INTEGRATION_ENABLED`, `ADS_AUDIENCE_UPLOAD_ENABLED`, `ADS_CONVERSIONS_SEND_ENABLED`, `ADS_LEAD_FORM_PUBLISH_ENABLED`, `ADS_RESULTS_SYNC_ENABLED`, `ZERNIO_ADS_LIVE_NETWORK` | ads |
+| `INTEGRATION_ENABLED`, `OFFICE_INTEGRATION_ENABLED`, `OFFICE_MAIL_SEND_ENABLED`, `OFFICE_CALENDAR_WRITE_ENABLED`, `OFFICE_FILE_EXPORT_ENABLED`, `OFFICE_LIVE_NETWORK` | connected mail, calendar and files |
+| `COMMUNITY_EMAIL_LIVE_DELIVERY`, `COMMUNITY_EMAIL_FEEDBACK_ENABLED`, `CONNECT_INVITATION_LIVE_DELIVERY`, `CAMPAIGN_INVITATION_LIVE_DELIVERY`, `INVITATION_DELIVERY_LIVE`, `LIVE_NEWSLETTER_ENABLED`, `CRM_NOTIFICATION_EMAIL_ENABLED`, `CRM_NOTIFICATION_PUSH_ENABLED` | sending to real people |
+| `CRM_FORMS_PRODUCTION_ENABLED`, `BIO_MESSAGES_PRODUCTION_ENABLED` | collecting from real people |
+| `SERVING_INVITATION_LIVE_DELIVERY` | mailing serving invitations; the leader shares the link |
+| `CONNECT_LIVE_ENABLED` | real ministry payments |
+| `MANAGED_KEY_SERVICE_ENABLED` | a managed key service |
+| `DISCOVER_SERVER_ENABLED`, `COMMUNITY_ACQUISITION_COUNTING_ENABLED` | public Discover and visit counting |
+
 ## Test sign-in and fake data (must be impossible in production)
 
 | Switch | Works only when | Production |
@@ -87,6 +108,7 @@ Where live work is kept off by a constant, so that no variable can open it, the 
 | `QA_PREVIEW_TOKEN` (test sign-in shortcut) | local test server, or a preview or staging Worker | the production Worker refuses to start |
 | `HARVEST_QA_SIGN_IN`, `QA_SIGN_IN_SECRET`, `QA_SIGN_IN_HELPER_SECRET` | a Vercel preview or a local test database | any Worker refuses to start; a production build answers 503 to sign-in |
 | `HARVEST_E2E_MOCK_EMAIL`, `HARVEST_E2E_MAILBOX` | browser tests | diagnostics and direct-add are closed |
+| `HARVEST_PEOPLE_FEATURES=all` (new ministries start with every People feature) | staging and tests | the production config refuses it |
 | `HARVEST_DEMO_SEED` (`npm run demo:seed`; `HARVEST_DEMO_DEBUG` prints error detail) | a loopback `harvest_test*` database | refused |
 | `npm run qa:preview-seed` (`QA_PREVIEW_MEDIA=1` also uploads pictures to a loopback store) | test, or the listed preview and staging database hosts | refused |
 | `npm run qa:seed` | the listed preview database host | refused |
@@ -95,4 +117,4 @@ Synthetic webhooks are refused the same way. Proven by `tests/unit/u01-productio
 
 ## Migrations
 
-The latest migrations are those at the end of `drizzle/meta/_journal.json`. `main` ends at **0256**; `ui-rework` ends at **0268** and goes to `main` with the rework; 0269 and 0270 are open pull requests. Staging's applied journal can only be read from its database: *founder to confirm*. **No migration has been applied to production.**
+The latest migrations are those at the end of `drizzle/meta/_journal.json`. What staging or production has applied can only be read from its database (`npm run check:applied-migrations`, see that script): *founder to confirm*. **No migration has been applied to production.**

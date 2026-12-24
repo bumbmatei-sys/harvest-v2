@@ -34,7 +34,7 @@ describe("unified navigation: the five destinations", () => {
     expect(names("inbox", "phone")).toEqual(["All", "Email", "Social", "Team", "Requests"]);
     expect(names("publish", "phone")).toEqual(["Content", "Calendar", "Pages", "Analytics"]);
     expect(names("manage", "phone")).toEqual(["Finance", "Products", "Files", "Automations"]);
-    expect(names("manage", "desktop")).toEqual(["Finance", "Products", "Files", "Automations", "Reports"]);
+    expect(names("manage", "desktop")).toEqual(["Finance", "Products", "Files", "Browser", "Automations", "Reports"]);
   });
   it("has no AI destination: the assistant stays global", () => {
     expect(destinationDefs.map((destination) => destination.id)).toEqual(["home", "connect", "inbox", "publish", "manage"]);
@@ -263,5 +263,14 @@ describe("unified phone shell (bottom bar and top row, no page pill row)", () =>
     expect(phone("owner", `${root}/giving/ledger`).create[0]?.id).toBe("store");
     expect(phone("owner", `${root}/home`).create[0]?.id).toBe("office");
     expect(phone("viewer", `${root}/home`).create).toEqual([]);
+  });
+});
+
+describe("Store screens on the desktop", () => {
+  it("mark Manage and Products, though their entries are the phone's", () => {
+    for (const path of [`${root}/store`, `${root}/store/access`, `${root}/store/analytics`]) {
+      const nav = resolveUnifiedNavigation({ tenantId, role: "owner", pathname: path, features: allFeatures, screen: "desktop" });
+      expect([nav.destination?.id, nav.section?.id], path).toEqual(["manage", "products"]);
+    }
   });
 });

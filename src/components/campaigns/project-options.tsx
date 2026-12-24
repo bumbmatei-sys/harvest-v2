@@ -3,94 +3,120 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { Archive, ArchiveRestore, ArrowLeft, Check, ChevronRight, Ellipsis, Pin, PinOff, UsersRound } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeft, Check, ChevronRight, Ellipsis, Pin, PinOff, Plus, SlidersHorizontal, UsersRound } from "lucide-react";
 import { ConfirmDialog } from "@/components/confirm-dialog";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { useMediaQuery } from "@/hooks/use-media-query";
-import { notify } from "@/lib/toast";
 import { useHomePin } from "@/components/home/use-home-pin";
 import { openProjectTab } from "@/components/campaigns/project-tabs";
+import { NextStep, NextStepForm } from "@/components/next-step/next-step";
+import type { NextStepAction } from "@/lib/next-step";
+import { PhoneRoundButton } from "@/components/phone-nav/create-button";
+import { PhoneSheet, PhoneSheetContent } from "@/components/phone-nav/phone-sheet";
 import { ShellHeaderPortal } from "@/components/shell-header-slot";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { useMediaQuery } from "@/hooks/use-media-query";
 import { useRequest } from "@/hooks/use-request";
+import { moduleKeys, pageTools } from "@/lib/campaign-wizard";
+import { notify } from "@/lib/toast";
+
+type Step = "menu" | "status" | "tools" | "archive";
 
 /**
- * The ••• in the project's header: a "Project options" sheet with Change status (owners and admins: Planning is the draft state, Active the live one),
- * View team, Archive or Restore (owners and admins) and Back to projects. Changing status only flips the campaign's state; nothing is published or sent, and a project without its place, dates
- * and time zone is refused with the server's message.
+ * The ••• in the project's header. A phone opens the shared drawer: Change status (owners and admins: Planning is the draft state, Active the live one),
+ * Tools, View team, pin, Archive or Restore and Back to projects. From 1024px it is a menu, and Tools opens as a centred dialog. Changing status only
+ * flips the campaign's state; nothing is published or sent, and a project without its place, dates and time zone is refused with the server's message.
  */
-export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, canArchive, archived, teamEnabled, backHref, pinned }: {
-  tenantId: string; campaignId: string; status: "draft" | "active"; canChangeStatus: boolean; canArchive: boolean; archived: boolean; teamEnabled: boolean; backHref: string; pinned: boolean;
+export function ProjectOptions({ tenantId, campaignId, status, canChangeStatus, canArchive, archived, teamEnabled, tools, usedTools, canChangeTools, backHref, pinned, next = [] }: {
+  tenantId: string; campaignId: string; status: "draft" | "active"; canChangeStatus: boolean; canArchive: boolean; archived: boolean; teamEnabled: boolean;
+  tools: string[] | null; /** Tools that already hold something: shown whatever the list says. */ usedTools: string[]; canChangeTools: boolean; backHref: string; pinned: boolean; /** "Next step" entries: a button beside ••• on a computer, first in the drawer on a phone. */ next?: NextStepAction[];
 }) {
-  const t = useTranslations("CampaignProject"), c = useTranslations("Campaigns"), a = useTranslations("CampaignWizard.activate"), request = useRequest(), router = useRouter();
-  const [open, setOpen] = useState(false), [step, setStep] = useState<"menu" | "status" | "archive">("menu"), [error, setError] = useState(""), [busy, setBusy] = useState(false);
+  const n = useTranslations("NextStep"), [stepping, setStepping] = useState<NextStepAction | null>(null);
+  const t = useTranslations("CampaignProject"), c = useTranslations("Campaigns"), a = useTranslations("CampaignWizard.activate"), m = useTranslations("CampaignWizard.modules"), request = useRequest(), router = useRouter();
+  const [open, setOpen] = useState(false), [step, setStep] = useState<Step>("menu"), [error, setError] = useState(""), [busy, setBusy] = useState(false);
   const desktop = useMediaQuery("(min-width: 1024px)");
   const pin = useHomePin(tenantId, "project", campaignId, pinned);
+  // Null keeps everything on; the other tools a project was made with stay as they are.
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [confirming, setConfirming] = useState(false);
+  const show = () => { setStep("menu"); setError(""); setOpen(true); };
+  const editTools = () => { setChosen(tools ?? [...moduleKeys]); setError(""); setStep("tools"); setOpen(true); };
+  async function send(path: string, method: "POST" | "PUT", body: unknown, fail: (message: string) => void, refused?: string) {
+    setBusy(true); setError("");
+    const result = await request(`/api/workspaces/${tenantId}/campaigns/${campaignId}/${path}`, { method, body });
+    setBusy(false);
+    if (result.ok) { setOpen(false); router.refresh(); return; }
+    fail(refused && result.status === 409 && result.details?.issues ? refused : result.error);
+  }
   async function choose(next: "draft" | "active", fail: (message: string) => void = setError) {
     if (next === status) { setOpen(false); return; }
-    setBusy(true); setError("");
-    const result = await request(`/api/workspaces/${tenantId}/campaigns/${campaignId}/status`, { method: "POST", body: { status: next } });
-    setBusy(false);
-    if (result.ok) { setOpen(false); router.refresh(); return; }
-    fail(result.status === 409 && result.details?.issues ? a("notReady") : result.error);
+    await send("status", "POST", { status: next }, fail, a("notReady"));
   }
-  async function setArchived(next: boolean, fail: (message: string) => void = setError) {
-    setBusy(true); setError("");
-    const result = await request(`/api/workspaces/${tenantId}/campaigns/${campaignId}/archive`, { method: "POST", body: { archived: next } });
-    setBusy(false);
-    if (result.ok) { setOpen(false); router.refresh(); return; }
-    fail(result.error);
-  }
-  const [confirming, setConfirming] = useState(false);
-  if (desktop) {
-    const fail = (message: string) => notify.error(message);
-    return <>
-      <ShellHeaderPortal><DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="ms-auto size-9 rounded-full" aria-label={t("options")} data-project-options=""><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56" data-project-menu="">
-          {canChangeStatus && <><DropdownMenuLabel>{t("changeStatus")}</DropdownMenuLabel>
-            {(["draft", "active"] as const).map((value) => <DropdownMenuItem key={value} disabled={busy} onSelect={() => void choose(value, fail)}><Check aria-hidden="true" className={value === status ? undefined : "invisible"} />{c(`statuses.${value}`)}</DropdownMenuItem>)}
-            <DropdownMenuSeparator /></>}
-          {teamEnabled && <DropdownMenuItem onSelect={() => openProjectTab("team")}><UsersRound aria-hidden="true" />{t("viewTeam")}</DropdownMenuItem>}
-          <DropdownMenuItem data-pin-home="" disabled={pin.busy} onSelect={() => pin.toggle()}>{pin.pinned ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />}{pin.label}</DropdownMenuItem>
-          {canArchive && (archived
-            ? <DropdownMenuItem disabled={busy} onSelect={() => void setArchived(false, fail)}><ArchiveRestore aria-hidden="true" />{t("restore")}</DropdownMenuItem>
-            : <DropdownMenuItem onSelect={() => setConfirming(true)}><Archive aria-hidden="true" />{t("archive")}</DropdownMenuItem>)}
-          <DropdownMenuItem asChild><Link href={backHref}><ArrowLeft aria-hidden="true" />{t("backToProjects")}</Link></DropdownMenuItem>
-        </DropdownMenuContent></DropdownMenu></ShellHeaderPortal>
-      <ConfirmDialog tone="neutral" open={confirming} onOpenChange={setConfirming} title={t("archive")} description={t("archiveConsequence")} cancelLabel={t("cancel")} confirmLabel={t("archive")}
-        onConfirm={async () => { let failure = ""; await setArchived(true, (message) => { failure = message; }); return failure || undefined; }} />
-    </>;
-  }
+  const setArchived = (next: boolean, fail: (message: string) => void = setError) => send("archive", "POST", { archived: next }, fail);
+  const problem = error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>;
+  const chevron = <ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions>;
+  const fail = (message: string) => notify.error(message);
+  const sheet = <PhoneSheet open={open} onOpenChange={setOpen}>
+    <PhoneSheetContent fit title={t(step === "menu" ? "options" : step === "status" ? "statusSheet" : step === "tools" ? "tools" : "archive")} closeLabel={t("close")} className="overflow-y-auto" data-project-sheet="">
+      {step === "menu" ? <ItemGroup>
+        {problem}
+        {next.map((action) => !("href" in action) && <div key={action.label} role="listitem"><Item size="sm" asChild><button type="button" className="min-h-11 w-full text-start" data-project-next={action.label} onClick={() => { setOpen(false); setStepping(action); }}>
+          <ItemContent><ItemTitle>{n(`actions.${action.label}`)}</ItemTitle></ItemContent><ItemActions><Plus className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions></button></Item></div>)}
+        {canChangeStatus && <div role="listitem"><Item size="sm" asChild><button type="button" className="w-full text-start" onClick={() => setStep("status")}>
+          <ItemContent><ItemTitle>{t("changeStatus")}</ItemTitle><ItemDescription>{c(`statuses.${status}`)}</ItemDescription></ItemContent>{chevron}</button></Item></div>}
+        {canChangeTools && <div role="listitem"><Item size="sm" asChild><button type="button" className="w-full text-start" onClick={editTools}>
+          <ItemContent><ItemTitle>{t("tools")}</ItemTitle><ItemDescription>{t("toolsHint")}</ItemDescription></ItemContent>{chevron}</button></Item></div>}
+        {teamEnabled && <div role="listitem"><Item size="sm" asChild><button type="button" className="w-full text-start" onClick={() => { setOpen(false); openProjectTab("team"); }}>
+          <ItemContent><ItemTitle>{t("viewTeam")}</ItemTitle><ItemDescription>{t("viewTeamHint")}</ItemDescription></ItemContent>{chevron}</button></Item></div>}
+        <div role="listitem"><Item size="sm" asChild><button type="button" className="w-full text-start" data-pin-home="" disabled={pin.busy} onClick={() => { setOpen(false); pin.toggle(); }}>
+          <ItemContent><ItemTitle>{pin.label}</ItemTitle></ItemContent></button></Item></div>
+        {canArchive && <div role="listitem"><Item size="sm" asChild><button type="button" className="w-full text-start" disabled={busy} onClick={() => { setError(""); if (archived) void setArchived(false); else setStep("archive"); }}>
+          <ItemContent><ItemTitle>{archived ? t("restore") : t("archive")}</ItemTitle><ItemDescription>{archived ? t("restoreHint") : t("archiveHint")}</ItemDescription></ItemContent>{chevron}</button></Item></div>}
+        <div role="listitem"><Item size="sm" asChild><Link href={backHref}>
+          <ItemContent><ItemTitle>{t("backToProjects")}</ItemTitle><ItemDescription>{t("backHint")}</ItemDescription></ItemContent>{chevron}</Link></Item></div>
+      </ItemGroup> : step === "archive" ? <div className="space-y-3">
+        {problem}
+        <p className="text-sm text-muted-foreground">{t("archiveConsequence")}</p>
+        <Button type="button" className="min-h-11 w-full" disabled={busy} onClick={() => void setArchived(true)}>{t("archive")}</Button>
+        <Button type="button" variant="outline" className="min-h-11 w-full" disabled={busy} onClick={() => { setError(""); setStep("menu"); }}>{t("cancel")}</Button>
+      </div> : step === "tools" ? <div className="space-y-2">
+        {problem}
+        <div className="divide-y">{pageTools.map((key) => { const held = usedTools.includes(key);
+          return <Label key={key} className="flex min-h-11 items-center justify-between gap-3 py-1 text-sm font-normal"><span>{m(key)}{held && <span className="block text-xs text-muted-foreground">{t("toolHasData")}</span>}</span>
+            <Switch aria-label={m(key)} checked={held || chosen.includes(key)} disabled={busy || held} onCheckedChange={(on) => setChosen((list) => on ? [...list, key] : list.filter((item) => item !== key))} /></Label>; })}</div>
+        <Button type="button" className="min-h-11 w-full" disabled={busy} onClick={() => void send("tools", "PUT", { modules: chosen }, setError)}>{t("toolsSave")}</Button>
+      </div> : <div className="space-y-2">
+        {problem}
+        {/* The chosen status is a soft fill with a check, not the primary action's blue. */}
+        {(["draft", "active"] as const).map((value) => <Button key={value} type="button" variant={value === status ? "secondary" : "outline"} className="min-h-11 w-full" disabled={busy} aria-pressed={value === status} onClick={() => void choose(value)}>{value === status && <Check aria-hidden="true" />}{c(`statuses.${value}`)}</Button>)}
+      </div>}
+    </PhoneSheetContent>
+  </PhoneSheet>;
+  if (desktop) return <>
+    <ShellHeaderPortal><div className="ms-auto flex items-center gap-2"><NextStep tenantId={tenantId} actions={next} className="h-9 min-h-9" /><DropdownMenu><DropdownMenuTrigger asChild><Button type="button" variant="ghost" size="icon" className="size-9 rounded-full" aria-label={t("options")} data-project-options=""><Ellipsis aria-hidden="true" /></Button></DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56" data-project-menu="">
+        {canChangeStatus && <><DropdownMenuLabel>{t("changeStatus")}</DropdownMenuLabel>
+          {(["draft", "active"] as const).map((value) => <DropdownMenuItem key={value} disabled={busy} onSelect={() => void choose(value, fail)}><Check aria-hidden="true" className={value === status ? undefined : "invisible"} />{c(`statuses.${value}`)}</DropdownMenuItem>)}
+          <DropdownMenuSeparator /></>}
+        {canChangeTools && <DropdownMenuItem onSelect={editTools}><SlidersHorizontal aria-hidden="true" />{t("tools")}</DropdownMenuItem>}
+        {teamEnabled && <DropdownMenuItem onSelect={() => openProjectTab("team")}><UsersRound aria-hidden="true" />{t("viewTeam")}</DropdownMenuItem>}
+        <DropdownMenuItem data-pin-home="" disabled={pin.busy} onSelect={() => pin.toggle()}>{pin.pinned ? <PinOff aria-hidden="true" /> : <Pin aria-hidden="true" />}{pin.label}</DropdownMenuItem>
+        {canArchive && (archived
+          ? <DropdownMenuItem disabled={busy} onSelect={() => void setArchived(false, fail)}><ArchiveRestore aria-hidden="true" />{t("restore")}</DropdownMenuItem>
+          : <DropdownMenuItem onSelect={() => setConfirming(true)}><Archive aria-hidden="true" />{t("archive")}</DropdownMenuItem>)}
+        <DropdownMenuItem asChild><Link href={backHref}><ArrowLeft aria-hidden="true" />{t("backToProjects")}</Link></DropdownMenuItem>
+      </DropdownMenuContent></DropdownMenu></div></ShellHeaderPortal>
+    {sheet}
+    <ConfirmDialog tone="neutral" open={confirming} onOpenChange={setConfirming} title={t("archive")} description={t("archiveConsequence")} cancelLabel={t("cancel")} confirmLabel={t("archive")}
+      onConfirm={async () => { let failure = ""; await setArchived(true, (message) => { failure = message; }); return failure || undefined; }} />
+  </>;
   return <>
-    <ShellHeaderPortal><Button type="button" variant="ghost" size="icon" className="ms-auto size-11 rounded-full" aria-label={t("options")} data-project-options="" onClick={() => { setStep("menu"); setError(""); setOpen(true); }}><Ellipsis aria-hidden="true" /></Button></ShellHeaderPortal>
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetContent fit side="bottom" className="max-h-[85dvh] gap-3 overflow-y-auto rounded-t-2xl pb-6" data-project-sheet="">
-        <SheetHeader><SheetTitle>{step === "menu" ? t("options") : step === "status" ? t("statusSheet") : t("archive")}</SheetTitle><SheetDescription className="sr-only">{t("options")}</SheetDescription></SheetHeader>
-        {step === "menu" ? <ItemGroup className="px-2">
-          {error && <Alert variant="destructive" role="alert" className="mx-2 w-auto"><AlertDescription>{error}</AlertDescription></Alert>}
-          {canChangeStatus && <div role="listitem"><Item size="sm" asChild><button type="button" className="w-full text-start" onClick={() => setStep("status")}>
-            <ItemContent><ItemTitle>{t("changeStatus")}</ItemTitle><ItemDescription>{c(`statuses.${status}`)}</ItemDescription></ItemContent><ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions></button></Item></div>}
-          {teamEnabled && <div role="listitem"><Item size="sm" asChild><button type="button" className="w-full text-start" onClick={() => { setOpen(false); openProjectTab("team"); }}>
-            <ItemContent><ItemTitle>{t("viewTeam")}</ItemTitle><ItemDescription>{t("viewTeamHint")}</ItemDescription></ItemContent><ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions></button></Item></div>}
-          <div role="listitem"><Item size="sm" asChild><button type="button" className="w-full text-start" data-pin-home="" disabled={pin.busy} onClick={() => { setOpen(false); pin.toggle(); }}>
-            <ItemContent><ItemTitle>{pin.label}</ItemTitle></ItemContent></button></Item></div>
-          {canArchive && <div role="listitem"><Item size="sm" asChild><button type="button" className="w-full text-start" disabled={busy} onClick={() => { setError(""); if (archived) void setArchived(false); else setStep("archive"); }}>
-            <ItemContent><ItemTitle>{archived ? t("restore") : t("archive")}</ItemTitle><ItemDescription>{archived ? t("restoreHint") : t("archiveHint")}</ItemDescription></ItemContent><ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions></button></Item></div>}
-          <div role="listitem"><Item size="sm" asChild><Link href={backHref}>
-            <ItemContent><ItemTitle>{t("backToProjects")}</ItemTitle><ItemDescription>{t("backHint")}</ItemDescription></ItemContent><ItemActions><ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" /></ItemActions></Link></Item></div>
-        </ItemGroup> : step === "archive" ? <div className="space-y-3 px-4">
-          {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-          <p className="text-sm text-muted-foreground">{t("archiveConsequence")}</p>
-          <Button type="button" className="min-h-11 w-full" disabled={busy} onClick={() => void setArchived(true)}>{t("archive")}</Button>
-          <Button type="button" variant="outline" className="min-h-11 w-full" disabled={busy} onClick={() => { setError(""); setStep("menu"); }}>{t("cancel")}</Button>
-        </div> : <div className="space-y-2 px-4">
-          {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
-          {(["draft", "active"] as const).map((value) => <Button key={value} type="button" variant={value === status ? "default" : "outline"} className="min-h-11 w-full" disabled={busy} aria-pressed={value === status} onClick={() => void choose(value)}>{c(`statuses.${value}`)}</Button>)}
-        </div>}
-      </SheetContent>
-    </Sheet>
+    {/* The shared round header button, so the header keeps its height when the button arrives. */}
+    <ShellHeaderPortal><div className="ms-auto flex shrink-0"><PhoneRoundButton label={t("options")} data-project-options="" onClick={show}><Ellipsis aria-hidden="true" className="size-5" /></PhoneRoundButton></div></ShellHeaderPortal>
+    {sheet}
+    {stepping && <NextStepForm tenantId={tenantId} action={stepping} onClose={() => setStepping(null)} />}
   </>;
 }

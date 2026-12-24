@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
+import { printableDay } from "@/lib/calendar-day";
 import { Archive, ArchiveRestore, CalendarClock, ChevronRight, Ellipsis, FolderOpen, Pencil, Search, UserMinus, UsersRound } from "lucide-react";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { dayDate, stopDate, teamPeople, volunteerName, type RosterRole, type RosterVolunteer } from "@/lib/volunteer-roster-ui";
@@ -103,7 +104,7 @@ export function TeamsView({ context, query, onClearSearch, onCreate }: { context
               {role.archived && <Badge variant="secondary">{t("teams.archived")}</Badge>}
             </div>
             {role.description && <p className="text-sm text-muted-foreground">{role.description}</p>}
-            {/* A project's team is read only here: its people are managed with the project. */}
+            {/* A project's team is managed with the project; here a leader can only invite someone to serve on it. */}
             {role.campaignId && context.projects && <Button asChild variant="outline" size="sm" className="w-fit max-lg:min-h-11"><Link href={`/workspaces/${context.tenantId}/campaigns/${role.campaignId}?tab=team`} data-team-project=""><FolderOpen aria-hidden="true" />{t("teams.openProject")}</Link></Button>}
           </SheetHeader>
           {(() => {
@@ -112,7 +113,7 @@ export function TeamsView({ context, query, onClearSearch, onCreate }: { context
               <CalendarClock aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
               <dt className="text-muted-foreground">{t("teams.next")}</dt>
               <dd className="ms-auto min-w-0 truncate text-end font-medium tabular-nums">{next
-                ? t("teams.nextAt", { day: format.dateTime(dayDate(next.serviceDate), { weekday: "short", day: "numeric", month: "short" }), time: format.dateTime(new Date(next.startsAt), { hour: "numeric", minute: "2-digit", timeZone: context.timeZone }) })
+                ? t("teams.nextAt", { day: format.dateTime(printableDay(dayDate(next.serviceDate)), { weekday: "short", day: "numeric", month: "short" }), time: format.dateTime(new Date(next.startsAt), { hour: "numeric", minute: "2-digit", timeZone: context.timeZone }) })
                 : t("teams.noneThisWeek")}</dd>
             </dl>;
           })()}
@@ -122,17 +123,17 @@ export function TeamsView({ context, query, onClearSearch, onCreate }: { context
               <div className="flex flex-wrap items-center justify-end gap-1 max-lg:grid max-lg:w-full max-lg:auto-cols-fr max-lg:grid-flow-col max-lg:gap-2">
               {editable && !role.archived && <AddPeople context={context}
                 exclude={serving(role.id)} onAdd={async (person) => add(role.id, person)} />}
-              {manage && !role.campaignId && !role.archived && <InviteButton onClick={() => setInviting(true)} />}
+              {manage && !role.archived && <InviteButton onClick={() => setInviting(true)} />}
               </div>
             </div>
             {serving(role.id).length ? <ul className="divide-y">{serving(role.id).map((volunteer) => <li key={volunteer.id}>
               <PersonRow name={volunteerName(volunteer, names)} you={volunteer.userId === context.me}>
-                <span className="ms-auto shrink-0 text-xs text-muted-foreground max-sm:hidden">{t("teams.since", { date: format.dateTime(dayDate(volunteer.startDate), { day: "numeric", month: "short", year: "numeric" }) })}</span>
+                <span className="ms-auto shrink-0 text-xs text-muted-foreground max-sm:hidden">{t("teams.since", { date: format.dateTime(printableDay(dayDate(volunteer.startDate)), { day: "numeric", month: "short", year: "numeric" }) })}</span>
                 {editable && <Button type="button" variant="ghost" size="icon" className="max-lg:size-11" aria-label={t("teams.stopName", { name: volunteerName(volunteer, names) ?? t("volunteer") })}
                   onClick={() => void stop(volunteer)}><UserMinus aria-hidden="true" /></Button>}
               </PersonRow>
             </li>)}</ul> : <p className="py-2 text-sm text-muted-foreground">{t("teams.noVolunteers")}</p>}
-            {manage && !role.campaignId && <TeamInvitations key={role.id} context={context} roleId={role.id} open={inviting} onOpenChange={setInviting} />}
+            {manage && <TeamInvitations key={role.id} context={context} roleId={role.id} open={inviting} onOpenChange={setInviting} />}
           </section>}
         </>}
       </SheetContent>

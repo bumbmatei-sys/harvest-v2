@@ -60,7 +60,7 @@ export function CampaignPhoneList({ rows, root, total, completed = false, archiv
           { id: "planning", label: t("statuses.draft"), active: planning, href: `${root}?status=planning`, className: "max-lg:hidden" },
           { id: "completed", label: t("statuses.completed"), active: completed, href: `${root}?status=completed` },
           { id: "archived", label: project("archived"), active: archived, href: `${root}?status=archived` }]} /></div>
-      <ToggleGroup type="single" variant="outline" value={shape} aria-label={t("layout")} onValueChange={chooseShape} className="max-lg:hidden">
+      <ToggleGroup type="single" variant="outline" value={shape} aria-label={t("layout")} onValueChange={chooseShape} className="max-lg:hidden lg:ms-auto">
         <ToggleGroupItem value="list" aria-label={t("layoutList")}><List aria-hidden="true" /></ToggleGroupItem>
         <ToggleGroupItem value="cards" aria-label={t("layoutCards")}><LayoutGrid aria-hidden="true" /></ToggleGroupItem>
       </ToggleGroup>

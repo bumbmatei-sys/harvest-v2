@@ -5,6 +5,7 @@ import { usePhoneList } from "@/hooks/use-phone-list";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
+import { useMoment } from "@/components/reader-zone";
 import { ChevronRight, ClipboardList, Lock, Search, UserRound } from "lucide-react";
 import { ChipRow } from "@/components/discover/discover-chips";
 import { phoneListFlat, phoneListSlot } from "@/components/phone-nav/phone-list-head";
@@ -29,7 +30,7 @@ export type MinistryResponseRow = { id: string; campaignId: string; campaignName
  * method or answer here: the server never returns them, so the rows name the form and the campaign. The detail opens full screen on a phone.
  */
 export function MinistryResponses({ tenantId, chip, initial, nextCursor }: { tenantId: string; chip: ResponseChip; initial: MinistryResponseRow[]; nextCursor: string | null }) {
-  const t = useTranslations("ConnectMinistry"), format = useFormatter(), request = useRequest();
+  const t = useTranslations("ConnectMinistry"), format = useFormatter(), moment = useMoment(), request = useRequest();
   const [rows, setRows] = useState(initial), [cursor, setCursor] = useState(nextCursor), [loading, setLoading] = useState(false), [error, setError] = useState("");
   const [query, setQuery] = useRemembered<string>("search", ""), [open, setOpen] = useState<MinistryResponseRow | null>(null);
   const base = `/workspaces/${tenantId}/connect/responses`;
@@ -50,7 +51,7 @@ export function MinistryResponses({ tenantId, chip, initial, nextCursor }: { ten
   }
 
   const form = (row: MinistryResponseRow) => row.formName ?? t("responseForm");
-  const date = (value: string) => format.dateTime(new Date(value), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const date = (value: string) => moment(new Date(value), { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const status = (row: MinistryResponseRow) => <StatusBadge tone={responseTone(row.status)} label={t(`responseStatuses.${row.status}`)} dot />;
   const purpose = (value: string) => t.has(`purposeNames.${value}`) ? t(`purposeNames.${value}` as "purposeNames.newsletter") : value;
   const chips = responseChips.map((value) => ({ id: value, label: t(`responseChips.${value}`), active: chip === value, href: value === "all" ? base : `${base}?status=${value}` }));
@@ -112,7 +113,7 @@ export function MinistryResponses({ tenantId, chip, initial, nextCursor }: { ten
           <DialogHeader className="items-center text-center">
             {avatar("size-16")}
             <DialogTitle>{t("responseTitle")}</DialogTitle>
-            <DialogDescription><time dateTime={open.submittedAt}>{format.dateTime(new Date(open.submittedAt), { dateStyle: "medium", timeStyle: "short" })}</time></DialogDescription>
+            <DialogDescription><time dateTime={open.submittedAt}>{moment(new Date(open.submittedAt), { dateStyle: "medium", timeStyle: "short" })}</time></DialogDescription>
             {status(open)}
           </DialogHeader>
           <dl className="divide-y rounded-2xl border bg-card px-4 shadow-soft">

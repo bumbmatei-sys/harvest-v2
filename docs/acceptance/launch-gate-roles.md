@@ -4,9 +4,9 @@ The gate remains off. The matrix calls Next route handlers with Better Auth sess
 
 | Inventory status | Methods |
 | --- | ---: |
-| Explicit API methods | 912 |
-| Role matrix | 804 |
-| Not covered by ministry roles | 108 |
+| Explicit API methods | 943 |
+| Role matrix | 833 |
+| Not covered by ministry roles | 110 |
 | Pending route fixtures and assertions | 0 |
 | Route methods fixed | 21 |
 
@@ -103,6 +103,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | --- | --- | --- |
 | `/api/account/activity` | GET | GET |
 | `/api/account/activity/feed` | GET, POST | GET, POST |
+| `/api/account/authors` | GET, PUT | GET, PUT |
 | `/api/account/bible/saved` | GET, POST, DELETE | GET, POST, DELETE |
 | `/api/account/bible/saved/upload` | POST | POST |
 | `/api/account/calendar` | GET | GET |
@@ -132,6 +133,8 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/ministers/[ministerId]/photo` | GET | GET |
 | `/api/account/ministers/[ministerId]/report` | POST | POST |
 | `/api/account/notes` | GET, POST | GET, POST |
+| `/api/account/notifications` | GET, POST | GET, POST |
+| `/api/account/notifications/kinds` | GET, PUT | GET, PUT |
 | `/api/account/notifications/unread` | GET | GET |
 | `/api/account/onboarding` | POST | POST |
 | `/api/account/photo` | PUT, DELETE | — |
@@ -144,6 +147,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/account/public-address/web-page` | PUT | PUT |
 | `/api/account/reading-plans` | GET, POST | GET, POST |
 | `/api/account/reading-plans/[planId]` | PATCH, DELETE | PATCH, DELETE |
+| `/api/account/reading-plans/[planId]/saved` | PUT, DELETE | PUT, DELETE |
 | `/api/account/reminders` | POST | POST |
 | `/api/account/resources` | GET | GET |
 | `/api/account/saved-posts` | GET, PUT | GET, PUT |
@@ -158,6 +162,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/bible/versions` | GET | — |
 | `/api/campaign-invitations/accept` | POST | — |
 | `/api/catalog/[slug]` | GET | — |
+| `/api/catalog/[slug]/author-photo` | GET | — |
 | `/api/catalog/[slug]/content` | GET | — |
 | `/api/catalog/[slug]/cover` | GET | — |
 | `/api/catalog/[slug]/enrolment` | POST | — |
@@ -225,6 +230,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/communities/[slug]/live/[eventId]/comments/[commentId]/moderation` | POST | POST |
 | `/api/communities/[slug]/live/[eventId]/comments/[commentId]/report` | POST | POST |
 | `/api/communities/[slug]/live/[eventId]/comments/moderation` | GET | GET |
+| `/api/communities/[slug]/live/[eventId]/cover` | GET | GET |
 | `/api/communities/[slug]/live/[eventId]/donation-link` | GET, PUT | GET, PUT |
 | `/api/communities/[slug]/live/[eventId]/heartbeat` | POST | POST |
 | `/api/communities/[slug]/live/[eventId]/notes` | GET | GET |
@@ -328,6 +334,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/qa/sign-in` | GET, POST | — |
 | `/api/reading-plans` | GET | — |
 | `/api/reading-plans/[planId]` | GET | — |
+| `/api/reading-plans/[planId]/cover` | GET | — |
 | `/api/vitals` | POST | — |
 | `/api/workspace-invitations/accept` | POST | — |
 | `/api/workspaces` | GET, POST | GET, POST |
@@ -380,9 +387,11 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/follow-up` | GET, PATCH | GET, PATCH |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/links` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/overview` | GET | GET |
+| `/api/workspaces/[tenantId]/campaigns/[campaignId]/report` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/status` | POST | POST |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/summary` | GET | GET |
 | `/api/workspaces/[tenantId]/campaigns/[campaignId]/team` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/campaigns/[campaignId]/tools` | PUT | PUT |
 | `/api/workspaces/[tenantId]/campaigns/drafts` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/campaigns/drafts/[draftId]` | GET, PATCH | GET, PATCH |
 | `/api/workspaces/[tenantId]/campaigns/drafts/[draftId]/cover` | GET, PUT | GET, PUT |
@@ -395,6 +404,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/campaigns/picker` | GET | GET |
 | `/api/workspaces/[tenantId]/catalog` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/catalog/[itemId]` | GET, PUT | GET, PUT |
+| `/api/workspaces/[tenantId]/catalog/[itemId]/author` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/catalog/[itemId]/cover` | GET | GET |
 | `/api/workspaces/[tenantId]/catalog/[itemId]/landing` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/catalog/[itemId]/landing/reviews/[userId]` | PUT | PUT |
@@ -556,6 +566,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/events/[eventId]/public-page` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/events/[eventId]/roster` | GET | GET |
 | `/api/workspaces/[tenantId]/events/[eventId]/rsvp` | PUT | PUT |
+| `/api/workspaces/[tenantId]/events/[eventId]/series` | GET, POST, PUT, PATCH | GET, POST, PUT, PATCH |
 | `/api/workspaces/[tenantId]/files` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/files/[fileId]/confirm` | POST | POST |
 | `/api/workspaces/[tenantId]/files/[fileId]/download` | GET | GET |
@@ -622,6 +633,7 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/link-in-bio/photo/picture` | GET | GET |
 | `/api/workspaces/[tenantId]/link-in-bio/publication` | POST | POST |
 | `/api/workspaces/[tenantId]/link-in-bio/visibility` | PUT | PUT |
+| `/api/workspaces/[tenantId]/linked-drafts` | GET, POST, PATCH | GET, POST, PATCH |
 | `/api/workspaces/[tenantId]/linked-projects/[kind]/[targetId]` | GET | GET |
 | `/api/workspaces/[tenantId]/members` | PUT | PUT |
 | `/api/workspaces/[tenantId]/members/[userId]` | DELETE | — |
@@ -687,6 +699,8 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/newsletter/summary` | GET | GET |
 | `/api/workspaces/[tenantId]/newsletter/templates` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/newsletter/templates/[templateId]` | GET, PATCH, DELETE | GET, PATCH, DELETE |
+| `/api/workspaces/[tenantId]/notifications` | GET, POST | GET, POST |
+| `/api/workspaces/[tenantId]/notifications/kinds` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/notifications/preferences` | GET, PUT | GET, PUT |
 | `/api/workspaces/[tenantId]/office` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/office/bookmarks` | GET, POST | GET, POST |
@@ -702,6 +716,9 @@ The matrix runs owner, admin, member, viewer, collaborators with and without app
 | `/api/workspaces/[tenantId]/profile/images/[field]` | GET | GET |
 | `/api/workspaces/[tenantId]/reading-plans` | GET, POST | GET, POST |
 | `/api/workspaces/[tenantId]/reading-plans/[planId]` | PUT, PATCH, DELETE | PUT, PATCH, DELETE |
+| `/api/workspaces/[tenantId]/reading-plans/[planId]/cover` | GET, PUT | GET, PUT |
+| `/api/workspaces/[tenantId]/reading-plans/[planId]/cover/uploads` | POST | POST |
+| `/api/workspaces/[tenantId]/reading-plans/[planId]/cover/uploads/[fileId]/confirm` | POST | POST |
 | `/api/workspaces/[tenantId]/rights-requests` | GET, POST, PATCH | GET, POST, PATCH |
 | `/api/workspaces/[tenantId]/rights-requests/[requestId]/export` | POST | POST |
 | `/api/workspaces/[tenantId]/search` | GET | GET |
@@ -775,6 +792,7 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/bible/versions` | GET | Public, published Bible text only |
 | `/api/campaign-invitations/accept` | POST | Recipient-bound invitation token |
 | `/api/catalog/[slug]` | GET | Public listing visibility and the signed-in learner's access |
+| `/api/catalog/[slug]/author-photo` | GET | Public listing visibility and the author's own yes to being shown |
 | `/api/catalog/[slug]/content` | GET | Learner enrolment and item availability |
 | `/api/catalog/[slug]/cover` | GET | Public listing visibility and private-item access |
 | `/api/catalog/[slug]/enrolment` | POST | Learner account and item availability |
@@ -851,6 +869,7 @@ These methods follow the authorization contract listed in the table. The invento
 | `/api/qa/sign-in` | GET, POST | Synthetic preview or test-secret authorization |
 | `/api/reading-plans` | GET | Public approved reading plans; no session. [Integration cases](../../tests/integration/reading-plans.test.ts) |
 | `/api/reading-plans/[planId]` | GET | Public approved reading plan; no session. [Integration cases](../../tests/integration/reading-plans.test.ts) |
+| `/api/reading-plans/[planId]/cover` | GET | A redirect to the approved cover; no session. With `draft=1`, the ministry's and Harvest staff only. [Integration cases](../../tests/integration/reading-plans.test.ts) |
 | `/api/vitals` | POST | Anonymous speed reports (route pattern, device class, app version); off unless HARVEST_WEB_VITALS=enabled, same-origin rule and 8 kB limit |
 | `/api/workspace-invitations/accept` | POST | Recipient-bound invitation token |
 | `/api/workspaces/[tenantId]/assistant/conversations` | OPTIONS | CORS preflight follows the Origin and Allow policy |

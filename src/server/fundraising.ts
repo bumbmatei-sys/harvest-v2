@@ -14,6 +14,8 @@ import { AccessError } from "./permissions";
 import { withTenant } from "./tenancy";
 import { workFingerprint } from "./jobs/primitives";
 import { screensOpen } from "./staging-screens";
+import { ministryTimeZone } from "./ministry-time-zone";
+import { zonedIsoDate } from "../lib/time-zone";
 
 /**
  * Fundraising pledge campaigns (docs/superpowers/specs/2026-11-17-fundraising-pledge-campaigns-design.md, slices F1 and F3 for staff).
@@ -405,7 +407,7 @@ function correctGiftFor(db: Database, userId: string, workspace: string, id: str
     }
     if (original.kind !== "gift") throw fail(409, "Fundraising.invalidTransition");
     const fingerprint = workFingerprint("giving.correct", { entryId, reason: input.reason, replacementCents: input.replacementCents, replacementDate: input.replacementDate });
-    const today = new Date().toISOString().slice(0, 10);
+    const today = zonedIsoDate(new Date(), await ministryTimeZone(tx, tenantId));
     const [reversal] = await tx.insert(givingLedgerEntries).values({ tenantId, fundraisingId: id, campaignId: original.campaignId, fundName: original.fundName, pledgeId: original.pledgeId, amountCents: -original.amountCents, currency: original.currency,
       kind: "reversal", correctionOf: entryId, reason: input.reason, giftDate: today, confirmedBy: userId, idempotencyKey, fingerprint })
       .onConflictDoNothing().returning({ id: givingLedgerEntries.id });

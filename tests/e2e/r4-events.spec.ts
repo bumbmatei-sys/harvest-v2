@@ -135,8 +135,7 @@ test("Events on unified phone: rows with tile, search, chips, views behind â€¢â€
   await expect(page.locator("[data-event-copied-link]")).toContainText(link);
   // Saving it makes a draft of its own with nobody on the list.
   const saved = page.waitForResponse((response) => response.request().method() === "PUT" && /\/events\/[0-9a-f-]{36}$/.test(response.url()));
-  await page.getByRole("textbox", { name: "Title" }).fill("Harvest supper again"); // the save bar appears once something is changed
-  await page.getByRole("button", { name: /^Save( draft)?$/ }).click();
+  await page.getByRole("textbox", { name: "Title" }).fill("Harvest supper again"); // a change saves itself
   const made = (await (await saved).json()) as { outcome: string; event: { id: string; status: string; goingCount?: number } };
   expect(made.outcome).toBe("ok");
   expect(made.event.id).not.toBe(pastId);

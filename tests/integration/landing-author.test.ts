@@ -10,10 +10,12 @@ import { publicLanding } from "../../src/server/catalog-landing";
 import { changeListing } from "../../src/server/discover/owner";
 import { decideReview } from "../../src/server/discover/platform";
 import { publicAuthorPage } from "../../src/server/creator-page";
+import { setItemAuthor } from "../../src/server/authors";
+import { publicCatalogDirectory } from "../../src/server/catalog-assets";
 import { withUser } from "../../src/server/tenancy";
 
-// 0223: course and product pages name the author when the author has a public author page in the item's ministry (the author page's own rule),
-// and null otherwise. Synthetic people only.
+// 0223 and the consent rule: course and product pages name the author the item shows, only with that person's own yes and while their author page
+// in the item's ministry is public; null otherwise, and pages then name the ministry. Synthetic people only.
 const owner = "la-owner", writer = "la-writer", quiet = "la-quiet", outsider = "la-outsider", reviewer = "la-platform", visitor = "la-visitor";
 const deps = { enabled: true, now: () => new Date() };
 const lesson = { title: "Lesson", body: { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Lesson" }] }] }, published: true };
@@ -25,6 +27,10 @@ async function approve(scope: string, user: string, id: string) {
   await changeListing(f.db, user, scope, "course", id, { version: (await control("course", id))?.version ?? 0, optIn: true }, deps);
   expect(await decideReview(f.workerPool, { tenantId: scope, type: "course", id, version: (await control("course", id)).version, reviewer }, { decision: "approve" })).toBe("approved");
 }
+const yes = (scope: string, user: string, id: string, shown = true) => setItemAuthor(f.db, user, scope, id, { own: { shown, line: "" } });
+const choose = (scope: string, user: string, id: string, author = user) => setItemAuthor(f.db, user, scope, id, { authorUserId: author });
+let publicItem: string;
+
 async function course(scope: string, user: string, slug: string, visibility = "listed") {
   const item = await createCatalogItem(f.db, user, scope, { kind: "course", title: `Course ${slug}`, slug, summary: "Learn together", visibility, lessons: [lesson] });
   await setCatalogState(f.db, user, scope, item.id, { version: item.version, state: "published" });
@@ -39,14 +45,24 @@ beforeAll(async () => {
   other = (await createWorkspace(f.db, outsider, "Elsewhere Ministry", "church")).tenantId;
   for (const person of [writer, quiet, outsider]) await putMember(f.db, owner, tenant, `${person}@example.invalid`, "admin");
   // The writer has one approved public course, and a link-only course of their own.
-  await approve(tenant, writer, await course(tenant, writer, "la-public"));
-  await course(tenant, writer, "la-link-only", "unlisted");
+  publicItem = await course(tenant, writer, "la-public");
+  await approve(tenant, writer, publicItem);
+  const linkOnly = await course(tenant, writer, "la-link-only", "unlisted");
   // Quinn has a published listed course that is opted in but never approved: no public author page.
   const pending = await course(tenant, quiet, "la-pending");
   await changeListing(f.db, quiet, tenant, "course", pending, { version: (await control("course", pending))?.version ?? 0, optIn: true }, deps);
   // The outsider is public in their own ministry only; here they have an unapproved course.
-  await approve(other, outsider, await course(other, outsider, "la-elsewhere"));
-  await course(tenant, outsider, "la-cross");
+  const elsewhere = await course(other, outsider, "la-elsewhere");
+  await approve(other, outsider, elsewhere);
+  const cross = await course(tenant, outsider, "la-cross");
+  // Nobody is named before they say yes themselves.
+  expect((await publicLanding(f.db, "la-public"))?.author).toBeNull();
+  expect((await publicCatalogDirectory(f.db, tenant, { limit: 10 })).items.map((entry) => entry.author)).toEqual([null]);
+  await expect(publicAuthorPage(f.db, tenant, writer, {})).rejects.toMatchObject({ status: 404 });
+  for (const [scope, person, id] of [[tenant, writer, publicItem], [tenant, writer, linkOnly], [tenant, quiet, pending], [other, outsider, elsewhere], [tenant, outsider, cross]]) {
+    await yes(scope, person, id);
+    await choose(scope, person, id);
+  }
 });
 afterAll(async () => { await f?.close(); });
 
@@ -72,12 +88,19 @@ it("is null for an author with nothing public, for an author public only in anot
   await expect(publicAuthorPage(f.db, tenant, outsider, {})).rejects.toMatchObject({ status: 404 });
   // Elsewhere the outsider does have an author page, under their own ministry's id.
   expect((await publicLanding(f.db, "la-elsewhere"))?.author).toEqual({ tenantId: other, id: outsider, name: outsider });
-  // An item whose author account is gone never borrows another author.
-  const orphan = await course(tenant, owner, "la-orphan");
-  await approve(tenant, owner, orphan);
-  await f.admin.query("update catalog_items set created_by = null where id = $1", [orphan]);
+  // An item with no chosen author never borrows one, whoever made it.
+  const orphan = await course(tenant, writer, "la-orphan");
+  await approve(tenant, writer, orphan);
   expect((await publicLanding(f.db, "la-orphan"))?.author).toBeNull();
   expect((await getPublicCatalogItem(f.db, "la-orphan")).author).toBeNull();
+});
+
+it("drops the name everywhere the moment the yes is taken back", async () => {
+  await yes(tenant, writer, publicItem, false);
+  expect((await publicLanding(f.db, "la-public"))?.author).toBeNull();
+  expect((await getPublicCatalogItem(f.db, "la-public")).author).toBeNull();
+  expect((await publicCatalogDirectory(f.db, tenant, { limit: 10 })).items.every((entry) => entry.author === null)).toBe(true);
+  await expect(publicAuthorPage(f.db, tenant, writer, {})).rejects.toMatchObject({ status: 404 });
 });
 
 it("answers nothing for an unknown item", async () => {

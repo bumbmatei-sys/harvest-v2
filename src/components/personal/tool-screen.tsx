@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 import { ChevronRight, Plus, Search } from "lucide-react";
+import { EarlyTap } from "@/components/early-tap";
 import { Button } from "@/components/ui/button";
 import { HomeGroup } from "@/components/home/home-group";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -73,7 +74,7 @@ export function ToolRow({ app, picture, title, titleClassName, subtitle, end, hr
   const row = compact ? cn(rowClass, "min-h-14") : rowClass;
   return <li>{href
     ? <Link href={href} prefetch={false} className={row} {...data}>{body}</Link>
-    : <button type="button" onClick={onOpen} className={row} {...data}>{body}</button>}</li>;
+    : <EarlyTap><button type="button" onClick={onOpen} className={row} {...data}>{body}</button></EarlyTap>}</li>;
 }
 
 /** The sheet's card (the reference's `.panel`): what is open, in a bordered block above its actions. */
