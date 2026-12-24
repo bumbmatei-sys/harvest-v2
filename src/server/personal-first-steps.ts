@@ -5,7 +5,8 @@ import { userProfiles } from "../db/schema";
 import { requireAccount } from "./account-lock";
 import { withUser } from "./tenancy";
 
-export type PersonalStepId = "plan" | "church" | "community";
+export const personalStepIds = { first: ["plan", "church", "community"], next: ["verse", "note", "event"] } as const;
+export type PersonalStepId = typeof personalStepIds.first[number] | typeof personalStepIds.next[number];
 
 /**
  * The personal Home's "First steps": null for accounts from before the card, when hidden and when every step is done. The ticks are one query over the
@@ -13,13 +14,29 @@ export type PersonalStepId = "plan" | "church" | "community";
  */
 export function personalFirstSteps(db: Database, userId: string) {
   return withUser(db, userId, async (tx) => {
-    const [profile] = await tx.select({ state: userProfiles.firstSteps, city: userProfiles.cityRegion }).from(userProfiles).where(eq(userProfiles.userId, userId));
+    const [profile] = await tx.select({ state: userProfiles.firstSteps, city: userProfiles.cityRegion, next: userProfiles.nextSteps }).from(userProfiles).where(eq(userProfiles.userId, userId));
     if (profile?.state !== "shown") return null;
-    const [done] = (await tx.execute<Record<PersonalStepId, boolean>>(sql`select
+    const [done] = (await tx.execute<Record<Exclude<PersonalStepId, "event">, boolean>>(sql`select
       exists (select 1 from personal_reading_plans where user_id = ${userId}) as "plan",
       (exists (select 1 from home_churches where user_id = ${userId}) or exists (select 1 from church_follows where user_id = ${userId})) as "church",
-      exists (select 1 from community_memberships where user_id = ${userId} and status = 'active') as "community"`)).rows;
-    return { city: profile.city, done: done! };
+      exists (select 1 from community_memberships where user_id = ${userId} and status = 'active') as "community",
+      exists (select 1 from personal_bible_saved where user_id = ${userId}) as "verse",
+      exists (select 1 from personal_notes where user_id = ${userId}) as "note"`)).rows;
+    return { city: profile.city, next: profile.next, done: done! };
+  }).then(async (read) => {
+    if (!read) return null;
+    // The person's own answers to events are read through their own definer, in a transaction of its own.
+    const event = await withUser(db, userId, async (tx) => (await tx.execute<{ going: boolean }>(sql`select exists (
+      select 1 from jsonb_array_elements(public.my_events()) answer where answer->>'rsvp' = 'going') as "going"`)).rows[0]!.going);
+    return { ...read, done: { ...read.done, event } };
+  });
+}
+
+/** Fixes the second list, "Next steps", the first time the first one is done: it appears once. */
+export function startPersonalNextSteps(db: Database, userId: string, steps: PersonalStepId[]) {
+  return withUser(db, userId, async (tx) => {
+    await requireAccount(tx, userId);
+    await tx.update(userProfiles).set({ nextSteps: steps, updatedAt: new Date() }).where(sql`${userProfiles.userId} = ${userId} and ${userProfiles.nextSteps} is null`);
   });
 }
 

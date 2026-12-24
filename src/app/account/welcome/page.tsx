@@ -1,7 +1,8 @@
 import { getResume } from "@/server/onboarding-resume";
 import { FinishSetupCard } from "@/components/home/finish-setup-card";
 import { FirstStepsCard } from "@/components/home/first-steps-card";
-import { personalFirstSteps } from "@/server/personal-first-steps";
+import { eventsEnabled } from "@/server/events-mode";
+import { personalFirstSteps, startPersonalNextSteps, type PersonalStepId } from "@/server/personal-first-steps";
 import Link from "next/link";
 import { clockLocale } from "@/server/clock-locale";
 import { Bookmark } from "lucide-react";
@@ -197,13 +198,29 @@ async function personalHome({userId,name,title,extras,hasExtras,phone,serving,de
   let startCard:React.ReactNode=null,churchInSteps=false;
   if(starting){
     const words=await getTranslations("FirstSteps.personal");
-    const steps=[
-      ...(bibleScreensEnabled()?[{id:"plan",title:words("plan.title"),hint:words("plan.hint"),href:"/bible/plans",done:starting.done.plan}]:[]),
-      ...(phone.apps?.churches?[{id:"church",title:words("church.title"),hint:starting.city?words("church.near",{city:starting.city}):words("church.hint"),href:"/account/churches",done:starting.done.church}]:[]),
-      {id:"community",title:words("community.title"),hint:words("community.hint"),href:"/discover?type=community",done:starting.done.community},
+    type Offered={id:PersonalStepId;title:string;hint:string;href:string;done:boolean};
+    const offer=(id:PersonalStepId,href:string,hint=words(`${id}.hint`)):Offered=>({id,title:words(`${id}.title`),hint,href,done:starting.done[id]});
+    const first=[
+      ...(bibleScreensEnabled()?[offer("plan","/bible/plans")]:[]),
+      ...(phone.apps?.churches?[offer("church","/account/churches",starting.city?words("church.near",{city:starting.city}):undefined)]:[]),
+      offer("community","/discover?type=community"),
     ];
+    // "Next steps": the same card, once, after the first list is done; the list is fixed as it starts.
+    let steps=first,list:"first"|"next"="first";
+    if(starting.next||first.every((step)=>step.done)){
+      const next=[
+        ...(bibleScreensEnabled()?[offer("verse","/bible")]:[]),
+        ...(phone.apps?.tools?[offer("note","/account/notes")]:[]),
+        ...(eventsEnabled()?[offer("event","/account/events")]:[]),
+      ];
+      steps=starting.next?next.filter((step)=>starting.next!.includes(step.id)):next.filter((step)=>!step.done);
+      list="next";
+      if(!starting.next&&steps.length>=2)await startPersonalNextSteps(db,userId,steps.map((step)=>step.id));
+      else if(!starting.next)steps=[];
+    }
     churchInSteps=steps.some((step)=>step.id==="church"&&!step.done);
-    if(steps.some((step)=>!step.done))startCard=<div className="mb-4"><FirstStepsCard seed={userId} variant="dusk" saveUrl="/api/account/first-steps" doneTitle={words("profile")} steps={steps}/></div>;
+    const all=await getTranslations("FirstSteps");
+    if(steps.some((step)=>!step.done))startCard=<div className="mb-4"><FirstStepsCard seed={userId} variant="dusk" saveUrl="/api/account/first-steps" title={list==="next"?all("nextTitle"):undefined} doneTitle={list==="next"?all("title"):words("profile")} steps={steps}/></div>;
   }
   // While First steps asks them to find their church, the separate "Find a church" row would say it twice.
   const church=phone.apps?.churches?await myChurch(db,userId):undefined;

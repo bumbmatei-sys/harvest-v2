@@ -2,14 +2,14 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../db/client";
 import { ministryFirstSteps, workspaces } from "../db/schema";
-import { firstStepIds, stepNeeds, stepPaths, type StepId } from "../lib/first-steps";
+import { firstStepIds, nextStepIds, stepNeeds, stepPaths, type StepId } from "../lib/first-steps";
 import { goalIds, type GoalId } from "../lib/first-run";
 import { AccessError, can } from "./permissions";
 import type { NavFeature } from "../lib/navigation";
 import { message } from "../i18n/messages";
 import { withTenant } from "./tenancy";
 
-export type FirstSteps = { goal: GoalId | null; steps: { id: StepId; done: boolean; href: string }[] };
+export type FirstSteps = { goal: GoalId | null; list: "first" | "next"; steps: { id: StepId; done: boolean; href: string }[] };
 
 const uuid = z.uuid();
 const manages = (role: string) => role === "owner" || role === "admin";
@@ -21,7 +21,7 @@ const manages = (role: string) => role === "owner" || role === "admin";
 export function firstSteps(db: Database, userId: string, workspace: string, features?: readonly NavFeature[]): Promise<FirstSteps | null> {
   return withTenant(db, userId, uuid.parse(workspace), "workspace:read", async (tx, tenantId, role) => {
     if (!manages(role)) return null;
-    const [row] = await tx.select({ goal: ministryFirstSteps.goal, hiddenAt: ministryFirstSteps.hiddenAt, audience: workspaces.audience })
+    const [row] = await tx.select({ goal: ministryFirstSteps.goal, hiddenAt: ministryFirstSteps.hiddenAt, next: ministryFirstSteps.nextSteps, audience: workspaces.audience })
       .from(ministryFirstSteps).innerJoin(workspaces, eq(workspaces.tenantId, ministryFirstSteps.tenantId)).where(eq(ministryFirstSteps.tenantId, tenantId));
     if (!row || row.hiddenAt) return null;
     const exists = (table: string, more = "") => sql.raw(`exists (select 1 from ${table} where tenant_id = '${tenantId}'${more})`);
@@ -43,10 +43,23 @@ export function firstSteps(db: Database, userId: string, workspace: string, feat
       ${exists("newsletter_campaigns")} as "partners",
       ${exists("ministry_locations", " and (jsonb_array_length(service_times) > 0 or jsonb_array_length(services) > 0)")} or ${exists("ministry_profile_fields", " and field = 'serviceTimes'")} as "times",
       ${exists("campaigns")} as "project",
-      ${exists("campaigns", " and type = 'mission_trip'")} as "trip"`)).rows;
+      ${exists("campaigns", " and type = 'mission_trip'")} as "trip",
+      ${exists("crm_form_responses")} as "replies",
+      (select count(*) from community_posts where tenant_id = ${tenantId} and removed_at is null) > 1 as "secondPost"`)).rows;
     const open = (id: StepId) => { const { permission, feature } = stepNeeds[id]; return can(role, permission) && (!feature || !features || features.includes(feature)); };
-    const steps = firstStepIds(row.goal, row.audience, open).map((id) => ({ id, done: Boolean(done?.[id]), href: `/workspaces/${tenantId}/${stepPaths[id]}` }));
-    return steps.every((step) => step.done) ? null : { goal: row.goal, steps };
+    const card = (list: FirstSteps["list"], ids: StepId[]): FirstSteps | null => {
+      const steps = ids.map((id) => ({ id, done: Boolean(done?.[id]), href: `/workspaces/${tenantId}/${stepPaths[id]}` }));
+      return steps.every((step) => step.done) ? null : { goal: row.goal, list, steps };
+    };
+    // A started second list stays for the goal and type it was made for; after a change the first list is read again.
+    const made = `${row.goal ?? "skipped"}|${row.audience ?? "none"}`;
+    if (row.next?.for === made) return card("next", (row.next.steps as StepId[]).filter(open));
+    const first = card("first", firstStepIds(row.goal, row.audience, open));
+    if (first) return first;
+    const next = nextStepIds(row.goal, row.audience, open, (id) => Boolean(done?.[id]));
+    if (!next.length) return null;
+    await tx.update(ministryFirstSteps).set({ nextSteps: { for: made, steps: next } }).where(eq(ministryFirstSteps.tenantId, tenantId));
+    return card("next", next);
   });
 }
 

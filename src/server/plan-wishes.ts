@@ -11,8 +11,8 @@ const input = z.strictObject({ plan: z.enum(wishPlans).nullable(), interval: z.e
 /** "Tell me when it opens", one per ministry, for its owner (plan:manage). Nothing is charged and nothing is sent. */
 export function getPlanWish(db: Database, userId: string, workspace: string) {
   return withTenant(db, userId, uuid.parse(workspace), "plan:manage", async (tx, tenantId) => {
-    const [row] = await tx.select({ plan: planWishes.plan }).from(planWishes).where(eq(planWishes.tenantId, tenantId));
-    return { plan: row?.plan ?? null };
+    const [row] = await tx.select({ plan: planWishes.plan, interval: planWishes.billingInterval }).from(planWishes).where(eq(planWishes.tenantId, tenantId));
+    return { plan: row?.plan ?? null, interval: row?.interval ?? null };
   });
 }
 

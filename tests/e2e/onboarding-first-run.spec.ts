@@ -432,7 +432,15 @@ test("answers left halfway are finished on another device; the new ministry show
   try {
     await toMinistryQuestions(first.page, email, "Rosa Lima");
     const kept = first.page.waitForResponse((response) => response.url().endsWith("/api/account/onboarding/resume") && response.request().postData()?.includes("Hope Chapel") === true);
-    await toName(first.page, "Hope Chapel");
+    // The first save from the name step is held back: the later one must still be the one that stays.
+    let held = false;
+    await first.page.route("**/api/account/onboarding/resume", async (route) => {
+      if (route.request().method() === "PUT" && !held && route.request().postData()?.includes("Hope Ch")) { held = true; await new Promise((done) => setTimeout(done, 3_000)); }
+      await route.continue();
+    });
+    await toName(first.page, "Hope Ch");
+    await first.page.waitForTimeout(800);
+    await first.page.getByLabel("Name").fill("Hope Chapel");
     expect((await kept).ok()).toBe(true);
     // Another device: sign in, Home offers to go on.
     await second.page.goto("/welcome");

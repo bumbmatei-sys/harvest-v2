@@ -43,6 +43,7 @@ export const userProfiles = pgTable("user_profiles", {
   onboardingSkippedAt: timestamp("onboarding_skipped_at", { withTimezone: true }),
   /** 0350: the personal Home's "First steps". Null for accounts from before it. */
   firstSteps: text("first_steps").$type<"shown" | "hidden">(),
+  nextSteps: jsonb("next_steps").$type<string[]>(),
   communityCalendarHash: text("community_calendar_hash"),
   communityCalendarCreatedAt: timestamp("community_calendar_created_at", { withTimezone: true }),
   // Settings rework: the person's own photo, a small re-encoded WebP kept on the profile row so it is deleted and exported with it. The app role
@@ -4259,6 +4260,8 @@ export const planWishes = pgTable("plan_wishes", {
 export const ministryFirstSteps = pgTable("ministry_first_steps", {
   tenantId: uuid("tenant_id").primaryKey().references(() => workspaces.tenantId, { onDelete: "cascade" }),
   goal: text("goal").$type<"connect" | "events" | "giving" | "community">(), hiddenAt: timestamp("hidden_at", { withTimezone: true }),
+  // The second list once it has started, with the goal and type it was made for: it appears once.
+  nextSteps: jsonb("next_steps").$type<{ for: string; steps: string[] }>(),
 }, (t) => [check("ministry_first_steps_goal", sql`${t.goal} is null or ${t.goal} in ('connect', 'events', 'giving', 'community')`)]);
 
 /** "Share this page": one person gets view, comment or edit on one page of a doc, and no access to the rest of it. Same denormalised owner as `doc_shares`, for the same reason. */

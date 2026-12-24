@@ -2183,3 +2183,4 @@ The ministry card's menu also holds "Change goal": the installed `DropdownMenu` 
 ## First steps by goal and ministry type (U09-04)
 
 No new piece: the same `FirstStepsCard`; the table is `src/lib/first-steps.ts`. A link may open a new project with its type shown as chosen (`campaigns/new?type=`).
+"Next steps" (U09-07) is the same card with another title, once, after the first list.

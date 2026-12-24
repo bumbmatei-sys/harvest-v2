@@ -7,8 +7,12 @@ import { clearResume, getResume, saveResume } from "../../src/server/onboarding-
 import { firstSteps, firstStepsHidden, changeFirstSteps } from "../../src/server/first-steps";
 import { getPlanWish, setPlanWish } from "../../src/server/plan-wishes";
 import { saveOnboarding, skipOnboarding } from "../../src/server/account-profile";
-import { personalFirstSteps, personalFirstStepsHidden, setPersonalFirstStepsHidden } from "../../src/server/personal-first-steps";
+import { personalFirstSteps, personalFirstStepsHidden, setPersonalFirstStepsHidden, startPersonalNextSteps } from "../../src/server/personal-first-steps";
 import { createCampaign } from "../../src/server/campaigns";
+import { createContact } from "../../src/server/contacts";
+import { createCommunity, getCommunity, publishCommunity, updateCommunity } from "../../src/server/communities";
+import { enterCommunity } from "../../src/server/community-joining";
+import { followReadingPlan } from "../../src/server/reading-plans";
 import { deleteMyAccount } from "../../src/server/account-deletion";
 import { resumeSteps, wishIntervals, wishPlans } from "../../src/lib/onboarding-store";
 import { planIds } from "../../src/lib/plan-catalog";
@@ -150,6 +154,16 @@ it("ticks each step from the ministry's own records, as an admin who belongs to 
   expect((await done()).trip).toBe(true);
   await f.admin.query("update workspaces set audience = $2 where tenant_id = $1", [tenant, type]);
   expect((await done()).event).toBe(true);
+  // The first list done (a church organizing events), the card becomes "Next steps" and stays that list.
+  await createContact(f.db, "ana", tenant, { name: "Visitor" });
+  const next = (await firstSteps(f.db, "ben", tenant))!;
+  expect([next.list, ...next.steps.map((step) => step.id)]).toEqual(["next", "followUp", "page", "form"]);
+  expect((await firstSteps(f.db, "ben", tenant))!.steps.map((step) => step.id)).toEqual(["followUp", "page", "form"]);
+  // Another goal reads its own first list again; going back shows the same second list.
+  await changeFirstSteps(f.db, "ben", tenant, { goal: "giving" });
+  expect((await firstSteps(f.db, "ben", tenant))!.list).toBe("first");
+  await changeFirstSteps(f.db, "ben", tenant, { goal: "events" });
+  expect((await firstSteps(f.db, "ben", tenant))!.list).toBe("next");
 });
 
 it("lets only the owner say 'Tell me when it opens' for an existing ministry, and take it back", async () => {
@@ -160,8 +174,11 @@ it("lets only the owner say 'Tell me when it opens' for an existing ministry, an
   }
   await expect(setPlanWish(f.db, "ana", tenant, { plan: "free" })).rejects.toThrow();
   await setPlanWish(f.db, "ana", tenant, { plan: "organization", interval: "month" });
-  expect(await getPlanWish(f.db, "ana", tenant)).toEqual({ plan: "organization" });
-  expect((await f.admin.query("select plan, billing_interval from plan_wishes")).rows).toEqual([{ plan: "organization", billing_interval: "month" }]);
+  expect(await getPlanWish(f.db, "ana", tenant)).toMatchObject({ plan: "organization" });
+  await setPlanWish(f.db, "ana", tenant, { plan: "starter", interval: "month" });
+  expect(await getPlanWish(f.db, "ana", tenant)).toEqual({ plan: "starter", interval: "month" });
+  await setPlanWish(f.db, "ana", tenant, { plan: "organization", interval: "year" });
+  expect((await f.admin.query("select plan, billing_interval from plan_wishes")).rows).toEqual([{ plan: "organization", billing_interval: "year" }]);
   await setPlanWish(f.db, "ana", tenant, { plan: null });
   expect(await count("plan_wishes")).toBe(0);
   await setPlanWish(f.db, "ana", tenant, { plan: "pro", interval: "year" });
@@ -178,10 +195,26 @@ it("gives the personal First steps to accounts that begin with the first run, ne
   await skipOnboarding(f.db, "skipper");
   expect(await personalFirstSteps(f.db, "skipper")).not.toBeNull();
   await saveOnboarding(f.db, "new-person", { name: "New Person", cityRegion: "Lisbon" });
-  expect(await personalFirstSteps(f.db, "new-person")).toEqual({ city: "Lisbon", done: { plan: false, church: false, community: false } });
+  expect(await personalFirstSteps(f.db, "new-person")).toEqual({ city: "Lisbon", next: null, done: { plan: false, church: false, community: false, verse: false, note: false, event: false } });
   const tenant = (await f.admin.query("select tenant_id from workspaces where name = 'Grace Church'")).rows[0].tenant_id as string;
   await f.admin.query("insert into church_follows(user_id, tenant_id) values ('new-person', $1)", [tenant]);
-  expect((await personalFirstSteps(f.db, "new-person"))!.done).toEqual({ plan: false, church: true, community: false });
+  expect((await personalFirstSteps(f.db, "new-person"))!.done).toEqual({ plan: false, church: true, community: false, verse: false, note: false, event: false });
+  // Joining a community and starting a reading plan, through the same functions the screens use, each tick for the person.
+  const community = (await createCommunity(f.db, "ana", tenant, { name: "Morning Circle", slug: "morning-circle" })).id;
+  const version = async () => (await getCommunity(f.db, "ana", tenant, community)).version;
+  await updateCommunity(f.db, "ana", tenant, community, { version: await version(), allowOpen: true, visibility: "listed" });
+  await publishCommunity(f.db, "ana", tenant, community, { version: await version(), published: true });
+  await enterCommunity(f.db, "new-person", "morning-circle", { rulesVersion: 0, adult: true });
+  expect((await personalFirstSteps(f.db, "new-person"))!.done).toMatchObject({ community: true, plan: false });
+  const plan = (await f.admin.query("insert into reading_plans(tenant_id, draft, published, status) values ($1, '{}', '{}', 'approved') returning id", [tenant])).rows[0].id as string;
+  await followReadingPlan(f.db, "new-person", plan);
+  expect((await personalFirstSteps(f.db, "new-person"))!.done).toMatchObject({ community: true, plan: true });
+  // The second list is fixed the first time it starts and never replaced.
+  await startPersonalNextSteps(f.db, "new-person", ["verse", "note"]);
+  await startPersonalNextSteps(f.db, "new-person", ["event"]);
+  expect((await personalFirstSteps(f.db, "new-person"))!.next).toEqual(["verse", "note"]);
+  await f.admin.query("insert into personal_notes(user_id, title, body) values ('new-person', 'A note', 'Text')");
+  expect((await personalFirstSteps(f.db, "new-person"))!.done.note).toBe(true);
   await setPersonalFirstStepsHidden(f.db, "new-person", { hidden: true });
   expect(await personalFirstSteps(f.db, "new-person")).toBeNull();
   expect(await personalFirstStepsHidden(f.db, "new-person")).toBe(true);

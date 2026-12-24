@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import messages from "../../messages/en.json";
 import { audiences } from "../../src/lib/audience";
 import { goalIds } from "../../src/lib/first-run";
-import { firstStepIds, stepCount, stepIds, stepNeeds, stepPaths, stepTable } from "../../src/lib/first-steps";
+import { firstStepIds, nextStepIds, nextStepsAtLeast, nextTable, stepCount, stepIds, stepNeeds, stepPaths, stepTable } from "../../src/lib/first-steps";
 
 const goals = [...goalIds, null], types = [...audiences, null];
 
@@ -31,6 +31,22 @@ describe("First steps by goal and ministry type", () => {
       expect(steps, `${goal} ${type}`).toHaveLength(stepCount);
       expect(new Set(steps).size).toBe(stepCount);
     }
+  });
+
+  it("has a second list for every cell that repeats nothing from the first", () => {
+    for (const goal of goals) for (const type of types) {
+      const next = nextTable[goal ?? "skipped"][type ?? "none"];
+      expect(next.length, `${goal} ${type}`).toBeGreaterThanOrEqual(nextStepsAtLeast);
+      expect(new Set(next).size).toBe(next.length);
+      for (const step of next) expect(stepTable[goal ?? "skipped"][type ?? "none"], `${goal} ${type} ${step}`).not.toContain(step);
+    }
+  });
+
+  it("leaves out what is done or closed, and gives no second list with one step left", () => {
+    const open = () => true;
+    expect(nextStepIds("connect", "church", open, (step) => step === "page")).toEqual(["replies", "event"]);
+    expect(nextStepIds("connect", "church", (step) => step !== "event", (step) => step === "page")).toEqual([]);
+    expect(nextStepIds("community", null, open, (step) => step === "page")).toEqual([]);
   });
 
   it("has a screen, a permission and words for every step", () => {

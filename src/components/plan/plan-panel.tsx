@@ -92,9 +92,14 @@ function Plans({ tenantId, current, interval, onInterval }: { tenantId: string; 
   const tapped = useRef(false);
   useEffect(() => {
     let live = true;
-    void request<{ plan: PaidPlanId | null }>(`/api/workspaces/${tenantId}/plan-wish`, { method: "GET" }).then((result) => { if (live && result.ok && !tapped.current) setWish(result.data.plan); });
+    void request<{ plan: PaidPlanId | null; interval: BillingInterval | null }>(`/api/workspaces/${tenantId}/plan-wish`, { method: "GET" }).then((result) => {
+      if (!live || !result.ok || tapped.current) return;
+      setWish(result.data.plan);
+      // Open on the billing period they asked about.
+      if (result.data.interval) onInterval(result.data.interval);
+    });
     return () => { live = false; };
-  }, [tenantId, request]);
+  }, [tenantId, request, onInterval]);
   async function save(next: PaidPlanId | null, billing: BillingInterval, before: PaidPlanId | null) {
     tapped.current = true;
     setWish(next);
@@ -103,6 +108,7 @@ function Plans({ tenantId, current, interval, onInterval }: { tenantId: string; 
   }
   const tell = (plan: PaidPlanId) => save(wish === plan ? null : plan, interval, wish);
   function change(next: BillingInterval) {
+    tapped.current = true;
     onInterval(next);
     // The wish keeps the billing period that is chosen now.
     if (wish) void save(wish, next, wish);

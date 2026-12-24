@@ -8,7 +8,7 @@ import type { Permission } from "./permissions";
  * ministry's type. The drawn goal screen is the same for every type; the type makes its difference here. A step ticks itself from what was really done, also when it
  * was done elsewhere, so changing the goal or the type keeps what was done ticked. Each opens the real screen.
  */
-export const stepIds = ["people", "form", "followUp", "team", "event", "share", "ways", "gift", "receipt", "community", "post", "invite", "page", "course", "partners", "times", "project", "trip"] as const;
+export const stepIds = ["people", "form", "followUp", "team", "event", "share", "ways", "gift", "receipt", "community", "post", "invite", "page", "course", "partners", "times", "project", "trip", "replies", "secondPost"] as const;
 export type StepId = typeof stepIds[number];
 
 /** Where a step's "Start" goes, under /workspaces/{id}. */
@@ -16,6 +16,7 @@ export const stepPaths: Record<StepId, string> = {
   people: "crm/people", form: "crm/forms/new", followUp: "crm/tasks", team: "settings", event: "events/new", share: "events", ways: "giving/ways-to-give",
   gift: "giving/gifts", receipt: "giving/receipt-settings", community: "communities", post: "communities", invite: "communities", page: "link-in-bio",
   course: "products/new/course", partners: "newsletter/campaigns", times: "church-profile", project: "campaigns/new", trip: "campaigns/new?type=mission_trip",
+  replies: "crm/forms", secondPost: "communities",
 };
 
 /** What a step needs to be offered: the area switched on here, and the person allowed to act in it. */
@@ -26,6 +27,7 @@ export const stepNeeds: Record<StepId, { permission: Permission; feature?: NavFe
   community: { permission: "communities:manage", feature: "communities" }, post: { permission: "communities:manage", feature: "communities" }, invite: { permission: "communities:manage", feature: "communities" },
   page: { permission: "settings:write", feature: "linkInBio" }, course: { permission: "catalog:manage", feature: "catalog" },
   partners: { permission: "newsletter:campaigns", feature: "newsletter" }, times: { permission: "settings:write" }, project: { permission: "campaigns:write" }, trip: { permission: "campaigns:write" },
+  replies: { permission: "crm:forms_manage" }, secondPost: { permission: "communities:manage", feature: "communities" },
 };
 
 type Kind = Audience | "none";
@@ -55,4 +57,22 @@ export function firstStepIds(goal: GoalId | null, audience: Audience | null, can
   const at = goal ?? "skipped", kind = audience ?? "none";
   const wanted = [...stepTable[at][kind], ...stepTable[at].none, ...stepTable.skipped.none, ...spare];
   return [...new Set(wanted)].filter(canOpen).slice(0, stepCount);
+}
+
+/** The second list, "Next steps": shown once, after the first is done. Same columns as {@link stepTable}; no step is in both lists of one cell. */
+export const nextTable: Record<GoalId | "skipped", Row> = {
+  skipped: row("form followUp community", "form followUp community", "form followUp community", "form followUp community", "form followUp community"),
+  connect: row("replies page event", "replies page event", "replies page event", "replies page event", "replies page event"),
+  events: row("followUp page form", "followUp page people", "followUp page people", "followUp page form", "followUp page form"),
+  giving: row("times page people", "page people form", "receipt page people", "page people form", "page people form"),
+  community: row("times secondPost page", "secondPost page event", "secondPost page event", "secondPost page event", "secondPost page"),
+};
+
+/** With fewer than two steps left there is no second list. */
+export const nextStepsAtLeast = 2;
+
+/** The second list as it starts: what is open here and not already done. Empty when fewer than two are left. */
+export function nextStepIds(goal: GoalId | null, audience: Audience | null, canOpen: (step: StepId) => boolean, done: (step: StepId) => boolean): StepId[] {
+  const steps = nextTable[goal ?? "skipped"][audience ?? "none"].filter((step) => canOpen(step) && !done(step));
+  return steps.length < nextStepsAtLeast ? [] : steps;
 }
