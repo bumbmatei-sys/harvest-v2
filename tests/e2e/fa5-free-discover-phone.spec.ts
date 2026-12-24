@@ -116,6 +116,9 @@ test("phone Discover rows, filters sheet, compact product page and creator page;
   await expect(product.getByText("A certificate")).toBeVisible();
   const footer = phone.locator("[data-course-footer]");
   await expect(footer.getByRole("button", { name: "Start for free" })).toBeVisible();
+  // Nobody has said yes to being named as its author, so the course names the ministry, as plain words.
+  await expect(product.locator("[data-course-by]")).toHaveText("Course by Grace Community Church");
+  await expect(product.locator("[data-course-by] a")).toHaveCount(0);
   await phoneAudit(phone, "product-overview");
   await footer.getByRole("button", { name: "Start for free" }).click();
   await expect(phone).toHaveURL(new RegExp(`/courses/faith-${stamp}/learn`));
