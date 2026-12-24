@@ -7,6 +7,7 @@ import { getDb } from "@/db/client";
 import { pageSession } from "@/server/page-session";
 import { getWorkspace } from "@/server/workspaces";
 import { followUpPlans, getFollowUpCase } from "@/server/follow-up-cases";
+import { followUpOffers } from "@/server/follow-up-offers";
 import { listAssignableMembers } from "@/server/follow-up-members";
 import { getContact } from "@/server/contacts";
 import { AccessError } from "@/server/permissions";
@@ -22,6 +23,7 @@ import { StatusTracker } from "@/components/status-tracker";
 import { RecordBackLink, RecordGrid, RecordHeader } from "@/components/crm/record-layout";
 import { FollowUpConsent } from "@/components/connect-admin/follow-up-consent";
 import { FollowUpCaseActions } from "@/components/connect-admin/follow-up-case-actions";
+import { FollowUpOfferCard } from "@/components/connect-admin/follow-up-offer";
 import { FollowUpPlan } from "@/components/connect-admin/follow-up-plan";
 import { FollowUpTimeline } from "@/components/connect-admin/follow-up-timeline";
 import { NextStep } from "@/components/next-step/next-step";
@@ -55,6 +57,8 @@ export default async function FollowUpCasePage({ params }: { params: Promise<{ t
   const { item } = found;
   const planned = (await followUpPlans(db, session.user.id, tenantId, [item.id])).get(item.id) ?? { dueOn: null, nextAction: null };
   const assignedToViewer = item.assigneeId === session.user.id;
+  // Refused to anyone who may not act on this case's person; the card is then left out.
+  const asked = await followUpOffers(db, session.user.id, tenantId, item.id).catch((error: unknown) => { if (error instanceof AccessError) return null; throw error; });
   const actions = caseActions(workspace.role, item.state, assignedToViewer), controls = consentControls(workspace.role);
   const members = await listAssignableMembers(db, session.user.id, tenantId).catch((error: unknown) => { if (error instanceof AccessError) return []; throw error; });
   // Only the follow-up consent rows are read; the contact's name and details are never shown here (the CRM page owns that, with its own permissions).
@@ -86,6 +90,8 @@ export default async function FollowUpCasePage({ params }: { params: Promise<{ t
       context={<>
         {canPlan && <Card className="gap-3"><CardHeader><CardTitle className="text-sm"><h2>{t("plan.title")}</h2></CardTitle></CardHeader>
           <CardContent><FollowUpPlan key={`${item.version}:${planned.dueOn}:${planned.nextAction}`} tenantId={tenantId} caseId={item.id} version={item.version} {...planned} /></CardContent></Card>}
+        {asked && (asked.offers.length > 0 || (asked.canAsk && asked.targets.length > 0)) && <Card className="gap-3"><CardHeader><CardTitle className="text-sm"><h2>{t("offer.title")}</h2></CardTitle></CardHeader>
+          <CardContent><FollowUpOfferCard tenantId={tenantId} caseId={item.id} {...asked} /></CardContent></Card>}
         {hasActions && <Card className="gap-3"><CardHeader><CardTitle className="text-sm"><h2>{t("actions")}</h2></CardTitle></CardHeader>
           <CardContent><FollowUpCaseActions tenantId={tenantId} caseId={item.id} version={item.version} assigneeId={item.assigneeId} currentUserId={session.user.id} members={members} actions={actions} /></CardContent></Card>}
         {consent && <Card className="gap-3"><CardHeader><CardTitle className="flex items-center gap-2 text-sm"><ShieldCheck className="size-4 text-muted-foreground" aria-hidden="true" /><h2>{t("consentTitle")}</h2></CardTitle></CardHeader>

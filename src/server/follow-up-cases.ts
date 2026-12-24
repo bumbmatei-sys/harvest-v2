@@ -28,16 +28,18 @@ function pgError(error: unknown): { code?: string; message: string } {
   return { code, message: text };
 }
 /** One answer for every denial; the database's own outcomes become the documented statuses. Anything else is re-thrown untouched. */
-function mapped(error: unknown): never {
+export function followUpError(error: unknown): never {
   if (error instanceof AccessError) throw error.status === 403 ? denied() : error;
   const { code, message: text } = pgError(error);
   if (code === "42501") throw denied();
   if (code === "P0002") throw text.includes("campaign not found") ? new AccessError(404, message("Errors.campaignNotFound"), { reason: "campaign_not_found" }) : caseMissing();
   if (code === "40001" || code === "40P01") throw stale();
+  if (code === "23505" && text.includes("already asked")) throw new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"), { reason: "already_asked" });
   if (code === "23514") {
     if (text.includes("assignee is not an eligible member")) throw new AccessError(400, message("Errors.theAssigneeMustBeAWorkspaceMember"), { reason: "assignee_not_eligible" });
     if (text.includes("case transition is not allowed") || text.includes("case assignment is not allowed")) throw new AccessError(409, message("Errors.thisRecordChangedReloadAndTryAgain"), { reason: "illegal_transition" });
     if (text.includes("follow-up consent is not in effect")) throw new AccessError(409, message("Errors.requestFailed"), { reason: "consent_not_in_effect" });
+    if (text.includes("this person has no account")) throw new AccessError(409, message("Errors.requestFailed"), { reason: "no_account" });
     if (text.includes("use assignment")) throw new AccessError(400, message("Errors.checkTheSuppliedDetails"));
   }
   throw error;
@@ -74,7 +76,7 @@ export async function listFollowUpCases(db: Database, userId: string, workspace:
         ${after ? after[0] : null}::timestamptz, ${after ? after[1] : null}::uuid, ${page.state ?? null}::text) as page`);
       const rows = (result.rows[0]?.page ?? []) as (Json & { cursorKey: string })[], items = rows.slice(0, limit), last = items.at(-1);
       return { items: items.map((item) => fromJson(Object.fromEntries(Object.entries(item).filter(([key]) => key !== "cursorKey")) as Json)), nextCursor: rows.length > limit && last ? encodeCursor(last.cursorKey, last.id) : null };
-    }).catch(mapped);
+    }).catch(followUpError);
   }
   return withTenant(db, userId, tenant, "followup:work", async (tx, tenantId) => {
     const result = await tx.execute(sql`select ${columns}, created_at::text as cursor_key from public.followup_cases
@@ -83,7 +85,7 @@ export async function listFollowUpCases(db: Database, userId: string, workspace:
       order by created_at, id limit ${limit + 1}`);
     const rows = result.rows as (Row & { cursor_key: string })[], items = rows.slice(0, limit), last = items.at(-1);
     return { items: items.map(fromRow), nextCursor: rows.length > limit && last ? encodeCursor(last.cursor_key, last.id) : null };
-  }).catch(mapped);
+  }).catch(followUpError);
 }
 
 /** One case. Owners/admins get 404 for an unknown id; every other caller gets the same 403 whether or not it exists. */
@@ -94,7 +96,7 @@ export async function getFollowUpCase(db: Database, userId: string, workspace: s
     const row = result.rows[0] as Row | undefined;
     if (!row) throw role === "owner" || role === "admin" ? caseMissing() : denied();
     return fromRow(row);
-  }).catch(mapped);
+  }).catch(followUpError);
 }
 
 /** Owner/admin: open cases for verified associated responses whose follow-up consent is in effect. Idempotent; at most 200 per call. */
@@ -103,7 +105,7 @@ export async function openEligibleFollowUpCases(db: Database, userId: string, wo
   return withTenant(db, userId, tenant, "followup:manage", async (tx, tenantId) => {
     const result = await tx.execute(sql`select public.open_eligible_followup_cases(${tenantId}::uuid, ${limit ?? FOLLOW_UP_PAGE_DEFAULT}::integer) as opened`);
     return { opened: Number(result.rows[0]?.opened ?? 0) };
-  }).catch(mapped);
+  }).catch(followUpError);
 }
 
 /** Owner/admin: assign or reassign to an active member (owner, admin or member role), or unassign with assigneeId null. */
@@ -112,7 +114,7 @@ export async function assignFollowUpCase(db: Database, userId: string, workspace
   return withTenant(db, userId, tenant, "followup:manage", async (tx, tenantId) => {
     const result = await tx.execute(sql`select public.assign_followup_case(${tenantId}::uuid, ${id}::uuid, ${data.assigneeId}::text, ${data.version}::integer) as result`);
     return fromJson(result.rows[0]?.result as Json);
-  }).catch(mapped);
+  }).catch(followUpError);
 }
 
 /** Owner/admin: any legal transition. The assigned member: contact progress on their own open case only. */
@@ -121,7 +123,7 @@ export async function transitionFollowUpCase(db: Database, userId: string, works
   return withTenant(db, userId, tenant, "followup:work", async (tx, tenantId) => {
     const result = await tx.execute(sql`select public.transition_followup_case(${tenantId}::uuid, ${id}::uuid, ${data.to}::text, ${data.version}::integer) as result`);
     return fromJson(result.rows[0]?.result as Json);
-  }).catch(mapped);
+  }).catch(followUpError);
 }
 
 /** The plans of cases the caller has just read (0352), by id. The read policy decides which of them answer. */
@@ -132,7 +134,7 @@ export async function followUpPlans(db: Database, userId: string, workspace: str
     const result = await tx.execute(sql`select id, due_on::text as due_on, next_action from public.followup_cases
       where tenant_id = ${tenantId}::uuid and id in (${sql.join(ids.map((value) => sql`${value}::uuid`), sql`, `)})`);
     return new Map((result.rows as { id: string; due_on: string | null; next_action: FollowUpPlanned["nextAction"] }[]).map((row) => [row.id, { dueOn: row.due_on, nextAction: row.next_action }]));
-  }).catch(mapped);
+  }).catch(followUpError);
 }
 
 /** What happens next and by which day. Owner/admin: any open case. The assigned member: their own. */
@@ -141,7 +143,7 @@ export async function planFollowUpCase(db: Database, userId: string, workspace: 
   return withTenant(db, userId, tenant, "followup:work", async (tx, tenantId) => {
     await tx.execute(sql`select public.followup_plan_case(${tenantId}::uuid, ${id}::uuid, ${data.dueOn}::date, ${data.nextAction}::text, ${data.version}::integer)`);
     return { dueOn: data.dueOn, nextAction: data.nextAction };
-  }).catch(mapped);
+  }).catch(followUpError);
 }
 
 /** CW-11, owner/admin: how many of one campaign's cases are waiting, assigned, connected or closed. Counts only, never names or contacts. */
@@ -151,7 +153,7 @@ export async function campaignFollowUpCounts(db: Database, userId: string, works
     const result = await tx.execute(sql`select public.followup_campaign_counts(${tenantId}::uuid, ${campaign}::uuid) as counts`);
     const counts = result.rows[0]?.counts as Record<keyof CampaignFollowUpCounts, number | string>;
     return { waiting: Number(counts.waiting), assigned: Number(counts.assigned), connected: Number(counts.connected), closed: Number(counts.closed) };
-  }).catch(mapped);
+  }).catch(followUpError);
 }
 
 /** CW-11, owner/admin: the user ids on a campaign's follow-up team (suggested first when assigning that campaign's cases). */
@@ -160,7 +162,7 @@ export async function campaignFollowUpTeam(db: Database, userId: string, workspa
   return withTenant(db, userId, tenant, "followup:manage", async (tx, tenantId) => {
     const result = await tx.execute(sql`select public.followup_campaign_team(${tenantId}::uuid, ${campaign}::uuid) as team`);
     return (result.rows[0]?.team ?? []) as string[];
-  }).catch(mapped);
+  }).catch(followUpError);
 }
 
 /** CW-11, owner/admin: add or remove one active owner, admin or member. Returns whether anything changed. */
@@ -169,5 +171,5 @@ export async function setCampaignFollowUpTeamMember(db: Database, userId: string
   return withTenant(db, userId, tenant, "followup:manage", async (tx, tenantId) => {
     const result = await tx.execute(sql`select public.set_followup_campaign_team_member(${tenantId}::uuid, ${campaign}::uuid, ${data.userId}::text, ${data.member}::boolean) as changed`);
     return { changed: result.rows[0]?.changed === true };
-  }).catch(mapped);
+  }).catch(followUpError);
 }

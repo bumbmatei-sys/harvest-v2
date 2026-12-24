@@ -23,6 +23,7 @@ import { unreadCount } from "@/server/community-notifications";
 import { discoverGateOpen, discoverRouteDeps } from "@/server/discover/gate";
 import { searchDiscover } from "@/server/discover/public";
 import { publicHref } from "@/lib/discover-ui";
+import { myMinistryQuestions } from "@/server/follow-up-offers";
 import { PersonalHomeBody, type PersonalGroup } from "@/components/home/personal-home-body";
 import { resolveFreePhoneNavigation } from "@/lib/navigation";
 import { resolveCompactPhone } from "@/lib/compact-phone-navigation";
@@ -188,7 +189,7 @@ async function personalHome({userId,name,title,extras,hasExtras,phone,serving,de
   const favorites=shownFavorites(prefs.favorites??defaultPersonalFavorites).filter((id):id is PersonalAppId=>apps.some((app)=>app.id===id));
   // The one-time welcome card (U03): until the person closes it. Profiles that existed before it count as closed (0319).
   const welcome=prefs.welcomeClosed?undefined:{church:Boolean(phone.apps?.churches),bible:bibleScreensEnabled(),discover:communitiesEnabled()};
-  const body=<PersonalHomeBody owner={userId} verse={verse} groups={groups} favorites={favorites} collapsed={prefs.collapsedGroups} apps={apps} church={phone.apps?.churches?await myChurch(db,userId):undefined} serving={serving} welcome={welcome}/>;
+  const body=<PersonalHomeBody owner={userId} verse={verse} groups={groups} favorites={favorites} collapsed={prefs.collapsedGroups} apps={apps} church={phone.apps?.churches?await myChurch(db,userId):undefined} serving={serving} questions={communitiesEnabled()?(await myMinistryQuestions(db,userId)).length:0} welcome={welcome}/>;
   if(!desktop)return <div data-personal-home="" data-unified-phone=""><HomeDashboard title={title} blocks={[{id:"home-body",on:"phone",node:body},...blocks.filter((block)=>block.id==="extras")]}/></div>;
   // The greeting comes first in the page, so keyboard and screen reader order match what is seen.
   const hello=await getTranslations("PersonalHome");

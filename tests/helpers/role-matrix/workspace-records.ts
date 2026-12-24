@@ -279,6 +279,7 @@ export const workspaceRecordCases: MatrixCase<Records>[] = [
   // Follow-up
   row("/followup-cases", "POST", p("followup:manage", 403), 200, {}),
   row("/followup-cases/[caseId]", "PATCH", p("followup:manage", 403), 404, { assigneeId: null, version: 1 }),
+  row("/followup-cases/[caseId]/offers", "POST", p("followup:manage", 403), 404, { kind: "community", targetId: "00000000-0000-4000-8000-000000000001" }),
   // Fundraising and giving
   row("/fundraising/[fundraisingId]/page/cover", "PUT", p("fundraising:publish", 403), 404, version),
   row("/fundraising/[fundraisingId]/page/cover/uploads", "POST", p("fundraising:publish", 403), 404, cover),

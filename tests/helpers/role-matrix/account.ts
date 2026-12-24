@@ -72,6 +72,9 @@ export const accountCases: MatrixCase<Ministries>[] = [
   // A service whose team the caller is not on reads as not there.
   { path: "/api/account/serving/services/[serviceId]", method: "GET", ...account, status: 404,
     prepare: () => ({ params: { serviceId: "00000000-0000-4000-8000-000000000002" }, query: new URLSearchParams({ ministry: "00000000-0000-4000-8000-000000000001" }) }) },
+  // A ministry's question that is not the caller's reads as not there.
+  { path: "/api/account/ministry-questions", method: "POST", ...account, status: 404, tables: [users],
+    prepare: () => ({ body: { id: "00000000-0000-4000-8000-000000000001", yes: false } }) },
   { path: "/api/account/calendar", method: "GET", ...account,
     prepare: () => ({ query: new URLSearchParams({ from: "2026-12-01", to: "2026-12-31" }) }),
     verify: text => expect(JSON.parse(text)).toEqual({ reminders: [], prayers: [], events: [] }) },

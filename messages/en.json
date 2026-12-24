@@ -5223,6 +5223,23 @@
         "message": "Message",
         "meet": "Meet"
       }
+    },
+    "offer": {
+      "title": "Offer a next step",
+      "field": "Ask about",
+      "choose": "Choose",
+      "ask": "Ask",
+      "kinds": {
+        "community": "Community",
+        "course": "Course",
+        "plan": "Reading plan"
+      },
+      "status": {
+        "waiting": "Waiting",
+        "yes": "Yes",
+        "no": "No",
+        "withdrawn": "Withdrawn"
+      }
     }
   },
   "CommunityScreens": {
@@ -16320,7 +16337,9 @@
       "closeWelcome": "Close welcome",
       "servingLine": "{team} · {day} · {time}",
       "servingNow": "{team} · Now",
-      "progressShort": "{done} of {total}"
+      "progressShort": "{done} of {total}",
+      "questions": "Questions for you",
+      "questionsWaiting": "{count, plural, one {# question} other {# questions}}"
     },
     "apps": {
       "bible": "Bible",
@@ -19851,5 +19870,14 @@
       "followup_task": "Task made",
       "project_report": "Report draft made"
     }
+  },
+  "MinistryQuestions": {
+    "ask": {
+      "community": "Join {title}?",
+      "course": "Take the course {title}?",
+      "plan": "Read the plan {title}?"
+    },
+    "yes": "Yes",
+    "no": "No"
   }
 }

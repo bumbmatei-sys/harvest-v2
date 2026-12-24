@@ -4,6 +4,7 @@ import { expect as base, test } from "./helpers/test";
 import { origin, signIn } from "./helpers/session";
 import { settleForAxe } from "./helpers/settle";
 import { seedFollowUp } from "./helpers/follow-up";
+import { database } from "./helpers/reading-plans";
 
 // U07 follow-through. Synthetic records; nothing is sent. Pictures go to U07_SHOTS (default audit-shots/), never committed.
 const expect = base.configure({ timeout: 30_000 });
@@ -69,5 +70,67 @@ for (const width of [390, 1440]) {
     await page.goto(`${root}/connect/follow-up`);
     await expect(page.getByText(/Call, [A-Z][a-z]{2} \d{1,2}/).filter({ visible: true })).toBeVisible();
     await page.screenshot({ path: `${dir}/u07-follow-up-queue-${width}.png` });
+  });
+}
+
+for (const scheme of ["light", "dark"] as const) {
+  test(`a ministry asks from a follow-up and only the person answers, ${scheme}`, async ({ page, browser }) => {
+    test.skip(!process.env.TEST_DATABASE_URL, "seeding associated responses needs the local TEST_DATABASE_URL admin connection");
+    test.setTimeout(400_000);
+    await mkdir(dir, { recursive: true });
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, `through-${randomUUID()}@example.invalid`);
+    const { tenantId, root, cases } = await seedFollowUp(page, browser, ["Synthetic Person Two"]);
+    const context = await browser.newContext({ baseURL: origin, viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+    const person = await context.newPage();
+    await person.emulateMedia({ colorScheme: scheme });
+    const email = `asked-${randomUUID()}@example.invalid`;
+    await signIn(person, email);
+    expect((await person.request.post("/api/account/onboarding", { headers: { origin }, data: { action: "skip" } })).ok()).toBe(true);
+    await database(async (admin) => {
+      // The account a verified claim would have bound to the response, and two free published communities.
+      await admin.query("alter table connect_response_subjects disable trigger user");
+      try {
+        await admin.query("insert into connect_response_subjects (tenant_id, response_id, user_id) select c.tenant_id, c.response_id, u.id from followup_cases c, users u where c.id = $1 and u.email = $2", [cases[0].id, email]);
+      } finally { await admin.query("alter table connect_response_subjects enable trigger user"); }
+      for (const name of ["Morning Fellowship", "Young Adults"]) await admin.query("insert into communities (tenant_id, slug, name, status, visibility, pricing) values ($1, $2, $3, 'published', 'listed', 'free')",
+        [tenantId, `${name.toLowerCase().replaceAll(" ", "-")}-${randomUUID().slice(0, 8)}`, name]);
+    });
+    await page.goto(`${root}/connect/follow-up/${cases[0].id}`);
+    const card = page.locator("[data-follow-up-offer]");
+    for (const name of ["Morning Fellowship", "Young Adults"]) {
+      await expect(async () => {
+        await card.getByLabel("Ask about").selectOption({ label: name });
+        await card.getByRole("button", { name: "Ask", exact: true }).click({ timeout: 2_000 });
+        await expect(card.getByRole("listitem").filter({ hasText: name })).toContainText("Waiting", { timeout: 10_000 });
+      }).toPass({ timeout: 90_000 });
+    }
+    await settleForAxe(page);
+    await page.screenshot({ path: `${dir}/u07-offer-case-390-${scheme}.png`, fullPage: true });
+
+    await person.goto("/account/welcome");
+    await expect(person.locator("[data-home-questions]")).toContainText("2 questions");
+    await person.locator("[data-home-questions] a").click();
+    const questions = person.locator("[data-ministry-questions]");
+    await expect(questions).toContainText("Join Morning Fellowship?");
+    await settleForAxe(person);
+    expect(await person.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await person.screenshot({ path: `${dir}/u07-offer-person-390-${scheme}.png` });
+    await person.setViewportSize({ width: 1440, height: 900 });
+    await person.screenshot({ path: `${dir}/u07-offer-person-1440-${scheme}.png` });
+    await person.setViewportSize({ width: 390, height: 844 });
+    await questions.getByRole("listitem").filter({ hasText: "Young Adults" }).getByRole("button", { name: "No", exact: true }).click();
+    await expect(questions).not.toContainText("Young Adults");
+    await questions.getByRole("button", { name: "Yes", exact: true }).click();
+    await expect(person).toHaveURL(/\/communities\/morning-fellowship-/);
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.reload();
+    await expect(card.getByRole("listitem").filter({ hasText: "Young Adults" })).toContainText("No");
+    await expect(card.getByRole("listitem").filter({ hasText: "Morning Fellowship" })).toContainText("Yes");
+    await settleForAxe(page);
+    await page.screenshot({ path: `${dir}/u07-offer-case-1440-${scheme}.png`, fullPage: true });
+    await context.close();
   });
 }

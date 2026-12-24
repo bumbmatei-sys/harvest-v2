@@ -1,0 +1,71 @@
+import { afterAll, beforeAll, expect, it, vi } from "vitest";
+import { hc13Fixture } from "./hc13-fixture";
+import { answerMinistryQuestion, askFollowUpOffer, followUpOffers, myMinistryQuestions } from "../../src/server/follow-up-offers";
+import { assignFollowUpCase, transitionFollowUpCase } from "../../src/server/follow-up-cases";
+
+vi.mock("server-only", () => ({}));
+let ctx: Awaited<ReturnType<typeof hc13Fixture>>;
+beforeAll(async () => { ctx = await hc13Fixture({ migrationOwner: true }); }, 240_000);
+afterAll(async () => { vi.unstubAllEnvs(); await ctx?.f.close(); });
+const db = () => ctx.f.db;
+const status = (promise: Promise<unknown>) => promise.then(() => 200, (error: { status?: number; name?: string }) => error.status ?? (error.name === "ZodError" ? 400 : 500));
+
+/** A case whose response belongs to an account, as a verified claim would leave it. */
+async function claimed(person: string) {
+  const c = await ctx.seedCase();
+  await ctx.f.admin.query("insert into users (id, name, email, email_verified) values ($1, $1, $1 || '@example.test', true) on conflict do nothing", [person]);
+  await ctx.f.admin.query("alter table connect_response_subjects disable trigger user");
+  try { await ctx.f.admin.query("insert into connect_response_subjects (tenant_id, response_id, user_id) values ($1, $2, $3)", [ctx.tenantA, c.response, person]); }
+  finally { await ctx.f.admin.query("alter table connect_response_subjects enable trigger user"); }
+  return c;
+}
+async function community(name: string) {
+  const id = (await ctx.f.admin.query(`insert into communities (tenant_id, slug, name, status, visibility, pricing) values ($1, $2, $3, 'published', 'listed', 'free') returning id`,
+    [ctx.tenantA, name.toLowerCase().replaceAll(" ", "-"), name])).rows[0].id as string;
+  return id;
+}
+
+it("asks once, only the person answers, and a No is final", async () => {
+  const c = await claimed("offer-person"), group = await community("Offer Fellowship"), second = await community("Second Fellowship");
+  const before = await followUpOffers(db(), "d-owner", ctx.tenantA, c.caseId);
+  expect(before.canAsk).toBe(true);
+  expect(before.targets.map((item) => item.id)).toContain(group);
+  const ask = (user: string, targetId = group, caseId = c.caseId) => askFollowUpOffer(db(), user, ctx.tenantA, caseId, { kind: "community", targetId });
+  expect(await status(ask("d-member"))).toBe(403);
+  expect(await status(ask("d-viewer"))).toBe(403);
+  expect(await status(ask("d-other"))).toBe(403);
+  const made = await ask("d-owner");
+  expect(await status(ask("d-owner"))).toBe(409);
+  const mine = await myMinistryQuestions(db(), "offer-person");
+  expect(mine).toEqual([{ id: made.id, kind: "community", title: "Offer Fellowship", ministry: expect.any(String) }]);
+  // Somebody else sees nothing and cannot answer it.
+  expect(await myMinistryQuestions(db(), "d-owner")).toEqual([]);
+  expect(await status(answerMinistryQuestion(db(), "d-owner", { id: made.id, yes: true }))).toBe(404);
+  expect(await answerMinistryQuestion(db(), "offer-person", { id: made.id, yes: false })).toEqual({ path: null });
+  expect(await status(answerMinistryQuestion(db(), "offer-person", { id: made.id, yes: true }))).toBe(404);
+  expect(await status(ask("d-owner"))).toBe(409);
+  const after = await followUpOffers(db(), "d-owner", ctx.tenantA, c.caseId);
+  expect(after.offers).toEqual([expect.objectContaining({ id: made.id, status: "no" })]);
+  expect(after.targets.map((item) => item.id)).not.toContain(group);
+  // A yes returns where it is; it joins nothing.
+  const other = await ask("d-owner", second);
+  expect(await answerMinistryQuestion(db(), "offer-person", { id: other.id, yes: true })).toEqual({ path: "/communities/second-fellowship" });
+  expect((await ctx.f.admin.query("select count(*)::int as n from community_memberships where user_id = 'offer-person'")).rows[0].n).toBe(0);
+});
+
+it("lets the assigned member ask, and takes an unanswered question back when the person withdraws", async () => {
+  const c = await claimed("offer-person-2"), group = await community("Third Fellowship");
+  await transitionFollowUpCase(db(), "d-owner", ctx.tenantA, c.caseId, { to: "awaiting_assignment", version: 1 });
+  await assignFollowUpCase(db(), "d-owner", ctx.tenantA, c.caseId, { assigneeId: "d-member", version: 2 });
+  await askFollowUpOffer(db(), "d-member", ctx.tenantA, c.caseId, { kind: "community", targetId: group });
+  expect(await myMinistryQuestions(db(), "offer-person-2")).toHaveLength(1);
+  await transitionFollowUpCase(db(), "d-owner", ctx.tenantA, c.caseId, { to: "withdrawn", version: 3 });
+  expect(await myMinistryQuestions(db(), "offer-person-2")).toEqual([]);
+});
+
+it("asks nobody without an account, and the application cannot read the table", async () => {
+  const c = await ctx.seedCase(), group = await community("Fourth Fellowship");
+  expect((await followUpOffers(db(), "d-owner", ctx.tenantA, c.caseId)).canAsk).toBe(false);
+  expect(await status(askFollowUpOffer(db(), "d-owner", ctx.tenantA, c.caseId, { kind: "community", targetId: group }))).toBe(409);
+  await expect(ctx.f.db.execute("select * from followup_offers")).rejects.toThrow();
+});

@@ -74,7 +74,7 @@ function VerseCard({ verse }: { verse: VerseOfTheDay }) {
  * The personal Home body on phones (UI rework R2, the founder's navigation reference): the verse of the day, then collapsible Favorites, Continue learning,
  * My communities, Upcoming events and Recently saved, and Customize Home. The groups' contents are server-rendered and passed in; every tap opens the real screen.
  */
-export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavorites, collapsed: initialCollapsed, apps, church, serving, welcome }: {
+export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavorites, collapsed: initialCollapsed, apps, church, serving, questions = 0, welcome }: {
   owner: string; verse: VerseOfTheDay | null; groups: PersonalGroup[]; favorites: PersonalAppId[]; collapsed: PersonalGroupId[]; apps: PersonalApp[];
   /** The one-time welcome card, for a person who has not closed it. */
   welcome?: WelcomeStarts;
@@ -82,6 +82,8 @@ export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavor
   church?: HomeChurch | null;
   /** The next shift (or what waits for an answer), only for a person who has one: nobody else sees serving on Home. */
   serving?: { line: string } | null;
+  /** How many questions from ministries wait for this person's answer; no row when none do. */
+  questions?: number;
 }) {
   const t = useTranslations("PersonalHome.body");
   const [favorites, setFavorites] = React.useState(initialFavorites), [collapsed, setCollapsed] = React.useState(initialCollapsed), [customizeSheet, setCustomizing] = React.useState(false), [askClosed, setAskClosed] = React.useState(false), [notSaved, setNotSaved] = React.useState(false);
@@ -109,6 +111,9 @@ export function PersonalHomeBody({ owner, verse, groups, favorites: initialFavor
         {welcomeOpen && welcome && <WelcomeCard {...welcome} failed={welcomeFailed} onClose={closeWelcome} className="mb-3 lg:col-span-6 lg:mb-0" />}
         {verse && <VerseCard verse={verse} />}
         {notSaved && <p role="alert" className="text-destructive text-sm">{t("couldNotSavePrefs")}</p>}
+        {questions > 0 && <div data-home-questions="" className={cn("-mx-4 border-t border-[var(--hv-row-line)] px-[15px] py-1.5 lg:col-span-6 lg:py-3", card)}>
+          <HomeLine href="/account/notifications" title={t("questions")} subtitle={t("questionsWaiting", { count: questions })} left={<HomeTile app="churches" />} />
+        </div>}
         {(churchRow !== undefined || serving) && <div data-home-side={stacked ? "stacked" : "rows"} className={stacked ? "contents lg:col-span-2 lg:flex lg:flex-col lg:gap-4" : "contents lg:col-span-6 lg:flex lg:flex-col lg:gap-4"}>
         {churchRow !== undefined && <div data-home-church="" className={cn("-mx-4 border-t border-[var(--hv-row-line)] px-[15px] py-1.5 lg:flex lg:flex-1 lg:items-center lg:py-3", card)}>
           <HomeLine href={churchRow?.href ?? "/account/churches"} title={churchRow?.name ?? t("findChurch")}
