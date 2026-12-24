@@ -2262,6 +2262,13 @@
       "when": 1798140918654,
       "tag": "0354_first_steps_goal",
       "breakpoints": true
+    },
+    {
+      "idx": 355,
+      "version": "7",
+      "when": 1798146944243,
+      "tag": "0355_next_steps",
+      "breakpoints": true
     }
   ]
 }
