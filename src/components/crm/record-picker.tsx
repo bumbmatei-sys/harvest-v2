@@ -63,11 +63,13 @@ export function RecordPicker({ endpoint, toItem, exclude = [], trigger, title, p
   const nothing = !visible.length && !creating;
   const [active, setActive] = useState(""), [moved, setMoved] = useState(false);
   const highlighted = pickerHighlight({ active, moved, ids: visible.map((item) => item.id), creates: creating || Boolean(createNew) });
+  // Going to the "New …" row with the pointer. The list replaces a row's own onPointerMove with its own, so this listens on the way down.
+  const point = () => setMoved(true);
   // The list moves its own mark to its first row, "New …" included, on every typed letter, and takes `value` over again only when that changes:
   // so nothing is marked from here while a search is under way, and the row to take is handed over anew once it has settled.
-  const list = <Command shouldFilter={false} label={title} value={loading ? "" : highlighted} onValueChange={setActive} disablePointerSelection={loading} onKeyDown={(event) => {
-    // While a search is under way the rows are the last search's: no key takes or marks one of them. A tap still takes the row it is on. They are
-    // not disabled: the list drops its highlight from a disabled row and does not give it back.
+  const list = <Command shouldFilter={false} label={title} value={loading ? "" : highlighted} onValueChange={setActive} onPointerMoveCapture={(event) => { if (loading) event.stopPropagation(); }} onKeyDown={(event) => {
+    // While a search is under way the rows are the last search's: no key takes or marks one of them, and the pointer marks none (above). A tap
+    // still takes the row it is on. They are not disabled: the list drops its highlight from a disabled row and does not give it back.
     if (loading) { if (["Enter", "ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) event.preventDefault(); return; }
     if (event.key === "ArrowUp" || event.key === "ArrowDown") setMoved(true);
   }} className={inline ? "h-auto rounded-xl border" : undefined}>
@@ -76,8 +78,8 @@ export function RecordPicker({ endpoint, toItem, exclude = [], trigger, title, p
       {error && <p role="alert" className="px-3 py-2 text-xs text-destructive">{error}</p>}
       {(creating || createNew) && <><CommandGroup>
         {onCreate && createLabel && creating
-          ? <CommandItem value={createRow} data-create-new="" className="min-h-11 lg:min-h-8" disabled={busy} onSelect={() => void run(() => onCreate(name))}><Plus aria-hidden="true" />{createLabel(name)}</CommandItem>
-          : createNew && <CommandItem value={createRow} data-create-new="" className="min-h-11 lg:min-h-8" disabled={busy} onPointerMove={() => { if (!loading) setMoved(true); }} onSelect={() => { setOpen(false); createNew.onSelect(name); }}>
+          ? <CommandItem value={createRow} data-create-new="" className="min-h-11 lg:min-h-8" disabled={busy} onPointerMoveCapture={point} onSelect={() => void run(() => onCreate(name))}><Plus aria-hidden="true" />{createLabel(name)}</CommandItem>
+          : createNew && <CommandItem value={createRow} data-create-new="" className="min-h-11 lg:min-h-8" disabled={busy} onPointerMoveCapture={point} onSelect={() => { setOpen(false); createNew.onSelect(name); }}>
             <Plus aria-hidden="true" /><span className="min-w-0 truncate">{name ? t("createNamed", { label: createNew.label, name }) : createNew.label}</span></CommandItem>}
       </CommandGroup>{visible.length > 0 && <CommandSeparator />}</>}
       {visible.length > 0 && <CommandGroup>
