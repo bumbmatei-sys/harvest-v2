@@ -34,6 +34,14 @@ async function shot(page: Page, name: string) {
   expect(await smallTouchTargets(page, { heightOnly: true }), `${name} 320 small targets`).toEqual([]);
   await page.setViewportSize({ width: 390, height: 844 });
 }
+/** A low narrow phone: the picture starts under the step dots, so the dots stay easy to see. */
+async function lowPhone(page: Page, name: string) {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.screenshot({ path: `${shots}/${name}-360x640.png`, animations: "disabled" });
+  const [dots, picture] = await Promise.all([page.locator(".ob-dots").boundingBox(), page.locator(".ob-scene").boundingBox()]);
+  expect(Boolean(dots && picture && picture.y + picture.height * 64 / 368 >= dots.y + dots.height), `${name}: drawing under the dots`).toBe(true);
+  await page.setViewportSize({ width: 390, height: 844 });
+}
 async function visitor(browser: Browser, email: string) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce", deviceScaleFactor: Number(process.env.HARVEST_SHOTS_SCALE ?? 2) }), page = await context.newPage();
   const [a, b, c] = createHash("sha256").update(email).digest();
@@ -157,12 +165,14 @@ test("a ministry: eight pages, profile, type, goal, name with logo and free addr
       await page.getByRole("radio", { name }).click();
       await shot(page, `type-${id}`);
     }
+    await lowPhone(page, "type");
     await page.getByRole("radio", { name: "Church" }).click();
     await page.getByRole("button", { name: "Continue" }).click();
     for (const [name, id] of [["Connect with my congregation", "connect"], ["Manage giving", "giving"], ["Build a community", "community"], ["Organize church events", "events"]]) {
       await page.getByRole("radio", { name }).click();
       await shot(page, `goal-${id}`);
     }
+    await lowPhone(page, "goal");
     await page.getByRole("button", { name: "Continue" }).click();
     await expect(page.getByRole("heading", { name: "Name your ministry" })).toBeVisible();
     await page.getByLabel("Name").fill("Grace Church");
@@ -236,6 +246,17 @@ test("a reload keeps the step and the text; another person in the same tab sees 
   const ana = mailbox("ana"), { context, page } = await visitor(browser, ana);
   try {
     await toMinistryQuestions(page, ana, "Ana Silva");
+    // Back held on the profile, then on to the questions: Back still finds the profile, also after a reload.
+    await page.goBack();
+    await expect(page.getByLabel("Name")).toHaveValue("Ana Silva");
+    await page.getByLabel("Name").press("Enter");
+    await expect(page.getByRole("heading", { name: "What describes you best?" })).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "What describes you best?" })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByLabel("Name")).toHaveValue("Ana Silva");
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "What describes you best?" })).toBeVisible();
     await toName(page, "Ana Secret Church");
     await page.reload();
     await expect(page.getByRole("heading", { name: "Name your ministry" })).toBeVisible();
@@ -307,6 +328,12 @@ test("a lost answer when creating still ends on the ministry's Home, with its ad
       buffer: await sharp({ create: { width: 64, height: 64, channels: 3, background: "#2563eb" } }).withExif({ IFD0: { Copyright: "secret-place-and-time" } }).jpeg().toBuffer() });
     await page.getByRole("button", { name: "Continue" }).click();
     page.on("request", (request) => { if (request.method() === "PUT" && !request.url().includes("/api/")) sent.push(request.postDataBuffer() ?? Buffer.alloc(0)); });
+    // Another ministry of theirs is not taken for this one when "create" fails.
+    await page.route("**/api/workspaces", (route) => route.request().method() === "POST" ? route.abort()
+      : route.fulfill({ json: [{ tenantId: randomUUID(), role: "owner", name: "Other Church" }] }));
+    await page.getByRole("button", { name: "Start with Free" }).click();
+    await expect(page.getByText("We couldn’t create your ministry.")).toBeVisible();
+    await page.unroute("**/api/workspaces");
     // The ministry is made, and the answer never arrives.
     await page.route("**/api/workspaces", async (route) => {
       if (route.request().method() !== "POST") return route.continue();

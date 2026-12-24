@@ -97,7 +97,9 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
     // Another person's answers (or anyone's, for a visitor who is not signed in) are dropped, never shown.
     if (saved.owner && saved.owner !== (userId ?? null)) { saved = {}; keepInTab(null); }
     // The profile is saved and the ministry is not made yet: only this person's own unfinished answers bring them back.
-    if (start === "ministry" && !(saved.owner === userId && saved.work && ministryAnswers.includes(saved.step!))) { keepInTab(null); window.location.replace(home); return; }
+    // Back on the profile (already saved) and then a reload goes on at the first question.
+    if (start === "ministry" && !(saved.owner === userId && saved.work && (saved.step === "profile" || ministryAnswers.includes(saved.step!)))) { keepInTab(null); window.location.replace(home); return; }
+    if (start === "ministry" && saved.step === "profile") saved.step = "type";
     delete saved.owner;
     const before = ["welcome", "tour", "email", "verify"].includes(saved.step ?? "welcome");
     const step = start !== "welcome" ? (before ? "profile" : saved.step) : (before ? (saved.step === "verify" ? "email" : saved.step) : "welcome");
@@ -125,13 +127,17 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
     const back = (event: PopStateEvent) => {
       const to = (event.state as { ob?: { step: Step; slide: number } } | null)?.ob;
       if (!to) return;
-      fromHistory.current = true;
       // A signed-in person never goes back before their profile.
-      keep(signedIn && ["welcome", "email", "verify"].includes(to.step) ? { step: "profile" } : { step: to.step, slide: to.slide });
+      const next = signedIn && ["welcome", "email", "verify"].includes(to.step) ? { step: "profile" as const } : { step: to.step, slide: to.slide };
+      const here = `${next.step}:${next.slide ?? slide}`;
+      // Held on the same step: put its entry back, so that the next step is added after it and Back finds it.
+      if (here === shown.current) window.history.pushState({ ...(window.history.state as object | null), ob: { step: next.step, slide } }, "");
+      else fromHistory.current = true;
+      keep(next);
     };
     window.addEventListener("popstate", back);
     return () => window.removeEventListener("popstate", back);
-  }, [signedIn, keep]);
+  }, [signedIn, keep, slide]);
   useEffect(() => { if (invalid && !busy) { codeRef.current?.focus(); codeRef.current?.select(); } }, [invalid, busy]);
   const planRow = useRef<HTMLButtonElement | null>(null);
 
@@ -210,11 +216,11 @@ export function FirstRun({ start, userId, email: knownEmail = "", name: knownNam
     finally { sending.current = false; setBusy(false); }
   }
 
-  /** The person's own ministry, when the answer to "create" was lost: it was made, so the run goes on with it. */
+  /** The person's own ministry of this name, when the answer to "create" was lost: it was made, so the run goes on with it. */
   async function ownMinistry() {
     const response = await fetch("/api/workspaces", { cache: "no-store" }).catch(() => null);
-    const list = response?.ok ? await response.json() as { tenantId: string; role: string }[] : [];
-    return list.find((ministry) => ministry.role === "owner")?.tenantId ?? null;
+    const list = response?.ok ? await response.json() as { tenantId: string; role: string; name: string }[] : [];
+    return list.find((ministry) => ministry.role === "owner" && ministry.name === org.trim())?.tenantId ?? null;
   }
 
   /** Creates the ministry once, then adds what can fail without losing it: its address and logo. What was not saved is said on its Home. */
