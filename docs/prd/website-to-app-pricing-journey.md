@@ -59,7 +59,7 @@ A daily check and every website pull request compare the copy with the app. A di
 
 ### A. A paid plan chosen on the website
 
-1. The button opens `https://app.theharvestos.com/start?plan=pro&interval=year&v=3`. The app's address is a build setting of the website, so a test site never sends people to the live app.
+1. The button opens `https://app.theharvest.io/start?plan=pro&interval=year&v=3`. The app's address is a build setting of the website, so a test site never sends people to the live app.
 2. `/start` accepts only known plans and intervals. Anything else counts as no choice. It keeps the choice, then removes it from the address.
 3. The person creates an account or signs in with the six-digit code, then returns to `/start`, which decides with the table in D. `/start` becomes one more exact shape in the allowed return addresses (`src/lib/sign-in-destination.ts`); no other address is allowed by it. Today that file ignores `/start`, and someone with a finished profile would land on Home without the choice.
 4. Ministry onboarding starts, with "ministry" already chosen; it can be changed to personal.
@@ -135,7 +135,7 @@ App pull requests go to `ui-rework`; website pull requests go to that repository
 | 4 | App | `/start`, keeping the choice, "Your choice", existing customers | 2, onboarding part 2 |
 | 5 | Website | Build step, checked-in copy, pricing page, links, checks | 3, yes on the screens |
 | 6 | Both | Whole journey tested with made-up accounts | 4, 5 |
-| 7 | Website | Test address, then `theharvestos.com` | 6, the gates in section 6, founder's yes for each |
+| 7 | Website | Test address, then `theharvest.io` | 6, the gates in section 6, founder's yes for each |
 | 8 | App | Confirmation, checkout and Settings actions with the fake billing provider (steps 9 to 11) | 6 |
 | 9 | App | Provider test mode, then live billing (step 18) | 8, company opened, legal texts, founder's yes for each |
 

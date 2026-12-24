@@ -1,5 +1,7 @@
 # Founder decisions, 5 December 2026
 
+> The domain decisions below (theharvestos.com) were replaced on 24 December 2026 by `docs/decisions/2026-12-24-new-domain.md`.
+
 These decisions are direction only. They activate nothing, approve no deployment and apply no production migration. Each one still goes through its own PR and review.
 
 ## Scope exceptions confirmed after the scope audit of the last 40 merged PRs
